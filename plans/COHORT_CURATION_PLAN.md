@@ -34,7 +34,7 @@ is untouched for three of the four instruments.
 | **B — triage** | Done, reusable | Nothing structural; the ten-glob-per-frame results-tree scan is the pain the results index does not yet serve (#465) |
 | **C — review** | Done, reusable | Batch 006's seven manual-nav follow-ups are still queued (`_work/cohort_curation/batch_006_followups.yaml`), with three class reassignments to apply during that pass |
 | **D — sidecars** | Partly done | 75 sidecars committed; `faint_stars` is empty and `body_mostly_offscreen` holds 1 of its 4 (#172). The coverage test (#240, done by #833) checks at least two sidecars per class and every technique as some sidecar's primary, with the known gaps pinned as expected failures (`faint_stars`, `body_mostly_offscreen`; `RingAnnulusNav` #871, `TitanHazeNav` #405); the higher budget minima are not enforced by any test |
-| **E — baselines and consumption** | Partly done | Baselines exist and are re-ratcheted per change, but 6 of the 75 frames disagree with their sidecars on `main` (measured 2026-11-16 beside PRs #999 and #1003: #744, #483, #350, and #338); the frozen star and ring PR stack changes the tier or primary technique of 19 frames, to be re-pinned once it merges (#866) and three truths need re-checking against image stars (#867); no consumer study has been run (#230, #225, #355) |
+| **E — baselines and consumption** | Partly done | Baselines exist and are re-ratcheted per change, but 6 of the 75 frames disagree with their sidecars on `main` (measured 2026-11-16 beside PRs #999 and #1003: #744, #483, #350, and #338); the frozen star and ring PR stack changes the tier or primary technique of 19 frames, to be re-pinned once it merges (#866) and two truths need re-checking against image stars (#867; a third, `N1597846115_2`, was re-pinned in the #1302 PR); no consumer study has been run (#230, #225, #355) |
 
 **Library state.** `tests/integration/image_library/images/` holds 75
 sidecars. Per class against the first-stage budget in the appendix:
@@ -311,11 +311,12 @@ Two more curation items wait on the star and ring PR stack, which is frozen
 pending a cross-mission benchmark (operator, 2026-11-06). Once the stack
 merges, the 19 frames whose tier or primary technique it changes are run on
 `main` and re-pinned to what the merged code gives, or kept with a dated note
-(#866, priority 3). Before two of them are re-pinned, three recorded truths
+(#866, priority 3). Before two of them are re-pinned, two recorded truths
 that the image stars contradict are checked against a star overlay:
-`N1597846115_2`, `N1550270436_1`, and `N1633925572_1`, whose truth sits
+`N1550270436_1` and `N1633925572_1`, whose truth sits
 exactly half a pixel from its star in each axis, which looks like a datum
-error (#867, priority 3; the check is the operator's and can run before the
+error (a third, `N1597846115_2`, was re-pinned to its stars in the #1302 PR
+with the operator's approval; #867, priority 3; the check is the operator's and can run before the
 stack merges).
 
 The ring-truth curation campaign is built but has never landed (#727,
@@ -364,7 +365,7 @@ Checkpoint with the operator between numbered steps, not within them.
 | #483 | Re-ratchet library pins moved by the shift-equivariance fix | Same |
 | #744 | Two Galileo frames record the rotation-fitted answer #560 retired | Same |
 | #866 | Re-pin the 19 sidecars the frozen star and ring PR stack moves, once it merges | Same |
-| #867 | Re-verify three library truths that image stars contradict | Same |
+| #867 | Re-verify two library truths that image stars contradict (`N1597846115_2` **done**, re-pinned in the #1302 PR) | Same |
 | #239 | Decision: sub-5 px bodies — relaxed disc or expected-failure curation | Class assignment for `below_resolution_body` / `negative_cases` |
 | #319 | Opposed-ansae ring geometry has no library coverage | A wide-field Cassini WAC both-ansae sweep, Stage A |
 | #399 | Voyager ISS validation cohort for the haze-symmetry fit | Titan curation |
