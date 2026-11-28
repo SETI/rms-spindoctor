@@ -17,7 +17,7 @@ exposure_sec: 0.48
 #
 # The camera's star zero point is measured on its own star frames (see the
 # instrument catalog).  The two brightest stars in the frame, V 3.86 and V
-# 4.28, peak 174 and 118 DN above the simulated sky, near the 167 and 115 raw
+# 4.28, peak 175 and 119 DN above the simulated sky, near the 167 and 115 raw
 # DN of the real frame.  The simulated vidicon does not compress them as the
 # real one does, and the camera's kernel, which carries the archive's resample
 # blur, lowers their peaks.  In I/F the brightest peaks at 1.36, against 2.97

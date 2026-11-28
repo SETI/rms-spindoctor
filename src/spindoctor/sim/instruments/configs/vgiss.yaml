@@ -391,7 +391,7 @@ vgiss_2_nac:
     # wing form of a grid fits better).  Carried to GEOMED pixels with the archive's
     # resample folded in: stretched 1.165 per raw pixel and blurred by its bilinear
     # interpolation.  The Voyager ISS chapter of the developer guide gives the fit.
-    kernel: {sigma_v: 0.946, sigma_u: 0.946, w: 0.093, r0: 2.330, n: 3.0}
+    kernel: {sigma_v: 0.946, sigma_u: 0.946, w: 0.089, r0: 2.331, n: 3.0}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion

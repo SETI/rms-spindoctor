@@ -60,7 +60,7 @@ from util.star_photometry.frame_measure import (
     measure_frame,
     run_frames,
 )
-from util.star_photometry.star_field import StarCutout, fit_kernel_star
+from util.star_photometry.star_field import KernelStarFit, StarCutout, fit_kernel_star
 from vicar import VicarImage
 
 from spindoctor.obs import ObsVoyagerISS
@@ -392,7 +392,9 @@ class FrameTwist:
             left to fit.
         used: Which stars the final fit used.
         converged: Whether the stars within the rejection cutoff of the final model are
-            exactly the stars it used.  False when the iteration limit came first.
+            exactly the stars it used.  False when the iteration limit came first, and when
+            every star was rejected, since the identity then returned fits the stars it
+            left out.
     """
 
     shift_v: float
@@ -452,7 +454,7 @@ def fit_frame_twist(
     for iteration in range(TWIST_ITERATIONS):
         count = int(used.sum())
         if count == 0:
-            return FrameTwist(0.0, 0.0, 0.0, 'none', used)
+            return FrameTwist(0.0, 0.0, 0.0, 'none', used, converged=False)
         if count >= TWIST_MIN_STARS:
             design = np.zeros((2 * count, 3))
             design[0::2, 0] = 1.0
@@ -510,6 +512,88 @@ def geomed_stretch(mapping: GeomaMap, v: float, u: float) -> float:
     return float(1.0 / math.sqrt(area)) if area > 0 else math.nan
 
 
+@dataclass(frozen=True)
+class _CoreMeasures:
+    """A raw cutout's core, usable pixels, sky, and peak for one assumed star center.
+
+    Attributes:
+        core: The pixels within :data:`CORE_RADIUS_RAW_PX` of the center.
+        valid: The usable pixels.
+        sky: The sky level (DN).
+        sky_var: The sky's variance (DN squared).
+        peak: The brightest core pixel above the sky (DN).
+    """
+
+    core: NDArray[np.bool_]
+    valid: NDArray[np.bool_]
+    sky: float
+    sky_var: float
+    peak: float
+
+
+def _core_measures(
+    cut: FloatArray,
+    despiked: NDArray[np.bool_],
+    blocked: NDArray[np.bool_],
+    center_v: float,
+    center_u: float,
+) -> _CoreMeasures | None:
+    """Measure a raw cutout around an assumed star center, or None when it is unusable.
+
+    A pixel is unusable when it is zero, blocked, or changed by the despike step outside
+    the core.  The cutout is unusable when too few of its pixels are usable
+    (:data:`MIN_VALID_FRACTION`) or its core peaks too low (:data:`RAW_MIN_PEAK_DN`).
+
+    Parameters:
+        cut: The raw cutout.
+        despiked: Where the despike step changed it.
+        blocked: Where a reseau mark covers it.
+        center_v: The assumed center line, in the cutout's array-index coordinates.
+        center_u: The assumed center sample.
+
+    Returns:
+        The measures, or None.
+    """
+    gv, gu = np.mgrid[: cut.shape[0], : cut.shape[1]]
+    core = np.hypot(gv - center_v, gu - center_u) < CORE_RADIUS_RAW_PX
+    valid = (cut > 0) & ~blocked & ~(despiked & ~core)
+    if valid.mean() < MIN_VALID_FRACTION:
+        return None
+    sky, sky_var = _raw_sky(cut, valid)
+    peak = float(cut[core].max() - sky)
+    if peak < RAW_MIN_PEAK_DN:
+        return None
+    return _CoreMeasures(core, valid, sky, sky_var, peak)
+
+
+def _fit_provisional(
+    cut: FloatArray, measures: _CoreMeasures, center_v: float, center_u: float
+) -> KernelStarFit:
+    """Fit a raw cutout's star with :data:`PROVISIONAL_KERNEL`, to locate its center.
+
+    Parameters:
+        cut: The raw cutout.
+        measures: Its usable pixels and sky.
+        center_v: Where the fit starts, a line in the cutout's array-index coordinates.
+        center_u: Where it starts, a sample.
+
+    Returns:
+        The fit.
+    """
+    return fit_kernel_star(
+        StarCutout(
+            image=cut,
+            valid=measures.valid,
+            v=center_v,
+            u=center_u,
+            sky_var=max(measures.sky_var, 0.1),
+            gain_e_per_dn=_NO_SHOT_E_PER_DN,
+        ),
+        PROVISIONAL_KERNEL,
+        truncation_px=PROVISIONAL_TRUNCATION_PX,
+    )
+
+
 def raw_star_cutouts(
     raw: FloatArray,
     cleaned: FloatArray,
@@ -531,11 +615,14 @@ def raw_star_cutouts(
     it held a spike.  Inside the core (:data:`CORE_RADIUS_RAW_PX`) the raw value is kept,
     because the despike step also cuts sharp star cores.
 
-    Each star's center is fitted on its cutout with :data:`PROVISIONAL_KERNEL`, and the
-    frame's translation and twist about the raw center are fitted to those centers
-    (:func:`fit_frame_twist`).  Each star's record carries its raw cutout and usable
-    pixels, its GEOMED cutout, the raw position of every GEOMED cutout pixel, its sky,
-    its peak, how many of its core pixels the despike step changed and by how many DN,
+    Each star's center is fitted on its cutout with :data:`PROVISIONAL_KERNEL`.  The first
+    fit places the core at the predicted position, which is only good to a pixel or so;
+    the core and the usable pixels are then rebuilt around the fitted center and the
+    star is fitted again.  The frame's translation and twist about the raw center are
+    fitted to those centers (:func:`fit_frame_twist`).  Each star's record carries its raw
+    cutout and usable pixels, its GEOMED cutout, the raw position of every GEOMED cutout
+    pixel, its sky, its peak, how many of its core pixels the despike step changed and by
+    how many DN,
     the local stretch (:func:`geomed_stretch`), and its place in the frame's fit.
 
     Parameters:
@@ -560,8 +647,6 @@ def raw_star_cutouts(
     changed = raw != cleaned
     reseau = reseau_mask(reseau_vu, size=size, radius_px=RESEAU_MASK_PX)
     half, ghalf = RAW_CUTOUT_HALF, GEOMED_CUTOUT_HALF
-    side = 2 * half + 1
-    cv, cu = np.mgrid[:side, :side]
     out: list[dict[str, Any]] = []
     for k, star in enumerate(stars):
         if star.get('conflict') or star.get('blended') or not star.get('detected'):
@@ -580,20 +665,25 @@ def raw_star_cutouts(
             or max(iv, iu) + half >= size - RAW_EDGE_MARGIN_PX
         ):
             continue
-        window = (slice(iv - half, iv + half + 1), slice(iu - half, iu + half + 1))
-        cut = raw[window]
-        core = np.hypot(cv - (rv[k] - iv + half), cu - (ru[k] - iu + half)) < CORE_RADIUS_RAW_PX
-        despiked = changed[window]
-        valid = (cut > 0) & ~reseau[window] & ~(despiked & ~core)
-        if valid.mean() < MIN_VALID_FRACTION:
-            continue
-        sky, sky_var = _raw_sky(cut, valid)
-        peak = float(cut[core].max() - sky)
-        if peak < RAW_MIN_PEAK_DN:
-            continue
         giv, giu = round(gv[k]), round(gu[k])
         if min(giv, giu) - ghalf < 0 or max(giv, giu) + ghalf >= geomed.shape[0]:
             continue
+        window = (slice(iv - half, iv + half + 1), slice(iu - half, iu + half + 1))
+        cut = raw[window]
+        despiked = changed[window]
+        blocked = reseau[window]
+        # The predicted center places a provisional core, which only has to be good enough
+        # to locate the star; the core the cutout keeps is placed on that fitted center.
+        center_v, center_u = rv[k] - iv + half, ru[k] - iu + half
+        measures = _core_measures(cut, despiked, blocked, center_v, center_u)
+        if measures is None:
+            continue
+        fit = _fit_provisional(cut, measures, center_v, center_u)
+        measures = _core_measures(cut, despiked, blocked, fit.center_v, fit.center_u)
+        if measures is None:
+            continue
+        fit = _fit_provisional(cut, measures, fit.center_v, fit.center_u)
+        core = measures.core
         gwindow = (slice(giv - ghalf, giv + ghalf + 1), slice(giu - ghalf, giu + ghalf + 1))
         mesh_v, mesh_u = np.mgrid[gwindow]
         geomed_raw_vu = mapping(np.column_stack([mesh_v.ravel(), mesh_u.ravel()]))
@@ -601,16 +691,19 @@ def raw_star_cutouts(
             {
                 'k': k,
                 'cut': cut,
-                'valid': valid,
+                'valid': measures.valid,
                 'core_changed': int(np.count_nonzero(despiked & core)),
                 'core_change_dn': float(np.sum((cleaned[window] - cut)[despiked & core])),
                 'v0': iv - half,
                 'u0': iu - half,
                 'pred_v': float(rv[k]),
                 'pred_u': float(ru[k]),
-                'sky': sky,
-                'sky_var': sky_var,
-                'peak_dn': peak,
+                'fit_v': fit.center_v + iv - half,
+                'fit_u': fit.center_u + iu - half,
+                'fit_flux': fit.flux,
+                'sky': measures.sky,
+                'sky_var': measures.sky_var,
+                'peak_dn': measures.peak,
                 'max_dn': float(cut[core].max()),
                 'vmag': float(vmag[k]),
                 'bmag': star.get('bmag'),
@@ -625,22 +718,6 @@ def raw_star_cutouts(
                 'geo_rawmap': geomed_raw_vu.reshape(2 * ghalf + 1, 2 * ghalf + 1, 2),
             }
         )
-    for c in out:
-        fit = fit_kernel_star(
-            StarCutout(
-                image=c['cut'],
-                valid=c['valid'],
-                v=c['pred_v'] - c['v0'],
-                u=c['pred_u'] - c['u0'],
-                sky_var=max(c['sky_var'], 0.1),
-                gain_e_per_dn=_NO_SHOT_E_PER_DN,
-            ),
-            PROVISIONAL_KERNEL,
-            truncation_px=PROVISIONAL_TRUNCATION_PX,
-        )
-        c['fit_v'] = fit.center_v + c['v0']
-        c['fit_u'] = fit.center_u + c['u0']
-        c['fit_flux'] = fit.flux
     if not out:
         return out
     predicted = np.array([[c['pred_v'], c['pred_u']] for c in out])
@@ -713,8 +790,30 @@ def _raw_cutouts_guarded(
         return record, traceback.format_exc()
 
 
-#: The cutout arrays saved beside the star records.
-_CUTOUT_ARRAYS = ('cut', 'valid', 'geo_cut', 'geo_rawmap')
+#: The cutout arrays saved beside the star records: each one's shape for a single star, and
+#: its type.
+_CUTOUT_ARRAYS: dict[str, tuple[tuple[int, ...], type]] = {
+    'cut': ((2 * RAW_CUTOUT_HALF + 1,) * 2, np.float64),
+    'valid': ((2 * RAW_CUTOUT_HALF + 1,) * 2, np.bool_),
+    'geo_cut': ((2 * GEOMED_CUTOUT_HALF + 1,) * 2, np.float64),
+    'geo_rawmap': ((2 * GEOMED_CUTOUT_HALF + 1,) * 2 + (2,), np.float64),
+}
+
+
+def stack_cutouts(arrays: dict[str, list[Any]]) -> dict[str, NDArray[Any]]:
+    """Stack each kind of cutout over the stars, with its axes whether or not any star.
+
+    Parameters:
+        arrays: Each kind's cutouts, one per star.
+
+    Returns:
+        Each kind as one array whose first axis is the stars, so a run that cut no star
+        out still saves arrays of the shapes a reader expects.
+    """
+    return {
+        key: np.array(arrays[key], dtype=dtype).reshape(-1, *shape)
+        for key, (shape, dtype) in _CUTOUT_ARRAYS.items()
+    }
 
 
 def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> int:
@@ -776,7 +875,7 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
                 rows.append(star)
     if records and not frames_read:
         raise RuntimeError(f'all {len(records)} frames failed; {out_path} was not written')
-    saved: dict[str, Any] = {key: np.array(value) for key, value in arrays.items()}
+    saved: dict[str, Any] = dict(stack_cutouts(arrays))
     saved['meta'] = json.dumps(rows)
     np.savez_compressed(out_path, **saved)
     return len(rows)

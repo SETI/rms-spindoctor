@@ -248,7 +248,7 @@ TRUTH_TOLERANCES: dict[tuple[str, str], TruthTolerance] = {
     # Lambert prediction finds the scene's Minnaert disc 0.18 to 0.69 px off.
     ('vgiss_1_nac_disc', FUSED): _t(0.246, 0.569, 0.509, 0.12),
     ('vgiss_1_wac_saturn', FUSED): _t(0.343, 0.686, 0.507, 0.14),
-    ('vgiss_2_nac_star_field', FUSED): _t(0.185, 0.255, 0.233, 0.06),
+    ('vgiss_2_nac_star_field', FUSED): _t(0.184, 0.256, 0.234, 0.06),
     ('vgiss_2_wac_star_field', FUSED): _t(1.316, 1.381, 0.401, 0.28),
     # mixed_content.  In stars_body_ephemeris_error the body sits 1.81 px from where the
     # stars put it, and the fused answer lies between the two, 0.16 to 0.26 px from the

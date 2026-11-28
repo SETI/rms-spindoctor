@@ -139,6 +139,22 @@ def test_stars_that_are_all_flat_are_an_error() -> None:
         _like_stars(0.0, dn_max=1.0e9)
 
 
+def test_an_empty_sample_of_copies_is_an_error() -> None:
+    """With no stars at all the radii raise the same error, not an unpacking failure."""
+    with pytest.raises(ValueError, match='no star could be measured in any of the 2 draws'):
+        kernel_encircled_energy_like_stars(
+            KERNEL,
+            [],
+            [],
+            truncation_px=TRUNCATION_PX,
+            dn_max=1.0e9,
+            r_max=8.0,
+            n_bins=16,
+            seed=1258,
+            draws=2,
+        )
+
+
 def test_the_converter_ceiling_widens_a_saturated_star() -> None:
     """A star clipped at the converter's ceiling loses its peak, so half its light spreads."""
     ee50 = _like_stars(1.0e6, dn_max=255.0)[0]
@@ -165,10 +181,11 @@ def _resampled_sigma(*, bilinear: bool) -> float:
 
 
 def test_a_kernel_with_the_simulators_full_wing_fraction_can_be_carried() -> None:
-    """A wing fraction of 1 starts the fit at its upper bound instead of past it."""
+    """A kernel of all wing, carried to its own grid, comes back as all wing."""
     kernel = {**KERNEL, 'w': 1.0}
-    carried = resampled_kernel(kernel, scale=1.0, bilinear=False).kernel
-    assert carried['w'] <= 0.99
+    carried = resampled_kernel(kernel, scale=1.0, bilinear=False)
+    assert carried.kernel['w'] == pytest.approx(1.0, abs=1e-6)
+    assert carried.misfit < 1e-6
 
 
 def test_a_kernel_carried_to_its_own_grid_keeps_its_core() -> None:

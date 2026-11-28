@@ -194,6 +194,8 @@ def kernel_encircled_energy_like_stars(
     Raises:
         ValueError: If a radius could be measured on no star in any draw.
     """
+    if not cutouts:
+        raise ValueError(f'no star could be measured in any of the {draws} draws')
     rng = np.random.default_rng(seed)
     medians = []
     sky_sigmas = [
@@ -377,7 +379,7 @@ def resampled_kernel(
         return presampled_kernel(kernel_of(p), scale=1.0, half_px=half_px, fine=fine)
 
     peak = float(target.max())
-    lower, upper = np.array([0.05, 0.0]), np.array([5.0, 0.99])
+    lower, upper = np.array([0.05, 0.0]), np.array([5.0, 1.0])
     res = scipy.optimize.least_squares(
         lambda p: ((model(p) - target) / peak).ravel(),
         np.clip([kernel['sigma_v'] * scale, kernel['w']], lower, upper),

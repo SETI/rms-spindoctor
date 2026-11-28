@@ -21,6 +21,7 @@ from util.star_photometry.voyager_iss_star_limits import (
     geomed_stretch,
     main,
     raw_star_cutouts,
+    stack_cutouts,
 )
 
 FloatArray = NDArray[np.float64]
@@ -117,6 +118,30 @@ def test_a_twist_fit_that_settles_is_converged() -> None:
     assert twist.converged
 
 
+def test_a_twist_fit_that_rejects_every_star_is_not_converged() -> None:
+    """Two stars each 1.3 px from their mean shift are both left out, so nothing converged."""
+    measured = PREDICTED[:2] + np.array([[0.0, 0.0], [1.8, 1.8]])
+    twist = fit_frame_twist(PREDICTED[:2], measured, center=RAW_CENTER)
+    assert not twist.converged
+
+
+def test_no_star_still_gives_each_cutout_array_its_axes() -> None:
+    """With no star cut out, the saved arrays keep the shapes a reader indexes by star."""
+    stacked = stack_cutouts({'cut': [], 'valid': [], 'geo_cut': [], 'geo_rawmap': []})
+    assert {key: value.shape for key, value in stacked.items()} == {
+        'cut': (0, 27, 27),
+        'valid': (0, 27, 27),
+        'geo_cut': (0, 29, 29),
+        'geo_rawmap': (0, 29, 29, 2),
+    }
+
+
+def test_no_star_still_gives_the_valid_array_its_type() -> None:
+    """The empty stack of usable pixels is boolean, as a stack of stars' would be."""
+    stacked = stack_cutouts({'cut': [], 'valid': [], 'geo_cut': [], 'geo_rawmap': []})
+    assert stacked['valid'].dtype == np.bool_
+
+
 def _missing_frame(tmp_path: Path) -> dict[str, Any]:
     """Return a star-limit record whose products are not on disk.
 
@@ -207,6 +232,39 @@ def test_a_despiked_sky_pixel_is_left_out() -> None:
 def test_the_despiked_core_pixels_are_counted() -> None:
     """The record counts the core pixels the despike step changed."""
     assert _despiked_cutout()['core_changed'] == 1
+
+
+def _off_prediction_cutout(spike_u: int) -> dict[str, Any]:
+    """Return the star's cutout when its predicted position is 1.8 raw pixels off in u.
+
+    The despike step changed the pixel on the star's line at ``spike_u``.
+
+    Parameters:
+        spike_u: The changed pixel's sample.
+
+    Returns:
+        The star's record.
+    """
+    raw, geomed, stars = _frame()
+    stars[0]['u'] -= 1.8 * STRETCH
+    cleaned = raw.copy()
+    cleaned[400, spike_u] -= 30.0
+    (cutout,) = raw_star_cutouts(raw, cleaned, geomed, _to_raw, stars, np.zeros((0, 2)))
+    return cutout
+
+
+def test_a_despiked_pixel_in_the_fitted_core_stays_usable() -> None:
+    """A changed pixel 1.4 px from the star, 3.2 px from its prediction, is the star's."""
+    cutout = _off_prediction_cutout(382)
+    assert cutout['valid'][400 - cutout['v0'], 382 - cutout['u0']]
+    assert cutout['core_changed'] == 1
+
+
+def test_a_despiked_pixel_outside_the_fitted_core_is_left_out() -> None:
+    """A changed pixel 1.8 px from the prediction but 3.6 px from the star held a spike."""
+    cutout = _off_prediction_cutout(377)
+    assert not cutout['valid'][400 - cutout['v0'], 377 - cutout['u0']]
+    assert cutout['core_changed'] == 0
 
 
 def test_a_star_beside_a_reseau_mark_is_not_cut_out() -> None:

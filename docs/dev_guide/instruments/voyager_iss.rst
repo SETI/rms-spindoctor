@@ -536,7 +536,7 @@ same.
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on real
 frames, and includes the blur of the archive's resampling to the GEOMED grid:
 
-* ``vgiss_2_nac``: ``{sigma_v: 0.946, sigma_u: 0.946, w: 0.093, r0: 2.330, n: 3.0}``.
+* ``vgiss_2_nac``: ``{sigma_v: 0.946, sigma_u: 0.946, w: 0.089, r0: 2.331, n: 3.0}``.
 * ``vgiss_2_wac``: ``{sigma_v: 0.948, sigma_u: 0.948, w: 0.649, r0: 2.344, n: 5.0}``.
 
 The two Voyager 1 entries keep the estimate ``{sigma_v: 0.85, sigma_u: 0.85, w: 1.2e-2,
@@ -552,7 +552,7 @@ the ``*_RAW.IMG`` product: 8-bit DN, 800 by 800, before any resampling. The clea
 calibrated, and GEOMED products can't be used, because the archive's despike step
 treats a sharp star core as a spike. Of the Voyager 2 stars that peak 15 to 60 DN above
 the sky, 64% have a pixel within 2.5 raw pixels of their center changed in the cleaned
-product, and 44% of those that peak 60 to 100 DN. In a sample of 40 stars that peak 15
+product, and 45% of those that peak 60 to 100 DN. In a sample of 40 stars that peak 15
 to 100 DN, the brightest pixel itself changed on 15 of 21 stars at 15 to 30 DN, 4 of 9 at
 30 to 60 DN, and 3 of 10 at 60 to 100 DN, often to a value near the sky. Pixels within 3.5
 raw pixels of a reseau mark are left out, and so is a star within 6 pixels of one. A
@@ -582,9 +582,9 @@ by the fit's reduced chi-square, which allows for a model that misfits the stars
 wide angle camera ``r0`` 2 and ``n`` 5 beats the next point, ``r0`` 1 and ``n`` 3, by
 160 in chi-square, or 127 after the division, over 153,139 degrees of freedom, so it is
 used. On the narrow angle camera the best point, ``r0`` 3 and ``n`` 4, beats the
-catalog's form by 0.7, or 0.4 after the division, over 8,572 degrees of freedom, so the
+catalog's form by 1.0, or 0.6 after the division, over 8,572 degrees of freedom, so the
 catalog's form stays. There a wing of about 0.1 is detected, since a Gaussian alone fits
-worse by 235 in chi-square, but its form is not.
+worse by 234 in chi-square, but its form is not.
 
 .. list-table::
    :header-rows: 1
@@ -599,13 +599,13 @@ worse by 235 in chi-square, but its form is not.
      - ``r0`` 2, ``n`` 3
      - ``r0`` 2, ``n`` 5
    * - Core sigma and wing fraction, raw pixels
-     - 0.679 +- 0.003, 0.096 +- 0.023
-     - 0.643 +- 0.003, 0.604 +- 0.005
+     - 0.679 +- 0.002, 0.093 +- 0.019
+     - 0.643 +- 0.003, 0.604 +- 0.006
    * - Reduced chi-square: fit, perfect model, Gaussian alone
      - 1.61, 1.0, 1.64
      - 1.26, 1.0, 1.34
    * - Over the grid: reduced chi-square, core sigma
-     - 1.615 to 1.618, 0.675 to 0.689
+     - 1.615 to 1.618, 0.674 to 0.689
      - 1.262 to 1.276, 0.64 to 1.05
 
 The perfect-model value refits copies of the same stars drawn with the fitted kernel
@@ -627,8 +627,8 @@ themselves. Over the stars the fit uses, the single factor holds to 3% for all t
 narrow angle stars and for 91% of the wide angle stars (see the open item on using the
 measured GEOMED stretch). The fitted kernel matches its target to 0.3% (narrow angle)
 and 0.4% (wide angle) of the peak. Without the interpolation's blur the GEOMED kernel
-would be sigma 0.811 and ``w`` 0.095 (narrow angle) and sigma 0.778 and ``w`` 0.608
-(wide angle). The blur widens the core by about 0.14 and 0.17 pixel.
+would be sigma 0.812 and ``w`` 0.091 (narrow angle) and sigma 0.778 and ``w`` 0.608
+(wide angle). The blur widens the core by about 0.13 and 0.17 pixel.
 
 *Checks.* A star's core sigma grows with its brightness on both cameras. Fitted in bins
 of peak DN with the wing fraction held at the camera's fitted value, the core sigma in
@@ -654,7 +654,7 @@ raw pixels runs:
      - 22, 8, 0.92, 2.25
    * - 150 to 255
      - 9, 5, 0.97, 12.5
-     - 17, 7, 1.53, 23.1
+     - 15, 6, 1.35, 4.6
 
 The two brightest bins fit poorly and rest on few stars, so their sigmas show the trend
 and do not measure a kernel. On the wide angle camera the encircled energy runs the
@@ -683,11 +683,11 @@ at a real star's center, flux, and background, with its sky noise and 8-bit roun
      - Narrow angle EE50, EE80
      - Wide angle EE50, EE80
    * - Real stars (scatter)
-     - 0.74 (0.16), 1.28 (0.35)
+     - 0.74 (0.16), 1.28 (0.37)
      - 1.18 (0.43), 3.42 (2.47)
    * - Raw kernel, drawn like the stars
-     - 0.77, 1.39
-     - 1.11, 2.51
+     - 0.77, 1.34
+     - 1.10, 2.43
    * - Raw kernel, noise-free
      - 0.74, 1.24
      - 1.02, 1.98
@@ -710,20 +710,20 @@ rms, where the GEOMED sky is about 320 and the brightest star reaches 29,700).
      - 1.06 (0.13), 1.78 (0.28)
      - 1.46 (0.25), 2.71 (0.68)
    * - Set kernel, as the simulator draws it
-     - 1.12, 1.92
-     - 1.44, 2.88
+     - 1.11, 1.92
+     - 1.45, 2.87
    * - Kernel fitted to the GEOMED stars, as the simulator draws it
-     - 1.16, 2.02
-     - 1.50, 2.91
+     - 1.15, 2.02
+     - 1.51, 2.89
    * - Raw kernel through the resample
-     - 1.08, 1.77
-     - 1.38, 2.72
+     - 1.07, 1.77
+     - 1.39, 2.72
    * - Estimate it replaces, as the simulator draws it
-     - 0.96, 1.78
-     - 1.00, 1.80
+     - 0.97, 1.78
+     - 0.99, 1.79
 
 The kernel fitted directly to the GEOMED stars is sigma 0.982 and ``w`` 0.067, with a
-reduced chi-square of 2.18, on the narrow angle camera, and sigma 1.076 and ``w`` 0.630,
+reduced chi-square of 2.18, on the narrow angle camera, and sigma 1.077 and ``w`` 0.630,
 with 1.65, on the wide angle camera. Its core is wider than the set kernel's, by 0.04 and
 0.13 pixel, and its stars carry the despike damage, which flattens a faint core, while
 the raw stars do not (see the open item on modeling the archive despike). The set kernel
@@ -859,7 +859,7 @@ frames peak at 0.3 to 0.5.
   0.48 s, offset 49 px. With the camera's measured star zero point, the star-field
   fit locks on 6 or 7 of 13 predicted stars at confidence 0.93, as on the real
   frame, and the answer lands 0.02 to 0.26 px off over 24 draws, at medium or high
-  confidence. The two brightest stars peak at 174 and 118 DN above the sky, near
+  confidence. The two brightest stars peak at 175 and 119 DN above the sky, near
   the 167 and 115 raw DN of the real frame. The simulated vidicon does not compress
   them, and the camera's kernel, which carries the resample's blur, lowers their
   peaks.

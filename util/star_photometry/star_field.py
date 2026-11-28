@@ -333,13 +333,7 @@ class ApertureResult:
 
 
 def aperture_photometry(
-    image: FloatArray,
-    v: float,
-    u: float,
-    *,
-    radius: float,
-    sky_inner: float,
-    sky_outer: float,
+    image: FloatArray, v: float, u: float, *, radius: float, sky_inner: float, sky_outer: float
 ) -> ApertureResult | None:
     """Sum an image inside a circular aperture, less the median of a surrounding annulus.
 
@@ -465,12 +459,7 @@ class GaussianFit:
 
 
 def integrated_gaussian(
-    gv: FloatArray,
-    gu: FloatArray,
-    center_v: float,
-    center_u: float,
-    sigma_v: float,
-    sigma_u: float,
+    gv: FloatArray, gu: FloatArray, center_v: float, center_u: float, sigma_v: float, sigma_u: float
 ) -> FloatArray:
     """Return a unit-flux axis-aligned Gaussian integrated over each pixel.
 
@@ -609,12 +598,7 @@ def fit_gaussian_psf(image: FloatArray, v: float, u: float, *, half: int) -> Gau
 
 
 def encircled_energy_radii(
-    image: FloatArray,
-    v: float,
-    u: float,
-    *,
-    r_max: float,
-    n_bins: int,
+    image: FloatArray, v: float, u: float, *, r_max: float, n_bins: int
 ) -> tuple[float, float]:
     """Return the radii holding 50% and 80% of a star's light inside ``r_max``.
 
@@ -944,15 +928,17 @@ def fit_psf_kernel(
         the residuals.
 
     Raises:
-        ValueError: If the valid pixels left do not outnumber the free parameters.
+        ValueError: If no pixel is valid, or too few are to constrain the free parameters.
+        RuntimeError: If either fit stops before it converges.
     """
+    if not any(s.valid.any() for s in cutouts):
+        raise ValueError('no valid pixels to fit')
 
     def kernel_of(p: FloatArray) -> dict[str, float]:
-        sigma, w = float(p[0]), float(p[1])
-        return {'sigma_v': sigma, 'sigma_u': sigma, 'w': w, 'r0': r0, 'n': n}
+        return {'sigma_v': float(p[0]), 'sigma_u': float(p[0]), 'w': float(p[1]), 'r0': r0, 'n': n}
 
     def run(stars: Sequence[StarCutout], start: FloatArray) -> scipy.optimize.OptimizeResult:
-        return scipy.optimize.least_squares(
+        result = scipy.optimize.least_squares(
             lambda p: np.concatenate(
                 [
                     fit_kernel_star(
@@ -966,6 +952,9 @@ def fit_psf_kernel(
             diff_step=_KERNEL_FIT_STEP,
             x_scale='jac',
         )
+        if not result.success:
+            raise RuntimeError(f'the kernel fit did not converge: {result.message}')
+        return result
 
     first = run(cutouts, np.array([start_sigma, start_w]))
     cleaned = [

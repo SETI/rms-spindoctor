@@ -110,13 +110,13 @@ def test_the_bare_vgiss_name_is_not_an_instrument() -> None:
 # and the wing fraction with their formal errors, and the wing's r0 and n, which the fit
 # holds (r0 is 2 raw pixels in GEOMED pixels).  The narrow angle fit uses 12 images of 6
 # stars, the wide angle fit 215 images of 57 stars.
-_VGISS_2_NAC_FIT_SIGMA_PX, _VGISS_2_NAC_FIT_SIGMA_ERR_PX = 0.946, 0.004
+_VGISS_2_NAC_FIT_SIGMA_PX, _VGISS_2_NAC_FIT_SIGMA_ERR_PX = 0.946, 0.003
 
 
-_VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.093, 0.023
+_VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.089, 0.019
 
 
-_VGISS_2_NAC_FIT_R0_PX, _VGISS_2_NAC_FIT_N = 2.330, 3.0
+_VGISS_2_NAC_FIT_R0_PX, _VGISS_2_NAC_FIT_N = 2.331, 3.0
 
 
 _VGISS_2_WAC_FIT_SIGMA_PX, _VGISS_2_WAC_FIT_SIGMA_ERR_PX = 0.948, 0.004
