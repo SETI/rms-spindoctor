@@ -110,7 +110,7 @@ def _unconverged_minimize(fail: Callable[[], bool]) -> Callable[..., Any]:
 def test_a_fit_that_does_not_converge_leaves_the_limit_undefined(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An optimizer that stops without converging gives no model, with its message."""
+    """An unconverged fit leaves the limit undefined, with the optimizer's message."""
     monkeypatch.setattr(scipy.optimize, 'minimize', _unconverged_minimize(lambda: True))
     assert identified_model(_rows('LOW', 1)) == (
         None,
