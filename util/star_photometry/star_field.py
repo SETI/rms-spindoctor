@@ -78,8 +78,11 @@ def noise_sigma(values: FloatArray) -> float:
     ``QUANTIZED_FRACTION`` of its size) the noise is instead the standard deviation after
     iteratively clipping values more than ``CLIP_SIGMA`` standard deviations from the mean,
     but never less than the quantization noise, the quantization step over the square root of
-    12.  The step is the smallest gap between the distinct values the clipping kept, so a
-    rejected outlier cannot set it, and one unit when the clipping kept a single value.
+    12.  Every gap between two distinct values is a whole number of steps, so the step is
+    the smallest gap in the sample, rejected values included, since those can supply the
+    one-step gaps a sparse background lacks.  When the clipping kept a single value, though,
+    the only gaps are those to rejected values, which can be many steps wide, so the step is
+    then at most one unit.
 
     Parameters:
         values: The sample; non-finite values are ignored.
@@ -99,8 +102,10 @@ def noise_sigma(values: FloatArray) -> float:
         if std == 0.0 or inside.sum() == kept.size:
             break
         kept = finite[inside]
-    levels = np.unique(kept)
+    levels = np.unique(finite)
     step = float(np.min(np.diff(levels))) if levels.size > 1 else 1.0
+    if np.unique(kept).size == 1:
+        step = min(step, 1.0)
     return max(float(kept.std()), step / math.sqrt(12.0))
 
 
