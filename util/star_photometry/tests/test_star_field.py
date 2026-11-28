@@ -118,6 +118,26 @@ def test_the_fit_recovers_a_planted_kernel() -> None:
     assert fit.kernel['w'] == pytest.approx(KERNEL['w'], abs=0.01)
 
 
+def test_a_fit_with_no_spare_pixels_is_refused() -> None:
+    """Stars with no more valid pixels than free parameters cannot give a chi-square."""
+    cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)[:1]
+    keep = np.zeros(cutouts[0].valid.shape, dtype=bool)
+    keep.flat[:6] = True
+    cutouts[0].valid[:] = keep
+    with pytest.raises(ValueError, match='cannot constrain 6 free parameters'):
+        fit_psf_kernel(
+            cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
+        )
+
+
+def test_a_kernel_that_does_not_move_the_residuals_has_no_formal_error() -> None:
+    """With a zero truncation every kernel renders alike, so no uncertainty is defined."""
+    cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)
+    fit = fit_psf_kernel(cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=0)
+    assert np.isnan(fit.sigma_err)
+    assert np.isnan(fit.w_err)
+
+
 def test_the_fit_weights_each_pixel_by_its_shot_noise() -> None:
     """Stars whose shot noise outweighs the sky's fit to a reduced chi-square near 1."""
     cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0, seed=1259)

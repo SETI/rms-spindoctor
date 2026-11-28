@@ -940,7 +940,11 @@ def fit_psf_kernel(
         oversample: The render grid's oversampling.
 
     Returns:
-        The fit.
+        The fit, whose ``sigma_err`` and ``w_err`` are NaN when the kernel does not move
+        the residuals.
+
+    Raises:
+        ValueError: If the valid pixels left do not outnumber the free parameters.
     """
 
     def kernel_of(p: FloatArray) -> dict[str, float]:
@@ -970,9 +974,16 @@ def fit_psf_kernel(
     ]
     final = run(cleaned, first.x)
     n_free = 2 + 4 * len(cleaned)
+    if final.fun.size <= n_free:
+        raise ValueError(f'{final.fun.size} valid pixels cannot constrain {n_free} free parameters')
     reduced_chi2 = float(np.sum(final.fun**2)) / (final.fun.size - n_free)
-    covariance = np.linalg.pinv(final.jac.T @ final.jac) * reduced_chi2
-    errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None))
+    if np.linalg.matrix_rank(final.jac) < 2:
+        # The kernel does not change the residuals (a zero truncation, for one), so
+        # neither parameter has a formal error.
+        errors = np.full(2, math.nan)
+    else:
+        covariance = np.linalg.pinv(final.jac.T @ final.jac) * reduced_chi2
+        errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None))
     kernel = kernel_of(final.x)
     return KernelFit(
         kernel=kernel,

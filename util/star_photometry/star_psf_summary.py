@@ -79,6 +79,27 @@ def gaussian_ee(sigma: float, r_max: float, n_bins: int) -> tuple[float, float]:
     return float(np.mean(image_ee[:, 0])), float(np.mean(image_ee[:, 1]))
 
 
+def _median_radii(radii: FloatArray) -> tuple[float, float]:
+    """Return the medians of the stars' radii that could be measured.
+
+    A star whose measuring window crosses its cutout's edge has NaN radii, and would make
+    the medians NaN.
+
+    Parameters:
+        radii: One ``(ee50, ee80)`` row per star.
+
+    Returns:
+        The medians of ``ee50`` and ``ee80`` over the stars with both finite.
+
+    Raises:
+        ValueError: If no star could be measured.
+    """
+    measurable = radii[np.isfinite(radii).all(axis=1)]
+    if len(measurable) == 0:
+        raise ValueError(f'none of the {len(radii)} stars could be measured')
+    return float(np.median(measurable[:, 0])), float(np.median(measurable[:, 1]))
+
+
 def kernel_encircled_energy(
     kernel: dict[str, float],
     centers: Sequence[tuple[float, float]],
@@ -106,7 +127,10 @@ def kernel_encircled_energy(
         oversample: The render grid's oversampling.
 
     Returns:
-        ``(ee50, ee80)`` in pixels, the medians over the stars.
+        ``(ee50, ee80)`` in pixels, the medians over the stars that could be measured.
+
+    Raises:
+        ValueError: If no star could be measured.
     """
     radii = np.array(
         [
@@ -122,7 +146,7 @@ def kernel_encircled_energy(
             for v, u in centers
         ]
     )
-    return float(np.median(radii[:, 0])), float(np.median(radii[:, 1]))
+    return _median_radii(radii)
 
 
 def kernel_encircled_energy_like_stars(
@@ -163,8 +187,11 @@ def kernel_encircled_energy_like_stars(
         oversample: The render grid's oversampling.
 
     Returns:
-        ``(ee50, ee80)`` in pixels: for each draw the median over the stars, averaged
-        over the draws.
+        ``(ee50, ee80)`` in pixels: for each draw the median over the stars that could
+        be measured, averaged over the draws.
+
+    Raises:
+        ValueError: If no star could be measured.
     """
     rng = np.random.default_rng(seed)
     medians = []
@@ -190,7 +217,7 @@ def kernel_encircled_energy_like_stars(
                     image, fit.center_v, fit.center_u, r_max=r_max, n_bins=n_bins
                 )
             )
-        medians.append(np.median(np.array(radii), axis=0))
+        medians.append(np.array(_median_radii(np.array(radii))))
     ee50, ee80 = np.mean(np.array(medians), axis=0)
     return float(ee50), float(ee80)
 
@@ -336,10 +363,11 @@ def resampled_kernel(
         return presampled_kernel(kernel_of(p), scale=1.0, half_px=half_px, fine=fine)
 
     peak = float(target.max())
+    lower, upper = np.array([0.05, 0.0]), np.array([5.0, 0.99])
     res = scipy.optimize.least_squares(
         lambda p: ((model(p) - target) / peak).ravel(),
-        np.array([kernel['sigma_v'] * scale, kernel['w']]),
-        bounds=((0.05, 0.0), (5.0, 0.99)),
+        np.clip([kernel['sigma_v'] * scale, kernel['w']], lower, upper),
+        bounds=(lower, upper),
         x_scale='jac',
     )
     misfit = float(np.abs(model(res.x) - target).max() / peak)

@@ -74,6 +74,32 @@ def _noise_free() -> tuple[float, float]:
     )
 
 
+def test_a_star_too_near_the_cutout_edge_is_left_out_of_the_medians() -> None:
+    """A star whose measuring window crosses the edge does not make the radii NaN."""
+    edge = kernel_encircled_energy(
+        KERNEL,
+        [*CENTERS, (SIZE - 16.2, 13.0)],
+        size=SIZE,
+        truncation_px=TRUNCATION_PX,
+        r_max=8.0,
+        n_bins=16,
+    )
+    assert edge == pytest.approx(_noise_free())
+
+
+def test_no_measurable_star_is_an_error() -> None:
+    """Stars all too near the edge raise instead of returning NaN."""
+    with pytest.raises(ValueError, match='none of the 1 stars could be measured'):
+        kernel_encircled_energy(
+            KERNEL,
+            [(SIZE - 16.2, 13.0)],
+            size=SIZE,
+            truncation_px=TRUNCATION_PX,
+            r_max=8.0,
+            n_bins=16,
+        )
+
+
 def test_a_bright_unsaturated_star_keeps_its_noise_free_radii() -> None:
     """Copies of a star bright enough that rounding is negligible measure as noise-free."""
     ee80 = _like_stars(1.0e6, dn_max=1.0e9)[1]
@@ -109,6 +135,13 @@ def _resampled_sigma(*, bilinear: bool) -> float:
         The output kernel's core sigma.
     """
     return resampled_kernel(GAUSSIAN, scale=STRETCH, bilinear=bilinear).kernel['sigma_v']
+
+
+def test_a_kernel_with_the_simulators_full_wing_fraction_can_be_carried() -> None:
+    """A wing fraction of 1 starts the fit at its upper bound instead of past it."""
+    kernel = {**KERNEL, 'w': 1.0}
+    carried = resampled_kernel(kernel, scale=1.0, bilinear=False).kernel
+    assert carried['w'] <= 0.99
 
 
 def test_a_kernel_carried_to_its_own_grid_keeps_its_core() -> None:

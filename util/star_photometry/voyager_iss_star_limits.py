@@ -43,9 +43,10 @@ import json
 import math
 import multiprocessing
 import os
+import traceback
 from collections import defaultdict
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -390,6 +391,8 @@ class FrameTwist:
         model: ``'translation_twist'``, ``'translation'``, or ``'none'`` when no star is
             left to fit.
         used: Which stars the final fit used.
+        converged: Whether the stars within the rejection cutoff of the final model are
+            exactly the stars it used.  False when the iteration limit came first.
     """
 
     shift_v: float
@@ -397,6 +400,7 @@ class FrameTwist:
     twist_rad: float
     model: str
     used: NDArray[np.bool_]
+    converged: bool = True
 
     def apply(self, v: FloatArray, u: FloatArray, center: float) -> tuple[FloatArray, FloatArray]:
         """Return predicted positions moved by the translation and twist.
@@ -445,7 +449,7 @@ def fit_frame_twist(
     mv, mu = measured[:, 0] - center, measured[:, 1] - center
     used = np.ones(len(predicted), dtype=bool)
     twist = FrameTwist(0.0, 0.0, 0.0, 'none', ~used)
-    for _ in range(TWIST_ITERATIONS):
+    for iteration in range(TWIST_ITERATIONS):
         count = int(used.sum())
         if count == 0:
             return FrameTwist(0.0, 0.0, 0.0, 'none', used)
@@ -479,6 +483,8 @@ def fit_frame_twist(
         if np.array_equal(keep, used):
             break
         used = keep
+        if iteration == TWIST_ITERATIONS - 1:
+            return replace(twist, converged=False)
     return twist
 
 
@@ -646,6 +652,7 @@ def raw_star_cutouts(
         c['tw_u'] = float(tw_u[j])
         c['dev'] = float(math.hypot(c['fit_v'] - tw_v[j], c['fit_u'] - tw_u[j]))
         c['in_frame_fit'] = bool(twist.used[j])
+        c['frame_fit_converged'] = twist.converged
         c['frame_model'] = twist.model
         c['frame_n_fit'] = int(twist.used.sum())
         c['frame_twist_deg'] = math.degrees(twist.twist_rad)
@@ -692,18 +699,18 @@ def frame_raw_cutouts(record: dict[str, Any]) -> list[dict[str, Any]]:
 def _raw_cutouts_guarded(
     record: dict[str, Any],
 ) -> tuple[dict[str, Any], list[dict[str, Any]] | str]:
-    """Run :func:`frame_raw_cutouts`, returning a failure's last traceback line instead.
+    """Run :func:`frame_raw_cutouts`, returning a failure's full traceback instead.
 
     Parameters:
         record: The frame's star-limit record.
 
     Returns:
-        ``(record, stars)``, or ``(record, message)`` on a failure.
+        ``(record, stars)``, or ``(record, traceback)`` on a failure, the traceback as text.
     """
     try:
         return record, frame_raw_cutouts(record)
-    except Exception as exc:  # One frame's failure must not stop the run.
-        return record, f'{type(exc).__name__}: {exc}'
+    except Exception:  # One frame's failure must not stop the run.
+        return record, traceback.format_exc()
 
 
 #: The cutout arrays saved beside the star records.
@@ -726,6 +733,9 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
 
     Returns:
         How many stars were cut out.
+
+    Raises:
+        RuntimeError: If every frame failed, in which case ``out_path`` is left alone.
     """
     seen: set[str] = set()
     records = []
@@ -741,6 +751,7 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
         records.append(record)
     rows: list[dict[str, Any]] = []
     arrays: dict[str, list[Any]] = {key: [] for key in _CUTOUT_ARRAYS}
+    frames_read = 0
     context = multiprocessing.get_context('spawn')
     with context.Pool(workers) as pool:
         for record, result in pool.imap_unordered(_raw_cutouts_guarded, records):
@@ -748,6 +759,7 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
             if isinstance(result, str):
                 print('error', frame['image_id'], result)
                 continue
+            frames_read += 1
             for star in result:
                 for key in _CUTOUT_ARRAYS:
                     arrays[key].append(star.pop(key))
@@ -762,6 +774,8 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
                     target=frame['extra']['target'],
                 )
                 rows.append(star)
+    if records and not frames_read:
+        raise RuntimeError(f'all {len(records)} frames failed; {out_path} was not written')
     saved: dict[str, Any] = {key: np.array(value) for key, value in arrays.items()}
     saved['meta'] = json.dumps(rows)
     np.savez_compressed(out_path, **saved)

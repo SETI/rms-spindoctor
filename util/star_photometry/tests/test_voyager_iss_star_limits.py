@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
+from util.star_photometry import voyager_iss_star_limits
 from util.star_photometry.star_field import kernel_star_image
 from util.star_photometry.voyager_iss_star_limits import (
     RAW_CENTER,
+    _raw_cutouts_guarded,
+    extract_raw_cutouts,
     fit_frame_twist,
     geomed_stretch,
     raw_star_cutouts,
@@ -89,6 +94,60 @@ def test_a_star_off_the_frame_twist_is_left_out() -> None:
     measured[1, 0] += 3.0
     twist = fit_frame_twist(PREDICTED, measured, center=RAW_CENTER)
     assert twist.used.tolist() == [True, False, True, True, True, True]
+
+
+def test_a_twist_fit_stopped_by_the_iteration_limit_is_not_converged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fit still rejecting a star when the iterations run out says it did not converge."""
+    monkeypatch.setattr(voyager_iss_star_limits, 'TWIST_ITERATIONS', 1)
+    measured = _twisted(PREDICTED)
+    measured[1, 0] += 3.0
+    twist = fit_frame_twist(PREDICTED, measured, center=RAW_CENTER)
+    assert not twist.converged
+
+
+def test_a_twist_fit_that_settles_is_converged() -> None:
+    """A fit whose rejected stars stop changing is converged."""
+    measured = _twisted(PREDICTED)
+    measured[1, 0] += 3.0
+    twist = fit_frame_twist(PREDICTED, measured, center=RAW_CENTER)
+    assert twist.converged
+
+
+def _missing_frame(tmp_path: Path) -> dict[str, Any]:
+    """Return a star-limit record whose products are not on disk.
+
+    Parameters:
+        tmp_path: The directory the missing products would be in.
+
+    Returns:
+        The record.
+    """
+    return {
+        'frame': {'image_id': 'C0000000', 'path': str(tmp_path / 'C0000000_GEOMED.IMG')},
+        'fix': {'accepted': True},
+        'stars': [],
+    }
+
+
+def test_a_failed_frame_returns_its_full_traceback(tmp_path: Path) -> None:
+    """The failure message names the operation that failed, not only the exception."""
+    _, result = _raw_cutouts_guarded(_missing_frame(tmp_path))
+    assert isinstance(result, str)
+    assert 'Traceback (most recent call last)' in result
+    assert 'frame_raw_cutouts' in result
+
+
+def test_an_archive_is_kept_when_every_frame_fails(tmp_path: Path) -> None:
+    """A run whose frames all fail raises and leaves the earlier archive in place."""
+    records = tmp_path / 'records.jsonl'
+    records.write_text(json.dumps(_missing_frame(tmp_path)) + '\n')
+    archive = tmp_path / 'cutouts.npz'
+    archive.write_bytes(b'earlier')
+    with pytest.raises(RuntimeError, match='all 1 frames failed'):
+        extract_raw_cutouts(records, archive, workers=1)
+    assert archive.read_bytes() == b'earlier'
 
 
 def test_two_stars_fit_only_a_translation() -> None:
