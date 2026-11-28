@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import itertools
 import math
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 import pytest
+import scipy.optimize
 import scipy.special
-from util.star_photometry.star_completeness import fit_gain_limits
+from util.star_photometry.star_completeness import (
+    N_BOOTSTRAP,
+    bootstrap_sigma,
+    fit_gain_limits,
+    identified_model,
+)
 
 #: The planted DN at which each gain state's detection rises (half the stars detected).
 RISE_DN = {'LOW': 100.0, 'HIGH': 30.0}
@@ -76,3 +84,47 @@ def test_a_gain_state_whose_stars_cannot_place_the_rise_is_reported() -> None:
     _, scaled_from, reasons = fit_gain_limits(rows, GAIN_RATIO)
     assert reasons == {'FULL/HIGH': '45 detected and 0 undetected stars'}
     assert scaled_from['FULL']['HIGH'] == 'LOW'
+
+
+def _unconverged_minimize(fail: Callable[[], bool]) -> Callable[..., Any]:
+    """Return ``scipy.optimize.minimize`` reporting a failure whenever ``fail()`` is True.
+
+    Parameters:
+        fail: Called once per optimization; True makes that optimization fail.
+
+    Returns:
+        The replacement, which runs the real optimizer and overrides its outcome.
+    """
+    real = scipy.optimize.minimize
+
+    def minimize(*args: Any, **kwargs: Any) -> Any:
+        best = real(*args, **kwargs)
+        if fail():
+            best.success = False
+            best.message = 'ITERATION LIMIT'
+        return best
+
+    return minimize
+
+
+def test_a_fit_that_does_not_converge_leaves_the_limit_undefined(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An optimizer that stops without converging gives no model, with its message."""
+    monkeypatch.setattr(scipy.optimize, 'minimize', _unconverged_minimize(lambda: True))
+    assert identified_model(_rows('LOW', 1)) == (
+        None,
+        'the completeness fit did not converge: ITERATION LIMIT',
+    )
+
+
+def test_the_bootstrap_leaves_out_resamples_that_do_not_converge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every second resample fails, and half the resamples are counted as left out."""
+    calls = itertools.count()
+    monkeypatch.setattr(
+        scipy.optimize, 'minimize', _unconverged_minimize(lambda: next(calls) % 2 == 1)
+    )
+    _, n_failed = bootstrap_sigma(_rows('LOW', 1), 100.0)
+    assert n_failed == N_BOOTSTRAP // 2
