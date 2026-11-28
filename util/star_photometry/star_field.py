@@ -78,7 +78,8 @@ def noise_sigma(values: FloatArray) -> float:
     ``QUANTIZED_FRACTION`` of its size) the noise is instead the standard deviation after
     iteratively clipping values more than ``CLIP_SIGMA`` standard deviations from the mean,
     but never less than the quantization noise, the quantization step over the square root of
-    12 (a step of one unit when the sample holds a single value).
+    12.  The step is the smallest gap between the distinct values the clipping kept, so a
+    rejected outlier cannot set it, and one unit when the clipping kept a single value.
 
     Parameters:
         values: The sample; non-finite values are ignored.
@@ -98,7 +99,7 @@ def noise_sigma(values: FloatArray) -> float:
         if std == 0.0 or inside.sum() == kept.size:
             break
         kept = finite[inside]
-    levels = np.unique(finite)
+    levels = np.unique(kept)
     step = float(np.min(np.diff(levels))) if levels.size > 1 else 1.0
     return max(float(kept.std()), step / math.sqrt(12.0))
 
