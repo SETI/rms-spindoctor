@@ -833,6 +833,8 @@ def main() -> None:
     parser.add_argument('--only', nargs='*', default=[], help='Measure only these image IDs')
     parser.add_argument('--list', action='store_true', help='Print the sample and stop')
     args = parser.parse_args()
+    if args.list and args.raw_cutouts_from is not None:
+        parser.error('--list cannot be combined with --raw-cutouts-from')
     if args.raw_cutouts_from is not None:
         count = extract_raw_cutouts(args.raw_cutouts_from, args.out, workers=args.workers)
         print(count, 'stars cut out')

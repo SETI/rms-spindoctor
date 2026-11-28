@@ -1384,9 +1384,7 @@ def test_the_voyager_2_narrow_angle_kernel_is_its_fit_to_real_stars() -> None:
     assert kernel.sigma_v == pytest.approx(
         _VGISS_2_NAC_FIT_SIGMA_PX, abs=_VGISS_2_NAC_FIT_SIGMA_ERR_PX
     )
-    assert kernel.sigma_u == pytest.approx(
-        _VGISS_2_NAC_FIT_SIGMA_PX, abs=_VGISS_2_NAC_FIT_SIGMA_ERR_PX
-    )
+    assert kernel.sigma_u == kernel.sigma_v
     assert kernel.w == pytest.approx(_VGISS_2_NAC_FIT_W, abs=_VGISS_2_NAC_FIT_W_ERR)
     assert kernel.r0 == _VGISS_2_NAC_FIT_R0_PX
     assert kernel.n == _VGISS_2_NAC_FIT_N
@@ -1399,9 +1397,7 @@ def test_the_voyager_2_wide_angle_kernel_is_its_fit_to_real_stars() -> None:
     assert kernel.sigma_v == pytest.approx(
         _VGISS_2_WAC_FIT_SIGMA_PX, abs=_VGISS_2_WAC_FIT_SIGMA_ERR_PX
     )
-    assert kernel.sigma_u == pytest.approx(
-        _VGISS_2_WAC_FIT_SIGMA_PX, abs=_VGISS_2_WAC_FIT_SIGMA_ERR_PX
-    )
+    assert kernel.sigma_u == kernel.sigma_v
     assert kernel.w == pytest.approx(_VGISS_2_WAC_FIT_W, abs=_VGISS_2_WAC_FIT_W_ERR)
     assert kernel.r0 == _VGISS_2_WAC_FIT_R0_PX
     assert kernel.n == _VGISS_2_WAC_FIT_N

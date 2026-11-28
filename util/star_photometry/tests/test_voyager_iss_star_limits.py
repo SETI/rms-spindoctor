@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from util.star_photometry.voyager_iss_star_limits import (
     extract_raw_cutouts,
     fit_frame_twist,
     geomed_stretch,
+    main,
     raw_star_cutouts,
 )
 
@@ -150,6 +152,20 @@ def test_an_archive_is_kept_when_every_frame_fails(tmp_path: Path) -> None:
     assert archive.read_bytes() == b'earlier'
 
 
+def test_listing_with_raw_cutouts_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A listing request cannot be combined with the extraction that writes an archive."""
+    archive = tmp_path / 'cutouts.npz'
+    monkeypatch.setattr(
+        sys, 'argv', ['prog', str(archive), '--raw-cutouts-from', 'in.jsonl', '--list']
+    )
+    with pytest.raises(SystemExit) as raised:
+        main()
+    assert raised.value.code == 2
+    assert not archive.exists()
+
+
 def test_two_stars_fit_only_a_translation() -> None:
     """With fewer than three stars the frame takes a translation and no twist."""
     twist = fit_frame_twist(PREDICTED[:2], _twisted(PREDICTED[:2]), center=RAW_CENTER)
@@ -179,6 +195,7 @@ def test_a_despiked_core_pixel_keeps_its_raw_value() -> None:
     """A core pixel the despike step changed stays usable, since it is the star's own."""
     cutout = _despiked_cutout()
     assert cutout['valid'][400 - cutout['v0'], 381 - cutout['u0']]
+    assert cutout['cut'][400 - cutout['v0'], 381 - cutout['u0']] == _frame()[0][400, 381]
 
 
 def test_a_despiked_sky_pixel_is_left_out() -> None:

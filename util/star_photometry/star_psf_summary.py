@@ -94,6 +94,7 @@ def _median_radii(radii: FloatArray) -> tuple[float, float]:
     Raises:
         ValueError: If no star could be measured.
     """
+    radii = radii.reshape(-1, 2)
     measurable = radii[np.isfinite(radii).all(axis=1)]
     if len(measurable) == 0:
         raise ValueError(f'none of the {len(radii)} stars could be measured')
@@ -187,11 +188,11 @@ def kernel_encircled_energy_like_stars(
         oversample: The render grid's oversampling.
 
     Returns:
-        ``(ee50, ee80)`` in pixels: for each draw the median over the stars that could
-        be measured, averaged over the draws.
+        ``(ee50, ee80)`` in pixels: for each draw the median over the stars whose radius
+        could be measured, averaged over the draws that have one.
 
     Raises:
-        ValueError: If no star could be measured.
+        ValueError: If a radius could be measured on no star in any draw.
     """
     rng = np.random.default_rng(seed)
     medians = []
@@ -217,9 +218,22 @@ def kernel_encircled_energy_like_stars(
                     image, fit.center_v, fit.center_u, r_max=r_max, n_bins=n_bins
                 )
             )
-        medians.append(np.array(_median_radii(np.array(radii))))
-    ee50, ee80 = np.mean(np.array(medians), axis=0)
-    return float(ee50), float(ee80)
+        stacked = np.array(radii)
+        medians.append(
+            [
+                float(np.median(column[np.isfinite(column)]))
+                if np.isfinite(column).any()
+                else math.nan
+                for column in stacked.T
+            ]
+        )
+    # Each radius is averaged over the draws that gave it, so a faint copy that never
+    # reaches 80% does not take the 50% radius with it.
+    per_draw = np.array(medians)
+    if not np.isfinite(per_draw).any(axis=0).all():
+        raise ValueError(f'no star could be measured in any of the {draws} draws')
+    ee50, ee80 = (float(np.mean(column[np.isfinite(column)])) for column in per_draw.T)
+    return ee50, ee80
 
 
 #: Subsamples per output pixel of the grid on which :func:`resampled_kernel` compares two

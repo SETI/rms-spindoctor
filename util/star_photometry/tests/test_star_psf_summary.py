@@ -22,7 +22,7 @@ SIZE = 27
 CENTERS = [(13.0, 13.0), (13.3, 12.8), (12.6, 13.45), (13.25, 13.25)]
 
 
-def _like_stars(flux: float, *, dn_max: float) -> tuple[float, float]:
+def _like_stars(flux: float, *, dn_max: float, flat_stars: int = 0) -> tuple[float, float]:
     """Return the kernel's radii on copies of four stars at :data:`CENTERS`.
 
     The stars carry no noise but rounding: their gain is huge and their sky shows only
@@ -31,10 +31,12 @@ def _like_stars(flux: float, *, dn_max: float) -> tuple[float, float]:
     Parameters:
         flux: Each star's flux, in DN.
         dn_max: The largest DN the camera records.
+        flat_stars: How many more stars, with no light at all, are added.
 
     Returns:
         ``(ee50, ee80)`` in pixels.
     """
+    centers = [*CENTERS, *[(13.0, 13.0)] * flat_stars]
     cutouts = [
         StarCutout(
             image=np.zeros((SIZE, SIZE)),
@@ -44,11 +46,17 @@ def _like_stars(flux: float, *, dn_max: float) -> tuple[float, float]:
             sky_var=QUANTIZATION_VARIANCE_DN2,
             gain_e_per_dn=1.0e12,
         )
-        for v, u in CENTERS
+        for v, u in centers
     ]
     fits = [
-        KernelStarFit(center_v=v, center_u=u, flux=flux, background=3.0, residuals=np.zeros(0))
-        for v, u in CENTERS
+        KernelStarFit(
+            center_v=v,
+            center_u=u,
+            flux=flux if j < len(CENTERS) else 0.0,
+            background=3.0,
+            residuals=np.zeros(0),
+        )
+        for j, (v, u) in enumerate(centers)
     ]
     return kernel_encircled_energy_like_stars(
         KERNEL,
@@ -87,6 +95,14 @@ def test_a_star_too_near_the_cutout_edge_is_left_out_of_the_medians() -> None:
     assert edge == pytest.approx(_noise_free())
 
 
+def test_an_empty_sample_is_an_error() -> None:
+    """A sample of no stars raises instead of failing inside the median."""
+    with pytest.raises(ValueError, match='none of the 0 stars could be measured'):
+        kernel_encircled_energy(
+            KERNEL, [], size=SIZE, truncation_px=TRUNCATION_PX, r_max=8.0, n_bins=16
+        )
+
+
 def test_no_measurable_star_is_an_error() -> None:
     """Stars all too near the edge raise instead of returning NaN."""
     with pytest.raises(ValueError, match='none of the 1 stars could be measured'):
@@ -110,6 +126,17 @@ def test_rounding_narrows_a_faint_star() -> None:
     """Rounding to whole DN takes the faint wing off a star of a few tens of DN."""
     ee80 = _like_stars(100.0, dn_max=1.0e9)[1]
     assert ee80 < _noise_free()[1] - 0.1
+
+
+def test_a_flat_copy_does_not_make_the_radii_nan() -> None:
+    """A star with no light measures as NaN, and the other stars' radii still count."""
+    assert np.isfinite(_like_stars(1.0e6, dn_max=1.0e9, flat_stars=1)).all()
+
+
+def test_stars_that_are_all_flat_are_an_error() -> None:
+    """With no star measurable in any draw the radii raise instead of returning NaN."""
+    with pytest.raises(ValueError, match='no star could be measured in any of the 2 draws'):
+        _like_stars(0.0, dn_max=1.0e9)
 
 
 def test_the_converter_ceiling_widens_a_saturated_star() -> None:
