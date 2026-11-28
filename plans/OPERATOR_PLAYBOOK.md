@@ -117,10 +117,11 @@ Each is a scope commitment the downstream work waits on:
   (`N1597846115_2`, `N1550270436_1`, `N1633925572_1`): check each against a
   star overlay and re-record it if the stars confirm the new position. Found
   while validating the frozen stack, but it does not wait for it: the check
-  needs only a star overlay and can run any time. The #1302 PR re-pins
-  `N1597846115_2` to the stars' offset, together with a fourth frame of the
-  same kind, `N1669606966_1`; its star-check images are what to verify before
-  merging it. The other two frames stay open here.
+  needs only a star overlay and can run any time. **Done for `N1597846115_2`
+  (2026-11-28):** the operator checked the star overlays and approved the
+  #1302 PR's re-pin of `N1597846115_2` and of a fourth frame of the same
+  kind, `N1669606966_1`, to the stars' offset. Two frames stay open here,
+  `N1550270436_1` and `N1633925572_1`.
 
 **The simulator's decisions** (order and context in
 `plans/SIM_IMPROVEMENT_PLAN.md`; ask them one at a time):
