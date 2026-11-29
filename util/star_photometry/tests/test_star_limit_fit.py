@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -10,17 +12,28 @@ import pytest
 import scipy.special
 from util.star_photometry.star_limit_fit import (
     FitResult,
+    _dimmest_visible,
     _fit_detection_limit,
     _measured_terms,
+    _predict_dn,
+    _set_camera_mags,
     fit_camera,
+    load_records,
 )
-from util.star_photometry.star_zero_point import _tukey_lstsq, fit_zero_point
+from util.star_photometry.star_zero_point import _tukey_lstsq, fit_star_rates, fit_zero_point
 
-# The planted zero point (2.5 log10 of DN per second for V = 0), filter offset, and gain term.
-ZERO_POINT, RED_OFFSET, GAIN_40K = 15.0, 2.0, -1.5
+# The planted zero point (2.5 log10 of DN per second for V = 0), filter offset, gain term,
+# and color term.
+ZERO_POINT, RED_OFFSET, GAIN_40K, COLOR_TERM = 15.0, 2.0, -1.5, -0.4
 
 
-def _zp_row(filter_name: str, gain: str, vmag: float, zp_error: float = 0.0) -> dict[str, Any]:
+def _zp_row(
+    filter_name: str,
+    gain: str,
+    vmag: float,
+    zp_error: float = 0.0,
+    b_minus_v: float | None = None,
+) -> dict[str, Any]:
     """Return a zero-point star row whose DN follows the planted photometry.
 
     Parameters:
@@ -28,18 +41,21 @@ def _zp_row(filter_name: str, gain: str, vmag: float, zp_error: float = 0.0) -> 
         gain: ``'10K'`` or ``'40K'``.
         vmag: The star's V magnitude.
         zp_error: Magnitudes added to the star's zero point.
+        b_minus_v: The star's measured color, which dims it by ``COLOR_TERM`` times
+            itself, or None for a star without a measured color.
 
     Returns:
         The row.
     """
     zp = ZERO_POINT + zp_error + (GAIN_40K if gain == '40K' else 0.0)
     zp -= RED_OFFSET if filter_name == 'RED' else 0.0
+    zp -= 0.0 if b_minus_v is None else COLOR_TERM * b_minus_v
     return {
         'image_id': 'F0',
         'filter': filter_name,
         'gain': gain,
         'vmag': vmag,
-        'bmag': None,
+        'bmag': None if b_minus_v is None else vmag + b_minus_v,
         'texp': 1.0,
         'total_dn': 10 ** (0.4 * (zp - vmag)),
     }
@@ -62,12 +78,15 @@ def _rows(states: list[tuple[str, str]]) -> list[dict[str, Any]]:
     ]
 
 
-def _fit(rows: list[dict[str, Any]], *, calibrated: bool = True) -> FitResult:
+def _fit(
+    rows: list[dict[str, Any]], *, calibrated: bool = True, color_term: bool = False
+) -> FitResult:
     """Fit rows against CLEAR and 10K, with a minimum of 15 stars per term.
 
     Parameters:
         rows: The rows.
         calibrated: Whether RED has a calibration offset (2.5 mag); no other state has one.
+        color_term: Whether to fit the color term.
 
     Returns:
         The fit.
@@ -81,8 +100,61 @@ def _fit(rows: list[dict[str, Any]], *, calibrated: bool = True) -> FitResult:
         min_term_stars=15,
         calibration_offsets={'RED': 2.5} if calibrated else {},
         calibration_gain_ratios={},
+        color_term=color_term,
     )
     return result
+
+
+def _colored_rows() -> list[dict[str, Any]]:
+    """Return 30 CLEAR stars at 10K with colors from 0 to 1.5, and 10 without a color.
+
+    Returns:
+        The rows.
+    """
+    rng = np.random.default_rng(130)
+    colored = [
+        _zp_row(
+            'CLEAR',
+            '10K',
+            float(rng.uniform(6.0, 10.0)),
+            float(rng.normal(0.0, 0.02)),
+            b_minus_v=float(rng.uniform(0.0, 1.5)),
+        )
+        for _ in range(30)
+    ]
+    return colored + [_zp_row('CLEAR', '10K', 8.0, 1.0) for _ in range(10)]
+
+
+def test_zero_point_fits_a_planted_color_term() -> None:
+    """Stars whose DN follows V + c (B - V) give back c."""
+    assert _fit(_colored_rows(), color_term=True).color_term == pytest.approx(COLOR_TERM, abs=0.05)
+
+
+def test_color_term_fit_leaves_out_stars_without_a_color() -> None:
+    """Only the stars with a measured color enter a fit of the color term."""
+    assert _fit(_colored_rows(), color_term=True).n_zp_stars == 30
+
+
+def test_color_term_fit_needs_the_minimum_of_colored_stars() -> None:
+    """Two CLEAR stars left after 13 RED stars are pruned cannot carry a color term."""
+    rows = _colored_rows()[:2] + [
+        _zp_row('RED', '10K', 8.0 + 0.1 * k, b_minus_v=0.1 * k) for k in range(13)
+    ]
+    assert not _fit(rows, color_term=True).zero_point_identified
+
+
+def test_predicted_dn_reads_the_camera_magnitude() -> None:
+    """A star of V 10 and B - V 1 is predicted at camera magnitude 9.6 for c = -0.4."""
+    result = FitResult(
+        camera='TEST',
+        rate_vmag0=1.0e6,
+        color_term=COLOR_TERM,
+        filter_offsets={'CLEAR': 0.0},
+        gain_ratio={'10K': 1.0},
+    )
+    rows = [{'vmag': 10.0, 'b_minus_v': 1.0, 'filter': 'CLEAR', 'gain': '10K', 'texp': 1.0}]
+    _set_camera_mags(result, rows)
+    assert _predict_dn(result, rows[0]) == pytest.approx(1.0e6 * 10 ** (-0.4 * 9.6))
 
 
 def test_zero_point_separates_filter_and_gain() -> None:
@@ -171,6 +243,121 @@ def test_zero_point_counts_only_frames_with_a_fitting_star() -> None:
         row['image_id'] = 'F1'
     result = _fit(_rows([('CLEAR', '10K')]) + red)
     assert result.n_fit_frames == 1
+
+
+# The planted rate fit: 2.5 log10 of the rate of a V = 0 star of B - V 0.65, its color term.
+RATE_ZP, RATE_COLOR = 21.0, 0.3
+
+
+def _rate_rows(
+    n: int, *, gain_offset: float = 0.0, radius_slope: float = 0.0, frame_offset: float = 0.0
+) -> list[dict[str, Any]]:
+    """Return star rows whose rates follow the planted rate fit, with 0.05 mag of scatter.
+
+    Every other star is at gain ``'12'`` and reads ``gain_offset`` magnitudes brighter;
+    every star reads ``radius_slope`` magnitudes brighter for each unit of its ``radius``;
+    the stars of even frames read ``frame_offset`` brighter and those of odd frames that
+    much fainter.
+
+    Parameters:
+        n: The number of stars.
+        gain_offset: The planted offset of the gain-12 stars (magnitudes).
+        radius_slope: The planted change per unit of radius (magnitudes).
+        frame_offset: The planted offset of each frame from the rate (magnitudes).
+
+    Returns:
+        The rows, three stars to a frame.
+    """
+    rng = np.random.default_rng(1294)
+    rows = []
+    for k in range(n):
+        vmag, bv, radius = rng.uniform(10.0, 14.0), rng.uniform(0.2, 1.4), rng.uniform(0.0, 1.0)
+        gain = '12' if k % 2 else '29'
+        z = RATE_ZP + RATE_COLOR * (bv - 0.65) + rng.normal(0.0, 0.05) + radius_slope * radius
+        z += gain_offset if gain == '12' else 0.0
+        z += frame_offset if (k // 3) % 2 == 0 else -frame_offset
+        rows.append(
+            {
+                'image_id': f'F{k // 3}',
+                'vmag': vmag,
+                'bv': bv,
+                'gain': gain,
+                'radius': radius,
+                'rate': 10 ** (0.4 * (z - vmag)),
+            }
+        )
+    return rows
+
+
+def test_rate_fit_recovers_the_rate_at_the_reference_color() -> None:
+    """Stars of many colors give the planted rate of a V = 0 star of B - V 0.65."""
+    fit = fit_star_rates(_rate_rows(200), reference_color=0.65)
+    assert fit is not None
+    assert 2.5 * math.log10(fit.rate_vmag0) == pytest.approx(RATE_ZP, abs=0.02)
+
+
+def test_rate_fit_recovers_the_color_term() -> None:
+    """Redder stars reading brighter give the planted color slope."""
+    fit = fit_star_rates(_rate_rows(200), reference_color=0.65)
+    assert fit is not None
+    assert fit.color_slope == pytest.approx(RATE_COLOR, abs=0.03)
+
+
+def test_rate_fit_reports_a_group_offset() -> None:
+    """Gain-12 stars reading 0.2 mag brighter sit 0.2 mag from the gain-29 stars."""
+    fit = fit_star_rates(
+        _rate_rows(200, gain_offset=0.2), reference_color=0.65, group_keys=['gain']
+    )
+    assert fit is not None
+    offset = fit.groups['gain']['12'][0] - fit.groups['gain']['29'][0]
+    assert offset == pytest.approx(0.2, abs=0.03)
+
+
+def test_rate_fit_reports_a_covariate_slope() -> None:
+    """Stars reading 0.3 mag brighter per unit of radius give a residual slope of 0.3."""
+    fit = fit_star_rates(
+        _rate_rows(200, radius_slope=0.3), reference_color=0.65, covariates=['radius']
+    )
+    assert fit is not None
+    assert fit.slopes['radius'][0] == pytest.approx(0.3, abs=0.04)
+
+
+def test_rate_fit_scatter_between_frames() -> None:
+    """Twenty frames alternately 0.3 mag bright and faint give a frame scatter of 0.3 mag."""
+    fit = fit_star_rates(_rate_rows(60, frame_offset=0.3), reference_color=0.65)
+    assert fit is not None
+    assert fit.frame_scatter_mag == pytest.approx(0.3, abs=0.03)
+
+
+def test_rate_fit_uncertainty_from_the_frames() -> None:
+    """The rate's frame uncertainty is the frame scatter over the root of the frame count."""
+    fit = fit_star_rates(_rate_rows(60, frame_offset=0.3), reference_color=0.65)
+    assert fit is not None
+    assert fit.frame_scatter_mag is not None
+    assert fit.rate_frame_sigma_mag == pytest.approx(fit.frame_scatter_mag / math.sqrt(20))
+
+
+def test_rate_fit_needs_five_stars() -> None:
+    """Four stars give no fit."""
+    assert fit_star_rates(_rate_rows(4), reference_color=0.65) is None
+
+
+def test_rate_fit_refuses_stars_of_one_color() -> None:
+    """Stars that all share one color cannot separate the rate from the color term."""
+    rows = _rate_rows(20)
+    for r in rows:
+        r['bv'] = 1.65
+    assert fit_star_rates(rows, reference_color=0.65) is None
+
+
+def test_rate_fit_refuses_when_rejection_leaves_one_color() -> None:
+    """Two stars of another color, far off in opposite directions, are rejected."""
+    rows = _rate_rows(20)
+    for k, r in enumerate(rows):
+        r['bv'] = 0.5 if k < 18 else 1.2
+        if k >= 18:
+            r['rate'] *= 10 ** (4.0 if k == 18 else -4.0)
+    assert fit_star_rates(rows, reference_color=0.65) is None
 
 
 def _terms_result() -> FitResult:
@@ -277,6 +464,19 @@ def test_detection_limit_undefined_without_a_rise() -> None:
     )
 
 
+def test_dimmest_visible_reads_the_limit_of_the_frames_mode_and_gain_state() -> None:
+    """A frame of a pair with its own limit takes it in place of its mode's."""
+    result = FitResult(
+        camera='TEST',
+        rate_vmag0=1.0e6,
+        filter_offsets={'CLEAR': 0.0},
+        gain_ratio={'10K': 1.0},
+        min_detectable_dn_by_mode={'FULL': [1000.0]},
+        min_detectable_dn_by_mode_gain={'FULL': {'10K': [100.0]}},
+    )
+    assert _dimmest_visible(result, 'CLEAR', '10K', 1.0, 'FULL') == pytest.approx(2.5 * 4.0)
+
+
 def test_weak_fit_keeps_the_frame_table() -> None:
     """A camera with too few fitting stars still lists its accepted frames, fit columns NaN."""
     records = [
@@ -299,3 +499,25 @@ def test_weak_fit_keeps_the_frame_table() -> None:
     result = fit_camera('TEST', records, reference_filter='CLEAR', reference_gain='10K')
     assert [row['image_id'] for row in result.frames] == ['F0', 'F1']
     assert math.isnan(result.frames[0]['proposed_limit'])
+
+
+def test_rate_fit_refuses_when_rejection_leaves_under_five_stars() -> None:
+    """Three exact stars and two opposite outliers at the reference color leave three stars."""
+    rows = _rate_rows(5)
+    for k, r in enumerate(rows):
+        z = RATE_ZP + RATE_COLOR * (r['bv'] - 0.65)
+        r['rate'] = 10 ** (0.4 * (z - r['vmag']))
+        if k >= 3:
+            r['bv'] = 0.65
+            r['rate'] = 10 ** (0.4 * (RATE_ZP + (10.0 if k == 3 else -10.0) - r['vmag']))
+    assert fit_star_rates(rows, reference_color=0.65) is None
+
+
+def test_load_records_refuses_a_frame_measured_without_star_colors(tmp_path: Path) -> None:
+    """A frame whose stars lack ``b_minus_v`` is refused with the remedy in the message."""
+    path = tmp_path / 'records.jsonl'
+    record = {'frame': {'image_id': 'F0'}, 'stars': [{'vmag': 12.0}]}
+    path.write_text(json.dumps(record) + '\n')
+    with pytest.raises(ValueError, match='frame F0 has stars without b_minus_v') as exc_info:
+        load_records(path)
+    assert 'run the measurement again' in str(exc_info.value)
