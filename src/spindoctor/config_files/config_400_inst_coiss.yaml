@@ -77,21 +77,26 @@ cassini_iss:
     # INSTRUMENT_MODE_ID (FULL, or SUM2 or SUM4 for a frame summed 2x2 or 4x4 on the
     # chip).  Summing on the chip keeps a star's charge, so the rate holds in every mode.
     #
-    # Measured on tour star fields (#130, #1257): util/star_photometry measured 1,046
-    # frames sampled from the COISS_2999 index, 650 of them with an independent pointing
-    # fix from three or more agreeing stars (388 of them NAC); the rate, the gain states,
-    # the color term, and the detection limits are fitted from the 256 NAC frames through
-    # the clear pair (one in three held out), and every other filter pair takes the calibration's offset below.  The
+    # Measured on tour star fields (#130, #1257, #1327): util/star_photometry measured
+    # 1,046 frames sampled from the COISS_2999 index, 650 of them with an independent
+    # pointing fix from three or more agreeing stars (388 of them NAC); the rate, the gain
+    # states, the color term, and the detection limits are fitted from the 256 NAC frames
+    # through the clear pair (one in three held out, and N1864202428_1 left out, see the
+    # color term), and every other filter pair takes the calibration's offset below.  The
     # magnitudes are Johnson V (#1257).  The photometry is the raw image's DN (a
     # table-encoded image decoded through the calibration volume's inverse lookup table),
-    # measured at the pointing found on the calibrated image.
+    # measured at the pointing found on the calibrated image.  Each frame's catalog list
+    # holds every star to 4 mag past the frame's limit, chosen by V (#1327).  The
+    # uncertainties of the rate, the gain ratios, and the color term are the spread of
+    # refits on frames drawn with replacement, since the stars of one frame share its
+    # exposure, smear, sky, and crowding.
     #
-    # Rate: 4.15e6 DN/s for V = 0 and B - V = 0 through CL1+CL2 at 29 e/DN (+-0.01 mag,
-    # 5,840 stars with a measured color), times CISSCAL's 30.27 e-/DN at that state; a star
-    # of the default class (G0, B - V 0.59) gives 1.75e8 e-/s.
+    # Rate: 4.46e6 DN/s for V = 0 and B - V = 0 through CL1+CL2 at 29 e/DN (+-0.09 mag,
+    # 5,243 stars with a measured color on 152 frames), times CISSCAL's 30.27 e-/DN at that
+    # state; a star of the default class (G0, B - V 0.59) gives 1.74e8 e-/s.
     # Gain: CISSCAL's 30.27 e-/DN at 29 e/DN over its gain ratios (cassimg__dntoelectrons
     # on COISS_0011).  12 and 95 are measured from the stars: DN ratios against 29 of
-    # 2.238 (+-0.01 mag, 1,895 stars) and 0.325 (+-0.04 mag, 118 stars), where CISSCAL
+    # 2.323 (+-0.09 mag, 1,895 stars) and 0.333 (+-0.09 mag, 118 stars), where CISSCAL
     # gives 2.357 and 0.310.  215 has no stars.
     # Detection limit: the DN at 80% of the way from the detection floor to the plateau
     # of a detection-probability curve fitted to the clean, unsmeared stars of each readout
@@ -103,10 +108,13 @@ cassini_iss:
     # electrons.  The full-frame values at 12 and 29 e/DN hold the same electrons to 1%.
     # The SUM4 values rest on a few frames each (97 and 76 stars), and disagree with that
     # scaling.
-    # Color term: fitted with the rate, -0.61 +- 0.01, so a red star reads brighter than
-    # its V.  It takes the robust scatter of the stars about the fit to 0.34 mag.  The
+    # Color term: fitted with the rate, -0.47 +- 0.07, so a red star reads brighter than
+    # its V.  It takes the robust scatter of the stars about the fit to 0.35 mag.  The
     # stars through other filters are too few to measure a color term of their own, so
-    # every filter pair takes this one.
+    # every filter pair takes this one.  N1864202428_1, a 46 s field near the galactic
+    # plane whose 784 fitting stars have a median B - V of 1.6, is left out: with it the
+    # color term is -0.68 +- 0.14 and the rate 0.13 mag fainter, and no other frame moves
+    # the color term by more than 0.07.
     # Filter offsets: CISSCAL's prediction for a solar spectrum, 2.5 log10 of the clear
     # pair's signal over the pair's, each signal the pair's system transmission times the
     # solar photon flux (efficiency/systrans) times the camera's quantum-efficiency
@@ -124,30 +132,30 @@ cassini_iss:
     # stars).
     star_photometry:
       flux_unit: electrons
-      flux_per_s_vmag0: 1.257e+08
+      flux_per_s_vmag0: 1.349e+08
       gain:
-        '12': 13.53  # measured
+        '12': 13.03  # measured
         '29': 30.27
-        '95': 93.10  # measured
+        '95': 90.89  # measured
         '215': 223.58
       min_detectable_dn:
         FULL:
-          '12': 77.0  # +- 23, 375 stars
-          '29': 34.2  # +- 6, 2176 stars
-          '95': 11.1  # scaled from '29'
-          '215': 4.6  # scaled from '29'
+          '12': 77.2  # +- 23, 375 stars
+          '29': 33.1  # +- 5, 1335 stars
+          '95': 11.0  # scaled from '29'
+          '215': 4.5  # scaled from '29'
         SUM2:
-          '12': 153.0  # +- 34, 496 stars
-          '29': 78.4  # +- 16, 1440 stars
-          '95': 8.1  # +- 1, 431 stars
+          '12': 154.0  # +- 34, 496 stars
+          '29': 75.5  # +- 16, 1440 stars
+          '95': 8.3  # +- 1, 431 stars
           '215': 3.4  # scaled from '95'
         SUM4:
-          '12': 170.0  # +- 22, 97 stars
-          '29': 353.0  # +- 23, 76 stars
-          '95': 114.7  # scaled from '29'
-          '215': 47.8  # scaled from '29'
+          '12': 171.7  # +- 22, 97 stars
+          '29': 340.0  # +- 22, 76 stars
+          '95': 113.2  # scaled from '29'
+          '215': 46.0  # scaled from '29'
       search_depth_mag: 1.0
-      color_term: -0.61
+      color_term: -0.47
       filter_mag_offset:
         'BL1+BL2': 4.58
         'BL1+CB1': 17.84
@@ -359,14 +367,16 @@ cassini_iss:
         'CL1+CL2': {default: 0.0}  # PLACEHOLDER — calibrate in Phase 10
     # Star photometry of the camera; see the narrow angle camera above for the form and
     # the method.  Measured on the same sample: 262 WAC frames with a pointing fix, 157 of
-    # them through the clear pair.
-    # Rate: 5.32e5 DN/s for V = 0 and B - V = 0 through CL1+CL2 at 29 e/DN (+-0.01 mag,
-    # 7,977 stars with a measured color), times CISSCAL's 27.68 e-/DN at that state.
+    # them through the clear pair.  Every frame with a pointing fix holds fewer catalog
+    # stars than the measurement's budget of 100,000.
+    # Rate: 5.38e5 DN/s for V = 0 and B - V = 0 through CL1+CL2 at 29 e/DN (+-0.02 mag,
+    # 3,145 stars with a measured color on 70 frames), times CISSCAL's 27.68 e-/DN at that
+    # state.
     # Gain: CISSCAL's 27.68 e-/DN over its gain ratios; 12 is measured, a DN ratio of
-    # 2.362 (+-0.01 mag, 3,128 stars) against CISSCAL's 2.360; 95 and 215 have too few
+    # 2.321 (+-0.02 mag, 997 stars) against CISSCAL's 2.360; 95 and 215 have too few
     # stars.
     # Detection limit: as for the narrow angle camera.  SUM4 rests on 3 frames at 12 e/DN.
-    # Color term: -0.48 +- 0.01; the robust scatter about the fit is 0.19 mag.
+    # Color term: -0.44 +- 0.02; the robust scatter about the fit is 0.16 mag.
     # Filter offsets: CISSCAL's, as for the narrow angle camera; the broad pairs the stars
     # measure agree (CL1+GRN 1.13 +- 0.02 against 1.11, CL1+RED 0.89 +- 0.01 against 0.87,
     # CL1+IR1 1.26 +- 0.02 against 1.29).
@@ -375,30 +385,30 @@ cassini_iss:
     # medians, 0.49 (817 stars) and 0.43 (33 stars).
     star_photometry:
       flux_unit: electrons
-      flux_per_s_vmag0: 1.472e+07
+      flux_per_s_vmag0: 1.490e+07
       gain:
-        '12': 11.72  # measured
+        '12': 11.93  # measured
         '29': 27.68
         '95': 95.24
         '215': 220.65
       min_detectable_dn:
         FULL:
-          '12': 369.0  # +- 67, 9359 stars
-          '29': 178.0  # +- 85, 5875 stars
-          '95': 51.8  # scaled from '29'
+          '12': 342.5  # +- 70, 7819 stars
+          '29': 178.4  # +- 85, 6220 stars
+          '95': 51.9  # scaled from '29'
           '215': 22.4  # scaled from '29'
         SUM2:
-          '12': 337.0  # +- 84, 2325 stars
-          '29': 101.0  # +- 35, 769 stars
-          '95': 29.4  # scaled from '29'
-          '215': 12.7  # scaled from '29'
+          '12': 333.5  # +- 86, 2289 stars
+          '29': 99.3  # +- 36, 767 stars
+          '95': 28.9  # scaled from '29'
+          '215': 12.5  # scaled from '29'
         SUM4:
-          '12': 1072.0  # +- 649, 97 stars
-          '29': 454.0  # scaled from '12'
-          '95': 132.0  # scaled from '12'
-          '215': 56.9  # scaled from '12'
+          '12': 1049.0  # +- 595, 97 stars
+          '29': 452.0  # scaled from '12'
+          '95': 131.4  # scaled from '12'
+          '215': 56.7  # scaled from '12'
       search_depth_mag: 1.0
-      color_term: -0.48
+      color_term: -0.44
       filter_mag_offset:
         'CB2+BL1': 18.07
         'CB2+CL2': 4.21
@@ -568,30 +578,30 @@ cassini_iss_calib:
     # The same star photometry as the raw-image camera above.
     star_photometry:
       flux_unit: electrons
-      flux_per_s_vmag0: 1.257e+08
+      flux_per_s_vmag0: 1.349e+08
       gain:
-        '12': 13.53
+        '12': 13.03
         '29': 30.27
-        '95': 93.10
+        '95': 90.89
         '215': 223.58
       min_detectable_dn:
         FULL:
-          '12': 77.0
-          '29': 34.2
-          '95': 11.1
-          '215': 4.6
+          '12': 77.2
+          '29': 33.1
+          '95': 11.0
+          '215': 4.5
         SUM2:
-          '12': 153.0
-          '29': 78.4
-          '95': 8.1
+          '12': 154.0
+          '29': 75.5
+          '95': 8.3
           '215': 3.4
         SUM4:
-          '12': 170.0
-          '29': 353.0
-          '95': 114.7
-          '215': 47.8
+          '12': 171.7
+          '29': 340.0
+          '95': 113.2
+          '215': 46.0
       search_depth_mag: 1.0
-      color_term: -0.61
+      color_term: -0.47
       filter_mag_offset:
         'BL1+BL2': 4.58
         'BL1+CB1': 17.84
@@ -791,30 +801,30 @@ cassini_iss_calib:
     # The same star photometry as the raw-image camera above.
     star_photometry:
       flux_unit: electrons
-      flux_per_s_vmag0: 1.472e+07
+      flux_per_s_vmag0: 1.490e+07
       gain:
-        '12': 11.72
+        '12': 11.93
         '29': 27.68
         '95': 95.24
         '215': 220.65
       min_detectable_dn:
         FULL:
-          '12': 369.0
-          '29': 178.0
-          '95': 51.8
+          '12': 342.5
+          '29': 178.4
+          '95': 51.9
           '215': 22.4
         SUM2:
-          '12': 337.0
-          '29': 101.0
-          '95': 29.4
-          '215': 12.7
+          '12': 333.5
+          '29': 99.3
+          '95': 28.9
+          '215': 12.5
         SUM4:
-          '12': 1072.0
-          '29': 454.0
-          '95': 132.0
-          '215': 56.9
+          '12': 1049.0
+          '29': 452.0
+          '95': 131.4
+          '215': 56.7
       search_depth_mag: 1.0
-      color_term: -0.48
+      color_term: -0.44
       filter_mag_offset:
         'CB2+BL1': 18.07
         'CB2+CL2': 4.21

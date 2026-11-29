@@ -248,22 +248,22 @@ Photometric and PSF calibration
 block (see :ref:`config-camera-blocks`), whose rate counts electrons. The raw and the
 calibrated block of a camera carry the same values, since the limit is set by the raw
 signal either way. A star of Johnson V magnitude ``V`` and color ``B-V`` has the camera
-magnitude ``m = V + c (B-V)``, where ``c`` is the block's ``color_term`` (-0.61 for the
-narrow angle camera, -0.48 for the wide angle), and puts
+magnitude ``m = V + c (B-V)``, where ``c`` is the block's ``color_term`` (-0.47 for the
+narrow angle camera, -0.44 for the wide angle), and puts
 
 .. math::
 
     \mathrm{DN} = \frac{R \cdot 10^{-0.4\,(m + f)} \cdot t_{\mathrm{exp}}}{g}
 
-in the image, where ``R`` is ``flux_per_s_vmag0`` (1.257e8 electrons per second for the
-narrow angle camera and 1.472e7 for the wide angle, for a star of V = 0 and B-V = 0
+in the image, where ``R`` is ``flux_per_s_vmag0`` (1.349e8 electrons per second for the
+narrow angle camera and 1.490e7 for the wide angle, for a star of V = 0 and B-V = 0
 through CL1+CL2), ``f`` is the frame's filter pair's ``filter_mag_offset``, and ``g`` is
 the ``gain`` entry of its gain state, in electrons per DN. The dimmest visible star puts
 ``min_detectable_dn`` for the frame's readout mode and gain state in the image, and the
 limit is that star's camera magnitude plus ``search_depth_mag`` (1.0). At 1 s through
-CL1+CL2 at 29 e/DN a full narrow angle frame's limit is camera magnitude 13.7 and a full
-wide angle frame's is 9.7; a star of the Sun's color (B-V 0.65) reaches them at a V 0.39
-and 0.31 mag fainter.
+CL1+CL2 at 29 e/DN a full narrow angle frame's limit is camera magnitude 13.8 and a full
+wide angle frame's is 9.7; a star of the Sun's color (B-V 0.65) reaches them at a V 0.31
+and 0.29 mag fainter.
 
 The filter pair is the label's two ``FILTER_NAME`` values joined by ``+`` (``CL1+CL2``),
 the gain state is the nominal electrons per DN of the label's ``GAIN_MODE_ID`` (``215``,
@@ -294,31 +294,39 @@ lookup table when the raw image is table-encoded. Each frame's pointing was foun
 the stars alone, as for the other cameras, and a frame was kept when three or more stars
 agreed within 1 px. That kept 650 frames, 388 narrow angle and 262 wide angle. The rate,
 the gain states, the color term, and the detection limits come from the frames through
-CL1+CL2 (256 narrow angle, 157 wide angle), one in three held out of the fit.
+CL1+CL2 (256 narrow angle, 157 wide angle), one in three held out of the fit, and one
+narrow angle frame left out, as explained below. Each frame's catalog list
+holds every star to 4 mag past the frame's limit.
 
 - The rate and the color term are fitted together on the stars with a measured color:
-  4.15e6 DN per second for a narrow angle star of V = 0 and B-V = 0 at 29 e/DN (+-0.01
-  mag, 5,840 stars) and 5.32e5 for a wide angle one (+-0.01 mag, 7,977 stars), times
-  the calibration software's (CISSCAL's) 30.27 and 27.68 electrons per DN at that state.
-  The color terms are -0.61 +- 0.01 and -0.48 +- 0.01: a redder star reads brighter than
-  its V. With them the stars scatter by 0.34 and 0.19 mag about the fit, and their
-  residuals stay flat across color. The stars through other filter pairs are too few to measure a color
-  term of their own, so every pair takes the camera's.
+  4.46e6 DN per second for a narrow angle star of V = 0 and B-V = 0 at 29 e/DN (+-0.09
+  mag, 5,243 stars on 152 frames) and 5.38e5 for a wide angle one (+-0.02 mag, 3,145
+  stars on 70 frames), times the calibration software's (CISSCAL's) 30.27 and 27.68
+  electrons per DN at that state. The color terms are -0.47 +- 0.07 and -0.44 +- 0.02:
+  a redder star reads brighter than its V. With them the stars scatter by 0.35 and 0.16
+  mag about the fit, and their residuals change by at most 0.05 mag per magnitude of
+  B-V. The stars through other
+  filter pairs are too few to measure a color term of their own, so every pair takes the
+  camera's.
+- One narrow angle frame, N1864202428_1, is left out of the fit. It is a 46 s exposure
+  of a field near the galactic plane, and its 784 fitting stars have a median B-V of 1.6.
+  With it the narrow angle color term is -0.68 +- 0.14 and the rate 0.13 mag fainter; no
+  other frame moves the color term by more than 0.07.
 - The electrons per DN are CISSCAL's value at 29 e/DN over its gain ratios. The stars
-  measure the DN ratio of 12 e/DN to 29 e/DN as 2.238 (+-0.01 mag, 1,895 stars) on the
-  narrow angle camera and 2.362 (+-0.01 mag, 3,128 stars) on the wide angle, where
-  CISSCAL gives 2.357 and 2.360, and of 95 e/DN on the narrow angle camera as 0.325
-  (+-0.04 mag, 118 stars), where CISSCAL gives 0.310; the measured ratios are used. The
-  other states take CISSCAL's ratios.
+  measure the DN ratio of 12 e/DN to 29 e/DN as 2.323 (+-0.09 mag, 1,895 stars) on the
+  narrow angle camera and 2.321 (+-0.02 mag, 997 stars) on the wide angle, where CISSCAL
+  gives 2.357 and 2.360, and of 95 e/DN on the narrow angle camera as 0.333 (+-0.09 mag,
+  118 stars), where CISSCAL gives 0.310; the measured ratios are used. The other states
+  take CISSCAL's ratios.
 - ``min_detectable_dn`` is where a detection-probability curve, fitted to the clean,
   unsmeared stars of one readout mode and gain state on frames exposed 46 s or less,
   reaches 80% of the way from its floor to its plateau. Longer exposures, most of them
   tracking a distant moon, carry several times the noise of a short one and would set
-  the limit of every frame. On a full narrow angle frame it is 34 +- 6 DN at 29 e/DN
+  the limit of every frame. On a full narrow angle frame it is 33 +- 5 DN at 29 e/DN
   and 77 +- 23 DN at 12 e/DN, which hold the same number of electrons to 1%; on a 2x2
-  summed one 78 +- 16, 153 +- 34, and 8 +- 1 DN at 29, 12, and 95 e/DN. On a full wide
-  angle frame it is 178 +- 85 DN at 29 e/DN and 369 +- 67 DN at 12 e/DN, and on a summed
-  one 101 +- 35 and 337 +- 84 DN. Every other pair takes the value of the same mode's
+  summed one 76 +- 16, 154 +- 34, and 8 +- 1 DN at 29, 12, and 95 e/DN. On a full wide
+  angle frame it is 178 +- 85 DN at 29 e/DN and 343 +- 70 DN at 12 e/DN, and on a summed
+  one 99 +- 36 and 334 +- 86 DN. Every other pair takes the value of the same mode's
   nearest measured gain state, scaled by the ratio of their DN per electron, so that the
   dimmest visible star holds the same number of electrons. The 4x4 summed values rest on
   a few frames each.
@@ -333,11 +341,11 @@ CL1+CL2 (256 narrow angle, 157 wide angle), one in three held out of the fit.
   the narrow and infrared pairs, where only the stars that came out bright pass the
   fitting cut, so the measured offsets are not used.
 
-On the held-out frames, the second-faintest star detected lies a median 0.87 mag
-(narrow angle, 37 frames) and 1.18 mag (wide angle, 22 frames) past the predicted
+On the held-out frames, the second-faintest star detected lies a median 0.84 mag
+(narrow angle, 37 frames) and 1.21 mag (wide angle, 22 frames) past the predicted
 dimmest visible star. The detection curves rise over a wide span of DN, so the faintest
 stars a frame shows lie well past the 80% point; the stars between the dimmest visible
-star and the limit are detected 61% and 64% of the time.
+star and the limit are detected 64% and 62% of the time.
 
 ``star_min_usable_vmag`` is 0.0 for both cameras: there is no bright-end cutoff, and
 saturated stars are handled downstream.
@@ -400,9 +408,17 @@ limit's 1 DN noise floor, so the limit reads 1 DN in these modes.
 above: ``cassini_iss_star_limits.py OUT.jsonl`` measures the sample, and
 ``star_limit_fit.py`` fits its clear-pair frames with ``--reference-filter CL1+CL2
 --reference-gain 29 --color-term NAC WAC --limit-exclude-smeared --limit-by-gain
---limit-max-texp 46``, CISSCAL's gain ratios as ``--calibration-gain-ratios``, and the
-filter offsets of ``systrans_filter_offsets`` as ``--calibration-offsets``. The
-placeholders are all in the config file rather than in code, so a
+--limit-max-texp 46 --exclude-frames N1864202428_1``, CISSCAL's gain ratios as
+``--calibration-gain-ratios``, and the filter offsets of ``systrans_filter_offsets`` as
+``--calibration-offsets``. The measurement picks each frame's catalog stars by their V
+magnitude, so the color term in the camera block never changes which stars are
+measured. Its star budget of 100,000 is above the longest list of any sampled frame
+with a pointing fix; a frame whose list still reaches it is marked in its record and
+left out of the fit, since its stars' neighbors may be missing. The fit gives the rate,
+the gain ratios, and the color term two uncertainties each: one that counts the stars as
+independent, and one from refitting on frames drawn with replacement. The stars of one
+frame share its exposure, smear, sky, and crowding, so the second is the larger, and it
+is the one quoted above. The placeholders are all in the config file rather than in code, so a
 calibration pass edits YAML, and the ``# PLACEHOLDER`` marker is what says a
 value has not been through that pass.
 

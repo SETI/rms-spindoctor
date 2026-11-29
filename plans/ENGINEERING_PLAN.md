@@ -825,6 +825,12 @@ where they differ).
   best-ranked tier and paired stars with peaks outside the search window.
 - **#1272** (this PR) — the star-limit fit wrote undefined values as bare
   `NaN` tokens and reported an unconverged completeness fit as a value.
+- **#1327** (this PR) — the Cassini star photometry depended on its own
+  color term: the measurement kept each frame's catalog list by camera
+  magnitude, and one NAC frame whose list reached the star budget carried
+  the fitted color term. The lists are now kept by V, a frame at the budget
+  is left out of the fit, the fit reports frame-resampled uncertainties,
+  and the Cassini values are refitted.
 - **#1211** — the Galileo 1990 cruise star frames read 0.4-1.7 mag fainter
   than the 1992 frames at the same settings; the star limit uses the 1992
   scale until this is explained.
