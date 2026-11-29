@@ -518,7 +518,10 @@ block. Everything else comes from the raw camera, so a calibrated scene gets the
 same artifact defaults as its raw counterpart.
 
 **Full well.** ``full_well_e`` is 150,000 e- for ``coiss_nac`` and 131,000 e- for
-``coiss_wac``, and a summed pixel holds the wells of its block. A clipped star reads
+``coiss_wac``, and a summed pixel holds the wells of its block. The well sets only
+where a pixel clips. A surface in a scene that does not set a filter collects the entry's
+``signal_full_scale_e`` per second at I/F 1.0: 55,000 e- for ``coiss_nac`` and
+47,500 e- for ``coiss_wac``. A clipped star reads
 the lower of the well and the 4095 DN ADC clip. On ``coiss_nac`` the well comes first
 at gain state 1, 95 e-/DN, where a full frame clips at 1,599 DN, and at gain state 0,
 233 e-/DN, where a full frame clips at 664 DN and a 2x2 summed frame at 2,595 DN. The
@@ -560,7 +563,7 @@ Those real frames' sky scatters around 0 with a sigma of 1.9e-4 I/F, and under
 ``instrument_defaults`` about 28% of the pixels of a disc scene a third of the
 frame across sit below 0, down to about -0.0006, as on the real frames. The
 chain's DN ceiling applies before the calibration inverse, so a
-``coiss_calib_nac`` frame tops out at about 1.6 I/F at the reference exposure.
+``coiss_calib_nac`` frame tops out at about 2.2 I/F at the reference exposure.
 
 **Calibration residual.** CISSCAL subtracts per-pixel models from integer DN,
 and their mismatch leaves a pattern the raw frame doesn't carry (see

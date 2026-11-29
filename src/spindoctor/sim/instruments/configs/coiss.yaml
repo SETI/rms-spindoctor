@@ -74,6 +74,13 @@ coiss_nac:
     # up at the 4095 ADC clip in every readout mode instead; that pile-up needs at
     # least 123,000 e-.  The summed modes are under readout_modes below.
     full_well_e: 150.0e+3
+    # The nominal surface scale: the electrons a native pixel collects per second
+    # at I/F 1.0 in a scene that does not set a filter (a scene that sets one takes the
+    # filter's measured throughput).  It keeps the 0.5 x 110,000 e- it was derived
+    # from before the well was measured, so the measured well moves only where
+    # pixels clip.  How it relates to the clear-filter zero point the stars take
+    # is #1339.
+    signal_full_scale_e: 55.0e+3
     # Estimated: a typical NAC science exposure, so a converted scene at this
     # exposure keeps its brightness scale.
     exposure_ref_sec: 1.0
@@ -84,7 +91,8 @@ coiss_nac:
     read_noise_e: 12.0  # published (~12 e-)
     bias_dn: 20.0
     saturation_dn: 4095.0  # 12-bit ADC
-    # The DN full scale of the vidicon chain, for a scene that selects it.
+    # The DN full scale and signal scale of the vidicon chain, for a scene that
+    # selects it; the CCD chain reads signal_full_scale_e.
     full_well_dn: 4095.0
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
@@ -407,6 +415,9 @@ coiss_wac:
     # in every readout mode instead; that pile-up needs at least 111,000 e-, and
     # 114,000 e- clips this entry's 28 e-/DN over its 20 DN bias at 4095.
     full_well_e: 131.0e+3
+    # The nominal surface scale, as for the NAC: 0.5 x the 95,000 e- it was derived
+    # from before the well was measured (#1339 for how it relates to the stars).
+    signal_full_scale_e: 47.5e+3
     exposure_ref_sec: 1.0
     # Only gain state 2 is cataloged for the WAC, estimated from the NAC-to-WAC
     # gain ratios of the calibration reports; selecting another WAC state is a
@@ -416,7 +427,8 @@ coiss_wac:
     read_noise_e: 12.0  # published (~12 e-)
     bias_dn: 20.0
     saturation_dn: 4095.0  # 12-bit ADC
-    # The DN full scale of the vidicon chain, for a scene that selects it.
+    # The DN full scale and signal scale of the vidicon chain, for a scene that
+    # selects it; the CCD chain reads signal_full_scale_e.
     full_well_dn: 4095.0
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0

@@ -123,14 +123,13 @@ def _feature_pool(
 def _convert_to_electrons(signal: NDArrayFloatType, dp: DetectorParams) -> NDArrayFloatType:
     """Convert the intensive signal to electrons through the integration time.
 
-    A signal of 1.0 fills ``signal_full_scale_frac`` of a native pixel's well when
-    the frame integrates for the reference exposure; a binned frame pixel sums
+    A signal of 1.0 deposits ``signal_full_scale_e`` electrons in a native pixel
+    when the frame integrates for the reference exposure; a binned frame pixel sums
     ``binning**2`` native pixels of it.  A signal above 1 is converted in proportion,
     and the full-well cap that follows saturates it.
     """
     scale = (
-        dp.signal_full_scale_frac
-        * dp.full_well_e
+        dp.signal_full_scale_e
         * dp.binning**2
         * (dp.integration_sec / dp.exposure_ref_sec if dp.exposure_ref_sec > 0.0 else 1.0)
     )
