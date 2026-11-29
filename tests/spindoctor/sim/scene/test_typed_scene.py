@@ -10,9 +10,10 @@ and that the generated reference lists every typed key under its block.
 import dataclasses
 import re
 import types
-from typing import Any, Union, get_args, get_origin, get_type_hints
+from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
 import pytest
+from pydantic.fields import FieldInfo
 from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry
 
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
@@ -48,17 +49,30 @@ def _without_none(annotation: Any) -> Any:
     return members[0] if len(members) == 1 else annotation
 
 
-def _record(annotation: Any) -> tuple[type | None, bool]:
-    """The typed block a field holds, and whether it holds a list or mapping of them."""
+def _records(annotation: Any) -> tuple[list[type], bool, str | None]:
+    """The typed blocks a field holds, whether in a list or mapping, and a union's tag.
+
+    The tag is the field that picks one block when the blocks are the members of a
+    tagged union, and None otherwise.
+    """
     inner = _without_none(annotation)
     is_list = get_origin(inner) in (tuple, dict)
     if get_origin(inner) is tuple:
         inner = get_args(inner)[0]
     elif get_origin(inner) is dict:
         inner = get_args(inner)[1]
+    tags = [
+        extra.discriminator
+        for extra in get_args(inner)[1:]
+        if get_origin(inner) is Annotated
+        and isinstance(extra, FieldInfo)
+        and isinstance(extra.discriminator, str)
+    ]
+    if tags:
+        return list(get_args(get_args(inner)[0])), is_list, tags[0]
     if isinstance(inner, type) and dataclasses.is_dataclass(inner):
-        return inner, is_list
-    return None, False
+        return [inner], is_list, None
+    return [], False, None
 
 
 def _typed_fields(cls: type, prefix: str = '') -> list[tuple[str, dataclasses.Field[Any]]]:
@@ -68,8 +82,7 @@ def _typed_fields(cls: type, prefix: str = '') -> list[tuple[str, dataclasses.Fi
     for item in dataclasses.fields(cls):
         path = f'{prefix}{item.name}'
         found.append((path, item))
-        record, _ = _record(hints[item.name])
-        if record is not None:
+        for record in _records(hints[item.name])[0]:
             found += _typed_fields(record, f'{path}.')
     return found
 
@@ -107,8 +120,7 @@ def _structural_classes(
         else:
             allowed = frozenset({holder})
         found.append((path, declared, allowed))
-        record, _ = _record(hints[item.name])
-        if record is not None:
+        for record in _records(hints[item.name])[0]:
             found += _structural_classes(record, declared, f'{path}.')
     return found
 
@@ -297,7 +309,9 @@ def _page_sections(page: str) -> dict[str, str]:
     return {heading: '\n'.join(text) for heading, text in sections.items()}
 
 
-def _block_headings(cls: type, path: str = '', is_list: bool = False) -> list[tuple[str, type]]:
+def _block_headings(
+    cls: type, path: str = '', is_list: bool = False, tag: str | None = None
+) -> list[tuple[str, type]]:
     """Each typed block's heading on the reference page, with the block's type."""
     if not path:
         heading = 'The top level'
@@ -305,13 +319,15 @@ def _block_headings(cls: type, path: str = '', is_list: bool = False) -> list[tu
         heading = f'Each entry of ``{path}``'
     else:
         heading = f'The ``{path}`` block'
+    if tag is not None:
+        heading += f' whose ``{tag}`` is ``{get_args(get_type_hints(cls)[tag])[0]}``'
     found = [(heading, cls)]
     hints = get_type_hints(cls, include_extras=True)
     for item in dataclasses.fields(cls):
-        record, holds_list = _record(hints[item.name])
-        if record is not None:
-            child = f'{path}.{item.name}' if path else item.name
-            found += _block_headings(record, child, holds_list)
+        records, holds_list, member_tag = _records(hints[item.name])
+        child = f'{path}.{item.name}' if path else item.name
+        for record in records:
+            found += _block_headings(record, child, holds_list, member_tag)
     return found
 
 

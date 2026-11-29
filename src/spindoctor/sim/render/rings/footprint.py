@@ -30,8 +30,6 @@ import numpy as np
 
 from spindoctor.sim.render.rings.clutter import propeller_radial_reach, propeller_tau_factor
 from spindoctor.sim.render.rings.photometry import (
-    RING_ALBEDO_DEFAULT,
-    RING_PHASE_G_DEFAULT,
     ring_reflection_factor,
     ring_reflection_mean,
     ring_transmission_mean,
@@ -46,6 +44,7 @@ from spindoctor.sim.render.rings.profiles import (
     footprint_cells,
 )
 from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.shared.ring import RingOrbit
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
@@ -154,8 +153,8 @@ def accumulate_feature(
         tau[sel] -= contribution
         return
     tau[sel] += contribution
-    albedo = float(scene_value(feature, 'albedo', RING_ALBEDO_DEFAULT))
-    phase_g = float(scene_value(feature, 'phase_g', RING_PHASE_G_DEFAULT))
+    albedo = float(scene_value(feature, 'albedo', DEFAULT_RING_ALBEDO))
+    phase_g = float(scene_value(feature, 'phase_g', DEFAULT_RING_PHASE_G))
     ap = albedo / 4.0 * henyey_greenstein_phase(phase_g, phase_angle)
     positive = np.clip(contribution, 0.0, None)
     ap_weight[sel] += positive

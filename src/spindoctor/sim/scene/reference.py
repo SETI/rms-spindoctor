@@ -10,12 +10,14 @@ the developer guide's tables for them.
 from __future__ import annotations
 
 import dataclasses
+import enum
 import types
 from pathlib import Path
 from typing import Annotated, Any, Literal, Union, get_args, get_origin, get_type_hints
 
 from annotated_types import Ge, Gt, Le, Lt, MinLen
 from pydantic import AfterValidator
+from pydantic.fields import FieldInfo
 
 from spindoctor.config.sections_camera import MarkerValue
 from spindoctor.schema import (
@@ -97,14 +99,32 @@ def _is_record(annotation: Any) -> bool:
     return isinstance(annotation, type) and dataclasses.is_dataclass(annotation)
 
 
-def _record(annotation: Any) -> type | None:
-    """The dataclass a field holds, alone, as a list's items, or as a mapping's values."""
+def _entry(annotation: Any) -> Any:
+    """What a field holds, alone, as a list's items, or as a mapping's values."""
     base = _without_none(annotation)
     if get_origin(base) is tuple:
-        base = get_args(base)[0]
-    elif get_origin(base) is dict:
-        base = get_args(base)[1]
-    return base if _is_record(base) else None
+        return get_args(base)[0]
+    if get_origin(base) is dict:
+        return get_args(base)[1]
+    return base
+
+
+def _tag(annotation: Any) -> str | None:
+    """The tag field of a tagged union of typed blocks, or None for anything else."""
+    if get_origin(annotation) is not Annotated:
+        return None
+    for extra in get_args(annotation)[1:]:
+        if isinstance(extra, FieldInfo) and isinstance(extra.discriminator, str):
+            return extra.discriminator
+    return None
+
+
+def _records(annotation: Any) -> list[type]:
+    """The typed blocks a field holds: one, or each member of a tagged union of them."""
+    base = _entry(annotation)
+    if _tag(base) is not None:
+        return list(get_args(get_args(base)[0]))
+    return [base] if _is_record(base) else []
 
 
 def _holds_entries(annotation: Any) -> bool:
@@ -155,8 +175,9 @@ def _words(annotation: Any) -> tuple[str, str]:
     if origin is Union or origin is types.UnionType:
         members = [_words(member) for member in get_args(base) if member is not type(None)]
         return ', or '.join(one for one, _ in members), ', or '.join(many for _, many in members)
-    if origin is Literal:
-        choices = [f'``{choice}``' for choice in get_args(base)]
+    if origin is Literal or (isinstance(base, type) and issubclass(base, enum.Enum)):
+        options = get_args(base) if origin is Literal else [member.value for member in base]
+        choices = [f'``{choice}``' for choice in options]
         if len(choices) == 1:
             return choices[0], choices[0]
         listed = 'one of ' + ', '.join(choices)
@@ -164,7 +185,7 @@ def _words(annotation: Any) -> tuple[str, str]:
     if origin is tuple:
         items = get_args(base)
         if len(items) == 2 and items[1] is Ellipsis:
-            if _is_record(items[0]):
+            if _is_record(items[0]) or _tag(items[0]) is not None:
                 return 'a list of mappings, below', 'lists of mappings, below'
             many = _words(items[0])[1]
             return f'a list of {many}', f'lists of {many}'
@@ -254,6 +275,28 @@ def _heading(text: str, underline: str) -> list[str]:
     return [text, underline * len(text)]
 
 
+def _block_heading(path: str, cls: type, *, is_list: bool, tag: str | None) -> str:
+    """The heading of one block's table.
+
+    Parameters:
+        path: The block's dotted key path; empty for the top level.
+        cls: The block's type.
+        is_list: Whether the path holds a list of blocks.
+        tag: The tag field that picks ``cls`` among the members of a tagged union, or
+            None.
+
+    Returns:
+        The heading, such as "Each entry of ``bodies``".
+    """
+    if not path:
+        return 'The top level'
+    heading = f'Each entry of ``{path}``' if is_list else f'The ``{path}`` block'
+    if tag is None:
+        return heading
+    value = get_args(get_type_hints(cls)[tag])[0]
+    return f'{heading} whose ``{tag}`` is ``{value}``'
+
+
 def scene_reference() -> str:
     """The scene schema reference page, in reStructuredText.
 
@@ -261,22 +304,25 @@ def scene_reference() -> str:
         The page.
     """
     lines = ['=' * len(_TITLE), _TITLE, '=' * len(_TITLE), '', _INTRO]
-    queue: list[tuple[str, type, bool]] = [('', Scene, False)]
+    # Each block's path, type, whether the path holds a list of them, and the tag field
+    # that picks the type when it is one member of a tagged union.
+    queue: list[tuple[str, type, bool, str | None]] = [('', Scene, False, None)]
+    # A block that every member of a union holds, such as a ring feature's orbit, is
+    # tabulated once.
+    seen: set[tuple[str, type]] = set()
     while queue:
-        path, cls, is_list = queue.pop(0)
-        if not path:
-            lines += [*_heading('The top level', '='), '']
-        elif is_list:
-            lines += [*_heading(f'Each entry of ``{path}``', '='), '']
-        else:
-            lines += [*_heading(f'The ``{path}`` block', '='), '']
+        path, cls, is_list, tag = queue.pop(0)
+        if (path, cls) in seen:
+            continue
+        seen.add((path, cls))
+        lines += [*_heading(_block_heading(path, cls, is_list=is_list, tag=tag), '='), '']
         lines += [*_table(cls, override=path.endswith('nav_override')), '']
         hints = get_type_hints(cls, include_extras=True)
         for item in dataclasses.fields(cls):
-            record = _record(hints[item.name])
-            if record is not None:
-                child = f'{path}.{item.name}' if path else item.name
-                queue.append((child, record, _holds_entries(hints[item.name])))
+            child = f'{path}.{item.name}' if path else item.name
+            member_tag = _tag(_entry(hints[item.name]))
+            for record in _records(hints[item.name]):
+                queue.append((child, record, _holds_entries(hints[item.name]), member_tag))
     lines += [*_heading('Blocks not typed yet', '='), '', _UNTYPED_INTRO]
     lines += [
         '.. list-table::',

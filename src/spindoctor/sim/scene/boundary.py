@@ -12,10 +12,10 @@ The top-level sets are derived from the typed scene: a key of
 :class:`~spindoctor.sim.scene.truth.Scene` adds is truth or test-only, as its field
 declares.  A block the typed scene does not hold yet takes its class from
 :data:`~spindoctor.sim.scene.truth.UNTYPED_BLOCKS`.  The keys of a ``bodies`` or
-``stars`` entry are derived the same way, from the entry's idealized and truth types.
-The keys of the ``ring_system`` block are written out below until that block is typed.
-An import-time assertion keeps them complete and disjoint, and keeps the typed fields,
-the untyped blocks, and the three top-level classes apart.
+``stars`` entry are derived the same way, from the entry's idealized and truth types,
+and so are the keys of the ``ring_system`` block and of each of its features.  An
+import-time assertion keeps the typed fields, the untyped blocks, and the three
+top-level classes apart, and each block's two classes apart.
 
 :data:`TRUTH_KEYS` is the machine-readable truth set the ObsSim boundary filter strips
 and the structural boundary test iterates; the test-only keys are likewise stripped
@@ -25,13 +25,15 @@ from the navigator view (default-deny), so they never reach the navigator either
 
 import copy
 import dataclasses
-from typing import Any
+from typing import Any, get_args
 
 from spindoctor.sim.scene.declare import Boundary, declaration_of
 from spindoctor.sim.scene.fields import scene_binning
 from spindoctor.sim.scene.idealized import IdealizedBody, IdealizedScene, IdealizedStar
+from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
 from spindoctor.sim.scene.truth import UNTYPED_BLOCKS, Scene, Star
 from spindoctor.sim.scene.truth_body import Body
+from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
 
 __all__ = [
     'PLANTED_POINTING_KEYS',
@@ -123,69 +125,25 @@ _OBJECT_BLOCKS: dict[str, tuple[frozenset[str], frozenset[str], frozenset[str]]]
     )
 }
 
-# ---------------------------------------------------------------------------
-# The ring_system block: the optical-depth ring system.  Unlike the object
-# blocks above it is a mapping (shared projection geometry plus a feature
-# list), so it carries its own two-level classification here and is
-# special-cased by the validator and the boundary filter.
-# ---------------------------------------------------------------------------
 
-# Block-level idealized keys: the shared projection geometry (opening angles
-# and node are SPICE knowledge), the physical range and pixel scale (SPICE),
-# and the phase angle the photometry evaluates at.  'features' is the feature
-# list itself; its entries carry the two-level classification below.
-_RING_SYSTEM_IDEALIZED_KEYS: frozenset[str] = frozenset(
-    {'geometry', 'features', 'range_km', 'km_per_pixel', 'phase_deg'}
-)
+def _entry_field_names(entry: Any) -> frozenset[str]:
+    """The keys of every member of a tagged union of entry types."""
+    members = get_args(get_args(entry)[0])
+    return frozenset().union(*(_field_names(member) for member in members))
 
-# Block-level truth keys: 'azimuthal' (brightness modulation, seeded spokes,
-# planet-shadow wedge) is non-navigable clutter crossing the navigable
-# edges, and 'moonlets' are embedded confounders sitting on the features --
-# neither is catalog knowledge, so neither reaches the navigator.
-_RING_SYSTEM_TRUTH_KEYS: frozenset[str] = frozenset({'azimuthal', 'moonlets'})
 
-_RING_SYSTEM_KEYS: frozenset[str] = _RING_SYSTEM_IDEALIZED_KEYS | _RING_SYSTEM_TRUTH_KEYS
-
-# The shared geometry sub-block (all idealized: both sides project through
-# it, per the plan's shared-helper rule).
-_RING_SYSTEM_GEOMETRY_KEYS: frozenset[str] = frozenset(
-    {'center_v', 'center_u', 'opening_deg_obs', 'opening_deg_sun', 'node_deg'}
-)
-
-# Per-feature idealized keys: the feature kind, its catalog orbit (mode-1
-# ellipse plus m-modes and edge wave), its radial shape (width / side /
-# wave train), its declared optical depth, and the orbit uncertainty the
-# navigator is entitled to know ('declared_orbit_sigma' -- the error BARS,
-# never the drawn error values) are catalog knowledge.  'navigable'
-# (default false) drives the boundary filter: a non-navigable feature is
-# dropped from nav_params entirely, so the rendered system is full of
-# structure the navigator was never told about, and a surviving feature's
-# flag is always true and carries no hidden truth.
-_RING_FEATURE_IDEALIZED_KEYS: frozenset[str] = frozenset(
-    {
-        'name',
-        'kind',
-        'width_px',
-        'tau',
-        'orbit',
-        'side',
-        'wavelength_px',
-        'density_wave_damping_px',
-        'navigable',
-        'declared_orbit_sigma',
-    }
-)
-
-# Per-feature truth keys: the single-scattering albedo and the
-# Henyey-Greenstein asymmetry parameter are nature's scattering behavior
-# (the navigator's ring template is geometric, never photometric), and
-# 'orbit_error' is the planted ephemeris error applied on the render side
-# only -- the navigator predicts from the catalog orbit and sees the
-# misplacement only in the rendered image (the ring analog of the body
-# ephemeris-error axis).
-_RING_FEATURE_TRUTH_KEYS: frozenset[str] = frozenset({'albedo', 'phase_g', 'orbit_error'})
-
-_RING_FEATURE_KEYS: frozenset[str] = _RING_FEATURE_IDEALIZED_KEYS | _RING_FEATURE_TRUTH_KEYS
+# The ring_system block.  Unlike the object blocks above it is a mapping (the shared
+# projection geometry plus a feature list), so its keys are classified at two levels:
+# the block's own keys, from its idealized and truth types, and each feature's keys,
+# from the members of the feature unions.  A feature's 'navigable' flag drives the
+# boundary filter: a feature that is not navigable is dropped from nav_params entirely,
+# so the rendered system is full of structure the navigator was never told about.
+_RING_SYSTEM_IDEALIZED_KEYS: frozenset[str] = _field_names(IdealizedRingSystem)
+_RING_SYSTEM_KEYS: frozenset[str] = _field_names(RingSystem)
+_RING_SYSTEM_TRUTH_KEYS: frozenset[str] = _RING_SYSTEM_KEYS - _RING_SYSTEM_IDEALIZED_KEYS
+_RING_FEATURE_IDEALIZED_KEYS: frozenset[str] = _entry_field_names(IdealizedRingFeatureEntry)
+_RING_FEATURE_KEYS: frozenset[str] = _entry_field_names(RingFeatureEntry)
+_RING_FEATURE_TRUTH_KEYS: frozenset[str] = _RING_FEATURE_KEYS - _RING_FEATURE_IDEALIZED_KEYS
 
 
 # The machine-readable truth-key set the ObsSim boundary filter strips and
@@ -208,8 +166,9 @@ def _assert_boundary_classification_complete() -> None:
     """Every scene key must have exactly one boundary class.
 
     A top-level key is either a field of the typed scene or an untyped block, never
-    both, and the three top-level classes share no key.  Every key of an untyped object
-    block is classified idealized or truth, and never both.  Runs at import so a schema
+    both, and the three top-level classes share no key.  Every key of an object block,
+    of the ring system, and of a ring feature is classified idealized or truth, and
+    never both.  Runs at import so a schema
     change that adds a key without classifying it, or types a block without removing
     it from :data:`~spindoctor.sim.scene.truth.UNTYPED_BLOCKS`, fails everything loudly,
     not just one test.

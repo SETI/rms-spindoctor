@@ -33,18 +33,13 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from spindoctor.sim.scene.fields import (
-    RING_KIND_SHAPE_KEYS,
-    RING_SHAPE_KEYS,
-    RING_SIDE_DEFAULTS,
-    ring_key_description,
-    scene_value,
-)
+from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, ring_key_description, scene_value
+from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE_KEYS
 from spindoctor.ui.sim_editor.base import SimEditorBase
 
 # The kind vocabulary and which kinds take which shape keys come from the
-# schema's table, the one the validator enforces: a stray shape key fails
-# validation, so the handlers insert and remove keys as the kind changes.
+# feature types: a shape key a kind does not take is an unknown key of that
+# kind, so the handlers insert and remove keys as the kind changes.
 _RING_KINDS = tuple(RING_KIND_SHAPE_KEYS)
 # The value a kind switch writes for a shape key the new kind requires.
 _SHAPE_KEY_DEFAULTS: dict[str, float] = {

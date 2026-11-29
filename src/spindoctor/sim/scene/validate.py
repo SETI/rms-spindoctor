@@ -8,9 +8,8 @@ rules that read the scene's camera: :mod:`spindoctor.sim.scene.rules_detector` a
 with another, or read the camera for a body, are in
 :mod:`spindoctor.sim.scene.rules_body`.  The blocks not typed yet
 (:data:`~spindoctor.sim.scene.truth.UNTYPED_BLOCKS`) are checked by their rules
-modules: the ring_system block by :mod:`spindoctor.sim.scene.rules_ring`, the artifacts
-block by :mod:`spindoctor.sim.scene.rules_artifacts`, and the rest by
-:mod:`spindoctor.sim.scene.rules_common`.  :func:`parse_body` builds the typed form of
+modules: the artifacts block by :mod:`spindoctor.sim.scene.rules_artifacts`, and the
+rest by :mod:`spindoctor.sim.scene.rules_common`.  :func:`parse_body` builds the typed form of
 one body entry, which the renderer reads.
 
 ``validate_sim_params`` validates an in-memory ``sim_params`` dict and returns it;
@@ -34,15 +33,9 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import scene_binning
 from spindoctor.sim.scene.rules_artifacts import _check_artifacts
 from spindoctor.sim.scene.rules_body import check_body_names_unique, check_model_atmosphere_filters
-from spindoctor.sim.scene.rules_common import (
-    _check_expected,
-    _check_sky_counts,
-    _refuse_nulls,
-    _require_ranges_for_spk_error,
-)
+from spindoctor.sim.scene.rules_common import _refuse_nulls
 from spindoctor.sim.scene.rules_detector import check_scene_camera
 from spindoctor.sim.scene.rules_instrument_config import check_instrument_config
-from spindoctor.sim.scene.rules_ring import _check_ring_system
 from spindoctor.sim.scene.truth import UNTYPED_BLOCKS, Scene
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_echo import check_truth_echo
@@ -164,8 +157,6 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
     check_body_names_unique(scene.bodies or (), source=source)
     check_model_atmosphere_filters(scene, source=source)
     _check_untyped_blocks(raw, instrument=scene.instrument, source=source)
-    if scene.spk_error is not None:
-        _require_ranges_for_spk_error(raw, source=source)
     check_truth_echo(raw, source=source)
     return scene
 
@@ -293,15 +284,12 @@ def _check_untyped_blocks(raw: Mapping[str, Any], *, instrument: str, source: st
     Raises:
         SimSceneValidationError: On any unknown or invalid key in those blocks.
     """
-    _check_ring_system(raw.get('ring_system'), source=source)
     _check_artifacts(
         raw.get('artifacts'),
         instrument=instrument,
         detector=raw.get('detector'),
         source=source,
     )
-    _check_sky_counts(raw.get('sky_counts'), source=source)
-    _check_expected(raw.get('expected'), source=source)
 
 
 def validate_sim_params(

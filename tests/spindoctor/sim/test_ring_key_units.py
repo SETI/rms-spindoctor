@@ -6,12 +6,14 @@ unit in its name (``a_px``, ``long_peri_deg``, ``rate_peri_deg_per_day``,
 what each of the keys the sim editor describes holds.
 
 Which radial shape keys a feature kind takes is one table, written out here: the
-schema's ``RING_KIND_SHAPE_KEYS`` holds it, the validator enforces exactly it (a
-required key's absence fails, a rejected key's presence fails, an optional key
-validates either way), and the per-kind tables in the developer guide and the
-scene README match it row for row.
+feature types' ``RING_KIND_SHAPE_KEYS``, read from each kind's member, holds it, the
+validator enforces exactly it (a required key's absence fails, a rejected key's
+presence fails as an unknown key of the kind, an optional key validates either way),
+and the per-kind tables in the developer guide and the scene README match it row for
+row.
 """
 
+import dataclasses
 import re
 from pathlib import Path
 from typing import Any
@@ -23,18 +25,20 @@ from spindoctor.sim.scene.boundary import _RING_FEATURE_KEYS
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import (
     RING_KEY_DESCRIPTIONS,
-    RING_KIND_SHAPE_KEYS,
-    RING_SHAPE_KEYS,
     RING_SIDE_DEFAULTS,
     ring_key_description,
 )
-from spindoctor.sim.scene.rules_ring import (
-    _RING_EDGE_WAVE_KEYS,
-    _RING_FEATURE_ORBIT_KEYS,
-    _RING_MODULATION_KEYS,
-    _RING_MOONLET_KEYS,
-    _RING_ORBIT_MODE_KEYS,
-    _RING_SPOKES_KEYS,
+from spindoctor.sim.scene.idealized_ring import (
+    RING_KIND_SHAPE_KEYS,
+    RING_SHAPE_KEYS,
+    RingFeatureEdgeWave,
+    RingFeatureOrbit,
+    RingFeatureOrbitMode,
+)
+from spindoctor.sim.scene.truth_ring import (
+    RingAzimuthalModulation,
+    RingAzimuthalSpokes,
+    RingMoonlet,
 )
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -43,7 +47,7 @@ _DEV_GUIDE = _REPO / 'docs' / 'dev_guide' / 'dev_guide_simulator.rst'
 _SCENE_README = _REPO / 'tests' / 'integration' / 'sim_scenes' / 'README.txt'
 
 # Each block's length and angle keys, each named with its unit, written out so
-# the validator's inventories are checked against the intended names.
+# the types' keys are checked against the intended names.
 _UNIT_KEYS: dict[str, frozenset[str]] = {
     'ring_system.features': frozenset({'width_px', 'wavelength_px', 'density_wave_damping_px'}),
     'ring_system.features.orbit': frozenset(
@@ -58,15 +62,21 @@ _UNIT_KEYS: dict[str, frozenset[str]] = {
     'ring_system.moonlets': frozenset({'a_px', 'lam_deg', 'radius_px'}),
 }
 
-# Each block's current key inventory, as the validator holds it.
+
+def _keys(cls: type) -> frozenset[str]:
+    """The keys a typed ring block declares."""
+    return frozenset(item.name for item in dataclasses.fields(cls))
+
+
+# Each block's keys, as its type declares them.
 _INVENTORIES: dict[str, frozenset[str]] = {
     'ring_system.features': _RING_FEATURE_KEYS,
-    'ring_system.features.orbit': _RING_FEATURE_ORBIT_KEYS,
-    'ring_system.features.orbit.modes': _RING_ORBIT_MODE_KEYS,
-    'ring_system.features.orbit.edge_wave': _RING_EDGE_WAVE_KEYS,
-    'ring_system.azimuthal.modulation': _RING_MODULATION_KEYS,
-    'ring_system.azimuthal.spokes': _RING_SPOKES_KEYS,
-    'ring_system.moonlets': _RING_MOONLET_KEYS,
+    'ring_system.features.orbit': _keys(RingFeatureOrbit),
+    'ring_system.features.orbit.modes': _keys(RingFeatureOrbitMode),
+    'ring_system.features.orbit.edge_wave': _keys(RingFeatureEdgeWave),
+    'ring_system.azimuthal.modulation': _keys(RingAzimuthalModulation),
+    'ring_system.azimuthal.spokes': _keys(RingAzimuthalSpokes),
+    'ring_system.moonlets': _keys(RingMoonlet),
 }
 
 # Where each block sits in _full_scene().
@@ -80,8 +90,8 @@ _BLOCK_PATHS: dict[str, tuple[str | int, ...]] = {
     'ring_system.moonlets': ('moonlets', 0),
 }
 
-# The per-kind shape-key table, written out so the validator is checked against
-# the intended rules and not against the schema constant it reads.
+# The per-kind shape-key table, written out so the types are checked against
+# the intended rules and not against the table read from them.
 _EXPECTED_KIND_TABLE: dict[str, dict[str, str]] = {
     'ringlet': {
         'width_px': 'required',
@@ -205,7 +215,7 @@ def test_an_m_mode_refuses_the_mode_1_longitude_key() -> None:
 
 @pytest.mark.parametrize('block', list(_UNIT_KEYS))
 def test_each_length_and_angle_key_names_its_unit(block: str) -> None:
-    """The validator's inventory for each block holds each unit-named length and angle key."""
+    """Each block's type declares each unit-named length and angle key."""
     assert _UNIT_KEYS[block] - _INVENTORIES[block] == set()
 
 
@@ -224,7 +234,7 @@ def test_ring_key_description_refuses_an_undescribed_key() -> None:
 
 @pytest.mark.parametrize('block', list(RING_KEY_DESCRIPTIONS))
 def test_every_described_key_is_in_its_block_inventory(block: str) -> None:
-    """The description table describes only keys the validator accepts in that block."""
+    """The description table describes only keys the block's type declares."""
     assert set(RING_KEY_DESCRIPTIONS[block]) - _INVENTORIES[block] == set()
 
 
@@ -279,7 +289,8 @@ def test_the_validator_enforces_the_kind_shape_table(kind: str, key: str) -> Non
     if rule == 'required':
         del feature[key]
         with pytest.raises(
-            SimSceneValidationError, match=re.escape(f"{key} is required for kind '{kind}'")
+            SimSceneValidationError,
+            match=re.escape(f"ring_system.features[0]: missing required keys: ['{key}']"),
         ):
             validate_sim_params(scene)
     elif rule == 'optional':
@@ -288,7 +299,8 @@ def test_the_validator_enforces_the_kind_shape_table(kind: str, key: str) -> Non
     else:
         feature[key] = _shape_value(key)
         with pytest.raises(
-            SimSceneValidationError, match=re.escape(f"{key} is not allowed for kind '{kind}'")
+            SimSceneValidationError,
+            match=re.escape(f"ring_system.features[0]: unknown keys: ['{key}']"),
         ):
             validate_sim_params(scene)
 
@@ -321,7 +333,9 @@ def test_an_m_mode_takes_m_of_at_least_2() -> None:
     """orbit.modes refuses m = 1: mode 1 is the base ellipse."""
     scene = _full_scene()
     _block(scene, 'ring_system.features.orbit.modes')['m'] = 1
-    with pytest.raises(SimSceneValidationError, match=r'modes\[0\]\.m must be an integer >= 2'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'modes\[0\]\.m: expected an integer of at least 2, got 1'
+    ):
         validate_sim_params(scene)
 
 
@@ -333,7 +347,20 @@ def test_a_brightness_modulation_takes_m_of_at_least_1(m: int, valid: bool) -> N
     if valid:
         assert validate_sim_params(scene) is scene
         return
-    with pytest.raises(SimSceneValidationError, match=r'modulation\.m must be an integer >= 1'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'modulation\.m: expected a positive integer, got 0'
+    ):
+        validate_sim_params(scene)
+
+
+def test_a_spoke_band_needs_its_outer_radius_beyond_its_inner_one() -> None:
+    """azimuthal.spokes refuses an outer radius that does not exceed the inner one."""
+    scene = _full_scene()
+    _block(scene, 'ring_system.azimuthal.spokes')['r_outer_px'] = 30.0
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r'spokes\.r_outer_px: must exceed r_inner_px; got 30\.0\.\.30\.0',
+    ):
         validate_sim_params(scene)
 
 
