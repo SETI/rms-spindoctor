@@ -37,7 +37,9 @@ techniques left outside the surviving group are set aside, and those inside it a
 combined by weighting each by how tightly its offset is determined. Two techniques that
 measured the same feature -- two star techniques locating the same star -- count as one
 witness, not two, and they agree only if they found it in the same place to within 1.5
-pixels (``orchestrator.ensemble.shared_feature_agreement_px``). When a set-aside group
+pixels (``orchestrator.ensemble.shared_feature_agreement_px``). That witness's confidence
+is the average of theirs, each weighted by the number of features it used, so a technique
+that matched two of the stars carries a quarter of the weight of one that matched eight. When a set-aside group
 is close enough in summed confidence to stand as a rival answer, the image is reported as
 ``conflicted``. What comes out is one offset in pixels, one uncertainty, and one confidence
 for the image.
@@ -609,6 +611,12 @@ sources, and the other stars judge every try:
 - On a camera whose instrument chapter gives a brightness bound, a source whose peak, per
   unit of its star's predicted signal, exceeds that measured bound is not taken for a
   lone star either.
+- A source on an uneven background is not taken for a lone star either. A bright spot on
+  the sunlit edge of a moon sits where the background steps from dark sky to bright
+  surface, and nothing tells such a spot from a star. The background counts as uneven
+  when its spread around the source is more than twice the image noise and more than
+  ``techniques.star_unique_match.tuning.one_star_max_background_spread`` times (0.25 by
+  default) the source's height above it.
 - A try is refused when another star, which it places on clear sky in the image and
   which should then be plainly visible, shows nothing there
   (``techniques.star_unique_match.tuning.one_star_absent_stars``, 1 by default).

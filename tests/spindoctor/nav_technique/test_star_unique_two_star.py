@@ -16,6 +16,7 @@ from spindoctor.nav_technique._star_unique_two_star import (
     TwoStarAssignment,
     absent_stars,
     choose_pair,
+    on_even_background,
     pair_hypotheses,
     peak_per_snr,
     source_peak,
@@ -37,6 +38,22 @@ def test_source_peak_is_the_brightest_pixel_above_the_local_background(
     image = np.full((60, 60), 50.0)
     draw_gaussian_star(image, (30.0, 30.0), peak_dn=100.0)
     assert source_peak(image, (30.4, 29.6), box_half_px=3) == pytest.approx(100.0)
+
+
+def test_a_faint_source_on_clear_sky_is_on_an_even_background() -> None:
+    """Noise of 1 DN around a 3 DN source is clear sky, though it exceeds a quarter of the peak.
+
+    Fails if the background must be even to within ``max_spread_ratio`` of the peak even
+    on clear sky, which refuses faint stars on noisy sky.
+    """
+    image = np.random.default_rng(3).normal(0.0, 1.0, (40, 40))
+    image[20, 20] += 3.0
+    assert (
+        on_even_background(
+            image, (20.0, 20.0), peak=3.0, max_spread_ratio=0.25, noise_sigma=1.0, box_half_px=3
+        )
+        is True
+    )
 
 
 def test_source_peak_is_zero_when_the_box_leaves_the_image() -> None:
