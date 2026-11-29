@@ -194,13 +194,14 @@ whole-library false-lock rate stays flat.
 PSF-fit inlier refinement
 -------------------------
 
-The detection centroid that pins each source is a brightness-weighted moment: unbiased, but
-only noise-limited, so on a faint field its per-star scatter dominates the field offset.
-Once the inlier correspondences are fixed, each matched inlier is re-centroided to drive that
-scatter down. Two estimators are available per star and they trade off with brightness:
+The detection centroid that pins each source is a brightness-weighted moment: unbiased on an
+intact core (a saturated core biases it, as described below), but only noise-limited, so on
+a faint field its per-star scatter dominates the field offset. Once the inlier
+correspondences are fixed, each matched inlier is re-centroided to drive that scatter down.
+Two estimators are available per star and they trade off with brightness:
 
-- The **brightness-weighted moment** is unbiased; its error falls roughly as
-  :math:`1/\mathrm{SNR}` as the star brightens.
+- The **brightness-weighted moment** is unbiased on an unsaturated star; its error falls
+  roughly as :math:`1/\mathrm{SNR}` as the star brightens.
 - A **maximum-likelihood PSF fit** (``obs.star_psf().find_position`` against the instrument's
   modeled point-spread function) reaches the minimum variance and so wins decisively when
   the star is faint. An undersampled PSF, however, carries a fixed sub-pixel-phase bias floor

@@ -2132,8 +2132,8 @@ Summary
   of a pixel. The disc and blob recover most tightly (~0.01 px) on the sweeps'
   Lambert bodies. The limb holds a ~0.24 px residual on its lunar-Lambert sweep
   body and the ring a ~0.03 px residual.
-* The star field recovers a dim field to 0.016 px and a bright field, whose stars all
-  saturate, to 0.059 px: the centroid of a star whose core is cut flat at the full
+* The star field recovers a dim field to a median 0.016 px and a bright field, whose
+  stars all saturate, to a median 0.059 px: the centroid of a star whose core is cut flat at the full
   well is off by a few hundredths of a pixel.
 * The haze symmetry fit recovers a hazy body to within 0.07 px across both the dense
   sub-pixel sweep and the full navigable range, against a rendered haze limb that
