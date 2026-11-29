@@ -8,6 +8,21 @@ spindoctor.sim
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.artifact_modes.params
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.artifact_modes.telemetry
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.artifact_modes.detector
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.seeds
    :members:
    :undoc-members:
@@ -78,6 +93,11 @@ spindoctor.sim.scene
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.scene.truth_artifacts
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.scene.declare
    :members:
    :undoc-members:
@@ -119,11 +139,6 @@ spindoctor.sim.scene
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.scene.rules_body
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: spindoctor.sim.scene.rules_artifacts
    :members:
    :undoc-members:
    :show-inheritance:

@@ -19,7 +19,7 @@ of them last.
 
 The two kinds of artifact-mode table an entry may state, ``shape_defaults`` and
 ``instrument_defaults``, have one optional field per registered mode, typed as that
-mode's parameters (:attr:`spindoctor.sim.artifact_modes.ArtifactMode.params_type`).
+mode's parameters (:attr:`spindoctor.sim.artifact_modes.params.ArtifactMode.params_type`).
 Both are built from the mode registry when this module is imported, so each
 parameter is declared once, in the registry.
 """
@@ -47,7 +47,8 @@ from spindoctor.schema import (
     Str,
     Unit,
 )
-from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER, mode_scene_map
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
+from spindoctor.sim.artifact_modes.params import mode_scene_map
 from spindoctor.sim.instruments.schema_detector import Detector, ReadoutModes
 
 __all__ = [
