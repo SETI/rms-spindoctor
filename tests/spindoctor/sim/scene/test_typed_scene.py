@@ -17,6 +17,7 @@ from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry
 
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
 from spindoctor.sim.instruments.schema_detector import Detector, VidiconChain
+from spindoctor.sim.render.roll import roll_body_params
 from spindoctor.sim.scene import boundary
 from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -557,6 +558,37 @@ def test_parse_body_refuses_an_explicit_null() -> None:
         SimSceneValidationError, match=r'probe: atmosphere is null; leave the key out'
     ):
         parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None}, source='probe')
+
+
+def test_parse_body_refuses_a_read_only_mapping_at_the_first_check() -> None:
+    """A read-only body mapping is refused as not a dict, before its keys are read."""
+    entry = types.MappingProxyType({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None})
+    with pytest.raises(SimSceneValidationError, match=r'probe: expected a dict, got mappingproxy'):
+        parse_body(entry, source='probe')  # type: ignore[arg-type]  # the refused type
+
+
+def _mesh_entry(pose: Any) -> dict[str, Any]:
+    """A mesh body entry posed by ``pose``."""
+    return {
+        'shape_model': 'polyhedral_mesh',
+        'semi_a_px': 20.0,
+        'semi_b_px': 15.0,
+        'pose_euler_deg': pose,
+    }
+
+
+def test_parse_body_refuses_a_tuple_as_parse_scene_does() -> None:
+    """A tuple pose, which ``parse_scene`` refuses, is refused by ``parse_body`` too."""
+    with pytest.raises(
+        SimSceneValidationError, match=r'probe: pose_euler_deg: expected a list, got tuple'
+    ):
+        parse_body(_mesh_entry((10.0, 20.0, 30.0)), source='probe')
+
+
+def test_parse_body_accepts_a_body_the_planted_roll_turned() -> None:
+    """The roll writes a mesh body's turned pose as a list, which ``parse_body`` takes."""
+    turned = roll_body_params(_mesh_entry([10.0, 20.0, 30.0]), roll_deg=15.0)
+    assert parse_body(turned).pose_euler_deg == (10.0, 20.0, 15.0)
 
 
 def test_parse_scene_types_the_bodies_and_stars() -> None:

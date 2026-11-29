@@ -13,7 +13,6 @@ the smooth Lambert ellipsoid).
 """
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Any
@@ -79,7 +78,7 @@ __all__ = [
 
 
 def resolve_scene_body(
-    body_params: Mapping[str, Any],
+    body_params: dict[str, Any],
     *,
     index: int,
     instrument: str | None,

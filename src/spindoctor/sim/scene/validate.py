@@ -170,14 +170,17 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
     return scene
 
 
-def parse_body(raw: Mapping[str, Any], *, source: str = 'body') -> Body:
+def parse_body(raw: dict[str, Any], *, source: str = 'body') -> Body:
     """Check one ``bodies`` entry and build its typed form.
 
     The entry is checked as :func:`parse_scene` checks it inside a scene: its keys,
-    their ranges, and the rules among its own keys.  The rules that compare it with
-    the other bodies, or read the scene's camera, need the whole scene and are not
-    applied.  The renderer parses each body of a validated scene here, after the
-    planted roll has turned it.
+    their ranges, the rules among its own keys, and the values a scene file cannot hold,
+    such as a tuple.  The rules that compare it with the other bodies, or read the
+    scene's camera, need the whole scene and are not applied.  The entry itself must be
+    a dict, as a scene file's entry is; a read-only mapping, such as a
+    ``MappingProxyType``, is refused before anything else is checked.  The renderer
+    parses each body of a validated scene here, after the planted roll has turned it;
+    the roll writes the values it turns as numbers and lists, which this check accepts.
 
     Parameters:
         raw: One entry of a scene's ``bodies`` list.
@@ -187,10 +190,14 @@ def parse_body(raw: Mapping[str, Any], *, source: str = 'body') -> Body:
         The typed body.
 
     Raises:
-        SimSceneValidationError: On a null at any depth of the entry, or any unknown or
-            invalid key.
+        SimSceneValidationError: If the entry is not a dict, or on a null at any depth of
+            the entry, a value a scene file cannot hold, or any unknown or invalid key.
     """
+    if not isinstance(raw, dict):
+        raise SimSceneValidationError(f'{source}: expected a dict, got {describe_value(raw)}')
     _refuse_nulls(raw, '', source=source)
+    for key, value in raw.items():
+        _refuse_non_file_value(value, str(key), source=source)
     try:
         return parse(Body, raw, source=source)
     except SchemaError as exc:
