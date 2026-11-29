@@ -10,11 +10,12 @@ exposure_sec: 0.005
 # as Rhea in W1637520502, at 27 deg phase through CL1+CL2 at 5 ms: normal_albedo,
 # 0.553, is that disc's median I/F over the lunar-Lambert law's value, counting
 # the pixels where the Sun and the camera are both within about 73 deg of
-# overhead, as the realism match measures it.  The brightest pixel at the sunlit
-# limb fills 46% of the full well.  The real frame's brightest raw pixel reads
-# code 126, where the top code is 255.  instrument_defaults turns on the camera's
-# whole raw chain: shot, read, and readout-dark noise, hot pixels, cosmic rays,
-# banding, bias structure, bloom, and the fitted PSF and distortion residual.
+# overhead, as the realism match measures it.  The shutter leaves the disc about
+# 2.9 ms of light, and the brightest pixel at the sunlit limb fills 27% of the full
+# well.  The real frame's brightest raw pixel reads code 126, where the top code
+# is 255.  instrument_defaults turns on the camera's whole raw chain: shot, read,
+# and readout-dark noise, hot pixels, cosmic rays, banding, bias structure, bloom,
+# and the fitted PSF and distortion residual.
 #
 # Real WAC pointing errors stay within about 12 px on each axis, and the
 # camera's search window is 13 px.  The planted offset, 6.8 px down and 11.3 px

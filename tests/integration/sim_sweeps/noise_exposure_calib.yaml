@@ -1,8 +1,19 @@
 sweep_name: noise_exposure_calib
 # Exposure falling on the Cassini NAC CALIB product, over the full instrument
-# chain: the disc's charge drops from near 41,000 e- to a few electrons while
-# the read noise, readout dark, and cosmic rays stay, so the calibrated frame
-# walks from a clean disc to below the navigability cliff.
-base_scene: phase_sweep_regular_body/regular_sphere_calib_base.yaml
+# chain: from 1 s down to 5 ms the disc's peak charge drops from near 41,000 e-
+# to about 100 e- while the read noise and the readout dark stay, so the
+# calibrated frame walks from a clean disc to below the navigability cliff.
+#
+# The walk stops at 5 ms because that is the shortest exposure the camera
+# commands.  Every exposure also loses the shutter's offset of about 2.7 ms, so
+# 5 ms leaves about 2.3 ms of light and the light falls by a factor of only about
+# 420 from 1 s to 5 ms.  That is too short a range to reach the cliff at the
+# brightness of regular_sphere_calib_base, whose 5 ms frame would still carry
+# near 1,000 e-, so this sweep's base scene is the same scene with a disc a tenth
+# as bright: at 1 s it collects what the other calibrated sweeps collect at 0.1 s.
+# The dark current and cosmic rays collect over the whole exposure, so the 1 s
+# step carries ten times what the base scene's 0.1 s frame does; it still
+# recovers on every noise draw.
+base_scene: phase_sweep_regular_body/regular_sphere_calib_dim_base.yaml
 parameters: [exposure_sec]
-values: [0.1, 0.01, 0.001, 0.0003, 0.0001, 0.00003]
+values: [1.0, 0.3, 0.1, 0.03, 0.01, 0.005]

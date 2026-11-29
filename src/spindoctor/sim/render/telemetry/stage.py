@@ -107,7 +107,7 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
     )
     # A calibrated frame holds I/F; the modes that act on the transmitted DN map
     # it back first (None on a raw-DN frame).
-    calibration = calibration_map(dp)
+    calibration = calibration_map(dp, size_u=frame.signal.shape[1])
 
     # Sub-stage 1: lossy DCT compression, on the transmitted signal before any
     # packet loss (a lossy codec compresses, then packets drop).  A calibrated

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec
 from spindoctor.sim.render.detector import apply_detector
 from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.render.stages import SimFrame
@@ -39,10 +40,15 @@ def _run_detector(
 
 
 def test_signal_maps_to_dn_through_the_electron_chain() -> None:
-    """A flat signal maps to frac * full_well_e / gain + bias DN, noise-free."""
+    """A flat signal maps to frac * full_well_e / gain + bias DN, noise-free.
+
+    The light of each column collects for the 1 s exposure less the shutter offset.
+    """
     dn = _run_detector(0.5)
-    expected = round(0.5 * 0.5 * _NAC_FULL_WELL_E / _NAC_GAIN + _NAC_BIAS)
-    assert np.all(dn == expected)
+    offset = resolve_shutter_offset_sec('coiss_nac', size_u=160, binning=1)
+    assert offset is not None
+    expected = np.round(0.5 * 0.5 * _NAC_FULL_WELL_E / _NAC_GAIN * (1.0 - offset) + _NAC_BIAS)
+    assert np.array_equal(dn, np.broadcast_to(expected, dn.shape))
 
 
 def test_floor_scene_adds_no_shot_noise() -> None:

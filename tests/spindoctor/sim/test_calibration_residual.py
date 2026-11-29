@@ -45,7 +45,7 @@ def _electrons(scene: dict[str, Any]) -> np.ndarray:
     """Render ``scene`` and convert its calibrated I/F back to electrons."""
     img, _ = render_scene(scene)
     dp = resolve_detector_params(scene)
-    cal = calibration_map(dp)
+    cal = calibration_map(dp, size_u=img.shape[1])
     assert cal is not None
     return np.asarray(img - cal.sky_if) * cal.dn_per_if * dp.gain_e_per_dn
 
@@ -59,7 +59,7 @@ def test_the_column_residual_sigma_is_the_cataloged_electrons(binning: int) -> N
     scene = _scene(
         'coiss_calib_nac',
         _residual_only(15.0, 0.0),
-        size_u=4096 // binning,
+        size_u=1024 // binning,
         size_v=10,
         detector={'binning': binning},
     )

@@ -2076,7 +2076,14 @@ instead: ``regular_sphere_calib_base`` is the raw base's sphere and planted
 offset rendered as a Cassini NAC CALIB product through the full instrument chain
 (``instrument_defaults``: shot, read, and readout-dark noise, hot pixels, cosmic
 rays, and the calibration residual) in the CL1+GRN filter, at 0.1 s so the disc
-peaks near 41,000 e-.
+peaks near 40,000 e-. The exposure sweep runs from 1 s down to 5 ms, the shortest
+exposure the camera commands. The camera's shutter exposes each pixel for about 2.7 ms
+less than the commanded exposure, so over that range the light falls by a factor of
+only about 420. The sweep's base, ``regular_sphere_calib_dim_base``, is the same scene
+with a disc a tenth as bright, so that the walk reaches the navigability cliff: at 1 s
+it collects what the base collects at 0.1 s. The dark current and cosmic rays collect
+over the whole exposure, so the 1 s step carries ten times the base's; it still
+recovers on every noise draw.
 
 .. list-table:: Calibrated sweeps, with the raw twin where there is one
    :header-rows: 1
@@ -2088,15 +2095,16 @@ peaks near 41,000 e-.
    * - Read noise 1-64 DN (``noise_read_noise_calib``)
      - every step recovers; error at most 0.008 px
      - fails at 64 DN; error at most 0.008 px below it
-   * - Exposure 0.1 s to 30 us (``noise_exposure_calib``)
-     - recovers to 1 ms (about 400 e- at the disc's peak), fails from 0.3 ms
+   * - Exposure 1 s to 5 ms (``noise_exposure_calib``)
+     - recovers to 30 ms (about 1,100 e- at the disc's peak); at 10 ms (about
+       300 e-) 18 of 25 noise draws recover; fails at 5 ms (about 100 e-)
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
      - every step recovers; at most 0.006 px, except 0.19, 0.12, and 0.05 px
        at offsets of 0.31, 0.382, and 0.45 px
      - every step recovers; at most 0.008 px, except 0.05 px at 0.45 px
 
-The two discs carry comparable charge (about 1,400 DN at the calibrated
+The two discs carry comparable charge (about 1,340 DN at the calibrated
 disc's peak, 1,800 DN at the raw one's), so the raw sweep's cliff at 64 DN
 comes from more than the read noise.
 

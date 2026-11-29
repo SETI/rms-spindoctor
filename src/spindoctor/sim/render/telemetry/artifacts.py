@@ -90,12 +90,13 @@ def apply_compression_dct(
         pv0, pv1, pu0, pu1 = protect
         saved = signal[pv0:pv1, pu0:pu1].copy()
     region = signal[: n_bv * block, : n_bu * block]
-    dn = region if calibration is None else calibration.to_dn(region)
+    columns = slice(0, n_bu * block)
+    dn = region if calibration is None else calibration.to_dn(region, columns=columns)
     blocks = dn.reshape(n_bv, block, n_bu, block)
     coeffs = dctn(blocks, axes=(1, 3), norm='ortho')
     quantized = np.round(coeffs / scale) * scale
     restored = idctn(quantized, axes=(1, 3), norm='ortho').reshape(region.shape)
-    region[:] = restored if calibration is None else calibration.to_if(restored)
+    region[:] = restored if calibration is None else calibration.to_if(restored, columns=columns)
     if protect is not None and saved is not None:
         pv0, pv1, pu0, pu1 = protect
         signal[pv0:pv1, pu0:pu1] = saved
