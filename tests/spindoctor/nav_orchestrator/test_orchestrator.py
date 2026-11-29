@@ -12,7 +12,7 @@ from tests.packaged_sections import calibrated_camera, raw_camera, raw_threshold
 
 from spindoctor.annotation import Annotations
 from spindoctor.config import LogLevels, set_log_levels
-from spindoctor.config.sections_camera import CameraBlock
+from spindoctor.config.sections_camera import BandpassFilter, CameraBlock
 from spindoctor.feature.feature import (
     NavFeature,
     NavReliabilityBreakdown,
@@ -1342,6 +1342,23 @@ def test_orchestrator_context_reads_lost_lines_as_no_data() -> None:
     edge_dt = prep.context.image_edge_dt_ext
     assert edge_dt is not None
     assert int((edge_dt[4:60, 4:60] == 0.0).sum()) < 10
+
+
+def test_orchestrator_source_filter_reads_lost_lines_as_no_data() -> None:
+    """The source-image filter leaves the read pixels beside lost lines as it finds them.
+
+    A difference of Gaussians takes a flat 100 DN frame to 0 everywhere.  Read as the 0.0
+    they were filled with, two lost lines across the middle would carry a dip into the
+    read lines for several lines on either side.
+    """
+    image = np.full((64, 64), 100.0)
+    image[31:33, :] = 0.0
+    dog = BandpassFilter(kind='BANDPASS_DOG', enabled=True, lo_sigma_px=4.0, hi_sigma_px=1.0)
+    obs = _FakeObs(image=image, inst_config=raw_camera(source_image_filter=dog))
+    orch = NavOrchestrator([_FakeStarModel(obs, feature_count=3)])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    read_lines = [v for v in range(16, 48) if v not in (31, 32)]
+    np.testing.assert_allclose(prep.context.image_ext[read_lines, 16:48], 0.0, atol=1e-9)
 
 
 def test_orchestrator_calibrated_if_mostly_nan_short_circuits() -> None:
