@@ -309,13 +309,20 @@ def test_frame_resampled_color_term_sigma_carries_the_frames_shared_error() -> N
     assert result.color_term_sigma_frames > 3.0 * result.color_term_sigma
 
 
-def _record(image_id: str, stars: list[dict[str, Any]], *, budget_reached: bool) -> dict[str, Any]:
+def _record(
+    image_id: str,
+    stars: list[dict[str, Any]],
+    *,
+    budget_reached: bool = False,
+    galactic_latitude: float = 30.0,
+) -> dict[str, Any]:
     """Return an accepted CLEAR, 10K, full-frame record of 1 s holding ``stars``.
 
     Parameters:
         image_id: The frame's image ID.
         stars: The star records.
         budget_reached: Whether the frame's catalog list reached the star budget.
+        galactic_latitude: The galactic latitude of the frame's center (degrees).
 
     Returns:
         The record.
@@ -334,6 +341,7 @@ def _record(image_id: str, stars: list[dict[str, Any]], *, budget_reached: bool)
         'current_limit': 10.0,
         'deep_limit': 14.0,
         'budget_reached': budget_reached,
+        'galactic_latitude': galactic_latitude,
         'stars': stars,
     }
 
@@ -366,47 +374,57 @@ def _clean_star(vmag: float, zp: float) -> dict[str, Any]:
     }
 
 
-def _budget_fit(*, excluded: bool = False) -> FitResult:
-    """Fit two frames of 10 stars at ``ZERO_POINT`` and a third frame of 30 left out.
+def _left_out_fit(*, near_plane: bool = False) -> FitResult:
+    """Fit two frames of 10 stars at ``ZERO_POINT`` and a third frame of 30 to leave out.
 
-    The third frame's stars read a magnitude brighter, so they would carry the fit were
-    they in it.
+    The third frame's stars read a magnitude brighter, so they would carry the zero point
+    were they in it.  The zero point leaves out frames within 5 degrees of the galactic
+    plane.
 
     Parameters:
-        excluded: Whether the third frame is left out by name rather than marked as having
-            reached the star budget.
+        near_plane: Whether the third frame lies 4 degrees south of the galactic plane
+            rather than reaching the star budget.
 
     Returns:
         The fit.
     """
     ids = [f'F{k}' for k in range(30) if not is_held_out(f'F{k}')][:3]
     stars = [_clean_star(8.0 + 0.1 * j, ZERO_POINT) for j in range(10)]
-    records = [_record(ids[k], stars, budget_reached=False) for k in range(2)]
+    records = [_record(ids[k], stars, galactic_latitude=5.0) for k in range(2)]
     flagged = [_clean_star(8.0 + 0.1 * j, ZERO_POINT + 1.0) for j in range(30)]
-    records.append(_record(ids[2], flagged, budget_reached=not excluded))
+    if near_plane:
+        records.append(_record(ids[2], flagged, galactic_latitude=-4.0))
+    else:
+        records.append(_record(ids[2], flagged, budget_reached=True))
     return fit_camera(
         'TEST',
         records,
         reference_filter='CLEAR',
         reference_gain='10K',
-        exclude_frames=frozenset({ids[2]} if excluded else ()),
+        zero_point_min_galactic_latitude=5.0,
     )
 
 
 def test_a_budget_reached_frame_is_left_out_of_the_zero_point() -> None:
     """The rate comes from the two frames below the budget alone."""
-    assert 2.5 * math.log10(_budget_fit().rate_vmag0) == pytest.approx(ZERO_POINT, abs=1e-6)
-
-
-def test_an_excluded_frame_is_left_out_of_the_zero_point() -> None:
-    """A frame given to ``exclude_frames`` is left out as a budget-reached frame is."""
-    rate = _budget_fit(excluded=True).rate_vmag0
-    assert 2.5 * math.log10(rate) == pytest.approx(ZERO_POINT, abs=1e-6)
+    assert 2.5 * math.log10(_left_out_fit().rate_vmag0) == pytest.approx(ZERO_POINT, abs=1e-6)
 
 
 def test_a_budget_reached_frame_is_left_out_of_the_detection_limit() -> None:
     """The detection limit counts the 20 stars of the two frames below the budget."""
-    assert _budget_fit().min_detectable_dn_insufficient['FULL'] == '20 stars'
+    assert _left_out_fit().min_detectable_dn_insufficient['FULL'] == '20 stars'
+
+
+def test_a_frame_near_the_galactic_plane_is_left_out_of_the_zero_point() -> None:
+    """The rate comes from the two frames at the latitude limit; the one 4 deg south is out."""
+    rate = _left_out_fit(near_plane=True).rate_vmag0
+    assert 2.5 * math.log10(rate) == pytest.approx(ZERO_POINT, abs=1e-6)
+
+
+def test_a_frame_near_the_galactic_plane_stays_in_the_detection_limit() -> None:
+    """The detection limit counts the 50 stars of all three frames, every one detected."""
+    result = _left_out_fit(near_plane=True)
+    assert result.min_detectable_dn_insufficient['FULL'] == '50 detected and 0 undetected stars'
 
 
 # The planted rate fit: 2.5 log10 of the rate of a V = 0 star of B - V 0.65, its color term.
@@ -657,6 +675,7 @@ def test_weak_fit_keeps_the_frame_table() -> None:
             'current_limit': 10.0,
             'deep_limit': 14.0,
             'budget_reached': False,
+            'galactic_latitude': 30.0,
             'stars': [],
         }
         for k in range(2)
@@ -694,6 +713,18 @@ def test_load_records_refuses_a_frame_measured_without_the_budget_flag(tmp_path:
     record = {'frame': {'image_id': 'F0'}, 'stars': [{'vmag': 12.0, 'b_minus_v': 0.6}]}
     path.write_text(json.dumps(record) + '\n')
     with pytest.raises(ValueError, match='frame F0 has no budget_reached') as exc_info:
+        load_records(path)
+    assert 'run the measurement again' in str(exc_info.value)
+
+
+def test_load_records_refuses_a_frame_measured_without_its_galactic_latitude(
+    tmp_path: Path,
+) -> None:
+    """A frame without ``galactic_latitude`` is refused with the remedy in the message."""
+    path = tmp_path / 'records.jsonl'
+    record = {'frame': {'image_id': 'F0'}, 'budget_reached': False, 'stars': []}
+    path.write_text(json.dumps(record) + '\n')
+    with pytest.raises(ValueError, match='frame F0 has no galactic_latitude') as exc_info:
         load_records(path)
     assert 'run the measurement again' in str(exc_info.value)
 
