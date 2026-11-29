@@ -384,7 +384,7 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_records import NavRecord, Selection, TreeRecordSource, UnreadableFile
 
 source = TreeRecordSource(
-    [sys.argv[1]], logger=pdslogger.NullLogger(), tuning=DEFAULT_CONFIG.results_tree
+    [sys.argv[1]], logger=pdslogger.NullLogger(), tuning=DEFAULT_CONFIG.deployment.results_tree
 )
 found = list(source.records(Selection()))
 print(

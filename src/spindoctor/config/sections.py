@@ -2,9 +2,10 @@
 
 :func:`~spindoctor.config.config.load_nav_config` parses the whole merged configuration
 into a :class:`NavConfig` through the schema core (:func:`spindoctor.schema.parse`).
-Each top-level section is a field of it.  A section here is a frozen dataclass, and each
-of its fields gives a key's type and range.  A key that has no default is required, and
-its value lives in the packaged YAML files only.
+Each top-level group or section is a field of it, and each section of a group is a field
+of the group.  A group or section here is a frozen dataclass, and each of its fields
+gives a key's type and range.  A key that has no default is required, and its value
+lives in the packaged YAML files only.
 
 The ``techniques`` section's fields come from the technique registry
 (:mod:`spindoctor.nav_technique.confidence_config`), and the ``pds4`` section's from the
@@ -22,9 +23,7 @@ import dataclasses
 import functools
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Annotated, Any, ClassVar
-
-from annotated_types import Le
+from typing import Any, ClassVar
 
 from spindoctor.config.logging_keys import LoggingSection
 from spindoctor.config.sections_camera import CameraBlock, camera_sections
@@ -47,42 +46,16 @@ from spindoctor.nav_technique.confidence_config import (
     techniques_section_type,
 )
 from spindoctor.nav_technique.nav_technique import NavTechnique
-from spindoctor.schema import SCHEMA_CONFIG, PositiveInt, RuleError, Str
+from spindoctor.schema import SCHEMA_CONFIG, RuleError, Str
 
 __all__ = [
-    'MAX_UPSAMPLE_FACTOR',
+    'DeploymentGroup',
     'EnvironmentSection',
-    'GeneralSection',
     'NavConfig',
-    'OffsetSection',
     'OrchestratorSection',
+    'ProductsGroup',
     'nav_config_type',
 ]
-
-MAX_UPSAMPLE_FACTOR = 1000
-"""The largest FFT upsample factor the ``offset`` section accepts.
-
-The subpixel refinement evaluates a window of ``factor + 1`` samples on each axis, so its
-allocation grows with the square of the factor.  At this bound, the window and the two DFT
-matrices that produce it take about 65 MB for a 1024-pixel image; at a factor of a
-million the window alone would need about 16 TB, which hangs the process rather than
-failing it.  A factor of 1000 already resolves a thousandth of a pixel, far finer than any
-correlation peak can be located, so the bound never clips a useful setting.
-"""
-
-
-@dataclass(frozen=True)
-class GeneralSection:
-    """The ``general`` section: settings that no single part of the pipeline owns.
-
-    Parameters:
-        truetype_font_dir: The directory searched for the TrueType fonts that annotation
-            text is drawn in.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    truetype_font_dir: Str
 
 
 @dataclass(frozen=True)
@@ -117,19 +90,49 @@ class EnvironmentSection:
 
 
 @dataclass(frozen=True)
-class OffsetSection:
-    """The ``offset`` section: how finely an image correlation resolves its peak.
+class DeploymentGroup:
+    """The ``deployment`` group: where a deployment keeps its files, how it logs, and how
+    it reads a results tree.
+
+    Nothing here changes what the pipeline computes, so
+    :meth:`~spindoctor.config.config.Config.resolved_config_hash` leaves the whole group
+    out.
 
     Parameters:
-        correlation_fft_upsample_factor: How many steps of the upsampled correlation
-            grid make one pixel, from 1 to :data:`MAX_UPSAMPLE_FACTOR`.  The disc
-            correlation, the ring annulus correlation, and the manual navigation
-            dialog's automatic match all read it.
+        environment: The ``environment`` section.  The packaged file leaves its
+            locations unset.
+        logging: The ``logging`` section.
+        results_tree: The ``results_tree`` section.
+        truetype_font_dir: The directory searched for the TrueType fonts that annotation
+            text is drawn in.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
-    correlation_fft_upsample_factor: Annotated[PositiveInt, Le(MAX_UPSAMPLE_FACTOR)]
+    environment: EnvironmentSection
+    logging: LoggingSection
+    results_tree: TreeTuning
+    truetype_font_dir: Str
+
+
+@dataclass(frozen=True)
+class ProductsGroup:
+    """The ``products`` group: the backplanes and the PDS4 bundles made from the results.
+
+    The ``pds4`` field is declared here by its base type, which has no fields, so this
+    class is never parsed itself: :func:`nav_config_type` builds a subclass whose
+    ``pds4`` field has the section type for the registered datasets' bundles.
+
+    Parameters:
+        backplanes: The ``backplanes`` section.
+        pds4: The ``pds4`` section: each bundle's entry, keyed by its dataset class's
+            ``PDS4_CONFIG_KEY``.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    backplanes: BackplanesSection
+    pds4: Pds4Section
 
 
 @dataclass(frozen=True)
@@ -150,7 +153,7 @@ class OrchestratorSection:
 
 @dataclass(frozen=True)
 class NavConfig:
-    """The navigator configuration, parsed: one field for each top-level section.
+    """The navigator configuration, parsed: one field for each top-level group or section.
 
     Each field is named as the files write its section, so the key path of a problem
     found while parsing starts at the section's name, as in
@@ -162,12 +165,12 @@ class NavConfig:
     left unread.  A mapping keyed by body, ``bodies.geometric_albedo`` or
     ``body_shape``, must spell each body in upper case, for the same reason.
 
-    The ``techniques`` and ``pds4`` fields are declared here by their base types, which
-    have no fields, so this class is never parsed itself: :func:`nav_config_type`
-    returns the type to parse. That type is a subclass, so it inherits the key rules
-    below.  It also has a field for each camera section, named as the files write it,
-    and lists their names in :attr:`CAMERA_SECTIONS`; :meth:`camera_block` gives one
-    camera's block.
+    The ``techniques`` field and the ``products`` group are declared here by base types,
+    which leave out what the registries add, so this class is never parsed itself:
+    :func:`nav_config_type` returns the type to parse. That type is a subclass, so it
+    inherits the key rules below.  It also has a field for each camera section, named as
+    the files write it, and lists their names in :attr:`CAMERA_SECTIONS`;
+    :meth:`camera_block` gives one camera's block.
 
     Parameters:
         planets: The SPICE names of the planets the navigator knows.
@@ -179,17 +182,10 @@ class NavConfig:
         feature_emission: The ``feature_emission`` section.
         rings: The ``rings`` section, with each planet's ring catalog.
         body_shape: The body-shape table, keyed by each body's SPICE name.
-        logging: The ``logging`` section.
         techniques: The ``techniques`` section: each technique's confidence formula and
-            tuning.
-        general: The ``general`` section.
-        environment: The ``environment`` section.  The packaged file leaves its
-            locations unset.
-        offset: The ``offset`` section.
-        results_tree: The ``results_tree`` section.
-        backplanes: The ``backplanes`` section.
-        pds4: The ``pds4`` section: each bundle's entry, keyed by its dataset class's
-            ``PDS4_CONFIG_KEY``.
+            tuning, and the correlation's upsample factor.
+        deployment: The ``deployment`` group.
+        products: The ``products`` group.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -206,14 +202,9 @@ class NavConfig:
     feature_emission: FeatureEmissionSection
     rings: RingsSection
     body_shape: dict[Str, BodyShapeEntry]
-    logging: LoggingSection
     techniques: TechniquesSection
-    general: GeneralSection
-    offset: OffsetSection
-    results_tree: TreeTuning
-    environment: EnvironmentSection
-    backplanes: BackplanesSection
-    pds4: Pds4Section
+    deployment: DeploymentGroup
+    products: ProductsGroup
 
     def __post_init__(self) -> None:
         """Refuse a planet, satellite, or body key not in upper case, and a planet key
@@ -315,8 +306,8 @@ def _nav_config_type(
 
     Returns:
         A subclass of :class:`NavConfig` whose ``techniques`` field has the section
-        type for ``techniques``, whose ``pds4`` field has the section type for
-        ``pds4_bundles``, and which has a field for each camera section: a
+        type for ``techniques``, whose ``products`` group's ``pds4`` field has the section
+        type for ``pds4_bundles``, and which has a field for each camera section: a
         :class:`~spindoctor.config.sections_camera.CameraBlock`, or a mapping of camera
         name to one for a section that holds several cameras.
     """
@@ -324,11 +315,18 @@ def _nav_config_type(
         (name, dict[Str, CameraBlock] if holds_several else CameraBlock)
         for name, holds_several in cameras
     ]
+    products_type: type[ProductsGroup] = dataclasses.make_dataclass(
+        'ProductsGroup',
+        [('pds4', pds4_section_type(pds4_bundles))],
+        bases=(ProductsGroup,),
+        frozen=True,
+        namespace={'__pydantic_config__': SCHEMA_CONFIG},
+    )
     sections_type: type[NavConfig] = dataclasses.make_dataclass(
         'NavConfig',
         [
             ('techniques', techniques_section_type(techniques)),
-            ('pds4', pds4_section_type(pds4_bundles)),
+            ('products', products_type),
             *camera_fields,
         ],
         bases=(NavConfig,),

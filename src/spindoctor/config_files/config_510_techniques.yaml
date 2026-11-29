@@ -68,6 +68,10 @@
 # util/calibration/README.md describes how to regenerate them.
 
 techniques:
+  # How many steps of the upsampled correlation grid make one pixel, from 1 to 1000.
+  # The disc correlation, the ring annulus correlation, and the manual navigation
+  # dialog's automatic match all read it.
+  correlation_fft_upsample_factor: 128
   body_disc_correlate:
     # Sim campaign (seed 20260718, full-truth-axis renderer): n=1376
     # usable, base rate 0.77, AUC 0.82 -> 0.83, Brier 0.155 -> 0.153.

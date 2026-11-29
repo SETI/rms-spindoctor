@@ -45,7 +45,7 @@ setting costs.
 
 A results index is optional here exactly as it is everywhere else, and
 ``--results-index-db`` is resolved the same way: from the command line, then the
-``environment.results_index_db`` configuration variable, then the
+``deployment.environment.results_index_db`` configuration variable, then the
 ``NAV_RESULTS_INDEX_DB`` environment variable, with the literal ``none`` at any
 level meaning no results index. The results index is a database built from the
 navigation results tree by a separate pass, ``sd_results_index ingest``, and

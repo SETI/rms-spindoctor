@@ -1394,10 +1394,10 @@ PDS4 hooks
 
 This dataset is the reference implementation, and implements every hook.
 
-* ``pds4_bundle_template_dir`` reads ``config.pds4.<key>.template_dir`` and resolves a
+* ``pds4_bundle_template_dir`` reads ``config.products.pds4.<key>.template_dir`` and resolves a
   relative name against ``src/spindoctor/cli/pds4/templates/``.
 * ``pds4_bundle_name``, ``pds4_bundle_version``, ``pds4_information_model_version``,
-  and ``pds4_schemas`` read ``config.pds4.<key>.bundle_name``, ``bundle_version``,
+  and ``pds4_schemas`` read ``config.products.pds4.<key>.bundle_name``, ``bundle_version``,
   ``information_model_version``, and ``schemas``.  The shipped ``coiss_saturn`` entry
   gives the schemas of the ``pds``, ``disp``, ``geom``, and ``cassini`` dictionaries.
   The last is the Cassini mission dictionary, whose namespace the data label declares

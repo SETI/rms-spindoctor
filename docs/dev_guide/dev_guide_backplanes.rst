@@ -213,7 +213,7 @@ line of sight); the per-backplane values from that source are copied
 into the master arrays. Pixels with no finite distance from any source
 carry the masked value.
 
-The masked value is ``backplanes.masked_value`` in
+The masked value is ``products.backplanes.masked_value`` in
 ``config_900_backplanes.yaml``, ``-999.0`` as shipped. It sits outside the
 range of every plane written, so one comparison -- ``!= masked_value`` --
 identifies the measured pixels of any plane, and the PDS4 label declares it
@@ -343,7 +343,7 @@ The configurable backplane list lives in
 ``src/spindoctor/config_files/config_900_backplanes.yaml`` under the ``backplanes``
 section. When the configuration loads, the section is parsed into a
 :class:`~spindoctor.config.sections_products.BackplanesSection`, exposed as
-``config.backplanes``, and each plane into a
+``config.products.backplanes``, and each plane into a
 :class:`~spindoctor.config.sections_products.PlaneEntry`. The loader refuses a plane
 that lacks a ``name``, ``method``, ``units``, or ``index``. The full YAML schema and
 the shipping defaults are documented at :doc:`/user_guide/user_guide_backplanes`; this

@@ -31,7 +31,7 @@ read documents and remove rows; and ``--yes`` to the drop, which is the only
 thing this program asks about.
 
 The roots are resolved the way every consumer resolves a navigation results
-root -- the command line, then ``environment.nav_results_root``, then
+root -- the command line, then ``deployment.environment.nav_results_root``, then
 ``NAV_RESULTS_ROOT`` -- because the root is half of the key every row is stored
 under.  Ingesting a subdirectory of a results root would produce stubs no
 consumer's lookup can match.
@@ -102,7 +102,7 @@ from spindoctor.support.file import json_as_string
 
 PROGRAM_NAME = SD_RESULTS_INDEX
 """Program identity: names the main log directory and the
-``logging.programs`` configuration block for this program."""
+``deployment.logging.programs`` configuration block for this program."""
 
 
 INGEST = 'ingest'
@@ -162,7 +162,7 @@ def _add_environment_arguments(parser: argparse.ArgumentParser, *, reads_a_tree:
         metavar='URL',
         help="""Connection URL of the results index (a sqlite: URL naming a
         local path, or a postgresql+psycopg: URL naming a server); overrides the
-        environment.results_index_db configuration variable and
+        deployment.environment.results_index_db configuration variable and
         NAV_RESULTS_INDEX_DB. An ingest creates the tables if they are absent, in the
         schema this database's own schema_meta stamp was found in or, where
         there is no such stamp, the one a table created without a schema name
@@ -643,7 +643,8 @@ def main() -> None:
     if url is None:
         MAIN_LOGGER.fatal(
             'No results index was named. Give one with --results-index-db, the '
-            'environment.results_index_db configuration variable, or NAV_RESULTS_INDEX_DB.'
+            'deployment.environment.results_index_db configuration variable, or '
+            'NAV_RESULTS_INDEX_DB.'
         )
         sys.exit(1)
 
@@ -688,7 +689,7 @@ def main() -> None:
     MAIN_LOGGER.info('Arguments: %s', masked_command_line(command_list))
 
     # Read once here and passed to whatever reads the tree.
-    tuning = DEFAULT_CONFIG.results_tree
+    tuning = DEFAULT_CONFIG.deployment.results_tree
 
     try:
         engine = open_index(url, create=not completing)

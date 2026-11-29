@@ -14,7 +14,7 @@ from tests.packaged_sections import TEST_OVERRIDE_LABEL, NavConfigWith
 
 from spindoctor.config import Config
 from spindoctor.nav_technique import BodyLimbNav
-from spindoctor.nav_technique.confidence_config import shipped_techniques
+from spindoctor.nav_technique.confidence_config import MAX_UPSAMPLE_FACTOR, shipped_techniques
 from spindoctor.schema import SchemaError
 
 
@@ -58,3 +58,13 @@ def test_a_technique_block_under_its_class_name_is_refused(nav_config_with: NavC
     with pytest.raises(SchemaError, match=re.escape(expected)):
         nav_config_with(overrides)
     assert BodyLimbNav.tuning is tuning
+
+
+def test_an_upsample_factor_above_the_bound_is_refused_at_load(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A factor past the bound would hang a correlation, so the load refuses it."""
+    with pytest.raises(SchemaError, match='correlation_fft_upsample_factor'):
+        nav_config_with(
+            {'techniques': {'correlation_fft_upsample_factor': MAX_UPSAMPLE_FACTOR + 1}}
+        )

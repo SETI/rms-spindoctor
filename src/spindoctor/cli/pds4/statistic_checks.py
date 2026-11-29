@@ -89,9 +89,9 @@ def unindexable_statistic(
     bodies = backplane_metadata.get('bodies', {})
     rings = backplane_metadata.get('rings', {})
     recorded: list[tuple[dict[str, Any], tuple[PlaneEntry, ...]]] = [
-        (body.get('backplanes', {}), config.backplanes.bodies) for body in bodies.values()
+        (body.get('backplanes', {}), config.products.backplanes.bodies) for body in bodies.values()
     ]
-    recorded.append((rings.get('backplanes', {}), config.backplanes.rings))
+    recorded.append((rings.get('backplanes', {}), config.products.backplanes.rings))
     for planes, entries in recorded:
         for entry in entries:
             name = entry.name

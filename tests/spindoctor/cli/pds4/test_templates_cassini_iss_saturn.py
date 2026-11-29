@@ -605,7 +605,7 @@ def test_a_cohort_data_label_declares_the_masked_value_its_float_arrays_hold(
     """
     root, fits_copy = _labeled_fits(cassini_cohort, tmp_path, stub, image_name)
     raw = fits_copy.read_bytes()
-    masked_value = float(DEFAULT_CONFIG.backplanes.masked_value)
+    masked_value = float(DEFAULT_CONFIG.products.backplanes.masked_value)
     arrays = {
         _text(array, 'pds:local_identifier'): array
         for array in _data_objects(root, 'Array_2D_Image')
@@ -657,7 +657,7 @@ def test_only_the_ring_image_s_data_label_describes_ring_arrays(
     ]
     # The writer never writes a ring plane named distance as an array of its own.
     configured = [
-        entry.name for entry in DEFAULT_CONFIG.backplanes.rings if entry.name != 'distance'
+        entry.name for entry in DEFAULT_CONFIG.products.backplanes.rings if entry.name != 'distance'
     ]
     expected = sorted(configured) if has_rings else []
     assert sorted(name for name in identifiers if name.startswith('ring_')) == expected
@@ -775,7 +775,10 @@ def test_every_float_array_of_a_cohort_data_label_says_what_it_holds(
     root, fits_copy = _labeled_fits(cassini_cohort, tmp_path, stub, image_name)
     methods = {
         entry.name: entry.method
-        for entry in [*DEFAULT_CONFIG.backplanes.bodies, *DEFAULT_CONFIG.backplanes.rings]
+        for entry in [
+            *DEFAULT_CONFIG.products.backplanes.bodies,
+            *DEFAULT_CONFIG.products.backplanes.rings,
+        ]
     }
     with fits.open(fits_copy) as hdul:
         units = {hdu.name.lower(): hdu.header.get('BUNIT') for hdu in hdul[1:]}
@@ -795,7 +798,7 @@ def test_every_float_array_of_a_cohort_data_label_says_what_it_holds(
         name for name, text in descriptions.items() if f', in {units[name]}.' not in text
     ]
     assert without_unit == []
-    constant = float(DEFAULT_CONFIG.backplanes.masked_value)
+    constant = float(DEFAULT_CONFIG.products.backplanes.masked_value)
     without_constant = [
         name
         for name, text in descriptions.items()

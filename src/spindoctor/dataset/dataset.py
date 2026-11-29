@@ -264,7 +264,7 @@ class DataSet(ABC, NavBase):
     def pds4_bundle_template_dir(self) -> str:
         """Returns absolute path to template directory for PDS4 bundle generation.
 
-        A dataset that bundles reads ``config.pds4.<PDS4_CONFIG_KEY>.template_dir``.
+        A dataset that bundles reads ``config.products.pds4.<PDS4_CONFIG_KEY>.template_dir``.
         If just a name is given, it is relative to the pds4/templates directory.
         If a full path is given, it will be left as absolute.
 
@@ -279,7 +279,7 @@ class DataSet(ABC, NavBase):
     def pds4_bundle_name(self) -> str:
         """Returns bundle name for PDS4 bundle generation.
 
-        A dataset that bundles reads ``config.pds4.<PDS4_CONFIG_KEY>.bundle_name``.
+        A dataset that bundles reads ``config.products.pds4.<PDS4_CONFIG_KEY>.bundle_name``.
 
         Returns:
             Bundle name (e.g., "cassini_iss_saturn_backplanes_rsfrench2027").

@@ -237,7 +237,7 @@ def test_a_worker_named_a_configuration_file_that_is_not_there_reports_it(tmp_pa
 def test_a_worker_under_a_configuration_no_pass_can_run_at_reports_it(tmp_path: Path) -> None:
     """Reported like every other refusal, so the completing run can tally it."""
     override = tmp_path / 'override.yaml'
-    override.write_text('results_tree:\n  walk_threads: 0\n')
+    override.write_text('deployment:\n  results_tree:\n    walk_threads: 0\n')
     _retry, result = sd_results_index_cloud_tasks.process_task(
         'ingest-1-000000',
         {},

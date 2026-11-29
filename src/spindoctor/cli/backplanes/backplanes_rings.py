@@ -103,7 +103,7 @@ def create_ring_backplanes(
         pixels a nearer body covers.
     """
 
-    masked_value = config.backplanes.masked_value
+    masked_value = config.products.backplanes.masked_value
 
     result: dict[str, Any] = {
         'planet': None,
@@ -140,7 +140,7 @@ def create_ring_backplanes(
     pixel_incidence = bp.ring_incidence_angle(target_key)
     result['pixel_incidence'] = np.ma.filled(pixel_incidence.mvals, fill_value=masked_value)
 
-    for bp_cfg in config.backplanes.rings:
+    for bp_cfg in config.products.backplanes.rings:
         bp_name = bp_cfg.name
         method = bp_cfg.method
 

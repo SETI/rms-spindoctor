@@ -185,7 +185,7 @@ def technique_log_keys() -> frozenset[str]:
     deliberately excluded from the autonomous registry.
 
     Returns:
-        The set of valid keys for the ``logging.techniques`` category.
+        The set of valid keys for the ``deployment.logging.techniques`` category.
     """
     from spindoctor.nav_technique.nav_technique import NavTechnique
     from spindoctor.nav_technique.nav_technique_manual import NavTechniqueManual
@@ -199,7 +199,7 @@ def model_log_keys() -> frozenset[str]:
     """Return the configuration key for every navigation model.
 
     Returns:
-        The set of valid keys for the ``logging.models`` category.  Simulated
+        The set of valid keys for the ``deployment.logging.models`` category.  Simulated
         models collapse onto their real sibling's key, so the result names
         model families rather than classes.
     """
@@ -292,7 +292,7 @@ _ProgramName = Annotated[Str, AfterValidator(_program_name)]
 
 @dataclass(frozen=True)
 class ProgramLogging:
-    """One program's block under ``logging.programs``: the settings it overrides.
+    """One program's block under ``deployment.logging.programs``: the settings it overrides.
 
     Every key is optional, because a block names only what differs for its program.
     A key left out keeps the top-level value, and a category merges with the

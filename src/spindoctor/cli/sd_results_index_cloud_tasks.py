@@ -45,7 +45,7 @@ from spindoctor.config.program_names import SD_RESULTS_INDEX
 from spindoctor.results_index import open_index
 
 PROGRAM_NAME = SD_RESULTS_INDEX
-"""Program identity: names the ``logging.programs`` configuration block this
+"""Program identity: names the ``deployment.logging.programs`` configuration block this
 worker shares with its interactive sibling."""
 
 
@@ -71,7 +71,7 @@ def process_task(
     arguments = cast(argparse.Namespace, worker_data.args)
     try:
         load_default_and_user_config(arguments, DEFAULT_CONFIG)
-        tuning = DEFAULT_CONFIG.results_tree
+        tuning = DEFAULT_CONFIG.deployment.results_tree
     except (FileNotFoundError, TypeError, ValueError) as exc:
         # Returned as a status rather than raised, so the program that adds the
         # shares up can tally it rather than reading a worker that raised as
@@ -151,7 +151,7 @@ async def async_main() -> None:
         metavar='URL',
         help="""Connection URL of the results index to write (a sqlite: URL
         naming a local path, or a postgresql+psycopg: URL naming a server);
-        overrides the environment.results_index_db configuration variable and
+        overrides the deployment.environment.results_index_db configuration variable and
         NAV_RESULTS_INDEX_DB. The index must already exist.""",
     )
 

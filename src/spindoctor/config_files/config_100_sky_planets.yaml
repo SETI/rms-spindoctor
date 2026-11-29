@@ -8,6 +8,3 @@ planets:
   - URANUS
   - NEPTUNE
   - PLUTO
-
-general:
-  truetype_font_dir: /usr/share/fonts/truetype  # TODO

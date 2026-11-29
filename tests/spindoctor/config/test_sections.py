@@ -12,28 +12,21 @@ from tests.packaged_sections import TEST_OVERRIDE_LABEL, NavConfigWith
 
 from spindoctor.config import Config
 from spindoctor.config.sections import (
-    MAX_UPSAMPLE_FACTOR,
+    DeploymentGroup,
     EnvironmentSection,
-    GeneralSection,
-    OffsetSection,
     OrchestratorSection,
 )
 from spindoctor.schema import SchemaError
 
 
-def test_packaged_general_section_parses() -> None:
-    """The packaged section parses."""
-    assert isinstance(Config().general, GeneralSection)
-
-
-def test_packaged_offset_section_parses() -> None:
-    """The packaged section parses."""
-    assert isinstance(Config().offset, OffsetSection)
+def test_packaged_deployment_group_parses() -> None:
+    """The packaged group parses."""
+    assert isinstance(Config().deployment, DeploymentGroup)
 
 
 def test_packaged_environment_section_names_no_location() -> None:
     """The packaged file leaves every location unset, so each reads as None."""
-    assert Config().environment == EnvironmentSection()
+    assert Config().deployment.environment == EnvironmentSection()
 
 
 def test_packaged_orchestrator_section_parses() -> None:
@@ -41,14 +34,6 @@ def test_packaged_orchestrator_section_parses() -> None:
     section = Config().orchestrator
     assert isinstance(section, OrchestratorSection)
     assert section.ensemble.tier_thresholds.low.max_sigma_px is None
-
-
-def test_an_upsample_factor_above_the_bound_is_refused_at_load(
-    nav_config_with: NavConfigWith,
-) -> None:
-    """A factor past the bound would hang a correlation, so the load refuses it."""
-    with pytest.raises(SchemaError, match='correlation_fft_upsample_factor'):
-        nav_config_with({'offset': {'correlation_fft_upsample_factor': MAX_UPSAMPLE_FACTOR + 1}})
 
 
 def test_an_inverted_body_witness_phase_window_is_refused(nav_config_with: NavConfigWith) -> None:

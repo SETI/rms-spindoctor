@@ -339,5 +339,5 @@ OVERRIDDEN_UPSAMPLE_FACTOR = 256
 def upsample_override_config(nav_config_with: NavConfigWith) -> Config:
     """A configuration whose correlation upsample factor is overridden to 256."""
     return nav_config_with(
-        {'offset': {'correlation_fft_upsample_factor': OVERRIDDEN_UPSAMPLE_FACTOR}}
+        {'techniques': {'correlation_fft_upsample_factor': OVERRIDDEN_UPSAMPLE_FACTOR}}
     )

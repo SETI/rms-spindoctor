@@ -52,6 +52,24 @@ def test_a_section_given_as_a_scalar_is_refused(tmp_path: Path) -> None:
         config.update_config(user_path)
 
 
+def test_a_section_of_a_group_given_as_a_scalar_is_refused(tmp_path: Path) -> None:
+    """An override cannot replace a section of a group with a value that is not a mapping."""
+    user_path = tmp_path / 'user_config.yaml'
+    user_path.write_text('deployment:\n  environment: 3\n', encoding='utf-8')
+    expected = f'{user_path}: deployment.environment: expected a mapping'
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        Config().update_config(user_path)
+
+
+def test_a_section_at_its_ungrouped_path_is_refused(tmp_path: Path) -> None:
+    """A section belongs under its group, so the same section at the top is unknown."""
+    user_path = tmp_path / 'user_config.yaml'
+    user_path.write_text('environment:\n  nav_results_root: /results\n', encoding='utf-8')
+    expected = f"{user_path}: unknown keys: ['environment']"
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        Config().update_config(user_path)
+
+
 def test_an_override_refused_by_a_typed_section_changes_nothing(tmp_path: Path) -> None:
     """A typed section refusing an override keeps the config, its overrides, and tuning."""
     config = Config()

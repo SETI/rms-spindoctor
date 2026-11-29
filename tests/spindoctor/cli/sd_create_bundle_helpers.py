@@ -122,7 +122,9 @@ class StubDataset:
         self._batch_count = batch_count
         self._base_dir = base_dir
         self.config = SimpleNamespace(
-            backplanes=packaged_backplanes(bodies=(), rings=(), target_lids={})
+            products=SimpleNamespace(
+                backplanes=packaged_backplanes(bodies=(), rings=(), target_lids={})
+            )
         )
 
     def pds4_bundle_name(self) -> str:

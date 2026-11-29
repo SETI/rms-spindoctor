@@ -63,7 +63,7 @@ def _config_entries(kind: str) -> tuple[PlaneEntry, ...]:
     Parameters:
         kind: Either 'bodies' or 'rings'.
     """
-    backplanes = DEFAULT_CONFIG.backplanes
+    backplanes = DEFAULT_CONFIG.products.backplanes
     return backplanes.bodies if kind == 'bodies' else backplanes.rings
 
 

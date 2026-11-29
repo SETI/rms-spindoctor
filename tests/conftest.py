@@ -28,6 +28,7 @@ from tests.packaged_sections import (
     TEST_OVERRIDE_LABEL,
     NavConfigWith,
     preserved_technique_settings,
+    replace_in_group,
 )
 
 if TYPE_CHECKING:
@@ -178,11 +179,13 @@ def no_ambient_results_index(
     sections = DEFAULT_CONFIG._nav_config
     if sections is not None:
         environment = dataclasses.replace(
-            sections.environment, results_index_db=None, nav_results_root=None
+            sections.deployment.environment, results_index_db=None, nav_results_root=None
         )
         # Not restored afterwards: a later test gets the same clearing, and putting
         # the old sections back could undo a configuration the test installed.
-        DEFAULT_CONFIG._nav_config = dataclasses.replace(sections, environment=environment)
+        DEFAULT_CONFIG._nav_config = replace_in_group(
+            sections, 'deployment', environment=environment
+        )
     yield
     left_behind = sorted(entry.name for entry in directory_naming_no_index.iterdir())
     for entry in directory_naming_no_index.iterdir():
