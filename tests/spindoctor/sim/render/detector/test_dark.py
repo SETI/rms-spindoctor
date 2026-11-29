@@ -149,9 +149,13 @@ def test_a_calibrated_product_keeps_the_enhanced_columns() -> None:
     enhanced = truth['artifacts']['readout_dark']['enhanced_columns']
     plain = [u for u in range(64) if u not in enhanced]
     dp = resolve_detector_params(scene)
-    step_if = 1.0 / (dp.calibration_scale_dn_per_s_per_if * 0.1)
+    calibration = calibration_map(dp, size_u=img.shape[1])
+    assert calibration is not None
+    # Each enhanced column keeps its extra charge, divided by that column's own open time.
+    divisor = np.asarray(calibration.dn_per_if)[enhanced]
+    expected = float((600.0 / dp.gain_e_per_dn / divisor).mean())
     excess = float(img[-1, enhanced].mean() - img[-1, plain].mean())
-    assert excess == pytest.approx(600.0 / dp.gain_e_per_dn * step_if, rel=0.05)
+    assert excess == pytest.approx(expected, rel=1e-6)
 
 
 def test_the_readout_dark_carries_shot_noise() -> None:
