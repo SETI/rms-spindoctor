@@ -801,7 +801,8 @@ The image-quality verdict for this frame:
        ``mostly_missing_data``, or ``corrupt``.
    * - ``saturation_frac``
      - number
-     - Fraction of pixels at or above the saturation DN, 3 decimals.
+     - Fraction of pixels read at or above the saturation DN, 3 decimals. Missing
+       pixels never count as saturated.
    * - ``missing_frac``
      - number
      - Fraction of pixels that are missing, 3 decimals.

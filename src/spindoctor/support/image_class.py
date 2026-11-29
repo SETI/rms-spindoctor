@@ -3,19 +3,19 @@
 Before it navigates an image, the navigator sorts it into one of four classes
 and refuses the first three:
 
-- ``blank``: the brightest sensor pixel is below the blank limit;
-- ``fully_overexposed``: more than the allowed share of sensor pixels is at or
+- ``blank``: no sensor pixel was read, or the brightest one that was is below the
+  blank limit;
+- ``fully_overexposed``: more than the allowed share of sensor pixels was read at or
   above the saturation threshold;
 - ``mostly_missing_data``: outside the unread lines, more than the allowed share
-  of sensor pixels carries the missing-data marker, or fewer than the allowed share
-  of the sensor's lines was read out;
+  of sensor pixels carries the missing-data marker;
 - ``clean``: anything else.
 
 A line is a row of the image, and it is unread when every one of its sensor pixels
 carries the marker, as when a readout stops early or the lines are lost on the way to
-the ground.  The lines that were read out hold good data, so the unread lines are
-judged by the share of lines read out, and only the other missing pixels count
-against the missing-pixel limit.
+the ground.  The lines that were read out hold good data, so the unread lines never
+refuse a frame, and only the other missing pixels count against the missing-pixel
+limit.  A missing pixel never counts as saturated, whatever its marker.
 
 The checks run in that order, so a dark frame whose marker is ``0`` is blank
 rather than missing data.  This module holds that decision and the reading of
@@ -93,7 +93,7 @@ class ImageQualityStatistics:
     Parameters:
         max_dn: The brightest finite sensor pixel that was read, or ``0.0`` when none
             is.
-        saturation_frac: Fraction of sensor pixels at or above the saturation
+        saturation_frac: Fraction of sensor pixels read at or above the saturation
             threshold.
         missing_frac: Fraction of sensor pixels carrying the missing-data marker.
         unread_line_frac: Fraction of the sensor's lines on which every sensor pixel
@@ -205,19 +205,19 @@ def measure_image_quality(
         sensor_mask = np.ones(image.shape, dtype=bool)
     if missing_mask is None:
         missing_mask = missing_data_mask(image, thresholds.missing_data_marker_dn)
-    sensor = image[sensor_mask]
     sensor_missing = missing_mask & sensor_mask
-    n_total = max(sensor.size, 1)
-    saturation_frac = float((sensor >= thresholds.saturation_threshold_dn).sum()) / n_total
+    n_total = max(int(sensor_mask.sum()), 1)
+    # The saturated share and the peak are taken over the pixels that were read, so a
+    # marker at or above the saturation threshold is not saturation.
+    read = image[sensor_mask & ~missing_mask]
+    saturation_frac = float((read >= thresholds.saturation_threshold_dn).sum()) / n_total
     missing_frac = float(sensor_missing.sum()) / n_total
     sensor_lines = sensor_mask.any(axis=1)
     unread_lines = sensor_lines & (sensor_missing == sensor_mask).all(axis=1)
     n_lines = max(int(sensor_lines.sum()), 1)
     n_unread = int(unread_lines.sum())
     scattered = float(sensor_missing[~unread_lines].sum()) / n_total
-    # The peak is taken over the pixels that were read; with no finite one it is 0.0,
-    # so a frame with no line read out is blank whatever its marker.
-    read = image[sensor_mask & ~missing_mask]
+    # With no finite pixel read the peak is 0.0.
     finite = read[np.isfinite(read)]
     max_dn = float(finite.max()) if finite.size > 0 else 0.0
     return ImageQualityStatistics(
@@ -234,13 +234,12 @@ def decide_image_class(
 ) -> ImageQualityClass:
     """Return the image class the measurements and thresholds decide.
 
-    The checks run in a fixed order: below the blank limit is ``blank``; else more
-    than the allowed saturated share is ``fully_overexposed``; else more than the
-    allowed share of missing pixels outside the unread lines is
-    ``mostly_missing_data``; else ``clean``.  A share exactly at its limit is allowed.
-    Unread lines never refuse an image by themselves: the techniques judge whether the
-    lines that were read hold enough to navigate on.  An image with no line read out
-    has a peak of 0.0 and is ``blank``.
+    The checks run in a fixed order: an image with no sensor pixel read, or with its
+    peak below the blank limit, is ``blank``; else more than the allowed saturated share
+    is ``fully_overexposed``; else more than the allowed share of missing pixels outside
+    the unread lines is ``mostly_missing_data``; else ``clean``.  A share exactly at its
+    limit is allowed.  Unread lines never refuse an image by themselves: the techniques
+    judge whether the lines that were read hold enough to navigate on.
 
     Parameters:
         statistics: The sensor measurements (see :func:`measure_image_quality`).
@@ -249,7 +248,9 @@ def decide_image_class(
     Returns:
         The image class.
     """
-    if statistics.max_dn < thresholds.blank_max_dn:
+    # Every sensor pixel missing reads as a share of exactly 1.0, since the count of
+    # missing pixels then equals the count of sensor pixels.
+    if statistics.missing_frac >= 1.0 or statistics.max_dn < thresholds.blank_max_dn:
         return 'blank'
     if statistics.saturation_frac > thresholds.max_saturation_frac_clean:
         return 'fully_overexposed'

@@ -66,7 +66,7 @@ def test_calibrated_thresholds_have_no_saturation_limit() -> None:
         (4.0, 0.9, 0.9, 0.0, 'blank'),
         (4095.0, 0.81, 0.9, 0.0, 'fully_overexposed'),
         (100.0, 0.80, 0.31, 0.0, 'mostly_missing_data'),
-        (100.0, 0.80, 0.30, 0.75, 'clean'),
+        (100.0, 0.80, 0.30, 0.5, 'clean'),
         (5.0, 0.0, 0.0, 0.0, 'clean'),
         (100.0, 0.0, 0.0, 0.99, 'clean'),
     ],
@@ -161,3 +161,20 @@ def test_measure_reads_a_supplied_missing_mask() -> None:
         image, raw_thresholds(missing_data_marker_dn=0.0), missing_mask=missing
     )
     assert statistics.unread_line_frac == 0.5
+
+
+def test_measure_leaves_a_marker_above_saturation_out_of_the_saturated_share() -> None:
+    """Unread lines holding a 65535 marker are not saturated pixels under a 4095 limit."""
+    image = np.full((10, 10), 65535.0)
+    image[0, :] = 100.0
+    thresholds = raw_thresholds(missing_data_marker_dn=65535.0, saturation_threshold_dn=4095.0)
+    statistics = measure_image_quality(image, thresholds)
+    assert statistics.saturation_frac == 0.0
+
+
+def test_a_frame_with_no_read_pixel_is_blank_under_a_zero_blank_limit() -> None:
+    """A frame of nothing but the marker is blank even when the blank limit is 0."""
+    image = np.zeros((4, 4))
+    thresholds = raw_thresholds(missing_data_marker_dn=0.0, blank_max_dn=0.0)
+    statistics = measure_image_quality(image, thresholds)
+    assert decide_image_class(statistics, thresholds) == 'blank'
