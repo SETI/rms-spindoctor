@@ -114,7 +114,9 @@ def crossing(centers: FloatArray, counts: FloatArray, fraction: FloatArray, leve
     return float(10 ** (c[i] + t * (c[i + 1] - c[i])))
 
 
-def fit_completeness_model(rows: list[dict[str, Any]]) -> tuple[float, float, float, float]:
+def fit_completeness_model(
+    rows: list[dict[str, Any]],
+) -> tuple[tuple[float, float, float, float] | None, str]:
     """Fit the detection probability of stars against their predicted DN.
 
     The model is ``p = floor + (plateau - floor) * Phi((log10 DN - mu) / width)``, with
@@ -128,7 +130,8 @@ def fit_completeness_model(rows: list[dict[str, Any]]) -> tuple[float, float, fl
         rows: Star rows with ``pred_dn`` and ``detected``.
 
     Returns:
-        ``(floor, plateau, mu, width)``.
+        ``((floor, plateau, mu, width), '')``, or ``(None, reason)`` with the optimizer's
+        message when the fit did not converge.
     """
     x = np.array([math.log10(r['pred_dn']) for r in rows])
     y = np.array([bool(r['detected']) for r in rows], dtype=float)
@@ -144,8 +147,10 @@ def fit_completeness_model(rows: list[dict[str, Any]]) -> tuple[float, float, fl
     start = np.array([0.01, 0.95, float(np.median(x)), 0.2])
     bounds = [(0.0, 0.3), (0.5, 1.0), (float(x.min()), float(x.max())), WIDTH_BOUNDS]
     best = scipy.optimize.minimize(neg_log_likelihood, start, bounds=bounds, method='L-BFGS-B')
+    if not best.success:
+        return None, f'the completeness fit did not converge: {best.message}'
     floor, plateau, mu, width = (float(v) for v in best.x)
-    return floor, plateau, mu, width
+    return (floor, plateau, mu, width), ''
 
 
 def model_dn(model: tuple[float, float, float, float], level: float) -> float:
@@ -162,19 +167,21 @@ def model_dn(model: tuple[float, float, float, float], level: float) -> float:
     return float(10 ** (mu + width * math.sqrt(2.0) * scipy.special.erfinv(2.0 * level - 1.0)))
 
 
-def bootstrap_sigma(rows: list[dict[str, Any]], value: float) -> float:
+def bootstrap_sigma(rows: list[dict[str, Any]], value: float) -> tuple[float, int]:
     """Return the bootstrap (over frames) standard deviation of the detection limit.
 
     The bootstrap samples the limit's base-10 logarithm, and the spread is carried to DN
     to first order (``value * ln 10`` times the spread in the logarithm), which suits the
-    narrow distributions the measured frames give.
+    narrow distributions the measured frames give.  A resample whose fit does not converge
+    is left out.
 
     Parameters:
         rows: Star rows with ``pred_dn``.
         value: The limit fitted on all of them.
 
     Returns:
-        The first-order standard deviation in DN.
+        ``(sigma, n_failed)``: the first-order standard deviation in DN (NaN when fewer than
+        two resamples converged), and the number of resamples left out.
     """
     by_frame: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
@@ -184,9 +191,13 @@ def bootstrap_sigma(rows: list[dict[str, Any]], value: float) -> float:
     samples = []
     for _ in range(N_BOOTSTRAP):
         pick = rng.integers(0, len(frames), len(frames))
-        sample = [r for k in pick for r in by_frame[frames[k]]]
-        samples.append(math.log10(model_dn(fit_completeness_model(sample), COMPLETENESS)))
-    return float(value * math.log(10) * np.std(samples))
+        model, _ = fit_completeness_model([r for k in pick for r in by_frame[frames[k]]])
+        if model is not None:
+            samples.append(math.log10(model_dn(model, COMPLETENESS)))
+    n_failed = N_BOOTSTRAP - len(samples)
+    if len(samples) < 2:
+        return float('nan'), n_failed
+    return float(value * math.log(10) * np.std(samples)), n_failed
 
 
 def insufficient(rows: list[dict[str, Any]]) -> str:
@@ -219,13 +230,16 @@ def identified_model(
         rows: Star rows with a finite, positive ``pred_dn``.
 
     Returns:
-        ``(model, '')``, or ``(None, reason)`` when the data are insufficient or the fitted
-        rise sits at the edge of the stars' DN range or at a width bound.
+        ``(model, '')``, or ``(None, reason)`` when the data are insufficient, the fit did not
+        converge, or the fitted rise sits at the edge of the stars' DN range or at a width
+        bound.
     """
     reason = insufficient(rows)
     if reason:
         return None, reason
-    model = fit_completeness_model(rows)
+    model, reason = fit_completeness_model(rows)
+    if model is None:
+        return None, reason
     log_dn = [math.log10(r['pred_dn']) for r in rows]
     inside = min(log_dn) + DN_BIN_DECADES <= model[2] <= max(log_dn) - DN_BIN_DECADES
     if not inside or not WIDTH_BOUNDS[0] < model[3] < WIDTH_BOUNDS[1]:
@@ -251,8 +265,9 @@ def fit_gain_limits(
 
     Returns:
         ``(limits, scaled_from, insufficient)``: ``limits[mode][gain]`` is ``[DN at
-        COMPLETENESS, bootstrap sigma, DN at one half, stars, floor, plateau, mu, width]``
-        for a fitted pair and ``[DN, NaN, NaN, 0, NaN, NaN, NaN, NaN]`` for a scaled one;
+        COMPLETENESS, bootstrap sigma, DN at one half, stars, floor, plateau, mu, width,
+        bootstrap resamples left out]`` for a fitted pair and ``[DN, NaN, NaN, 0, NaN, NaN,
+        NaN, NaN, NaN]`` for a scaled one;
         ``scaled_from[mode][gain]`` is the gain state a scaled pair was scaled from; and
         ``insufficient['MODE/GAIN']`` is why a pair with stars was not fitted.
     """
@@ -272,12 +287,14 @@ def fit_gain_limits(
                 reasons[f'{mode}/{gain}'] = reason
                 continue
             value = model_dn(model, COMPLETENESS)
+            sigma, n_failed = bootstrap_sigma(members, value)
             fitted[gain] = [
                 value,
-                bootstrap_sigma(members, value),
+                sigma,
                 model_dn(model, 0.5),
                 float(len(members)),
                 *model,
+                float(n_failed),
             ]
         if not fitted:
             continue
@@ -288,6 +305,6 @@ def fit_gain_limits(
                 continue
             source = min(fitted, key=lambda g: abs(math.log(gain_ratio[g] / ratio)))
             value = fitted[source][0] * ratio / gain_ratio[source]
-            limits[mode][gain] = [value, nan, nan, 0.0, nan, nan, nan, nan]
+            limits[mode][gain] = [value, nan, nan, 0.0, nan, nan, nan, nan, nan]
             scaled_from[mode][gain] = source
     return limits, scaled_from, reasons

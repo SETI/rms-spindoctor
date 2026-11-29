@@ -1,7 +1,8 @@
-"""Unit tests for the star-field measurements and the PSF kernel fit of star cutouts."""
+"""Unit tests for the image-side star-field measurements and the PSF kernel fit."""
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import numpy as np
@@ -9,9 +10,12 @@ import pytest
 import scipy.optimize
 from util.star_photometry.star_field import (
     StarCutout,
+    _without_outliers,
     clipped_mean,
+    fit_kernel_star,
     fit_psf_kernel,
     kernel_star_image,
+    noise_sigma,
 )
 
 from spindoctor.sim.render.optics.psf import apply_psf
@@ -140,7 +144,7 @@ def test_a_fit_with_no_spare_pixels_is_refused() -> None:
 
 def test_a_fit_with_no_stars_is_refused_before_it_starts() -> None:
     """With no stars the fit says so, rather than failing to join an empty list."""
-    with pytest.raises(ValueError, match='no valid pixels to fit'):
+    with pytest.raises(ValueError, match='no stars to fit'):
         fit_psf_kernel(
             [], r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
         )
@@ -152,6 +156,64 @@ def test_a_fit_with_every_pixel_invalid_is_refused_before_it_starts() -> None:
     for cutout in cutouts:
         cutout.valid[:] = False
     with pytest.raises(ValueError, match='no valid pixels to fit'):
+        fit_psf_kernel(
+            cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
+        )
+
+
+def test_a_fit_with_one_star_wholly_invalid_names_it() -> None:
+    """A star with no valid pixel among valid ones is refused by its place in the list."""
+    cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)
+    cutouts[3].valid[:] = False
+    with pytest.raises(ValueError, match='cutout 3 of 8 has no valid pixels to fit'):
+        fit_psf_kernel(
+            cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
+        )
+
+
+def test_a_star_fit_stopped_before_it_converges_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A star's center fit that reaches its evaluation limit is marked unconverged."""
+    real = scipy.optimize.least_squares
+
+    def limited(*args: Any, **kwargs: Any) -> scipy.optimize.OptimizeResult:
+        return real(*args, **{**kwargs, 'max_nfev': 1})
+
+    monkeypatch.setattr(scipy.optimize, 'least_squares', limited)
+    cutout = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)[0]
+    assert not fit_kernel_star(cutout, KERNEL, truncation_px=TRUNCATION_PX).converged
+
+
+def test_a_star_whose_fit_stops_keeps_its_pixels(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Outliers are not judged from a center fit that stopped at its evaluation limit."""
+    real = scipy.optimize.least_squares
+
+    def limited(*args: Any, **kwargs: Any) -> scipy.optimize.OptimizeResult:
+        return real(*args, **{**kwargs, 'max_nfev': 1})
+
+    monkeypatch.setattr(scipy.optimize, 'least_squares', limited)
+    cutout = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258, hit_dn=500.0)[0]
+    cleaned = _without_outliers(cutout, KERNEL, truncation_px=TRUNCATION_PX, oversample=OVERSAMPLE)
+    assert np.array_equal(cleaned.valid, cutout.valid)
+
+
+def test_a_kernel_fit_whose_star_fit_stops_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A star whose center fit with the fitted kernel stops at its limit fails the fit."""
+    kernel_solves = []
+    real = scipy.optimize.least_squares
+
+    def limited(*args: Any, **kwargs: Any) -> scipy.optimize.OptimizeResult:
+        if 'diff_step' in kwargs:  # One of the two kernel fits.
+            kernel_solves.append(1)
+            return real(*args, **kwargs)
+        if len(kernel_solves) == 2:  # Every star fit from the second kernel fit on.
+            kwargs['max_nfev'] = 1
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(scipy.optimize, 'least_squares', limited)
+    cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)
+    with pytest.raises(RuntimeError, match='the center fit of cutout 0 of 8 did not converge'):
         fit_psf_kernel(
             cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
         )
@@ -243,13 +305,53 @@ def test_the_fit_keeps_a_wing_its_kernel_misses(gain_e_per_dn: float) -> None:
     assert fit.outlier_pixels == 0
 
 
+#: The distinct values of an image whose step is one unit.
+UNIT_LEVELS = np.arange(0.0, 256.0)
+
+
+def test_noise_floor_ignores_a_clipped_outlier() -> None:
+    """A single-level background with one bright outlier takes the image's one-unit step.
+
+    The clipping rejects the 100-unit pixel and keeps only zeros, whose standard deviation is
+    0, so the quantization floor sets the noise.  The gap to the rejected outlier is 100
+    units, and the image's values are one unit apart.
+    """
+    values = np.zeros(1000)
+    values[0] = 100.0
+    assert noise_sigma(values, levels=UNIT_LEVELS) == pytest.approx(1.0 / math.sqrt(12.0))
+
+
+def test_noise_floor_step_comes_from_the_image_for_a_sparse_background() -> None:
+    """A kept background whose values are 3 units apart takes the image's one-unit step.
+
+    A sky annulus crossing the edge of the data holds 339 zeros and one 3, which the clipping
+    keeps, and a neighboring source at 9-17 units, which it rejects.
+    """
+    counts = {0.0: 339, 3.0: 1, 9.0: 3, 11.0: 10, 12.0: 10, 13.0: 21, 14.0: 3, 15.0: 4}
+    counts |= {16.0: 5, 17.0: 1}
+    values = np.repeat(list(counts), list(counts.values()))
+    assert noise_sigma(values, levels=UNIT_LEVELS) == pytest.approx(1.0 / math.sqrt(12.0))
+
+
+def test_noise_floor_step_is_the_images_step_at_the_background() -> None:
+    """An image decoded through a lookup table takes its step at the background's level.
+
+    The image's values are one unit apart below 20 and three apart from 20 up, and the
+    background sits at 23, so the step is three units, not one.
+    """
+    levels = np.concatenate([np.arange(0.0, 20.0), np.arange(20.0, 200.0, 3.0)])
+    values = np.full(1000, 23.0)
+    values[0] = 26.0
+    assert noise_sigma(values, levels=levels) == pytest.approx(3.0 / math.sqrt(12.0))
+
+
 def test_clipped_mean_of_an_integer_sky_is_between_its_levels() -> None:
     """Sixty 10s, forty 11s, and three bright outliers give a sky of 10.4."""
     values = np.array([10.0] * 60 + [11.0] * 40 + [500.0] * 3)
-    assert clipped_mean(values) == pytest.approx(10.4)
+    assert clipped_mean(values, levels=np.unique(values)) == pytest.approx(10.4)
 
 
 def test_clipped_mean_keeps_the_level_next_to_the_sky() -> None:
     """Ninety-five 10s and five 11s give a sky of 10.05, not 10."""
     values = np.array([10.0] * 95 + [11.0] * 5)
-    assert clipped_mean(values) == pytest.approx(10.05)
+    assert clipped_mean(values, levels=np.unique(values)) == pytest.approx(10.05)

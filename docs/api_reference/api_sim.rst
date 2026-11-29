@@ -43,6 +43,11 @@ spindoctor.sim.scene
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.scene.idealized_ring
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.scene.truth
    :members:
    :undoc-members:
@@ -54,6 +59,21 @@ spindoctor.sim.scene
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.scene.truth_detector
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.scene.truth_body
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.scene.truth_atmosphere
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.scene.truth_ring
    :members:
    :undoc-members:
    :show-inheritance:
@@ -103,11 +123,6 @@ spindoctor.sim.scene
    :undoc-members:
    :show-inheritance:
 
-.. automodule:: spindoctor.sim.scene.rules_ring
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 .. automodule:: spindoctor.sim.scene.rules_artifacts
    :members:
    :undoc-members:
@@ -144,6 +159,11 @@ spindoctor.sim.instruments
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.instruments.navigator_link
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.instruments.passbands
    :members:
    :undoc-members:
    :show-inheritance:
@@ -278,11 +298,6 @@ spindoctor.sim.render.bodies
    :undoc-members:
    :show-inheritance:
 
-.. automodule:: spindoctor.sim.render.bodies.spec
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 .. automodule:: spindoctor.sim.render.bodies.texture
    :members:
    :undoc-members:
@@ -319,6 +334,16 @@ spindoctor.sim.render.bodies
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.render.bodies.haze_geometry
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.bodies.titan_haze
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.bodies.titan_haze_table
    :members:
    :undoc-members:
    :show-inheritance:
@@ -497,36 +522,6 @@ spindoctor.sim.render.telemetry
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.render.telemetry.artifacts
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-spindoctor.sim.realism
-----------------------
-
-.. automodule:: spindoctor.sim.realism
-
-.. automodule:: spindoctor.sim.realism.artifact_rates
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: spindoctor.sim.realism.divergence
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: spindoctor.sim.realism.dynamic_range
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: spindoctor.sim.realism.noise
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: spindoctor.sim.realism.profiles
    :members:
    :undoc-members:
    :show-inheritance:

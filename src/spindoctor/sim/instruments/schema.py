@@ -680,7 +680,8 @@ class InstrumentEntry:
         aliases: Other names a scene may give it.
         detector_id: The physical detector its frames come from, when it shares one
             with another entry; None for its own.
-        native_frame_size_px: The native full frame's size, in pixels on a side.
+        native_frame_size_px: The native full frame's size, in pixels on a side.  An
+            entry whose detector states a shutter offset states it too.
         distortion_residual: The residual distortion, or None for none.
         downlink_tables: Its downlink tables, or None for none.
         filters: Its filter table, or None for none.
@@ -730,6 +731,14 @@ class InstrumentEntry:
                 'exposure for it to set',
                 at='filters',
                 reads=('filters', _MODEL_PATH),
+            )
+        offset = ('detector', 'shutter_offset_sec')
+        if self.detector.shutter_offset_sec is not None and self.native_frame_size_px is None:
+            raise RuleError(
+                'a shutter offset varies across the native frame, so the entry states '
+                'native_frame_size_px',
+                at=offset,
+                reads=(offset, 'native_frame_size_px'),
             )
         self._check_mode_chains()
 

@@ -1,0 +1,35 @@
+schema_version: 2
+scene_name: regular_sphere_calib_dim_base
+instrument: coiss_calib_nac
+size_v: 220
+size_u: 220
+random_seed: 7
+exposure_sec: 1.0
+# The calibrated base, regular_sphere_calib_base, with a disc a tenth as bright,
+# for the calibrated exposure sweep.  The sweep runs from 1 s down to 5 ms, the
+# shortest exposure the camera commands, and the shutter takes about 2.7 ms off
+# each, so the light falls by a factor of only about 420 across it; at the base's brightness the 5 ms frame would
+# still carry near 1,000 e- and sit above the navigability cliff.  At a tenth of
+# it, 1 s collects what the base collects at 0.1 s, a disc peaking near 41,000 e-,
+# and 5 ms falls below the cliff.  The read-noise and fine-offset sweeps keep the
+# base's disc.
+bodies:
+  - name: RHEA
+    center_v: 110.0
+    center_u: 110.0
+    semi_a_px: 45.0
+    semi_b_px: 45.0
+    semi_c_px: 45.0
+    illumination_angle: 25.0
+    phase_angle: 30.0
+    normal_albedo: 0.1
+    # The sweep this scene drives varies one setting, so the body shades with the
+    # navigator's own Lambert law and the floor carries no photometric mismatch.
+    photometric_law: lambert
+artifacts:
+  instrument_defaults: true
+detector:
+  filter: CL1+GRN
+offset_v: 1.5
+offset_u: -0.5
+offset_rotation_deg: 0.0

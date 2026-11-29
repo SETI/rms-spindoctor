@@ -22,7 +22,7 @@ from spindoctor.sim.scene.boundary import (
     TRUTH_KEYS,
     build_nav_params,
 )
-from spindoctor.sim.scene.rules_body import ATMOSPHERE_KEYS
+from spindoctor.sim.scene.truth_atmosphere import ATMOSPHERE_KEYS
 from spindoctor.sim.scene.validate import validate_sim_params
 
 # One concrete exercising value per truth key.  The completeness check below
@@ -72,6 +72,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'bodies.limb_relief_corr_deg': 12.0,
     'bodies.photometric_law': 'lommel_seeliger',
     'bodies.minnaert_k': 0.6,
+    'bodies.normal_albedo': 0.45,
     'bodies.opposition_surge': {'amplitude': 0.5, 'width_deg': 5.0},
     'bodies.albedo_texture': {
         'rms': 0.15,
@@ -115,7 +116,6 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'bodies.pose_scatter': {'sigma_deg': 2.0},
     'bodies.anti_aliasing': 0.7,
     'bodies.nav_override': {'mesh_lumpiness': 0.0},
-    'stars.psf_sigma': 2.5,
     'stars.catalog_error_v': 1.2,
     'stars.catalog_error_u': -0.8,
     'stars.companion': {'sep_px': 2.0, 'delta_mag': 1.5, 'angle_deg': 45.0},
@@ -211,6 +211,7 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'limb_relief_corr_deg': _TRUTH_SAMPLES['bodies.limb_relief_corr_deg'],
                 'photometric_law': _TRUTH_SAMPLES['bodies.photometric_law'],
                 'minnaert_k': _TRUTH_SAMPLES['bodies.minnaert_k'],
+                'normal_albedo': _TRUTH_SAMPLES['bodies.normal_albedo'],
                 'opposition_surge': dict(_TRUTH_SAMPLES['bodies.opposition_surge']),
                 'albedo_texture': dict(_TRUTH_SAMPLES['bodies.albedo_texture']),
                 'disc_texture': dict(_TRUTH_SAMPLES['bodies.disc_texture']),
@@ -224,7 +225,6 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'v': 70.0,
                 'u': 70.0,
                 'vmag': 4.0,
-                'psf_sigma': _TRUTH_SAMPLES['stars.psf_sigma'],
                 'catalog_error_v': _TRUTH_SAMPLES['stars.catalog_error_v'],
                 'catalog_error_u': _TRUTH_SAMPLES['stars.catalog_error_u'],
                 'companion': dict(_TRUTH_SAMPLES['stars.companion']),

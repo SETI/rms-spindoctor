@@ -171,6 +171,28 @@ measured through most of them, and through the narrow ones only stars that happe
 read bright passed the measurement, which would make those filters look clearer than
 they are.
 
+**Shutter offset.** The shutter stays open for a little less than the commanded exposure,
+so each pixel collects light for the exposure less a shutter offset of 2 to 3 ms. The
+offset depends on the pixel's sample, because the shutter blades travel along the lines.
+The archive's calibration software, CISSCAL, divides each pixel by the exposure less its
+offset. The offset is the sample's value in the software's shutter-offset file plus a
+constant, which the software writes into the calibrated label as ``EXPOSURE_OFFSET``. The
+simulator uses the files CISSCAL reads at optics temperatures from -5 to +25 C, which
+cover all but a few hundred frames of the Saturn tour: ``nacfm_so_p5.img`` and
+``wacfm_so_p5.img``, from the ``calib/offset`` directory of the COISS_0011 volume.
+
+* On the narrow angle camera the file runs from +0.14 ms at the first sample to -0.19 ms
+  at the last, and the constant is 2.75 ms, so the offset runs from 2.89 ms to 2.56 ms.
+* On the wide angle camera the file runs from -0.53 ms at the first sample to -0.64 ms
+  near sample 866, and the constant is 2.67 ms, so the offset runs from 2.14 ms to
+  2.03 ms.
+
+A simulated frame collects light for the exposure less the offset of each column, and a
+simulated calibrated frame divides by the same time. At 5 ms a frame collects about half
+the light the commanded exposure suggests, and above 0.3 s the difference is under 1%.
+The simulator refuses a scene whose exposure does not exceed the largest offset on its
+frame.
+
 **Provisional values.** The calibrated block's blank and noisy thresholds, the
 expected-noise and read-noise figures in the raw block, and the
 magnitude-offset table are all placeholders awaiting calibration. They are

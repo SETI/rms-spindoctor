@@ -24,19 +24,18 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, star_entry
 
 from spindoctor.sim.render.bodies.atmosphere import (
-    DEFAULT_HAZE_ALBEDO,
     AtmosphereSpec,
     apply_atmosphere,
-    atmosphere_spec_from_params,
+    atmosphere_spec_from_block,
     tangent_optical_depth,
 )
 from spindoctor.sim.render.bodies.haze import HazeStructure
 from spindoctor.sim.render.bodies.render import render_single_body
-from spindoctor.sim.render.bodies.spec import body_spec_from_params
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
+from spindoctor.sim.scene.validate import parse_body, validate_sim_params
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
@@ -79,7 +78,7 @@ def _render_haze_body(
         body_params['atmosphere'] = atmosphere
     render_single_body(
         img,
-        body_spec_from_params(body_params, index=0),
+        parse_body(body_params),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
@@ -175,8 +174,9 @@ def test_terminator_brightens_past_ninety_degrees() -> None:
     with_haze = _render_haze_body(atmosphere, phase_deg=90.0)
     incidence = _incidence_deg_map()
     # The night side just past the terminator, excluding the deep night far
-    # from it: incidence in (90, 130) degrees on the disc.
-    past = (incidence > 90.0) & (incidence < 130.0)
+    # from it: incidence in (90, 130) degrees, on the disc only (the incidence map is
+    # defined off the disc too, where the halo above the limb would otherwise count).
+    past = (incidence > 90.0) & (incidence < 130.0) & (_sphere_outline() > 0)
     assert with_haze[past].mean() > without[past].mean()
 
 
@@ -185,14 +185,16 @@ def test_the_haze_fades_into_the_night_side() -> None:
 
     The fade is the twilight weight: about 30 deg of solar depression for this scale
     height and radius, so 60 to 70 deg past the terminator the weight is below 0.01,
-    while 2 to 7 deg past it the weight is nearly 1.  The rendered ratio is about 0.05;
-    without the weight it is about 1.
+    while 2 to 7 deg past it the weight is nearly 1.  Only disc pixels are judged: the
+    rendered disc-only ratio is about 0.03; without the weight it is about 1, and a
+    disc-only ratio of 0.2 fails.
     """
     atmosphere = {'scale_height_px': 8.0, 'tau_ref': 1.5, 'g': 0.6}
     haze = _render_haze_body(atmosphere, phase_deg=90.0) - _render_haze_body(None, phase_deg=90.0)
     incidence = _incidence_deg_map()
-    near = (incidence > 92.0) & (incidence < 97.0)
-    deep = (incidence > 150.0) & (incidence < 160.0)
+    disc = _sphere_outline() > 0
+    near = (incidence > 92.0) & (incidence < 97.0) & disc
+    deep = (incidence > 150.0) & (incidence < 160.0) & disc
     assert haze[deep].mean() < 0.1 * haze[near].mean()
 
 
@@ -305,36 +307,38 @@ def test_tangent_optical_depth_shell_adds_a_bump() -> None:
 
 def test_atmosphere_spec_absent_returns_none() -> None:
     """A body without an atmosphere block yields no spec."""
-    assert atmosphere_spec_from_params(None, oversample=1) is None
+    assert atmosphere_spec_from_block(None, oversample=1) is None
 
 
 def test_atmosphere_spec_scales_pixel_lengths_by_oversample() -> None:
     """Pixel lengths scale with the oversampling factor; dimensionless ones do not."""
-    block = {'scale_height_px': 4.0, 'tau_ref': 1.2, 'ref_altitude_px': 2.0, 'detached_px': 6.0}
-    spec = atmosphere_spec_from_params(block, oversample=4)
+    block = BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2, ref_altitude_px=2.0, detached_px=6.0)
+    spec = atmosphere_spec_from_block(block, oversample=4)
     assert spec is not None
     assert spec.scale_height_px == pytest.approx(16.0)
 
 
 def test_atmosphere_spec_keeps_tau_ref_dimensionless() -> None:
     """The optical depth is dimensionless and is not scaled by oversample."""
-    block = {'scale_height_px': 4.0, 'tau_ref': 1.2}
-    spec = atmosphere_spec_from_params(block, oversample=4)
+    block = BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2)
+    spec = atmosphere_spec_from_block(block, oversample=4)
     assert spec is not None
     assert spec.tau_ref == pytest.approx(1.2)
 
 
 def test_atmosphere_spec_reads_the_haze_albedo() -> None:
     """A stated haze albedo reaches the spec unscaled by oversample."""
-    block = {'scale_height_px': 4.0, 'tau_ref': 1.2, 'albedo': 0.25}
-    spec = atmosphere_spec_from_params(block, oversample=4)
+    block = BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2, albedo=0.25)
+    spec = atmosphere_spec_from_block(block, oversample=4)
     assert spec is not None
     assert spec.albedo == 0.25
 
 
 def test_atmosphere_spec_defaults_the_haze_albedo() -> None:
     """A block without an albedo takes the renderer's default."""
-    spec = atmosphere_spec_from_params({'scale_height_px': 4.0, 'tau_ref': 1.2}, oversample=1)
+    spec = atmosphere_spec_from_block(
+        BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2), oversample=1
+    )
     assert spec is not None
     assert spec.albedo == DEFAULT_HAZE_ALBEDO
 
@@ -647,7 +651,7 @@ def test_body_mask_covers_only_the_solid_silhouette() -> None:
     img = np.zeros((_C_SIZE, _C_SIZE), dtype=np.float64)
     mask, body_info = render_single_body(
         img,
-        body_spec_from_params(_compose_body(), index=0),
+        parse_body(_compose_body()),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,

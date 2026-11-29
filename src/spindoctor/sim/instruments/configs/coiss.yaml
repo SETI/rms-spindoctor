@@ -93,6 +93,17 @@ coiss_nac:
     cosmic_ray_amplitude_e: 1000.0
     cosmic_ray_spread_px: 0.6
     quantization: exact
+    # The shutter's blades travel along the lines, so each pixel's exposure falls
+    # short of the commanded one by an offset that depends on its sample.  CISSCAL
+    # (cassimg__dividebyexpot.pro in COISS_0011/extras/cisscal) divides each pixel by
+    # the exposure less that offset: the sample's value in nacfm_so_p5.img
+    # (COISS_0011/calib/offset; CISSCAL reads this file at optics temperatures from
+    # -5 to +25 C, which covers all but 162 of the 294,280 NAC frames in COISS_2999)
+    # plus a constant 2.75 ms, the EXPOSURE_OFFSET it writes into the CALIB label.
+    # The file runs from +0.14 ms at sample 0 to -0.19 ms at sample 1023, so the
+    # offset runs from 2.89 ms to 2.56 ms (mean 2.69 ms).  The cubic below, in seconds
+    # and in ascending powers of sample / 1023, fits it to within 0.002 ms.
+    shutter_offset_sec: [2.890e-3, -4.546e-4, 3.787e-6, 1.210e-4]
 
   # The downlink tables the sqrt_lut quantization decodes through.  The camera has
   # one: the 12-to-8-bit table (DATA_CONVERSION_TYPE TABLE), which the NAC and WAC
@@ -186,12 +197,16 @@ coiss_nac:
       - banding
       - bias_structure
       - readout_dark
-      - shutter_shading
       - bloom
       - radiation_transients
       - bright_dark_pairs
       - fixed_pattern
       - compression_dct
+    # Why validation fails a scene that asks for one of these modes.  The shutter's
+    # line-by-line ramp does not describe this camera, whose blades travel along the
+    # lines; its shutter offset (detector.shutter_offset_sec) is in every frame.
+    unavailable_reasons:
+      shutter_shading: not offered for the Cassini ISS cameras, whose shutter offset varies along each line and is part of every frame
     # The modes every frame of the camera shows, which a scene's
     # instrument_defaults turns on.
     instrument_defaults:
@@ -397,6 +412,13 @@ coiss_wac:
     cosmic_ray_amplitude_e: 1000.0
     cosmic_ray_spread_px: 0.6
     quantization: exact
+    # The shutter offset, from CISSCAL as described in the coiss_nac entry: the
+    # sample's value in wacfm_so_p5.img (all but 57 of the 113,019 WAC frames in
+    # COISS_2999 select it) plus a constant 2.67 ms, the EXPOSURE_OFFSET written into
+    # the CALIB label.  The file runs from -0.53 ms at sample 0 to -0.64 ms near sample
+    # 866, so the offset runs from 2.14 ms to 2.03 ms (mean 2.07 ms).  The cubic below
+    # fits it to within 0.002 ms.
+    shutter_offset_sec: [2.135e-3, -1.336e-4, -9.979e-5, 1.367e-4]
 
   # The 12-to-8-bit downlink table the NAC and WAC share; its measurement is
   # described in the coiss_nac entry.
@@ -457,12 +479,15 @@ coiss_wac:
       - banding
       - bias_structure
       - readout_dark
-      - shutter_shading
       - bloom
       - radiation_transients
       - bright_dark_pairs
       - fixed_pattern
       - compression_dct
+    # Why validation fails a scene that asks for one of these modes, as for the
+    # narrow angle camera.
+    unavailable_reasons:
+      shutter_shading: not offered for the Cassini ISS cameras, whose shutter offset varies along each line and is part of every frame
     # The modes every frame of the camera shows, which a scene's
     # instrument_defaults turns on.
     instrument_defaults:

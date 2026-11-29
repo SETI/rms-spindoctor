@@ -11,11 +11,11 @@ A check that holds on every noise draw stays a single-draw tripwire on the scene
 draw, and its docstring records the spread measured over other draws.  A check whose
 outcome moves with the noise draw is asserted on a population of draws instead: the
 scene's own and four more, each drawn with the scene key ``noise_seed``, which redraws
-only the detector's per-frame noise.  Three sweeps are read that way: the calibrated
-exposure sweep, the pose-disagreement sweep, and the differential-smear sweep.  Their
-own draw is the run the tripwires on the same sweeps read, so they stay in this module,
-and the four extra draws of the three add about 26 s to the module's 118 s on one worker
-(measured 2026-11-18 on a loaded machine).  The population of irregular shapes shares no
+only the detector's per-frame noise.  Two sweeps are read that way: the
+pose-disagreement sweep and the differential-smear sweep.  Their own draw is the run the
+tripwires on the same sweeps read, so they stay in this module, and the four extra draws
+of the two add about 24 s to the module's 150 s on one worker (measured 2026-11-29 on a
+loaded machine).  The population of irregular shapes shares no
 run with these sweeps and lives in ``test_sim_irregularity_population``.
 
 Run in-process; heavier than the algorithmic invariants (each sweep navigates
@@ -157,7 +157,7 @@ def test_calibrated_noise_sweep_raises_the_rendered_sky_noise_at_every_step() ->
 
 
 def test_calibrated_exposure_sweep_starts_clean() -> None:
-    """At the base exposure the CALIB product recovers the planted offset.
+    """At 1 s the CALIB product recovers the planted offset.
 
     A single-draw tripwire: over 25 noise draws the error is 0 to 0.008 px.
     """
@@ -167,56 +167,37 @@ def test_calibrated_exposure_sweep_starts_clean() -> None:
     assert rows[0].offset_error_px < _RECOVERY_TOLERANCE_PX
 
 
-# Measured on 25 noise draws.  At 30 us the frame fails on 24; on noise seed 707 it is a
-# 0.61-confidence success 47.3 px off.
-_EXPOSURE_SHORTEST_MIN_FAILED = 4
-
-
-def _recovers(row: SweepRow) -> bool:
-    """True when a step succeeds within the recovery tolerance."""
-    return (
-        row.status == 'success'
-        and row.offset_error_px is not None
-        and row.offset_error_px < _RECOVERY_TOLERANCE_PX
-    )
-
-
 def test_calibrated_exposure_sweep_degrades_to_failure() -> None:
-    """At the shortest exposure the disc sinks below the noise and navigation fails.
+    """At 5 ms, the shortest exposure, the disc sinks below the noise and navigation fails.
 
-    Asserted on the noise population: at 30 us at least 4 of the 5 draws fail.
+    A single-draw tripwire: the step fails on each of 25 noise draws.
     """
-    failed = [rows[-1].status == 'failed' for rows in _population('noise_exposure_calib')]
-    assert sum(failed) >= _EXPOSURE_SHORTEST_MIN_FAILED
+    rows = _rows('noise_exposure_calib')
+    assert rows[-1].status == 'failed'
 
 
-# The exposure cliff over 25 noise draws.  At 0.1 s and 10 ms every draw recovers
-# within 0.02 px, and at 0.1 ms every draw fails.  At 1 ms 23 draws recover; the
-# other two succeed 1.11 and 0.71 px off at 0.40 confidence.  At 0.3 ms 23 draws
-# fail; noise seeds 707 and 2323 recover.  The minimum counts below hold for every
-# choice of 5 of the 25 draws.
-_EXPOSURE_ALWAYS_RECOVERS = (0.1, 0.01)
-_EXPOSURE_ALWAYS_FAILS = 0.0001
-_EXPOSURE_1_MS_MIN_RECOVERED = 2
-_EXPOSURE_0_3_MS_MIN_FAILED = 3
+# The exposure cliff over 25 noise draws.  From 1 s to 30 ms every draw recovers, within
+# 0.025 px down to 0.1 s and 0.19 px at 30 ms.  At 10 ms every draw succeeds and 18
+# recover; the other seven are 0.64 to 1.27 px off at 0.40 confidence.  At 5 ms every
+# draw fails.
+_EXPOSURE_ALWAYS_RECOVERS = (1.0, 0.3, 0.1, 0.03)
+_EXPOSURE_EDGE = 0.01
 
 
-def test_calibrated_exposure_sweep_cliff_lies_between_10_ms_and_0_1_ms() -> None:
-    """Every draw recovers down to 10 ms and fails at 0.1 ms; 1 ms and 0.3 ms straddle it.
+def test_calibrated_exposure_sweep_cliff_lies_between_30_ms_and_5_ms() -> None:
+    """Every step recovers down to 30 ms, and 10 ms, at the edge of the cliff, succeeds.
 
-    Asserted on the noise population.  At 1 ms at least 2 of the 5 draws recover,
-    and at 0.3 ms at least 3 of them fail.
+    A single-draw tripwire: each holds on each of 25 noise draws.  At 10 ms the error
+    moves with the draw, from 0.055 to 1.27 px, so only the success is asserted.
     """
-    population = [{row.value: row for row in rows} for rows in _population('noise_exposure_calib')]
-    for by_exposure in population:
-        assert sorted(by_exposure) == sorted(_sweep_values('noise_exposure_calib'))
-        for exposure in _EXPOSURE_ALWAYS_RECOVERS:
-            assert _recovers(by_exposure[exposure]), exposure
-        assert by_exposure[_EXPOSURE_ALWAYS_FAILS].status == 'failed'
-    recovered_1_ms = sum(_recovers(by_exposure[0.001]) for by_exposure in population)
-    failed_0_3_ms = sum(by_exposure[0.0003].status == 'failed' for by_exposure in population)
-    assert recovered_1_ms >= _EXPOSURE_1_MS_MIN_RECOVERED
-    assert failed_0_3_ms >= _EXPOSURE_0_3_MS_MIN_FAILED
+    by_exposure = {row.value: row for row in _rows('noise_exposure_calib')}
+    assert sorted(by_exposure) == sorted(_sweep_values('noise_exposure_calib'))
+    for exposure in _EXPOSURE_ALWAYS_RECOVERS:
+        row = by_exposure[exposure]
+        assert row.status == 'success', exposure
+        assert row.offset_error_px is not None, exposure
+        assert row.offset_error_px < _RECOVERY_TOLERANCE_PX, exposure
+    assert by_exposure[_EXPOSURE_EDGE].status == 'success'
 
 
 # The calibrated disc's sub-pixel error.  The bound sits above the measured maximum
@@ -948,6 +929,6 @@ def test_atmosphere_haze_albedo_bright_haze_edge_sits_in_its_band() -> None:
 
 # The per-technique dense and wide offset sweeps (``*_offset_fine`` /
 # ``*_offset_wide``) are characterization runs, not assertions: they are executed
-# by ``sim_sweep_runner`` to produce the report's figures, and the specific defect
-# they expose (the disc gradient-NCC sub-pixel bias) is guarded by the fast
+# by ``util/sim_reports/sim_sweep_runner.py`` to produce the report's figures, and
+# the specific defect they expose (the disc gradient-NCC sub-pixel bias) is guarded by the fast
 # ``test_sim_regression`` case rather than by re-running the full sweep here.

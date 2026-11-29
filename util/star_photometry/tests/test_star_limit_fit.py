@@ -19,6 +19,7 @@ from util.star_photometry.star_limit_fit import (
     _set_camera_mags,
     fit_camera,
     load_records,
+    summary_json,
 )
 from util.star_photometry.star_zero_point import _tukey_lstsq, fit_star_rates, fit_zero_point
 
@@ -330,11 +331,27 @@ def test_rate_fit_scatter_between_frames() -> None:
 
 
 def test_rate_fit_uncertainty_from_the_frames() -> None:
-    """The rate's frame uncertainty is the frame scatter over the root of the frame count."""
+    """Frames of equal star counts give the frame scatter over the root of the frame count."""
     fit = fit_star_rates(_rate_rows(60, frame_offset=0.3), reference_color=0.65)
     assert fit is not None
     assert fit.frame_scatter_mag is not None
     assert fit.rate_frame_sigma_mag == pytest.approx(fit.frame_scatter_mag / math.sqrt(20))
+
+
+def test_rate_fit_uncertainty_weights_the_frames_by_their_stars() -> None:
+    """Frames of unequal star counts weigh as the stars do: five frames of 6, ten of 3."""
+    rows = _rate_rows(60, frame_offset=0.3)
+    for row in rows:
+        frame = int(row['image_id'][1:])
+        if frame % 4 == 2:
+            # Frames 2, 6, 10, ... read bright, as frames 0, 4, 8, ... do, and join them.
+            row['image_id'] = f'F{frame - 2}'
+    fit = fit_star_rates(rows, reference_color=0.65)
+    assert fit is not None
+    assert fit.n_stars == 60
+    assert fit.frame_scatter_mag is not None
+    expected = fit.frame_scatter_mag * math.sqrt(5 * 6**2 + 10 * 3**2) / (5 * 6 + 10 * 3)
+    assert fit.rate_frame_sigma_mag == pytest.approx(expected)
 
 
 def test_rate_fit_needs_five_stars() -> None:
@@ -521,3 +538,29 @@ def test_load_records_refuses_a_frame_measured_without_star_colors(tmp_path: Pat
     with pytest.raises(ValueError, match='frame F0 has stars without b_minus_v') as exc_info:
         load_records(path)
     assert 'run the measurement again' in str(exc_info.value)
+
+
+def test_summary_writes_undefined_values_as_null() -> None:
+    """A camera's undefined quantities are written as JSON null, which a strict reader takes.
+
+    A camera with too few stars keeps NaN in its fitted quantities, here a scalar, an entry of
+    a per-mode list, and an entry of a nested table.
+    """
+    summary = {
+        'VG1 NAC': {
+            'rate_vmag0': math.nan,
+            'min_detectable_dn_by_mode': {'FULL': [64.0, math.inf]},
+            'holdout': {'median': np.float64(math.nan)},
+        }
+    }
+
+    def refuse(token: str) -> None:
+        raise ValueError(f'non-standard JSON token {token}')
+
+    assert json.loads(summary_json(summary), parse_constant=refuse) == {
+        'VG1 NAC': {
+            'rate_vmag0': None,
+            'min_detectable_dn_by_mode': {'FULL': [64.0, None]},
+            'holdout': {'median': None},
+        }
+    }
