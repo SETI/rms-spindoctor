@@ -1,4 +1,4 @@
-"""Unit tests for the PSF kernel fit of star cutouts."""
+"""Unit tests for the star-field measurements and the PSF kernel fit of star cutouts."""
 
 from __future__ import annotations
 
@@ -7,7 +7,12 @@ from typing import Any
 import numpy as np
 import pytest
 import scipy.optimize
-from util.star_photometry.star_field import StarCutout, fit_psf_kernel, kernel_star_image
+from util.star_photometry.star_field import (
+    StarCutout,
+    clipped_mean,
+    fit_psf_kernel,
+    kernel_star_image,
+)
 
 from spindoctor.sim.render.optics.psf import apply_psf
 from spindoctor.sim.render.radiance.stars import render_stars
@@ -236,3 +241,15 @@ def test_the_fit_keeps_a_wing_its_kernel_misses(gain_e_per_dn: float) -> None:
         cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
     )
     assert fit.outlier_pixels == 0
+
+
+def test_clipped_mean_of_an_integer_sky_is_between_its_levels() -> None:
+    """Sixty 10s, forty 11s, and three bright outliers give a sky of 10.4."""
+    values = np.array([10.0] * 60 + [11.0] * 40 + [500.0] * 3)
+    assert clipped_mean(values) == pytest.approx(10.4)
+
+
+def test_clipped_mean_keeps_the_level_next_to_the_sky() -> None:
+    """Ninety-five 10s and five 11s give a sky of 10.05, not 10."""
+    values = np.array([10.0] * 95 + [11.0] * 5)
+    assert clipped_mean(values) == pytest.approx(10.05)
