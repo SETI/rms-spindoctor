@@ -179,7 +179,7 @@ _YBSC = None
 _TYCHO2 = None
 
 # Position match radius for cross-referencing UCAC4 against YBSC/Tycho-2;
-# mirrors config_120_sky_stars.yaml duplicate_ra_dec_threshold_arcsec.
+# mirrors config_100_sky_stars.yaml duplicate_ra_dec_threshold_arcsec.
 _SATURATION_MATCH_RAD = math.radians(5.0 / 3600.0)
 
 

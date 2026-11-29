@@ -1299,7 +1299,7 @@ entries, four are shown; the two ``TERMINATOR_ARC`` entries follow the same form
           "spice_kernel_count": 79,
           "static_data_hashes": {
             "config_140_sky_body_shape.yaml": "ac10e82c9c141c0e449dcfc92d8c4f341400ffa51976f53c94c98eaabac7a52a",
-            "config_200_instruments_coiss.yaml": "8c20d352ed0b5b690f7fc573f505f062551966c3305a01ae0e6fba63a8400f17"
+            "config_205_instruments_coiss.yaml": "8c20d352ed0b5b690f7fc573f505f062551966c3305a01ae0e6fba63a8400f17"
           },
           "technique_names": [
             "BodyBlobNav",

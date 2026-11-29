@@ -1,7 +1,7 @@
 # The coiss_saturn dataset's entry in the pds4 section: the Cassini ISS Saturn bundle's
 # PDS4 settings. Nothing mission-specific goes in a generically named file, so the entry
 # has this Cassini-named file of its own. It is a products file rather than part of
-# config_200_instruments_coiss.yaml because every config_2* file's bytes are hashed into each
+# config_205_instruments_coiss.yaml because every config_2* file's bytes are hashed into each
 # navigation document's static_data_hashes as the instrument's static data, where a new
 # bundle version or a moved schema would read as a change of Cassini instrument data; no
 # products file is hashed that way.

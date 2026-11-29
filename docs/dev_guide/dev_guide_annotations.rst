@@ -112,7 +112,7 @@ config blocks instead:
   (consumed via
   :class:`~spindoctor.nav_model.nav_model_rings_base.NavModelRingsBase`).
 - ``sky.stars.label_*`` and ``sky.stars.label_star_color`` in
-  ``src/spindoctor/config_files/config_120_sky_stars.yaml`` (consumed via
+  ``src/spindoctor/config_files/config_100_sky_stars.yaml`` (consumed via
   :class:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars`).
 
 Each per-:class:`~spindoctor.nav_model.nav_model.NavModel` page documents the relevant subset:

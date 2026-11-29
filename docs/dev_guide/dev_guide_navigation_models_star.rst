@@ -405,7 +405,7 @@ Configuration
 =============
 
 The model's runtime knobs live in ``stars`` in
-``src/spindoctor/config_files/config_120_sky_stars.yaml``. The section is parsed at load into
+``src/spindoctor/config_files/config_100_sky_stars.yaml``. The section is parsed at load into
 :class:`~spindoctor.config.sections_models.StarsSection`. Its fields give each key's type and
 range, and a key it does not declare is refused.
 

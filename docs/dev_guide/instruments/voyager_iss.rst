@@ -18,7 +18,7 @@ Code map
      - :class:`~spindoctor.dataset.dataset_pds3_voyager_iss.DataSetPDS3VoyagerISS`,
        registered under ``vgiss`` with a ``vgiss_pds3`` alias
    * - Config block
-     - ``voyager_iss`` in ``config_230_instruments_vgiss.yaml``, one block per camera:
+     - ``voyager_iss`` in ``config_220_instruments_vgiss.yaml``, one block per camera:
        ``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac``
    * - Sim instrument keys
      - ``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac``
@@ -949,7 +949,7 @@ Open items
 * ``from_file`` carries a TODO recording that the I/F scaling and the Voyager 1
   Saturn correction belong in the host once the host grows them, at which point
   this loader stops modifying pixel data.
-* Every value marked ``# PLACEHOLDER`` in ``config_230_instruments_vgiss.yaml``:
+* Every value marked ``# PLACEHOLDER`` in ``config_220_instruments_vgiss.yaml``:
   ``blank_max_if``, ``noisy_threshold_if``, and the ``mag_offset_table`` entry.
 * ``fit_camera_rotation`` is off for cost against a measurement that says it
   should be on. Revisiting it means both speeding the rotation search and

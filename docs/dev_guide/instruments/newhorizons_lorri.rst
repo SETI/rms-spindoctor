@@ -18,7 +18,7 @@ Code map
      - :class:`~spindoctor.dataset.dataset_pds3_newhorizons_lorri.DataSetPDS3NewHorizonsLORRI`,
        registered under ``nhlorri`` with an ``nhlorri_pds3`` alias
    * - Config block
-     - ``newhorizons_lorri`` in ``config_220_instruments_nhlorri.yaml``, flat
+     - ``newhorizons_lorri`` in ``config_215_instruments_nhlorri.yaml``, flat
    * - Sim instrument key
      - ``nhlorri``
    * - Statistics key
@@ -552,7 +552,7 @@ extension-stripped stem, so ``lor_0003103486_0x630_sci.fit`` reduces to
 Open items
 ==========
 
-* Every value marked ``# PLACEHOLDER`` in ``config_220_instruments_nhlorri.yaml``,
+* Every value marked ``# PLACEHOLDER`` in ``config_215_instruments_nhlorri.yaml``,
   each with its own ``_sources`` line saying what has to be measured:
   ``read_noise_dn``,
   ``blank_max_dn``, ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.

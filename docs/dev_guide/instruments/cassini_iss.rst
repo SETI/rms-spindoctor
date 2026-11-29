@@ -24,7 +24,7 @@ Code map
        a ``_pds3`` alias for each
    * - Config block
      - ``cassini_iss`` and ``cassini_iss_calib`` in
-       ``config_200_instruments_coiss.yaml``, each nested per detector
+       ``config_205_instruments_coiss.yaml``, each nested per detector
    * - Sim instrument keys
      - ``coiss_nac``, ``coiss_wac``, ``coiss_calib_nac``, ``coiss_calib_wac``
    * - Statistics key
@@ -1506,7 +1506,7 @@ recorded image height. The report's image-name rule is
 Open items
 ==========
 
-* Every value marked ``# PLACEHOLDER`` in ``config_200_instruments_coiss.yaml``: the
+* Every value marked ``# PLACEHOLDER`` in ``config_205_instruments_coiss.yaml``: the
   raw block's ``read_noise_dn``, the calibrated
   block's ``blank_max_if`` and ``noisy_threshold_if``, and the magnitude-offset
   tables on all four detector entries.

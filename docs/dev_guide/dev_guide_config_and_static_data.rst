@@ -173,7 +173,7 @@ a field is refused as an unknown key, with the file that set it. The matching
   deployment locations (``pds3_holdings_root``, ``nav_results_root``,
   ``backplane_results_root``, ``bundle_results_root``, ``log_root``, and
   ``results_index_db``). Every key is optional, and a key left out reads as None. The
-  packaged file (``config_005_deployment_environment.yaml``) leaves every key unset and
+  packaged file (``config_010_deployment_environment.yaml``) leaves every key unset and
   lists each as a commented-out line. The schema does not decide whether the command line, this section,
   or an environment variable wins. Each reader applies its own order, and the helpers in
   :mod:`spindoctor.config.config_helper` define the usual one.
@@ -494,21 +494,21 @@ section. The loader does not enforce the ranges:
      - Files
    * - ``0xx``
      - ``deployment``
-     - ``config_000_deployment``, ``config_005_deployment_environment``,
-       ``config_010_deployment_logging``, ``config_020_deployment_results_tree``
+     - ``config_000_deployment``, ``config_010_deployment_environment``,
+       ``config_020_deployment_logging``, ``config_030_deployment_results_tree``
    * - ``1xx``
      - ``sky``
-     - ``config_100_sky_planets``, ``config_110_sky_satellites``,
-       ``config_120_sky_stars``, ``config_130_sky_bodies``,
+     - ``config_100_sky_stars``, ``config_110_sky_planets``,
+       ``config_120_sky_satellites``, ``config_130_sky_bodies``,
        ``config_140_sky_body_shape``, ``config_150_sky_titan``,
        ``config_160_sky_rings``, ``config_170_sky_rings_jupiter``,
        ``config_171_sky_rings_saturn``, ``config_172_sky_rings_uranus``,
        ``config_173_sky_rings_neptune``
    * - ``2xx``
      - ``instruments``
-     - ``config_200_instruments_coiss``, ``config_210_instruments_gossi``,
-       ``config_220_instruments_nhlorri``, ``config_230_instruments_vgiss``,
-       ``config_240_instruments_sim``
+     - ``config_200_instruments_sim``, ``config_205_instruments_coiss``,
+       ``config_210_instruments_gossi``, ``config_215_instruments_nhlorri``,
+       ``config_220_instruments_vgiss``
    * - ``3xx``
      - ``navigation``
      - ``config_300_navigation_techniques``,
@@ -516,7 +516,10 @@ section. The loader does not enforce the ranges:
        ``config_320_navigation_orchestrator``
    * - ``4xx``
      - ``products``
-     - ``config_400_products_backplanes``, ``config_451_products_pds4_coiss_saturn``
+     - ``config_400_products_backplanes``
+   * - ``5xx``
+     - ``products``
+     - ``config_506_products_pds4_coiss_saturn``
 
 Per-file contents
 -----------------
@@ -525,15 +528,15 @@ Each shipping file and what it holds:
 
 - ``config_000_deployment`` — the ``deployment`` group's own key, the TrueType font
   directory.
-- ``config_005_deployment_environment`` — the ``environment`` section, which ships
+- ``config_010_deployment_environment`` — the ``environment`` section, which ships
   empty.
-- ``config_010_deployment_logging`` — logging defaults, per-module levels, and
+- ``config_020_deployment_logging`` — logging defaults, per-module levels, and
   per-program overrides.
-- ``config_020_deployment_results_tree`` — how much of a pass over a navigation results
+- ``config_030_deployment_results_tree`` — how much of a pass over a navigation results
   tree runs at once; see :doc:`dev_guide_results_index`.
-- ``config_100_sky_planets`` — the planets the navigator knows.
-- ``config_110_sky_satellites`` — satellite definitions for each planet.
-- ``config_120_sky_stars`` — star-model and ring-occlusion parameters.
+- ``config_100_sky_stars`` — star-model and ring-occlusion parameters.
+- ``config_110_sky_planets`` — the planets the navigator knows.
+- ``config_120_sky_satellites`` — satellite definitions for each planet.
 - ``config_130_sky_bodies`` — body (planet / moon) rendering parameters.
 - ``config_140_sky_body_shape`` — per-body shape table (radii, ellipsoid residual,
   crater scale, albedo) consumed by the body NavModel and feature extractors;
@@ -543,11 +546,11 @@ Each shipping file and what it holds:
 - ``config_170_sky_rings_jupiter`` / ``config_171_sky_rings_saturn`` /
   ``config_172_sky_rings_uranus`` / ``config_173_sky_rings_neptune`` — per-planet ring
   catalogs.
-- ``config_200_instruments_coiss`` — Cassini ISS instrument-specific settings.
+- ``config_200_instruments_sim`` — simulated-image settings.
+- ``config_205_instruments_coiss`` — Cassini ISS instrument-specific settings.
 - ``config_210_instruments_gossi`` — Galileo SSI instrument-specific settings.
-- ``config_220_instruments_nhlorri`` — New Horizons LORRI instrument-specific settings.
-- ``config_230_instruments_vgiss`` — Voyager ISS instrument-specific settings.
-- ``config_240_instruments_sim`` — simulated-image settings.
+- ``config_215_instruments_nhlorri`` — New Horizons LORRI instrument-specific settings.
+- ``config_220_instruments_vgiss`` — Voyager ISS instrument-specific settings.
 - ``config_300_navigation_techniques`` — the ``techniques`` section: each technique's
   confidence-formula coefficients and runtime tunables (spurious-detection thresholds,
   at-edge tolerances, minimum arc lengths), and the image correlation's FFT upsample
@@ -558,7 +561,7 @@ Each shipping file and what it holds:
 - ``config_320_navigation_orchestrator`` — the ``orchestrator`` section: the ensemble
   combine's tunables and confidence tiers, and the per-feature-type reliability gate.
 - ``config_400_products_backplanes`` — backplane-generation settings.
-- ``config_451_products_pds4_coiss_saturn`` — the ``coiss_saturn`` dataset's PDS4
+- ``config_506_products_pds4_coiss_saturn`` — the ``coiss_saturn`` dataset's PDS4
   bundle settings, ``products.pds4.coiss_saturn``: its template directory, the bundle's
   name and version (``bundle_name``, ``bundle_version``), and the information model
   version and the dictionary schemas its labels are written against

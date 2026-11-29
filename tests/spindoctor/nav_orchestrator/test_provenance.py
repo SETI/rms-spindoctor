@@ -87,7 +87,7 @@ def test_collect_provenance_metadata_hashes_static_data_yamls() -> None:
     # Every shipped 4N0 instrument block plus the body-shape catalog
     # must appear; ring catalogs (3N0) are also static data.
     assert 'config_140_sky_body_shape.yaml' in names
-    assert 'config_200_instruments_coiss.yaml' in names
+    assert 'config_205_instruments_coiss.yaml' in names
     assert 'config_171_sky_rings_saturn.yaml' in names
     # SHA-256 hex digest is 64 chars.
     for digest in meta.static_data_hashes.values():
@@ -248,7 +248,7 @@ def test_static_data_hashes_skips_unreadable_files(
     real_read_bytes = pathlib.Path.read_bytes
 
     def fake_read_bytes(self: pathlib.Path) -> bytes:
-        if self.name == 'config_200_instruments_coiss.yaml':
+        if self.name == 'config_205_instruments_coiss.yaml':
             raise PermissionError(f'simulated permission denied for {self.name}')
         return real_read_bytes(self)
 
@@ -259,11 +259,11 @@ def test_static_data_hashes_skips_unreadable_files(
     provenance_mod._resolve_static_data_hashes.cache_clear()
     try:
         hashes = provenance_mod._resolve_static_data_hashes()
-        assert 'config_200_instruments_coiss.yaml' not in hashes
+        assert 'config_205_instruments_coiss.yaml' not in hashes
         # Other static-data files still hash successfully.
         assert 'config_140_sky_body_shape.yaml' in hashes
         out = capsys.readouterr().out
-        assert 'config_200_instruments_coiss.yaml' in out
+        assert 'config_205_instruments_coiss.yaml' in out
         assert 'simulated permission denied' in out
     finally:
         provenance_mod._resolve_static_data_hashes.cache_clear()

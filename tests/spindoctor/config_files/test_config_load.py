@@ -56,7 +56,7 @@ def test_no_shipped_instrument_fits_camera_rotation() -> None:
     shipped configuration enables the flag, so that arrives as a decision.
     """
     config_dir = pathlib.Path(spindoctor.config.config.__file__).resolve().parent.parent
-    inst_files = sorted((config_dir / 'config_files').glob('config_2[0-9]0_instruments_*.yaml'))
+    inst_files = sorted((config_dir / 'config_files').glob('config_2[0-9][05]_instruments_*.yaml'))
     assert inst_files, 'no per-instrument configuration files were discovered'
     loader = YAML(typ='safe')
     enabling = [

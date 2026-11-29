@@ -401,7 +401,7 @@ The ``pds4`` config block
 
 Each dataset that bundles has an entry in ``config.products.pds4``, in a configuration file of its
 own named for its mission and target --
-``src/spindoctor/config_files/config_451_products_pds4_coiss_saturn.yaml`` for ``coiss_saturn``
+``src/spindoctor/config_files/config_506_products_pds4_coiss_saturn.yaml`` for ``coiss_saturn``
 -- holding its template directory, the bundle's name and
 version (``bundle_name``, ``bundle_version``), and the information model version and the
 dictionary schemas its labels are written against (``information_model_version``,
@@ -1337,7 +1337,7 @@ The end-to-end checklist:
    variables (see `The bundle's variables`_) rather than spelling them.
 3. Set the dataset class's ``PDS4_CONFIG_KEY``, and add an entry under that key in the
    ``pds4`` block. Put the entry in a configuration file of its own, named for its
-   mission and target as ``config_451_products_pds4_coiss_saturn.yaml`` is (see the ``pds4``
+   mission and target as ``config_506_products_pds4_coiss_saturn.yaml`` is (see the ``pds4``
    config block above). The entry points at the new template directory and sets the
    bundle's name and version, the information model version, and the schema of each
    dictionary the new templates declare.
