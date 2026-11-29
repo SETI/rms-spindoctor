@@ -63,6 +63,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from filecache import FCPath
 from numpy.typing import NDArray
 from pdstable import PdsTable
 from ruamel.yaml import YAML
@@ -266,11 +267,11 @@ _INDEX_COLUMNS = (
 )
 
 
-def _index_rows(holdings: Path) -> list[dict[str, Any]]:
+def _index_rows(holdings: FCPath) -> list[dict[str, Any]]:
     """Return the rows of the cumulative Cassini ISS index, in index order.
 
     Parameters:
-        holdings: The PDS3 holdings root.
+        holdings: The PDS3 holdings root, local or remote.
 
     Returns:
         One dictionary per row, keyed by column name: ``FILTER_NAME`` the filter
@@ -278,7 +279,7 @@ def _index_rows(holdings: Path) -> list[dict[str, Any]]:
         every other column a string.
     """
     label = holdings / 'metadata' / 'COISS_2xxx' / 'COISS_2999' / 'COISS_2999_index.lbl'
-    table = PdsTable(str(label), columns=list(_INDEX_COLUMNS), label_method='fast')
+    table = PdsTable(label, columns=list(_INDEX_COLUMNS), label_method='fast')
     rows = []
     for raw in table.dicts_by_row():
         row: dict[str, Any] = {name: str(raw[name]).strip() for name in _INDEX_COLUMNS}
@@ -288,11 +289,11 @@ def _index_rows(holdings: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def _frame_from_row(holdings: Path, row: dict[str, Any], *, source: str) -> FrameInput:
+def _frame_from_row(holdings: FCPath, row: dict[str, Any], *, source: str) -> FrameInput:
     """Return the frame of an index row: its calibrated product, the raw one beside it.
 
     Parameters:
-        holdings: The PDS3 holdings root.
+        holdings: The PDS3 holdings root, local or remote.
         row: The index row.
         source: Where the frame was chosen from (``'sample'`` or ``'library'``).
 
@@ -357,7 +358,7 @@ def _eligible(row: dict[str, Any], filters: frozenset[str]) -> bool:
 
 
 def cassini_frames(
-    holdings: Path, *, filters: frozenset[str], per_group: int, seed: int = 1294
+    holdings: str | Path | FCPath, *, filters: frozenset[str], per_group: int, seed: int = 1294
 ) -> list[FrameInput]:
     """Return a stratified sample of Cassini ISS star-field frames.
 
@@ -366,7 +367,7 @@ def cassini_frames(
     over the group's observations.
 
     Parameters:
-        holdings: The PDS3 holdings root.
+        holdings: The PDS3 holdings root, a local directory or a URL.
         filters: The filter combinations accepted.
         per_group: The most frames drawn from one group.
         seed: The seed of the draw.
@@ -374,6 +375,7 @@ def cassini_frames(
     Returns:
         The sampled frames.
     """
+    holdings = FCPath(holdings)
     groups: dict[tuple[str, ...], list[dict[str, Any]]] = defaultdict(list)
     for row in _index_rows(holdings):
         if not _eligible(row, filters):
@@ -405,18 +407,19 @@ def cassini_frames(
     return frames
 
 
-def library_frames(holdings: Path, library: Path) -> list[FrameInput]:
+def library_frames(holdings: str | Path | FCPath, library: Path) -> list[FrameInput]:
     """Return the image library's Cassini frames of the star-bearing classes.
 
     Each frame carries the library's verified offset in ``extra['library_offset']``.
 
     Parameters:
-        holdings: The PDS3 holdings root.
+        holdings: The PDS3 holdings root, a local directory or a URL.
         library: The library's ``images`` directory.
 
     Returns:
         The frames, in index order.
     """
+    holdings = FCPath(holdings)
     wanted: dict[str, list[float]] = {}
     for scene_class in LIBRARY_STAR_CLASSES:
         for sidecar in sorted((library / scene_class).glob('*.yaml')):
@@ -471,7 +474,7 @@ def measure(frame: FrameInput) -> dict[str, Any]:
     raw = np.asarray(VicarImage(frame.extra['raw_path'], strict=False).data_2d, np.float64)
     binning = NATIVE_SIZE_PX // calib.shape[0]
     params = PARAMS[(frame.camera, binning)]
-    gain, offset = calibration_terms(Path(frame.path).with_suffix('.LBL').read_text())
+    gain, offset = calibration_terms(FCPath(frame.path).with_suffix('.LBL').read_text())
     record = measure_frame(obs, frame, params, config=config, phot_image=raw)
     radii = (params.aperture_px, params.big_aperture_px, 3.0 * params.aperture_px)
     all_levels = {
@@ -965,7 +968,7 @@ def _main_measure(args: argparse.Namespace) -> None:
     Parameters:
         args: The parsed arguments.
     """
-    holdings = Path(os.environ['PDS3_HOLDINGS_DIR'])
+    holdings = FCPath(os.environ['PDS3_HOLDINGS_DIR'])
     frames = cassini_frames(holdings, filters=frozenset(args.filters), per_group=args.per_group)
     if args.library:
         library = Path(__file__).resolve().parents[2] / 'tests/integration/image_library/images'
