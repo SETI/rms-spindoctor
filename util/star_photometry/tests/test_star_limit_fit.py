@@ -17,9 +17,9 @@ from util.star_photometry.star_limit_fit import (
     _measured_terms,
     _predict_dn,
     _set_camera_mags,
-    _summary_json,
     fit_camera,
     load_records,
+    summary_json,
 )
 from util.star_photometry.star_zero_point import _tukey_lstsq, fit_star_rates, fit_zero_point
 
@@ -557,7 +557,7 @@ def test_summary_writes_undefined_values_as_null() -> None:
     def refuse(token: str) -> None:
         raise ValueError(f'non-standard JSON token {token}')
 
-    assert json.loads(_summary_json(summary), parse_constant=refuse) == {
+    assert json.loads(summary_json(summary), parse_constant=refuse) == {
         'VG1 NAC': {
             'rate_vmag0': None,
             'min_detectable_dn_by_mode': {'FULL': [64.0, None]},

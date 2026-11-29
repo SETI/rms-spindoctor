@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,6 +13,7 @@ from util.star_photometry.cassini_iss_star_zero_points import (
     _eligible,
     _saturation_dn,
     calibration_terms,
+    main,
     star_rows,
 )
 
@@ -224,6 +228,23 @@ def test_a_mode_without_an_aperture_correction_is_not_fitted() -> None:
     record = _record([_star(**faint), _star(u=400.0, **faint)], binning=2)
     selected = _rows(record)
     assert selected.excluded['mode_without_aperture_correction'] == 2
+
+
+def test_a_mode_without_an_aperture_correction_is_written_as_null(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The fit summary writes an undefined aperture correction as null, as strict JSON."""
+    faint = {'flux_big_sigma': 20.0}
+    records = tmp_path / 'records.jsonl'
+    records.write_text(json.dumps(_record([_star(**faint), _star(u=400.0, **faint)])) + '\n')
+    monkeypatch.setattr(sys, 'argv', ['prog', 'fit', str(records)])
+    main()
+
+    def refuse(token: str) -> None:
+        raise ValueError(f'non-standard JSON token {token}')
+
+    summary = json.loads(capsys.readouterr().out, parse_constant=refuse)
+    assert summary['NAC']['aperture_correction'] == {'FULL': None}
 
 
 def _index_row(image_time: str) -> dict[str, Any]:

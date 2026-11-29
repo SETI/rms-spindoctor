@@ -74,6 +74,7 @@ from util.star_photometry.frame_measure import (
     run_frames,
 )
 from util.star_photometry.star_field import aperture_photometry
+from util.star_photometry.star_limit_fit import summary_json
 from util.star_photometry.star_zero_point import RateFit, fit_star_rates
 from vicar import VicarImage
 
@@ -980,7 +981,10 @@ def _main_measure(args: argparse.Namespace) -> None:
 
 
 def _main_fit(args: argparse.Namespace) -> None:
-    """Run the ``fit`` subcommand: print each camera's fit as JSON.
+    """Run the ``fit`` subcommand: print each camera's fit as standard JSON.
+
+    A quantity the fit could not define, such as the aperture correction of a readout
+    mode with no star bright enough to measure it, is written as ``null``.
 
     Parameters:
         args: The parsed arguments.
@@ -992,7 +996,7 @@ def _main_fit(args: argparse.Namespace) -> None:
         fit, rows = fit_camera(records, camera, filters=frozenset(args.filters))
         summary[camera] = asdict(fit)
         all_rows.extend({'camera': camera, **row} for row in rows)
-    print(json.dumps(summary, indent=1))
+    print(summary_json(summary))
     if args.stars_csv and all_rows:
         with args.stars_csv.open('w', newline='') as fh:
             writer = csv.DictWriter(fh, fieldnames=list(all_rows[0]))
