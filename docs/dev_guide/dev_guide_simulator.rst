@@ -2486,7 +2486,7 @@ sweeps and their floors:
 
 The remaining Section 8 axes are covered by pre-existing sweeps
 (``noise_read_noise`` and its calibrated twin ``noise_read_noise_calib``, the
-calibrated exposure walk ``noise_exposure_calib``, which has no raw twin,
+calibrated albedo walk ``noise_albedo_calib``, which has no raw twin,
 ``artifact_missing_lines``, ``irregularity_shape_mismatch``,
 ``pose_disagreement``, ``star_confounder_density``, ``star_catalog_scatter``, and
 the per-technique ``*_offset_fine`` / ``*_offset_wide`` body-ephemeris sweeps) or
