@@ -8,7 +8,7 @@ other law the simulator offers, so the choice of the default law rests on the re
 in each calibrated real frame and keeps, with each disc, the pixels its fits counted.
 
 **The twins.**  For each real disc, :func:`run_law_study` renders a twin under every law
-in :data:`~spindoctor.sim.render.bodies.photometry.PHOTOMETRIC_LAWS`.  The twin is a
+in :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.  The twin is a
 sphere at the moon's apparent size and position in the real frame, lit from the real
 direction at the real phase, through the real frame's camera settings and exposure.  Its
 normal albedo is measured from the real disc against the twin's own law
@@ -87,9 +87,10 @@ from util.sim_realism.sim_realism_support import (
 
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.render.bodies.photometry import PHOTOMETRIC_LAWS, incidence_cosines
+from spindoctor.sim.render.bodies.photometry import incidence_cosines
 from spindoctor.sim.render.detector.params import calibration_map, resolve_detector_params
 from spindoctor.sim.render.detector.quantization import quantize_dn
+from spindoctor.sim.scene.truth_body import PHOTOMETRIC_LAWS
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.memory import release_transient_memory
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType

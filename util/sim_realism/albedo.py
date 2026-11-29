@@ -49,7 +49,7 @@ def disc_normal_albedo(
         cos_incidence: The cosine of the solar incidence angle at each pixel.
         cos_emission: The cosine of the emission angle at each pixel.
         law: The photometric law the albedo is measured against, one of
-            :data:`~spindoctor.sim.render.bodies.photometry.PHOTOMETRIC_LAWS`.
+            :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.
         phase_angle: The phase angle in radians, which the lunar-Lambert law reads.
         minnaert_k: The Minnaert exponent, which the Minnaert law reads.
 

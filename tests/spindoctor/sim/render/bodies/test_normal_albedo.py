@@ -13,9 +13,8 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene
 
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
-from spindoctor.sim.render.bodies.spec import body_spec_from_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import parse_body, validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 64
@@ -40,9 +39,7 @@ def _drawn(body: dict[str, Any]) -> tuple[NDArrayFloatType, dict[str, Any]]:
     """The body drawn alone into a black frame, with the body's render info."""
     clear_ellipsoid_shape_caches()
     image = np.zeros((_SIZE, _SIZE))
-    _mask, info = render_single_body(
-        image, body_spec_from_params(body, index=0), 0.0, shift_u=0.0, body_streams_seed=7
-    )
+    _mask, info = render_single_body(image, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7)
     return image, info
 
 
@@ -56,14 +53,14 @@ def _refusal(value: Any) -> str:
 
 @pytest.mark.parametrize(
     ('value', 'message'),
-    [(0.0, 'must be a positive number'), (float('inf'), 'must be finite')],
+    [(0.0, 'expected a positive number'), (float('inf'), 'expected a finite number')],
     ids=['zero', 'infinite'],
 )
 def test_a_normal_albedo_that_is_not_a_positive_finite_number_is_refused(
     value: float, message: str
 ) -> None:
     """Zero and infinity are refused, each with its own reason."""
-    assert f'bodies[0].normal_albedo {message}' in _refusal(value)
+    assert f'bodies[0].normal_albedo: {message}' in _refusal(value)
 
 
 def test_leaving_the_key_out_draws_the_law_itself() -> None:

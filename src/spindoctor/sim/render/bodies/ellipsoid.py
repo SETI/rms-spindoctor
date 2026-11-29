@@ -83,11 +83,7 @@ from spindoctor.sim.render.bodies.ellipsoid_relief import (
     relief_normals,
     relief_resolved_on_detector_grid,
 )
-from spindoctor.sim.render.bodies.photometry import (
-    PHOTOMETRIC_LAW_DEFAULT,
-    incidence_cosines,
-    shade_surface,
-)
+from spindoctor.sim.render.bodies.photometry import incidence_cosines, shade_surface
 from spindoctor.sim.render.bodies.relief import ReliefField, synthesize_relief_field
 from spindoctor.sim.render.bodies.texture import (
     AlbedoTextureSpec,
@@ -96,6 +92,7 @@ from spindoctor.sim.render.bodies.texture import (
     apply_transits,
     surface_texture_factor,
 )
+from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
     ellipsoid_image_normals,
@@ -183,7 +180,7 @@ class EllipsoidBodySpec:
     limb_relief_rms: float = 0.0
     limb_relief_corr_deg: float = 15.0
     relief_seed: int = 0
-    photometric_law: str = PHOTOMETRIC_LAW_DEFAULT
+    photometric_law: str = DEFAULT_PHOTOMETRIC_LAW
     minnaert_k: float = 0.5
     surge_amplitude: float = 0.0
     surge_width_deg: float = 6.0

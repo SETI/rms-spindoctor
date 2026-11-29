@@ -52,7 +52,7 @@ from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
-from spindoctor.sim.render.bodies.photometry import PHOTOMETRIC_LAW_DEFAULT
+from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
 
 __all__ = [
     'LimbBiasSample',
@@ -369,7 +369,7 @@ def renderer_centroid_offset(
 
 
 def ridge_inset_phase_zero(
-    *, diameter_px: float, size_px: int = 260, photometric_law: str = PHOTOMETRIC_LAW_DEFAULT
+    *, diameter_px: float, size_px: int = 260, photometric_law: str = DEFAULT_PHOTOMETRIC_LAW
 ) -> float:
     """Measure how far the brightness gradient ridge sits inside the limb.
 
