@@ -30,10 +30,11 @@ floor.
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
 import numpy as np
-from scipy.ndimage import binary_dilation, label, map_coordinates
+from numpy.lib.stride_tricks import sliding_window_view
+from scipy.ndimage import binary_dilation, distance_transform_edt, label, map_coordinates
 
 from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
@@ -70,12 +71,83 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
 __all__ = ['StarRefineNav']
 
 _MISSING_FILL_QUANTILE = 0.25
-"""The quantile of a star's present pixels that its missing pixels read as in the detection.
+"""The quantile of the present pixels around a missing pixel that it reads as in the detection.
 
-On sky it sits about two thirds of a noise sigma below the median, close enough to the sky
-to leave the matched filter and the detection threshold almost unchanged.  The centroid
-leaves the missing pixels out whatever they read as.
+The pixels are those of the centroid box centered on the missing pixel.  On sky the quantile
+sits about two thirds of a noise sigma below the median, close enough to the sky to leave the
+matched filter and the detection threshold almost unchanged.  Taken over the missing pixel's
+own box, it follows the local sky, so a star in a dark gap beside a bright ring or limb sees
+its missing pixels read as the gap's sky.  The centroid leaves the missing pixels out
+whatever they read as.
 """
+
+
+def _missing_fill_values(
+    image_ext: NDArrayFloatType,
+    missing_mask_ext: NDArrayBoolType,
+    region: tuple[int, int, int, int],
+    *,
+    half: int,
+) -> NDArrayFloatType:
+    """Return the values the detection reads the missing pixels of a region as.
+
+    Each missing pixel of the region takes the ``_MISSING_FILL_QUANTILE`` quantile of the
+    present pixels in the box of half-width ``half`` centered on it.  A missing pixel whose
+    box holds no present pixel, deep in a block of missing pixels, takes the value of the
+    nearest missing pixel that has one.
+
+    Parameters:
+        image_ext: The extfov image.
+        missing_mask_ext: ``True`` where a pixel is missing.
+        region: ``(v_lo, v_hi, u_lo, u_hi)``, upper bounds exclusive, of the region.
+        half: Half-width of each missing pixel's box in pixels.
+
+    Returns:
+        The values, in the order of the region's missing pixels.
+    """
+    v_lo, v_hi, u_lo, u_hi = region
+    h, w = image_ext.shape
+    s_v_lo, s_v_hi = max(0, v_lo - half), min(h, v_hi + half)
+    s_u_lo, s_u_hi = max(0, u_lo - half), min(w, u_hi + half)
+    slab = np.where(
+        missing_mask_ext[s_v_lo:s_v_hi, s_u_lo:s_u_hi],
+        np.nan,
+        np.asarray(image_ext[s_v_lo:s_v_hi, s_u_lo:s_u_hi], np.float64),
+    )
+    # Pad with NaN so every pixel of the region has a whole box; NaN counts as absent.
+    padded = np.pad(
+        slab,
+        (
+            (half - (v_lo - s_v_lo), half - (s_v_hi - v_hi)),
+            (half - (u_lo - s_u_lo), half - (s_u_hi - u_hi)),
+        ),
+        constant_values=np.nan,
+    )
+    side = 2 * half + 1
+    lost = missing_mask_ext[v_lo:v_hi, u_lo:u_hi]
+    boxes = sliding_window_view(padded, (side, side))[lost].reshape(-1, side * side)
+    n_present = np.count_nonzero(~np.isnan(boxes), axis=1)
+    has = n_present > 0
+    # The quantile with linear interpolation, as np.quantile takes it, over each box's
+    # present pixels: the sort puts NaN last, so they are the first n_present.
+    ordered = np.sort(boxes[has], axis=1)
+    pos = _MISSING_FILL_QUANTILE * (n_present[has] - 1)
+    below = np.floor(pos).astype(np.intp)
+    above = np.ceil(pos).astype(np.intp)
+    rows = np.arange(ordered.shape[0])
+    low, high = ordered[rows, below], ordered[rows, above]
+    values = np.full(boxes.shape[0], np.nan)
+    values[has] = low + (pos - below) * (high - low)
+    if has.all():
+        return values
+    # A missing pixel deep in a block takes the nearest filled missing pixel's value.
+    grid = np.full(lost.shape, np.nan)
+    grid[lost] = values
+    unfilled = np.isnan(grid) & lost
+    known = lost & ~unfilled
+    nearest = distance_transform_edt(~known, return_distances=False, return_indices=True)
+    grid[unfilled] = grid[nearest[0][unfilled], nearest[1][unfilled]]
+    return cast(NDArrayFloatType, grid[lost])
 
 
 def _trace_inverse_variance(feature: NavFeature) -> float:
@@ -461,8 +533,8 @@ class StarRefineNav(NavTechnique):
         reach and the centroid box's).  When none of those pixels is missing the image is
         returned as it is.  Otherwise ``filled``, a copy of the image, is returned with
         the missing pixels there set to the ``_MISSING_FILL_QUANTILE`` quantile of the
-        others, so they read as sky a little below the background the centroid
-        subtracts.
+        present pixels around each (:func:`_missing_fill_values`), so they read as the
+        local sky a little below the background the centroid subtracts.
 
         Parameters:
             image_ext: The extfov image.
@@ -485,10 +557,14 @@ class StarRefineNav(NavTechnique):
         lost = missing_mask_ext[v_lo:v_hi, u_lo:u_hi]
         if not lost.any():
             return image_ext
-        present = image_ext[v_lo:v_hi, u_lo:u_hi][~lost]
-        if present.size == 0:
+        if lost.all():
             return None
-        filled[v_lo:v_hi, u_lo:u_hi][lost] = float(np.quantile(present, _MISSING_FILL_QUANTILE))
+        filled[v_lo:v_hi, u_lo:u_hi][lost] = _missing_fill_values(
+            image_ext,
+            missing_mask_ext,
+            (v_lo, v_hi, u_lo, u_hi),
+            half=self.tuning.centroid_box_half_px,
+        )
         return filled
 
     def _missing_shift_px(
