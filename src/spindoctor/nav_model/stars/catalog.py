@@ -978,8 +978,11 @@ def _mark_visual_overlaps(
                 # for this pair, every later sj only moves further away.
                 break
             if abs(dv) < v_gap and abs(si.u - sj.u) < u_gap:
-                if star_camera_mag(sj, color_term) - star_camera_mag(si, color_term) < overlap_vmag:
+                delta_mag = star_camera_mag(sj, color_term) - star_camera_mag(si, color_term)
+                if abs(delta_mag) < overlap_vmag:
                     si.conflicts = 'STAR'
                     sj.conflicts = 'STAR'
-                else:
+                elif delta_mag > 0:
                     sj.conflicts = 'STAR'
+                else:
+                    si.conflicts = 'STAR'
