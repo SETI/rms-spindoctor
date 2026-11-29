@@ -2,11 +2,13 @@
 
 :class:`Scene` extends :class:`~spindoctor.sim.scene.idealized.IdealizedScene`, the
 keys a real pipeline could know, with the keys only the test knows: the planted
-pointing error, the seeds, the render settings, and the blocks that plant the optics,
-the detector, and its noise.  Its bodies and stars are the truth types of the entries
-(:class:`~spindoctor.sim.scene.truth_body.Body` and :class:`Star`), which add the
-errors the render plants to each entry's idealized keys.  It also holds
-``published_equals_truth``, a key that neither the renderer nor the navigator reads.
+pointing error, the seeds, the render settings, the blocks that plant the optics, the
+detector, and its noise, and the background sky.  Its bodies, stars, and ring system are
+the truth types of those blocks (:class:`~spindoctor.sim.scene.truth_body.Body`,
+:class:`Star`, and :class:`~spindoctor.sim.scene.truth_ring.RingSystem`), which add the
+errors and clutter the render plants to each block's idealized keys.  It also holds the
+test-only keys, which neither the renderer nor the navigator reads: the ``expected``
+outcome the integration tests check and ``published_equals_truth``.
 :func:`~spindoctor.sim.scene.validate.parse_scene` builds a :class:`Scene` from a
 scene's mapping, which stays the scene's saved form.
 
@@ -17,24 +19,42 @@ and checked by its rules module.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Annotated
+from types import MappingProxyType
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator
 
-from spindoctor.schema import SCHEMA_CONFIG, Float, Int, NonNeg, Positive, PositiveInt, Str
+from spindoctor.schema import (
+    SCHEMA_CONFIG,
+    Float,
+    Int,
+    NonNeg,
+    Positive,
+    PositiveInt,
+    RuleError,
+    Str,
+)
 from spindoctor.sim.scene.declare import Boundary, EditorHint, IntWithin, optional, required
 from spindoctor.sim.scene.idealized import IdealizedScene, IdealizedStar
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
 from spindoctor.sim.scene.truth_optics import Optics
+from spindoctor.sim.scene.truth_ring import RingSystem
+from spindoctor.support.status_reason import NavStatusReason
 
 __all__ = [
     'DEFAULT_COMPANION_DELTA_MAG',
     'NOISE_SEED_MAX',
+    'SKY_COUNTS_DEFAULTS',
     'UNTYPED_BLOCKS',
+    'Expected',
+    'ExpectedStatus',
+    'ExpectedTier',
     'NoiseSeed',
     'Scene',
+    'SkyCounts',
     'SpkError',
     'Star',
     'StarCompanion',
@@ -50,15 +70,29 @@ NoiseSeed = Annotated[Int, AfterValidator(IntWithin(0, NOISE_SEED_MAX))]
 #: The top-level blocks :class:`Scene` does not type yet, each with its boundary class.
 #: Each is checked by its module of rules until its type lands.
 UNTYPED_BLOCKS: dict[str, Boundary] = {
-    'ring_system': 'idealized',
-    'sky_counts': 'truth',
     'artifacts': 'truth',
-    'expected': 'test',
 }
 
 
 #: How much fainter a companion is than its star when the scene leaves it out, in magnitudes.
 DEFAULT_COMPANION_DELTA_MAG = 0.0
+
+#: The value each ``sky_counts`` key takes when a scene leaves it out.  Together they
+#: give the count law at mid galactic latitude.  A density factor of 1 leaves the counts
+#: unscaled, and the diffuse floor is 0.
+SKY_COUNTS_DEFAULTS: Mapping[str, float] = MappingProxyType(
+    {
+        'a': -3.1,
+        'b': 0.34,
+        'density_factor': 1.0,
+        'diffuse_e_per_px': 0.0,
+    }
+)
+
+#: The navigation statuses a scene may expect.
+ExpectedStatus = Literal['success', 'failed', 'conflicted']
+#: The confidence tiers a scene may expect, which are the five navigation ranks.
+ExpectedTier = Literal['high', 'medium', 'low', 'failed', 'conflicted']
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -169,6 +203,135 @@ class SpkError:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SkyCounts:
+    """The background sky: faint stars drawn from a count law, and a diffuse floor.
+
+    The cumulative count of stars brighter than magnitude m, per square degree, is
+    ``10 ** (a + b * m)``, scaled by ``density_factor``.
+
+    Parameters:
+        a: The count law's intercept.
+        b: The count law's slope per magnitude.
+        density_factor: The factor that scales the counts for the local star density.
+        diffuse_e_per_px: The flat diffuse-sky floor per detector pixel.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    a: Float | None = optional(
+        'truth',
+        'The intercept of the cumulative count law: log10 of the stars per square '
+        'degree brighter than magnitude 0.',
+        default=SKY_COUNTS_DEFAULTS['a'],
+    )
+    b: Float | None = optional(
+        'truth',
+        "The count law's slope: how much log10 of the cumulative count grows per magnitude.",
+        default=SKY_COUNTS_DEFAULTS['b'],
+    )
+    density_factor: NonNeg | None = optional(
+        'truth',
+        'The factor that scales the counts for the local star density; 0 draws no stars.',
+        default=SKY_COUNTS_DEFAULTS['density_factor'],
+    )
+    diffuse_e_per_px: NonNeg | None = optional(
+        'truth',
+        "A flat diffuse-sky floor per detector pixel, in the detector's own units: "
+        'electrons on a CCD, and DN on a vidicon, which has no electron domain.',
+        default=SKY_COUNTS_DEFAULTS['diffuse_e_per_px'],
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Expected:
+    """The navigation outcome a scene expects, which the integration tests check.
+
+    Neither the renderer nor the navigator reads it.  A ``failed`` or ``conflicted``
+    status pins the matching tier, and those tiers need the matching status, when the
+    block sets a tier.
+
+    Parameters:
+        status: The expected navigation status.
+        status_reason: The expected reason for the status.
+        confidence_tier: The expected confidence tier.
+        known_offset_error_px: The offset error the scene pins as a known hazard, in
+            pixels.
+        known_offset_error_tol_px: The tolerance on the pinned offset error, in pixels.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    status: ExpectedStatus = required(
+        'test',
+        'The navigation status the scene expects.',
+    )
+    status_reason: NavStatusReason | None = optional(
+        'test',
+        'The reason for the status the scene expects, from the navigation status reasons.',
+        when_absent='any reason',
+    )
+    confidence_tier: ExpectedTier | None = optional(
+        'test',
+        'The confidence tier the scene expects. A ``failed`` or ``conflicted`` status '
+        'needs the tier of the same name, and that tier needs that status.',
+        when_absent='the status alone is checked',
+    )
+    known_offset_error_px: Positive | None = optional(
+        'test',
+        'The fused offset error, in pixels, that the scene pins as a known hazard: a '
+        'confidently wrong result the ensemble cannot detect. It needs ``status: '
+        'success`` and ``known_offset_error_tol_px``, so a change for better or worse '
+        'both fail.',
+        when_absent='no known-error check',
+    )
+    known_offset_error_tol_px: Positive | None = optional(
+        'test',
+        'The tolerance on ``known_offset_error_px``, in pixels, which needs it.',
+        when_absent='no known-error check',
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a tier that disagrees with the status, and half of a known-error check.
+
+        Raises:
+            RuleError: If a ``failed`` or ``conflicted`` status or tier lacks its
+                partner, or the known-error check lacks its error, its tolerance, or a
+                ``success`` status.
+        """
+        tier = self.confidence_tier
+        if tier is not None:
+            for pinned in ('failed', 'conflicted'):
+                if (self.status == pinned) != (tier == pinned):
+                    raise RuleError(
+                        f'status {self.status!r} and confidence_tier {tier!r} disagree: '
+                        f'status={pinned} requires confidence_tier={pinned}, and '
+                        f'confidence_tier={pinned} requires status={pinned}',
+                        at=('confidence_tier',),
+                        reads=('status', 'confidence_tier'),
+                    )
+        error = self.known_offset_error_px
+        tolerance = self.known_offset_error_tol_px
+        if error is not None and self.status != 'success':
+            raise RuleError(
+                'requires status=success (a failed result has no offset to be wrong)',
+                at=('known_offset_error_px',),
+                reads=('status', 'known_offset_error_px'),
+            )
+        if error is not None and tolerance is None:
+            raise RuleError(
+                'required with known_offset_error_px (the known-error check is a band)',
+                at=('known_offset_error_tol_px',),
+                reads=('known_offset_error_px', 'known_offset_error_tol_px'),
+            )
+        if tolerance is not None and error is None:
+            raise RuleError(
+                'required with known_offset_error_tol_px',
+                at=('known_offset_error_px',),
+                reads=('known_offset_error_px', 'known_offset_error_tol_px'),
+            )
+
+
+@dataclass(frozen=True, kw_only=True)
 class Scene(IdealizedScene):
     """A whole scene: the idealized keys and the keys only the test knows.
 
@@ -187,6 +350,9 @@ class Scene(IdealizedScene):
         spk_error: The planted spacecraft-ephemeris error.
         bodies: The bodies in the frame, with their truth keys.
         stars: The catalog stars in the frame, with their truth keys.
+        ring_system: The optical-depth ring system, with its truth keys.
+        sky_counts: The background sky.
+        expected: The navigation outcome the scene expects.
         published_equals_truth: The truth paths the navigator block repeats on purpose.
     """
 
@@ -266,6 +432,23 @@ class Scene(IdealizedScene):
         'errors the render plants on it.',
         when_absent='no catalog stars',
     )
+    ring_system: RingSystem | None = optional(
+        'idealized',
+        'The optical-depth ring system: its projection, its catalog features, and the '
+        'clutter the render plants on it.',
+        when_absent='no ring system',
+    )
+    sky_counts: SkyCounts | None = optional(
+        'truth',
+        'The background sky: faint stars drawn from a count law beyond the catalog '
+        'stars, which the navigator is never told about, and a diffuse floor.',
+        when_absent='no background sky',
+    )
+    expected: Expected | None = optional(
+        'test',
+        'The navigation outcome the scene expects, which the integration tests check.',
+        when_absent='no expected outcome',
+    )
     published_equals_truth: tuple[Str, ...] | None = optional(
         'test',
         "The truth paths, such as ``noise.read_noise_dn``, whose value the scene's "
@@ -273,3 +456,31 @@ class Scene(IdealizedScene):
         'the renderer nor the navigator reads it.',
         when_absent='none',
     )
+
+    def __post_init__(self) -> None:
+        """Refuse another format version, and an object without a range under spk_error.
+
+        The parallax a planted ``spk_error`` gives an object scales as
+        ``reference_range_km / range_km``, so every body and the ring system need a
+        ``range_km`` when the scene sets ``spk_error``.
+
+        Raises:
+            RuleError: If the scene is in another format version, or ``spk_error`` is set
+                and a body or the ring system has no ``range_km``.
+        """
+        super().__post_init__()
+        if self.spk_error is None:
+            return
+        for index, body in enumerate(self.bodies or ()):
+            if body.range_km is None:
+                raise RuleError(
+                    'required when spk_error is set',
+                    at=('bodies', index, 'range_km'),
+                    reads=('spk_error', ('bodies', index, 'range_km')),
+                )
+        if self.ring_system is not None and self.ring_system.range_km is None:
+            raise RuleError(
+                'required when spk_error is set',
+                at=('ring_system', 'range_km'),
+                reads=('spk_error', ('ring_system', 'range_km')),
+            )

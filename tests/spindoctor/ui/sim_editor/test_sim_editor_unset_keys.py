@@ -29,8 +29,8 @@ except (ImportError, OSError) as exc:
         allow_module_level=True,
     )
 
-from spindoctor.sim.render.radiance.stars import SKY_COUNTS_DEFAULTS
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
+from spindoctor.sim.scene.truth import SKY_COUNTS_DEFAULTS
 from spindoctor.sim.scene.truth_body import DEFAULT_ANTI_ALIASING
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel

@@ -17,8 +17,9 @@ exposure_sec: 0.06
 # pixels, cosmic rays, banding, bias structure, bloom, and the fitted PSF and
 # distortion residual.
 #
-# The scene exposes for 60 ms, and normal_albedo, 0.901, makes the disc as bright
-# as N1488892945's once the real frame's codes are decoded through the table: the
+# The scene exposes for 60 ms, of which the shutter leaves the disc about 57.3 ms of
+# light, and normal_albedo, 0.943, makes the disc as bright as N1488892945's once
+# the real frame's codes are decoded through the table: the
 # brightest 1% of the disc reads 2,930 DN above the sky here and 2,927 DN on the
 # real frame.  Neither disc fills the full well or reaches the table's top code;
 # the brightest disc pixel reads 3,028 DN here and 3,082 DN on the real frame.  The
@@ -66,7 +67,7 @@ bodies:
     semi_c_px: 72.0
     illumination_angle: 70.0
     phase_angle: 29.0
-    normal_albedo: 0.901
+    normal_albedo: 0.943
 offset_v: 18.43
 offset_u: 9.67
 offset_rotation_deg: 0.0115

@@ -76,10 +76,15 @@ def _titan(**overrides: Any) -> dict[str, Any]:
     }
 
 
-def _obs(bodies: list[dict[str, Any]], stars: list[dict[str, Any]] | None = None) -> ObsSim:
+def _obs(
+    bodies: list[dict[str, Any]],
+    stars: list[dict[str, Any]] | None = None,
+    *,
+    instrument: str = 'coiss_nac',
+) -> ObsSim:
     """Build a simulated observation carrying the given bodies and stars."""
     scene: dict[str, Any] = {
-        'instrument': 'coiss_nac',
+        'instrument': instrument,
         'size_v': _SIZE,
         'size_u': _SIZE,
         'random_seed': 3,
@@ -220,7 +225,9 @@ def test_predicted_center_is_the_rendered_disc_center() -> None:
     pixel centric one misses the light by the half pixel that separates the
     two systems.
     """
-    obs = _obs([_titan(center_v=_DISC_V, center_u=_DISC_U, phase_angle=0.0)])
+    # The generic camera exposes every column alike, so no shutter offset makes the
+    # frame brighter on one side than the other.
+    obs = _obs([_titan(center_v=_DISC_V, center_u=_DISC_U, phase_angle=0.0)], instrument='generic')
     image = _rendered_image(obs)
     measured = _rendered_disc_center_vu(image)
     predicted = _model_for(obs).geometry_inputs.predicted_center_vu

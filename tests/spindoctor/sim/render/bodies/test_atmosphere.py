@@ -174,8 +174,9 @@ def test_terminator_brightens_past_ninety_degrees() -> None:
     with_haze = _render_haze_body(atmosphere, phase_deg=90.0)
     incidence = _incidence_deg_map()
     # The night side just past the terminator, excluding the deep night far
-    # from it: incidence in (90, 130) degrees on the disc.
-    past = (incidence > 90.0) & (incidence < 130.0)
+    # from it: incidence in (90, 130) degrees, on the disc only (the incidence map is
+    # defined off the disc too, where the halo above the limb would otherwise count).
+    past = (incidence > 90.0) & (incidence < 130.0) & (_sphere_outline() > 0)
     assert with_haze[past].mean() > without[past].mean()
 
 
@@ -184,14 +185,16 @@ def test_the_haze_fades_into_the_night_side() -> None:
 
     The fade is the twilight weight: about 30 deg of solar depression for this scale
     height and radius, so 60 to 70 deg past the terminator the weight is below 0.01,
-    while 2 to 7 deg past it the weight is nearly 1.  The rendered ratio is about 0.05;
-    without the weight it is about 1.
+    while 2 to 7 deg past it the weight is nearly 1.  Only disc pixels are judged: the
+    rendered disc-only ratio is about 0.03; without the weight it is about 1, and a
+    disc-only ratio of 0.2 fails.
     """
     atmosphere = {'scale_height_px': 8.0, 'tau_ref': 1.5, 'g': 0.6}
     haze = _render_haze_body(atmosphere, phase_deg=90.0) - _render_haze_body(None, phase_deg=90.0)
     incidence = _incidence_deg_map()
-    near = (incidence > 92.0) & (incidence < 97.0)
-    deep = (incidence > 150.0) & (incidence < 160.0)
+    disc = _sphere_outline() > 0
+    near = (incidence > 92.0) & (incidence < 97.0) & disc
+    deep = (incidence > 150.0) & (incidence < 160.0) & disc
     assert haze[deep].mean() < 0.1 * haze[near].mean()
 
 
