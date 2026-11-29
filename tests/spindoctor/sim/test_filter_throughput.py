@@ -19,6 +19,7 @@ from spindoctor.sim.instruments.resolvers import (
     canonical_filter,
     filter_star_flux_scale,
     resolve_filter_throughput,
+    resolve_shutter_offset_sec,
 )
 from spindoctor.sim.render.detector.params import (
     DetectorParamError,
@@ -130,14 +131,16 @@ def test_an_unnamed_filter_keeps_the_catalog_reference_exposure() -> None:
 def test_a_filter_sets_the_calibrated_divisor_from_its_throughput(
     instrument: str, filter_name: str, binning: int
 ) -> None:
-    """DN per I/F is throughput / gain x exposure x the binned pixel count."""
+    """DN per I/F is throughput / gain x open-shutter time x the binned pixel count."""
     dp = resolve_detector_params(
         _scene(instrument, detector={'filter': filter_name, 'binning': binning})
     )
-    cal = calibration_map(dp)
+    cal = calibration_map(dp, size_u=64)
     assert cal is not None
     throughput = resolve_filter_throughput(instrument, filter_name)
-    expected = throughput / dp.gain_e_per_dn * 0.01 * binning**2
+    offset = resolve_shutter_offset_sec(instrument, size_u=64, binning=binning)
+    assert offset is not None
+    expected = throughput / dp.gain_e_per_dn * (0.01 - offset) * binning**2
     assert cal.dn_per_if == pytest.approx(expected)
 
 
@@ -207,7 +210,7 @@ def test_the_validator_accepts_a_cataloged_filter() -> None:
 # star exposure that gives the star enough DN to hold the ratio to 1%.
 _FILTER_RENDER_CASES = pytest.mark.parametrize(
     ('instrument', 'filter_name', 'body_exposure', 'star_exposure'),
-    [('coiss_nac', 'CL1+GRN', 0.01, 0.1), ('coiss_wac', 'CL1+RED', 0.001, 1.0)],
+    [('coiss_nac', 'CL1+GRN', 0.01, 0.1), ('coiss_wac', 'CL1+RED', 0.003, 1.0)],
     ids=['nac', 'wac'],
 )
 

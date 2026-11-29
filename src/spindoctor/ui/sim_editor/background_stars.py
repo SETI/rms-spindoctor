@@ -21,8 +21,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from spindoctor.sim.render.radiance.stars import SKY_COUNTS_DEFAULTS
 from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.truth import SKY_COUNTS_DEFAULTS
 from spindoctor.ui.sim_editor.base import SimEditorBase
 
 

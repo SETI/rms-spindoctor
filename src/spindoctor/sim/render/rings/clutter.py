@@ -14,6 +14,7 @@ import numpy as np
 
 from spindoctor.sim.render.rings.profiles import FOOTPRINT_HALF_WIDTH_PX
 from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.truth_ring import DEFAULT_MODULATION_M, DEFAULT_MOONLET_RADIUS_PX
 from spindoctor.sim.shared.ring import compute_antialiasing_shade, ring_sky_from_plane
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
@@ -97,7 +98,7 @@ def azimuthal_intensity_factor(
     modulation = azimuthal.get('modulation')
     if modulation:
         amplitude = float(scene_value(modulation, 'amplitude', 0.0))
-        m = int(scene_value(modulation, 'm', 1))
+        m = int(scene_value(modulation, 'm', DEFAULT_MODULATION_M))
         phase = math.radians(float(scene_value(modulation, 'brightness_peak_longitude_deg', 0.0)))
         factor = factor * (1.0 + amplitude * np.cos(m * (lam - phase)))
     shadow = azimuthal.get('shadow')
@@ -213,7 +214,7 @@ def moonlet_disc_coverage(
     size_v, size_u = shape
     a_m = float(scene_value(moonlet, 'a_px', 0.0)) * os
     lam_m = math.radians(float(scene_value(moonlet, 'lam_deg', 0.0)))
-    radius = float(scene_value(moonlet, 'radius_px', 1.0)) * os
+    radius = float(scene_value(moonlet, 'radius_px', DEFAULT_MOONLET_RADIUS_PX)) * os
     dv, du = ring_sky_from_plane(
         np.asarray([a_m]), np.asarray([lam_m]), opening_deg_obs=b_obs, node_deg=node_deg
     )

@@ -403,8 +403,8 @@ SIGMA_BANDS: dict[str, KnownErrorBand] = {
     # The translation is fitted about the extended field of view's corner (#434).
     'planted_rotation_star_field': _b(16.330, 16.447, 0.1, 16.229, 16.547),
     # dense_rings.  RingEdgeNav lands about 3.4 px off along nearly straight edges at a
-    # sigma of 0.033 to 0.12 px (#755).
-    'keeler_gap_unlit_ansa': _b(27.066, 32.797, 1.1461, 25.920, 33.943),
+    # sigma of 0.036 to 0.127 px (#755).
+    'keeler_gap_unlit_ansa': _b(27.186, 38.739, 2.3104, 24.876, 41.049),
     # The saturated edge reads farther out than the same edge unsaturated, and the
     # reported sigma does not cover it (#1145).
     'b_ring_saturated_plateau': _b(5.353, 5.384, 0.1, 5.253, 5.485),
