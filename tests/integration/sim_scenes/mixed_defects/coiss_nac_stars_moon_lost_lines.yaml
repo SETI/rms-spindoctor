@@ -11,13 +11,21 @@ exposure_sec: 3.8
 # The content follows the image library's stars_plus_body frame N1686349893
 # (Iapetus 252 px across at 81 deg phase, eight stars of V 7.29 to 11.68).  The
 # star magnitudes are that frame's; their positions were drawn at random off the
-# disc.  The scene runs the real frame's 3.8 s through its CL1+UV3, which puts
-# the disc's 99th percentile at about 1,570 DN at the camera's standard gain
-# state, 30 e-/DN.  The real frame, read at 12 e-/DN, shows 1,445 DN there, so the
-# scene's disc holds about 2.7 times its charge: the moon takes the simulator's
-# default albedo, where Iapetus's varies by a factor of ten across its surface, and
-# the default lunar-Lambert law, which at 81 deg phase draws the disc about 1.15
-# times as bright as a Lambert disc of the same albedo.
+# disc.  The scene runs the real frame's 3.8 s through its CL1+UV3 at the camera's
+# standard gain state, 30 e-/DN.  The real frame was read at 12 e-/DN.  Both frames
+# were measured the same way: the 99th percentile of the raw DN over the pixels
+# whose centers fall on the disc, the real frame's disc placed at its
+# operator-verified pointing, with lost and saturated pixels left out.  The disc
+# measures 2,759 DN on the committed seed and 1,147 DN on the real raw frame
+# (N1686349893_1), so the scene's disc holds about 6.0 times the real one's
+# charge.  That is far more than the scatter of about 15% among the raw and
+# calibrated frame pairs that set the camera's throughput.
+# The exposure and filter are the same, so the real disc's brightest pixels
+# reflect about a sixth as much light as the scene's.  The moon takes the
+# simulator's default albedo, a white surface, where Iapetus's albedo varies by a
+# factor of ten across its surface.  The default lunar-Lambert law adds to it: at
+# 81 deg phase it draws the disc about 1.15 times as bright as a Lambert disc of
+# the same albedo, which measures 2,397 DN.
 # Through UV3 the simulator dims each star by the filter's throughput for
 # sunlight, 74 times (4.7 mag), so the V 7.29 star peaks about 70 DN above the sky,
 # the V 9.11 star about 10 DN, and the fainter six 5 DN or less.
