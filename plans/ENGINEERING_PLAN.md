@@ -830,8 +830,8 @@ where they differ).
   mean when a fit to more stars that it did not seed agrees within
   `unique_match_settled_sigma` (1.5); no offset moves, 130 of 803 answers
   rise to high (none more than 0.88 px from its fix), four library sidecars
-  are re-pinned to high, and 14 simulator expectations would move (they
-  await the simulator session).
+  are re-pinned to high, and 14 simulator baselines and two scene tiers are
+  regenerated in this PR, reviewed by the simulator session.
 - **#1211** — the Galileo 1990 cruise star frames read 0.4-1.7 mag fainter
   than the 1992 frames at the same settings; the star limit uses the 1992
   scale until this is explained.
