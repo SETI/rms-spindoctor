@@ -803,8 +803,12 @@ where they differ).
   zero-point scatter; found by #1257.
 - **#1296** — the star-limit fit leaves out UCAC4 stars brighter than V 9.5,
   which the reduction now corrects; found by #1257.
-- **#1297** — star overlap marking compares magnitudes with a signed
-  difference; found by the CodeRabbit CLI on #1257.
+- **#1297** (this PR's work: `rf_nav_1310_star_list`) — star overlap
+  marking compares magnitudes with a signed difference; found by the
+  CodeRabbit CLI on #1257.
+- **#1310** (this PR's work: `rf_nav_1310_star_list`) — saturation
+  candidates past the star limit stay in the star list after the bright-end
+  correction; found in #1304's review.
 - **#1298** — LORRI 1X1 frames lose star answers with the joint color term;
   found by #1257's comparison.
 - **#1299** — the Cassini star limit ignores the extra noise of long
