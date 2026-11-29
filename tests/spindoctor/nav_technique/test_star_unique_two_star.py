@@ -56,6 +56,36 @@ def test_a_faint_source_on_clear_sky_is_on_an_even_background() -> None:
     )
 
 
+def test_the_spread_limit_is_a_ratio_of_the_peak_off_clear_sky() -> None:
+    """A step of 10 DN across the ring is 7 sigma over the noise and is judged by the peak.
+
+    The ring's spread is 10 / 1.349 DN.  At a quarter of the peak the limit is that spread,
+    so a peak at it is even and a peak just under it is not.  Fails if ``max_spread_ratio``
+    is ignored.
+    """
+    image = np.zeros((40, 40))
+    image[:, 20:] = 10.0
+    spread = 10.0 / 1.349
+    at_limit = on_even_background(
+        image,
+        (20.0, 20.0),
+        peak=4.0 * spread * (1.0 + 1e-6),
+        max_spread_ratio=0.25,
+        noise_sigma=1.0,
+        box_half_px=3,
+    )
+    below_limit = on_even_background(
+        image,
+        (20.0, 20.0),
+        peak=4.0 * spread * (1.0 - 1e-6),
+        max_spread_ratio=0.25,
+        noise_sigma=1.0,
+        box_half_px=3,
+    )
+    assert at_limit is True
+    assert below_limit is False
+
+
 def test_source_peak_is_zero_when_the_box_leaves_the_image() -> None:
     """A box and ring that do not fit inside the image hold no peak."""
     image = np.full((60, 60), 50.0)
