@@ -831,6 +831,13 @@ where they differ).
   the fitted color term. The lists are now kept by V, a frame at the budget
   is left out of the fit, the fit reports frame-resampled uncertainties,
   and the Cassini values are refitted.
+- **#1334** (partly this PR: each measurement record holds its frame's
+  galactic latitude, and the Cassini zero point leaves out frames within
+  5 degrees of the galactic plane) — the star photometry fit takes crowded,
+  dust-reddened galactic-plane frames at face value. Open: a crowding flag
+  measured from the image, and the developer-guide note on reddened stars.
+  New Horizons LORRI (198 of its 342 frames with a pointing fix lie within
+  5 degrees of the plane) and Voyager would move under the same rule.
 - **#1211** — the Galileo 1990 cruise star frames read 0.4-1.7 mag fainter
   than the 1992 frames at the same settings; the star limit uses the 1992
   scale until this is explained.
