@@ -366,6 +366,9 @@ def resampled_kernel(
 
     Returns:
         The output kernel and how closely it matches.
+
+    Raises:
+        RuntimeError: If the fit stops before it converges.
     """
     target = presampled_kernel(kernel, scale=scale, bilinear=bilinear, half_px=half_px, fine=fine)
     r0 = kernel['r0'] * scale
@@ -386,6 +389,8 @@ def resampled_kernel(
         bounds=(lower, upper),
         x_scale='jac',
     )
+    if not res.success:
+        raise RuntimeError(f'the resampled-kernel fit did not converge: {res.message}')
     misfit = float(np.abs(model(res.x) - target).max() / peak)
     return ResampledKernel(kernel=kernel_of(res.x), misfit=misfit)
 

@@ -20,14 +20,11 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_bloc
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
-from spindoctor.sim.render.rings.photometry import (
-    RING_ALBEDO_DEFAULT,
-    RING_PHASE_G_DEFAULT,
-    ring_reflection_factor,
-)
+from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.render import render_ring_system
 from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.support.types import NDArrayFloatType
@@ -208,9 +205,9 @@ def test_face_on_emission_mixes_by_annulus_coverage() -> None:
         node_deg=0.0,
     )
     full = (
-        RING_ALBEDO_DEFAULT
+        DEFAULT_RING_ALBEDO
         / 4.0
-        * henyey_greenstein_phase(RING_PHASE_G_DEFAULT, 0.0)
+        * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
         * float(ring_reflection_factor(_tau_array(tau), 1.0, 1.0, lit=True)[0])
     )
     coverage = _face_on_annulus_coverage(a_inner, a_outer)
@@ -229,9 +226,9 @@ def test_default_photometry_matches_the_closed_form() -> None:
     mu = math.sin(math.radians(30.0))
     mu0 = math.sin(math.radians(20.0))
     expected = (
-        RING_ALBEDO_DEFAULT
+        DEFAULT_RING_ALBEDO
         / 4.0
-        * henyey_greenstein_phase(RING_PHASE_G_DEFAULT, 0.0)
+        * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
         * mu0
         / (mu0 + mu)
         * (1.0 - math.exp(-(1.0 / mu0 + 1.0 / mu)))
@@ -311,7 +308,7 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
     mu = math.sin(math.radians(30.0))
     factor = mu / (mu + mu) * (1.0 - math.exp(-1.0 * (2.0 / mu)))
     intensity = (
-        RING_ALBEDO_DEFAULT / 4.0 * henyey_greenstein_phase(RING_PHASE_G_DEFAULT, 0.0) * factor
+        DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0) * factor
     )
     transmission = math.exp(-1.0 / mu)
     expected_near = intensity + transmission * body_img[near_v, 48]

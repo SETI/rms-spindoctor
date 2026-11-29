@@ -24,8 +24,8 @@ import scipy.optimize
 import scipy.special
 from numpy.typing import NDArray
 from scipy.signal import fftconvolve
+from util.sim_realism.profiles import ee_radius, encircled_energy, radial_profile
 
-from spindoctor.sim.realism.profiles import ee_radius, encircled_energy, radial_profile
 from spindoctor.sim.render.optics.psf import psf_kernel
 
 __all__ = [
@@ -36,6 +36,7 @@ __all__ = [
     'PeakList',
     'StarCutout',
     'aperture_photometry',
+    'clipped_mean',
     'detect_peaks',
     'detection_test',
     'encircled_energy_radii',
@@ -73,14 +74,41 @@ def robust_sigma(values: FloatArray) -> float:
 #: A sample with fewer distinct values than this fraction of its size is treated as quantized.
 QUANTIZED_FRACTION = 0.25
 
-#: Clipping threshold (in standard deviations) of the clipped standard deviation.
+#: Clipping threshold (in standard deviations) of the clipped standard deviation and mean.
 CLIP_SIGMA = 3.0
 
-#: Iterations of the clipped standard deviation.
+#: Iterations of the clipped standard deviation and mean.
 CLIP_ITERATIONS = 5
 
 
-def noise_sigma(values: FloatArray) -> float:
+def _noise_and_step(values: FloatArray, *, levels: FloatArray) -> tuple[float, float]:
+    """Return the noise and the quantization step of a sample (see :func:`noise_sigma`).
+
+    Parameters:
+        values: The finite values of the sample; at least one.
+        levels: The distinct finite values of the image the sample comes from, in
+            increasing order.
+
+    Returns:
+        The noise and the step; the step is 0.0 for a sample of continuous values.
+    """
+    if np.unique(values).size >= QUANTIZED_FRACTION * values.size:
+        return robust_sigma(values), 0.0
+    kept = values
+    for _ in range(CLIP_ITERATIONS):
+        mean, std = float(kept.mean()), float(kept.std())
+        inside = np.abs(values - mean) <= CLIP_SIGMA * std
+        if std == 0.0 or inside.sum() == kept.size:
+            break
+        kept = values[inside]
+    low = max(int(np.searchsorted(levels, kept.min())) - 1, 0)
+    high = int(np.searchsorted(levels, kept.max(), side='right')) + 1
+    local = levels[low:high]
+    step = float(np.min(np.diff(local))) if local.size > 1 else 1.0
+    return max(float(kept.std()), step / math.sqrt(12.0)), step
+
+
+def noise_sigma(values: FloatArray, *, levels: FloatArray) -> float:
     """Return the noise of a sample of background pixels, robust to a few bright outliers.
 
     For a sample of continuous values this is :func:`robust_sigma`.  An 8-bit image whose
@@ -89,10 +117,18 @@ def noise_sigma(values: FloatArray) -> float:
     ``QUANTIZED_FRACTION`` of its size) the noise is instead the standard deviation after
     iteratively clipping values more than ``CLIP_SIGMA`` standard deviations from the mean,
     but never less than the quantization noise, the quantization step over the square root of
-    12 (a step of one unit when the sample holds a single value).
+    12.
+
+    The step is read from the whole image, since a small sample may hold too few values to
+    show it: it is the smallest gap between consecutive values of ``levels`` from the one
+    below the smallest kept value to the one above the largest.  So a rejected outlier far
+    from the background cannot set it, and an image whose step changes with brightness (one
+    decoded through a lookup table) gives the step at the background's level.
 
     Parameters:
         values: The sample; non-finite values are ignored.
+        levels: The distinct finite values of the image the sample comes from, in
+            increasing order.
 
     Returns:
         The noise, or NaN for an empty sample.
@@ -100,18 +136,41 @@ def noise_sigma(values: FloatArray) -> float:
     finite = values[np.isfinite(values)]
     if finite.size == 0:
         return float('nan')
-    if np.unique(finite).size >= QUANTIZED_FRACTION * finite.size:
-        return robust_sigma(finite)
-    kept = finite
+    return _noise_and_step(finite, levels=levels)[0]
+
+
+def clipped_mean(values: FloatArray, *, levels: FloatArray) -> float:
+    """Return the mean of a background sample after clipping values far from its center.
+
+    The center starts at the median and becomes the mean of the values within
+    ``CLIP_SIGMA`` times :func:`noise_sigma` of it, for up to ``CLIP_ITERATIONS`` rounds.
+    For a quantized sample the distance is at least one quantization step, so the level
+    next to the sky's median is kept.  Unlike the median, it is not held to the levels of
+    an integer image.
+
+    Parameters:
+        values: The sample; non-finite values are ignored.
+        levels: The distinct finite values of the image the sample comes from, in
+            increasing order (see :func:`noise_sigma`).
+
+    Returns:
+        The clipped mean, or NaN for an empty sample.
+    """
+    finite = values[np.isfinite(values)]
+    if finite.size == 0:
+        return float('nan')
+    center = float(np.median(finite))
+    sigma, step = _noise_and_step(finite, levels=levels)
+    limit = max(CLIP_SIGMA * sigma, step)
     for _ in range(CLIP_ITERATIONS):
-        mean, std = float(kept.mean()), float(kept.std())
-        inside = np.abs(finite - mean) <= CLIP_SIGMA * std
-        if std == 0.0 or inside.sum() == kept.size:
+        kept = finite[np.abs(finite - center) <= limit]
+        if kept.size == 0:
             break
-        kept = finite[inside]
-    levels = np.unique(finite)
-    step = float(np.min(np.diff(levels))) if levels.size > 1 else 1.0
-    return max(float(kept.std()), step / math.sqrt(12.0))
+        mean = float(kept.mean())
+        if mean == center:
+            break
+        center = mean
+    return center
 
 
 def highpass(image: FloatArray, size: int, *, subsample: int = 1) -> FloatArray:
@@ -315,7 +374,7 @@ class ApertureResult:
 
     Attributes:
         flux: Background-subtracted sum inside the aperture.
-        sky: Median of the sky annulus, per pixel.
+        sky: The sky level per pixel: the annulus's median, or its clipped mean.
         sky_sigma: Noise of the sky annulus per pixel (see :func:`noise_sigma`).
         flux_sigma: One-sigma uncertainty of ``flux`` from the sky noise alone.
         max_value: Largest raw pixel value inside the aperture.
@@ -333,11 +392,21 @@ class ApertureResult:
 
 
 def aperture_photometry(
-    image: FloatArray, v: float, u: float, *, radius: float, sky_inner: float, sky_outer: float
+    image: FloatArray,
+    v: float,
+    u: float,
+    *,
+    radius: float,
+    sky_inner: float,
+    sky_outer: float,
+    levels: FloatArray,
+    clipped_sky: bool = False,
 ) -> ApertureResult | None:
-    """Sum an image inside a circular aperture, less the median of a surrounding annulus.
+    """Sum an image inside a circular aperture, less the sky of a surrounding annulus.
 
-    A pixel is inside a circle when its center is.
+    A pixel is inside a circle when its center is.  The sky is the annulus's median, or with
+    ``clipped_sky`` its clipped mean (:func:`clipped_mean`), which the integer levels of a
+    raw image do not quantize.
 
     Parameters:
         image: The image.
@@ -346,6 +415,9 @@ def aperture_photometry(
         radius: Aperture radius in pixels.
         sky_inner: Inner radius of the sky annulus.
         sky_outer: Outer radius of the sky annulus.
+        levels: The image's distinct finite values, in increasing order (see
+            :func:`noise_sigma`).
+        clipped_sky: Take the annulus's clipped mean as the sky instead of its median.
 
     Returns:
         The photometry, or None when the annulus leaves the image or the center is not
@@ -364,8 +436,8 @@ def aperture_photometry(
     r = np.hypot(gv - v, gu - u)
     inside = r <= radius
     ring = (r >= sky_inner) & (r <= sky_outer)
-    sky = float(np.median(cut[ring]))
-    sky_sigma = noise_sigma(cut[ring])
+    sky = clipped_mean(cut[ring], levels=levels) if clipped_sky else float(np.median(cut[ring]))
+    sky_sigma = noise_sigma(cut[ring], levels=levels)
     n_in = int(inside.sum())
     flux = float((cut[inside] - sky).sum())
     flux_sigma = sky_sigma * math.sqrt(n_in * (1.0 + math.pi / 2.0 * n_in / int(ring.sum())))
@@ -389,6 +461,7 @@ def detection_test(
     noise_inner: float,
     noise_outer: float,
     box_half: int,
+    levels: FloatArray,
 ) -> tuple[float, int, float, float] | None:
     """Measure the detection statistics of a star expected at ``(v, u)`` in a high-passed image.
 
@@ -405,6 +478,8 @@ def detection_test(
         noise_inner: Inner radius of the noise annulus.
         noise_outer: Outer radius of the noise annulus.
         box_half: Half-size of the counting box.
+        levels: The high-passed image's distinct finite values, in increasing order (see
+            :func:`noise_sigma`).
 
     Returns:
         ``(peak_snr, n_above_3_sigma, peak_v, peak_u)``, or None near an edge.
@@ -426,7 +501,7 @@ def detection_test(
     nv, nu = np.mgrid[pv - o : pv + o + 1, pu - o : pu + o + 1]
     r = np.hypot(nv - pv, nu - pu)
     ring = hp[pv - o : pv + o + 1, pu - o : pu + o + 1][(r >= noise_inner) & (r <= noise_outer)]
-    noise = noise_sigma(ring)
+    noise = noise_sigma(ring, levels=levels)
     if not noise > 0.0:
         return None
     box = hp[pv - box_half : pv + box_half + 1, pu - box_half : pu + box_half + 1]
@@ -684,6 +759,8 @@ class KernelStarFit:
         flux: Total flux of the star, in DN.
         background: Constant background, in DN per pixel.
         residuals: Residual of each valid pixel over its noise sigma.
+        converged: Whether the center fit converged.  When it stopped at its evaluation
+            limit, the other fields hold where it stopped.
     """
 
     center_v: float
@@ -691,6 +768,7 @@ class KernelStarFit:
     flux: float
     background: float
     residuals: FloatArray
+    converged: bool
 
 
 @dataclass(frozen=True)
@@ -800,7 +878,9 @@ def fit_kernel_star(
         oversample: The render grid's oversampling.
 
     Returns:
-        The fit.
+        The fit, with ``converged`` false when the center fit stopped at its evaluation
+        limit.  The kernel fit evaluates every star at each trial kernel and needs the
+        residuals either way; a caller that reports the star itself refuses such a fit.
     """
     size = cutout.image.shape[0]
     data = cutout.image[cutout.valid]
@@ -836,6 +916,7 @@ def fit_kernel_star(
         flux=float(coeffs[0]),
         background=float(coeffs[1]),
         residuals=residuals,
+        converged=bool(res.success),
     )
 
 
@@ -863,9 +944,13 @@ def _without_outliers(
         oversample: The render grid's oversampling.
 
     Returns:
-        A copy of the cutout with a narrower ``valid``.
+        A copy of the cutout with a narrower ``valid``, or with the same ``valid`` when
+        the star's center fit did not converge, since the distances would be measured
+        from the wrong center.
     """
     fit = fit_kernel_star(cutout, kernel, truncation_px=truncation_px, oversample=oversample)
+    if not fit.converged:
+        return replace(cutout, valid=cutout.valid.copy())
     size = cutout.image.shape[0]
     star = fit.flux * kernel_star_image(
         kernel,
@@ -928,11 +1013,16 @@ def fit_psf_kernel(
         the residuals.
 
     Raises:
-        ValueError: If no pixel is valid, or too few are to constrain the free parameters.
-        RuntimeError: If either fit stops before it converges.
+        ValueError: If there is no star, a star has no valid pixel, or too few pixels are
+            valid to constrain the free parameters.
+        RuntimeError: If either fit stops before it converges, or a star's center fit
+            with the fitted kernel does.
     """
-    if not any(s.valid.any() for s in cutouts):
-        raise ValueError('no valid pixels to fit')
+    if not cutouts:
+        raise ValueError('no stars to fit')
+    for k, s in enumerate(cutouts):
+        if not s.valid.any():
+            raise ValueError(f'cutout {k} of {len(cutouts)} has no valid pixels to fit')
 
     def kernel_of(p: FloatArray) -> dict[str, float]:
         return {'sigma_v': float(p[0]), 'sigma_u': float(p[0]), 'w': float(p[1]), 'r0': r0, 'n': n}
@@ -974,15 +1064,22 @@ def fit_psf_kernel(
         covariance = np.linalg.pinv(final.jac.T @ final.jac) * reduced_chi2
         errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None))
     kernel = kernel_of(final.x)
+    stars = [
+        fit_kernel_star(s, kernel, truncation_px=truncation_px, oversample=oversample)
+        for s in cleaned
+    ]
+    stalled = [k for k, star in enumerate(stars) if not star.converged]
+    if stalled:
+        raise RuntimeError(
+            f'the center fit of cutout {stalled[0]} of {len(stars)} did not converge '
+            'with the fitted kernel'
+        )
     return KernelFit(
         kernel=kernel,
         sigma_err=float(errors[0]),
         w_err=float(errors[1]),
         reduced_chi2=reduced_chi2,
-        stars=[
-            fit_kernel_star(s, kernel, truncation_px=truncation_px, oversample=oversample)
-            for s in cleaned
-        ],
+        stars=stars,
         outlier_pixels=sum(
             int(np.count_nonzero(s.valid & ~c.valid)) for s, c in zip(cutouts, cleaned, strict=True)
         ),

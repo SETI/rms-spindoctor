@@ -33,19 +33,16 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from spindoctor.sim.scene.fields import (
+from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, ring_key_description, scene_value
+from spindoctor.sim.scene.idealized_ring import (
+    DEFAULT_RING_KM_PER_PIXEL,
+    RING_FEATURE_KINDS,
     RING_KIND_SHAPE_KEYS,
     RING_SHAPE_KEYS,
-    RING_SIDE_DEFAULTS,
-    ring_key_description,
-    scene_value,
 )
+from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.ui.sim_editor.base import SimEditorBase
 
-# The kind vocabulary and which kinds take which shape keys come from the
-# schema's table, the one the validator enforces: a stray shape key fails
-# validation, so the handlers insert and remove keys as the kind changes.
-_RING_KINDS = tuple(RING_KIND_SHAPE_KEYS)
 # The value a kind switch writes for a shape key the new kind requires.
 _SHAPE_KEY_DEFAULTS: dict[str, float] = {
     'width_px': 20.0,
@@ -132,7 +129,7 @@ class RingTabMixin(SimEditorBase):
         fl.addRow('Name:', name_edit)
 
         kind_combo = QComboBox()
-        kind_combo.addItems(list(_RING_KINDS))
+        kind_combo.addItems(list(RING_FEATURE_KINDS))
         kind_combo.setCurrentText(str(scene_value(p, 'kind', 'ringlet')))
         kind_combo.currentTextChanged.connect(lambda t, i=idx: self._on_ring_kind(i, t))
         fl.addRow('Kind:', kind_combo)
@@ -250,14 +247,14 @@ class RingTabMixin(SimEditorBase):
         albedo_spin = QDoubleSpinBox()
         albedo_spin.setRange(0.0, 10.0)
         albedo_spin.setDecimals(3)
-        albedo_spin.setValue(float(scene_value(p, 'albedo', 0.5)))
+        albedo_spin.setValue(float(scene_value(p, 'albedo', DEFAULT_RING_ALBEDO)))
         albedo_spin.valueChanged.connect(lambda v, i=idx: self._on_ring_field(i, 'albedo', v))
         fl.addRow('Albedo (A):', albedo_spin)
         phase_g_spin = QDoubleSpinBox()
         phase_g_spin.setRange(-0.99, 0.99)
         phase_g_spin.setDecimals(2)
         phase_g_spin.setSingleStep(0.05)
-        phase_g_spin.setValue(float(scene_value(p, 'phase_g', -0.3)))
+        phase_g_spin.setValue(float(scene_value(p, 'phase_g', DEFAULT_RING_PHASE_G)))
         phase_g_spin.valueChanged.connect(lambda v, i=idx: self._on_ring_field(i, 'phase_g', v))
         fl.addRow('Phase asymmetry (g):', phase_g_spin)
 
@@ -351,7 +348,9 @@ class RingTabMixin(SimEditorBase):
         km_per_pixel_spin = QDoubleSpinBox()
         km_per_pixel_spin.setRange(0.001, 1.0e9)
         km_per_pixel_spin.setDecimals(3)
-        km_per_pixel_spin.setValue(float(scene_value(ring_system, 'km_per_pixel', 1.0)))
+        km_per_pixel_spin.setValue(
+            float(scene_value(ring_system, 'km_per_pixel', DEFAULT_RING_KM_PER_PIXEL))
+        )
         km_per_pixel_spin.valueChanged.connect(
             lambda v: self._on_ring_system_field('km_per_pixel', v)
         )

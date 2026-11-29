@@ -32,12 +32,13 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
    fit; a detection-probability model (a floor, a plateau, and a normal-integral rise in
    log DN) fitted to the stars' detections gives the DN at which detection is ``COMPLETENESS`` of
    the way from floor to plateau (``min_detectable_dn``), with a bootstrap over frames for its
-   uncertainty.  The limit is left undefined, as insufficient data, unless there are three
-   times ``MIN_STARS_PER_BIN`` stars, detections and non-detections each number
+   uncertainty, which leaves out the resamples whose fit does not converge and counts them.
+   The limit is left undefined, as insufficient data, unless there are three times
+   ``MIN_STARS_PER_BIN`` stars, detections and non-detections each number
    ``MIN_STARS_PER_BIN``, the stars' predicted DN spread over ``MIN_LOG_DN_SPAN`` decades,
-   and the fitted rise lies inside that spread.  The same holds for each readout mode, and,
-   with ``--limit-by-gain``, for each readout mode and gain state, where a pair without
-   enough stars is scaled from another gain state of its mode
+   the fit converges, and the fitted rise lies inside that spread.  The same holds for each
+   readout mode, and, with ``--limit-by-gain``, for each readout mode and gain state, where a
+   pair without enough stars is scaled from another gain state of its mode
    (:func:`util.star_photometry.star_completeness.fit_gain_limits`).  The model itself is
    :mod:`util.star_photometry.star_completeness`.  ``--limit-exclude-smeared`` leaves
    smeared stars out of this step and the next, and ``--limit-max-texp`` frames exposed
@@ -60,7 +61,8 @@ Usage::
         [--ee-geometry MODE:R_MAX:N_BINS ...]
 
 writes ``summary.json`` (every fitted quantity), ``frames.csv`` (the per-frame table), and
-``stars.csv`` (every measured star) into ``OUT_DIR``, and prints the summary.
+``stars.csv`` (every measured star) into ``OUT_DIR``, and prints the summary.  The summary
+is standard JSON: an undefined quantity is written as ``null``.
 """
 
 from __future__ import annotations
@@ -91,7 +93,7 @@ from util.star_photometry.star_completeness import (
 from util.star_photometry.star_psf_summary import gaussian_ee, psf_summary
 from util.star_photometry.star_zero_point import fit_zero_point
 
-__all__ = ['FitResult', 'fit_camera', 'load_records', 'main']
+__all__ = ['FitResult', 'fit_camera', 'load_records', 'main', 'summary_json']
 
 FloatArray = NDArray[np.float64]
 
@@ -244,15 +246,19 @@ class FitResult:
         min_detectable_dn: Predicted DN at which the fitted detection probability covers
             ``COMPLETENESS`` of its span from floor to plateau.
         min_detectable_dn_sigma: Bootstrap (over frames) standard deviation of it.
+        min_detectable_dn_sigma_failed: Bootstrap resamples left out of that standard
+            deviation because their fit did not converge; NaN when the limit is undefined.
         min_detectable_dn_50: The same at half the span.
         min_detectable_dn_by_mode: Per readout mode with enough stars, ``[DN at
             COMPLETENESS, bootstrap sigma, DN at one half, stars, floor, plateau, mu,
-            width]``; a frame of such a mode takes its mode's DN.
+            width, bootstrap resamples left out]``; a frame of such a mode takes its mode's
+            DN.
         min_detectable_dn_empirical: The smallest DN above which the binned detection
             fraction stays at or above ``COMPLETENESS`` (a check on the model).
         min_detectable_dn_insufficient: Why the limit is undefined, for the camera (key
-            ``'all'``) and for each readout mode whose stars cannot identify the rise,
-            and, with ``limit_by_gain``, for each such pair of mode and gain state (key
+            ``'all'``) and for each readout mode whose stars cannot identify the rise or
+            whose fit did not converge (with the optimizer's message), and, with
+            ``limit_by_gain``, for each such pair of mode and gain state (key
             ``'MODE/GAIN'``).
         min_detectable_dn_by_mode_gain: With ``limit_by_gain``, the limit per readout
             mode and gain state (see
@@ -292,6 +298,7 @@ class FitResult:
     color_slope: float = float('nan')
     min_detectable_dn: float = float('nan')
     min_detectable_dn_sigma: float = float('nan')
+    min_detectable_dn_sigma_failed: float = float('nan')
     min_detectable_dn_50: float = float('nan')
     min_detectable_dn_by_mode: dict[str, list[float]] = field(default_factory=dict)
     min_detectable_dn_empirical: float = float('nan')
@@ -559,8 +566,9 @@ def _fit_detection_limit(result: FitResult, rows: list[dict[str, Any]]) -> None:
     limit is the DN at which it covers ``COMPLETENESS`` of its span from floor to plateau.
     The limit is fitted on all the camera's stars and, where a readout mode has enough stars,
     on that mode's alone.  The binned curve and its empirical crossings are kept as a check.
-    Where the stars cannot identify the rise (see :func:`identified_model`), the limit is
-    left undefined and the reason is stored in ``min_detectable_dn_insufficient``.
+    Where the stars cannot identify the rise or the fit does not converge (see
+    :func:`identified_model`), the limit is left undefined and the reason is stored in
+    ``min_detectable_dn_insufficient``.
 
     Parameters:
         result: The camera's result, updated in place.
@@ -575,12 +583,14 @@ def _fit_detection_limit(result: FitResult, rows: list[dict[str, Any]]) -> None:
             result.min_detectable_dn_insufficient[mode] = reason
             continue
         value = model_dn(mode_model, COMPLETENESS)
+        sigma, n_failed = bootstrap_sigma(members, value)
         result.min_detectable_dn_by_mode[mode] = [
             value,
-            bootstrap_sigma(members, value),
+            sigma,
             model_dn(mode_model, 0.5),
             float(len(members)),
             *mode_model,
+            float(n_failed),
         ]
     # The binned curve and its empirical crossing are kept even where the model cannot be
     # identified, since they do not need one.
@@ -600,7 +610,9 @@ def _fit_detection_limit(result: FitResult, rows: list[dict[str, Any]]) -> None:
     result.min_detectable_dn = model_dn(model, COMPLETENESS)
     result.min_detectable_dn_50 = model_dn(model, 0.5)
     result.false_detection_rate = model[0]
-    result.min_detectable_dn_sigma = bootstrap_sigma(rows, result.min_detectable_dn)
+    sigma, n_failed = bootstrap_sigma(rows, result.min_detectable_dn)
+    result.min_detectable_dn_sigma = sigma
+    result.min_detectable_dn_sigma_failed = float(n_failed)
 
 
 def _dimmest_visible(
@@ -748,6 +760,31 @@ def _frame_table(
     return table
 
 
+def summary_json(summary: dict[str, Any]) -> str:
+    """Return the summary as standard JSON, with every non-finite number written as ``null``.
+
+    ``allow_nan`` is off, so a non-finite number the conversion misses fails loudly rather
+    than being written as a bare ``NaN`` or ``Infinity`` token that a strict reader rejects.
+
+    Parameters:
+        summary: The summary, of dictionaries, lists, strings, and numbers.
+
+    Returns:
+        The JSON text.
+    """
+
+    def finite(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: finite(v) for k, v in value.items()}
+        if isinstance(value, list | tuple):
+            return [finite(v) for v in value]
+        if isinstance(value, float | np.floating):
+            return float(value) if math.isfinite(value) else None
+        return value
+
+    return json.dumps(finite(summary), indent=1, default=float, allow_nan=False)
+
+
 def _write_csv(path: Path, rows: list[dict[str, Any]], *, columns: Iterable[str]) -> None:
     """Write dictionaries as a CSV with the union of their keys as columns.
 
@@ -891,7 +928,7 @@ def main() -> None:
         summary[camera] = {k: v for k, v in result.__dict__.items() if k != 'frames'} | {
             'n_frames_measured': len(members)
         }
-    (args.out_dir / 'summary.json').write_text(json.dumps(summary, indent=1, default=float))
+    (args.out_dir / 'summary.json').write_text(summary_json(summary))
     _write_csv(args.out_dir / 'frames.csv', frame_rows, columns=FRAME_COLUMNS)
     star_rows = [
         {'camera': camera_key(r), **s}
@@ -901,13 +938,11 @@ def main() -> None:
     ]
     _write_csv(args.out_dir / 'stars.csv', star_rows, columns=STAR_COLUMNS)
     print(
-        json.dumps(
+        summary_json(
             {
                 c: {k: v for k, v in s.items() if k not in ('completeness', 'psf')}
                 for c, s in summary.items()
-            },
-            indent=1,
-            default=float,
+            }
         )
     )
 

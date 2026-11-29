@@ -15,25 +15,32 @@ reference reads the declarations, through :func:`declaration_of`.
 from __future__ import annotations
 
 import dataclasses
+import types
 from dataclasses import dataclass
-from typing import Annotated, Any, Literal, get_args
+from typing import Annotated, Any, Literal, Union, get_args, get_origin
 
 from pydantic import AfterValidator
+from pydantic.fields import FieldInfo
 
-from spindoctor.schema import Str
+from spindoctor.schema import Float, Str
 from spindoctor.schema.errors import RangeError
 
 __all__ = [
     'BOUNDARIES',
     'DECLARATION',
+    'Asymmetry',
     'Boundary',
     'EditorHint',
     'FieldDeclaration',
+    'FloatWithin',
     'IntWithin',
     'NonEmptyStr',
+    'TypedBlocks',
     'declaration_of',
     'optional',
     'required',
+    'typed_blocks',
+    'union_tag',
 ]
 
 #: The side of the information boundary a scene key belongs to.  An ``idealized`` key
@@ -87,6 +94,57 @@ class IntWithin:
         if value < self.low or (self.high is not None and value > self.high):
             raise RangeError(self.expected)
         return value
+
+
+@dataclass(frozen=True)
+class FloatWithin:
+    """A check that a number lies in a range, for an ``AfterValidator``.
+
+    Each bound is closed unless its ``open`` flag is set, and a bound of None leaves
+    that side unlimited.
+
+    Parameters:
+        low: The lower bound, or None for no lower limit.
+        high: The upper bound, or None for no upper limit.
+        low_open: Whether ``low`` itself lies outside the range.
+        high_open: Whether ``high`` itself lies outside the range.
+    """
+
+    low: float | None
+    high: float | None = None
+    low_open: bool = False
+    high_open: bool = False
+
+    @property
+    def expected(self) -> str:
+        """The range, in the words of an error message."""
+        if self.low is not None and self.high is not None:
+            left = '(' if self.low_open else '['
+            right = ')' if self.high_open else ']'
+            return f'a number in {left}{self.low:g}, {self.high:g}{right}'
+        if self.low is not None:
+            words = 'greater than' if self.low_open else 'of at least'
+            return f'a number {words} {self.low:g}'
+        words = 'less than' if self.high_open else 'of at most'
+        return f'a number {words} {self.high:g}'
+
+    def __call__(self, value: float) -> float:
+        """Return ``value`` if it lies in the range.
+
+        Raises:
+            RangeError: If it does not.
+        """
+        below = self.low is not None and (value < self.low or (self.low_open and value == self.low))
+        above = self.high is not None and (
+            value > self.high or (self.high_open and value == self.high)
+        )
+        if below or above:
+            raise RangeError(self.expected)
+        return value
+
+
+#: A Henyey-Greenstein asymmetry parameter, strictly between -1 and 1.
+Asymmetry = Annotated[Float, AfterValidator(FloatWithin(-1.0, 1.0, low_open=True, high_open=True))]
 
 
 @dataclass(frozen=True)
@@ -223,3 +281,63 @@ def declaration_of(item: dataclasses.Field[Any]) -> FieldDeclaration:
     if not isinstance(declared, FieldDeclaration):
         raise TypeError(f'{item.name}: a scene field is declared with required() or optional()')
     return declared
+
+
+@dataclass(frozen=True)
+class TypedBlocks:
+    """The typed blocks that one field's annotation holds.
+
+    Parameters:
+        records: The blocks: the one a field holds, or each member of a tagged union.
+        holds_entries: Whether the field holds a list or mapping of them.
+        tag: The field that picks one member, when the blocks are the members of a tagged
+            union, and None otherwise.
+    """
+
+    records: list[type]
+    holds_entries: bool
+    tag: str | None
+
+
+def _without_none(annotation: Any) -> Any:
+    """An annotation with ``None`` taken out of its union."""
+    if get_origin(annotation) in (Union, types.UnionType):
+        members = [member for member in get_args(annotation) if member is not type(None)]
+        if len(members) == 1:
+            return members[0]
+    return annotation
+
+
+def union_tag(annotation: Any) -> str | None:
+    """The tag field of a tagged union of typed blocks, or None for anything else."""
+    if get_origin(annotation) is not Annotated:
+        return None
+    for extra in get_args(annotation)[1:]:
+        if isinstance(extra, FieldInfo) and isinstance(extra.discriminator, str):
+            return extra.discriminator
+    return None
+
+
+def typed_blocks(annotation: Any) -> TypedBlocks:
+    """The typed blocks a field holds, alone, in a list or mapping, or as union members.
+
+    Parameters:
+        annotation: A field's resolved annotation, with extras.
+
+    Returns:
+        The blocks, whether the field holds them in a list or mapping, and the union's
+        tag.
+        A field that holds no typed block gives no records.
+    """
+    base = _without_none(annotation)
+    holds_entries = get_origin(base) in (tuple, dict)
+    if get_origin(base) is tuple:
+        base = get_args(base)[0]
+    elif get_origin(base) is dict:
+        base = get_args(base)[1]
+    tag = union_tag(base)
+    if tag is not None:
+        return TypedBlocks(list(get_args(get_args(base)[0])), holds_entries, tag)
+    if isinstance(base, type) and dataclasses.is_dataclass(base):
+        return TypedBlocks([base], holds_entries, None)
+    return TypedBlocks([], False, None)

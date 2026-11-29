@@ -16,7 +16,7 @@ from tests.spindoctor.sim.scenes import disc_body
 from spindoctor.nav_model.simulated.predicted_body import render_predicted_body
 from spindoctor.sim.render.bodies import haze_geometry
 from spindoctor.sim.render.bodies.render import render_single_body
-from spindoctor.sim.render.bodies.spec import body_spec_from_params
+from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     ellipsoid_image_normals,
@@ -52,9 +52,7 @@ def _render(**keys: Any) -> tuple[NDArrayFloatType, dict[str, Any]]:
         **keys,
     )
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    _mask, info = render_single_body(
-        img, body_spec_from_params(body, index=0), 0.0, shift_u=0.0, body_streams_seed=7
-    )
+    _mask, info = render_single_body(img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7)
     return img, info
 
 
@@ -126,7 +124,7 @@ def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> N
     )
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     image_mask, _info = render_single_body(
-        img, body_spec_from_params(body, index=0), 0.0, shift_u=0.0, body_streams_seed=7
+        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7
     )
     predicted = render_predicted_body(
         body, math.radians(120.0), shape_vu=(_SIZE, _SIZE), center_vu=(_CENTER, _CENTER)
@@ -306,9 +304,12 @@ def test_faint_relief_on_a_turned_body_shades_like_the_smooth_body() -> None:
     """Relief a millionth of the radius high changes no pixel of a turned body by 1e-4.
 
     The relief's normals and its sun are turned with the body, so they match the
-    smooth body's to within the relief's own slope.
+    smooth body's to within the relief's own slope.  The body shades Lambert, the law
+    the bound was measured on.  Under the Lommel-Seeliger law the same relief changes
+    two pixels by up to 2.7e-4.
     """
     keys = {
+        'photometric_law': 'lambert',
         'semi_a_px': 25.0,
         'semi_c_px': 45.0,
         'sub_observer_lat_deg': 35.0,
@@ -332,7 +333,5 @@ def _render_lit(**keys: Any) -> NDArrayFloatType:
     """
     body = {**disc_body(_CENTER, _CENTER, _RADIUS), **keys}
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    render_single_body(
-        img, body_spec_from_params(body, index=0), 0.0, shift_u=0.0, body_streams_seed=7
-    )
+    render_single_body(img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7)
     return img
