@@ -2449,8 +2449,9 @@ Minnaert ``k = 1``, which is exactly Lambert; for the ephemeris and smear axes, 
 zero planted error). The base bodies of the PSF, ephemeris, and haze sweeps state
 the Lambert law, the navigator's own, so their floors carry no photometric
 mismatch. So do the base bodies of the noise, exposure, phase, range, offset, and
-missing-line sweeps, ``regular_sphere_base``, ``regular_sphere_calib_base``, and
-``small_sphere_base``, so that each of those sweeps varies only its own setting.
+missing-line sweeps, ``regular_sphere_base``, ``regular_sphere_calib_base``,
+``regular_sphere_calib_dim_base``, and ``small_sphere_base``, so that each of those
+sweeps varies only its own setting.
 The mismatch parameter is a render-side truth key the boundary filter strips, so
 the navigator keeps its default belief while the render departs from it. The
 sweeps and their floors:
@@ -2486,7 +2487,7 @@ sweeps and their floors:
 
 The remaining Section 8 axes are covered by pre-existing sweeps
 (``noise_read_noise`` and its calibrated twin ``noise_read_noise_calib``, the
-calibrated albedo walk ``noise_albedo_calib``, which has no raw twin,
+calibrated exposure walk ``noise_exposure_calib``, which has no raw twin,
 ``artifact_missing_lines``, ``irregularity_shape_mismatch``,
 ``pose_disagreement``, ``star_confounder_density``, ``star_catalog_scatter``, and
 the per-technique ``*_offset_fine`` / ``*_offset_wide`` body-ephemeris sweeps) or

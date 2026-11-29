@@ -2034,7 +2034,7 @@ the dedicated sweep or the scene class that drives it:
      - full stage 4/5 noise stack
      - not modeled
      - sweeps ``noise_read_noise``, ``noise_read_noise_calib``, and
-       ``noise_albedo_calib``
+       ``noise_exposure_calib``
    * - Artifact stress
      - structured loss (``missing_lines`` ``expected_events``)
      - not modeled
@@ -2061,9 +2061,14 @@ instead: ``regular_sphere_calib_base`` is the raw base's sphere and planted
 offset rendered as a Cassini NAC CALIB product through the full instrument chain
 (``instrument_defaults``: shot, read, and readout-dark noise, hot pixels, cosmic
 rays, and the calibration residual) in the CL1+GRN filter, at 0.1 s so the disc
-peaks near 40,000 e-. The camera's shutter exposes each pixel for about 2.7 ms less
-than the commanded exposure, so the calibrated signal sweep lowers the disc's albedo
-rather than the exposure.
+peaks near 40,000 e-. The exposure sweep runs from 1 s down to 5 ms, the shortest
+exposure the camera commands. The camera's shutter exposes each pixel for about 2.7 ms
+less than the commanded exposure, so over that range the light falls by a factor of
+only about 420. The sweep's base, ``regular_sphere_calib_dim_base``, is the same scene
+with a disc a tenth as bright, so that the walk reaches the navigability cliff: at 1 s
+it collects what the base collects at 0.1 s. The dark current and cosmic rays collect
+over the whole exposure, so the 1 s step carries ten times the base's; it still
+recovers on every noise draw.
 
 .. list-table:: Calibrated sweeps, with the raw twin where there is one
    :header-rows: 1
@@ -2075,8 +2080,9 @@ rather than the exposure.
    * - Read noise 1-64 DN (``noise_read_noise_calib``)
      - every step recovers; error at most 0.008 px
      - fails at 64 DN; error at most 0.008 px below it
-   * - Albedo 1 to 0.0003 (``noise_albedo_calib``)
-     - recovers to 0.01 (about 400 e- at the disc's peak), fails from 0.003
+   * - Exposure 1 s to 5 ms (``noise_exposure_calib``)
+     - recovers to 30 ms (about 1,100 e- at the disc's peak); at 10 ms (about
+       300 e-) 18 of 25 noise draws recover; fails at 5 ms (about 100 e-)
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
      - every step recovers; at most 0.006 px, except 0.19, 0.12, and 0.05 px
