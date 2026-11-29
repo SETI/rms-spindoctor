@@ -140,12 +140,12 @@ def maglim(mission: str, camera: str, texp_s: float) -> float:
 # ---------------------------------------------------------------- ring edges
 
 def load_saturn_ring_edges() -> dict[str, float]:
-    """{feature_edge_name: a_km} for every mode-1 edge in config_310."""
+    """{feature_edge_name: a_km} for every mode-1 edge in config_171."""
     cfg = yaml.safe_load(
-        (REPO / 'src/spindoctor/config_files/config_310_saturn_rings.yaml')
+        (REPO / 'src/spindoctor/config_files/config_171_sky_rings_saturn.yaml')
         .read_text())
     edges: dict[str, float] = {}
-    feats = cfg['rings']['ring_features']['SATURN']['features']
+    feats = cfg['sky']['rings']['ring_features']['SATURN']['features']
     for fname, feat in feats.items():
         for side in ('inner_data', 'outer_data'):
             for mode in feat.get(side) or []:
@@ -179,7 +179,7 @@ _YBSC = None
 _TYCHO2 = None
 
 # Position match radius for cross-referencing UCAC4 against YBSC/Tycho-2;
-# mirrors config_030_stars.yaml duplicate_ra_dec_threshold_arcsec.
+# mirrors config_120_sky_stars.yaml duplicate_ra_dec_threshold_arcsec.
 _SATURATION_MATCH_RAD = math.radians(5.0 / 3600.0)
 
 
@@ -375,7 +375,7 @@ def scan_coiss() -> dict[str, list[dict]]:
     tiny_pool: list[dict] = []            # negative: tiny body frames
 
     # COISS_1xxx (Jupiter cruise) feeds the star/negative pools only: the
-    # ring-edge catalog in config_310 is Saturn's, so ring classes are
+    # ring-edge catalog in config_171 is Saturn's, so ring classes are
     # restricted to COISS_2xxx.  main_ring_span is the radius window that
     # decides whether visible main rings are in frame.
     volsets = [

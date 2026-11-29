@@ -58,7 +58,7 @@ class NavModelRingsBase(NavModel):
         """
 
         annotations = Annotations()
-        rings_config = self._config.rings
+        rings_config = self._config.sky.rings
 
         # Get annotation configuration (use body defaults if not specified)
         label_font = rings_config.label_font

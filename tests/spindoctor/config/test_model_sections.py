@@ -27,17 +27,17 @@ from spindoctor.schema import SchemaError
 
 def test_packaged_bodies_section_parses() -> None:
     """The packaged ``bodies`` section parses."""
-    assert isinstance(Config().bodies, BodiesSection)
+    assert isinstance(Config().sky.bodies, BodiesSection)
 
 
 def test_packaged_stars_section_parses() -> None:
     """The packaged ``stars`` section parses."""
-    assert isinstance(Config().stars, StarsSection)
+    assert isinstance(Config().sky.stars, StarsSection)
 
 
 def test_packaged_titan_section_parses() -> None:
     """The packaged ``titan`` section parses."""
-    assert isinstance(Config().titan, TitanSection)
+    assert isinstance(Config().sky.titan, TitanSection)
 
 
 def test_packaged_satellites_section_parses() -> None:
@@ -71,40 +71,47 @@ def test_a_planet_entry_keeps_the_default_for_a_key_it_leaves_out() -> None:
 def test_a_planet_key_not_in_the_planets_section_is_refused(
     nav_config_with: NavConfigWith,
 ) -> None:
-    """A mapping keyed by planet refuses a key that names no planet of ``planets``."""
+    """A mapping keyed by planet refuses a key that names no planet of ``sky.planets``."""
     expected = (
-        f"{TEST_OVERRIDE_LABEL}: stars.ring_occlusion_radii_km.saturn: 'saturn' is not a "
-        'planet of the planets section; a planet is written in upper case, as SPICE spells it'
+        f"{TEST_OVERRIDE_LABEL}: sky.stars.ring_occlusion_radii_km.saturn: 'saturn' is not a "
+        'planet of sky.planets; a planet is written in upper case, as SPICE spells it'
     )
     with pytest.raises(SchemaError, match=re.escape(expected)):
-        nav_config_with({'stars': {'ring_occlusion_radii_km': {'saturn': [[74490.0, 91980.0]]}}})
+        nav_config_with(
+            {'sky': {'stars': {'ring_occlusion_radii_km': {'saturn': [[74490.0, 91980.0]]}}}}
+        )
 
 
 def test_a_planet_name_not_in_upper_case_is_refused(nav_config_with: NavConfigWith) -> None:
     """A planet in lower case is refused even where its keyed entries match it."""
     expected = (
-        f"{TEST_OVERRIDE_LABEL}: planets[1]: 'jupiter' is not in upper case; a planet is "
+        f"{TEST_OVERRIDE_LABEL}: sky.planets[1]: 'jupiter' is not in upper case; a planet is "
         'written in upper case, as SPICE spells it'
     )
     with pytest.raises(SchemaError, match=re.escape(expected)):
-        nav_config_with({'planets': ['SATURN', 'jupiter'], 'satellites': {'jupiter': ['IO']}})
+        nav_config_with(
+            {'sky': {'planets': ['SATURN', 'jupiter'], 'satellites': {'jupiter': ['IO']}}}
+        )
 
 
 def test_a_satellite_name_not_in_upper_case_is_refused(nav_config_with: NavConfigWith) -> None:
     """A satellite is looked up by its SPICE name, so a name in lower case is refused."""
     expected = (
-        f"{TEST_OVERRIDE_LABEL}: satellites.SATURN[1]: 'titan' is not in upper case; a body "
+        f"{TEST_OVERRIDE_LABEL}: sky.satellites.SATURN[1]: 'titan' is not in upper case; a body "
         'is written in upper case, as SPICE spells it'
     )
     with pytest.raises(SchemaError, match=re.escape(expected)):
-        nav_config_with({'satellites': {'SATURN': ['MIMAS', 'titan']}})
+        nav_config_with({'sky': {'satellites': {'SATURN': ['MIMAS', 'titan']}}})
 
 
 @pytest.mark.parametrize(
     ('override', 'at'),
     [
-        ({'bodies': {'geometric_albedo': {'titan': 0.2}}}, 'bodies.geometric_albedo.titan'),
-        ({'body_shape': {'titan': {'crater_scale_km': 0.3}}}, 'body_shape.titan'),
+        (
+            {'sky': {'bodies': {'geometric_albedo': {'titan': 0.2}}}},
+            'sky.bodies.geometric_albedo.titan',
+        ),
+        ({'sky': {'body_shape': {'titan': {'crater_scale_km': 0.3}}}}, 'sky.body_shape.titan'),
     ],
     ids=['geometric_albedo', 'body_shape'],
 )
@@ -130,13 +137,13 @@ def test_a_body_key_not_in_upper_case_is_refused(
     ('override', 'expected'),
     [
         (
-            {'stars': {'ring_occlusion_radii_km': {'SATURN': [[100.0, 100.0]]}}},
-            'stars.ring_occlusion_radii_km.SATURN[0]: the inner radius (100.0 km) must be '
+            {'sky': {'stars': {'ring_occlusion_radii_km': {'SATURN': [[100.0, 100.0]]}}}},
+            'sky.stars.ring_occlusion_radii_km.SATURN[0]: the inner radius (100.0 km) must be '
             'below the outer radius (100.0 km)',
         ),
         (
-            {'titan': {'navigation': {'ring_occlusion_radii_km': [200.0, 100.0]}}},
-            'titan.navigation.ring_occlusion_radii_km: the inner radius (200.0 km) must be '
+            {'sky': {'titan': {'navigation': {'ring_occlusion_radii_km': [200.0, 100.0]}}}},
+            'sky.titan.navigation.ring_occlusion_radii_km: the inner radius (200.0 km) must be '
             'below the outer radius (100.0 km)',
         ),
     ],
@@ -158,19 +165,19 @@ def test_an_annulus_whose_inner_radius_is_not_below_its_outer_is_refused(
 
 def test_an_unknown_key_is_refused(nav_config_with: NavConfigWith) -> None:
     """An unknown nested key is refused at load, with the source and the key path."""
-    expected = f"{TEST_OVERRIDE_LABEL}: titan.navigation.arc: unknown keys: ['min_ray']"
+    expected = f"{TEST_OVERRIDE_LABEL}: sky.titan.navigation.arc: unknown keys: ['min_ray']"
     with pytest.raises(SchemaError, match=re.escape(expected)):
-        nav_config_with({'titan': {'navigation': {'arc': {'min_ray': 3}}}})
+        nav_config_with({'sky': {'titan': {'navigation': {'arc': {'min_ray': 3}}}}})
 
 
 def test_a_body_override_sets_one_key_and_keeps_the_packaged_rest(
     nav_config_with: NavConfigWith,
 ) -> None:
     """An override that sets one key of a packaged body merges with the packaged entry."""
-    packaged = Config().body_shape['MIMAS']
+    packaged = Config().sky.body_shape['MIMAS']
     assert packaged.crater_scale_km != 0.7
-    config = nav_config_with({'body_shape': {'MIMAS': {'crater_scale_km': 0.7}}})
-    mimas = config.body_shape['MIMAS']
+    config = nav_config_with({'sky': {'body_shape': {'MIMAS': {'crater_scale_km': 0.7}}}})
+    mimas = config.sky.body_shape['MIMAS']
     assert mimas.crater_scale_km == 0.7
     assert mimas.ellipsoid_rms_residual_km == packaged.ellipsoid_rms_residual_km
     assert mimas.radii_km == packaged.radii_km

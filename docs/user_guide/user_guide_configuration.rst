@@ -191,7 +191,7 @@ camera setting that the camera's units do not use is refused.
 Planets and moons are written in upper case, as SPICE spells them, such as ``SATURN``
 or ``TITAN``. The planets in a setting kept per planet, such as ``satellites``, must be
 ones listed in ``planets``. The bodies in a setting kept per body, such as
-``bodies.geometric_albedo`` or ``body_shape``, and the moons listed for each planet in
+``sky.bodies.geometric_albedo`` or ``body_shape``, and the moons listed for each planet in
 ``satellites`` must be in upper case. Any other planet or body is refused the same way.
 
 A body in ``body_shape`` may set any of its settings and leave out the rest. A setting

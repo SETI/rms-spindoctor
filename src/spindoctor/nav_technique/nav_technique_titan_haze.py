@@ -422,7 +422,7 @@ class TitanHazeNav(NavTechnique):
             assert isinstance(geometry, TitanHazeGeometry)
             margin_v, margin_u = search_window_for_obs(context)
             window_px = float(max(margin_v, margin_u))
-            nav_config = self.config.titan.navigation
+            nav_config = self.config.sky.titan.navigation
             sym_params = nav_config.symmetry
             if geometry.axis_degenerate:
                 # A degenerate axis means any direction is equally valid, so the

@@ -138,7 +138,7 @@ def packaged_bodies(**changes: Any) -> BodiesSection:
     Returns:
         The section.
     """
-    return dataclasses.replace(packaged_sections().bodies, **changes)
+    return dataclasses.replace(packaged_sections().sky.bodies, **changes)
 
 
 def packaged_stars(**changes: Any) -> StarsSection:
@@ -150,12 +150,12 @@ def packaged_stars(**changes: Any) -> StarsSection:
     Returns:
         The section.
     """
-    return dataclasses.replace(packaged_sections().stars, **changes)
+    return dataclasses.replace(packaged_sections().sky.stars, **changes)
 
 
 def packaged_titan() -> TitanSection:
     """Return the packaged ``titan`` section."""
-    return packaged_sections().titan
+    return packaged_sections().sky.titan
 
 
 def packaged_orchestrator() -> OrchestratorSection:
@@ -201,7 +201,7 @@ def packaged_rings(**changes: Any) -> RingsSection:
     Returns:
         The section.
     """
-    return dataclasses.replace(packaged_sections().rings, **changes)
+    return dataclasses.replace(packaged_sections().sky.rings, **changes)
 
 
 def ring_catalog(data: Mapping[str, Any]) -> RingCatalog:
@@ -240,7 +240,7 @@ def config_with_rings(rings: RingsSection) -> Config:
         A configuration with every other section packaged.
     """
     config = Config()
-    config._nav_config = dataclasses.replace(config.nav_config, rings=rings)
+    config._nav_config = replace_in_group(config.nav_config, 'sky', rings=rings)
     return config
 
 

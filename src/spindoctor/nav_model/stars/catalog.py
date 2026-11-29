@@ -423,7 +423,7 @@ def _find_stars_in_one_catalog(
         obs: Observation snapshot (provides ``star_psf_size`` and
             extfov bounds).
         config: Project ``Config`` (provides
-            ``stars.default_star_class`` and stellar-aberration toggle).
+            ``sky.stars.default_star_class`` and stellar-aberration toggle).
         catalog_name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``.
         ra_min, ra_max, dec_min, dec_max: Search box in radians.
         mag_min, mag_max: Camera magnitude bounds, inclusive (see
@@ -511,7 +511,7 @@ def _find_stars_in_one_catalog(
     # Each star object is mutated heavily downstream; deep-copy now so a
     # second navigation against the same catalog gets fresh records.
     typed_raw: list[MutableStar] = [copy.deepcopy(s) for s in raw]
-    stars_config = config.stars
+    stars_config = config.sky.stars
     default_star_class = stars_config.default_star_class
     color_term = obs.star_color_term()
 
@@ -601,7 +601,7 @@ def _project_stars_to_fov(
     """
     if not stars:
         return []
-    stars_config = config.stars
+    stars_config = config.sky.stars
 
     ra_dec_pm_list = [cast(tuple[float, float], s.ra_dec_with_pm(obs.midtime)) for s in stars]
     if stars_config.proper_motion:
@@ -754,7 +754,7 @@ def reduce_catalogs(
     """Walk every configured catalog, deduplicate, and return the merged list.
 
     Catalogs are walked in the order configured in
-    ``config.stars.catalogs``.
+    ``config.sky.stars.catalogs``.
     Within each catalog the search proceeds bin-by-bin against
     ``CATALOG_MAGNITUDE_BINS`` until the configured ``max_stars`` budget
     is hit.  The bins split the magnitude the catalog lists (UCAC4's
@@ -776,9 +776,9 @@ def reduce_catalogs(
 
     Returns:
         Merged star list with image-space fields populated, sorted by
-        descending DN, capped at ``config.stars.max_stars``.
+        descending DN, capped at ``config.sky.stars.max_stars``.
     """
-    stars_config = config.stars
+    stars_config = config.sky.stars
     max_stars = stars_config.max_stars
     mag_min_cap = obs.star_min_usable_vmag()
     mag_max_cap = obs.star_max_usable_vmag()

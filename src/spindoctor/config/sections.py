@@ -54,6 +54,7 @@ __all__ = [
     'NavConfig',
     'OrchestratorSection',
     'ProductsGroup',
+    'SkyGroup',
     'nav_config_type',
 ]
 
@@ -116,6 +117,32 @@ class DeploymentGroup:
 
 
 @dataclass(frozen=True)
+class SkyGroup:
+    """The ``sky`` group: what the navigator knows about the bodies, rings, and stars it
+    looks for.
+
+    Parameters:
+        planets: The SPICE names of the planets the navigator knows.
+        satellites: Each planet's satellites, keyed by the planet's SPICE name.
+        bodies: The ``bodies`` section.
+        body_shape: The body-shape table, keyed by each body's SPICE name.
+        rings: The ``rings`` section, with each planet's ring catalog.
+        titan: The ``titan`` section.
+        stars: The ``stars`` section.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    planets: tuple[Str, ...]
+    satellites: dict[Str, tuple[Str, ...]]
+    bodies: BodiesSection
+    body_shape: dict[Str, BodyShapeEntry]
+    rings: RingsSection
+    titan: TitanSection
+    stars: StarsSection
+
+
+@dataclass(frozen=True)
 class ProductsGroup:
     """The ``products`` group: the backplanes and the PDS4 bundles made from the results.
 
@@ -155,15 +182,15 @@ class OrchestratorSection:
 class NavConfig:
     """The navigator configuration, parsed: one field for each top-level group or section.
 
-    Each field is named as the files write its section, so the key path of a problem
-    found while parsing starts at the section's name, as in
-    ``orchestrator.ensemble.min_confidence``.  The whole merged configuration is parsed
-    into it, so a top-level section that is not a field is refused as an unknown key.
+    Each field is named as the files write it, so the key path of a problem found while
+    parsing starts at the group's name, as in ``sky.bodies.geometric_albedo``.  The whole
+    merged configuration is parsed into it, so a top-level key that is not a field is
+    refused as an unknown key.
 
-    A mapping keyed by planet must name only planets of the ``planets`` section, as
-    SPICE spells them, so a key in lower case or misspelled is refused rather than
-    left unread.  A mapping keyed by body, ``bodies.geometric_albedo`` or
-    ``body_shape``, must spell each body in upper case, for the same reason.
+    A mapping keyed by planet must name only planets of ``sky.planets``, as SPICE spells
+    them, so a key in lower case or misspelled is refused rather than left unread.  A
+    mapping keyed by body, ``sky.bodies.geometric_albedo`` or ``sky.body_shape``, must
+    spell each body in upper case, for the same reason.
 
     The ``techniques`` field and the ``products`` group are declared here by base types,
     which leave out what the registries add, so this class is never parsed itself:
@@ -173,15 +200,9 @@ class NavConfig:
     :meth:`camera_block` gives one camera's block.
 
     Parameters:
-        planets: The SPICE names of the planets the navigator knows.
+        sky: The ``sky`` group.
         orchestrator: The ``orchestrator`` section.
-        bodies: The ``bodies`` section.
-        stars: The ``stars`` section.
-        titan: The ``titan`` section.
-        satellites: Each planet's satellites, keyed by the planet's SPICE name.
         feature_emission: The ``feature_emission`` section.
-        rings: The ``rings`` section, with each planet's ring catalog.
-        body_shape: The body-shape table, keyed by each body's SPICE name.
         techniques: The ``techniques`` section: each technique's confidence formula and
             tuning, and the correlation's upsample factor.
         deployment: The ``deployment`` group.
@@ -193,30 +214,25 @@ class NavConfig:
     CAMERA_SECTIONS: ClassVar[tuple[str, ...]] = ()
     """The names of the sections that hold camera blocks, each a field of the type."""
 
-    planets: tuple[Str, ...]
+    sky: SkyGroup
     orchestrator: OrchestratorSection
-    bodies: BodiesSection
-    stars: StarsSection
-    titan: TitanSection
-    satellites: dict[Str, tuple[Str, ...]]
     feature_emission: FeatureEmissionSection
-    rings: RingsSection
-    body_shape: dict[Str, BodyShapeEntry]
     techniques: TechniquesSection
     deployment: DeploymentGroup
     products: ProductsGroup
 
     def __post_init__(self) -> None:
         """Refuse a planet, satellite, or body key not in upper case, and a planet key
-        that names no planet of ``planets``.
+        that names no planet of ``sky.planets``.
 
         Every reader looks a planet or body up by its upper-case SPICE name, so a
-        lower-case name would be accepted and never read, even where ``planets`` lists it
-        the same way.
+        lower-case name would be accepted and never read, even where ``sky.planets`` lists
+        it the same way.
         """
+        sky = self.sky
         keyed_by_body: tuple[tuple[tuple[str, ...], Iterable[str]], ...] = (
-            (('bodies', 'geometric_albedo'), self.bodies.geometric_albedo),
-            (('body_shape',), self.body_shape),
+            (('sky', 'bodies', 'geometric_albedo'), sky.bodies.geometric_albedo),
+            (('sky', 'body_shape'), sky.body_shape),
         )
         for at, bodies in keyed_by_body:
             for body in bodies:
@@ -226,38 +242,38 @@ class NavConfig:
                         'SPICE spells it',
                         at=(*at, body),
                     )
-        for index, name in enumerate(self.planets):
+        for index, name in enumerate(sky.planets):
             if name != name.upper():
                 raise RuleError(
                     f'{name!r} is not in upper case; a planet is written in upper case, as '
                     'SPICE spells it',
-                    at=('planets', index),
+                    at=('sky', 'planets', index),
                 )
         keyed_by_planet: tuple[tuple[tuple[str, ...], Iterable[str]], ...] = (
-            (('satellites',), self.satellites),
-            (('stars', 'ring_occlusion_radii_km'), self.stars.ring_occlusion_radii_km),
+            (('sky', 'satellites'), sky.satellites),
+            (('sky', 'stars', 'ring_occlusion_radii_km'), sky.stars.ring_occlusion_radii_km),
             (
                 ('feature_emission', 'ring_annulus', 'planets'),
                 self.feature_emission.ring_annulus.planets,
             ),
-            (('rings', 'ring_features'), self.rings.ring_features),
+            (('sky', 'rings', 'ring_features'), sky.rings.ring_features),
         )
         for at, planets in keyed_by_planet:
             for planet in planets:
-                if planet not in self.planets:
+                if planet not in sky.planets:
                     raise RuleError(
-                        f'{planet!r} is not a planet of the planets section; a planet is '
+                        f'{planet!r} is not a planet of sky.planets; a planet is '
                         'written in upper case, as SPICE spells it',
                         at=(*at, planet),
-                        reads=((*at, planet), ('planets',)),
+                        reads=((*at, planet), ('sky', 'planets')),
                     )
-        for planet, moons in self.satellites.items():
+        for planet, moons in sky.satellites.items():
             for index, moon in enumerate(moons):
                 if moon != moon.upper():
                     raise RuleError(
                         f'{moon!r} is not in upper case; a body is written in upper case, as '
                         'SPICE spells it',
-                        at=('satellites', planet, index),
+                        at=('sky', 'satellites', planet, index),
                     )
 
     def camera_block(self, section: str, camera: str | None = None) -> CameraBlock:

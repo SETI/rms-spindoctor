@@ -21,7 +21,7 @@ Six top-level sections of the navigator configuration are parsed here:
 
 A mapping keyed by planet must name only planets of the ``planets`` section.  That rule
 reads two sections, so :class:`~spindoctor.config.sections.NavConfig` checks it.  It
-also checks that each key of ``bodies.geometric_albedo`` is in upper case, under the
+also checks that each key of ``sky.bodies.geometric_albedo`` is in upper case, under the
 rule it applies to the ``body_shape`` section.
 
 Every field without a default is a key whose value lives in the packaged YAML only.
@@ -243,7 +243,7 @@ class StarsSection:
 
 @dataclass(frozen=True)
 class TitanNavigation:
-    """The ``titan.navigation`` block: the haze feature's gates and the fit's tunables.
+    """The ``sky.titan.navigation`` block: the haze feature's gates and the fit's tunables.
 
     Parameters:
         min_envelope_diameter_px: The envelope diameter, in pixels, below which the
@@ -295,7 +295,7 @@ class TitanNavigation:
 
 @dataclass(frozen=True)
 class TitanAnnotation:
-    """The ``titan.annotation`` block: how the haze feature is drawn in the overlay.
+    """The ``sky.titan.annotation`` block: how the haze feature is drawn in the overlay.
 
     Parameters:
         gated_dot_spacing: The sample spacing that dots the curves of a feature below

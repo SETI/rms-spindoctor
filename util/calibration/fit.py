@@ -157,7 +157,7 @@ SIGN_BY_FEATURE: dict[str, str] = {
 FROZEN_ALPHAS: dict[tuple[str, str], float] = {
     # Single-body campaign scenes; keep the design's multi-body reward.
     # (The irregularity factor and the limb arc fraction, frozen in
-    # earlier campaigns, now vary -- config_220 residuals are populated
+    # earlier campaigns, now vary -- config_140 residuals are populated
     # and the sim limb reports its honest clipped/occluded fraction --
     # so both are ordinary fitted terms.)
     ('BodyDiscCorrelateNav', 'body_count'): 0.4,

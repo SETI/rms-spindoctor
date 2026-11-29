@@ -42,15 +42,9 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
         NavConfig,
         OrchestratorSection,
         ProductsGroup,
+        SkyGroup,
     )
-    from spindoctor.config.sections_models import (
-        BodiesSection,
-        BodyShapeEntry,
-        FeatureEmissionSection,
-        StarsSection,
-        TitanSection,
-    )
-    from spindoctor.config.sections_rings import RingsSection
+    from spindoctor.config.sections_models import FeatureEmissionSection
     from spindoctor.nav_technique.confidence_config import TechniquesSection
 
 _PACKAGED_CONFIG_DIR = Path(__file__).resolve().parent.parent / 'config_files'
@@ -413,10 +407,16 @@ class Config:
         return self.nav_config.products
 
     @property
+    def sky(self) -> SkyGroup:
+        """Returns the sky group: the planets, satellites, bodies, rings, Titan, and stars."""
+
+        return self.nav_config.sky
+
+    @property
     def planets(self) -> list[str]:
         """Returns the SPICE names of the configured planets."""
 
-        return list(self.nav_config.planets)
+        return list(self.nav_config.sky.planets)
 
     def satellites(self, planet: str) -> list[str]:
         """Returns the list of satellites for the specified planet.
@@ -425,11 +425,11 @@ class Config:
             planet: The name of the planet to get satellites for, in any case.
 
         Returns:
-            A list of satellite names for the specified planet; empty for a planet the
-            ``satellites`` section leaves out.
+            A list of satellite names for the specified planet; empty for a planet
+            ``sky.satellites`` leaves out.
         """
 
-        return list(self.nav_config.satellites.get(planet.upper(), ()))
+        return list(self.nav_config.sky.satellites.get(planet.upper(), ()))
 
     def camera_block(self, section: str, camera: str | None = None) -> CameraBlock:
         """Returns one camera's block.
@@ -472,41 +472,6 @@ class Config:
         if isinstance(value, CameraBlock):
             return (None,)
         return tuple(value)
-
-    @property
-    def bodies(self) -> BodiesSection:
-        """Returns the ``bodies`` section: how a body is rendered, gated, and labeled."""
-
-        return self.nav_config.bodies
-
-    @property
-    def body_shape(self) -> Mapping[str, BodyShapeEntry]:
-        """Returns the body-shape table, keyed by each body's SPICE name in upper case.
-
-        A key that an entry leaves out reads as None, and
-        :func:`~spindoctor.nav_model.body_shape.load_body_shape` then takes its value from
-        the next tier.
-        """
-
-        return self.nav_config.body_shape
-
-    @property
-    def rings(self) -> RingsSection:
-        """Returns the ``rings`` section: the ring model's settings and the ring catalogs."""
-
-        return self.nav_config.rings
-
-    @property
-    def stars(self) -> StarsSection:
-        """Returns the ``stars`` section: the catalogs, their reduction, and conflicts."""
-
-        return self.nav_config.stars
-
-    @property
-    def titan(self) -> TitanSection:
-        """Returns the ``titan`` section: the haze envelope, its feature, and its fit."""
-
-        return self.nav_config.titan
 
     @property
     def feature_emission(self) -> FeatureEmissionSection:

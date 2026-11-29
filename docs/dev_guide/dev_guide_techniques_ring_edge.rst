@@ -263,7 +263,7 @@ a dilation the fit largely does not absorb, and the geometry then self-limits th
 **The severity is operator-tunable.** Treating the catalog RMS as a fully coherent
 whole-edge displacement is a deliberately conservative assumption, not a measurement: the
 RMS is an orbit-fit residual that also contains longitude-varying resonant wander, which
-does not displace an edge coherently. ``rings.orbit_radial_sigma_correlated_fraction``
+does not displace an edge coherently. ``sky.rings.orbit_radial_sigma_correlated_fraction``
 (default ``1.0``) scales the coherent term, so the assumption can be ratcheted without a
 code change while the principled fix -- decomposing the catalog modes and pricing only the
 m=0 part coherently -- remains unimplemented.

@@ -327,14 +327,14 @@ def test_reduce_catalogs_dedupes_against_higher_precedence(
 def test_reduce_catalogs_caps_at_max_stars(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:
-    """The merged list is capped at ``stars.max_stars``."""
+    """The merged list is capped at ``sky.stars.max_stars``."""
     fake_stars = [
         make_star(unique_number=i, ra=0.1 + 0.001 * i, dec=0.0, vmag=5.0 + i * 0.001)
         for i in range(150)
     ]
     install_fake_catalogs(monkeypatch, ucac4=fake_stars)
     out = reduce_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
-    assert len(out) == DEFAULT_CONFIG.stars.max_stars
+    assert len(out) == DEFAULT_CONFIG.sky.stars.max_stars
 
 
 def test_reduce_catalogs_budget_counts_only_usable_stars(
@@ -360,7 +360,7 @@ def test_reduce_catalogs_budget_counts_only_usable_stars(
             apass_mag_v=9.2,
             apass_mag_v_sigma=0.05,
         )
-        for i in range(DEFAULT_CONFIG.stars.max_stars)
+        for i in range(DEFAULT_CONFIG.sky.stars.max_stars)
     ]
     usable = make_star(
         unique_number=999, ra=0.2, dec=0.05, vmag=8.5, apass_mag_v=8.6, apass_mag_v_sigma=0.05
@@ -423,7 +423,7 @@ def test_stars_in_extfov_supplies_default_temperature_when_missing(
     assert len(out) == 1
     assert out[0].temperature_faked is True
     assert out[0].temperature is not None
-    assert out[0].spectral_class == DEFAULT_CONFIG.stars.default_star_class
+    assert out[0].spectral_class == DEFAULT_CONFIG.sky.stars.default_star_class
 
 
 def test_stars_in_extfov_handles_star_without_name_attribute(

@@ -130,7 +130,7 @@ def _make_model(
     """Build a NavModelStars instance with the fake obs and stars config."""
     obs = _FakeObs(star_max_vmag=star_max_vmag, color_term=color_term)
     config = mock.Mock()
-    config.stars = packaged_stars()
+    config.sky.stars = packaged_stars()
     model = NavModelStars('stars', cast(Any, obs), config=config)
     # Bypass the catalog reduction in tests by injecting our own list.
     return model, obs
@@ -333,7 +333,7 @@ def test_to_features_returns_empty_when_noise_zero() -> None:
 
 
 def test_to_features_skips_when_smear_exceeds_max() -> None:
-    """A star whose smear exceeds ``stars.max_smear`` is dropped from the feature list."""
+    """A star whose smear exceeds ``sky.stars.max_smear`` is dropped from the feature list."""
     model, _obs = _make_model()
     model._stars_config = packaged_stars(max_smear=1.0)
     star = _FakeMutableStar(move_v=10.0, move_u=10.0)

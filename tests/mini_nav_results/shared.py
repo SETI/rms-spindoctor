@@ -81,10 +81,10 @@ added would move the frozen report for a reason the report is not about.
 
 
 _STATIC_DATA_HASHES = {
-    'config_220_body_shape.yaml': (
+    'config_140_sky_body_shape.yaml': (
         'ac10e82c9c141c0e449dcfc92d8c4f341400ffa51976f53c94c98eaabac7a52a'
     ),
-    'config_310_saturn_rings.yaml': (
+    'config_171_sky_rings_saturn.yaml': (
         '5f5f0b8f9a3b4d8c6e2a1c7d9b0e4f3a2d6c8b1e7f0a9d3c5b2e8f1a4d7c0b63'
     ),
     'config_400_inst_coiss.yaml': (

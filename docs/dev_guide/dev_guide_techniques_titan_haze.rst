@@ -262,18 +262,18 @@ Configuration
 =============
 
 Unlike the other techniques, the haze fit's numeric tunables live with the body they describe,
-in ``titan.navigation`` in ``src/spindoctor/config_files/config_060_titan.yaml``; only the
+in ``sky.titan.navigation`` in ``src/spindoctor/config_files/config_150_sky_titan.yaml``; only the
 covariance floor (``model_error_floor_px``, the one key of the technique's ``tuning``) and
 the confidence coefficients live in ``techniques.titan_haze`` in
 ``config_510_techniques.yaml``. The
 :doc:`model page <dev_guide_navigation_models_titan>` documents the emission-side keys
-(``titan.navigation`` scalars plus ``titan.atmosphere_height``); the two fit blocks are here.
+(``sky.titan.navigation`` scalars plus ``sky.titan.atmosphere_height``); the two fit blocks are here.
 Each block is parsed at load straight into the fitting library's parameter dataclass,
 :class:`~spindoctor.nav_technique.titan_fitting.SymmetryFitParams` or
 :class:`~spindoctor.nav_technique.titan_fitting.ArcFitParams`, whose fields give each key's
 type and range.
 
-``titan.navigation.symmetry`` -- the cross-track scan:
+``sky.titan.navigation.symmetry`` -- the cross-track scan:
 
 .. list-table::
    :header-rows: 1
@@ -316,7 +316,7 @@ type and range.
      - ``0.30``
      - Lower clamp on the reported cross-track sigma.
 
-``titan.navigation.arc`` -- the along-track circle fit:
+``sky.titan.navigation.arc`` -- the along-track circle fit:
 
 .. list-table::
    :header-rows: 1
@@ -574,8 +574,8 @@ Call path traced through
    :func:`~spindoctor.nav_technique.nav_technique.search_window_for_obs` and take their scalar
    maximum: the two fit components live in the rotated frame, where per-axis image margins
    cannot be applied cleanly.
-3. Take the two frozen parameter dataclasses from ``titan.navigation.symmetry`` and
-   ``titan.navigation.arc``, zeroing the angle-refinement range when the feature reports a
+3. Take the two frozen parameter dataclasses from ``sky.titan.navigation.symmetry`` and
+   ``sky.titan.navigation.arc``, zeroing the angle-refinement range when the feature reports a
    degenerate axis.
 4. Run :func:`~spindoctor.nav_technique.titan_fitting.fit_titan_center` over
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` -- the raw extended

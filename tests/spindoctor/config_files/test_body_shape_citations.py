@@ -1,4 +1,4 @@
-"""Validation tests for ``config_220_body_shape.yaml`` citations.
+"""Validation tests for ``config_140_sky_body_shape.yaml`` citations.
 
 Per Part 0 §74 of the design plan: every body in the body-shape catalog
 must carry a complete ``_sources`` mapping; every field, set or left out,
@@ -22,7 +22,7 @@ _BODY_SHAPE_PATH = (
     / 'src'
     / 'spindoctor'
     / 'config_files'
-    / 'config_220_body_shape.yaml'
+    / 'config_140_sky_body_shape.yaml'
 )
 """Path to the shipped body-shape catalog YAML."""
 
@@ -47,8 +47,8 @@ def _load_raw_yaml() -> dict[str, Any]:
     yaml = YAML(typ='safe')
     with open(_BODY_SHAPE_PATH, encoding='utf-8') as f:
         loaded = yaml.load(f) or {}
-    body_shape = loaded.get('body_shape')
-    assert isinstance(body_shape, dict), 'config_220_body_shape.yaml must contain body_shape:'
+    body_shape = (loaded.get('sky') or {}).get('body_shape')
+    assert isinstance(body_shape, dict), 'config_140_sky_body_shape.yaml must hold sky.body_shape'
     return body_shape
 
 
@@ -110,4 +110,4 @@ def test_packaged_body_shape_section_parses() -> None:
     An entry refuses a key its type does not declare, so the table parses only because
     the loader drops every ``_sources`` block first.
     """
-    assert sorted(Config().body_shape) == sorted(_load_raw_yaml())
+    assert sorted(Config().sky.body_shape) == sorted(_load_raw_yaml())

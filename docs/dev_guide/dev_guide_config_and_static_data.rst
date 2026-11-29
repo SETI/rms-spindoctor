@@ -43,11 +43,11 @@ Each file is read with :func:`~spindoctor.schema.layers.read_layer`, and the fil
 merged in the order above by :func:`~spindoctor.schema.layers.merge`, the same merge the
 simulator's files use (see :doc:`dev_guide_schema`):
 
-- A mapping merges key by key. An override that sets ``bodies.use_lambert: false``
+- A mapping merges key by key. An override that sets ``sky.bodies.use_lambert: false``
   keeps every other key under ``bodies``, and the same holds for a key set deeper in a
   section.
 - Any other value replaces the earlier one whole. A list replaces the earlier list, so
-  an override of ``stars.catalogs`` takes the place of the packaged list instead of
+  an override of ``sky.stars.catalogs`` takes the place of the packaged list instead of
   adding to it.
 - A null is refused, in every file, under
   :attr:`~spindoctor.schema.layers.NullPolicy.REFUSE`. A key that is not set is left
@@ -131,29 +131,31 @@ named after its top-level key, and a top-level key that is not a field is refuse
 unknown key, with the file that set it. The matching
 :class:`~spindoctor.config.config.Config` property returns each section:
 
-- ``planets`` — the SPICE names of the planets the navigator knows, read through
+- ``sky`` — :class:`~spindoctor.config.sections.SkyGroup`, read through
+  :attr:`~spindoctor.config.config.Config.sky`. It holds seven sections, listed next.
+- ``sky.planets`` — the SPICE names of the planets the navigator knows, read through
   :attr:`~spindoctor.config.config.Config.planets`.
 - ``orchestrator`` — :class:`~spindoctor.config.sections.OrchestratorSection`, holding
   ``ensemble`` (an :class:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig`; see
   :doc:`dev_guide_orchestrator_ensemble`) and ``reliability_gate`` (a
   :class:`~spindoctor.feature.reliability.FeatureReliabilityGate`).
-- ``bodies`` — :class:`~spindoctor.config.sections_models.BodiesSection`. A key of
+- ``sky.bodies`` — :class:`~spindoctor.config.sections_models.BodiesSection`. A key of
   ``geometric_albedo`` is a body's SPICE name and must be in upper case.
-- ``stars`` — :class:`~spindoctor.config.sections_models.StarsSection`. An opaque ring
+- ``sky.stars`` — :class:`~spindoctor.config.sections_models.StarsSection`. An opaque ring
   annulus in ``ring_occlusion_radii_km`` must have its inner radius below its outer
   radius.
-- ``titan`` — :class:`~spindoctor.config.sections_models.TitanSection`. Its
+- ``sky.titan`` — :class:`~spindoctor.config.sections_models.TitanSection`. Its
   ``navigation.symmetry`` and ``navigation.arc`` blocks parse straight into the haze
   fit's :class:`~spindoctor.nav_technique.titan_fitting.SymmetryFitParams` and
   :class:`~spindoctor.nav_technique.titan_fitting.ArcFitParams`, and its opaque ring
   annulus follows the same rule as the star one.
-- ``satellites`` — a list of satellites for each planet, keyed by the planet's SPICE
+- ``sky.satellites`` — a list of satellites for each planet, keyed by the planet's SPICE
   name and read through :meth:`~spindoctor.config.config.Config.satellites`. Each
   satellite is its SPICE name and must be in upper case.
 - ``feature_emission`` — :class:`~spindoctor.config.sections_models.FeatureEmissionSection`.
   A planet's entry under ``ring_annulus.planets`` may leave a key out, and that key
   keeps the ``default`` entry's value.
-- ``rings`` — :class:`~spindoctor.config.sections_rings.RingsSection`, holding the ring
+- ``sky.rings`` — :class:`~spindoctor.config.sections_rings.RingsSection`, holding the ring
   model's settings and, under ``ring_features``, each planet's ring catalog as a
   :class:`~spindoctor.config.sections_rings.RingCatalog`. The rules a catalog follows
   are listed in :doc:`dev_guide_navigation_models_ring`.
@@ -173,7 +175,7 @@ unknown key, with the file that set it. The matching
   lists each as a commented-out line. The schema does not decide whether the command line, this section,
   or an environment variable wins. Each reader applies its own order, and the helpers in
   :mod:`spindoctor.config.config_helper` define the usual one.
-- ``body_shape`` — the body-shape table: one
+- ``sky.body_shape`` — the body-shape table: one
   :class:`~spindoctor.config.sections_models.BodyShapeEntry` per body, keyed by the
   body's SPICE name. Every key of an entry is optional, and a key that the entry leaves
   out takes its value from the next tier (see :ref:`static-data-citations`).
@@ -206,15 +208,15 @@ unknown key, with the file that set it. The matching
   :class:`~spindoctor.config.sections_camera.CameraBlock`, under the section the files
   give it; see :ref:`config-camera-blocks`.
 
-Four mappings are keyed by planet: ``satellites``, ``stars.ring_occlusion_radii_km``,
-``feature_emission.ring_annulus.planets``, and ``rings.ring_features``. Each of their
-keys must be a planet of ``planets``, written in upper case as SPICE spells it. Every
+Four mappings are keyed by planet: ``sky.satellites``, ``sky.stars.ring_occlusion_radii_km``,
+``feature_emission.ring_annulus.planets``, and ``sky.rings.ring_features``. Each of their
+keys must be a planet of ``sky.planets``, written in upper case as SPICE spells it. Every
 reader looks a planet up by its upper-case name, and would never read a key that is
 misspelled or in lower case, so such a key is refused at load. That rule reads two
 sections, so :class:`~spindoctor.config.sections.NavConfig` checks it. The message
-gives the key and the file that last set either it or ``planets``.
+gives the key and the file that last set either it or ``sky.planets``.
 
-Two mappings are keyed by body: ``bodies.geometric_albedo`` and ``body_shape``. For the
+Two mappings are keyed by body: ``sky.bodies.geometric_albedo`` and ``body_shape``. For the
 same reason, each of their keys must be in upper case, as SPICE spells it, and the loader
 refuses a key that is not. One rule in :class:`~spindoctor.config.sections.NavConfig`
 checks both mappings, so both give the same message.
@@ -501,7 +503,7 @@ section. The loader does not enforce the ranges:
    * - ``2xx``
      - ``instruments``
      - ``config_200_instruments_coiss``, ``config_210_instruments_gossi``,
-       ``config_220_instruments_nhlorri``, ``config_230_instruments_vgiss``,
+       ``config_140_instruments_nhlorri``, ``config_230_instruments_vgiss``,
        ``config_240_instruments_sim``
    * - ``3xx``
      - ``navigation``
@@ -539,7 +541,7 @@ Each shipping file and what it holds:
   catalogs.
 - ``config_200_instruments_coiss`` — Cassini ISS instrument-specific settings.
 - ``config_210_instruments_gossi`` — Galileo SSI instrument-specific settings.
-- ``config_220_instruments_nhlorri`` — New Horizons LORRI instrument-specific settings.
+- ``config_140_instruments_nhlorri`` — New Horizons LORRI instrument-specific settings.
 - ``config_230_instruments_vgiss`` — Voyager ISS instrument-specific settings.
 - ``config_240_instruments_sim`` — simulated-image settings.
 - ``config_300_navigation_techniques`` — the ``techniques`` section: each technique's
@@ -617,13 +619,13 @@ already calibrated.
 Static-data files
 -----------------
 
-- ``config_220_body_shape.yaml`` populates ``config.body_shape`` — per-body
+- ``config_140_sky_body_shape.yaml`` populates ``config.body_shape`` — per-body
   radii, ellipsoid residuals, albedo, crater scale; consumed by
   :func:`~spindoctor.nav_model.body_shape.load_body_shape` and from there by every
   body :class:`~spindoctor.nav_technique.nav_technique.NavTechnique`'s covariance
   and reliability formula. See
   :doc:`dev_guide_navigation_models_body`.
-- ``config_3N0_*_rings.yaml`` populate ``config.rings.<planet>.ring_features``
+- ``config_17N_sky_rings_*.yaml`` populate ``config.rings.<planet>.ring_features``
   — per-ring-edge radii, eccentricities, RMS radial precision; consumed by
   the ring-edge extractor to derive per-edge ``sigma_radial``. See
   :doc:`dev_guide_navigation_models_ring`.
@@ -635,7 +637,7 @@ Static-data files
 Citation requirement
 --------------------
 
-Every numeric value in ``config_220_body_shape.yaml`` and any new value added
+Every numeric value in ``config_140_sky_body_shape.yaml`` and any new value added
 to a ``config_4N0_inst_*.yaml`` ``noise:`` / ``mag_offset:`` block **requires
 an accurate, non-fabricated citation**. The reasoning:
 
@@ -649,8 +651,8 @@ an accurate, non-fabricated citation**. The reasoning:
 Schema
 ------
 
-Each body block in ``config_220_body_shape.yaml`` is wrapped in a top-level
-``body_shape:`` mapping; each entry is keyed by upper-case SPICE body name and
+Each body block in ``config_140_sky_body_shape.yaml`` sits in the
+``sky.body_shape`` mapping; each entry is keyed by upper-case SPICE body name and
 carries an optional sibling ``_sources`` mapping. The loader drops it (see
 :ref:`config-merge`), so the citation lives in the file for human review only.
 
@@ -663,19 +665,20 @@ and a body name that is not in upper case.
 
 .. code-block:: yaml
 
-    body_shape:
-      MIMAS:
-        radii_km: [207.8, 196.7, 190.6]
-        ellipsoid_rms_residual_km: 0.74
-        crater_scale_km: 1.0
-        albedo_variation: 0.06
-        shape_class_hint: regular
-        _sources:
-          radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas
-                     2010, Icarus 208); PDF fetched in-session 2026-07-10'
-          ellipsoid_rms_residual_km: '...'
-          albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
-          # ... and so on for every numeric field.
+    sky:
+      body_shape:
+        MIMAS:
+          radii_km: [207.8, 196.7, 190.6]
+          ellipsoid_rms_residual_km: 0.74
+          crater_scale_km: 1.0
+          albedo_variation: 0.06
+          shape_class_hint: regular
+          _sources:
+            radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas
+                       2010, Icarus 208); PDF fetched in-session 2026-07-10'
+            ellipsoid_rms_residual_km: '...'
+            albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
+            # ... and so on for every numeric field.
 
 Body-shape table: sources
 -------------------------
@@ -757,7 +760,7 @@ AI agents drafting body-shape entries:
 Human review
 ------------
 
-Every PR touching ``config_220_body_shape.yaml`` requires a reviewer to
+Every PR touching ``config_140_sky_body_shape.yaml`` requires a reviewer to
 spot-check **at least 5 randomly-selected citations** by opening the cited
 document and verifying the value appears at the cited location. PRs are
 merged only after the reviewer marks the PR with the
@@ -779,7 +782,7 @@ Validation tests
 
 The same validation pattern extends to per-camera ``noise`` /
 ``mag_offset`` blocks in ``config_4N0_inst_*.yaml`` and to any new entries
-added to ``config_3N0_*_rings.yaml``. Existing ring-catalog values are
+added to ``config_17N_sky_rings_*.yaml``. Existing ring-catalog values are
 grandfathered (they were curated by orbit-fitting astronomers and the
 catalogs document their pedigree in the file header) — only *new*
 additions need explicit ``_sources`` entries.
@@ -790,7 +793,7 @@ Adding a new tunable
 When a new YAML knob is added:
 
 1. Pick the file whose section it belongs to (e.g. a new ``bodies`` key goes
-   in ``config_040_bodies.yaml``). If no existing file fits, allocate a new
+   in ``config_130_sky_bodies.yaml``). If no existing file fits, allocate a new
    numeric prefix per the layout table above.
 2. Declare the key as a field of the type its section parses into: the section types
    in ``config/sections*.py``, the logging types in ``config/logging_keys.py``, or a

@@ -215,7 +215,7 @@ class _StarCapConfig:
             max_stars: The most stars the star reduction keeps.
         """
         self._config = config
-        self._stars = dataclasses.replace(config.stars, max_stars=max_stars)
+        self._stars = dataclasses.replace(config.sky.stars, max_stars=max_stars)
 
     @property
     def stars(self) -> StarsSection:
@@ -241,7 +241,7 @@ def measure_frame(
         inst_id: Instrument id used to select the observation class.
         params: Detection / rejection parameters; defaults if omitted.
         config: Configuration; ``DEFAULT_CONFIG`` if omitted.  The models read it
-            through a view whose ``stars.max_stars`` is ``params.max_stars``, so a
+            through a view whose ``sky.stars.max_stars`` is ``params.max_stars``, so a
             shared config is left unchanged.
 
     Returns:

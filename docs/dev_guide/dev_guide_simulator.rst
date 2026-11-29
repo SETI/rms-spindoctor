@@ -5667,17 +5667,17 @@ filter shows a star the clear filter can't.
 
 The list holds every catalog star inside the frame down to the cutoff.  The
 navigator keeps only the 100 brightest stars in and around the frame
-(``stars.max_stars``), which is plenty to navigate on.  A dense field holds far
+(``sky.stars.max_stars``), which is plenty to navigate on.  A dense field holds far
 more stars than that down to the cutoff: the 26-second wide-angle frame W1580760393
 holds 9,081.  The catalog reduction can list a star twice, and the matched scene
 keeps one copy, since two would draw the star at twice its brightness.  A star
 that lies behind a body or an opaque ring in the real frame is left out, because
 the real frame can't show it and the matched star scene has no body or ring to
 hide it.  The test is the navigator's own.  It looks at a grid of points around
-the star, out to 5 pixels along each axis (``stars.body_conflict_margin``).  The
+the star, out to 5 pixels along each axis (``sky.stars.body_conflict_margin``).  The
 star is hidden if the planet or one of its moons covers any of those points.  It
 is also hidden if an opaque ring covers at least a quarter of the points that lie
-on the ring plane (``stars.ring_occlusion_min_opaque_fraction``).  The navigator
+on the ring plane (``sky.stars.ring_occlusion_min_opaque_fraction``).  The navigator
 skips the test for a star that overlaps another star, because it already leaves
 such a star out of navigation.  The matched scene applies the test to every
 star, since in a dense field most stars overlap another: 8,600 of the 9,393 stars

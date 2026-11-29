@@ -54,7 +54,7 @@ _PERTURBATION_KEYS = ('amplitude', 'phase', 'pattern_speed')
 
 # The one key an entry may leave out: a catalog without a fitted residual for a base
 # orbit leaves out rms, and the edge's whole-edge orbit term then takes
-# rings.default_orbit_radial_sigma_km.
+# sky.rings.default_orbit_radial_sigma_km.
 _OPTIONAL_KEYS = frozenset({'rms'})
 
 
@@ -101,7 +101,7 @@ class RingModeEntry:
 
     An entry that sets ``a`` is the edge's base orbit.  It is mode 1, sets ``a``, ``ae``,
     ``long_peri``, and ``rate_peri``, and may set ``rms``; an edge whose base orbit leaves
-    out ``rms`` takes ``rings.default_orbit_radial_sigma_km`` for its whole-edge orbit
+    out ``rms`` takes ``sky.rings.default_orbit_radial_sigma_km`` for its whole-edge orbit
     term.  Any other entry is a perturbation and sets ``amplitude``, ``phase``, and
     ``pattern_speed``.
     The mode number alone cannot tell the two apart, because a catalog may perturb an

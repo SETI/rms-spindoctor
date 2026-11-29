@@ -1,6 +1,6 @@
 """Tests for the highly-irregular resolved-body shape-feature gate.
 
-A body tagged ``highly_irregular`` in ``config_220_body_shape.yaml`` has no
+A body tagged ``highly_irregular`` in ``config_140_sky_body_shape.yaml`` has no
 usable ellipsoid.  Once it is resolved beyond a few pixels the model must
 suppress the shape-based features (LIMB_ARC / TERMINATOR_ARC / BODY_DISC) and
 fall back to the point-like BODY_BLOB.  Bodies tagged merely ``irregular`` are
