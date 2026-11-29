@@ -10,6 +10,7 @@ star at the pointing.
 
 For each star the record holds what the limit and PSF fits need:
 
+* the catalog's magnitude, and the star's Johnson V and B where the catalog holds them;
 * detection statistics on the navigator's image, high-passed (peak SNR, pixels above three
   sigma);
 * background-subtracted aperture DN on the photometric image in two apertures, the smaller for
@@ -319,6 +320,8 @@ def measure_frame(
         if not stars[k].conflicts and occluded(float(pv[k]), float(pu[k])):
             stars[k].conflicts = 'BODY OR RING'
     phot_v, phot_u = to_phot(tv[inside], tu[inside])
+    hp_levels = np.unique(hp[np.isfinite(hp)])
+    phot_levels = np.unique(phot[np.isfinite(phot)])
     record['stars'] = [
         _measure_star(
             int(k),
@@ -330,6 +333,8 @@ def measure_frame(
             nav=nav,
             hp=hp,
             phot=phot,
+            hp_levels=hp_levels,
+            phot_levels=phot_levels,
             all_v=tv,
             all_u=tu,
             vmag=vmag,
@@ -437,6 +442,8 @@ def _measure_star(
     nav: FloatArray,
     hp: FloatArray,
     phot: FloatArray,
+    hp_levels: FloatArray,
+    phot_levels: FloatArray,
     all_v: FloatArray,
     all_u: FloatArray,
     vmag: FloatArray,
@@ -455,6 +462,8 @@ def _measure_star(
         nav: The navigator's image.
         hp: The navigator's image, high-passed.
         phot: The photometric image.
+        hp_levels: The distinct finite values of ``hp``, in increasing order.
+        phot_levels: The distinct finite values of ``phot``, in increasing order.
         all_v: Fixed lines of every catalog star.
         all_u: Fixed samples of every catalog star.
         vmag: V magnitudes of every catalog star.
@@ -471,6 +480,7 @@ def _measure_star(
     out: dict[str, Any] = {
         'index': index,
         'vmag': float(star.vmag),
+        'johnson_v': None if star.johnson_mag_faked else _float_or_none(star.johnson_mag_v),
         'bmag': None if star.johnson_mag_faked else _float_or_none(star.johnson_mag_b),
         # The color the navigator gives the star, measured or faked from its star class.
         'b_minus_v': float(star.johnson_mag_b) - float(star.johnson_mag_v),
@@ -492,6 +502,7 @@ def _measure_star(
         noise_inner=params.noise_inner,
         noise_outer=params.noise_outer,
         box_half=params.box_half,
+        levels=hp_levels,
     )
     if det is not None:
         snr, n3, peak_v, peak_u = det
@@ -509,6 +520,7 @@ def _measure_star(
         radius=params.aperture_px,
         sky_inner=params.sky_inner,
         sky_outer=params.sky_outer,
+        levels=phot_levels,
     )
     big = aperture_photometry(
         phot,
@@ -517,6 +529,7 @@ def _measure_star(
         radius=params.big_aperture_px,
         sky_inner=params.sky_inner,
         sky_outer=params.sky_outer,
+        levels=phot_levels,
     )
     if small is not None and big is not None:
         out.update(
