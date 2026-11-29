@@ -45,7 +45,10 @@ detection's centroid box does not stand the detection threshold above the box's 
 when the window's brightest pixel is the edge-cut flank of a brighter source outside it
 (the star has left the window, and anything chosen inside it is noise), or when the
 implied per-star residual exceeds a configured cap; the surviving correspondences are the
-inlier set.
+inlier set. A star whose box holds a pixel of the saturation mask is centered by the fit
+that leaves its clipped pixels out, described in the
+:class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`
+chapter's "Saturated stars" section.
 
 Lost lines
 ----------

@@ -825,6 +825,13 @@ where they differ).
   best-ranked tier and paired stars with peaks outside the search window.
 - **#1272** (this PR) — the star-limit fit wrote undefined values as bare
   `NaN` tokens and reported an unconverged completeness fit as a value.
+- **#1337** (this PR) — **Done in this PR.** A star whose core reaches the
+  saturation level is centered by a Gaussian fit that leaves its clipped
+  pixels out, in all three star techniques, in place of the moment, which
+  clipping biased by a few hundredths of a pixel. Real Cassini frames clip
+  at the 4095 DN converter ceiling at 12 and 29 e/DN, so the camera blocks'
+  4095 DN stands; the simulated narrow angle camera clips near 3,690 DN,
+  which leaves its sweeps unflagged (simulator follow-up).
 - **#1211** — the Galileo 1990 cruise star frames read 0.4-1.7 mag fainter
   than the 1992 frames at the same settings; the star limit uses the 1992
   scale until this is explained.

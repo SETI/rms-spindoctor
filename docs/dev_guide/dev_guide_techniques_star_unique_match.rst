@@ -110,7 +110,10 @@ below).
   re-centering moves the box over the core. A box that moves more than
   ``centroid_box_half_px`` from the candidate, or whose center leaves the window, has
   walked onto another source, often a brighter one beyond the window, and the window holds
-  no detection.
+  no detection. A box that holds a pixel of the saturation mask is centered instead by the
+  fit that leaves the clipped pixels out, described in the
+  :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`
+  chapter's "Saturated stars" section.
 - **A clipped core as long as the box** is measured whole. A clipped core and its
   column bleed are flat. A box lying wholly on them is centered on its own centroid
   wherever it lies, so re-centering stops a half-width in from the end it started at. On
@@ -126,7 +129,8 @@ below).
   pulled a lone star's centroid 1.95 px onto the ring, and its bordering pixels lie only
   4.3 tolerances below it. The moment is taken over the core padded by
   ``centroid_box_half_px`` on every side; the scene's fused offset then lies 0.03 px from
-  the planted one. A core that reaches the edge of the window padded by
+  the planted one. When that region holds a pixel of the saturation mask, the fit takes
+  the moment's place there too. A core that reaches the edge of the window padded by
   ``centroid_box_half_px``, or whose moment lies outside the window, is no point source
   of the window. A clipped core in a calibrated (I/F) image is divided by the flat field
   and is no longer flat within the tolerance; the re-centered box measures it.
@@ -476,10 +480,10 @@ Restrictions and assumptions
   or the offset lies outside the lone-star ellipse, and on the WAC frame another star
   explains another source nearly as well. In turn the whole window answers 310 NAC and 38
   WAC frames within 1 px of the bundle that those windows refuse.
-- Both paths assume the matched detection is unsaturated. A saturated star whose centroid
-  has been clipped will produce a biased centroid; in practice the brightest catalog stars
-  are held off by the magnitude gate. The predicted-position saturation / cosmic-ray mask is
-  not consulted to reject stars (a star's predicted pixel is not special once an offset is
+- A saturated star is centered by the fit only where the saturation mask flags its clipped
+  pixels. On a calibrated (I/F) image the mask is empty, so a clipped core keeps the moment
+  and its bias of a few hundredths of a pixel. The predicted-position saturation /
+  cosmic-ray mask is not consulted to reject stars (a star's predicted pixel is not special once an offset is
   present), so among the predictable stars occlusion is the only thing that makes one
   unusable.
 

@@ -219,11 +219,58 @@ whose fit fails (too close to the image edge, too few good pixels, no convergenc
 falls back to its moment centroid. The whole step is gated by ``psf_refine_enabled`` and the
 obs supplying a ``star_psf()``; without either it is a no-op and the moment centroids stand.
 
-The observation that drives this is brightness-dependent: a dim field (vmag 6.14-7.14) improves its
-recovered-offset median from ~0.052 px (moment-only) to ~0.023 px, while a bright field
-(vmag 3.14-3.94) recovers to ~0.005 px on the moment alone -- where forcing the PSF fit would
-instead *raise* the error to ~0.056 px by exposing the bias floor. See the simulator
+The observation that drives this is brightness-dependent. On the simulator's dense sweeps
+``star_offset_fine`` and ``star_offset_fine_bright`` rendered without the camera's full well,
+the dim field (vmag 6.14-7.14) recovers its offset to a median 0.0008 px and the bright field
+(vmag 3.14-3.94) to 0.0009 px, the bright field on the moment alone; forcing the PSF fit
+there would expose the bias floor. As drawn, every star of the bright field reaches the full
+well, and `Saturated stars`_ below describes how those are measured. See the simulator
 performance report's star-field centroiding section for the dim-vs-bright sweep.
+
+Saturated stars
+---------------
+
+A star bright enough to fill its pixels past the saturation level has its core cut flat.
+The brightness-weighted moment of a flat core is pulled by which pixels happen to clip, by
+a few hundredths of a pixel that change with where the star falls inside its pixel. On the
+bright sweep field, whose six stars all clip, the moment misses the planted offset by a
+median 0.059 px. The PSF fit does worse, 0.106 px, because it models an intact core.
+
+So every star technique centers a star whose box holds a pixel of
+:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.saturation_mask_ext` with
+:func:`~spindoctor.nav_model.stars.detection.centroid_saturated`. It fits a Gaussian,
+integrated over each pixel and with its own width along each axis, plus a constant
+background, to the pixels of the box that did not clip. A clipped pixel bounds the fit
+from below only, since the star there is at least as bright as the clip. The widths start
+at the technique's ``psf_sigma_px`` and are free: with the width held at its nominal value,
+a star 30% wider than that is missed by 0.03 to 0.06 px, and with the widths free by about
+0.001 px. A box with no more unclipped pixels than the fit's six parameters, or whose
+fitted center leaves the box, gives no centroid, and the star is dropped. A box without a
+saturated pixel keeps the moment, so an unsaturated star is measured as before. Here the
+detection box is the one the source was found in; ``StarUniqueMatchNav`` and
+``StarRefineNav`` fit their re-centered box, or a clipped core as long as the box padded
+by ``centroid_box_half_px``. A saturated star's box SNR lies far above
+``psf_refine_snr_max``, so the PSF refinement leaves the fitted centroid in place.
+
+The mask holds the raw image's pixels at or above the camera's ``noise.saturation_dn``.
+A calibrated (I/F) camera has none, so its saturated stars keep the moment. A plateau that
+dips below the level, as noise added after the clip makes it, leaves pixels unflagged
+that the fit then reads as measurements; the level must sit at or below the lowest
+clipped value. On real raw frames the clip is the converter's exact ceiling.
+
+The simulated narrow angle camera clips at its full well, near 3,690 DN at gain state 2,
+below the 4,095 DN the navigator flags, so the sweeps above still measure the moment on
+their clipped cores. With the mask built at 3,650 DN instead, below the simulated plateau
+and its noise, the bright field recovers to a median 0.0014 px with this technique,
+0.0015 px with ``StarUniqueMatchNav``, and 0.0015 px fused, and the dim field to 0.0012,
+0.0016, and 0.0012 px.
+
+On 83 Cassini frames with an independent pointing fix from the star-photometry run
+(``util/star_photometry``), each saturated star's centroid was compared with where the
+frame's unsaturated, isolated stars put it. On 1,871 wide angle stars the median residual
+fell from 0.055 px with the moment to 0.038 px with the fit, and 68% of the stars moved
+closer. On 141 narrow angle stars, whose reference pointing scatters more (0.20 px per
+star against 0.12 px), it fell from 0.096 px to 0.083 px.
 
 Inlier refit
 ------------
