@@ -15,6 +15,10 @@ the configured color term would change with it.  A query that stops at the star 
 the record marks the frame ``budget_reached`` and the fit leaves it out.  The query reports
 the stop itself, since its last steps can leave the list shorter than the budget.
 
+The record also holds the galactic latitude of the frame's center, from the frame's pointing
+(:func:`galactic_latitude`): a field near the galactic plane holds stars below the catalog's
+depth and stars reddened by dust, and the fit can leave such frames out.
+
 For each star the record holds what the limit and PSF fits need:
 
 * the catalog's magnitude, and the star's Johnson V and B where the catalog holds them;
@@ -44,6 +48,8 @@ from typing import Any
 
 import numpy as np
 import scipy.ndimage
+from astropy import units
+from astropy.coordinates import SkyCoord
 from numpy.typing import NDArray
 from oops import Meshgrid
 from oops.backplane import Backplane
@@ -67,6 +73,7 @@ __all__ = [
     'FrameInput',
     'MeasureParams',
     'deep_config',
+    'galactic_latitude',
     'measure_frame',
     'run_frames',
 ]
@@ -207,6 +214,20 @@ def deep_config(max_stars: int) -> Config:
     return config
 
 
+def galactic_latitude(obs: ObsSnapshotInst) -> float:
+    """Return the galactic latitude of the frame's center, from the frame's pointing.
+
+    Parameters:
+        obs: The observation.
+
+    Returns:
+        The latitude in degrees, positive north of the galactic plane.
+    """
+    ra, dec = obs.center_ra_dec(apparent=False)
+    center = SkyCoord(ra=ra * units.rad, dec=dec * units.rad, frame='icrs')
+    return float(center.galactic.b.deg)
+
+
 def _identity_map(v: FloatArray, u: FloatArray) -> tuple[FloatArray, FloatArray]:
     """Return positions unchanged.
 
@@ -241,8 +262,9 @@ def measure_frame(
 
     Returns:
         A JSON-serializable record: the frame, the navigator's current limit, whether the
-        catalog list reached the star budget, the pointing fix, and one entry per catalog
-        star measured (only when the fix was accepted).
+        catalog list reached the star budget, the galactic latitude of the frame's center,
+        the pointing fix, and one entry per catalog star measured (only when the fix was
+        accepted).
     """
     nav = np.asarray(obs.data, dtype=np.float64)
     phot = nav if phot_image is None else np.asarray(phot_image, dtype=np.float64)
@@ -272,6 +294,7 @@ def measure_frame(
         # blend flags and sky annuli can miss real neighbors.  The search reports the stop
         # itself: later steps of the search can shorten the list below the budget.
         'budget_reached': search.budget_reached,
+        'galactic_latitude': galactic_latitude(obs),
         'shape': list(nav.shape),
     }
     pv = np.array([float(s.v) - _CORNER_TO_INDEX for s in stars])

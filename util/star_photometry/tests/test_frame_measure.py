@@ -1,4 +1,4 @@
-"""Unit tests for the catalog query and blend flags of the star-field measurement."""
+"""Unit tests for the star-field measurement: catalog query, galactic latitude, blend flags."""
 
 from __future__ import annotations
 
@@ -73,6 +73,10 @@ class _FakeObs:
         """Return the configured color term."""
         return COLOR_TERM
 
+    def center_ra_dec(self, *, apparent: bool = True) -> tuple[float, float]:
+        """Return the frame center's sky direction, the vernal equinox, in radians."""
+        return 0.0, 0.0
+
 
 def _measure(
     monkeypatch: pytest.MonkeyPatch, n_stars: int, *, budget_reached: bool = False
@@ -128,6 +132,14 @@ def test_a_query_holding_every_star_leaves_the_frame_unmarked(
     """A query that reports no stop at the budget leaves ``budget_reached`` False."""
     record, _ = _measure(monkeypatch, BUDGET - 1)
     assert record['budget_reached'] is False
+
+
+def test_the_record_holds_the_galactic_latitude_of_the_frame_center(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A frame centered on the vernal equinox lies 60.19 degrees south of the galactic plane."""
+    record, _ = _measure(monkeypatch, 1)
+    assert record['galactic_latitude'] == pytest.approx(-60.18855, abs=1e-4)
 
 
 def _blended(offset_px: float, neighbor_vmag: float) -> bool:
