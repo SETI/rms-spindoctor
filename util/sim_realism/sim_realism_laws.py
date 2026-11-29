@@ -543,8 +543,7 @@ def twin_ceiling_if(scene: Mapping[str, Any]) -> float | NDArrayFloatType:
         scene: The twin's scene.
 
     Returns:
-        The level in I/F, or infinity for a frame left in DN.  A camera whose shutter
-        offset varies across the frame has one level per frame column.
+        The level in I/F (one per column under a shutter offset), or infinity in DN.
     """
     dp = resolve_detector_params(scene)
     calibration = calibration_map(dp, size_u=int(scene['size_u']))
@@ -579,8 +578,7 @@ def twin_ceiling_if(scene: Mapping[str, Any]) -> float | NDArrayFloatType:
     lowest_dn = min(float(lowest_read[0]), dp.saturation_dn)
     lowest_dn -= _CEILING_NOISE_SIGMAS * residual_dn + dark_dn
     levels = calibration.to_if(np.array([lowest_dn]))
-    # A camera whose shutter shortens each column's exposure by a different time
-    # calibrates each column on its own scale, so each column has its own level.
+    # Each column calibrates on its own scale, so it has its own level.
     return float(levels[0]) if levels.size == 1 else levels
 
 
