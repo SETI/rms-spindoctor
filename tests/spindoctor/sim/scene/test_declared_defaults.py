@@ -108,6 +108,7 @@ _BODY_BASE = frame_scene(
             'limb_relief_corr_deg': 10.0,
             'photometric_law': 'minnaert',
             'minnaert_k': 0.8,
+            'normal_albedo': 0.6,
             'opposition_surge': {'amplitude': 0.5, 'width_deg': 10.0},
             'albedo_texture': {'rms': 0.1, 'corr_px': 8.0, 'spots': [dict(_MARK)]},
             'disc_texture': {

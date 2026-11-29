@@ -34,6 +34,7 @@ from spindoctor.sim.render.bodies.ellipsoid import (
 )
 from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane
 from spindoctor.sim.render.bodies.mesh import render_single_mesh_body
+from spindoctor.sim.render.bodies.photometry import scale_by_normal_albedo
 from spindoctor.sim.render.bodies.placement import (
     PARTIAL_DRAWINGS_KEPT,
     BodyCanvas,
@@ -621,7 +622,8 @@ def _apply_body_atmosphere(
 ) -> tuple[NDArrayFloatType, HaloScreen | None]:
     """Add a body's haze layer to its reference-centered drawing.
 
-    The exponential haze layer evaluates over the reference-centered disc after
+    The surface is first scaled by the body's normal albedo, which the haze does not
+    share.  The exponential haze layer evaluates over the reference-centered disc after
     shading.  The on-disc haze joins the opaque disc paint, and the above-limb glow
     rides along as a translucent halo screen the radiance stage composites.  A body
     that has no ``atmosphere`` block never enters the haze code and renders
@@ -629,22 +631,23 @@ def _apply_body_atmosphere(
 
     Parameters:
         ellipsoid_render: The body drawn at the reference center on its canvas.
-        body: The body (its geometry is read).
+        body: The body (its geometry and normal albedo are read).
         atmosphere_spec: The body's haze spec on the render grid, or None for a body
             without an atmosphere.
         center: The reference center (v, u) on the canvas, where the body was drawn.
 
     Returns:
-        The body's opaque intensity and its halo screen, or the drawing's own
+        The body's opaque intensity and its halo screen, or its scaled surface
         intensity and None for a body without an atmosphere.
     """
+    surface = scale_by_normal_albedo(ellipsoid_render.intensity, body)
     if atmosphere_spec is None:
-        return ellipsoid_render.intensity, None
+        return surface, None
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     # apply_atmosphere returns fresh arrays, so the shared render cache the
     # drawing may come from is never mutated.
     layers = apply_atmosphere(
-        ellipsoid_render.intensity,
+        surface,
         atmosphere_spec,
         center_v=center[0],
         center_u=center[1],

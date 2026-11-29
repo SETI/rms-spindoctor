@@ -24,8 +24,8 @@ import scipy.optimize
 import scipy.special
 from numpy.typing import NDArray
 from scipy.signal import fftconvolve
+from util.sim_realism.profiles import ee_radius, encircled_energy, radial_profile
 
-from spindoctor.sim.realism.profiles import ee_radius, encircled_energy, radial_profile
 from spindoctor.sim.render.optics.psf import psf_kernel
 
 __all__ = [

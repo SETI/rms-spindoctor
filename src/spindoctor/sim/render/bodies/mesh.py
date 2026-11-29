@@ -30,6 +30,7 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.sim.render.bodies.photometry import scale_by_normal_albedo
 from spindoctor.sim.render.bodies.placement import (
     PARTIAL_DRAWINGS_KEPT,
     body_canvas,
@@ -271,7 +272,7 @@ def render_single_mesh_body(
         )
         mask, body_info = finish_single_body(
             img,
-            body_render.intensity,
+            scale_by_normal_albedo(body_render.intensity, body),
             body_render.coverage,
             body_name=body_name,
             center_v=center_v,
