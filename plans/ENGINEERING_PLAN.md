@@ -816,9 +816,17 @@ where they differ).
 - **#1303** — the Cassini methane-filter star field N1461997416_1 loses its
   stars under the narrow-filter limit (library expected failure); found by
   #1257's Cassini limit.
-- **#1312** — a lone-star match on Calypso's limb becomes the primary
-  technique on N1644757096_1 (library expected failure); found by #1257's
-  Cassini limit.
+- **#1312** (this PR) — **Done in this PR.** A lone-star match on Calypso's
+  limb became the primary technique on N1644757096_1 (library expected
+  failure); found by #1257's Cassini limit. A lone source must now stand on
+  an even background (clear sky, or a background spread at most
+  `one_star_max_background_spread` of its peak); the frame passes, and no
+  other answer on 803 frames with independent star fixes moves.
+- **#1232** (this PR) — **Done in this PR.** A capped single-star answer
+  lowered a shared star witness's confidence. The witness now weights each
+  member's confidence by the features it used instead of by its precision;
+  no offset moves, 186 of 803 answers rise to high and one falls, and 18
+  library sidecars are re-pinned to high for your review.
 - **#1211** — the Galileo 1990 cruise star frames read 0.4-1.7 mag fainter
   than the 1992 frames at the same settings; the star limit uses the 1992
   scale until this is explained.
