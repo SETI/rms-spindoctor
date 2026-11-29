@@ -49,9 +49,13 @@ offset_rotation_deg: 1.37
 # of max(0.05 px, a fifth of the spread) outside, giving [4.917, 5.026] px.  A
 # fix to the rotation center drops the error out of the band, and the scene
 # fails until the check is retired.  test_sim_algorithmic_invariants checks the
-# recovered roll itself.
+# recovered roll itself.  The tier is high (confidence 0.857): the star
+# techniques share the twelve stars, and their shared confidence weights each
+# by the stars it used (#1232), so the capped two-star match no longer holds
+# the twelve-star fit at medium.  The fit is biased by the rotation center,
+# which no confidence measure sees.
 expected:
   status: success
-  confidence_tier: medium
+  confidence_tier: high
   known_offset_error_px: 4.9715
   known_offset_error_tol_px: 0.0545
