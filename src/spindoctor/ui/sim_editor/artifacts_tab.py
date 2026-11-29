@@ -8,7 +8,7 @@ residual, shot noise, dark / hot / bloom / banding / bias); ``adversarial`` bias
 each enabled mode's stochastic placement onto the navigation features.
 
 The mode rows are not hand-coded: each is generated from an
-:class:`~spindoctor.sim.artifact_modes.ArtifactMode` (see
+:class:`~spindoctor.sim.artifact_modes.params.ArtifactMode` (see
 :mod:`spindoctor.ui.sim_editor.artifact_mode_rows`), so a registered mode gains
 an editor row with no change here.  The whole tab keeps one discipline: an
 unchecked switch or mode leaves its key absent, an enabled mode starts as an
@@ -42,7 +42,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODELS, QUANTIZATION_MODES
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES
+from spindoctor.sim.artifact_modes.params import DETECTOR_MODELS, QUANTIZATION_MODES
 from spindoctor.sim.instruments.resolvers import (
     cataloged_binnings,
     downlink_table_names,

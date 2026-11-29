@@ -83,6 +83,18 @@ _BASE = frame_scene(
     sky_counts={'a': -2.5, 'b': 0.4, 'density_factor': 3.0, 'diffuse_e_per_px': 5.0},
 )
 
+# The base of the artifacts block's switches: the camera's own physics on, and a
+# stochastic loss whose lines the adversarial switch moves onto the body's limb.
+_ARTIFACTS_BASE = frame_scene(
+    size=48,
+    bodies=[disc_body(24.0, 24.0, 10.0)],
+    artifacts={
+        'instrument_defaults': True,
+        'adversarial': True,
+        'missing_lines': {'expected_events': 3.0},
+    },
+)
+
 # The spot or storm every surface-mark list of the body base holds.
 _MARK = {'lat_deg': 10.0, 'lon_deg': 80.0, 'radius_deg': 15.0, 'albedo_factor': 0.5}
 
@@ -359,7 +371,7 @@ def _same(first: tuple[NDArrayFloatType, str], second: tuple[NDArrayFloatType, s
 
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
-    bases = {'bodies': _BODY_BASE, 'ring_system': _RING_BASE}
+    bases = {'bodies': _BODY_BASE, 'ring_system': _RING_BASE, 'artifacts': _ARTIFACTS_BASE}
     scene = bases.get(str(path[0]), _BASE)
     for needed, value in _CONTEXT.get(path, {}).items():
         scene = _with(scene, needed, value)

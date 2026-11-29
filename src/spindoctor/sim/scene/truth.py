@@ -3,7 +3,8 @@
 :class:`Scene` extends :class:`~spindoctor.sim.scene.idealized.IdealizedScene`, the
 keys a real pipeline could know, with the keys only the test knows: the planted
 pointing error, the seeds, the render settings, the blocks that plant the optics, the
-detector, and its noise, and the background sky.  Its bodies, stars, and ring system are
+detector, its noise, and the defects (:data:`~spindoctor.sim.scene.truth_artifacts.Artifacts`),
+and the background sky.  Its bodies, stars, and ring system are
 the truth types of those blocks (:class:`~spindoctor.sim.scene.truth_body.Body`,
 :class:`Star`, and :class:`~spindoctor.sim.scene.truth_ring.RingSystem`), which add the
 errors and clutter the render plants to each block's idealized keys.  It also holds the
@@ -11,10 +12,6 @@ test-only keys, which neither the renderer nor the navigator reads: the ``expect
 outcome the integration tests check and ``published_equals_truth``.
 :func:`~spindoctor.sim.scene.validate.parse_scene` builds a :class:`Scene` from a
 scene's mapping, which stays the scene's saved form.
-
-The scene's blocks land in the typed scene one at a time.  A block not typed yet is
-listed in :data:`UNTYPED_BLOCKS` with its boundary class, left out of :class:`Scene`,
-and checked by its rules module.
 """
 
 from __future__ import annotations
@@ -36,8 +33,9 @@ from spindoctor.schema import (
     RuleError,
     Str,
 )
-from spindoctor.sim.scene.declare import Boundary, EditorHint, IntWithin, optional, required
+from spindoctor.sim.scene.declare import EditorHint, IntWithin, optional, required
 from spindoctor.sim.scene.idealized import IdealizedScene, IdealizedStar
+from spindoctor.sim.scene.truth_artifacts import Artifacts
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
 from spindoctor.sim.scene.truth_optics import Optics
@@ -48,7 +46,6 @@ __all__ = [
     'DEFAULT_COMPANION_DELTA_MAG',
     'NOISE_SEED_MAX',
     'SKY_COUNTS_DEFAULTS',
-    'UNTYPED_BLOCKS',
     'Expected',
     'ExpectedStatus',
     'ExpectedTier',
@@ -66,12 +63,6 @@ NOISE_SEED_MAX = 2**31 - 1
 #: A seed for the detector's per-frame noise.  The scene editor shows -1 for a scene
 #: that leaves the key out, so a seed is never negative.
 NoiseSeed = Annotated[Int, AfterValidator(IntWithin(0, NOISE_SEED_MAX))]
-
-#: The top-level blocks :class:`Scene` does not type yet, each with its boundary class.
-#: Each is checked by its module of rules until its type lands.
-UNTYPED_BLOCKS: dict[str, Boundary] = {
-    'artifacts': 'truth',
-}
 
 
 #: How much fainter a companion is than its star when the scene leaves it out, in magnitudes.
@@ -348,6 +339,7 @@ class Scene(IdealizedScene):
         detector: The detector values the scene replaces.
         noise: The detector noise.
         spk_error: The planted spacecraft-ephemeris error.
+        artifacts: The defects the scene plants, one map per artifact mode.
         bodies: The bodies in the frame, with their truth keys.
         stars: The catalog stars in the frame, with their truth keys.
         ring_system: The optical-depth ring system, with its truth keys.
@@ -420,6 +412,13 @@ class Scene(IdealizedScene):
         'truth',
         'A planted spacecraft-ephemeris error, which moves each object by parallax.',
         when_absent='no parallax error',
+    )
+    artifacts: Artifacts | None = optional(
+        'truth',
+        'The defects the scene plants: telemetry losses, detector electronics effects, '
+        'and archive scars, one map per artifact mode, and the switch that turns the '
+        "camera's own physics on.",
+        when_absent='no artifact modes, and instrument_defaults off',
     )
     bodies: tuple[Body, ...] | None = optional(
         'idealized',

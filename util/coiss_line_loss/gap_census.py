@@ -48,7 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from coiss_raw import RawFrame, read_raw_frame
 
-from spindoctor.sim.artifact_modes import PERCENTILE_POINTS
+from spindoctor.sim.artifact_modes.params import PERCENTILE_POINTS
 
 FRAMES = Path(__file__).resolve().parent / 'gap_frames.txt'
 # The longest run of kept lines between two groups of one cluster.
