@@ -41,4 +41,4 @@ offset_u: -0.61
 offset_rotation_deg: 0.0
 expected:
   status: success
-  confidence_tier: medium
+  confidence_tier: high
