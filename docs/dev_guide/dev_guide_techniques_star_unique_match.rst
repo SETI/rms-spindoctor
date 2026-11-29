@@ -174,7 +174,7 @@ the pair search found for it, is a hypothesis about the offset (``lone_star_hypo
 ``_star_unique_one_star``), and the other stars judge it:
 
 - A source sharper than a star, allowing nothing for noise
-  (``one_star_max_peak_sharpness``) is no lone star. The ``max_peak_sharpness`` test that
+  (``one_star_max_peak_sharpness``) is not taken for a lone star. The ``max_peak_sharpness`` test that
   decides what counts as a source allows for noise, and a cosmic-ray hit a little broader
   than a hot pixel passes it. None of 3656 stars found at the published bundles' pointing
   on the F ring and spokes star frames is sharper than 6.96; with a limit of 8, five lone
