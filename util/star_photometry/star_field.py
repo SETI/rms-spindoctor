@@ -876,6 +876,9 @@ def fit_kernel_star(
 
     Returns:
         The fit.
+
+    Raises:
+        RuntimeError: If the center fit stops before it converges.
     """
     size = cutout.image.shape[0]
     data = cutout.image[cutout.valid]
@@ -904,6 +907,8 @@ def fit_kernel_star(
         bounds=(start - CENTER_SEARCH_PX, start + CENTER_SEARCH_PX),
         x_scale=0.3,
     )
+    if not res.success:
+        raise RuntimeError(f'the star fit did not converge: {res.message}')
     coeffs, residuals = solve(res.x)
     return KernelStarFit(
         center_v=float(res.x[0]),
@@ -1003,11 +1008,15 @@ def fit_psf_kernel(
         the residuals.
 
     Raises:
-        ValueError: If no pixel is valid, or too few are to constrain the free parameters.
+        ValueError: If there is no star, a star has no valid pixel, or too few pixels are
+            valid to constrain the free parameters.
         RuntimeError: If either fit stops before it converges.
     """
-    if not any(s.valid.any() for s in cutouts):
+    if not cutouts:
         raise ValueError('no valid pixels to fit')
+    for k, s in enumerate(cutouts):
+        if not s.valid.any():
+            raise ValueError(f'cutout {k} of {len(cutouts)} has no valid pixels to fit')
 
     def kernel_of(p: FloatArray) -> dict[str, float]:
         return {'sigma_v': float(p[0]), 'sigma_u': float(p[0]), 'w': float(p[1]), 'r0': r0, 'n': n}

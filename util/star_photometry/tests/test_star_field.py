@@ -11,6 +11,7 @@ import scipy.optimize
 from util.star_photometry.star_field import (
     StarCutout,
     clipped_mean,
+    fit_kernel_star,
     fit_psf_kernel,
     kernel_star_image,
     noise_sigma,
@@ -157,6 +158,31 @@ def test_a_fit_with_every_pixel_invalid_is_refused_before_it_starts() -> None:
         fit_psf_kernel(
             cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
         )
+
+
+def test_a_fit_with_one_star_wholly_invalid_names_it() -> None:
+    """A star with no valid pixel among valid ones is refused by its place in the list."""
+    cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)
+    cutouts[3].valid[:] = False
+    with pytest.raises(ValueError, match='cutout 3 of 8 has no valid pixels to fit'):
+        fit_psf_kernel(
+            cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
+        )
+
+
+def test_a_star_fit_stopped_before_it_converges_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A star's center fit that reaches its evaluation limit raises."""
+    real = scipy.optimize.least_squares
+
+    def limited(*args: Any, **kwargs: Any) -> scipy.optimize.OptimizeResult:
+        return real(*args, **{**kwargs, 'max_nfev': 1})
+
+    monkeypatch.setattr(scipy.optimize, 'least_squares', limited)
+    cutout = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)[0]
+    with pytest.raises(RuntimeError, match='the star fit did not converge'):
+        fit_kernel_star(cutout, KERNEL, truncation_px=TRUNCATION_PX)
 
 
 @pytest.mark.parametrize(
