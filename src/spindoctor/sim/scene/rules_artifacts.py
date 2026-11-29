@@ -7,10 +7,8 @@ scene sets must be implemented, offered by the scene's instrument, and rendered 
 the scene's detector chain, and its map is checked against the mode's parameter
 types (:func:`~spindoctor.sim.artifact_modes.parse_mode_params`);
 ``instrument_defaults`` must not turn on a mode that the scene's detector chain
-never renders.  The scalar primitives they share with the other block checkers stay
-in :mod:`spindoctor.sim.scene.rules_common`, which also documents the overall
-validation contract (unknown keys fail, every violation raises
-:class:`spindoctor.sim.scene.errors.SimSceneValidationError`).
+never renders.  Unknown keys fail, and every violation raises
+:class:`spindoctor.sim.scene.errors.SimSceneValidationError`.
 
 :func:`spindoctor.sim.scene.validate.validate_sim_params` drives ``_check_artifacts``
 once per scene.

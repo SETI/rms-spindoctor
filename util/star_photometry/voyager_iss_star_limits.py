@@ -44,6 +44,7 @@ import math
 import multiprocessing
 import os
 import traceback
+import uuid
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
@@ -521,13 +522,15 @@ class _CoreMeasures:
         valid: The usable pixels.
         sky: The sky level (DN).
         sky_var: The sky's variance (DN squared).
-        peak: The brightest core pixel above the sky (DN).
+        max_dn: The brightest usable core pixel (DN).
+        peak: That pixel above the sky (DN).
     """
 
     core: NDArray[np.bool_]
     valid: NDArray[np.bool_]
     sky: float
     sky_var: float
+    max_dn: float
     peak: float
 
 
@@ -541,8 +544,9 @@ def _core_measures(
     """Measure a raw cutout around an assumed star center, or None when it is unusable.
 
     A pixel is unusable when it is zero, blocked, or changed by the despike step outside
-    the core.  The cutout is unusable when too few of its pixels are usable
-    (:data:`MIN_VALID_FRACTION`) or its core peaks too low (:data:`RAW_MIN_PEAK_DN`).
+    the core.  The core's peak is read over its usable pixels.  The cutout is unusable
+    when too few of its pixels are usable (:data:`MIN_VALID_FRACTION`), no core pixel is,
+    or its core peaks too low (:data:`RAW_MIN_PEAK_DN`).
 
     Parameters:
         cut: The raw cutout.
@@ -559,11 +563,16 @@ def _core_measures(
     valid = (cut > 0) & ~blocked & ~(despiked & ~core)
     if valid.mean() < MIN_VALID_FRACTION:
         return None
+    # The core rebuilt on a fitted center can take in a blocked or zero pixel.
+    core_valid = core & valid
+    if not core_valid.any():
+        return None
     sky, sky_var = _raw_sky(cut, valid)
-    peak = float(cut[core].max() - sky)
+    max_dn = float(cut[core_valid].max())
+    peak = max_dn - sky
     if peak < RAW_MIN_PEAK_DN:
         return None
-    return _CoreMeasures(core, valid, sky, sky_var, peak)
+    return _CoreMeasures(core, valid, sky, sky_var, max_dn, peak)
 
 
 def _fit_provisional(
@@ -578,7 +587,7 @@ def _fit_provisional(
         center_u: Where it starts, a sample.
 
     Returns:
-        The fit.
+        The fit; the caller drops the star when it did not converge.
     """
     return fit_kernel_star(
         StarCutout(
@@ -678,11 +687,15 @@ def raw_star_cutouts(
         measures = _core_measures(cut, despiked, blocked, center_v, center_u)
         if measures is None:
             continue
+        # The first fit only places the rebuilt core, and the second starts where it
+        # stopped, so only the second must have converged.
         fit = _fit_provisional(cut, measures, center_v, center_u)
         measures = _core_measures(cut, despiked, blocked, fit.center_v, fit.center_u)
         if measures is None:
             continue
         fit = _fit_provisional(cut, measures, fit.center_v, fit.center_u)
+        if not fit.converged:
+            continue
         core = measures.core
         gwindow = (slice(giv - ghalf, giv + ghalf + 1), slice(giu - ghalf, giu + ghalf + 1))
         mesh_v, mesh_u = np.mgrid[gwindow]
@@ -704,7 +717,7 @@ def raw_star_cutouts(
                 'sky': measures.sky,
                 'sky_var': measures.sky_var,
                 'peak_dn': measures.peak,
-                'max_dn': float(cut[core].max()),
+                'max_dn': measures.max_dn,
                 'vmag': float(vmag[k]),
                 'bmag': star.get('bmag'),
                 'catalog': star.get('catalog'),
@@ -823,7 +836,8 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
     compressed ``.npz`` with one array per kind (``cut``, ``valid``, ``geo_cut``,
     ``geo_rawmap``), stacked over the stars, and ``meta``, a JSON list of each star's
     record with its frame's image ID, camera, spacecraft, filter, exposure, volume,
-    path, and target.
+    path, and target.  The archive is written beside ``out_path`` and then moved onto it,
+    so a write that fails partway leaves an earlier archive there whole.
 
     Parameters:
         records_path: The star-limit run's JSON-lines output.
@@ -877,7 +891,19 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
         raise RuntimeError(f'all {len(records)} frames failed; {out_path} was not written')
     saved: dict[str, Any] = dict(stack_cutouts(arrays))
     saved['meta'] = json.dumps(rows)
-    np.savez_compressed(out_path, **saved)
+    if out_path.suffix != '.npz':
+        # np.savez_compressed adds the suffix to a path, but not to the open file it
+        # is handed here.
+        out_path = out_path.with_name(out_path.name + '.npz')
+    # A name of its own, so two runs writing one archive never share a staging file.
+    partial = out_path.with_name(f'{out_path.name}.{uuid.uuid4().hex}.partial')
+    try:
+        with partial.open('wb') as fh:
+            np.savez_compressed(fh, **saved)
+        os.replace(partial, out_path)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
     return len(rows)
 
 
