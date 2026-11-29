@@ -1,4 +1,4 @@
-"""Unit tests for the catalog query of the instrument-neutral star-field measurement."""
+"""Unit tests for the catalog query and blend flags of the star-field measurement."""
 
 from __future__ import annotations
 
@@ -128,3 +128,46 @@ def test_a_query_holding_every_star_leaves_the_frame_unmarked(
     """A query that reports no stop at the budget leaves ``budget_reached`` False."""
     record, _ = _measure(monkeypatch, BUDGET - 1)
     assert record['budget_reached'] is False
+
+
+def _blended(offset_px: float, neighbor_vmag: float) -> bool:
+    """Return whether a V 10 star is blended by one neighbor ``offset_px`` away in both axes.
+
+    Parameters:
+        offset_px: The neighbor's offset in line and in sample.
+        neighbor_vmag: The neighbor's V magnitude.
+
+    Returns:
+        The star's blend flag.
+    """
+    v = np.array([20.0, 20.0 + offset_px])
+    u = np.array([30.0, 30.0 + offset_px])
+    vmag = np.array([10.0, neighbor_vmag])
+    return frame_measure._blend_flags(v, u, vmag, np.array([0], dtype=np.intp), PARAMS)[0]
+
+
+def test_a_neighbor_on_the_blend_radius_blends_the_star() -> None:
+    """A neighbor exactly ``blend_px`` away (3-4-5 offsets) blends the star."""
+    v = np.array([20.0, 23.0])
+    u = np.array([30.0, 34.0])
+    vmag = np.array([10.0, 12.5])
+    flags = frame_measure._blend_flags(v, u, vmag, np.array([0], dtype=np.intp), PARAMS)
+    assert flags == [True]
+
+
+def test_a_neighbor_past_the_blend_radius_leaves_the_star_unblended() -> None:
+    """A neighbor just past ``blend_px`` leaves the star unblended."""
+    assert _blended(3.54, 10.0) is False
+
+
+def test_a_much_fainter_neighbor_leaves_the_star_unblended() -> None:
+    """A neighbor more than ``blend_dmag`` fainter leaves the star unblended."""
+    assert _blended(1.0, 12.6) is False
+
+
+def test_a_star_does_not_blend_itself() -> None:
+    """A star alone in the frame is unblended."""
+    flags = frame_measure._blend_flags(
+        np.array([20.0]), np.array([30.0]), np.array([10.0]), np.array([0], dtype=np.intp), PARAMS
+    )
+    assert flags == [False]

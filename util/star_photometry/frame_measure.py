@@ -47,6 +47,7 @@ import scipy.ndimage
 from numpy.typing import NDArray
 from oops import Meshgrid
 from oops.backplane import Backplane
+from scipy.spatial import cKDTree
 from util.star_photometry.star_field import (
     aperture_photometry,
     detect_peaks,
@@ -341,6 +342,7 @@ def measure_frame(
     phot_v, phot_u = to_phot(tv[inside], tu[inside])
     hp_levels = np.unique(hp[np.isfinite(hp)])
     phot_levels = np.unique(phot[np.isfinite(phot)])
+    blended = _blend_flags(tv, tu, vmag, inside, params)
     record['stars'] = [
         _measure_star(
             int(k),
@@ -354,9 +356,7 @@ def measure_frame(
             phot=phot,
             hp_levels=hp_levels,
             phot_levels=phot_levels,
-            all_v=tv,
-            all_u=tu,
-            vmag=vmag,
+            blended=blended[j],
             agreeing=int(k) in set(agreeing_global),
             params=params,
         )
@@ -364,6 +364,42 @@ def measure_frame(
     ]
     record['sky_sigma_phot'] = _median_sky_sigma(record['stars'])
     return record
+
+
+def _blend_flags(
+    v: FloatArray, u: FloatArray, vmag: FloatArray, members: NDArray[np.intp], params: MeasureParams
+) -> list[bool]:
+    """Return whether each member star is blended with another catalog star.
+
+    A neighbor blends a star when it lies within ``blend_px`` and is no more than
+    ``blend_dmag`` fainter.  A k-d tree of every catalog star, built once per frame, proposes
+    each star's neighbors, so a frame of N stars costs about N log N rather than N squared.
+    The tree is queried slightly past ``blend_px`` so that rounding in its distances cannot drop
+    a neighbor, and the test then reads the same distances a scan of every star reads.
+
+    Parameters:
+        v: Fixed lines of every catalog star.
+        u: Fixed samples of every catalog star.
+        vmag: V magnitudes of every catalog star.
+        members: The indexes of the stars to test.
+        params: Measurement parameters.
+
+    Returns:
+        One flag per member, in order.
+    """
+    if members.size == 0:
+        return []
+    tree = cKDTree(np.column_stack((v, u)))
+    candidates = tree.query_ball_point(
+        np.column_stack((v[members], u[members])), params.blend_px * (1.0 + 1e-9)
+    )
+    flags = []
+    for k, found in zip(members, candidates, strict=True):
+        near = np.array([j for j in found if j != k], dtype=np.intp)
+        dist = np.hypot(v[near] - v[k], u[near] - u[k])
+        bright_enough = vmag[near] <= vmag[k] + params.blend_dmag
+        flags.append(bool(np.any((dist <= params.blend_px) & bright_enough)))
+    return flags
 
 
 #: Pixel step of the occlusion grid (the navigator's own check tests each star separately,
@@ -463,9 +499,7 @@ def _measure_star(
     phot: FloatArray,
     hp_levels: FloatArray,
     phot_levels: FloatArray,
-    all_v: FloatArray,
-    all_u: FloatArray,
-    vmag: FloatArray,
+    blended: bool,
     agreeing: bool,
     params: MeasureParams,
 ) -> dict[str, Any]:
@@ -483,18 +517,13 @@ def _measure_star(
         phot: The photometric image.
         hp_levels: The distinct finite values of ``hp``, in increasing order.
         phot_levels: The distinct finite values of ``phot``, in increasing order.
-        all_v: Fixed lines of every catalog star.
-        all_u: Fixed samples of every catalog star.
-        vmag: V magnitudes of every catalog star.
+        blended: Whether another catalog star blends it (see :func:`_blend_flags`).
         agreeing: Whether the star was one of the pointing fix's agreeing stars.
         params: Measurement parameters.
 
     Returns:
         The star's record.
     """
-    dist = np.hypot(all_v - v, all_u - u)
-    dist[index] = np.inf
-    neighbors = (dist <= params.blend_px) & (vmag <= float(star.vmag) + params.blend_dmag)
     smear = math.hypot(float(star.move_v), float(star.move_u))
     out: dict[str, Any] = {
         'index': index,
@@ -508,7 +537,7 @@ def _measure_star(
         'v': v,
         'u': u,
         'conflict': str(star.conflicts or ''),
-        'blended': bool(np.any(neighbors)),
+        'blended': blended,
         'smear_px': smear,
         'smeared': smear > params.max_smear_px,
         'agreeing': agreeing,
