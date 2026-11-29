@@ -222,7 +222,7 @@ with a planted camera roll, where the star fit takes up the roll about the wrong
 that refine's low confidence is the one sign of the 5 px error. The 1.5 sigma limit comes
 from the 531 unique matches with an independent fit on those frames and the simulator
 scenes: 5 percent of those within it lie more than 1 px from the fix, against 29 percent
-of those between 1.5 and 2 sigma. With the limit, every offset stays where it was, 129
+of those between 1.5 and 2 sigma. With the limit, every offset stays where it was, 130
 answers rise from medium to high, none of them more than 0.88 px from its fix, and no
 answer more than 2 px off reaches a confidence of 0.85.
 
