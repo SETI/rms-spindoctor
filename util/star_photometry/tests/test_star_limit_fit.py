@@ -17,9 +17,9 @@ from util.star_photometry.star_limit_fit import (
     _measured_terms,
     _predict_dn,
     _set_camera_mags,
-    _summary_json,
     fit_camera,
     load_records,
+    summary_json,
 )
 from util.star_photometry.star_zero_point import _tukey_lstsq, fit_star_rates, fit_zero_point
 
@@ -331,11 +331,27 @@ def test_rate_fit_scatter_between_frames() -> None:
 
 
 def test_rate_fit_uncertainty_from_the_frames() -> None:
-    """The rate's frame uncertainty is the frame scatter over the root of the frame count."""
+    """Frames of equal star counts give the frame scatter over the root of the frame count."""
     fit = fit_star_rates(_rate_rows(60, frame_offset=0.3), reference_color=0.65)
     assert fit is not None
     assert fit.frame_scatter_mag is not None
     assert fit.rate_frame_sigma_mag == pytest.approx(fit.frame_scatter_mag / math.sqrt(20))
+
+
+def test_rate_fit_uncertainty_weights_the_frames_by_their_stars() -> None:
+    """Frames of unequal star counts weigh as the stars do: five frames of 6, ten of 3."""
+    rows = _rate_rows(60, frame_offset=0.3)
+    for row in rows:
+        frame = int(row['image_id'][1:])
+        if frame % 4 == 2:
+            # Frames 2, 6, 10, ... read bright, as frames 0, 4, 8, ... do, and join them.
+            row['image_id'] = f'F{frame - 2}'
+    fit = fit_star_rates(rows, reference_color=0.65)
+    assert fit is not None
+    assert fit.n_stars == 60
+    assert fit.frame_scatter_mag is not None
+    expected = fit.frame_scatter_mag * math.sqrt(5 * 6**2 + 10 * 3**2) / (5 * 6 + 10 * 3)
+    assert fit.rate_frame_sigma_mag == pytest.approx(expected)
 
 
 def test_rate_fit_needs_five_stars() -> None:
@@ -541,7 +557,7 @@ def test_summary_writes_undefined_values_as_null() -> None:
     def refuse(token: str) -> None:
         raise ValueError(f'non-standard JSON token {token}')
 
-    assert json.loads(_summary_json(summary), parse_constant=refuse) == {
+    assert json.loads(summary_json(summary), parse_constant=refuse) == {
         'VG1 NAC': {
             'rate_vmag0': None,
             'min_detectable_dn_by_mode': {'FULL': [64.0, None]},

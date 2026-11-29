@@ -105,6 +105,7 @@ from spindoctor.sim.render.rings.profiles import (
     feature_tau,
 )
 from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, scene_value
+from spindoctor.sim.scene.idealized_ring import DEFAULT_RING_KM_PER_PIXEL
 from spindoctor.sim.shared.ring import (
     RingOrbit,
     ring_los_depth,
@@ -436,7 +437,7 @@ def render_ring_system(
         assert y is not None
         # dlos is positive toward the observer on the render grid; divide by
         # the oversampling to return to detector pixels before the km scale.
-        km_per_pixel = float(scene_value(ring_system, 'km_per_pixel', 1.0))
+        km_per_pixel = float(scene_value(ring_system, 'km_per_pixel', DEFAULT_RING_KM_PER_PIXEL))
         dlos_km = ring_los_depth(y, opening_deg_obs=b_obs) / float(os) * km_per_pixel
         depth_km = float(range_km) - dlos_km
 

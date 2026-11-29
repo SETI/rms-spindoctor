@@ -17,8 +17,9 @@ from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry
 
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
 from spindoctor.sim.instruments.schema_detector import Detector, VidiconChain
+from spindoctor.sim.render.roll import roll_body_params
 from spindoctor.sim.scene import boundary
-from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional
+from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional, typed_blocks
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.scene.reference import scene_reference
@@ -47,19 +48,6 @@ def _without_none(annotation: Any) -> Any:
     return members[0] if len(members) == 1 else annotation
 
 
-def _record(annotation: Any) -> tuple[type | None, bool]:
-    """The typed block a field holds, and whether it holds a list or mapping of them."""
-    inner = _without_none(annotation)
-    is_list = get_origin(inner) in (tuple, dict)
-    if get_origin(inner) is tuple:
-        inner = get_args(inner)[0]
-    elif get_origin(inner) is dict:
-        inner = get_args(inner)[1]
-    if isinstance(inner, type) and dataclasses.is_dataclass(inner):
-        return inner, is_list
-    return None, False
-
-
 def _typed_fields(cls: type, prefix: str = '') -> list[tuple[str, dataclasses.Field[Any]]]:
     """Every field of a typed block and of the blocks inside it, with its dotted path."""
     found: list[tuple[str, dataclasses.Field[Any]]] = []
@@ -67,8 +55,7 @@ def _typed_fields(cls: type, prefix: str = '') -> list[tuple[str, dataclasses.Fi
     for item in dataclasses.fields(cls):
         path = f'{prefix}{item.name}'
         found.append((path, item))
-        record, _ = _record(hints[item.name])
-        if record is not None:
+        for record in typed_blocks(hints[item.name]).records:
             found += _typed_fields(record, f'{path}.')
     return found
 
@@ -106,8 +93,7 @@ def _structural_classes(
         else:
             allowed = frozenset({holder})
         found.append((path, declared, allowed))
-        record, _ = _record(hints[item.name])
-        if record is not None:
+        for record in typed_blocks(hints[item.name]).records:
             found += _structural_classes(record, declared, f'{path}.')
     return found
 
@@ -296,7 +282,9 @@ def _page_sections(page: str) -> dict[str, str]:
     return {heading: '\n'.join(text) for heading, text in sections.items()}
 
 
-def _block_headings(cls: type, path: str = '', is_list: bool = False) -> list[tuple[str, type]]:
+def _block_headings(
+    cls: type, path: str = '', is_list: bool = False, tag: str | None = None
+) -> list[tuple[str, type]]:
     """Each typed block's heading on the reference page, with the block's type."""
     if not path:
         heading = 'The top level'
@@ -304,13 +292,16 @@ def _block_headings(cls: type, path: str = '', is_list: bool = False) -> list[tu
         heading = f'Each entry of ``{path}``'
     else:
         heading = f'The ``{path}`` block'
+    if tag is not None:
+        heading += f' whose ``{tag}`` is ``{get_args(get_type_hints(cls)[tag])[0]}``'
     found = [(heading, cls)]
     hints = get_type_hints(cls, include_extras=True)
     for item in dataclasses.fields(cls):
-        record, holds_list = _record(hints[item.name])
-        if record is not None:
-            child = f'{path}.{item.name}' if path else item.name
-            found += _block_headings(record, child, holds_list)
+        blocks = typed_blocks(hints[item.name])
+        records, holds_list, member_tag = blocks.records, blocks.holds_entries, blocks.tag
+        child = f'{path}.{item.name}' if path else item.name
+        for record in records:
+            found += _block_headings(record, child, holds_list, member_tag)
     return found
 
 
@@ -557,6 +548,46 @@ def test_parse_body_refuses_an_explicit_null() -> None:
         SimSceneValidationError, match=r'probe: atmosphere is null; leave the key out'
     ):
         parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None}, source='probe')
+
+
+def test_parse_body_refuses_a_read_only_mapping_at_the_first_check() -> None:
+    """A read-only body mapping is refused as not a dict, before its keys are read."""
+    entry = types.MappingProxyType({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None})
+    with pytest.raises(SimSceneValidationError, match=r'probe: expected a dict, got mappingproxy'):
+        parse_body(entry, source='probe')  # type: ignore[arg-type]  # the refused type
+
+
+def _mesh_entry(pose: Any) -> dict[str, Any]:
+    """A mesh body entry posed by ``pose``."""
+    return {
+        'shape_model': 'polyhedral_mesh',
+        'semi_a_px': 20.0,
+        'semi_b_px': 15.0,
+        'pose_euler_deg': pose,
+    }
+
+
+def test_parse_body_refuses_a_tuple_as_parse_scene_does() -> None:
+    """A tuple pose, which ``parse_scene`` refuses, is refused by ``parse_body`` too."""
+    with pytest.raises(
+        SimSceneValidationError, match=r'probe: pose_euler_deg: expected a list, got tuple'
+    ):
+        parse_body(_mesh_entry((10.0, 20.0, 30.0)), source='probe')
+
+
+def test_parse_body_refuses_a_key_that_is_not_a_string() -> None:
+    """A body entry with a tuple key gets the key message, not an unknown-key one."""
+    entry: Any = {'semi_a_px': 20.0, 'semi_b_px': 15.0, ('a', 'b'): 1.0}
+    with pytest.raises(
+        SimSceneValidationError, match=r'probe: expected a string or integer key, got tuple'
+    ):
+        parse_body(entry, source='probe')
+
+
+def test_parse_body_accepts_a_body_the_planted_roll_turned() -> None:
+    """The roll writes a mesh body's turned pose as a list, which ``parse_body`` takes."""
+    turned = roll_body_params(_mesh_entry([10.0, 20.0, 30.0]), roll_deg=15.0)
+    assert parse_body(turned).pose_euler_deg == (10.0, 20.0, 15.0)
 
 
 def test_parse_scene_types_the_bodies_and_stars() -> None:
