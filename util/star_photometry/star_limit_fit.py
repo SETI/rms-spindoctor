@@ -59,14 +59,14 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
 A frame whose catalog list reached the measurement's star budget (``budget_reached``, see
 :mod:`util.star_photometry.frame_measure`) is left out of steps 2 to 4 and stays in the
 others: its list stops short of the deep limit, so its stars' blend flags and sky annuli can
-miss real neighbors.
+miss real neighbors.  So is a frame given to ``--exclude-frames``.
 
 Usage::
 
     python -m util.star_photometry.star_limit_fit RECORDS.jsonl OUT_DIR --reference-filter CLEAR
         --reference-gain 10K [--search-depth-mag 1.0] [--color-term CAMERA ...]
         [--limit-exclude-smeared] [--limit-max-texp SECONDS] [--limit-by-gain]
-        [--ee-geometry MODE:R_MAX:N_BINS ...]
+        [--ee-geometry MODE:R_MAX:N_BINS ...] [--exclude-frames ID ...]
 
 writes ``summary.json`` (every fitted quantity), ``frames.csv`` (the per-frame table), and
 ``stars.csv`` (every measured star) into ``OUT_DIR``, and prints the summary.  The summary
@@ -411,6 +411,7 @@ def fit_camera(
     calibration_offsets: dict[str, float] | None = None,
     calibration_gain_ratios: dict[str, float] | None = None,
     color_term: bool = False,
+    exclude_frames: frozenset[str] = frozenset(),
 ) -> FitResult:
     """Fit one camera's photometric limit and summarize its PSF.
 
@@ -443,6 +444,8 @@ def fit_camera(
         calibration_gain_ratios: The calibration document's gain ratios, for gain states
             with too few stars to fit.
         color_term: Whether to fit the camera's color term.
+        exclude_frames: Image IDs left out of the zero point, the detection limit, and the
+            held-out check, as a frame whose catalog list reached the star budget is.
 
     Returns:
         The fit.
@@ -454,12 +457,13 @@ def fit_camera(
     result.apcorr = _apcorr(rows)
     for row in rows:
         row['total_dn'] = row.get('flux_big', float('nan'))
+        row['left_out'] = row['budget_reached'] or row['image_id'] in exclude_frames
     fit_rows = [
         r
         for r in rows
         if r['texp'] >= min_texp
         and not r['held_out']
-        and not r['budget_reached']
+        and not r['left_out']
         and _clean(r)
         and r['detected']
         and r['flux_big'] > 0.0
@@ -496,7 +500,7 @@ def fit_camera(
             r
             for r in rows
             if r['texp'] >= min_texp
-            and not r['budget_reached']
+            and not r['left_out']
             and r['target'] not in limit_exclude_targets
             and _clean(r)
             and not (limit_exclude_smeared and r['smeared'])
@@ -896,6 +900,9 @@ def main() -> None:
         help='Leave frames exposed longer than this (s) out of the detection limit',
     )
     parser.add_argument(
+        '--exclude-frames', nargs='*', default=[], help='Leave these image IDs out of the fits'
+    )
+    parser.add_argument(
         '--limit-by-gain',
         action='store_true',
         help='Also fit the detection limit per readout mode and gain state',
@@ -951,6 +958,7 @@ def main() -> None:
             limit_exclude_smeared=args.limit_exclude_smeared,
             limit_max_texp=args.limit_max_texp,
             limit_by_gain=args.limit_by_gain,
+            exclude_frames=frozenset(args.exclude_frames),
             search_depth_mag=args.search_depth_mag,
             calibration_offsets=_calibration(args.calibration_offsets, camera),
             calibration_gain_ratios=_calibration(args.calibration_gain_ratios, camera),

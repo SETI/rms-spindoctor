@@ -366,11 +366,15 @@ def _clean_star(vmag: float, zp: float) -> dict[str, Any]:
     }
 
 
-def _budget_fit() -> FitResult:
-    """Fit two frames of 10 stars at ``ZERO_POINT`` and a budget-reached frame of 30.
+def _budget_fit(*, excluded: bool = False) -> FitResult:
+    """Fit two frames of 10 stars at ``ZERO_POINT`` and a third frame of 30 left out.
 
-    The budget-reached frame's stars read a magnitude brighter, so they would carry the
-    fit were they in it.
+    The third frame's stars read a magnitude brighter, so they would carry the fit were
+    they in it.
+
+    Parameters:
+        excluded: Whether the third frame is left out by name rather than marked as having
+            reached the star budget.
 
     Returns:
         The fit.
@@ -379,13 +383,25 @@ def _budget_fit() -> FitResult:
     stars = [_clean_star(8.0 + 0.1 * j, ZERO_POINT) for j in range(10)]
     records = [_record(ids[k], stars, budget_reached=False) for k in range(2)]
     flagged = [_clean_star(8.0 + 0.1 * j, ZERO_POINT + 1.0) for j in range(30)]
-    records.append(_record(ids[2], flagged, budget_reached=True))
-    return fit_camera('TEST', records, reference_filter='CLEAR', reference_gain='10K')
+    records.append(_record(ids[2], flagged, budget_reached=not excluded))
+    return fit_camera(
+        'TEST',
+        records,
+        reference_filter='CLEAR',
+        reference_gain='10K',
+        exclude_frames=frozenset({ids[2]} if excluded else ()),
+    )
 
 
 def test_a_budget_reached_frame_is_left_out_of_the_zero_point() -> None:
     """The rate comes from the two frames below the budget alone."""
     assert 2.5 * math.log10(_budget_fit().rate_vmag0) == pytest.approx(ZERO_POINT, abs=1e-6)
+
+
+def test_an_excluded_frame_is_left_out_of_the_zero_point() -> None:
+    """A frame given to ``exclude_frames`` is left out as a budget-reached frame is."""
+    rate = _budget_fit(excluded=True).rate_vmag0
+    assert 2.5 * math.log10(rate) == pytest.approx(ZERO_POINT, abs=1e-6)
 
 
 def test_a_budget_reached_frame_is_left_out_of_the_detection_limit() -> None:
