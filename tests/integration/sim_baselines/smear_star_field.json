@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8024827172155372,
+  "confidence": 0.8024665714012946,
   "confidence_rank": "medium",
-  "offset_du_px": -0.5944969737757606,
-  "offset_dv_px": 1.4389728815298928,
+  "offset_du_px": -0.5984577529653204,
+  "offset_dv_px": 1.434504175831527,
   "scene_name": "smear_star_field",
   "status": "success"
 }
