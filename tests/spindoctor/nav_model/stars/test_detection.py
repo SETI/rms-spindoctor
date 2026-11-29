@@ -295,7 +295,7 @@ def _clipped_star(
 def test_centroid_saturated_centers_a_clipped_star() -> None:
     """The fit centers a star whose core is clipped flat."""
     box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
-    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None)
+    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7)
     assert center is not None
     assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.002
 
@@ -303,7 +303,7 @@ def test_centroid_saturated_centers_a_clipped_star() -> None:
 def test_centroid_saturated_centers_a_star_wider_along_one_axis() -> None:
     """A star smeared along one axis is centered, the fit finding its widths."""
     box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 1.1))
-    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None)
+    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7)
     assert center is not None
     assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.002
 
@@ -314,7 +314,7 @@ def test_centroid_saturated_leaves_out_ignored_pixels() -> None:
     box[1, 5] = 10_000.0
     ignored = np.zeros(box.shape, dtype=bool)
     ignored[1, 5] = True
-    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=ignored)
+    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=ignored, max_core_px=7)
     assert center is not None
     assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.002
 
@@ -326,4 +326,12 @@ def test_centroid_saturated_needs_more_unclipped_pixels_than_parameters() -> Non
     clipped[0, :] = False
     clipped[2, :] = False
     box[~clipped] = 100.0
-    assert centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None) is None
+    assert centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7) is None
+
+
+def test_centroid_saturated_leaves_a_bleed_to_the_caller() -> None:
+    """A clipped run as long as ``max_core_px`` is a bleed, which the fit does not center."""
+    box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
+    box[:, 3] = 3687.0
+    clipped[:, 3] = True
+    assert centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7) is None

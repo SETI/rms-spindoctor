@@ -244,13 +244,19 @@ background, to the pixels of the box that did not clip. A clipped pixel bounds t
 from below only, since the star there is at least as bright as the clip. The widths start
 at the technique's ``psf_sigma_px`` and are free: with the width held at its nominal value,
 a star 30% wider than that is missed by 0.03 to 0.06 px, and with the widths free by about
-0.001 px. A box with no more unclipped pixels than the fit's six parameters, or whose
-fitted center leaves the box, gives no centroid, and the star is dropped. A box without a
-saturated pixel keeps the moment, so an unsaturated star is measured as before. Here the
-detection box is the one the source was found in; ``StarUniqueMatchNav`` and
-``StarRefineNav`` fit their re-centered box, or a clipped core as long as the box padded
-by ``centroid_box_half_px``. A saturated star's box SNR lies far above
+0.001 px. Here the box is the one the source was found in; ``StarUniqueMatchNav`` and
+``StarRefineNav`` fit their re-centered box. A saturated star's box SNR lies far above
 ``psf_refine_snr_max``, so the PSF refinement leaves the fitted centroid in place.
+
+Three kinds of box keep the moment. A box without a saturated pixel does, so an
+unsaturated star is measured as before. So does a box whose clipped pixels run as long as
+the box along either axis (``2 * centroid_box_half_px + 1``): that is a column bleed,
+where charge past the full well has moved along the column into the clipped pixels and
+the unclipped ones beside them, or a streak, and no point-spread function describes the
+pixels around it. On the simulated Galileo field ``gossi_star_field_short_exposure``,
+fitting a star bled over 12 rows put the fused offset 0.19 px from the planted one,
+against 0.043 px with the moment over its whole core. And so does a box with no more
+unclipped pixels than the fit's six parameters, or whose fitted center leaves the box.
 
 The mask holds the raw image's pixels at or above the camera's ``noise.saturation_dn``.
 A calibrated (I/F) camera has none, so its saturated stars keep the moment. A plateau that

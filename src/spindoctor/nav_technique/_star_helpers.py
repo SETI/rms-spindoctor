@@ -469,6 +469,7 @@ def _region_centroid(
     missing_mask_ext: NDArrayBoolType | None,
     saturated_mask_ext: NDArrayBoolType | None,
     psf_sigma_px: float,
+    box_half_px: int,
 ) -> tuple[float, float] | None:
     """Return the background-subtracted brightness-weighted centroid of a region.
 
@@ -482,8 +483,9 @@ def _region_centroid(
     the region, the star's core is clipped and the moment is pulled by which pixels
     clipped.  The centroid is then the fit of
     :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`, started at
-    ``psf_sigma_px``, which leaves the clipped and the missing pixels out; it is ``None``
-    when that fit does not find a center.
+    ``psf_sigma_px``, which leaves the clipped and the missing pixels out.  Clipped pixels
+    as long as the centroid box (``2 * box_half_px + 1``) are a bleed or a streak, which
+    keeps the moment, as does a star the fit does not center.
     """
     v_lo, v_hi, u_lo, u_hi = region
     box = np.asarray(image_ext[v_lo:v_hi, u_lo:u_hi], np.float64)
@@ -500,8 +502,15 @@ def _region_centroid(
         else np.asarray(saturated_mask_ext[v_lo:v_hi, u_lo:u_hi], bool)
     )
     if clipped.any():
-        center = centroid_saturated(box, clipped, psf_sigma_px=psf_sigma_px, ignored=~present)
-        return None if center is None else (v_lo + center[0], u_lo + center[1])
+        center = centroid_saturated(
+            box,
+            clipped,
+            psf_sigma_px=psf_sigma_px,
+            ignored=~present,
+            max_core_px=2 * box_half_px + 1,
+        )
+        if center is not None:
+            return v_lo + center[0], u_lo + center[1]
     weights = np.where(present, np.clip(box - float(np.median(box[present])), 0.0, None), 0.0)
     total = float(weights.sum())
     if total <= 0.0:
@@ -911,6 +920,7 @@ def _recentered_centroid(
             missing_mask_ext=missing_mask_ext,
             saturated_mask_ext=saturated_mask_ext,
             psf_sigma_px=psf_sigma_px,
+            box_half_px=half,
         )
         if centroid is None:
             return None
@@ -924,6 +934,7 @@ def _recentered_centroid(
         missing_mask_ext=missing_mask_ext,
         saturated_mask_ext=saturated_mask_ext,
         psf_sigma_px=psf_sigma_px,
+        box_half_px=half,
     )
     for _ in range(_MAX_RECENTER):
         if centroid is None:
@@ -946,6 +957,7 @@ def _recentered_centroid(
             missing_mask_ext=missing_mask_ext,
             saturated_mask_ext=saturated_mask_ext,
             psf_sigma_px=psf_sigma_px,
+            box_half_px=half,
         )
     return None if centroid is None else (centroid, region)
 

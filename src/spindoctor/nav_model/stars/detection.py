@@ -268,6 +268,7 @@ def centroid_saturated(
     *,
     psf_sigma_px: float,
     ignored: NDArrayBoolType | None,
+    max_core_px: int,
 ) -> tuple[float, float] | None:
     """Return a saturated star's centroid from a fit that leaves out its clipped pixels.
 
@@ -282,6 +283,11 @@ def centroid_saturated(
     so a star wider or narrower than the nominal point-spread function, or smeared along
     an axis, is still centered by its symmetry.
 
+    A clipped run as long as ``max_core_px`` along either axis is a column bleed, where
+    charge past the full well has moved along the column into the clipped pixels and the
+    unclipped ones beside them, or a streak.  No point-spread function describes the
+    pixels around it, so it is left to the caller.
+
     Parameters:
         box: The pixels around the star, any rectangle.
         clipped: ``True`` where a pixel of ``box`` is saturated.
@@ -289,12 +295,22 @@ def centroid_saturated(
             starts.
         ignored: ``True`` where a pixel of ``box`` is left out of the fit (a missing
             pixel); ``None`` when none is.
+        max_core_px: The shortest clipped extent, along either axis, of a bleed or a
+            streak.
 
     Returns:
         The ``(v, u)`` center in the box's pixel indices (pixel centers at integers), or
-        ``None`` when fewer unclipped pixels than the fit has free parameters remain, the
-        fit fails, or its center leaves the box.
+        ``None`` when the clipped pixels are a bleed or a streak, fewer unclipped pixels
+        than the fit has free parameters remain, the fit fails, or its center leaves the
+        box.
     """
+    rows_clipped = np.flatnonzero(clipped.any(axis=1))
+    cols_clipped = np.flatnonzero(clipped.any(axis=0))
+    if rows_clipped.size and (
+        rows_clipped[-1] - rows_clipped[0] + 1 >= max_core_px
+        or cols_clipped[-1] - cols_clipped[0] + 1 >= max_core_px
+    ):
+        return None
     data = np.asarray(box, np.float64)
     used = np.ones(data.shape, dtype=bool) if ignored is None else ~ignored
     free = used & ~clipped
@@ -427,10 +443,10 @@ def detect_sources(
 
     1. Matched-filter the image against ``smear_kernel``.
     2. Find local maxima above ``detection_sigma * image_noise_sigma``.
-    3. For each maximum, take a moment centroid (or, when the box holds a
-       pixel at ``full_well_dn``, the fit of :func:`centroid_saturated`; a
-       maximum that fit cannot center is dropped), compute DAOPHOT
-       sharpness/roundness, and pass the result through ``apply_shape_cuts``.
+    3. For each maximum, take the fit of :func:`centroid_saturated` when the
+       box holds a pixel at ``full_well_dn`` and the fit finds a center, and a
+       moment centroid otherwise, compute DAOPHOT sharpness/roundness, and
+       pass the result through ``apply_shape_cuts``.
 
     Parameters:
         image: 2-D float input array.
@@ -481,13 +497,17 @@ def detect_sources(
         box = image[v_min:v_max, u_min:u_max]
         clipped = box >= full_well_dn
         saturated = bool(clipped.any())
-        if saturated:
-            center = centroid_saturated(box, clipped, psf_sigma_px=sigma_psf, ignored=None)
-            if center is None:
-                continue
-            dv, du = center[0] - box_half, center[1] - box_half
-        else:
+        center = (
+            centroid_saturated(
+                box, clipped, psf_sigma_px=sigma_psf, ignored=None, max_core_px=2 * box_half + 1
+            )
+            if saturated
+            else None
+        )
+        if center is None:
             dv, du = centroid_gaussian_fit(box)
+        else:
+            dv, du = center[0] - box_half, center[1] - box_half
         sharp, round_ = _sharpness_roundness(box)
         if not apply_shape_cuts(sharp, round_):
             continue
