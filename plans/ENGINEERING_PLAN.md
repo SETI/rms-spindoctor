@@ -816,9 +816,12 @@ where they differ).
 - **#1303** — the Cassini methane-filter star field N1461997416_1 loses its
   stars under the narrow-filter limit (library expected failure); found by
   #1257's Cassini limit.
-- **#1312** — a lone-star match on Calypso's limb becomes the primary
-  technique on N1644757096_1 (library expected failure); found by #1257's
-  Cassini limit.
+- **#1312** (this PR) — **Done in this PR.** A lone-star match on Calypso's
+  limb became the primary technique on N1644757096_1 (library expected
+  failure); found by #1257's Cassini limit. A lone source must now stand on
+  an even background (clear sky, or a background spread at most
+  `one_star_max_background_spread` of its peak); the frame passes, and no
+  other answer on 803 frames with independent star fixes moves.
 - **#1270** (this PR) — the star-photometry tools' noise floor took its
   quantization step from the gap to an outlier the clipping had rejected.
 - **#1271** (this PR) — the star-photometry pointing vote refined only its
