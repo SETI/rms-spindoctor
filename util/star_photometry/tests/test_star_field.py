@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
+import scipy.optimize
 from util.star_photometry.star_field import StarCutout, fit_psf_kernel, kernel_star_image
 
 from spindoctor.sim.render.optics.psf import apply_psf
@@ -116,6 +119,73 @@ def test_the_fit_recovers_a_planted_kernel() -> None:
     )
     assert fit.kernel['sigma_v'] == pytest.approx(KERNEL['sigma_v'], abs=0.01)
     assert fit.kernel['w'] == pytest.approx(KERNEL['w'], abs=0.01)
+
+
+def test_a_fit_with_no_spare_pixels_is_refused() -> None:
+    """Stars with no more valid pixels than free parameters cannot give a chi-square."""
+    cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)[:1]
+    keep = np.zeros(cutouts[0].valid.shape, dtype=bool)
+    keep.flat[:6] = True
+    cutouts[0].valid[:] = keep
+    with pytest.raises(ValueError, match='cannot constrain 6 free parameters'):
+        fit_psf_kernel(
+            cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
+        )
+
+
+def test_a_fit_with_no_stars_is_refused_before_it_starts() -> None:
+    """With no stars the fit says so, rather than failing to join an empty list."""
+    with pytest.raises(ValueError, match='no valid pixels to fit'):
+        fit_psf_kernel(
+            [], r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
+        )
+
+
+def test_a_fit_with_every_pixel_invalid_is_refused_before_it_starts() -> None:
+    """Stars with no valid pixel give no residuals, which the fit refuses up front."""
+    cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)
+    for cutout in cutouts:
+        cutout.valid[:] = False
+    with pytest.raises(ValueError, match='no valid pixels to fit'):
+        fit_psf_kernel(
+            cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
+        )
+
+
+@pytest.mark.parametrize(
+    'stopped', [pytest.param(0, id='first fit'), pytest.param(1, id='second fit')]
+)
+def test_a_fit_stopped_before_it_converges_is_refused(
+    stopped: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fit that reaches its evaluation limit raises, whichever of the two fits it is."""
+    solves = []
+    real = scipy.optimize.least_squares
+
+    def limited(*args: Any, **kwargs: Any) -> scipy.optimize.OptimizeResult:
+        if 'diff_step' not in kwargs:  # A star's own fit, not one of the two kernel fits.
+            return real(*args, **kwargs)
+        solves.append(1)
+        if len(solves) == stopped + 1:
+            # One evaluation, from a start far enough from the answer to need more.
+            args = (args[0], np.array([1.5, 0.5]), *args[2:])
+            kwargs['max_nfev'] = 1
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(scipy.optimize, 'least_squares', limited)
+    cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)
+    with pytest.raises(RuntimeError, match='the kernel fit did not converge'):
+        fit_psf_kernel(
+            cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
+        )
+
+
+def test_a_kernel_that_does_not_move_the_residuals_has_no_formal_error() -> None:
+    """With a zero truncation every kernel renders alike, so no uncertainty is defined."""
+    cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)
+    fit = fit_psf_kernel(cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=0)
+    assert np.isnan(fit.sigma_err)
+    assert np.isnan(fit.w_err)
 
 
 def test_the_fit_weights_each_pixel_by_its_shot_noise() -> None:
