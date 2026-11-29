@@ -148,11 +148,17 @@ def test_roll_turns_the_whole_ring_pattern_a_quarter_turn() -> None:
     the second assertion states outright: a pattern equal to its own half turn
     would satisfy the first assertion under either sense of the roll.
     """
+    # The generic camera's shutter has no offset, so every column is exposed alike and
+    # the quarter turn has no column-to-column exposure difference to carry along.
     rolled, _rolled_meta = render_scene(
-        _noiseless_params(offset_rotation_deg=90.0, ring_system=_CHIRAL_RING_SYSTEM)
+        _noiseless_params(
+            instrument='generic', offset_rotation_deg=90.0, ring_system=_CHIRAL_RING_SYSTEM
+        )
     )
     unrolled, _unrolled_meta = render_scene(
-        _noiseless_params(offset_rotation_deg=0.0, ring_system=_CHIRAL_RING_SYSTEM)
+        _noiseless_params(
+            instrument='generic', offset_rotation_deg=0.0, ring_system=_CHIRAL_RING_SYSTEM
+        )
     )
     assert not np.array_equal(unrolled, np.rot90(unrolled, 2))
     np.testing.assert_array_equal(rolled, np.rot90(unrolled, 1))

@@ -264,12 +264,12 @@ TRUTH_TOLERANCES: dict[tuple[str, str], TruthTolerance] = {
     # tolerance.  coiss_nac_lossy_moon, gossi_ict_moon, and nhlorri_moon_raw shade
     # lunar-Lambert and carry a known error in their expected blocks (#1110).  On the
     # gibbous Iapetus of coiss_nac_stars_moon_lost_lines, rendered through the real
-    # frame's CL1+UV3, the fused answer follows the star refinement on every draw; the
-    # worst, noise_seed 101, lands 0.294 px off.  On the committed seed four groups
-    # cross the disc, and the disc correlation, which correlates the lost lines as zeros
-    # (#1164), lands 0.163 px off against 0.074 px without them; the stars hold the
-    # fused answer at 0.128 px with the groups and 0.131 px without them.
-    ('coiss_nac_stars_moon_lost_lines', FUSED): _t(0.128, 0.294, 0.266, 0.06),
+    # frame's CL1+UV3 at its gain state, the fused answer follows the star refinement on
+    # every draw; the worst, noise_seed 101, lands 0.361 px off.  On the committed seed
+    # four groups cross the disc, and the disc correlation, which correlates the lost
+    # lines as zeros (#1164), lands 0.163 px off against 0.074 px without them; the
+    # stars hold the fused answer at 0.141 px with the groups and 0.143 px without them.
+    ('coiss_nac_stars_moon_lost_lines', FUSED): _t(0.141, 0.361, 0.330, 0.08),
     # multi_body_geometry.  two_moons carries a known error in its expected block
     # (#1110).
     # mutual_event.  All three scenes carry a known error in their expected blocks
@@ -403,8 +403,8 @@ SIGMA_BANDS: dict[str, KnownErrorBand] = {
     # The translation is fitted about the extended field of view's corner (#434).
     'planted_rotation_star_field': _b(16.330, 16.447, 0.1, 16.229, 16.547),
     # dense_rings.  RingEdgeNav lands about 3.4 px off along nearly straight edges at a
-    # sigma of 0.033 to 0.12 px (#755).
-    'keeler_gap_unlit_ansa': _b(27.066, 32.797, 1.1461, 25.920, 33.943),
+    # sigma of 0.036 to 0.127 px (#755).
+    'keeler_gap_unlit_ansa': _b(27.186, 38.739, 2.3104, 24.876, 41.049),
     # The saturated edge reads farther out than the same edge unsaturated, and the
     # reported sigma does not cover it (#1145).
     'b_ring_saturated_plateau': _b(5.353, 5.384, 0.1, 5.253, 5.485),

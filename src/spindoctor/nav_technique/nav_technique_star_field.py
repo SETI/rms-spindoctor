@@ -175,6 +175,47 @@ def _star_photometry_saturated(feature: NavFeature) -> bool:
     return isinstance(flags, StarFlags) and flags.photometry_saturated
 
 
+def _seen_at_some_offset(
+    feature: NavFeature, read_mask_ext: NDArrayBoolType, margin_vu: tuple[int, int]
+) -> bool:
+    """Return whether some offset in the search window puts a star on a read pixel.
+
+    A star whose predicted position, moved by every offset up to the extended-FOV
+    margin, lands only on missing pixels or padding cannot be seen at all, so it can be
+    neither an anchor nor an inlier.
+
+    Parameters:
+        feature: The STAR feature.
+        read_mask_ext: ``True`` where a sensor pixel was read (not missing).
+        margin_vu: The ``(margin_v, margin_u)`` search window in pixels.
+
+    Returns:
+        True when the window around the predicted pixel holds a read pixel.
+    """
+    v, u = predicted_vu(feature)
+    v_pix, u_pix = round(v), round(u)
+    h, w = read_mask_ext.shape
+    v_lo, v_hi = max(v_pix - margin_vu[0], 0), max(min(v_pix + margin_vu[0] + 1, h), 0)
+    u_lo, u_hi = max(u_pix - margin_vu[1], 0), max(min(u_pix + margin_vu[1] + 1, w), 0)
+    return bool(read_mask_ext[v_lo:v_hi, u_lo:u_hi].any())
+
+
+def _predicted_on_missing(feature: NavFeature, missing_mask_ext: NDArrayBoolType) -> bool:
+    """Return whether a star's predicted pixel is a missing pixel.
+
+    Parameters:
+        feature: The STAR feature.
+        missing_mask_ext: ``True`` where a sensor pixel is missing.
+
+    Returns:
+        True when the predicted pixel lies in the image and is missing.
+    """
+    v, u = predicted_vu(feature)
+    v_pix, u_pix = round(v), round(u)
+    h, w = missing_mask_ext.shape
+    return 0 <= v_pix < h and 0 <= u_pix < w and bool(missing_mask_ext[v_pix, u_pix])
+
+
 def _binomial_upper_tail(n_trials: int, p_success: float, k_min: int) -> float:
     """Return ``P(X >= k_min)`` for ``X ~ Binomial(n_trials, p_success)``.
 
@@ -718,7 +759,20 @@ class StarFieldFromCatalogNav(NavTechnique):
                 len(usable),
                 len(features),
             )
-            ranked_catalog = sorted(usable, key=predicted_snr, reverse=True)[
+            # A star no offset in the search window puts on a read sensor pixel
+            # cannot be seen, so it is left out of the catalog budget, the
+            # false-lock trial count, and the catalog count of the confidence.
+            read_mask = np.asarray(context.sensor_mask_ext, bool) & ~np.asarray(
+                context.missing_data_mask_ext, bool
+            )
+            margin_vu = search_window_for_obs(context)
+            seeable = [f for f in usable if _seen_at_some_offset(f, read_mask, margin_vu)]
+            if len(seeable) < len(usable):
+                self.logger.info(
+                    'Left out %d star(s) that no offset puts on a read pixel',
+                    len(usable) - len(seeable),
+                )
+            ranked_catalog = sorted(seeable, key=predicted_snr, reverse=True)[
                 : self.tuning.max_sources
             ]
             n_catalog_predicted = len(ranked_catalog)
@@ -1245,10 +1299,16 @@ class StarFieldFromCatalogNav(NavTechnique):
         # magnitude is trustworthy (#284 photometry_saturated == False), so a
         # bright-pair seed rests on a real brightness ordering rather than a
         # saturated lower bound.  ``ranked_catalog`` is sorted by predicted
-        # SNR descending, so the first survivors are the brightest.
-        anchor_cat = [j for j in range(n_cat) if not _star_photometry_saturated(ranked_catalog[j])][
-            : self.tuning.wide_offset_anchor_catalog
-        ]
+        # SNR descending, so the first survivors are the brightest.  A star
+        # predicted on a missing pixel is likely to lie on one at the true offset
+        # too, and pairing it with a detection seeds a wrong offset, so the stars
+        # predicted on other pixels come first (the stable sort keeps each group
+        # brightest first).
+        missing = np.asarray(context.missing_data_mask_ext, bool)
+        trusted = [j for j in range(n_cat) if not _star_photometry_saturated(ranked_catalog[j])]
+        anchor_cat = sorted(
+            trusted, key=lambda j: _predicted_on_missing(ranked_catalog[j], missing)
+        )[: self.tuning.wide_offset_anchor_catalog]
         if not anchor_cat:
             self.logger.debug('Wide-offset: no photometry-trusted bright catalog anchor; skipping')
             return None
