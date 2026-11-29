@@ -39,9 +39,9 @@ measured the same feature -- two star techniques locating the same star -- count
 witness, not two, and they agree only if they found it in the same place to within 1.5
 pixels (``orchestrator.ensemble.shared_feature_agreement_px``). That witness's confidence
 is the average of theirs, each weighted by the number of features it used, so a technique
-that matched two of the stars carries a quarter of the weight of one that matched eight. When a set-aside group
-is close enough in summed confidence to stand as a rival answer, the image is reported as
-``conflicted``. What comes out is one offset in pixels, one uncertainty, and one confidence
+that matched two of the stars carries a quarter of the weight of one that matched eight.
+When a set-aside group is close enough in summed confidence to stand as a rival answer,
+the image is reported as ``conflicted``. What comes out is one offset in pixels, one uncertainty, and one confidence
 for the image.
 
 The offset follows one convention throughout SpinDoctor: if the prediction puts something

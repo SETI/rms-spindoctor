@@ -209,9 +209,9 @@ covariance than the many-star fits it agrees with, and on correct star fields it
 representative's own confidence instead lets one view of the measurement set the tier
 alone: on five library frames whose offsets did not move it lifted the tier from medium
 to high. On 803 frames with independent star fixes, weighting by features instead of
-precision moves no offset; 186 answers rise from medium to high and one falls, and no
-high-tier answer lies more than 1.45 px from its fix, while every answer more than 3 px
-off stays medium or below.
+precision leaves every offset where it was; 186 answers rise from medium to high and one
+falls. Every high-tier answer lies within 1.45 px of its fix, and every answer more than
+3 px off stays medium or below.
 The full consensus membership is reported on
 :attr:`~spindoctor.nav_orchestrator.nav_result.NavResult.consensus_techniques` for
 transparency, while the resolved set of independent witnesses drives the
