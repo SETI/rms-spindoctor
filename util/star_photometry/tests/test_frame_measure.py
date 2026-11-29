@@ -10,6 +10,7 @@ import pytest
 import util.star_photometry.frame_measure as frame_measure
 from util.star_photometry.frame_measure import FrameInput, MeasureParams, deep_config, measure_frame
 
+from spindoctor.nav_model.stars.catalog import CatalogSearch
 from spindoctor.obs import ObsSnapshotInst
 
 #: The configured color term of the fake observation, and the star budget of the tests.
@@ -73,23 +74,27 @@ class _FakeObs:
         return COLOR_TERM
 
 
-def _measure(monkeypatch: pytest.MonkeyPatch, n_stars: int) -> tuple[dict[str, Any], list[float]]:
+def _measure(
+    monkeypatch: pytest.MonkeyPatch, n_stars: int, *, budget_reached: bool = False
+) -> tuple[dict[str, Any], list[float]]:
     """Measure the fake frame with a catalog of ``n_stars`` stars.
 
     Parameters:
         monkeypatch: The fixture that replaces the catalog query.
         n_stars: The stars the catalog query returns.
+        budget_reached: Whether the catalog query reports a stop at the star budget.
 
     Returns:
         The record, and the color term the observation gave during the query.
     """
     seen: list[float] = []
 
-    def reduce_catalogs(obs: Any, config: Any) -> list[SimpleNamespace]:
+    def search_catalogs(obs: Any, config: Any) -> CatalogSearch:
         seen.append(obs.star_color_term())
-        return [SimpleNamespace(v=5.0 * k, u=5.0 * k, vmag=10.0 + k) for k in range(n_stars)]
+        stars = [SimpleNamespace(v=5.0 * k, u=5.0 * k, vmag=10.0 + k) for k in range(n_stars)]
+        return CatalogSearch(cast(Any, stars), budget_reached)
 
-    monkeypatch.setattr(frame_measure, 'reduce_catalogs', reduce_catalogs)
+    monkeypatch.setattr(frame_measure, 'search_catalogs', search_catalogs)
     obs = cast(ObsSnapshotInst, _FakeObs())
     record = measure_frame(obs, FRAME, PARAMS, config=deep_config(BUDGET))
     return record, seen
@@ -106,20 +111,20 @@ def test_the_observation_keeps_its_color_term_after_the_query(
 ) -> None:
     """The color term reads the configured value again once the query is done."""
     obs = _FakeObs()
-    monkeypatch.setattr(frame_measure, 'reduce_catalogs', lambda o, c: [])
+    monkeypatch.setattr(frame_measure, 'search_catalogs', lambda o, c: CatalogSearch([], False))
     measure_frame(cast(ObsSnapshotInst, obs), FRAME, PARAMS, config=deep_config(BUDGET))
     assert obs.star_color_term() == COLOR_TERM
 
 
-def test_a_list_at_the_budget_marks_the_frame(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A catalog list as long as the star budget marks the frame ``budget_reached``."""
-    record, _ = _measure(monkeypatch, BUDGET)
+def test_a_query_stopped_at_the_budget_marks_the_frame(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A query that reports a stop at the budget marks the frame, though its list is shorter."""
+    record, _ = _measure(monkeypatch, BUDGET - 1, budget_reached=True)
     assert record['budget_reached'] is True
 
 
-def test_a_list_below_the_budget_leaves_the_frame_unmarked(
+def test_a_query_holding_every_star_leaves_the_frame_unmarked(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A catalog list shorter than the star budget leaves ``budget_reached`` False."""
+    """A query that reports no stop at the budget leaves ``budget_reached`` False."""
     record, _ = _measure(monkeypatch, BUDGET - 1)
     assert record['budget_reached'] is False

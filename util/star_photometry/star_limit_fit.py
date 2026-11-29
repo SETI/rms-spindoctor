@@ -56,7 +56,7 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
    the encircled-energy radii, and the narrowest star
    (:mod:`util.star_photometry.star_psf_summary`).
 
-A frame whose catalog list reached the measurement's star budget (``budget_reached``, see
+A frame whose catalog query stopped at the measurement's star budget (``budget_reached``, see
 :mod:`util.star_photometry.frame_measure`) is left out of steps 2 to 4 and stays in the
 others: its list stops short of the deep limit, so its stars' blend flags and sky annuli can
 miss real neighbors.  So is a frame given to ``--exclude-frames``.

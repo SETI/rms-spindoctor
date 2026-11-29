@@ -10,9 +10,10 @@ star at the pointing.
 
 The deep query keeps and orders the catalog's stars by Johnson V, never by the camera
 magnitude, whose color term is one of the things these measurements fit: a list chosen with
-the configured color term would change with it.  A list that reaches the star budget of
+the configured color term would change with it.  A query that stops at the star budget of
 :func:`deep_config` holds the budget's brightest stars and stops short of the deep limit, so
-the record marks the frame ``budget_reached`` and the fit leaves it out.
+the record marks the frame ``budget_reached`` and the fit leaves it out.  The query reports
+the stop itself, since its last steps can leave the list shorter than the budget.
 
 For each star the record holds what the limit and PSF fits need:
 
@@ -58,7 +59,7 @@ from util.star_photometry.star_field import (
 from util.star_photometry.star_pointing import apply_fix, find_pointing
 
 from spindoctor.config.config import Config
-from spindoctor.nav_model.stars.catalog import reduce_catalogs
+from spindoctor.nav_model.stars.catalog import search_catalogs
 from spindoctor.obs import ObsSnapshotInst
 
 __all__ = [
@@ -256,18 +257,20 @@ def measure_frame(
     obs.star_max_usable_vmag = lambda: deep_limit  # type: ignore[method-assign]
     obs.star_color_term = lambda: 0.0  # type: ignore[method-assign]
     try:
-        stars = reduce_catalogs(obs, config)
+        search = search_catalogs(obs, config)
     finally:
         obs.star_max_usable_vmag = navigator_limit  # type: ignore[method-assign]
         obs.star_color_term = navigator_color_term  # type: ignore[method-assign]
+    stars = search.stars
     record: dict[str, Any] = {
         'frame': asdict(frame),
         'current_limit': current_limit,
         'deep_limit': deep_limit,
         'n_catalog': len(stars),
-        # A list that reached the budget stops short of the deep limit, so its stars'
-        # blend flags and sky annuli can miss real neighbors.
-        'budget_reached': len(stars) >= int(config.stars.max_stars),
+        # A search that stopped at the budget stops short of the deep limit, so its stars'
+        # blend flags and sky annuli can miss real neighbors.  The search reports the stop
+        # itself: later steps of the search can shorten the list below the budget.
+        'budget_reached': search.budget_reached,
         'shape': list(nav.shape),
     }
     pv = np.array([float(s.v) - _CORNER_TO_INDEX for s in stars])
