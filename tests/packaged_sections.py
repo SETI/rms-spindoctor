@@ -284,6 +284,7 @@ def plane_entry(name: str, units: str, *, method: str | None = None) -> PlaneEnt
 # The sections of the packaged cameras, the simulated camera's included, and the cameras
 # inside them; None for a section that is one camera's block.
 PACKAGED_CAMERAS: tuple[tuple[str, str | None], ...] = (
+    ('sim', None),
     ('cassini_iss', 'nac'),
     ('cassini_iss', 'wac'),
     ('cassini_iss_calib', 'nac'),
@@ -294,7 +295,6 @@ PACKAGED_CAMERAS: tuple[tuple[str, str | None], ...] = (
     ('voyager_iss', 'vgiss_1_wac'),
     ('voyager_iss', 'vgiss_2_nac'),
     ('voyager_iss', 'vgiss_2_wac'),
-    ('sim', None),
 )
 
 
