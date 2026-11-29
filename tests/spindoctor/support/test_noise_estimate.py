@@ -69,6 +69,20 @@ def test_estimate_image_noise_sigma_impulses_along_one_line_give_count_floor() -
     assert sigma == pytest.approx(1.4826 * 2.0 / 6.0)
 
 
+def test_estimate_image_noise_sigma_read_boundary_responses_do_not_defeat_floor() -> None:
+    """Responses at the edge of the read lines do not count as informative.
+
+    Rows 0-14 read 7, the rest are fill, and one impulse sits in the read lines.  The
+    responses on the boundary between the two are zero and sit on fill lines, so they
+    must leave the count floor in force.
+    """
+    image = np.zeros((64, 64), np.float64)
+    image[:15] = 7.0
+    image[7, 30] = 100.0
+    sigma = estimate_image_noise_sigma(image)
+    assert sigma == pytest.approx(1.4826 * 2.0 / 6.0)
+
+
 def test_estimate_image_noise_sigma_constant_frame_gives_count_floor() -> None:
     """A frame of one whole-number value gives the count floor."""
     image = np.full((64, 64), 7.0)

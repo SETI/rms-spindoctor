@@ -1423,12 +1423,16 @@ def test_star_field_leaves_out_stars_no_offset_puts_on_read_pixels(
     missing = np.zeros(image.shape, bool)
     missing[300:] = True
     planted = (3.0, -2.5)
+    technique = StarFieldFromCatalogNav()
+    # More unreachable stars than the catalog budget, all brighter than the readable ones.
+    n_unread = technique.tuning.max_sources + 1
+    unread = [(340.0 + 0.5 * i, 20.0 + 9.0 * i) for i in range(n_unread)]
     features = _make_star_field_features(
-        [*centers, (355.0, 100.0), (365.0, 200.0)],
+        [*unread, *centers],
         make_feature=make_star_feature,
         offset=planted,
+        snrs=[400.0 - i for i in range(n_unread)] + [40.0 - i for i in range(len(centers))],
     )
-    technique = StarFieldFromCatalogNav()
     context = replace(
         make_nav_context(image, extfov_margin_vu=(32, 32)), missing_data_mask_ext=missing
     )

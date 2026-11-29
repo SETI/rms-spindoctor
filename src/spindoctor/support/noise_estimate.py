@@ -206,9 +206,11 @@ def estimate_image_noise_sigma(
     # 0 for data that have no count to resolve.  Responses centered on fill lines,
     # such as the unread lines of a truncated readout, do not count toward the
     # total (see _fill_lines).
-    n_counted = int(np.count_nonzero(usable & ~_fill_lines(img, sensor_mask)[1:-1, None]))
+    counted = usable & ~_fill_lines(img, sensor_mask)[1:-1, None]
+    n_counted = int(np.count_nonzero(counted))
+    n_informative = int(np.count_nonzero(counted & informative))
     samples = response[usable & informative]
-    if samples.size == 0 or samples.size < _MIN_INFORMATIVE_FRAC * n_counted:
+    if n_informative == 0 or n_informative < _MIN_INFORMATIVE_FRAC * n_counted:
         values = fallback[np.isfinite(fallback)]
         return _COUNT_FLOOR_SIGMA if bool(np.all(values == np.round(values))) else 0.0
 
