@@ -752,7 +752,7 @@ def stars_in_extfov(
 class CatalogSearch:
     """The merged star list, and whether the search stopped at the star budget.
 
-    Attributes:
+    Parameters:
         stars: The list :func:`reduce_catalogs` returns.
         budget_reached: Whether a catalog's search stopped on a full budget of usable stars,
             or the merged list was cut to the budget; such a list can miss usable stars.
