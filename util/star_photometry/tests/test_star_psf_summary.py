@@ -58,6 +58,7 @@ def _like_stars(flux: float, *, dn_max: float, flat_stars: int = 0) -> tuple[flo
             flux=flux if j < len(CENTERS) else 0.0,
             background=3.0,
             residuals=np.zeros(0),
+            converged=True,
         )
         for j, (v, u) in enumerate(centers)
     ]

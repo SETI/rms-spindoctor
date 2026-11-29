@@ -759,6 +759,8 @@ class KernelStarFit:
         flux: Total flux of the star, in DN.
         background: Constant background, in DN per pixel.
         residuals: Residual of each valid pixel over its noise sigma.
+        converged: Whether the center fit converged.  When it stopped at its evaluation
+            limit, the other fields hold where it stopped.
     """
 
     center_v: float
@@ -766,6 +768,7 @@ class KernelStarFit:
     flux: float
     background: float
     residuals: FloatArray
+    converged: bool
 
 
 @dataclass(frozen=True)
@@ -875,10 +878,9 @@ def fit_kernel_star(
         oversample: The render grid's oversampling.
 
     Returns:
-        The fit.
-
-    Raises:
-        RuntimeError: If the center fit stops before it converges.
+        The fit, with ``converged`` false when the center fit stopped at its evaluation
+        limit.  The kernel fit evaluates every star at each trial kernel and needs the
+        residuals either way; a caller that reports the star itself refuses such a fit.
     """
     size = cutout.image.shape[0]
     data = cutout.image[cutout.valid]
@@ -907,8 +909,6 @@ def fit_kernel_star(
         bounds=(start - CENTER_SEARCH_PX, start + CENTER_SEARCH_PX),
         x_scale=0.3,
     )
-    if not res.success:
-        raise RuntimeError(f'the star fit did not converge: {res.message}')
     coeffs, residuals = solve(res.x)
     return KernelStarFit(
         center_v=float(res.x[0]),
@@ -916,6 +916,7 @@ def fit_kernel_star(
         flux=float(coeffs[0]),
         background=float(coeffs[1]),
         residuals=residuals,
+        converged=bool(res.success),
     )
 
 
@@ -1010,7 +1011,8 @@ def fit_psf_kernel(
     Raises:
         ValueError: If there is no star, a star has no valid pixel, or too few pixels are
             valid to constrain the free parameters.
-        RuntimeError: If either fit stops before it converges.
+        RuntimeError: If either fit stops before it converges, or a star's center fit
+            with the fitted kernel does.
     """
     if not cutouts:
         raise ValueError('no valid pixels to fit')
@@ -1058,15 +1060,22 @@ def fit_psf_kernel(
         covariance = np.linalg.pinv(final.jac.T @ final.jac) * reduced_chi2
         errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None))
     kernel = kernel_of(final.x)
+    stars = [
+        fit_kernel_star(s, kernel, truncation_px=truncation_px, oversample=oversample)
+        for s in cleaned
+    ]
+    stalled = [k for k, star in enumerate(stars) if not star.converged]
+    if stalled:
+        raise RuntimeError(
+            f'the center fit of cutout {stalled[0]} of {len(stars)} did not converge '
+            'with the fitted kernel'
+        )
     return KernelFit(
         kernel=kernel,
         sigma_err=float(errors[0]),
         w_err=float(errors[1]),
         reduced_chi2=reduced_chi2,
-        stars=[
-            fit_kernel_star(s, kernel, truncation_px=truncation_px, oversample=oversample)
-            for s in cleaned
-        ],
+        stars=stars,
         outlier_pixels=sum(
             int(np.count_nonzero(s.valid & ~c.valid)) for s, c in zip(cutouts, cleaned, strict=True)
         ),

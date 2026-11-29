@@ -170,10 +170,10 @@ def test_a_fit_with_one_star_wholly_invalid_names_it() -> None:
         )
 
 
-def test_a_star_fit_stopped_before_it_converges_is_refused(
+def test_a_star_fit_stopped_before_it_converges_says_so(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A star's center fit that reaches its evaluation limit raises."""
+    """A star's center fit that reaches its evaluation limit is marked unconverged."""
     real = scipy.optimize.least_squares
 
     def limited(*args: Any, **kwargs: Any) -> scipy.optimize.OptimizeResult:
@@ -181,8 +181,28 @@ def test_a_star_fit_stopped_before_it_converges_is_refused(
 
     monkeypatch.setattr(scipy.optimize, 'least_squares', limited)
     cutout = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)[0]
-    with pytest.raises(RuntimeError, match='the star fit did not converge'):
-        fit_kernel_star(cutout, KERNEL, truncation_px=TRUNCATION_PX)
+    assert not fit_kernel_star(cutout, KERNEL, truncation_px=TRUNCATION_PX).converged
+
+
+def test_a_kernel_fit_whose_star_fit_stops_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A star whose center fit with the fitted kernel stops at its limit fails the fit."""
+    kernel_solves = []
+    real = scipy.optimize.least_squares
+
+    def limited(*args: Any, **kwargs: Any) -> scipy.optimize.OptimizeResult:
+        if 'diff_step' in kwargs:  # One of the two kernel fits.
+            kernel_solves.append(1)
+            return real(*args, **kwargs)
+        if len(kernel_solves) == 2:  # The stars' fits with the fitted kernel.
+            kwargs['max_nfev'] = 1
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(scipy.optimize, 'least_squares', limited)
+    cutouts = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258)
+    with pytest.raises(RuntimeError, match='the center fit of cutout 0 of 8 did not converge'):
+        fit_psf_kernel(
+            cutouts, r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
+        )
 
 
 @pytest.mark.parametrize(

@@ -586,7 +586,7 @@ def _fit_provisional(
         center_u: Where it starts, a sample.
 
     Returns:
-        The fit.
+        The fit; the caller drops the star when it did not converge.
     """
     return fit_kernel_star(
         StarCutout(
@@ -687,10 +687,14 @@ def raw_star_cutouts(
         if measures is None:
             continue
         fit = _fit_provisional(cut, measures, center_v, center_u)
+        if not fit.converged:
+            continue
         measures = _core_measures(cut, despiked, blocked, fit.center_v, fit.center_u)
         if measures is None:
             continue
         fit = _fit_provisional(cut, measures, fit.center_v, fit.center_u)
+        if not fit.converged:
+            continue
         core = measures.core
         gwindow = (slice(giv - ghalf, giv + ghalf + 1), slice(giu - ghalf, giu + ghalf + 1))
         mesh_v, mesh_u = np.mgrid[gwindow]
