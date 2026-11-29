@@ -44,6 +44,7 @@ import math
 import multiprocessing
 import os
 import traceback
+import uuid
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
@@ -894,7 +895,8 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
         # np.savez_compressed adds the suffix to a path, but not to the open file it
         # is handed here.
         out_path = out_path.with_name(out_path.name + '.npz')
-    partial = out_path.with_name(out_path.name + '.partial')
+    # A name of its own, so two runs writing one archive never share a staging file.
+    partial = out_path.with_name(f'{out_path.name}.{uuid.uuid4().hex}.partial')
     try:
         with partial.open('wb') as fh:
             np.savez_compressed(fh, **saved)
