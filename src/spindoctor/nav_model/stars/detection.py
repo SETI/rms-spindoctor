@@ -300,9 +300,10 @@ def centroid_saturated(
 
     Returns:
         The ``(v, u)`` center in the box's pixel indices (pixel centers at integers), or
-        ``None`` when the clipped pixels are a bleed or a streak, fewer unclipped pixels
-        than the fit has free parameters remain, the fit fails, or its center leaves the
-        box.
+        ``None`` when the clipped pixels are a bleed or a streak, ``psf_sigma_px`` is below
+        the fit's width floor (the fit could not start inside its bounds), fewer unclipped
+        pixels than the fit has free parameters remain, the fit fails, or its center leaves
+        the box.
     """
     rows_clipped = np.flatnonzero(clipped.any(axis=1))
     cols_clipped = np.flatnonzero(clipped.any(axis=0))
@@ -325,6 +326,9 @@ def centroid_saturated(
     rows, cols = data.shape
     vs = np.arange(rows, dtype=np.float64)
     us = np.arange(cols, dtype=np.float64)
+    floor = _SATURATED_FIT_MIN_SIGMA_PX
+    if psf_sigma_px < floor:
+        return None
     start = np.array(
         [
             float(np.sum(vs[:, None] * light) / total),
@@ -335,7 +339,6 @@ def centroid_saturated(
             background,
         ]
     )
-    floor = _SATURATED_FIT_MIN_SIGMA_PX
     lower = np.array([-0.5, -0.5, floor, floor, 0.0, -np.inf])
     upper = np.array([rows - 0.5, cols - 0.5, np.inf, np.inf, np.inf, np.inf])
 

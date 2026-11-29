@@ -300,6 +300,12 @@ def test_centroid_saturated_centers_a_clipped_star() -> None:
     assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.002
 
 
+def test_centroid_saturated_leaves_a_below_floor_width_to_the_caller() -> None:
+    """A nominal width under the fit's width floor cannot start the fit, so no center."""
+    box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
+    assert centroid_saturated(box, clipped, psf_sigma_px=0.04, ignored=None, max_core_px=7) is None
+
+
 def test_centroid_saturated_centers_a_star_wider_along_one_axis() -> None:
     """A star smeared along one axis is centered, the fit finding its widths."""
     box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 1.1))
