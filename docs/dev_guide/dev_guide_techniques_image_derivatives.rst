@@ -121,7 +121,10 @@ Restrictions and assumptions
   resolution to measure, and the estimate is the count floor: 1.4826 x 2 / 6, about 0.494,
   the value whole-number data give when their noise is below one count. Data that are not
   whole numbers have no count to resolve, and there the estimate is 0. A frame of one value
-  follows the same rule. With Gaussian noise of 0.2 counts, a tenth of the neighborhoods
+  follows the same rule. A line on which no response holds more than one value is fill
+  spanning the whole line, such as the unread lines of a truncated readout, so its
+  responses do not count toward the tenth; a readout that kept only a few lines is still
+  measured on them. With Gaussian noise of 0.2 counts, a tenth of the neighborhoods
   hold more than one value, and below that noise a clean frame's estimate is already the
   count floor.
 - The input image must be 2-D and contain only finite values. NaN or +/-inf pixels would

@@ -39,10 +39,10 @@ def test_estimate_image_noise_sigma_uses_sensor_mask() -> None:
 
 
 def test_estimate_image_noise_sigma_ignores_fill_over_most_of_frame() -> None:
-    """Zero-filled lines covering 70% of the frame leave the estimate at the noise."""
+    """Zero-filled lines covering 90% of the frame leave the estimate at the noise."""
     rng = np.random.default_rng(seed=46)
     image = np.zeros((256, 256), np.float64)
-    image[:77] = rng.standard_normal(size=(77, 256))  # lines read out before truncation
+    image[:25] = rng.standard_normal(size=(25, 256))  # lines read out before truncation
     sigma = estimate_image_noise_sigma(image)
     assert abs(sigma - 1.0) < 0.1
 

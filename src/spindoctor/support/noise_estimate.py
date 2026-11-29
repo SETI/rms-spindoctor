@@ -31,9 +31,11 @@ cosmic rays or stars, the only responses left are the ones that touch those
 pixels; they are the whole sample rather than a minority, and their median
 absolute deviation scales with the brightest pixel.  So when fewer than a tenth of
 the responses hold more than one value, the noise is too far below the data's
-resolution to measure, and the estimate is the count floor: the value whole-number
-data give when their noise is below one count.  Data that are not whole numbers
-have no count to resolve, and there the estimate is 0.
+resolution to measure, and the estimate is the count floor: the value
+whole-number data give when their noise is below one count.  Data that are not
+whole numbers have no count to resolve, and there the estimate is 0.  A line on
+which no response holds more than one value is fill spanning the whole line, such
+as the unread lines of a truncated readout, and does not count toward the tenth.
 """
 
 import numpy as np
@@ -80,9 +82,10 @@ def estimate_image_noise_sigma(
     scene content, and the MAD rejects the minority of pixels on sharp edges or
     cosmic rays.  A response whose 3x3 neighborhood holds a single value is left
     out, so fill covering most of the frame cannot drive the estimate to 0.  When
-    fewer than a tenth of the responses hold more than one value, the estimate is
-    the count floor (about 0.494) for whole-number data and 0 otherwise, so a
-    constant background with a few cosmic rays does not take its value from them.
+    fewer than a tenth of the responses hold more than one value (lines on which
+    none does are fill and do not count), the estimate is the count floor (about
+    0.494) for whole-number data and 0 otherwise, so a constant background with a
+    few cosmic rays does not take its value from them.
 
     Parameters:
         image: 2-D float input array.
@@ -169,9 +172,13 @@ def estimate_image_noise_sigma(
     # When too few responses hold more than one value, the rest are a constant
     # background or fill, and what is left touches cosmic rays and stars; their
     # spread is not the noise.  Return the count floor for whole-number data, and
-    # 0 for data that have no count to resolve.
-    samples = response[usable & informative]
-    if samples.size < _MIN_INFORMATIVE_FRAC * n_usable:
+    # 0 for data that have no count to resolve.  A line on which no response
+    # holds more than one value is fill spanning the whole line, such as the
+    # unread lines of a truncated readout, and does not count toward the total.
+    measured = usable & informative
+    n_counted = int(np.count_nonzero(usable[measured.any(axis=1)]))
+    samples = response[measured]
+    if samples.size == 0 or samples.size < _MIN_INFORMATIVE_FRAC * n_counted:
         values = fallback[np.isfinite(fallback)]
         return _COUNT_FLOOR_SIGMA if bool(np.all(values == np.round(values))) else 0.0
 
