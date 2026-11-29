@@ -31,7 +31,8 @@ The classifier evaluates a few cheap statistics over the sensor pixels:
   pixels on the other lines are the scattered share,
   :attr:`~spindoctor.support.image_class.ImageQualityStatistics.scattered_missing_frac`,
   such as the line ends a compressor cut.
-- ``noise_sigma`` — robust MAD-based noise sigma over the sensor area.
+- ``noise_sigma`` — robust MAD-based noise sigma over the sensor pixels that were read.
+  The missing pixels hold fill, not data, and are left out.
 
 The decision tree is order-sensitive:
 
@@ -47,12 +48,12 @@ The decision tree is order-sensitive:
    refuse an image by themselves, however many there are. The lines that were read out
    hold good data, and whether they hold a star pattern, a body, or a ring to navigate
    on is for the techniques to judge. An image with no line read out stops at the blank
-   check. The techniques read the
-   context's missing-data mask
+   check. The orchestrator leaves the missing pixels out of the noise estimate, the
+   cosmic-ray mask, and the edge images it builds, and the techniques read the context's
+   missing-data mask
    (:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`)
    to varying degrees: the star techniques and the blob centroid leave the missing
-   pixels out, while the correlation techniques, the edge images, and the noise
-   estimate still read the filled lines as data.
+   pixels out, while the correlation techniques still read the filled lines as data.
 4. **Clean.**  Otherwise the image is ``clean``. Two advisory flags may attach:
    ``partial_dropout`` when the missing fraction, unread lines included, exceeds
    ``partial_dropout_min_frac``; ``noisy`` when the noise sigma exceeds

@@ -517,6 +517,10 @@ sunlit surface, so the brightness must rise inward. A vertex that lands on an ed
 the other way is discounted, which keeps a bright unrelated edge elsewhere in the frame
 from outscoring the real limb.
 
+Lines missing from the image, such as the lines a truncated readout never sent, are not
+image data. The step from the lines that were read to the missing ones is not detected as
+an edge, and no edge is detected inside the missing lines.
+
 **Levenberg-Marquardt refinement.** Starting from that guess, the fit is improved to
 fractions of a pixel by repeatedly measuring how far each vertex sits from the nearest
 real image edge and stepping the whole curve to reduce those distances.

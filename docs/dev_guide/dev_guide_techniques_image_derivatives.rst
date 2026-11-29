@@ -90,6 +90,21 @@ gradient at that location. An entirely empty thresholded mask falls back to a sa
 (every pixel at the cap), so downstream consumers always see a fully defined array even when
 the input image carries no signal above noise.
 
+Missing pixels
+--------------
+
+A missing pixel, on a line the sensor never read out or in a dropped packet, holds the
+fill the orchestrator gave it, not a measurement. Next to lit sky or a lit body the fill is
+a step that the smoothing and the Sobel pass would turn into a strong edge along every
+boundary between read and missing pixels, and the DT techniques could fit it. So each entry
+point takes the missing-pixel mask, and before the smoothing it reads every missing pixel as
+the nearest pixel that is not missing. That takes the step out of the boundary while
+leaving the read pixels as they are. After the Sobel pass, the gradient at every missing
+pixel is set to 0.0. The repeated values carry no information about what lies in the
+missing lines, so no edge is placed there, and an edge that runs into the missing lines
+stops where they begin. The orchestrator passes the sensor part of the mask, the one on
+:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`.
+
 Restrictions and assumptions
 ----------------------------
 
@@ -102,14 +117,16 @@ Restrictions and assumptions
 - The threshold is expressed as a multiple of the per-image noise sigma. An over-confident
   noise estimate (too small) lets noise spikes through; an under-confident one suppresses
   real edges. The orchestrator always computes the noise sigma via
-  ``estimate_image_noise_sigma(image, sensor_mask)`` on the *filtered* working image (not
-  the raw classifier sigma), so the estimate stays self-consistent with the gradients the
-  DT techniques actually fit.
-- The noise sigma is the MAD of a 3x3 second-difference response over the sensor pixels,
-  divided by 6. The second difference cancels smooth brightness, so ring ramps and limb
-  shading do not count as noise. A response whose nine pixels all hold one value is left
-  out, because it is 0 whatever the noise. Such neighborhoods are fill: the zero-filled
-  lines of a truncated readout, a saturated region, or the border a geometric correction
+  ``estimate_image_noise_sigma`` over the sensor pixels that were read, on the *filtered*
+  working image (not the raw classifier sigma), so the estimate stays self-consistent with
+  the gradients the DT techniques actually fit.
+- The noise sigma is the MAD of a 3x3 second-difference response over the sensor pixels
+  that were read, divided by 6. A response whose 3x3 neighborhood touches a missing pixel
+  is left out. Beside a missing line it holds the noise of fewer pixels and reads low, and
+  beside a lone missing pixel it holds the step to the fill. The second difference cancels
+  smooth brightness, so ring ramps and limb shading do not count as noise. A response
+  whose nine pixels all hold one value is left out, because it is 0 whatever the noise.
+  Such neighborhoods are fill: a saturated region, or the border a geometric correction
   leaves. Without this rule, fill covering more than half the frame would make the median
   response 0 and the estimate 0, and at a noise sigma of 0 the star model does not emit
   any features. A frame of one value still gives 0. On quantized data whose noise is below

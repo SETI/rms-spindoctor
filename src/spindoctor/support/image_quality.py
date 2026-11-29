@@ -14,7 +14,8 @@ position.
 """
 
 import numpy as np
-from scipy.ndimage import median_filter
+from numpy.lib.stride_tricks import sliding_window_view
+from scipy.ndimage import binary_dilation, median_filter
 
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -48,6 +49,7 @@ def cosmic_ray_mask(
     *,
     image_noise_sigma: float,
     k_sigma: float = 5.0,
+    missing_mask: NDArrayBoolType | None = None,
 ) -> NDArrayBoolType:
     """Boolean mask flagging single-pixel spikes above a sigma threshold.
 
@@ -57,11 +59,17 @@ def cosmic_ray_mask(
     pre-detection step that prevents single hot pixels from masquerading
     as star detections in pattern matching.
 
+    Missing pixels hold no measurement.  The median beside them is taken over
+    the pixels that are not missing, so a read line between lost lines is not
+    measured against their fill, and a missing pixel is never flagged.
+
     Parameters:
         image: 2-D float input array.
         image_noise_sigma: Global MAD-based noise sigma (DN units); typically
             from ``estimate_image_noise_sigma``.
         k_sigma: Multiplier on ``image_noise_sigma`` (default 5).
+        missing_mask: ``True`` where a pixel is missing, of the same shape as
+            ``image``; ``None`` when none is.
 
     Returns:
         Boolean mask of the same shape as ``image``.
@@ -76,6 +84,16 @@ def cosmic_ray_mask(
         raise ValueError(f'image_noise_sigma must be positive; got {image_noise_sigma}')
     a = image.astype(np.float64)
     med = median_filter(a, size=3, mode='reflect')
+    if missing_mask is not None and missing_mask.any():
+        # Re-take the median over the present pixels wherever the 3x3 neighborhood holds
+        # a missing one.  numpy's 'symmetric' padding is scipy's 'reflect'.
+        beside = binary_dilation(missing_mask, structure=np.ones((3, 3), bool)) & ~missing_mask
+        rows, cols = np.nonzero(beside)
+        present = np.pad(np.where(missing_mask, np.nan, a), 1, mode='symmetric')
+        windows = sliding_window_view(present, (3, 3))[rows, cols].reshape(-1, 9)
+        med[rows, cols] = np.nanmedian(windows, axis=1)
     threshold = k_sigma * image_noise_sigma
     mask: NDArrayBoolType = (a - med) > threshold
+    if missing_mask is not None:
+        mask &= ~missing_mask
     return mask

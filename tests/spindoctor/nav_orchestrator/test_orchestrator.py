@@ -1318,6 +1318,32 @@ def test_orchestrator_calibrated_if_missing_frac_reflects_nan() -> None:
     assert prep.image_classifier.missing_frac == pytest.approx(6.0 / 64.0)
 
 
+def test_orchestrator_context_reads_lost_lines_as_no_data() -> None:
+    """Lost lines count toward neither noise sigma nor the cosmic-ray and edge images.
+
+    Two of every eight lines of a 100 DN frame with unit noise are lost and read 0.0,
+    with one read line between them.  Read as data, the lost lines would pull both noise
+    sigmas down to 0.77, since a second difference that touches one holds fewer noisy
+    pixels; make the read line between lost lines a row of cosmic rays; and put 784 edge
+    pixels along the boundaries in the area checked.  Read as no data, the noise alone
+    makes at most a stray edge pixel.  The rows and columns near the frame's border are
+    left out of the edge check, where the Sobel pass's zero padding makes an edge.
+    """
+    rng = np.random.default_rng(seed=1251)
+    image = rng.standard_normal(size=(64, 64)) + 100.0
+    lost = np.isin(np.arange(64) % 8, (0, 2))
+    image[lost, :] = 0.0
+    obs = _FakeObs(image=image)
+    orch = NavOrchestrator([_FakeStarModel(obs, feature_count=3)])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    assert prep.context.image_noise_sigma == pytest.approx(1.0, abs=0.2)
+    assert prep.image_classifier.noise_sigma == pytest.approx(1.0, abs=0.2)
+    assert not prep.context.cosmic_ray_mask_ext.any()
+    edge_dt = prep.context.image_edge_dt_ext
+    assert edge_dt is not None
+    assert int((edge_dt[4:60, 4:60] == 0.0).sum()) < 10
+
+
 def test_orchestrator_calibrated_if_mostly_nan_short_circuits() -> None:
     """A calibrated-IF image dominated by NaN markers short-circuits as missing.
 

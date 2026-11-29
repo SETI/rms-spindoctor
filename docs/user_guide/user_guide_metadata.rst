@@ -815,9 +815,9 @@ The image-quality verdict for this frame:
        read out, if those lines hold enough to navigate on.
    * - ``noise_sigma``
      - number
-     - Per-image MAD-based noise sigma in DN units, 3 decimals. Areas where every pixel
-       holds the same value, such as the zero-filled lines of a truncated readout, do not
-       count toward it.
+     - Per-image MAD-based noise sigma in DN units, 3 decimals. Missing pixels, such as
+       the lines of a truncated readout, do not count toward it, and neither do areas
+       where every pixel holds the same value.
    * - ``max_dn``
      - number
      - Maximum DN observed in the image, 3 decimals.

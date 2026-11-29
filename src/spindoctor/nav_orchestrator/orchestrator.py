@@ -1257,10 +1257,15 @@ class NavOrchestrator(NavBase):
         # that image (not the raw classifier sigma) to stay self-consistent with
         # the gradients the DT techniques actually fit.  A near-zero estimate is
         # clamped to a tiny value so the CR mask is well-defined on near-blank
-        # inputs.
-        noise_sigma = estimate_image_noise_sigma(image, sensor_mask)
+        # inputs.  The missing pixels hold fill, not data, so the noise estimate,
+        # the CR mask, and the derivatives all leave them out (#1251); a frame
+        # with no pixel read has a noise sigma of 0.
+        read_mask = sensor_mask & ~sensor_missing
+        noise_sigma = estimate_image_noise_sigma(image, read_mask) if read_mask.any() else 0.0
         cr_noise_sigma = max(noise_sigma, 1e-6)
-        cr_mask = cosmic_ray_mask(image, image_noise_sigma=cr_noise_sigma)
+        cr_mask = cosmic_ray_mask(
+            image, image_noise_sigma=cr_noise_sigma, missing_mask=sensor_missing
+        )
         # Single-pass derivative computation: one gaussian + sobel pair
         # produces gradient magnitude, edge DT, and the signed gradient
         # vector image together rather than doing the heavy smoothing
@@ -1269,6 +1274,7 @@ class NavOrchestrator(NavBase):
             image,
             noise_sigma,
             config=self._image_derivatives_config,
+            missing_mask=sensor_missing,
         )
         context = NavContext(
             obs=obs,
