@@ -7,13 +7,15 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec
 from spindoctor.sim.render.detector import apply_detector
 from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.render.stages import SimFrame
 
-# coiss_nac catalog: full well 110k e-, gain state 2 = 30 e-/DN, bias 20 DN.
+# coiss_nac catalog: nominal surface scale 55k e- per signal 1.0 over the 1 s
+# reference exposure, gain state 2 = 30 e-/DN, bias 20 DN.
 _NAC_GAIN = 30.0
-_NAC_FULL_WELL_E = 110.0e3
+_NAC_SIGNAL_SCALE_E = 55.0e3
 _NAC_BIAS = 20.0
 
 
@@ -39,10 +41,15 @@ def _run_detector(
 
 
 def test_signal_maps_to_dn_through_the_electron_chain() -> None:
-    """A flat signal maps to frac * full_well_e / gain + bias DN, noise-free."""
+    """A flat signal maps to signal * signal_full_scale_e / gain + bias DN, noise-free.
+
+    The light of each column collects for the 1 s exposure less the shutter offset.
+    """
     dn = _run_detector(0.5)
-    expected = round(0.5 * 0.5 * _NAC_FULL_WELL_E / _NAC_GAIN + _NAC_BIAS)
-    assert np.all(dn == expected)
+    offset = resolve_shutter_offset_sec('coiss_nac', size_u=160, binning=1)
+    assert offset is not None
+    expected = np.round(0.5 * _NAC_SIGNAL_SCALE_E / _NAC_GAIN * (1.0 - offset) + _NAC_BIAS)
+    assert np.array_equal(dn, np.broadcast_to(expected, dn.shape))
 
 
 def test_floor_scene_adds_no_shot_noise() -> None:
@@ -54,7 +61,7 @@ def test_floor_scene_adds_no_shot_noise() -> None:
 def test_poisson_variance_tracks_electron_mean() -> None:
     """Electron-domain shot noise gives DN variance near mean_e / gain^2."""
     dn = _run_detector(0.5, noise={'poisson': True})
-    mean_e = 0.5 * 0.5 * _NAC_FULL_WELL_E
+    mean_e = 0.5 * _NAC_SIGNAL_SCALE_E
     expected_var_dn = mean_e / _NAC_GAIN**2
     assert abs(float(dn.var()) - expected_var_dn) < 0.2 * expected_var_dn
 

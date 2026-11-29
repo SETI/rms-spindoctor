@@ -1452,35 +1452,34 @@ swept across the dense sub-pixel set and the wide range described under
      - 0.006
      - 0.011
    * - StarFieldFromCatalogNav (dim field)
-     - 0.002
-     - 0.025
-     - 0.065
-   * - StarFieldFromCatalogNav (bright field)
      - 0.001
-     - 0.005
-     - 0.012
+     - 0.009
+     - 0.013
+   * - StarFieldFromCatalogNav (bright field)
+     - 0.040
+     - 0.075
+     - 0.097
    * - TitanHazeNav
      - 0.112
      - 0.264
      - 0.291
 
-This table and the two sweep figures in this section were measured before the
-simulator drew each limb pixel by how much of it the body covers, left night sides
-black, fitted the limb on its lit part alone, and shaded bodies with the
-lunar-Lambert law by default, and they have not been regenerated since. Sweeps run
-after those changes put the haze symmetry fit between 0.02 and 0.07 px and the limb
-at a median of 0.24 px on the dense sweep (0.16 to 0.28 px) and 0.22 px on the wide
-one (0.17 to 0.27 px), the values the text below quotes. The limb sweep's body
-shades with the lunar-Lambert law, which the navigator's Lambert template does not
-match (see the invariant table above).
+The two star-field rows come from a fresh run of their sweeps. The rest of this table
+and the two sweep figures in this section were measured before the simulator drew each
+limb pixel by how much of it the body covers, left night sides black, fitted the limb
+on its lit part alone, and shaded bodies with the lunar-Lambert law by default, and
+they have not been regenerated since. Sweeps run after those changes put the haze
+symmetry fit between 0.02 and 0.07 px and the limb at a median of 0.24 px on the dense
+sweep (0.16 to 0.28 px) and 0.22 px on the wide one (0.17 to 0.27 px), the values the
+text below quotes. The limb sweep's body shades with the lunar-Lambert law, which the
+navigator's Lambert template does not match (see the invariant table above).
 
 The correlation and centroid techniques sit at or below a few hundredths of a
 pixel; the distance-transform techniques carry a larger sub-pixel residual:
 
-- **Disc and blob recover to <0.01 px** (median 0.006), and the bright star field
-  to ~0.005 px -- the tightest. A zero shift between identical frames recovers
-  the disc exactly at ``(0, 0)`` -- the self-consistency floor (not accuracy), a
-  reproducibility bound rather than a real-frame result.
+- **Disc and blob recover to <0.01 px** (median 0.006). A zero shift between
+  identical frames recovers the disc exactly at ``(0, 0)`` -- the self-consistency
+  floor (not accuracy), a reproducibility bound rather than a real-frame result.
 - **The ring edge holds a ~0.03 px residual** and **the limb a ~0.24 px residual**
   across the dense sweep. Both are distance-transform effects that vary with the
   sub-pixel phase. On a Lambert body the limb's is 0.22 px, and the Lambert
@@ -1494,12 +1493,11 @@ pixel; the distance-transform techniques carry a larger sub-pixel residual:
   fit is absorbing a real altitude mismatch at every step rather than fitting the
   circle it assumes. See
   :doc:`/dev_guide/dev_guide_techniques_titan_haze`.
-- **The star field is pinned here**, so its sub-pixel rows below ~1 px are absent:
-  the field matcher alone does not recover a sub-pixel translation of the whole
-  field (the two-star path in the full ensemble does -- see the planted-offset star
-  invariant). Above ~1 px the dim field recovers to a median ~0.025 px and the
-  bright field to ~0.005 px. The dim/bright split is detailed below; the per-star
-  centroiding mechanism is in :doc:`/dev_guide/dev_guide_techniques_star_field`.
+- **The star field recovers every planted offset of the dense sweep**, the
+  sub-pixel ones included: the dim field to a median 0.009 px and the bright field
+  to 0.075 px. The bright field is the less accurate of the two because every one of
+  its stars is saturated, as the next section explains; the per-star centroiding
+  mechanism is in :doc:`/dev_guide/dev_guide_techniques_star_field`.
 
 The wide-range sweep confirms each technique recovers across the navigable range:
 
@@ -1530,22 +1528,33 @@ half phase whose sun direction is unknown still needs a prior. See
 Star-field centroiding: dim vs bright
 =====================================
 
-Two sweeps measure the star field on the same six-star geometry and planted
-offset, varying only the stars' brightness: ``star_offset_fine`` plants a dim
-field (vmag 6.14-7.14, ~100-150 DN net peak) and ``star_offset_fine_bright`` a bright
-field (vmag 3.14-3.94, ~1000-2000 DN net peak, below the 4095 DN full well).
+Two sweeps measure the star field on the same six-star Cassini NAC geometry and
+planted offset, varying only the stars' brightness. ``star_offset_fine`` plants a dim
+field (vmag 6.14-7.14, peaks of 2,100 to 3,700 DN raw), and ``star_offset_fine_bright``
+a bright field three magnitudes brighter (vmag 3.14-3.94). The simulator's NAC full
+well holds 150,000 electrons, measured on real full frames, which is more than the
+12-bit converter's 4095 DN limit at gain state 2, so a star clips at the converter
+limit as real NAC stars do. The two brightest stars of the dim field just reach it
+(four pixels in all), and every star of the bright field overfills it: each bright
+star's core is a flat top of 4 to 9 pixels at 4095 DN.
 
 .. figure:: _figures/star_regime_accuracy.png
    :width: 100%
    :alt: Star-field sub-pixel accuracy for dim vs bright fields.
 
    Recovered-offset error (log scale) vs planted offset for the dim and bright
-   star fields. The dim field sits near ~0.02 px; the bright field reaches
-   ~0.005 px -- below every other technique.
+   star fields. The dim field stays between 0.001 and 0.013 px; the bright field,
+   whose stars are all saturated, lies between 0.040 and 0.097 px.
 
-The dim field recovers to a median ~0.025 px and the bright field to ~0.005 px,
-the tightest of any technique. The centroiding mechanism behind this split
-is documented in :doc:`/dev_guide/dev_guide_techniques_star_field`.
+The dim field recovers to a median 0.009 px (0.001 to 0.013 px) and the bright field
+to 0.075 px (0.040 to 0.097 px). Both fields are bright enough that the star field
+locates every star by its brightness-weighted center rather than by fitting the
+point-spread function. That center is accurate for a star whose core stays below the
+converter limit. For a star whose core is cut flat at the converter limit, it is off by a few
+hundredths of a pixel, by an amount that changes with where the star falls within its
+pixel. The dim field's error comes mostly from its two stars at the limit, and nearly
+all of the bright field's from its saturated stars. The centroiding mechanism is documented in
+:doc:`/dev_guide/dev_guide_techniques_star_field`.
 
 A finer characterization sweeps a uniform-brightness field across a 20x
 integrated-SNR range and overlays three centroiding modes -- moment-only,
@@ -2061,7 +2070,14 @@ instead: ``regular_sphere_calib_base`` is the raw base's sphere and planted
 offset rendered as a Cassini NAC CALIB product through the full instrument chain
 (``instrument_defaults``: shot, read, and readout-dark noise, hot pixels, cosmic
 rays, and the calibration residual) in the CL1+GRN filter, at 0.1 s so the disc
-peaks near 41,000 e-.
+peaks near 40,000 e-. The exposure sweep runs from 1 s down to 5 ms, the shortest
+exposure the camera commands. The camera's shutter exposes each pixel for about 2.7 ms
+less than the commanded exposure, so over that range the light falls by a factor of
+only about 420. The sweep's base, ``regular_sphere_calib_dim_base``, is the same scene
+with a disc a tenth as bright, so that the walk reaches the navigability cliff: at 1 s
+it collects what the base collects at 0.1 s. The dark current and cosmic rays collect
+over the whole exposure, so the 1 s step carries ten times the base's; it still
+recovers on every noise draw.
 
 .. list-table:: Calibrated sweeps, with the raw twin where there is one
    :header-rows: 1
@@ -2073,15 +2089,16 @@ peaks near 41,000 e-.
    * - Read noise 1-64 DN (``noise_read_noise_calib``)
      - every step recovers; error at most 0.008 px
      - fails at 64 DN; error at most 0.008 px below it
-   * - Exposure 0.1 s to 30 us (``noise_exposure_calib``)
-     - recovers to 1 ms (about 400 e- at the disc's peak), fails from 0.3 ms
+   * - Exposure 1 s to 5 ms (``noise_exposure_calib``)
+     - recovers to 30 ms (about 1,100 e- at the disc's peak); at 10 ms (about
+       300 e-) 18 of 25 noise draws recover; fails at 5 ms (about 100 e-)
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
      - every step recovers; at most 0.006 px, except 0.19, 0.12, and 0.05 px
        at offsets of 0.31, 0.382, and 0.45 px
      - every step recovers; at most 0.008 px, except 0.05 px at 0.45 px
 
-The two discs carry comparable charge (about 1,400 DN at the calibrated
+The two discs carry comparable charge (about 1,340 DN at the calibrated
 disc's peak, 1,800 DN at the raw one's), so the raw sweep's cliff at 64 DN
 comes from more than the read noise.
 
@@ -2119,8 +2136,9 @@ Summary
   of a pixel. The disc and blob recover most tightly (~0.01 px) on the sweeps'
   Lambert bodies. The limb holds a ~0.24 px residual on its lunar-Lambert sweep
   body and the ring a ~0.03 px residual.
-* The star field improves with SNR: a dim field recovers to ~0.02 px and a bright
-  field to ~0.005 px, the tightest of any technique.
+* The star field recovers a dim field to a median 0.009 px and a bright field, whose
+  stars all saturate, to a median 0.075 px: the centroid of a star whose core is cut flat at the
+  converter limit is off by a few hundredths of a pixel.
 * The haze symmetry fit recovers a hazy body to within 0.07 px across both the dense
   sub-pixel sweep and the full navigable range, against a rendered haze limb that
   is deliberately not the circle it fits. Its randomized planted-truth campaign

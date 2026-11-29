@@ -19,7 +19,7 @@ of them last.
 
 The two kinds of artifact-mode table an entry may state, ``shape_defaults`` and
 ``instrument_defaults``, have one optional field per registered mode, typed as that
-mode's parameters (:attr:`spindoctor.sim.artifact_modes.ArtifactMode.params_type`).
+mode's parameters (:attr:`spindoctor.sim.artifact_modes.params.ArtifactMode.params_type`).
 Both are built from the mode registry when this module is imported, so each
 parameter is declared once, in the registry.
 """
@@ -47,7 +47,8 @@ from spindoctor.schema import (
     Str,
     Unit,
 )
-from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER, mode_scene_map
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
+from spindoctor.sim.artifact_modes.params import mode_scene_map
 from spindoctor.sim.instruments.schema_detector import Detector, ReadoutModes
 
 __all__ = [
@@ -680,7 +681,8 @@ class InstrumentEntry:
         aliases: Other names a scene may give it.
         detector_id: The physical detector its frames come from, when it shares one
             with another entry; None for its own.
-        native_frame_size_px: The native full frame's size, in pixels on a side.
+        native_frame_size_px: The native full frame's size, in pixels on a side.  An
+            entry whose detector states a shutter offset states it too.
         distortion_residual: The residual distortion, or None for none.
         downlink_tables: Its downlink tables, or None for none.
         filters: Its filter table, or None for none.
@@ -730,6 +732,14 @@ class InstrumentEntry:
                 'exposure for it to set',
                 at='filters',
                 reads=('filters', _MODEL_PATH),
+            )
+        offset = ('detector', 'shutter_offset_sec')
+        if self.detector.shutter_offset_sec is not None and self.native_frame_size_px is None:
+            raise RuleError(
+                'a shutter offset varies across the native frame, so the entry states '
+                'native_frame_size_px',
+                at=offset,
+                reads=(offset, 'native_frame_size_px'),
             )
         self._check_mode_chains()
 

@@ -17,9 +17,9 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import frame_scene
 
-from spindoctor.sim.artifact_modes import (
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES
+from spindoctor.sim.artifact_modes.params import (
     ACTIVATION_KEYS,
-    ARTIFACT_MODES,
     EXPECTED_EVENTS,
     EXPECTED_EVENTS_PER_SEC,
     PIXEL_FRACTION,

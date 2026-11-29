@@ -59,6 +59,10 @@ nhlorri:
     detector_model: ccd
     # ADC-limited full well: the 4095 DN clip times the published 21 e-/DN.
     full_well_e: 86.0e+3
+    # The nominal surface scale: the electrons a native pixel collects over the
+    # reference exposure at I/F 1.0 in a scene that does not set a filter, half the full
+    # well as before the scale was declared on its own.
+    signal_full_scale_e: 43.0e+3
     exposure_ref_sec: 0.1  # estimated (a typical encounter exposure)
     # Published: a single gain state, ~21 e-/DN (1x1); 4x4 binning reads ~19.4.
     gain_e_per_dn_by_state: {0: 21.0}
@@ -70,6 +74,8 @@ nhlorri:
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale of the vidicon chain, for a scene that selects it.
     full_well_dn: 4095.0
+    # The vidicon chain's signal scale, for a scene that selects it; the CCD chain
+    # reads signal_full_scale_e.
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
     dark_current_e_per_sec: 0.04  # published (negligible dark current)

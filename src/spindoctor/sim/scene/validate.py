@@ -6,11 +6,7 @@ their types (:mod:`spindoctor.sim.scene.truth` and the modules it builds on) and
 rules that read the scene's camera: :mod:`spindoctor.sim.scene.rules_detector` and
 :mod:`spindoctor.sim.scene.rules_instrument_config`.  The rules that compare one body
 with another, or read the camera for a body, are in
-:mod:`spindoctor.sim.scene.rules_body`.  The blocks not typed yet
-(:data:`~spindoctor.sim.scene.truth.UNTYPED_BLOCKS`) are checked by their rules
-modules: the ring_system block by :mod:`spindoctor.sim.scene.rules_ring`, the artifacts
-block by :mod:`spindoctor.sim.scene.rules_artifacts`, and the rest by
-:mod:`spindoctor.sim.scene.rules_common`.  :func:`parse_body` builds the typed form of
+:mod:`spindoctor.sim.scene.rules_body`.  :func:`parse_body` builds the typed form of
 one body entry, which the renderer reads.
 
 ``validate_sim_params`` validates an in-memory ``sim_params`` dict and returns it;
@@ -32,18 +28,11 @@ from spindoctor.schema import SchemaError, parse
 from spindoctor.schema.errors import describe_value
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import scene_binning
-from spindoctor.sim.scene.rules_artifacts import _check_artifacts
 from spindoctor.sim.scene.rules_body import check_body_names_unique, check_model_atmosphere_filters
-from spindoctor.sim.scene.rules_common import (
-    _check_expected,
-    _check_sky_counts,
-    _refuse_nulls,
-    _require_ranges_for_spk_error,
-)
+from spindoctor.sim.scene.rules_common import _refuse_nulls
 from spindoctor.sim.scene.rules_detector import check_scene_camera
 from spindoctor.sim.scene.rules_instrument_config import check_instrument_config
-from spindoctor.sim.scene.rules_ring import _check_ring_system
-from spindoctor.sim.scene.truth import UNTYPED_BLOCKS, Scene
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_echo import check_truth_echo
 
@@ -79,7 +68,7 @@ def validate_scene(sim_params: dict[str, Any], *, source: str = 'sim_params') ->
     prints its truth-echo warnings once.  A scene that a caller changes after a
     check is checked again, because its contents differ.
 
-    The typed blocks are checked for values a scene file cannot hold before the cache is
+    The scene is checked for values a scene file cannot hold before the cache is
     consulted, so a warm cache never accepts what a cold check refuses.  A mapping that
     JSON cannot encode, such as one holding a date that a YAML file spelled without
     quotes, is validated directly instead, outside the cache.  So is one with an integer
@@ -116,12 +105,11 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
     This is the scene validator.  A scene either sets a key or leaves it out to take
     its default.  A null is refused at any depth, as a key of the scene, of a block,
     or of a mapping in a list, and as a list entry, and the message gives the full key
-    path, such as ``bodies[1].nav_override.mesh_lumpiness``.  The typed blocks take only
-    what a scene file holds: mappings, lists, and JSON scalars.  A mapping's keys are
+    path, such as ``bodies[1].nav_override.mesh_lumpiness``.  A scene takes only what a
+    scene file holds: mappings, lists, and JSON scalars.  A mapping's keys are
     strings, or integers, which YAML reads from a key written as a number.  A tuple, a
-    set, a generator, or a typed instance is refused.  Every
-    other problem with a typed block is reported at once, one line each, in the form
-    ``source: key.path: message``.
+    set, a generator, or a typed instance is refused.  Every other problem with a key
+    is reported at once, one line each, in the form ``source: key.path: message``.
 
     The typed scene is a read-only product of the mapping, which stays the scene's
     saved form: a key the scene leaves out stays out of the mapping, and is None in
@@ -145,13 +133,12 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
 
     Raises:
         SimSceneValidationError: On any unknown or invalid key, a null at any depth,
-            or a value in a typed block that a scene file cannot hold.
+            or a value that a scene file cannot hold.
     """
     _refuse_nulls(raw, '', source=source)
     _refuse_non_file_values(raw, source=source)
-    typed = {key: value for key, value in raw.items() if key not in UNTYPED_BLOCKS}
     try:
-        scene = parse(Scene, typed, source=source)
+        scene = parse(Scene, raw, source=source)
     except SchemaError as exc:
         raise SimSceneValidationError(str(exc)) from exc
     check_scene_camera(scene, source=source)
@@ -163,21 +150,21 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
     )
     check_body_names_unique(scene.bodies or (), source=source)
     check_model_atmosphere_filters(scene, source=source)
-    _check_untyped_blocks(raw, instrument=scene.instrument, source=source)
-    if scene.spk_error is not None:
-        _require_ranges_for_spk_error(raw, source=source)
     check_truth_echo(raw, source=source)
     return scene
 
 
-def parse_body(raw: Mapping[str, Any], *, source: str = 'body') -> Body:
+def parse_body(raw: dict[str, Any], *, source: str = 'body') -> Body:
     """Check one ``bodies`` entry and build its typed form.
 
     The entry is checked as :func:`parse_scene` checks it inside a scene: its keys,
-    their ranges, and the rules among its own keys.  The rules that compare it with
-    the other bodies, or read the scene's camera, need the whole scene and are not
-    applied.  The renderer parses each body of a validated scene here, after the
-    planted roll has turned it.
+    their ranges, the rules among its own keys, and the values a scene file cannot hold,
+    such as a tuple.  The rules that compare it with the other bodies, or read the
+    scene's camera, need the whole scene and are not applied.  The entry itself must be
+    a dict, as a scene file's entry is; a read-only mapping, such as a
+    ``MappingProxyType``, is refused before anything else is checked.  The renderer
+    parses each body of a validated scene here, after the planted roll has turned it;
+    the roll writes the values it turns as numbers and lists, which this check accepts.
 
     Parameters:
         raw: One entry of a scene's ``bodies`` list.
@@ -187,10 +174,15 @@ def parse_body(raw: Mapping[str, Any], *, source: str = 'body') -> Body:
         The typed body.
 
     Raises:
-        SimSceneValidationError: On a null at any depth of the entry, or any unknown or
-            invalid key.
+        SimSceneValidationError: If the entry is not a dict, or on a null at any depth of
+            the entry, a value a scene file cannot hold, or any unknown or invalid key.
     """
+    if not isinstance(raw, dict):
+        raise SimSceneValidationError(f'{source}: expected a dict, got {describe_value(raw)}')
     _refuse_nulls(raw, '', source=source)
+    _refuse_bad_keys(raw, '', source=source)
+    for key, value in raw.items():
+        _refuse_non_file_value(value, str(key), source=source)
     try:
         return parse(Body, raw, source=source)
     except SchemaError as exc:
@@ -198,7 +190,7 @@ def parse_body(raw: Mapping[str, Any], *, source: str = 'body') -> Body:
 
 
 def _refuse_non_file_values(raw: Mapping[str, Any], *, source: str) -> bool:
-    """Refuse, in the typed blocks, any value that a scene file cannot hold.
+    """Refuse any value that a scene file cannot hold.
 
     A scene file holds mappings, lists, and scalars: JSON scalars and the dates that YAML
     reads.  A mapping's keys are strings, or integers, which YAML reads from a key written
@@ -207,24 +199,55 @@ def _refuse_non_file_values(raw: Mapping[str, Any], *, source: str) -> bool:
     arbitrary), a generator, which the schema would consume, or a typed instance such as
     a detector override, which the renderer cannot encode.  The check runs on the raw
     mapping before any JSON encoding, so the validation cache sees the same refusals as
-    a cold check.  The blocks that are not typed yet are left to their rules.
+    a cold check.
 
     Parameters:
         raw: The scene's mapping.
         source: The label that begins the error message.
 
     Returns:
-        True if a typed block has an integer key, which a JSON round trip would turn
-        into a string.
+        True if the scene has an integer key at any depth, which a JSON round trip
+        would turn into a string.
 
     Raises:
-        SimSceneValidationError: If a typed block holds such a value at any depth.
+        SimSceneValidationError: If the scene holds such a value at any depth.
     """
     integer_keys = False
     for key, value in raw.items():
-        if key not in UNTYPED_BLOCKS:
-            integer_keys |= _refuse_non_file_value(value, str(key), source=source)
+        integer_keys |= _refuse_non_file_value(value, str(key), source=source)
     return integer_keys
+
+
+def _refuse_bad_keys(value: Mapping[Any, Any], path: str, *, source: str) -> int:
+    """Refuse a mapping whose keys a scene file cannot hold.
+
+    Parameters:
+        value: The mapping.
+        path: The mapping's key path, or an empty string for a body entry itself.
+        source: The label that begins the error message.
+
+    Returns:
+        The number of integer keys in the mapping.
+
+    Raises:
+        SimSceneValidationError: If a key is neither a string nor an integer, or the keys
+            mix integers and strings.
+    """
+    where = f'{source}: {path}: ' if path else f'{source}: '
+    for key in value:
+        if not isinstance(key, str | int) or isinstance(key, bool):
+            raise SimSceneValidationError(
+                f'{where}expected a string or integer key, got {describe_value(key)}'
+            )
+    int_keys = sum(isinstance(key, int) for key in value)
+    if 0 < int_keys < len(value):
+        # The renderer encodes the scene with sorted keys, and an integer key does not
+        # sort against a string one.
+        raise SimSceneValidationError(
+            f'{where}expected keys all written as numbers or all as strings, '
+            f'got {sorted(str(key) for key in value)}'
+        )
+    return int_keys
 
 
 def _refuse_non_file_value(value: Any, path: str, *, source: str) -> bool:
@@ -245,20 +268,9 @@ def _refuse_non_file_value(value: Any, path: str, *, source: str) -> bool:
     """
     found = False
     if isinstance(value, Mapping):
+        int_keys = _refuse_bad_keys(value, path, source=source)
         for key, item in value.items():
-            if not isinstance(key, str | int) or isinstance(key, bool):
-                raise SimSceneValidationError(
-                    f'{source}: {path}: expected a string or integer key, got {describe_value(key)}'
-                )
             found |= _refuse_non_file_value(item, f'{path}.{key}', source=source)
-        int_keys = sum(isinstance(key, int) for key in value)
-        if 0 < int_keys < len(value):
-            # The renderer encodes the scene with sorted keys, and an integer key does not
-            # sort against a string one.
-            raise SimSceneValidationError(
-                f'{source}: {path}: expected keys all written as numbers or all as strings, '
-                f'got {sorted(str(key) for key in value)}'
-            )
         found |= int_keys > 0
     elif isinstance(value, list):
         for index, item in enumerate(value):
@@ -273,28 +285,6 @@ def _refuse_non_file_value(value: Any, path: str, *, source: str) -> bool:
             f'boolean, got {describe_value(value)}'
         )
     return found
-
-
-def _check_untyped_blocks(raw: Mapping[str, Any], *, instrument: str, source: str) -> None:
-    """Check the blocks that the typed scene does not hold yet with their rules.
-
-    Parameters:
-        raw: The scene's mapping, whose typed part has been checked.
-        instrument: The scene's camera, which the catalog holds.
-        source: The label that begins each error message.
-
-    Raises:
-        SimSceneValidationError: On any unknown or invalid key in those blocks.
-    """
-    _check_ring_system(raw.get('ring_system'), source=source)
-    _check_artifacts(
-        raw.get('artifacts'),
-        instrument=instrument,
-        detector=raw.get('detector'),
-        source=source,
-    )
-    _check_sky_counts(raw.get('sky_counts'), source=source)
-    _check_expected(raw.get('expected'), source=source)
 
 
 def validate_sim_params(

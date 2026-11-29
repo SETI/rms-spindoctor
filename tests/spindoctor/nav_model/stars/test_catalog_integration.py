@@ -761,13 +761,26 @@ def test_reduce_catalogs_corrects_sole_source_ucac4_in_place(
     assert out[0].vmag == pytest.approx(5.09)
 
 
-def test_reduce_catalogs_keeps_a_bright_ucac4_star_whose_v_reads_past_the_limit(
+def test_reduce_catalogs_keeps_a_saturated_ucac4_star_inside_the_range(
+    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
+) -> None:
+    """A saturated UCAC4 star whose magnitude lies in the usable range stays."""
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=4.0)],
+        ybsc=[make_star(unique_number=2, ra=0.40, dec=0.05, vmag=3.0, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
+    assert [star.unique_number for star in out if star.photometry_saturated] == [1]
+
+
+def test_reduce_catalogs_drops_a_saturated_ucac4_star_left_past_the_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A bright UCAC4 star whose saturated APASS V reads past the limit reaches the correction.
+    """A bright UCAC4 star still past the limit after the correction leaves the star list.
 
     Its aperture magnitude is 7.5 and its APASS V 8.2, past the limit of 8.  No reference
-    star lies near it, so the correction flags it saturated, and it is kept.
+    star lies near it, so the correction flags it saturated but leaves its magnitude at 8.2.
     """
     obs = FakeObs(
         data=np.zeros((100, 100), dtype=np.float64),
@@ -785,7 +798,7 @@ def test_reduce_catalogs_keeps_a_bright_ucac4_star_whose_v_reads_past_the_limit(
         ybsc=[make_star(unique_number=2, ra=0.40, dec=0.05, vmag=3.0, b_v=0.0)],
     )
     out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
-    assert [star.unique_number for star in out if star.photometry_saturated] == [1]
+    assert [(star.catalog_name, star.unique_number) for star in out] == [('ybsc', 2)]
 
 
 def test_reduce_catalogs_flags_bright_star_without_ybsc_match(

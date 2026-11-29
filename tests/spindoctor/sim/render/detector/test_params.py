@@ -15,7 +15,7 @@ from tests.spindoctor.sim.scenes import disc_scene, frame_scene
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import resolve_calibrated_sky_if
-from spindoctor.sim.render.detector.params import resolve_detector_params
+from spindoctor.sim.render.detector.params import CalibrationMap, resolve_detector_params
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -58,10 +58,39 @@ def test_the_calibration_keeps_delivered_pixels_off_the_navigators_marker() -> N
     assert int((img == sky).sum()) == 0
 
 
+def test_a_calibration_with_a_divisor_per_column_maps_the_columns_it_is_given() -> None:
+    """Values from columns 2 and 0 map back to DN through those columns' divisors."""
+    calibration = CalibrationMap(
+        dn_per_if=np.array([1.0, 2.0, 4.0]), bias_dn=0.0, dark_dn=0.0, sky_if=0.0
+    )
+    dn = calibration.to_dn(np.array([1.0, 1.0]), columns=np.array([2, 0]))
+    assert dn.tolist() == [4.0, 1.0]
+
+
 def test_a_scene_full_well_replaces_the_ccd_well_through_the_gain() -> None:
     """On the CCD chain a full well of 3000 DN is 3000 gains of electrons."""
     dp = resolve_detector_params(disc_scene('coiss_nac', detector={'full_well_dn': 3000.0}))
     assert dp.full_well_e == 3000.0 * dp.gain_e_per_dn
+
+
+def test_a_ccd_frame_takes_the_nominal_surface_scale_of_its_entry() -> None:
+    """Without a scene override, a signal of 1.0 deposits the entry's declared charge."""
+    dp = resolve_detector_params(disc_scene('coiss_nac'))
+    assert dp.signal_full_scale_e == 55.0e3
+
+
+def test_a_scene_full_well_leaves_an_unclipped_surface_unchanged() -> None:
+    """The well sets only where pixels clip: a deeper well renders a dim disc alike."""
+    plain, _ = render_scene(disc_scene('coiss_nac'))
+    deep, _ = render_scene(disc_scene('coiss_nac', detector={'full_well_dn': 4000.0}))
+    np.testing.assert_array_equal(deep, plain)
+
+
+def test_a_scene_signal_fraction_takes_that_fraction_of_the_well() -> None:
+    """A scene's signal_full_scale_frac takes its fraction of the well on a CCD camera."""
+    scene = disc_scene('coiss_nac', detector={'signal_full_scale_frac': 0.4})
+    dp = resolve_detector_params(scene)
+    assert dp.signal_full_scale_e == pytest.approx(0.4 * dp.full_well_e)
 
 
 def test_a_scene_full_well_replaces_the_vidicon_full_scale() -> None:

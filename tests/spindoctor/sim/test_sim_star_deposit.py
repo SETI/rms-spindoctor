@@ -244,7 +244,7 @@ def test_vidicon_star_renders_in_the_dn_domain() -> None:
         optics={'psf': {'match_navigator': True}},
     )
     img, meta = render_scene(scene)
-    calibration = calibration_map(resolve_detector_params(scene))
+    calibration = calibration_map(resolve_detector_params(scene), size_u=img.shape[1])
     assert calibration is not None
     total_dn = float(meta['star_info'][0]['total_flux'])
     got = float(calibration.to_dn(img[15:50, 15:50]).sum())

@@ -32,6 +32,7 @@ from spindoctor.support.image_class import (
     ImageQualityThresholds,
     decide_image_class,
     measure_image_quality,
+    missing_data_mask,
 )
 from spindoctor.support.noise_estimate import estimate_image_noise_sigma
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -102,10 +103,14 @@ class NavImageClassifier:
         # The sensor statistics and the class come from the shared decision in
         # spindoctor.support.image_class, which the simulated-image editor's verdict
         # also uses.
+        if missing_mask is None:
+            missing_mask = missing_data_mask(image, self.thresholds.missing_data_marker_dn)
         statistics = measure_image_quality(
             image, self.thresholds, sensor_mask=sensor_mask, missing_mask=missing_mask
         )
-        noise_sigma = estimate_image_noise_sigma(image, sensor_mask)
+        # The noise is that of the pixels read; the missing ones are fill.
+        read_mask = ~missing_mask if sensor_mask is None else sensor_mask & ~missing_mask
+        noise_sigma = estimate_image_noise_sigma(image, read_mask) if read_mask.any() else 0.0
         # Low-order brightness-ramp score over the 2-D frame (the block-median
         # affine fit needs spatial structure, so it runs on the image array
         # rather than the flattened sensor selection).  The sensor mask keeps

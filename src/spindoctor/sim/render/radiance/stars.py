@@ -24,15 +24,15 @@ The rendered :class:`~spindoctor.support.types.MutableStar` records and the
 ``star_info`` hit-test entries are renderer *output* metadata (they carry the
 planted offset, the rendered PSF sigma, and the deposited total flux); they stay
 on the image side of the information boundary and are never handed to the
-navigator-side models.
+navigator-side models.  The detector stage rewrites each entry's ``total_flux`` to
+the electrons the camera delivers when its shutter opens for less than the
+integration time.
 """
 
 import copy
 import json
 import math
-from collections.abc import Mapping
 from functools import lru_cache
-from types import MappingProxyType
 from typing import Any
 
 import numpy as np
@@ -45,7 +45,6 @@ from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayFloatType
 
 __all__ = [
-    'SKY_COUNTS_DEFAULTS',
     'clear_star_caches',
     'faint_sky_cutoff_mag',
     'render_sky_counts',
@@ -62,19 +61,6 @@ _SKY_BRIGHT_CUTOFF_MAG = -2.0
 # pixels.  Each tile draws from its own stream, so a star there does not depend on
 # how much of the sky beyond the frame a render draws.
 _SKY_TILE_DETECTOR_PX = 32
-
-SKY_COUNTS_DEFAULTS: Mapping[str, float] = MappingProxyType(
-    {
-        'a': -3.1,
-        'b': 0.34,
-        'density_factor': 1.0,
-        'diffuse_e_per_px': 0.0,
-    }
-)
-"""The value each ``sky_counts`` key takes when a scene leaves it out.
-
-Together they give the count law at mid galactic latitude.  A density factor of 1
-leaves the counts unscaled, and the diffuse floor is 0."""
 
 
 def total_flux_for_vmag(vmag: float, *, zero_point: float, exposure_sec: float) -> float:

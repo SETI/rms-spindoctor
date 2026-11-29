@@ -10,19 +10,22 @@ and that the generated reference lists every typed key under its block.
 import dataclasses
 import re
 import types
-from typing import Any, Union, get_args, get_origin, get_type_hints
+from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
 import pytest
+from pydantic.fields import FieldInfo
 from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry
 
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
 from spindoctor.sim.instruments.schema_detector import Detector, VidiconChain
+from spindoctor.sim.render.roll import roll_body_params
 from spindoctor.sim.scene import boundary
-from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional
+from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional, typed_blocks
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.scene.reference import scene_reference
-from spindoctor.sim.scene.truth import UNTYPED_BLOCKS, Scene, Star
+from spindoctor.sim.scene.truth import Scene, Star
 from spindoctor.sim.scene.truth_atmosphere import HAZE_STRUCTURE_KEYS
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise, NoiseVidicon
@@ -47,19 +50,6 @@ def _without_none(annotation: Any) -> Any:
     return members[0] if len(members) == 1 else annotation
 
 
-def _record(annotation: Any) -> tuple[type | None, bool]:
-    """The typed block a field holds, and whether it holds a list or mapping of them."""
-    inner = _without_none(annotation)
-    is_list = get_origin(inner) in (tuple, dict)
-    if get_origin(inner) is tuple:
-        inner = get_args(inner)[0]
-    elif get_origin(inner) is dict:
-        inner = get_args(inner)[1]
-    if isinstance(inner, type) and dataclasses.is_dataclass(inner):
-        return inner, is_list
-    return None, False
-
-
 def _typed_fields(cls: type, prefix: str = '') -> list[tuple[str, dataclasses.Field[Any]]]:
     """Every field of a typed block and of the blocks inside it, with its dotted path."""
     found: list[tuple[str, dataclasses.Field[Any]]] = []
@@ -67,8 +57,7 @@ def _typed_fields(cls: type, prefix: str = '') -> list[tuple[str, dataclasses.Fi
     for item in dataclasses.fields(cls):
         path = f'{prefix}{item.name}'
         found.append((path, item))
-        record, _ = _record(hints[item.name])
-        if record is not None:
+        for record in typed_blocks(hints[item.name]).records:
             found += _typed_fields(record, f'{path}.')
     return found
 
@@ -106,8 +95,7 @@ def _structural_classes(
         else:
             allowed = frozenset({holder})
         found.append((path, declared, allowed))
-        record, _ = _record(hints[item.name])
-        if record is not None:
+        for record in typed_blocks(hints[item.name]).records:
             found += _structural_classes(record, declared, f'{path}.')
     return found
 
@@ -136,12 +124,6 @@ def test_every_other_field_declares_the_class_its_place_gives() -> None:
         if allowed != {'idealized'} and declared not in allowed
     ]
     assert wrong == []
-
-
-def test_no_untyped_block_is_a_typed_field() -> None:
-    """A block listed as untyped is not also a field of the typed scene."""
-    typed = {item.name for item in dataclasses.fields(Scene)}
-    assert typed & set(UNTYPED_BLOCKS) == set()
 
 
 def _catalog_pairs() -> list[tuple[type, str, type, str]]:
@@ -296,7 +278,9 @@ def _page_sections(page: str) -> dict[str, str]:
     return {heading: '\n'.join(text) for heading, text in sections.items()}
 
 
-def _block_headings(cls: type, path: str = '', is_list: bool = False) -> list[tuple[str, type]]:
+def _block_headings(
+    cls: type, path: str = '', is_list: bool = False, tag: str | None = None
+) -> list[tuple[str, type]]:
     """Each typed block's heading on the reference page, with the block's type."""
     if not path:
         heading = 'The top level'
@@ -304,24 +288,35 @@ def _block_headings(cls: type, path: str = '', is_list: bool = False) -> list[tu
         heading = f'Each entry of ``{path}``'
     else:
         heading = f'The ``{path}`` block'
+    if tag is not None:
+        heading += f' whose ``{tag}`` is ``{get_args(get_type_hints(cls)[tag])[0]}``'
     found = [(heading, cls)]
     hints = get_type_hints(cls, include_extras=True)
     for item in dataclasses.fields(cls):
-        record, holds_list = _record(hints[item.name])
-        if record is not None:
-            child = f'{path}.{item.name}' if path else item.name
-            found += _block_headings(record, child, holds_list)
+        blocks = typed_blocks(hints[item.name])
+        records, holds_list, member_tag = blocks.records, blocks.holds_entries, blocks.tag
+        child = f'{path}.{item.name}' if path else item.name
+        for record in records:
+            found += _block_headings(record, child, holds_list, member_tag)
     return found
+
+
+def _scene_key(cls: type, item: dataclasses.Field[Any]) -> str:
+    """The key a scene writes for a field: its alias, such as ``from``, else its name."""
+    hint = get_type_hints(cls, include_extras=True)[item.name]
+    extras = get_args(hint)[1:] if get_origin(hint) is Annotated else ()
+    aliases = [extra.alias for extra in extras if isinstance(extra, FieldInfo) and extra.alias]
+    return aliases[0] if aliases else item.name
 
 
 def test_the_reference_lists_every_typed_key_under_its_block() -> None:
     """The generated reference has a row for every key of a block, under that block."""
     sections = _page_sections(scene_reference())
     missing = [
-        f'{heading}: {item.name}'
+        f'{heading}: {_scene_key(cls, item)}'
         for heading, cls in _block_headings(Scene)
         for item in dataclasses.fields(cls)
-        if f'   * - ``{item.name}``' not in sections.get(heading, '')
+        if f'   * - ``{_scene_key(cls, item)}``' not in sections.get(heading, '')
     ]
     assert missing == []
 
@@ -331,13 +326,6 @@ def test_the_reference_gives_an_override_key_the_bodys_value_when_left_out() -> 
     section = _page_sections(scene_reference())['The ``bodies.nav_override`` block']
     assert 'required' not in section
     assert section.count("     - the body's value\n") == len(dataclasses.fields(IdealizedBody))
-
-
-def test_the_reference_lists_every_untyped_block() -> None:
-    """The generated reference lists each block the typed scene does not hold yet."""
-    page = scene_reference()
-    missing = [name for name in UNTYPED_BLOCKS if f'   * - ``{name}``' not in page]
-    assert missing == []
 
 
 def test_an_optional_field_needs_a_default_or_its_absence_explained() -> None:
@@ -357,17 +345,6 @@ def test_a_field_without_a_declaration_is_refused() -> None:
 
     with pytest.raises(TypeError, match='declared with required'):
         declaration_of(dataclasses.fields(Plain)[0])
-
-
-def test_a_key_both_typed_and_untyped_fails_the_boundary_check(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A typed field listed again as an untyped block fails the import-time check."""
-    monkeypatch.setitem(UNTYPED_BLOCKS, 'size_v', 'idealized')
-    with pytest.raises(
-        AssertionError, match=r"both typed and listed as untyped blocks: \['size_v'\]"
-    ):
-        boundary._assert_boundary_classification_complete()
 
 
 def test_a_key_in_two_top_level_classes_fails_the_boundary_check(
@@ -559,6 +536,46 @@ def test_parse_body_refuses_an_explicit_null() -> None:
         parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None}, source='probe')
 
 
+def test_parse_body_refuses_a_read_only_mapping_at_the_first_check() -> None:
+    """A read-only body mapping is refused as not a dict, before its keys are read."""
+    entry = types.MappingProxyType({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None})
+    with pytest.raises(SimSceneValidationError, match=r'probe: expected a dict, got mappingproxy'):
+        parse_body(entry, source='probe')  # type: ignore[arg-type]  # the refused type
+
+
+def _mesh_entry(pose: Any) -> dict[str, Any]:
+    """A mesh body entry posed by ``pose``."""
+    return {
+        'shape_model': 'polyhedral_mesh',
+        'semi_a_px': 20.0,
+        'semi_b_px': 15.0,
+        'pose_euler_deg': pose,
+    }
+
+
+def test_parse_body_refuses_a_tuple_as_parse_scene_does() -> None:
+    """A tuple pose, which ``parse_scene`` refuses, is refused by ``parse_body`` too."""
+    with pytest.raises(
+        SimSceneValidationError, match=r'probe: pose_euler_deg: expected a list, got tuple'
+    ):
+        parse_body(_mesh_entry((10.0, 20.0, 30.0)), source='probe')
+
+
+def test_parse_body_refuses_a_key_that_is_not_a_string() -> None:
+    """A body entry with a tuple key gets the key message, not an unknown-key one."""
+    entry: Any = {'semi_a_px': 20.0, 'semi_b_px': 15.0, ('a', 'b'): 1.0}
+    with pytest.raises(
+        SimSceneValidationError, match=r'probe: expected a string or integer key, got tuple'
+    ):
+        parse_body(entry, source='probe')
+
+
+def test_parse_body_accepts_a_body_the_planted_roll_turned() -> None:
+    """The roll writes a mesh body's turned pose as a list, which ``parse_body`` takes."""
+    turned = roll_body_params(_mesh_entry([10.0, 20.0, 30.0]), roll_deg=15.0)
+    assert parse_body(turned).pose_euler_deg == (10.0, 20.0, 15.0)
+
+
 def test_parse_scene_types_the_bodies_and_stars() -> None:
     """The typed scene holds each body and star as its typed entry."""
     scene = parse_scene(body_scene(stars=[star_entry(5.0, 5.0, 6.0)]), source='probe')
@@ -578,3 +595,25 @@ def test_the_haze_structure_keys_are_the_keys_the_column_lacks() -> None:
         'sector_sharpness_gradient',
         'cloud_blobs',
     } == HAZE_STRUCTURE_KEYS
+
+
+def test_a_tuple_in_an_artifact_mode_map_is_refused() -> None:
+    """A mode's list parameter takes a list, as every typed block's list does."""
+    scene = frame_scene(instrument='generic', artifacts={'cutout_window': {'rect': (0, 4, 0, 4)}})
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r'probe: artifacts\.cutout_window\.rect: expected a list, got tuple',
+    ):
+        parse_scene(scene, source='probe')
+
+
+def test_an_unimplemented_artifact_mode_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A mode the registry reserves without an implementation is refused by name."""
+    reserved = dataclasses.replace(ARTIFACT_MODES['line_garble'], implemented=False)
+    monkeypatch.setitem(ARTIFACT_MODES, 'line_garble', reserved)
+    scene = frame_scene(instrument='generic', artifacts={'line_garble': {}})
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r"probe: artifacts\.line_garble: artifact mode 'line_garble' is not yet implemented",
+    ):
+        parse_scene(scene, source='probe')
