@@ -521,13 +521,15 @@ class _CoreMeasures:
         valid: The usable pixels.
         sky: The sky level (DN).
         sky_var: The sky's variance (DN squared).
-        peak: The brightest core pixel above the sky (DN).
+        max_dn: The brightest usable core pixel (DN).
+        peak: That pixel above the sky (DN).
     """
 
     core: NDArray[np.bool_]
     valid: NDArray[np.bool_]
     sky: float
     sky_var: float
+    max_dn: float
     peak: float
 
 
@@ -541,8 +543,9 @@ def _core_measures(
     """Measure a raw cutout around an assumed star center, or None when it is unusable.
 
     A pixel is unusable when it is zero, blocked, or changed by the despike step outside
-    the core.  The cutout is unusable when too few of its pixels are usable
-    (:data:`MIN_VALID_FRACTION`) or its core peaks too low (:data:`RAW_MIN_PEAK_DN`).
+    the core.  The core's peak is read over its usable pixels.  The cutout is unusable
+    when too few of its pixels are usable (:data:`MIN_VALID_FRACTION`), no core pixel is,
+    or its core peaks too low (:data:`RAW_MIN_PEAK_DN`).
 
     Parameters:
         cut: The raw cutout.
@@ -559,11 +562,16 @@ def _core_measures(
     valid = (cut > 0) & ~blocked & ~(despiked & ~core)
     if valid.mean() < MIN_VALID_FRACTION:
         return None
+    # The core rebuilt on a fitted center can take in a blocked or zero pixel.
+    core_valid = core & valid
+    if not core_valid.any():
+        return None
     sky, sky_var = _raw_sky(cut, valid)
-    peak = float(cut[core].max() - sky)
+    max_dn = float(cut[core_valid].max())
+    peak = max_dn - sky
     if peak < RAW_MIN_PEAK_DN:
         return None
-    return _CoreMeasures(core, valid, sky, sky_var, peak)
+    return _CoreMeasures(core, valid, sky, sky_var, max_dn, peak)
 
 
 def _fit_provisional(
@@ -704,7 +712,7 @@ def raw_star_cutouts(
                 'sky': measures.sky,
                 'sky_var': measures.sky_var,
                 'peak_dn': measures.peak,
-                'max_dn': float(cut[core].max()),
+                'max_dn': measures.max_dn,
                 'vmag': float(vmag[k]),
                 'bmag': star.get('bmag'),
                 'catalog': star.get('catalog'),

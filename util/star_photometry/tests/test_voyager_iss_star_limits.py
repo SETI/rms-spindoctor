@@ -272,3 +272,40 @@ def test_a_star_beside_a_reseau_mark_is_not_cut_out() -> None:
     raw, geomed, stars = _frame()
     reseau = np.array([[STAR_RAW_VU[0] + 4.0, STAR_RAW_VU[1]]])
     assert raw_star_cutouts(raw, raw.copy(), geomed, _to_raw, stars, reseau) == []
+
+
+def _masked_core_pixel_cutout() -> dict[str, Any]:
+    """Return the star's cutout when a reseau mark's mask reaches into its fitted core.
+
+    The predicted position is 1.8 raw pixels off in u and the mark 6.1 px beyond it, so
+    the star is cut out, but the mark's mask covers the pixel at (400, 382), 1.4 px from
+    the star, which holds a planted 5000 DN.
+
+    Returns:
+        The star's record.
+    """
+    raw, geomed, stars = _frame()
+    stars[0]['u'] -= 1.8 * STRETCH
+    raw[400, 382] = 5000.0
+    reseau = np.array([[STAR_RAW_VU[0], STAR_RAW_VU[1] - 1.8 + 6.1]])
+    (cutout,) = raw_star_cutouts(raw, raw.copy(), geomed, _to_raw, stars, reseau)
+    return cutout
+
+
+def test_the_brightest_core_pixel_is_read_over_the_usable_pixels() -> None:
+    """A core pixel under a reseau mark's mask does not set the core's brightest pixel."""
+    assert _masked_core_pixel_cutout()['max_dn'] == _frame()[0][400, 381]
+
+
+def test_the_core_peak_is_read_over_the_usable_pixels() -> None:
+    """A core pixel under a reseau mark's mask does not set the core's peak."""
+    cutout = _masked_core_pixel_cutout()
+    assert cutout['peak_dn'] == pytest.approx(_frame()[0][400, 381] - cutout['sky'])
+
+
+def test_a_star_with_no_usable_core_pixel_is_not_cut_out() -> None:
+    """A star whose every core pixel reads zero has no peak, so it is not cut out."""
+    raw, geomed, stars = _frame()
+    gv, gu = np.mgrid[:800, :800]
+    raw[np.hypot(gv - STAR_RAW_VU[0], gu - STAR_RAW_VU[1]) < 3.0] = 0.0
+    assert raw_star_cutouts(raw, raw.copy(), geomed, _to_raw, stars, np.zeros((0, 2))) == []
