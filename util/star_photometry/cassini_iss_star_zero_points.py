@@ -473,6 +473,10 @@ def measure(frame: FrameInput) -> dict[str, Any]:
     gain, offset = calibration_terms(Path(frame.path).with_suffix('.LBL').read_text())
     record = measure_frame(obs, frame, params, config=config, phot_image=raw)
     radii = (params.aperture_px, params.big_aperture_px, 3.0 * params.aperture_px)
+    all_levels = {
+        'raw': np.unique(raw[np.isfinite(raw)]),
+        'cal': np.unique(calib[np.isfinite(calib)]),
+    }
     for star in record.get('stars', []):
         for name, image in (('raw', raw), ('cal', calib)):
             for label, radius in zip(('r', '2r', '3r'), radii, strict=True):
@@ -483,6 +487,7 @@ def measure(frame: FrameInput) -> dict[str, Any]:
                     radius=radius,
                     sky_inner=params.sky_inner,
                     sky_outer=params.sky_outer,
+                    levels=all_levels[name],
                     clipped_sky=name == 'raw',
                 )
                 star[f'{name}_{label}'] = None if result is None else result.flux

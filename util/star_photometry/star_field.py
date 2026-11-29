@@ -47,7 +47,6 @@ __all__ = [
     'integrated_gaussian',
     'kernel_star_image',
     'noise_sigma',
-    'quantization_step',
     'robust_sigma',
 ]
 
@@ -82,26 +81,34 @@ CLIP_SIGMA = 3.0
 CLIP_ITERATIONS = 5
 
 
-def quantization_step(values: FloatArray) -> float:
-    """Return the quantization step of a sample, or 0 for a sample of continuous values.
-
-    A sample with fewer distinct values than ``QUANTIZED_FRACTION`` of its size is
-    quantized, and its step is the smallest gap between distinct values (a step of one unit
-    when the sample holds a single value).
+def _noise_and_step(values: FloatArray, *, levels: FloatArray) -> tuple[float, float]:
+    """Return the noise and the quantization step of a sample (see :func:`noise_sigma`).
 
     Parameters:
-        values: The finite values of the sample.
+        values: The finite values of the sample; at least one.
+        levels: The distinct finite values of the image the sample comes from, in
+            increasing order.
 
     Returns:
-        The step, or 0.0 when the sample is not quantized.
+        The noise and the step; the step is 0.0 for a sample of continuous values.
     """
-    levels = np.unique(values)
-    if levels.size >= QUANTIZED_FRACTION * values.size:
-        return 0.0
-    return float(np.min(np.diff(levels))) if levels.size > 1 else 1.0
+    if np.unique(values).size >= QUANTIZED_FRACTION * values.size:
+        return robust_sigma(values), 0.0
+    kept = values
+    for _ in range(CLIP_ITERATIONS):
+        mean, std = float(kept.mean()), float(kept.std())
+        inside = np.abs(values - mean) <= CLIP_SIGMA * std
+        if std == 0.0 or inside.sum() == kept.size:
+            break
+        kept = values[inside]
+    low = max(int(np.searchsorted(levels, kept.min())) - 1, 0)
+    high = int(np.searchsorted(levels, kept.max(), side='right')) + 1
+    local = levels[low:high]
+    step = float(np.min(np.diff(local))) if local.size > 1 else 1.0
+    return max(float(kept.std()), step / math.sqrt(12.0)), step
 
 
-def noise_sigma(values: FloatArray) -> float:
+def noise_sigma(values: FloatArray, *, levels: FloatArray) -> float:
     """Return the noise of a sample of background pixels, robust to a few bright outliers.
 
     For a sample of continuous values this is :func:`robust_sigma`.  An 8-bit image whose
@@ -110,10 +117,18 @@ def noise_sigma(values: FloatArray) -> float:
     ``QUANTIZED_FRACTION`` of its size) the noise is instead the standard deviation after
     iteratively clipping values more than ``CLIP_SIGMA`` standard deviations from the mean,
     but never less than the quantization noise, the quantization step over the square root of
-    12 (a step of one unit when the sample holds a single value).
+    12.
+
+    The step is read from the whole image, since a small sample may hold too few values to
+    show it: it is the smallest gap between consecutive values of ``levels`` from the one
+    below the smallest kept value to the one above the largest.  So a rejected outlier far
+    from the background cannot set it, and an image whose step changes with brightness (one
+    decoded through a lookup table) gives the step at the background's level.
 
     Parameters:
         values: The sample; non-finite values are ignored.
+        levels: The distinct finite values of the image the sample comes from, in
+            increasing order.
 
     Returns:
         The noise, or NaN for an empty sample.
@@ -121,20 +136,10 @@ def noise_sigma(values: FloatArray) -> float:
     finite = values[np.isfinite(values)]
     if finite.size == 0:
         return float('nan')
-    step = quantization_step(finite)
-    if step == 0.0:
-        return robust_sigma(finite)
-    kept = finite
-    for _ in range(CLIP_ITERATIONS):
-        mean, std = float(kept.mean()), float(kept.std())
-        inside = np.abs(finite - mean) <= CLIP_SIGMA * std
-        if std == 0.0 or inside.sum() == kept.size:
-            break
-        kept = finite[inside]
-    return max(float(kept.std()), step / math.sqrt(12.0))
+    return _noise_and_step(finite, levels=levels)[0]
 
 
-def clipped_mean(values: FloatArray) -> float:
+def clipped_mean(values: FloatArray, *, levels: FloatArray) -> float:
     """Return the mean of a background sample after clipping values far from its center.
 
     The center starts at the median and becomes the mean of the values within
@@ -145,6 +150,8 @@ def clipped_mean(values: FloatArray) -> float:
 
     Parameters:
         values: The sample; non-finite values are ignored.
+        levels: The distinct finite values of the image the sample comes from, in
+            increasing order (see :func:`noise_sigma`).
 
     Returns:
         The clipped mean, or NaN for an empty sample.
@@ -153,7 +160,8 @@ def clipped_mean(values: FloatArray) -> float:
     if finite.size == 0:
         return float('nan')
     center = float(np.median(finite))
-    limit = max(CLIP_SIGMA * noise_sigma(finite), quantization_step(finite))
+    sigma, step = _noise_and_step(finite, levels=levels)
+    limit = max(CLIP_SIGMA * sigma, step)
     for _ in range(CLIP_ITERATIONS):
         kept = finite[np.abs(finite - center) <= limit]
         if kept.size == 0:
@@ -391,6 +399,7 @@ def aperture_photometry(
     radius: float,
     sky_inner: float,
     sky_outer: float,
+    levels: FloatArray,
     clipped_sky: bool = False,
 ) -> ApertureResult | None:
     """Sum an image inside a circular aperture, less the sky of a surrounding annulus.
@@ -406,6 +415,8 @@ def aperture_photometry(
         radius: Aperture radius in pixels.
         sky_inner: Inner radius of the sky annulus.
         sky_outer: Outer radius of the sky annulus.
+        levels: The image's distinct finite values, in increasing order (see
+            :func:`noise_sigma`).
         clipped_sky: Take the annulus's clipped mean as the sky instead of its median.
 
     Returns:
@@ -425,8 +436,8 @@ def aperture_photometry(
     r = np.hypot(gv - v, gu - u)
     inside = r <= radius
     ring = (r >= sky_inner) & (r <= sky_outer)
-    sky = clipped_mean(cut[ring]) if clipped_sky else float(np.median(cut[ring]))
-    sky_sigma = noise_sigma(cut[ring])
+    sky = clipped_mean(cut[ring], levels=levels) if clipped_sky else float(np.median(cut[ring]))
+    sky_sigma = noise_sigma(cut[ring], levels=levels)
     n_in = int(inside.sum())
     flux = float((cut[inside] - sky).sum())
     flux_sigma = sky_sigma * math.sqrt(n_in * (1.0 + math.pi / 2.0 * n_in / int(ring.sum())))
@@ -450,6 +461,7 @@ def detection_test(
     noise_inner: float,
     noise_outer: float,
     box_half: int,
+    levels: FloatArray,
 ) -> tuple[float, int, float, float] | None:
     """Measure the detection statistics of a star expected at ``(v, u)`` in a high-passed image.
 
@@ -466,6 +478,8 @@ def detection_test(
         noise_inner: Inner radius of the noise annulus.
         noise_outer: Outer radius of the noise annulus.
         box_half: Half-size of the counting box.
+        levels: The high-passed image's distinct finite values, in increasing order (see
+            :func:`noise_sigma`).
 
     Returns:
         ``(peak_snr, n_above_3_sigma, peak_v, peak_u)``, or None near an edge.
@@ -487,7 +501,7 @@ def detection_test(
     nv, nu = np.mgrid[pv - o : pv + o + 1, pu - o : pu + o + 1]
     r = np.hypot(nv - pv, nu - pu)
     ring = hp[pv - o : pv + o + 1, pu - o : pu + o + 1][(r >= noise_inner) & (r <= noise_outer)]
-    noise = noise_sigma(ring)
+    noise = noise_sigma(ring, levels=levels)
     if not noise > 0.0:
         return None
     box = hp[pv - box_half : pv + box_half + 1, pu - box_half : pu + box_half + 1]

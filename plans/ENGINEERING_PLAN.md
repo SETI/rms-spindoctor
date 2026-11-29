@@ -819,6 +819,12 @@ where they differ).
 - **#1312** — a lone-star match on Calypso's limb becomes the primary
   technique on N1644757096_1 (library expected failure); found by #1257's
   Cassini limit.
+- **#1270** (this PR) — the star-photometry tools' noise floor took its
+  quantization step from the gap to an outlier the clipping had rejected.
+- **#1271** (this PR) — the star-photometry pointing vote refined only its
+  best-ranked tier and paired stars with peaks outside the search window.
+- **#1272** (this PR) — the star-limit fit wrote undefined values as bare
+  `NaN` tokens and reported an unconverged completeness fit as a value.
 - **#1211** — the Galileo 1990 cruise star frames read 0.4-1.7 mag fainter
   than the 1992 frames at the same settings; the star limit uses the 1992
   scale until this is explained.
