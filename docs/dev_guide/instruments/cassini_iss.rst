@@ -239,13 +239,12 @@ pile-up at 4095 DN for 423 stars. So at the standard gain state the full well li
 the converter's ceiling. At 95 e-/DN in full-resolution frames the full well comes first:
 the narrow angle camera's clipped star peaks read 1620 to 1740 DN, with no star between 313
 and 1620 DN, and frame maxima reach 1960 DN. At 93.1 e-/DN that is a full well of about
-145,000 to 155,000 electrons, which at 30.27 e-/DN would be above 4095 DN. Narrow angle
-frames summed 2x2 at 215 e-/DN pile up near 2250 to 2300 DN. Frames summed 4x4 at 95 and
-215 e-/DN reach 4095 DN, above the full well their index rows list, so the 4095 DN level
-flags their clipped pixels. It leaves unflagged the clipped pixels of full frames at
-95 e-/DN and of frames summed 2x2 at 215 e-/DN, whose saturated stars therefore keep the
-moment centroid instead of the fit the star-field technique chapter describes under
-"Saturated stars".
+145,000 to 155,000 electrons, which at 30.27 e-/DN would be above 4095 DN. Summed frames
+at 12, 29, and 95 e-/DN, and frames summed 4x4 at 215 e-/DN, reach 4095 DN away from their
+first and last columns, so the 4095 DN level flags their clipped pixels. It leaves
+unflagged the clipped pixels of full frames at 95 e-/DN, whose saturated stars therefore
+keep the moment centroid instead of the fit the star-field technique chapter describes
+under "Saturated stars".
 
 A Cassini readout that stopped early leaves its last lines unread, and the label's
 ``MISSING_LINES`` counts them. The raw and calibrated products both fill them with 0,
