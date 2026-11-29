@@ -94,8 +94,8 @@ def _scatter_stars(
     seed: int,
     *,
     size: int = 220,
-    vmag_lo: float = 3.0,
-    vmag_hi: float = 6.0,
+    vmag_lo: float = 6.14,
+    vmag_hi: float = 9.14,
     margin: float = 8.0,
 ) -> list[dict[str, Any]]:
     """Return a deterministic spread of explicit bright catalog stars.
@@ -455,8 +455,8 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         _scene(
             [],
             optics={'psf': {'match_navigator': True}},
-            stars=_scatter_stars(45, 11, vmag_hi=6.5),
-            sky_counts={'a': -1.5, 'b': 0.34, 'density_factor': 1.0},
+            stars=_scatter_stars(45, 11, vmag_hi=9.64),
+            sky_counts={'a': -2.566982, 'b': 0.34, 'density_factor': 1.0},
             noise={'poisson': True, 'read_noise_dn': 1.5},
         ),
         {'gamma': 1.6, 'high_percentile': 99.9},
@@ -467,7 +467,7 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
             [_ellipsoid(semi_a_px=60.0, semi_b_px=47.5, semi_c_px=42.5)],
             optics={'psf': {'match_navigator': True}},
             stars=_scatter_stars(28, 5),
-            sky_counts={'a': -1.8, 'b': 0.34, 'density_factor': 1.0},
+            sky_counts={'a': -2.866982, 'b': 0.34, 'density_factor': 1.0},
             noise={'poisson': True, 'read_noise_dn': 2.0},
         ),
         {'gamma': 1.6, 'high_percentile': 99.9},
@@ -561,7 +561,7 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
             ],
             optics={'psf': {'match_navigator': True}},
             stars=_scatter_stars(22, 3),
-            sky_counts={'a': -1.8, 'b': 0.34, 'density_factor': 1.0},
+            sky_counts={'a': -2.866982, 'b': 0.34, 'density_factor': 1.0},
             ring_system={
                 'geometry': {
                     'center_v': 110.0,
