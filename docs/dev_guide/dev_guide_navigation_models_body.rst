@@ -479,7 +479,7 @@ Body-shape catalog
 ``src/spindoctor/config_files/config_220_body_shape.yaml`` carries the per-body
 :class:`~spindoctor.nav_model.body_shape.BodyShape` overrides under a ``body_shape`` mapping keyed by
 upper-case SPICE body name. The loader parses each entry into a
-:class:`~spindoctor.config.sections_body_shape.BodyShapeEntry`. An entry may set any
+:class:`~spindoctor.config.sections_models.BodyShapeEntry`. An entry may set any
 subset of ``ellipsoid_rms_residual_km``, ``crater_scale_km``, ``albedo_variation``,
 ``spice_orbital_residual_km``, ``min_blob_diameter_px``, and ``shape_class_hint``. For a
 key that the entry leaves out, :func:`~spindoctor.nav_model.body_shape.load_body_shape`
@@ -737,8 +737,8 @@ The named scenes in ``tests/integration/image_library/images/`` exercise the fou
 types. Numbers below are taken from the operator-curated YAML sidecars and the integration
 tests.
 
-``body_full_fov`` (Cassini ISS NAC, image ``N1572105349_1``)
-    Dione fills the FOV — predicted disc diameter approximately 155 px, mostly lit with a
+``stars_plus_body`` (Cassini ISS NAC, image ``N1572105349_1``)
+    Dione among field stars — predicted disc diameter approximately 155 px, mostly lit with a
     sliver of terminator, ``overflow_fraction = 0.0``, ``visible_lit_fraction`` approximately
     ``0.97``. The model emits a single
     :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC` feature carrying the rendered
@@ -761,7 +761,7 @@ tests.
     about 100 px from the operator-verified offset.
     Operator-verified offset is :math:`(\Delta v, \Delta u) = (11.0, 29.5)` px.
 
-``below_resolution_body`` (Cassini ISS NAC, image ``N1777325846_1``)
+``stars_plus_body`` (Cassini ISS NAC, image ``N1777325846_1``)
     Mimas is approximately 20 px in diameter in the lower left, at phase angle 72 degrees.
     The predicted disc diameter is well above
     :data:`~spindoctor.nav_model.nav_model_body_base.BODY_BLOB_MIN_DIAMETER_PX` but the per-pixel
@@ -774,11 +774,15 @@ tests.
     :math:`(\Delta v, \Delta u) = (6.08, -1.53)` px.
 
 ``high_phase_terminator`` (Cassini ISS NAC, image ``N1597846115_2``)
-    A high-phase terminator arc with no other features in the FOV. The model emits a
+    A high-phase terminator arc. A few stars share the field, but no other body or ring. The
+    model emits a
     :data:`~spindoctor.feature.feature_type.NavFeatureType.LIMB_ARC` feature (the lit limb survives)
     and a :data:`~spindoctor.feature.feature_type.NavFeatureType.TERMINATOR_ARC` feature (the
     terminator polyline meets the minimum vertex count and the phase factor sits above the
-    minimum). Operator-verified offset is :math:`(\Delta v, \Delta u) = (5.19, 1.30)` px.
+    minimum). The stars put the offset at :math:`(\Delta v, \Delta u) = (8.17, 1.48)` px,
+    relative to Cassini's reconstructed C kernels for 2008 day 232 (the metadata document's
+    provenance lists every kernel furnished); the limb fit lands about 2.6 px short of that in
+    :math:`v`.
 
 ``multi_body`` (Cassini ISS NAC, image ``N1487595731_1``)
     Dione and Rhea both visible and overlapping at phase angle approximately 90 degrees.

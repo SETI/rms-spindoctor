@@ -176,7 +176,7 @@ unknown key, with the file that set it. The matching
   or an environment variable wins. Each reader applies its own order, and the helpers in
   :mod:`spindoctor.config.config_helper` define the usual one.
 - ``body_shape`` — the body-shape table: one
-  :class:`~spindoctor.config.sections_body_shape.BodyShapeEntry` per body, keyed by the
+  :class:`~spindoctor.config.sections_models.BodyShapeEntry` per body, keyed by the
   body's SPICE name. Every key of an entry is optional, and a key that the entry leaves
   out takes its value from the next tier (see :ref:`static-data-citations`).
 - ``logging`` — :class:`~spindoctor.config.logging_keys.LoggingSection`, holding the
@@ -288,8 +288,8 @@ every camera, from which the star model's limiting magnitude follows (see
 
 - ``flux_unit`` — what the rate counts: ``electrons``, or ``dn`` for a camera whose
   calibration works in DN and does not convert to electrons.
-- ``flux_per_s_vmag0`` — the rate per second of a V = 0 star through the reference
-  filter (at the reference gain state, when the unit is ``dn``).
+- ``flux_per_s_vmag0`` — the rate per second of a star of camera magnitude 0 through the
+  reference filter (at the reference gain state, when the unit is ``dn``).
 - ``gain`` — a table keyed by gain state: the electrons per DN when the rate counts
   electrons, or, when it counts DN, the factor by which a star's DN is multiplied
   against the reference gain state.
@@ -298,13 +298,21 @@ every camera, from which the star model's limiting magnitude follows (see
 - ``min_detectable_dn`` and ``psf_sigma`` — tables keyed by readout mode: the DN of the
   dimmest star a frame shows, and the Gaussian sigma of a star in the frame's own
   pixels. A camera whose star limit and star width do not depend on the readout gives
-  each one entry. The two tables must give the same modes.
+  each one entry. The two tables must give the same modes. An entry of
+  ``min_detectable_dn`` is one DN for every gain state, or, for a camera whose noise in
+  DN changes with its gain state, a table keyed by gain state that gives every gain
+  state of ``gain``; the loader refuses a table that leaves one out.
 - ``search_depth_mag`` — how many magnitudes past the dimmest visible star the catalog
   search reaches.
+- ``color_term`` — how a star's color changes its magnitude in the camera's band: a star
+  of Johnson V magnitude ``V`` and color ``B - V`` has the camera magnitude
+  ``V + color_term * (B - V)``, so ``flux_per_s_vmag0`` is the rate of a star of V = 0 and
+  ``B - V`` = 0. A camera whose stars have not measured one leaves it out, and its camera
+  magnitude is then V.
 
-A star of V magnitude ``m`` puts ``flux_per_s_vmag0 * 10**(-0.4 * (m + offset)) * texp``
+A star of camera magnitude ``m`` puts ``flux_per_s_vmag0 * 10**(-0.4 * (m + offset)) * texp``
 in the image, divided or multiplied by its gain state's entry, and the dimmest visible
-star puts ``min_detectable_dn`` there. The keys of the gain, filter, and mode tables are
+star puts ``min_detectable_dn`` for the image's readout mode (and gain state) there. The keys of the gain, filter, and mode tables are
 spelled the way the camera's observation class spells the image's gain state, filter, and
 readout mode, so the loader cannot tell a misspelled key from one the camera never reads.
 The observation class (:meth:`~spindoctor.obs.obs_inst.ObsInst.star_max_usable_vmag` and
@@ -344,14 +352,14 @@ A block holds the technique's confidence formula (``alpha0``, ``terms``,
   type:
 
   - The DT techniques' types share
-    :class:`~spindoctor.nav_technique.dt_tuning.DTTuning`, which in turn holds the keys
+    :class:`~spindoctor.nav_technique.technique_tuning.DTTuning`, which in turn holds the keys
     of the shared fit-quality gates
     (:class:`~spindoctor.nav_technique.dt_fit_gates.DTFitGateConfig`).
-  - :class:`~spindoctor.nav_technique.correlation_tuning.NCCCovarianceTuning` holds the
+  - :class:`~spindoctor.nav_technique.technique_tuning.NCCCovarianceTuning` holds the
     model-error terms of a correlation technique's covariance. The ring-annulus
     technique's tuning is that type, and the body-disc technique's type extends it.
   - The star techniques' types share
-    :class:`~spindoctor.nav_technique.star_tuning.StarTuning`, which holds the keys of
+    :class:`~spindoctor.nav_technique.technique_tuning.StarTuning`, which holds the keys of
     the detection kernel, the centroid box, the detection threshold, and the at-edge
     tests.
 
@@ -622,7 +630,7 @@ carries an optional sibling ``_sources`` mapping. The loader drops it (see
 :ref:`config-merge`), so the citation lives in the file for human review only.
 
 The loader then parses the entry into a
-:class:`~spindoctor.config.sections_body_shape.BodyShapeEntry`, whose fields give each
+:class:`~spindoctor.config.sections_models.BodyShapeEntry`, whose fields give each
 key's type and range. Every key is optional. A key that the entry leaves out is read as
 None, and :func:`~spindoctor.nav_model.body_shape.load_body_shape` takes that value from
 the body's built-in profile. The loader refuses a key that the type does not declare,
@@ -683,7 +691,7 @@ have no standard published per-body scalar; entries carry
 ``'ESTIMATE — <physical basis>'`` sources and feed sigma/reliability
 terms only.  ``albedo_mean`` is left out of every entry because it has no
 runtime consumer, and each entry's ``_sources`` says so.
-:class:`~spindoctor.config.sections_body_shape.BodyShapeEntry` does not declare it
+:class:`~spindoctor.config.sections_models.BodyShapeEntry` does not declare it
 either, so the loader refuses a value written for it.  A developer adding a consumer
 should add the key to the type and populate it with cited values at that point,
 following the procedure below.

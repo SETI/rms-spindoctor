@@ -936,7 +936,8 @@ classifier would not call that frame clean, the status bar says why, in the
 classifier's order (``read_frame_as_navigator`` in the same module, which calls the
 navigator's own decision in :mod:`spindoctor.support.image_class`):
 a peak below the blank limit first, then the overexposed share, then a marker
-share above ``max_missing_frac_clean``. An empty ``coiss_calib_nac`` frame's sky
+share above ``max_missing_frac_clean`` outside the unread lines. An empty
+``coiss_calib_nac`` frame's sky
 residual is below the blank limit, so the navigator calls it blank; an empty
 ``vgiss`` frame's is above it. The display stretch is relative to the frame, so
 the units are otherwise invisible: a ``vgiss`` frame spanning about 0 to 1 looks
@@ -6091,7 +6092,7 @@ Each sample kind is reduced to one scalar: the Wasserstein-1 distance
 between the real and sim distributions, computed on quantile-clipped data
 (each sample winsorized at its own 1st/99th percentiles) and normalized by
 the real distribution's interquartile range
-(:func:`spindoctor.sim.realism.divergence.w1_divergence`).  W1 is a
+(``util.sim_realism.divergence.w1_divergence``).  W1 is a
 transport metric in the variable's own units -- a normalized value of 1.0
 means the distributions are displaced by about one real IQR -- but it is
 not outlier-robust, so the clip keeps a noise statistic from silently
@@ -6101,7 +6102,7 @@ the cohort's support.
 
 Curve kinds (the sky power spectrum and the star / limb / ring
 profiles) get the same scalar through
-:func:`spindoctor.sim.realism.divergence.w1_between_densities`: the
+``util.sim_realism.divergence.w1_between_densities``: the
 frame-averaged curve on each side is treated as a nonnegative density
 over its axis, and the W1 along that axis (normalized by the real
 density's IQR) lands in the summary's ``curve_divergences`` block.  The

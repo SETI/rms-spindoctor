@@ -320,10 +320,10 @@ Configuration
 All tunables for this technique live in ``techniques.body_disc_correlate.tuning`` in
 ``src/spindoctor/config_files/config_510_techniques.yaml``. When the configuration loads,
 the schema core parses them into
-:class:`~spindoctor.nav_technique.correlation_tuning.BodyDiscTuning`, which checks each
+:class:`~spindoctor.nav_technique.technique_tuning.BodyDiscTuning`, which checks each
 value's type and range. The technique reads them as ``self.tuning.<key>``. The last three
 keys below are the covariance terms this technique shares with the ring-annulus technique
-(:class:`~spindoctor.nav_technique.correlation_tuning.NCCCovarianceTuning`). None of them
+(:class:`~spindoctor.nav_technique.technique_tuning.NCCCovarianceTuning`). None of them
 has a default in the code, so the values below are the ones in the packaged file.
 
 - ``rotation_at_edge_fraction`` — float, packaged value ``0.95`` (dimensionless). When
@@ -514,8 +514,8 @@ attribute each contribution at audit time.
 Examples
 ========
 
-``body_full_fov`` (Cassini ISS NAC, image ``N1572105349_1``)
-    Dione fills the FOV at predicted disc diameter approximately 155 px. The body model
+``stars_plus_body`` (Cassini ISS NAC, image ``N1572105349_1``)
+    Dione, at predicted disc diameter approximately 155 px, among field stars. The body model
     emits a ``BODY_DISC`` feature; the technique converges to (9.17, -17.01) px against the
     operator-verified ground truth :math:`(\Delta v, \Delta u) = (8.68, -17.37)` px (within
     0.5 px of true). The pyramid wrapper's ``consistency`` reports 2.78 px disagreement
