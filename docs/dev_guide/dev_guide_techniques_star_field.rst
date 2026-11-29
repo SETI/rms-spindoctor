@@ -65,7 +65,11 @@ and is refused. Both radii move out by half the frame's median expected star sme
 star streaked by the spacecraft's motion does not cross its own annulus. A
 brightness-weighted moment around each kept peak gives the sub-pixel centroid, and up to
 ``max_sources`` brightest detections feed the hash-space search; the catalog side is
-similarly capped.
+similarly capped. Before the cap, the matcher leaves out every catalog star that no offset
+within the extended-FOV margin would put on a sensor pixel that was read. Deep in the unread
+lines of a truncated readout, such a star cannot be seen, so it does not count among the
+``max_sources`` catalog stars, in the catalog count of the false-lock expectation, or in
+the catalog count of the confidence.
 
 The isolation test is what lets the matcher see the stars on a frame crossed by a bright
 ring. On 16 F ring frames of ``ISS_006RI_LPHRLFMOV001_PRIME`` examined in detail, every
@@ -116,7 +120,11 @@ inliers.
 The fallback does not lower the evidence bar; it lowers the trial count. It seeds a
 translation only from bright-anchor pairings -- the brightest ``wide_offset_anchor_catalog``
 photometry-trusted catalog stars against the brightest ``wide_offset_anchor_detections``
-detections -- rather than from thousands of triplet hypotheses. For each seed offset it
+detections -- rather than from thousands of triplet hypotheses. On a truncated readout the
+brightest predicted stars can all lie in the lines that were never read, and pairing them
+with detections would seed only wrong offsets. So the anchors are taken first from the
+stars whose predicted pixel is not missing, brightest first, and a star predicted on a
+missing pixel anchors only when too few others are trusted. For each seed offset it
 solves the same maximum-cardinality one-to-one assignment used by the RANSAC and keeps the
 seed with the most inliers (ties broken by the tighter residual RMS). Because the anchor pair
 coincides exactly at its own seed offset, it is always one inlier, so a candidate reaching

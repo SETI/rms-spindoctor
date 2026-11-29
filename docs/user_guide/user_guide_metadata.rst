@@ -816,7 +816,9 @@ The image-quality verdict for this frame:
      - number
      - Per-image MAD-based noise sigma in DN units, 3 decimals. Areas where every pixel
        holds the same value, such as the zero-filled lines of a truncated readout, do not
-       count toward it.
+       count toward it. Where almost every pixel matches its neighbors exactly, the noise is
+       too small to measure, and the value is 0.494 for data in whole counts and 0 for
+       other data.
    * - ``max_dn``
      - number
      - Maximum DN observed in the image, 3 decimals.

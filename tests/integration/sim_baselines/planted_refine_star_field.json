@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8025153077619579,
+  "confidence": 0.8025149372927839,
   "confidence_rank": "medium",
-  "offset_du_px": -0.5972721265879618,
-  "offset_dv_px": 1.439134493785137,
+  "offset_du_px": -0.597373951788286,
+  "offset_dv_px": 1.439054212640669,
   "scene_name": "planted_refine_star_field",
   "status": "success"
 }

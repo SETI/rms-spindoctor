@@ -40,7 +40,7 @@ import numpy as np
 
 from spindoctor.sim.artifact_modes import PERCENTILE_POINTS
 from spindoctor.sim.render.detector.chain import keep_off_marker
-from spindoctor.sim.render.detector.params import CalibrationMap
+from spindoctor.sim.render.detector.params import CalibrationMap, ColumnIndex
 from spindoctor.sim.render.feature_loci import FeatureLoci, choose_pixels, choose_rows
 from spindoctor.sim.render.telemetry.lossless import block_bits, pair_cuts
 from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
@@ -89,18 +89,38 @@ def mode_activated(rng: np.random.Generator, probability: float) -> bool:
     return bool(rng.random() < probability)
 
 
-def _as_dn(values: NDArrayFloatType, calibration: CalibrationMap | None) -> NDArrayFloatType:
-    """The transmitted DN of frame values: themselves on a raw frame, mapped back from I/F."""
-    return values if calibration is None else calibration.to_dn(values)
+def _as_dn(
+    values: NDArrayFloatType,
+    calibration: CalibrationMap | None,
+    *,
+    columns: ColumnIndex | None = None,
+) -> NDArrayFloatType:
+    """The transmitted DN of frame values: themselves on a raw frame, mapped back from I/F.
+
+    ``columns`` gives the frame columns the values lie in, along their last axis.
+    """
+    return values if calibration is None else calibration.to_dn(values, columns=columns)
 
 
-def _as_frame(dn: NDArrayFloatType, calibration: CalibrationMap | None) -> NDArrayFloatType:
-    """Frame values for transmitted DN: themselves on a raw frame, their I/F otherwise."""
-    return dn if calibration is None else calibration.to_if(dn)
+def _as_frame(
+    dn: NDArrayFloatType,
+    calibration: CalibrationMap | None,
+    *,
+    columns: ColumnIndex | None = None,
+) -> NDArrayFloatType:
+    """Frame values for transmitted DN: themselves on a raw frame, their I/F otherwise.
+
+    ``columns`` gives the frame columns the values lie in, along their last axis.
+    """
+    return dn if calibration is None else calibration.to_if(dn, columns=columns)
 
 
 def _as_valid_frame(
-    dn: NDArrayFloatType, calibration: CalibrationMap | None, marker_dn: float
+    dn: NDArrayFloatType,
+    calibration: CalibrationMap | None,
+    marker_dn: float,
+    *,
+    columns: ColumnIndex | None = None,
 ) -> NDArrayFloatType:
     """Frame values for transmitted DN that a calibrated frame keeps off its marker.
 
@@ -109,9 +129,10 @@ def _as_valid_frame(
     pixel, so the detector's calibration inverse moves such values off it.  A
     garbled or spiked value is a valid pixel too and gets the same step.  A raw
     frame's value is the transmitted DN itself, so a flip to the marker DN stays
-    there, as it would in a real raw product.
+    there, as it would in a real raw product.  ``columns`` gives the frame columns
+    the values lie in, along their last axis.
     """
-    values = _as_frame(dn, calibration)
+    values = _as_frame(dn, calibration, columns=columns)
     if calibration is not None:
         keep_off_marker(values, marker_dn)
     return values
@@ -719,7 +740,7 @@ def apply_line_garble(
     for row in rows.tolist():
         k = int(rng.integers(0, size_u))
         garbage = rng.uniform(0.0, dn_ceiling, size=size_u - k)
-        signal[row, k:] = _as_valid_frame(garbage, calibration, marker_dn)
+        signal[row, k:] = _as_valid_frame(garbage, calibration, marker_dn, columns=slice(k, None))
         garbled.append({'row': int(row), 'garble_from': k})
     return {'lines': garbled}
 
@@ -756,12 +777,12 @@ def apply_pixel_spikes(
     vs, us = choose_pixels(loci, n, (size_v, size_u), rng, adversarial=adversarial)
     if model == 'bitflip':
         bits = (1 << rng.integers(0, _word_bits(dn_ceiling), size=vs.size)).astype(np.int64)
-        current = np.rint(_as_dn(signal[vs, us], calibration)).astype(np.int64)
+        current = np.rint(_as_dn(signal[vs, us], calibration, columns=us)).astype(np.int64)
         flipped = np.minimum((current ^ bits).astype(np.float64), dn_ceiling)
-        signal[vs, us] = _as_valid_frame(flipped, calibration, marker_dn)
+        signal[vs, us] = _as_valid_frame(flipped, calibration, marker_dn, columns=us)
     else:
         draws = rng.uniform(0.0, dn_ceiling, size=vs.size)
-        signal[vs, us] = _as_valid_frame(draws, calibration, marker_dn)
+        signal[vs, us] = _as_valid_frame(draws, calibration, marker_dn, columns=us)
     pixels = [[int(v), int(u)] for v, u in zip(vs.tolist(), us.tolist(), strict=True)]
     return {'pixels': pixels}
 

@@ -112,9 +112,22 @@ Restrictions and assumptions
   lines of a truncated readout, a saturated region, or the border a geometric correction
   leaves. Without this rule, fill covering more than half the frame would make the median
   response 0 and the estimate 0, and at a noise sigma of 0 the star model does not emit
-  any features. A frame of one value still gives 0. On quantized data whose noise is below
-  one count, runs of identical counts are left out too, so the estimate there is of the
-  order of one count.
+  any features. On quantized data whose noise is below one count, runs of identical counts
+  are left out too, so the estimate there is of the order of one count.
+- The rule cannot tell fill from a background that is exactly constant. On a frame whose
+  sky holds one value apart from a few cosmic rays or stars, the only responses left touch
+  those pixels, and their spread grows with the brightest of them. So when fewer than a
+  tenth of the responses hold more than one value, the noise is too far below the data's
+  resolution to measure, and the estimate is the count floor: 1.4826 x 2 / 6, about 0.494,
+  the value whole-number data give when their noise is below one count. Data that are not
+  whole numbers have no count to resolve, and there the estimate is 0. A frame of one value
+  follows the same rule. Responses on fill lines do not count toward the tenth, so a
+  readout that kept only a few lines is still measured on them. A fill line holds one
+  value that the lines that vary rarely hold, as the unread lines of a truncated readout
+  do; the lines of a constant sky are not fill, because the lines through a cosmic ray
+  hold the sky value almost everywhere. With Gaussian noise of 0.2 counts, a tenth of the neighborhoods
+  hold more than one value, and below that noise a clean frame's estimate is already the
+  count floor.
 - The input image must be 2-D and contain only finite values. NaN or +/-inf pixels would
   propagate through the Gaussian and Sobel passes and poison every downstream consumer; the
   pass raises rather than silently degrading. The orchestrator replaces the pixels that
