@@ -1281,9 +1281,12 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
 
 - ``keeler_gap_unlit_ansa`` draws the Keeler gap at 0.338 km/px on the unlit face,
   near the ansa, beside 453 one-kilometer bins of a radial profile measured on a
-  library frame. The edge fit lands about 3.5 px off along the nearly straight
-  edges and reports a sigma near 0.1 px. With one uniform sheet in place of the
-  profile it lands about 1.2 px off, so the profile carries most of the error.
+  library frame. It renders through that frame's CL1+IR3 filters at the frame's
+  measured ring brightness, with a ring albedo of 0.90, and its ring DN falls
+  within 2% of the raw frame's at the median and the 95th percentile. The edge fit
+  lands 3.3 to 3.6 px off along the nearly straight edges and reports a sigma near
+  0.1 px. With one uniform sheet in place of the profile it lands about 1.2 px off,
+  so the profile carries most of the error.
 - ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 345 px
   outside the A ring's edge and the Encke gap's central ringlet inside the gap.
   Neither pulls the fit.
