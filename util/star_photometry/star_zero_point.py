@@ -250,8 +250,11 @@ class RateFit:
             the frames with at least ``MIN_FRAME_STARS`` kept stars, or None when fewer
             than three frames have that many.
         rate_frame_sigma_mag: The uncertainty of ``rate_vmag0`` from the frames:
-            ``frame_scatter_mag`` over the square root of the number of frames it is
-            measured on, or None with it.
+            ``frame_scatter_mag`` times ``sqrt(sum n_i**2) / sum n_i`` over the kept-star
+            counts ``n_i`` of the frames it is measured on, or None with it.  The rate fit
+            weights stars, not frames, so a frame's error enters the rate in proportion to
+            its star count; with equal counts this is ``frame_scatter_mag`` over the
+            square root of the number of frames.
         groups: For each grouping key and each of its values with at least
             ``MIN_RATE_STARS`` kept stars: ``(median residual, its standard error, star
             count)`` in magnitudes.
@@ -319,7 +322,9 @@ def fit_star_rates(
     for r, res, keep in zip(rows, resid, used, strict=True):
         if keep:
             by_frame[str(r['image_id'])].append(float(res))
-    medians = [float(np.median(v)) for v in by_frame.values() if len(v) >= MIN_FRAME_STARS]
+    measured = [v for v in by_frame.values() if len(v) >= MIN_FRAME_STARS]
+    medians = [float(np.median(v)) for v in measured]
+    counts = np.array([len(v) for v in measured], dtype=np.float64)
     frame_scatter = float(np.std(medians, ddof=1)) if len(medians) >= 3 else None
     fit = RateFit(
         rate_vmag0=float(10 ** (0.4 * x[0])),
@@ -331,7 +336,9 @@ def fit_star_rates(
         star_scatter_mag=scatter,
         frame_scatter_mag=frame_scatter,
         rate_frame_sigma_mag=(
-            None if frame_scatter is None else frame_scatter / math.sqrt(len(medians))
+            None
+            if frame_scatter is None
+            else frame_scatter * float(np.sqrt(np.sum(counts**2)) / np.sum(counts))
         ),
     )
     for key in group_keys:

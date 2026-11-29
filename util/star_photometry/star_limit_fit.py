@@ -93,7 +93,7 @@ from util.star_photometry.star_completeness import (
 from util.star_photometry.star_psf_summary import gaussian_ee, psf_summary
 from util.star_photometry.star_zero_point import fit_zero_point
 
-__all__ = ['FitResult', 'fit_camera', 'load_records', 'main']
+__all__ = ['FitResult', 'fit_camera', 'load_records', 'main', 'summary_json']
 
 FloatArray = NDArray[np.float64]
 
@@ -760,7 +760,7 @@ def _frame_table(
     return table
 
 
-def _summary_json(summary: dict[str, Any]) -> str:
+def summary_json(summary: dict[str, Any]) -> str:
     """Return the summary as standard JSON, with every non-finite number written as ``null``.
 
     ``allow_nan`` is off, so a non-finite number the conversion misses fails loudly rather
@@ -928,7 +928,7 @@ def main() -> None:
         summary[camera] = {k: v for k, v in result.__dict__.items() if k != 'frames'} | {
             'n_frames_measured': len(members)
         }
-    (args.out_dir / 'summary.json').write_text(_summary_json(summary))
+    (args.out_dir / 'summary.json').write_text(summary_json(summary))
     _write_csv(args.out_dir / 'frames.csv', frame_rows, columns=FRAME_COLUMNS)
     star_rows = [
         {'camera': camera_key(r), **s}
@@ -938,7 +938,7 @@ def main() -> None:
     ]
     _write_csv(args.out_dir / 'stars.csv', star_rows, columns=STAR_COLUMNS)
     print(
-        _summary_json(
+        summary_json(
             {
                 c: {k: v for k, v in s.items() if k not in ('completeness', 'psf')}
                 for c, s in summary.items()

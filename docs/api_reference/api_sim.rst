@@ -43,6 +43,11 @@ spindoctor.sim.scene
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.scene.idealized_ring
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.scene.truth
    :members:
    :undoc-members:
@@ -64,6 +69,11 @@ spindoctor.sim.scene
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.scene.truth_atmosphere
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.scene.truth_ring
    :members:
    :undoc-members:
    :show-inheritance:
@@ -113,11 +123,6 @@ spindoctor.sim.scene
    :undoc-members:
    :show-inheritance:
 
-.. automodule:: spindoctor.sim.scene.rules_ring
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 .. automodule:: spindoctor.sim.scene.rules_artifacts
    :members:
    :undoc-members:
@@ -154,6 +159,11 @@ spindoctor.sim.instruments
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.instruments.navigator_link
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.instruments.passbands
    :members:
    :undoc-members:
    :show-inheritance:
@@ -324,6 +334,16 @@ spindoctor.sim.render.bodies
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.render.bodies.haze_geometry
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.bodies.titan_haze
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.bodies.titan_haze_table
    :members:
    :undoc-members:
    :show-inheritance:

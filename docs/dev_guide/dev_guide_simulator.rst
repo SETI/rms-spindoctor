@@ -297,10 +297,11 @@ them. :data:`spindoctor.sim.scene.boundary.TRUTH_KEYS` is the machine-readable t
 inventory. The typed scene builds the classification into its structure: the idealized
 types in :mod:`spindoctor.sim.scene.idealized` hold the keys a real pipeline could know,
 the truth types extend them with the keys only the test knows, and every field declares
-its class, so a key can't be added without one. The blocks not typed yet keep their
-sets in :mod:`spindoctor.sim.scene.boundary`, where an import-time assertion fails if a
-key is left unclassified or lands in two classes. The boundary filter is default-deny,
-so the test-only keys are stripped from the navigator view alongside the truth keys.
+its class, so a key can't be added without one. The ``artifacts`` block, which is not
+typed yet, takes its class from :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS`, and an
+import-time assertion in :mod:`spindoctor.sim.scene.boundary` fails if a key lands in two
+classes. The boundary filter is default-deny, so the test-only keys are stripped from the
+navigator view alongside the truth keys.
 
 The boundary's enforcement has two distinct strengths, and it matters which
 applies where. The *channel* is structural:
@@ -2251,7 +2252,9 @@ navigator, and stripped from ``nav_params`` by the information boundary along
 with the truth keys. The block is modeled on the image-library sidecar's
 expected-outcome taxonomy (the same status / tier / reason cross-field rules: a
 ``failed`` or ``conflicted`` status pins the matching tier) but is validated
-independently -- a sim scene is not a sidecar.
+independently -- a sim scene is not a sidecar. Its type is
+:class:`~spindoctor.sim.scene.truth.Expected`, which carries those rules, and the
+:doc:`dev_guide_simulator_scene_schema` page lists its keys.
 
 The ``expected_fail`` scene class (``tests/integration/sim_scenes/expected_fail/``)
 is why the block exists. When a scene scatters every star off its catalog
@@ -4163,12 +4166,12 @@ types from the navigator's camera block (:mod:`spindoctor.config.sections_camera
 the rules that read the scene's camera are in
 :mod:`spindoctor.sim.scene.rules_instrument_config`. The rules that compare one body
 with another, and the rule that reads the camera's passbands for a body that takes
-Titan's haze, are in :mod:`spindoctor.sim.scene.rules_body`. The mapping stays the
-scene's saved form: a key the scene leaves out stays out, and is None in the typed
-scene. The top level, the ``optics``, ``detector``, ``noise``, ``spk_error``, and
-``instrument_config`` blocks, and the ``stars`` and ``bodies`` entries are typed so far;
-the other blocks are listed in :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS` and
-checked by their rules modules until their types land.
+Titan's haze, are in :mod:`spindoctor.sim.scene.rules_body`. A rule within one typed
+block, such as a ring feature's orbit error leaving its drawn orbit closed, is on the
+block's type. The mapping stays the scene's saved form: a key the scene leaves out stays
+out, and is None in the typed scene. Every block is typed except ``artifacts``, which is
+listed in :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS` and checked by
+:mod:`spindoctor.sim.scene.rules_artifacts` until its type lands.
 
 The scene classes (for example ``algorithmic_invariants``,
 ``phase_sweep_regular_body``, ``phase_sweep_irregular_body``, ``range_sweep``,
@@ -4384,15 +4387,17 @@ Top-level fields
 ----------------
 
 A scene either sets a key or leaves it out to take its default. The
-:doc:`dev_guide_simulator_scene_schema` page lists every top-level key, every key of
-the ``optics``, ``detector``, ``noise``, ``spk_error``, and ``instrument_config``
-blocks, and every key of a ``bodies`` or ``stars`` entry, with its type, range, default,
-side, and meaning. The page is generated from the scene's types when the documentation
-is built, and lists exactly what the validator accepts. The bodies and the stars also
-have sections of their own, :ref:`sim-body-params` and :ref:`sim-star-params`, and so do
-the blocks the page does not list yet: ``ring_system`` (:ref:`sim-ring-system`),
-``artifacts`` (:ref:`sim-artifacts-block`), and ``expected`` (:ref:`sim-expected`). How
-``instrument_config`` merges over the navigator block is in :ref:`sim-instrument-config`.
+:doc:`dev_guide_simulator_scene_schema` page lists every key of every block but
+``artifacts``, with its type, range, default, side, and meaning: the top level, the
+``optics``, ``detector``, ``noise``, ``spk_error``, ``instrument_config``,
+``sky_counts``, and ``expected`` blocks, a ``bodies`` or ``stars`` entry, and the
+``ring_system`` block with each kind of feature. The page is generated from the scene's
+types when the documentation is built, and lists exactly what the validator accepts.
+The bodies, the stars, and the ring system also have sections of their own,
+:ref:`sim-body-params`, :ref:`sim-star-params`, and :ref:`sim-ring-system`, and so do
+``artifacts`` (:ref:`sim-artifacts-block`), which the page does not list yet, and
+``expected`` (:ref:`sim-expected`). How ``instrument_config`` merges over the navigator
+block is in :ref:`sim-instrument-config`.
 
 ``sky_counts`` (truth) sets the background-sky star field: ``a`` and ``b`` set the
 cumulative count law ``log10 N(<m) = a + b*m`` per square degree, ``density_factor``
@@ -4518,16 +4523,30 @@ distance. The one exception is a moonlet's ``radius_px``, the radius of its
 disc in image pixels: the disc is drawn on the sky, so it isn't foreshortened.
 Every angle is in degrees and carries ``_deg`` in its name, and the renderer
 converts to radians internally. Every longitude is measured in the ring plane
-from the ascending node. ``RING_KEY_DESCRIPTIONS`` in :mod:`spindoctor.sim.scene.fields` says
-what each length and angle key the sim editor's tooltips describe holds, and
-the tooltips read their descriptions from it. Every mapping in the block,
-down to each orbit, m-mode, edge wave, modulation, spokes, and moonlet entry,
-accepts only its own keys, so an unknown key anywhere in it fails validation.
+from the ascending node. ``RING_KEY_DESCRIPTIONS`` in :mod:`spindoctor.sim.scene.fields`
+says what each length and angle key the sim editor's tooltips describe holds, and the
+tooltips and those keys' declarations in the block's types both read their descriptions
+from it. Every mapping in the block, down to each orbit, m-mode, edge wave, modulation,
+spokes, and moonlet entry, accepts only its own keys, so an unknown key anywhere in it
+fails validation.
 
-**Unset keys.** An optional key that the block leaves out takes its default: the
-validator, the renderer, the orbit parser the navigator-side model shares
-(``ring_orbit_from_mapping``), and the sim editor all read it through ``scene_value``
-in :mod:`spindoctor.sim.scene.fields`.
+**Types.** The block's idealized keys are typed in
+:mod:`spindoctor.sim.scene.idealized_ring`, from
+:class:`~spindoctor.sim.scene.idealized_ring.IdealizedRingSystem` down, and
+:mod:`spindoctor.sim.scene.truth_ring` extends them with the truth keys, from
+:class:`~spindoctor.sim.scene.truth_ring.RingSystem` down. The
+:doc:`dev_guide_simulator_scene_schema` page lists every key with its range and
+default. The rules within the block are on its types: no two features share a name,
+an orbit's ``ae_px`` stays below its ``a_px``, a feature's ``orbit_error`` keeps the
+drawn orbit closed, and the spokes' outer radius exceeds their inner one.
+
+**Unset keys.** An optional key that the block leaves out takes the default its
+declaration gives. The renderer, the orbit parser the navigator-side model shares
+(``ring_orbit_from_mapping``), and the sim editor read it through ``scene_value``
+in :mod:`spindoctor.sim.scene.fields`. Each default other than zero is a constant that
+the declaration and the renderer share, such as
+:data:`~spindoctor.sim.scene.truth_ring.DEFAULT_RING_ALBEDO` or an edge's side from
+``RING_SIDE_DEFAULTS``.
 
 **Features.** Each entry of ``features`` carries ``name``, ``kind``, ``tau``
 (the normal optical depth), kind-specific shape keys, a catalog ``orbit``,
@@ -4545,15 +4564,16 @@ and ``navigable`` (default false). The kinds and their shape keys:
   ``density_wave_damping_px``: a density-wave train, typically non-navigable
   clutter riding on a sheet.
 
-Every kind requires ``kind``, ``tau``, and an ``orbit`` with ``orbit.a_px``.
-The shape keys follow one table, ``RING_KIND_SHAPE_KEYS`` in
-:mod:`spindoctor.sim.scene.fields`, which the validator enforces and the sim
-editor's kind switch follows. The switch grays out a widget the kind rejects,
-and the widget's tooltip says why. Each widget the kind takes shows the value
-the renderer will use: the stored value, or for an absent ``side`` the kind's
-default from ``RING_SIDE_DEFAULTS``, which the editor shows without writing it.
-When a switch makes a shape key required and the key is absent, the
-switch writes the starting value for that key. A rejected key fails validation.
+Every kind requires ``kind``, ``tau``, and an ``orbit`` with ``orbit.a_px``. Each kind is
+one member of a tagged union on ``kind``, and a member takes only the shape keys its kind
+draws, so a shape key on another kind is an unknown key of that kind. The shape keys
+follow one table, :data:`~spindoctor.sim.scene.idealized_ring.RING_KIND_SHAPE_KEYS`, read
+from the members, which the sim editor's kind switch follows. The switch grays out a
+widget the kind rejects, and the widget's tooltip says why. Each widget the kind takes
+shows the value the renderer will use: the stored value, or for an absent ``side`` the
+kind's default from ``RING_SIDE_DEFAULTS``, which the editor shows without writing it.
+When a switch makes a shape key required and the key is absent, the switch writes the
+starting value for that key. A rejected key fails validation.
 
 ===========================  ========  ========  ========  ========  ========
 key                          ringlet   gap       edge      ramp      wave
@@ -5256,7 +5276,7 @@ value the renderer draws with:
   :func:`~spindoctor.sim.scene.fields.scene_value` with the renderer's default: the
   body tab and its appearance groups take the defaults the scene types declare
   (:mod:`spindoctor.sim.scene.truth_body`), and the background-sky controls use
-  :data:`~spindoctor.sim.render.radiance.stars.SKY_COUNTS_DEFAULTS`.
+  :data:`~spindoctor.sim.scene.truth.SKY_COUNTS_DEFAULTS`.
 * **Values outside a control's range.** A control shows the nearest end of its range.
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum.
 * **Bodies whose name, center, or range is unset.** A body whose name is unset shows
