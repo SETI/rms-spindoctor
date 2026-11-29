@@ -10,8 +10,9 @@ exposure_sec: 0.1
 # chain (shot, read, and readout-dark noise, hot pixels, cosmic rays, the
 # calibration residual) in the CL1+GRN filter.  At 0.1 s, of which the shutter
 # leaves 97.3 ms of light, the disc peaks near 40,000 e-, well under the full well.
-# The calibrated sweeps drive it the way the raw sweeps drive the base: read noise,
-# albedo, and a fine offset.
+# The calibrated sweeps drive it the way the raw sweeps drive the base, in read
+# noise and a fine offset; the exposure sweep drives its dimmer twin,
+# regular_sphere_calib_dim_base.
 bodies:
   - name: RHEA
     center_v: 110.0
