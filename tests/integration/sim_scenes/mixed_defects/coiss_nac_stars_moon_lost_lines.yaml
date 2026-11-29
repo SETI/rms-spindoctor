@@ -12,10 +12,12 @@ exposure_sec: 3.8
 # (Iapetus 252 px across at 81 deg phase, eight stars of V 7.29 to 11.68).  The
 # star magnitudes are that frame's; their positions were drawn at random off the
 # disc.  The scene runs the real frame's 3.8 s through its CL1+UV3, which puts
-# the disc's 99th percentile at 1,360 DN at the camera's standard gain state,
-# 30 e-/DN.  The real frame, read at 12 e-/DN, shows 1,445 DN there, so the
-# scene's disc holds about 2.4 times its charge: the moon takes the simulator's
-# default albedo, where Iapetus's varies by a factor of ten across its surface.
+# the disc's 99th percentile at about 1,570 DN at the camera's standard gain
+# state, 30 e-/DN.  The real frame, read at 12 e-/DN, shows 1,445 DN there, so the
+# scene's disc holds about 2.7 times its charge: the moon takes the simulator's
+# default albedo, where Iapetus's varies by a factor of ten across its surface, and
+# the default lunar-Lambert law, which at 81 deg phase draws the disc about 1.15
+# times as bright as a Lambert disc of the same albedo.
 # Through UV3 the simulator dims each star by the filter's throughput for
 # sunlight, 74 times (4.7 mag), so the V 7.29 star peaks about 70 DN above the sky,
 # the V 9.11 star about 10 DN, and the fainter six 5 DN or less.
@@ -67,22 +69,26 @@ exposure_sec: 3.8
 # left.  The roll is the camera's measured twist, +0.0115 deg, planted with roll
 # fitting off as the camera ships.
 #
-# The fused answer lands 0.025 to 0.29 px off over 24 distinct draws, at high
+# The fused answer lands 0.027 to 0.29 px off over 24 distinct draws, at high
 # confidence on 14 and medium on 10, within 0.7 of its reported sigmas, and
 # follows the star refinement (0.027 to 0.30 px off).  The worst draw is
-# noise_seed 101.  On the committed seed four groups cross the disc and the disc
-# correlation lands 0.10 px off: it correlates the lost lines as zeros (#1164).
-# The fused answer lands 0.13 px off there.
+# noise_seed 101.  The disc correlation lands 0.074 to 0.16 px off, pulled toward
+# the Sun by the Lambert template's bias on the lunar-Lambert body (#1110).  On the
+# committed seed four groups cross the disc and the disc correlation lands 0.16 px
+# off, against 0.074 px without the groups: it correlates the lost lines as zeros
+# (#1164).  The stars hold the fused answer at 0.13 px off with the groups or
+# without them.
 #
 # StarFieldFromCatalogNav returns spurious on every draw (#1146): the hot pixels
-# and cosmic rays crowd the faint stars out of the 30 sources it matches, and on
-# the committed seed it lands 0.08 px off only with both turned off.
-# StarUniqueMatchNav lands 0.03 to 0.29 px off on 16 of the draws and returns
-# spurious on the other 8.  BodyBlobNav drops the body where lost groups across
-# the disc would move its centroid by more than 1% of the radius: it returns
-# spurious on the committed seed and on random seeds 707, 1010, 1212, and 1414,
-# and lands 6.8 to 8.5 px off the gibbous disc without flagging it on the other 11
-# random seeds (#975, #1207).  sim_truth has no band for it.
+# and cosmic rays crowd the faint stars out of the 30 sources it matches, and on a
+# Lambert surface it landed 0.08 px off on the committed seed only with both
+# turned off.  StarUniqueMatchNav lands 0.03 to 0.29 px off on 16 of the draws and
+# returns spurious on the other 8.  BodyBlobNav drops the body where lost groups
+# across the disc would move its centroid by more than 1% of the radius: it
+# returns spurious on the committed seed and its 8 noise draws and on random seeds
+# 707, 1010, 1212, and 1414, and lands 8.6 to 10.7 px off the gibbous disc without
+# flagging it on the other 11 random seeds (#975, #1207).  sim_truth has no band
+# for it.
 artifacts:
   instrument_defaults: true
   truncated_frame: {probability: 1.0, lines: 41, from: bottom}

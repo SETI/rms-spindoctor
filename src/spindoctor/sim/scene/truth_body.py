@@ -48,6 +48,7 @@ __all__ = [
     'DEFAULT_LIMB_RELIEF_CORR_DEG',
     'DEFAULT_MINNAERT_K',
     'DEFAULT_MOON_ALBEDO_FACTOR',
+    'DEFAULT_NORMAL_ALBEDO',
     'DEFAULT_PHOTOMETRIC_LAW',
     'DEFAULT_SHADING',
     'DEFAULT_SHADOW_DARKNESS',
@@ -93,10 +94,13 @@ DEFAULT_CRATER_RELIEF_SCALE = 0.6
 DEFAULT_ANTI_ALIASING = 1.0
 #: The relief correlation length, in degrees of arc, when a body leaves it out.
 DEFAULT_LIMB_RELIEF_CORR_DEG = 15.0
-#: The scattering law of a body that leaves ``photometric_law`` out.
-DEFAULT_PHOTOMETRIC_LAW: PhotometricLaw = 'lambert'
+#: The scattering law of a body that leaves ``photometric_law`` out: lunar-Lambert,
+#: which real frames of Saturn's icy moons follow.
+DEFAULT_PHOTOMETRIC_LAW: PhotometricLaw = 'lunar_lambert'
 #: The Minnaert exponent when a body leaves ``minnaert_k`` out.
 DEFAULT_MINNAERT_K = 0.5
+#: The normal albedo of a body that leaves ``normal_albedo`` out: a white surface.
+DEFAULT_NORMAL_ALBEDO = 1.0
 #: The opposition surge's width, in degrees of phase, when the block leaves it out.
 DEFAULT_SURGE_WIDTH_DEG = 6.0
 #: The shading of a mesh body that leaves ``shading`` out.
@@ -447,6 +451,7 @@ class Body(IdealizedBody):
         limb_relief_corr_deg: The relief's correlation length, in degrees.
         photometric_law: The surface scattering law.
         minnaert_k: The Minnaert exponent.
+        normal_albedo: The surface's normal albedo, which multiplies the law's value.
         opposition_surge: The brightening near zero phase.
         shading: A mesh body's shading.
         pose_scatter: A mesh body's per-frame pose error.
@@ -536,6 +541,14 @@ class Body(IdealizedBody):
         'The Minnaert exponent, which only the ``minnaert`` law reads.',
         default=DEFAULT_MINNAERT_K,
         editor=EditorHint(minimum=0.001, maximum=2.0, decimals=3, step=0.05),
+    )
+    normal_albedo: Positive | None = optional(
+        'truth',
+        "The surface's normal albedo: its I/F when lit and viewed head-on at zero phase, "
+        "where every scattering law is 1, so it multiplies the law's value. The "
+        "navigator's template is always shaded at unit brightness.",
+        default=DEFAULT_NORMAL_ALBEDO,
+        editor=EditorHint(minimum=0.001, maximum=2.0, decimals=3, step=0.01),
     )
     opposition_surge: BodyOppositionSurge | None = optional(
         'truth',
