@@ -3,8 +3,6 @@
 The documentation build calls :func:`write_scene_reference` before it reads its
 sources, so the page lists exactly the keys the typed scene declares: each key's type
 and range, its default, its side of the information boundary, and what it means.
-The blocks the typed scene does not hold yet are listed at the end, with a pointer to
-the developer guide's tables for them.
 """
 
 from __future__ import annotations
@@ -15,8 +13,9 @@ import types
 from pathlib import Path
 from typing import Annotated, Any, Literal, Union, get_args, get_origin, get_type_hints
 
-from annotated_types import Ge, Gt, Le, Lt, MinLen
+from annotated_types import Ge, Gt, Le, Len, Lt, MinLen
 from pydantic import AfterValidator
+from pydantic.fields import FieldInfo
 
 from spindoctor.config.sections_camera import MarkerValue
 from spindoctor.schema import (
@@ -32,6 +31,7 @@ from spindoctor.schema import (
     Str,
     Unit,
 )
+from spindoctor.sim.artifact_modes.params import IntChoice, nondecreasing
 from spindoctor.sim.scene.declare import (
     FloatWithin,
     IntWithin,
@@ -40,7 +40,7 @@ from spindoctor.sim.scene.declare import (
     typed_blocks,
     union_tag,
 )
-from spindoctor.sim.scene.truth import UNTYPED_BLOCKS, Scene
+from spindoctor.sim.scene.truth import Scene
 
 __all__ = ['scene_reference', 'write_scene_reference']
 
@@ -84,14 +84,13 @@ guide), and what the key means.  A scene that writes a value outside its range, 
 key not listed, is refused when it is loaded.
 """
 
-_UNTYPED_INTRO = """\
-These top-level blocks are not typed yet.  The developer guide's simulator chapter
-tabulates their keys under "Scene parameter reference".
-"""
-
 
 def _without_none(annotation: Any) -> Any:
-    """An annotation with ``None`` taken out of its union."""
+    """An annotation with ``None`` taken out of its union, and any key alias dropped."""
+    if get_origin(annotation) is Annotated:
+        inner, *extras = get_args(annotation)
+        if all(isinstance(extra, FieldInfo) for extra in extras):
+            annotation = inner
     origin = get_origin(annotation)
     if origin is Union or origin is types.UnionType:
         members = [member for member in get_args(annotation) if member is not type(None)]
@@ -149,6 +148,27 @@ def _bounded_words(base: Any) -> tuple[str, str] | None:
     return f'{one}{suffix}', f'{many}{suffix}'
 
 
+def _sized_list_words(base: Any) -> tuple[str, str] | None:
+    """The words for a list of a fixed number of items, or None for any other type.
+
+    Parameters:
+        base: An ``Annotated`` type.
+
+    Returns:
+        The words for one value and for several, such as "a list of 2 integers".
+    """
+    inner, *extras = get_args(base)
+    lengths = [extra.min_length for extra in extras if isinstance(extra, Len)]
+    if get_origin(inner) is not list or not lengths:
+        return None
+    rising = any(
+        isinstance(extra, AfterValidator) and extra.func is nondecreasing for extra in extras
+    )
+    order = 'nondecreasing ' if rising else ''
+    items = _words(get_args(inner)[0])[1]
+    return f'a {order}list of {lengths[0]} {items}', f'{order}lists of {lengths[0]} {items}'
+
+
 def _words(annotation: Any) -> tuple[str, str]:
     """The type and range of a field, in words, for one value and for several.
 
@@ -194,6 +214,12 @@ def _words(annotation: Any) -> tuple[str, str]:
             )
             if ranged:
                 return extra.func.expected, extra.func.expected
+            if isinstance(extra, AfterValidator) and isinstance(extra.func, IntChoice):
+                listed = 'one of ' + ', '.join(f'``{choice}``' for choice in extra.func.choices)
+                return listed, listed
+        sized = _sized_list_words(base)
+        if sized is not None:
+            return sized
         bounded = _bounded_words(base)
         if bounded is not None:
             return bounded
@@ -216,6 +242,15 @@ def _default_text(value: float | str | bool) -> str:
     if isinstance(value, str):
         return f'``{value}``'
     return str(value)
+
+
+def _scene_key(name: str, annotation: Any) -> str:
+    """The key a scene writes for a field: its alias, such as ``from``, else its name."""
+    if get_origin(annotation) is Annotated:
+        for extra in get_args(annotation)[1:]:
+            if isinstance(extra, FieldInfo) and extra.alias:
+                return extra.alias
+    return name
 
 
 def _table(cls: type, *, override: bool = False) -> list[str]:
@@ -249,7 +284,7 @@ def _table(cls: type, *, override: bool = False) -> list[str]:
         else:
             absent = str(declared.when_absent)
         lines += [
-            f'   * - ``{item.name}``',
+            f'   * - ``{_scene_key(item.name, hints[item.name])}``',
             f'     - {_describe(hints[item.name])}',
             f'     - {absent}',
             f'     - {_SIDES[declared.boundary]}',
@@ -311,17 +346,6 @@ def scene_reference() -> str:
             member_tag = union_tag(_entry(hints[item.name]))
             for record in typed_blocks(hints[item.name]).records:
                 queue.append((child, record, _holds_entries(hints[item.name]), member_tag))
-    lines += [*_heading('Blocks not typed yet', '='), '', _UNTYPED_INTRO]
-    lines += [
-        '.. list-table::',
-        '   :widths: 40 60',
-        '   :header-rows: 1',
-        '',
-        '   * - Block',
-        '     - Side',
-    ]
-    for name, boundary in UNTYPED_BLOCKS.items():
-        lines += [f'   * - ``{name}``', f'     - {_SIDES[boundary]}']
     return '\n'.join(lines) + '\n'
 
 
