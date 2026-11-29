@@ -8,6 +8,12 @@ module queries the catalog deep, finds the pointing most catalog stars agree on 
 navigator's star techniques (leaving out stars behind a body), and measures every catalog
 star at the pointing.
 
+The deep query keeps and orders the catalog's stars by Johnson V, never by the camera
+magnitude, whose color term is one of the things these measurements fit: a list chosen with
+the configured color term would change with it.  A list that reaches the star budget of
+:func:`deep_config` holds the budget's brightest stars and stops short of the deep limit, so
+the record marks the frame ``budget_reached`` and the fit leaves it out.
+
 For each star the record holds what the limit and PSF fits need:
 
 * the catalog's magnitude, and the star's Johnson V and B where the catalog holds them;
@@ -232,8 +238,9 @@ def measure_frame(
         phot_map: Maps navigator-image positions into ``phot_image``; identity when None.
 
     Returns:
-        A JSON-serializable record: the frame, the navigator's current limit, the pointing
-        fix, and one entry per catalog star measured (only when the fix was accepted).
+        A JSON-serializable record: the frame, the navigator's current limit, whether the
+        catalog list reached the star budget, the pointing fix, and one entry per catalog
+        star measured (only when the fix was accepted).
     """
     nav = np.asarray(obs.data, dtype=np.float64)
     phot = nav if phot_image is None else np.asarray(phot_image, dtype=np.float64)
@@ -241,17 +248,26 @@ def measure_frame(
     current_limit = float(obs.star_max_usable_vmag())
     deep_limit = current_limit + params.catalog_depth_mag
     # reduce_catalogs caps its query at the observation's limit; raise it for the query only.
+    # It also keeps, orders, and trims the stars by camera magnitude, which reads the color
+    # term these measurements are used to fit; with the term at zero for the query, a
+    # frame's list holds the same stars whatever color term the configuration gives.
     navigator_limit = obs.star_max_usable_vmag
+    navigator_color_term = obs.star_color_term
     obs.star_max_usable_vmag = lambda: deep_limit  # type: ignore[method-assign]
+    obs.star_color_term = lambda: 0.0  # type: ignore[method-assign]
     try:
         stars = reduce_catalogs(obs, config)
     finally:
         obs.star_max_usable_vmag = navigator_limit  # type: ignore[method-assign]
+        obs.star_color_term = navigator_color_term  # type: ignore[method-assign]
     record: dict[str, Any] = {
         'frame': asdict(frame),
         'current_limit': current_limit,
         'deep_limit': deep_limit,
         'n_catalog': len(stars),
+        # A list that reached the budget stops short of the deep limit, so its stars'
+        # blend flags and sky annuli can miss real neighbors.
+        'budget_reached': len(stars) >= int(config.stars.max_stars),
         'shape': list(nav.shape),
     }
     pv = np.array([float(s.v) - _CORNER_TO_INDEX for s in stars])

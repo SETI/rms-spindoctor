@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 import scipy.special
+from numpy.typing import NDArray
 from util.star_photometry.star_limit_fit import (
     FitResult,
     _dimmest_visible,
@@ -19,9 +20,16 @@ from util.star_photometry.star_limit_fit import (
     _set_camera_mags,
     _summary_json,
     fit_camera,
+    is_held_out,
     load_records,
 )
-from util.star_photometry.star_zero_point import _tukey_lstsq, fit_star_rates, fit_zero_point
+from util.star_photometry.star_zero_point import (
+    _tukey_lstsq,
+    fit_star_rates,
+    fit_zero_point,
+)
+
+FloatArray = NDArray[np.float64]
 
 # The planted zero point (2.5 log10 of DN per second for V = 0), filter offset, gain term,
 # and color term.
@@ -244,6 +252,90 @@ def test_zero_point_counts_only_frames_with_a_fitting_star() -> None:
         row['image_id'] = 'F1'
     result = _fit(_rows([('CLEAR', '10K')]) + red)
     assert result.n_fit_frames == 1
+
+
+def _record(image_id: str, stars: list[dict[str, Any]], *, budget_reached: bool) -> dict[str, Any]:
+    """Return an accepted CLEAR, 10K, full-frame record of 1 s holding ``stars``.
+
+    Parameters:
+        image_id: The frame's image ID.
+        stars: The star records.
+        budget_reached: Whether the frame's catalog list reached the star budget.
+
+    Returns:
+        The record.
+    """
+    frame = {
+        'image_id': image_id,
+        'filter_name': 'CLEAR',
+        'gain_state': '10K',
+        'mode': 'FULL',
+        'texp': 1.0,
+        'extra': {},
+    }
+    return {
+        'frame': frame,
+        'fix': {'accepted': True, 'n_agree': 3},
+        'current_limit': 10.0,
+        'deep_limit': 14.0,
+        'budget_reached': budget_reached,
+        'stars': stars,
+    }
+
+
+def _clean_star(vmag: float, zp: float) -> dict[str, Any]:
+    """Return a clean, detected Tycho-2 star record whose DN in 1 s follows a zero point.
+
+    Parameters:
+        vmag: The star's V magnitude.
+        zp: 2.5 log10 of the DN per second of a V = 0 star.
+
+    Returns:
+        The star record.
+    """
+    dn = 10 ** (0.4 * (zp - vmag))
+    return {
+        'vmag': vmag,
+        'bmag': None,
+        'b_minus_v': 0.6,
+        'catalog': 'tycho2',
+        'detected': True,
+        'flux': dn,
+        'flux_big': dn,
+        'flux_big_sigma': dn / 100.0,
+        'saturated': False,
+        'blended': False,
+        'conflict': '',
+        'photometry_saturated': False,
+        'smeared': False,
+    }
+
+
+def _budget_fit() -> FitResult:
+    """Fit two frames of 10 stars at ``ZERO_POINT`` and a budget-reached frame of 30.
+
+    The budget-reached frame's stars read a magnitude brighter, so they would carry the
+    fit were they in it.
+
+    Returns:
+        The fit.
+    """
+    ids = [f'F{k}' for k in range(30) if not is_held_out(f'F{k}')][:3]
+    stars = [_clean_star(8.0 + 0.1 * j, ZERO_POINT) for j in range(10)]
+    records = [_record(ids[k], stars, budget_reached=False) for k in range(2)]
+    flagged = [_clean_star(8.0 + 0.1 * j, ZERO_POINT + 1.0) for j in range(30)]
+    records.append(_record(ids[2], flagged, budget_reached=True))
+    return fit_camera('TEST', records, reference_filter='CLEAR', reference_gain='10K')
+
+
+def test_a_budget_reached_frame_is_left_out_of_the_zero_point() -> None:
+    """The rate comes from the two frames below the budget alone."""
+    assert 2.5 * math.log10(_budget_fit().rate_vmag0) == pytest.approx(ZERO_POINT, abs=1e-6)
+
+
+def test_a_budget_reached_frame_is_left_out_of_the_detection_limit() -> None:
+    """The detection limit counts the 20 stars of the two frames below the budget."""
+    assert _budget_fit().min_detectable_dn_insufficient['FULL'] == '20 stars'
 
 
 # The planted rate fit: 2.5 log10 of the rate of a V = 0 star of B - V 0.65, its color term.
@@ -493,6 +585,7 @@ def test_weak_fit_keeps_the_frame_table() -> None:
             'fix': {'accepted': True, 'n_agree': 3},
             'current_limit': 10.0,
             'deep_limit': 14.0,
+            'budget_reached': False,
             'stars': [],
         }
         for k in range(2)
@@ -520,6 +613,16 @@ def test_load_records_refuses_a_frame_measured_without_star_colors(tmp_path: Pat
     record = {'frame': {'image_id': 'F0'}, 'stars': [{'vmag': 12.0}]}
     path.write_text(json.dumps(record) + '\n')
     with pytest.raises(ValueError, match='frame F0 has stars without b_minus_v') as exc_info:
+        load_records(path)
+    assert 'run the measurement again' in str(exc_info.value)
+
+
+def test_load_records_refuses_a_frame_measured_without_the_budget_flag(tmp_path: Path) -> None:
+    """A frame without ``budget_reached`` is refused with the remedy in the message."""
+    path = tmp_path / 'records.jsonl'
+    record = {'frame': {'image_id': 'F0'}, 'stars': [{'vmag': 12.0, 'b_minus_v': 0.6}]}
+    path.write_text(json.dumps(record) + '\n')
+    with pytest.raises(ValueError, match='frame F0 has no budget_reached') as exc_info:
         load_records(path)
     assert 'run the measurement again' in str(exc_info.value)
 

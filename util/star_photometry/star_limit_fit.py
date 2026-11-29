@@ -53,6 +53,11 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
    the encircled-energy radii, and the narrowest star
    (:mod:`util.star_photometry.star_psf_summary`).
 
+A frame whose catalog list reached the measurement's star budget (``budget_reached``, see
+:mod:`util.star_photometry.frame_measure`) is left out of steps 2 to 4 and stays in the
+others: its list stops short of the deep limit, so its stars' blend flags and sky annuli can
+miss real neighbors.
+
 Usage::
 
     python -m util.star_photometry.star_limit_fit RECORDS.jsonl OUT_DIR --reference-filter CLEAR
@@ -123,6 +128,7 @@ FRAME_COLUMNS = (
     'n_agree',
     'current_limit',
     'deep_limit',
+    'budget_reached',
     'proposed_limit',
     'dimmest_visible',
     'faintest_detected',
@@ -148,7 +154,9 @@ def load_records(path: Path) -> list[dict[str, Any]]:
     Raises:
         ValueError: If a star lacks ``b_minus_v``.  Measurements made before the star
             colors were recorded also hold UCAC4's aperture magnitude in place of Johnson
-            V, so such a frame has to be measured again.
+            V, so such a frame has to be measured again.  The same holds for a frame
+            without ``budget_reached``, measured before the catalog query kept its stars
+            by V.
     """
     with path.open() as fh:
         records = [json.loads(line) for line in fh if line.strip()]
@@ -159,6 +167,12 @@ def load_records(path: Path) -> list[dict[str, Any]]:
                 f'{path}: frame {record["frame"]["image_id"]} has stars without b_minus_v, '
                 'so it was measured before the star colors and Johnson V magnitudes were '
                 'recorded; delete its line and run the measurement again'
+            )
+        if 'budget_reached' not in record:
+            raise ValueError(
+                f'{path}: frame {record["frame"]["image_id"]} has no budget_reached, so it '
+                'was measured before the catalog query kept its stars by V; delete its line '
+                'and run the measurement again'
             )
     return records
 
@@ -341,6 +355,7 @@ def _star_rows(records: Iterable[dict[str, Any]], *, gain_field: str) -> list[di
                     'texp': float(frame['texp']),
                     'held_out': is_held_out(frame['image_id']),
                     'target': frame['extra'].get('target', ''),
+                    'budget_reached': record['budget_reached'],
                 }
             )
     return rows
@@ -429,6 +444,7 @@ def fit_camera(
         for r in rows
         if r['texp'] >= min_texp
         and not r['held_out']
+        and not r['budget_reached']
         and _clean(r)
         and r['detected']
         and r['flux_big'] > 0.0
@@ -463,6 +479,7 @@ def fit_camera(
             r
             for r in rows
             if r['texp'] >= min_texp
+            and not r['budget_reached']
             and r['target'] not in limit_exclude_targets
             and _clean(r)
             and not (limit_exclude_smeared and r['smeared'])
@@ -749,6 +766,7 @@ def _frame_table(
                 'n_agree': record['fix']['n_agree'],
                 'current_limit': record['current_limit'],
                 'deep_limit': record['deep_limit'],
+                'budget_reached': record['budget_reached'],
                 'proposed_limit': dimmest + result.search_depth_mag,
                 'dimmest_visible': dimmest,
                 'faintest_detected': _faintest_detected(stars, rank=1),
