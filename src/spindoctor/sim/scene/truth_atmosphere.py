@@ -22,7 +22,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator
 
 from spindoctor.schema import SCHEMA_CONFIG, Float, NonNeg, Positive, RuleError, Unit
-from spindoctor.sim.scene.declare import FloatWithin, optional, required
+from spindoctor.sim.scene.declare import Asymmetry, FloatWithin, optional, required
 
 __all__ = [
     'ATMOSPHERE_KEYS',
@@ -79,8 +79,6 @@ there.  Bounding it here means the renderer never has to decide what a
 negative atmosphere means.
 """
 
-#: A Henyey-Greenstein asymmetry parameter, in (-1, 1).
-Asymmetry = Annotated[Float, AfterValidator(FloatWithin(-1.0, 1.0, low_open=True, high_open=True))]
 #: A sharpness gradient, above :data:`MIN_SECTOR_SHARPNESS_GRADIENT`.
 SharpnessGradient = Annotated[
     Float, AfterValidator(FloatWithin(MIN_SECTOR_SHARPNESS_GRADIENT, low_open=True))

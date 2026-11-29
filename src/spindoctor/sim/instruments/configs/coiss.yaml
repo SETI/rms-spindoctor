@@ -60,9 +60,28 @@ coiss_nac:
 
   detector:
     detector_model: ccd
-    # Published: full well ~110k e- (saturates ~3600 DN at gain state 2, below
-    # the 4095 ADC clip).
-    full_well_e: 110.0e+3
+    # Measured 2026-11-29 on the 12-bit full-resolution frames at 95 e-/DN (gain
+    # state 1), the only state where real frames show the well before the ADC
+    # clip: 46 frames of star fields from 2009 to 2013 (N1621005804 to
+    # N1745867692, exposures 10 to 150 ms) hold a clipped star whose core tops out
+    # at a soft plateau of 1,625 to 1,732 DN raw, which includes the frames' 80 DN
+    # bias (1,545 to 1,652 DN above it), median 1,650 DN raw.  At the navigator's
+    # measured 93.1 e-/DN the charge above the bias is 144,000 to 154,000
+    # e- (median 146,000), and at CISSCAL's gain ratio, 97.6 e-/DN, 151,000 to
+    # 161,000.  The plateau differs from star to star, and columns bled from Titan
+    # with anti-blooming on read lower (1,550 to 1,620 DN raw, 137,000 to 143,000
+    # e-).  The published ~110k e- would clip a star near 1,180 DN at that state
+    # and near 3,690 DN at gain state 2, where real stars at 12 and 29 e-/DN pile
+    # up at the 4095 ADC clip in every readout mode instead; that pile-up needs at
+    # least 123,000 e-.  The summed modes are under readout_modes below.
+    full_well_e: 150.0e+3
+    # The nominal surface scale: the electrons a native pixel collects per second
+    # at I/F 1.0 in a scene that does not set a filter (a scene that sets one takes the
+    # filter's measured throughput).  It keeps the 0.5 x 110,000 e- it was derived
+    # from before the well was measured, so the measured well moves only where
+    # pixels clip.  How it relates to the clear-filter zero point the stars take
+    # is #1339.
+    signal_full_scale_e: 55.0e+3
     # Estimated: a typical NAC science exposure, so a converted scene at this
     # exposure keeps its brightness scale.
     exposure_ref_sec: 1.0
@@ -73,7 +92,8 @@ coiss_nac:
     read_noise_e: 12.0  # published (~12 e-)
     bias_dn: 20.0
     saturation_dn: 4095.0  # 12-bit ADC
-    # The DN full scale of the vidicon chain, for a scene that selects it.
+    # The DN full scale and signal scale of the vidicon chain, for a scene that
+    # selects it; the CCD chain reads signal_full_scale_e.
     full_well_dn: 4095.0
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
@@ -93,6 +113,17 @@ coiss_nac:
     cosmic_ray_amplitude_e: 1000.0
     cosmic_ray_spread_px: 0.6
     quantization: exact
+    # The shutter's blades travel along the lines, so each pixel's exposure falls
+    # short of the commanded one by an offset that depends on its sample.  CISSCAL
+    # (cassimg__dividebyexpot.pro in COISS_0011/extras/cisscal) divides each pixel by
+    # the exposure less that offset: the sample's value in nacfm_so_p5.img
+    # (COISS_0011/calib/offset; CISSCAL reads this file at optics temperatures from
+    # -5 to +25 C, which covers all but 162 of the 294,280 NAC frames in COISS_2999)
+    # plus a constant 2.75 ms, the EXPOSURE_OFFSET it writes into the CALIB label.
+    # The file runs from +0.14 ms at sample 0 to -0.19 ms at sample 1023, so the
+    # offset runs from 2.89 ms to 2.56 ms (mean 2.69 ms).  The cubic below, in seconds
+    # and in ascending powers of sample / 1023, fits it to within 0.002 ms.
+    shutter_offset_sec: [2.890e-3, -4.546e-4, 3.787e-6, 1.210e-4]
 
   # The downlink tables the sqrt_lut quantization decodes through.  The camera has
   # one: the 12-to-8-bit table (DATA_CONVERSION_TYPE TABLE), which the NAC and WAC
@@ -107,7 +138,18 @@ coiss_nac:
       table_12_to_8: {codes: 256, linear_dn: 2.0, quadratic_dn: 0.055, whole_dn: true}
 
   # SUM2 and SUM4 summation modes, on-chip; the sources give no separate read
-  # noise, gain, or well for them, so each inherits the 1x1 values.
+  # noise, gain, or well for them, so each inherits the 1x1 values.  A summed
+  # pixel holds its block's binning**2 native wells.  Measured 2026-11-29 on
+  # 12-bit summed frames of long exposures (40 per mode and gain state): stars,
+  # moons, and Saturn clip at the 4095 ADC clip in both modes at 12, 29, and 95
+  # e-/DN, and summed 4x4 at 215 e-/DN (Phoebe on N1465678192, a star on
+  # N1866920503), so no real frame shows a summing limit below the ADC.  That
+  # needs at least 372,000 e- in a 2x2 pixel (at 95 e-/DN) and 908,000 e- in a
+  # 4x4 pixel (at 215 e-/DN), within the 4 and 16 native wells.  None of the 57
+  # frames summed 2x2 at 215 e-/DN holds a saturated source, so the 600,000 e-
+  # that clips a 2x2 pixel near 2,600 DN at gain state 0 is untested.  The first
+  # or last column of a summed frame can read far above its neighbor (1.8 times
+  # on those 2x2 frames) and reach 4095 DN by itself; it is not the well.
   readout_modes:
     1: {}
     2: {}
@@ -186,12 +228,16 @@ coiss_nac:
       - banding
       - bias_structure
       - readout_dark
-      - shutter_shading
       - bloom
       - radiation_transients
       - bright_dark_pairs
       - fixed_pattern
       - compression_dct
+    # Why validation fails a scene that asks for one of these modes.  The shutter's
+    # line-by-line ramp does not describe this camera, whose blades travel along the
+    # lines; its shutter offset (detector.shutter_offset_sec) is in every frame.
+    unavailable_reasons:
+      shutter_shading: not offered for the Cassini ISS cameras, whose shutter offset varies along each line and is part of every frame
     # The modes every frame of the camera shows, which a scene's
     # instrument_defaults turns on.
     instrument_defaults:
@@ -373,7 +419,21 @@ coiss_wac:
 
   detector:
     detector_model: ccd
-    full_well_e: 95.0e+3  # published (~95k e-, ~3400 DN at gain state 2)
+    # Measured 2026-11-29 on the 12-bit full-resolution frames at 95 e-/DN, the
+    # only state where real frames show the well before the ADC clip: 8 frames of
+    # one 2010 star field (W1644135944 to W1644136455, exposures 0.18 to 10 s)
+    # hold a clipped star whose core reads 1,402 to 1,436 DN raw, which includes the
+    # 51 DN bias, at every exposure, median 1,424 DN, or 129,000 to 132,000 e- above
+    # the bias at CISSCAL's 95.24 e-/DN (too few stars measure a gain at that state).  Columns bled from
+    # an overexposed Saturn plateau lower, at 1,239 to 1,365 DN raw (113,000 to
+    # 125,000 e-).  The published ~95k e- would clip a gain-state-2 star near
+    # 3,400 DN, where real stars at 12 and 29 e-/DN pile up at the 4095 ADC clip
+    # in every readout mode instead; that pile-up needs at least 111,000 e-, and
+    # 114,000 e- clips this entry's 28 e-/DN over its 20 DN bias at 4095.
+    full_well_e: 131.0e+3
+    # The nominal surface scale, as for the NAC: 0.5 x the 95,000 e- it was derived
+    # from before the well was measured (#1339 for how it relates to the stars).
+    signal_full_scale_e: 47.5e+3
     exposure_ref_sec: 1.0
     # Only gain state 2 is cataloged for the WAC, estimated from the NAC-to-WAC
     # gain ratios of the calibration reports; selecting another WAC state is a
@@ -383,7 +443,8 @@ coiss_wac:
     read_noise_e: 12.0  # published (~12 e-)
     bias_dn: 20.0
     saturation_dn: 4095.0  # 12-bit ADC
-    # The DN full scale of the vidicon chain, for a scene that selects it.
+    # The DN full scale and signal scale of the vidicon chain, for a scene that
+    # selects it; the CCD chain reads signal_full_scale_e.
     full_well_dn: 4095.0
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
@@ -397,6 +458,13 @@ coiss_wac:
     cosmic_ray_amplitude_e: 1000.0
     cosmic_ray_spread_px: 0.6
     quantization: exact
+    # The shutter offset, from CISSCAL as described in the coiss_nac entry: the
+    # sample's value in wacfm_so_p5.img (all but 57 of the 113,019 WAC frames in
+    # COISS_2999 select it) plus a constant 2.67 ms, the EXPOSURE_OFFSET written into
+    # the CALIB label.  The file runs from -0.53 ms at sample 0 to -0.64 ms near sample
+    # 866, so the offset runs from 2.14 ms to 2.03 ms (mean 2.07 ms).  The cubic below
+    # fits it to within 0.002 ms.
+    shutter_offset_sec: [2.135e-3, -1.336e-4, -9.979e-5, 1.367e-4]
 
   # The 12-to-8-bit downlink table the NAC and WAC share; its measurement is
   # described in the coiss_nac entry.
@@ -406,7 +474,12 @@ coiss_wac:
       table_12_to_8: {codes: 256, linear_dn: 2.0, quadratic_dn: 0.055, whole_dn: true}
 
   # SUM2 and SUM4 summation modes, on-chip; the sources give no separate read
-  # noise, gain, or well for them, so each inherits the 1x1 values.
+  # noise, gain, or well for them, so each inherits the 1x1 values.  A summed
+  # pixel holds its block's binning**2 native wells: as on the NAC, measured
+  # 2026-11-29, summed frames clip at the 4095 ADC clip in both modes at 12 and
+  # 29 e-/DN, summed 2x2 at 95 e-/DN, and summed 4x4 at 215 e-/DN (Saturn on
+  # W1497405937, Titan on W1516048564).  No frame of the sample summed 4x4 at 95
+  # e-/DN holds a saturated source.
   readout_modes:
     1: {}
     2: {}
@@ -457,12 +530,15 @@ coiss_wac:
       - banding
       - bias_structure
       - readout_dark
-      - shutter_shading
       - bloom
       - radiation_transients
       - bright_dark_pairs
       - fixed_pattern
       - compression_dct
+    # Why validation fails a scene that asks for one of these modes, as for the
+    # narrow angle camera.
+    unavailable_reasons:
+      shutter_shading: not offered for the Cassini ISS cameras, whose shutter offset varies along each line and is part of every frame
     # The modes every frame of the camera shows, which a scene's
     # instrument_defaults turns on.
     instrument_defaults:

@@ -87,10 +87,11 @@ Public fields (autodocumented at :doc:`/api_reference/api_nav_orchestrator`):
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext` — boolean
   mask ``True`` where a sensor pixel carries the instrument's missing-data marker, as lost
   lines and dropped packets do; ``False`` on the extfov padding. ``image_ext`` holds 0.0
-  there when no source-image filter runs. When one runs, the 0.0 is filtered with the rest
-  of the image, and a blurring filter spreads the light of the pixels around into it.
-  Neither value is a measurement, so a technique that reads pixel values leaves these
-  pixels out. :func:`~spindoctor.support.missing_light.missing_light_shift_px` predicts how
+  there. A source-image filter reads a copy in which these pixels are filled from the read
+  pixels around them, so the 0.0 does not spread into the read pixels, and its output is
+  0.0 at these pixels again. The 0.0 is not a measurement, so a technique that reads pixel
+  values leaves these pixels out. The orchestrator leaves them out of ``image_noise_sigma``, the cosmic-ray
+  mask, and the three derivative images. :func:`~spindoctor.support.missing_light.missing_light_shift_px` predicts how
   far leaving them out moves a source's centroid.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_classifier` — the
   :class:`~spindoctor.nav_orchestrator.image_classifier_result.NavImageClassifierResult` verdict.

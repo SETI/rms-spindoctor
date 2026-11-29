@@ -15,9 +15,10 @@ The per-tab widget-state tests (absent-key discipline, per-key edits) live in
 ``test_sim_editor_tabs``.  Qt runs headless (offscreen platform).
 """
 
+import dataclasses
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, get_type_hints
 
 import pytest
 
@@ -32,7 +33,9 @@ except (ImportError, OSError) as exc:
     )
 
 from spindoctor.sim.scene.boundary import TOP_LEVEL_KEYS
+from spindoctor.sim.scene.declare import typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
+from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 
 # A v2 scene exercising the full current key inventory: every top-level key,
@@ -165,6 +168,7 @@ _FULL_SCENE: dict[str, Any] = {
             'crater_relief_scale': 0.6,
             'photometric_law': 'minnaert',
             'minnaert_k': 0.6,
+            'normal_albedo': 0.45,
             'opposition_surge': {'amplitude': 0.4, 'width_deg': 5.0},
             'albedo_texture': {
                 'rms': 0.05,
@@ -830,6 +834,23 @@ def _key_paths(value: Any, prefix: str = '') -> set[str]:
     return paths
 
 
+def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
+    """Collect every key a typed block declares, at any depth, as a dotted path.
+
+    A list of blocks contributes its entries' keys without an index component, and a
+    tagged union of blocks contributes the keys of every member, as :func:`_key_paths`
+    reads a scene.
+    """
+    paths: set[str] = set()
+    hints = get_type_hints(cls, include_extras=True)
+    for item in dataclasses.fields(cls):
+        path = f'{prefix}.{item.name}' if prefix else item.name
+        paths.add(path)
+        for record in typed_blocks(hints[item.name]).records:
+            paths |= _type_key_paths(record, path)
+    return paths
+
+
 def test_gui_authored_ring_system_reaches_every_schema_key(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
@@ -841,28 +862,8 @@ def test_gui_authored_ring_system_reaches_every_schema_key(
     asserts the loaded scene's dotted key paths cover the schema's full
     ring_system inventory.
     """
-    # The block / geometry / feature inventories come from the schema's
-    # boundary classification (rules_ring re-uses the same sets), so
-    # a key added to the schema alone reaches this coverage assertion.
-    from spindoctor.sim.scene.boundary import (
-        _RING_FEATURE_KEYS,
-        _RING_SYSTEM_GEOMETRY_KEYS,
-        _RING_SYSTEM_KEYS,
-    )
-    from spindoctor.sim.scene.rules_ring import (
-        _RING_AZIMUTHAL_KEYS,
-        _RING_EDGE_WAVE_KEYS,
-        _RING_FEATURE_ORBIT_KEYS,
-        _RING_MODULATION_KEYS,
-        _RING_MOONLET_KEYS,
-        _RING_ORBIT_ERROR_KEYS,
-        _RING_ORBIT_MODE_KEYS,
-        _RING_ORBIT_SIGMA_KEYS,
-        _RING_PROPELLER_KEYS,
-        _RING_SHADOW_KEYS,
-        _RING_SPOKES_KEYS,
-    )
-
+    # The expected key paths are read from the ring system's types, so a key added
+    # to a type alone reaches this coverage assertion.
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
@@ -904,19 +905,6 @@ def test_gui_authored_ring_system_reaches_every_schema_key(
     loaded = load_sim_scene(out)
 
     authored = _key_paths(loaded['ring_system'])
-    expected: set[str] = set(_RING_SYSTEM_KEYS)
-    expected |= {f'geometry.{key}' for key in _RING_SYSTEM_GEOMETRY_KEYS}
-    expected |= {f'features.{key}' for key in _RING_FEATURE_KEYS}
-    expected |= {f'features.orbit.{key}' for key in _RING_FEATURE_ORBIT_KEYS}
-    expected |= {f'features.orbit.modes.{key}' for key in _RING_ORBIT_MODE_KEYS}
-    expected |= {f'features.orbit.edge_wave.{key}' for key in _RING_EDGE_WAVE_KEYS}
-    expected |= {f'features.orbit_error.{key}' for key in _RING_ORBIT_ERROR_KEYS}
-    expected |= {f'features.declared_orbit_sigma.{key}' for key in _RING_ORBIT_SIGMA_KEYS}
-    expected |= {f'azimuthal.{key}' for key in _RING_AZIMUTHAL_KEYS}
-    expected |= {f'azimuthal.modulation.{key}' for key in _RING_MODULATION_KEYS}
-    expected |= {f'azimuthal.shadow.{key}' for key in _RING_SHADOW_KEYS}
-    expected |= {f'azimuthal.spokes.{key}' for key in _RING_SPOKES_KEYS}
-    expected |= {f'moonlets.{key}' for key in _RING_MOONLET_KEYS}
-    expected |= {f'moonlets.propeller.{key}' for key in _RING_PROPELLER_KEYS}
+    expected = _type_key_paths(RingSystem)
     missing = expected - authored
     assert not missing, f'ring_system keys not reachable from the editor: {sorted(missing)}'

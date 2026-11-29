@@ -19,8 +19,9 @@ Theory
 
 The classifier evaluates a few cheap statistics over the sensor pixels:
 
-- ``saturation_frac`` — fraction of pixels at or above the per-instrument
-  saturation DN.
+- ``saturation_frac`` — fraction of pixels read at or above the per-instrument
+  saturation DN. A missing pixel is never counted as saturated, so a marker at or above
+  the saturation DN does not make unread lines look overexposed.
 - ``missing_frac`` — fraction of pixels matching the per-instrument missing-data marker:
   pixels exactly equal to the marker, or, when a camera
   block sets the marker to ``NaN``, pixels for which ``np.isnan`` holds.
@@ -30,27 +31,29 @@ The classifier evaluates a few cheap statistics over the sensor pixels:
   pixels on the other lines are the scattered share,
   :attr:`~spindoctor.support.image_class.ImageQualityStatistics.scattered_missing_frac`,
   such as the line ends a compressor cut.
-- ``noise_sigma`` — robust MAD-based noise sigma over the sensor area.
+- ``noise_sigma`` — robust MAD-based noise sigma over the sensor pixels that were read.
+  The missing pixels are left out, since their values are fill.
 
 The decision tree is order-sensitive:
 
-1. **Blank check first.**  When the maximum sensor DN is below ``blank_max_dn``, the image
-   is ``blank``. The blank check fires before the missing-fraction test so a near-zero
-   image whose missing-data marker is also zero is not mis-classified as
-   ``mostly_missing_data``.
+1. **Blank check first.**  When no sensor pixel was read, or the maximum DN of the
+   pixels that were read is below ``blank_max_dn``, the image is ``blank``. An image with
+   no pixel read is blank whatever ``blank_max_dn`` is, 0 included. The blank check fires
+   before the missing-fraction test so a near-zero image whose missing-data marker is
+   also zero is not mis-classified as ``mostly_missing_data``.
 2. **Fully overexposed.**  When the saturation fraction exceeds
    ``max_saturation_frac_clean``, the image is ``fully_overexposed``.
 3. **Mostly missing data.**  When the scattered missing fraction exceeds
    ``max_missing_frac_clean``, the image is ``mostly_missing_data``. Unread lines never
    refuse an image by themselves, however many there are. The lines that were read out
    hold good data, and whether they hold a star pattern, a body, or a ring to navigate
-   on is for the techniques to judge. An image with no line read out has a peak of 0
-   and stops at the blank check. The techniques read the
-   context's missing-data mask
+   on is for the techniques to judge. An image with no line read out stops at the blank
+   check. The orchestrator leaves the missing pixels out of the noise estimate, the
+   cosmic-ray mask, and the edge images it builds, and the techniques read the context's
+   missing-data mask
    (:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`)
    to varying degrees: the star techniques and the blob centroid leave the missing
-   pixels out, while the correlation techniques, the edge images, and the noise
-   estimate still read the filled lines as data.
+   pixels out, while the correlation techniques still read the filled lines as data.
 4. **Clean.**  Otherwise the image is ``clean``. Two advisory flags may attach:
    ``partial_dropout`` when the missing fraction, unread lines included, exceeds
    ``partial_dropout_min_frac``; ``noisy`` when the noise sigma exceeds
@@ -102,7 +105,7 @@ block. The dataclass has no defaults; every value comes from the camera block.
 The thresholds dataclass:
 
 - :attr:`~spindoctor.support.image_class.ImageQualityThresholds.saturation_threshold_dn`
-  — float, in DN. Pixels at or above it are flagged saturated. It is infinite for a
+  — float, in DN. Pixels read at or above it are flagged saturated. It is infinite for a
   ``calibrated_if`` camera.
 - :attr:`~spindoctor.support.image_class.ImageQualityThresholds.missing_data_marker_dn`
   — float, the camera's ``noise.marker_value``. Pixels exactly equal to it are missing
@@ -118,8 +121,8 @@ The thresholds dataclass:
   pixels, unread lines included, a clean image carries the ``partial_dropout`` advisory
   flag.
 - :attr:`~spindoctor.support.image_class.ImageQualityThresholds.blank_max_dn` —
-  float, the camera's ``blank_max_dn`` or ``blank_max_if``. Below this maximum sensor
-  value the image is ``blank``.
+  float, the camera's ``blank_max_dn`` or ``blank_max_if``. When the brightest pixel read
+  is below it, the image is ``blank``.
 - :attr:`~spindoctor.support.image_class.ImageQualityThresholds.noisy_threshold` —
   float, the camera's ``noisy_threshold_dn`` or ``noisy_threshold_if``. Above this
   MAD-noise sigma the ``noisy`` advisory flag is set.

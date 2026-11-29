@@ -9,20 +9,24 @@ default, so a key the render ignores cannot pass.  Some defaults are constants t
 renderer imports from the scene types; the rest are values the renderer writes where it
 reads the key, and this test is what holds those to the declarations.  The keys of a body's
 ``nav_override`` are left out: the renderer never reads them, and they are the body's
-own idealized keys, which the test covers on the body.
+own idealized keys, which the test covers on the body.  So are a ring feature's
+``navigable`` and ``declared_orbit_sigma``, which only the navigator reads.  A key every
+ring feature kind shares is declared once, so it is tested on the first kind; each other
+kind is tested on the keys of its own.
 """
 
 import copy
 import dataclasses
-from typing import Any, get_args, get_origin, get_type_hints
+from typing import Any, get_args, get_type_hints
 
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
 
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.scene.declare import declaration_of
+from spindoctor.sim.scene.declare import declaration_of, typed_blocks
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.support.types import NDArrayFloatType
 
 # A key path into a scene: mapping keys, and 0 for the first entry of a list.
@@ -76,6 +80,19 @@ _BASE = frame_scene(
         'stray_light': {'amplitude': 0.05, 'direction_deg': 30.0, 'model': 'radial'},
     },
     detector={'binning': 2},
+    sky_counts={'a': -2.5, 'b': 0.4, 'density_factor': 3.0, 'diffuse_e_per_px': 5.0},
+)
+
+# The base of the artifacts block's switches: the camera's own physics on, and a
+# stochastic loss whose lines the adversarial switch moves onto the body's limb.
+_ARTIFACTS_BASE = frame_scene(
+    size=48,
+    bodies=[disc_body(24.0, 24.0, 10.0)],
+    artifacts={
+        'instrument_defaults': True,
+        'adversarial': True,
+        'missing_lines': {'expected_events': 3.0},
+    },
 )
 
 # The spot or storm every surface-mark list of the body base holds.
@@ -108,6 +125,7 @@ _BODY_BASE = frame_scene(
             'limb_relief_corr_deg': 10.0,
             'photometric_law': 'minnaert',
             'minnaert_k': 0.8,
+            'normal_albedo': 0.6,
             'opposition_surge': {'amplitude': 0.5, 'width_deg': 10.0},
             'albedo_texture': {'rms': 0.1, 'corr_px': 8.0, 'spots': [dict(_MARK)]},
             'disc_texture': {
@@ -136,6 +154,84 @@ _BODY_BASE = frame_scene(
             },
         }
     ],
+)
+
+# The keys of a ring feature that only the navigator reads: whether it is told about the
+# feature, and the error bars it is told.  The render never reads them.
+_NAVIGATOR_ONLY_FEATURE_KEYS = frozenset({'navigable', 'declared_orbit_sigma'})
+
+# The base of the ring keys: a tilted, lit ring system that sets every ring key to a
+# value other than its default, around a body just behind the ring plane's center, so
+# that the plane's depth scale decides which side of the ring hides the body.  The
+# ringlet carries every key the features share; the edge and the ramp each take a side
+# other than their kind's default.
+_RING_BASE = frame_scene(
+    size=64,
+    oversample=1,
+    time=864000.0,
+    ring_epoch=345600.0,
+    bodies=[disc_body(32.0, 32.0, 6.0, range_km=1.0e6 + 1000.0)],
+    ring_system=ring_system_block(
+        32.0,
+        32.0,
+        [
+            {
+                'name': 'R',
+                'kind': 'ringlet',
+                'tau': 0.5,
+                'width_px': 3.0,
+                'orbit': {
+                    'a_px': 9.0,
+                    'ae_px': 1.0,
+                    'long_peri_deg': 20.0,
+                    'rate_peri_deg_per_day': 15.0,
+                    'modes': [{'m': 3, 'amp_px': 0.8, 'peri_deg': 40.0}],
+                    'edge_wave': {
+                        'amp_px': 0.8,
+                        'wavelength_px': 6.0,
+                        'edge_wave_damping_deg': 60.0,
+                        'lam0_deg': 30.0,
+                    },
+                },
+                'albedo': 0.8,
+                'phase_g': 0.3,
+                'orbit_error': {
+                    'delta_a_px': 0.5,
+                    'delta_ae_px': 0.3,
+                    'delta_long_peri_deg': 10.0,
+                },
+            },
+            {'name': 'E', 'kind': 'edge', 'tau': 0.2, 'side': 'out', 'orbit': {'a_px': 24.0}},
+            {
+                'name': 'P',
+                'kind': 'ramp',
+                'tau': 0.4,
+                'width_px': 4.0,
+                'side': 'in',
+                'orbit': {'a_px': 16.0},
+            },
+            {'name': 'G', 'kind': 'gap', 'tau': 0.1, 'width_px': 1.0, 'orbit': {'a_px': 20.0}},
+            {
+                'name': 'W',
+                'kind': 'wave',
+                'tau': 0.1,
+                'wavelength_px': 2.0,
+                'density_wave_damping_px': 4.0,
+                'orbit': {'a_px': 5.0},
+            },
+        ],
+        opening_deg_obs=40.0,
+        opening_deg_sun=25.0,
+        node_deg=20.0,
+        range_km=1.0e6,
+        km_per_pixel=1000.0,
+        phase_deg=30.0,
+        azimuthal={
+            'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 40.0},
+            'shadow': {'start_deg': 60.0, 'extent_deg': 40.0, 'darkness': 0.7},
+        },
+        moonlets=[{'a_px': 12.5, 'lam_deg': 100.0, 'amplitude': 0.6, 'radius_px': 2.0}],
+    ),
 )
 
 # A mesh body, which the mesh keys need: the body base's geometry and lighting, drawn
@@ -189,33 +285,52 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
 }
 
 
-def _record(annotation: Any) -> tuple[type | None, bool]:
-    """The typed block a field holds, and whether it holds a list of them."""
-    members = [member for member in get_args(annotation) if member is not type(None)]
-    inner = members[0] if len(members) == 1 else annotation
-    is_list = get_origin(inner) is tuple
-    if is_list:
-        inner = get_args(inner)[0]
-    if isinstance(inner, type) and dataclasses.is_dataclass(inner):
-        return inner, is_list
-    return None, False
+def _field_names(cls: type) -> set[str]:
+    """The keys a typed block declares."""
+    return {item.name for item in dataclasses.fields(cls)}
 
 
-def _defaulted(cls: type, prefix: Path = ()) -> list[tuple[Path, Any]]:
-    """Every key of a typed block, and of the blocks in it, that declares a default."""
+def _ring_feature_index(member: type) -> int:
+    """The position in the ring base of the feature of ``member``'s kind."""
+    kind = get_args(get_type_hints(member)['kind'])[0]
+    kinds = [feature['kind'] for feature in _RING_BASE['ring_system']['features']]
+    return kinds.index(kind)
+
+
+def _defaulted(
+    cls: type, prefix: Path = (), only: set[str] | None = None
+) -> list[tuple[Path, Any]]:
+    """Every key of a typed block, and of the blocks in it, that declares a default.
+
+    A key every member of a tagged union shares is declared once, so it is found on the
+    first member alone; each other member adds only the keys of its own.
+
+    Parameters:
+        cls: The typed block.
+        prefix: The block's key path.
+        only: The keys to look at, or None for every key.
+    """
     found: list[tuple[Path, Any]] = []
     hints = get_type_hints(cls, include_extras=True)
     for item in dataclasses.fields(cls):
         name = item.name
-        if name == 'nav_override':
+        if name == 'nav_override' or (only is not None and name not in only):
+            continue
+        if issubclass(cls, RingFeature) and name in _NAVIGATOR_ONLY_FEATURE_KEYS:
             continue
         path = (*prefix, name)
         declared = declaration_of(item)
         if declared.default is not None:
             found.append((path, declared.default))
-        record, is_list = _record(hints[name])
-        if record is not None:
-            found += _defaulted(record, (*path, 0) if is_list else path)
+        blocks = typed_blocks(hints[name])
+        records, is_list = blocks.records, blocks.holds_entries
+        shared = set.intersection(*map(_field_names, records)) if len(records) > 1 else set()
+        if len(records) == 1:
+            found += _defaulted(records[0], (*path, 0) if is_list else path)
+            continue
+        for position, record in enumerate(records):
+            keys = None if position == 0 else _field_names(record) - shared
+            found += _defaulted(record, (*path, _ring_feature_index(record)), only=keys)
     return found
 
 
@@ -256,7 +371,8 @@ def _same(first: tuple[NDArrayFloatType, str], second: tuple[NDArrayFloatType, s
 
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
-    scene = _BODY_BASE if path[0] == 'bodies' else _BASE
+    bases = {'bodies': _BODY_BASE, 'ring_system': _RING_BASE, 'artifacts': _ARTIFACTS_BASE}
+    scene = bases.get(str(path[0]), _BASE)
     for needed, value in _CONTEXT.get(path, {}).items():
         scene = _with(scene, needed, value)
     return scene
@@ -272,6 +388,22 @@ def test_the_walk_reaches_the_blocks_of_a_body() -> None:
     """The walk finds a key inside a body's nested blocks."""
     paths = {path for path, _ in _DEFAULTED}
     assert ('bodies', 0, 'transits', 0, 'shadow', 'darkness') in paths
+
+
+def test_the_walk_reaches_a_key_of_one_feature_kind() -> None:
+    """The walk finds a key that only some ring feature kinds take."""
+    paths = {path for path, _ in _DEFAULTED}
+    assert ('ring_system', 'features', 2, 'side') in paths
+
+
+def test_the_walk_leaves_out_the_keys_only_the_navigator_reads() -> None:
+    """No key the walk finds is a ring feature key that only the navigator reads."""
+    inside = [
+        path
+        for path, _ in _DEFAULTED
+        if path[:2] == ('ring_system', 'features') and set(path) & _NAVIGATOR_ONLY_FEATURE_KEYS
+    ]
+    assert inside == []
 
 
 def test_the_walk_leaves_out_the_navigation_override() -> None:

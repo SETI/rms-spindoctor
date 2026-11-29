@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8053581008923475,
+  "confidence": 0.8053643562061426,
   "confidence_rank": "medium",
-  "offset_du_px": 7.719425590305406,
-  "offset_dv_px": -9.365329381530023,
+  "offset_du_px": 7.719400616489986,
+  "offset_dv_px": -9.365303668833919,
   "scene_name": "coiss_calib_wac_star_field",
   "status": "success"
 }

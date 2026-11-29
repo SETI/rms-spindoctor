@@ -31,12 +31,14 @@ exposure_sec: 0.1
 #
 # The simulator has no ICT codec (#920); compression_dct, which steps every
 # frequency alike, stands in for it, and its step is illustrative.  4 DN is the
-# largest step tried (2, 4, 8, 16) that keeps block edges inside the disc no
-# sharper than the inside of the blocks (1.01 times), as on C0401785378R (1.00);
-# 8 DN gives 1.68.
+# largest step tried (2, 4, 8, 16) that keeps the contrast across block edges
+# inside the disc close to the contrast inside the blocks: 1.05 times as large on
+# the committed draw and 1.01 to 1.04 on three noise draws, against 0.97 to 1.01
+# without the compression, as on C0401785378R (1.00).  8 DN gives 1.83 to 2.04.
 #
 # The exposure is scaled to the simulator's brightness scale (#895): at 0.1 s the
-# middle of the disc reads a median 102 DN, where the real disc reads 128 DN.
+# middle of a Lambert disc read a median 102 DN, where the real disc reads 128 DN.
+# With the default lunar-Lambert law the middle reads 114 DN.
 # instrument_defaults turns on the camera's whole chain, cosmic rays at their
 # fitted rate among it.  The scene plants the measured Galileo sky noise,
 # 0.96 DN, in place of the catalog's read noise, because simulated Galileo skies
@@ -47,23 +49,28 @@ exposure_sec: 0.1
 # camera's 350 px search window.  The roll is the camera's measured twist,
 # -0.0526 deg, planted with roll fitting off as the camera ships.
 #
-# The fused answer lands 0.033 to 0.065 px off over the committed draw and the 15
-# other random seeds, the draws its truth row records, and at most 0.067 px off
-# over the 8 noise_seed draws (on noise seed 202).  The disc
-# correlation lands 0.020 to 0.039 px off on every draw, including the six seeds
-# whose band of lost slices crosses the disc (3, 101, 505, 707, 808, and 1212),
-# so the slices leave the answer where it is.  The tier is medium on 23 draws and
-# low on one: on random seed 1212, whose band covers rows 576-599 on the bottom
-# limb, BodyLimbNav flags its answer, the fused answer rests on the disc
-# correlation alone, and the confidence drops to 0.79.  No expected block asserts
-# the tier.  BodyBlobNav follows the lost slices (#975): on the draws whose band
-# crosses the disc it flags its answer, except on random seed 1212, where it lands
-# 3.0 px off without flagging it; on the other draws it lands 0.13 to 0.31 px off.
+# The fused answer lands 0.17 to 0.23 px off over 24 draws, toward the Sun, at
+# medium tier on all of them.  The disc correlation lands 0.21 to 0.24 px off and
+# BodyLimbNav 0.15 to 0.26 px off, pulled toward the Sun by the Lambert template's
+# bias on the lunar-Lambert body (#1110).  All three are largest on random seed
+# 1212, whose band of lost slices covers rows 576-599 on the bottom limb.  No
+# expected block asserts the tier.  BodyBlobNav flags its answer on the draws whose
+# band crosses the disc, except on random seed 1212, where it lands 5.6 px off
+# without flagging it (#975); on the draws whose band misses the disc it lands 2.7
+# to 3.1 px off without flagging it.
 #
-# The twist moves the fused answer by at most 0.02 px: without the roll the frame
-# lands 0.046 to 0.075 px off on four seeds whose bands cross the disc.  The
-# compression is realistic but moves the answer by at most 0.01 px, and the lost
-# slices by at most 0.02 px, so the scene shows the navigator unaffected by them.
+# On a Lambert surface, rendered with the same PSF, the fused answer lands 0.033 to
+# 0.065 px off over the committed draw and the 15 other random seeds, and at most
+# 0.067 px off over the 8 noise_seed draws.  The disc correlation lands 0.020 to
+# 0.039 px off on every draw, including the six seeds whose band of lost slices
+# crosses the disc (3, 101, 505, 707, 808, and 1212), so the slices leave the
+# answer where it is.  There, on random seed 1212, BodyLimbNav flags its answer and
+# the fused answer rests on the disc correlation alone, at low tier.  The blob
+# flags its answer on the draws whose band crosses the disc, except on random seed
+# 1212, where it lands 3.0 px off, and lands 0.13 to 0.31 px off on the draws whose
+# band misses the disc.  The twist moved the fused answer by at most 0.02 px, the
+# compression by at most 0.01 px, and the lost slices by at most 0.02 px, so the
+# scene shows the navigator unaffected by them.
 artifacts:
   instrument_defaults: true
   compression_dct: {probability: 1.0, scale_factor: 4.0}
@@ -82,3 +89,10 @@ bodies:
 offset_v: -204.37
 offset_u: 161.29
 offset_rotation_deg: -0.0526
+expected:
+  status: success
+  # The body shades with the default lunar-Lambert law, and the navigator's
+  # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
+  # fused error over the seeds, measured as sim_truth.py describes.
+  known_offset_error_px: 0.203
+  known_offset_error_tol_px: 0.079

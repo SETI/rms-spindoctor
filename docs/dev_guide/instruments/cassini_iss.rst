@@ -517,6 +517,39 @@ terms. Its ``data_units`` is ``calibrated_if``, matching the ``cassini_iss_calib
 block. Everything else comes from the raw camera, so a calibrated scene gets the
 same artifact defaults as its raw counterpart.
 
+**Full well.** ``full_well_e`` is 150,000 e- for ``coiss_nac`` and 131,000 e- for
+``coiss_wac``, and a summed pixel holds the wells of its block. The well sets only
+where a pixel clips. A surface in a scene that does not set a filter collects the entry's
+``signal_full_scale_e`` per second at I/F 1.0: 55,000 e- for ``coiss_nac`` and
+47,500 e- for ``coiss_wac``. A clipped star reads
+the lower of the well and the 4095 DN ADC clip. On ``coiss_nac`` the well comes first
+at gain state 1, 95 e-/DN, where a full frame clips at 1,599 DN, and at gain state 0,
+233 e-/DN, where a full frame clips at 664 DN and a 2x2 summed frame at 2,595 DN. The
+other gain states and readout modes of ``coiss_nac``, and the one gain state of
+``coiss_wac``, 28 e-/DN, clip at 4095 DN.
+
+Both values come from real 12-bit raw frames. At 12 and 29 e-/DN, saturated stars read
+4095 DN in every readout mode on both cameras. Saturated stars, moons, and Saturn also
+read 4095 DN on narrow angle frames summed at 95 e-/DN, on wide angle frames summed 2x2
+at 95 e-/DN, and on frames of either camera summed 4x4 at 215 e-/DN. The well shows
+only on full frames at 95 e-/DN. There, 46 narrow angle frames of star fields hold a
+clipped star whose core tops out at 1,625 to 1,732 DN over an 80 DN bias, median
+1,650 DN. That is 144,000 to 154,000 e- at the measured 93.1 e-/DN of that state, and
+151,000 to 161,000 e- at CISSCAL's 97.6 e-/DN. Eight wide angle frames of one star
+field hold a clipped star whose core reads 1,402 to 1,436 DN over a 51 DN bias at
+exposures from 0.18 to 10 s, which is 129,000 to 132,000 e- at CISSCAL's 95.24 e-/DN.
+The plateau differs from star to star. Columns bled from an overexposed source read
+lower: 113,000 to 125,000 e- from Saturn on the wide angle camera, and 137,000 to
+143,000 e- from Titan on the narrow angle camera with anti-blooming on. None of the 57
+narrow angle frames summed 2x2 at 215 e-/DN has a saturated source, so the 2,595 DN
+clip of a 2x2 summed frame at gain state 0 has not been checked against a real frame.
+The first or last column of a summed frame can read almost twice its neighbor and reach
+4095 DN by itself.
+
+The navigator flags a raw pixel as saturated at 4095 DN. That catches a simulated star
+clipped at the ADC. It misses a simulated star clipped at the well, at gain state 0 or
+1, and a real star clipped at 95 e-/DN.
+
 **Units.** A ``coiss_calib_*`` frame is in I/F with a ``0`` missing-data marker,
 as the CALIB products are: across 24 CALIB images from four volumes no pixel is
 ``NaN``, and exact zeros appear only on the lines the index reports missing. A
@@ -530,7 +563,7 @@ Those real frames' sky scatters around 0 with a sigma of 1.9e-4 I/F, and under
 ``instrument_defaults`` about 28% of the pixels of a disc scene a third of the
 frame across sit below 0, down to about -0.0006, as on the real frames. The
 chain's DN ceiling applies before the calibration inverse, so a
-``coiss_calib_nac`` frame tops out at about 2.0 I/F at the reference exposure.
+``coiss_calib_nac`` frame tops out at about 2.2 I/F at the reference exposure.
 
 **Calibration residual.** CISSCAL subtracts per-pixel models from integer DN,
 and their mismatch leaves a pattern the raw frame doesn't carry (see
@@ -586,6 +619,56 @@ large. The TABLE frames' sky noise and sky level are an open question, and these
 two frames are part of it.
 
 .. The TABLE sky noise and offset are tracked in issue 977.
+
+**Shutter offset.** The shutter blades travel along the lines, so each pixel's exposure
+falls short of the commanded one by an offset that depends on its sample. CISSCAL's
+``cassimg__dividebyexpot.pro`` divides each pixel by the exposure less the sample's
+value in a shutter-offset file and less a constant, 2.75 ms on the NAC and 2.67 ms on
+the WAC, which it writes into the CALIB label as ``EXPOSURE_OFFSET``. The files are in
+the ``calib/offset`` directory of COISS_0011, one per camera and optics temperature:
+VICAR images of one line of 1,024 samples in VAX single precision, in milliseconds.
+Each raw entry's ``detector.shutter_offset_sec`` is a cubic in ``sample / 1023`` fitted
+to the sum of the constant and the file CISSCAL reads at optics temperatures from -5 to
++25 C, ``nacfm_so_p5.img`` or ``wacfm_so_p5.img``. All but 162 of the 294,280 NAC
+frames and 57 of the 113,019 WAC frames in COISS_2999 read that file. The cubic fits
+the sum to within 0.002 ms.
+
+.. list-table:: The shutter offset across the frame
+   :header-rows: 1
+   :widths: 16 28 28 28
+
+   * - Camera
+     - Sample 0
+     - Lowest
+     - Mean
+   * - NAC
+     - 2.89 ms
+     - 2.56 ms, at sample 1023
+     - 2.69 ms
+   * - WAC
+     - 2.14 ms
+     - 2.03 ms, near sample 866
+     - 2.07 ms
+
+The offset varies by 0.33 ms across the NAC, 12% of its mean, so at the camera's
+shortest exposure of 5 ms the open time runs from 2.11 to 2.44 ms across the frame. The
+WAC's 0.10 ms spread moves its 5 ms open time by 3.6%. Each column therefore takes its
+own offset, and a calibrated frame divides each column by its own open time, as CISSCAL
+does. A scene whose exposure does not exceed the largest offset on its frame is
+refused. Both entries leave ``shutter_shading`` out of their offered modes and state
+why. That mode ramps the light from the first line to the last at every exposure, and
+this shutter's offset runs along the lines and matters only at short exposures.
+
+The filter throughputs and the star zero points were measured by dividing by the
+exposure less the label's constant alone. On the WAC that leaves out the file's
+-0.53 to -0.64 ms, which changes a rate measured at 50 ms by 1.3% and at 0.5 s by
+0.1%. On the NAC the file's mean, -0.06 ms, changes it by a tenth as much.
+
+W1487193390 (WAC, CL1+CL2, 5 ms) reads 1,450 raw DN per unit calibrated I/F on its
+bright pixels, from its raw frame decoded through CISSCAL's 8-to-12-bit table and
+its CALIB product. Its simulated twin at the frame's exposure reads 1,416 at the
+center of the frame and 1,396 to 1,429 across the lit columns. Without the shutter
+offset it read 2,411.
 
 **Readout dark and cosmic rays.** The raw dark sky rises linearly from the
 first line to the last at every exposure, by 55 e- on the NAC and 33 e- on the
@@ -787,8 +870,9 @@ add, are set to give each test the charge it needs at this zero point.
 **Artifact-mode availability.** Each raw entry's ``artifact_modes.offered``
 lists its modes, and the calibrated entries inherit the list. The simulator
 guide's mode tables (:ref:`sim-telemetry-modes` and :ref:`sim-detector-modes`)
-give each mode's cameras. Both cameras' detector model is ``ccd``, and neither
-entry states an exclusion reason. On a raw camera ``instrument_defaults`` turns on
+give each mode's cameras. Both cameras' detector model is ``ccd``, and each entry
+states one exclusion reason, for ``shutter_shading`` (see the shutter offset above).
+On a raw camera ``instrument_defaults`` turns on
 ``hot_pixels``, ``banding``, ``readout_dark``, ``bias_structure``, and ``bloom``. The
 calibrated entries drop ``banding`` and ``bias_structure``, which CISSCAL removes, and
 set the hot-pixel fraction to the calibrated populations described above: 3.3e-5 on
@@ -1062,6 +1146,39 @@ sequence here is a run of frames less than a day apart.
 **Realism-match status.** The narrow angle PSF is tuned against eleven frames.
 The wide angle PSF rests on two frames.
 
+**Limb silhouettes in the realism match.** The realism match measures where each real
+limb's brightness gradient peaks against the body's silhouette. For Mimas, Enceladus,
+Tethys, Dione, and Rhea the frame reader sets that silhouette from the IAU radii in
+NAIF's pck00010 and pck00011 (Thomas 2010), in
+``util/sim_realism/sim_realism_frames_cassini.py``. The Cassini frames load the
+Cassini PCK after NAIF's, and it gives the older radii of Thomas et al. (2007): Tethys
+540.4 by 531.1 by 527.5 km against 538.4 by 528.3 by 526.3 km, and Rhea's long axis
+767.2 km against 765.0 km. Against the older radii, four of the five real Tethys limbs
+in the cohort lay 0.24% to 0.35% of their radius inside their matched limbs, 0.98 px
+on a disc 765 px across. Against the IAU radii all five lie from 0.09 to 0.25 px
+inside their matched limbs, and the narrow angle bin at 60 to 120 degrees phase and
+100 to 400 px lies within its band. Only the silhouettes use the IAU radii. The body
+models, the albedo measurement, and real navigation keep the Cassini PCK's.
+
+In that bin a Dione frame taken through the P120 polarizer and the MT2 methane-band
+filter at 107 degrees phase, N1489256001, peaks 0.10 px outside its silhouette, and its
+matched limb 0.12 px. Of the other two real limbs the bin keeps, one, Dione at 75
+degrees, lies 0.09 px outside its silhouette and the other, Tethys at 111 degrees,
+0.06 px inside it. The bin's fourth limb, of Dione in N1487595731 at 92 degrees, passes in
+front of Rhea; with the vertices whose tracks cross Rhea's disc left out, the arc that
+remains gives too imprecise an offset, so the realism match leaves it out.
+
+**Frames in the photometric-law study.** All 27 discs the photometric-law study measures
+come from the cohort's calibrated Cassini frames of Saturn's moons, 26 narrow angle and
+one wide angle, of Rhea (see :ref:`sim-realism-law-study`). The choice of the default
+body law rests on these frames (see :ref:`sim-photometric-laws`).
+
+**Iapetus in the photometric-law study.** The study measures Iapetus over a cap inside
+each of its two terrains (see :ref:`sim-realism-law-study`). Of the cohort's three
+Iapetus frames, one shows the dark terrain's cap lit (N1806609736, at 58 degrees phase),
+one shows the bright terrain's cap lit (N1686349893, at 81 degrees), and in one neither
+cap is lit on the side in view (N1483174087).
+
 **Passbands.** Each camera's entry sets a passband table (``coiss_nac`` and
 ``coiss_wac``) built from the system transmission files of the CISSCAL
 calibration volume, ``COISS_0011``, with its solar spectrum. The solar-weighted
@@ -1224,12 +1341,15 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
   draws. On the 16th both star-field and single-star techniques return spurious
   and the frame fails.
 - ``coiss_calib_nac_disc``: a calibrated narrow angle frame of a moon 280 px
-  across, offset 57 px. The answer lands 0.09 to 0.10 px off.
+  across, offset 57 px, as bright as Dione in a real frame at 34 degrees phase.
+  The answer lands 0.23 px off, toward the Sun, where the navigator's Lambert
+  template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`).
 - ``coiss_wac_disc``: a raw wide angle frame of a moon 128 px across, offset
-  13 px. The disc correlation finds the offset to 0.09 px but marks it
-  spurious, because it lies within 2 px of the edge of the 13 px search window.
-  The limb fit carries the frame at low confidence, 0.13 to 0.17 px off, and
-  the scene's expected block holds the low tier.
+  13 px, as bright as Rhea in a real frame taken through the same filters at the
+  same 5 ms exposure. The disc correlation finds the offset to 0.28 px but marks
+  it spurious, because it lies within 2 px of the edge of the 13 px search window.
+  The limb fit carries the frame at low confidence, 0.11 to 0.13 px off, and the
+  scene's expected block holds the low tier.
 - ``coiss_calib_wac_star_field``: a calibrated wide angle star field, 95 stars
   of V 7.4 to 10.4 at 26 s, offset 12 px. The answer lands 0.01 to 0.02 px off.
 - ``coiss_calib_wac_star_field_large_offset``: the same field with the offset at
@@ -1245,9 +1365,12 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
 
 - ``keeler_gap_unlit_ansa`` draws the Keeler gap at 0.338 km/px on the unlit face,
   near the ansa, beside 453 one-kilometer bins of a radial profile measured on a
-  library frame. The edge fit lands about 3.5 px off along the nearly straight
-  edges and reports a sigma near 0.1 px. With one uniform sheet in place of the
-  profile it lands about 1.2 px off, so the profile carries most of the error.
+  library frame. It renders through that frame's CL1+IR3 filters at the frame's
+  measured ring brightness, with a ring albedo of 0.90, and its ring DN falls
+  within 2% of the raw frame's at the median and the 95th percentile. The edge fit
+  lands 3.3 to 3.6 px off along the nearly straight edges and reports a sigma near
+  0.1 px. With one uniform sheet in place of the profile it lands about 1.2 px off,
+  so the profile carries most of the error.
 - ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 345 px
   outside the A ring's edge and the Encke gap's central ringlet inside the gap.
   Neither pulls the fit.
@@ -1288,13 +1411,21 @@ real frames of this camera carry together:
   table and lossy compression. In the metadata indexes of COISS_2010, COISS_2023,
   COISS_2050, and COISS_2068, every lossy frame of either camera is an 8-bit
   frame, and lossy labels give no count of lost lines. The simulator's codec steps
-  every frequency alike, so its 128 DN step is illustrative: it matches the block
-  edges of real lossy frames and zeroes more of the fine detail than they lose.
-  The scene seeds only the noise, so it has 16 distinct draws, and the fused
-  answer lands 0.034 to 0.050 px off over them. The table and the compression are
-  realistic but leave the answer where it is: with either one removed, the fused
-  answer lands 0.041 to 0.047 px off. So the scene shows that the navigator is
-  unaffected by them.
+  every frequency alike, so its step is illustrative. The step is set by one
+  figure, the contrast across block edges inside the disc divided by the contrast
+  inside the blocks. Three real lossy Rhea frames show 1.04, 1.10, and 1.51, a mean
+  of 1.22, and the scene's 64 DN step gives 1.12 to 1.27. The figure depends on how
+  much fine detail each disc carries, so the step follows all three frames rather
+  than the one the scene copies, which shows the sharpest block edges. Steps of 80
+  and 128 DN give 1.25 to 1.43 and 1.60. The step zeroes more of the fine detail
+  than the real frames lose. The brightest 1% of the disc reads the same DN as on
+  the real frame the scene follows. The scene seeds only the noise, so it has 16
+  distinct draws, and the fused answer lands 0.39 to 0.40 px off over them, toward
+  the Sun, where the navigator's Lambert template meets the lunar-Lambert surface.
+  The table and the compression are realistic but left the answer where it was on
+  a white Lambert surface with a 128 DN step: the fused answer landed 0.043 to
+  0.054 px off, and 0.046 to 0.057 px off with either one removed. So the scene
+  shows that the navigator is unaffected by them.
 - ``coiss_nac_stars_moon_lost_lines`` is a frame of stars and a gibbous moon that
   lost its last 41 lines and several groups of whole lines down the frame, and whose
   scene drifts 2 px during the exposure. It follows two real frames, one that lost
@@ -1308,18 +1439,27 @@ real frames of this camera carry together:
   disc, as the real groups crossed the planet. The truncated lines hold dark sky,
   as they do on the real truncated frame. The scene runs the real frame's 3.8 s
   through its CL1+UV3, where the simulator dims the stars 74 times, so only the
-  brightest two stand well above the noise. It keeps the camera's standard gain
-  state, where the real frame was read at 12 e-/DN, and its moon takes the
-  simulator's default albedo, so its disc holds about 2.4 times the real frame's
-  charge. The fused answer lands 0.025 to 0.29 px off over 24 draws, at
-  high confidence on 14 of them and medium on 10, and follows the star refinement.
-  On the committed seed the disc correlation, which treats the lost lines as zeros,
-  lands 0.10 px off, and the fused answer 0.13 px. The hot pixels and cosmic rays
-  crowd the faint stars out of the sources the star-field technique matches, so it
-  returns spurious on every draw. On 5 of the 16 random seeds,
-  the committed seed among them, lost groups across the disc would move the blob's
-  centroid by more than 1% of the radius, and the blob technique drops the body. On
-  the other 11 it lands 6.8 to 8.5 px off the gibbous disc without flagging it.
+  brightest two stand well above the noise. It reads out at the real frame's gain
+  state, which the simulator catalogs at 13 e-/DN where the real frame's label says
+  12 e-/DN, so a DN in the scene holds 1.08 times the charge it does in the real
+  frame. Its moon shades with the default lunar-Lambert law, and its albedo, 0.178,
+  is set from the real frame's raw DN. Both frames are measured the same way: the 99th percentile of the
+  raw DN over the pixels on the disc, with the real frame's disc placed at its
+  verified pointing, and with lost and saturated pixels left out. The disc reads
+  1,148 DN in the scene and 1,147 DN in the real frame. The albedo stands in for
+  Iapetus's two-tone surface, whose bright side sets the 99th percentile. The fused
+  answer lands 0.032 to 0.36 px off over 24 draws, at high confidence on 14 of them
+  and medium on 10, and follows the star refinement. The disc correlation lands
+  0.074 to 0.17 px off, toward the Sun, where the navigator's Lambert template meets
+  the lunar-Lambert surface (see :ref:`sim-photometric-laws`). On the committed seed
+  the disc correlation, which treats the lost lines as zeros, lands 0.16 px off,
+  against 0.074 px without the groups, and the stars hold the fused answer at
+  0.14 px either way. The hot pixels and cosmic rays crowd the faint stars out of
+  the sources the star-field technique matches, so it returns spurious on every
+  draw. On 5 of the 16 random seeds, the committed seed among them, lost groups
+  across the disc would move the blob's centroid by more than 1% of the radius, and
+  the blob technique drops the body. On the other 11 it lands 9.3 to 11.3 px off
+  the gibbous disc without flagging it.
 
 **Unit tests.** ``tests/spindoctor/inst/test_inst_cassini_iss.py`` covers the
 config-block selection, the shutter-mode property, and the metadata surface.

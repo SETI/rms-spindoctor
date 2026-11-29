@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from util.star_photometry import cassini_iss_star_zero_points
 from util.star_photometry.cassini_iss_star_zero_points import (
     StarRows,
     _eligible,
     _saturation_dn,
     calibration_terms,
+    cassini_frames,
+    main,
     star_rows,
 )
 
@@ -135,9 +142,9 @@ def test_calibration_terms_refuse_a_label_without_them() -> None:
         calibration_terms("UNITS = 'I/F'")
 
 
-def test_saturation_at_gain_state_2_is_the_full_well() -> None:
-    """At 30.27 e-/DN the 110,000 e- full well fills before the ADC."""
-    assert _saturation_dn('NAC', GAIN, 1, 20.0) == pytest.approx(110000.0 / GAIN)
+def test_saturation_at_95_e_per_dn_is_the_full_well() -> None:
+    """At 93.1 e-/DN the 150,000 e- full well fills before the ADC."""
+    assert _saturation_dn('NAC', 93.1, 1, 80.0) == pytest.approx(150000.0 / 93.1)
 
 
 def test_saturation_at_gain_state_3_is_the_adc() -> None:
@@ -206,8 +213,8 @@ def test_a_star_predicted_near_saturation_is_not_fitted() -> None:
 
 
 def test_a_star_measured_saturated_is_not_fitted() -> None:
-    """A star whose peak above the sky reaches 95% of the full well is left out."""
-    peak = 20.0 + 0.95 * 110000.0 / GAIN
+    """A star whose peak above the sky reaches 95% of its saturation level is left out."""
+    peak = 20.0 + 0.95 * (4095.0 - 20.0)
     selected = _rows(_record([_star(), _star(u=400.0), _star(u=600.0, raw_max=peak)]))
     assert selected.excluded['measured_saturated'] == 1
 
@@ -224,6 +231,23 @@ def test_a_mode_without_an_aperture_correction_is_not_fitted() -> None:
     record = _record([_star(**faint), _star(u=400.0, **faint)], binning=2)
     selected = _rows(record)
     assert selected.excluded['mode_without_aperture_correction'] == 2
+
+
+def test_a_mode_without_an_aperture_correction_is_written_as_null(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The fit summary writes an undefined aperture correction as null, as strict JSON."""
+    faint = {'flux_big_sigma': 20.0}
+    records = tmp_path / 'records.jsonl'
+    records.write_text(json.dumps(_record([_star(**faint), _star(u=400.0, **faint)])) + '\n')
+    monkeypatch.setattr(sys, 'argv', ['prog', 'fit', str(records)])
+    main()
+
+    def refuse(token: str) -> None:
+        raise ValueError(f'non-standard JSON token {token}')
+
+    summary = json.loads(capsys.readouterr().out, parse_constant=refuse)
+    assert summary['NAC']['aperture_correction'] == {'FULL': None}
 
 
 def _index_row(image_time: str) -> dict[str, Any]:
@@ -254,3 +278,33 @@ def test_a_frame_on_the_last_spice_day_is_sampled() -> None:
 def test_a_frame_a_day_after_the_spice_window_is_not_sampled() -> None:
     """A frame taken on 2017 September 16 (day 259) lies outside the SPICE window."""
     assert not _eligible(_index_row('2017-259T10:00:00.000'), frozenset(['CL1+CL2']))
+
+
+def test_a_remote_holdings_root_given_as_a_string_is_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A holdings URL given as a string opens the index and names the products under it."""
+    root = 'https://example.org/holdings'
+    spec = 'data/1454725799_1455008789/N1454725799_1'
+    row = {
+        **_index_row('2008-001T00:00:00.000'),
+        'FILTER_NAME': ('CL1', 'CL2'),
+        'VOLUME_ID': 'COISS_2001',
+        'FILE_SPECIFICATION_NAME': f'{spec}.LBL',
+        'FILE_NAME': 'N1454725799_1.LBL',
+        'INSTRUMENT_ID': 'ISSNA',
+        'GAIN_MODE_ID': '29 ELECTRONS PER DN',
+        'INSTRUMENT_MODE_ID': 'FULL',
+        'OBSERVATION_ID': 'ISS_000RI_SATSRCHAP001_PRIME',
+    }
+    opened: list[str] = []
+
+    def index_table(label: Any, **kwargs: Any) -> SimpleNamespace:
+        opened.append(str(label))
+        return SimpleNamespace(dicts_by_row=lambda: [row])
+
+    monkeypatch.setattr(cassini_iss_star_zero_points, 'PdsTable', index_table)
+    (frame,) = cassini_frames(root, filters=frozenset(['CL1+CL2']), per_group=1)
+    assert opened == [f'{root}/metadata/COISS_2xxx/COISS_2999/COISS_2999_index.lbl']
+    assert frame.path == f'{root}/calibrated/COISS_2xxx/COISS_2001/{spec}_CALIB.IMG'
+    assert frame.extra['raw_path'] == f'{root}/volumes/COISS_2xxx/COISS_2001/{spec}.IMG'

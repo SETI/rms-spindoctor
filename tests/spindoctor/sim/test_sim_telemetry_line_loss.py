@@ -168,7 +168,7 @@ def test_the_probability_decides_whether_the_frame_was_compressed() -> None:
 def test_a_calibrated_frame_is_cut_in_its_transmitted_dn() -> None:
     """The I/F frame of a calibrated camera loses the lines its DN frame loses."""
     params = frame_scene(instrument='coiss_calib_nac', size=96, seed=7, exposure_sec=2.5)
-    calibration = calibration_map(resolve_detector_params(params))
+    calibration = calibration_map(resolve_detector_params(params), size_u=1024)
     assert calibration is not None
     dn = _noise(16, 1024, 300.0)
     cfg = {'probability': 1.0, **_RICE}

@@ -49,6 +49,7 @@ navigator:
 detector:
   detector_model: ccd
   full_well_e: 5000.0
+  signal_full_scale_e: 2500.0
   exposure_ref_sec: 1.0
   gain_e_per_dn_by_state: {0: 2.0}
   default_gain_state: 0
@@ -95,6 +96,7 @@ native_frame_size_px: 64
 detector:
   detector_model: ccd
   full_well_e: 20000.0
+  signal_full_scale_e: 5000.0
   exposure_ref_sec: 1.0
   gain_e_per_dn_by_state: {0: 8.0, 1: 4.0, 2: 2.0}
   default_gain_state: 1

@@ -10,10 +10,13 @@ exposure_sec: 1.0
 # the image places each star at (v + offset), so the star techniques
 # (StarFieldFromCatalogNav's RANSAC pattern match, StarUniqueMatchNav's two-star
 # path, and StarRefineNav's prior refinement) recover the planted translation.
-# The stars are bright (vmag 6.14-7.14 -> a few hundred DN at this instrument's full
-# well) so they clear the detection threshold under Poisson + read noise, and
-# spread across the frame so the field matcher's triplet geometry is
-# well-conditioned.
+# The stars (vmag 6.14-7.14) peak at 2,100 to 3,700 DN raw at this camera's
+# zero point, so they clear the detection threshold under Poisson + read
+# noise; the two brightest just reach the 4095 DN converter limit at which real
+# stars clip (the simulator's full well sits above it at gain state 2; #854).  Every
+# star sits far above the PSF-refine SNR ceiling, so the star field keeps its moment
+# centroid.  The stars spread across the frame so the
+# field matcher's triplet geometry is well-conditioned.
 # Stars deposit as point masses; an explicit navigator-matched PSF gives them a
 # finite (floor-form) profile instead of a 1-pixel spike.
 optics:

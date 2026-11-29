@@ -24,8 +24,8 @@ import scipy.optimize
 import scipy.special
 from numpy.typing import NDArray
 from scipy.signal import fftconvolve
+from util.sim_realism.profiles import ee_radius, encircled_energy, radial_profile
 
-from spindoctor.sim.realism.profiles import ee_radius, encircled_energy, radial_profile
 from spindoctor.sim.render.optics.psf import psf_kernel
 
 __all__ = [
@@ -759,6 +759,8 @@ class KernelStarFit:
         flux: Total flux of the star, in DN.
         background: Constant background, in DN per pixel.
         residuals: Residual of each valid pixel over its noise sigma.
+        converged: Whether the center fit converged.  When it stopped at its evaluation
+            limit, the other fields hold where it stopped.
     """
 
     center_v: float
@@ -766,6 +768,7 @@ class KernelStarFit:
     flux: float
     background: float
     residuals: FloatArray
+    converged: bool
 
 
 @dataclass(frozen=True)
@@ -875,7 +878,9 @@ def fit_kernel_star(
         oversample: The render grid's oversampling.
 
     Returns:
-        The fit.
+        The fit, with ``converged`` false when the center fit stopped at its evaluation
+        limit.  The kernel fit evaluates every star at each trial kernel and needs the
+        residuals either way; a caller that reports the star itself refuses such a fit.
     """
     size = cutout.image.shape[0]
     data = cutout.image[cutout.valid]
@@ -911,6 +916,7 @@ def fit_kernel_star(
         flux=float(coeffs[0]),
         background=float(coeffs[1]),
         residuals=residuals,
+        converged=bool(res.success),
     )
 
 
@@ -938,9 +944,13 @@ def _without_outliers(
         oversample: The render grid's oversampling.
 
     Returns:
-        A copy of the cutout with a narrower ``valid``.
+        A copy of the cutout with a narrower ``valid``, or with the same ``valid`` when
+        the star's center fit did not converge, since the distances would be measured
+        from the wrong center.
     """
     fit = fit_kernel_star(cutout, kernel, truncation_px=truncation_px, oversample=oversample)
+    if not fit.converged:
+        return replace(cutout, valid=cutout.valid.copy())
     size = cutout.image.shape[0]
     star = fit.flux * kernel_star_image(
         kernel,
@@ -1003,11 +1013,16 @@ def fit_psf_kernel(
         the residuals.
 
     Raises:
-        ValueError: If no pixel is valid, or too few are to constrain the free parameters.
-        RuntimeError: If either fit stops before it converges.
+        ValueError: If there is no star, a star has no valid pixel, or too few pixels are
+            valid to constrain the free parameters.
+        RuntimeError: If either fit stops before it converges, or a star's center fit
+            with the fitted kernel does.
     """
-    if not any(s.valid.any() for s in cutouts):
-        raise ValueError('no valid pixels to fit')
+    if not cutouts:
+        raise ValueError('no stars to fit')
+    for k, s in enumerate(cutouts):
+        if not s.valid.any():
+            raise ValueError(f'cutout {k} of {len(cutouts)} has no valid pixels to fit')
 
     def kernel_of(p: FloatArray) -> dict[str, float]:
         return {'sigma_v': float(p[0]), 'sigma_u': float(p[0]), 'w': float(p[1]), 'r0': r0, 'n': n}
@@ -1049,15 +1064,22 @@ def fit_psf_kernel(
         covariance = np.linalg.pinv(final.jac.T @ final.jac) * reduced_chi2
         errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None))
     kernel = kernel_of(final.x)
+    stars = [
+        fit_kernel_star(s, kernel, truncation_px=truncation_px, oversample=oversample)
+        for s in cleaned
+    ]
+    stalled = [k for k, star in enumerate(stars) if not star.converged]
+    if stalled:
+        raise RuntimeError(
+            f'the center fit of cutout {stalled[0]} of {len(stars)} did not converge '
+            'with the fitted kernel'
+        )
     return KernelFit(
         kernel=kernel,
         sigma_err=float(errors[0]),
         w_err=float(errors[1]),
         reduced_chi2=reduced_chi2,
-        stars=[
-            fit_kernel_star(s, kernel, truncation_px=truncation_px, oversample=oversample)
-            for s in cleaned
-        ],
+        stars=stars,
         outlier_pixels=sum(
             int(np.count_nonzero(s.valid & ~c.valid)) for s, c in zip(cutouts, cleaned, strict=True)
         ),
