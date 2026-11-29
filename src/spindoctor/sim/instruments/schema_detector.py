@@ -33,7 +33,7 @@ from spindoctor.schema import (
     Unit,
 )
 from spindoctor.schema.errors import RangeError
-from spindoctor.sim.artifact_modes import DetectorModel, QuantizationMode
+from spindoctor.sim.artifact_modes.params import DetectorModel, QuantizationMode
 
 __all__ = [
     'BiasDn',

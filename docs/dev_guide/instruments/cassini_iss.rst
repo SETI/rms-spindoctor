@@ -1439,21 +1439,26 @@ real frames of this camera carry together:
   disc, as the real groups crossed the planet. The truncated lines hold dark sky,
   as they do on the real truncated frame. The scene runs the real frame's 3.8 s
   through its CL1+UV3, where the simulator dims the stars 74 times, so only the
-  brightest two stand well above the noise. It keeps the camera's standard gain
-  state, where the real frame was read at 12 e-/DN, and its moon takes the
-  simulator's default albedo and shades with the default lunar-Lambert law, so its
-  disc holds about 2.7 times the real frame's charge. The fused answer lands 0.027
-  to 0.29 px off over 24 draws, at high confidence on 14 of them and medium on 10,
-  and follows the star refinement. The disc correlation lands 0.074 to 0.16 px off,
-  toward the Sun, where the navigator's Lambert template meets the lunar-Lambert
-  surface (see :ref:`sim-photometric-laws`). On the committed seed the disc
-  correlation, which treats the lost lines as zeros, lands 0.16 px off, against
-  0.074 px without the groups, and the stars hold the fused answer at 0.13 px
-  either way. The hot pixels and cosmic rays crowd the faint stars out of
+  brightest two stand well above the noise. It reads out at the real frame's gain
+  state, which the simulator catalogs at 13 e-/DN where the real frame's label says
+  12 e-/DN, so a DN in the scene holds 1.08 times the charge it does in the real
+  frame. Its moon shades with the default lunar-Lambert law, and its albedo, 0.178,
+  is set from the real frame's raw DN. Both frames are measured the same way: the 99th percentile of the
+  raw DN over the pixels on the disc, with the real frame's disc placed at its
+  verified pointing, and with lost and saturated pixels left out. The disc reads
+  1,148 DN in the scene and 1,147 DN in the real frame. The albedo stands in for
+  Iapetus's two-tone surface, whose bright side sets the 99th percentile. The fused
+  answer lands 0.032 to 0.36 px off over 24 draws, at high confidence on 14 of them
+  and medium on 10, and follows the star refinement. The disc correlation lands
+  0.074 to 0.17 px off, toward the Sun, where the navigator's Lambert template meets
+  the lunar-Lambert surface (see :ref:`sim-photometric-laws`). On the committed seed
+  the disc correlation, which treats the lost lines as zeros, lands 0.16 px off,
+  against 0.074 px without the groups, and the stars hold the fused answer at
+  0.14 px either way. The hot pixels and cosmic rays crowd the faint stars out of
   the sources the star-field technique matches, so it returns spurious on every
   draw. On 5 of the 16 random seeds, the committed seed among them, lost groups
   across the disc would move the blob's centroid by more than 1% of the radius, and
-  the blob technique drops the body. On the other 11 it lands 8.6 to 10.7 px off
+  the blob technique drops the body. On the other 11 it lands 9.3 to 11.3 px off
   the gibbous disc without flagging it.
 
 **Unit tests.** ``tests/spindoctor/inst/test_inst_cassini_iss.py`` covers the

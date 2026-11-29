@@ -17,11 +17,7 @@ import pytest
 from tests.spindoctor.sim.artifact_counts import planted_artifact_counts
 from tests.spindoctor.sim.scenes import disc_body, frame_scene
 
-from spindoctor.sim.artifact_modes import (
-    ARTIFACT_MODES,
-    MODE_KEYS,
-    STRUCTURED_LOSS_ORDER,
-)
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES, MODE_KEYS, STRUCTURED_LOSS_ORDER
 from spindoctor.sim.instruments.resolvers import mode_available
 from spindoctor.sim.render.detector.params import (
     CalibrationMap,
@@ -86,10 +82,7 @@ def test_structured_loss_order_covers_the_loss_modes() -> None:
     archive-scar modes flank the loss loop in their own sub-stages, so none of
     those belong in the structured-loss order.
     """
-    from spindoctor.sim.artifact_modes import (
-        TELEMETRY_POST_LOSS_ORDER,
-        TELEMETRY_PRE_LOSS_ORDER,
-    )
+    from spindoctor.sim.artifact_modes import TELEMETRY_POST_LOSS_ORDER, TELEMETRY_PRE_LOSS_ORDER
 
     telemetry_modes = {
         name

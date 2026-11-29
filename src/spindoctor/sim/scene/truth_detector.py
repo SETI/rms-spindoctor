@@ -22,7 +22,7 @@ from typing import Annotated
 from pydantic import AfterValidator
 
 from spindoctor.schema import SCHEMA_CONFIG, Bool, Int, NonNeg, PositiveInt, RuleError, Str
-from spindoctor.sim.artifact_modes import DetectorModel, QuantizationMode
+from spindoctor.sim.artifact_modes.params import DetectorModel, QuantizationMode
 from spindoctor.sim.instruments.schema_detector import (
     BiasDn,
     CalibrationColumnResidualE,

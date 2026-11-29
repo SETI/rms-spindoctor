@@ -44,11 +44,8 @@ from typing import Any
 
 import numpy as np
 
-from spindoctor.sim.artifact_modes import (
-    ARTIFACT_MODES,
-    DETECTOR_MODE_ORDER,
-    PROBABILITY,
-)
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
+from spindoctor.sim.artifact_modes.params import PROBABILITY
 from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
     cataloged_binnings,

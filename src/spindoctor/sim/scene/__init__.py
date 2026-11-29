@@ -12,7 +12,8 @@
   :mod:`spindoctor.sim.scene.idealized_ring` and :mod:`spindoctor.sim.scene.truth_ring`
   (the ``ring_system`` block), :mod:`spindoctor.sim.scene.truth_optics`,
   :mod:`spindoctor.sim.scene.truth_detector`, :mod:`spindoctor.sim.scene.truth_body` (a
-  ``bodies`` entry), and :mod:`spindoctor.sim.scene.truth_atmosphere` (a body's haze).
+  ``bodies`` entry), :mod:`spindoctor.sim.scene.truth_atmosphere` (a body's haze), and
+  :mod:`spindoctor.sim.scene.truth_artifacts` (the ``artifacts`` block).
   :mod:`spindoctor.sim.scene.declare`
   states how a field declares itself, and :mod:`spindoctor.sim.scene.reference` writes
   the schema reference page from the declarations.
@@ -26,9 +27,8 @@
 - The rules the validator applies beside the types: the rules that read the scene's
   camera, in :mod:`spindoctor.sim.scene.rules_detector` and
   :mod:`spindoctor.sim.scene.rules_instrument_config`, the rules that reach past one
-  body entry, in :mod:`spindoctor.sim.scene.rules_body`, the rules of the ``artifacts``
-  block, which is not typed yet, in :mod:`spindoctor.sim.scene.rules_artifacts`, and the
-  checks the validator and the loader share, in :mod:`spindoctor.sim.scene.rules_common`.
+  body entry, in :mod:`spindoctor.sim.scene.rules_body`, and the checks the validator
+  and the loader share, in :mod:`spindoctor.sim.scene.rules_common`.
 
 The package imports nothing, so importing :mod:`spindoctor.sim.scene.fields` loads
 neither the validator nor the instrument catalog (see :mod:`spindoctor.sim`).
