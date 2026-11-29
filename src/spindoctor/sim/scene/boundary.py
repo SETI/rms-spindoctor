@@ -10,12 +10,11 @@ integration tests and the validator, and by neither the renderer nor the navigat
 The top-level sets are derived from the typed scene: a key of
 :class:`~spindoctor.sim.scene.idealized.IdealizedScene` is idealized, and a key that
 :class:`~spindoctor.sim.scene.truth.Scene` adds is truth or test-only, as its field
-declares.  A block the typed scene does not hold yet takes its class from
-:data:`~spindoctor.sim.scene.truth.UNTYPED_BLOCKS`.  The keys of a ``bodies`` or
-``stars`` entry are derived the same way, from the entry's idealized and truth types,
-and so are the keys of the ``ring_system`` block and of each of its features.  An
-import-time assertion keeps the typed fields, the untyped blocks, and the three
-top-level classes apart, and each block's two classes apart.
+declares.  The keys of a ``bodies`` or ``stars`` entry are derived the same way, from
+the entry's idealized and truth types, and so are the keys of the ``ring_system`` block
+and of each of its features.  The ``artifacts`` block is truth as a whole.  An
+import-time assertion keeps the three top-level classes apart, and each block's two
+classes apart.
 
 :data:`TRUTH_KEYS` is the machine-readable truth set the ObsSim boundary filter strips
 and the structural boundary test iterates; the test-only keys are likewise stripped
@@ -31,7 +30,7 @@ from spindoctor.sim.scene.declare import Boundary, declaration_of, typed_blocks
 from spindoctor.sim.scene.fields import scene_binning
 from spindoctor.sim.scene.idealized import IdealizedBody, IdealizedScene, IdealizedStar
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
-from spindoctor.sim.scene.truth import UNTYPED_BLOCKS, Scene, Star
+from spindoctor.sim.scene.truth import Scene, Star
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
 
@@ -51,8 +50,7 @@ def _top_level_keys(boundary: Boundary) -> frozenset[str]:
 
     A field of :class:`~spindoctor.sim.scene.idealized.IdealizedScene` is idealized.
     A field :class:`~spindoctor.sim.scene.truth.Scene` adds belongs to the class its
-    declaration gives, which is truth or test.  An untyped block belongs to the class
-    :data:`~spindoctor.sim.scene.truth.UNTYPED_BLOCKS` gives it.
+    declaration gives, which is truth or test.
 
     Parameters:
         boundary: The boundary class.
@@ -62,15 +60,12 @@ def _top_level_keys(boundary: Boundary) -> frozenset[str]:
     """
     idealized = {item.name for item in dataclasses.fields(IdealizedScene)}
     if boundary == 'idealized':
-        typed = idealized
-    else:
-        typed = {
-            item.name
-            for item in dataclasses.fields(Scene)
-            if item.name not in idealized and declaration_of(item).boundary == boundary
-        }
-    untyped = {name for name, block_class in UNTYPED_BLOCKS.items() if block_class == boundary}
-    return frozenset(typed | untyped)
+        return frozenset(idealized)
+    return frozenset(
+        item.name
+        for item in dataclasses.fields(Scene)
+        if item.name not in idealized and declaration_of(item).boundary == boundary
+    )
 
 
 # Top-level idealized keys: frame identity, emulated-instrument configuration, and
@@ -165,17 +160,11 @@ TRUTH_KEYS: frozenset[str] = (
 def _assert_boundary_classification_complete() -> None:
     """Every scene key must have exactly one boundary class.
 
-    A top-level key is either a field of the typed scene or an untyped block, never
-    both, and the three top-level classes share no key.  Every key of an object block,
-    of the ring system, and of a ring feature is classified idealized or truth, and
-    never both.  Runs at import so a schema
-    change that adds a key without classifying it, or types a block without removing
-    it from :data:`~spindoctor.sim.scene.truth.UNTYPED_BLOCKS`, fails everything loudly,
-    not just one test.
+    The three top-level classes share no key.  Every key of an object block, of the ring
+    system, and of a ring feature is classified idealized or truth, and never both.  Runs
+    at import so a schema change that adds a key without classifying it fails everything
+    loudly, not just one test.
     """
-    typed = {item.name for item in dataclasses.fields(Scene)}
-    both = typed & set(UNTYPED_BLOCKS)
-    assert not both, f'top-level keys both typed and listed as untyped blocks: {sorted(both)}'
     classes = {
         'idealized': TOP_LEVEL_IDEALIZED_KEYS,
         'truth': TOP_LEVEL_TRUTH_KEYS,

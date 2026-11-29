@@ -538,7 +538,7 @@ def resolve_detector_model(instrument: str | None, detector: Mapping[str, Any] |
 
     Returns:
         The detector model, one of
-        :data:`~spindoctor.sim.artifact_modes.DETECTOR_MODELS`.
+        :data:`~spindoctor.sim.artifact_modes.params.DETECTOR_MODELS`.
 
     Raises:
         ValueError: If the instrument is not in the catalog.

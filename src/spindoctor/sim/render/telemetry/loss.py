@@ -38,7 +38,7 @@ from typing import Any
 
 import numpy as np
 
-from spindoctor.sim.artifact_modes import PERCENTILE_POINTS
+from spindoctor.sim.artifact_modes.params import PERCENTILE_POINTS
 from spindoctor.sim.render.detector.chain import keep_off_marker
 from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.render.feature_loci import FeatureLoci, choose_pixels, choose_rows
@@ -130,7 +130,7 @@ def _percentile_draws(
     Parameters:
         rng: The mode's seeded generator; ``count`` uniform draws are taken.
         percentiles: The distribution's values at
-            :data:`~spindoctor.sim.artifact_modes.PERCENTILE_POINTS`.
+            :data:`~spindoctor.sim.artifact_modes.params.PERCENTILE_POINTS`.
         count: The number of values to draw.
         log: Interpolate between the table's points in the logarithm of the value,
             which suits a size whose table spans decades; the table's values must then
