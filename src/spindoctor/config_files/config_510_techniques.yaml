@@ -1114,7 +1114,8 @@ techniques:
     tuning:
       # Maximum number of brightest detected sources / brightest
       # catalog stars to feed the matcher.  Triplet count is M^3, so
-      # 30 keeps the candidate list bounded (~27K triplets per side).
+      # 30 keeps the candidate list bounded (~27K triplets per side).  A
+      # catalog star no offset puts on a read pixel is left out first.
       max_sources: 30
       # Detection-threshold multiplier on image_noise_sigma.
       detection_sigma: 4.0
@@ -1184,7 +1185,8 @@ techniques:
       # anchors.  A star flagged photometry_saturated (#284: a bright record
       # whose magnitude is an untrusted lower bound) is skipped as an anchor
       # because its brightness ordering is uncertain, though it can still be
-      # a corroborating inlier.
+      # a corroborating inlier.  Stars predicted on a missing pixel come after
+      # the others, so they anchor only when too few others are trusted.
       wide_offset_anchor_catalog: 3
       # Number of brightest detections paired against each catalog anchor to
       # form the seed offsets.  The product with wide_offset_anchor_catalog

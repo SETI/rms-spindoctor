@@ -1,9 +1,9 @@
 """Registry-driven artifact-mode rows for the simulated-image editor.
 
 The Artifacts tab does not hand-code a section per artifact mode: it generates
-one :class:`ModeRow` from each :class:`~spindoctor.sim.artifact_modes.ArtifactMode`
+one :class:`ModeRow` from each :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode`
 in the registry, and each row builds its own widgets from the mode's
-:class:`~spindoctor.sim.artifact_modes.ModeParam` specs.  A registered
+:class:`~spindoctor.sim.artifact_modes.params.ModeParam` specs.  A registered
 mode therefore acquires an editor row with no GUI change: the row's enable
 checkbox maps to the mode key's presence, the activation-key spin
 (``expected_events``, ``expected_events_per_sec``, ``probability``, or
@@ -48,7 +48,7 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.schema import Bool, NonNeg, NonNegInt, Positive, PositiveInt, Unit
-from spindoctor.sim.artifact_modes import (
+from spindoctor.sim.artifact_modes.params import (
     AT_LEAST_ONE,
     PIXEL_FRACTION,
     ArtifactMode,

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
+import scipy.optimize
 from util.star_photometry.star_field import (
     QUANTIZATION_VARIANCE_DN2,
     KernelStarFit,
@@ -55,6 +58,7 @@ def _like_stars(flux: float, *, dn_max: float, flat_stars: int = 0) -> tuple[flo
             flux=flux if j < len(CENTERS) else 0.0,
             background=3.0,
             residuals=np.zeros(0),
+            converged=True,
         )
         for j, (v, u) in enumerate(centers)
     ]
@@ -212,6 +216,20 @@ def test_a_stretched_core_keeps_the_light_spread_over_the_input_pixel() -> None:
     """The output core spread over an output pixel holds the stretched input's variance."""
     expected = (STRETCH**2 * (0.7**2 + 1 / 12) - 1 / 12) ** 0.5
     assert _resampled_sigma(bilinear=False) == pytest.approx(expected, abs=0.01)
+
+
+def test_a_resampled_kernel_fit_stopped_before_it_converges_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fit that reaches its evaluation limit raises rather than returning its last step."""
+    real = scipy.optimize.least_squares
+
+    def limited(*args: Any, **kwargs: Any) -> scipy.optimize.OptimizeResult:
+        return real(*args, **{**kwargs, 'max_nfev': 1})
+
+    monkeypatch.setattr(scipy.optimize, 'least_squares', limited)
+    with pytest.raises(RuntimeError, match='the resampled-kernel fit did not converge'):
+        resampled_kernel(GAUSSIAN, scale=STRETCH, bilinear=True)
 
 
 def test_bilinear_interpolation_widens_the_core_by_its_triangle() -> None:

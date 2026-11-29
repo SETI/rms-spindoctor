@@ -115,7 +115,7 @@ renders hard-limbed, byte-for-byte as before.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from typing import cast
 
 import numpy as np
@@ -288,6 +288,7 @@ class AtmosphereSpec:
 
     scale_height_px: float
     tau_ref: float
+    _: KW_ONLY
     ref_altitude_px: float = 0.0
     g: float = 0.0
     g2: float = 0.0

@@ -234,11 +234,13 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        navigator block of a sim instrument, the matched PSF, the missing-data
        marker, and the extended-FOV margin (see
        :ref:`Instruments <sim-instruments>`).
-   * - ``artifact_modes.py``
-     - The artifact-mode registry: each mode's stage, parameter schema, and
-       implementation status, read by the validator, both stages, and the scene
-       editor (see :ref:`sim-artifact-framework`).  It also lists the detector
-       models and quantization modes.
+   * - ``artifact_modes/``
+     - The artifact-mode registry: each mode's stage, parameters, and
+       implementation status, read by the scene's ``artifacts`` type, both stages,
+       and the scene editor (see :ref:`sim-artifact-framework`).  ``params.py``
+       says how a mode and its parameters are declared and lists the detector
+       models and quantization modes; ``telemetry.py`` and ``detector.py`` hold
+       the entries of each stage.
 
 **The navigator side** predicts what the scene *should* look like, standing in
 for the SPICE-backed models that predict a real frame; those production models
@@ -297,10 +299,10 @@ them. :data:`spindoctor.sim.scene.boundary.TRUTH_KEYS` is the machine-readable t
 inventory. The typed scene builds the classification into its structure: the idealized
 types in :mod:`spindoctor.sim.scene.idealized` hold the keys a real pipeline could know,
 the truth types extend them with the keys only the test knows, and every field declares
-its class, so a key can't be added without one. The blocks not typed yet keep their
-sets in :mod:`spindoctor.sim.scene.boundary`, where an import-time assertion fails if a
-key is left unclassified or lands in two classes. The boundary filter is default-deny,
-so the test-only keys are stripped from the navigator view alongside the truth keys.
+its class, so a key can't be added without one. The whole ``artifacts`` block is truth.
+An import-time assertion in :mod:`spindoctor.sim.scene.boundary` fails if a key lands in two
+classes. The boundary filter is default-deny, so the test-only keys are stripped from the
+navigator view alongside the truth keys.
 
 The boundary's enforcement has two distinct strengths, and it matters which
 applies where. The *channel* is structural:
@@ -1104,6 +1106,17 @@ exposure its label gives. The vidicon chain's signal does not scale with the
 exposure, so a vidicon entry cannot state an extra integration time, and a scene that
 renders a CCD camera through the vidicon chain collects for ``exposure_sec`` alone.
 
+A detector that states ``shutter_offset_sec`` opens its shutter for less than the
+commanded exposure. The offset varies across the detector, and each frame column takes
+it at the center of the native samples it sums
+(:func:`~spindoctor.sim.instruments.resolvers.resolve_shutter_offset_sec`). The light
+of the scene and its stars collects for the integration time less the column's offset,
+and a calibrated product divides each column by ``exposure_sec`` less its offset, so
+a calibrated frame reads the same I/F at any exposure. The dark current, the radiation
+hits, and the hot pixels' charge collect whether the shutter is open or not, so they
+keep the whole integration time. Scene validation refuses an exposure that does not
+exceed the largest offset on the frame. The vidicon chain does not take an offset.
+
 1. **Signal to electrons.** The intensive signal is scaled to electrons
    through ``signal_full_scale_frac * full_well_e`` times the integration time over
    ``exposure_ref_sec``. The signal is not capped first: a limb-brightened law or
@@ -1115,8 +1128,8 @@ renders a CCD camera through the vidicon chain collects for ``exposure_sec`` alo
    stars: for a CCD it is electrons, added after the intensive conversion and
    before Poisson so it never passes through the signal scale; for the Voyager
    vidicon it is DN, added onto the converted signal before the DN-domain
-   noise (see :ref:`sim-star-params`). The shutter shading and the fixed-pattern
-   response scale this light.
+   noise (see :ref:`sim-star-params`). The shutter offset, the shutter shading, and
+   the fixed-pattern response scale this light.
 3. **Dark signal, then Poisson.** The dark current accumulates over the exposure, the
    same on every line. The readout dark is the charge each line collects while it
    waits to be read: 0 at the first line, rising to the mode's ``amplitude`` at the
@@ -1685,7 +1698,12 @@ The keys of an entry, all directly under the instrument's top-level key:
        may carry. Optional: the cosmic-ray dwell, amplitude, and spread, and
        ``extra_integration_sec``, the time a CCD collects light beyond the commanded
        exposure (zero when left out; at least 0 and below 0.1 s; a ``vidicon`` entry
-       may not state it). Also optional are the calibrated-product terms
+       may not state it), and ``shutter_offset_sec``, the time by which the shutter's
+       exposure falls short of the commanded one, as polynomial coefficients in
+       ascending powers of a native sample's position across the detector, ``sample /
+       (native_frame_size_px - 1)`` (the offset lies at least 0 and below 0.1 s across
+       the detector; an entry that states it also states ``native_frame_size_px``; a
+       ``vidicon`` entry may not state it). Also optional are the calibrated-product terms
        (``calibrated_sky_if``,
        ``calibration_column_residual_e``, and ``calibration_pixel_residual_e``) and the
        realism match's dark-sky ceiling, ``dark_sky_ceiling_if``. Only an entry whose
@@ -1695,12 +1713,15 @@ The keys of an entry, all directly under the instrument's top-level key:
      - The binning factors at which the camera reads out. Each maps to the
        ``detector`` keys that its published characterization changes, and an
        empty map keeps every 1x1 value. Binning 1 is required. A readout mode
-       may not change ``detector_model``, the ``vidicon`` block, or
-       ``extra_integration_sec``, and a vidicon has binning 1 only.
+       may not change ``detector_model``, the ``vidicon`` block,
+       ``extra_integration_sec``, or ``shutter_offset_sec``, and a vidicon has binning
+       1 only.
    * - ``native_frame_size_px``
      - no
      - The full unbinned frame's size on a side, from which the realism match
-       reads a cohort frame's binning and tells a full frame from a subframe.
+       reads a cohort frame's binning and tells a full frame from a subframe. A
+       detector's shutter offset varies across it, so an entry that states
+       ``shutter_offset_sec`` states it too.
    * - ``star_flux``
      - yes
      - The star photometric zero point: ``e_per_s_vmag0`` (electrons a
@@ -1786,23 +1807,28 @@ map per *artifact mode*: a named scene defect (a telemetry loss, a
 detector-electronics effect, an archive-processing scar) the operator opts into
 one at a time. The modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the ``ARTIFACT_MODES`` registry
-is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.ArtifactMode`
+is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode`
 fixes the mode's name, its rendering stage (``telemetry`` or ``detector``), its
-parameters, and its activation key with that key's meaning for the mode. Each
-:class:`~spindoctor.sim.artifact_modes.ModeParam` gives a parameter's type as a
-schema annotation, such as ``NonNeg``, ``Unit``, or ``Literal['drop', 'keep']``
-(see :doc:`dev_guide_schema`). From those the mode builds one frozen dataclass,
-:attr:`~spindoctor.sim.artifact_modes.ArtifactMode.params_type`, and
-:func:`~spindoctor.sim.artifact_modes.parse_mode_params` checks a mode's map
-against it. The scene validator and the instrument catalog both check a mode's
-map this way, so a scene and a shape default are refused with the same words. Each
-instrument entry's ``artifact_modes`` list says which modes that
-instrument offers (see :ref:`sim-instrument-files`). Every consumer reads that
-description rather than carrying its own copy: the scene validator
-(:func:`spindoctor.sim.scene.rules_artifacts._check_artifacts`), the telemetry
-and detector stages, and the scene-editor GUI all iterate the registry, so
-registering a mode is the whole job of adding one editor row, one validation
-entry, and one dispatch slot.
+parameters, its activation key with that key's meaning for the mode, and a sentence
+saying what it plants. Each :class:`~spindoctor.sim.artifact_modes.params.ModeParam`
+gives a parameter's type as a schema annotation, such as ``NonNeg``, ``Unit``, or
+``Literal['drop', 'keep']`` (see :doc:`dev_guide_schema`), its default, and what it
+means. From those the mode builds one frozen dataclass,
+:attr:`~spindoctor.sim.artifact_modes.params.ArtifactMode.params_type`, whose fields
+carry each key's scene declaration, as every typed scene field does. The scene's
+``artifacts`` type (:data:`~spindoctor.sim.scene.truth_artifacts.Artifacts`) holds one
+field per mode of that type, and the instrument catalog checks its shape defaults with
+it too, so a scene and a shape default are refused with the same words, and the
+generated scene schema reference lists every mode's parameters. The rule between two
+keys of one map, that ``count`` and ``expected_events`` exclude each other, is on the
+mode's type. Each instrument entry's ``artifact_modes`` list says which modes that
+instrument offers (see :ref:`sim-instrument-files`), and the rules that read it, with
+the rule that the frame's detector chain must render each mode, are in
+:mod:`spindoctor.sim.scene.rules_detector`. Every consumer reads the registry's
+description rather than carrying its own copy: the scene's type, the telemetry and
+detector stages, and the scene-editor GUI all iterate the registry, so registering a
+mode is the whole job of adding one editor row, one scene field, and one dispatch
+slot.
 
 The block's two non-mode keys are switches: ``instrument_defaults`` (the
 physical-chain opt-in above) and ``adversarial`` (placement, below). Every other
@@ -2010,7 +2036,7 @@ from ``size_percentiles``, a percentile table in lines, and rounds to a whole
 number of lines, at least one. A percentile table gives a distribution by its
 values at the 0th, 5th, 10th, 25th, 50th, 75th, 90th, 95th, 99th, and 100th
 percentiles, in rising order
-(:data:`~spindoctor.sim.artifact_modes.PERCENTILE_POINTS`); a size table is
+(:data:`~spindoctor.sim.artifact_modes.params.PERCENTILE_POINTS`); a size table is
 interpolated in the logarithm, so its top decile does not crowd toward the
 largest size. A binned frame draws its sizes from ``summed_size_percentiles``
 when the map sets it, and from ``size_percentiles`` otherwise.
@@ -2052,7 +2078,7 @@ which mode's truth record is written first.
 
 Each mode renders only in the chains that have a stage for it, which its
 registry entry lists as
-:attr:`~spindoctor.sim.artifact_modes.ArtifactMode.detector_models`.
+:attr:`~spindoctor.sim.artifact_modes.params.ArtifactMode.detector_models`.
 ``hot_pixels``, ``bloom``, ``radiation_transients``, ``bright_dark_pairs``,
 ``frame_transfer_smear``, ``serial_tail``, and ``fixed_pattern`` act in the CCD
 electron chain alone; ``beam_bend`` and ``residual_image`` act in the vidicon DN
@@ -2092,7 +2118,7 @@ column, ``vgiss_*`` stands for the four Voyager entries.
      - ``probability``
    * - ``shutter_shading``
      - a focal-plane shutter's line-dependent exposure
-     - nac, wac, gossi, vgiss_*
+     - gossi, vgiss_*
      - ``probability``
    * - ``bloom``
      - electron-domain column bleed from saturated wells
@@ -2251,7 +2277,9 @@ navigator, and stripped from ``nav_params`` by the information boundary along
 with the truth keys. The block is modeled on the image-library sidecar's
 expected-outcome taxonomy (the same status / tier / reason cross-field rules: a
 ``failed`` or ``conflicted`` status pins the matching tier) but is validated
-independently -- a sim scene is not a sidecar.
+independently -- a sim scene is not a sidecar. Its type is
+:class:`~spindoctor.sim.scene.truth.Expected`, which carries those rules, and the
+:doc:`dev_guide_simulator_scene_schema` page lists its keys.
 
 The ``expected_fail`` scene class (``tests/integration/sim_scenes/expected_fail/``)
 is why the block exists. When a scene scatters every star off its catalog
@@ -2430,8 +2458,9 @@ Minnaert ``k = 1``, which is exactly Lambert; for the ephemeris and smear axes, 
 zero planted error). The base bodies of the PSF, ephemeris, and haze sweeps state
 the Lambert law, the navigator's own, so their floors carry no photometric
 mismatch. So do the base bodies of the noise, exposure, phase, range, offset, and
-missing-line sweeps, ``regular_sphere_base``, ``regular_sphere_calib_base``, and
-``small_sphere_base``, so that each of those sweeps varies only its own setting.
+missing-line sweeps, ``regular_sphere_base``, ``regular_sphere_calib_base``,
+``regular_sphere_calib_dim_base``, and ``small_sphere_base``, so that each of those
+sweeps varies only its own setting.
 The mismatch parameter is a render-side truth key the boundary filter strips, so
 the navigator keeps its default belief while the render departs from it. The
 sweeps and their floors:
@@ -4163,12 +4192,13 @@ types from the navigator's camera block (:mod:`spindoctor.config.sections_camera
 the rules that read the scene's camera are in
 :mod:`spindoctor.sim.scene.rules_instrument_config`. The rules that compare one body
 with another, and the rule that reads the camera's passbands for a body that takes
-Titan's haze, are in :mod:`spindoctor.sim.scene.rules_body`. The mapping stays the
-scene's saved form: a key the scene leaves out stays out, and is None in the typed
-scene. The top level, the ``optics``, ``detector``, ``noise``, ``spk_error``, and
-``instrument_config`` blocks, and the ``stars`` and ``bodies`` entries are typed so far;
-the other blocks are listed in :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS` and
-checked by their rules modules until their types land.
+Titan's haze, are in :mod:`spindoctor.sim.scene.rules_body`. A rule within one typed
+block, such as a ring feature's orbit error leaving its drawn orbit closed, is on the
+block's type. The ``artifacts`` block's mode maps take their types from the
+artifact-mode registry (see :ref:`sim-artifact-framework`), and the rules that read the
+camera's offered modes are in :mod:`spindoctor.sim.scene.rules_detector`. The mapping
+stays the scene's saved form: a key the scene leaves out stays out, and is None in the
+typed scene.
 
 The scene classes (for example ``algorithmic_invariants``,
 ``phase_sweep_regular_body``, ``phase_sweep_irregular_body``, ``range_sweep``,
@@ -4384,15 +4414,16 @@ Top-level fields
 ----------------
 
 A scene either sets a key or leaves it out to take its default. The
-:doc:`dev_guide_simulator_scene_schema` page lists every top-level key, every key of
-the ``optics``, ``detector``, ``noise``, ``spk_error``, and ``instrument_config``
-blocks, and every key of a ``bodies`` or ``stars`` entry, with its type, range, default,
-side, and meaning. The page is generated from the scene's types when the documentation
-is built, and lists exactly what the validator accepts. The bodies and the stars also
-have sections of their own, :ref:`sim-body-params` and :ref:`sim-star-params`, and so do
-the blocks the page does not list yet: ``ring_system`` (:ref:`sim-ring-system`),
-``artifacts`` (:ref:`sim-artifacts-block`), and ``expected`` (:ref:`sim-expected`). How
-``instrument_config`` merges over the navigator block is in :ref:`sim-instrument-config`.
+:doc:`dev_guide_simulator_scene_schema` page lists every key of every block, with its
+type, range, default, side, and meaning: the top level, the ``optics``, ``detector``,
+``noise``, ``spk_error``, ``artifacts``, ``instrument_config``, ``sky_counts``, and
+``expected`` blocks, each artifact mode's map, a ``bodies`` or ``stars`` entry, and the
+``ring_system`` block with each kind of feature. The page is generated from the scene's
+types when the documentation is built, and lists exactly what the validator accepts.
+The bodies, the stars, and the ring system also have sections of their own,
+:ref:`sim-body-params`, :ref:`sim-star-params`, and :ref:`sim-ring-system`, and so do
+``artifacts`` (:ref:`sim-artifacts-block`) and ``expected`` (:ref:`sim-expected`). How ``instrument_config`` merges over the navigator
+block is in :ref:`sim-instrument-config`.
 
 ``sky_counts`` (truth) sets the background-sky star field: ``a`` and ``b`` set the
 cumulative count law ``log10 N(<m) = a + b*m`` per square degree, ``density_factor``
@@ -4518,16 +4549,30 @@ distance. The one exception is a moonlet's ``radius_px``, the radius of its
 disc in image pixels: the disc is drawn on the sky, so it isn't foreshortened.
 Every angle is in degrees and carries ``_deg`` in its name, and the renderer
 converts to radians internally. Every longitude is measured in the ring plane
-from the ascending node. ``RING_KEY_DESCRIPTIONS`` in :mod:`spindoctor.sim.scene.fields` says
-what each length and angle key the sim editor's tooltips describe holds, and
-the tooltips read their descriptions from it. Every mapping in the block,
-down to each orbit, m-mode, edge wave, modulation, spokes, and moonlet entry,
-accepts only its own keys, so an unknown key anywhere in it fails validation.
+from the ascending node. ``RING_KEY_DESCRIPTIONS`` in :mod:`spindoctor.sim.scene.fields`
+says what each length and angle key the sim editor's tooltips describe holds, and the
+tooltips and those keys' declarations in the block's types both read their descriptions
+from it. Every mapping in the block, down to each orbit, m-mode, edge wave, modulation,
+spokes, and moonlet entry, accepts only its own keys, so an unknown key anywhere in it
+fails validation.
 
-**Unset keys.** An optional key that the block leaves out takes its default: the
-validator, the renderer, the orbit parser the navigator-side model shares
-(``ring_orbit_from_mapping``), and the sim editor all read it through ``scene_value``
-in :mod:`spindoctor.sim.scene.fields`.
+**Types.** The block's idealized keys are typed in
+:mod:`spindoctor.sim.scene.idealized_ring`, from
+:class:`~spindoctor.sim.scene.idealized_ring.IdealizedRingSystem` down, and
+:mod:`spindoctor.sim.scene.truth_ring` extends them with the truth keys, from
+:class:`~spindoctor.sim.scene.truth_ring.RingSystem` down. The
+:doc:`dev_guide_simulator_scene_schema` page lists every key with its range and
+default. The rules within the block are on its types: no two features share a name,
+an orbit's ``ae_px`` stays below its ``a_px``, a feature's ``orbit_error`` keeps the
+drawn orbit closed, and the spokes' outer radius exceeds their inner one.
+
+**Unset keys.** An optional key that the block leaves out takes the default its
+declaration gives. The renderer, the orbit parser the navigator-side model shares
+(``ring_orbit_from_mapping``), and the sim editor read it through ``scene_value``
+in :mod:`spindoctor.sim.scene.fields`. Each default other than zero is a constant that
+the declaration and the renderer share, such as
+:data:`~spindoctor.sim.scene.truth_ring.DEFAULT_RING_ALBEDO` or an edge's side from
+``RING_SIDE_DEFAULTS``.
 
 **Features.** Each entry of ``features`` carries ``name``, ``kind``, ``tau``
 (the normal optical depth), kind-specific shape keys, a catalog ``orbit``,
@@ -4545,15 +4590,16 @@ and ``navigable`` (default false). The kinds and their shape keys:
   ``density_wave_damping_px``: a density-wave train, typically non-navigable
   clutter riding on a sheet.
 
-Every kind requires ``kind``, ``tau``, and an ``orbit`` with ``orbit.a_px``.
-The shape keys follow one table, ``RING_KIND_SHAPE_KEYS`` in
-:mod:`spindoctor.sim.scene.fields`, which the validator enforces and the sim
-editor's kind switch follows. The switch grays out a widget the kind rejects,
-and the widget's tooltip says why. Each widget the kind takes shows the value
-the renderer will use: the stored value, or for an absent ``side`` the kind's
-default from ``RING_SIDE_DEFAULTS``, which the editor shows without writing it.
-When a switch makes a shape key required and the key is absent, the
-switch writes the starting value for that key. A rejected key fails validation.
+Every kind requires ``kind``, ``tau``, and an ``orbit`` with ``orbit.a_px``. Each kind is
+one member of a tagged union on ``kind``, and a member takes only the shape keys its kind
+draws, so a shape key on another kind is an unknown key of that kind. The shape keys
+follow one table, :data:`~spindoctor.sim.scene.idealized_ring.RING_KIND_SHAPE_KEYS`, read
+from the members, which the sim editor's kind switch follows. The switch grays out a
+widget the kind rejects, and the widget's tooltip says why. Each widget the kind takes
+shows the value the renderer will use: the stored value, or for an absent ``side`` the
+kind's default from ``RING_SIDE_DEFAULTS``, which the editor shows without writing it.
+When a switch makes a shape key required and the key is absent, the switch writes the
+starting value for that key. A rejected key fails validation.
 
 ===========================  ========  ========  ========  ========  ========
 key                          ringlet   gap       edge      ramp      wave
@@ -4904,7 +4950,8 @@ any parameter the scene spells out overrides its default. The test helper
 ``tests/spindoctor/sim/artifact_counts.py`` reads back the geometry each mode
 records for the planted-versus-measured match (see :ref:`sim-artifact-truth`).
 The conceptual overview, the full mode tables, and the ``artifact_sweep`` scene
-class are in :ref:`sim-artifact-framework`.
+class are in :ref:`sim-artifact-framework`, and each mode's parameters, with their
+types, defaults, and meanings, are listed in :doc:`dev_guide_simulator_scene_schema`.
 
 .. _sim-instrument-config:
 
@@ -5256,7 +5303,7 @@ value the renderer draws with:
   :func:`~spindoctor.sim.scene.fields.scene_value` with the renderer's default: the
   body tab and its appearance groups take the defaults the scene types declare
   (:mod:`spindoctor.sim.scene.truth_body`), and the background-sky controls use
-  :data:`~spindoctor.sim.render.radiance.stars.SKY_COUNTS_DEFAULTS`.
+  :data:`~spindoctor.sim.scene.truth.SKY_COUNTS_DEFAULTS`.
 * **Values outside a control's range.** A control shows the nearest end of its range.
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum.
 * **Bodies whose name, center, or range is unset.** A body whose name is unset shows

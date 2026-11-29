@@ -17,11 +17,7 @@ import pytest
 from tests.spindoctor.sim.artifact_counts import planted_artifact_counts
 from tests.spindoctor.sim.scenes import disc_body, frame_scene
 
-from spindoctor.sim.artifact_modes import (
-    ARTIFACT_MODES,
-    MODE_KEYS,
-    STRUCTURED_LOSS_ORDER,
-)
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES, MODE_KEYS, STRUCTURED_LOSS_ORDER
 from spindoctor.sim.instruments.resolvers import mode_available
 from spindoctor.sim.render.detector.params import (
     CalibrationMap,
@@ -86,10 +82,7 @@ def test_structured_loss_order_covers_the_loss_modes() -> None:
     archive-scar modes flank the loss loop in their own sub-stages, so none of
     those belong in the structured-loss order.
     """
-    from spindoctor.sim.artifact_modes import (
-        TELEMETRY_POST_LOSS_ORDER,
-        TELEMETRY_PRE_LOSS_ORDER,
-    )
+    from spindoctor.sim.artifact_modes import TELEMETRY_POST_LOSS_ORDER, TELEMETRY_PRE_LOSS_ORDER
 
     telemetry_modes = {
         name
@@ -416,7 +409,7 @@ def test_pixel_spikes_flip_pixels_without_zeroing() -> None:
 def _vgiss_calibration() -> CalibrationMap:
     """The DN-to-I/F map of a vgiss frame, which renders calibrated I/F."""
     calibration = calibration_map(
-        resolve_detector_params({'instrument': 'vgiss_1_nac', 'random_seed': 42})
+        resolve_detector_params({'instrument': 'vgiss_1_nac', 'random_seed': 42}), size_u=_SIZE
     )
     assert calibration is not None
     return calibration

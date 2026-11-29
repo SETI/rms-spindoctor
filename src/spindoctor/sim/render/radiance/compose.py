@@ -73,7 +73,6 @@ from spindoctor.sim.render.radiance.compositing import (
     ring_screen_op,
 )
 from spindoctor.sim.render.radiance.stars import (
-    SKY_COUNTS_DEFAULTS,
     faint_sky_cutoff_mag,
     render_sky_counts,
     render_stars,
@@ -82,6 +81,7 @@ from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_syste
 from spindoctor.sim.render.roll import boresight_shift, roll_body_params
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.fields import default_body_range_km, scene_binning, scene_value
+from spindoctor.sim.scene.truth import SKY_COUNTS_DEFAULTS
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_optics import DEFAULT_SMEAR_OBJECT_CLASS
 from spindoctor.sim.seeds import derive_effect_seed

@@ -28,8 +28,10 @@ star color, and the PSF render the same for every filter.
 """
 
 import copy
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
+
+import numpy as np
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.catalog import (
@@ -46,6 +48,7 @@ from spindoctor.sim.instruments.schema import (
     mode_table_maps,
 )
 from spindoctor.sim.instruments.schema_detector import Detector, ReadoutMode
+from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'FilterCatalogError',
@@ -74,8 +77,10 @@ __all__ = [
     'resolve_psf_kernel',
     'resolve_psf_truncation_px',
     'resolve_readout_mode',
+    'resolve_shutter_offset_sec',
     'resolve_sky_pixel_scale_arcsec',
     'resolve_star_flux_zero_point',
+    'shutter_offset_profile',
 ]
 
 # The *missing-data* loss modes default to 0 even under ``instrument_defaults`` --
@@ -505,9 +510,11 @@ def resolve_integration_sec(scene: Mapping[str, Any]) -> float:
     the same in every readout mode.  The light, the dark current, and the radiation
     hits all follow this time, and the frame-transfer smear's share of each column
     falls as it grows.  A calibration divides by the commanded exposure, the only
-    one a frame's label gives.  A scene rendered through the vidicon chain collects
-    for its exposure alone, since that chain's signal does not scale with the
-    exposure.
+    one a frame's label gives.  A camera with a shutter offset
+    (:func:`resolve_shutter_offset_sec`) takes it off each column's light and off
+    the exposure its calibration divides by.  A scene rendered through the vidicon
+    chain collects for its exposure alone, since that chain's signal does not scale
+    with the exposure.
 
     Parameters:
         scene: The scene, whose ``instrument`` (absent for the generic entry),
@@ -526,6 +533,66 @@ def resolve_integration_sec(scene: Mapping[str, Any]) -> float:
     return exposure_sec + instrument_entry(instrument).detector.extra_integration_sec
 
 
+def shutter_offset_profile(
+    coefficients: Sequence[float], *, size_u: int, binning: int, native_size_px: int
+) -> NDArrayFloatType:
+    """The shutter offset of each column of a frame, in seconds.
+
+    The offset is a polynomial in a native sample's position across the detector,
+    ``sample / (native_size_px - 1)``, with ``coefficients`` in ascending powers.  A
+    frame column takes the offset at the center of the ``binning`` native samples it
+    sums.  A frame narrower than the detector sits at its center, and a column past
+    the detector's edge takes the edge's offset.
+
+    Parameters:
+        coefficients: The polynomial's coefficients, in seconds, in ascending powers.
+        size_u: The frame's width in frame pixels.
+        binning: The native pixels a frame pixel spans on a side.
+        native_size_px: The detector's width in native pixels.
+
+    Returns:
+        The offset of each column, of length ``size_u``.
+    """
+    first = (native_size_px - size_u * binning) / 2.0
+    centers = first + (np.arange(size_u) + 0.5) * binning - 0.5
+    position = np.clip(centers / (native_size_px - 1), 0.0, 1.0)
+    profile: NDArrayFloatType = np.polynomial.polynomial.polyval(position, coefficients)
+    return profile
+
+
+def resolve_shutter_offset_sec(
+    instrument: str | None, *, size_u: int, binning: int
+) -> NDArrayFloatType | None:
+    """Return the shutter offset of each column of a frame on a camera.
+
+    A camera whose entry states ``detector.shutter_offset_sec`` opens its shutter for
+    less than the commanded exposure, by an offset that varies across the detector
+    (:func:`shutter_offset_profile`).  Each column's light collects for the exposure
+    less its offset, and a calibrated frame divides by the exposure less it.  A
+    readout mode cannot change the offset.
+
+    Parameters:
+        instrument: The sim instrument name, an alias, or ``None``.
+        size_u: The frame's width in frame pixels.
+        binning: The frame's binning factor.
+
+    Returns:
+        The offset of each column, in seconds, or None for a camera that states none.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    entry = instrument_entry(instrument)
+    coefficients = entry.detector.shutter_offset_sec
+    if coefficients is None:
+        return None
+    # The catalog refuses a shutter offset on an entry that does not state a native size.
+    assert entry.native_frame_size_px is not None
+    return shutter_offset_profile(
+        coefficients, size_u=size_u, binning=binning, native_size_px=entry.native_frame_size_px
+    )
+
+
 def resolve_detector_model(instrument: str | None, detector: Mapping[str, Any] | None) -> str:
     """The detector model a scene renders with, read as the detector resolver reads it.
 
@@ -538,7 +605,7 @@ def resolve_detector_model(instrument: str | None, detector: Mapping[str, Any] |
 
     Returns:
         The detector model, one of
-        :data:`~spindoctor.sim.artifact_modes.DETECTOR_MODELS`.
+        :data:`~spindoctor.sim.artifact_modes.params.DETECTOR_MODELS`.
 
     Raises:
         ValueError: If the instrument is not in the catalog.

@@ -34,7 +34,7 @@ from tests.spindoctor.sim.fictional_camera import (
 )
 
 from spindoctor.schema import Str, Unit
-from spindoctor.sim.artifact_modes import ArtifactMode, ModeParam
+from spindoctor.sim.artifact_modes.params import ArtifactMode, ModeParam
 from spindoctor.sim.instruments import catalog as instrument_catalog
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -54,9 +54,13 @@ def test_a_mode_parameter_whose_type_has_no_widget_fails(qapp: QApplication) -> 
         name='labeled',
         stage='telemetry',
         implemented=True,
-        params=(ModeParam('probability', Unit, 0.0), ModeParam('label', Str)),
+        params=(
+            ModeParam('probability', Unit, 0.0),
+            ModeParam('label', Str, description='A label.', absent='none'),
+        ),
         activation='probability',
         activation_semantics='unused',
+        summary='A mode with a label.',
     )
     with pytest.raises(TypeError, match=r'labeled\.label: no editor widget for'):
         ModeRow(mode, cast(Any, None))

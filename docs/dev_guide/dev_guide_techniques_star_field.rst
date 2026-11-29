@@ -65,7 +65,11 @@ and is refused. Both radii move out by half the frame's median expected star sme
 star streaked by the spacecraft's motion does not cross its own annulus. A
 brightness-weighted moment around each kept peak gives the sub-pixel centroid, and up to
 ``max_sources`` brightest detections feed the hash-space search; the catalog side is
-similarly capped.
+similarly capped. Before the cap, the matcher leaves out every catalog star that no offset
+within the extended-FOV margin would put on a sensor pixel that was read. Deep in the unread
+lines of a truncated readout, such a star cannot be seen, so it does not count among the
+``max_sources`` catalog stars, in the catalog count of the false-lock expectation, or in
+the catalog count of the confidence.
 
 The isolation test is what lets the matcher see the stars on a frame crossed by a bright
 ring. On 16 F ring frames of ``ISS_006RI_LPHRLFMOV001_PRIME`` examined in detail, every
@@ -116,7 +120,11 @@ inliers.
 The fallback does not lower the evidence bar; it lowers the trial count. It seeds a
 translation only from bright-anchor pairings -- the brightest ``wide_offset_anchor_catalog``
 photometry-trusted catalog stars against the brightest ``wide_offset_anchor_detections``
-detections -- rather than from thousands of triplet hypotheses. For each seed offset it
+detections -- rather than from thousands of triplet hypotheses. On a truncated readout the
+brightest predicted stars can all lie in the lines that were never read, and pairing them
+with detections would seed only wrong offsets. So the anchors are taken first from the
+stars whose predicted pixel is not missing, brightest first, and a star predicted on a
+missing pixel anchors only when too few others are trusted. For each seed offset it
 solves the same maximum-cardinality one-to-one assignment used by the RANSAC and keeps the
 seed with the most inliers (ties broken by the tighter residual RMS). Because the anchor pair
 coincides exactly at its own seed offset, it is always one inlier, so a candidate reaching
@@ -194,13 +202,14 @@ whole-library false-lock rate stays flat.
 PSF-fit inlier refinement
 -------------------------
 
-The detection centroid that pins each source is a brightness-weighted moment: unbiased, but
-only noise-limited, so on a faint field its per-star scatter dominates the field offset.
-Once the inlier correspondences are fixed, each matched inlier is re-centroided to drive that
-scatter down. Two estimators are available per star and they trade off with brightness:
+The detection centroid that pins each source is a brightness-weighted moment: unbiased on an
+intact core (a saturated core biases it, as described below), but only noise-limited, so on
+a faint field its per-star scatter dominates the field offset. Once the inlier
+correspondences are fixed, each matched inlier is re-centroided to drive that scatter down.
+Two estimators are available per star and they trade off with brightness:
 
-- The **brightness-weighted moment** is unbiased; its error falls roughly as
-  :math:`1/\mathrm{SNR}` as the star brightens.
+- The **brightness-weighted moment** is unbiased on an unsaturated star; its error falls
+  roughly as :math:`1/\mathrm{SNR}` as the star brightens.
 - A **maximum-likelihood PSF fit** (``obs.star_psf().find_position`` against the instrument's
   modeled point-spread function) reaches the minimum variance and so wins decisively when
   the star is faint. An undersampled PSF, however, carries a fixed sub-pixel-phase bias floor
@@ -219,11 +228,24 @@ whose fit fails (too close to the image edge, too few good pixels, no convergenc
 falls back to its moment centroid. The whole step is gated by ``psf_refine_enabled`` and the
 obs supplying a ``star_psf()``; without either it is a no-op and the moment centroids stand.
 
-The observation that drives this is brightness-dependent: a dim field (vmag 6.14-7.14) improves its
-recovered-offset median from ~0.052 px (moment-only) to ~0.023 px, while a bright field
-(vmag 3.14-3.94) recovers to ~0.005 px on the moment alone -- where forcing the PSF fit would
-instead *raise* the error to ~0.056 px by exposing the bias floor. See the simulator
-performance report's star-field centroiding section for the dim-vs-bright sweep.
+The payoff depends on brightness. On the simulated Cassini NAC star field of the dense
+offset sweeps, with every star moved to a box SNR of 15 to 29 (vmag 9.14-10.14), the PSF
+fit refines all six inliers and the recovered-offset median falls from 0.013 px
+(moment-only) to 0.009 px; at a box SNR of 7 to 15 (vmag 10.14-11.14) it falls from
+0.031 px to 0.022 px. The sweep's own dim field (vmag 6.14-7.14, box SNR 87 to 129) sits
+above the ceiling and keeps the moment at 0.016 px, where forcing the PSF fit would
+*raise* the error to 0.058 px.
+
+The moment assumes the star's core is intact. On a frame whose star cores reach the
+camera's full well, the core is cut flat, and the moment of the flat top is biased by a
+few hundredths of a pixel, by an amount that depends on the star's sub-pixel phase. The
+technique does not detect or treat saturated cores. In the sweep's bright field (vmag
+3.14-3.94) every star saturates in a flat top of six or seven pixels. That field recovers
+to 0.059 px (0.037 to 0.076 px), and to 0.0009 px when the same frames are rendered
+without the full well and the converter limit. Most of the dim field's 0.016 px comes from its two
+stars at the full well: moved one magnitude fainter, so that none reaches it, it recovers
+to 0.002 px. Forcing the PSF fit on the saturated field makes it worse (0.106 px). See the
+simulator performance report's star-field centroiding section for the dim-vs-bright sweep.
 
 Inlier refit
 ------------
