@@ -1376,6 +1376,67 @@ def test_wide_offset_rejects_incoherent_field(
     assert result.spurious is True
 
 
+def test_wide_offset_anchors_on_read_lines_when_brightest_are_unread(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """The three brightest stars predicted in unread lines leave the anchors to the rest."""
+    planted = (40.0, -50.0)
+    seen = [(70.0, 90.0), (110.0, 210.0), (160.0, 330.0)]
+    image = _star_field_image(seen, draw=draw_gaussian_star, shape=(400, 400), peak_dn=400.0)
+    missing = np.zeros(image.shape, bool)
+    missing[200:] = True
+    # Predicted in the unread lines, where the image holds nothing, but near enough to
+    # the read lines that some offsets would put them there.
+    unseen = [(260.0, 120.0), (320.0, 260.0), (370.0, 180.0)]
+    features = _make_star_field_features(
+        unseen + seen,
+        make_feature=make_star_feature,
+        offset=planted,
+        snrs=[400.0, 300.0, 200.0, 40.0, 30.0, 20.0],
+    )
+    technique = StarFieldFromCatalogNav()
+    context = replace(
+        make_nav_context(image, extfov_margin_vu=(150, 150)), missing_data_mask_ext=missing
+    )
+    result = technique.navigate(features, context)
+    assert result.offset_px[0] == pytest.approx(planted[0], abs=0.5)
+    assert result.offset_px[1] == pytest.approx(planted[1], abs=0.5)
+
+
+def test_star_field_leaves_out_stars_no_offset_puts_on_read_pixels(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A star whose whole search window is unread does not count as a catalog star."""
+    centers = [
+        (60.0, 80.0),
+        (110.0, 130.0),
+        (180.0, 90.0),
+        (220.0, 200.0),
+        (90.0, 240.0),
+        (250.0, 70.0),
+    ]
+    image = _star_field_image(centers, draw=draw_gaussian_star, shape=(400, 320))
+    missing = np.zeros(image.shape, bool)
+    missing[300:] = True
+    planted = (3.0, -2.5)
+    features = _make_star_field_features(
+        [*centers, (355.0, 100.0), (365.0, 200.0)],
+        make_feature=make_star_feature,
+        offset=planted,
+    )
+    technique = StarFieldFromCatalogNav()
+    context = replace(
+        make_nav_context(image, extfov_margin_vu=(32, 32)), missing_data_mask_ext=missing
+    )
+    result = technique.navigate(features, context)
+    assert isinstance(result.diagnostics, StarFieldDiagnostics)
+    assert result.diagnostics.n_catalog_predicted == len(centers)
+
+
 def _one_star_wide_field(
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
