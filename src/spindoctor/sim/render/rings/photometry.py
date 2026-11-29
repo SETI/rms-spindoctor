@@ -20,18 +20,10 @@ from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
-    'RING_ALBEDO_DEFAULT',
-    'RING_PHASE_G_DEFAULT',
     'ring_reflection_factor',
     'ring_reflection_mean',
     'ring_transmission_mean',
 ]
-
-RING_ALBEDO_DEFAULT: float = 0.5
-"""Single-scattering albedo (times normalization); dusty features set higher values."""
-
-RING_PHASE_G_DEFAULT: float = -0.3
-"""Henyey-Greenstein asymmetry: main-ring backscatter; dusty features set about +0.6."""
 
 # Below this |mu0 - mu| the unlit closed form is numerically indeterminate (0/0) and
 # the analytic limit replaces it.
