@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 from pathlib import Path
@@ -25,6 +26,7 @@ from util.star_photometry.star_limit_fit import (
 )
 from util.star_photometry.star_zero_point import (
     _tukey_lstsq,
+    fit_frame_resampled_sigmas,
     fit_star_rates,
     fit_zero_point,
 )
@@ -252,6 +254,59 @@ def test_zero_point_counts_only_frames_with_a_fitting_star() -> None:
         row['image_id'] = 'F1'
     result = _fit(_rows([('CLEAR', '10K')]) + red)
     assert result.n_fit_frames == 1
+
+
+# The frames of the frame-resampling tests: 40 frames of 100 stars, each frame's zero point
+# or color term off by its own amount, the same for all of its stars.
+N_SHARED_FRAMES, N_FRAME_STARS = 40, 100
+
+
+def _frame_resampled_fit(*, zp_sigma: float, color_sigma: float) -> tuple[FitResult, FloatArray]:
+    """Fit colored CLEAR stars at 10K whose frames share errors, and resample the frames.
+
+    Parameters:
+        zp_sigma: The spread of the frames' zero-point errors (magnitudes).
+        color_sigma: The spread of the frames' color-term errors.
+
+    Returns:
+        The fit (with a color term), and each frame's zero-point error.
+    """
+    rng = np.random.default_rng(1327)
+    zp_errors = rng.normal(0.0, zp_sigma, N_SHARED_FRAMES)
+    color_errors = rng.normal(0.0, color_sigma, N_SHARED_FRAMES)
+    rows = []
+    for k in range(N_SHARED_FRAMES):
+        for _ in range(N_FRAME_STARS):
+            bv = float(rng.uniform(0.0, 1.5))
+            error = float(zp_errors[k] - color_errors[k] * bv + rng.normal(0.0, 0.01))
+            row = _zp_row('CLEAR', '10K', float(rng.uniform(6.0, 10.0)), error, b_minus_v=bv)
+            rows.append(row | {'image_id': f'F{k}'})
+    fit = functools.partial(
+        fit_zero_point,
+        reference_filter='CLEAR',
+        reference_gain='10K',
+        min_term_stars=15,
+        calibration_offsets={},
+        calibration_gain_ratios={},
+        color_term=True,
+    )
+    result = FitResult(camera='TEST')
+    fit(result, rows)
+    fit_frame_resampled_sigmas(result, rows, fit)
+    return result, zp_errors
+
+
+def test_frame_resampled_rate_sigma_carries_the_frames_shared_error() -> None:
+    """The rate's spread over frame draws is the standard error of the frames' mean error."""
+    result, zp_errors = _frame_resampled_fit(zp_sigma=0.1, color_sigma=0.0)
+    expected = float(np.std(zp_errors)) / math.sqrt(N_SHARED_FRAMES)
+    assert result.rate_sigma_mag_frames == pytest.approx(expected, rel=0.25)
+
+
+def test_frame_resampled_color_term_sigma_carries_the_frames_shared_error() -> None:
+    """Frames with their own color terms spread the color term past the star-count sigma."""
+    result, _ = _frame_resampled_fit(zp_sigma=0.0, color_sigma=0.1)
+    assert result.color_term_sigma_frames > 3.0 * result.color_term_sigma
 
 
 def _record(image_id: str, stars: list[dict[str, Any]], *, budget_reached: bool) -> dict[str, Any]:

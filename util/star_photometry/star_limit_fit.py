@@ -19,10 +19,13 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
    ``--color-term``, the fit also gives the camera's color term ``c`` from the stars with a
    measured color (:mod:`util.star_photometry.star_zero_point`): a star's camera magnitude
    is ``V + c (B - V)``, with the ``B - V`` the navigator gives the star, and every later
-   step reads it in place of V.  Without it the camera magnitude is V.  A fit whose stars
-   cannot
-   separate the terms (a design matrix short of full rank, before or after the robust
-   weighting) is reported as unidentified, with no coefficients.  A filter or gain state with
+   step reads it in place of V.  Without it the camera magnitude is V.  The stars of one
+   frame share its errors (exposure, smear, sky, crowding), and the fit's uncertainties
+   count stars as independent, so the rate, the color term, and the gain ratios are also
+   given the spread of their values refitted on frames drawn with replacement
+   (``*_frames``).  A fit whose stars cannot separate the terms (a design matrix short of
+   full rank, before or after the robust weighting) is reported as unidentified, with no
+   coefficients.  A filter or gain state with
    fewer than ``MIN_STARS_PER_BIN`` fitting stars is not given a term: its stars are left
    out, it takes the calibration document's value (``--calibration-offsets``,
    ``--calibration-gain-ratios``), and it is reported as not measured
@@ -74,6 +77,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import hashlib
 import json
 import math
@@ -96,7 +100,7 @@ from util.star_photometry.star_completeness import (
     model_dn,
 )
 from util.star_photometry.star_psf_summary import gaussian_ee, psf_summary
-from util.star_photometry.star_zero_point import fit_zero_point
+from util.star_photometry.star_zero_point import fit_frame_resampled_sigmas, fit_zero_point
 
 __all__ = ['FitResult', 'fit_camera', 'load_records', 'main']
 
@@ -239,14 +243,21 @@ class FitResult:
             filter taken in one gain state and every other star in the other); the rate,
             offsets, and ratios are then left out.
         rate_vmag0: DN per second of a V = 0 star, reference filter and gain state.
-        rate_sigma_mag: Uncertainty of the rate, in magnitudes.
+        rate_sigma_mag: Uncertainty of the rate, in magnitudes, counting stars as
+            independent.
+        rate_sigma_mag_frames: The same from refitting frames drawn with replacement (see
+            :func:`util.star_photometry.star_zero_point.fit_frame_resampled_sigmas`).
         color_term: The color term ``c`` of the camera magnitude ``V + c (B - V)``; zero
             unless it was fitted.
         color_term_sigma: Uncertainty of the color term; NaN unless it was fitted.
+        color_term_sigma_frames: The same from frames drawn with replacement.
         filter_offsets: Magnitude offset of each filter from the reference filter.
         filter_offset_sigma: Uncertainty of each filter offset.
         gain_ratio: DN of each gain state per DN of the reference state.
         gain_ratio_sigma_mag: Uncertainty of each gain ratio, in magnitudes.
+        gain_ratio_sigma_mag_frames: The same from frames drawn with replacement.
+        zero_point_draws_failed: Frame draws left out of the ``*_frames`` uncertainties
+            because their fit was unidentified.
         filters_not_measured: Filters with too few stars for a term, whose offset is the
             calibration document's (in ``filter_offsets``, with no uncertainty).
         gains_not_measured: The same for gain states and ``gain_ratio``.
@@ -296,13 +307,17 @@ class FitResult:
     zero_point_identified: bool = True
     rate_vmag0: float = float('nan')
     rate_sigma_mag: float = float('nan')
+    rate_sigma_mag_frames: float = float('nan')
     color_term: float = 0.0
     color_term_sigma: float = float('nan')
+    color_term_sigma_frames: float = float('nan')
     filter_offsets: dict[str, float] = field(default_factory=dict)
     filter_offset_sigma: dict[str, float] = field(default_factory=dict)
     filter_counts: dict[str, int] = field(default_factory=dict)
     gain_ratio: dict[str, float] = field(default_factory=dict)
     gain_ratio_sigma_mag: dict[str, float] = field(default_factory=dict)
+    gain_ratio_sigma_mag_frames: dict[str, float] = field(default_factory=dict)
+    zero_point_draws_failed: int = 0
     gain_counts: dict[str, int] = field(default_factory=dict)
     filters_not_measured: list[str] = field(default_factory=list)
     gains_not_measured: list[str] = field(default_factory=list)
@@ -460,9 +475,8 @@ def fit_camera(
         result.frames = _frame_table(result, accepted, rows, gain_field=gain_field)
         result.psf = psf_summary(rows)
         return result
-    fit_zero_point(
-        result,
-        fit_rows,
+    fit = functools.partial(
+        fit_zero_point,
         reference_filter=reference_filter,
         reference_gain=reference_gain,
         min_term_stars=MIN_STARS_PER_BIN,
@@ -470,6 +484,9 @@ def fit_camera(
         calibration_gain_ratios=calibration_gain_ratios or {},
         color_term=color_term,
     )
+    fit(result, fit_rows)
+    if result.zero_point_identified:
+        fit_frame_resampled_sigmas(result, fit_rows, fit)
     _set_camera_mags(result, rows)
     for row in rows:
         row['pred_dn'] = _predict_dn(result, row)
