@@ -17,6 +17,7 @@ from util.star_photometry.star_limit_fit import (
     _measured_terms,
     _predict_dn,
     _set_camera_mags,
+    _summary_json,
     fit_camera,
     load_records,
 )
@@ -521,3 +522,29 @@ def test_load_records_refuses_a_frame_measured_without_star_colors(tmp_path: Pat
     with pytest.raises(ValueError, match='frame F0 has stars without b_minus_v') as exc_info:
         load_records(path)
     assert 'run the measurement again' in str(exc_info.value)
+
+
+def test_summary_writes_undefined_values_as_null() -> None:
+    """A camera's undefined quantities are written as JSON null, which a strict reader takes.
+
+    A camera with too few stars keeps NaN in its fitted quantities, here a scalar, an entry of
+    a per-mode list, and an entry of a nested table.
+    """
+    summary = {
+        'VG1 NAC': {
+            'rate_vmag0': math.nan,
+            'min_detectable_dn_by_mode': {'FULL': [64.0, math.inf]},
+            'holdout': {'median': np.float64(math.nan)},
+        }
+    }
+
+    def refuse(token: str) -> None:
+        raise ValueError(f'non-standard JSON token {token}')
+
+    assert json.loads(_summary_json(summary), parse_constant=refuse) == {
+        'VG1 NAC': {
+            'rate_vmag0': None,
+            'min_detectable_dn_by_mode': {'FULL': [64.0, None]},
+            'holdout': {'median': None},
+        }
+    }

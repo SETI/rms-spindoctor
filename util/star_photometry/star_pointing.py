@@ -149,19 +149,23 @@ def find_pointing(
     source and confirms at most one star), and a least-squares translation (plus a rotation
     about ``center_vu`` when at least five stars pair) is fitted, then paired and refitted
     within ``agree_px`` until the agreeing star-peak pairs stop changing.  The refinement with
-    the most agreeing stars (then the smallest spread) is the tier's fix.
+    the most agreeing stars (then the smallest spread) is the tier's fix.  Every refinement
+    pairs a star only with a peak inside the search window, the pairs that set the chance
+    probability.
 
     A tier's chance probability is the chance of a cluster of its agreeing-star count from
     randomly placed pairs anywhere in the search window: a Poisson tail with the tier's mean
     number of pairs per disk of radius ``agree_px``, times the number of such disks in the
-    window, times the number of tiers.  The tier with the smallest chance is kept, and its fix
-    is refined once more on every star and peak, which gives the final agreeing set.  The
-    final refinement can drop some of the tier's pairs, so the reported chance probability is
-    recomputed the same way for the tier's pairs the final fix keeps: it describes pairs that
-    support the returned fix.
+    window, times the number of tiers.  The tiers are ranked by that chance, and each tier's
+    fix in turn is refined once more on every star and peak, which gives its final agreeing
+    set.  The final refinement can drop some of the tier's pairs, so the reported chance
+    probability is recomputed the same way for the tier's pairs the final fix keeps: it
+    describes pairs that support the returned fix.
 
-    The fix is accepted when the final agreeing set holds at least ``min_agree`` stars and that
-    chance probability is at most ``max_chance_probability``.
+    A final fix is accepted when its offset lies inside the search window, its agreeing set
+    holds at least ``min_agree`` stars, and that chance probability is at most
+    ``max_chance_probability``.  The first tier in rank order whose final fix is accepted is
+    returned; when none is, the best-ranked tier's refused fix is.
 
     Parameters:
         pred_v: Predicted line of each candidate star (array-index coordinates), brightest
@@ -184,7 +188,7 @@ def find_pointing(
     n_star, n_peak = pred_v.size, peaks.v.size
     if n_star == 0 or n_peak == 0:
         return _refused(n_star, n_peak, 'no candidate stars or no peaks')
-    best: tuple[float, _TierFit] | None = None
+    ranked: list[tuple[float, _TierFit]] = []
     for n_tier_stars, n_tier_peaks in tiers:
         sub = PeakList(
             v=peaks.v[:n_tier_peaks], u=peaks.u[:n_tier_peaks], snr=peaks.snr[:n_tier_peaks]
@@ -202,21 +206,84 @@ def find_pointing(
         )
         if tier is None:
             continue
-        chance = min(1.0, tier.chance * len(tiers))
-        if best is None or (chance, -len(tier.pairs)) < (best[0], -len(best[1].pairs)):
-            best = (chance, tier)
-    if best is None:
+        ranked.append((min(1.0, tier.chance * len(tiers)), tier))
+    if not ranked:
         return _refused(n_star, n_peak, 'no star-peak pair inside the search window')
-    tier = best[1]
+    # A stable sort, so a tie keeps the earlier tier first.
+    ranked.sort(key=lambda item: (item[0], -len(item[1].pairs)))
+    # Refine the tiers in rank order and stop at the first accepted fix; when every tier
+    # is refused, report the best-ranked tier's refusal.
+    first_fix: PointingFix | None = None
+    for _, tier in ranked:
+        fix = _final_fix(
+            pred_v,
+            pred_u,
+            peaks,
+            tier,
+            center_vu=center_vu,
+            search_px=search_px,
+            agree_px=agree_px,
+            min_agree=min_agree,
+            max_chance_probability=max_chance_probability,
+            n_tiers=len(tiers),
+        )
+        if fix.accepted:
+            return fix
+        if first_fix is None:
+            first_fix = fix
+    assert first_fix is not None  # ranked is not empty
+    return first_fix
+
+
+def _final_fix(
+    pred_v: FloatArray,
+    pred_u: FloatArray,
+    peaks: PeakList,
+    tier: _TierFit,
+    *,
+    center_vu: tuple[float, float],
+    search_px: float,
+    agree_px: float,
+    min_agree: int,
+    max_chance_probability: float,
+    n_tiers: int,
+) -> PointingFix:
+    """Refine one tier's fix on every star and peak and apply the acceptance criteria.
+
+    Parameters:
+        pred_v: Predicted line of each candidate star.
+        pred_u: Predicted sample of each candidate star.
+        peaks: Every image peak.
+        tier: The tier's fit.
+        center_vu: The rotation center.
+        search_px: Largest offset searched on each axis.
+        agree_px: The agreement radius.
+        min_agree: The fewest agreeing stars an accepted fix needs.
+        max_chance_probability: The largest chance probability an accepted fix may have.
+        n_tiers: The number of tiers searched.
+
+    Returns:
+        The fix; ``accepted`` is False, with a ``reason``, when it fails a criterion.
+    """
     dv, du, theta, pairs, rms = _refine(
-        pred_v, pred_u, peaks, tier.offset_v, tier.offset_u, center_vu, agree_px, theta=tier.theta
+        pred_v,
+        pred_u,
+        peaks,
+        tier.offset_v,
+        tier.offset_u,
+        center_vu,
+        agree_px,
+        search_px=search_px,
+        theta=tier.theta,
     )
     agreeing = [star for star, _ in pairs]
     n_agree = len(agreeing)
     retained = len(set(pairs) & set(tier.pairs))
-    chance = min(1.0, _chance(retained, tier.mean_pairs, search_px, agree_px) * len(tiers))
+    chance = min(1.0, _chance(retained, tier.mean_pairs, search_px, agree_px) * n_tiers)
     reason = ''
-    if n_agree < min_agree:
+    if max(abs(dv), abs(du)) > search_px:
+        reason = 'offset outside the search window'
+    elif n_agree < min_agree:
         reason = f'only {n_agree} stars agree'
     elif chance > max_chance_probability:
         reason = f'chance probability {chance:.2g} too high'
@@ -226,8 +293,8 @@ def find_pointing(
         offset_u=du,
         rotation_deg=math.degrees(theta),
         n_agree=n_agree,
-        n_candidates=n_star,
-        n_peaks=n_peak,
+        n_candidates=int(pred_v.size),
+        n_peaks=int(peaks.v.size),
         spread_px=rms,
         runner_up=tier.runner_up,
         chance_probability=chance,
@@ -340,7 +407,9 @@ def _vote_tier(
         best_v, best_u = np.unravel_index(int(flat), summed.shape)
         seed_v = (best_v + 1) * vote_bin_px - search_px
         seed_u = (best_u + 1) * vote_bin_px - search_px
-        trial = _refine(pred_v, pred_u, peaks, seed_v, seed_u, center_vu, agree_px)
+        trial = _refine(
+            pred_v, pred_u, peaks, seed_v, seed_u, center_vu, agree_px, search_px=search_px
+        )
         if fit is None or (len(trial[3]), -trial[4]) > (len(fit[3]), -fit[4]):
             fit = trial
     if fit is None:
@@ -400,13 +469,15 @@ def _refine(
     center_vu: tuple[float, float],
     agree_px: float,
     *,
+    search_px: float,
     theta: float = 0.0,
 ) -> tuple[float, float, float, list[tuple[int, int]], float]:
     """Refine a seed offset into a translation-plus-rotation fit.
 
     Stars and peaks are paired one to one and the fit is solved on the pairs, repeatedly,
     until the agreeing ``(star, peak)`` pairs stop changing (a star can keep agreeing while
-    its peak changes, which moves the fit) or ten rounds have run.
+    its peak changes, which moves the fit) or ten rounds have run.  A star is paired only
+    with a peak inside the search window, offset at most ``search_px`` from it on each axis.
 
     Parameters:
         pred_v: Predicted lines.
@@ -416,6 +487,7 @@ def _refine(
         seed_u: Seed sample offset.
         center_vu: Rotation center.
         agree_px: Agreement radius.
+        search_px: Search half-width.
         theta: Seed rotation in radians.
 
     Returns:
@@ -426,9 +498,12 @@ def _refine(
     radius = 2.0 * agree_px
     agreeing: list[tuple[int, int]] = []
     rms = float('nan')
+    in_window = (np.abs(peaks.v[None, :] - pred_v[:, None]) <= search_px) & (
+        np.abs(peaks.u[None, :] - pred_u[:, None]) <= search_px
+    )
     for _ in range(10):
         tv, tu = _transform(pred_v, pred_u, dv, du, theta, center_vu)
-        chosen, matched = _associate(tv, tu, peaks, radius)
+        chosen, matched = _associate(tv, tu, peaks, radius, in_window)
         if chosen.size == 0:
             return dv, du, theta, [], float('nan')
         sv, su = pred_v[chosen], pred_u[chosen]
@@ -449,7 +524,11 @@ def _refine(
 
 
 def _associate(
-    tv: FloatArray, tu: FloatArray, peaks: PeakList, radius: float
+    tv: FloatArray,
+    tu: FloatArray,
+    peaks: PeakList,
+    radius: float,
+    allowed: NDArray[np.bool_],
 ) -> tuple[NDArray[np.intp], NDArray[np.intp]]:
     """Pair stars with peaks one to one, closest pairs first, within ``radius``.
 
@@ -462,12 +541,13 @@ def _associate(
         tu: Samples where the stars are predicted under the trial fit.
         peaks: Image peaks.
         radius: The largest star-peak distance paired (pixels).
+        allowed: ``allowed[star, peak]`` is True for the star-peak pairs that may be paired.
 
     Returns:
         ``(star_indexes, peak_indexes)`` of the pairs, in increasing star index.
     """
     dist = np.hypot(peaks.v[None, :] - tv[:, None], peaks.u[None, :] - tu[:, None])
-    star_index, peak_index = np.nonzero(dist <= radius)
+    star_index, peak_index = np.nonzero((dist <= radius) & allowed)
     order = np.argsort(dist[star_index, peak_index], kind='stable')
     star_used: set[int] = set()
     peak_used: set[int] = set()
