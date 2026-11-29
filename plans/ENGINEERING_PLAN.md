@@ -664,6 +664,11 @@ Stars:
   observations the stars answer (one window per camera is #830).
 - **#787** (#1244) — the star model emits no features when its noise estimate
   is 0; five of eleven such frames were navigable on stars.
+- **#1269** (this PR's work: `rf_nav_1275_anchors_noise`) — the noise
+  estimate left out an exactly constant background along with fill, so on a
+  frame constant apart from a few cosmic rays it scaled with their
+  brightness. Below a tenth of informative responses it is now the count
+  floor (0.494 for whole-number data, 0 otherwise).
 - **#852** — StarRefineNav gives a clipped star the largest weight although
   its centroid is the least reliable; #754 handles a flat clipped core in
   raw frames, not a calibrated one.
@@ -854,9 +859,12 @@ where they differ).
   truncated readout never read as absent, and let them vote against a pair.
   Such a star is now counted neither way unless found. #1249 (navigate
   truncated readouts whose read lines hold features) follows it.
-- **#1275** — `StarFieldFromCatalogNav`'s wide-offset fallback takes its
-  anchors from the brightest catalog stars, which on a truncated readout can
-  all fall in the unread lines (N1849746145); found by #1245.
+- **#1275** (this PR's work: `rf_nav_1275_anchors_noise`) —
+  `StarFieldFromCatalogNav`'s wide-offset fallback takes its anchors from
+  the brightest catalog stars, which on a truncated readout can all fall in
+  the unread lines (N1849746145); found by #1245. A star no offset puts on a
+  read pixel now leaves the catalog, and the anchors prefer stars predicted
+  on read pixels.
 - **#1249** (this PR's work: `rf_nav_1249_truncated_readouts`) — the image
   classifier refused every frame with more than 30% of its pixels missing,
   so a truncated readout was refused however much the lines it read out
