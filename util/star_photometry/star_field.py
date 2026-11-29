@@ -36,6 +36,7 @@ __all__ = [
     'PeakList',
     'StarCutout',
     'aperture_photometry',
+    'clipped_mean',
     'detect_peaks',
     'detection_test',
     'encircled_energy_radii',
@@ -73,11 +74,38 @@ def robust_sigma(values: FloatArray) -> float:
 #: A sample with fewer distinct values than this fraction of its size is treated as quantized.
 QUANTIZED_FRACTION = 0.25
 
-#: Clipping threshold (in standard deviations) of the clipped standard deviation.
+#: Clipping threshold (in standard deviations) of the clipped standard deviation and mean.
 CLIP_SIGMA = 3.0
 
-#: Iterations of the clipped standard deviation.
+#: Iterations of the clipped standard deviation and mean.
 CLIP_ITERATIONS = 5
+
+
+def _noise_and_step(values: FloatArray, *, levels: FloatArray) -> tuple[float, float]:
+    """Return the noise and the quantization step of a sample (see :func:`noise_sigma`).
+
+    Parameters:
+        values: The finite values of the sample; at least one.
+        levels: The distinct finite values of the image the sample comes from, in
+            increasing order.
+
+    Returns:
+        The noise and the step; the step is 0.0 for a sample of continuous values.
+    """
+    if np.unique(values).size >= QUANTIZED_FRACTION * values.size:
+        return robust_sigma(values), 0.0
+    kept = values
+    for _ in range(CLIP_ITERATIONS):
+        mean, std = float(kept.mean()), float(kept.std())
+        inside = np.abs(values - mean) <= CLIP_SIGMA * std
+        if std == 0.0 or inside.sum() == kept.size:
+            break
+        kept = values[inside]
+    low = max(int(np.searchsorted(levels, kept.min())) - 1, 0)
+    high = int(np.searchsorted(levels, kept.max(), side='right')) + 1
+    local = levels[low:high]
+    step = float(np.min(np.diff(local))) if local.size > 1 else 1.0
+    return max(float(kept.std()), step / math.sqrt(12.0)), step
 
 
 def noise_sigma(values: FloatArray, *, levels: FloatArray) -> float:
@@ -108,20 +136,41 @@ def noise_sigma(values: FloatArray, *, levels: FloatArray) -> float:
     finite = values[np.isfinite(values)]
     if finite.size == 0:
         return float('nan')
-    if np.unique(finite).size >= QUANTIZED_FRACTION * finite.size:
-        return robust_sigma(finite)
-    kept = finite
+    return _noise_and_step(finite, levels=levels)[0]
+
+
+def clipped_mean(values: FloatArray, *, levels: FloatArray) -> float:
+    """Return the mean of a background sample after clipping values far from its center.
+
+    The center starts at the median and becomes the mean of the values within
+    ``CLIP_SIGMA`` times :func:`noise_sigma` of it, for up to ``CLIP_ITERATIONS`` rounds.
+    For a quantized sample the distance is at least one quantization step, so the level
+    next to the sky's median is kept.  Unlike the median, it is not held to the levels of
+    an integer image.
+
+    Parameters:
+        values: The sample; non-finite values are ignored.
+        levels: The distinct finite values of the image the sample comes from, in
+            increasing order (see :func:`noise_sigma`).
+
+    Returns:
+        The clipped mean, or NaN for an empty sample.
+    """
+    finite = values[np.isfinite(values)]
+    if finite.size == 0:
+        return float('nan')
+    center = float(np.median(finite))
+    sigma, step = _noise_and_step(finite, levels=levels)
+    limit = max(CLIP_SIGMA * sigma, step)
     for _ in range(CLIP_ITERATIONS):
-        mean, std = float(kept.mean()), float(kept.std())
-        inside = np.abs(finite - mean) <= CLIP_SIGMA * std
-        if std == 0.0 or inside.sum() == kept.size:
+        kept = finite[np.abs(finite - center) <= limit]
+        if kept.size == 0:
             break
-        kept = finite[inside]
-    low = max(int(np.searchsorted(levels, kept.min())) - 1, 0)
-    high = int(np.searchsorted(levels, kept.max(), side='right')) + 1
-    local = levels[low:high]
-    step = float(np.min(np.diff(local))) if local.size > 1 else 1.0
-    return max(float(kept.std()), step / math.sqrt(12.0))
+        mean = float(kept.mean())
+        if mean == center:
+            break
+        center = mean
+    return center
 
 
 def highpass(image: FloatArray, size: int, *, subsample: int = 1) -> FloatArray:
@@ -325,7 +374,7 @@ class ApertureResult:
 
     Attributes:
         flux: Background-subtracted sum inside the aperture.
-        sky: Median of the sky annulus, per pixel.
+        sky: The sky level per pixel: the annulus's median, or its clipped mean.
         sky_sigma: Noise of the sky annulus per pixel (see :func:`noise_sigma`).
         flux_sigma: One-sigma uncertainty of ``flux`` from the sky noise alone.
         max_value: Largest raw pixel value inside the aperture.
@@ -351,10 +400,13 @@ def aperture_photometry(
     sky_inner: float,
     sky_outer: float,
     levels: FloatArray,
+    clipped_sky: bool = False,
 ) -> ApertureResult | None:
-    """Sum an image inside a circular aperture, less the median of a surrounding annulus.
+    """Sum an image inside a circular aperture, less the sky of a surrounding annulus.
 
-    A pixel is inside a circle when its center is.
+    A pixel is inside a circle when its center is.  The sky is the annulus's median, or with
+    ``clipped_sky`` its clipped mean (:func:`clipped_mean`), which the integer levels of a
+    raw image do not quantize.
 
     Parameters:
         image: The image.
@@ -365,6 +417,7 @@ def aperture_photometry(
         sky_outer: Outer radius of the sky annulus.
         levels: The image's distinct finite values, in increasing order (see
             :func:`noise_sigma`).
+        clipped_sky: Take the annulus's clipped mean as the sky instead of its median.
 
     Returns:
         The photometry, or None when the annulus leaves the image or the center is not
@@ -383,7 +436,7 @@ def aperture_photometry(
     r = np.hypot(gv - v, gu - u)
     inside = r <= radius
     ring = (r >= sky_inner) & (r <= sky_outer)
-    sky = float(np.median(cut[ring]))
+    sky = clipped_mean(cut[ring], levels=levels) if clipped_sky else float(np.median(cut[ring]))
     sky_sigma = noise_sigma(cut[ring], levels=levels)
     n_in = int(inside.sum())
     flux = float((cut[inside] - sky).sum())
