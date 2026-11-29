@@ -587,6 +587,56 @@ two frames are part of it.
 
 .. The TABLE sky noise and offset are tracked in issue 977.
 
+**Shutter offset.** The shutter blades travel along the lines, so each pixel's exposure
+falls short of the commanded one by an offset that depends on its sample. CISSCAL's
+``cassimg__dividebyexpot.pro`` divides each pixel by the exposure less the sample's
+value in a shutter-offset file and less a constant, 2.75 ms on the NAC and 2.67 ms on
+the WAC, which it writes into the CALIB label as ``EXPOSURE_OFFSET``. The files are in
+the ``calib/offset`` directory of COISS_0011, one per camera and optics temperature:
+VICAR images of one line of 1,024 samples in VAX single precision, in milliseconds.
+Each raw entry's ``detector.shutter_offset_sec`` is a cubic in ``sample / 1023`` fitted
+to the sum of the constant and the file CISSCAL reads at optics temperatures from -5 to
++25 C, ``nacfm_so_p5.img`` or ``wacfm_so_p5.img``. All but 162 of the 294,280 NAC
+frames and 57 of the 113,019 WAC frames in COISS_2999 read that file. The cubic fits
+the sum to within 0.002 ms.
+
+.. list-table:: The shutter offset across the frame
+   :header-rows: 1
+   :widths: 16 28 28 28
+
+   * - Camera
+     - Sample 0
+     - Lowest
+     - Mean
+   * - NAC
+     - 2.89 ms
+     - 2.56 ms, at sample 1023
+     - 2.69 ms
+   * - WAC
+     - 2.14 ms
+     - 2.03 ms, near sample 866
+     - 2.07 ms
+
+The offset varies by 0.33 ms across the NAC, 12% of its mean, so at the camera's
+shortest exposure of 5 ms the open time runs from 2.11 to 2.44 ms across the frame. The
+WAC's 0.10 ms spread moves its 5 ms open time by 3.6%. Each column therefore takes its
+own offset, and a calibrated frame divides each column by its own open time, as CISSCAL
+does. A scene whose exposure does not exceed the largest offset on its frame is
+refused. Both entries leave ``shutter_shading`` out of their offered modes and state
+why. That mode ramps the light from the first line to the last at every exposure, and
+this shutter's offset runs along the lines and matters only at short exposures.
+
+The filter throughputs and the star zero points were measured by dividing by the
+exposure less the label's constant alone. On the WAC that leaves out the file's
+-0.53 to -0.64 ms, which changes a rate measured at 50 ms by 1.3% and at 0.5 s by
+0.1%. On the NAC the file's mean, -0.06 ms, changes it by a tenth as much.
+
+W1487193390 (WAC, CL1+CL2, 5 ms) reads 1,450 raw DN per unit calibrated I/F on its
+bright pixels, from its raw frame decoded through CISSCAL's 8-to-12-bit table and
+its CALIB product. Its simulated twin at the frame's exposure reads 1,416 at the
+center of the frame and 1,396 to 1,429 across the lit columns. Without the shutter
+offset it read 2,411.
+
 **Readout dark and cosmic rays.** The raw dark sky rises linearly from the
 first line to the last at every exposure, by 55 e- on the NAC and 33 e- on the
 WAC. Each entry's ``readout_dark`` shape default catalogs that rise as the
@@ -787,8 +837,9 @@ add, are set to give each test the charge it needs at this zero point.
 **Artifact-mode availability.** Each raw entry's ``artifact_modes.offered``
 lists its modes, and the calibrated entries inherit the list. The simulator
 guide's mode tables (:ref:`sim-telemetry-modes` and :ref:`sim-detector-modes`)
-give each mode's cameras. Both cameras' detector model is ``ccd``, and neither
-entry states an exclusion reason. On a raw camera ``instrument_defaults`` turns on
+give each mode's cameras. Both cameras' detector model is ``ccd``, and each entry
+states one exclusion reason, for ``shutter_shading`` (see the shutter offset above).
+On a raw camera ``instrument_defaults`` turns on
 ``hot_pixels``, ``banding``, ``readout_dark``, ``bias_structure``, and ``bloom``. The
 calibrated entries drop ``banding`` and ``bias_structure``, which CISSCAL removes, and
 set the hot-pixel fraction to the calibrated populations described above: 3.3e-5 on

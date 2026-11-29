@@ -12,7 +12,7 @@ draw, and its docstring records the spread measured over other draws.  A check w
 outcome moves with the noise draw is asserted on a population of draws instead: the
 scene's own and four more, each drawn with the scene key ``noise_seed``, which redraws
 only the detector's per-frame noise.  Three sweeps are read that way: the calibrated
-exposure sweep, the pose-disagreement sweep, and the differential-smear sweep.  Their
+albedo sweep, the pose-disagreement sweep, and the differential-smear sweep.  Their
 own draw is the run the tripwires on the same sweeps read, so they stay in this module,
 and the four extra draws of the three add about 26 s to the module's 118 s on one worker
 (measured 2026-11-18 on a loaded machine).  The population of irregular shapes shares no
@@ -156,20 +156,20 @@ def test_calibrated_noise_sweep_raises_the_rendered_sky_noise_at_every_step() ->
     assert len(set(sky_noise)) == len(sky_noise)
 
 
-def test_calibrated_exposure_sweep_starts_clean() -> None:
-    """At the base exposure the CALIB product recovers the planted offset.
+def test_calibrated_albedo_sweep_starts_clean() -> None:
+    """At the base albedo the CALIB product recovers the planted offset.
 
     A single-draw tripwire: over 25 noise draws the error is 0 to 0.008 px.
     """
-    rows = _rows('noise_exposure_calib')
+    rows = _rows('noise_albedo_calib')
     assert rows[0].status == 'success'
     assert rows[0].offset_error_px is not None
     assert rows[0].offset_error_px < _RECOVERY_TOLERANCE_PX
 
 
-# Measured on 25 noise draws.  At 30 us the frame fails on 24; on noise seed 707 it is a
-# 0.61-confidence success 47.3 px off.
-_EXPOSURE_SHORTEST_MIN_FAILED = 4
+# Measured on 25 noise draws.  At an albedo of 0.0003 the frame fails on 24; on noise
+# seed 707 it is a 0.62-confidence success 47.0 px off.
+_ALBEDO_LOWEST_MIN_FAILED = 4
 
 
 def _recovers(row: SweepRow) -> bool:
@@ -181,42 +181,38 @@ def _recovers(row: SweepRow) -> bool:
     )
 
 
-def test_calibrated_exposure_sweep_degrades_to_failure() -> None:
-    """At the shortest exposure the disc sinks below the noise and navigation fails.
+def test_calibrated_albedo_sweep_degrades_to_failure() -> None:
+    """At the lowest albedo the disc sinks below the noise and navigation fails.
 
-    Asserted on the noise population: at 30 us at least 4 of the 5 draws fail.
+    Asserted on the noise population: at 0.0003 at least 4 of the 5 draws fail.
     """
-    failed = [rows[-1].status == 'failed' for rows in _population('noise_exposure_calib')]
-    assert sum(failed) >= _EXPOSURE_SHORTEST_MIN_FAILED
+    failed = [rows[-1].status == 'failed' for rows in _population('noise_albedo_calib')]
+    assert sum(failed) >= _ALBEDO_LOWEST_MIN_FAILED
 
 
-# The exposure cliff over 25 noise draws.  At 0.1 s and 10 ms every draw recovers
-# within 0.02 px, and at 0.1 ms every draw fails.  At 1 ms 23 draws recover; the
-# other two succeed 1.11 and 0.71 px off at 0.40 confidence.  At 0.3 ms 23 draws
-# fail; noise seeds 707 and 2323 recover.  The minimum counts below hold for every
-# choice of 5 of the 25 draws.
-_EXPOSURE_ALWAYS_RECOVERS = (0.1, 0.01)
-_EXPOSURE_ALWAYS_FAILS = 0.0001
-_EXPOSURE_1_MS_MIN_RECOVERED = 2
-_EXPOSURE_0_3_MS_MIN_FAILED = 3
+# The albedo cliff over 25 noise draws.  At albedos of 1 and 0.1 every draw recovers
+# within 0.025 px, and at 0.003 and 0.001 every draw fails.  At 0.01 every draw
+# succeeds and 22 recover; the other three are 1.12, 0.74, and 0.52 px off at 0.40
+# confidence.  The minimum count below holds for every choice of 5 of the 25 draws.
+_ALBEDO_ALWAYS_RECOVERS = (1.0, 0.1)
+_ALBEDO_ALWAYS_FAILS = (0.003, 0.001)
+_ALBEDO_0_01_MIN_RECOVERED = 2
 
 
-def test_calibrated_exposure_sweep_cliff_lies_between_10_ms_and_0_1_ms() -> None:
-    """Every draw recovers down to 10 ms and fails at 0.1 ms; 1 ms and 0.3 ms straddle it.
+def test_calibrated_albedo_sweep_cliff_lies_between_0_1_and_0_003() -> None:
+    """Every draw recovers down to an albedo of 0.1 and fails at 0.003; 0.01 is on the edge.
 
-    Asserted on the noise population.  At 1 ms at least 2 of the 5 draws recover,
-    and at 0.3 ms at least 3 of them fail.
+    Asserted on the noise population.  At 0.01 at least 2 of the 5 draws recover.
     """
-    population = [{row.value: row for row in rows} for rows in _population('noise_exposure_calib')]
-    for by_exposure in population:
-        assert sorted(by_exposure) == sorted(_sweep_values('noise_exposure_calib'))
-        for exposure in _EXPOSURE_ALWAYS_RECOVERS:
-            assert _recovers(by_exposure[exposure]), exposure
-        assert by_exposure[_EXPOSURE_ALWAYS_FAILS].status == 'failed'
-    recovered_1_ms = sum(_recovers(by_exposure[0.001]) for by_exposure in population)
-    failed_0_3_ms = sum(by_exposure[0.0003].status == 'failed' for by_exposure in population)
-    assert recovered_1_ms >= _EXPOSURE_1_MS_MIN_RECOVERED
-    assert failed_0_3_ms >= _EXPOSURE_0_3_MS_MIN_FAILED
+    population = [{row.value: row for row in rows} for rows in _population('noise_albedo_calib')]
+    for by_albedo in population:
+        assert sorted(by_albedo) == sorted(_sweep_values('noise_albedo_calib'))
+        for albedo in _ALBEDO_ALWAYS_RECOVERS:
+            assert _recovers(by_albedo[albedo]), albedo
+        for albedo in _ALBEDO_ALWAYS_FAILS:
+            assert by_albedo[albedo].status == 'failed', albedo
+    recovered_0_01 = sum(_recovers(by_albedo[0.01]) for by_albedo in population)
+    assert recovered_0_01 >= _ALBEDO_0_01_MIN_RECOVERED
 
 
 # The calibrated disc's sub-pixel error.  The bound sits above the measured maximum

@@ -45,7 +45,7 @@ def _electrons(scene: dict[str, Any]) -> np.ndarray:
     """Render ``scene`` and convert its calibrated I/F back to electrons."""
     img, _ = render_scene(scene)
     dp = resolve_detector_params(scene)
-    cal = calibration_map(dp)
+    cal = calibration_map(dp, size_u=img.shape[1])
     assert cal is not None
     return np.asarray(img - cal.sky_if) * cal.dn_per_if * dp.gain_e_per_dn
 

@@ -93,7 +93,7 @@ def test_the_codec_compresses_a_calibrated_frame_in_its_transmitted_dn() -> None
     """
     params = _disc('coiss_calib_nac', exposure_sec=2.5)
     params['artifacts'] = {'instrument_defaults': True}
-    calibration = calibration_map(resolve_detector_params(params))
+    calibration = calibration_map(resolve_detector_params(params), size_u=32)
     assert calibration is not None
     dn = np.random.default_rng(3).uniform(15.0, 400.0, size=(32, 32))
     cfg = {'probability': 1.0, 'scale_factor': 8.0, 'block': 8}

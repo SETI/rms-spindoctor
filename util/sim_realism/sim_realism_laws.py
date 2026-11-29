@@ -528,7 +528,7 @@ def minnaert_twin_k(k0: float, k1: float, phase_deg: float) -> float:
     return min(max(k0 + k1 * phase_deg, _MINNAERT_K_RANGE[0]), _MINNAERT_K_RANGE[1])
 
 
-def twin_ceiling_if(scene: Mapping[str, Any]) -> float:
+def twin_ceiling_if(scene: Mapping[str, Any]) -> float | NDArrayFloatType:
     """The I/F at and above which a twin's pixel reads its camera's ceiling.
 
     A pixel clips where its charge fills the full well or its count reaches the ADC
@@ -543,10 +543,11 @@ def twin_ceiling_if(scene: Mapping[str, Any]) -> float:
         scene: The twin's scene.
 
     Returns:
-        The level in I/F, or infinity for a frame left in DN.
+        The level in I/F, or infinity for a frame left in DN.  A camera whose shutter
+        offset varies across the frame has one level per frame column.
     """
     dp = resolve_detector_params(scene)
-    calibration = calibration_map(dp)
+    calibration = calibration_map(dp, size_u=int(scene['size_u']))
     if calibration is None:
         return math.inf
     b = dp.binning
@@ -577,7 +578,10 @@ def twin_ceiling_if(scene: Mapping[str, Any]) -> float:
     )
     lowest_dn = min(float(lowest_read[0]), dp.saturation_dn)
     lowest_dn -= _CEILING_NOISE_SIGMAS * residual_dn + dark_dn
-    return float(calibration.to_if(np.array([lowest_dn]))[0])
+    levels = calibration.to_if(np.array([lowest_dn]))
+    # A camera whose shutter shortens each column's exposure by a different time
+    # calibrates each column on its own scale, so each column has its own level.
+    return float(levels[0]) if levels.size == 1 else levels
 
 
 def _disc_clipped(on_body: NDArrayBoolType, at_ceiling: NDArrayBoolType) -> bool:

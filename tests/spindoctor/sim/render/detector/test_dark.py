@@ -18,7 +18,7 @@ from spindoctor.sim.render.detector.dark import (
     add_readout_dark,
     readout_dark_profile,
 )
-from spindoctor.sim.render.detector.params import resolve_detector_params
+from spindoctor.sim.render.detector.params import calibration_map, resolve_detector_params
 from spindoctor.sim.render.driver import render_scene
 
 _SIZE = 64
@@ -134,9 +134,11 @@ def test_a_calibrated_product_removes_the_readout_dark() -> None:
     scene = _readout_scene('coiss_calib_nac', {'amplitude': 300.0})
     img, _ = render_scene(scene)
     row_means = img.mean(axis=1)
-    # One DN at this exposure bounds the rounding of the ramp before it is removed.
-    dp = resolve_detector_params(scene)
-    step_if = 1.0 / (dp.calibration_scale_dn_per_s_per_if * 0.1)
+    # One DN in the column exposed the shortest bounds the rounding of the ramp before it
+    # is removed.
+    calibration = calibration_map(resolve_detector_params(scene), size_u=img.shape[1])
+    assert calibration is not None
+    step_if = 1.0 / float(np.min(calibration.dn_per_if))
     assert float(row_means.max() - row_means.min()) <= step_if
 
 

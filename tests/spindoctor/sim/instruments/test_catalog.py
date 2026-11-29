@@ -43,6 +43,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_integration_sec,
     resolve_psf_kernel,
     resolve_readout_mode,
+    shutter_offset_profile,
 )
 from spindoctor.sim.instruments.schema import DownlinkTable, parametric_decoded_dn
 from spindoctor.sim.render.detector.params import DetectorParamError, resolve_detector_params
@@ -75,6 +76,29 @@ def test_each_cassini_star_zero_point_is_its_measured_value(
 def test_a_camera_that_states_no_extra_time_integrates_for_its_exposure() -> None:
     """A camera whose entry states no extra integration time collects for its exposure."""
     assert resolve_integration_sec({'instrument': 'coiss_nac', 'exposure_sec': 2.0}) == 2.0
+
+
+def test_a_frame_narrower_than_the_detector_takes_the_offset_at_its_center() -> None:
+    """Two columns centered on a 5-sample detector sit at samples 1.5 and 2.5."""
+    profile = shutter_offset_profile([0.0, 1.0], size_u=2, binning=1, native_size_px=5)
+    assert profile.tolist() == [0.375, 0.625]
+
+
+def test_a_binned_column_takes_the_offset_at_the_center_of_its_samples() -> None:
+    """Columns binned by 2 on a 4-sample detector sit at samples 0.5 and 2.5."""
+    profile = shutter_offset_profile([0.0, 3.0], size_u=2, binning=2, native_size_px=4)
+    assert profile.tolist() == pytest.approx([0.5, 2.5])
+
+
+def test_an_exposure_no_longer_than_the_shutter_offset_fails() -> None:
+    """A Cassini scene whose exposure leaves some column no light is refused."""
+    scene = frame_scene(size=32, exposure_sec=0.002)
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r'exposure_sec 0\.002 is not longer than the shutter offset of instrument '
+        r"'coiss_nac', which reaches 0\.002684 s on this frame",
+    ):
+        validate_sim_params(scene)
 
 
 def test_changing_a_resolved_detector_leaves_the_catalog_unchanged() -> None:

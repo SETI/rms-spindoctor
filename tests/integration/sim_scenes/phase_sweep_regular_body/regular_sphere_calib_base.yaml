@@ -8,9 +8,10 @@ exposure_sec: 0.1
 # The calibrated twin of regular_sphere_base: the same sphere and planted
 # offset, rendered as a Cassini NAC CALIB product through the full instrument
 # chain (shot, read, and readout-dark noise, hot pixels, cosmic rays, the
-# calibration residual) in the CL1+GRN filter.  At 0.1 s the disc peaks near
-# 41,000 e-, well under the full well.  The calibrated sweeps drive it the way
-# the raw sweeps drive the base: read noise, exposure, and a fine offset.
+# calibration residual) in the CL1+GRN filter.  At 0.1 s, of which the shutter
+# leaves 97.3 ms of light, the disc peaks near 40,000 e-, well under the full well.
+# The calibrated sweeps drive it the way the raw sweeps drive the base: read noise,
+# albedo, and a fine offset.
 bodies:
   - name: RHEA
     center_v: 110.0
