@@ -4,9 +4,9 @@ This is the normative unit chain of the renderer.  For a CCD the composed
 intensive signal is converted to electrons through the integration time, the
 point-source electron plane is added, and the frame passes through Poisson shot noise,
 electron-domain full-well bloom, read noise, banding, gain to DN, bias
-structure, quantization, and the ADC clip.  A camera's physical saturation
-therefore emerges from ``full_well_e / gain_e_per_dn`` (below the ADC ceiling for
-Cassini), not from the ADC clip.
+structure, quantization, and the ADC clip.  A frame therefore saturates at the lower
+of ``full_well_e / gain_e_per_dn`` plus the bias and the ADC clip: which one comes
+first depends on the camera and its gain state.
 
 The shot noise is sampled per pixel
 (:func:`~spindoctor.sim.render.detector.shot_noise.sample_poisson`): one uniform
@@ -129,14 +129,13 @@ def _feature_pool(
 def _convert_to_electrons(signal: NDArrayFloatType, dp: DetectorParams) -> NDArrayFloatType:
     """Convert the intensive signal to electrons through the integration time.
 
-    A signal of 1.0 fills ``signal_full_scale_frac`` of a native pixel's well when
-    the frame integrates for the reference exposure; a binned frame pixel sums
+    A signal of 1.0 deposits ``signal_full_scale_e`` electrons in a native pixel
+    when the frame integrates for the reference exposure; a binned frame pixel sums
     ``binning**2`` native pixels of it.  A signal above 1 is converted in proportion,
     and the full-well cap that follows saturates it.
     """
     scale = (
-        dp.signal_full_scale_frac
-        * dp.full_well_e
+        dp.signal_full_scale_e
         * dp.binning**2
         * (dp.integration_sec / dp.exposure_ref_sec if dp.exposure_ref_sec > 0.0 else 1.0)
     )

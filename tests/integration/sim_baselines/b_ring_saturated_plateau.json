@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8615932857211763,
+  "confidence": 0.8614530462711475,
   "confidence_rank": "high",
-  "offset_du_px": 31.307222214056765,
-  "offset_dv_px": 14.009702315949097,
+  "offset_du_px": 31.292251034795115,
+  "offset_dv_px": 14.003664708668122,
   "scene_name": "b_ring_saturated_plateau",
   "status": "success"
 }

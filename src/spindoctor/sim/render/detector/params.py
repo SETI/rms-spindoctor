@@ -24,8 +24,11 @@ and stay off.
 
 The ``noise.read_noise_dn`` key is a DN value, converted to electrons through
 the resolved gain, so a scene that pins a DN read-noise level gets exactly that
-DN-level behavior out of the electron chain.  ``signal_full_scale_frac`` is the
-well fraction a signal of 1.0 fills at the reference exposure.  A scene
+DN-level behavior out of the electron chain.  On the CCD chain a signal of 1.0
+deposits the entry's ``signal_full_scale_e`` over the reference exposure, so the well
+sets only where pixels clip; a scene ``detector.signal_full_scale_frac`` asks instead
+for that fraction of the well.  On the vidicon chain ``signal_full_scale_frac`` is the
+fraction of the DN full scale a signal of 1.0 fills.  A scene
 ``detector.full_well_dn`` sets the well of either chain in DN; the CCD chain converts it
 to electrons through the resolved gain.  A scene
 ``detector.filter`` replaces the reference exposure with the one the filter's
@@ -89,9 +92,13 @@ class DetectorParams:
         data_units: The frame's units, 'raw_dn' or 'calibrated_if', from the
             instrument entry.
         signal_full_scale_frac: Well fraction a signal of 1.0 fills at the
-            reference exposure.
-        full_well_e: Full well in electrons (CCD path).
-        exposure_ref_sec: Exposure the well fraction references; a scene
+            reference exposure (vidicon path).
+        full_well_e: Full well in electrons (CCD path), where a pixel clips.
+        signal_full_scale_e: The electrons a native pixel collects over the reference
+            exposure from a signal of 1.0 (CCD path): the entry's nominal surface
+            scale, or the scene's ``signal_full_scale_frac`` times the full well when
+            the scene sets one.
+        exposure_ref_sec: Exposure the signal scale references; a scene
             ``detector.filter`` derives it from the filter's throughput.
         exposure_sec: The scene exposure, as commanded.  The calibration divides by it;
             whatever the frame collects follows :attr:`integration_sec`.
@@ -170,6 +177,7 @@ class DetectorParams:
     data_units: str
     signal_full_scale_frac: float
     full_well_e: float
+    signal_full_scale_e: float
     exposure_ref_sec: float
     exposure_sec: float
     gain_e_per_dn: float
@@ -475,13 +483,13 @@ def _resolve_detector_modes(
 
 
 def _filter_exposure_ref(
-    detector_block: Mapping[str, Any], *, instrument: str | None, filter_name: str, well_e: float
+    detector_block: Mapping[str, Any], *, instrument: str | None, filter_name: str, scale_e: float
 ) -> float:
-    """The reference exposure at which a signal of 1.0 fills ``well_e`` through a filter.
+    """The reference exposure at which a signal of 1.0 deposits ``scale_e`` via a filter.
 
     The filter's measured throughput is the electrons per second one native
-    pixel collects at I/F 1.0, so the reference exposure is the well charge a
-    signal of 1.0 stands for divided by that rate.  The forward chain and the
+    pixel collects at I/F 1.0, so the reference exposure is the charge a signal
+    of 1.0 stands for divided by that rate.  The forward chain and the
     derived calibration scale both read the reference exposure, so the raw DN
     and the calibrated DN-to-I/F scale follow the filter together.
 
@@ -489,7 +497,7 @@ def _filter_exposure_ref(
         detector_block: The scene ``detector`` block.
         instrument: The sim instrument name.
         filter_name: The scene's ``detector.filter``.
-        well_e: ``signal_full_scale_frac * full_well_e``.
+        scale_e: The charge a signal of 1.0 deposits over the reference exposure.
 
     Returns:
         The reference exposure in seconds.
@@ -512,7 +520,7 @@ def _filter_exposure_ref(
         throughput = resolve_filter_throughput(instrument, filter_name)
     except FilterCatalogError as exc:
         raise DetectorParamError(str(exc)) from exc
-    return well_e / throughput
+    return scale_e / throughput
 
 
 def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
@@ -582,13 +590,21 @@ def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
         cosmic_ray_amplitude = detector_defaults.cosmic_ray_amplitude_e
     else:
         cosmic_ray_amplitude = full_well_e
+    # The charge a signal of 1.0 deposits over the reference exposure: the entry's
+    # nominal surface scale, so the well moves only where pixels clip, or the
+    # fraction of the well a scene asks for.
+    entry_scale_e = detector_defaults.signal_full_scale_e
+    if entry_scale_e is None or 'signal_full_scale_frac' in detector_block:
+        signal_full_scale_e = signal_full_scale_frac * full_well_e
+    else:
+        signal_full_scale_e = entry_scale_e
     filter_name = detector_block.get('filter')
     if filter_name is not None:
         exposure_ref_sec = _filter_exposure_ref(
             detector_block,
             instrument=instrument,
             filter_name=str(filter_name),
-            well_e=signal_full_scale_frac * full_well_e,
+            scale_e=signal_full_scale_e,
         )
 
     # Read noise: a scene DN override wins (converted to electrons via gain);
@@ -667,11 +683,11 @@ def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
     scene_vidicon = scene_noise.get('vidicon') or {}
     vidicon = {**default_vidicon, **{k: float(v) for k, v in scene_vidicon.items()}}
 
-    # Derived I/F calibration scale.  Uses the image-side DN well (frac *
-    # full_well_e / gain for the CCD path, frac * full_well_dn for the vidicon
-    # path).  The shared inverse divides by scale * exposure_sec.  The CCD forward
-    # chain scales electrons by the integration time over exposure_ref_sec, so its
-    # scale carries 1 / exposure_ref_sec, and a noise-free signal of 1.0
+    # Derived I/F calibration scale.  Uses the image-side DN scale
+    # (signal_full_scale_e / gain for the CCD path, frac * full_well_dn for the
+    # vidicon path).  The shared inverse divides by scale * exposure_sec.  The CCD
+    # forward chain scales electrons by the integration time over exposure_ref_sec,
+    # so its scale carries 1 / exposure_ref_sec, and a noise-free signal of 1.0
     # round-trips to I/F (exposure_sec + extra_integration_sec) / exposure_sec:
     # 1.0 for a camera that does not state an extra integration time.  A camera's
     # shutter offset comes off both times, column by column, so on such a camera the
@@ -684,7 +700,7 @@ def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
         image_well_dn = signal_full_scale_frac * full_well_dn
         calibration_scale = image_well_dn / exposure_sec if exposure_sec > 0.0 else image_well_dn
     else:
-        image_well_dn = signal_full_scale_frac * full_well_e / gain_e_per_dn
+        image_well_dn = signal_full_scale_e / gain_e_per_dn
         image_well_dn *= pixels_per_frame_pixel
         calibration_scale = (
             image_well_dn / exposure_ref_sec if exposure_ref_sec > 0.0 else image_well_dn
@@ -737,6 +753,7 @@ def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
         data_units=data_units,
         signal_full_scale_frac=signal_full_scale_frac,
         full_well_e=full_well_e,
+        signal_full_scale_e=signal_full_scale_e,
         exposure_ref_sec=exposure_ref_sec,
         exposure_sec=exposure_sec,
         gain_e_per_dn=gain_e_per_dn,

@@ -23,7 +23,7 @@ from spindoctor.sim.render.detector.shot_noise import (
 )
 from spindoctor.sim.render.stages import SimFrame
 
-# The coiss_nac floor converts a signal of 1.0 to 0.5 * 110k electrons.
+# The coiss_nac floor converts a signal of 1.0 to its 55,000 e- nominal surface scale.
 _NAC_ELECTRONS_PER_SIGNAL = 55.0e3
 
 # Samples per moment test.  With 5-sigma bands the chance that any one band fails

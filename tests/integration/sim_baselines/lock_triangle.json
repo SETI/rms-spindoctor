@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8010966466178298,
+  "confidence": 0.8010845717084835,
   "confidence_rank": "medium",
-  "offset_du_px": -0.5637577313342786,
-  "offset_dv_px": 1.4581710019355334,
+  "offset_du_px": -0.5705459649709707,
+  "offset_dv_px": 1.4498396790041563,
   "scene_name": "lock_triangle",
   "status": "success"
 }
