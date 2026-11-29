@@ -245,8 +245,9 @@ from below only, since the star there is at least as bright as the clip. The wid
 at the technique's ``psf_sigma_px`` and are free: with the width held at its nominal value,
 a star 30% wider than that is missed by 0.03 to 0.06 px, and with the widths free by about
 0.001 px. Here the box is the one the source was found in; ``StarUniqueMatchNav`` and
-``StarRefineNav`` fit their re-centered box. A saturated star's box SNR lies far above
-``psf_refine_snr_max``, so the PSF refinement leaves the fitted centroid in place.
+``StarRefineNav`` fit their re-centered box. The PSF refinement skips a star whose
+refinement box holds a saturated pixel, whatever its SNR, so it leaves the fitted
+centroid in place.
 
 Three kinds of box keep the moment. A box without a saturated pixel does, so an
 unsaturated star is measured as before. So does a box whose clipped pixels run as long as

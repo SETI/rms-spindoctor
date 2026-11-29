@@ -794,7 +794,10 @@ class StarFieldFromCatalogNav(NavTechnique):
         detections.  An undersampled PSF fit, however, carries a fixed
         sub-pixel-phase bias floor, so a detection bright enough that its moment
         noise already sits below that floor keeps the moment.  The brightness
-        test is a per-detection integrated SNR over the fit box.
+        test is a per-detection integrated SNR over the fit box.  A detection whose
+        fit box holds a saturated pixel also keeps its centroid, which is the fit of
+        :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`: a PSF fit
+        over a clipped core is biased.
 
         Detections whose fit fails (off the edge, too few good pixels, no
         convergence) silently fall back to the moment centroid.
@@ -822,6 +825,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             self.tuning.psf_refine_search_limit_px,
         )
         h, w = image.shape
+        saturated = np.asarray(context.saturation_mask_ext, bool)
         refined = det_inliers.copy()
         n_refined = 0
         for i, (v, u) in enumerate(det_inliers):
@@ -829,6 +833,8 @@ class StarFieldFromCatalogNav(NavTechnique):
             u_pix = round(float(u))
             if not (half <= v_pix < h - half and half <= u_pix < w - half):
                 continue
+            if saturated[v_pix - half : v_pix + half + 1, u_pix - half : u_pix + half + 1].any():
+                continue  # clipped core: the PSF fit would model an intact one
             if (
                 self._box_snr(image, v_pix, u_pix, half, noise_sigma)
                 > self.tuning.psf_refine_snr_max
