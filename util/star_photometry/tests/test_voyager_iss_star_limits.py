@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 import sys
@@ -12,7 +13,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 from util.star_photometry import voyager_iss_star_limits
-from util.star_photometry.star_field import kernel_star_image
+from util.star_photometry.star_field import KernelStarFit, fit_kernel_star, kernel_star_image
 from util.star_photometry.voyager_iss_star_limits import (
     RAW_CENTER,
     _raw_cutouts_guarded,
@@ -200,6 +201,14 @@ def test_an_archive_is_kept_when_its_replacement_fails_to_write(
     assert sorted(p.name for p in tmp_path.iterdir()) == ['cutouts.npz', 'records.jsonl']
 
 
+def test_an_archive_named_without_its_suffix_gets_it(tmp_path: Path) -> None:
+    """An archive path without ``.npz`` is written with it, as numpy names it."""
+    records = tmp_path / 'records.jsonl'
+    records.write_text('')
+    extract_raw_cutouts(records, tmp_path / 'cutouts', workers=1)
+    assert (tmp_path / 'cutouts.npz').is_file()
+
+
 def test_listing_with_raw_cutouts_is_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -324,6 +333,21 @@ def test_the_core_peak_is_read_over_the_usable_pixels() -> None:
     """A core pixel under a reseau mark's mask does not set the core's peak."""
     cutout = _masked_core_pixel_cutout()
     assert cutout['peak_dn'] == pytest.approx(_frame()[0][400, 381] - cutout['sky'])
+
+
+def test_a_star_whose_located_fit_stops_is_not_cut_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A star whose second provisional fit stops at its evaluation limit is dropped."""
+    real = fit_kernel_star
+    calls = []
+
+    def second_stalls(*args: Any, **kwargs: Any) -> KernelStarFit:
+        calls.append(1)
+        fit = real(*args, **kwargs)
+        return dataclasses.replace(fit, converged=len(calls) != 2)
+
+    monkeypatch.setattr(voyager_iss_star_limits, 'fit_kernel_star', second_stalls)
+    raw, geomed, stars = _frame()
+    assert raw_star_cutouts(raw, raw.copy(), geomed, _to_raw, stars, np.zeros((0, 2))) == []
 
 
 def test_a_star_with_no_usable_core_pixel_is_not_cut_out() -> None:

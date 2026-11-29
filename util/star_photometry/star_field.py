@@ -944,9 +944,13 @@ def _without_outliers(
         oversample: The render grid's oversampling.
 
     Returns:
-        A copy of the cutout with a narrower ``valid``.
+        A copy of the cutout with a narrower ``valid``, or with the same ``valid`` when
+        the star's center fit did not converge, since the distances would be measured
+        from the wrong center.
     """
     fit = fit_kernel_star(cutout, kernel, truncation_px=truncation_px, oversample=oversample)
+    if not fit.converged:
+        return replace(cutout, valid=cutout.valid.copy())
     size = cutout.image.shape[0]
     star = fit.flux * kernel_star_image(
         kernel,
@@ -1015,7 +1019,7 @@ def fit_psf_kernel(
             with the fitted kernel does.
     """
     if not cutouts:
-        raise ValueError('no valid pixels to fit')
+        raise ValueError('no stars to fit')
     for k, s in enumerate(cutouts):
         if not s.valid.any():
             raise ValueError(f'cutout {k} of {len(cutouts)} has no valid pixels to fit')

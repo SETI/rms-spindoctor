@@ -10,6 +10,7 @@ import pytest
 import scipy.optimize
 from util.star_photometry.star_field import (
     StarCutout,
+    _without_outliers,
     clipped_mean,
     fit_kernel_star,
     fit_psf_kernel,
@@ -143,7 +144,7 @@ def test_a_fit_with_no_spare_pixels_is_refused() -> None:
 
 def test_a_fit_with_no_stars_is_refused_before_it_starts() -> None:
     """With no stars the fit says so, rather than failing to join an empty list."""
-    with pytest.raises(ValueError, match='no valid pixels to fit'):
+    with pytest.raises(ValueError, match='no stars to fit'):
         fit_psf_kernel(
             [], r0=2.0, n=5.0, start_sigma=0.7, start_w=0.05, truncation_px=TRUNCATION_PX
         )
@@ -184,6 +185,19 @@ def test_a_star_fit_stopped_before_it_converges_says_so(
     assert not fit_kernel_star(cutout, KERNEL, truncation_px=TRUNCATION_PX).converged
 
 
+def test_a_star_whose_fit_stops_keeps_its_pixels(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Outliers are not judged from a center fit that stopped at its evaluation limit."""
+    real = scipy.optimize.least_squares
+
+    def limited(*args: Any, **kwargs: Any) -> scipy.optimize.OptimizeResult:
+        return real(*args, **{**kwargs, 'max_nfev': 1})
+
+    monkeypatch.setattr(scipy.optimize, 'least_squares', limited)
+    cutout = _stars(KERNEL, flux=4000.0, gain_e_per_dn=1.0e9, seed=1258, hit_dn=500.0)[0]
+    cleaned = _without_outliers(cutout, KERNEL, truncation_px=TRUNCATION_PX, oversample=OVERSAMPLE)
+    assert np.array_equal(cleaned.valid, cutout.valid)
+
+
 def test_a_kernel_fit_whose_star_fit_stops_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """A star whose center fit with the fitted kernel stops at its limit fails the fit."""
     kernel_solves = []
@@ -193,7 +207,7 @@ def test_a_kernel_fit_whose_star_fit_stops_is_refused(monkeypatch: pytest.Monkey
         if 'diff_step' in kwargs:  # One of the two kernel fits.
             kernel_solves.append(1)
             return real(*args, **kwargs)
-        if len(kernel_solves) == 2:  # The stars' fits with the fitted kernel.
+        if len(kernel_solves) == 2:  # Every star fit from the second kernel fit on.
             kwargs['max_nfev'] = 1
         return real(*args, **kwargs)
 

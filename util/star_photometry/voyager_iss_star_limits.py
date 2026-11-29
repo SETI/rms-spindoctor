@@ -686,9 +686,9 @@ def raw_star_cutouts(
         measures = _core_measures(cut, despiked, blocked, center_v, center_u)
         if measures is None:
             continue
+        # The first fit only places the rebuilt core, and the second starts where it
+        # stopped, so only the second must have converged.
         fit = _fit_provisional(cut, measures, center_v, center_u)
-        if not fit.converged:
-            continue
         measures = _core_measures(cut, despiked, blocked, fit.center_v, fit.center_u)
         if measures is None:
             continue
@@ -890,6 +890,10 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
         raise RuntimeError(f'all {len(records)} frames failed; {out_path} was not written')
     saved: dict[str, Any] = dict(stack_cutouts(arrays))
     saved['meta'] = json.dumps(rows)
+    if out_path.suffix != '.npz':
+        # np.savez_compressed adds the suffix to a path, but not to the open file it
+        # is handed here.
+        out_path = out_path.with_name(out_path.name + '.npz')
     partial = out_path.with_name(out_path.name + '.partial')
     try:
         with partial.open('wb') as fh:
