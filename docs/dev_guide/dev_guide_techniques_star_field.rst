@@ -437,7 +437,7 @@ are the ones in the packaged file.
 Per-instrument overrides
 ------------------------
 
-Per-instrument YAML files in ``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not
+Per-instrument YAML files in ``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not
 override any of these knobs.
 
 Confidence formula

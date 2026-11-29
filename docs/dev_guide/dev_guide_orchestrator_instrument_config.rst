@@ -20,9 +20,9 @@ Theory
 
 Per-instrument configuration is split into two layers:
 
-- The static per-instrument YAML (``config_400_inst_coiss.yaml``,
-  ``config_410_inst_gossi.yaml``, ``config_420_inst_nhlorri.yaml``,
-  ``config_430_inst_vgiss.yaml``) carries the slow-moving parameters: data unit
+- The static per-instrument YAML (``config_200_instruments_coiss.yaml``,
+  ``config_210_instruments_gossi.yaml``, ``config_220_instruments_nhlorri.yaml``,
+  ``config_230_instruments_vgiss.yaml``) carries the slow-moving parameters: data unit
   convention, saturation DN, classifier thresholds, camera rotation flags, and the
   source-image filter. Each camera's block parses into one type when the configuration
   loads (see :ref:`config-camera-blocks`).
@@ -127,7 +127,7 @@ way.
 Examples
 ========
 
-**Cassini ISS NAC.**  ``config_400_inst_coiss.yaml`` declares
+**Cassini ISS NAC.**  ``config_200_instruments_coiss.yaml`` declares
 ``data_units: raw_dn``, ``noise.saturation_dn: 4095``, ``noise.marker_value: 0``,
 ``fit_camera_rotation: false``, and ``max_rotation_deg: 5.0``.
 :func:`~spindoctor.nav_orchestrator.instrument_config.instrument_settings_from_obs` returns::
@@ -142,7 +142,7 @@ Examples
         source_image_filter=BandpassFilter(...),
     )
 
-**Galileo SSI.**  ``config_410_inst_gossi.yaml`` declares a flat block rather
+**Galileo SSI.**  ``config_210_instruments_gossi.yaml`` declares a flat block rather
 than a per-camera one, so the resolution calls
 :meth:`~spindoctor.config.config.Config.camera_block` with ``'galileo_ssi'`` alone.
 Resolution is otherwise identical: the orchestrator's per-image

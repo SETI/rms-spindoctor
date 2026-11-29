@@ -260,7 +260,7 @@ Per-instrument overrides
 ------------------------
 
 The ``at_edge_tolerance_px`` knob is global; per-instrument YAML files in
-``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not override it. The
+``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not override it. The
 search-window margin used by the at-edge test comes from the per-instrument
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`.
 

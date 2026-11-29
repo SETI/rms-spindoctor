@@ -120,7 +120,7 @@ def filter_combo(image_path: str, mission: str) -> str:
             FILTER_NAME (a string or a list of strings).
         mission: Mission key; NHLORRI is FITS with a single
             panchromatic filter slot, encoded as '1' per
-            config_420_inst_nhlorri.yaml.
+            config_220_instruments_nhlorri.yaml.
     """
     if mission == 'NHLORRI':
         return '1'

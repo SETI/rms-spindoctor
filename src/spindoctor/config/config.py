@@ -7,12 +7,12 @@ any user override files, then any overrides held in memory, and merges them with
 other value replaces the earlier one whole, and a null in any layer is refused.  It then
 parses the whole merged configuration into one
 :class:`~spindoctor.config.sections.NavConfig`, so an unknown key in any section, and a
-top-level section that the navigator does not declare, are refused when the
+top-level key that is not one of the five groups, are refused when the
 configuration loads.
 
 :class:`Config` holds the current :class:`~spindoctor.config.sections.NavConfig` and the
-overrides it was built from.  Its section properties return the sections of that
-object.  :data:`DEFAULT_CONFIG` is the configuration the programs share.
+overrides it was built from.  Each of its properties returns one of the five groups
+of that object.  :data:`DEFAULT_CONFIG` is the configuration the programs share.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from spindoctor.config.sections_camera import CameraBlock
+from spindoctor.config.sections_camera import CameraBlock, camera_sections
 from spindoctor.schema import (
     Issue,
     Layer,
@@ -39,6 +39,7 @@ from spindoctor.schema import (
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.config.sections import (
         DeploymentGroup,
+        InstrumentsGroup,
         NavConfig,
         NavigationGroup,
         ProductsGroup,
@@ -122,10 +123,10 @@ def _refuse_replaced_sections(packaged: Mapping[Any, Any], layer: Layer) -> None
     """Refuse an override that gives a group or a section as anything but a mapping.
 
     A group is a top-level key of :data:`CONFIG_GROUPS`, and a section is a key of a
-    group, or a top-level key outside the groups, whose value in the packaged
-    configuration is a mapping.  The merge would let a scalar or a list replace it whole,
-    which would leave a camera section to be refused as an unknown key rather than as a
-    value of the wrong type.  A null is left to the merge, which refuses every null.
+    group whose value in the packaged configuration is a mapping.  The merge would let a
+    scalar or a list replace it whole, which would leave a camera section to be refused as
+    an unknown key rather than as a value of the wrong type.  A null is left to the merge,
+    which refuses every null.
 
     Parameters:
         packaged: The packaged configuration, merged.
@@ -182,7 +183,9 @@ def load_nav_config(
     for layer in layers:
         _refuse_replaced_sections(base.data, layer)
     merged = merge([*packaged, *layers], nulls=NullPolicy.REFUSE)
-    known_cameras = frozenset(_nav_config_type(base.data, frozenset()).CAMERA_SECTIONS)
+    known_cameras = frozenset(
+        name for name, _ in camera_sections(base.data.get('instruments', {}), known=frozenset())
+    )
     nav_config_type = _nav_config_type(merged.data, known_cameras)
     source = layers[-1].label if layers else _PACKAGED_LABEL
     return parse(nav_config_type, merged.data, source=source, origins=merged.origins)
@@ -394,6 +397,15 @@ class Config:
         return self.nav_config.deployment
 
     @property
+    def instruments(self) -> InstrumentsGroup:
+        """Returns the instruments group: one section for each camera section of the files.
+
+        Read a camera's block with :meth:`camera_block`.
+        """
+
+        return self.nav_config.instruments
+
+    @property
     def products(self) -> ProductsGroup:
         """Returns the products group: the backplanes and the PDS4 bundles.
 
@@ -463,10 +475,10 @@ class Config:
             KeyError: If ``section`` is not a camera section of the configuration.
         """
 
-        nav_config = self.nav_config
-        if section not in nav_config.CAMERA_SECTIONS:
+        instruments = self.nav_config.instruments
+        if section not in instruments.CAMERA_SECTIONS:
             raise KeyError(f'{section!r} is not a camera section of the configuration')
-        value: CameraBlock | dict[str, CameraBlock] = getattr(nav_config, section)
+        value: CameraBlock | dict[str, CameraBlock] = getattr(instruments, section)
         if isinstance(value, CameraBlock):
             return (None,)
         return tuple(value)

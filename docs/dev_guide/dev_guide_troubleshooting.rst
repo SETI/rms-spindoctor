@@ -93,7 +93,7 @@ it.
     frames, deep-space pointings with sub-threshold stars) are correctly
     refused; a marginally dark but navigable frame is a threshold question
     -- the per-instrument ``image_quality_thresholds`` block in
-    ``config_4N0_inst_*.yaml`` owns the cutoffs.
+    ``config_2NN_instruments_*.yaml`` owns the cutoffs.
 
 ``image_overexposed``
     Most pixels at full-well DN; see ``saturation_frac``.
@@ -122,7 +122,7 @@ Environment failures
 ``instrument_not_configured``
     No per-instrument configuration block exists for this camera. This is a
     setup defect, not an image property: the instrument's
-    ``config_4N0_inst_*.yaml`` block is missing or does not cover the
+    ``config_2NN_instruments_*.yaml`` block is missing or does not cover the
     camera/mode the image reports.
 
 Feature-stage failures

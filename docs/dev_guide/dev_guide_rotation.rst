@@ -52,7 +52,7 @@ with the configuration files.
 The flag
 ========
 
-Each per-camera config block under ``config_4N0_inst_*.yaml`` carries:
+Each per-camera config block under ``config_2NN_instruments_*.yaml`` carries:
 
 .. code-block:: yaml
 

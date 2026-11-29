@@ -240,7 +240,7 @@ target; a tier mismatch on regression always fails (no slack — tier
 Per-instrument calibration anchors
 ----------------------------------
 
-Each per-instrument config (``config_4N0_inst_*.yaml``) includes a
+Each per-instrument config (``config_2NN_instruments_*.yaml``) includes a
 small set of calibration-anchor library images that exercise the
 instrument's per-image quirks. Examples:
 

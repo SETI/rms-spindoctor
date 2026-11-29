@@ -135,7 +135,7 @@ Configuration
 =============
 
 The orchestrator's runtime knobs come from three places: per-instrument YAML
-(``config_4N0_inst_*.yaml`` via
+(``config_2NN_instruments_*.yaml`` via
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`), construction-time
 overrides on the constructor, and the per-image
 :class:`~spindoctor.nav_orchestrator.nav_context.NavContext`'s default values.

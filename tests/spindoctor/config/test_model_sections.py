@@ -71,7 +71,7 @@ def test_a_planet_entry_keeps_the_default_for_a_key_it_leaves_out() -> None:
 def test_a_planet_key_not_in_the_planets_section_is_refused(
     nav_config_with: NavConfigWith,
 ) -> None:
-    """A mapping keyed by planet refuses a key that names no planet of ``sky.planets``."""
+    """A mapping keyed by planet refuses a key that is not a planet of ``sky.planets``."""
     expected = (
         f"{TEST_OVERRIDE_LABEL}: sky.stars.ring_occlusion_radii_km.saturn: 'saturn' is not a "
         'planet of sky.planets; a planet is written in upper case, as SPICE spells it'

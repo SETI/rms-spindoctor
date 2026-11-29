@@ -401,7 +401,7 @@ The ``pds4`` config block
 
 Each dataset that bundles has an entry in ``config.products.pds4``, in a configuration file of its
 own named for its mission and target --
-``src/spindoctor/config_files/config_951_pds4_coiss_saturn.yaml`` for ``coiss_saturn``
+``src/spindoctor/config_files/config_451_products_pds4_coiss_saturn.yaml`` for ``coiss_saturn``
 -- holding its template directory, the bundle's name and
 version (``bundle_name``, ``bundle_version``), and the information model version and the
 dictionary schemas its labels are written against (``information_model_version``,
@@ -424,8 +424,8 @@ tests read local copies, so a schema listed here needs a copy in
 ``tests/spindoctor/cli/pds4/check/schemas/``, which a test holds the shipped
 configuration to.  The entry is kept in a file named for the mission, since nothing
 mission-specific goes in a generically named file, and at the ``95x`` tier rather than in
-the instrument's ``config_4*`` file: every navigation document records a hash of each
-``config_4*`` file's bytes as the instrument's static data, and a new bundle version or
+the instrument's ``config_2*`` file: every navigation document records a hash of each
+``config_2*`` file's bytes as the instrument's static data, and a new bundle version or
 a moved schema there would read as a change of that data.  No ``9xx`` file is hashed that
 way.  See :doc:`dev_guide_config_and_static_data` for the loader contract; the file is
 loaded by the standard numeric-prefix order at the ``9xx`` "downstream products" tier.
@@ -832,7 +832,7 @@ Both then give ``pds:start_date_time`` and ``pds:stop_date_time``
 supplemental file records, to the millisecond, as the data label states them.
 Then each configured plane gives its table two columns, the least and the greatest value
 its statistic spans, as :class:`~spindoctor.cli.pds4.index_columns.IndexColumn` entries
-built from the plane's entry in ``config_900_backplanes.yaml``.  The entry's ``index``
+built from the plane's entry in ``config_400_products_backplanes.yaml``.  The entry's ``index``
 block gives each of the two columns its name, ``data_type``, and description:
 
 .. code-block:: yaml
@@ -1337,7 +1337,7 @@ The end-to-end checklist:
    variables (see `The bundle's variables`_) rather than spelling them.
 3. Set the dataset class's ``PDS4_CONFIG_KEY``, and add an entry under that key in the
    ``pds4`` block. Put the entry in a configuration file of its own, named for its
-   mission and target as ``config_951_pds4_coiss_saturn.yaml`` is (see the ``pds4``
+   mission and target as ``config_451_products_pds4_coiss_saturn.yaml`` is (see the ``pds4``
    config block above). The entry points at the new template directory and sets the
    bundle's name and version, the information model version, and the schema of each
    dictionary the new templates declare.

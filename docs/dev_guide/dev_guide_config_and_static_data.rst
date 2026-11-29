@@ -206,9 +206,10 @@ a field is refused as an unknown key, with the file that set it. The matching
   that key, and the loader refuses an entry under any other key.
   :meth:`~spindoctor.config.sections_products.Pds4Section.bundle` returns one bundle's
   entry; see :doc:`dev_guide_pds4`.
-- the camera sections — each camera's block, a
-  :class:`~spindoctor.config.sections_camera.CameraBlock`, under the section the files
-  give it; see :ref:`config-camera-blocks`.
+- ``instruments`` — :class:`~spindoctor.config.sections.InstrumentsGroup`, read through
+  :attr:`~spindoctor.config.config.Config.instruments`. Each of its sections holds
+  camera blocks, each a :class:`~spindoctor.config.sections_camera.CameraBlock`, under the
+  section the files give it; see :ref:`config-camera-blocks`.
 
 Four mappings are keyed by planet: ``sky.satellites``, ``sky.stars.ring_occlusion_radii_km``,
 ``navigation.feature_emission.ring_annulus.planets``, and ``sky.rings.ring_features``. Each of their
@@ -259,13 +260,14 @@ exported under a name of its own, such as
 same keys can type them with the same ranges.
 
 The loader finds the camera blocks by the key that every one of them sets,
-``data_units`` (:func:`~spindoctor.config.sections_camera.camera_sections`). A top-level
-section that sets it is one camera's block. A section whose entries set it holds
+``data_units`` (:func:`~spindoctor.config.sections_camera.camera_sections`). A section of the
+``instruments`` group that sets it is one camera's block. A section whose entries set it holds
 several cameras, keyed by camera name, and parses into a mapping of camera name to
 block. Each camera section becomes a field of
-:class:`~spindoctor.config.sections.NavConfig` under its own name, so the key path of a
-problem starts at the section, followed by the camera in a section that holds several. :meth:`~spindoctor.config.config.Config.camera_block` returns one
-camera's block, :meth:`~spindoctor.config.config.Config.camera_names` gives the names of
+:class:`~spindoctor.config.sections.InstrumentsGroup` under its own name, so the key path of a
+problem starts at ``instruments`` and the section, followed by the camera in a section that
+holds several. :meth:`~spindoctor.config.config.Config.camera_block` takes the bare section name
+and returns one camera's block, :meth:`~spindoctor.config.config.Config.camera_names` gives the names of
 a section's cameras, and an observation carries its camera's block as
 :attr:`~spindoctor.obs.obs_inst.ObsInst.inst_config`.
 
@@ -505,7 +507,7 @@ section. The loader does not enforce the ranges:
    * - ``2xx``
      - ``instruments``
      - ``config_200_instruments_coiss``, ``config_210_instruments_gossi``,
-       ``config_140_instruments_nhlorri``, ``config_230_instruments_vgiss``,
+       ``config_220_instruments_nhlorri``, ``config_230_instruments_vgiss``,
        ``config_240_instruments_sim``
    * - ``3xx``
      - ``navigation``
@@ -543,7 +545,7 @@ Each shipping file and what it holds:
   catalogs.
 - ``config_200_instruments_coiss`` — Cassini ISS instrument-specific settings.
 - ``config_210_instruments_gossi`` — Galileo SSI instrument-specific settings.
-- ``config_140_instruments_nhlorri`` — New Horizons LORRI instrument-specific settings.
+- ``config_220_instruments_nhlorri`` — New Horizons LORRI instrument-specific settings.
 - ``config_230_instruments_vgiss`` — Voyager ISS instrument-specific settings.
 - ``config_240_instruments_sim`` — simulated-image settings.
 - ``config_300_navigation_techniques`` — the ``techniques`` section: each technique's
@@ -631,7 +633,7 @@ Static-data files
   — per-ring-edge radii, eccentricities, RMS radial precision; consumed by
   the ring-edge extractor to derive per-edge ``sigma_radial``. See
   :doc:`dev_guide_navigation_models_ring`.
-- ``config_4N0_inst_*.yaml`` populate the camera sections (see
+- ``config_2NN_instruments_*.yaml`` populate the camera sections (see
   :ref:`config-camera-blocks`) — each camera's ``noise``, ``mag_offset``,
   ``image_quality_thresholds``, and ``source_image_filter`` blocks; consumed by the
   orchestrator preflight, the star photometry helper, and the per-instrument PSF model.
@@ -640,7 +642,7 @@ Citation requirement
 --------------------
 
 Every numeric value in ``config_140_sky_body_shape.yaml`` and any new value added
-to a ``config_4N0_inst_*.yaml`` ``noise:`` / ``mag_offset:`` block **requires
+to a ``config_2NN_instruments_*.yaml`` ``noise:`` / ``mag_offset:`` block **requires
 an accurate, non-fabricated citation**. The reasoning:
 
 - Navigation trust is downstream-safety-critical. An invented
@@ -783,7 +785,7 @@ Validation tests
   file.
 
 The same validation pattern extends to per-camera ``noise`` /
-``mag_offset`` blocks in ``config_4N0_inst_*.yaml`` and to any new entries
+``mag_offset`` blocks in ``config_2NN_instruments_*.yaml`` and to any new entries
 added to ``config_17N_sky_rings_*.yaml``. Existing ring-catalog values are
 grandfathered (they were curated by orbit-fitting astronomers and the
 catalogs document their pedigree in the file header) — only *new*
@@ -800,9 +802,8 @@ When a new YAML knob is added:
 2. Declare the key as a field of the type its section parses into: the section types
    in ``config/sections*.py``, the logging types in ``config/logging_keys.py``, or a
    technique's own tuning type in ``nav_technique``. The loader parses the whole
-   configuration, so a key the type lacks is refused at load as unknown. A new top-level section also needs its own type, a field of
-   :class:`~spindoctor.config.sections.NavConfig`, and a ``Config`` property that
-   returns it.
+   configuration, so a key the type lacks is refused at load as unknown. A new section also needs its own type, a field of its
+   group's type in ``config/sections.py``.
 3. Add the key with a sensible default and a one-line YAML comment that
    identifies the consumer.
 4. Document the key on the consumer's dev-guide page (for example,

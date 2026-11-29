@@ -239,7 +239,7 @@ Per-instrument overrides
 ------------------------
 
 The keys above are global; the per-instrument YAML files in
-``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not override any of them. The
+``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not override any of them. The
 camera-rotation flag (:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`) and the rotation cap (:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.max_rotation_deg`)
 that this technique reads off the per-image
 :class:`~spindoctor.nav_orchestrator.nav_context.NavContext` come from the per-instrument

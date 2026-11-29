@@ -45,7 +45,7 @@ from spindoctor.config.program_names import SD_RESULTS_INDEX
 from spindoctor.results_index import open_index
 
 PROGRAM_NAME = SD_RESULTS_INDEX
-"""Program identity: names the ``deployment.logging.programs`` configuration block this
+"""Program identity: identifies the ``deployment.logging.programs`` configuration block this
 worker shares with its interactive sibling."""
 
 

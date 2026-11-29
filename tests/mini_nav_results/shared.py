@@ -87,7 +87,7 @@ _STATIC_DATA_HASHES = {
     'config_171_sky_rings_saturn.yaml': (
         '5f5f0b8f9a3b4d8c6e2a1c7d9b0e4f3a2d6c8b1e7f0a9d3c5b2e8f1a4d7c0b63'
     ),
-    'config_400_inst_coiss.yaml': (
+    'config_200_instruments_coiss.yaml': (
         '8c20d352ed0b5b690f7fc573f505f062551966c3305a01ae0e6fba63a8400f17'
     ),
 }

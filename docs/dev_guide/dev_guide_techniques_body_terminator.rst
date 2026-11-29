@@ -202,7 +202,7 @@ Per-instrument overrides
 ------------------------
 
 The keys above are global; the per-instrument YAML files in
-``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not override any of them. The
+``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not override any of them. The
 search-window margin used by the at-edge test comes from the per-instrument
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings` rather than from this
 block.

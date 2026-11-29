@@ -18,7 +18,7 @@ Code map
      - :class:`~spindoctor.dataset.dataset_pds3_voyager_iss.DataSetPDS3VoyagerISS`,
        registered under ``vgiss`` with a ``vgiss_pds3`` alias
    * - Config block
-     - ``voyager_iss`` in ``config_430_inst_vgiss.yaml``, one block per camera:
+     - ``voyager_iss`` in ``config_230_instruments_vgiss.yaml``, one block per camera:
        ``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac``
    * - Sim instrument keys
      - ``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac``
@@ -62,7 +62,7 @@ It also **modifies the pixel data**, in two steps:
    so this is the only case, and the constant is written out rather than
    computed from distances. The step logs at debug when it fires.
 
-Beyond that it reads the camera's block, ``voyager_iss.vg<digit>_<nac or wac>``,
+Beyond that it reads the camera's block, ``instruments.voyager_iss.vg<digit>_<nac or wac>``,
 chosen by the ``LAB02`` spacecraft digit and the oops detector, and resolves the
 extended-FOV margin from the size-keyed table by ``obs.data.shape[0]``. That
 table has exactly one entry, for size 1000, which is what a geometrically
@@ -204,7 +204,7 @@ and those share a scale. The filter and the gain state (``LO GAIN`` or ``HI GAIN
 read as ``LOW`` or ``HIGH``) come from the VICAR label's ``LAB03`` record. A frame is
 refused when its label does not give a gain state, or when the camera's tables leave out
 its filter or gain state, and the message gives the key path (for example
-``voyager_iss.vgiss_2_nac.star_photometry.filter_mag_offset``). A frame whose exposure
+``instruments.voyager_iss.vgiss_2_nac.star_photometry.filter_mag_offset``). A frame whose exposure
 is not positive gets a limit of ``-inf``.
 
 Each of the four cameras searches 2.0 mag past its dimmest visible star. The star
@@ -949,7 +949,7 @@ Open items
 * ``from_file`` carries a TODO recording that the I/F scaling and the Voyager 1
   Saturn correction belong in the host once the host grows them, at which point
   this loader stops modifying pixel data.
-* Every value marked ``# PLACEHOLDER`` in ``config_430_inst_vgiss.yaml``:
+* Every value marked ``# PLACEHOLDER`` in ``config_230_instruments_vgiss.yaml``:
   ``blank_max_if``, ``noisy_threshold_if``, and the ``mag_offset_table`` entry.
 * ``fit_camera_rotation`` is off for cost against a measurement that says it
   should be on. Revisiting it means both speeding the rotation search and

@@ -1476,8 +1476,8 @@ holds four instruments (``coiss_nac``, ``coiss_wac``, ``coiss_calib_nac``, and
 instrument-agnostic one: a scene renders through it when it doesn't set ``instrument``
 or sets it to ``generic`` or ``sim``. The directory sits outside ``config_files/``, so
 the navigator's :class:`~spindoctor.config.config.Config` never loads a simulator value.
-What the navigator knows about a camera stays in its own ``config_4N0`` block, and the
-sim entry points at that block.
+What the navigator knows about a camera stays in its own section of the ``instruments`` group,
+and the sim entry points at that section.
 
 An entry may set another instrument as its ``base``, and then inherits that
 instrument's entry. The base's entry is merged under the entry's own keys:
@@ -1760,8 +1760,8 @@ Write a number so YAML reads it as one: ``1.0e+7`` and ``1.0e7`` are numbers,
 but ``.5e3`` is a string, which the loader refuses.
 
 **Adding a camera.** Add a top-level entry for it to its mission's file, or
-start a file for a mission that has none. Add the navigator's ``config_4N0``
-block for the camera it emulates too, if there isn't one yet. Point the entry's
+start a file for a mission that has none. Add the navigator's
+``instruments`` section for the camera it emulates too, if there isn't one yet. Point the entry's
 ``navigator`` key at that block, and give the entry the same ``data_units`` as the
 block. State every required key with the value's provenance as a comment beside it,
 and list the artifact modes the camera offers. For each offered mode whose shape is

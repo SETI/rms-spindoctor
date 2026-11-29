@@ -271,7 +271,7 @@ threshold is Saturn-measured only; the other planets' entries keep geometric val
 Per-instrument overrides
 ------------------------
 
-Per-instrument YAML files in ``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not
+Per-instrument YAML files in ``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not
 override any ``feature_emission`` keys. The search-window margin used by the
 at-edge test comes from the per-instrument
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`.

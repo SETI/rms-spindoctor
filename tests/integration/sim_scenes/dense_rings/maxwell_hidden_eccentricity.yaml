@@ -9,7 +9,7 @@ exposure_sec: 2.0
 # with the ringlet drawn eccentric while the navigator's orbit for it is
 # circular: a hidden eccentricity.
 #
-# The radii, all from config_310_saturn_rings.yaml: the Maxwell gap from
+# The radii, all from config_171_sky_rings_saturn.yaml: the Maxwell gap from
 # 87,342.77 to 87,610.12 km, and the Maxwell ringlet from 87,480.29 to
 # 87,539.36 km.  The catalog gives the ringlet's inner edge ae = 18.93 km
 # and its outer edge ae = 58.02 km.  One ringlet orbit carries one

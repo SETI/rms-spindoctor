@@ -536,7 +536,7 @@ tools read the canonical values via these symbols.
 Per-instrument overrides
 ------------------------
 
-The ``bodies`` block is global: per-instrument YAML (``config_4N0_inst_*.yaml``) does not
+The ``bodies`` block is global: per-instrument YAML (``config_2NN_instruments_*.yaml``) does not
 override any of the keys above. Instrument-specific behavior enters through the
 observation snapshot — the optical PSF sigma read from
 :meth:`~spindoctor.obs.obs_inst.ObsInst.star_psf` and the extended-FOV margin set by

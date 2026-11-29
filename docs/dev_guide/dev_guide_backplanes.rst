@@ -214,7 +214,7 @@ into the master arrays. Pixels with no finite distance from any source
 carry the masked value.
 
 The masked value is ``products.backplanes.masked_value`` in
-``config_900_backplanes.yaml``, ``-999.0`` as shipped. It sits outside the
+``config_400_products_backplanes.yaml``, ``-999.0`` as shipped. It sits outside the
 range of every plane written, so one comparison -- ``!= masked_value`` --
 identifies the measured pixels of any plane, and the PDS4 label declares it
 as the array's missing constant. ``BODY_ID_MAP`` is the exception: it is the
@@ -340,7 +340,7 @@ Configuration
 =============
 
 The configurable backplane list lives in
-``src/spindoctor/config_files/config_900_backplanes.yaml`` under the ``backplanes``
+``src/spindoctor/config_files/config_400_products_backplanes.yaml`` under the ``backplanes``
 section. When the configuration loads, the section is parsed into a
 :class:`~spindoctor.config.sections_products.BackplanesSection`, exposed as
 ``config.products.backplanes``, and each plane into a
@@ -367,7 +367,7 @@ section covers the developer-facing parts of the contract.
 
 Per-instrument overrides are not exposed — every instrument gets the same
 backplane set. An instrument-specific backplane would require a per-
-instrument ``backplanes`` block in ``config_4N0_inst_*.yaml`` plus a
+instrument ``backplanes`` block in ``config_2NN_instruments_*.yaml`` plus a
 config-merge hook in :func:`~spindoctor.cli.backplanes.backplanes.generate_backplanes_image_files`
 to splice it onto the global list.
 
@@ -400,7 +400,7 @@ Adding a backplane
    method exists by reading the ``oops`` source; the loader does not check
    the name against the class.
 2. Append a ``{name, method, units, index}`` entry to the matching list in
-   ``config_900_backplanes.yaml``. Pick a ``name`` that scans well as a FITS HDU name
+   ``config_400_products_backplanes.yaml``. Pick a ``name`` that scans well as a FITS HDU name
    (uppercase or snake_case, no spaces). ``units`` describes the array, which for an
    angular plane means radians; the statistics are converted from it, per the units
    section above. The ``index`` block gives the names of the two columns that the PDS4

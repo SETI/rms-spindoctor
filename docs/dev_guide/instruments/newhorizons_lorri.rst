@@ -18,7 +18,7 @@ Code map
      - :class:`~spindoctor.dataset.dataset_pds3_newhorizons_lorri.DataSetPDS3NewHorizonsLORRI`,
        registered under ``nhlorri`` with an ``nhlorri_pds3`` alias
    * - Config block
-     - ``newhorizons_lorri`` in ``config_420_inst_nhlorri.yaml``, flat
+     - ``newhorizons_lorri`` in ``config_220_instruments_nhlorri.yaml``, flat
    * - Sim instrument key
      - ``nhlorri``
    * - Statistics key
@@ -156,7 +156,7 @@ limit is that star's camera magnitude plus ``search_depth_mag`` (1.0). At 1 s th
 limit is camera magnitude 14.3 unbinned and 15.1 binned. A star of the Sun's color
 (B-V 0.65) reaches it at a V 0.37 mag fainter, and a red star of B-V 1.5 at a V 0.86
 mag fainter. A frame is refused when the tables leave out its mode, and
-the message gives the key path (``newhorizons_lorri.star_photometry...``). A frame whose
+the message gives the key path (``instruments.newhorizons_lorri.star_photometry...``). A frame whose
 exposure is not positive gets a limit of ``-inf``.
 
 The rate, the detection thresholds, and the star widths were measured in 2026 on star
@@ -542,7 +542,7 @@ path rather than the offset fallback.
 
 **Statistics.** Nothing particular.
 :func:`~spindoctor.cli.stats.report_sections.resolve_offset_limit` reads
-``newhorizons_lorri.extfov_margin_vu`` from the flat section and indexes the
+``instruments.newhorizons_lorri.extfov_margin_vu`` from the flat section and indexes the
 size-keyed table with the recorded image height, so a database row with no
 recorded shape resolves to an explanatory string instead of a limit. The
 report's image-name rule is the leading fourteen characters of the
@@ -552,7 +552,7 @@ extension-stripped stem, so ``lor_0003103486_0x630_sci.fit`` reduces to
 Open items
 ==========
 
-* Every value marked ``# PLACEHOLDER`` in ``config_420_inst_nhlorri.yaml``,
+* Every value marked ``# PLACEHOLDER`` in ``config_220_instruments_nhlorri.yaml``,
   each with its own ``_sources`` line saying what has to be measured:
   ``read_noise_dn``,
   ``blank_max_dn``, ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.

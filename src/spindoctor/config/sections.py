@@ -7,12 +7,14 @@ of the group.  A group or section here is a frozen dataclass, and each of its fi
 gives a key's type and range.  A key that has no default is required, and its value
 lives in the packaged YAML files only.
 
-The ``techniques`` section's fields come from the technique registry
-(:mod:`spindoctor.nav_technique.confidence_config`), and the ``pds4`` section's from the
-dataset registry (:func:`spindoctor.dataset.pds4_config_keys`), so the type to parse is
-:func:`nav_config_type`, which adds them.  It also adds a field for each section
-of the configuration that holds camera blocks
-(:func:`~spindoctor.config.sections_camera.camera_sections`).
+The five groups are ``deployment``, ``sky``, ``instruments``, ``navigation``, and
+``products``.  The ``navigation`` group's ``techniques`` section has its fields from the
+technique registry (:mod:`spindoctor.nav_technique.confidence_config`), the ``products``
+group's ``pds4`` section from the dataset registry
+(:func:`spindoctor.dataset.pds4_config_keys`), and the ``instruments`` group a section
+for each camera section the files hold
+(:func:`~spindoctor.config.sections_camera.camera_sections`), so the type to parse is
+:func:`nav_config_type`, which adds them.
 
 The module imports the types of the sections it holds, and those import the
 configuration package, so :mod:`spindoctor.config.config` imports this module only
@@ -51,6 +53,7 @@ from spindoctor.schema import SCHEMA_CONFIG, RuleError, Str
 __all__ = [
     'DeploymentGroup',
     'EnvironmentSection',
+    'InstrumentsGroup',
     'NavConfig',
     'NavigationGroup',
     'OrchestratorSection',
@@ -164,6 +167,51 @@ class ProductsGroup:
 
 
 @dataclass(frozen=True)
+class InstrumentsGroup:
+    """The ``instruments`` group: the per-camera settings of each instrument.
+
+    Every section of the group holds camera blocks: one
+    :class:`~spindoctor.config.sections_camera.CameraBlock` for a section that is one
+    camera's block, or a mapping of camera name to block for a section that holds several
+    cameras.  The sections are found in the configuration rather than declared, so this
+    class has no fields and is never parsed itself: :func:`nav_config_type` builds a
+    subclass with a field for each section, and lists their names in
+    :attr:`CAMERA_SECTIONS`.  :meth:`camera_block` gives one camera's block.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    CAMERA_SECTIONS: ClassVar[tuple[str, ...]] = ()
+    """The names of the sections of the group, each a field of the type."""
+
+    def camera_block(self, section: str, camera: str | None = None) -> CameraBlock:
+        """Return one camera's block.
+
+        Parameters:
+            section: The camera section, one of :attr:`CAMERA_SECTIONS`.
+            camera: The camera's name inside a section that holds several cameras; None
+                for a section that is one camera's block.
+
+        Returns:
+            The camera's block.
+
+        Raises:
+            KeyError: If ``section`` is not a camera section, does not hold a camera
+                named ``camera``, or is one camera's block and ``camera`` is given.
+        """
+        if section not in self.CAMERA_SECTIONS:
+            raise KeyError(f'{section!r} is not a camera section of the configuration')
+        value: CameraBlock | dict[str, CameraBlock] = getattr(self, section)
+        if isinstance(value, CameraBlock):
+            if camera is not None:
+                raise KeyError(f"{section} is one camera's block; it has no camera {camera!r}")
+            return value
+        if camera not in value:
+            raise KeyError(f'{section} has no camera {camera!r}; it has {sorted(value)}')
+        return value[camera]
+
+
+@dataclass(frozen=True)
 class OrchestratorSection:
     """The ``orchestrator`` section: the settings the orchestrator applies to every image.
 
@@ -216,33 +264,31 @@ class NavConfig:
     mapping keyed by body, ``sky.bodies.geometric_albedo`` or ``sky.body_shape``, must
     spell each body in upper case, for the same reason.
 
-    The ``navigation`` and ``products`` groups are declared here by base types, which
-    leave out what the registries add, so this class is never parsed itself:
-    :func:`nav_config_type` returns the type to parse. That type is a subclass, so it
-    inherits the key rules below.  It also has a field for each camera section, named as
-    the files write it, and lists their names in :attr:`CAMERA_SECTIONS`;
-    :meth:`camera_block` gives one camera's block.
+    The ``instruments``, ``navigation``, and ``products`` groups are declared here by base
+    types, which leave out what the registries and the camera files add, so this class is
+    never parsed itself: :func:`nav_config_type` returns the type to parse.  That type is
+    a subclass, so it inherits the key rules above.  :meth:`camera_block` gives one
+    camera's block from the ``instruments`` group.
 
     Parameters:
         sky: The ``sky`` group.
         deployment: The ``deployment`` group.
+        instruments: The ``instruments`` group.
         navigation: The ``navigation`` group.
         products: The ``products`` group.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
-    CAMERA_SECTIONS: ClassVar[tuple[str, ...]] = ()
-    """The names of the sections that hold camera blocks, each a field of the type."""
-
     sky: SkyGroup
     deployment: DeploymentGroup
+    instruments: InstrumentsGroup
     navigation: NavigationGroup
     products: ProductsGroup
 
     def __post_init__(self) -> None:
         """Refuse a planet, satellite, or body key not in upper case, and a planet key
-        that names no planet of ``sky.planets``.
+        that is not a planet of ``sky.planets``.
 
         Every reader looks a planet or body up by its upper-case SPICE name, so a
         lower-case name would be accepted and never read, even where ``sky.planets`` lists
@@ -299,7 +345,7 @@ class NavConfig:
         """Return one camera's block.
 
         Parameters:
-            section: The camera section, one of :attr:`CAMERA_SECTIONS`.
+            section: The camera section of the ``instruments`` group, as the files write it.
             camera: The camera's name inside a section that holds several cameras; None
                 for a section that is one camera's block.
 
@@ -310,16 +356,7 @@ class NavConfig:
             KeyError: If ``section`` is not a camera section, does not hold a camera
                 named ``camera``, or is one camera's block and ``camera`` is given.
         """
-        if section not in self.CAMERA_SECTIONS:
-            raise KeyError(f'{section!r} is not a camera section of the configuration')
-        value: CameraBlock | dict[str, CameraBlock] = getattr(self, section)
-        if isinstance(value, CameraBlock):
-            if camera is not None:
-                raise KeyError(f"{section} is one camera's block; it has no camera {camera!r}")
-            return value
-        if camera not in value:
-            raise KeyError(f'{section} has no camera {camera!r}; it has {sorted(value)}')
-        return value[camera]
+        return self.instruments.camera_block(section, camera)
 
 
 @functools.cache
@@ -340,9 +377,10 @@ def _nav_config_type(
             :func:`~spindoctor.config.sections_camera.camera_sections` gives them.
 
     Returns:
-        A subclass of :class:`NavConfig` whose ``techniques`` field has the section
-        type for ``techniques``, whose ``products`` group's ``pds4`` field has the section
-        type for ``pds4_bundles``, and which has a field for each camera section: a
+        A subclass of :class:`NavConfig` whose ``navigation`` group's ``techniques``
+        field has the section type for ``techniques``, whose ``products`` group's ``pds4``
+        field has the section type for ``pds4_bundles``, and whose ``instruments`` group has
+        a field for each camera section: a
         :class:`~spindoctor.config.sections_camera.CameraBlock`, or a mapping of camera
         name to one for a section that holds several cameras.
     """
@@ -350,6 +388,16 @@ def _nav_config_type(
         (name, dict[Str, CameraBlock] if holds_several else CameraBlock)
         for name, holds_several in cameras
     ]
+    instruments_type: type[InstrumentsGroup] = dataclasses.make_dataclass(
+        'InstrumentsGroup',
+        camera_fields,
+        bases=(InstrumentsGroup,),
+        frozen=True,
+        namespace={
+            '__pydantic_config__': SCHEMA_CONFIG,
+            'CAMERA_SECTIONS': tuple(name for name, _ in cameras),
+        },
+    )
     navigation_type: type[NavigationGroup] = dataclasses.make_dataclass(
         'NavigationGroup',
         [('techniques', techniques_section_type(techniques))],
@@ -367,16 +415,13 @@ def _nav_config_type(
     sections_type: type[NavConfig] = dataclasses.make_dataclass(
         'NavConfig',
         [
+            ('instruments', instruments_type),
             ('navigation', navigation_type),
             ('products', products_type),
-            *camera_fields,
         ],
         bases=(NavConfig,),
         frozen=True,
-        namespace={
-            '__pydantic_config__': SCHEMA_CONFIG,
-            'CAMERA_SECTIONS': tuple(name for name, _ in cameras),
-        },
+        namespace={'__pydantic_config__': SCHEMA_CONFIG},
     )
     return sections_type
 
@@ -386,12 +431,12 @@ def nav_config_type(
 ) -> type[NavConfig]:
     """Return the type a merged configuration is parsed into.
 
-    It is :class:`NavConfig` with the ``techniques`` field typed by the section
-    type of the shipped techniques
+    It is :class:`NavConfig` with the ``navigation`` group's ``techniques`` field typed by
+    the section type of the shipped techniques
     (:func:`~spindoctor.nav_technique.confidence_config.techniques_section_type`), the
-    ``pds4`` field by the section type of the registered datasets' bundles
-    (:func:`~spindoctor.config.sections_products.pds4_section_type`), and a field for
-    each section of ``config`` that holds camera blocks
+    ``products`` group's ``pds4`` field by the section type of the registered datasets'
+    bundles (:func:`~spindoctor.config.sections_products.pds4_section_type`), and the
+    ``instruments`` group with a field for each of its sections
     (:func:`~spindoctor.config.sections_camera.camera_sections`).
 
     Parameters:
@@ -402,6 +447,6 @@ def nav_config_type(
     Returns:
         A subclass of :class:`NavConfig`.
     """
-    static = frozenset(item.name for item in dataclasses.fields(NavConfig))
-    cameras = camera_sections(config, typed=static, known=known_cameras)
+    instruments = config.get('instruments', {})
+    cameras = camera_sections(instruments, known=known_cameras)
     return _nav_config_type(shipped_techniques(), pds4_config_keys(), cameras)

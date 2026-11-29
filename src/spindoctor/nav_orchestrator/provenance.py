@@ -39,7 +39,7 @@ __all__ = [
 _STATIC_DATA_PREFIXES: tuple[str, ...] = (
     'config_140_',  # body shape catalog
     'config_17',  # ring catalogs (170_sky_rings_*.yaml)
-    'config_4',  # per-instrument blocks (400_inst_coiss.yaml ...)
+    'config_2',  # per-instrument blocks (200_instruments_coiss.yaml ...)
 )
 """Filename prefixes counted as static-data YAML for hashing.
 
@@ -60,7 +60,7 @@ class Provenance:
             loaded (from ``spice.ktotal`` / ``spice.kdata``).
         static_data_hashes: Mapping ``filename -> sha256(raw bytes)`` for
             static-data YAMLs (``config_140_sky_body_shape.yaml``, every
-            ``config_17N_sky_rings_*.yaml``, every ``config_4N0_inst_*.yaml``).
+            ``config_17N_sky_rings_*.yaml``, every ``config_2NN_instruments_*.yaml``).
             Comments and whitespace are included in the hashed bytes.
             Stored as a read-only ``MappingProxyType`` after construction.
         technique_names: Sorted tuple of registered technique class names.
@@ -218,7 +218,7 @@ def _resolve_static_data_hashes() -> Mapping[str, str]:
 
     Walks ``src/nav/config_files`` and hashes any file whose name starts
     with one of the recognized static-data prefixes
-    (``config_140_``, ``config_17``, ``config_4``).  Returns the mapping
+    (``config_140_``, ``config_17``, ``config_2``).  Returns the mapping
     sorted by filename so equality testing is stable.
 
     Process-memoized: the shipped config files do not change mid-run, so the

@@ -516,7 +516,7 @@ Tests and downstream tools read the canonical values via these symbols.
 Per-instrument overrides
 ------------------------
 
-Per-instrument YAML files in ``src/spindoctor/config_files/config_4N0_inst_*.yaml`` may override
+Per-instrument YAML files in ``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` may override
 catalog selection or photometric parameters; see the per-instrument source for the full
 list.
 

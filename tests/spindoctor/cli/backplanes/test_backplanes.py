@@ -8,7 +8,7 @@ applies the recorded pointing (the corrected C-matrix when the record carries a
 usable one, else the navigated ``(dv, du)`` offset via ``OffsetFOV``, else
 nothing, with a warning), and hands the per-source results to the merge and the
 writer.  The configured backplane list in
-``config_900_backplanes.yaml`` must name real ``oops.Backplane`` methods and declare
+``config_400_products_backplanes.yaml`` must name real ``oops.Backplane`` methods and declare
 angle units in radians.
 """
 
@@ -53,7 +53,7 @@ SHAPE_VU = (10, 12)
 
 
 # ---------------------------------------------------------------------------
-# Configuration contract (config_900_backplanes.yaml)
+# Configuration contract (config_400_products_backplanes.yaml)
 # ---------------------------------------------------------------------------
 
 
@@ -743,7 +743,7 @@ def _simulated_mimas_snapshot() -> tuple[HermeticObs, np.ndarray]:
 def test_end_to_end_simulated_image_writes_expected_fits(tmp_path: Path) -> None:
     """A full driver run on a simulated image produces the documented FITS layout.
 
-    Uses the shipping config_900_backplanes.yaml body list, the real per-source,
+    Uses the shipping config_400_products_backplanes.yaml body list, the real per-source,
     merge, and writer stages, and no SPICE beyond the built-in body-name table.
 
     Parameters:
