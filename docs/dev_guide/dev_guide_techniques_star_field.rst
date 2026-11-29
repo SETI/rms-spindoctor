@@ -232,10 +232,10 @@ The moment assumes the star's core is intact. On a frame whose star cores reach 
 converter limit, the core is cut flat, and the moment of the flat top is biased by a
 few hundredths of a pixel, by an amount that depends on the star's sub-pixel phase. The
 technique does not detect or treat saturated cores. In the sweep's bright field (vmag
-3.14-3.94) every star saturates in a flat top of six or seven pixels. That field recovers
+3.14-3.94) every star saturates in a flat top of 4 to 9 pixels. That field recovers
 to 0.075 px (0.040 to 0.097 px). Most of the dim field's 0.009 px comes from its two
-stars at the converter limit. Forcing the PSF fit on the saturated field makes it worse. See the
-simulator performance report's star-field centroiding section for the dim-vs-bright sweep.
+stars at the converter limit. See the simulator performance report's star-field
+centroiding section for the dim-vs-bright sweep.
 
 Inlier refit
 ------------

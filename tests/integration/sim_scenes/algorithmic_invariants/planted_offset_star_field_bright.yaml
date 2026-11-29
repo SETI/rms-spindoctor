@@ -7,7 +7,7 @@ random_seed: 7
 exposure_sec: 1.0
 # A bright-star counterpart to ``planted_offset_star_field`` (same geometry, same
 # planted offset), three magnitudes brighter.  At this camera's zero point every
-# star (vmag 3.14-3.94) saturates: its core is a flat top of six or seven pixels at
+# star (vmag 3.14-3.94) saturates: its core is a flat top of 4 to 9 pixels at
 # the 4095 DN ADC clip, where real gain-state-2 NAC stars clip too (#854).
 # The star field keeps the moment centroid, since every star sits far above the
 # PSF-refine SNR ceiling, and the flat tops bias it by a few hundredths of a pixel,

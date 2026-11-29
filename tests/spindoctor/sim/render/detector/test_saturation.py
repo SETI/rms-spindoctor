@@ -91,13 +91,13 @@ class _RealClip:
             where they plateau below it at the full well, and ``'unobserved'`` where
             no real frame holds a saturated source.
         evidence: The real frames (12-bit raw products, measured 2026-11-29) behind it.
-        well_e: For ``'well'``, the range of the clipped star cores in electrons
-            above the bias, through the real camera's gain at that state.
+        well_dn: For ``'well'``, the range of the clipped star cores in DN above the
+            bias, which does not depend on the gain the charge converts through.
     """
 
     kind: Literal['adc', 'well', 'unobserved']
     evidence: str
-    well_e: tuple[float, float] | None = None
+    well_dn: tuple[float, float] | None = None
 
 
 # Keyed by (simulated camera, simulated gain state, binning).  The simulated gain states
@@ -108,10 +108,10 @@ _REAL_CLIPS: dict[tuple[str, int, int], _RealClip] = {
         'unobserved', 'none of the 57 frames summed 2x2 at 215 e-/DN has a saturated source'
     ),
     ('coiss_nac', 0, 4): _RealClip('adc', 'Phoebe on N1465678192, a star on N1866920503'),
-    # The clipped cores of 46 star-field frames, 1,625 to 1,732 DN over an 80 DN bias,
-    # at the 93.1 e-/DN the navigator measures for the state.
+    # The clipped cores of 46 star-field frames, 1,625 to 1,732 DN raw, which is 1,545 to
+    # 1,652 DN above their 80 DN bias.
     ('coiss_nac', 1, 1): _RealClip(
-        'well', 'stars on N1621005804 to N1745867692', well_e=(143_800.0, 153_850.0)
+        'well', 'stars on N1621005804 to N1745867692', well_dn=(1_545.0, 1_652.0)
     ),
     ('coiss_nac', 1, 2): _RealClip('adc', 'Saturn on N1461327806 and N1460293287'),
     ('coiss_nac', 1, 4): _RealClip('adc', 'Titan on N1582428614, Iapetus on N1477169468'),
@@ -183,16 +183,14 @@ def test_a_simulated_frame_clips_at_the_adc_where_real_frames_do(
 def test_a_simulated_frame_clips_at_the_real_full_well(key: tuple[str, int, int]) -> None:
     """Where real stars plateau at the full well, a simulated one holds the same charge.
 
-    Each side converts its DN above its own bias through its own gain: the simulator's
-    bias and gain differ from the real frames'.
+    Each side counts its DN above its own bias, which holds the charge at the gain of
+    the real frames and the simulator alike without choosing between their gain
+    values: the simulator's bias differs from the real frames'.
     """
-    instrument, gain_state, binning = key
-    clip_dn, bias = _overexposed_disc_clip(instrument, gain_state, binning)
-    table = resolve_detector_defaults(instrument, binning).gain_e_per_dn_by_state
-    assert table is not None
-    well_e = _REAL_CLIPS[key].well_e
-    assert well_e is not None
-    assert well_e[0] <= (clip_dn - bias) * table[gain_state] <= well_e[1]
+    clip_dn, bias = _overexposed_disc_clip(*key)
+    well_dn = _REAL_CLIPS[key].well_dn
+    assert well_dn is not None
+    assert well_dn[0] <= clip_dn - bias <= well_dn[1]
 
 
 def _nac_star_obs() -> ObsSim:

@@ -1536,7 +1536,7 @@ well holds 150,000 electrons, measured on real full frames, which is more than t
 12-bit converter's 4095 DN limit at gain state 2, so a star clips at the converter
 limit as real NAC stars do. The two brightest stars of the dim field just reach it
 (four pixels in all), and every star of the bright field overfills it: each bright
-star's core is a flat top of six or seven pixels at 4095 DN.
+star's core is a flat top of 4 to 9 pixels at 4095 DN.
 
 .. figure:: _figures/star_regime_accuracy.png
    :width: 100%
