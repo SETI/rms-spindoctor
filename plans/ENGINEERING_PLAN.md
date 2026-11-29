@@ -825,6 +825,13 @@ where they differ).
   best-ranked tier and paired stars with peaks outside the search window.
 - **#1272** (this PR) — the star-limit fit wrote undefined values as bare
   `NaN` tokens and reported an unconverged completeness fit as a value.
+- **#1232** (this PR) — a capped single-star answer lowered a shared star
+  witness's confidence. A unique match now leaves the witness's confidence
+  mean when a fit to more stars that it did not seed agrees within
+  `unique_match_settled_sigma` (1.5); no offset moves, 129 of 803 answers
+  rise to high (none more than 0.88 px from its fix), four library sidecars
+  are re-pinned to high, and 14 simulator expectations would move (they
+  await the simulator session).
 - **#1211** — the Galileo 1990 cruise star frames read 0.4-1.7 mag fainter
   than the 1992 frames at the same settings; the star limit uses the 1992
   scale until this is explained.
