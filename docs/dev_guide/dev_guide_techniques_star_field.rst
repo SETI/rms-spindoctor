@@ -256,7 +256,10 @@ The mask holds the raw image's pixels at or above the camera's ``noise.saturatio
 A calibrated (I/F) camera has none, so its saturated stars keep the moment. A plateau that
 dips below the level, as noise added after the clip makes it, leaves pixels unflagged
 that the fit then reads as measurements; the level must sit at or below the lowest
-clipped value. On real raw frames the clip is the converter's exact ceiling.
+clipped value. Where the converter clips first, every clipped pixel reads its exact
+ceiling. Where the full well clips first, below a level set at the converter's ceiling,
+the clipped pixels go unflagged and the star keeps the moment; each instrument chapter
+gives where its cameras clip.
 
 The simulated narrow angle camera clips at its full well, near 3,690 DN at gain state 2,
 below the 4,095 DN the navigator flags, so the sweeps above still measure the moment on
