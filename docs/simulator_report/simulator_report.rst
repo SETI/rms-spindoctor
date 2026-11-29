@@ -1531,11 +1531,13 @@ Star-field centroiding: dim vs bright
 Two sweeps measure the star field on the same six-star Cassini NAC geometry and
 planted offset, varying only the stars' brightness. ``star_offset_fine`` plants a dim
 field (vmag 6.14-7.14, peaks of 2,100 to 3,700 DN raw), and ``star_offset_fine_bright``
-a bright field three magnitudes brighter (vmag 3.14-3.94). The camera's full well
-holds about 3,690 DN raw at gain state 2, below the 4095 DN limit of its 12-bit
+a bright field three magnitudes brighter (vmag 3.14-3.94). The simulator's NAC full
+well holds about 3,690 DN raw at gain state 2, below the 4095 DN limit of its 12-bit
 converter. The two brightest stars of the dim field just reach it, and every star of
 the bright field overfills it: each bright star's core is a flat top of six or seven
-pixels at the full well.
+pixels at the full well. Real NAC stars at gain state 2 clip at the converter limit
+instead, so the simulator's full well is lower than the camera's, and its stars clip
+about 400 DN early.
 
 .. figure:: _figures/star_regime_accuracy.png
    :width: 100%

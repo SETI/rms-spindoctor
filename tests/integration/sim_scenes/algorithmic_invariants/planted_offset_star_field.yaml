@@ -12,8 +12,8 @@ exposure_sec: 1.0
 # path, and StarRefineNav's prior refinement) recover the planted translation.
 # The stars (vmag 6.14-7.14) peak at 2,100 to 3,700 DN raw at this camera's
 # zero point, so they clear the detection threshold under Poisson + read
-# noise; the two brightest just reach the full well (about 3,690 DN raw at gain
-# state 2).  Every star sits far above the PSF-refine SNR ceiling, so the star
+# noise; the two brightest just reach the simulator's full well (about 3,690 DN
+# raw at gain state 2, low against real stars, which clip at 4095 DN; #854).  Every star sits far above the PSF-refine SNR ceiling, so the star
 # field keeps its moment centroid.  The stars spread across the frame so the
 # field matcher's triplet geometry is well-conditioned.
 # Stars deposit as point masses; an explicit navigator-matched PSF gives them a
