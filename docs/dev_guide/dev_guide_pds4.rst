@@ -423,12 +423,12 @@ The bundle check fetches each schema by its URL (see `Checking a bundle`_), and 
 tests read local copies, so a schema listed here needs a copy in
 ``tests/spindoctor/cli/pds4/check/schemas/``, which a test holds the shipped
 configuration to.  The entry is kept in a file named for the mission, since nothing
-mission-specific goes in a generically named file, and at the ``45x`` tier rather than in
+mission-specific goes in a generically named file, and in the ``5xx`` range rather than in
 the instrument's ``config_2*`` file: every navigation document records a hash of each
 ``config_2*`` file's bytes as the instrument's static data, and a new bundle version or
 a moved schema there would read as a change of that data.  No products file is hashed
 that way.  See :doc:`dev_guide_config_and_static_data` for the loader contract; the file is
-loaded by the standard numeric-prefix order at the ``4xx`` products tier.
+loaded by the standard numeric-prefix order in the ``5xx`` range of the products group.
 
 Once another dataset has its templates, its PDS4 hooks, and a ``PDS4_CONFIG_KEY``, it
 needs an entry like one of these, in a file of its own named the way ``coiss_saturn``'s

@@ -632,7 +632,7 @@ Static-data files
   body :class:`~spindoctor.nav_technique.nav_technique.NavTechnique`'s covariance
   and reliability formula. See
   :doc:`dev_guide_navigation_models_body`.
-- ``config_17N_sky_rings_*.yaml`` populate ``config.rings.<planet>.ring_features``
+- ``config_17N_sky_rings_*.yaml`` populate ``config.sky.rings.ring_features.<planet>``
   — per-ring-edge radii, eccentricities, RMS radial precision; consumed by
   the ring-edge extractor to derive per-edge ``sigma_radial``. See
   :doc:`dev_guide_navigation_models_ring`.
