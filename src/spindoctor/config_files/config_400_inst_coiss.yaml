@@ -28,6 +28,11 @@ cassini_iss:
     fit_camera_rotation: false
     max_rotation_deg: 5.0
     noise:
+      # Measured on tour star fields (#1337): at 12 and 29 e/DN, in every readout mode, the
+      # brightest stars clip at exactly the 12-bit ADC's 4095 DN, and unclipped star peaks
+      # reach 4080 DN, so the full well lies above the ADC there.  At 95 e/DN in FULL mode
+      # the full well clips near 1620 to 1960 DN, and at 215 e/DN in SUM2 mode near 2250 DN;
+      # this single level does not flag those few frames.
       saturation_dn: 4095          # 12-bit ADC
       marker_value: 0              # CISS RAW missing-pixel marker
       read_noise_dn: 4.0           # PLACEHOLDER — calibrate in Phase 10
@@ -323,6 +328,8 @@ cassini_iss:
     fit_camera_rotation: false
     max_rotation_deg: 5.0
     noise:
+      # Measured on tour star fields (#1337): at 12 and 29 e/DN, in every readout mode, the
+      # brightest stars clip at exactly the 12-bit ADC's 4095 DN.
       saturation_dn: 4095
       marker_value: 0
       read_noise_dn: 4.0           # PLACEHOLDER — calibrate in Phase 10
