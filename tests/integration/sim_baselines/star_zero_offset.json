@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8029375965524879,
+  "confidence": 0.8029322494842255,
   "confidence_rank": "medium",
-  "offset_du_px": -0.1969880091882802,
-  "offset_dv_px": 0.2644050548228372,
+  "offset_du_px": -0.19684767414459142,
+  "offset_dv_px": 0.2642774800902369,
   "scene_name": "star_zero_offset",
   "status": "success"
 }
