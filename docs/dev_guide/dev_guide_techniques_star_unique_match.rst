@@ -114,7 +114,7 @@ below).
 - **A clipped core as long as the box** is measured whole. A clipped core and its
   column bleed are flat. A box lying wholly on them is centered on its own centroid
   wherever it lies, so re-centering stops a half-width in from the end it started at. On
-  the simulated ``saturated_star`` scene a vmag -1 star bled over 11 rows was measured
+  the simulated ``saturated_star`` scene a vmag 2.14 star bled over 11 rows was measured
   1.8 px off that way, and ``StarRefineNav``, which weights stars by predicted SNR,
   followed it 1.6 px off. The flat top is the 4-connected set of pixels at or above the
   brightest pixel of the candidate's box less ``detection_sigma * image_noise_sigma``.
@@ -504,7 +504,7 @@ Configuration
 The technique's ``tuning`` keys live in ``techniques.star_unique_match.tuning`` in
 ``src/spindoctor/config_files/config_510_techniques.yaml``. When the configuration loads,
 the schema core parses them into
-:class:`~spindoctor.nav_technique.star_tuning.StarUniqueMatchTuning` and refuses a value of the
+:class:`~spindoctor.nav_technique.technique_tuning.StarUniqueMatchTuning` and refuses a value of the
 wrong type or out of range. None of them has a default in the code, so the values below
 are the ones in the packaged file.
 
@@ -797,17 +797,17 @@ attribute each match at audit time.
 Examples
 ========
 
-``one_bright_star_no_body`` (Cassini ISS WAC, image ``W1449079117_1``)
-    Single star (Vega) in an otherwise empty FOV. The stars model emits a single ``STAR``
-    feature with a brightness margin of ``+inf`` to the (nonexistent) next-brightest.
+``star_dominated`` (Cassini ISS WAC, image ``W1449079117_1``)
+    Vega and two fainter stars in an otherwise empty FOV. The stars model emits three
+    ``STAR`` features.
     :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav` runs the
-    1-star path: Vega's offset window holds one isolated source far brighter than any
-    other, the brightness-weighted moment recovers its centroid, and the per-star residual
-    is reported as the translation. The 1-star post-sigmoid cap of
-    0.7 holds the technique's confidence below 0.7 even when every term saturates.
-    Operator-verified offset is :math:`(\Delta v, \Delta u) = (3.06, -0.02)` px. The
+    2-star path on Vega and a Tycho-2 star, with a brightness margin of 4.2 mag and a
+    residual of 0.12 px, and reports an
+    offset within 0.2 px of the operator-verified offset
+    :math:`(\Delta v, \Delta u) = (3.56, 0.48)` px. The
     pass-2 :class:`~spindoctor.nav_technique.nav_technique_star_refine.StarRefineNav` consumes
-    this prior and polishes it; see :doc:`dev_guide_techniques_star_refine`.
+    this prior and polishes it on all three stars; see
+    :doc:`dev_guide_techniques_star_refine`.
 
 ``two_bright_stars_no_body`` (Cassini ISS / NHLORRI star-calibration scene class)
     Catalog yields exactly two unambiguous stars in the FOV, each at least 1.5 magnitudes

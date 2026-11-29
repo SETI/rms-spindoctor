@@ -233,7 +233,7 @@ Configuration
 All tunables for this technique live in ``techniques.body_blob.tuning`` in
 ``src/spindoctor/config_files/config_510_techniques.yaml``. When the configuration loads,
 the schema core parses them into
-:class:`~spindoctor.nav_technique.correlation_tuning.BodyBlobTuning`, which checks each
+:class:`~spindoctor.nav_technique.technique_tuning.BodyBlobTuning`, which checks each
 value's type and range. The technique reads them as ``self.tuning.<key>``. None of them
 has a default in the code, so the values below are the ones in the packaged file.
 
@@ -419,7 +419,7 @@ attribute each contribution at audit time.
 Examples
 ========
 
-``below_resolution_body`` (Cassini ISS NAC, image ``N1777325846_1``)
+``stars_plus_body`` (Cassini ISS NAC, image ``N1777325846_1``)
     Mimas approximately 20 px in diameter in the lower left, at phase angle 72 degrees. The
     body model emits a single ``BODY_BLOB`` feature (the per-pixel ellipsoid uncertainty exceeds
     :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MAX_UNCERTAINTY_PX` so ``LIMB_ARC`` is

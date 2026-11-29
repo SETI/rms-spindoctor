@@ -771,8 +771,8 @@ where they differ).
   (`nav_model_body.py`) at high resolution. Investigation first: measure
   whether it actually moves offsets on library close-flyby frames.
 - **#130** (done for Galileo SSI, Voyager ISS and New Horizons LORRI,
-  2026-11-25; Cassini's photometric limit is #766's) — per-instrument star
-  limiting magnitudes measured from real star fields. Each of the three
+  2026-11-25; Cassini ISS in this PR, with #1257) — per-instrument star
+  limiting magnitudes measured from real star fields. Each of the four
   instruments now computes a photometric limit from the generic
   `star_photometry` sub-block of each camera's typed camera block (#1029;
   `voyager_iss` split into one block per camera), measured with
@@ -781,9 +781,44 @@ where they differ).
   placeholder on Galileo, Voyager and LORRI. The measured sigmas live in
   each camera block's `star_photometry.psf_sigma`, per readout mode on
   Galileo and per binning mode on LORRI; Voyager 1's stays a marked placeholder (three measurable frames).
-- **#1210** — UCAC4 stars at V 8-9 keep magnitudes 0.5-0.9 mag too faint
-  after the catalog reduction's correction, which stops at V 8.0; found by
-  the #130 measurement on all three cameras.
+- **#1210** (this PR, with #1257) — UCAC4 stars at V 8-9 keep magnitudes
+  0.5-0.9 mag too faint after the catalog reduction's correction, which
+  stops at V 8.0; found by the #130 measurement on all three cameras. The
+  correction now reaches UCAC4 aperture magnitude 10.0.
+- **#1257** (this PR) — UCAC4 stars used the aperture magnitude as Johnson
+  V. They now take APASS V, else V from 2MASS J - K, else the aperture
+  magnitude plus the mean offset, and the #130 star photometry is refitted
+  against the new magnitudes. Each camera's `star_photometry` gains a
+  measured `color_term` (camera magnitude V + c (B - V)), which the star
+  limit, the predicted DN, and the effective SNR read. Cassini ISS is
+  measured here too (650 tour star fields), replacing its exposure-only
+  limit, and `min_detectable_dn` may give a table by gain state, which
+  Cassini and Galileo now use.
+- **#1295** — APASS V and B-V carry most of LORRI's remaining star
+  zero-point scatter; found by #1257.
+- **#1296** — the star-limit fit leaves out UCAC4 stars brighter than V 9.5,
+  which the reduction now corrects; found by #1257.
+- **#1297** — star overlap marking compares magnitudes with a signed
+  difference; found by the CodeRabbit CLI on #1257.
+- **#1298** — LORRI 1X1 frames lose star answers with the joint color term;
+  found by #1257's comparison.
+- **#1299** — the Cassini star limit ignores the extra noise of long
+  exposures; found by #1257's Cassini measurement.
+- **#1300** — the star-limit fit reads narrow filters' offsets too bright;
+  found by #1257's Cassini measurement.
+- **#1302** (this PR) — **Done in this PR.** Cassini moon frames
+  (N1669606966_1, N1597846115_2) disagreed with their library truths once
+  #1257's Cassini limit predicted stars in them. The first reading was a
+  false lone-star match; the stars refuted it. Both frames' stars sit on
+  image sources at the star answer and on empty sky at the recorded truth.
+  The operator approved moving both truths to the stars' offset, so neither
+  frame is an expected failure, and N1597846115_2 left #867's list.
+- **#1303** — the Cassini methane-filter star field N1461997416_1 loses its
+  stars under the narrow-filter limit (library expected failure); found by
+  #1257's Cassini limit.
+- **#1312** — a lone-star match on Calypso's limb becomes the primary
+  technique on N1644757096_1 (library expected failure); found by #1257's
+  Cassini limit.
 - **#1211** — the Galileo 1990 cruise star frames read 0.4-1.7 mag fainter
   than the 1992 frames at the same settings; the star limit uses the 1992
   scale until this is explained.
@@ -816,6 +851,24 @@ where they differ).
 - **#1275** — `StarFieldFromCatalogNav`'s wide-offset fallback takes its
   anchors from the brightest catalog stars, which on a truncated readout can
   all fall in the unread lines (N1849746145); found by #1245.
+- **#1249** (this PR's work: `rf_nav_1249_truncated_readouts`) — the image
+  classifier refused every frame with more than 30% of its pixels missing,
+  so a truncated readout was refused however much the lines it read out
+  held. The lines on which every pixel is missing now never refuse a frame
+  by themselves (operator 2026-11-28: the techniques judge whether the lines
+  read out hold a star pattern, a body, or a ring); only the other missing
+  pixels count against `max_missing_frac_clean`.
+- **#1279** — the classifier's background gradient score, the ring annulus
+  correlation, the body model's detection SNR, the Titan haze fit, and the
+  star field's source detection still read the filled unread lines as data;
+  found by #1249.
+- **#1280** (done: closed, because #1249 removed the read-out limit it was
+  to measure, operator 2026-11-28) — Galileo SSI, Voyager ISS, and New
+  Horizons LORRI set `min_read_line_frac` to 0.70 until a sample of their
+  truncated frames measures it; found by #1249.
+- **#1281** — on N1719311354, a truncated F ring frame, `RingEdgeNav`
+  answers 1.5 px from a 19-star consensus at medium tier and outweighs the
+  one star read out; found by #1249.
 - **#836 / #994** — the star model sometimes emits one catalog star twice
   under one feature ID (#836, 23 of 1986 F ring and spokes frames). #994 is
   a likely cause: the catalog reduction queries magnitude bins whose ends
@@ -1733,7 +1786,9 @@ asserts the generated half matches the registries.
     in-memory override over the packaged files, the test sites that wrote
     an override file moved onto it, and the six section helpers at the
     `tests/` root merged into `tests/packaged_sections.py` with one cached
-    loader, #1267's test-helper part)
+    loader, #1267's test-helper part; #1267's source part merged `dt_tuning.py`,
+    `correlation_tuning.py`, and `star_tuning.py` into `technique_tuning.py`, and
+    `sections_body_shape.py` into `sections_models.py`)
 
 ## Track E — Test and documentation debt
 
@@ -1922,6 +1977,14 @@ CI and test infrastructure:
   `REQUIRES_PDS3_HOLDINGS`, because #820's fix stopped setting
   `PDS3_HOLDINGS_DIR` there and the live archive was their only source.
   Run them in CI again once a more reliable holdings source exists.
+- **#1194** (this PR's work: `rf_nav_1194_qt_fixture`) — the Qt fixture
+  test failed now and then in full parallel runs. The cause: a manual
+  navigation pass built a `QApplication` when the process had none and
+  dropped it on return, so the manual-navigation tests destroyed one, and
+  the UI fixture later built a second in the same worker. The pass now
+  keeps its application until the process exits. #144 (QApplication
+  lifetime) still covers the dialog's and the backplane viewer's copies of
+  the old pattern.
 
 Documentation bugs:
 
