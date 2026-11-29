@@ -227,6 +227,8 @@ there would expose the bias floor. As drawn, every star of the bright field reac
 well, and `Saturated stars`_ below describes how those are measured. See the simulator
 performance report's star-field centroiding section for the dim-vs-bright sweep.
 
+.. _dev_guide_star_field_saturated_stars:
+
 Saturated stars
 ---------------
 

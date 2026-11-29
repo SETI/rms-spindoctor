@@ -112,8 +112,8 @@ below).
   walked onto another source, often a brighter one beyond the window, and the window holds
   no detection. A box that holds a pixel of the saturation mask is centered instead by the
   fit that leaves the clipped pixels out, described in the
-  :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`
-  chapter's "Saturated stars" section.
+  the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>`
+  section of the star field chapter.
 - **A clipped core as long as the box** is measured whole. A clipped core and its
   column bleed are flat. A box lying wholly on them is centered on its own centroid
   wherever it lies, so re-centering stops a half-width in from the end it started at. On

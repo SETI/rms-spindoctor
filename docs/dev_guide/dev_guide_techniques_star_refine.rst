@@ -47,8 +47,8 @@ when the window's brightest pixel is the edge-cut flank of a brighter source out
 implied per-star residual exceeds a configured cap; the surviving correspondences are the
 inlier set. A star whose box holds a pixel of the saturation mask is centered by the fit
 that leaves its clipped pixels out, described in the
-:class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`
-chapter's "Saturated stars" section.
+the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>`
+section of the star field chapter.
 
 Lost lines
 ----------
