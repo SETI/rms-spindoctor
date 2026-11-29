@@ -17,9 +17,8 @@ The per-tab widget-state tests (absent-key discipline, per-key edits) live in
 
 import dataclasses
 import os
-import types
 from pathlib import Path
-from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
+from typing import Any, get_type_hints
 
 import pytest
 
@@ -34,6 +33,7 @@ except (ImportError, OSError) as exc:
     )
 
 from spindoctor.sim.scene.boundary import TOP_LEVEL_KEYS
+from spindoctor.sim.scene.declare import typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
@@ -846,23 +846,9 @@ def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
     for item in dataclasses.fields(cls):
         path = f'{prefix}.{item.name}' if prefix else item.name
         paths.add(path)
-        for record in _records(hints[item.name]):
+        for record in typed_blocks(hints[item.name]).records:
             paths |= _type_key_paths(record, path)
     return paths
-
-
-def _records(annotation: Any) -> list[type]:
-    """The typed blocks an annotation holds: alone, as list entries, or as union members."""
-    base = annotation
-    while True:
-        origin = get_origin(base)
-        if origin in (Annotated, tuple):
-            base = get_args(base)[0]
-        elif origin in (Union, types.UnionType):
-            return [found for member in get_args(base) for found in _records(member)]
-        else:
-            break
-    return [base] if isinstance(base, type) and dataclasses.is_dataclass(base) else []
 
 
 def test_gui_authored_ring_system_reaches_every_schema_key(

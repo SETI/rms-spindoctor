@@ -25,9 +25,9 @@ from the navigator view (default-deny), so they never reach the navigator either
 
 import copy
 import dataclasses
-from typing import Any, get_args
+from typing import Any
 
-from spindoctor.sim.scene.declare import Boundary, declaration_of
+from spindoctor.sim.scene.declare import Boundary, declaration_of, typed_blocks
 from spindoctor.sim.scene.fields import scene_binning
 from spindoctor.sim.scene.idealized import IdealizedBody, IdealizedScene, IdealizedStar
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
@@ -128,7 +128,7 @@ _OBJECT_BLOCKS: dict[str, tuple[frozenset[str], frozenset[str], frozenset[str]]]
 
 def _entry_field_names(entry: Any) -> frozenset[str]:
     """The keys of every member of a tagged union of entry types."""
-    members = get_args(get_args(entry)[0])
+    members = typed_blocks(entry).records
     return frozenset().union(*(_field_names(member) for member in members))
 
 

@@ -298,10 +298,10 @@ inventory. The typed scene builds the classification into its structure: the ide
 types in :mod:`spindoctor.sim.scene.idealized` hold the keys a real pipeline could know,
 the truth types extend them with the keys only the test knows, and every field declares
 its class, so a key can't be added without one. The ``artifacts`` block, which is not
-typed yet, takes its class from :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS`, and
-an import-time assertion in :mod:`spindoctor.sim.scene.boundary` fails if a key lands in
-two classes. The boundary filter is default-deny,
-so the test-only keys are stripped from the navigator view alongside the truth keys.
+typed yet, takes its class from :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS`, and an
+import-time assertion in :mod:`spindoctor.sim.scene.boundary` fails if a key lands in two
+classes. The boundary filter is default-deny, so the test-only keys are stripped from the
+navigator view alongside the truth keys.
 
 The boundary's enforcement has two distinct strengths, and it matters which
 applies where. The *channel* is structural:
@@ -4168,10 +4168,9 @@ the rules that read the scene's camera are in
 with another, and the rule that reads the camera's passbands for a body that takes
 Titan's haze, are in :mod:`spindoctor.sim.scene.rules_body`. A rule within one typed
 block, such as a ring feature's orbit error leaving its drawn orbit closed, is on the
-block's type. The mapping stays the
-scene's saved form: a key the scene leaves out stays out, and is None in the typed
-scene. Every block is typed except ``artifacts``, which is listed in
-:data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS` and checked by
+block's type. The mapping stays the scene's saved form: a key the scene leaves out stays
+out, and is None in the typed scene. Every block is typed except ``artifacts``, which is
+listed in :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS` and checked by
 :mod:`spindoctor.sim.scene.rules_artifacts` until its type lands.
 
 The scene classes (for example ``algorithmic_invariants``,
@@ -4524,12 +4523,12 @@ distance. The one exception is a moonlet's ``radius_px``, the radius of its
 disc in image pixels: the disc is drawn on the sky, so it isn't foreshortened.
 Every angle is in degrees and carries ``_deg`` in its name, and the renderer
 converts to radians internally. Every longitude is measured in the ring plane
-from the ascending node. ``RING_KEY_DESCRIPTIONS`` in :mod:`spindoctor.sim.scene.fields` says
-what each length and angle key the sim editor's tooltips describe holds, and
-the tooltips and those keys' declarations in the block's types both read their
-descriptions from it. Every mapping in the block,
-down to each orbit, m-mode, edge wave, modulation, spokes, and moonlet entry,
-accepts only its own keys, so an unknown key anywhere in it fails validation.
+from the ascending node. ``RING_KEY_DESCRIPTIONS`` in :mod:`spindoctor.sim.scene.fields`
+says what each length and angle key the sim editor's tooltips describe holds, and the
+tooltips and those keys' declarations in the block's types both read their descriptions
+from it. Every mapping in the block, down to each orbit, m-mode, edge wave, modulation,
+spokes, and moonlet entry, accepts only its own keys, so an unknown key anywhere in it
+fails validation.
 
 **Types.** The block's idealized keys are typed in
 :mod:`spindoctor.sim.scene.idealized_ring`, from
@@ -4565,17 +4564,16 @@ and ``navigable`` (default false). The kinds and their shape keys:
   ``density_wave_damping_px``: a density-wave train, typically non-navigable
   clutter riding on a sheet.
 
-Every kind requires ``kind``, ``tau``, and an ``orbit`` with ``orbit.a_px``.
-Each kind is one member of a tagged union on ``kind``, and a member takes only the
-shape keys its kind draws, so a shape key on another kind is an unknown key of that
-kind. The shape keys follow one table,
-:data:`~spindoctor.sim.scene.idealized_ring.RING_KIND_SHAPE_KEYS`, read from the
-members, which the sim editor's kind switch follows. The switch grays out a widget the kind rejects,
-and the widget's tooltip says why. Each widget the kind takes shows the value
-the renderer will use: the stored value, or for an absent ``side`` the kind's
-default from ``RING_SIDE_DEFAULTS``, which the editor shows without writing it.
-When a switch makes a shape key required and the key is absent, the
-switch writes the starting value for that key. A rejected key fails validation.
+Every kind requires ``kind``, ``tau``, and an ``orbit`` with ``orbit.a_px``. Each kind is
+one member of a tagged union on ``kind``, and a member takes only the shape keys its kind
+draws, so a shape key on another kind is an unknown key of that kind. The shape keys
+follow one table, :data:`~spindoctor.sim.scene.idealized_ring.RING_KIND_SHAPE_KEYS`, read
+from the members, which the sim editor's kind switch follows. The switch grays out a
+widget the kind rejects, and the widget's tooltip says why. Each widget the kind takes
+shows the value the renderer will use: the stored value, or for an absent ``side`` the
+kind's default from ``RING_SIDE_DEFAULTS``, which the editor shows without writing it.
+When a switch makes a shape key required and the key is absent, the switch writes the
+starting value for that key. A rejected key fails validation.
 
 ===========================  ========  ========  ========  ========  ========
 key                          ringlet   gap       edge      ramp      wave

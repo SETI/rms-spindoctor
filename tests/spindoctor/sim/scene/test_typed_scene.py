@@ -10,17 +10,16 @@ and that the generated reference lists every typed key under its block.
 import dataclasses
 import re
 import types
-from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
+from typing import Any, Union, get_args, get_origin, get_type_hints
 
 import pytest
-from pydantic.fields import FieldInfo
 from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry
 
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
 from spindoctor.sim.instruments.schema_detector import Detector, VidiconChain
 from spindoctor.sim.render.roll import roll_body_params
 from spindoctor.sim.scene import boundary
-from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional
+from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional, typed_blocks
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.scene.reference import scene_reference
@@ -49,32 +48,6 @@ def _without_none(annotation: Any) -> Any:
     return members[0] if len(members) == 1 else annotation
 
 
-def _records(annotation: Any) -> tuple[list[type], bool, str | None]:
-    """The typed blocks a field holds, whether in a list or mapping, and a union's tag.
-
-    The tag is the field that picks one block when the blocks are the members of a
-    tagged union, and None otherwise.
-    """
-    inner = _without_none(annotation)
-    is_list = get_origin(inner) in (tuple, dict)
-    if get_origin(inner) is tuple:
-        inner = get_args(inner)[0]
-    elif get_origin(inner) is dict:
-        inner = get_args(inner)[1]
-    tags = [
-        extra.discriminator
-        for extra in get_args(inner)[1:]
-        if get_origin(inner) is Annotated
-        and isinstance(extra, FieldInfo)
-        and isinstance(extra.discriminator, str)
-    ]
-    if tags:
-        return list(get_args(get_args(inner)[0])), is_list, tags[0]
-    if isinstance(inner, type) and dataclasses.is_dataclass(inner):
-        return [inner], is_list, None
-    return [], False, None
-
-
 def _typed_fields(cls: type, prefix: str = '') -> list[tuple[str, dataclasses.Field[Any]]]:
     """Every field of a typed block and of the blocks inside it, with its dotted path."""
     found: list[tuple[str, dataclasses.Field[Any]]] = []
@@ -82,7 +55,7 @@ def _typed_fields(cls: type, prefix: str = '') -> list[tuple[str, dataclasses.Fi
     for item in dataclasses.fields(cls):
         path = f'{prefix}{item.name}'
         found.append((path, item))
-        for record in _records(hints[item.name])[0]:
+        for record in typed_blocks(hints[item.name]).records:
             found += _typed_fields(record, f'{path}.')
     return found
 
@@ -120,7 +93,7 @@ def _structural_classes(
         else:
             allowed = frozenset({holder})
         found.append((path, declared, allowed))
-        for record in _records(hints[item.name])[0]:
+        for record in typed_blocks(hints[item.name]).records:
             found += _structural_classes(record, declared, f'{path}.')
     return found
 
@@ -324,7 +297,8 @@ def _block_headings(
     found = [(heading, cls)]
     hints = get_type_hints(cls, include_extras=True)
     for item in dataclasses.fields(cls):
-        records, holds_list, member_tag = _records(hints[item.name])
+        blocks = typed_blocks(hints[item.name])
+        records, holds_list, member_tag = blocks.records, blocks.holds_entries, blocks.tag
         child = f'{path}.{item.name}' if path else item.name
         for record in records:
             found += _block_headings(record, child, holds_list, member_tag)
@@ -599,6 +573,15 @@ def test_parse_body_refuses_a_tuple_as_parse_scene_does() -> None:
         SimSceneValidationError, match=r'probe: pose_euler_deg: expected a list, got tuple'
     ):
         parse_body(_mesh_entry((10.0, 20.0, 30.0)), source='probe')
+
+
+def test_parse_body_refuses_a_key_that_is_not_a_string() -> None:
+    """A body entry with a tuple key gets the key message, not an unknown-key one."""
+    entry: Any = {'semi_a_px': 20.0, 'semi_b_px': 15.0, ('a', 'b'): 1.0}
+    with pytest.raises(
+        SimSceneValidationError, match=r'probe: expected a string or integer key, got tuple'
+    ):
+        parse_body(entry, source='probe')
 
 
 def test_parse_body_accepts_a_body_the_planted_roll_turned() -> None:

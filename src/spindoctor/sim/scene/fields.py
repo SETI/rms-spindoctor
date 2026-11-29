@@ -282,7 +282,7 @@ def ring_key_description(block: str, key: str) -> str:
     return descriptions[key]
 
 
-def ring_key_sentence(block: str, key: str, more: str = '') -> str:
+def ring_key_sentence(block: str, key: str, *, more: str = '') -> str:
     """What a ring key holds, as a sentence, followed by more sentences if given.
 
     The typed ring blocks declare these keys with this sentence, so the scene schema

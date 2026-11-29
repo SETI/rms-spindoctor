@@ -17,7 +17,6 @@ from typing import Annotated, Any, Literal, Union, get_args, get_origin, get_typ
 
 from annotated_types import Ge, Gt, Le, Lt, MinLen
 from pydantic import AfterValidator
-from pydantic.fields import FieldInfo
 
 from spindoctor.config.sections_camera import MarkerValue
 from spindoctor.schema import (
@@ -33,7 +32,14 @@ from spindoctor.schema import (
     Str,
     Unit,
 )
-from spindoctor.sim.scene.declare import FloatWithin, IntWithin, NonEmptyStr, declaration_of
+from spindoctor.sim.scene.declare import (
+    FloatWithin,
+    IntWithin,
+    NonEmptyStr,
+    declaration_of,
+    typed_blocks,
+    union_tag,
+)
 from spindoctor.sim.scene.truth import UNTYPED_BLOCKS, Scene
 
 __all__ = ['scene_reference', 'write_scene_reference']
@@ -109,24 +115,6 @@ def _entry(annotation: Any) -> Any:
     return base
 
 
-def _tag(annotation: Any) -> str | None:
-    """The tag field of a tagged union of typed blocks, or None for anything else."""
-    if get_origin(annotation) is not Annotated:
-        return None
-    for extra in get_args(annotation)[1:]:
-        if isinstance(extra, FieldInfo) and isinstance(extra.discriminator, str):
-            return extra.discriminator
-    return None
-
-
-def _records(annotation: Any) -> list[type]:
-    """The typed blocks a field holds: one, or each member of a tagged union of them."""
-    base = _entry(annotation)
-    if _tag(base) is not None:
-        return list(get_args(get_args(base)[0]))
-    return [base] if _is_record(base) else []
-
-
 def _holds_entries(annotation: Any) -> bool:
     """Whether a field that holds a typed block holds a list or mapping of them."""
     return get_origin(_without_none(annotation)) in (tuple, dict)
@@ -185,7 +173,7 @@ def _words(annotation: Any) -> tuple[str, str]:
     if origin is tuple:
         items = get_args(base)
         if len(items) == 2 and items[1] is Ellipsis:
-            if _is_record(items[0]) or _tag(items[0]) is not None:
+            if _is_record(items[0]) or union_tag(items[0]) is not None:
                 return 'a list of mappings, below', 'lists of mappings, below'
             many = _words(items[0])[1]
             return f'a list of {many}', f'lists of {many}'
@@ -320,8 +308,8 @@ def scene_reference() -> str:
         hints = get_type_hints(cls, include_extras=True)
         for item in dataclasses.fields(cls):
             child = f'{path}.{item.name}' if path else item.name
-            member_tag = _tag(_entry(hints[item.name]))
-            for record in _records(hints[item.name]):
+            member_tag = union_tag(_entry(hints[item.name]))
+            for record in typed_blocks(hints[item.name]).records:
                 queue.append((child, record, _holds_entries(hints[item.name]), member_tag))
     lines += [*_heading('Blocks not typed yet', '='), '', _UNTYPED_INTRO]
     lines += [

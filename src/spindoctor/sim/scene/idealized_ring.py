@@ -1,4 +1,4 @@
-"""The idealized types of a scene's ``ring_system`` block: what a real pipeline could know.
+"""The idealized types of a scene's ``ring_system`` block, which a real pipeline knows.
 
 :class:`IdealizedRingSystem` holds the ring system's shared projection geometry, its
 range and pixel scale, its phase angle, and its list of radial optical-depth features.
@@ -50,6 +50,7 @@ __all__ = [
     'RING_FEATURE_KINDS',
     'RING_KIND_SHAPE_KEYS',
     'RING_SHAPE_KEYS',
+    'EdgeWaveDamping',
     'IdealizedRingFeature',
     'IdealizedRingFeatureEdge',
     'IdealizedRingFeatureEntry',
@@ -58,6 +59,9 @@ __all__ = [
     'IdealizedRingFeatureRinglet',
     'IdealizedRingFeatureWave',
     'IdealizedRingSystem',
+    'ModeWavenumber',
+    'OpeningAngle',
+    'PhaseAngle',
     'RingFeatureEdgeWave',
     'RingFeatureKind',
     'RingFeatureOrbit',
@@ -206,7 +210,7 @@ class RingFeatureEdgeWave:
         ring_key_sentence(
             _EDGE_WAVE,
             'edge_wave_damping_deg',
-            'It is at most 360/pi, about 114.59: the longitude wraps, and just upstream of '
+            more='It is at most 360/pi, about 114.59: the longitude wraps, and just upstream of '
             'the launch longitude the wave leaves a residual of amp_px times '
             'exp(-360/edge_wave_damping_deg), which the cap holds to exp(-pi), about 4.3% '
             'of amp_px.',
@@ -246,7 +250,7 @@ class RingFeatureOrbit:
         ring_key_sentence(
             _ORBIT,
             'ae_px',
-            'It is less than ``a_px``, so the edge is a closed ellipse.',
+            more='It is less than ``a_px``, so the edge is a closed ellipse.',
         ),
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=1.0e5, decimals=2),
@@ -262,7 +266,7 @@ class RingFeatureOrbit:
         ring_key_sentence(
             _ORBIT,
             'rate_peri_deg_per_day',
-            "The pericenter moves at this rate over the time from the scene's "
+            more="The pericenter moves at this rate over the time from the scene's "
             '``ring_epoch`` to its ``time``.',
         ),
         default=0.0,
@@ -336,7 +340,7 @@ def _kind(kind: str) -> Any:
 
 @dataclass(frozen=True, kw_only=True)
 class IdealizedRingFeature:
-    """The keys every ``ring_system.features`` entry takes that a real pipeline could know.
+    """The keys every ``ring_system.features`` entry takes that a pipeline could know.
 
     Each kind's member of :data:`IdealizedRingFeatureEntry` extends this type with the
     radial shape keys it draws.
@@ -358,8 +362,8 @@ class IdealizedRingFeature:
     )
     name: Str | None = optional(
         'idealized',
-        "The feature's name, which keys its render records and its navigator model. Two "
-        'features may not share a name, compared without regard to case.',
+        "The feature's name, which keys its navigator model. Two features may not share a "
+        'name, compared without regard to case.',
         when_absent="``RING-FEATURE-<n>``, where n is the entry's position counting from 1",
     )
     tau: NonNeg = required(
@@ -515,7 +519,7 @@ _KIND_MEMBERS: tuple[type[IdealizedRingFeature], ...] = get_args(
 
 
 def _shape_keys(member: type[IdealizedRingFeature]) -> dict[str, str]:
-    """The radial shape keys one kind's member adds, each ``'required'`` or ``'optional'``."""
+    """The radial shape keys one kind's member adds: ``'required'`` or ``'optional'``."""
     common = {item.name for item in dataclasses.fields(IdealizedRingFeature)}
     return {
         item.name: 'required' if declaration_of(item).required else 'optional'

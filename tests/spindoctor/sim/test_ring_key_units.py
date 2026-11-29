@@ -29,6 +29,7 @@ from spindoctor.sim.scene.fields import (
     ring_key_description,
 )
 from spindoctor.sim.scene.idealized_ring import (
+    RING_FEATURE_KINDS,
     RING_KIND_SHAPE_KEYS,
     RING_SHAPE_KEYS,
     RingFeatureEdgeWave,
@@ -257,6 +258,11 @@ def test_the_schema_kind_table_is_the_expected_table() -> None:
         for kind, rules in _EXPECTED_KIND_TABLE.items()
     }
     assert expected == RING_KIND_SHAPE_KEYS
+
+
+def test_the_kind_literal_is_the_union_members_tags() -> None:
+    """RING_FEATURE_KINDS, which the Literal gives, lists the kind tags of the members."""
+    assert tuple(RING_KIND_SHAPE_KEYS) == RING_FEATURE_KINDS
 
 
 def test_the_shape_keys_are_the_table_columns() -> None:

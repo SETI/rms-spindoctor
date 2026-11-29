@@ -6,10 +6,9 @@ their types (:mod:`spindoctor.sim.scene.truth` and the modules it builds on) and
 rules that read the scene's camera: :mod:`spindoctor.sim.scene.rules_detector` and
 :mod:`spindoctor.sim.scene.rules_instrument_config`.  The rules that compare one body
 with another, or read the camera for a body, are in
-:mod:`spindoctor.sim.scene.rules_body`.  The blocks not typed yet
-(:data:`~spindoctor.sim.scene.truth.UNTYPED_BLOCKS`) are checked by their rules
-modules: the artifacts block by :mod:`spindoctor.sim.scene.rules_artifacts`, and the
-rest by :mod:`spindoctor.sim.scene.rules_common`.  :func:`parse_body` builds the typed form of
+:mod:`spindoctor.sim.scene.rules_body`.  The one block not typed yet
+(:data:`~spindoctor.sim.scene.truth.UNTYPED_BLOCKS`), the artifacts block, is checked by
+:mod:`spindoctor.sim.scene.rules_artifacts`.  :func:`parse_body` builds the typed form of
 one body entry, which the renderer reads.
 
 ``validate_sim_params`` validates an in-memory ``sim_params`` dict and returns it;
@@ -187,6 +186,7 @@ def parse_body(raw: dict[str, Any], *, source: str = 'body') -> Body:
     if not isinstance(raw, dict):
         raise SimSceneValidationError(f'{source}: expected a dict, got {describe_value(raw)}')
     _refuse_nulls(raw, '', source=source)
+    _refuse_bad_keys(raw, '', source=source)
     for key, value in raw.items():
         _refuse_non_file_value(value, str(key), source=source)
     try:
@@ -225,6 +225,38 @@ def _refuse_non_file_values(raw: Mapping[str, Any], *, source: str) -> bool:
     return integer_keys
 
 
+def _refuse_bad_keys(value: Mapping[Any, Any], path: str, *, source: str) -> int:
+    """Refuse a mapping whose keys a scene file cannot hold.
+
+    Parameters:
+        value: The mapping.
+        path: The mapping's key path, or an empty string for a body entry itself.
+        source: The label that begins the error message.
+
+    Returns:
+        The number of integer keys in the mapping.
+
+    Raises:
+        SimSceneValidationError: If a key is neither a string nor an integer, or the keys
+            mix integers and strings.
+    """
+    where = f'{source}: {path}: ' if path else f'{source}: '
+    for key in value:
+        if not isinstance(key, str | int) or isinstance(key, bool):
+            raise SimSceneValidationError(
+                f'{where}expected a string or integer key, got {describe_value(key)}'
+            )
+    int_keys = sum(isinstance(key, int) for key in value)
+    if 0 < int_keys < len(value):
+        # The renderer encodes the scene with sorted keys, and an integer key does not
+        # sort against a string one.
+        raise SimSceneValidationError(
+            f'{where}expected keys all written as numbers or all as strings, '
+            f'got {sorted(str(key) for key in value)}'
+        )
+    return int_keys
+
+
 def _refuse_non_file_value(value: Any, path: str, *, source: str) -> bool:
     """Refuse ``value``, or a value inside it, that a scene file cannot hold.
 
@@ -243,20 +275,9 @@ def _refuse_non_file_value(value: Any, path: str, *, source: str) -> bool:
     """
     found = False
     if isinstance(value, Mapping):
+        int_keys = _refuse_bad_keys(value, path, source=source)
         for key, item in value.items():
-            if not isinstance(key, str | int) or isinstance(key, bool):
-                raise SimSceneValidationError(
-                    f'{source}: {path}: expected a string or integer key, got {describe_value(key)}'
-                )
             found |= _refuse_non_file_value(item, f'{path}.{key}', source=source)
-        int_keys = sum(isinstance(key, int) for key in value)
-        if 0 < int_keys < len(value):
-            # The renderer encodes the scene with sorted keys, and an integer key does not
-            # sort against a string one.
-            raise SimSceneValidationError(
-                f'{source}: {path}: expected keys all written as numbers or all as strings, '
-                f'got {sorted(str(key) for key in value)}'
-            )
         found |= int_keys > 0
     elif isinstance(value, list):
         for index, item in enumerate(value):

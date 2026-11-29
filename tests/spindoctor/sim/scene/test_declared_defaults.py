@@ -17,15 +17,14 @@ kind is tested on the keys of its own.
 
 import copy
 import dataclasses
-from typing import Annotated, Any, get_args, get_origin, get_type_hints
+from typing import Any, get_args, get_type_hints
 
 import numpy as np
 import pytest
-from pydantic.fields import FieldInfo
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
 
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.scene.declare import declaration_of
+from spindoctor.sim.scene.declare import declaration_of, typed_blocks
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.support.types import NDArrayFloatType
@@ -274,25 +273,6 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
 }
 
 
-def _records(annotation: Any) -> tuple[list[type], bool]:
-    """The typed blocks a field holds, and whether it holds a list of them.
-
-    A field that holds a tagged union of blocks holds each member.
-    """
-    members = [member for member in get_args(annotation) if member is not type(None)]
-    inner = members[0] if len(members) == 1 else annotation
-    is_list = get_origin(inner) is tuple
-    if is_list:
-        inner = get_args(inner)[0]
-    if get_origin(inner) is Annotated and any(
-        isinstance(extra, FieldInfo) for extra in get_args(inner)[1:]
-    ):
-        return list(get_args(get_args(inner)[0])), is_list
-    if isinstance(inner, type) and dataclasses.is_dataclass(inner):
-        return [inner], is_list
-    return [], False
-
-
 def _field_names(cls: type) -> set[str]:
     """The keys a typed block declares."""
     return {item.name for item in dataclasses.fields(cls)}
@@ -330,7 +310,8 @@ def _defaulted(
         declared = declaration_of(item)
         if declared.default is not None:
             found.append((path, declared.default))
-        records, is_list = _records(hints[name])
+        blocks = typed_blocks(hints[name])
+        records, is_list = blocks.records, blocks.holds_entries
         shared = set.intersection(*map(_field_names, records)) if len(records) > 1 else set()
         if len(records) == 1:
             found += _defaulted(records[0], (*path, 0) if is_list else path)

@@ -1,6 +1,7 @@
 """A scene's ``ring_system`` block as the renderer reads it: :class:`RingSystem`.
 
-:class:`RingSystem` extends :class:`~spindoctor.sim.scene.idealized_ring.IdealizedRingSystem`
+:class:`RingSystem` extends
+:class:`~spindoctor.sim.scene.idealized_ring.IdealizedRingSystem`
 with the keys only the test knows: the azimuthal brightness structure and the embedded
 moonlets, clutter that crosses the navigable edges and that no catalog holds.  Its
 features are the truth members of a tagged union on the feature kind
@@ -18,8 +19,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
-from pydantic import AfterValidator
-
 from spindoctor.schema import (
     SCHEMA_CONFIG,
     Float,
@@ -30,7 +29,7 @@ from spindoctor.schema import (
     Unit,
     tagged,
 )
-from spindoctor.sim.scene.declare import FloatWithin, optional, required
+from spindoctor.sim.scene.declare import Asymmetry, optional, required
 from spindoctor.sim.scene.fields import ring_key_sentence
 from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeature,
@@ -74,9 +73,6 @@ DEFAULT_RING_PHASE_G = -0.3
 DEFAULT_MODULATION_M = 1
 #: The radius, in image pixels, of the disc of a moonlet that leaves ``radius_px`` out.
 DEFAULT_MOONLET_RADIUS_PX = 1.0
-
-#: A Henyey-Greenstein asymmetry parameter, strictly between -1 and 1.
-PhaseAsymmetry = Annotated[Float, AfterValidator(FloatWithin(-1.0, 1.0, True, True))]
 
 _MODULATION = 'ring_system.azimuthal.modulation'
 _SPOKES = 'ring_system.azimuthal.spokes'
@@ -136,7 +132,7 @@ class RingFeature(IdealizedRingFeature):
         'ring template is geometric and never reads it.',
         default=DEFAULT_RING_ALBEDO,
     )
-    phase_g: PhaseAsymmetry | None = optional(
+    phase_g: Asymmetry | None = optional(
         'truth',
         "The feature's Henyey-Greenstein asymmetry, strictly between -1 and 1: negative "
         'backscatters, as the main rings do, and positive forward-scatters, as dust does.',
@@ -302,7 +298,7 @@ class RingAzimuthalSpokes:
     )
     r_outer_px: Positive = required(
         'truth',
-        ring_key_sentence(_SPOKES, 'r_outer_px', 'It exceeds ``r_inner_px``.'),
+        ring_key_sentence(_SPOKES, 'r_outer_px', more='It exceeds ``r_inner_px``.'),
     )
     contrast: Float = required(
         'truth',
@@ -451,9 +447,9 @@ class RingSystem(IdealizedRingSystem):
     def __post_init__(self) -> None:
         """Refuse two features that share a name.
 
-        A feature's name keys its render records and the navigator's model of it, and an
-        unnamed feature takes its positional name, so two features with one name, compared
-        without regard to case, would collide.
+        A feature's name keys the navigator's model of it, and an unnamed feature takes
+        its positional name, so two features with one name, compared without regard to
+        case, would collide.
 
         Raises:
             RuleError: If two features share a name.
