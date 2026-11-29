@@ -268,7 +268,7 @@ class NavTechnique(NavBase, ABC):
     #: Ignored for primary-tier techniques, which always run.
     runs_as_witness: ClassVar[bool] = False
     #: Confidence-formula spec consumed by ``evaluate_sigmoid_combination``.
-    #: Parsed from the technique's block in ``config_510_techniques.yaml``
+    #: Parsed from the technique's block in ``config_300_navigation_techniques.yaml``
     #: and assigned each time a configuration is installed.  ``None`` for
     #: techniques that opt out of the autonomous registry (e.g.
     #: ``NavTechniqueManual``) and for techniques defined outside the

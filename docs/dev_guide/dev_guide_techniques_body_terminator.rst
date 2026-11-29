@@ -140,8 +140,8 @@ terminator only when a limb or disc result exists on the same body to supersede 
 Configuration
 =============
 
-All tunables for this technique live in ``techniques.body_terminator.tuning`` in
-``src/spindoctor/config_files/config_510_techniques.yaml``. The schema core parses them
+All tunables for this technique live in ``navigation.techniques.body_terminator.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. The schema core parses them
 into :class:`~spindoctor.nav_technique.nav_technique_body_terminator.BodyTerminatorTuning`
 when the configuration loads, so each value's type and range are checked there, and the
 technique reads them as ``self.tuning.<key>``. Each value lives in the YAML only; the
@@ -212,7 +212,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence` for the per-term arithmetic.
-The formula spec is ``techniques.body_terminator`` in the same YAML file and consumes
+The formula spec is ``navigation.techniques.body_terminator`` in the same YAML file and consumes
 attributes off :class:`~spindoctor.nav_technique.diagnostics.BodyTerminatorDiagnostics` plus the
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious` flags.

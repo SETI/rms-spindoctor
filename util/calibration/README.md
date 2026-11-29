@@ -1,8 +1,8 @@
 # Confidence calibration tooling (sim-anchored)
 
 Offline tooling that fits the per-technique confidence formulas
-(`config_510_techniques.yaml`) and the orchestrator acceptance gates
-(`config_540_orchestrator.yaml`).  The current fit is **sim-anchored**:
+(`config_300_navigation_techniques.yaml`) and the orchestrator acceptance gates
+(`config_320_navigation_orchestrator.yaml`).  The current fit is **sim-anchored**:
 the anchors are recovery errors against planted truth on randomized
 simulated scenes, because no real-image anchor set (operator-verified
 offsets with measured per-technique errors) exists yet.  When such a set
@@ -44,7 +44,7 @@ package); generated artifacts go under `_work/calibration/` (gitignored).
    ```
 
 3. **`fit.py`** — refits each technique's sigmoid alphas
-   (`config_510_techniques.yaml`) as an L2-regularized logistic regression
+   (`config_300_navigation_techniques.yaml`) as an L2-regularized logistic regression
    of "offset error <= 1 px" on the YAML-normalized diagnostics terms
    (Platt-scaling variant; term offset/divisor/cap transforms unchanged).
    Rows where a hard gate fired (`spurious`/`at_edge`) are excluded — the
@@ -57,7 +57,7 @@ package); generated artifacts go under `_work/calibration/` (gitignored).
        --out-report _work/calibration/fit_v1.md
    ```
 
-4. Write the fitted alphas into `config_510_techniques.yaml` (by hand, so
+4. Write the fitted alphas into `config_300_navigation_techniques.yaml` (by hand, so
    the YAML comments stay curated), then **re-collect** — fused
    confidences depend on the per-technique alphas.
 
@@ -84,7 +84,7 @@ package); generated artifacts go under `_work/calibration/` (gitignored).
    ```
 
 6. **`fit_gates.py`** — derives the orchestrator acceptance parameters
-   (`config_540_orchestrator.yaml`) from the pass-2 fused rows: tier
+   (`config_320_navigation_orchestrator.yaml`) from the pass-2 fused rows: tier
    `min_confidence` boundaries (the smallest confidence at which each
    tier's sigma-gated subset achieves a 0.9 success rate against the
    tier's error budget) and the final `min_confidence` gate, plus the

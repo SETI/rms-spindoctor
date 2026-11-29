@@ -69,7 +69,7 @@ A four-pass filter removes edges that cannot contribute a useful constraint:
 - **Visibility.**  Edges whose predicted bounding box has no overlap with the extfov are
   dropped.
 - **Resolvability.**  Edges whose maximum radial pixel extent compresses below
-  ``feature_emission.ring_annulus.<planet>.max_radial_px`` are flagged for the annulus path.
+  ``navigation.feature_emission.ring_annulus.<planet>.max_radial_px`` are flagged for the annulus path.
 - **Detectability.**  Edges whose per-pixel signal-to-noise falls below the per-instrument
   detection threshold are dropped.
 
@@ -211,7 +211,7 @@ The model's runtime knobs are split across three locations: the ``rings`` block 
 rendering), the per-planet ring catalogs in
 ``src/spindoctor/config_files/config_17N_sky_rings_*.yaml`` (one file per planet, holding its
 entry in ``sky.rings.ring_features``), and the per-planet annulus-emission thresholds under
-``feature_emission.ring_annulus`` in ``src/spindoctor/config_files/config_510_techniques.yaml``
+``navigation.feature_emission.ring_annulus`` in ``src/spindoctor/config_files/config_300_navigation_techniques.yaml``
 (consumed by the per-feature emission gate; see :doc:`dev_guide_techniques_ring_annulus`).
 Module-level Python constants in :mod:`spindoctor.nav_model.nav_model_rings` set per-vertex
 sigma and curvature thresholds that are not exposed to YAML.

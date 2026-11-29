@@ -31,7 +31,7 @@ Feasibility fails when every offered ``RING_EDGE`` is empty (a ring system entir
 extended FOV or below the per-pixel resolution threshold).
 
 Which scenes reach this technique is decided upstream, by the rings model's per-planet
-km/px threshold (``feature_emission.ring_annulus.planets.SATURN.kmpp_threshold``): for
+km/px threshold (``navigation.feature_emission.ring_annulus.planets.SATURN.kmpp_threshold``): for
 Saturn, only scenes finer than 25 km/px radial resolution emit ``RING_EDGE`` features at
 all, and everything at or above that routes to the
 :doc:`annulus composite <dev_guide_techniques_ring_annulus>` instead. The routing is
@@ -341,8 +341,8 @@ flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_
 Configuration
 =============
 
-All tunables for this technique live in ``techniques.ring_edge.tuning`` in
-``src/spindoctor/config_files/config_510_techniques.yaml``. The schema core parses them
+All tunables for this technique live in ``navigation.techniques.ring_edge.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. The schema core parses them
 into :class:`~spindoctor.nav_technique.nav_technique_ring_edge.RingEdgeTuning` when the
 configuration loads, so each value's type and range are checked there, and the technique
 reads them as ``self.tuning.<key>``. Each value lives in the YAML only; the values given
@@ -460,7 +460,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence`. The formula spec is
-``techniques.ring_edge`` and consumes attributes off
+``navigation.techniques.ring_edge`` and consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.RingEdgeDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
 

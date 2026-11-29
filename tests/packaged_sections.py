@@ -160,7 +160,7 @@ def packaged_titan() -> TitanSection:
 
 def packaged_orchestrator() -> OrchestratorSection:
     """Return the ``orchestrator`` section of the packaged configuration."""
-    return packaged_sections().orchestrator
+    return packaged_sections().navigation.orchestrator
 
 
 def packaged_ensemble(**changes: Any) -> EnsembleConfig:

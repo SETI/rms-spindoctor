@@ -37,7 +37,7 @@ techniques left outside the surviving group are set aside, and those inside it a
 combined by weighting each by how tightly its offset is determined. Two techniques that
 measured the same feature -- two star techniques locating the same star -- count as one
 witness, not two, and they agree only if they found it in the same place to within 1.5
-pixels (``orchestrator.ensemble.shared_feature_agreement_px``). When a set-aside group
+pixels (``navigation.orchestrator.ensemble.shared_feature_agreement_px``). When a set-aside group
 is close enough in summed confidence to stand as a rival answer, the image is reported as
 ``conflicted``. What comes out is one offset in pixels, one uncertainty, and one confidence
 for the image.
@@ -88,7 +88,7 @@ how measurable this particular item is in this particular image. A star predicte
 behind a moon scores zero. A limb whose predicted position is uncertain by several pixels
 scores low. Before any technique runs, features scoring below a per-type minimum are set
 aside and never fitted. They still appear in the metadata document, marked as set aside
-and carrying the reason. The minimums are the ``orchestrator.reliability_gate`` settings:
+and carrying the reason. The minimums are the ``navigation.orchestrator.reliability_gate`` settings:
 0.20 for stars and blobs, and 0.30 for every other type.
 
 Confidence
@@ -109,7 +109,7 @@ loose. Such an answer never contributes to the reported offset. It is still reco
 the verdict beside it, and a status reason of ``all_techniques_spurious`` means every
 technique that ran reached that verdict.
 
-An image whose combined confidence falls below ``orchestrator.ensemble.min_confidence``
+An image whose combined confidence falls below ``navigation.orchestrator.ensemble.min_confidence``
 (0.35) is recorded as a failed navigation and reports no offset.
 
 Above that floor, the result is also placed in one of five **confidence tiers**, and the
@@ -151,7 +151,7 @@ and loosely the other, and it is judged by the loose direction, at whatever angl
 direction lies in the image. A direction no feature constrains at all (an offset along
 a single straight edge, say) is reported separately as unconstrained, and the tier is
 judged on the directions the features do constrain. The thresholds themselves are the
-``orchestrator.ensemble.tier_thresholds`` settings.
+``navigation.orchestrator.ensemble.tier_thresholds`` settings.
 
 One caveat travels with every confidence value SpinDoctor writes. The numbers and the tier
 boundaries are calibrated against simulated images whose true offsets were known, so they
@@ -331,9 +331,9 @@ Accordingly the model emits one of two feature types:
    edges that went into it.
 
 Both thresholds are configurable per planet, as
-``feature_emission.ring_annulus.planets.<PLANET>.kmpp_threshold`` and
-``feature_emission.ring_annulus.planets.<PLANET>.max_radial_px``, with fallbacks under
-``feature_emission.ring_annulus.default``.
+``navigation.feature_emission.ring_annulus.planets.<PLANET>.kmpp_threshold`` and
+``navigation.feature_emission.ring_annulus.planets.<PLANET>.max_radial_px``, with fallbacks under
+``navigation.feature_emission.ring_annulus.default``.
 
 Saturn's threshold is 25 kilometers per pixel. Coarser than that, the edge-by-edge fit
 becomes unreliable while the brightness match does not, so the brightness match is the one
@@ -578,9 +578,9 @@ is measured again. A brightness-weighted center is unbiased but noisy; fitting t
 camera's modeled point-spread function instead is the more precise estimator for a faint
 star, but it carries a small fixed bias of its own. So the point-spread fit is applied to
 a star only while its measured signal-to-noise ratio is below
-``techniques.star_field_from_catalog.tuning.psf_refine_snr_max`` (30), above which the
+``navigation.techniques.star_field_from_catalog.tuning.psf_refine_snr_max`` (30), above which the
 simpler brightness-weighted center is already better than the fit's bias floor. Setting
-``techniques.star_field_from_catalog.tuning.psf_refine_enabled`` to false uses the
+``navigation.techniques.star_field_from_catalog.tuning.psf_refine_enabled`` to false uses the
 brightness-weighted center everywhere. This step is what makes a well-exposed star field
 the most accurate thing SpinDoctor can navigate on.
 
@@ -592,9 +592,9 @@ nothing to work with. This technique handles exactly that case, and needs only o
 star.
 
 A source's strength is the light it spreads over a star's footprint (the width set by
-``techniques.star_unique_match.tuning.psf_sigma_px``, 1 pixel by default). A source whose
+``navigation.techniques.star_unique_match.tuning.psf_sigma_px``, 1 pixel by default). A source whose
 brightest pixel stands far above its four neighbors, more than
-``techniques.star_unique_match.tuning.max_peak_sharpness`` times (8 by default), is a
+``navigation.techniques.star_unique_match.tuning.max_peak_sharpness`` times (8 by default), is a
 cosmic ray or hot pixel and is passed over, since no star concentrates its light that
 much; otherwise such a spike can outshine a star whose image is sharper than that
 footprint, as the instrument chapters describe.
@@ -605,21 +605,21 @@ the catalog, or small moons. So each searched star is tried against each of its 
 sources, and the other stars judge every try:
 
 - A source whose brightest pixel stands more than
-  ``techniques.star_unique_match.tuning.one_star_max_peak_sharpness`` times (7 by
+  ``navigation.techniques.star_unique_match.tuning.one_star_max_peak_sharpness`` times (7 by
   default) above its four neighbors is not taken for a lone star.
 - On a camera whose instrument chapter gives a brightness bound, a source whose peak, per
   unit of its star's predicted signal, exceeds that measured bound is not taken for a
   lone star either.
 - A try is refused when another star, which it places on clear sky in the image and
   which should then be plainly visible, shows nothing there
-  (``techniques.star_unique_match.tuning.one_star_absent_stars``, 1 by default).
+  (``navigation.techniques.star_unique_match.tuning.one_star_absent_stars``, 1 by default).
 
 Of the tries left, the one whose source is brightest for its star's catalog magnitude is
 the answer. The frame has no answer when another source in that star's window is nearly
 as bright (within a factor of
-``techniques.star_unique_match.tuning.one_star_min_peak_ratio``, 1.5 by default), when
+``navigation.techniques.star_unique_match.tuning.one_star_min_peak_ratio``, 1.5 by default), when
 another star explains a different source nearly as well, or when another star within
-``techniques.star_unique_match.tuning.brightness_margin_to_next_catalog_star_mag``
+``navigation.techniques.star_unique_match.tuning.brightness_margin_to_next_catalog_star_mag``
 magnitudes (1.5 by default) could be the same source. Confidence is capped at 0.7, because
 a single match has nothing to check itself against. Where no pixel of the window other
 than the star's own rises above the background at all, as around a lone hot pixel on a
@@ -627,13 +627,13 @@ flat frame, the match is accepted only if it sits close to the predicted positio
 
 With two or more stars, the technique looks for the offset the most stars agree on. Each
 of the five brightest predicted stars
-(``techniques.star_unique_match.tuning.pair_search_stars``) is searched for over the
+(``navigation.techniques.star_unique_match.tuning.pair_search_stars``) is searched for over the
 camera's offset window, and the three strongest point sources in its window
-(``techniques.star_unique_match.tuning.pair_search_sources``) are its candidates. The
+(``navigation.techniques.star_unique_match.tuning.pair_search_sources``) are its candidates. The
 star need not be the strongest of them: a brighter star, a cosmic-ray hit, or the edge of
 a ring can be stronger, and the star is still among the candidates. Any two candidates,
 each in a different star's window, that imply the same offset to within
-``techniques.star_unique_match.tuning.max_residual_px``, 1.2 pixels by default, form a
+``navigation.techniques.star_unique_match.tuning.max_residual_px``, 1.2 pixels by default, form a
 pair that checks itself; two correctly matched stars agree to a few tenths of a pixel.
 Every other searched star with a candidate where the pair puts it backs the pair, and the
 pair backed by the most stars is the answer. Trying more than the brightest two stars
@@ -644,14 +644,14 @@ Two stars can still agree by coincidence, and the other stars searched then say 
 is looked for where the pair puts it, and a source found there counts as the star only
 when its peak brightness is within a factor of 4 of what the pair's two stars predict
 from the catalog magnitudes
-(``techniques.star_unique_match.tuning.pair_vote_peak_factor``), so a faint field star or
+(``navigation.techniques.star_unique_match.tuning.pair_vote_peak_factor``), so a faint field star or
 a small cosmic-ray hit lying there by chance does not count for the pair. The pair is
 refused if none of them is found there and at least three of them are found somewhere
 else, each as the one source in its window as bright as it should be
-(``techniques.star_unique_match.tuning.pair_contradiction_stars``). It is refused too
+(``navigation.techniques.star_unique_match.tuning.pair_contradiction_stars``). It is refused too
 if at least two of them, each at least as bright as the fainter star of the pair, should
 appear on clear sky in the image and nothing is there, and they outnumber the stars found
-there (``techniques.star_unique_match.tuning.pair_absent_stars``); one such star is enough
+there (``navigation.techniques.star_unique_match.tuning.pair_absent_stars``); one such star is enough
 when both of the pair's stars are predicted just outside the image. A star that the pair
 puts on a ring, a limb, or beside a bright source is not counted as missing, since its
 light could be hidden there. A star that the pair, or a single-star try, places in or
@@ -713,7 +713,7 @@ puts all their vertices into one set, and solves for the single shift that best 
 combined curve onto the brightness edges in the image, using the coarse search,
 refinement, and reweighting described above. It is feasible when at least one limb arc has
 30 or more surviving vertices, which is set by
-``techniques.body_limb.tuning.min_arc_vertices``.
+``navigation.techniques.body_limb.tuning.min_arc_vertices``.
 
 Fitting several bodies at once is better than fitting one. A single shift is solved for
 all of them, and because the bodies are in fixed positions relative to one another, a
@@ -726,7 +726,7 @@ the Cassini ISS views of Mimas, Enceladus, Tethys, Dione, and Rhea are the typic
 One thing to expect from the reported uncertainty: a limb's predicted position carries
 2.61 pixels of unavoidable model error, from surface relief, albedo markings, and shading
 that a smooth predicted outline cannot capture. That figure is
-``techniques.body_limb.tuning.model_error_floor_px``, and it is added to every limb
+``navigation.techniques.body_limb.tuning.model_error_floor_px``, and it is added to every limb
 result, so an image navigated on a limb alone usually lands in the ``low`` confidence tier
 however cleanly the curve fit. Corroboration from a star field or a disc correlation is
 what lifts it.
@@ -769,8 +769,8 @@ also yields a useful quality signal: if the winning position moves as the resolu
 improves, the answer is genuinely less well localized, and the reported uncertainty is
 widened accordingly. How far the position may move between scales before the answer is
 called inconsistent is the larger of
-``techniques.body_disc_correlate.tuning.consistency_max_px``, 4 pixels by default, and
-``techniques.body_disc_correlate.tuning.consistency_max_fraction_of_diameter`` times the
+``navigation.techniques.body_disc_correlate.tuning.consistency_max_px``, 4 pixels by default, and
+``navigation.techniques.body_disc_correlate.tuning.consistency_max_fraction_of_diameter`` times the
 body's diameter in pixels. The technique also chooses for itself, per image,
 whether to correlate raw brightness or brightness gradients, running both and keeping the
 more confident result. Raw brightness wins on a smooth shaded disc that fills the frame;
@@ -824,7 +824,7 @@ brightness crosses a threshold, not where the body's outline is. It can settle o
 wrong contour on a textured surface with nothing in the fit itself to reveal the mistake,
 and measurements against known truth put its typical error at 5.2 pixels. The model error
 added to every terminator result is accordingly
-``techniques.body_terminator.tuning.model_error_floor_px``, 4.32 pixels, which is large
+``navigation.techniques.body_terminator.tuning.model_error_floor_px``, 4.32 pixels, which is large
 enough that a terminator answer cannot carry an image by itself. It is treated as a
 fallback and is set aside whenever a limb fit or a disc correlation on the same body
 produced a result that was not flagged spurious. Its value is in covering a body that
@@ -833,7 +833,7 @@ offers nothing else.
 Because it is prone to settling on the wrong contour, this technique also asks a question
 the others do not: after converging, it scans the rest of the search window for a rival
 position that fits nearly as well. When a rival's cost is less than
-``techniques.body_terminator.tuning.basin_cost_ratio_threshold`` times the winner's, 1.2
+``navigation.techniques.body_terminator.tuning.basin_cost_ratio_threshold`` times the winner's, 1.2
 times by default, the answer is not distinctive and is marked spurious.
 
 Ring Techniques
@@ -922,7 +922,7 @@ the disc correlation, the search runs from a coarse downsampled copy up to full
 resolution, which is both faster than a full-resolution sweep and informative: a winning
 position that drifts between scales is less well localized, and the reported uncertainty
 grows to say so, scaled by
-``techniques.ring_annulus.tuning.localization_uncertainty_scale``. The technique also
+``navigation.techniques.ring_annulus.tuning.localization_uncertainty_scale``. The technique also
 runs both a raw-brightness pass and a gradient pass and keeps the more confident of the
 two, since a coarse view of Saturn's rings is mostly broad brightness variation while a
 closer one is mostly sharp ringlet edges.

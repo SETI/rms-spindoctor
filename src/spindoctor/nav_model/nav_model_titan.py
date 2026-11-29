@@ -617,7 +617,7 @@ class NavModelTitan(NavModel):
         """
         geometry = self.geometry_inputs
         feature = build_titan_feature(geometry, source_model=self.name, config=self._config)
-        kept, _gated = self._config.orchestrator.reliability_gate.apply([feature])
+        kept, _gated = self._config.navigation.orchestrator.reliability_gate.apply([feature])
         usable = len(kept) > 0
         titan_config = self._config.sky.titan
         overlay = haze_overlay(

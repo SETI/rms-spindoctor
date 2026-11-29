@@ -614,7 +614,9 @@ class NavModelRings(NavModelRingsBase):
             features: list[NavFeature] = []
             edge_count = 0
             straight_count = 0
-            emission = self._config.feature_emission.ring_annulus.for_planet(self._planet or '')
+            emission = self._config.navigation.feature_emission.ring_annulus.for_planet(
+                self._planet or ''
+            )
             # Default radial orbit uncertainty for a catalog feature that
             # carries no fitted rms; an edge's own rms takes precedence.  See
             # config_160_sky_rings.yaml for the value's provenance.
@@ -648,8 +650,8 @@ class NavModelRings(NavModelRingsBase):
             # Saturn, a measured head-to-head in which the annulus fit
             # was wrong on zero accepted answers in every regime it
             # was measured) live with the
-            # ``feature_emission.ring_annulus`` block in
-            # config_510_techniques.yaml.
+            # ``navigation.feature_emission.ring_annulus`` block in
+            # config_300_navigation_techniques.yaml.
             force_annulus = self._km_per_pixel_radial >= emission.kmpp_threshold
             if force_annulus:
                 self._logger.debug(

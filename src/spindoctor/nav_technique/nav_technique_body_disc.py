@@ -395,7 +395,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             extfov_shape = context.image_ext.shape
             template_img, template_mask = compose_template_features(eligible, extfov_shape)
             margin_v, margin_u = search_window_for_obs(context)
-            up_factor = self.config.techniques.correlation_fft_upsample_factor
+            up_factor = self.config.navigation.techniques.correlation_fft_upsample_factor
             consistency_tol = self._consistency_tol_for(eligible)
             self.logger.debug(
                 'Composite template: %d painted pixels; search window (v, u) = (%d, %d) px; '

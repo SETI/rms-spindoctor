@@ -1323,7 +1323,7 @@ _MAX_PEAK_RATIO: float = 1.0e3
 
 Any ratio at or above this represents an effectively unambiguous winner;
 the downstream confidence sigmoid saturates far below it (``divisor=2``,
-``cap_at=1`` in ``config_510_techniques.yaml``).  The cap keeps the
+``cap_at=1`` in ``config_300_navigation_techniques.yaml``).  The cap keeps the
 returned value -- and the diagnostic that stores it -- bounded instead of
 blowing up to ``~1e9`` when the runner-up quality is near zero.
 """

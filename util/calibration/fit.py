@@ -2,7 +2,7 @@
 
 Consumes the JSONL rows written by ``collect.py`` and, for every technique
 with enough usable rows, refits the sigmoid-of-linear-combination alpha
-coefficients (``config_510_techniques.yaml``) so the reported confidence
+coefficients (``config_300_navigation_techniques.yaml``) so the reported confidence
 tracks the empirical probability that the technique's own recovered offset
 lies within ``--err-ok-px`` (default 1.0 px) of the planted truth.
 
@@ -307,7 +307,7 @@ def _packaged_spec(name: str) -> ConfidenceSpec:
     technique = next(cls for cls in NavTechnique._registry if cls.name == name)
     # Read the parsed configuration, not the class attribute, which follows whichever
     # configuration was installed last.
-    return DEFAULT_CONFIG.techniques.block(technique).confidence_spec()
+    return DEFAULT_CONFIG.navigation.techniques.block(technique).confidence_spec()
 
 
 def fit_technique(

@@ -31,7 +31,7 @@ def test_packaged_environment_section_names_no_location() -> None:
 
 def test_packaged_orchestrator_section_parses() -> None:
     """The packaged section parses, and the low tier's absent sigma bound reads as None."""
-    section = Config().orchestrator
+    section = Config().navigation.orchestrator
     assert isinstance(section, OrchestratorSection)
     assert section.ensemble.tier_thresholds.low.max_sigma_px is None
 
@@ -39,12 +39,17 @@ def test_packaged_orchestrator_section_parses() -> None:
 def test_an_inverted_body_witness_phase_window_is_refused(nav_config_with: NavConfigWith) -> None:
     """The shape-lock phase ceiling must be below the collapse phase floor, not equal to it."""
     expected = (
-        f'{TEST_OVERRIDE_LABEL}: orchestrator.ensemble.body_witness_shape_lock_max_phase_deg: '
+        f'{TEST_OVERRIDE_LABEL}: navigation.orchestrator.ensemble.'
+        'body_witness_shape_lock_max_phase_deg: '
         'must be below body_witness_collapse_min_phase_deg (90), got 90'
     )
     with pytest.raises(SchemaError, match=re.escape(expected)):
         nav_config_with(
-            {'orchestrator': {'ensemble': {'body_witness_shape_lock_max_phase_deg': 90}}}
+            {
+                'navigation': {
+                    'orchestrator': {'ensemble': {'body_witness_shape_lock_max_phase_deg': 90}}
+                }
+            }
         )
 
 
@@ -52,12 +57,12 @@ def test_an_inverted_body_witness_phase_window_is_refused(nav_config_with: NavCo
     ('override', 'expected'),
     [
         (
-            {'orchestrator': {'ensemble': {'min_confidence': 2}}},
-            'orchestrator.ensemble.min_confidence: expected a number in [0, 1], got 2',
+            {'navigation': {'orchestrator': {'ensemble': {'min_confidence': 2}}}},
+            'navigation.orchestrator.ensemble.min_confidence: expected a number in [0, 1], got 2',
         ),
         (
-            {'orchestrator': {'reliability_gate': {'BODY_HALO': 0.5}}},
-            "orchestrator.reliability_gate: unknown keys: ['BODY_HALO']",
+            {'navigation': {'orchestrator': {'reliability_gate': {'BODY_HALO': 0.5}}}},
+            "navigation.orchestrator.reliability_gate: unknown keys: ['BODY_HALO']",
         ),
     ],
     ids=['bad-value', 'unknown-key'],

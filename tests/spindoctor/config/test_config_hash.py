@@ -55,7 +55,7 @@ def test_a_setting_that_can_change_a_result_does_change_the_digest(
     nav_config_with: NavConfigWith,
 ) -> None:
     """The exclusion is narrow: anything the pipeline reads still counts."""
-    override = {'techniques': {'correlation_fft_upsample_factor': 256}}
+    override = {'navigation': {'techniques': {'correlation_fft_upsample_factor': 256}}}
     assert _hash(nav_config_with, override) != _hash(nav_config_with)
 
 

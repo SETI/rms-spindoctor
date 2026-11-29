@@ -500,7 +500,7 @@ def test_annulus_forced_at_low_resolution(monkeypatch: pytest.MonkeyPatch) -> No
     """Above the per-planet km/px threshold a single RING_ANNULUS is emitted.
 
     A 1500 km/px scene sits far above Saturn's
-    ``feature_emission.ring_annulus`` threshold, so every edge must
+    ``navigation.feature_emission.ring_annulus`` threshold, so every edge must
     collapse into one composite annulus.
     """
     config = _ring_config({'TESTR': _ringlet(80_000.0, 110_000.0)})

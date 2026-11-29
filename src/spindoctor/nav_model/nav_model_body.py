@@ -153,7 +153,7 @@ LIMB_ARC_MIN_VERTICES: int = 30
 """Minimum limb-polyline vertices to emit a LIMB_ARC.
 
 Matches ``BodyLimbNav``'s ``min_arc_vertices`` feasibility floor
-(``config_510_techniques.yaml``): an arc the technique is guaranteed to
+(``config_300_navigation_techniques.yaml``): an arc the technique is guaranteed to
 reject cannot constrain any fit, so emitting it only starves the body of
 its BODY_BLOB feature.  The uncertainty cap above cannot stand in for
 this check -- the per-vertex sigma scales with the shape residual in

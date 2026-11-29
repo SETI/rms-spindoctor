@@ -126,16 +126,18 @@ Typed sections
 The whole merged configuration is parsed into one
 :class:`~spindoctor.config.sections.NavConfig` through the schema core (see
 :doc:`dev_guide_schema`), every time a configuration is loaded: once when the packaged
-files are read, and again for each override. Each top-level section is a field of it,
-named after its top-level key, and a top-level key that is not a field is refused as an
-unknown key, with the file that set it. The matching
-:class:`~spindoctor.config.config.Config` property returns each section:
+files are read, and again for each override. Each top-level group is a field of it,
+named after its key, and each section is a field of its group's type. A key that is not
+a field is refused as an unknown key, with the file that set it. The matching
+:class:`~spindoctor.config.config.Config` property returns each group:
 
 - ``sky`` — :class:`~spindoctor.config.sections.SkyGroup`, read through
   :attr:`~spindoctor.config.config.Config.sky`. It holds seven sections, listed next.
 - ``sky.planets`` — the SPICE names of the planets the navigator knows, read through
   :attr:`~spindoctor.config.config.Config.planets`.
-- ``orchestrator`` — :class:`~spindoctor.config.sections.OrchestratorSection`, holding
+- ``navigation`` — :class:`~spindoctor.config.sections.NavigationGroup`, read through
+  :attr:`~spindoctor.config.config.Config.navigation`. It holds three sections, listed next.
+- ``navigation.orchestrator`` — :class:`~spindoctor.config.sections.OrchestratorSection`, holding
   ``ensemble`` (an :class:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig`; see
   :doc:`dev_guide_orchestrator_ensemble`) and ``reliability_gate`` (a
   :class:`~spindoctor.feature.reliability.FeatureReliabilityGate`).
@@ -152,7 +154,7 @@ unknown key, with the file that set it. The matching
 - ``sky.satellites`` — a list of satellites for each planet, keyed by the planet's SPICE
   name and read through :meth:`~spindoctor.config.config.Config.satellites`. Each
   satellite is its SPICE name and must be in upper case.
-- ``feature_emission`` — :class:`~spindoctor.config.sections_models.FeatureEmissionSection`.
+- ``navigation.feature_emission`` — :class:`~spindoctor.config.sections_models.FeatureEmissionSection`.
   A planet's entry under ``ring_annulus.planets`` may leave a key out, and that key
   keeps the ``default`` entry's value.
 - ``sky.rings`` — :class:`~spindoctor.config.sections_rings.RingsSection`, holding the ring
@@ -184,7 +186,7 @@ unknown key, with the file that set it. The matching
   ``programs`` as a :class:`~spindoctor.config.logging_keys.ProgramLogging`. Its
   module keys come from the technique and model registries, so the set of keys it
   accepts is known only when the program runs; see :doc:`dev_guide_logging`.
-- ``techniques`` — one block per technique the package ships: its confidence formula
+- ``navigation.techniques`` — one block per technique the package ships: its confidence formula
   and its tuning (see :ref:`config-techniques-section`). Beside the blocks, its key
   ``correlation_fft_upsample_factor`` is the FFT upsample factor of the image
   correlation, from 1 to
@@ -209,7 +211,7 @@ unknown key, with the file that set it. The matching
   give it; see :ref:`config-camera-blocks`.
 
 Four mappings are keyed by planet: ``sky.satellites``, ``sky.stars.ring_occlusion_radii_km``,
-``feature_emission.ring_annulus.planets``, and ``sky.rings.ring_features``. Each of their
+``navigation.feature_emission.ring_annulus.planets``, and ``sky.rings.ring_features``. Each of their
 keys must be a planet of ``sky.planets``, written in upper case as SPICE spells it. Every
 reader looks a planet up by its upper-case name, and would never read a key that is
 misspelled or in lower case, so such a key is refused at load. That rule reads two
@@ -381,7 +383,7 @@ A block holds the technique's confidence formula (``alpha0``, ``terms``,
 - The ``terms`` and the ``hard_zero_if`` keys of a block may refer only to the
   diagnostic attributes its technique declares in ``confidence_attributes``. Any other
   attribute is refused at load with the file and key path, as in
-  ``techniques.body_limb.terms[0].feature``.
+  ``navigation.techniques.body_limb.terms[0].feature``.
 
 Each time a :class:`~spindoctor.config.config.Config` installs a configuration, it
 assigns every shipped technique class its ``confidence_spec`` and ``tuning`` from the
@@ -399,7 +401,7 @@ The rules for a typed section:
   the configuration loads, and so is a broken rule that ties two keys together. The
   message has one line per problem, in the form ``file: key.path: message``. The file
   is the one that set the value, and the key path starts at the section's name, as in
-  ``orchestrator.ensemble.min_confidence``.
+  ``navigation.orchestrator.ensemble.min_confidence``.
 - A reader takes the typed object from the configuration and never repeats a check the
   type makes. A test that needs different values builds a variant of the packaged section
   with :func:`dataclasses.replace`.
@@ -549,7 +551,7 @@ Each shipping file and what it holds:
   at-edge tolerances, minimum arc lengths), and the image correlation's FFT upsample
   factor.
 - ``config_310_navigation_feature_emission`` — the planet-specific
-  ``feature_emission.ring_annulus`` block that decides RING_EDGE vs RING_ANNULUS
+  ``navigation.feature_emission.ring_annulus`` block that decides RING_EDGE vs RING_ANNULUS
   emission.
 - ``config_320_navigation_orchestrator`` — the ``orchestrator`` section: the ensemble
   combine's tunables and confidence tiers, and the per-feature-type reliability gate.

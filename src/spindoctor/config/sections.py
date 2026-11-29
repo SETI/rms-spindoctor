@@ -52,6 +52,7 @@ __all__ = [
     'DeploymentGroup',
     'EnvironmentSection',
     'NavConfig',
+    'NavigationGroup',
     'OrchestratorSection',
     'ProductsGroup',
     'SkyGroup',
@@ -179,6 +180,29 @@ class OrchestratorSection:
 
 
 @dataclass(frozen=True)
+class NavigationGroup:
+    """The ``navigation`` group: how features are emitted, matched, and combined.
+
+    The ``techniques`` field is declared here by its base type, which leaves out the
+    block of each shipped technique, so this class is never parsed itself:
+    :func:`nav_config_type` builds a subclass whose ``techniques`` field has the section
+    type for the shipped techniques.
+
+    Parameters:
+        techniques: The ``techniques`` section: each technique's confidence formula and
+            tuning, and the correlation's upsample factor.
+        feature_emission: The ``feature_emission`` section.
+        orchestrator: The ``orchestrator`` section.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    techniques: TechniquesSection
+    feature_emission: FeatureEmissionSection
+    orchestrator: OrchestratorSection
+
+
+@dataclass(frozen=True)
 class NavConfig:
     """The navigator configuration, parsed: one field for each top-level group or section.
 
@@ -192,8 +216,8 @@ class NavConfig:
     mapping keyed by body, ``sky.bodies.geometric_albedo`` or ``sky.body_shape``, must
     spell each body in upper case, for the same reason.
 
-    The ``techniques`` field and the ``products`` group are declared here by base types,
-    which leave out what the registries add, so this class is never parsed itself:
+    The ``navigation`` and ``products`` groups are declared here by base types, which
+    leave out what the registries add, so this class is never parsed itself:
     :func:`nav_config_type` returns the type to parse. That type is a subclass, so it
     inherits the key rules below.  It also has a field for each camera section, named as
     the files write it, and lists their names in :attr:`CAMERA_SECTIONS`;
@@ -201,11 +225,8 @@ class NavConfig:
 
     Parameters:
         sky: The ``sky`` group.
-        orchestrator: The ``orchestrator`` section.
-        feature_emission: The ``feature_emission`` section.
-        techniques: The ``techniques`` section: each technique's confidence formula and
-            tuning, and the correlation's upsample factor.
         deployment: The ``deployment`` group.
+        navigation: The ``navigation`` group.
         products: The ``products`` group.
     """
 
@@ -215,10 +236,8 @@ class NavConfig:
     """The names of the sections that hold camera blocks, each a field of the type."""
 
     sky: SkyGroup
-    orchestrator: OrchestratorSection
-    feature_emission: FeatureEmissionSection
-    techniques: TechniquesSection
     deployment: DeploymentGroup
+    navigation: NavigationGroup
     products: ProductsGroup
 
     def __post_init__(self) -> None:
@@ -253,8 +272,8 @@ class NavConfig:
             (('sky', 'satellites'), sky.satellites),
             (('sky', 'stars', 'ring_occlusion_radii_km'), sky.stars.ring_occlusion_radii_km),
             (
-                ('feature_emission', 'ring_annulus', 'planets'),
-                self.feature_emission.ring_annulus.planets,
+                ('navigation', 'feature_emission', 'ring_annulus', 'planets'),
+                self.navigation.feature_emission.ring_annulus.planets,
             ),
             (('sky', 'rings', 'ring_features'), sky.rings.ring_features),
         )
@@ -331,6 +350,13 @@ def _nav_config_type(
         (name, dict[Str, CameraBlock] if holds_several else CameraBlock)
         for name, holds_several in cameras
     ]
+    navigation_type: type[NavigationGroup] = dataclasses.make_dataclass(
+        'NavigationGroup',
+        [('techniques', techniques_section_type(techniques))],
+        bases=(NavigationGroup,),
+        frozen=True,
+        namespace={'__pydantic_config__': SCHEMA_CONFIG},
+    )
     products_type: type[ProductsGroup] = dataclasses.make_dataclass(
         'ProductsGroup',
         [('pds4', pds4_section_type(pds4_bundles))],
@@ -341,7 +367,7 @@ def _nav_config_type(
     sections_type: type[NavConfig] = dataclasses.make_dataclass(
         'NavConfig',
         [
-            ('techniques', techniques_section_type(techniques)),
+            ('navigation', navigation_type),
             ('products', products_type),
             *camera_fields,
         ],

@@ -362,7 +362,7 @@ class RingAnnulusEmissionOverride:
 
 @dataclass(frozen=True)
 class RingAnnulusEmissionTable:
-    """The ``feature_emission.ring_annulus`` block: the default and each planet's.
+    """The ``navigation.feature_emission.ring_annulus`` block: the default and each planet's.
 
     Parameters:
         default: The settings of a planet with no entry, and of each key an entry

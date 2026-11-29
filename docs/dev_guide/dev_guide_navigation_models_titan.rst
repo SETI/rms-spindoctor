@@ -261,7 +261,7 @@ technique that reads them, at :doc:`dev_guide_techniques_titan_haze`.
      - Half-length of the cross drawn at the disc center.
 
 The per-type reliability threshold the emitted feature is gated against is the ``TITAN_LIMB``
-entry under ``reliability_gate`` in ``config_540_orchestrator.yaml``.
+entry under ``reliability_gate`` in ``config_320_navigation_orchestrator.yaml``.
 
 Implementation
 ==============

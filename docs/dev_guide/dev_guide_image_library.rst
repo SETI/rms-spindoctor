@@ -9,7 +9,7 @@ The image library is the operator-curated regression suite at
   image and asserts the orchestrator's reported offset stays within the
   per-image tolerance budget. Drift is caught at commit time.
 - **Calibration cohort** — the per-technique confidence formulas in
-  ``config_510_techniques.yaml`` are tuned against the library so that the
+  ``config_300_navigation_techniques.yaml`` are tuned against the library so that the
   orchestrator's reported confidence_tier matches the operator-assigned
   tier on every image. Without the library there is no objective signal to
   tune the confidence formulas against.
@@ -123,7 +123,7 @@ The same cohort drives:
   :class:`~spindoctor.nav_technique.nav_technique.NavTechnique`
   carries a small set of calibrated coefficients in
   the technique's block of the ``techniques`` section in
-  ``config_510_techniques.yaml``. The coefficients map per-technique
+  ``config_300_navigation_techniques.yaml``. The coefficients map per-technique
   diagnostics (correlation peak height, NCC margin, fit residuals, ...)
   into a [0, 1] confidence score. The coefficients are tuned offline so
   that, across the library, the score correlates monotonically with
@@ -136,7 +136,7 @@ The same cohort drives:
   :doc:`dev_guide_config_and_static_data` for the citation discipline.
 - **Per-technique runtime tunables.**  Spurious-detection thresholds,
   at-edge tolerances, minimum arc lengths, ring-edge detectability
-  cutoffs — every numeric knob in ``config_510_techniques.yaml`` was
+  cutoffs — every numeric knob in ``config_300_navigation_techniques.yaml`` was
   picked because it was the value that made the library pass while
   staying conservative on regimes outside the library's coverage.
 
@@ -172,7 +172,7 @@ through this loop:
    under ``tests/integration/calibrate_confidence.py`` is reserved as a
    slot pending a wider library cohort; the workflow uses ad-hoc
    per-technique tuning.) The per-technique ``confidence`` coefficient
-   block in ``config_510_techniques.yaml`` updates accordingly.
+   block in ``config_300_navigation_techniques.yaml`` updates accordingly.
 5. **Reviewer sign-off.**  PRs that touch any of (a) library sidecars,
    (b) baseline JSONs, or (c) per-technique coefficients require a
    reviewer to manually open at least one shifted image's summary PNG

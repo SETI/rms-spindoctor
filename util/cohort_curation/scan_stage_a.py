@@ -113,7 +113,7 @@ FLAT_MIN_APPARENT_R_PX = FRAME_PX * FRAME_PX / (8.0 * FLAT_SAGITTA_PX)
 
 # Minimum clearly-bright catalog stars a stars-only scattered_light surrogate
 # must show to be autonomously navigable.  It mirrors the star-field pattern
-# matcher's inlier floor (config_510_techniques.yaml pattern_match_min_inliers);
+# matcher's inlier floor (config_300_navigation_techniques.yaml pattern_match_min_inliers);
 # with no resolved body or ring to fall back on, a frame carrying fewer stars
 # than that floor cannot reach a star-field solve, and the two-star fallback
 # needs a bounded pointing prior these surrogates lack.  See issue #238: the

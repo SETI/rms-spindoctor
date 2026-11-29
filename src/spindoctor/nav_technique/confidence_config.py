@@ -1,6 +1,6 @@
 """The ``techniques`` configuration section: each technique's confidence formula and tuning.
 
-The section, in ``config_files/config_510_techniques.yaml``, holds one block for each
+The section, in ``config_files/config_300_navigation_techniques.yaml``, holds one block for each
 technique the package ships, and the image correlation's upsample factor
 (``correlation_fft_upsample_factor``) beside them.  A block holds the technique's
 confidence formula (``alpha0``, ``terms``, ``hard_zero_if``, and ``hard_cap``, the fields

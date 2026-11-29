@@ -501,8 +501,8 @@ flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spu
 Configuration
 =============
 
-The technique's ``tuning`` keys live in ``techniques.star_unique_match.tuning`` in
-``src/spindoctor/config_files/config_510_techniques.yaml``. When the configuration loads,
+The technique's ``tuning`` keys live in ``navigation.techniques.star_unique_match.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. When the configuration loads,
 the schema core parses them into
 :class:`~spindoctor.nav_technique.technique_tuning.StarUniqueMatchTuning` and refuses a value of the
 wrong type or out of range. None of them has a default in the code, so the values below
@@ -622,7 +622,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence`. Spec is
-``techniques.star_unique_match``; consumes attributes off
+``navigation.techniques.star_unique_match``; consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.StarUniqueMatchDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.

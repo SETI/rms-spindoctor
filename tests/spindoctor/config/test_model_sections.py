@@ -49,7 +49,7 @@ def test_packaged_satellites_section_parses() -> None:
 
 def test_packaged_feature_emission_section_parses() -> None:
     """The packaged ``feature_emission`` section parses."""
-    assert isinstance(Config().feature_emission, FeatureEmissionSection)
+    assert isinstance(Config().navigation.feature_emission, FeatureEmissionSection)
 
 
 def test_a_planet_entry_keeps_the_default_for_a_key_it_leaves_out() -> None:

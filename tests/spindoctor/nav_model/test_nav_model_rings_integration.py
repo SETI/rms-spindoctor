@@ -166,7 +166,7 @@ def test_to_features_emits_annulus_when_kmpp_above_planet_threshold(
 
     Even when the per-edge polyline's radial extent would otherwise
     classify as a RING_EDGE, the planet-specific kmpp threshold
-    (``feature_emission.ring_annulus.planets.SATURN.kmpp_threshold = 25``)
+    (``navigation.feature_emission.ring_annulus.planets.SATURN.kmpp_threshold = 25``)
     forces annulus emission for the entire ring system.
     """
     model = _build_rings(

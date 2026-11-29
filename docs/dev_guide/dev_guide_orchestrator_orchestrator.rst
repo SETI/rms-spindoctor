@@ -59,7 +59,7 @@ Pipeline stages
    :meth:`~spindoctor.nav_model.nav_model.NavModel.to_features` is invoked; an exception is
    logged and the model contributes zero features.
 4. **Reliability gate.**  The per-feature reliability gate (the configuration's
-   ``orchestrator.reliability_gate`` section, a
+   ``navigation.orchestrator.reliability_gate`` section, a
    :class:`~spindoctor.feature.reliability.FeatureReliabilityGate`) drops features whose
    per-feature ``reliability`` score falls below the per-type floor.
 5. **Pass 1.**  Run the registered techniques with

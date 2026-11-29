@@ -341,11 +341,11 @@ refused and the reason is recorded.
 
 Two settings in the ``orchestrator`` section decide that:
 
-``orchestrator.ensemble.min_confidence``
+``navigation.orchestrator.ensemble.min_confidence``
     The lowest confidence an answer may have and still be accepted. Below it the frame is
     refused.
 
-``orchestrator.ensemble.tier_thresholds``
+``navigation.orchestrator.ensemble.tier_thresholds``
     The boundaries of the three tiers you can set thresholds for -- high, medium, and low.
     Two further ranks, conflicted and failed, are outcomes rather than thresholds, so they
     have no entry here; :doc:`user_guide_navigation_models` describes all five. Each tier

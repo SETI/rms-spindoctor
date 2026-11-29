@@ -40,12 +40,10 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.config.sections import (
         DeploymentGroup,
         NavConfig,
-        OrchestratorSection,
+        NavigationGroup,
         ProductsGroup,
         SkyGroup,
     )
-    from spindoctor.config.sections_models import FeatureEmissionSection
-    from spindoctor.nav_technique.confidence_config import TechniquesSection
 
 _PACKAGED_CONFIG_DIR = Path(__file__).resolve().parent.parent / 'config_files'
 """The directory of the packaged configuration files, merged in filename order."""
@@ -86,7 +84,7 @@ def _configure_techniques(nav_config: NavConfig) -> None:
     from spindoctor.nav_technique.confidence_config import shipped_techniques
 
     for technique in shipped_techniques():
-        block = nav_config.techniques.block(technique)
+        block = nav_config.navigation.techniques.block(technique)
         technique.confidence_spec = block.confidence_spec()
         technique.tuning = block.technique_tuning()
 
@@ -474,31 +472,17 @@ class Config:
         return tuple(value)
 
     @property
-    def feature_emission(self) -> FeatureEmissionSection:
-        """Returns the ``feature_emission`` section: which features the ring model emits."""
+    def navigation(self) -> NavigationGroup:
+        """Returns the navigation group: the techniques, feature emission, and orchestrator.
 
-        return self.nav_config.feature_emission
-
-    @property
-    def orchestrator(self) -> OrchestratorSection:
-        """Returns the orchestrator section: the ensemble and the reliability gate.
-
-        The section is parsed when the configuration loads, so every value has been
-        checked against its type and range.
-        """
-
-        return self.nav_config.orchestrator
-
-    @property
-    def techniques(self) -> TechniquesSection:
-        """Returns the techniques section: each technique's confidence formula and tuning.
-
-        The section is parsed when the configuration loads.  Its
+        The ``techniques`` section is parsed when the configuration loads.  Its
         :meth:`~spindoctor.nav_technique.confidence_config.TechniquesSection.block`
-        method gives one technique's block.
+        method gives one technique's block.  The ``orchestrator`` section holds the
+        ensemble and the reliability gate, and the ``feature_emission`` section says
+        which features the ring model emits.
         """
 
-        return self.nav_config.techniques
+        return self.nav_config.navigation
 
 
 DEFAULT_CONFIG = Config()
