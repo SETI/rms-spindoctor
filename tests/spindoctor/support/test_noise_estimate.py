@@ -47,9 +47,31 @@ def test_estimate_image_noise_sigma_ignores_fill_over_most_of_frame() -> None:
     assert abs(sigma - 1.0) < 0.1
 
 
-def test_estimate_image_noise_sigma_constant_frame_is_zero() -> None:
-    """A frame of one value has no pixel-to-pixel noise and returns 0."""
+@pytest.mark.parametrize('with_mask', [False, True], ids=['no_mask', 'all_true_mask'])
+def test_estimate_image_noise_sigma_impulse_on_constant_background(with_mask: bool) -> None:
+    """A lone bright pixel on a constant whole-number background gives the count floor.
+
+    The floor is the estimate whole-number data give when their noise is below one count:
+    responses of +-1, -+2, and +-4 counts, whose median absolute value is 2.
+    """
+    image = np.zeros((64, 64), np.float64)
+    image[30, 30] = 100.0
+    mask = np.ones(image.shape, bool) if with_mask else None
+    sigma = estimate_image_noise_sigma(image, sensor_mask=mask)
+    assert sigma == pytest.approx(1.4826 * 2.0 / 6.0)
+
+
+def test_estimate_image_noise_sigma_constant_frame_gives_count_floor() -> None:
+    """A frame of one whole-number value gives the count floor."""
     image = np.full((64, 64), 7.0)
+    sigma = estimate_image_noise_sigma(image)
+    assert sigma == pytest.approx(1.4826 * 2.0 / 6.0)
+
+
+def test_estimate_image_noise_sigma_impulse_on_fractional_background_is_zero() -> None:
+    """A lone bright pixel on a constant background of fractional values gives 0."""
+    image = np.full((64, 64), 0.25)
+    image[30, 30] = 100.5
     sigma = estimate_image_noise_sigma(image)
     assert sigma == 0.0
 
