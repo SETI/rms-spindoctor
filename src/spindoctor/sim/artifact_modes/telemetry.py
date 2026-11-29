@@ -269,9 +269,9 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
             NonNeg,
             0.0,
             description=(
-                'How much the number of groups varies beyond a Poisson count,'
-                ' as the variance of the extra groups in units of their '
-                'squared mean.'
+                'How much the number of groups varies beyond a Poisson count: '
+                'the extra groups have a variance of their mean plus this '
+                'value times their squared mean.'
             ),
         ),
         ModeParam(
@@ -456,7 +456,8 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
             PositiveInt,
             96,
             description=(
-                'The side length, in pixels, of the square window that is kept free of loss.'
+                'The side length, in pixels, of the square window that is left clean of '
+                'compression damage and of lost blocks.'
             ),
         ),
         ModeParam(
@@ -465,7 +466,10 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
             description=("The line and column of the window's top-left corner, in pixels."),
             absent='a window centered on the frame',
         ),
-        summary=('A square window kept free of loss and compression damage so it stays clean.'),
+        summary=(
+            'A square window left untouched by DCT compression, compression-truncated '
+            'lines, and lost blocks.'
+        ),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the losslessly-clean carve-out is commanded',
     ),
@@ -532,14 +536,15 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
             'patch_radius_px',
             PositiveInt,
             4,
-            description='The radius, in pixels, of the smoothed patch at each mark.',
+            description='The half-width, in pixels, of the smoothed square patch at each mark.',
         ),
         ModeParam(
             'mark_count',
             PositiveInt,
             202,
             description=(
-                'The number of marks the lattice is thinned to, spread evenly over the frame.'
+                'The most marks kept: a lattice with more points is thinned evenly '
+                'over the frame to this many, and one with fewer keeps them all.'
             ),
         ),
         summary=(

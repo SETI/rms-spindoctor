@@ -55,7 +55,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
                 'The spatial period of the bands, in frame pixels (rows for '
                 'horizontal bands, columns for vertical bands).'
             ),
-            absent='no periodic bands',
+            absent='no periodic bands, though random horizontal bands need no period',
         ),
         ModeParam(
             'orientation',
@@ -188,7 +188,8 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             0.0,
             description=(
                 'The extra fraction of the readout dark that the enhanced '
-                'columns collect on top of the rest.'
+                'columns collect on top of the rest, where about one column '
+                'in 32 is enhanced.'
             ),
         ),
         summary=('Dark charge that grows down the frame, with extra on some columns.'),
@@ -354,8 +355,8 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             NonNeg,
             None,
             description=(
-                'The charge scale of a hit, in electrons, with hit charges '
-                'falling off steeply from a small fraction of it.'
+                'The charge scale of a hit, in electrons: hit charges follow '
+                'an exponential law whose mean is a quarter of it.'
             ),
             absent='the detector full well',
         ),
@@ -428,7 +429,11 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             'amplitude_dn',
             NonNeg,
             12.0,
-            description=('The peak size, in DN, of the tail that follows a saturated pixel.'),
+            description=(
+                'The size, in DN, of the bright overshoot on the pixel just '
+                'past a saturated pixel, which is also where the dark '
+                'undershoot after it starts.'
+            ),
         ),
         ModeParam(
             'length_px',
@@ -490,8 +495,8 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             'self_offset',
             description=(
                 'Whether the ghost is a copy of the frame shifted by the '
-                "offset ('self_offset') or a uniform level at the frame's "
-                "mean ('flat')."
+                "offset ('self_offset') or a uniform level equal to the "
+                "frame's mean ('flat')."
             ),
         ),
         ModeParam(
@@ -499,7 +504,8 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             int_list(2),
             description=(
                 'The line and column shift, in pixels, of the ghost copy, '
-                'used only by the shifted-copy ghost.'
+                'positive toward higher line and column numbers and wrapping '
+                'around the frame edges, used only by the shifted-copy ghost.'
             ),
             absent='a shift of 5 lines and 5 columns',
         ),
