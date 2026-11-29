@@ -49,20 +49,28 @@ exposure_sec: 0.1
 # camera's 350 px search window.  The roll is the camera's measured twist,
 # -0.0526 deg, planted with roll fitting off as the camera ships.
 #
-# The fused answer lands 0.18 to 0.24 px off over 24 draws, toward the Sun, at
-# medium tier on all of them.  The disc correlation lands 0.22 to 0.25 px off and
-# BodyLimbNav 0.15 to 0.28 px off, pulled toward the Sun by the Lambert template's
-# bias on the lunar-Lambert body (#1110).  No expected block asserts the tier.
-# BodyBlobNav lands 2.7 to 7.3 px off without flagging it (#975).
+# The fused answer lands 0.17 to 0.23 px off over 24 draws, toward the Sun, at
+# medium tier on all of them.  The disc correlation lands 0.21 to 0.24 px off and
+# BodyLimbNav 0.15 to 0.26 px off, pulled toward the Sun by the Lambert template's
+# bias on the lunar-Lambert body (#1110).  All three are largest on random seed
+# 1212, whose band of lost slices covers rows 576-599 on the bottom limb.  No
+# expected block asserts the tier.  BodyBlobNav flags its answer on the draws whose
+# band crosses the disc, except on random seed 1212, where it lands 5.6 px off
+# without flagging it (#975); on the draws whose band misses the disc it lands 2.7
+# to 3.1 px off without flagging it.
 #
-# On a Lambert surface the fused answer landed 0.036 to 0.072 px off, and the disc
-# correlation 0.020 to 0.046 px off on every draw, including the six seeds whose
-# band of lost slices crosses the disc (3, 101, 505, 707, 808, and 1212), so the
-# slices left the answer where it was.  There the blob landed 0.14 to 6.2 px off,
-# and 0.18 to 0.22 px off without the lost slices, so its error follows where they
-# land.  The twist moved the fused answer by at most 0.02 px, the compression by at
-# most 0.01 px, and the lost slices by at most 0.02 px, so the scene shows the
-# navigator unaffected by them.
+# On a Lambert surface, rendered with the same PSF, the fused answer lands 0.033 to
+# 0.065 px off over the committed draw and the 15 other random seeds, and at most
+# 0.067 px off over the 8 noise_seed draws.  The disc correlation lands 0.020 to
+# 0.039 px off on every draw, including the six seeds whose band of lost slices
+# crosses the disc (3, 101, 505, 707, 808, and 1212), so the slices leave the
+# answer where it is.  There, on random seed 1212, BodyLimbNav flags its answer and
+# the fused answer rests on the disc correlation alone, at low tier.  The blob
+# flags its answer on the draws whose band crosses the disc, except on random seed
+# 1212, where it lands 3.0 px off, and lands 0.13 to 0.31 px off on the draws whose
+# band misses the disc.  The twist moved the fused answer by at most 0.02 px, the
+# compression by at most 0.01 px, and the lost slices by at most 0.02 px, so the
+# scene shows the navigator unaffected by them.
 artifacts:
   instrument_defaults: true
   compression_dct: {probability: 1.0, scale_factor: 4.0}
@@ -86,5 +94,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.213
-  known_offset_error_tol_px: 0.08
+  known_offset_error_px: 0.203
+  known_offset_error_tol_px: 0.079

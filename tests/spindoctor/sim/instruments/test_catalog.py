@@ -41,6 +41,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_detector_defaults_native,
     resolve_downlink_table,
     resolve_integration_sec,
+    resolve_psf_kernel,
     resolve_readout_mode,
 )
 from spindoctor.sim.instruments.schema import DownlinkTable, parametric_decoded_dn
@@ -49,6 +50,26 @@ from spindoctor.sim.render.detector.sqrt_lut import LUTSqrt, LUTTabulated
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
+
+# The Cassini star zero points (electrons per second for a V = 0 star through CL1+CL2)
+# measured on real clear-filter star frames in 2026-11 (#1294): 1.84e8 for the narrow
+# angle camera and 1.90e7 for the wide angle camera, written to two digits.  The
+# calibrated entries share their raw camera's value.
+_MEASURED_CASSINI_ZERO_POINTS = {
+    'coiss_nac': 1.8e8,
+    'coiss_wac': 1.9e7,
+    'coiss_calib_nac': 1.8e8,
+    'coiss_calib_wac': 1.9e7,
+}
+
+
+@pytest.mark.parametrize(('instrument', 'zero_point'), _MEASURED_CASSINI_ZERO_POINTS.items())
+def test_each_cassini_star_zero_point_is_its_measured_value(
+    instrument: str, zero_point: float
+) -> None:
+    """Each Cassini entry draws its stars at the zero point measured on real stars."""
+    star_flux = load_instrument_catalog().entry(instrument).star_flux
+    assert star_flux.e_per_s_vmag0 == zero_point
 
 
 def test_a_camera_that_states_no_extra_time_integrates_for_its_exposure() -> None:
@@ -432,3 +453,22 @@ def test_a_zero_signal_full_scale_frac_fails() -> None:
         match=r'detector\.signal_full_scale_frac: expected a positive number',
     ):
         validate_sim_params(scene)
+
+
+# The Galileo kernel's fit to 23 images of 15 stars on the 1992 Pleiades frames at 0.1 s or
+# less (#1258): the core sigma and the wing fraction with their formal errors, and the
+# wing's r0 and n, which the fit holds fixed.
+_GOSSI_FIT_SIGMA_PX, _GOSSI_FIT_SIGMA_ERR_PX = 0.360, 0.001
+_GOSSI_FIT_W, _GOSSI_FIT_W_ERR = 0.251, 0.003
+_GOSSI_FIT_R0_PX, _GOSSI_FIT_N = 2.0, 5.0
+
+
+def test_the_galileo_kernel_is_its_fit_to_real_stars() -> None:
+    """The Galileo kernel holds the values fitted to real stars, within the fit's errors."""
+    kernel = resolve_psf_kernel('gossi')
+    assert kernel is not None
+    assert kernel.sigma_v == pytest.approx(_GOSSI_FIT_SIGMA_PX, abs=_GOSSI_FIT_SIGMA_ERR_PX)
+    assert kernel.sigma_u == pytest.approx(_GOSSI_FIT_SIGMA_PX, abs=_GOSSI_FIT_SIGMA_ERR_PX)
+    assert kernel.w == pytest.approx(_GOSSI_FIT_W, abs=_GOSSI_FIT_W_ERR)
+    assert kernel.r0 == _GOSSI_FIT_R0_PX
+    assert kernel.n == _GOSSI_FIT_N

@@ -12,13 +12,14 @@ exposure_sec: 0.68
 # stars_body_ephemeris_error, and the terminator takes up most of the body's outline.
 #
 # The simulated body model emits no limb arc above 60 degrees phase, so the body is
-# navigated by BodyDiscCorrelateNav, which lands 0.01 px from the truth.
-# StarFieldFromCatalogNav finds too few stars on every draw, but StarUniqueMatchNav
-# and StarRefineNav navigate on the stars, 0.01 to 0.30 px and 0.01 to 0.22 px off.
-# The fused answer follows the stars, 0.01 to 0.18 px from the truth over the 16
-# draws, within 0.52 of its reported sigmas.  BodyBlobNav lands 0.03 to 0.38 px off.
-# At 135 deg phase the default lunar-Lambert law is Lambert's, so the body shades as
-# the navigator's template does.
+# navigated by BodyDiscCorrelateNav, which lands 0.01 px from the truth on every
+# draw.  With the star zero point measured on real frames (#1294), all three star
+# techniques navigate on the stars: StarFieldFromCatalogNav lands 0.02 to 0.05 px
+# off, StarUniqueMatchNav 0.01 to 0.06 px, and StarRefineNav 0.01 to 0.08 px.  The
+# fused answer follows the stars at high confidence, 0.01 to 0.04 px from the truth
+# over the 24 draws, within 0.1 of its reported sigmas.  BodyBlobNav lands 0.03 to
+# 0.38 px off.  At 135 deg phase the default lunar-Lambert law is Lambert's, so the
+# body shades as the navigator's template does.
 #
 # The body is as bright as Tethys in N1633925572, 126 px across at 136 deg phase
 # through RED+CL2: normal_albedo, 0.234, is that disc's median I/F over the
