@@ -69,7 +69,7 @@ CLIP_SIGMA = 3.0
 CLIP_ITERATIONS = 5
 
 
-def noise_sigma(values: FloatArray) -> float:
+def noise_sigma(values: FloatArray, *, levels: FloatArray) -> float:
     """Return the noise of a sample of background pixels, robust to a few bright outliers.
 
     For a sample of continuous values this is :func:`robust_sigma`.  An 8-bit image whose
@@ -78,14 +78,18 @@ def noise_sigma(values: FloatArray) -> float:
     ``QUANTIZED_FRACTION`` of its size) the noise is instead the standard deviation after
     iteratively clipping values more than ``CLIP_SIGMA`` standard deviations from the mean,
     but never less than the quantization noise, the quantization step over the square root of
-    12.  Every gap between two distinct values is a whole number of steps, so the step is
-    the smallest gap in the sample, rejected values included, since those can supply the
-    one-step gaps a sparse background lacks.  When the clipping kept a single value, though,
-    the only gaps are those to rejected values, which can be many steps wide, so the step is
-    then at most one unit.
+    12.
+
+    The step is read from the whole image, since a small sample may hold too few values to
+    show it: it is the smallest gap between consecutive values of ``levels`` from the one
+    below the smallest kept value to the one above the largest.  So a rejected outlier far
+    from the background cannot set it, and an image whose step changes with brightness (one
+    decoded through a lookup table) gives the step at the background's level.
 
     Parameters:
         values: The sample; non-finite values are ignored.
+        levels: The distinct finite values of the image the sample comes from, in
+            increasing order.
 
     Returns:
         The noise, or NaN for an empty sample.
@@ -102,10 +106,10 @@ def noise_sigma(values: FloatArray) -> float:
         if std == 0.0 or inside.sum() == kept.size:
             break
         kept = finite[inside]
-    levels = np.unique(finite)
-    step = float(np.min(np.diff(levels))) if levels.size > 1 else 1.0
-    if np.unique(kept).size == 1:
-        step = min(step, 1.0)
+    low = max(int(np.searchsorted(levels, kept.min())) - 1, 0)
+    high = int(np.searchsorted(levels, kept.max(), side='right')) + 1
+    local = levels[low:high]
+    step = float(np.min(np.diff(local))) if local.size > 1 else 1.0
     return max(float(kept.std()), step / math.sqrt(12.0))
 
 
@@ -335,6 +339,7 @@ def aperture_photometry(
     radius: float,
     sky_inner: float,
     sky_outer: float,
+    levels: FloatArray,
 ) -> ApertureResult | None:
     """Sum an image inside a circular aperture, less the median of a surrounding annulus.
 
@@ -347,6 +352,8 @@ def aperture_photometry(
         radius: Aperture radius in pixels.
         sky_inner: Inner radius of the sky annulus.
         sky_outer: Outer radius of the sky annulus.
+        levels: The image's distinct finite values, in increasing order (see
+            :func:`noise_sigma`).
 
     Returns:
         The photometry, or None when the annulus leaves the image or the center is not
@@ -366,7 +373,7 @@ def aperture_photometry(
     inside = r <= radius
     ring = (r >= sky_inner) & (r <= sky_outer)
     sky = float(np.median(cut[ring]))
-    sky_sigma = noise_sigma(cut[ring])
+    sky_sigma = noise_sigma(cut[ring], levels=levels)
     n_in = int(inside.sum())
     flux = float((cut[inside] - sky).sum())
     flux_sigma = sky_sigma * math.sqrt(n_in * (1.0 + math.pi / 2.0 * n_in / int(ring.sum())))
@@ -390,6 +397,7 @@ def detection_test(
     noise_inner: float,
     noise_outer: float,
     box_half: int,
+    levels: FloatArray,
 ) -> tuple[float, int, float, float] | None:
     """Measure the detection statistics of a star expected at ``(v, u)`` in a high-passed image.
 
@@ -406,6 +414,8 @@ def detection_test(
         noise_inner: Inner radius of the noise annulus.
         noise_outer: Outer radius of the noise annulus.
         box_half: Half-size of the counting box.
+        levels: The high-passed image's distinct finite values, in increasing order (see
+            :func:`noise_sigma`).
 
     Returns:
         ``(peak_snr, n_above_3_sigma, peak_v, peak_u)``, or None near an edge.
@@ -427,7 +437,7 @@ def detection_test(
     nv, nu = np.mgrid[pv - o : pv + o + 1, pu - o : pu + o + 1]
     r = np.hypot(nv - pv, nu - pu)
     ring = hp[pv - o : pv + o + 1, pu - o : pu + o + 1][(r >= noise_inner) & (r <= noise_outer)]
-    noise = noise_sigma(ring)
+    noise = noise_sigma(ring, levels=levels)
     if not noise > 0.0:
         return None
     box = hp[pv - box_half : pv + box_half + 1, pu - box_half : pu + box_half + 1]
