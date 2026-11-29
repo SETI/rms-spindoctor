@@ -101,6 +101,17 @@ def test_an_exposure_no_longer_than_the_shutter_offset_fails() -> None:
         validate_sim_params(scene)
 
 
+def test_a_frame_wider_than_the_detector_fails_with_a_shutter_offset() -> None:
+    """A Cassini frame wider than the 1024 native samples is refused."""
+    scene = frame_scene(size=(32, 1032), exposure_sec=1.0)
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r'size_u 1032 at binning 1 spans 1032 native pixels, wider than the 1024 of '
+        r"instrument 'coiss_nac'",
+    ):
+        validate_sim_params(scene)
+
+
 def test_changing_a_resolved_detector_leaves_the_catalog_unchanged() -> None:
     """A detector a resolver returns is a copy, its gain table included."""
     table = resolve_detector_defaults_native('coiss_nac').gain_e_per_dn_by_state

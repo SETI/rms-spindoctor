@@ -14,7 +14,7 @@ after the typed scene is built.
 
 from __future__ import annotations
 
-from spindoctor.sim.instruments.catalog import load_instrument_catalog
+from spindoctor.sim.instruments.catalog import instrument_entry, load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
     cataloged_binnings,
@@ -158,20 +158,28 @@ def _check_downlink_table_ceiling(
 def _check_exposure_outlasts_shutter_offset(
     scene: Scene, detector: DetectorOverride, defaults: Detector, *, source: str
 ) -> None:
-    """Refuse an exposure no longer than the camera's shutter offset in some column.
+    """Refuse a frame the shutter offset cannot describe.
 
-    Such a column's shutter would never open, so it would collect no light, and its
-    calibrated value would divide by a time that is not positive.  The vidicon chain
-    does not take an offset.  ``defaults`` holds the camera's values in the selected
-    readout mode.
+    A frame wider than the detector has columns past its edge, which the offset cannot
+    place.  An exposure no longer than the offset in some column means that column's
+    shutter would never open, so it would collect no light, and its calibrated value
+    would divide by a time that is not positive.  The vidicon chain does not take an
+    offset.  ``defaults`` holds the camera's values in the selected readout mode.
     """
     if (detector.detector_model or defaults.detector_model) != 'ccd':
         return
-    offset = resolve_shutter_offset_sec(
-        scene.instrument, size_u=scene.size_u, binning=detector.binning or DEFAULT_BINNING
-    )
+    binning = detector.binning or DEFAULT_BINNING
+    offset = resolve_shutter_offset_sec(scene.instrument, size_u=scene.size_u, binning=binning)
     if offset is None:
         return
+    native_size_px = instrument_entry(scene.instrument).native_frame_size_px
+    if native_size_px is not None and scene.size_u * binning > native_size_px:
+        raise SimSceneValidationError(
+            f'{source}: size_u {scene.size_u} at binning {binning} spans '
+            f'{scene.size_u * binning} native pixels, wider than the {native_size_px} of '
+            f'instrument {scene.instrument!r}, whose shutter offset is stated only across '
+            f'the detector'
+        )
     exposure_sec = DEFAULT_EXPOSURE_SEC if scene.exposure_sec is None else scene.exposure_sec
     longest = float(offset.max())
     if exposure_sec <= longest:
