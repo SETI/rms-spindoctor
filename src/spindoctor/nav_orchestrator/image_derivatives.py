@@ -36,10 +36,12 @@ because :func:`build_image_edge_dt` falls back to a pure-saturation array
 when no pixel exceeds the threshold.
 
 Missing pixels (lines the sensor never read, filled before this pass) are
-not image data.  Given their mask, each entry point reads each one as the
-nearest sensor pixel that is not missing, so the boundary between read and
-missing pixels does not make a step, and sets the gradient at every missing
-pixel to 0.0, so no edge lies on one.
+not image data.  Given their mask, each entry point first fills them from the
+read pixels with :func:`fill_missing_pixels`, which interpolates linearly down
+each column across a gap of lost lines, so the boundary between read and
+missing pixels does not make a step even where the scene brightness changes
+across the gap.  It then sets the gradient at every missing pixel to 0.0, so
+no edge lies on one.
 """
 
 import math
@@ -61,6 +63,7 @@ __all__ = [
     'build_image_edge_dt',
     'compute_all_image_derivatives',
     'compute_image_gradient_vu',
+    'fill_missing_pixels',
 ]
 
 
@@ -134,6 +137,60 @@ class ImageDerivativesConfig:
             )
 
 
+def fill_missing_pixels(
+    image: NDArrayFloatType,
+    missing_mask: NDArrayBoolType,
+    *,
+    sensor_mask: NDArrayBoolType | None = None,
+) -> NDArrayFloatType:
+    """Return a copy of ``image`` with each missing pixel filled from the read pixels.
+
+    A read pixel is a sensor pixel that is not missing.  A missing pixel with a read
+    pixel above it and one below it in its own column takes the value on the straight
+    line between those two, so a gap of lost lines inside a brightness ramp continues
+    the ramp, and neither a smoothing filter nor a gradient sees a step at the gap's
+    boundary.  A missing pixel with a read pixel on one side of it in its column only,
+    as below the last line of a truncated readout, repeats the nearest one.  A missing
+    pixel whose column has no read pixel takes the value of the nearest read pixel in
+    the frame.  The extended-FOV padding is not sensor data, so it never gives its
+    value.
+
+    Parameters:
+        image: 2-D image array.
+        missing_mask: ``True`` where a pixel is missing, of the same shape as ``image``.
+        sensor_mask: ``True`` where a pixel holds sensor data, of the same shape as
+            ``image``; ``None`` when every pixel does.
+
+    Returns:
+        A float64 copy of ``image`` with the missing pixels filled.  Where no pixel is
+        read, the copy is unchanged.
+    """
+    work = image.astype(np.float64)
+    read = ~missing_mask if sensor_mask is None else sensor_mask & ~missing_mask
+    if not (missing_mask.any() and read.any()):
+        return cast(NDArrayFloatType, work)
+    n_v = work.shape[0]
+    v_index = np.arange(n_v)[:, None]
+    above = np.maximum.accumulate(np.where(read, v_index, -1), axis=0)
+    below = np.minimum.accumulate(np.where(read, v_index, n_v)[::-1], axis=0)[::-1]
+    has_above = above >= 0
+    has_below = below < n_v
+    value_above = np.take_along_axis(work, np.clip(above, 0, n_v - 1), axis=0)
+    value_below = np.take_along_axis(work, np.clip(below, 0, n_v - 1), axis=0)
+    fraction = (v_index - above) / np.maximum(below - above, 1)
+    between = value_above + (value_below - value_above) * fraction
+    column_fill = np.where(
+        has_above & has_below, between, np.where(has_above, value_above, value_below)
+    )
+    in_column = missing_mask & (has_above | has_below)
+    work[in_column] = column_fill[in_column]
+    elsewhere = missing_mask & ~(has_above | has_below)
+    if elsewhere.any():
+        nearest = distance_transform_edt(~read, return_distances=False, return_indices=True)
+        work[elsewhere] = work[nearest[0][elsewhere], nearest[1][elsewhere]]
+    return cast(NDArrayFloatType, work)
+
+
 def _smooth_and_compute_gradients(
     image_ext: NDArrayFloatType,
     sigma_px: float,
@@ -151,10 +208,10 @@ def _smooth_and_compute_gradients(
 
     A missing pixel has no measurement, and the value it was filled with
     would make a step against the pixels around it.  So before the smoothing
-    each missing pixel takes the value of the nearest sensor pixel that is not
-    missing, which takes the step out of the boundary, and after the Sobel pass
-    the gradient at every missing pixel is 0.0, so no edge lies on one.  The
-    extended-FOV padding is not sensor data, so it never gives its value.
+    the missing pixels are filled from the read pixels by
+    :func:`fill_missing_pixels`, which takes the step out of the boundary, and
+    after the Sobel pass the gradient at every missing pixel is 0.0, so no edge
+    lies on one.
 
     Parameters:
         image_ext: Extended-FOV image array.  Must be 2-D and finite.
@@ -184,10 +241,7 @@ def _smooth_and_compute_gradients(
         raise ValueError(f'sigma_px must be a finite positive number; got {sigma_px!r}')
     work = image_ext.astype(np.float64)
     if missing_mask is not None and missing_mask.any():
-        read = ~missing_mask if sensor_mask is None else sensor_mask & ~missing_mask
-        if read.any():
-            nearest = distance_transform_edt(~read, return_distances=False, return_indices=True)
-            work[missing_mask] = work[nearest[0][missing_mask], nearest[1][missing_mask]]
+        work = fill_missing_pixels(work, missing_mask, sensor_mask=sensor_mask)
     smoothed = gaussian_filter(work, sigma=(sigma_px, sigma_px))
     gv = sobel(smoothed, axis=0, mode='constant', cval=0.0)
     gu = sobel(smoothed, axis=1, mode='constant', cval=0.0)
@@ -288,8 +342,8 @@ def build_image_edge_dt(
             ``image_ext``; ``None`` when none is.  No edge lies on a missing
             pixel or on the boundary of one.
         sensor_mask: ``True`` where a pixel holds sensor data, of the same shape
-            as ``image_ext``; ``None`` when every pixel does.  A missing pixel is
-            read as the nearest sensor pixel that is not missing.
+            as ``image_ext``; ``None`` when every pixel does.  The missing pixels
+            are filled from the other sensor pixels.
 
     Returns:
         Tuple ``(gradient_ext, edge_dt_ext)`` of float64 arrays, each
@@ -398,8 +452,8 @@ def compute_image_gradient_vu(
             ``image_ext``; ``None`` when none is.  The gradient is 0.0 at a
             missing pixel, and the boundary of one does not make a step.
         sensor_mask: ``True`` where a pixel holds sensor data, of the same shape
-            as ``image_ext``; ``None`` when every pixel does.  A missing pixel is
-            read as the nearest sensor pixel that is not missing.
+            as ``image_ext``; ``None`` when every pixel does.  The missing pixels
+            are filled from the other sensor pixels.
 
     Returns:
         ``(H, W, 2)`` float64 array; the last axis stacks the v-component
@@ -446,8 +500,8 @@ def compute_all_image_derivatives(
             ``image_ext``; ``None`` when none is.  The gradient is 0.0 at a
             missing pixel, and no edge lies on one or on its boundary.
         sensor_mask: ``True`` where a pixel holds sensor data, of the same shape
-            as ``image_ext``; ``None`` when every pixel does.  A missing pixel is
-            read as the nearest sensor pixel that is not missing.
+            as ``image_ext``; ``None`` when every pixel does.  The missing pixels
+            are filled from the other sensor pixels.
 
     Returns:
         Tuple ``(gradient_ext, edge_dt_ext, gradient_vu_ext)``:

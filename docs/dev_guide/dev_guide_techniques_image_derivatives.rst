@@ -97,14 +97,24 @@ A missing pixel, on a line the sensor never read out or in a dropped packet, hol
 fill the orchestrator gave it. Next to lit sky or a lit body the fill is a step, and the
 smoothing and the Sobel pass would turn it into a strong edge along every boundary between
 read and missing pixels, which the DT techniques could fit. So each entry point takes the
-missing-pixel mask and the sensor mask, and before the smoothing it reads every missing
-pixel as the nearest sensor pixel that is not missing. That takes the step out of the
-boundary and leaves the read pixels as they are. The zero padding of the extended frame is
-not sensor data, so it never gives its value: lost lines at the edge of the sensor, nearer
-the padding than the read lines, would otherwise read as 0.0 and put the step back two or
-three lines from the read data. After the Sobel pass, the gradient at every missing pixel
-is set to 0.0. The repeated values say nothing about what lies in the missing lines, so no
-edge is placed there, and an edge that runs into the missing lines stops where they begin.
+missing-pixel mask and the sensor mask, and before the smoothing it fills every missing
+pixel from the read pixels with ``fill_missing_pixels``. A missing pixel with read pixels
+above and below it in its column takes the value on the straight line between them, so a
+lost line inside a brightness ramp continues the ramp. Copying the nearest read line into
+the gap would leave half a step on one side of it: on a ramp that rises 10 DN per line,
+which the pass reads as a gradient of 80, the line beside the gap would read about 90, high
+enough to cross an edge threshold between the two. A missing pixel with read pixels on one
+side of it in its column only, as below the last line of a truncated readout, repeats the
+nearest one, and a missing pixel whose column has no read pixel takes the nearest read
+pixel in the frame. That takes the step out of the boundary and leaves the read pixels as
+they are. Leaving out every gradient whose smoothing reaches a missing pixel would also
+take the step out, but it would hide real edges within about six pixels of every lost
+line. The zero padding of the extended frame is not sensor data, so it never gives its
+value: lost lines at the edge of the sensor, nearer the padding than the read lines, would
+otherwise read as 0.0 and put the step back two or three lines from the read data. After
+the Sobel pass, the gradient at every missing pixel is set to 0.0. The filled values say
+nothing about what lies in the missing lines, so no edge is placed there, and an edge that
+runs into the missing lines stops where they begin.
 The orchestrator passes the sensor part of the missing-pixel mask, the one on
 :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`.
 

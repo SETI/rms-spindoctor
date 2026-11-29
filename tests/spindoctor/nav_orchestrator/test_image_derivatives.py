@@ -441,3 +441,21 @@ def test_compute_all_image_derivatives_fills_lost_lines_from_the_sensor_alone() 
         img, image_noise_sigma=1.0, missing_mask=missing, sensor_mask=sensor
     )
     assert not (edge_dt[38:47, 12:44] == 0.0).any()
+
+
+def test_compute_all_image_derivatives_reads_true_gradient_beside_a_lost_line() -> None:
+    """A lost line inside a ramp leaves the gradient beside it at the ramp's own value.
+
+    The ramp rises 10 DN per line, which the Sobel-of-Gaussian pass reads as 80.  Read as
+    a copy of the line above, the lost line would make a half step that lifts the
+    gradient on the next line to about 90, above an edge threshold of 85.
+    """
+    img = np.repeat(100.0 + 10.0 * np.arange(40.0)[:, None], 40, axis=1)
+    missing = np.zeros(img.shape, dtype=bool)
+    missing[20, :] = True
+    img[missing] = 0.0
+    gradient, _, _ = compute_all_image_derivatives(
+        img, image_noise_sigma=21.25, missing_mask=missing
+    )
+    read_lines = [v for v in range(10, 31) if v != 20]
+    np.testing.assert_allclose(gradient[read_lines, 5:35], 80.0)
