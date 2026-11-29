@@ -177,6 +177,29 @@ def test_an_archive_is_kept_when_every_frame_fails(tmp_path: Path) -> None:
     assert archive.read_bytes() == b'earlier'
 
 
+def test_an_archive_is_kept_when_its_replacement_fails_to_write(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A write that fails partway leaves the earlier archive in place and no partial file."""
+
+    def fail_partway(file: Any, **arrays: Any) -> None:
+        if hasattr(file, 'write'):
+            file.write(b'partial')
+        else:
+            Path(file).write_bytes(b'partial')
+        raise OSError('the disk is full')
+
+    monkeypatch.setattr(np, 'savez_compressed', fail_partway)
+    records = tmp_path / 'records.jsonl'
+    records.write_text('')
+    archive = tmp_path / 'cutouts.npz'
+    archive.write_bytes(b'earlier')
+    with pytest.raises(OSError, match='the disk is full'):
+        extract_raw_cutouts(records, archive, workers=1)
+    assert archive.read_bytes() == b'earlier'
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['cutouts.npz', 'records.jsonl']
+
+
 def test_listing_with_raw_cutouts_is_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

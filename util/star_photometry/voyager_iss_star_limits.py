@@ -831,7 +831,8 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
     compressed ``.npz`` with one array per kind (``cut``, ``valid``, ``geo_cut``,
     ``geo_rawmap``), stacked over the stars, and ``meta``, a JSON list of each star's
     record with its frame's image ID, camera, spacecraft, filter, exposure, volume,
-    path, and target.
+    path, and target.  The archive is written beside ``out_path`` and then moved onto it,
+    so a write that fails partway leaves an earlier archive there whole.
 
     Parameters:
         records_path: The star-limit run's JSON-lines output.
@@ -885,7 +886,14 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
         raise RuntimeError(f'all {len(records)} frames failed; {out_path} was not written')
     saved: dict[str, Any] = dict(stack_cutouts(arrays))
     saved['meta'] = json.dumps(rows)
-    np.savez_compressed(out_path, **saved)
+    partial = out_path.with_name(out_path.name + '.partial')
+    try:
+        with partial.open('wb') as fh:
+            np.savez_compressed(fh, **saved)
+        os.replace(partial, out_path)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
     return len(rows)
 
 
