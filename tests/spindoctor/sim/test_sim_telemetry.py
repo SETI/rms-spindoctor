@@ -409,7 +409,7 @@ def test_pixel_spikes_flip_pixels_without_zeroing() -> None:
 def _vgiss_calibration() -> CalibrationMap:
     """The DN-to-I/F map of a vgiss frame, which renders calibrated I/F."""
     calibration = calibration_map(
-        resolve_detector_params({'instrument': 'vgiss_1_nac', 'random_seed': 42})
+        resolve_detector_params({'instrument': 'vgiss_1_nac', 'random_seed': 42}), size_u=_SIZE
     )
     assert calibration is not None
     return calibration

@@ -468,6 +468,61 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
     (
         {
             'cam.yaml': camera_config(
+                camera_with(
+                    '  quantization: exact', '  quantization: exact\n  shutter_offset_sec: [2.75]'
+                )
+            )
+        },
+        r'^cam\.yaml: cam: detector\.shutter_offset_sec: expected coefficients of an offset in '
+        r'\[0, 0\.1\) seconds across the detector',
+        'shutter-offset-in-milliseconds',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                camera_with(
+                    '  quantization: exact', '  quantization: exact\n  shutter_offset_sec: []'
+                )
+            )
+        },
+        r'^cam\.yaml: cam: detector\.shutter_offset_sec: expected at least one coefficient',
+        'shutter-offset-without-coefficients',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                camera_with('  1: {}', '  1: {}\n  2: {shutter_offset_sec: [1.0e-3]}')
+            )
+        },
+        r'^cam\.yaml: cam: readout_modes\.2\.shutter_offset_sec: a readout mode bins the '
+        r'same detector, so it cannot change detector\.shutter_offset_sec',
+        'readout-mode-changing-the-shutter-offset',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                'base: vgiss_1_nac\ndetector: {shutter_offset_sec: [1.0e-3]}\n'
+            )
+        },
+        r'^cam\.yaml: cam: detector\.shutter_offset_sec: a vidicon detector does not scale '
+        r'its signal by the exposure, so it cannot take a shutter offset',
+        'shutter-offset-on-a-vidicon',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                camera_with(
+                    '  quantization: exact', '  quantization: exact\n  shutter_offset_sec: [1.0e-3]'
+                )
+            )
+        },
+        r'^cam\.yaml: cam: detector\.shutter_offset_sec: a shutter offset varies across the '
+        r'native frame, so the entry states native_frame_size_px',
+        'shutter-offset-without-a-native-size',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
                 camera_with('  1: {}', '  1: {}\n  2: {gain_e_per_dn_by_state: {0: 2.0, 1: 1.0}}')
             )
         },
@@ -756,10 +811,11 @@ def test_a_rule_two_entries_break_by_inheriting_is_reported_once(tmp_path: Path)
     assert str(caught.value).splitlines() == [line]
 
 
-# An entry that turns an inherited CCD into a vidicon, with its binned modes dropped.
+# An entry that turns an inherited CCD into a vidicon, with its binned modes and its
+# shutter offset dropped.
 _AS_VIDICON = (
     'base: coiss_nac\nreadout_modes: {2: null, 4: null}\ndetector:\n  detector_model: vidicon\n'
-    + _VIDICON_BLOCK
+    '  shutter_offset_sec: null\n' + _VIDICON_BLOCK
 )
 
 

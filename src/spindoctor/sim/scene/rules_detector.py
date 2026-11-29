@@ -6,9 +6,10 @@ The typed scene checks every key on its own and the rules inside one block
 catalog as well: the scene's camera must be cataloged, and so must the gain state,
 readout mode, filter, and downlink table its ``detector`` block selects.  A key that
 the frame's quantization never reads is refused, and so is a downlink table that
-decodes above the frame's ADC ceiling.  Each artifact mode the scene sets must be
-offered by the camera and rendered by the frame's detector chain, and so must each mode
-``instrument_defaults`` turns on.
+decodes above the frame's ADC ceiling.  So is an exposure no longer than the camera's
+shutter offset, which would leave part of the frame without light.  Each artifact mode the
+scene sets must be offered by the camera and rendered by the frame's detector chain, and
+so must each mode ``instrument_defaults`` turns on.
 
 :func:`spindoctor.sim.scene.validate.parse_scene` runs :func:`check_scene_camera`
 after the typed scene is built.
@@ -18,7 +19,7 @@ from __future__ import annotations
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.artifact_modes.params import ArtifactMode
-from spindoctor.sim.instruments.catalog import load_instrument_catalog
+from spindoctor.sim.instruments.catalog import instrument_entry, load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
     cataloged_binnings,
@@ -29,10 +30,12 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_detector_defaults,
     resolve_downlink_table,
     resolve_filter_throughput,
+    resolve_shutter_offset_sec,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import DEFAULT_BINNING
+from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps
 from spindoctor.sim.scene.truth_detector import DetectorOverride
@@ -56,7 +59,8 @@ def check_scene_camera(scene: Scene, *, source: str) -> None:
             ``detector`` block selects a gain state, readout mode, filter, or
             downlink table the camera does not catalog, or sets a key that the
             frame's quantization never reads; if the frame's downlink table
-            decodes above its ADC ceiling; or if the scene sets, or
+            decodes above its ADC ceiling; if the exposure is no longer than the
+            camera's shutter offset in some column of the frame; or if the scene sets, or
             ``instrument_defaults`` turns on, an artifact mode the camera does not
             offer or the frame's detector chain never renders.
     """
@@ -72,6 +76,7 @@ def check_scene_camera(scene: Scene, *, source: str) -> None:
     _check_gain_state(detector, defaults, instrument=instrument, source=source)
     _check_quantization_keys_used(detector, defaults, source=source)
     _check_downlink_table_ceiling(detector, defaults, instrument=instrument, source=source)
+    _check_exposure_outlasts_shutter_offset(scene, detector, defaults, source=source)
     if scene.artifacts is not None:
         _check_artifacts(scene, detector, defaults, source=source)
 
@@ -224,3 +229,38 @@ def _check_downlink_table_ceiling(
             f'{source}: detector.saturation_dn {saturation_dn:g}: {exc}; raise the ceiling '
             f'or choose another downlink table'
         ) from exc
+
+
+def _check_exposure_outlasts_shutter_offset(
+    scene: Scene, detector: DetectorOverride, defaults: Detector, *, source: str
+) -> None:
+    """Refuse a frame the shutter offset cannot describe.
+
+    A frame wider than the detector has columns past its edge, which the offset cannot
+    place.  An exposure no longer than the offset in some column means that column's
+    shutter would never open, so it would collect no light, and its calibrated value
+    would divide by a time that is not positive.  The vidicon chain does not take an
+    offset.  ``defaults`` holds the camera's values in the selected readout mode.
+    """
+    if (detector.detector_model or defaults.detector_model) != 'ccd':
+        return
+    binning = detector.binning or DEFAULT_BINNING
+    offset = resolve_shutter_offset_sec(scene.instrument, size_u=scene.size_u, binning=binning)
+    if offset is None:
+        return
+    native_size_px = instrument_entry(scene.instrument).native_frame_size_px
+    if native_size_px is not None and scene.size_u * binning > native_size_px:
+        raise SimSceneValidationError(
+            f'{source}: size_u {scene.size_u} at binning {binning} spans '
+            f'{scene.size_u * binning} native pixels, wider than the {native_size_px} of '
+            f'instrument {scene.instrument!r}, whose shutter offset is stated only across '
+            f'the detector'
+        )
+    exposure_sec = DEFAULT_EXPOSURE_SEC if scene.exposure_sec is None else scene.exposure_sec
+    longest = float(offset.max())
+    if exposure_sec <= longest:
+        raise SimSceneValidationError(
+            f'{source}: exposure_sec {exposure_sec:g} is not longer than the shutter offset '
+            f'of instrument {scene.instrument!r}, which reaches {longest:.6f} s on this '
+            f'frame, so part of the frame would collect no light'
+        )

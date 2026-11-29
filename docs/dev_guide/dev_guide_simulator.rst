@@ -1106,6 +1106,17 @@ exposure its label gives. The vidicon chain's signal does not scale with the
 exposure, so a vidicon entry cannot state an extra integration time, and a scene that
 renders a CCD camera through the vidicon chain collects for ``exposure_sec`` alone.
 
+A detector that states ``shutter_offset_sec`` opens its shutter for less than the
+commanded exposure. The offset varies across the detector, and each frame column takes
+it at the center of the native samples it sums
+(:func:`~spindoctor.sim.instruments.resolvers.resolve_shutter_offset_sec`). The light
+of the scene and its stars collects for the integration time less the column's offset,
+and a calibrated product divides each column by ``exposure_sec`` less its offset, so
+a calibrated frame reads the same I/F at any exposure. The dark current, the radiation
+hits, and the hot pixels' charge collect whether the shutter is open or not, so they
+keep the whole integration time. Scene validation refuses an exposure that does not
+exceed the largest offset on the frame. The vidicon chain does not take an offset.
+
 1. **Signal to electrons.** The intensive signal is scaled to electrons
    through ``signal_full_scale_frac * full_well_e`` times the integration time over
    ``exposure_ref_sec``. The signal is not capped first: a limb-brightened law or
@@ -1117,8 +1128,8 @@ renders a CCD camera through the vidicon chain collects for ``exposure_sec`` alo
    stars: for a CCD it is electrons, added after the intensive conversion and
    before Poisson so it never passes through the signal scale; for the Voyager
    vidicon it is DN, added onto the converted signal before the DN-domain
-   noise (see :ref:`sim-star-params`). The shutter shading and the fixed-pattern
-   response scale this light.
+   noise (see :ref:`sim-star-params`). The shutter offset, the shutter shading, and
+   the fixed-pattern response scale this light.
 3. **Dark signal, then Poisson.** The dark current accumulates over the exposure, the
    same on every line. The readout dark is the charge each line collects while it
    waits to be read: 0 at the first line, rising to the mode's ``amplitude`` at the
@@ -1687,7 +1698,12 @@ The keys of an entry, all directly under the instrument's top-level key:
        may carry. Optional: the cosmic-ray dwell, amplitude, and spread, and
        ``extra_integration_sec``, the time a CCD collects light beyond the commanded
        exposure (zero when left out; at least 0 and below 0.1 s; a ``vidicon`` entry
-       may not state it). Also optional are the calibrated-product terms
+       may not state it), and ``shutter_offset_sec``, the time by which the shutter's
+       exposure falls short of the commanded one, as polynomial coefficients in
+       ascending powers of a native sample's position across the detector, ``sample /
+       (native_frame_size_px - 1)`` (the offset lies at least 0 and below 0.1 s across
+       the detector; an entry that states it also states ``native_frame_size_px``; a
+       ``vidicon`` entry may not state it). Also optional are the calibrated-product terms
        (``calibrated_sky_if``,
        ``calibration_column_residual_e``, and ``calibration_pixel_residual_e``) and the
        realism match's dark-sky ceiling, ``dark_sky_ceiling_if``. Only an entry whose
@@ -1697,12 +1713,15 @@ The keys of an entry, all directly under the instrument's top-level key:
      - The binning factors at which the camera reads out. Each maps to the
        ``detector`` keys that its published characterization changes, and an
        empty map keeps every 1x1 value. Binning 1 is required. A readout mode
-       may not change ``detector_model``, the ``vidicon`` block, or
-       ``extra_integration_sec``, and a vidicon has binning 1 only.
+       may not change ``detector_model``, the ``vidicon`` block,
+       ``extra_integration_sec``, or ``shutter_offset_sec``, and a vidicon has binning
+       1 only.
    * - ``native_frame_size_px``
      - no
      - The full unbinned frame's size on a side, from which the realism match
-       reads a cohort frame's binning and tells a full frame from a subframe.
+       reads a cohort frame's binning and tells a full frame from a subframe. A
+       detector's shutter offset varies across it, so an entry that states
+       ``shutter_offset_sec`` states it too.
    * - ``star_flux``
      - yes
      - The star photometric zero point: ``e_per_s_vmag0`` (electrons a
@@ -2099,7 +2118,7 @@ column, ``vgiss_*`` stands for the four Voyager entries.
      - ``probability``
    * - ``shutter_shading``
      - a focal-plane shutter's line-dependent exposure
-     - nac, wac, gossi, vgiss_*
+     - gossi, vgiss_*
      - ``probability``
    * - ``bloom``
      - electron-domain column bleed from saturated wells
@@ -2439,8 +2458,9 @@ Minnaert ``k = 1``, which is exactly Lambert; for the ephemeris and smear axes, 
 zero planted error). The base bodies of the PSF, ephemeris, and haze sweeps state
 the Lambert law, the navigator's own, so their floors carry no photometric
 mismatch. So do the base bodies of the noise, exposure, phase, range, offset, and
-missing-line sweeps, ``regular_sphere_base``, ``regular_sphere_calib_base``, and
-``small_sphere_base``, so that each of those sweeps varies only its own setting.
+missing-line sweeps, ``regular_sphere_base``, ``regular_sphere_calib_base``,
+``regular_sphere_calib_dim_base``, and ``small_sphere_base``, so that each of those
+sweeps varies only its own setting.
 The mismatch parameter is a render-side truth key the boundary filter strips, so
 the navigator keeps its default belief while the render departs from it. The
 sweeps and their floors:
