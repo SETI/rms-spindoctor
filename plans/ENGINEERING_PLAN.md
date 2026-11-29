@@ -869,6 +869,21 @@ where they differ).
 - **#1281** — on N1719311354, a truncated F ring frame, `RingEdgeNav`
   answers 1.5 px from a 19-star consensus at medium tier and outweighs the
   one star read out; found by #1249.
+- **#1251** (this PR's work: `rf_nav_1251_missing_pixels`) — the noise
+  estimate, the cosmic-ray mask, and the gradient and edge distance-transform
+  images read the filled missing pixels as data, so a boundary between read
+  and lost lines was an edge the DT techniques could fit. All three now leave
+  the missing pixels out, and no edge lies on a missing pixel.
+- **#1253** (this PR's work: `rf_nav_1251_missing_pixels`) — the star
+  refinement's detection read each missing pixel near a star as the 25th
+  percentile of the whole region, which beside a bright ring or limb is
+  brighter than the star's own sky. Each missing pixel now reads as the 25th
+  percentile of the present pixels in its own centroid box.
+- **#1325** (this PR's work: `rf_nav_1251_missing_pixels`) — the image-quality
+  check counted a marker at or above the saturation threshold as saturation,
+  and with a blank limit of 0 let a frame with no pixel read pass as clean.
+  The saturated share now counts read pixels only, and a frame with no pixel
+  read is blank.
 - **#836 / #994** — the star model sometimes emits one catalog star twice
   under one feature ID (#836, 23 of 1986 F ring and spokes frames). #994 is
   a likely cause: the catalog reduction queries magnitude bins whose ends
