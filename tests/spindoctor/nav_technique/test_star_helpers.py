@@ -94,6 +94,7 @@ def test_a_brighter_single_pixel_does_not_win_the_stars_window(
         image_noise_sigma=1.0,
         detection_sigma=4.0,
         refuse_outshone=False,
+        saturated_mask_ext=None,
     )
     assert centroid is not None
     assert centroid[0] == pytest.approx(110.0, abs=0.1)
@@ -137,6 +138,7 @@ def test_a_star_outside_the_window_is_not_measured_through_its_flank(
         image_noise_sigma=1.0,
         detection_sigma=4.0,
         refuse_outshone=False,
+        saturated_mask_ext=None,
     )
     assert centroid is None
 
@@ -159,6 +161,7 @@ def test_a_bump_on_a_bright_floor_is_no_detection() -> None:
         image_noise_sigma=1.0,
         detection_sigma=4.0,
         refuse_outshone=False,
+        saturated_mask_ext=None,
     )
     assert centroid is None
 
@@ -181,6 +184,7 @@ def test_a_saturated_core_as_tall_as_the_box_is_measured_about_its_middle() -> N
         image_noise_sigma=1.0,
         detection_sigma=4.0,
         refuse_outshone=False,
+        saturated_mask_ext=None,
     )
     assert centroid is not None
     assert centroid[0] == pytest.approx(100.0, abs=0.1)
@@ -279,6 +283,7 @@ def test_a_window_outshone_from_outside_is_refused_on_request(
         image_noise_sigma=1.0,
         detection_sigma=4.0,
         refuse_outshone=refuse,
+        saturated_mask_ext=None,
     )
     assert (centroid is None) is expect_none
 
@@ -293,6 +298,7 @@ def _centroid(image: np.ndarray, prediction: tuple[float, float], **overrides: o
         'image_noise_sigma': 1.0,
         'detection_sigma': 4.0,
         'refuse_outshone': False,
+        'saturated_mask_ext': None,
     }
     kwargs.update(overrides)
     centroid, _peak = local_centroid(image, prediction, **kwargs)  # type: ignore[arg-type]
@@ -493,6 +499,7 @@ def _sources(image: np.ndarray, *, max_sources: int = 5) -> list[tuple[float, fl
             image, c, sigma_px=1.0, kernel_half_px=3, inner_px=4, outer_px=6, max_ratio=0.5
         ),
         max_sources=max_sources,
+        saturated_mask_ext=None,
     )
     return [s.centroid_vu for s in found]
 
@@ -512,6 +519,7 @@ def test_a_saturated_core_longer_than_the_box_is_one_source() -> None:
         detection_sigma=4.0,
         accept=lambda _c: True,
         max_sources=5,
+        saturated_mask_ext=None,
     )
     assert [s.centroid_vu for s in found] == [pytest.approx((100.0, 100.5), abs=0.01)]
 
@@ -561,6 +569,7 @@ def test_window_sources_off_the_image_are_none() -> None:
         detection_sigma=4.0,
         accept=lambda c: True,
         max_sources=5,
+        saturated_mask_ext=None,
     )
     assert found == []
 
@@ -583,6 +592,7 @@ def test_window_sources_count_a_source_reached_from_two_peaks_once(
         detection_sigma=4.0,
         accept=lambda c: True,
         max_sources=5,
+        saturated_mask_ext=None,
     )
     assert len(found) == 1
 

@@ -113,7 +113,7 @@ from spindoctor.nav_technique.nav_technique import (
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import StarUniqueMatchTuning
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.nav_orchestrator.nav_context import NavContext
@@ -255,7 +255,13 @@ class StarUniqueMatchNav(NavTechnique):
             searched = ranked[: self.tuning.pair_search_stars]
             window_vu = self._search_window(context)
             sources = [
-                self._star_sources(image_ext, star, noise_sigma, search_half_vu=window_vu)
+                self._star_sources(
+                    image_ext,
+                    star,
+                    noise_sigma,
+                    search_half_vu=window_vu,
+                    saturated_mask_ext=context.saturation_mask_ext,
+                )
                 for star in searched
             ]
             if len(ranked) >= 2:
@@ -402,10 +408,21 @@ class StarUniqueMatchNav(NavTechnique):
             searched,
             sources,
             detect_at=lambda star, target, half_vu: self._isolated_detection_at(
-                image_ext, star, target, noise_sigma, search_half_vu=half_vu
+                image_ext,
+                star,
+                target,
+                noise_sigma,
+                search_half_vu=half_vu,
+                saturated_mask_ext=context.saturation_mask_ext,
             ),
             detect_star_like_at=lambda star, target, half_vu, scale: self._star_like_detection_at(
-                image_ext, star, target, noise_sigma, search_half_vu=half_vu, peak_per_snr=scale
+                image_ext,
+                star,
+                target,
+                noise_sigma,
+                search_half_vu=half_vu,
+                peak_per_snr=scale,
+                saturated_mask_ext=context.saturation_mask_ext,
             ),
             margin_vu=search_window_for_obs(context),
             noise_sigma=noise_sigma,
@@ -440,6 +457,7 @@ class StarUniqueMatchNav(NavTechnique):
         noise_sigma: float,
         *,
         search_half_vu: tuple[float, float],
+        saturated_mask_ext: NDArrayBoolType,
     ) -> list[tuple[float, float]]:
         """Return the centroids of the strongest isolated point sources in a star's window.
 
@@ -448,6 +466,8 @@ class StarUniqueMatchNav(NavTechnique):
             star: The star; its expected smear widens the isolation annulus.
             noise_sigma: Image noise sigma used by the detection threshold.
             search_half_vu: ``(v, u)`` half-widths of the window around its prediction.
+            saturated_mask_ext: ``True`` where a pixel of the extended-FOV image is
+                saturated.
 
         Returns:
             Up to ``pair_search_sources`` centroids, strongest first.
@@ -479,6 +499,7 @@ class StarUniqueMatchNav(NavTechnique):
                 max_ratio=self.tuning.source_isolation_max_ratio,
             ),
             max_sources=self.tuning.pair_search_sources,
+            saturated_mask_ext=saturated_mask_ext,
         )
         return [s.centroid_vu for s in found]
 
@@ -490,6 +511,7 @@ class StarUniqueMatchNav(NavTechnique):
         noise_sigma: float,
         *,
         search_half_vu: tuple[float, float],
+        saturated_mask_ext: NDArrayBoolType,
     ) -> tuple[float, float] | None:
         """Return the isolated point source in a window around ``center_vu``, else None.
 
@@ -506,6 +528,7 @@ class StarUniqueMatchNav(NavTechnique):
             image_noise_sigma=noise_sigma,
             detection_sigma=self.tuning.detection_sigma,
             refuse_outshone=False,
+            saturated_mask_ext=saturated_mask_ext,
         )
         if det is None or not self._is_point_source(image_ext, det, smear_px=smear_length_px(star)):
             return None
@@ -520,6 +543,7 @@ class StarUniqueMatchNav(NavTechnique):
         *,
         search_half_vu: tuple[float, float],
         peak_per_snr: float | None,
+        saturated_mask_ext: NDArrayBoolType,
     ) -> tuple[float, float] | None:
         """Return the point source near ``center_vu`` when it is as bright as ``star``.
 
@@ -539,6 +563,8 @@ class StarUniqueMatchNav(NavTechnique):
                 ``center_vu``.
             peak_per_snr: The pair's peak per unit of predicted SNR
                 (:func:`peak_per_snr`), or ``None`` when the pair gave none.
+            saturated_mask_ext: ``True`` where a pixel of the extended-FOV image is
+                saturated.
 
         Returns:
             The source's centroid, or ``None`` when there is no such source, its peak is
@@ -549,7 +575,12 @@ class StarUniqueMatchNav(NavTechnique):
         if peak_per_snr is None or snr <= 0.0 or photometry_saturated(star):
             return None
         det = self._isolated_detection_at(
-            image_ext, star, center_vu, noise_sigma, search_half_vu=search_half_vu
+            image_ext,
+            star,
+            center_vu,
+            noise_sigma,
+            search_half_vu=search_half_vu,
+            saturated_mask_ext=saturated_mask_ext,
         )
         if det is None:
             return None

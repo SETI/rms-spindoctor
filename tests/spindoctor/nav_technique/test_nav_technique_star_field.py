@@ -10,10 +10,12 @@ import numpy as np
 import pytest
 from psfmodel import GaussianPSF
 from tests.spindoctor.nav_technique.conftest import (
+    SATURATED_FIELD_VU,
     DrawGaussianStarFactory,
     NavContextFactory,
     NavFeatureFactory,
     RetuneFactory,
+    SaturatedStarFieldFactory,
 )
 
 from spindoctor.feature.feature import NavFeature
@@ -109,6 +111,7 @@ def test_detect_image_sources_finds_planted_stars(
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
     )
     assert len(detected) == 3
     detected_centers = sorted((s.v, s.u) for s in detected)
@@ -140,6 +143,7 @@ def test_detect_image_sources_caps_at_max_sources(
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
     )
     assert len(detected) == 4
     assert all(s.peak_dn >= detected[-1].peak_dn for s in detected)
@@ -158,6 +162,7 @@ def test_detect_image_sources_returns_empty_when_blank() -> None:
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
     )
     assert detected == []
 
@@ -187,6 +192,7 @@ def test_detect_image_sources_ranks_a_star_above_a_brighter_ridge(
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(40.0, abs=0.01)
@@ -466,6 +472,25 @@ def test_star_field_recovers_planted_offset(
     assert result.offset_px[1] == pytest.approx(planted[1], abs=0.5)
     assert isinstance(result.diagnostics, StarFieldDiagnostics)
     assert result.diagnostics.n_inliers >= 6
+
+
+def test_star_field_centers_saturated_stars(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """Stars whose cores are clipped flat recover the planted offset to a thousandth of a pixel.
+
+    A brightness-weighted moment of these clipped cores misses the offset by a few
+    hundredths of a pixel.
+    """
+    planted = (1.43, -0.61)
+    actual = [(c[0] + planted[0], c[1] + planted[1]) for c in SATURATED_FIELD_VU]
+    image, clipped = saturated_star_field((220, 220), actual)
+    features = _make_star_field_features(actual, make_feature=make_star_feature, offset=planted)
+    context = replace(make_nav_context(image), saturation_mask_ext=clipped)
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert math.hypot(result.offset_px[0] - planted[0], result.offset_px[1] - planted[1]) < 0.002
 
 
 @pytest.mark.parametrize(('smear_px', 'recovers'), [(8.5, True), (0.0, False)])

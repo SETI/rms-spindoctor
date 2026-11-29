@@ -56,7 +56,7 @@ from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
-from spindoctor.nav_model.stars.detection import matched_filter_image
+from spindoctor.nav_model.stars.detection import centroid_saturated, matched_filter_image
 from spindoctor.nav_technique._star_helpers import (
     SimilarityFit,
     brightness_margin_mag,
@@ -85,7 +85,7 @@ from spindoctor.nav_technique.nav_technique import (
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import StarFieldTuning
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from psfmodel import PSF
@@ -261,6 +261,7 @@ def _detect_image_sources(
     isolation_inner_px: int,
     isolation_outer_px: int,
     isolation_max_ratio: float,
+    saturated_mask: NDArrayBoolType | None,
 ) -> list[_DetectedSource]:
     """Detect bright isolated point sources in ``image`` and return the brightest set.
 
@@ -282,7 +283,11 @@ def _detect_image_sources(
        bright ring is a local maximum brighter than any star, and the
        ``max_sources`` brightest detections are all ring.
     4. For each surviving peak, fit a brightness-weighted moment in a
-       small box around the peak to pull a sub-pixel centroid.
+       small box around the peak to pull a sub-pixel centroid.  A box that
+       holds a saturated pixel (``saturated_mask``) is centered instead by
+       the fit of :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`,
+       which leaves the clipped core out, and a peak that fit cannot center
+       is dropped.
 
     Detections are ranked by ``(peak_dn descending, v ascending,
     u ascending)`` and the first ``max_sources`` are returned -- the
@@ -302,6 +307,8 @@ def _detect_image_sources(
         isolation_outer_px: Outer radius of the isolation annulus (px).
         isolation_max_ratio: Largest allowed ratio of the annulus maximum's
             excess over the annulus mean to the peak's excess over it.
+        saturated_mask: ``True`` where a pixel of ``image`` is saturated; ``None`` when
+            none is.
 
     Returns:
         List of ``_DetectedSource`` records, ordered by brightness
@@ -332,6 +339,16 @@ def _detect_image_sources(
         v_hi = min(h, v_i + centroid_box_half_px + 1)
         u_hi = min(w, u_i + centroid_box_half_px + 1)
         box = image[v_lo:v_hi, u_lo:u_hi].astype(np.float64)
+        clipped = None if saturated_mask is None else saturated_mask[v_lo:v_hi, u_lo:u_hi]
+        if clipped is not None and clipped.any():
+            center = centroid_saturated(box, clipped, psf_sigma_px=sigma_px, ignored=None)
+            if center is not None:
+                out.append(
+                    _DetectedSource(
+                        v=v_lo + center[0], u=u_lo + center[1], peak_dn=float(response[v_i, u_i])
+                    )
+                )
+            continue
         bg = float(np.median(box))
         weights = np.clip(box - bg, 0.0, None)
         total = float(weights.sum())
@@ -737,6 +754,7 @@ class StarFieldFromCatalogNav(NavTechnique):
                 isolation_inner_px=isolation_inner_px,
                 isolation_outer_px=isolation_outer_px,
                 isolation_max_ratio=self.tuning.source_isolation_max_ratio,
+                saturated_mask=np.asarray(context.saturation_mask_ext, bool),
             )
             n_detected_sources = len(detected)
             self.logger.info(

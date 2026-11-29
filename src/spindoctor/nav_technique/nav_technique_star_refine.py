@@ -204,6 +204,7 @@ class StarRefineNav(NavTechnique):
                 prior_v,
                 prior_u,
                 missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                saturated_mask_ext=np.asarray(context.saturation_mask_ext, bool),
             )
             if len(inliers) < self.tuning.min_inliers:
                 return self._fail(
@@ -357,6 +358,7 @@ class StarRefineNav(NavTechnique):
         prior_u: float,
         *,
         missing_mask_ext: NDArrayBoolType,
+        saturated_mask_ext: NDArrayBoolType,
     ) -> tuple[
         list[NavFeature],
         NDArrayFloatType,
@@ -371,6 +373,8 @@ class StarRefineNav(NavTechnique):
         them out of its background and its moments
         (:func:`~spindoctor.nav_technique._star_helpers.local_detection`).  A star that
         loses too much of its light to them is dropped (:meth:`_missing_shift_px`).
+        A star whose box holds a saturated pixel (``saturated_mask_ext``) is centered by a
+        fit that leaves its saturated pixels out.
         """
         inliers: list[NavFeature] = []
         residuals_v: list[float] = []
@@ -400,6 +404,7 @@ class StarRefineNav(NavTechnique):
                 detection_sigma=self.tuning.detection_sigma,
                 refuse_outshone=True,
                 missing_mask_ext=missing_mask_ext,
+                saturated_mask_ext=saturated_mask_ext,
             )
             det = detection.centroid_vu
             if det is None:
