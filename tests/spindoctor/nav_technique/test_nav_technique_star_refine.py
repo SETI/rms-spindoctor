@@ -474,6 +474,7 @@ def test_star_refine_a_lost_line_in_a_dark_patch_leaves_the_detection_as_it_was(
     result = _refine_lost_pixels(make_nav_context, make_star_feature, image, missing)
     assert isinstance(result.diagnostics, StarRefineDiagnostics)
     assert result.diagnostics.n_stars_used == 2
+    assert result.feature_ids == ('star:UCAC4:1', 'star:UCAC4:2')
 
 
 def test_star_refine_drops_a_saturated_star_whose_core_runs_into_lost_lines(
