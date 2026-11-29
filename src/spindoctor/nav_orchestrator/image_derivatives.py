@@ -239,9 +239,10 @@ def _smooth_and_compute_gradients(
         )
     if not (math.isfinite(sigma_px) and sigma_px > 0.0):
         raise ValueError(f'sigma_px must be a finite positive number; got {sigma_px!r}')
-    work = image_ext.astype(np.float64)
     if missing_mask is not None and missing_mask.any():
-        work = fill_missing_pixels(work, missing_mask, sensor_mask=sensor_mask)
+        work = fill_missing_pixels(image_ext, missing_mask, sensor_mask=sensor_mask)
+    else:
+        work = cast(NDArrayFloatType, image_ext.astype(np.float64))
     smoothed = gaussian_filter(work, sigma=(sigma_px, sigma_px))
     gv = sobel(smoothed, axis=0, mode='constant', cval=0.0)
     gu = sobel(smoothed, axis=1, mode='constant', cval=0.0)
