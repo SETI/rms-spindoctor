@@ -33,9 +33,10 @@ absolute deviation scales with the brightest pixel.  So when fewer than a tenth 
 the responses hold more than one value, the noise is too far below the data's
 resolution to measure, and the estimate is the count floor: the value
 whole-number data give when their noise is below one count.  Data that are not
-whole numbers have no count to resolve, and there the estimate is 0.  A line on
-which no response holds more than one value is fill spanning the whole line, such
-as the unread lines of a truncated readout, and does not count toward the tenth.
+whole numbers have no count to resolve, and there the estimate is 0.  Fill lines,
+such as the unread lines of a truncated readout, do not count toward the tenth: a
+line of one value that the varying lines rarely hold is fill, while the lines of a
+constant sky hold the value the lines through a cosmic ray hold almost everywhere.
 """
 
 import numpy as np
@@ -71,6 +72,36 @@ _COUNT_FLOOR_SIGMA = 1.4826 * 2.0 / _LAPLACIAN_NORM
 _MIN_INFORMATIVE_FRAC = 0.1
 
 
+def _fill_lines(img: NDArrayFloatType, sensor_mask: NDArrayBoolType | None) -> NDArrayBoolType:
+    """Return, for each line of the image, whether it is fill.
+
+    A fill line holds one value over all its sensor pixels, and the lines that vary
+    rarely hold that value (on fewer than half their sensor pixels).  The unread lines
+    of a truncated readout are fill: the read lines around them hold data, not the
+    fill value.  The lines of an exactly constant sky are not: the lines a cosmic ray
+    or star crosses hold the sky value almost everywhere.
+
+    Parameters:
+        img: 2-D float64 image.
+        sensor_mask: ``True`` for sensor pixels, or ``None`` when every pixel is one.
+
+    Returns:
+        A boolean array with one entry per line (row) of ``img``.
+    """
+    sensor = np.isfinite(img) if sensor_mask is None else sensor_mask & np.isfinite(img)
+    low = np.where(sensor, img, np.inf).min(axis=1)
+    high = np.where(sensor, img, -np.inf).max(axis=1)
+    constant = sensor.any(axis=1) & (low == high)
+    varying_values = img[sensor & ~constant[:, None]]
+    fill = np.zeros(img.shape[0], bool)
+    if varying_values.size == 0:
+        return fill
+    for value in np.unique(low[constant]):
+        if np.count_nonzero(varying_values == value) < 0.5 * varying_values.size:
+            fill |= constant & (low == value)
+    return fill
+
+
 def estimate_image_noise_sigma(
     image: NDArrayFloatType, sensor_mask: NDArrayBoolType | None = None
 ) -> float:
@@ -82,8 +113,8 @@ def estimate_image_noise_sigma(
     scene content, and the MAD rejects the minority of pixels on sharp edges or
     cosmic rays.  A response whose 3x3 neighborhood holds a single value is left
     out, so fill covering most of the frame cannot drive the estimate to 0.  When
-    fewer than a tenth of the responses hold more than one value (lines on which
-    none does are fill and do not count), the estimate is the count floor (about
+    fewer than a tenth of the responses hold more than one value (responses on fill
+    lines do not count), the estimate is the count floor (about
     0.494) for whole-number data and 0 otherwise, so a constant background with a
     few cosmic rays does not take its value from them.
 
@@ -172,12 +203,11 @@ def estimate_image_noise_sigma(
     # When too few responses hold more than one value, the rest are a constant
     # background or fill, and what is left touches cosmic rays and stars; their
     # spread is not the noise.  Return the count floor for whole-number data, and
-    # 0 for data that have no count to resolve.  A line on which no response
-    # holds more than one value is fill spanning the whole line, such as the
-    # unread lines of a truncated readout, and does not count toward the total.
-    measured = usable & informative
-    n_counted = int(np.count_nonzero(usable[measured.any(axis=1)]))
-    samples = response[measured]
+    # 0 for data that have no count to resolve.  Responses centered on fill lines,
+    # such as the unread lines of a truncated readout, do not count toward the
+    # total (see _fill_lines).
+    n_counted = int(np.count_nonzero(usable & ~_fill_lines(img, sensor_mask)[1:-1, None]))
+    samples = response[usable & informative]
     if samples.size == 0 or samples.size < _MIN_INFORMATIVE_FRAC * n_counted:
         values = fallback[np.isfinite(fallback)]
         return _COUNT_FLOOR_SIGMA if bool(np.all(values == np.round(values))) else 0.0

@@ -61,6 +61,14 @@ def test_estimate_image_noise_sigma_impulse_on_constant_background(with_mask: bo
     assert sigma == pytest.approx(1.4826 * 2.0 / 6.0)
 
 
+def test_estimate_image_noise_sigma_impulses_along_one_line_give_count_floor() -> None:
+    """Bright pixels lined up along one line of a constant background give the count floor."""
+    image = np.zeros((256, 256), np.float64)
+    image[128, 20:201:20] = 100.0
+    sigma = estimate_image_noise_sigma(image)
+    assert sigma == pytest.approx(1.4826 * 2.0 / 6.0)
+
+
 def test_estimate_image_noise_sigma_constant_frame_gives_count_floor() -> None:
     """A frame of one whole-number value gives the count floor."""
     image = np.full((64, 64), 7.0)
