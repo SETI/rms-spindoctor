@@ -32,7 +32,7 @@ The classifier evaluates a few cheap statistics over the sensor pixels:
   :attr:`~spindoctor.support.image_class.ImageQualityStatistics.scattered_missing_frac`,
   such as the line ends a compressor cut.
 - ``noise_sigma`` — robust MAD-based noise sigma over the sensor pixels that were read.
-  The missing pixels hold fill, not data, and are left out.
+  The missing pixels are left out, since their values are fill.
 
 The decision tree is order-sensitive:
 

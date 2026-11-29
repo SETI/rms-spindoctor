@@ -1257,7 +1257,7 @@ class NavOrchestrator(NavBase):
         # that image (not the raw classifier sigma) to stay self-consistent with
         # the gradients the DT techniques actually fit.  A near-zero estimate is
         # clamped to a tiny value so the CR mask is well-defined on near-blank
-        # inputs.  The missing pixels hold fill, not data, so the noise estimate,
+        # inputs.  The missing pixels are fill, so the noise estimate,
         # the CR mask, and the derivatives all leave them out (#1251); a frame
         # with no pixel read has a noise sigma of 0.
         read_mask = sensor_mask & ~sensor_missing
@@ -1275,6 +1275,7 @@ class NavOrchestrator(NavBase):
             noise_sigma,
             config=self._image_derivatives_config,
             missing_mask=sensor_missing,
+            sensor_mask=sensor_mask,
         )
         context = NavContext(
             obs=obs,

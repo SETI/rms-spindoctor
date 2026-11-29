@@ -59,7 +59,7 @@ def cosmic_ray_mask(
     pre-detection step that prevents single hot pixels from masquerading
     as star detections in pattern matching.
 
-    Missing pixels hold no measurement.  The median beside them is taken over
+    Missing pixels have no measurement.  The median beside them is taken over
     the pixels that are not missing, so a read line between lost lines is not
     measured against their fill, and a missing pixel is never flagged.
 

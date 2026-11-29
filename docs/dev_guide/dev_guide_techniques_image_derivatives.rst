@@ -93,16 +93,19 @@ the input image carries no signal above noise.
 Missing pixels
 --------------
 
-A missing pixel, on a line the sensor never read out or in a dropped packet, holds the
-fill the orchestrator gave it, not a measurement. Next to lit sky or a lit body the fill is
-a step that the smoothing and the Sobel pass would turn into a strong edge along every
-boundary between read and missing pixels, and the DT techniques could fit it. So each entry
-point takes the missing-pixel mask, and before the smoothing it reads every missing pixel as
-the nearest pixel that is not missing. That takes the step out of the boundary while
-leaving the read pixels as they are. After the Sobel pass, the gradient at every missing
-pixel is set to 0.0. The repeated values carry no information about what lies in the
-missing lines, so no edge is placed there, and an edge that runs into the missing lines
-stops where they begin. The orchestrator passes the sensor part of the mask, the one on
+A missing pixel, on a line the sensor never read out or in a dropped packet, holds only the
+fill the orchestrator gave it. Next to lit sky or a lit body the fill is a step, and the
+smoothing and the Sobel pass would turn it into a strong edge along every boundary between
+read and missing pixels, which the DT techniques could fit. So each entry point takes the
+missing-pixel mask and the sensor mask, and before the smoothing it reads every missing
+pixel as the nearest sensor pixel that is not missing. That takes the step out of the
+boundary and leaves the read pixels as they are. The zero padding of the extended frame is
+not sensor data, so it never gives its value: lost lines at the edge of the sensor, nearer
+the padding than the read lines, would otherwise read as 0.0 and put the step back two or
+three lines from the read data. After the Sobel pass, the gradient at every missing pixel
+is set to 0.0. The repeated values say nothing about what lies in the missing lines, so no
+edge is placed there, and an edge that runs into the missing lines stops where they begin.
+The orchestrator passes the sensor part of the missing-pixel mask, the one on
 :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`.
 
 Restrictions and assumptions

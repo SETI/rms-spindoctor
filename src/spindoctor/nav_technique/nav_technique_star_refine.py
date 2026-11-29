@@ -93,7 +93,7 @@ def _missing_fill_values(
 
     Each missing pixel of the region takes the ``_MISSING_FILL_QUANTILE`` quantile of the
     present pixels in the box of half-width ``half`` centered on it.  A missing pixel whose
-    box holds no present pixel, deep in a block of missing pixels, takes the value of the
+    box has no present pixel, deep in a block of missing pixels, takes the value of the
     nearest missing pixel that has one.
 
     Parameters:

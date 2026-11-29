@@ -108,7 +108,7 @@ class NavImageClassifier:
         statistics = measure_image_quality(
             image, self.thresholds, sensor_mask=sensor_mask, missing_mask=missing_mask
         )
-        # The noise is that of the pixels read; the missing ones hold fill, not data.
+        # The noise is that of the pixels read; the missing ones are fill.
         read_mask = ~missing_mask if sensor_mask is None else sensor_mask & ~missing_mask
         noise_sigma = estimate_image_noise_sigma(image, read_mask) if read_mask.any() else 0.0
         # Low-order brightness-ramp score over the 2-D frame (the block-median

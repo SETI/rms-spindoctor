@@ -394,7 +394,7 @@ def test_compute_all_image_derivatives_uses_default_config_when_none() -> None:
 
 
 def test_compute_all_image_derivatives_marks_no_edge_where_lost_lines_begin() -> None:
-    """Lost lines filled with 0.0 below 100 DN read lines make no edge at the boundary.
+    """Lost lines filled with 0.0 below 100 DN read lines do not make an edge there.
 
     The rows and columns near the frame's border are left out, where the Sobel pass's
     zero padding makes an edge of its own.
@@ -420,3 +420,24 @@ def test_compute_all_image_derivatives_stops_an_edge_at_lost_lines() -> None:
     img[missing] = 0.0
     _, edge_dt, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, missing_mask=missing)
     assert not (edge_dt[26:37, 4:36] == 0.0).any()
+
+
+def test_compute_all_image_derivatives_fills_lost_lines_from_the_sensor_alone() -> None:
+    """Lost lines beside the zero padding of the extended frame are read as sensor data.
+
+    The last four lines of a 100 DN sensor inside an eight-pixel margin are lost.  The two
+    nearest the margin lie closer to it than to the last read line; read as the margin's
+    0.0, they would make a step two lines from the read data, which the smoothing carries
+    into it.
+    """
+    img = np.zeros((56, 56))
+    sensor = np.zeros(img.shape, dtype=bool)
+    sensor[8:48, 8:48] = True
+    img[sensor] = 100.0
+    missing = np.zeros(img.shape, dtype=bool)
+    missing[44:48, 8:48] = True
+    img[missing] = 0.0
+    _, edge_dt, _ = compute_all_image_derivatives(
+        img, image_noise_sigma=1.0, missing_mask=missing, sensor_mask=sensor
+    )
+    assert not (edge_dt[38:47, 12:44] == 0.0).any()
