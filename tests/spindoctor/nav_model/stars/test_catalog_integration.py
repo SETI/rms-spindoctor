@@ -742,7 +742,7 @@ def test_reduce_catalogs_drops_a_saturated_ucac4_star_left_past_the_limit(
         ybsc=[make_star(unique_number=2, ra=0.40, dec=0.05, vmag=3.0, b_v=0.0)],
     )
     out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
-    assert [star.unique_number for star in out if star.photometry_saturated] == []
+    assert [(star.catalog_name, star.unique_number) for star in out] == [('ybsc', 2)]
 
 
 def test_reduce_catalogs_flags_bright_star_without_ybsc_match(
