@@ -1180,9 +1180,10 @@ renders a CCD camera through the vidicon chain collects for ``exposure_sec`` alo
 4. **Pixel defects, radiation, and the full well.** The anti-blooming pairs and the
    radiation hits are added. Where the ``bloom`` mode is on, charge above
    ``full_well_e`` then spills along the column up to ``bloom_length`` pixels each way,
-   and the image is capped at the well. A camera's physical saturation
-   therefore emerges from ``full_well_e / gain_e_per_dn`` (below the ADC ceiling
-   for Cassini), not from the ADC clip.
+   and the image is capped at the well. A frame therefore saturates at the lower of
+   ``full_well_e / gain_e_per_dn`` above the bias and the ADC clip, and which one
+   comes first depends on the camera and its gain state. The instrument pages
+   describe where each camera saturates.
 5. **Cosmic rays and read noise.** Cosmic rays deposit after the bloom cap. The
    detector collects them during the exposure and while the frame waits to be
    read, so the event count is a Poisson draw with mean

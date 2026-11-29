@@ -11,9 +11,9 @@ from spindoctor.sim.render.detector import apply_detector
 from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.render.stages import SimFrame
 
-# coiss_nac catalog: full well 110k e-, gain state 2 = 30 e-/DN, bias 20 DN.
+# coiss_nac catalog: full well 150k e-, gain state 2 = 30 e-/DN, bias 20 DN.
 _NAC_GAIN = 30.0
-_NAC_FULL_WELL_E = 110.0e3
+_NAC_FULL_WELL_E = 150.0e3
 _NAC_BIAS = 20.0
 
 

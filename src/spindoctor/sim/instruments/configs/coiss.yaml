@@ -60,9 +60,20 @@ coiss_nac:
 
   detector:
     detector_model: ccd
-    # Published: full well ~110k e- (saturates ~3600 DN at gain state 2, below
-    # the 4095 ADC clip).
-    full_well_e: 110.0e+3
+    # Measured 2026-11-29 on the 12-bit full-resolution frames at 95 e-/DN (gain
+    # state 1), the only state where real frames show the well before the ADC
+    # clip: 46 frames of star fields from 2009 to 2013 (N1621005804 to
+    # N1745867692, exposures 10 to 150 ms) hold a clipped star whose core tops out
+    # at a soft plateau of 1,625 to 1,732 DN over the frames' 80 DN bias, median
+    # 1,650 DN.  At the navigator's measured 93.1 e-/DN that is 144,000 to 154,000
+    # e- (median 146,000), and at CISSCAL's gain ratio, 97.6 e-/DN, 151,000 to
+    # 161,000.  The plateau differs from star to star, and columns bled from Titan
+    # with anti-blooming on read lower (1,550 to 1,620 DN, 137,000 to 143,000
+    # e-).  The published ~110k e- would clip a star near 1,180 DN at that state
+    # and near 3,690 DN at gain state 2, where real stars at 12 and 29 e-/DN pile
+    # up at the 4095 ADC clip in every readout mode instead; that pile-up needs at
+    # least 123,000 e-.  The summed modes are under readout_modes below.
+    full_well_e: 150.0e+3
     # Estimated: a typical NAC science exposure, so a converted scene at this
     # exposure keeps its brightness scale.
     exposure_ref_sec: 1.0
@@ -107,7 +118,18 @@ coiss_nac:
       table_12_to_8: {codes: 256, linear_dn: 2.0, quadratic_dn: 0.055, whole_dn: true}
 
   # SUM2 and SUM4 summation modes, on-chip; the sources give no separate read
-  # noise, gain, or well for them, so each inherits the 1x1 values.
+  # noise, gain, or well for them, so each inherits the 1x1 values.  A summed
+  # pixel holds its block's binning**2 native wells.  Measured 2026-11-29 on
+  # 12-bit summed frames of long exposures (40 per mode and gain state): stars,
+  # moons, and Saturn clip at the 4095 ADC clip in both modes at 12, 29, and 95
+  # e-/DN, and summed 4x4 at 215 e-/DN (Phoebe on N1465678192, a star on
+  # N1866920503), so no real frame shows a summing limit below the ADC.  That
+  # needs at least 372,000 e- in a 2x2 pixel (at 95 e-/DN) and 908,000 e- in a
+  # 4x4 pixel (at 215 e-/DN), within the 4 and 16 native wells.  None of the 57
+  # frames summed 2x2 at 215 e-/DN holds a saturated source, so the 600,000 e-
+  # that clips a 2x2 pixel near 2,600 DN at gain state 0 is untested.  The first
+  # or last column of a summed frame can read far above its neighbor (1.8 times
+  # on those 2x2 frames) and reach 4095 DN by itself; it is not the well.
   readout_modes:
     1: {}
     2: {}
@@ -373,7 +395,18 @@ coiss_wac:
 
   detector:
     detector_model: ccd
-    full_well_e: 95.0e+3  # published (~95k e-, ~3400 DN at gain state 2)
+    # Measured 2026-11-29 on the 12-bit full-resolution frames at 95 e-/DN, the
+    # only state where real frames show the well before the ADC clip: 8 frames of
+    # one 2010 star field (W1644135944 to W1644136455, exposures 0.18 to 10 s)
+    # hold a clipped star whose core reads 1,402 to 1,436 DN over the 51 DN bias
+    # at every exposure, median 1,424 DN, or 129,000 to 132,000 e- at CISSCAL's
+    # 95.24 e-/DN (too few stars measure a gain at that state).  Columns bled from
+    # an overexposed Saturn plateau lower, at 1,239 to 1,365 DN (113,000 to
+    # 125,000 e-).  The published ~95k e- would clip a gain-state-2 star near
+    # 3,400 DN, where real stars at 12 and 29 e-/DN pile up at the 4095 ADC clip
+    # in every readout mode instead; that pile-up needs at least 111,000 e-, and
+    # 114,000 e- clips this entry's 28 e-/DN over its 20 DN bias at 4095.
+    full_well_e: 131.0e+3
     exposure_ref_sec: 1.0
     # Only gain state 2 is cataloged for the WAC, estimated from the NAC-to-WAC
     # gain ratios of the calibration reports; selecting another WAC state is a
@@ -406,7 +439,12 @@ coiss_wac:
       table_12_to_8: {codes: 256, linear_dn: 2.0, quadratic_dn: 0.055, whole_dn: true}
 
   # SUM2 and SUM4 summation modes, on-chip; the sources give no separate read
-  # noise, gain, or well for them, so each inherits the 1x1 values.
+  # noise, gain, or well for them, so each inherits the 1x1 values.  A summed
+  # pixel holds its block's binning**2 native wells: as on the NAC, measured
+  # 2026-11-29, summed frames clip at the 4095 ADC clip in both modes at 12 and
+  # 29 e-/DN, summed 2x2 at 95 e-/DN, and summed 4x4 at 215 e-/DN (Saturn on
+  # W1497405937, Titan on W1516048564).  No frame of the sample summed 4x4 at 95
+  # e-/DN holds a saturated source.
   readout_modes:
     1: {}
     2: {}

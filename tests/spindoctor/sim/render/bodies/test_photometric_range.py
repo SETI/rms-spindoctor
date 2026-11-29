@@ -110,7 +110,11 @@ def test_bright_transiting_moon_renders_past_one() -> None:
 
 
 def _spot_scene(instrument: str, albedo_factor: float | None) -> dict[str, Any]:
-    """A fully lit sphere, with a spot of ``albedo_factor`` over its center if given."""
+    """A fully lit sphere, with a spot of ``albedo_factor`` over its center if given.
+
+    A Cassini scene takes gain state 1, where the full well comes before the ADC
+    ceiling, so the detector's ceiling is the well on both instruments.
+    """
     body = disc_body(32.0, 32.0, 20.0, illumination_angle=0.0, phase_angle=0.0)
     if albedo_factor is not None:
         body['albedo_texture'] = {
@@ -128,7 +132,7 @@ def _spot_scene(instrument: str, albedo_factor: float | None) -> dict[str, Any]:
         instrument=instrument,
         size=64,
         noise=quiet_noise(),
-        detector=zero_bias(),
+        detector={**zero_bias(), 'gain_state': 1} if instrument == 'coiss_nac' else zero_bias(),
         bodies=[body],
     )
 

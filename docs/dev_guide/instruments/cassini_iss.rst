@@ -517,6 +517,36 @@ terms. Its ``data_units`` is ``calibrated_if``, matching the ``cassini_iss_calib
 block. Everything else comes from the raw camera, so a calibrated scene gets the
 same artifact defaults as its raw counterpart.
 
+**Full well.** ``full_well_e`` is 150,000 e- for ``coiss_nac`` and 131,000 e- for
+``coiss_wac``, and a summed pixel holds the wells of its block. A clipped star reads
+the lower of the well and the 4095 DN ADC clip. On ``coiss_nac`` the well comes first
+at gain state 1, 95 e-/DN, where a full frame clips at 1,599 DN, and at gain state 0,
+233 e-/DN, where a full frame clips at 664 DN and a 2x2 summed frame at 2,595 DN. The
+other gain states and readout modes of ``coiss_nac``, and the one gain state of
+``coiss_wac``, 28 e-/DN, clip at 4095 DN.
+
+Both values come from real 12-bit raw frames. At 12 and 29 e-/DN, saturated stars read
+4095 DN in every readout mode on both cameras. Saturated stars, moons, and Saturn also
+read 4095 DN on narrow angle frames summed at 95 e-/DN, on wide angle frames summed 2x2
+at 95 e-/DN, and on frames of either camera summed 4x4 at 215 e-/DN. The well shows
+only on full frames at 95 e-/DN. There, 46 narrow angle frames of star fields hold a
+clipped star whose core tops out at 1,625 to 1,732 DN over an 80 DN bias, median
+1,650 DN. That is 144,000 to 154,000 e- at the measured 93.1 e-/DN of that state, and
+151,000 to 161,000 e- at CISSCAL's 97.6 e-/DN. Eight wide angle frames of one star
+field hold a clipped star whose core reads 1,402 to 1,436 DN over a 51 DN bias at
+exposures from 0.18 to 10 s, which is 129,000 to 132,000 e- at CISSCAL's 95.24 e-/DN.
+The plateau differs from star to star. Columns bled from an overexposed source read
+lower: 113,000 to 125,000 e- from Saturn on the wide angle camera, and 137,000 to
+143,000 e- from Titan on the narrow angle camera with anti-blooming on. None of the 57
+narrow angle frames summed 2x2 at 215 e-/DN has a saturated source, so the 2,595 DN
+clip of a 2x2 summed frame at gain state 0 has not been checked against a real frame.
+The first or last column of a summed frame can read almost twice its neighbor and reach
+4095 DN by itself.
+
+The navigator flags a raw pixel as saturated at 4095 DN. That catches a simulated star
+clipped at the ADC. It misses a simulated star clipped at the well, at gain state 0 or
+1, and a real star clipped at 95 e-/DN.
+
 **Units.** A ``coiss_calib_*`` frame is in I/F with a ``0`` missing-data marker,
 as the CALIB products are: across 24 CALIB images from four volumes no pixel is
 ``NaN``, and exact zeros appear only on the lines the index reports missing. A
@@ -530,7 +560,7 @@ Those real frames' sky scatters around 0 with a sigma of 1.9e-4 I/F, and under
 ``instrument_defaults`` about 28% of the pixels of a disc scene a third of the
 frame across sit below 0, down to about -0.0006, as on the real frames. The
 chain's DN ceiling applies before the calibration inverse, so a
-``coiss_calib_nac`` frame tops out at about 2.0 I/F at the reference exposure.
+``coiss_calib_nac`` frame tops out at about 1.6 I/F at the reference exposure.
 
 **Calibration residual.** CISSCAL subtracts per-pixel models from integer DN,
 and their mismatch leaves a pattern the raw frame doesn't carry (see

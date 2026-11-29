@@ -4,9 +4,9 @@ This is the normative unit chain of the renderer.  For a CCD the composed
 intensive signal is converted to electrons through the integration time, the
 point-source electron plane is added, and the frame passes through Poisson shot noise,
 electron-domain full-well bloom, read noise, banding, gain to DN, bias
-structure, quantization, and the ADC clip.  A camera's physical saturation
-therefore emerges from ``full_well_e / gain_e_per_dn`` (below the ADC ceiling for
-Cassini), not from the ADC clip.
+structure, quantization, and the ADC clip.  A frame therefore saturates at the lower
+of ``full_well_e / gain_e_per_dn`` plus the bias and the ADC clip: which one comes
+first depends on the camera and its gain state.
 
 The shot noise is sampled per pixel
 (:func:`~spindoctor.sim.render.detector.shot_noise.sample_poisson`): one uniform
