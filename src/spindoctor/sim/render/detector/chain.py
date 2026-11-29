@@ -169,6 +169,7 @@ def _apply_ccd(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator) ->
         apply_shutter_offset(
             electrons, integration_sec=dp.integration_sec, offset_sec=shutter_offset
         )
+        _scale_star_flux_to_shutter(frame, dp.integration_sec, shutter_offset)
     if 'shutter_shading' in modes:
         records['shutter_shading'] = _apply_shutter_shading(electrons, modes['shutter_shading'])
     if 'fixed_pattern' in modes:
@@ -308,6 +309,31 @@ def _apply_bias_structure(
         col_gradient_dn=float(cfg['col_gradient_dn'] or 0.0),
         rng=_stream_rng(dp, 'bias_structure'),
     )
+
+
+def _scale_star_flux_to_shutter(
+    frame: SimFrame, integration_sec: float, offset_sec: NDArrayFloatType
+) -> None:
+    """Scale each star's recorded electrons to what its column's shutter delivered.
+
+    The radiance stage records a star's electrons over the whole integration time, and the
+    shutter lets the star's column see the light for that time less the column's offset.
+
+    Parameters:
+        frame: The frame whose ``star_info`` truth records are updated.
+        integration_sec: The time the frame collects light, in seconds.
+        offset_sec: The shutter offset of each column, in seconds.
+    """
+    star_info = frame.truth.get('star_info')
+    if not star_info or integration_sec <= 0.0:
+        return
+    last = offset_sec.size - 1
+    scaled = []
+    for info in star_info:
+        column = min(max(int(np.floor(info['center_u'] + 0.5)), 0), last)
+        share = max(integration_sec - float(offset_sec[column]), 0.0) / integration_sec
+        scaled.append({**info, 'total_flux': info['total_flux'] * share})
+    frame.truth['star_info'] = scaled
 
 
 def _apply_shutter_shading(signal: NDArrayFloatType, cfg: dict[str, Any]) -> dict[str, Any]:

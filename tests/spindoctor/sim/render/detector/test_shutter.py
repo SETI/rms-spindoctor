@@ -223,6 +223,17 @@ def test_a_shuttered_camera_collects_light_for_the_exposure_less_its_offset() ->
 
 
 @pytest.mark.usefixtures('shuttered_camera')
+def test_a_star_records_the_electrons_its_columns_shutter_delivered() -> None:
+    """The star's recorded flux is half what it would be on the commanded exposure."""
+    stars = {'stars': [star_entry(8.0, 52.0, 1.0)]}
+    _, shuttered = render_scene(_quiet_frame(_SHUTTERED_CAMERA, _SHUTTERED_EXPOSURE_SEC, **stars))
+    _, unshuttered = render_scene(_quiet_frame('generic', _SHUTTERED_EXPOSURE_SEC, **stars))
+    full = float(unshuttered['star_info'][0]['total_flux'])
+    share = (_SHUTTERED_EXPOSURE_SEC - _SHUTTER_OFFSET_SEC) / _SHUTTERED_EXPOSURE_SEC
+    assert float(shuttered['star_info'][0]['total_flux']) == pytest.approx(full * share)
+
+
+@pytest.mark.usefixtures('shuttered_camera')
 def test_the_dark_current_collects_whether_the_shutter_is_open_or_not() -> None:
     """The dark charge of a shuttered camera is that of the whole exposure."""
     dark = {'noise': {**quiet_noise(), 'dark_current_e_per_sec': 4000.0}}
