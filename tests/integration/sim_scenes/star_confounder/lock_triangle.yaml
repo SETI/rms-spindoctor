@@ -16,9 +16,10 @@ exposure_sec: 1.0
 # matcher over the one-star path -- it tolerates a confounder density that
 # defeats brightness-uniqueness matching.  Crowding the field further eventually
 # manufactures a spurious triangle and the lock breaks; six confounders is below
-# that density.  The fused confidence measures 0.80, below the high tier's 0.85
-# boundary (seed-20260718 ring-vocabulary campaign), so the lock is a
-# medium-tier result: accurate, tight sigma, mid-band confidence.
+# that density.  The star field fit, which the single-star match did not seed,
+# agrees with that match, so the match leaves the shared confidence and the
+# fused confidence measures 0.87, above the high tier's 0.85 boundary: the lock
+# is a high-tier result.
 optics:
   psf:
     match_navigator: true

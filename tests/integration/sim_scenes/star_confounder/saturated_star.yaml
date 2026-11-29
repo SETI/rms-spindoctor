@@ -12,8 +12,9 @@ exposure_sec: 1.0
 # leaves a flat top longer than the centroid box.  The star techniques centroid
 # F5 over its whole flat top, so the navigation succeeds and recovers the planted
 # offset to about 0.03 px (the test tolerance is 1.0 px).  The three star
-# techniques measure the same stars, so they count as one witness and the tier
-# is medium.
+# techniques measure the same stars, so they count as one witness; the star
+# field fit agrees with the single-star match without having been seeded by it,
+# so the match leaves that witness's confidence and the tier is high.
 artifacts:
   instrument_defaults: true
 bodies: []
