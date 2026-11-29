@@ -129,7 +129,7 @@ below).
   pulled a lone star's centroid 1.95 px onto the ring, and its bordering pixels lie only
   4.3 tolerances below it. The moment is taken over the core padded by
   ``centroid_box_half_px`` on every side; the scene's fused offset then lies 0.03 px from
-  the planted one. Such a core is a bleed, so it keeps the moment even where the
+  the planted one. Such a core is a bleed, which keeps the moment even where the
   saturation mask flags it. A core that reaches the edge of the window padded by
   ``centroid_box_half_px``, or whose moment lies outside the window, is no point source
   of the window. A clipped core in a calibrated (I/F) image is divided by the flat field
