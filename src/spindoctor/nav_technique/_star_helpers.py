@@ -479,8 +479,8 @@ def _region_centroid(
     rises above the background.
 
     When ``saturated_mask_ext`` (``None`` when no pixel is saturated) marks a pixel of
-    the region, the star's core is clipped
-    and the moment is pulled by which pixels clipped.  The centroid is then the fit of
+    the region, the star's core is clipped and the moment is pulled by which pixels
+    clipped.  The centroid is then the fit of
     :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`, started at
     ``psf_sigma_px``, which leaves the clipped and the missing pixels out; it is ``None``
     when that fit does not find a center.
