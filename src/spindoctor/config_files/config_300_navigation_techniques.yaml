@@ -3,7 +3,7 @@
 # naming an attribute the technique does not declare fails at startup
 # rather than mid-image.  Each technique is keyed by its snake_case name
 # (body_limb, star_unique_match, titan_haze, ...), the key
-# logging.techniques uses.  Each technique block looks like:
+# deployment.logging.techniques uses.  Each technique block looks like:
 #
 #   <technique_key>:
 #     alpha0: float                 # constant in the sigmoid argument

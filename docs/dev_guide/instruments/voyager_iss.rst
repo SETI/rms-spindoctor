@@ -62,7 +62,7 @@ It also **modifies the pixel data**, in two steps:
    so this is the only case, and the constant is written out rather than
    computed from distances. The step logs at debug when it fires.
 
-Beyond that it reads the camera's block, ``instruments.voyager_iss.vg<digit>_<nac or wac>``,
+Beyond that it reads the camera's block, ``instruments.voyager_iss.vgiss_<digit>_<nac or wac>``,
 chosen by the ``LAB02`` spacecraft digit and the oops detector, and resolves the
 extended-FOV margin from the size-keyed table by ``obs.data.shape[0]``. That
 table has exactly one entry, for size 1000, which is what a geometrically

@@ -98,7 +98,7 @@ Direct programmatic use:
 
    cfg = Config()                            # lazy; reads the stack on first access
    cfg.update_config('custom.yaml')          # merge in an override file
-   print(cfg.techniques.correlation_fft_upsample_factor)
+   print(cfg.navigation.techniques.correlation_fft_upsample_factor)
    print(cfg.deployment.environment.pds3_holdings_root)
 
    nav_config = load_nav_config(['custom.yaml'])   # the parsed object alone

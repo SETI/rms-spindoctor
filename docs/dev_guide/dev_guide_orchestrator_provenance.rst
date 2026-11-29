@@ -24,7 +24,7 @@ The provenance envelope captures three independent kinds of state:
 - **External-data state.**  ``spice_kernels`` lists every SPICE kernel actually loaded;
   ``static_data_hashes`` sha256-hashes every YAML in
   ``src/spindoctor/config_files`` whose filename matches one of the
-  ``_STATIC_DATA_PREFIXES`` (``config_140_`` for the body shape catalog, ``config_3``
+  ``_STATIC_DATA_PREFIXES`` (``config_140_`` for the body shape catalog, ``config_17``
   for ring catalogs, ``config_2`` for per-instrument blocks); ``star_catalogs``
   records each configured star catalog's name and its resolved path or URL (the same
   roots the catalog constructors read: ``UCAC4_PATH``, ``YBSC_PATH``, and
