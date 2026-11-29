@@ -211,8 +211,11 @@ def find_pointing(
         return _refused(n_star, n_peak, 'no star-peak pair inside the search window')
     # A stable sort, so a tie keeps the earlier tier first.
     ranked.sort(key=lambda item: (item[0], -len(item[1].pairs)))
-    fixes = [
-        _final_fix(
+    # Refine the tiers in rank order and stop at the first accepted fix; when every tier
+    # is refused, report the best-ranked tier's refusal.
+    first_fix: PointingFix | None = None
+    for _, tier in ranked:
+        fix = _final_fix(
             pred_v,
             pred_u,
             peaks,
@@ -224,9 +227,12 @@ def find_pointing(
             max_chance_probability=max_chance_probability,
             n_tiers=len(tiers),
         )
-        for _, tier in ranked
-    ]
-    return next((fix for fix in fixes if fix.accepted), fixes[0])
+        if fix.accepted:
+            return fix
+        if first_fix is None:
+            first_fix = fix
+    assert first_fix is not None  # ranked is not empty
+    return first_fix
 
 
 def _final_fix(
