@@ -210,8 +210,10 @@ def _smooth_and_compute_gradients(
     would make a step against the pixels around it.  So before the smoothing
     the missing pixels are filled from the read pixels by
     :func:`fill_missing_pixels`, which takes the step out of the boundary, and
-    after the Sobel pass the gradient at every missing pixel is 0.0, so no edge
-    lies on one.
+    the Sobel pass leaves the gradient ridge a missing line makes in place, so the
+    non-maximum suppression that follows cannot promote the read pixels beside a
+    missing pixel to edges.  The caller then zeroes the gradient at every missing
+    pixel with :func:`_zero_at_missing`.
 
     Parameters:
         image_ext: Extended-FOV image array.  Must be 2-D and finite.
@@ -246,18 +248,36 @@ def _smooth_and_compute_gradients(
     smoothed = gaussian_filter(work, sigma=(sigma_px, sigma_px))
     gv = sobel(smoothed, axis=0, mode='constant', cval=0.0)
     gu = sobel(smoothed, axis=1, mode='constant', cval=0.0)
-    if missing_mask is not None:
-        gv[missing_mask] = 0.0
-        gu[missing_mask] = 0.0
     return cast(NDArrayFloatType, gv.astype(np.float64, copy=False)), cast(
         NDArrayFloatType, gu.astype(np.float64, copy=False)
     )
+
+
+def _zero_at_missing(
+    array: NDArrayFloatType, missing_mask: NDArrayBoolType | None
+) -> NDArrayFloatType:
+    """Return ``array`` with 0.0 at every missing pixel.
+
+    Parameters:
+        array: Float array whose leading two axes match ``missing_mask``.
+        missing_mask: ``True`` where a pixel is missing; ``None`` when none is.
+
+    Returns:
+        ``array`` itself when nothing is missing, otherwise a copy with the
+        missing pixels set to 0.0.
+    """
+    if missing_mask is None or not missing_mask.any():
+        return array
+    out = array.copy()
+    out[missing_mask] = 0.0
+    return out
 
 
 def _build_edge_dt_from_gradients(
     gv: NDArrayFloatType,
     gu: NDArrayFloatType,
     *,
+    missing_mask: NDArrayBoolType | None,
     edge_threshold_k_sigma: float,
     dt_half_width_px: float,
     image_noise_sigma: float,
@@ -273,6 +293,10 @@ def _build_edge_dt_from_gradients(
     Parameters:
         gv: Per-pixel ``g_v`` Sobel-of-Gaussian derivative.
         gu: Per-pixel ``g_u`` Sobel-of-Gaussian derivative.
+        missing_mask: ``True`` where a pixel is missing; ``None`` when none is.
+            The suppression runs on the gradient as it is, then the edge mask is
+            cleared at the missing pixels, and the returned gradient magnitude is
+            0.0 there.
         edge_threshold_k_sigma: Multiples of ``image_noise_sigma`` used as
             the gradient-magnitude threshold.
         dt_half_width_px: Cap on the truncated distance transform.
@@ -281,7 +305,7 @@ def _build_edge_dt_from_gradients(
     Returns:
         ``(gradient_magnitude, edge_dt)`` float64 arrays.
     """
-    gradient = np.hypot(gv, gu).astype(np.float64)
+    gradient = cast(NDArrayFloatType, np.hypot(gv, gu).astype(np.float64))
     # Clamp the noise sigma to a tiny positive floor so a literal ``0.0`` sigma
     # (permitted by the ``>= 0`` validation -- e.g. synthetic or saturated-flat
     # inputs) does not collapse the threshold to ``0`` and promote every
@@ -300,6 +324,9 @@ def _build_edge_dt_from_gradients(
     # both sides, so a plateau edge may be two pixels wide -- harmless for DT
     # input.)
     edge_mask = _directional_nms(gradient, gv, gu, threshold)
+    if missing_mask is not None:
+        edge_mask[missing_mask] = 0.0
+        gradient = _zero_at_missing(gradient, missing_mask)
     edge_dt = apply_filter(
         edge_mask.astype(np.float64, copy=False),
         NavFilterSpec(
@@ -307,7 +334,7 @@ def _build_edge_dt_from_gradients(
             dt_half_width_px=dt_half_width_px,
         ),
     )
-    return cast(NDArrayFloatType, gradient), edge_dt
+    return gradient, edge_dt
 
 
 def build_image_edge_dt(
@@ -364,6 +391,7 @@ def build_image_edge_dt(
     return _build_edge_dt_from_gradients(
         gv,
         gu,
+        missing_mask=missing_mask,
         edge_threshold_k_sigma=cfg.edge_threshold_k_sigma,
         dt_half_width_px=cfg.dt_half_width_px,
         image_noise_sigma=image_noise_sigma,
@@ -467,8 +495,10 @@ def compute_image_gradient_vu(
             ``sigma_px`` is not strictly positive.
     """
     gv, gu = _smooth_and_compute_gradients(image_ext, sigma_px, missing_mask, sensor_mask)
-    out = np.stack([gv, gu], axis=-1).astype(np.float64)
-    return cast(NDArrayFloatType, out)
+    out = np.stack(
+        [_zero_at_missing(gv, missing_mask), _zero_at_missing(gu, missing_mask)], axis=-1
+    )
+    return cast(NDArrayFloatType, out.astype(np.float64))
 
 
 @logged_section('image_derivatives', 'IMAGE DERIVATIVES')
@@ -527,9 +557,12 @@ def compute_all_image_derivatives(
     gradient, edge_dt = _build_edge_dt_from_gradients(
         gv,
         gu,
+        missing_mask=missing_mask,
         edge_threshold_k_sigma=cfg.edge_threshold_k_sigma,
         dt_half_width_px=cfg.dt_half_width_px,
         image_noise_sigma=image_noise_sigma,
     )
-    gradient_vu = np.stack([gv, gu], axis=-1).astype(np.float64)
+    gradient_vu = np.stack(
+        [_zero_at_missing(gv, missing_mask), _zero_at_missing(gu, missing_mask)], axis=-1
+    ).astype(np.float64)
     return gradient, edge_dt, cast(NDArrayFloatType, gradient_vu)

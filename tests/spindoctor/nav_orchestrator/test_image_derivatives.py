@@ -459,3 +459,19 @@ def test_compute_all_image_derivatives_reads_true_gradient_beside_a_lost_line() 
     )
     read_lines = [v for v in range(10, 31) if v != 20]
     np.testing.assert_allclose(gradient[read_lines, 5:35], 80.0)
+
+
+def test_compute_all_image_derivatives_marks_no_edge_beside_a_lost_line_in_a_step() -> None:
+    """A lost line inside a step leaves no edge on the read lines beside it.
+
+    The fill puts the lost line at the step's midpoint, where the gradient peaks.  Zeroing
+    that peak before the suppression would leave the lines on either side as local maxima,
+    so the suppression has to see the peak first.
+    """
+    img = np.zeros((40, 40))
+    img[21:, :] = 100.0
+    missing = np.zeros(img.shape, dtype=bool)
+    missing[20, :] = True
+    img[missing] = 0.0
+    _, edge_dt, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, missing_mask=missing)
+    assert not (edge_dt[19:22, 4:36] == 0.0).any()
