@@ -7,8 +7,7 @@ does the same for a field of a typed block,
 :func:`scene_binning` reads the readout binning (:data:`DEFAULT_BINNING` when a
 scene sets none), and
 :func:`default_body_name` and :func:`default_body_range_km` give the name and range
-a body takes when its entry leaves them out.  The tables here say which shape keys
-each ring feature kind takes (:data:`RING_KIND_SHAPE_KEYS`) and which side an edge
+a body takes when its entry leaves them out.  The tables here say which side an edge
 or ramp fills by default (:data:`RING_SIDE_DEFAULTS`), which body keys only one
 shape model consumes (:data:`MESH_UNSUPPORTED_KEYS`,
 :data:`ELLIPSOID_UNSUPPORTED_KEYS`) with the sentences that refuse them, and what
@@ -114,19 +113,6 @@ def ellipsoid_unsupported_message(keys: Iterable[str]) -> str:
     )
 
 
-# Which radial shape keys each feature kind takes: 'required', 'optional', or
-# absent from the kind's map, which means the validator rejects the key on
-# that kind (a stray shape key would silently author a different feature).
-# The validator, the sim editor's kind switch, and the per-kind tables in the
-# developer guide and the scene README all follow this one table.
-RING_SHAPE_KEYS: tuple[str, ...] = ('width_px', 'side', 'wavelength_px', 'density_wave_damping_px')
-RING_KIND_SHAPE_KEYS: dict[str, dict[str, str]] = {
-    'ringlet': {'width_px': 'required'},
-    'gap': {'width_px': 'required'},
-    'edge': {'side': 'optional'},
-    'ramp': {'width_px': 'required', 'side': 'optional'},
-    'wave': {'wavelength_px': 'required', 'density_wave_damping_px': 'required'},
-}
 # The 'side' an edge or ramp takes when the key is absent.  An edge's default
 # 'in' fills every radius inward of its orbit (the sheet bounded by its outer
 # edge); a ramp's default 'out' rises outward from zero at its orbit.
@@ -294,3 +280,26 @@ def ring_key_description(block: str, key: str) -> str:
     if key not in descriptions:
         raise KeyError(f'{block}.{key} is not in RING_KEY_DESCRIPTIONS')
     return descriptions[key]
+
+
+def ring_key_sentence(block: str, key: str, *, more: str = '') -> str:
+    """What a ring key holds, as a sentence, followed by more sentences if given.
+
+    The typed ring blocks declare these keys with this sentence, so the scene schema
+    reference and the editor's tooltip say the same thing.
+
+    Parameters:
+        block: A block path that is a key of :data:`RING_KEY_DESCRIPTIONS`.
+        key: A key the table describes in that block.
+        more: Sentences to follow the description, or an empty string.
+
+    Returns:
+        The description with its first letter capitalized and a period added, such as
+        ``'The semimajor axis, in ring-plane pixels.'``, then ``more``.
+
+    Raises:
+        KeyError: If the table doesn't describe ``key`` in ``block``.
+    """
+    text = ring_key_description(block, key)
+    sentence = f'{text[0].upper()}{text[1:]}.'
+    return f'{sentence} {more}' if more else sentence

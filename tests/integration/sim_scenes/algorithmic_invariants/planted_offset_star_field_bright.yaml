@@ -6,13 +6,14 @@ size_u: 128
 random_seed: 7
 exposure_sec: 1.0
 # A bright-star counterpart to ``planted_offset_star_field`` (same geometry, same
-# planted offset), used to exercise the *high-SNR* regime of the star field.  The
-# stars here are vmag 3.14-3.94 -> roughly 1000-2000 DN net peak, well above the
-# ~4095 DN full well but far brighter than the dim field.  Above the PSF-refine
-# integrated-SNR crossover the brightness-weighted moment centroid is the lower-
-# error estimator, so this scene confirms the technique keeps the moment (rather
-# than the PSF fit, whose sub-pixel-phase bias floor would dominate here) and
-# still recovers the planted offset to a few hundredths of a pixel.
+# planted offset), three magnitudes brighter.  At this camera's zero point every
+# star (vmag 3.14-3.94) saturates: its core is a flat top of six or seven pixels at
+# the simulator's full well (about 3,690 DN raw at gain state 2, below the 4095 DN
+# ADC clip).  Real gain-state-2 NAC stars clip at the ADC limit instead, so this
+# full well is low (#854); the stars would still saturate at the real level.
+# The star field keeps the moment centroid, since every star sits far above the
+# PSF-refine SNR ceiling, and the flat tops bias it by a few hundredths of a pixel,
+# so this field recovers the planted offset less accurately than the dim one.
 # Stars deposit as point masses; an explicit navigator-matched PSF gives them a
 # finite (floor-form) profile instead of a 1-pixel spike.
 optics:

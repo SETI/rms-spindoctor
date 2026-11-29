@@ -31,15 +31,14 @@ Idealized type             Truth type                 Block
 =========================  =========================  ==================================
 
 The idealized types live in this module, except the ``instrument_config`` block's,
-which live in :mod:`spindoctor.sim.scene.idealized_camera`.  The truth types live in
-the ``truth`` modules (:mod:`spindoctor.sim.scene.truth`,
+which live in :mod:`spindoctor.sim.scene.idealized_camera`, and the ``ring_system``
+block's, which live in :mod:`spindoctor.sim.scene.idealized_ring`.  The truth types
+live in the ``truth`` modules (:mod:`spindoctor.sim.scene.truth`,
 :mod:`spindoctor.sim.scene.truth_optics`, :mod:`spindoctor.sim.scene.truth_detector`,
-:mod:`spindoctor.sim.scene.truth_body`, and
-:mod:`spindoctor.sim.scene.truth_atmosphere`).  The top level, the optics, detector,
-noise, ``instrument_config``, and ``spk_error`` blocks, and the ``stars`` and
-``bodies`` entries are typed so far.  The blocks not yet typed are listed in
-:data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS` and checked by the rules modules
-until their types land.
+:mod:`spindoctor.sim.scene.truth_body`, :mod:`spindoctor.sim.scene.truth_atmosphere`,
+and :mod:`spindoctor.sim.scene.truth_ring`).  Every block is typed except
+``artifacts``, which is listed in :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS` and
+checked by its rules module until its type lands.
 
 One value crosses from a truth block into the navigator's view: the readout binning.
 A real frame's label states its readout mode, so a real pipeline knows it, but a
@@ -79,6 +78,7 @@ from spindoctor.sim.scene.declare import (
 )
 from spindoctor.sim.scene.fields import default_body_name
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
+from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
@@ -418,6 +418,7 @@ class IdealizedScene:
         instrument_config: The keys the scene changes in its camera's navigator block.
         bodies: The bodies in the frame.
         stars: The catalog stars in the frame.
+        ring_system: The optical-depth ring system in the frame.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -510,6 +511,12 @@ class IdealizedScene:
         'The catalog stars in the frame, each a mapping of its catalog entry and of the '
         'errors the render plants on it.',
         when_absent='no catalog stars',
+    )
+    ring_system: IdealizedRingSystem | None = optional(
+        'idealized',
+        'The optical-depth ring system: its projection, its catalog features, and the '
+        'clutter the render plants on it.',
+        when_absent='no ring system',
     )
 
     def __post_init__(self) -> None:
