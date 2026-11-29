@@ -36,11 +36,18 @@ ground_truth:
     a star listed twice in the catalog counts once, so the
     star-confirmed answer carries fewer independent stars.
 
+    Re-pinned 2026-11-28 (#1232): confidence_tier medium -> high.
+    Techniques that measure the same stars count as one witness, and
+    its confidence now weights each member by the number of stars it
+    used rather than by the precision of its offset, so a precise
+    two-star match capped at 0.8 no longer pulls the many-star fit it
+    agrees with below the high tier. The offset is unchanged.
+
 expected:
   # success | failed | conflicted
   status: success
   # high | medium | low | failed
-  confidence_tier: medium
+  confidence_tier: high
   # e.g. BodyLimbNav
   primary_technique: StarRefineNav
   techniques_must_run: [StarFieldFromCatalogNav]

@@ -20,11 +20,17 @@ ground_truth:
     Selection: NH | 2007 | 8; {"binning": "4x4", "maglim": 13.45, "n_detectable": 62, "star_vmags": [7.63, 9.33, 10.53, 10.78, 10.93], "target": "CALLIRRHOE", "texp_s": 5.0, "year": "2007"}.
     Operator verified the pipeline overlay alignment at the proposed offset during batch review (summary PNG plus, for star classes, a hard-stretch star-check PNG with circled catalog positions).
     Pipeline at curation: status=success, confidence=0.473, rank=low, techniques=['StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'], per-technique offsets={"StarFieldFromCatalogNav": [-1.1947, -1.4939], "StarUniqueMatchNav": [-1.1644, -1.6084], "StarRefineNav": [-1.1005, -1.5072]}.
-    The tier is medium, not high. With the measured narrow PSF, the single-star technique is the most precise member of the shared-star witness, and its confidence is capped at 0.80. The ensemble blends the confidences of techniques that share stars, weighting each by its precision, so that cap pulls the blended confidence below the high threshold. The answer is correct.
-# Tier follows the confidence blend tracked in #1232.
+
+    Re-pinned 2026-11-28 (#1232): confidence_tier medium -> high.
+    Techniques that measure the same stars count as one witness, and
+    its confidence now weights each member by the number of stars it
+    used rather than by the precision of its offset, so a precise
+    two-star match capped at 0.8 no longer pulls the many-star fit it
+    agrees with below the high tier. The offset is unchanged.
+
 expected:
   status: success
-  confidence_tier: medium
+  confidence_tier: high
   primary_technique: StarFieldFromCatalogNav
   techniques_must_run:
   - StarFieldFromCatalogNav

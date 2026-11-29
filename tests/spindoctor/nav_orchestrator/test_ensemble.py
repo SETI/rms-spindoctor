@@ -1169,8 +1169,8 @@ def test_ensemble_two_results_on_one_star_are_one_witness() -> None:
 
     They share the star, so they are collapsed: the fused sigma is the refine's
     own, not the tighter sigma an independent pair would earn, the confidence is
-    the members' precision-weighted blend with no agreement boost, and the result
-    is single_star_only.
+    the mean of the members' confidences (each consumed one star) with no agreement
+    boost, and the result is single_star_only.
     """
     match = dataclasses.replace(
         _make_result(
@@ -1203,8 +1203,7 @@ def test_ensemble_two_results_on_one_star_are_one_witness() -> None:
     assert result.status_reason == NavStatusReason.SINGLE_STAR_ONLY
     assert result.confidence_rank == 'low'
     assert result.sigma_px == pytest.approx((math.sqrt(0.08), math.sqrt(0.08)))
-    blend = (0.58 / 900.0 + 0.5 / 0.08) / (1 / 900.0 + 1 / 0.08)
-    assert result.confidence == pytest.approx(blend)
+    assert result.confidence == pytest.approx((0.58 + 0.5) / 2)
     assert result.matched_star_count == 1
 
 
@@ -2097,9 +2096,9 @@ def test_ensemble_untagged_results_unchanged_by_lineage_logic() -> None:
 def test_ensemble_collapsed_star_set_reports_the_blended_confidence() -> None:
     """Collapsing results on shared stars cannot raise the tier above the members' blend.
 
-    The seven-star refine represents the set, but the set's confidence is the
-    precision-weighted mean of the members' confidences, as the fusion of the members
-    would give before any agreement boost; the refine's own 0.95 alone would earn high.
+    The seven-star refine represents the set, but the set's confidence is the mean of
+    the members' confidences, each weighted by the stars it consumed, with no agreement
+    boost; the refine's own 0.95 alone would earn high.
     """
     stars = tuple(f'star:{i}' for i in range(7))
     field = dataclasses.replace(
@@ -2139,7 +2138,5 @@ def test_ensemble_collapsed_star_set_reports_the_blended_confidence() -> None:
         provenance=_provenance(),
         config=packaged_ensemble(),
     )
-    weights = (1 / 0.09, 1 / 0.05, 1 / 0.09)
-    blend = (weights[0] * 0.6 + weights[1] * 0.8 + weights[2] * 0.95) / sum(weights)
-    assert result.confidence == pytest.approx(blend)
+    assert result.confidence == pytest.approx((7 * 0.6 + 2 * 0.8 + 7 * 0.95) / 16)
     assert result.confidence_rank == 'medium'

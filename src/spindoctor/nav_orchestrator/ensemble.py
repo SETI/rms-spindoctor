@@ -778,9 +778,7 @@ def ensemble(
         scattered_light_gradient_score=config.scattered_light_gradient_score,
         rcond=config.pinvh_rcond,
     )
-    combine_set = blend_collapsed_confidence(
-        resolution.estimators, resolution.collapsed_groups, rcond=config.pinvh_rcond
-    )
+    combine_set = blend_collapsed_confidence(resolution.estimators, resolution.collapsed_groups)
     for dropped in resolution.dropped_descendants:
         IMAGE_LOGGER.info(
             'Dropping seeded single-star refine %s from the combine: it '

@@ -383,25 +383,24 @@ def matched_star_count_of(group: list[NavTechniqueResult]) -> int:
 def blend_collapsed_confidence(
     estimators: list[NavTechniqueResult],
     collapsed_groups: list[list[NavTechniqueResult]],
-    *,
-    rcond: float,
 ) -> list[NavTechniqueResult]:
     """Give each representative of a shared-feature set the set's blended confidence.
 
     A set of results that consumed common features is one measurement, and its
     representative stands in for all of them.  The representative's covariance is
-    its own; its confidence is replaced by the precision-weighted mean of the
-    members' confidences -- the average the information-form combine would have
-    taken over the members had they been independent, without the agreement boost
-    their shared measurement does not earn.  Using the representative's own
-    confidence instead would let the most confident view of one measurement set
-    the tier alone.  Sets collapsed for another reason (two ring techniques, disc
-    and limb under scattered light) keep their representative's confidence.
+    its own; its confidence is replaced by the mean of the members' confidences,
+    each weighted by the number of features the member consumed, with no agreement
+    boost, which a shared measurement does not earn.  A member's confidence speaks
+    for the evidence behind it, so a fit to eight stars carries four times the
+    weight of a match on two of them, however precise the match's position.  Using
+    the representative's own confidence instead would let one view of the
+    measurement set the tier alone.  Sets collapsed for another reason (two ring
+    techniques, disc and limb under scattered light) keep their representative's
+    confidence.
 
     Parameters:
         estimators: The independent estimators, representatives included.
         collapsed_groups: Each collapsed set, representative first.
-        rcond: rcond for the precision weights.
 
     Returns:
         The estimators in the same order, with each shared-feature representative
@@ -416,13 +415,13 @@ def blend_collapsed_confidence(
         )
         if not shares_features:
             continue
-        weights = [positional_precision(r.covariance_px2, rcond=rcond) for r in group]
-        total = sum(weights)
-        if total <= 0.0:
-            continue
-        blended[id(group[0])] = (
-            sum(w * r.confidence for w, r in zip(weights, group, strict=True)) / total
-        )
+        # A precision weight would hand the set's confidence to its most precise
+        # member: with measured star widths a capped two-star match outweighs the
+        # many-star fit it agrees with and pulls the set below the high tier (#1232).
+        weights = [len(r.feature_ids) for r in group]
+        blended[id(group[0])] = sum(
+            w * r.confidence for w, r in zip(weights, group, strict=True)
+        ) / sum(weights)
     return [
         dataclasses.replace(r, confidence=blended[id(r)]) if id(r) in blended else r
         for r in estimators

@@ -43,9 +43,16 @@ ground_truth:
     no longer rests on one star and the one-star tier cap does not
     apply.
 
+    Re-pinned 2026-11-28 (#1232): confidence_tier medium -> high.
+    Techniques that measure the same stars count as one witness, and
+    its confidence now weights each member by the number of stars it
+    used rather than by the precision of its offset, so a precise
+    two-star match capped at 0.8 no longer pulls the many-star fit it
+    agrees with below the high tier. The offset is unchanged.
+
 expected:
   status: success                           # success | failed | conflicted
-  confidence_tier: medium             # high | medium | low | failed
+  confidence_tier: high               # high | medium | low | failed
   primary_technique: StarRefineNav  # e.g. BodyLimbNav
   techniques_must_run: [StarUniqueMatchNav]
   techniques_must_skip: []

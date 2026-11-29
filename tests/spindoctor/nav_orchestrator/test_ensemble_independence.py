@@ -382,6 +382,27 @@ def test_matched_star_count_counts_only_star_techniques() -> None:
     assert matched_star_count_of([match, refine, limb]) == 3
 
 
+def test_a_shared_star_set_weights_each_members_confidence_by_its_stars() -> None:
+    """A precise answer on two of the set's eight stars carries two tenths of its confidence."""
+    stars = tuple(f'star:{i}' for i in range(8))
+    refine = _result(
+        technique_name='StarRefineNav',
+        confidence=0.95,
+        cov=np.eye(2, dtype=np.float64) * 0.09,
+        diagnostics=StarRefineDiagnostics(n_stars_used=8),
+        feature_ids=stars,
+    )
+    match = _result(
+        technique_name='StarUniqueMatchNav',
+        confidence=0.8,
+        cov=np.eye(2, dtype=np.float64) * 0.004,
+        diagnostics=StarUniqueMatchDiagnostics(mode='two_star'),
+        feature_ids=stars[:2],
+    )
+    blended = blend_collapsed_confidence([refine], [[refine, match]])
+    assert blended[0].confidence == pytest.approx((8 * 0.95 + 2 * 0.8) / 10)
+
+
 def test_a_ring_collapse_keeps_its_representatives_confidence() -> None:
     """Two ring techniques collapsed as one model's witnesses share no feature: no blend."""
     edge = _result(technique_name='RingEdgeNav', confidence=0.9, diagnostics=RingEdgeDiagnostics())
@@ -391,5 +412,5 @@ def test_a_ring_collapse_keeps_its_representatives_confidence() -> None:
         cov=np.eye(2, dtype=np.float64) * 4.0,
         diagnostics=RingAnnulusDiagnostics(),
     )
-    blended = blend_collapsed_confidence([edge], [[edge, annulus]], rcond=RCOND)
+    blended = blend_collapsed_confidence([edge], [[edge, annulus]])
     assert blended[0].confidence == pytest.approx(0.9)

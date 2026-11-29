@@ -197,12 +197,21 @@ measurement the others made: a two-star match carries the centroid bound its sta
 and can report a tighter covariance than the seven-star refine that measured the same two
 stars and five more. On the Voyager library frame ``C1205021_GEOMED`` choosing by
 precision alone reported the two-star answer, at a lower tier, over the seven-star fit.
-The representative keeps its own covariance, but its confidence is replaced by the
-members' precision-weighted mean -- the average the information-form combine would take
-over them, without the agreement boost one measurement does not earn -- so collapsing a
-set can lower its tier and never raise it. Taking the representative's own confidence
-instead lets the most confident view of one measurement set the tier alone: on five
-library frames whose offsets did not move it lifted the tier from medium to high.
+The representative keeps its own covariance, but its confidence is replaced by the mean
+of the members' confidences, each weighted by the number of features the member
+consumed, with no agreement boost, which one measurement does not earn. A member's
+confidence speaks for the evidence behind it, so a seven-star refine carries more of the
+set's confidence than a match on two of its stars, however tight the match's covariance.
+Weighting by positional precision instead hands the set's confidence to its most precise
+member: with measured star widths, a two-star match capped at 0.8 reports a tighter
+covariance than the many-star fits it agrees with, and on correct star fields it carried
+68 to 81 percent of the weight and pulled them below the high tier. Taking the
+representative's own confidence instead lets one view of the measurement set the tier
+alone: on five library frames whose offsets did not move it lifted the tier from medium
+to high. On 803 frames with independent star fixes, weighting by features instead of
+precision moves no offset; 186 answers rise from medium to high and one falls, and no
+high-tier answer lies more than 1.45 px from its fix, while every answer more than 3 px
+off stays medium or below.
 The full consensus membership is reported on
 :attr:`~spindoctor.nav_orchestrator.nav_result.NavResult.consensus_techniques` for
 transparency, while the resolved set of independent witnesses drives the

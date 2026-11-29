@@ -24,9 +24,17 @@ ground_truth:
     The operator re-eyeballed a hard-stretch star-check overlay and confirmed the motion-streaked catalog stars sit inside their predicted boxes.
 
     The ensemble drops a lone brightness-centroid blob that a corroborated two-star fix contradicts, so this frame commits its star solution instead of conflicting on the BodyBlobNav outlier at (-1.05, 3.48). Measured success/medium/StarRefineNav on truth (fused (18.197, 0.139), confidence 0.723, sigma (0.42, 0.11) px). The tier is medium under the 0.85 high-tier boundary: StarRefineNav refines the two-star StarUniqueMatchNav seed it descends from, so it lends precision but casts no independent corroboration vote, and the precision-weighted fused confidence lands in the medium band. High would need a second independent star vote (StarFieldFromCatalogNav reports too_few_inliers on this sparse field), so it is unreachable here.
+
+    Re-pinned 2026-11-28 (#1232): confidence_tier medium -> high.
+    Techniques that measure the same stars count as one witness, and
+    its confidence now weights each member by the number of stars it
+    used rather than by the precision of its offset, so a precise
+    two-star match capped at 0.8 no longer pulls the many-star fit it
+    agrees with below the high tier. The offset is unchanged.
+
 expected:
   status: success
-  confidence_tier: medium
+  confidence_tier: high
   primary_technique: StarRefineNav
   techniques_must_run:
   - StarUniqueMatchNav

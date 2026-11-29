@@ -22,9 +22,17 @@ ground_truth:
     Pipeline at curation: status=success, confidence=0.367, rank=low, techniques=['BodyDiscCorrelateNav', 'BodyLimbNav', 'RingEdgeNav', 'StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'], per-technique offsets={"BodyDiscCorrelateNav": [0.2422, 15.5], "BodyLimbNav": [0.1807, 15.6359], "RingEdgeNav": [10.9977, 38.9643], "StarFieldFromCatalogNav": [0.0, 0.0], "StarUniqueMatchNav": [-0.4354, 14.7186], "StarRefineNav": [-0.4209, 14.7127]}.
 
     The expected pins follow the seed-20260718 recalibration (attribution basis util/calibration/CAMPAIGN_20260718.md). The tier is medium under the 0.85 high-tier boundary: fused confidence sits in the 0.55-0.85 band. The primary is StarRefineNav: a multi-star refine (uncapped, confidence >0.50) is the highest-confidence contributor, and the single-inlier 0.50 confidence cap does not apply to multi-star refines.
+
+    Re-pinned 2026-11-28 (#1232): confidence_tier medium -> high.
+    Techniques that measure the same stars count as one witness, and
+    its confidence now weights each member by the number of stars it
+    used rather than by the precision of its offset, so a precise
+    two-star match capped at 0.8 no longer pulls the many-star fit it
+    agrees with below the high tier. The offset is unchanged.
+
 expected:
   status: success
-  confidence_tier: medium
+  confidence_tier: high
   primary_technique: StarRefineNav
   techniques_must_run:
   - BodyLimbNav
