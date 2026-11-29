@@ -163,6 +163,11 @@ spindoctor.sim.instruments
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.instruments.passbands
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 spindoctor.sim.shared
 ---------------------
 
@@ -329,6 +334,16 @@ spindoctor.sim.render.bodies
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.render.bodies.haze_geometry
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.bodies.titan_haze
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.bodies.titan_haze_table
    :members:
    :undoc-members:
    :show-inheritance:
