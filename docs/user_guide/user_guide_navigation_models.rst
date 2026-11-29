@@ -609,6 +609,12 @@ sources, and the other stars judge every try:
 - On a camera whose instrument chapter gives a brightness bound, a source whose peak, per
   unit of its star's predicted signal, exceeds that measured bound is not taken for a
   lone star either.
+- A source on an uneven background is not taken for a lone star either. A bright spot on
+  the sunlit edge of a moon sits where the background steps from dark sky to bright
+  surface, and nothing tells such a spot from a star. The background counts as uneven
+  when its spread around the source is more than twice the image noise and more than
+  ``techniques.star_unique_match.tuning.one_star_max_background_spread`` times (0.25 by
+  default) the source's height above it.
 - A try is refused when another star, which it places on clear sky in the image and
   which should then be plainly visible, shows nothing there
   (``techniques.star_unique_match.tuning.one_star_absent_stars``, 1 by default).

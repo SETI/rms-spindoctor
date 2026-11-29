@@ -11,6 +11,11 @@ the offset, and the other catalog stars judge every hypothesis:
 - a source sharper than a star outright (:func:`too_sharp`, allowing nothing for noise),
   or brighter per unit of predicted SNR than any star the instrument shows, is not taken
   for a lone star, since nothing cross-checks it;
+- nor is a source whose local background is neither clear sky nor even to within a
+  fraction of its peak (:func:`on_even_background`): a bright spot on the sunlit edge of
+  a body stands on a
+  background that steps from sky to body, which the matched filter and the isolation
+  test read as flat on both sides, while a star stands on sky;
 - a hypothesis is refuted when other stars that the offset puts on clear sky in the
   image, and that should show at least a ``1 / peak_factor`` share of their expected
   light, show nothing there (:func:`absent_stars`); a star the offset puts on or beside
@@ -39,6 +44,7 @@ from spindoctor.feature.feature import NavFeature
 from spindoctor.nav_technique._star_helpers import predicted_snr, predicted_vu
 from spindoctor.nav_technique._star_unique_two_star import (
     absent_stars,
+    on_even_background,
     photometry_saturated,
     source_peak,
 )
@@ -65,6 +71,8 @@ class LoneStarHypothesis:
             star's predicted SNR or catalog magnitude cannot say how bright it should be.
         star_like: Whether the source could be the star: no sharper than a star and, where
             the instrument bounds it, no brighter for the star's predicted SNR.
+        even_background: Whether the source's local background is even enough for a star
+            to be told from it.
         refutation: Why the other stars refute the offset, or ``None``.
     """
 
@@ -74,6 +82,7 @@ class LoneStarHypothesis:
     peak: float
     peak_per_snr: float | None
     star_like: bool
+    even_background: bool
     refutation: str | None
 
 
@@ -101,6 +110,7 @@ def lone_star_hypotheses(
     absent_stars_needed: int,
     box_half_px: int,
     missing_mask_ext: NDArrayBoolType,
+    max_background_spread: float,
     max_peak_per_snr: float | None = None,
 ) -> list[LoneStarHypothesis]:
     """Return every (searched star, source) pairing with the other stars' verdict on it.
@@ -117,6 +127,10 @@ def lone_star_hypotheses(
     its peak per unit of the star's predicted SNR does not exceed it.  The bound is the
     camera's measured one, from the brightest stars found on a sample of its frames.
 
+    A source's background is even (:func:`on_even_background`) when it is clear sky or its
+    spread is at most ``max_background_spread`` times the source's peak, so that the
+    source stands clear of any step in the light around it.
+
     Parameters:
         image_ext: 2-D extfov image array.
         searched: The searched stars, brightest first.
@@ -129,6 +143,8 @@ def lone_star_hypotheses(
         absent_stars_needed: Absent stars that refute an offset.
         box_half_px: Half-width of the box :func:`source_peak` searches.
         missing_mask_ext: ``True`` where a pixel of the extended field of view is missing.
+        max_background_spread: Largest ratio of a source's background spread to its peak
+            when the background is not clear sky.
         max_peak_per_snr: Largest peak per unit of predicted SNR, in the image's units,
             of a source that could be the star, or ``None`` for no bound.
 
@@ -170,6 +186,14 @@ def lone_star_hypotheses(
                     peak_per_snr=scale,
                     star_like=is_star_like(source_vu)
                     and (max_peak_per_snr is None or scale is None or scale <= max_peak_per_snr),
+                    even_background=on_even_background(
+                        image_ext,
+                        source_vu,
+                        peak=peak,
+                        max_spread_ratio=max_background_spread,
+                        noise_sigma=noise_sigma,
+                        box_half_px=box_half_px,
+                    ),
                     refutation=refutation,
                 )
             )
@@ -197,14 +221,14 @@ def choose_lone_star(
     runner_up_ratio: float,
     rival_factor: float,
 ) -> LoneStarChoice:
-    """Choose the lone star among hypotheses that are star-like and not refuted.
+    """Choose the lone star among the star-like, unrefuted hypotheses on an even background.
 
     The survivor brightest per unit of predicted SNR is chosen (one whose star cannot say
     how bright it should be ranks last).  The choice is ambiguous when, more than
     ``tolerance_px`` from its offset:
 
-    - another source of the chosen star's window, star-like or not and refuted or not,
-      has a peak above the chosen source's divided by ``runner_up_ratio``: the star need
+    - another source of the chosen star's window, survivor or not, has a peak above the
+      chosen source's divided by ``runner_up_ratio``: the star need
       not be the brightest thing in a window as wide as the offset window, but then
       nothing says which of the two it is; or
     - another star's survivor is within ``rival_factor`` of the chosen brightness per unit
@@ -221,16 +245,24 @@ def choose_lone_star(
     Returns:
         The choice.
     """
-    survivors = [h for h in hypotheses if h.star_like and h.refutation is None]
+    survivors = [
+        h for h in hypotheses if h.star_like and h.even_background and h.refutation is None
+    ]
     if not survivors:
         not_star_like = sum(1 for h in hypotheses if not h.star_like)
-        refuted = [h.refutation for h in hypotheses if h.star_like and h.refutation]
+        uneven = sum(1 for h in hypotheses if h.star_like and not h.even_background)
+        refuted = [
+            h.refutation
+            for h in hypotheses
+            if h.star_like and h.even_background and h.refutation is not None
+        ]
         detail = f'; {refuted[0]}' if refuted else ''
         return LoneStarChoice(
             best=None,
             reason=(
                 f'no_lone_star_candidate: {len(hypotheses)} source(s), {not_star_like} '
-                f'sharper or brighter than a star, {len(refuted)} refuted{detail}'
+                f'sharper or brighter than a star, {uneven} on an uneven background, '
+                f'{len(refuted)} refuted{detail}'
             ),
         )
     best = max(

@@ -286,6 +286,9 @@ class StarUniqueMatchTuning(StarTuning):
             the 1-star path accepts when no rival source is in its window.
         one_star_max_peak_sharpness: The largest peak sharpness of a lone star, with no
             allowance for noise.
+        one_star_max_background_spread: The largest ratio of the spread of a lone star's
+            local background to its peak above that background, when the background is
+            not clear sky.
         one_star_absent_stars: A lone star's offset is refuted when at least this many
             other usable stars show nothing on clear sky where it puts them.
         one_star_confidence_cap: The post-sigmoid confidence cap of the 1-star path.
@@ -310,6 +313,7 @@ class StarUniqueMatchTuning(StarTuning):
     one_star_min_peak_ratio: _AtLeastOne
     one_star_max_residual_px: Positive
     one_star_max_peak_sharpness: _AtLeastOne
+    one_star_max_background_spread: NonNeg
     one_star_absent_stars: PositiveInt
     one_star_confidence_cap: Unit
     two_star_confidence_cap: Unit
