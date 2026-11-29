@@ -1452,13 +1452,13 @@ swept across the dense sub-pixel set and the wide range described under
      - 0.006
      - 0.011
    * - StarFieldFromCatalogNav (dim field)
-     - 0.005
-     - 0.016
-     - 0.019
+     - 0.001
+     - 0.009
+     - 0.013
    * - StarFieldFromCatalogNav (bright field)
-     - 0.037
-     - 0.059
-     - 0.076
+     - 0.040
+     - 0.075
+     - 0.097
    * - TitanHazeNav
      - 0.112
      - 0.264
@@ -1494,8 +1494,8 @@ pixel; the distance-transform techniques carry a larger sub-pixel residual:
   circle it assumes. See
   :doc:`/dev_guide/dev_guide_techniques_titan_haze`.
 - **The star field recovers every planted offset of the dense sweep**, the
-  sub-pixel ones included: the dim field to a median 0.016 px and the bright field
-  to 0.059 px. The bright field is the less accurate of the two because every one of
+  sub-pixel ones included: the dim field to a median 0.009 px and the bright field
+  to 0.075 px. The bright field is the less accurate of the two because every one of
   its stars is saturated, as the next section explains; the per-star centroiding
   mechanism is in :doc:`/dev_guide/dev_guide_techniques_star_field`.
 
@@ -1532,34 +1532,28 @@ Two sweeps measure the star field on the same six-star Cassini NAC geometry and
 planted offset, varying only the stars' brightness. ``star_offset_fine`` plants a dim
 field (vmag 6.14-7.14, peaks of 2,100 to 3,700 DN raw), and ``star_offset_fine_bright``
 a bright field three magnitudes brighter (vmag 3.14-3.94). The simulator's NAC full
-well holds about 3,690 DN raw at gain state 2, below the 4095 DN limit of its 12-bit
-converter. The two brightest stars of the dim field just reach it, and every star of
-the bright field overfills it: each bright star's core is a flat top of six or seven
-pixels at the full well. Real NAC stars at gain state 2 clip at the converter limit
-instead, so the simulator's full well is lower than the camera's, and its stars clip
-about 400 DN early.
+well holds 150,000 electrons, measured on real full frames, which is more than the
+12-bit converter's 4095 DN limit at gain state 2, so a star clips at the converter
+limit as real NAC stars do. The two brightest stars of the dim field just reach it
+(four pixels in all), and every star of the bright field overfills it: each bright
+star's core is a flat top of six or seven pixels at 4095 DN.
 
 .. figure:: _figures/star_regime_accuracy.png
    :width: 100%
    :alt: Star-field sub-pixel accuracy for dim vs bright fields.
 
    Recovered-offset error (log scale) vs planted offset for the dim and bright
-   star fields. The dim field stays between 0.005 and 0.019 px; the bright field,
-   whose stars are all saturated, lies between 0.037 and 0.076 px.
+   star fields. The dim field stays between 0.001 and 0.013 px; the bright field,
+   whose stars are all saturated, lies between 0.040 and 0.097 px.
 
-The dim field recovers to a median 0.016 px (0.005 to 0.019 px) and the bright field
-to 0.059 px (0.037 to 0.076 px). Both fields are bright enough that the star field
+The dim field recovers to a median 0.009 px (0.001 to 0.013 px) and the bright field
+to 0.075 px (0.040 to 0.097 px). Both fields are bright enough that the star field
 locates every star by its brightness-weighted center rather than by fitting the
 point-spread function. That center is accurate for a star whose core stays below the
-full well. For a star whose core is cut flat at the full well, it is off by a few
+converter limit. For a star whose core is cut flat at the converter limit, it is off by a few
 hundredths of a pixel, by an amount that changes with where the star falls within its
-pixel. Rendered without the full well and the converter limit, the same two fields
-both recover to under 0.001 px. Moved one magnitude fainter, so that no star reaches
-the full well, the dim field recovers to 0.002 px. Most of the dim field's error
-therefore comes from its two stars at the full well, and nearly all of the bright
-field's from its saturated stars. The other star techniques share the bias: run with every
-technique, the dim field navigates to a median 0.022 px and the bright field to
-0.042 px. The centroiding mechanism is documented in
+pixel. The dim field's error comes mostly from its two stars at the limit, and nearly
+all of the bright field's from its saturated stars. The centroiding mechanism is documented in
 :doc:`/dev_guide/dev_guide_techniques_star_field`.
 
 A finer characterization sweeps a uniform-brightness field across a 20x
@@ -2142,9 +2136,9 @@ Summary
   of a pixel. The disc and blob recover most tightly (~0.01 px) on the sweeps'
   Lambert bodies. The limb holds a ~0.24 px residual on its lunar-Lambert sweep
   body and the ring a ~0.03 px residual.
-* The star field recovers a dim field to a median 0.016 px and a bright field, whose
-  stars all saturate, to a median 0.059 px: the centroid of a star whose core is cut flat at the full
-  well is off by a few hundredths of a pixel.
+* The star field recovers a dim field to a median 0.009 px and a bright field, whose
+  stars all saturate, to a median 0.075 px: the centroid of a star whose core is cut flat at the
+  converter limit is off by a few hundredths of a pixel.
 * The haze symmetry fit recovers a hazy body to within 0.07 px across both the dense
   sub-pixel sweep and the full navigable range, against a rendered haze limb that
   is deliberately not the circle it fits. Its randomized planted-truth campaign

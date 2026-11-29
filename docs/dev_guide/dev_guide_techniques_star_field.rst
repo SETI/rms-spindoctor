@@ -225,18 +225,16 @@ offset sweeps, with every star moved to a box SNR of 15 to 29 (vmag 9.14-10.14),
 fit refines all six inliers and the recovered-offset median falls from 0.013 px
 (moment-only) to 0.009 px; at a box SNR of 7 to 15 (vmag 10.14-11.14) it falls from
 0.031 px to 0.022 px. The sweep's own dim field (vmag 6.14-7.14, box SNR 87 to 129) sits
-above the ceiling and keeps the moment at 0.016 px, where forcing the PSF fit would
-*raise* the error to 0.058 px.
+above the ceiling and keeps the moment at 0.009 px, where forcing the PSF fit would
+*raise* the error.
 
 The moment assumes the star's core is intact. On a frame whose star cores reach the
-camera's full well, the core is cut flat, and the moment of the flat top is biased by a
+converter limit, the core is cut flat, and the moment of the flat top is biased by a
 few hundredths of a pixel, by an amount that depends on the star's sub-pixel phase. The
 technique does not detect or treat saturated cores. In the sweep's bright field (vmag
 3.14-3.94) every star saturates in a flat top of six or seven pixels. That field recovers
-to 0.059 px (0.037 to 0.076 px), and to 0.0009 px when the same frames are rendered
-without the full well and the converter limit. Most of the dim field's 0.016 px comes from its two
-stars at the full well: moved one magnitude fainter, so that none reaches it, it recovers
-to 0.002 px. Forcing the PSF fit on the saturated field makes it worse (0.106 px). See the
+to 0.075 px (0.040 to 0.097 px). Most of the dim field's 0.009 px comes from its two
+stars at the converter limit. Forcing the PSF fit on the saturated field makes it worse. See the
 simulator performance report's star-field centroiding section for the dim-vs-bright sweep.
 
 Inlier refit
