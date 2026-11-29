@@ -64,7 +64,13 @@ stars can carry the tighter covariance without being the better view.
 import dataclasses
 from dataclasses import dataclass
 
-from spindoctor.nav_orchestrator.ensemble_observability import positional_precision
+import numpy as np
+
+from spindoctor.nav_orchestrator.ensemble_consensus import result_param_vector
+from spindoctor.nav_orchestrator.ensemble_observability import (
+    mahalanobis_distance,
+    positional_precision,
+)
 from spindoctor.nav_orchestrator.image_classifier_result import NavImageClassifierResult
 from spindoctor.nav_technique.diagnostics import (
     StarFieldDiagnostics,
@@ -380,10 +386,61 @@ def matched_star_count_of(group: list[NavTechniqueResult]) -> int:
     )
 
 
+def _is_settled_unique_match(
+    member: NavTechniqueResult,
+    group: list[NavTechniqueResult],
+    *,
+    settled_sigma: float,
+    rcond: float,
+) -> bool:
+    """Return True when an independent fit to more stars settles a unique match.
+
+    A ``StarUniqueMatchNav`` confidence measures whether its one or two stars are the
+    right stars.  Another member of the set answers that question when it measured
+    those stars and more, was not seeded by the match, and puts the offset within
+    ``settled_sigma`` of it.  A fit the match seeded searched where the match put the
+    stars, so its agreement is no second opinion: on a pair matched to the wrong
+    stars, the refine it seeds finds stars there too.
+
+    Parameters:
+        member: A member of a shared-feature set.
+        group: Every member of that set.
+        settled_sigma: Mahalanobis-distance threshold for the agreement.
+        rcond: rcond for the pseudo-inverse in the distance.
+
+    Returns:
+        True when ``member`` is a unique match and some other member of ``group``
+        consumed every feature it did and more, does not name its technique among
+        the techniques that seeded its prior, and lies within ``settled_sigma`` of
+        it; False otherwise.
+    """
+    if not isinstance(member.diagnostics, StarUniqueMatchDiagnostics):
+        return False
+    features = set(member.feature_ids)
+    mu = result_param_vector(member)
+    cov = np.asarray(member.covariance_px2, np.float64)
+    for other in group:
+        if other is member or member.technique_name in other.prior_source_techniques:
+            continue
+        if not features < set(other.feature_ids):
+            continue
+        distance = mahalanobis_distance(
+            mu,
+            cov,
+            result_param_vector(other),
+            np.asarray(other.covariance_px2, np.float64),
+            rcond=rcond,
+        )
+        if distance <= settled_sigma:
+            return True
+    return False
+
+
 def blend_collapsed_confidence(
     estimators: list[NavTechniqueResult],
     collapsed_groups: list[list[NavTechniqueResult]],
     *,
+    settled_sigma: float,
     rcond: float,
 ) -> list[NavTechniqueResult]:
     """Give each representative of a shared-feature set the set's blended confidence.
@@ -395,13 +452,18 @@ def blend_collapsed_confidence(
     taken over the members had they been independent, without the agreement boost
     their shared measurement does not earn.  Using the representative's own
     confidence instead would let the most confident view of one measurement set
-    the tier alone.  Sets collapsed for another reason (two ring techniques, disc
-    and limb under scattered light) keep their representative's confidence.
+    the tier alone.  A settled unique match (see :func:`_is_settled_unique_match`)
+    leaves the mean: its confidence is a doubt about its stars that an independent
+    fit to more stars has answered.  Sets collapsed for another reason (two ring
+    techniques, disc and limb under scattered light) keep their representative's
+    confidence.
 
     Parameters:
         estimators: The independent estimators, representatives included.
         collapsed_groups: Each collapsed set, representative first.
-        rcond: rcond for the precision weights.
+        settled_sigma: Mahalanobis-distance threshold within which an independent
+            fit to more stars settles a unique match.
+        rcond: rcond for the precision weights and the distance.
 
     Returns:
         The estimators in the same order, with each shared-feature representative
@@ -416,12 +478,18 @@ def blend_collapsed_confidence(
         )
         if not shares_features:
             continue
-        weights = [positional_precision(r.covariance_px2, rcond=rcond) for r in group]
+        representative = group[0]
+        members = [representative] + [
+            r
+            for r in group[1:]
+            if not _is_settled_unique_match(r, group, settled_sigma=settled_sigma, rcond=rcond)
+        ]
+        weights = [positional_precision(r.covariance_px2, rcond=rcond) for r in members]
         total = sum(weights)
         if total <= 0.0:
             continue
-        blended[id(group[0])] = (
-            sum(w * r.confidence for w, r in zip(weights, group, strict=True)) / total
+        blended[id(representative)] = (
+            sum(w * r.confidence for w, r in zip(weights, members, strict=True)) / total
         )
     return [
         dataclasses.replace(r, confidence=blended[id(r)]) if id(r) in blended else r
