@@ -1537,9 +1537,17 @@ def _pyramid_with_final_candidates(
 def test_pyramid_flags_a_stronger_peak_the_prior_overruled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A stronger final peak beyond the consistency tolerance makes the result spurious."""
+    """A stronger final peak beyond the consistency tolerance sets prior_overruled."""
     result = _pyramid_with_final_candidates(monkeypatch, (0.0, 0.0))
-    assert result['spurious'] is True
+    assert result['prior_overruled'] is True
+
+
+def test_pyramid_leaves_spurious_to_its_caller_when_the_prior_overruled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A prior overruled does not itself mark the pyramid's result spurious."""
+    result = _pyramid_with_final_candidates(monkeypatch, (0.0, 0.0))
+    assert result['spurious'] is False
 
 
 def test_pyramid_keeps_a_stronger_peak_within_the_consistency_tolerance(

@@ -1554,14 +1554,14 @@ def navigate_with_pyramid_kpeaks(
         - consistency: The consistency of the navigation.
         - spurious: True if the navigation is spurious, False otherwise.  It is
           True when the quality is below ``quality_thresh`` or NaN, when the
-          consistency exceeds ``consistency_tol``, when ``at_edge`` is True, or when
-          ``prior_overruled`` is True.
+          consistency exceeds ``consistency_tol``, or when ``at_edge`` is True.
         - at_edge: True if the winning peak lies at the search window's edge, or
           within 2 pixels of it.
         - prior_overruled: True if a final-pass candidate farther than
           ``consistency_tol`` from the winner has the higher quality before the
           prior penalty, so the full-resolution surface prefers a different answer
-          from the one the coarser levels led to.
+          from the one the coarser levels led to.  It does not set ``spurious``; each
+          caller decides what the disagreement means for its own answer.
 
     Notes:
         The metrics are:
@@ -1853,16 +1853,11 @@ def navigate_with_pyramid_kpeaks(
         > consistency_tol
         for c in result['all_candidates']
     )
-    spurious = (not quality_ok) or (consistency > consistency_tol) or at_edge or prior_overruled
+    spurious = (not quality_ok) or (consistency > consistency_tol) or at_edge
     if at_edge:
         logger.debug(
             'Correlation peak at the max-offset window edge, or within 2 pixels of it; '
             'marking result spurious'
-        )
-    if prior_overruled:
-        logger.debug(
-            'A full-resolution peak beyond the consistency tolerance outscores the winner '
-            'before the prior penalty; marking result spurious'
         )
 
     # Surface the per-peak telemetry from the final-pass single-scale

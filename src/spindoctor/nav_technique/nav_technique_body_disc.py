@@ -475,7 +475,11 @@ class BodyDiscCorrelateNav(NavTechnique):
                 peak_vu=ncc_result['peak_vu'],
                 use_gradient=bool(ncc_result.get('used_gradient', False)),
             )
-            spurious = bool(ncc_result['spurious']) or not peak_holds
+            spurious = (
+                bool(ncc_result['spurious'])
+                or bool(ncc_result['prior_overruled'])
+                or not peak_holds
+            )
             at_edge_translation = bool(ncc_result['at_edge'])
             quality = float(ncc_result['quality'])
             consistency = float(ncc_result['consistency'])

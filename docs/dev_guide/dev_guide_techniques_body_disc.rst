@@ -216,7 +216,7 @@ pass on a wrong coarse answer while the full-resolution surface peaks somewhere 
 the final pass compares its candidates' qualities before the penalty as well. When a
 candidate farther from the winner than the consistency tolerance has the higher quality
 before the penalty, the full-resolution surface and the coarse levels prefer different
-answers, and the result is flagged spurious. A long exposure of Iapetus shows the case:
+answers, and the disc technique flags its answer spurious. A long exposure of Iapetus shows the case:
 the coarse levels laid the template's limb on the saturated boundary between the moon's
 bright and dark terrain, 145 px from the body. The full-resolution gradient surface peaked
 on the body, with a PSR of 12.2 against the winner's 7.4, but the penalty for the 145 px
