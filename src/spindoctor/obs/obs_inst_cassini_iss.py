@@ -393,14 +393,23 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         readout mode and gain state, and the ADC ceiling ``noise.saturation_dn`` where the
         table has none.
 
+        A label that does not give a gain state leaves the frame without a table entry, so
+        it saturates at ``noise.saturation_dn`` and one warning says so.
+
         Returns:
             The level in DN, or None for a camera block that has no saturation level.
 
         Raises:
-            ValueError: If the label does not give a gain state or readout mode the camera
-                has.
+            ValueError: If the label does not give a readout mode the camera has.
         """
-        return self.inst_config.noise.saturation_for(self.readout_mode, self._gain_state)
+        mode = self.readout_mode
+        if self.gain_mode is None or not 0 <= self.gain_mode < len(_GAIN_STATES):
+            IMAGE_LOGGER.warning(
+                f'ISS label does not give a known gain state ({self.gain_mode!r}); '
+                'using the camera saturation level'
+            )
+            return self.inst_config.noise.saturation_dn
+        return self.inst_config.noise.saturation_for(mode, self._gain_state)
 
     def extfov_data_sensor_mask(self) -> NDArrayBoolType:
         """Return the mask of the frame's reliable pixels, over ``extdata``.

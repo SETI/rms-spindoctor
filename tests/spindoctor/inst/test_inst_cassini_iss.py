@@ -887,6 +887,14 @@ def test_an_unknown_gain_mode_is_refused() -> None:
         _star_obs(gain_mode=None).star_max_usable_vmag()
 
 
+def test_an_unknown_gain_state_saturates_at_the_adc_ceiling_and_warns(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A label without a gain state gives the camera's one level and logs a warning."""
+    assert _star_obs(gain_mode=None).saturation_level() == 4095.0
+    assert 'gain state' in capsys.readouterr().out
+
+
 @pytest.mark.parametrize(
     ('mode', 'gain_mode', 'expected'),
     [
