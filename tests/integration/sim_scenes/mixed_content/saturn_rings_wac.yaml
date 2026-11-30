@@ -18,11 +18,11 @@ exposure_sec: 0.3
 # too faint against Saturn (#895).
 #
 # The planet shades with the default lunar-Lambert law, which the navigator's
-# Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.47 to
-# 0.48 px off and BodyLimbNav 0.12 to 0.23 px off, both with wider sigmas.
-# BodyBlobNav lands 8.63 to 8.64 px off at confidence 0 and does not flag it (#975),
+# Lambert template does not match (#1110): BodyDiscCorrelateNav lands 0.40 px
+# off and BodyLimbNav 0.12 to 0.23 px off, both with wider sigmas.
+# BodyBlobNav lands 7.22 to 7.23 px off at confidence 0 and does not flag it (#975),
 # and RingAnnulusNav flags its answer spurious on every draw.  The frame is a
-# high-tier success on every draw.
+# high-tier success on 22 of the 24 draws and a medium-tier one on the other 2.
 #
 # The pointing error is a WAC-sized one, pointing up and to the right, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.

@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8306260057635299,
+  "confidence": 0.8239942387766035,
   "confidence_rank": "medium",
-  "offset_du_px": 0.0,
-  "offset_dv_px": 0.0,
+  "offset_du_px": 6.640641591632097e-19,
+  "offset_dv_px": 0.046875,
   "scene_name": "hyperion_phase_060",
   "status": "success"
 }

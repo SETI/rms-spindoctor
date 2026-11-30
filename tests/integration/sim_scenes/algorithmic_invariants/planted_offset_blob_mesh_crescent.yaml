@@ -18,6 +18,14 @@ exposure_sec: 1.0
 # pins the lit crescent's centroid to better than a pixel without any oriented
 # model.  The phase is 120 deg (not 90) so the phase-aware crescent acquisition is
 # the load-bearing path, matching the ellipsoid crescent scenes.
+#
+# Known failure of the blob (#1382): the simulated body template carries the
+# production template's 0.05 pedestal on the silhouette, the navigator's lit-weighted
+# blob centroid weights it, and the predicted centroid is pulled toward the disc
+# center while the image's night side is black.  BodyBlobNav alone lands 20.9 px off
+# on every one of 16 draws (the committed seed and noise_seed 101 to 1515).  The full
+# ensemble still navigates to the planted offset through the disc correlation, so
+# only the blob's own answer is held to a known-error band, in sim_truth.
 bodies:
   - name: HYPERION
     shape_model: polyhedral_mesh

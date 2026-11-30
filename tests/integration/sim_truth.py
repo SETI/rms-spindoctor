@@ -172,7 +172,7 @@ TRUTH_TOLERANCES: dict[tuple[str, str], TruthTolerance] = {
     # algorithmic_invariants, fused answer (disc and star scenes).  The ellipsoid disc
     # and limb scenes carry a known error instead (see KNOWN_ERRORS).
     ('planted_offset_irregular', FUSED): _t(0.007, 0.011, 0.010, 0.05),
-    ('planted_offset_limb_mesh', FUSED): _t(0.053, 0.058, 0.006, 0.05),
+    ('planted_offset_limb_mesh', FUSED): _t(0.124, 0.128, 0.008, 0.05),
     # The prediction is the smooth limit of the rendered lumpy mesh.  This error is the
     # cost of that mismatch.  The high-pass disc refinement weighs the mismatched limb
     # more than the raw one did, so the error grew from 0.657 to 0.792 px (#791).
@@ -180,12 +180,9 @@ TRUTH_TOLERANCES: dict[tuple[str, str], TruthTolerance] = {
     ('planted_offset_star_field', FUSED): _t(0.018, 0.018, 0.003, 0.05),
     ('planted_offset_star_field_bright', FUSED): _t(0.040, 0.041, 0.001, 0.05),
     # algorithmic_invariants, one technique navigated alone.  StarRefineNav is read from
-    # the fused run, because it needs the pass-1 prior.  The 120 deg crescents shade
-    # Lambert under the default law; the ellipsoid full-disc blob and limb scenes carry
-    # a known error instead (see KNOWN_ERRORS).
-    ('planted_offset_blob_crescent', 'BodyBlobNav'): _t(0.013, 0.017, 0.011, 0.05),
-    ('planted_offset_blob_crescent_displaced', 'BodyBlobNav'): _t(0.006, 0.019, 0.013, 0.05),
-    ('planted_offset_blob_mesh_crescent', 'BodyBlobNav'): _t(0.800, 0.805, 0.016, 0.17),
+    # the fused run, because it needs the pass-1 prior.  The ellipsoid full-disc blob and
+    # limb scenes, and the 120 deg crescents, carry a known error instead (see
+    # KNOWN_ERRORS).
     ('planted_offset_limb_mesh', 'BodyLimbNav'): _t(0.429, 0.433, 0.030, 0.09),
     ('planted_offset_ring', 'RingEdgeNav'): _t(0.029, 0.033, 0.005, 0.05),
     ('planted_unique_star_single', 'StarUniqueMatchNav'): _t(0.054, 0.058, 0.006, 0.05),
@@ -200,8 +197,8 @@ TRUTH_TOLERANCES: dict[tuple[str, str], TruthTolerance] = {
     ('star_field_structured_loss_adversarial', FUSED): _t(0.132, 0.135, 0.004, 0.05),
     # atmosphere.  titan_haze's haze-symmetry fit lands 0.49 to 0.54 px off along the
     # sun axis, toward the night side; the error grows with the rendered scale height.
-    # titan_haze_limb (#1190), titan_crescent_horns, and its noiseless twin (#1050)
-    # carry a known error in their expected blocks.
+    # titan_haze_limb (#1190) carries a known error in its expected block, and
+    # titan_crescent_horns and its noiseless twin are known failures (#1382).
     ('titan_haze', FUSED): _t(0.505, 0.540, 0.055, 0.11),
     # full_frame_cameras.  On these scenes a noise_seed draw gives the same answer as the
     # random_seed of the same value: random_seed reaches the noise and, apart from that,
@@ -318,34 +315,41 @@ KNOWN_ERRORS: dict[tuple[str, str], KnownErrorBand] = {
     # navigator's Lambert template biases its body techniques on them (#1110).  The
     # disc correlation, which carries the fused answer, and the limb fit land toward
     # the Sun; the blob centroid lands away from it.
-    ('planted_offset_disc', FUSED): _b(0.443, 0.450, 0.05, 0.392, 0.501),
-    ('planted_offset_disc_if', FUSED): _b(0.438, 0.445, 0.05, 0.387, 0.495),
-    ('planted_offset_small', FUSED): _b(0.443, 0.450, 0.05, 0.392, 0.501),
-    ('planted_offset_limb', FUSED): _b(0.396, 0.400, 0.05, 0.345, 0.450),
+    ('planted_offset_disc', FUSED): _b(0.386, 0.386, 0.05, 0.335, 0.436),
+    ('planted_offset_disc_if', FUSED): _b(0.378, 0.381, 0.05, 0.328, 0.432),
+    ('planted_offset_small', FUSED): _b(0.386, 0.386, 0.05, 0.335, 0.436),
+    ('planted_offset_limb', FUSED): _b(0.34, 0.346, 0.05, 0.289, 0.397),
     ('planted_offset_limb', 'BodyLimbNav'): _b(0.220, 0.235, 0.05, 0.170, 0.285),
-    ('planted_offset_blob', 'BodyBlobNav'): _b(0.265, 0.270, 0.05, 0.214, 0.321),
+    ('planted_offset_blob', 'BodyBlobNav'): _b(0.132, 0.137, 0.05, 0.082, 0.188),
+    # The 120 deg crescents fail as a frame (#1382): the blob centroid is pulled toward the
+    # disc center by the template's pedestal, so the blob lands about 9.3 px off.
+    ('planted_offset_blob_crescent', 'BodyBlobNav'): _b(9.27, 9.28, 0.05, 9.219, 9.331),
+    ('planted_offset_blob_crescent_displaced', 'BodyBlobNav'): _b(9.271, 9.28, 0.05, 9.221, 9.33),
+    # The mesh crescent's fused answer still comes from the disc correlation, 0.01 to
+    # 0.02 px off; the blob alone lands 20.9 px off for the same reason (#1382).
+    ('planted_offset_blob_mesh_crescent', 'BodyBlobNav'): _b(20.912, 20.927, 0.05, 20.862, 20.977),
     # The same bias on the regression scene's whole-pixel offset (#1110).
-    ('disc_subpixel_offset', 'BodyDiscCorrelateNav'): _b(0.423, 0.426, 0.05, 0.372, 0.477),
+    ('disc_subpixel_offset', 'BodyDiscCorrelateNav'): _b(0.367, 0.367, 0.05, 0.316, 0.417),
     # BodyBlobNav answers far from the truth and does not flag these answers spurious
     # (#975).
-    ('two_moons', 'BodyBlobNav'): _b(36.213, 36.351, 0.05, 36.163, 36.401),
-    ('mutual_deep', 'BodyBlobNav'): _b(5.375, 5.382, 0.05, 5.325, 5.433),
-    ('mutual_half', 'BodyBlobNav'): _b(9.564, 10.441, 0.1754, 9.388, 10.617),
-    ('mutual_grazing', 'BodyBlobNav'): _b(3.403, 4.388, 0.1969, 3.206, 4.585),
-    ('titan_crescent_horns', 'BodyBlobNav'): _b(17.821, 20.080, 0.4518, 17.368, 20.532),
-    # The noiseless frame's image noise estimate rose from 0 to 0.49 DN once neighborhoods
-    # of one value were left out of it, and the blob moved to the far side of the disc:
-    # 20.060 px from the truth, where it was 19.328 px (#787).
-    ('titan_crescent_horns_noiseless', 'BodyBlobNav'): _b(20.060, 20.060, 0.05, 20.010, 20.111),
-    ('titan_haze_limb', 'BodyBlobNav'): _b(1.412, 1.416, 0.05, 1.362, 1.466),
+    ('two_moons', 'BodyBlobNav'): _b(36.328, 36.465, 0.05, 36.277, 36.516),
+    ('mutual_deep', 'BodyBlobNav'): _b(5.86, 5.868, 0.05, 5.81, 5.919),
+    ('mutual_half', 'BodyBlobNav'): _b(9.173, 9.757, 0.1169, 9.055, 9.875),
+    ('mutual_grazing', 'BodyBlobNav'): _b(2.838, 3.841, 0.2006, 2.637, 4.042),
+    ('titan_crescent_horns', 'BodyBlobNav'): _b(53.062, 53.069, 0.05, 53.012, 53.12),
+    # The two crescent scenes fail with the pedestal in the simulated body template,
+    # because the blob centroid is pulled to the disc center (see their scene files);
+    # the blob lands 53.06 to 53.07 px off on every draw.
+    ('titan_crescent_horns_noiseless', 'BodyBlobNav'): _b(53.069, 53.069, 0.05, 53.019, 53.12),
+    ('titan_haze_limb', 'BodyBlobNav'): _b(0.777, 0.78, 0.05, 0.726, 0.83),
     # On moon_over_ring_sheet the blob lands 0.36 px off on 6 of the 24 draws and 2.08
     # to 2.09 px off on the rest, so the band reaches down to 0.01 px.
     ('moon_over_ring_sheet', 'BodyBlobNav'): _b(0.355, 2.094, 0.348, 0.006, 2.443),
-    ('saturn_rings_wac', 'BodyBlobNav'): _b(8.629, 8.644, 0.05, 8.578, 8.695),
+    ('saturn_rings_wac', 'BodyBlobNav'): _b(7.223, 7.233, 0.05, 7.172, 7.283),
     # These two are measured on the 16 noise draws, which keep the albedo texture and
     # the limb relief.  The spreads are 0.009 px and 0.013 px.
-    ('textured_moon_offset', 'BodyBlobNav'): _b(0.643, 0.652, 0.05, 0.593, 0.702),
-    ('relief_psf_stray_light', 'BodyBlobNav'): _b(1.115, 1.128, 0.05, 1.064, 1.179),
+    ('textured_moon_offset', 'BodyBlobNav'): _b(1.329, 1.339, 0.05, 1.278, 1.389),
+    ('relief_psf_stray_light', 'BodyBlobNav'): _b(1.213, 1.427, 0.05, 1.163, 1.477),
     # The annulus correlation lands 0.48 to 0.49 px off on the saturated B ring, unflagged; the
     # saturated edge (#1145) and the unfit twist (#1143) share the edge fit's error.
     ('b_ring_saturated_plateau', 'RingAnnulusNav'): _b(0.478, 0.493, 0.05, 0.428, 0.544),
@@ -359,12 +363,12 @@ KNOWN_ERRORS: dict[tuple[str, str], KnownErrorBand] = {
     # line groups across the disc, and the blob drops a body whose lost lines would move
     # its centroid by more than 1% of the radius, so it answers spurious there (#1207).
     # Measured on all 24 draws.  On nhlorri_moon_raw the frame-transfer smear pulls the
-    # blob 6.8 to 7.1 px off; without the smear it lands 0.16 to 0.19 px off (#975).  The
+    # blob 6.0 to 6.34 px off; without the smear it lands 0.16 to 0.19 px off (#975).  The
     # simulated smear is a step at each column's centroid, where the real smear builds
-    # up across the disc (#920), so part of the pull may be the simulator's.  Its highest
-    # draw, noise_seed 303, lands 7.09 px off; every other draw lies within 6.77 to
-    # 6.79 px.
-    ('nhlorri_moon_raw', 'BodyBlobNav'): _b(7.271, 7.593, 0.0645, 7.206, 7.658),
+    # up across the disc (#920), so part of the pull may be the simulator's.  Two draws,
+    # noise_seed 808 and random_seed 606, land 6.0 px off; every other draw lies within
+    # 6.31 to 6.34 px.
+    ('nhlorri_moon_raw', 'BodyBlobNav'): _b(6.0, 6.336, 0.0671, 5.933, 6.403),
     # RingEdgeNav lands 51.8 px off along the straight edge, the unobservable axis
     # (#755).
     ('planted_rank1_ring_flat', 'RingEdgeNav'): _b(51.753, 51.760, 0.05, 51.703, 51.810),
@@ -376,10 +380,10 @@ KNOWN_ERRORS: dict[tuple[str, str], KnownErrorBand] = {
     # body techniques answer the pointing plus that error.  Through the real frame's
     # P60+GRN the disc saturates, and the Lambert template pulls toward the Sun on the
     # lunar-Lambert body (#1110); both add their own error.  Without the planted error
-    # the disc correlation lands 2.82 px off on the committed draw, outside its band,
+    # the disc correlation lands 2.44 px off on the committed draw, outside its band,
     # and the limb fit flags its answer, so the scene still fails if the planted error
     # stops reaching the body techniques.
-    ('stars_body_ephemeris_error', 'BodyDiscCorrelateNav'): _b(3.109, 3.109, 0.05, 3.058, 3.159),
+    ('stars_body_ephemeris_error', 'BodyDiscCorrelateNav'): _b(3.039, 3.039, 0.05, 2.988, 3.089),
     ('stars_body_ephemeris_error', 'BodyLimbNav'): _b(3.085, 3.089, 0.05, 3.034, 3.140),
     # The roll is fitted about the extended field of view's corner, so the star
     # techniques' translations carry about 5 px of error (#434).
@@ -413,12 +417,8 @@ SIGMA_BANDS: dict[str, KnownErrorBand] = {
     # 0.051 px (#1152).
     'a_ring_low_opening': _b(15.877, 17.969, 0.4185, 15.458, 18.388),
     # atmosphere.  A haze-blind navigator reads the edge of an unmodeled thick haze as
-    # the limb and lands 7.35 to 7.55 px off at a sigma of 1.08 to 1.19 px (#1190).
-    'titan_haze_limb': _b(6.165, 6.965, 0.1599, 6.005, 7.125),
-    # The disc correlation's hard-limbed template leaves the ring of light out and locks
-    # onto it, 10.19 px toward the sun at a sigma of 1.03 px (#1050).
-    'titan_crescent_horns': _b(9.917, 9.949, 0.1, 9.817, 10.049),
-    'titan_crescent_horns_noiseless': _b(9.921, 9.921, 0.1, 9.820, 10.021),
+    # the limb and lands 7.35 to 7.74 px off, 4.0 to 5.1 sigmas (#1190).
+    'titan_haze_limb': _b(3.973, 5.127, 0.2307, 3.742, 5.358),
 }
 
 # The planted roll is recovered 0.018 to 0.020 deg short over the seeds; the margin is

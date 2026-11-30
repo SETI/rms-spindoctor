@@ -13,17 +13,17 @@ exposure_sec: 1.0
 # hidden behind NEAR and reports visible_arc_fraction 0.74 of its lit limb
 # (reliability 0.74), so the fit never sees the interlocked arc, and the limb
 # fit lands 0.12 to 0.14 px from the planted offset.  The disc correlation lands
-# 0.42 to 0.43 px off, the maximum of its high-pass refinement surface.  The composite disc
+# 0.36 px off, the maximum of its high-pass refinement surface.  The composite disc
 # template paints the near body over the far one by a yes-or-no mask, so it keeps
 # a dark outline at the near body's limb that the image does not have, and the
 # outline pulls that maximum (#1099).  Both bodies also shade with the default
 # lunar-Lambert law, and the navigator's Lambert template pulls both answers
 # toward the Sun (#1110).  On Lambert bodies the disc correlation landed 0.12 to
 # 0.13 px off, and 0.017 px with a template drawn by coverage.
-# Known error: over the committed seed and random_seed 101, 202, ..., 1515
-# the fused error runs 0.383 to 0.386 px (spread 0.003 px).  Each end of the band
-# sits a margin of max(0.05 px, a fifth of the spread) = 0.05 px outside,
-# giving [0.332, 0.437] px.  test_sim_mutual_event (in the default suite) and
+# Known error: over the committed seed, random_seed 101, 202, ..., 1515, and
+# noise_seed 101, 202, ..., 808, the fused error runs 0.324 to 0.326 px (spread
+# 0.002 px).  Each end of the band sits a margin of max(0.05 px, a fifth of the
+# spread) = 0.05 px outside, giving [0.273, 0.376] px.  test_sim_mutual_event (in the default suite) and
 # test_sim_expected hold the fused answer to it.
 bodies:
   - name: FAR
@@ -55,5 +55,5 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.3845
-  known_offset_error_tol_px: 0.0525
+  known_offset_error_px: 0.3245
+  known_offset_error_tol_px: 0.0515

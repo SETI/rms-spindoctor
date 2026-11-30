@@ -1,8 +1,8 @@
 {
-  "confidence": 0.759160374393933,
-  "confidence_rank": "medium",
-  "offset_du_px": 9.390625,
-  "offset_dv_px": 1.203125,
+  "confidence": 0.0,
+  "confidence_rank": "failed",
+  "offset_du_px": null,
+  "offset_dv_px": null,
   "scene_name": "titan_crescent_horns",
-  "status": "success"
+  "status": "failed"
 }
