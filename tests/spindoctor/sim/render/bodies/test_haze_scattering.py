@@ -246,6 +246,21 @@ def test_the_truncated_depth_is_rescaled_for_a_peaked_phase_function(
     assert value == pytest.approx(expected, rel=6e-2)
 
 
+def test_a_backward_peaked_haze_matches_a_monte_carlo_at_backscatter() -> None:
+    """A haze peaked backward reflects its multiply scattered light where it should.
+
+    A single Henyey-Greenstein function of asymmetry -0.95 (albedo 0.9) has no forward
+    peak to truncate.  Folding its backward lobe into the delta-M truncation gives a
+    first moment below -1, and the table then holds no light at exact backscatter.
+    The same Monte Carlo as above, 12 million photons, gives 2.589 for a semi-infinite
+    layer at incidence and emergent cosines 0.5, azimuth 180 deg; the renderer is 2%
+    below it.
+    """
+    table = multiple_scattering(albedo=0.9, g=-0.95, g2=0.0, g2_fraction=0.0, phase_angle=0.0)
+    value = float(table(np.array(1e4), np.array(0.5), np.array(0.5)))
+    assert value == pytest.approx(2.589, rel=5e-2)
+
+
 def test_a_conservative_layer_reflects_as_a_semi_infinite_one() -> None:
     """At a single-scattering albedo of 1 the deepest tabulated layer has converged.
 

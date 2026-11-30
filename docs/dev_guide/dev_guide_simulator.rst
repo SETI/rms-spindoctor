@@ -3370,9 +3370,11 @@ and each Fourier term of the azimuth handled on its own. A haze like Titan's
 sends most of its light within a few degrees of forward, which no practical set
 of directions can follow, so the phase function's forward peak is first cut off
 by the delta-M method (Wiscombe 1977) and the cut-off part treated as light that
-went straight on. The cut layer's own single scattering is then subtracted,
-since the exact single scattering above replaces it, in the manner of Nakajima and
-Tanaka (1988) but with the unscaled albedo and depth.
+went straight on. Only a term of the phase function that scatters forward has
+such a peak, so a term that scatters backward keeps its first 48 Legendre moments
+and gives up nothing to the cut. The cut layer's own single scattering is then
+subtracted, since the exact single scattering above replaces it, in the manner of
+Nakajima and Tanaka (1988) but with the unscaled albedo and depth.
 Because the phase function enters every order, light scattered several times
 through small angles keeps going forward, which is what makes a grazing,
 high-phase view bright: the limb and the ring of light. Closed-form
