@@ -120,6 +120,6 @@ def star_record_from_params(
     star.conflicts = ''
     star.psf_size = tuple(scene_value(star_params, 'psf_size', DEFAULT_PSF_SIZE))
     # Catalog-relative flux in the navigator's DN convention (see
-    # nav_model/stars/catalog.py); derived from vmag, never from the render.
+    # nav_model/stars/catalog/catalog_query.py); derived from vmag, never from the render.
     star.dn = 2.512 ** -(star.vmag - 4.0)
     return star
