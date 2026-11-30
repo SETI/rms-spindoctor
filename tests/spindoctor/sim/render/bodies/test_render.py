@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from spindoctor.sim.render.bodies import render as body_render
+from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.validate import parse_body
 from spindoctor.support.types import NDArrayFloatType
 
@@ -15,10 +16,15 @@ from spindoctor.support.types import NDArrayFloatType
 _LIMB_U = 228.0
 
 
-def _middle_row(roughness_rms: float) -> NDArrayFloatType:
-    """The middle row of a fully lit Lommel-Seeliger sphere, which renders flat at 0 phase."""
-    params = {
-        'name': 'b',
+def _middle_row(roughness_rms: float | None, *, name: str = 'b') -> NDArrayFloatType:
+    """The middle row of a fully lit Lommel-Seeliger sphere, which renders flat at 0 phase.
+
+    Parameters:
+        roughness_rms: The body's ``limb_roughness_rms``, or None to leave the key out.
+        name: The body's name.
+    """
+    params: dict[str, object] = {
+        'name': name,
         'center_v': 64.0,
         'center_u': 128.0,
         'semi_a_px': 100.0,
@@ -26,8 +32,9 @@ def _middle_row(roughness_rms: float) -> NDArrayFloatType:
         'semi_c_px': 100.0,
         'phase_angle': 0.0,
         'photometric_law': 'lommel_seeliger',
-        'limb_roughness_rms': roughness_rms,
     }
+    if roughness_rms is not None:
+        params['limb_roughness_rms'] = roughness_rms
     img = np.zeros((128, 256))
     body_render.render_single_body(img, parse_body(params), 0.0, shift_u=0.0, body_streams_seed=7)
     row: NDArrayFloatType = img[64]
@@ -113,6 +120,27 @@ def _render_body() -> None:
         body_index=3,
         oversample=2,
     )
+
+
+def test_named_body_takes_its_published_roughness() -> None:
+    """A body named for a body in the published table renders with that roughness."""
+    published = default_limb_roughness_rms('IAPETUS')
+    np.testing.assert_array_equal(_middle_row(None, name='Iapetus'), _middle_row(published))
+
+
+def test_named_body_published_roughness_is_not_zero() -> None:
+    """The published default of the named body does soften the limb."""
+    assert not np.array_equal(_middle_row(None, name='Iapetus'), _middle_row(0.0))
+
+
+def test_named_body_explicit_roughness_overrides_the_published_one() -> None:
+    """A scene's own ``limb_roughness_rms`` replaces the named body's published value."""
+    np.testing.assert_array_equal(_middle_row(0.0, name='Iapetus'), _middle_row(0.0))
+
+
+def test_unlisted_body_stays_smooth() -> None:
+    """A body whose name has no published roughness renders as a smooth one."""
+    np.testing.assert_array_equal(_middle_row(None, name='Hyperion'), _middle_row(0.0))
 
 
 def test_clear_ellipsoid_shape_caches_empties_the_shape_cache() -> None:

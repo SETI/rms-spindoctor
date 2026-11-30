@@ -14,8 +14,13 @@ from spindoctor.sim.scene.boundary import (
     TRUTH_KEYS,
 )
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import default_body_name
+from spindoctor.sim.scene.fields import (
+    PUBLISHED_LIMB_ROUGHNESS,
+    default_body_name,
+    default_limb_roughness_rms,
+)
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
+from spindoctor.sim.scene.truth_body import MAX_LIMB_ROUGHNESS_RMS
 from spindoctor.sim.scene.validate import validate_sim_params
 
 
@@ -679,6 +684,17 @@ def test_validate_sim_params_accepts_the_largest_noise_seed() -> None:
 def test_default_body_name_counts_from_one() -> None:
     """The entry at zero-based index 2 takes the name SIM-BODY-3."""
     assert default_body_name(2) == 'SIM-BODY-3'
+
+
+def test_default_limb_roughness_of_an_unnamed_body_is_zero() -> None:
+    """A body that leaves ``name`` out has no published roughness."""
+    assert default_limb_roughness_rms(None) == 0.0
+
+
+@pytest.mark.parametrize('name', sorted(PUBLISHED_LIMB_ROUGHNESS))
+def test_published_limb_roughness_is_within_the_key_range(name: str) -> None:
+    """Every published roughness is one ``limb_roughness_rms`` accepts."""
+    assert 0.0 < PUBLISHED_LIMB_ROUGHNESS[name].fraction <= MAX_LIMB_ROUGHNESS_RMS
 
 
 def test_validate_sim_params_rejects_duplicate_body_names() -> None:

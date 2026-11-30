@@ -27,7 +27,7 @@ from util.sim_realism.sim_realism import (
     discover_cohort,
     pool_frame_pairs,
 )
-from util.sim_realism.sim_realism_scenes import MATCHED_LIMB_ROUGHNESS, matched_scene
+from util.sim_realism.sim_realism_scenes import matched_scene
 from util.sim_realism.sim_realism_sky import pair_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
@@ -43,6 +43,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_calibrated_sky_if,
     resolve_native_frame_size_px,
 )
+from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.validate import validate_sim_params
 
 _ALL_CLASSES = (
@@ -92,11 +93,11 @@ def test_matched_scenes_validate_per_instrument(instrument: str) -> None:
 
 
 def test_a_measured_moon_gets_its_limb_roughness() -> None:
-    """A matched Enceladus limb takes Enceladus's measured roughness."""
+    """A matched Enceladus limb takes Enceladus's published roughness."""
     scene = matched_scene(
         'N1', 'body_full_fov', 'coiss_calib_nac', 0.1, size_vu=(1024, 1024), body_name='ENCELADUS'
     )
-    assert scene['bodies'][0]['limb_roughness_rms'] == MATCHED_LIMB_ROUGHNESS['ENCELADUS']
+    assert scene['bodies'][0]['limb_roughness_rms'] == default_limb_roughness_rms('ENCELADUS')
 
 
 def test_an_unmeasured_moon_keeps_a_sharp_limb() -> None:

@@ -32,7 +32,12 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.sim.scene.declare import EditorHint, declaration_of
-from spindoctor.sim.scene.fields import default_body_name, default_body_range_km, scene_value
+from spindoctor.sim.scene.fields import (
+    default_body_name,
+    default_body_range_km,
+    default_limb_roughness_rms,
+    scene_value,
+)
 from spindoctor.sim.scene.idealized import DEFAULT_SHAPE_MODEL
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_ANTI_ALIASING,
@@ -318,7 +323,9 @@ class BodyTabMixin(SimEditorBase):
         rough.setRange(0.0, MAX_LIMB_ROUGHNESS_RMS)
         rough.setDecimals(5)
         rough.setSingleStep(0.0005)
-        rough.setValue(float(scene_value(p, 'limb_roughness_rms', 0.0)))
+        rough.setValue(
+            float(scene_value(p, 'limb_roughness_rms', default_limb_roughness_rms(p.get('name'))))
+        )
         rough.setToolTip(
             'RMS of the terrain too fine to resolve along the limb, as a fraction of the '
             'body radius: 0.002 softens the limb of a 500-pixel-radius body by 1 pixel RMS.'

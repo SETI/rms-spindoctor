@@ -488,7 +488,7 @@ def _render_single_ellipsoid_body(
     crater_plane = _crater_plane(
         canvas, crater_canvas, crater_fill=crater_fill, roll_deg=roll_deg, oversample=oversample
     )
-    roughness_rms = value_or(body.limb_roughness_rms, 0.0)
+    roughness_rms = body.limb_roughness()
     ellipsoid_render = (
         _render_ellipsoid_shape_cached(size_v, size_u, crater_plane, ellipsoid_spec, roughness_rms)
         if canvas.on_frame
@@ -584,7 +584,7 @@ def _ellipsoid_reach(
             relief_seed,
         )
         lift += max(abs(field.h_min), abs(field.h_max))
-    lift += ROUGHNESS_REACH_SIGMAS * value_or(body.limb_roughness_rms, 0.0)
+    lift += ROUGHNESS_REACH_SIGMAS * body.limb_roughness()
     half_v, half_u = outline_half_extents(
         semi_a_px,
         semi_b_px=semi_b_px,

@@ -2924,7 +2924,93 @@ the number of heights: 13 for a roughness of one pixel. The key is truth only, s
 the navigator's template is always the smooth body, and a mesh body refuses it because
 its vertices carry their own relief.
 
-The realism match gives each matched moon its measured roughness (see
+.. _sim-published-limb-roughness:
+
+Published limb roughness
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+An ellipsoid body that leaves ``limb_roughness_rms`` out takes the published roughness
+of the body its ``name`` key refers to, compared without regard to case, and a body
+without a published value stays smooth. A scene that sets the key keeps its own value, and 0
+turns the roughness off. The values live in
+:data:`~spindoctor.sim.scene.fields.PUBLISHED_LIMB_ROUGHNESS`, each as the published
+RMS in km, the mean radius that turns it into a fraction, and its source;
+:func:`~spindoctor.sim.scene.fields.default_limb_roughness_rms` gives the fraction,
+and the renderer, the scene editor, and the realism match all read it there.
+
+Every value is the RMS of the radial residuals of measured limb points from the body's
+best-fit ellipsoid or sphere, the measure Thomas et al. (2007) define as limb
+roughness. Values of other kinds are left out. The RMS deviation column of the IAU
+cartographic working group's satellite table does not say how each value was measured,
+and its values come from limb fits, altimetry, radar, and control networks alike.
+Long-wavelength topography and stereo relief measure something else.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Body
+     - RMS (km)
+     - Mean radius (km)
+     - Fraction
+     - Source
+   * - Mimas
+     - 0.74
+     - 198.2
+     - 0.00373
+     - Thomas et al. 2007, Icarus 190, section 3.2, p. 577
+   * - Enceladus
+     - 0.44
+     - 252.1
+     - 0.00175
+     - Thomas et al. 2007, Fig. 8b, p. 582, read from the plot
+   * - Tethys
+     - 1.25
+     - 533.0
+     - 0.00235
+     - Thomas et al. 2007, Fig. 8b, read from the plot
+   * - Dione
+     - 0.59
+     - 561.7
+     - 0.00105
+     - Thomas et al. 2007, Fig. 8b, read from the plot
+   * - Rhea
+     - 1.00
+     - 764.3
+     - 0.00131
+     - Thomas et al. 2007, Fig. 8b, read from the plot
+   * - Iapetus
+     - 4.10
+     - 735.6
+     - 0.00557
+     - Thomas et al. 2007, Fig. 8b, read from the plot
+   * - Pluto
+     - 1.57
+     - 1188.3
+     - 0.00132
+     - Nimmo et al. 2017, Icarus 287, Appendix B
+   * - Charon
+     - 1.70
+     - 606.0
+     - 0.00281
+     - Nimmo et al. 2017, mean of the four method A and B fits in Table 5
+
+The Saturnian radii are those of Thomas et al. (2007), Table 1, and the Pluto and
+Charon radii those of Nimmo et al. (2017), Table 6. Figure 8 of Thomas et al. (2007)
+plots the roughness both as a fraction of the radius and in km; the two readings agree
+with the Table 1 radii to within the reading, and the Mimas point reads the 0.74 km the
+text gives. The New Horizons limbs were measured at 2.3 to 3.8 km per pixel, so the
+Pluto and Charon values include the scatter of the limb picks themselves, which the
+paper puts at about 1 km.
+
+Phoebe's limb departs from its ellipsoid by 0.0215 of its radius (Thomas et al. 2007,
+Fig. 8a), more than the key accepts. That departure is the shape of an irregular body,
+and irregular bodies are drawn as meshes, which refuse the key; so are Hyperion, the
+small inner satellites, and the other irregular moons. Bodies without a published
+value of this kind include Titan, Io, Europa, Ganymede, Callisto, Miranda, Ariel,
+Umbriel, Titania, Oberon, Triton, the Moon, and the planets, whose limbs are
+atmospheric.
+
+The realism match's twins take the same published values (see
 :ref:`sim-realism-limb-roughness`).
 
 .. _sim-shading-grids:
@@ -6429,42 +6515,55 @@ The extra spread has one size on the surface whatever the resolution, as unresol
 terrain would, while a property of the camera would have one size in pixels.
 Enceladus's three resolved frames, at 0.58, 0.64, and 0.78 km per pixel, need 2.29,
 2.16, and 1.66 px of extra 10-90% width (added in quadrature to the smooth twin's), which
-is one roughness of about 0.53 km in each.  So each matched moon carries its measured
-limb roughness (:ref:`sim-limb-roughness`), as a fraction of its mean radius:
+is one roughness of about 0.53 km in each, close to the 0.44 km Thomas et al. (2007)
+measured on Enceladus's limb.  So each matched moon carries its published limb roughness
+(:ref:`sim-published-limb-roughness`).  Fitting each moon's roughness to its own real
+widths instead, with one to three frames per moon, gives 0.70 to 1.20 times the
+published values:
 
 .. list-table::
    :header-rows: 1
 
    * - Moon
-     - Roughness (radius fraction)
-     - About
-     - Measured on
+     - Published (radius fraction)
+     - Fitted to the real widths
+     - Fitted / published
+     - Fitted on
    * - Enceladus
+     - 0.00175
      - 0.0021
-     - 0.53 km
+     - 1.20
      - three NAC frames, 0.58 to 0.78 km per pixel
    * - Mimas
+     - 0.00373
      - 0.0026
-     - 0.52 km
+     - 0.70
      - one NAC frame, 1.05 km per pixel
    * - Tethys
+     - 0.00235
      - 0.0017
-     - 0.92 km
+     - 0.72
      - one NAC frame, 1.4 km per pixel
    * - Dione
+     - 0.00105
      - 0.0009
-     - 0.49 km
+     - 0.86
      - one NAC frame, 0.97 km per pixel
    * - Rhea
+     - 0.00131
      - 0.0011
-     - 0.86 km
+     - 0.84
      - one WAC frame, 1.8 km per pixel
 
-At 7 km per pixel or coarser a moon's roughness spans a few hundredths of a pixel and
-changes nothing.  Two kinds of NAC limb stay wider than their twins with or without it:
-small moons, 50 to 90 px across, at low phase in the ring frames (2.33 to 3.50 px real
-against 1.79 to 2.55 px), and the two limbs above 120 degrees phase (1.71 and 1.75 px
-against 1.49 and 1.36 px).  The photometric-law study's twins stay smooth.
+With the published values, every resolved moon's twin comes within about 0.4 px of its
+real median width, and the pooled limb widths of the co-populated strata match with a
+W1/IQR of 0.31 on the calibrated NAC (0.63 with smooth twins) and 0.52 on the calibrated
+WAC (0.77 smooth).  At 7 km per pixel or coarser a moon's roughness spans a few
+hundredths of a pixel and changes nothing.  Two kinds of NAC limb stay wider than their
+twins with or without it: small moons, 50 to 90 px across, at low phase in the ring
+frames (2.33 to 3.50 px real against 1.79 to 2.57 px), and the two limbs above 120
+degrees phase (1.71 and 1.75 px against 1.51 and 1.39 px).  The photometric-law study's
+twins stay smooth.
 
 .. _sim-realism-law-study:
 

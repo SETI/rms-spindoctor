@@ -131,7 +131,15 @@ and off as a whole, such as a body's atmosphere or opposition surge. If the scen
 out such a group, the group starts turned off. If the scene does not set a body's name,
 the editor shows the name the simulator gives it, such as ``SIM-BODY-1`` for the first
 body in the list. If the scene does not set a body's center, the editor shows the center
-of the frame.
+of the frame. If the scene does not set a body's limb roughness, the editor shows the
+roughness that body's name gives it.
+
+A real moon's limb is lined with hills and crater rims too small for the camera to
+resolve, which soften the edge of its disc. An ellipsoid body named after a moon or
+dwarf planet whose limb roughness has been published takes that roughness: Mimas,
+Enceladus, Tethys, Dione, Rhea, Iapetus, Pluto, and Charon. Any other body has a sharp
+limb unless the scene sets ``limb_roughness_rms``, and a scene that sets it keeps its
+own value. The developer guide lists the published values and their sources.
 
 Units of a simulated frame
 ==========================
