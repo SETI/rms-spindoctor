@@ -40,6 +40,8 @@ class _FakeObsForRunManual:
         rng = np.random.default_rng(seed=7)
         self.data = rng.standard_normal((48, 48)) + 100.0
         self.extdata = self.data
+        self.data_shape_vu = self.data.shape
+        self.extfov_margin_vu = (0, 0)
         self._sensor_mask = np.ones(self.data.shape, bool)
         self.midtime = 0.0
         self.inst_config = raw_camera()

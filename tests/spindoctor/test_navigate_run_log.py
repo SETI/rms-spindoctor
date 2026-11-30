@@ -177,6 +177,8 @@ class _FakeSnapshot:
         rng = np.random.default_rng(seed=99)
         self.data = rng.standard_normal(size=(32, 32)) + 100.0
         self.extdata = self.data
+        self.data_shape_vu = self.data.shape
+        self.extfov_margin_vu = (0, 0)
         self.midtime = 100.0
         self.inst_config = raw_camera()
         self.camera = 'NAC'

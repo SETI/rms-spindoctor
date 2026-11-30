@@ -51,6 +51,8 @@ class _BlankSnapshot:
         """Build the snapshot around an all-zero image, which carries no data."""
         self.data = np.zeros((32, 48), np.float64)
         self.extdata = self.data
+        self.data_shape_vu = self.data.shape
+        self.extfov_margin_vu = (0, 0)
         self.midtime = 1234.8178901
         self.inst_config = raw_camera()
         self.camera = 'CAM'

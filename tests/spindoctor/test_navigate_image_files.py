@@ -78,6 +78,8 @@ class _FakeSnapshot:
         # fake uses zero extfov margin so ``extdata`` is the same shape
         # as ``data``.
         self.extdata = self.data
+        self.data_shape_vu = self.data.shape
+        self.extfov_margin_vu = (0, 0)
         self._sensor_mask = np.ones(self.data.shape, bool)
         self.midtime = midtime
         self.inst_config = raw_camera()
