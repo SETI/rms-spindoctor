@@ -44,6 +44,7 @@ from spindoctor.nav_model.stars.conflicts import _conflict_body_list, _ring_opaq
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.sim.instruments.resolvers import binning_for_frame_size
 from spindoctor.sim.render.radiance.compose import sky_star_faint_cutoff_mag
+from spindoctor.sim.render.settings import resolve_render_settings
 
 __all__ = [
     'CatalogStar',
@@ -103,7 +104,9 @@ def twin_faint_cutoff_vmag(instrument: str, exposure_sec: float, size_vu: tuple[
         'artifacts': {'instrument_defaults': True},
         'detector': {'binning': binning_for_frame_size(instrument, size_vu)},
     }
-    return sky_star_faint_cutoff_mag(clear_scene)
+    return sky_star_faint_cutoff_mag(
+        clear_scene, psf_sigma=resolve_render_settings(clear_scene).psf_sigma
+    )
 
 
 def twin_star_entries(

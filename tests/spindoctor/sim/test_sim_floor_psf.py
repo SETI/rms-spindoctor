@@ -18,7 +18,7 @@ from tests.spindoctor.sim.scenes import frame_scene
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.render.optics.psf import psf_kernel
-from spindoctor.sim.render.optics.stage import effective_psf
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -46,9 +46,9 @@ def test_save_load_round_trips_the_authored_form(tmp_path: Path) -> None:
     assert loaded['optics']['psf'] == {'match_navigator': True}
 
 
-def test_effective_psf_resolves_to_the_configured_wac_sigma() -> None:
+def test_render_psf_resolves_to_the_configured_wac_sigma() -> None:
     """coiss_wac resolves to a pure 0.77 Gaussian, not the empirical 0.64."""
-    psf = effective_psf(_floor_scene('coiss_wac'))
+    psf = resolve_render_settings(_floor_scene('coiss_wac')).psf
     assert psf is not None
     assert psf['sigma_v'] == 0.77
     assert psf['sigma_u'] == 0.77
@@ -57,7 +57,7 @@ def test_effective_psf_resolves_to_the_configured_wac_sigma() -> None:
 
 def test_resolved_kernel_is_a_pure_gaussian_at_the_configured_sigma() -> None:
     """The floor kernel is the navigator's Gaussian (w = 0, no wing)."""
-    psf = effective_psf(_floor_scene('coiss_wac'))
+    psf = resolve_render_settings(_floor_scene('coiss_wac')).psf
     assert psf is not None
     kernel = psf_kernel(
         psf['sigma_v'],
@@ -78,7 +78,7 @@ def test_resolved_kernel_is_a_pure_gaussian_at_the_configured_sigma() -> None:
 
 def test_match_navigator_tracks_the_instrument_config() -> None:
     """The resolved sigma equals the emulated instrument's star_psf_sigma."""
-    psf = effective_psf(_floor_scene('coiss_wac'))
+    psf = resolve_render_settings(_floor_scene('coiss_wac')).psf
     assert psf is not None
     inst = resolve_sim_inst_config(DEFAULT_CONFIG, 'coiss_wac')
     assert psf['sigma_v'] == inst.star_psf_sigma
@@ -90,4 +90,4 @@ def test_floor_psf_must_be_explicit() -> None:
     del scene['optics']
     validated = validate_sim_params(scene)
     assert 'optics' not in validated
-    assert effective_psf(validated) is None
+    assert resolve_render_settings(validated).psf is None

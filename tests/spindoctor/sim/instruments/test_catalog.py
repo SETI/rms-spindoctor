@@ -46,9 +46,10 @@ from spindoctor.sim.instruments.resolvers import (
     shutter_offset_profile,
 )
 from spindoctor.sim.instruments.schema import DownlinkTable, parametric_decoded_dn
-from spindoctor.sim.render.detector.params import DetectorParamError, resolve_detector_params
+from spindoctor.sim.render.detector.params import DetectorParamError
 from spindoctor.sim.render.detector.sqrt_lut import LUTSqrt, LUTTabulated
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -216,7 +217,9 @@ def test_the_frame_units_follow_the_entry(
     # The check refuses an entry whose units differ from its block's, so switch it off to
     # see which of the two the frame follows.
     monkeypatch.setattr(navigator_link, '_check_units_agree', lambda *_, **__: None)
-    params = resolve_detector_params({'instrument': calibrated_cam_on_raw_block, 'random_seed': 42})
+    params = resolve_render_settings(
+        {'instrument': calibrated_cam_on_raw_block, 'random_seed': 42}
+    ).detector
     assert params.data_units == 'calibrated_if'
 
 
@@ -254,7 +257,7 @@ def test_a_camera_added_as_an_entry_validates_and_renders(fictional_camera: str)
 
 def test_a_camera_added_as_an_entry_uses_its_gain_state(fictional_camera: str) -> None:
     """The scene's gain state 2 takes the entry's gain for that state, 2 e-/DN."""
-    assert resolve_detector_params(_fictional_scene(fictional_camera)).gain_e_per_dn == 2.0
+    assert resolve_render_settings(_fictional_scene(fictional_camera)).detector.gain_e_per_dn == 2.0
 
 
 def test_a_camera_added_as_an_entry_uses_its_detector_values(fictional_camera: str) -> None:
@@ -262,7 +265,7 @@ def test_a_camera_added_as_an_entry_uses_its_detector_values(fictional_camera: s
 
     The entry's navigator block is the generic one, which sets a 4095 DN ceiling.
     """
-    params = resolve_detector_params(_fictional_scene(fictional_camera))
+    params = resolve_render_settings(_fictional_scene(fictional_camera)).detector
     assert (
         params.bias_dn,
         params.saturation_dn,
@@ -280,14 +283,14 @@ def test_a_camera_added_as_an_entry_scales_its_signal_by_the_filter(
     A signal of 1.0 fills the scaled well (20000 e- times the full-scale fraction) at
     the red filter's 5000 e-/s.
     """
-    params = resolve_detector_params(_fictional_scene(fictional_camera))
+    params = resolve_render_settings(_fictional_scene(fictional_camera)).detector
     expected = params.signal_full_scale_frac * 20000.0 / 5000.0
     assert params.exposure_ref_sec == pytest.approx(expected)
 
 
 def test_a_camera_added_as_an_entry_decodes_through_its_named_table(fictional_camera: str) -> None:
     """The scene's downlink table is the tabulated one the entry lists."""
-    curve = resolve_detector_params(_fictional_scene(fictional_camera)).sqrt_lut
+    curve = resolve_render_settings(_fictional_scene(fictional_camera)).detector.sqrt_lut
     assert curve == LUTTabulated(
         decoded_dn=(0.0, 10.0, 30.0, 70.0, 150.0, 310.0, 630.0, 1270.0, 4095.0)
     )
@@ -457,7 +460,7 @@ def test_a_table_decoding_above_the_adc_ceiling_fails(
     with pytest.raises(
         DetectorParamError, match=r'above the ADC ceiling \(saturation_dn\) of 4095 DN'
     ):
-        resolve_detector_params(scene)
+        resolve_render_settings(scene)
 
 
 def test_a_scene_ceiling_below_the_downlink_table_top_fails_validation() -> None:

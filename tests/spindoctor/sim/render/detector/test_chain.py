@@ -9,7 +9,7 @@ import numpy as np
 
 from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec
 from spindoctor.sim.render.detector import apply_detector
-from spindoctor.sim.render.detector.params import resolve_detector_params
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 
 # coiss_nac catalog: nominal surface scale 55k e- per signal 1.0 over the 1 s
@@ -28,14 +28,15 @@ def _run_detector(
     **extra: object,
 ) -> np.ndarray:
     """Run the detector stage over a flat signal field and return the DN image."""
-    frame = SimFrame(
-        signal=np.full((size, size), signal_value, dtype=np.float64),
-        point_e=np.zeros((size, size), dtype=np.float64),
-    )
     params: dict[str, Any] = {'instrument': 'coiss_nac', 'random_seed': seed, 'exposure_sec': 1.0}
     if noise is not None:
         params['noise'] = noise
     params.update(extra)
+    frame = SimFrame(
+        signal=np.full((size, size), signal_value, dtype=np.float64),
+        point_e=np.zeros((size, size), dtype=np.float64),
+        settings=resolve_render_settings(params),
+    )
     apply_detector(frame, params=params)
     return frame.signal
 
@@ -96,11 +97,11 @@ def test_detector_differs_for_different_seed() -> None:
 
 def test_resolved_gain_selects_the_state_2_value() -> None:
     """The default coiss_nac gain state resolves to the state-2 catalog value."""
-    dp = resolve_detector_params({'instrument': 'coiss_nac', 'random_seed': 1})
+    dp = resolve_render_settings({'instrument': 'coiss_nac', 'random_seed': 1}).detector
     assert dp.gain_e_per_dn == _NAC_GAIN
 
 
 def test_read_noise_absent_is_zero_on_the_floor() -> None:
     """With no noise block the resolved read noise is zero."""
-    dp = resolve_detector_params({'instrument': 'coiss_nac', 'random_seed': 1})
+    dp = resolve_render_settings({'instrument': 'coiss_nac', 'random_seed': 1}).detector
     assert dp.read_noise_e == 0.0
