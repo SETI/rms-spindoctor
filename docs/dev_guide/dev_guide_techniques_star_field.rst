@@ -233,17 +233,70 @@ offset sweeps, with every star moved to a box SNR of 15 to 29 (vmag 9.14-10.14),
 fit refines all six inliers and the recovered-offset median falls from 0.013 px
 (moment-only) to 0.009 px; at a box SNR of 7 to 15 (vmag 10.14-11.14) it falls from
 0.031 px to 0.022 px. The sweep's own dim field (vmag 6.14-7.14, box SNR 87 to 129) sits
-above the ceiling and keeps the moment at 0.009 px, where forcing the PSF fit would
-*raise* the error.
+above the ceiling, so its stars keep the moment, where forcing the PSF fit would *raise*
+the error, except its two brightest, which reach the converter's limit. The dim field
+recovers its offset to a median 0.0009 px (0.0003 to 0.0014 px) and the bright field
+(vmag 3.14-3.94), every star of which reaches that limit, to 0.0012 px (0.0002 to
+0.0029 px). `Saturated stars`_ below describes how the stars at the limit are measured.
 
-The moment assumes the star's core is intact. On a frame whose star cores reach the
-converter limit, the core is cut flat, and the moment of the flat top is biased by a
-few hundredths of a pixel, by an amount that depends on the star's sub-pixel phase. The
-technique does not detect or treat saturated cores. In the sweep's bright field (vmag
-3.14-3.94) every star saturates in a flat top of 4 to 9 pixels. That field recovers
-to 0.075 px (0.040 to 0.097 px). Most of the dim field's 0.009 px comes from its two
-stars at the converter limit. See the simulator performance report's star-field
-centroiding section for the dim-vs-bright sweep.
+.. _dev_guide_star_field_saturated_stars:
+
+Saturated stars
+---------------
+
+A star bright enough to fill its pixels past the saturation level has its core cut flat.
+The brightness-weighted moment of a flat core is pulled by which pixels happen to clip, by
+a few hundredths of a pixel that change with where the star falls inside its pixel. On the
+bright sweep field, whose six stars all clip, the moment misses the planted offset by a
+median 0.059 px. The PSF fit does worse, 0.106 px, because it models an intact core.
+
+So every star technique centers a star whose box holds a pixel of
+:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.saturation_mask_ext` with
+:func:`~spindoctor.nav_model.stars.detection.centroid_saturated`. It fits a Gaussian,
+integrated over each pixel and with its own width along each axis, plus a constant
+background, to the pixels of the box that did not clip, and leaves out the pixels the
+missing-data mask marks, whatever values they hold. A clipped pixel bounds the fit
+from below only, since the star there is at least as bright as the clip. The widths start
+at the technique's ``psf_sigma_px`` and are free: with the width held at its nominal value,
+a star 30% wider than that is missed by 0.03 to 0.06 px, and with the widths free by about
+0.001 px. Here the box is the one the source was found in; ``StarUniqueMatchNav`` and
+``StarRefineNav`` fit their re-centered box. The PSF refinement skips a star whose
+refinement box holds a saturated pixel, whatever its SNR, so it leaves the fitted
+centroid in place.
+
+Six kinds of box keep the moment. A box without a saturated pixel does, so an
+unsaturated star is measured as before. So does a box whose clipped pixels run as long as
+the box along either axis (``2 * centroid_box_half_px + 1``): that is a column bleed,
+where charge past the full well has moved along the column into the clipped pixels and
+the unclipped ones beside them, or a streak, and no point-spread function describes the
+pixels around it. On the simulated Galileo field ``gossi_star_field_short_exposure``,
+fitting a star bled over 12 rows put the fused offset 0.19 px from the planted one,
+against 0.043 px with the moment over its whole core. The fit also fails to return a center, so
+the moment stands, when the technique's ``psf_sigma_px`` is below the fit's width floor of
+0.05 px, when the box has at most six unclipped pixels left after its missing pixels are
+left out (the fit's six free parameters), when the fit does not converge, and when the
+fitted center leaves the box.
+
+The mask holds the raw image's pixels at or above the camera's ``noise.saturation_dn``.
+A calibrated (I/F) camera has none, so its saturated stars keep the moment. A plateau that
+dips below the level, as noise added after the clip makes it, leaves pixels unflagged
+that the fit then reads as measurements; the level must sit at or below the lowest
+clipped value. Where the converter clips first, every clipped pixel reads its exact
+ceiling. Where the full well clips first, below a level set at the converter's ceiling,
+the clipped pixels go unflagged and the star keeps the moment; each instrument chapter
+gives where its cameras clip.
+
+The simulated narrow angle camera clips at the converter's 4,095 DN at gain state 2, the
+level the navigator flags, so the sweeps above exercise the fit. With the moment alone the
+bright field recovered to a median 0.075 px and the dim field to 0.009 px; the fit brings
+them to 0.0012 px and 0.0009 px.
+
+On 83 Cassini frames with an independent pointing fix from the star-photometry run
+(``util/star_photometry``), each saturated star's centroid was compared with where the
+frame's unsaturated, isolated stars put it. On 1,871 wide angle stars the median residual
+fell from 0.055 px with the moment to 0.038 px with the fit, and 68% of the stars moved
+closer. On 141 narrow angle stars, whose reference pointing scatters more (0.20 px per
+star against 0.12 px), it fell from 0.096 px to 0.083 px.
 
 Inlier refit
 ------------

@@ -1,8 +1,8 @@
 {
-  "confidence": 0.9433757123079353,
+  "confidence": 0.9444869372595456,
   "confidence_rank": "high",
-  "offset_du_px": -0.6550972492226318,
-  "offset_dv_px": 1.4049385504396337,
+  "offset_du_px": -0.6090050162989137,
+  "offset_dv_px": 1.430165908841582,
   "scene_name": "planted_offset_star_field_bright",
   "status": "success"
 }

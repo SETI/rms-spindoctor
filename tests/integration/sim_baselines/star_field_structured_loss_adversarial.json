@@ -1,8 +1,8 @@
 {
-  "confidence": 0.9313462105461682,
+  "confidence": 0.9315744541457065,
   "confidence_rank": "high",
-  "offset_du_px": -0.6008786584807801,
-  "offset_dv_px": 1.5587793976180095,
+  "offset_du_px": -0.6103021989310372,
+  "offset_dv_px": 1.5490726928243246,
   "scene_name": "star_field_structured_loss_adversarial",
   "status": "success"
 }

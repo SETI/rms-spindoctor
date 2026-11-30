@@ -230,6 +230,22 @@ no single I/F constant identifies the saturated DN ceiling.
 ``saturation_frac`` is always 0.0 and the ``fully_overexposed`` early-out is
 disabled. A camera block has no I/F saturation threshold to set.
 
+The raw blocks' ``saturation_dn`` of 4095 DN is the 12-bit converter's ceiling, and it is
+where the brightest stars clip at 12 and 29 e-/DN in every readout mode. Of the stars the
+star-photometry run measured on raw frames at an independent pointing fix, 87 narrow angle
+stars at 29 e-/DN in full-resolution frames read exactly 4095 DN, and unclipped star peaks
+fill the range up to 4080 DN with no pile-up below it. The wide angle camera shows the same
+pile-up at 4095 DN for 423 stars. So at the standard gain state the full well lies above
+the converter's ceiling. At 95 e-/DN in full-resolution frames the full well comes first:
+the narrow angle camera's clipped star peaks read 1620 to 1740 DN, with no star between 313
+and 1620 DN, and frame maxima reach 1960 DN. At 93.1 e-/DN that is a full well of about
+145,000 to 155,000 electrons, which at 30.27 e-/DN would be above 4095 DN. Summed frames
+at 12, 29, and 95 e-/DN, and frames summed 4x4 at 215 e-/DN, reach 4095 DN away from their
+first and last columns, so the 4095 DN level flags their clipped pixels. It leaves
+unflagged the clipped pixels of full frames at 95 e-/DN, whose saturated stars therefore
+keep the moment centroid instead of the fit the star-field technique chapter describes
+under "Saturated stars".
+
 A Cassini readout that stopped early leaves its last lines unread, and the label's
 ``MISSING_LINES`` counts them. The raw and calibrated products both fill them with 0,
 the marker. Those lines never refuse a frame by themselves: the frame is navigated

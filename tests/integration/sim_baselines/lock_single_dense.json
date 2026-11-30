@@ -1,8 +1,8 @@
 {
-  "confidence": 0.5058112032131921,
+  "confidence": 0.5058453717022419,
   "confidence_rank": "low",
-  "offset_du_px": -0.5613440033918096,
-  "offset_dv_px": 1.4563039906725237,
+  "offset_du_px": -0.610942855014258,
+  "offset_dv_px": 1.4310858126182209,
   "scene_name": "lock_single_dense",
   "status": "success"
 }
