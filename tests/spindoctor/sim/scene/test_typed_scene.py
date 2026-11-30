@@ -617,3 +617,54 @@ def test_an_unimplemented_artifact_mode_is_refused(monkeypatch: pytest.MonkeyPat
         match=r"probe: artifacts\.line_garble: artifact mode 'line_garble' is not yet implemented",
     ):
         parse_scene(scene, source='probe')
+
+
+def test_instrument_defaults_accepts_a_list_of_groups() -> None:
+    """A list of group names is a valid instrument_defaults value."""
+    scene = frame_scene(instrument='generic', artifacts={'instrument_defaults': ['noise']})
+    artifacts = parse_scene(scene, source='probe').artifacts
+    assert getattr(artifacts, 'instrument_defaults', None) == ('noise',)
+
+
+def test_instrument_defaults_refuses_an_unknown_group() -> None:
+    """A group name the switch does not know is refused with the names it knows."""
+    scene = frame_scene(instrument='generic', artifacts={'instrument_defaults': ['dark']})
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r"probe: artifacts\.instrument_defaults\[0\]: 'dark' is not one of "
+        r"\['cosmic_rays', 'detector_artifacts', 'noise', 'optics'\]",
+    ):
+        parse_scene(scene, source='probe')
+
+
+def test_instrument_defaults_refuses_an_empty_list() -> None:
+    """An empty group list is refused in favor of false."""
+    scene = frame_scene(instrument='generic', artifacts={'instrument_defaults': []})
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r'probe: artifacts\.instrument_defaults: an empty list turns on no camera '
+        r'defaults; write false',
+    ):
+        parse_scene(scene, source='probe')
+
+
+def test_instrument_defaults_refuses_a_repeated_group() -> None:
+    """A group named twice is refused."""
+    scene = frame_scene(
+        instrument='generic', artifacts={'instrument_defaults': ['noise', 'optics', 'noise']}
+    )
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r'probe: artifacts\.instrument_defaults: names noise more than once',
+    ):
+        parse_scene(scene, source='probe')
+
+
+def test_instrument_defaults_refuses_null() -> None:
+    """A null instrument_defaults is refused, as every null scene value is."""
+    scene = frame_scene(instrument='generic', artifacts={'instrument_defaults': None})
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r'probe: artifacts\.instrument_defaults is null; leave the key out',
+    ):
+        parse_scene(scene, source='probe')

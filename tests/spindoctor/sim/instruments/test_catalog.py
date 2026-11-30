@@ -375,6 +375,17 @@ def test_instrument_defaults_turning_on_a_mode_the_chain_ignores_fails() -> None
         validate_sim_params(scene)
 
 
+def test_instrument_defaults_without_detector_artifacts_skip_the_chain_check() -> None:
+    """A group list without detector_artifacts turns on no mode, so no chain refuses one."""
+    scene = frame_scene(
+        instrument='nhlorri',
+        size=32,
+        detector={'detector_model': 'vidicon'},
+        artifacts={'instrument_defaults': ['optics', 'noise', 'cosmic_rays']},
+    )
+    assert validate_sim_params(scene)['detector'] == {'detector_model': 'vidicon'}
+
+
 def test_a_scene_naming_an_unlisted_downlink_table_fails() -> None:
     """A scene's downlink table must be one its camera lists."""
     scene = frame_scene(size=32, detector={'downlink_table': 'x'})

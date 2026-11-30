@@ -640,7 +640,7 @@ def test_load_full_optics_syncs_group_states(
     assert model._ghosts_group.isChecked() is True
     assert model._spk_error_group.isChecked() is True
     assert model._detector_group.isChecked() is True
-    assert model._instrument_defaults_check.isChecked() is True
+    assert [check.isChecked() for check in model._default_group_checks.values()] == [True] * 4
 
 
 def test_load_then_disable_optics_clears_blocks(

@@ -169,6 +169,10 @@ image origin, the two cannot be compared, so neither a wider distortion cohort
 (#561) nor any decision to enable fitting again rests on solid ground. Do the
 convention first.
 
+Disc part done in the #126 PR: `BodyDiscCorrelateNav` still searches about the
+body center and converts only its reported offset to the field-of-view center,
+`d = R^T (s - (R - I)(P - C))`. The other techniques remain open.
+
 ### #561 — the distortion cohorts sample too little
 
 Per-instrument twist verdicts come from cohorts that vary from 225 images over
@@ -1723,9 +1727,17 @@ asserts the generated half matches the registries.
   at zero rotation, each rotation sample is scored by one correlation,
   and the full pyramid runs again only at a nonzero winner
   (5.7-12x faster; the winning angle can differ from the old grid's,
-  see PR #1042). Accuracy part open as #1040 (the
-  sampled score misses a planted roll); turning rotation on for Voyager
-  stays an operator decision.
+  see PR #1042). Done with #1040 (rotation search): a scan of 11
+  angles on quarter-size surfaces, then a joint refinement of rotation
+  and shift to the NCC's maximum (at full resolution within one scan
+  step of the quarter-size answer), then one single-mode pyramid at the
+  refined angle;
+  recovers planted 0.4 and 2.0 deg rolls to 0.02 deg. #1040 stays open
+  for its 0.05 px offset criterion: the disc pyramid lands 0.21-0.24 px
+  from the planted offset at the true roll and at zero roll alike, so the
+  floor is the simulated disc against the predicted one, not rotation.
+  Turning rotation on for Voyager and Galileo stays an operator
+  decision (#744).
 - **#118** — config validation system: schema per section, unknown-key
   rejection, type/range checks at load
   (`src/spindoctor/config/config.py`); pairs well with #176's
@@ -2058,7 +2070,7 @@ CI and test infrastructure:
   scans two volumes rather than 91). Done: CI no longer sets
   `PDS3_HOLDINGS_DIR`, so the tests marked `REQUIRES_PDS3_HOLDINGS` skip
   there and run locally against a local holdings tree.
-- **#832** — CI test jobs have hung for six hours and segfaulted in a PyQt6
+- **#832** (this PR's work: `rf_nav_832_ci_qt`) — CI test jobs have hung for six hours and segfaulted in a PyQt6
   editor test, on code that passes on every other Python version of the
   same commit. Check whether the Qt tests run headless, and whether a
   per-test timeout should make a hang fail in minutes and name the test.
@@ -2121,7 +2133,7 @@ same change.
 - **Voyager ISS:** #19 — star navigation broken; overlaps the per-camera
   Voyager distortion split (#355) and limiting-magnitude (#130) work, so
   schedule together. Rotation fitting is off: its cost is fixed (#126,
-  done), and turning it on waits on its accuracy (#1040) and an
+  done) and its accuracy mostly (#1040), and turning it on waits on an
   operator decision.
 - **Galileo SSI:** #18 — star navigation broken (same cluster).
 - **New Horizons LORRI:** #2 — PSF sigma calibration (done with #130 and

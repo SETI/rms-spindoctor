@@ -43,9 +43,8 @@ bodies:
           lon_deg: 300.0
           radius_deg: 9.0
           albedo_factor: 1.4
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: -2.2
 offset_u: 1.7
 offset_rotation_deg: 0.0
