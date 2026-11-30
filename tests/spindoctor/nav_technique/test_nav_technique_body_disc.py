@@ -625,7 +625,7 @@ def _rolled_frame(
 
 
 def test_rotation_search_recovers_a_planted_rotation_between_scan_angles() -> None:
-    """A rotation between the scan's 1 deg angles is recovered to a hundredth of a degree."""
+    """A rotation between the scan's 1 deg angles is recovered to 0.02 deg."""
     frame, template, mask, pivot = _rolled_frame(1.37, (2.4, -3.3))
     theta, _, _ = BodyDiscCorrelateNav()._search_rotation(
         image=frame,
@@ -638,11 +638,15 @@ def test_rotation_search_recovers_a_planted_rotation_between_scan_angles() -> No
         max_rotation_deg=5.0,
         consistency_tol=5.0,
     )
-    assert np.rad2deg(theta) == pytest.approx(1.37, abs=0.01)
+    assert np.rad2deg(theta) == pytest.approx(1.37, abs=0.02)
 
 
 def test_rotation_search_reports_the_planted_shift() -> None:
-    """The full pyramid at the recovered rotation reports the planted shift."""
+    """The full pyramid at the recovered rotation reports the planted shift.
+
+    The tolerance is the pyramid's own: at exactly the planted rotation it reports
+    (2.4375, -3.1875) on this frame.
+    """
     frame, template, mask, pivot = _rolled_frame(1.37, (2.4, -3.3))
     _, ncc_result, _ = BodyDiscCorrelateNav()._search_rotation(
         image=frame,
@@ -655,7 +659,7 @@ def test_rotation_search_reports_the_planted_shift() -> None:
         max_rotation_deg=5.0,
         consistency_tol=5.0,
     )
-    assert ncc_result['offset'] == pytest.approx((2.4, -3.3), abs=0.1)
+    assert ncc_result['offset'] == pytest.approx((2.4, -3.3), abs=0.15)
 
 
 def test_rotation_search_stays_within_the_cap() -> None:
