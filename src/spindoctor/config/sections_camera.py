@@ -75,6 +75,8 @@ __all__ = [
     'PartialDropoutMinFrac',
     'QualityThresholds',
     'ReadNoiseDn',
+    'SaturationByGain',
+    'SaturationByState',
     'SaturationDn',
     'SaturationThresholdDn',
     'SearchDepthMag',
@@ -90,6 +92,7 @@ __all__ = [
     'StarPsfSigma',
     'StarPsfSize',
     'StarPsfSizes',
+    'UnreliableEdgeColumns',
     'camera_sections',
 ]
 
@@ -122,6 +125,16 @@ FitCameraRotation = Bool
 MaxRotationDeg = Positive
 #: The ADC ceiling, in DN, at and above which a pixel is saturated.
 SaturationDn = Positive
+#: The DN at and above which a pixel is saturated in a frame of one readout mode, keyed by
+#: the gain state as the instrument reads it.
+SaturationByGain = Annotated[dict[Str, Positive], MinLen(1)]
+#: The DN at and above which a pixel is saturated, keyed by the readout mode as the
+#: instrument spells it and then by the gain state.  A mode and gain state the table leaves
+#: out read ``saturation_dn``.
+SaturationByState = Annotated[dict[Str, SaturationByGain], MinLen(1)]
+#: How many columns at each side of a frame are unreliable, keyed by the readout mode as
+#: the instrument spells it.  A mode the table leaves out has none.
+UnreliableEdgeColumns = Annotated[dict[Str, PositiveInt], MinLen(1)]
 #: The value a missing pixel carries: a number, or NaN for a product that marks a missing
 #: pixel with NaN.  NaN is written ``.nan``, or ``NaN``, which YAML reads as a string.
 MarkerValue = FloatOrNan | Literal['NaN']
@@ -207,7 +220,12 @@ class CameraNoise:
     Parameters:
         marker_value: The value a missing pixel carries, or ``'NaN'`` for NaN (see
             :meth:`marker`).
-        saturation_dn: The ADC ceiling, in DN.
+        saturation_dn: The ADC ceiling, in DN, at and above which a pixel is saturated.
+        saturation_by_state: The DN at and above which a pixel is saturated in a frame of a
+            readout mode and gain state whose full well lies below the ADC ceiling; every
+            level is at most ``saturation_dn``.  A frame whose mode and gain state the
+            table leaves out reads ``saturation_dn``.  A camera whose full well is always
+            above the ceiling leaves it out.
         read_noise_dn: The read noise of one unbinned pixel, in DN.
         star_flux_dn_per_s_vmag0: The DN per second that a star of visual magnitude 0
             deposits in an unbinned pixel.
@@ -219,6 +237,7 @@ class CameraNoise:
 
     marker_value: MarkerValue
     saturation_dn: SaturationDn | None = None
+    saturation_by_state: SaturationByState | None = None
     read_noise_dn: ReadNoiseDn | None = None
     star_flux_dn_per_s_vmag0: StarFluxDnPerSVmag0 | None = None
     by_binning: BinningTable | None = None
@@ -230,6 +249,37 @@ class CameraNoise:
             ``marker_value``, with ``'NaN'`` read as NaN.
         """
         return math.nan if self.marker_value == 'NaN' else float(self.marker_value)
+
+    def saturation_for(self, mode: str, gain_state: str) -> float | None:
+        """Return the saturation level of a frame of a readout mode and gain state.
+
+        Parameters:
+            mode: The frame's readout mode, as the tables spell it.
+            gain_state: The frame's gain state, as the tables spell it.
+
+        Returns:
+            The level ``saturation_by_state`` gives, or ``saturation_dn`` when the table
+            leaves out the mode or gain state; None for a camera without ``saturation_dn``.
+        """
+        levels = (self.saturation_by_state or {}).get(mode, {})
+        return levels.get(gain_state, self.saturation_dn)
+
+    def __post_init__(self) -> None:
+        """Refuse a saturation level above the ADC ceiling, which no pixel could reach.
+
+        A camera without ``saturation_dn`` is refused by its block (see :class:`CameraBlock`).
+        """
+        if self.saturation_by_state is None or self.saturation_dn is None:
+            return
+        for mode, levels in self.saturation_by_state.items():
+            for gain_state, level in levels.items():
+                if level > self.saturation_dn:
+                    raise RuleError(
+                        f'gives {level:g} DN, above saturation_dn {self.saturation_dn:g}; '
+                        'a level above the ADC ceiling never flags a pixel',
+                        at=('saturation_by_state', mode, gain_state),
+                        reads=(('saturation_by_state', mode, gain_state), ('saturation_dn',)),
+                    )
 
 
 @dataclass(frozen=True)
@@ -457,7 +507,7 @@ _KEYS_BY_UNITS: dict[str, tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ..
         ('image_quality_thresholds', _DN_LIMITS, _IF_LIMITS),
     ),
     'calibrated_if': (
-        ('noise', (), (*_RAW_NOISE, 'by_binning')),
+        ('noise', (), (*_RAW_NOISE, 'by_binning', 'saturation_by_state')),
         ('image_quality_thresholds', _IF_LIMITS, _DN_LIMITS),
     ),
 }
@@ -496,6 +546,9 @@ class CameraBlock:
         star_photometry: The camera's measured star limit and star width.  A camera
             without measured photometry leaves it out, and a reader that needs it refuses
             the image.  Its star width is a separate key from ``star_psf_sigma``.
+        unreliable_edge_columns: The number of columns at each side of a frame that the
+            navigator does not read, keyed by readout mode.  A camera whose frames are
+            reliable to their edges leaves it out.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -513,6 +566,7 @@ class CameraBlock:
     mag_offset: MagOffset
     star_max_peak_per_predicted_snr: StarMaxPeakPerPredictedSnr | None = None
     star_photometry: StarPhotometry | None = None
+    unreliable_edge_columns: UnreliableEdgeColumns | None = None
 
     def __post_init__(self) -> None:
         """Refuse a key the camera's units do not read, and a missing key they do read."""

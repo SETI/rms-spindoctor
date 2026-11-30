@@ -29,6 +29,7 @@ from spindoctor.feature.geometry import (
 from spindoctor.nav_model import NavModel
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
+from spindoctor.nav_orchestrator.provenance import Provenance
 from spindoctor.nav_technique.diagnostics import StarFieldDiagnostics
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import NavTechnique
@@ -50,8 +51,12 @@ class _FakeObs:
         midtime: float = 0.0,
         extfov_margin: tuple[int, int] = (0, 0),
         inst_config: CameraBlock | None = None,
+        saturation_dn: float | None = None,
     ) -> None:
         self.inst_config = raw_camera() if inst_config is None else inst_config
+        self.saturation_dn = (
+            self.inst_config.noise.saturation_dn if saturation_dn is None else saturation_dn
+        )
         if image is None:
             rng = np.random.default_rng(seed=42)
             image = rng.standard_normal(size=(64, 64)) + 100.0
@@ -78,6 +83,9 @@ class _FakeObs:
 
     def extfov_data_sensor_mask(self) -> np.ndarray:
         return self._sensor_mask
+
+    def saturation_level(self) -> float | None:
+        return self.saturation_dn
 
     def reset_all(self) -> None:
         """Drop cached geometry, as a real snapshot does, and count the call.
@@ -691,6 +699,16 @@ def test_orchestrator_passes_classifier_thresholds_through(fake_obs: _FakeObs) -
     )
     result = orch.navigate(obs)  # type: ignore[arg-type]
     assert result.status_reason == NavStatusReason.IMAGE_OVEREXPOSED
+
+
+def test_the_saturation_mask_reads_the_frames_own_level(provenance: Provenance) -> None:
+    """The mask flags a pixel at the level the observation gives, not the camera's ceiling."""
+    image = np.full((8, 8), 100.0)
+    image[3, 3] = 1600.0
+    obs = _FakeObs(image=image, saturation_dn=1500.0)
+    context, _ = NavOrchestrator([])._make_context(obs, provenance)  # type: ignore[arg-type]
+    assert context.saturation_mask_ext.sum() == 1
+    assert bool(context.saturation_mask_ext[3, 3])
 
 
 class _RaisingModel(NavModel):

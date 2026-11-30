@@ -241,10 +241,28 @@ the narrow angle camera's clipped star peaks read 1620 to 1740 DN, with no star 
 and 1620 DN, and frame maxima reach 1960 DN. At 93.1 e-/DN that is a full well of about
 145,000 to 155,000 electrons, which at 30.27 e-/DN would be above 4095 DN. Summed frames
 at 12, 29, and 95 e-/DN, and frames summed 4x4 at 215 e-/DN, reach 4095 DN away from their
-first and last columns, so the 4095 DN level flags their clipped pixels. It leaves
-unflagged the clipped pixels of full frames at 95 e-/DN, whose saturated stars therefore
-keep the moment centroid instead of the fit the star-field technique chapter describes
-under "Saturated stars".
+first and last columns, so the 4095 DN level flags their clipped pixels.
+
+The raw blocks' ``noise.saturation_by_state`` table lowers the level for the readout mode
+and gain state whose full well comes first, and a frame whose mode and gain state it
+leaves out reads ``saturation_dn``. The table has one entry in each block, full frames at
+95 e-/DN: 1500 DN for the narrow angle camera and 1150 DN for the wide angle camera. Each
+sits below the lowest plateau measured on real frames at that state, with room for the
+read noise. Of 125 sampled narrow angle frames the star cores plateau at 1625 to 1732 DN
+and the Titan bleed columns at 1556 to 1596 DN, over a bias of 79 to 80 DN. Of 153 sampled
+wide angle frames the star cores plateau at 1402 to 1436 DN and the Saturn bleed columns
+at 1185 to 1250 DN, over a bias of 49 to 52 DN. Of those frames, 87 and 128 have a pixel
+at or above the new level and below 4095 DN, which the 4095 DN level did not flag. The
+mask compares the raw DN with its bias, so the levels include it.
+
+The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
+them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times
+at 2x2 and 1.35 to 1.45 times at 4x4, at both ends, and edge columns alone reach 4095 DN
+in frames whose body is far below it. The navigator does not read those columns: the
+camera block's ``unreliable_edge_columns`` gives one column at each side for the 2x2 and
+4x4 modes, and the observation leaves them out of its sensor mask. They therefore take no
+part in the saturation flag, star detection, or any fit, as the margin around a frame does
+not. The calibrated blocks do not set it.
 
 A Cassini readout that stopped early leaves its last lines unread, and the label's
 ``MISSING_LINES`` counts them. The raw and calibrated products both fill them with 0,
@@ -587,9 +605,9 @@ clip of a 2x2 summed frame at gain state 0 has not been checked against a real f
 The first or last column of a summed frame can read almost twice its neighbor and reach
 4095 DN by itself.
 
-The navigator flags a raw pixel as saturated at 4095 DN. That catches a simulated star
-clipped at the ADC. It misses a simulated star clipped at the well, at gain state 0 or
-1, and a real star clipped at 95 e-/DN.
+A simulated frame reads the saturation level of its camera block's ``saturation_dn``,
+4095 DN. That catches a simulated star clipped at the ADC. It misses a simulated star
+clipped at the well, at gain state 0 or 1.
 
 **Units.** A ``coiss_calib_*`` frame is in I/F with a ``0`` missing-data marker,
 as the CALIB products are: across 24 CALIB images from four volumes no pixel is

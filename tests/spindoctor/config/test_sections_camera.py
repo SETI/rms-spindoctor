@@ -80,6 +80,41 @@ def test_a_camera_sets_the_keys_its_units_read(
         parse(CameraBlock, raw, source='camera')
 
 
+def test_a_saturation_level_above_the_adc_ceiling_is_refused() -> None:
+    """A level above ``saturation_dn`` would never flag a pixel, so it is refused."""
+    raw = camera_mapping(raw_camera())
+    raw['noise']['saturation_by_state'] = {'FULL': {'HIGH': raw['noise']['saturation_dn'] + 1}}
+    with pytest.raises(
+        SchemaError,
+        match=r'camera: noise\.saturation_by_state\.FULL\.HIGH: gives .* above saturation_dn',
+    ):
+        parse(CameraBlock, raw, source='camera')
+
+
+def test_a_calibrated_camera_refuses_a_saturation_table() -> None:
+    """A calibrated camera has no saturation level to lower, so it leaves the table out."""
+    raw = camera_mapping(calibrated_camera())
+    raw['noise']['saturation_by_state'] = {'FULL': {'HIGH': 1000.0}}
+    with pytest.raises(SchemaError, match=r'camera: noise\.saturation_by_state: '):
+        parse(CameraBlock, raw, source='camera')
+
+
+@pytest.mark.parametrize(
+    ('mode', 'gain_state', 'expected'),
+    [('FULL', 'HIGH', 1500.0), ('FULL', 'LOW', 4095.0), ('SUM2', 'HIGH', 4095.0)],
+    ids=['listed', 'other-gain-state', 'other-mode'],
+)
+def test_the_saturation_table_overrides_only_the_states_it_lists(
+    mode: str, gain_state: str, expected: float
+) -> None:
+    """A frame reads the table's level for its mode and gain state, else the ceiling."""
+    raw = camera_mapping(raw_camera())
+    raw['noise']['saturation_dn'] = 4095.0
+    raw['noise']['saturation_by_state'] = {'FULL': {'HIGH': 1500.0}}
+    camera = parse(CameraBlock, raw, source='camera')
+    assert camera.noise.saturation_for(mode, gain_state) == expected
+
+
 def test_the_fallback_combination_has_an_offset() -> None:
     """The magnitude offset's fallback combination must be in its table."""
     raw = camera_mapping(raw_camera())

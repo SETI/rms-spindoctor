@@ -1214,6 +1214,9 @@ class NavOrchestrator(NavBase):
         regardless of the per-instrument ``extfov_margin_vu``.
         """
         settings = instrument_settings_from_obs(obs)
+        # The frame's own level: an instrument whose full well depends on the readout mode
+        # and gain state gives it, and the others give their one level (#1350).
+        settings = dataclasses.replace(settings, saturation_dn=obs.saturation_level())
         raw_image = obs.extdata.astype('float64')
         sensor_mask = obs.extfov_data_sensor_mask()
         # Sanitize the missing-data sentinel before any finite-only
