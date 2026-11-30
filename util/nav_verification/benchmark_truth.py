@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import itertools
 import json
 import math
 import re
@@ -372,11 +373,14 @@ def _bundle_candidate(row: dict[str, str], run_root: Path, bundle_dir: Any) -> C
         bundle_dir: The bundle collection.
 
     Returns:
-        The candidate, or None when the bundle holds no answer at full precision for the
-        frame or the run left no record of it.
+        The candidate, or None when the bundle holds no supplementary file or no answer at
+        full precision for the frame, or the run left no record of it.
     """
     path = suppl_path(row['image'], observation_id=row['observation'], bundle_dir=bundle_dir)
-    pointing = read_bundle_pointing(path)
+    try:
+        pointing = read_bundle_pointing(path)
+    except FileNotFoundError:
+        return None
     if pointing is None or not pointing.from_cmatrix:
         return None
     relative = row['holdings_path'].split('/calibrated/')[1].split('/', 1)[1]
@@ -480,7 +484,7 @@ def group_observations(candidates: list[Candidate], *, gap_s: float = OBSERVATIO
     """
     pending = sorted(
         (c for c in candidates if not c.observation and c.midtime_et is not None),
-        key=lambda c: (c.camera, c.detector, c.target, c.midtime_et),
+        key=lambda c: (c.camera, c.target, c.midtime_et),
     )
     previous: Candidate | None = None
     name = ''
@@ -488,12 +492,11 @@ def group_observations(candidates: list[Candidate], *, gap_s: float = OBSERVATIO
         assert candidate.midtime_et is not None
         if (
             previous is None
-            or (previous.camera, previous.detector, previous.target)
-            != (candidate.camera, candidate.detector, candidate.target)
+            or (previous.camera, previous.target) != (candidate.camera, candidate.target)
             or previous.midtime_et is None
             or candidate.midtime_et - previous.midtime_et > gap_s
         ):
-            name = f'{candidate.detector}:{candidate.target}:{candidate.image}'
+            name = f'{candidate.camera}:{candidate.target}:{candidate.image}'
         candidate.observation = name
         previous = candidate
 
@@ -602,7 +605,10 @@ def star_fix_candidates(
     Returns:
         The candidates, with observations assigned, and one line per frame that failed.
     """
-    accepted = list(accepted_fixes(records))[:limit]
+    if limit is not None and limit < 0:
+        raise ValueError(f'limit must not be negative, not {limit}')
+    fixes = accepted_fixes(records)
+    accepted = list(fixes if limit is None else itertools.islice(fixes, limit))
     candidates: list[Candidate] = []
     failures: list[str] = []
     with ProcessPoolExecutor(workers) as pool:

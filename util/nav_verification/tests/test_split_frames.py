@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -23,12 +24,15 @@ from util.nav_verification.split_frames import (
     draw_split,
     image_key,
     list_files,
+    main,
     mark_exclusions,
     names_in_text,
     place,
+    read_exclusions,
     read_frames,
     scan_exclusions,
     text_of,
+    write_exclusions,
     write_frames,
     write_parts,
 )
@@ -106,6 +110,13 @@ def test_text_of_a_json_document_undoes_its_escapes(tmp_path: Path) -> None:
     assert 'N1492059380' in text_of(path).split()
 
 
+def test_text_of_a_json_lines_file_decodes_each_record(tmp_path: Path) -> None:
+    """A frame at the start of a line in a JSON Lines string is still found."""
+    path = tmp_path / 'pr.jsonl'
+    path.write_text(json.dumps({'body': 'see\nN1492059380'}) + '\n')
+    assert 'N1492059380' in text_of(path).split()
+
+
 def test_list_files_skips_a_code_copy(tmp_path: Path) -> None:
     """A directory holding a checkout mentions frames without listing them."""
     (tmp_path / 'copy').mkdir()
@@ -143,7 +154,7 @@ def test_place_takes_the_first_cell_that_matches() -> None:
 def test_place_tags_every_cell_that_matches() -> None:
     """The tags keep the cells precedence did not choose."""
     _, tags = place(candidate('N1', 'O', smear_px=5.0, ring_edges=3), CELL_PLANS['Cassini NAC'])
-    assert 'mixed' in tags
+    assert tags == ['smear', 'mixed', 'fine_ring_edges', 'stars_on_ring_texture']
 
 
 def test_a_frame_matching_no_cell_is_unplaced() -> None:
@@ -171,7 +182,7 @@ def test_a_fit_frame_excludes_only_itself() -> None:
     frames = placed(('A', 2))
     frames[0].candidate.fit_frame = True
     mark_exclusions(frames, {}, observation_of={})
-    assert frames[1].excluded_by == ''
+    assert [p.excluded_by for p in frames] == [FIT_FRAME, '']
 
 
 def test_an_observation_is_never_on_two_sides() -> None:
@@ -267,6 +278,29 @@ def test_parts_deal_the_frames_round_robin(tmp_path: Path) -> None:
         p.side = HELD_OUT
     write_parts(frames, side=HELD_OUT, workers=2, out_dir=tmp_path)
     assert (tmp_path / 'coiss_part_1.txt').read_text() == f'{frames[1].candidate.image}\n'
+
+
+def test_parts_refuse_a_nonpositive_worker_count(tmp_path: Path) -> None:
+    """No lists would be written for zero workers."""
+    with pytest.raises(ValueError, match='workers must be at least 1'):
+        write_parts(placed(('A', 1)), side=HELD_OUT, workers=0, out_dir=tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_burn_adds_the_frame_to_the_exclusion_list(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A rebuild reads the exclusions, so a retired frame has to be in them."""
+    frames = placed(('A', 1), ('B', 1))
+    frames[0].side, frames[1].side = HELD_OUT, RESERVE
+    write_frames(tmp_path / 'frames.csv', frames)
+    exclusions = tmp_path / 'exclusions.csv'
+    write_exclusions(exclusions, {})
+    argv = ['x', 'burn', '--frames', str(tmp_path / 'frames.csv'), '--images']
+    argv += [frames[0].candidate.image, '--seed', '1', '--note', 'why']
+    monkeypatch.setattr(sys, 'argv', [*argv, '--exclusions', str(exclusions)])
+    main()
+    assert read_exclusions(exclusions) == {image_key(frames[0].candidate.image): 'burned: why'}
 
 
 def test_a_lorri_frame_is_listed_by_its_clock_name() -> None:

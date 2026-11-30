@@ -230,7 +230,7 @@ regex = "[a-zA-Z]+"
 # one would mean the cache no longer matches what `validate` checks against.
 # The build writes `_version.py` from the commit hash, so a hash fragment such as
 # `daa` would otherwise fail the gate with no tracked file changed.
-skip = "*_version.py,*/.git/*,*/_build/*,*/venv/*,*/*.egg-info/*,*.lock,*.png,*.fits,*.img,*.lbl,*/tests/integration/sim_baselines/*,*/tests/integration/baselines/*,*/util/sim_realism/realism_results/*,*/experiments/backplanes/*.json,*/pds4/check/schemas/*,*render_identity/*.json,*/util/nav_verification/benchmark/*.csv"
+skip = "*_version.py,*/.git/*,*/_build/*,*/venv/*,*/*.egg-info/*,*.lock,*.png,*.fits,*.img,*.lbl,*/tests/integration/sim_baselines/*,*/tests/integration/baselines/*,*/util/sim_realism/realism_results/*,*/experiments/backplanes/*.json,*/pds4/check/schemas/*,*render_identity/*.json,*util/nav_verification/benchmark/*.csv"
 # Words the dictionaries flag that are right here.  Each is a term of art, an
 # identifier, or a spelling both dictionaries accept -- not an exception granted
 # to avoid a fix.

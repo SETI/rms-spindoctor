@@ -398,7 +398,7 @@ def text_of(path: Path) -> str:
 
     In JSON a frame named at the start of a line follows the two characters of an escaped
     newline, which would hide it from the name pattern, so a JSON document is decoded and
-    its strings joined instead.
+    its strings joined instead.  A JSON Lines file is decoded one line at a time.
 
     Parameters:
         path: The file.
@@ -407,6 +407,14 @@ def text_of(path: Path) -> str:
         Its text.
     """
     text = path.read_text(errors='replace')
+    if path.suffix == '.jsonl':
+        strings: list[str] = []
+        for line in text.splitlines():
+            try:
+                strings.extend(_strings(json.loads(line)))
+            except json.JSONDecodeError:
+                strings.append(line)
+        return '\n'.join(strings)
     if path.suffix == '.json':
         try:
             return '\n'.join(_strings(json.loads(text)))
@@ -855,7 +863,12 @@ def write_parts(frames: list[Placed], *, side: str, workers: int, out_dir: Path)
 
     Returns:
         How many frames each instrument has on that side.
+
+    Raises:
+        ValueError: If ``workers`` is less than 1.
     """
+    if workers < 1:
+        raise ValueError(f'workers must be at least 1, not {workers}')
     by_instrument: dict[str, list[Placed]] = defaultdict(list)
     for p in frames:
         if p.side == side:
@@ -948,6 +961,13 @@ def main() -> None:
     retire.add_argument('--images', nargs='+', required=True)
     retire.add_argument('--seed', type=int, required=True)
     retire.add_argument('--note', required=True, help='the date and the reason')
+    retire.add_argument(
+        '--exclusions',
+        type=Path,
+        default=None,
+        help='the exclusion list a rebuild reads; the retired frames are added to it so that a '
+        'rebuild keeps their observations out of the held-out set',
+    )
     args = parser.parse_args()
 
     if args.command == 'exclusions':
@@ -988,6 +1008,11 @@ def main() -> None:
         for line in burn(frames, args.images, seed=args.seed, note=args.note):
             print(line)
         write_frames(args.frames, frames)
+        if args.exclusions is not None:
+            found = read_exclusions(args.exclusions)
+            for image in args.images:
+                found.setdefault(image_key(image) or image, f'burned: {args.note}')
+            write_exclusions(args.exclusions, found)
 
 
 if __name__ == '__main__':

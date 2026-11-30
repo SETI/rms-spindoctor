@@ -8,12 +8,14 @@ import numpy as np
 import pytest
 from util.nav_verification.benchmark_truth import (
     Candidate,
+    _bundle_candidate,
     axis_map_from_matrix,
     content_from_inventory,
     content_from_log,
     group_observations,
     ra_dec_from_vector,
     read_candidates,
+    star_fix_candidates,
     write_candidates,
 )
 
@@ -124,7 +126,7 @@ def test_frames_close_in_time_share_an_observation() -> None:
     """Two frames a minute apart are one movie."""
     frames = [star_fix('a', 'PLUTO', 0.0), star_fix('b', 'PLUTO', 60.0)]
     group_observations(frames)
-    assert frames[0].observation == frames[1].observation
+    assert [f.observation for f in frames] == ['LORRI:PLUTO:a', 'LORRI:PLUTO:a']
 
 
 def test_a_long_gap_starts_an_observation() -> None:
@@ -146,3 +148,32 @@ def test_a_recorded_observation_is_kept() -> None:
     frames = [star_fix('a', 'SKY', 0.0, observation='ISS_031SK')]
     group_observations(frames)
     assert frames[0].observation == 'ISS_031SK'
+
+
+def test_two_detectors_of_one_camera_share_an_observation() -> None:
+    """A narrow-angle and a wide-angle frame of one target a minute apart are one observation."""
+    narrow = star_fix('a', 'JUPITER', 0.0)
+    wide = star_fix('b', 'JUPITER', 60.0)
+    narrow.camera = wide.camera = 'Voyager'
+    narrow.detector, wide.detector = 'NAC', 'WAC'
+    group_observations([narrow, wide])
+    assert [narrow.observation, wide.observation] == ['Voyager:JUPITER:a'] * 2
+
+
+def test_a_negative_limit_is_refused(tmp_path: Path) -> None:
+    """A trial cannot stop after a negative number of records."""
+    with pytest.raises(ValueError, match='limit must not be negative'):
+        star_fix_candidates(tmp_path / 'r.jsonl', instrument='nhlorri', workers=1, limit=-1)
+
+
+def test_the_limit_stops_reading_the_records(tmp_path: Path) -> None:
+    """A line after the limit is never read."""
+    records = tmp_path / 'r.jsonl'
+    records.write_text('not json\n')
+    assert star_fix_candidates(records, instrument='nhlorri', workers=1, limit=0) == ([], [])
+
+
+def test_a_bundle_frame_without_a_supplementary_file_is_skipped(tmp_path: Path) -> None:
+    """A missing supplementary file is an unavailable answer, not a stop."""
+    row = {'image': 'N1_1', 'observation': 'ISS_000RI', 'holdings_path': '/h/calibrated/x/y.IMG'}
+    assert _bundle_candidate(row, tmp_path, tmp_path) is None
