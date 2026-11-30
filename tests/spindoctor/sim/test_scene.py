@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.scene.boundary import (
     _OBJECT_BLOCKS,
     TOP_LEVEL_TEST_ONLY_KEYS,
@@ -15,7 +16,6 @@ from spindoctor.sim.scene.boundary import (
 )
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import (
-    PUBLISHED_LIMB_ROUGHNESS,
     default_body_name,
     default_limb_roughness_rms,
 )
@@ -691,10 +691,39 @@ def test_default_limb_roughness_of_an_unnamed_body_is_zero() -> None:
     assert default_limb_roughness_rms(None) == 0.0
 
 
-@pytest.mark.parametrize('name', sorted(PUBLISHED_LIMB_ROUGHNESS))
-def test_published_limb_roughness_is_within_the_key_range(name: str) -> None:
-    """Every published roughness is one ``limb_roughness_rms`` accepts."""
-    assert 0.0 < PUBLISHED_LIMB_ROUGHNESS[name].fraction <= MAX_LIMB_ROUGHNESS_RMS
+_LIMB_FIT_NAMES = sorted(
+    name
+    for name, entry in DEFAULT_CONFIG.sky.body_shape.items()
+    # Phoebe's limb fit is 2% of its radius, over the key's range, and a mesh body
+    # refuses the key, so no ellipsoid body takes that value.
+    if entry.ellipsoid_rms_residual_basis == 'limb_fit' and name != 'PHOEBE'
+)
+
+
+@pytest.mark.parametrize('name', _LIMB_FIT_NAMES)
+def test_limb_fit_roughness_is_within_the_key_range(name: str) -> None:
+    """Every limb-fit roughness is one ``limb_roughness_rms`` accepts."""
+    assert 0.0 < default_limb_roughness_rms(name) <= MAX_LIMB_ROUGHNESS_RMS
+
+
+def test_limb_fit_roughness_is_the_residual_over_the_mean_radius() -> None:
+    """The fraction is the table's km residual over the mean of its radii."""
+    entry = DEFAULT_CONFIG.sky.body_shape['MIMAS']
+    assert entry.radii_km is not None
+    assert entry.ellipsoid_rms_residual_km is not None
+    expected = entry.ellipsoid_rms_residual_km / (sum(entry.radii_km) / 3.0)
+    assert default_limb_roughness_rms('mimas') == pytest.approx(expected)
+
+
+@pytest.mark.parametrize('name', ['TITAN', 'HYPERION'])
+def test_a_residual_that_is_not_a_limb_fit_leaves_the_body_smooth(name: str) -> None:
+    """An IAU-table or estimated residual is not inherited."""
+    assert default_limb_roughness_rms(name) == 0.0
+
+
+def test_a_body_with_no_table_entry_is_smooth() -> None:
+    """A made-up body name has no entry to inherit from."""
+    assert default_limb_roughness_rms('NOT-A-MOON') == 0.0
 
 
 def test_validate_sim_params_rejects_duplicate_body_names() -> None:

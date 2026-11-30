@@ -550,7 +550,8 @@ class Body(IdealizedBody):
         'a visible wobble. Zero leaves the outline sharp.',
         when_absent=(
             "the published limb roughness of the body the entry's ``name`` names, from "
-            "the simulator chapter's table, or 0 for a body with none"
+            "the navigator's body-shape table, for a body with a published limb fit, "
+            "or 0 for a body with none"
         ),
         editor=EditorHint(minimum=0.0, maximum=MAX_LIMB_ROUGHNESS_RMS, decimals=5, step=0.0005),
     )

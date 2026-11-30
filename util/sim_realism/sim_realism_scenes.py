@@ -382,8 +382,8 @@ def matched_scene(
             leaves the body white.
         illumination_deg: The in-image direction the real body's light comes from, for
             the limb classes and ring_plus_body, as a scene's ``illumination_angle``.
-        body_name: The real body's name.  A body with a published limb roughness
-            (:data:`~spindoctor.sim.scene.fields.PUBLISHED_LIMB_ROUGHNESS`) gives the
+        body_name: The real body's name.  A body with a published limb fit
+            (:func:`~spindoctor.sim.scene.fields.default_limb_roughness_rms`) gives the
             matched body that roughness; None, or another body, leaves the limb sharp.
         filter_name: The real frame's filter combination.  It sets the sim's
             DN-to-I/F scale and dims every star by the filter's throughput.  None

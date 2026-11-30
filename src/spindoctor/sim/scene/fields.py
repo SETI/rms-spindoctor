@@ -8,9 +8,9 @@ does the same for a field of a typed block,
 scene sets none), and
 :func:`default_body_name`, :func:`default_body_range_km`, and
 :func:`default_limb_roughness_rms` give the name, range, and limb roughness a body
-takes when its entry leaves them out.  The roughness comes from the published values
-in :data:`PUBLISHED_LIMB_ROUGHNESS`.  The tables here say which side an edge
-or ramp fills by default (:data:`RING_SIDE_DEFAULTS`), which body keys only one
+takes when its entry leaves them out.  The roughness comes from the navigator's
+body-shape table, for a body with a published limb fit.  The tables here say which side
+an edge or ramp fills by default (:data:`RING_SIDE_DEFAULTS`), which body keys only one
 shape model consumes (:data:`MESH_UNSUPPORTED_KEYS`,
 :data:`ELLIPSOID_UNSUPPORTED_KEYS`) with the sentences that refuse them, and what
 each ring-plane length and angle key holds (:data:`RING_KEY_DESCRIPTIONS`).
@@ -20,9 +20,9 @@ it; :mod:`spindoctor.sim` explains the rule.
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
-from types import MappingProxyType
 from typing import Any, TypeVar
+
+from spindoctor.config import DEFAULT_CONFIG, Config
 
 T = TypeVar('T')
 
@@ -190,106 +190,36 @@ def default_body_range_km(index: int) -> float:
     return float(index + 1)
 
 
-@dataclass(frozen=True)
-class PublishedLimbRoughness:
-    """One body's published limb roughness, with the radius that turns it into a fraction.
-
-    Parameters:
-        rms_km: The RMS of the limb points' radial residuals from the body's best-fit
-            ellipsoid, in km.
-        mean_radius_km: The body's mean radius, in km, from the same source where it
-            gives one.
-        source: The publication, and the table, figure, or page the values come from.
-    """
-
-    rms_km: float
-    mean_radius_km: float
-    source: str
-
-    @property
-    def fraction(self) -> float:
-        """The roughness as a fraction of the mean radius, as ``limb_roughness_rms`` holds it."""
-        return self.rms_km / self.mean_radius_km
-
-
-_THOMAS_2007 = 'Thomas et al. 2007, Icarus 190, 573-584'
-_NIMMO_2017 = 'Nimmo et al. 2017, Icarus 287, 12-29 (arXiv:1603.00821 pages)'
-
-# Published limb roughness of the regular bodies an ellipsoid scene body may name: the
-# RMS of the radial residuals of measured limb points from the body's best-fit
-# ellipsoid.  Irregular bodies are left out (a mesh body refuses the key), and so is any
-# body whose published shape gives no such residual.  Values read from a plot say so.
-# The simulator chapter of the developer guide lists the sources and the bodies with no
-# published value.
-PUBLISHED_LIMB_ROUGHNESS: Mapping[str, PublishedLimbRoughness] = MappingProxyType(
-    {
-        'MIMAS': PublishedLimbRoughness(
-            rms_km=0.74,
-            mean_radius_km=198.2,
-            source=f'{_THOMAS_2007}, section 3.2, p. 577; radius Table 1, p. 576',
-        ),
-        'ENCELADUS': PublishedLimbRoughness(
-            rms_km=0.44,
-            mean_radius_km=252.1,
-            source=f'{_THOMAS_2007}, Fig. 8b, p. 582 (read from the plot); radius Table 1',
-        ),
-        'TETHYS': PublishedLimbRoughness(
-            rms_km=1.25,
-            mean_radius_km=533.0,
-            source=f'{_THOMAS_2007}, Fig. 8b, p. 582 (read from the plot); radius Table 1',
-        ),
-        'DIONE': PublishedLimbRoughness(
-            rms_km=0.59,
-            mean_radius_km=561.7,
-            source=f'{_THOMAS_2007}, Fig. 8b, p. 582 (read from the plot); radius Table 1',
-        ),
-        'RHEA': PublishedLimbRoughness(
-            rms_km=1.00,
-            mean_radius_km=764.3,
-            source=f'{_THOMAS_2007}, Fig. 8b, p. 582 (read from the plot); radius Table 1',
-        ),
-        'IAPETUS': PublishedLimbRoughness(
-            rms_km=4.10,
-            mean_radius_km=735.6,
-            source=f'{_THOMAS_2007}, Fig. 8b, p. 582 (read from the plot); radius Table 1',
-        ),
-        # The New Horizons limbs were measured at 2.3 to 3.8 km per pixel, so these RMS
-        # include the limb picks' own scatter; the paper puts the smear at about 1 km.
-        'PLUTO': PublishedLimbRoughness(
-            rms_km=1.57,
-            mean_radius_km=1188.3,
-            source=f'{_NIMMO_2017}, Appendix B (visit73p, 3.82 km per pixel); radius Table 6',
-        ),
-        'CHARON': PublishedLimbRoughness(
-            rms_km=1.70,
-            mean_radius_km=606.0,
-            source=(
-                f'{_NIMMO_2017}, Table 5: mean of the method A and B fits to visit74c and '
-                'visit76c (1.49 to 1.80 km, 2.31 km per pixel); radius Table 6'
-            ),
-        ),
-    }
-)
-"""Each regular body's published limb roughness, by upper-case body name."""
-
-
-def default_limb_roughness_rms(name: str | None) -> float:
+def default_limb_roughness_rms(name: str | None, config: Config | None = None) -> float:
     """The limb roughness an ellipsoid body takes when its entry leaves the key out.
 
-    A body named after one in :data:`PUBLISHED_LIMB_ROUGHNESS`, compared without regard
-    to case, takes that body's published roughness; any other body is smooth.  The
-    renderer and the scene editor both read the default here.
+    A body named after an entry of the navigator's body-shape table whose residual
+    basis is ``limb_fit``, compared without regard to case, takes that entry's
+    ``ellipsoid_rms_residual_km`` divided by the mean of its ``radii_km``.  Any other
+    body is smooth: the table's other bases (an IAU table column and a stated
+    estimate) are not measured limb fits.  The table's entry is read as it stands, never
+    the navigator's built-in fallbacks.  The renderer and the scene editor both read
+    the default here.
 
     Parameters:
         name: The body's ``name`` key, or None when the entry leaves it out.
+        config: The navigator configuration to read; defaults to ``DEFAULT_CONFIG``.
 
     Returns:
-        The published roughness as a fraction of the mean radius, or 0.0.
+        The roughness as a fraction of the mean radius, or 0.0.
     """
     if name is None:
         return 0.0
-    published = PUBLISHED_LIMB_ROUGHNESS.get(name.upper())
-    return 0.0 if published is None else published.fraction
+    table = (DEFAULT_CONFIG if config is None else config).sky.body_shape
+    entry = table.get(name.upper())
+    if (
+        entry is None
+        or entry.ellipsoid_rms_residual_basis != 'limb_fit'
+        or entry.ellipsoid_rms_residual_km is None
+        or entry.radii_km is None
+    ):
+        return 0.0
+    return float(entry.ellipsoid_rms_residual_km) / (sum(entry.radii_km) / 3.0)
 
 
 def scene_binning(params: Mapping[str, Any]) -> int:
