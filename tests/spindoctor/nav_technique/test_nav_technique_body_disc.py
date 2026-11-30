@@ -663,6 +663,105 @@ def test_rotation_search_reports_the_planted_shift() -> None:
     assert ncc_result['offset'] == pytest.approx((2.4, -3.3), abs=0.15)
 
 
+def _rolled_ellipse_navigation(
+    *,
+    stamp_center_vu: tuple[int, int],
+    roll_deg: float,
+    planted_offset_vu: tuple[float, float],
+    make_nav_context: NavContextFactory,
+) -> NavTechniqueResult:
+    """Navigate an elongated body in a frame rolled about the field-of-view center.
+
+    The frame is the simulator's: a body predicted at ``x`` from the center is drawn at
+    ``C + R (x + d)``, ``R`` being the roll and ``d`` the planted offset.
+
+    Parameters:
+        stamp_center_vu: The predicted body center, which is also the middle of its stamp.
+        roll_deg: The planted roll about the field-of-view center, in degrees.
+        planted_offset_vu: The planted offset ``d`` in pixels.
+        make_nav_context: The context factory.
+
+    Returns:
+        The technique's result with rotation fitting on.
+    """
+    ext_shape = (664, 664)
+    center = ((ext_shape[0] - 1) / 2.0, (ext_shape[1] - 1) / 2.0)
+    stamp, stamp_mask = _elongated_template((61, 165))
+    v_min = stamp_center_vu[0] - 30
+    u_min = stamp_center_vu[1] - 82
+    bbox = (v_min, u_min, v_min + 61, u_min + 165)
+    template = np.zeros(ext_shape, np.float64)
+    template[bbox[0] : bbox[2], bbox[1] : bbox[3]] = stamp
+    roll_rad = np.deg2rad(roll_deg)
+    rotation = np.array(
+        [[np.cos(roll_rad), -np.sin(roll_rad)], [np.sin(roll_rad), np.cos(roll_rad)]]
+    )
+    turned_offset = rotation @ np.asarray(planted_offset_vu)
+    matrix, offset = disc_module._inverse_pose_affine(
+        center, roll_rad, (float(turned_offset[0]), float(turned_offset[1]))
+    )
+    image = affine_transform(template, matrix, offset, order=3)
+    feature = dataclasses.replace(
+        _make_disc_feature(
+            'moonA',
+            extfov_shape=ext_shape,
+            image_center_vu=(float(stamp_center_vu[0]), float(stamp_center_vu[1])),
+            radius=20.0,
+        ),
+        geometry=BodyDiscGeometry(
+            bbox_extfov_vu=bbox,
+            predicted_center_vu=(float(stamp_center_vu[0]), float(stamp_center_vu[1])),
+            overflow_fraction=0.0,
+        ),
+        template_img=stamp,
+        template_mask=stamp_mask,
+    )
+    context = make_nav_context(
+        image, extfov_margin_vu=(32, 32), fit_camera_rotation=True, max_rotation_deg=5.0
+    )
+    return BodyDiscCorrelateNav().navigate([feature], context)
+
+
+def test_rotation_offset_of_an_off_center_body_is_about_the_fov_center(
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A body 300 px from the center, rolled 2 deg about it, reports the planted offset."""
+    result = _rolled_ellipse_navigation(
+        stamp_center_vu=(633, 351),
+        roll_deg=2.0,
+        planted_offset_vu=(3.0, -2.0),
+        make_nav_context=make_nav_context,
+    )
+    assert result.offset_px == pytest.approx((3.0, -2.0), abs=0.2)
+
+
+def test_rotation_angle_of_an_off_center_body_is_the_planted_roll(
+    make_nav_context: NavContextFactory,
+) -> None:
+    """The fitted angle is the planted roll whatever the pivot."""
+    result = _rolled_ellipse_navigation(
+        stamp_center_vu=(633, 351),
+        roll_deg=2.0,
+        planted_offset_vu=(3.0, -2.0),
+        make_nav_context=make_nav_context,
+    )
+    assert result.rotation_rad is not None
+    assert np.rad2deg(result.rotation_rad) == pytest.approx(2.0, abs=0.05)
+
+
+def test_rotation_offset_of_a_centered_body_is_unchanged(
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A body on the field-of-view center reports the shift the search found."""
+    result = _rolled_ellipse_navigation(
+        stamp_center_vu=(332, 332),
+        roll_deg=0.0,
+        planted_offset_vu=(3.0, -2.0),
+        make_nav_context=make_nav_context,
+    )
+    assert result.offset_px == pytest.approx((3.0, -2.0), abs=0.15)
+
+
 def test_rotation_search_stays_within_the_cap() -> None:
     """A rotation past the cap is reported at the cap."""
     frame, template, mask, pivot = _rolled_frame(3.0, (0.0, 0.0))

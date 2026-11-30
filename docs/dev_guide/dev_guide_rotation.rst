@@ -88,7 +88,9 @@ The rotation pivot is the natural geometric center for each technique:
   :class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav`:
   the centroid of the predicted body / planet centers carried on the
   template payloads (the 3-D NCC pyramid pre-rotates each level's
-  template about that pivot).
+  template about that pivot). ``BodyDiscCorrelateNav`` converts its offset to the
+  field-of-view center before it reports, which is the convention this chapter sets for
+  every technique.
 * :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`:
   the centroid of the inlier matched-point set.
 * :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`

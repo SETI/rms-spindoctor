@@ -169,6 +169,10 @@ image origin, the two cannot be compared, so neither a wider distortion cohort
 (#561) nor any decision to enable fitting again rests on solid ground. Do the
 convention first.
 
+Disc part done in the #126 PR: `BodyDiscCorrelateNav` still searches about the
+body center and converts only its reported offset to the field-of-view center,
+`d = R^T (s - (R - I)(P - C))`. The other techniques remain open.
+
 ### #561 — the distortion cohorts sample too little
 
 Per-instrument twist verdicts come from cohorts that vary from 225 images over

@@ -274,11 +274,25 @@ diagonal holds the
 ensemble's ``pinvh`` combine maps that to a near-zero rotation contribution, so the disc
 technique constrains translation while abstaining on rotation.
 
-The shift the technique reports with a rotation follows the turn about the body-centroid
-pivot: a template pixel predicted at :math:`p` is found at
-:math:`R (p - P) + P + s`, with :math:`R` the rotation, :math:`P` the pivot, and
-:math:`s` the reported shift. Another pivot gives the same rotation and a shift that
-differs by :math:`(I - R)` applied to the vector between the pivots.
+The search turns the template about the body-centroid pivot :math:`P`, which keeps the body
+inside the search window. The shift the technique reports with a rotation is about the
+center of the field of view instead. A template pixel predicted at :math:`p` is found at
+:math:`R (p - P) + P + s` in the search, with :math:`R` the rotation, :math:`P` the
+body-centroid pivot, and :math:`s` the shift the search finds. The reported offset
+:math:`d` is the shift that comes first, with the turn about the field-of-view center
+:math:`C` after it, so the pixel is found at :math:`C + R (p - C + d)`. Equating the two
+gives
+
+.. math::
+
+   d = R^{T} \left( s - (R - I)(P - C) \right)
+
+where :math:`R^{T}` is the inverse rotation. The rotation angle is the same for every
+pivot, and its variance is the unobservable sentinel, so the covariance of the shift is
+only turned by :math:`R^{T}`. A body on the field-of-view center has :math:`P = C`, and
+the reported offset is the search's shift turned back by the angle. The field-of-view
+center is the middle of the extended array, which is the middle of the sensor because the
+margin is the same on both sides.
 
 Restrictions and assumptions
 ----------------------------
