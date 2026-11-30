@@ -320,10 +320,15 @@ applies where. The *channel* is structural:
   then dropped (the navigator sees what it *believes*, never the true values
   underneath), and all values are deep copies. A key that ``nav_override`` leaves
   out keeps the body's own idealized value.
-  One value inside the truth-side ``detector`` block is published: the readout
+  Two values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as a top-level ``binning`` key (1 when the
-  scene sets none). A real frame's label states its readout mode, so a real
-  pipeline always knows it. No other ``detector`` key crosses.
+  scene sets none), and the gain state, as a top-level ``gain_state`` key (None
+  when the scene sets none, which leaves the camera's default state). A real
+  frame's label states its readout mode and gain state, so a real pipeline always
+  knows them. A simulated frame reads its saturation level and its unreliable edge
+  columns from the navigator's camera block for that readout mode and gain state, as
+  a real frame does. The gain state is matched to a listed state by its electrons
+  per DN, within 10%. No other ``detector`` key crosses.
   Nothing reachable *through the navigator view* carries truth.
 - The navigator-side models read **only** ``obs.nav_params``. None of the
   renderer's output -- rendered star records, body masks, z-order maps, all
