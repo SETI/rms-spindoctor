@@ -88,8 +88,8 @@ def _star_regime_figure() -> None:
     """Overlay the dim- and bright-star field sweeps to show the cost of saturation.
 
     The two sweeps share geometry and planted offset; only the stars' brightness
-    differs.  The dim field's two brightest stars just reach the converter limit and
-    every bright-field star is saturated.  The star techniques locate a saturated core
+    differs.  Two to four of the dim field's stars reach the 4,095 DN converter limit,
+    depending on the planted offset, and every bright-field star clips there.  The star techniques locate a saturated core
     by a fit that leaves out its clipped pixels, so both fields recover the offset to
     about a thousandth of a pixel.
     """
@@ -99,7 +99,7 @@ def _star_regime_figure() -> None:
     bright = _load('star_offset_fine_bright')
     fig, ax = plt.subplots(figsize=(8.0, 5.0))
     for rows, marker, label in [
-        (dim, 'v', 'dim field (vmag 6.14-7.14, two stars reach the full well)'),
+        (dim, 'v', 'dim field (vmag 6.14-7.14, two to four stars clip at 4,095 DN)'),
         (bright, 'o', 'bright field (vmag 3.14-3.94, every star saturated)'),
     ]:
         xs, ys = _xy(rows, 'offset_error_px')
