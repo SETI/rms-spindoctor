@@ -29,10 +29,12 @@ moves their committed renders, so a stream name must never change.
 Before the first stage runs, the render resolves its settings once
 (:func:`~spindoctor.sim.render.settings.resolve_render_settings`) and carries them on the
 frame, and every stage reads its settings from there.  A scene with an active
-whole-scene PSF renders its radiance on an oversampled grid (``oversample`` > 1) so the
-convolution resolves sub-detector-pixel edge structure; the box downsample after optics
-returns the image and the pixel-space truth metadata to the detector grid.  A scene with
-no PSF renders at ``oversample`` 1, where the downsample is a no-op.
+whole-scene PSF renders its radiance, by default, on an oversampled grid (``oversample``
+> 1) so the convolution resolves sub-detector-pixel edge structure; the box downsample
+after optics returns the image and the pixel-space truth metadata to the detector grid.
+A scene with no PSF renders at ``oversample`` 1 by default, where the downsample is a
+no-op.  A scene's explicit ``oversample`` overrides either default, and a preview render
+always uses 1.
 
 The ``signal`` plane carries normalized intensive scene units through the optics
 stage, where 1 is a white disc lit face-on and a bright law, spot, or haze can carry it

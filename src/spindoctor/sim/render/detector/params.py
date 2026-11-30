@@ -42,7 +42,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypedDict
 
 import numpy as np
 
@@ -612,13 +612,53 @@ def resolve_detector_params(
     )
 
 
+class _SignalChain(TypedDict):
+    """The signal-chain fields :func:`_resolve_signal_chain` resolves."""
+
+    detector_model: str
+    exposure_ref_sec: float
+    quantization: str
+    signal_full_scale_frac: float
+    bias_dn: float
+    saturation_dn: float
+    full_well_dn: float
+    gain_e_per_dn: float
+    full_well_e: float
+    signal_full_scale_e: float
+
+
+class _Noise(TypedDict):
+    """The noise fields :func:`_resolve_noise` resolves."""
+
+    read_noise_e: float
+    poisson: bool
+    cosmic_ray_events_per_pixel_per_sec: float
+    cosmic_ray_readout_dwell_sec: float
+    cosmic_ray_amplitude_e: float
+    cosmic_ray_spread_px: float
+    dark_current_e_per_sec: float
+    calibration_column_residual_e: float
+    calibration_pixel_residual_e: float
+    vidicon: dict[str, float]
+
+
+class _Calibration(TypedDict):
+    """The calibration and timing fields :func:`_resolve_calibration` resolves."""
+
+    calibration_scale_dn_per_s_per_if: float
+    dark_dn: float
+    calibrated_sky_if: float
+    extra_integration_sec: float
+    shutter_offset_coefficients: tuple[float, ...] | None
+
+
 def _resolve_signal_chain(
     detector_block: Mapping[str, Any],
     detector_defaults: Detector,
     *,
     instrument: str | None,
     binning: int,
-) -> dict[str, Any]:
+) -> _SignalChain:
     """Resolve the chain, its gain, its well, and the charge a signal of 1.0 deposits.
 
     Parameters:
@@ -697,7 +737,7 @@ def _resolve_noise(
     full_well_e: float,
     binning: int,
     instrument_defaults: bool,
-) -> dict[str, Any]:
+) -> _Noise:
     """Resolve the physical-chain noise terms (see the module docstring for the order).
 
     Parameters:
@@ -788,14 +828,14 @@ def _resolve_noise(
 
 
 def _resolve_calibration(
-    chain: Mapping[str, Any],
+    chain: _SignalChain,
     detector_defaults: Detector,
     *,
     instrument: str | None,
     exposure_sec: float,
     dark_current_e_per_sec: float,
     binning: int,
-) -> dict[str, Any]:
+) -> _Calibration:
     """Resolve the I/F calibration scale, the dark pedestal, and the timing terms.
 
     The calibration scale uses the image-side DN scale (``signal_full_scale_e / gain``
