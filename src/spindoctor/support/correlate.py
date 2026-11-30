@@ -996,7 +996,8 @@ def evaluate_candidate(
             offset the refinement gives.
 
     Returns:
-        A dictionary with the candidate's ``offset``, ``quality``, ``peak_val`` (the
+        A dictionary with the candidate's ``offset``, ``quality``, ``peak_quality``
+        (the quality before the prior penalty is taken off), ``peak_val`` (the
         correlation at the candidate), and ``rc`` (the candidate's row and column in
         ``corr``).  The ``offset`` is the ``(dv, du)`` displacement that carries the
         model onto the image.  A displacement is a difference of two positions, so it
@@ -1084,6 +1085,7 @@ def evaluate_candidate(
         quality = per_metric(corr, peak_val)
     else:
         raise ValueError(f"metric must be 'psr', 'pmr', or 'per', not '{metric}'")
+    peak_quality = quality
 
     # Prior penalty (encourage pyramid consistency or external priors)
     if prior_shift is not None and prior_weight > 0.0:
@@ -1099,6 +1101,7 @@ def evaluate_candidate(
     return {
         'offset': (float(dy), float(dx)),
         'quality': float(quality.real),
+        'peak_quality': float(peak_quality.real),
         'peak_val': float(peak_val.real),
         'rc': (int(p), int(q)),
     }
@@ -1219,8 +1222,8 @@ def navigate_single_scale_kpeaks(
 
     Returns:
         A dictionary with the winning candidate's ``offset``, ``quality``,
-        ``peak_val``, and ``rc`` (see :func:`evaluate_candidate`), and
-        ``all_candidates``, every evaluated candidate with those four keys, sorted by
+        ``peak_quality``, ``peak_val``, and ``rc`` (see :func:`evaluate_candidate`), and
+        ``all_candidates``, every evaluated candidate with those five keys, sorted by
         quality with the winner first.  It also has ``peak_vu``, the winner's
         whole-pixel peak as a signed ``(v, u)`` lag before refinement.  With
         ``covariance`` True it also has ``cov``, the winner's ``2x2`` covariance, and
@@ -1289,6 +1292,7 @@ def navigate_single_scale_kpeaks(
         no_peak: dict[str, Any] = {
             'offset': (0.0, 0.0),
             'quality': -np.inf,
+            'peak_quality': -np.inf,
             'peak_val': 0.0,
             'rc': (0, 0),
             'peak_vu': (0, 0),
@@ -1548,7 +1552,16 @@ def navigate_with_pyramid_kpeaks(
         - quality: The quality of the navigation.
         - metric: The metric used for the navigation.
         - consistency: The consistency of the navigation.
-        - spurious: True if the navigation is spurious, False otherwise.
+        - spurious: True if the navigation is spurious, False otherwise.  It is
+          True when the quality is below ``quality_thresh`` or NaN, when the
+          consistency exceeds ``consistency_tol``, when ``at_edge`` is True, or when
+          ``prior_overruled`` is True.
+        - at_edge: True if the winning peak lies at the search window's edge, or
+          within 2 pixels of it.
+        - prior_overruled: True if a final-pass candidate farther than
+          ``consistency_tol`` from the winner has the higher quality before the
+          prior penalty, so the full-resolution surface prefers a different answer
+          from the one the coarser levels led to.
 
     Notes:
         The metrics are:
@@ -1826,11 +1839,30 @@ def navigate_with_pyramid_kpeaks(
     # cannot be compared with a sidelobe.  Every ranking of candidates by quality
     # puts a NaN last, level with -inf (quality_rank_key).
     quality_ok = bool(result['quality'] >= quality_thresh)
-    spurious = (not quality_ok) or (consistency > consistency_tol) or at_edge
+    # The coarser levels steer the final pass through the prior penalty.  When a
+    # candidate farther from the winner than the consistency tolerance has the
+    # higher quality before that penalty, the full-resolution surface prefers a
+    # different answer from the one the coarse levels led to, and nothing in the
+    # frame says which of the two is right.  On a long exposure of Iapetus the coarse
+    # levels locked the template's limb onto the saturated albedo boundary 145 px
+    # from the body, while the full-resolution surface peaked at the body (#1055).
+    winner_peak_quality = quality_rank_key(result['peak_quality'])
+    prior_overruled = any(
+        quality_rank_key(c['peak_quality']) > winner_peak_quality
+        and math.hypot(c['offset'][0] - result['offset'][0], c['offset'][1] - result['offset'][1])
+        > consistency_tol
+        for c in result['all_candidates']
+    )
+    spurious = (not quality_ok) or (consistency > consistency_tol) or at_edge or prior_overruled
     if at_edge:
         logger.debug(
             'Correlation peak at the max-offset window edge, or within 2 pixels of it; '
             'marking result spurious'
+        )
+    if prior_overruled:
+        logger.debug(
+            'A full-resolution peak beyond the consistency tolerance outscores the winner '
+            'before the prior penalty; marking result spurious'
         )
 
     # Surface the per-peak telemetry from the final-pass single-scale
@@ -1875,6 +1907,7 @@ def navigate_with_pyramid_kpeaks(
         'consistency': consistency,
         'spurious': bool(spurious),
         'at_edge': bool(at_edge),
+        'prior_overruled': bool(prior_overruled),
         'used_gradient': bool(use_gradient),
         'top_k_peaks': top_k_peaks,
     }

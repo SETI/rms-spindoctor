@@ -1329,6 +1329,7 @@ def _stub_quality_sequence(
         evaluation = {
             'offset': (float(len(returned)), 0.0),
             'quality': quality,
+            'peak_quality': quality,
             'peak_val': 0.5,
             'rc': kwargs['rc'],
         }
@@ -1476,3 +1477,73 @@ def test_ncc_at_shift_matches_the_masked_ncc_surface() -> None:
     assert ncc_at_shift(image, model, mask, (3, -4), data_mask=data_mask) == pytest.approx(
         expected, abs=1e-9
     )
+
+
+# =========================================================================
+# A final pass the coarse levels' prior overrules
+# =========================================================================
+
+
+def _pyramid_with_final_candidates(
+    monkeypatch: pytest.MonkeyPatch, runner_up_offset: tuple[float, float]
+) -> dict[str, Any]:
+    """Run the pyramid on stubbed scales whose final runner-up outscores the winner.
+
+    Every level answers ``(10, 0)``.  The final pass's winner sits there with a
+    quality of 7 before the prior penalty, and its runner-up sits at
+    ``runner_up_offset`` with 12 before the penalty, which the penalty pushed below
+    the winner.
+
+    Parameters:
+        monkeypatch: The pytest monkeypatch fixture, used to stub each scale.
+        runner_up_offset: Where the stronger, penalized runner-up sits.
+
+    Returns:
+        The pyramid's result.
+    """
+    winner = {'offset': (10.0, 0.0), 'quality': 7.0, 'peak_quality': 7.0, 'peak_val': 0.5}
+    runner_up = {
+        'offset': runner_up_offset,
+        'quality': 5.0,
+        'peak_quality': 12.0,
+        'peak_val': 0.5,
+    }
+
+    def _scale(**kwargs: Any) -> dict[str, Any]:
+        # The level's downsampling factor, so that every level answers (10, 0) at
+        # full resolution.
+        factor = 64 // kwargs['image'].shape[0]
+        return {
+            **winner,
+            'offset': (10.0 / factor, 0.0),
+            'peak_vu': (10, 0),
+            'all_candidates': [winner, runner_up],
+            'cov': np.eye(2),
+            'sigma_xy': (1.0, 1.0),
+        }
+
+    monkeypatch.setattr(correlate_module, 'navigate_single_scale_kpeaks', _scale)
+    image = np.zeros((64, 64))
+    return navigate_with_pyramid_kpeaks(
+        image=image,
+        model=image,
+        mask=np.ones(image.shape, dtype=bool),
+        consistency_tol=3.0,
+        max_offset_vu=(30, 30),
+    )
+
+
+def test_pyramid_flags_a_stronger_peak_the_prior_overruled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stronger final peak beyond the consistency tolerance makes the result spurious."""
+    result = _pyramid_with_final_candidates(monkeypatch, (0.0, 0.0))
+    assert result['spurious'] is True
+
+
+def test_pyramid_keeps_a_stronger_peak_within_the_consistency_tolerance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stronger final peak within the consistency tolerance is the same answer."""
+    result = _pyramid_with_final_candidates(monkeypatch, (12.0, 0.0))
+    assert result['prior_overruled'] is False

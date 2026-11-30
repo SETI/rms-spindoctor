@@ -209,6 +209,19 @@ cannot be computed. Such a peak is flagged spurious. The technique compares peak
 rotation samples, and the raw and gradient results by quality. In each of these
 comparisons, a peak whose PSR cannot be computed ranks below every peak whose PSR can.
 
+Each level after the coarsest takes the coarser level's answer as a prior and subtracts a
+penalty from each candidate's quality in proportion to its distance from that answer. The
+penalty keeps a stray full-resolution peak from taking over, but it can also hold the final
+pass on a wrong coarse answer while the full-resolution surface peaks somewhere else. So
+the final pass compares its candidates' qualities before the penalty as well. When a
+candidate farther from the winner than the consistency tolerance has the higher quality
+before the penalty, the full-resolution surface and the coarse levels prefer different
+answers, and the result is flagged spurious. A long exposure of Iapetus shows the case:
+the coarse levels laid the template's limb on the saturated boundary between the moon's
+bright and dark terrain, 145 px from the body. The full-resolution gradient surface peaked
+on the body, with a PSR of 12.2 against the winner's 7.4, but the penalty for the 145 px
+distance kept the winner.
+
 Gradient mode reads the image's Sobel gradient only where the 3x3 kernel lies wholly on the
 sensor. At the sensor's boundary the kernel reads the zero-filled margin, so the gradient
 there measures the step from the sensor's background down to zero, which is not an edge in the
