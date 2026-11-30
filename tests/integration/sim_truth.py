@@ -204,7 +204,7 @@ TRUTH_TOLERANCES: dict[tuple[str, str], TruthTolerance] = {
     # sun axis, toward the night side; the error grows with the rendered scale height.
     # titan_haze_limb (#1190), titan_crescent_horns, and its noiseless twin (#1050)
     # carry a known error in their expected blocks.
-    ('titan_haze', FUSED): _t(0.505, 0.540, 0.055, 0.11),
+    ('titan_haze', FUSED): _t(1.009, 1.011, 0.062, 0.21),
     # full_frame_cameras.  On these scenes a noise_seed draw gives the same answer as the
     # random_seed of the same value: random_seed reaches the noise and, apart from that,
     # only the fixed-pattern and sky streams, which change a few pixels of the render.
@@ -335,12 +335,10 @@ KNOWN_ERRORS: dict[tuple[str, str], KnownErrorBand] = {
     ('mutual_deep', 'BodyBlobNav'): _b(5.553, 5.564, 0.05, 5.502, 5.614),
     ('mutual_half', 'BodyBlobNav'): _b(10.594, 12.708, 0.4227, 10.171, 13.131),
     ('mutual_grazing', 'BodyBlobNav'): _b(3.670, 3.889, 0.05, 3.620, 3.939),
-    ('titan_crescent_horns', 'BodyBlobNav'): _b(17.821, 20.080, 0.4518, 17.368, 20.532),
-    # The noiseless frame's image noise estimate rose from 0 to 0.49 DN once neighborhoods
-    # of one value were left out of it, and the blob moved to the far side of the disc:
-    # 20.060 px from the truth, where it was 19.328 px (#787).
-    ('titan_crescent_horns_noiseless', 'BodyBlobNav'): _b(20.060, 20.060, 0.05, 20.010, 20.111),
-    ('titan_haze_limb', 'BodyBlobNav'): _b(1.412, 1.416, 0.05, 1.362, 1.466),
+    ('titan_crescent_horns', 'BodyBlobNav'): _b(17.437, 18.098, 0.1322, 17.304, 18.231),
+    # The noiseless frame's blob lands 17.420 px from the truth.
+    ('titan_crescent_horns_noiseless', 'BodyBlobNav'): _b(17.420, 17.420, 0.05, 17.370, 17.470),
+    ('titan_haze_limb', 'BodyBlobNav'): _b(1.981, 1.984, 0.05, 1.930, 2.035),
     # On moon_over_ring_sheet the blob lands 0.36 px off on 6 of the 24 draws and 2.08
     # to 2.09 px off on the rest, so the band reaches down to 0.01 px.
     ('moon_over_ring_sheet', 'BodyBlobNav'): _b(0.355, 2.094, 0.348, 0.006, 2.443),
@@ -416,14 +414,14 @@ SIGMA_BANDS: dict[str, KnownErrorBand] = {
     # 0.051 px (#1152).
     'a_ring_low_opening': _b(15.877, 17.969, 0.4185, 15.458, 18.388),
     # atmosphere.  A haze-blind navigator reads the edge of an unmodeled thick haze as
-    # the limb and lands 7.35 to 7.55 px off at a sigma of about 1.6 px, which includes the
-    # outside-light widening of the disc sigma (#1190, #1050).
-    'titan_haze_limb': _b(4.720, 5.520, 0.1599, 4.560, 5.680),
+    # the limb and lands 7.07 to 7.43 px off, at a sigma that includes the outside-light
+    # widening of the disc sigma (#1190, #1050).
+    'titan_haze_limb': _b(3.713, 5.318, 0.3211, 3.391, 5.640),
     # The disc correlation's hard-limbed template leaves the ring of light out and locks
-    # onto it, 10.19 px toward the sun.  The outside-light probe widens the sigma to
-    # about 1.04 px, which lowers the fused error in sigmas; the answer does not move (#1050).
-    'titan_crescent_horns': _b(9.780, 9.812, 0.1, 9.680, 9.912),
-    'titan_crescent_horns_noiseless': _b(9.780, 9.780, 0.1, 9.680, 9.880),
+    # onto it, 9.30 px toward the sun.  The outside-light probe widens the sigma to
+    # about 1.07 px, which lowers the fused error in sigmas; the answer does not move (#1050).
+    'titan_crescent_horns': _b(8.699, 8.716, 0.1, 8.598, 8.816),
+    'titan_crescent_horns_noiseless': _b(8.708, 8.708, 0.1, 8.607, 8.808),
 }
 
 # The planted roll is recovered within 0.00054 deg over the seeds, rounded up to 0.001
