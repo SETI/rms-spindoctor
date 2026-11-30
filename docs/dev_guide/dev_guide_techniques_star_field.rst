@@ -88,6 +88,12 @@ first, most agreeing first, and the brightest other detections fill the remainin
 When no detection reaches the floor, the matcher keeps the brightest ``max_sources``, as
 it does whenever there are no more detections than that. The agreement test is a pure translation
 with the inlier tolerance, the same model the triplet search scores its candidates with.
+It treats each star as a point and applies only while the stars' expected smear length
+is at most twice ``inlier_tolerance_px``. A longer trail breaks into several detections,
+each agreeing with the other trails at its own offset, and the matcher then fits one end
+of the trails: on a frame whose stars smear 14 px, it locked 8 px from the
+reference pointing at confidence 0.95. With a longer smear the matcher keeps the
+brightest ``max_sources``.
 
 The simulated raw Cassini NAC star field shows the effect. Its 458 isolated detections
 include 17 of its 18 stars, and only one of them is among the 30 brightest, so the matcher
@@ -148,7 +154,11 @@ detections -- rather than from thousands of triplet hypotheses. On a truncated r
 brightest predicted stars can all lie in the lines that were never read, and pairing them
 with detections would seed only wrong offsets. So the anchors are taken first from the
 stars whose predicted pixel is not missing, brightest first, and a star predicted on a
-missing pixel anchors only when too few others are trusted. For each seed offset it
+missing pixel anchors only when too few others are trusted. The fallback always takes the
+brightest ``max_sources`` detections, even when agreement with the catalog chose the
+triplet matcher's: its false-lock expectation counts on sources chosen by brightness
+alone, and sources chosen for their agreement would make a chance alignment look like
+evidence. For each seed offset it
 solves the same maximum-cardinality one-to-one assignment used by the RANSAC and keeps the
 seed with the most inliers (ties broken by the tighter residual RMS). Because the anchor pair
 coincides exactly at its own seed offset, it is always one inlier, so a candidate reaching

@@ -134,9 +134,42 @@ def test_matcher_cohort_is_the_brightest_without_agreement_beyond_chance() -> No
         tolerance_px=2.0,
         max_sources=4,
         false_lock_budget=0.01,
+        smear_px=0.0,
     )
     assert cohort == detected[:4]
     assert n_agreeing == 0
+
+
+@pytest.mark.parametrize(('smear_px', 'n_expected'), [(4.0, 5), (4.5, 0)])
+def test_matcher_cohort_takes_agreement_only_for_point_stars(
+    smear_px: float, n_expected: int
+) -> None:
+    """Agreement chooses the cohort only while the smear stays within the tolerance's diameter.
+
+    Five faint detections sit on five catalog stars at one offset and five brighter hits
+    lie outside every search window.  Smeared to 4 px, twice the 2 px tolerance, the stars
+    still count as points and the five agreeing detections are taken; smeared further, a
+    star's detections would agree along its trail, so the brightest are taken instead.
+
+    Parameters:
+        smear_px: The stars' expected smear length in pixels.
+        n_expected: The number of agreeing detections the cohort should report.
+    """
+    cat = np.asarray(
+        [[100.0, 100.0], [200.0, 150.0], [150.0, 300.0], [300.0, 300.0], [50.0, 250.0]]
+    )
+    hits = [_DetectedSource(v=900.0 + 9.0 * i, u=900.0, peak_dn=500.0 - i) for i in range(5)]
+    stars = [_DetectedSource(v=v + 5.0, u=u + 5.0, peak_dn=50.0) for v, u in cat]
+    _cohort, n_agreeing = _matcher_cohort(
+        hits + stars,
+        cat,
+        margin_vu=(20, 20),
+        tolerance_px=2.0,
+        max_sources=5,
+        false_lock_budget=0.01,
+        smear_px=smear_px,
+    )
+    assert n_agreeing == n_expected
 
 
 def test_chance_agreement_floor_matches_the_poisson_tail() -> None:

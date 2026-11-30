@@ -449,6 +449,7 @@ def _matcher_cohort(
     tolerance_px: float,
     max_sources: int,
     false_lock_budget: float,
+    smear_px: float,
 ) -> tuple[list[_DetectedSource], int]:
     """Return the detections the matcher takes and how many of them agree beyond chance.
 
@@ -465,7 +466,11 @@ def _matcher_cohort(
     most agreeing first and then brightest; the remaining places go to the brightest
     other detections.  With ``max_sources`` or fewer detections, or none agreeing beyond
     chance, the cohort is the brightest ``max_sources``.  Agreement is a pure-translation
-    test with the tolerance of the matcher's inlier test.
+    test with the tolerance of the matcher's inlier test, so it holds only for stars that
+    are points at that tolerance.  A star smeared longer than the tolerance's diameter
+    breaks into several detections along its trail, each agreeing at its own offset, and
+    the matcher would then fit one end of the trails; with that smear the cohort is the
+    brightest ``max_sources`` as well.
 
     Parameters:
         detected: Every detection, brightest first, as :func:`_detect_image_sources`
@@ -477,13 +482,14 @@ def _matcher_cohort(
         max_sources: The most detections the matcher takes.
         false_lock_budget: The largest expected number of pairs whose agreement reaches
             the floor by chance.
+        smear_px: The stars' expected smear length in pixels.
 
     Returns:
         A tuple of the cohort, brightest first, and the number of its detections that
         agree beyond chance.
     """
-    if len(detected) <= max_sources:
-        return detected, 0
+    if len(detected) <= max_sources or smear_px > 2.0 * tolerance_px:
+        return detected[:max_sources], 0
     det_points = np.asarray([(s.v, s.u) for s in detected], np.float64)
     margin = np.asarray(margin_vu, np.float64)
     pair_det: list[int] = []
@@ -905,10 +911,11 @@ class StarFieldFromCatalogNav(NavTechnique):
             image_ext = np.asarray(context.image_ext, np.float64)
             noise_sigma = float(max(context.image_noise_sigma, 1e-9))
             # Every star of one frame smears alike; the median serves them all.
+            smear_px = float(np.median([smear_length_px(f) for f in usable]))
             isolation_inner_px, isolation_outer_px = isolation_radii(
                 self.tuning.source_isolation_inner_px,
                 self.tuning.source_isolation_outer_px,
-                float(np.median([smear_length_px(f) for f in usable])),
+                smear_px,
             )
             detected = _detect_image_sources(
                 image_ext,
@@ -931,6 +938,7 @@ class StarFieldFromCatalogNav(NavTechnique):
                 tolerance_px=self.tuning.inlier_tolerance_px,
                 max_sources=self.tuning.max_sources,
                 false_lock_budget=self.tuning.agreement_false_lock_budget,
+                smear_px=smear_px,
             )
             n_detected_sources = len(detected)
             self.logger.info(

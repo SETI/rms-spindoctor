@@ -574,7 +574,9 @@ source it counts how many catalog stars would also land on a source if the point
 were the one that puts a catalog star on it. A star lines up with the other stars that
 were detected, while a hit lines up with a few at most, by chance. Sources that line up
 with more stars than chance allows come first, and the brightest other sources fill the
-remaining places.
+remaining places. Stars smeared into trails longer than twice
+``navigation.techniques.star_field_from_catalog.tuning.inlier_tolerance_px`` are not
+points, so on such frames the matcher takes the brightest sources instead.
 
 Recognition works on triangles. For every set of three detected sources, the technique
 computes a description of the triangle, using only ratios of side lengths and one
