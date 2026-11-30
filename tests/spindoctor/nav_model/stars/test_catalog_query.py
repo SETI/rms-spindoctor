@@ -304,11 +304,11 @@ def test_stars_in_extfov_supplies_default_temperature_when_missing(
 def test_stars_in_extfov_handles_star_without_name_attribute(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:
-    """A star whose ``name`` access raises ``AttributeError`` falls back gracefully.
+    """A star with no ``name`` attribute is given an empty name.
 
-    The production reduction uses ``try / except AttributeError`` to
-    handle catalog records that don't expose a ``name`` field at all
-    (vs. simply having an empty string).
+    The reduction reads the name with ``getattr(star, 'name', None)``, so a
+    catalog record that does not expose a ``name`` field at all comes out
+    the same as one whose name is an empty string.
     """
 
     class _NoNameStar:
@@ -415,18 +415,18 @@ def test_stars_in_extfov_defensive_none_filter_in_reduction_body(
 ) -> None:
     """The production reduction's None-filter drops records the catalog yields.
 
-    The shim catalog yields every record (including ones with None RA /
-    DEC / vmag) so the production code's defensive
-    ``if star.ra is None or ...: continue`` branch is reached.
+    The shim catalog yields every record, including one with a None vmag.
+    The Tycho-2 branch passes that record on without doing arithmetic on it,
+    so the reduction's own ``vmag`` guard is what drops it.
     """
     bad = make_star(unique_number=2, ra=0.05, dec=0.05, vmag=5.0)
     bad.vmag = None  # pass through find_stars's yield-anyway branch
     good = make_star(unique_number=1, ra=0.05, dec=0.05, vmag=5.0)
-    install_fake_catalogs(monkeypatch, ucac4=[good, bad])
+    install_fake_catalogs(monkeypatch, tycho2=[good, bad])
     out = stars_in_extfov(
         cast(Any, fake_obs),
         DEFAULT_CONFIG,
-        catalog_name='ucac4',
+        catalog_name='tycho2',
         mag_min=0.0,
         mag_max=15.0,
     )

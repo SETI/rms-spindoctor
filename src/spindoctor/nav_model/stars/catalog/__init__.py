@@ -4,9 +4,12 @@ The star pipeline pulls catalog records, then reduces them through:
 
 1. **Stellar aberration.**  ``aberrate_star`` shifts a catalog RA/DEC into
    the spacecraft frame so the comparison against the image is fair.
-2. **Proper motion.**  ``select_radec_list`` evaluates each star's
-   proper-motion vector at ``obs.midtime`` so the predicted pixel
-   reflects the star's position at the observation epoch.
+2. **Proper motion.**  The projection step evaluates each star's
+   proper-motion vector at ``obs.midtime`` and, when
+   ``config.sky.stars.proper_motion`` is enabled, projects those
+   coordinates so the predicted pixel reflects the star's position at the
+   observation epoch.  With the option disabled it projects the catalog
+   coordinates.
 3. **Multi-catalog precedence.**  ``reduce_catalogs`` walks the
    configured catalog order (``ucac4`` → ``tycho2`` → ``ybsc`` by
    default), pulls stars in incremental magnitude bins, and dedupes
