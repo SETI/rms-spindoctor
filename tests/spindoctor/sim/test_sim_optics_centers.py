@@ -140,7 +140,9 @@ def _warp_fixed_point(distortion: dict[str, Any]) -> float:
     size = _SIZE * _OVERSAMPLE
     frame = stage_frame(_scene({}), shape=(_SIZE, _SIZE), oversample=_OVERSAMPLE)
     frame.signal[:] = np.arange(size, dtype=np.float64)[:, None]
-    apply_distortion(frame, params=_scene({}), oversample=_OVERSAMPLE, distortion=distortion)
+    apply_distortion(
+        frame, random_seed=_scene({})['random_seed'], oversample=_OVERSAMPLE, distortion=distortion
+    )
 
     rows = np.arange(size, dtype=np.float64)
     column = round(_expected_oversampled_center(_CENTER))

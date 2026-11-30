@@ -45,12 +45,13 @@ from spindoctor.sim.render.optics.ghosts import apply_ghosts, ghost_reach_px
 from spindoctor.sim.render.optics.psf import apply_psf
 from spindoctor.sim.render.optics.smear import apply_smear, smear_reach_px
 from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import scene_value
 from spindoctor.sim.scene.truth_optics import (
     DEFAULT_PSF_N,
     DEFAULT_PSF_R0_PX,
     DEFAULT_PSF_W,
-    DEFAULT_STRAY_LIGHT_MODEL,
+    Optics,
 )
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
@@ -60,8 +61,11 @@ __all__ = ['apply_optics', 'apply_stray_light', 'optics_margin_px']
 
 
 def optics_margin_px(
-    params: Mapping[str, Any],
+    optics: Optics | None,
     *,
+    roll_deg: float,
+    random_seed: int,
+    frame_size: tuple[int, int],
     psf_truncation_px: int | None,
     distortion: Mapping[str, Any] | None,
     oversample: int,
@@ -84,7 +88,10 @@ def optics_margin_px(
     response falls below 4e-16.
 
     Parameters:
-        params: The full scene mapping.
+        optics: The scene's typed ``optics`` block, or None when it has none.
+        roll_deg: The planted camera roll, in degrees.
+        random_seed: The scene's ``random_seed``.
+        frame_size: The detector frame's rows and columns.
         psf_truncation_px: The PSF kernel's half-width in detector pixels, or None
             when the render applies no PSF.
         distortion: The resolved distortion block the render applies, or None.
@@ -93,23 +100,20 @@ def optics_margin_px(
     Returns:
         The margin, in detector pixels.
     """
-    optics = params.get('optics') or {}
     reach = 0
-    smear = optics.get('smear')
+    smear = optics.smear if optics is not None else None
     if smear:
-        reach += smear_reach_px(
-            smear, oversample=oversample, roll_deg=float(params.get('offset_rotation_deg', 0.0))
-        )
+        reach += smear_reach_px(smear, oversample=oversample, roll_deg=roll_deg)
     if psf_truncation_px is not None:
         reach += psf_truncation_px * oversample
-    ghosts = optics.get('ghosts')
+    ghosts = optics.ghosts if optics is not None else None
     if ghosts:
         reach += ghost_reach_px(ghosts, oversample=oversample)
     if distortion is not None:
         reach += distortion_reach_px(
             distortion,
-            params,
-            frame_shape=(int(params['size_v']) * oversample, int(params['size_u']) * oversample),
+            random_seed,
+            frame_shape=(frame_size[0] * oversample, frame_size[1] * oversample),
             margin=reach,
             oversample=oversample,
         )
@@ -250,14 +254,16 @@ def apply_optics(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
 
     Parameters:
         frame: The frame whose signal and point-source planes are modified.
-        params: The full scene mapping; reads the ``optics`` block.
+        params: The scene mapping, which this stage leaves unread: it reads the frame's
+            typed scene.
     """
-    optics = params.get('optics') or {}
+    scene = frame.scene
+    optics = scene.optics
     settings = frame.settings
     oversample = int(frame.oversample)
-    roll_deg = float(params.get('offset_rotation_deg', 0.0))
+    roll_deg = float(declared_value(scene, 'offset_rotation_deg'))
 
-    smear = optics.get('smear')
+    smear = optics.smear if optics is not None else None
     if smear:
         apply_smear(frame, smear=smear, oversample=oversample, roll_deg=roll_deg)
 
@@ -265,7 +271,10 @@ def apply_optics(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
     # light by under a pixel for most cameras, and it is one of the slowest steps.
     if settings.distortion is not None:
         apply_distortion(
-            frame, params=params, oversample=oversample, distortion=settings.distortion
+            frame,
+            random_seed=scene.random_seed,
+            oversample=oversample,
+            distortion=settings.distortion,
         )
 
     psf = settings.psf
@@ -284,16 +293,16 @@ def apply_optics(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
             oversample=oversample,
         )
 
-    ghosts = optics.get('ghosts')
+    ghosts = optics.ghosts if optics is not None else None
     if ghosts:
         apply_ghosts(frame, ghosts=ghosts, oversample=oversample)
 
-    stray = optics.get('stray_light')
+    stray = optics.stray_light if optics is not None else None
     if stray:
         # A scene states a center in pixel-corner coordinates on the detector
         # grid; the signal plane is pixel-centric on the oversampled one.
-        center_v = stray.get('center_v')
-        center_u = stray.get('center_u')
+        center_v = declared_value(stray, 'center_v')
+        center_u = declared_value(stray, 'center_u')
         if center_v is not None:
             center_v = float(center_v) * oversample - PIXEL_CENTER_TO_CORNER_PX
         if center_u is not None:
@@ -303,9 +312,9 @@ def apply_optics(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
         # put.
         apply_stray_light(
             frame.signal[frame.frame_box],
-            amplitude=float(scene_value(stray, 'amplitude', 0.0)),
-            direction_deg=float(scene_value(stray, 'direction_deg', 0.0)),
-            model=str(scene_value(stray, 'model', DEFAULT_STRAY_LIGHT_MODEL)),
+            amplitude=float(declared_value(stray, 'amplitude')),
+            direction_deg=float(declared_value(stray, 'direction_deg')),
+            model=str(declared_value(stray, 'model')),
             center_v=center_v,
             center_u=center_u,
             roll_deg=roll_deg,

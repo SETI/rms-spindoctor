@@ -698,6 +698,14 @@ planted sky noise measured on real frames.
   inventory, z-order maps), describing the frame alone. None of it crosses the
   information boundary.
 
+**The typed scene on the frame.** The frame also carries the typed
+:class:`~spindoctor.sim.scene.truth.Scene` that the driver builds from the scene mapping
+with :func:`~spindoctor.sim.scene.validate.parse_scene`. A stage reads its scene keys
+from the typed scene, so it needs no default of its own for a key the scene leaves out:
+:func:`~spindoctor.sim.scene.declare.declared_value` returns the value the key's
+declaration gives. The optics stage reads the typed scene this way. The other stages
+still read the scene mapping and move to the typed scene one stage at a time.
+
 **Render settings.** Several settings of a render depend on more than one scene key,
 on the camera's catalog entry, and on the groups of camera defaults the
 ``artifacts.instrument_defaults`` switch turns on.

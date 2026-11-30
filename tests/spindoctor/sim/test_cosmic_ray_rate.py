@@ -17,7 +17,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 from scipy import ndimage
-from tests.spindoctor.sim.scenes import body_scene, frame_scene
+from tests.spindoctor.sim.scenes import body_scene, frame_scene, typed_scene
 
 from spindoctor.sim.instruments.catalog import load_instrument_catalog, sim_instrument_names
 from spindoctor.sim.render.detector import apply_detector, chain
@@ -71,6 +71,7 @@ def _detector_dn(scene: dict[str, Any]) -> np.ndarray:
         signal=np.zeros(shape, dtype=np.float64),
         point_e=np.zeros(shape, dtype=np.float64),
         settings=resolve_render_settings(scene),
+        scene=typed_scene(scene),
     )
     apply_detector(frame, params=scene)
     return frame.signal.copy()
@@ -225,6 +226,7 @@ def _vgiss_dn(noise: dict[str, Any], **extra: Any) -> np.ndarray:
         signal=np.zeros((64, 64), dtype=np.float64),
         point_e=np.zeros((64, 64), dtype=np.float64),
         settings=resolve_render_settings(scene),
+        scene=typed_scene(scene),
     )
     rng = np.random.default_rng(derive_effect_seed(int(scene['random_seed']), 'detector'))
     chain._apply_vidicon(frame, frame.settings.detector, rng)

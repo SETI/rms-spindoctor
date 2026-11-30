@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 from scipy import special, stats
 from scipy.signal import fftconvolve
+from tests.spindoctor.sim.scenes import typed_scene
 
 from spindoctor.sim.render.detector import apply_detector
 from spindoctor.sim.render.detector.shot_noise import (
@@ -248,6 +249,7 @@ def _detector_dn(signal: np.ndarray) -> np.ndarray:
         signal=signal.copy(),
         point_e=np.zeros_like(signal),
         settings=resolve_render_settings(params),
+        scene=typed_scene(params),
     )
     apply_detector(frame, params=params)
     return frame.signal

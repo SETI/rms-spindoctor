@@ -6,6 +6,7 @@ A flat field lets the statistical properties of each term be asserted in DN.
 from typing import Any
 
 import numpy as np
+from tests.spindoctor.sim.scenes import typed_scene
 
 from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec
 from spindoctor.sim.render.detector import apply_detector
@@ -36,6 +37,7 @@ def _run_detector(
         signal=np.full((size, size), signal_value, dtype=np.float64),
         point_e=np.zeros((size, size), dtype=np.float64),
         settings=resolve_render_settings(params),
+        scene=typed_scene(params),
     )
     apply_detector(frame, params=params)
     return frame.signal

@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene
+from tests.spindoctor.sim.scenes import frame_scene, typed_scene
 
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
 from spindoctor.obs.obs_inst_sim import ObsSim
@@ -44,6 +44,7 @@ def _telemetry_frame(signal: np.ndarray, params: dict[str, Any]) -> SimFrame:
         signal=signal,
         point_e=np.zeros(signal.shape, dtype=np.float64),
         settings=resolve_render_settings(params),
+        scene=typed_scene(params),
         oversample=1,
         truth={},
     )

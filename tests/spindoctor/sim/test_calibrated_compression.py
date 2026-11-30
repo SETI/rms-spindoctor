@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, typed_scene
 
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
@@ -132,6 +132,7 @@ def test_the_telemetry_stage_calibrates_each_column_by_its_own_open_time() -> No
         signal=calibration.to_if(dn),
         point_e=np.zeros((16, 1024), dtype=np.float64),
         settings=resolve_render_settings(params),
+        scene=typed_scene(params),
         oversample=1,
         truth={},
     )

@@ -301,7 +301,7 @@ def _warp_plane(plane: NDArrayFloatType, warp: _Warp) -> None:
 def apply_distortion(
     frame: SimFrame,
     *,
-    params: Mapping[str, Any],
+    random_seed: int,
     oversample: int,
     distortion: Mapping[str, Any],
 ) -> None:
@@ -313,7 +313,7 @@ def apply_distortion(
 
     Parameters:
         frame: The frame whose planes are warped in place.
-        params: The full scene mapping; supplies the scene ``random_seed`` for
+        random_seed: The scene's ``random_seed``, which seeds
             the non-radial field's stream.
         oversample: The render-grid oversampling factor (center and amplitude
             are in detector pixels and scale to the render grid).
@@ -322,7 +322,7 @@ def apply_distortion(
     """
     warp = _resolve_warp(
         distortion,
-        params,
+        random_seed,
         frame_shape=frame.frame_shape,
         margin=frame.margin,
         oversample=oversample,
@@ -335,7 +335,7 @@ def apply_distortion(
 
 def distortion_reach_px(
     distortion: Mapping[str, Any] | None,
-    params: Mapping[str, Any],
+    random_seed: int,
     *,
     frame_shape: tuple[int, int],
     margin: int,
@@ -349,7 +349,7 @@ def distortion_reach_px(
 
     Parameters:
         distortion: The resolved distortion block, or None.
-        params: The full scene mapping (its ``random_seed`` seeds the non-radial field).
+        random_seed: The scene's ``random_seed``, which seeds the non-radial field.
         frame_shape: The frame's rows and columns on the render grid.
         margin: How far past the frame the reach is measured, in render-grid pixels.
         oversample: The render-grid oversampling factor.
@@ -361,7 +361,7 @@ def distortion_reach_px(
     """
     warp = _resolve_warp(
         distortion,
-        params,
+        random_seed,
         frame_shape=frame_shape,
         margin=margin,
         oversample=oversample,
@@ -372,7 +372,7 @@ def distortion_reach_px(
 
 def _resolve_warp(
     distortion: Mapping[str, Any] | None,
-    params: Mapping[str, Any],
+    random_seed: int,
     *,
     frame_shape: tuple[int, int],
     margin: int,
@@ -388,7 +388,7 @@ def _resolve_warp(
 
     Parameters:
         distortion: The resolved distortion block, or None.
-        params: The full scene mapping (its ``random_seed`` seeds the non-radial field).
+        random_seed: The scene's ``random_seed``, which seeds the non-radial field.
         frame_shape: The frame's rows and columns on the render grid.
         margin: How many render-grid pixels the plane extends past the frame.
         oversample: The render-grid oversampling factor.
@@ -430,7 +430,7 @@ def _resolve_warp(
     field_v: NDArrayFloatType | None = None
     field_u: NDArrayFloatType | None = None
     if nonradial_rms > 0.0:
-        seed = derive_effect_seed(int(params['random_seed']), 'optics/distortion')
+        seed = derive_effect_seed(random_seed, 'optics/distortion')
         frame_field_v, frame_field_u = _nonradial_field(
             (size_v, size_u), nonradial_rms * oversample, seed
         )

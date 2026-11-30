@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, zero_bias
+from tests.spindoctor.sim.scenes import frame_scene, typed_scene, zero_bias
 
 from spindoctor.sim.render.detector import chain
 from spindoctor.sim.render.driver import render_scene
@@ -108,6 +108,7 @@ def test_vidicon_target_saturates_on_its_total_charge(
         signal=np.full((64, 64), signal, dtype=np.float64),
         point_e=np.full((64, 64), point_dn, dtype=np.float64),
         settings=resolve_render_settings(scene),
+        scene=typed_scene(scene),
     )
     chain._apply_vidicon(frame, frame.settings.detector, np.random.default_rng(5))
     assert 0.4 < float((frame.signal < 255.0).mean()) < 0.6

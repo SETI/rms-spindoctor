@@ -10,7 +10,14 @@ pixels even after the render caches are cleared.
 from typing import Any
 
 import numpy as np
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, quiet_noise, star_entry, zero_bias
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    quiet_noise,
+    star_entry,
+    typed_scene,
+    zero_bias,
+)
 
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector import chain
@@ -159,6 +166,7 @@ def _flat_frame(value: float, params: dict[str, Any]) -> SimFrame:
         signal=np.full((48, 48), value, dtype=np.float64),
         point_e=np.zeros((48, 48), dtype=np.float64),
         settings=resolve_render_settings(params),
+        scene=typed_scene(params),
     )
 
 

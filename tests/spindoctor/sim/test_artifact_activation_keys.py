@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene
+from tests.spindoctor.sim.scenes import frame_scene, typed_scene
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.artifact_modes.params import (
@@ -181,6 +181,7 @@ def _render_dead(mode_name: str, config: dict[str, Any]) -> tuple[NDArrayFloatTy
         signal=np.full((64, 64), 50.0, dtype=np.float64),
         point_e=np.zeros((64, 64), dtype=np.float64),
         settings=resolve_render_settings(params),
+        scene=typed_scene(params),
         oversample=1,
         truth={},
     )

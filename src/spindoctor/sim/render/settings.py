@@ -26,6 +26,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from spindoctor.schema import parse
 from spindoctor.sim.artifact_modes import (
     STRUCTURED_LOSS_ORDER,
     TELEMETRY_POST_LOSS_ORDER,
@@ -44,6 +45,7 @@ from spindoctor.sim.render.optics.psf import binned_psf_kernel
 from spindoctor.sim.render.optics.stage import optics_margin_px
 from spindoctor.sim.scene.fields import scene_binning, scene_value
 from spindoctor.sim.scene.truth_artifacts import instrument_default_groups
+from spindoctor.sim.scene.truth_optics import Optics
 
 __all__ = ['RenderSettings', 'resolve_render_settings']
 
@@ -134,7 +136,10 @@ def resolve_render_settings(params: Mapping[str, Any], *, preview: bool = False)
     return RenderSettings(
         oversample=oversample,
         margin_px=optics_margin_px(
-            params,
+            parse(Optics, params['optics'], source='optics') if params.get('optics') else None,
+            roll_deg=float(params.get('offset_rotation_deg', 0.0)),
+            random_seed=int(params.get('random_seed', 0)),
+            frame_size=(int(params.get('size_v', 0)), int(params.get('size_u', 0))),
             psf_truncation_px=psf_truncation_px if psf is not None else None,
             distortion=distortion,
             oversample=oversample,

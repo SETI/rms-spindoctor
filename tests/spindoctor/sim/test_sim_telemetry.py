@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.spindoctor.sim.artifact_counts import planted_artifact_counts
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, typed_scene
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, MODE_KEYS, STRUCTURED_LOSS_ORDER
 from spindoctor.sim.instruments.resolvers import mode_available
@@ -47,6 +47,7 @@ def _frame(
         signal=np.full((size, size), fill, dtype=np.float64),
         point_e=np.zeros((size, size), dtype=np.float64),
         settings=resolve_render_settings({'instrument': 'generic', 'random_seed': 7}),
+        scene=typed_scene({'instrument': 'generic', 'random_seed': 7}),
         oversample=1,
         truth=truth or {},
     )
