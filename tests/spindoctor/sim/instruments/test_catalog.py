@@ -53,13 +53,13 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 
 # The Cassini star zero points (electrons per second for a V = 0 star through CL1+CL2)
-# measured on real clear-filter star frames in 2026-11 (#1294): 1.84e8 for the narrow
-# angle camera and 1.90e7 for the wide angle camera, written to two digits.  The
-# calibrated entries share their raw camera's value.
+# measured on real clear-filter star frames in 2026-11 (#1294, refitted for #1329): 1.90e8
+# for the narrow angle camera and 1.92e7 for the wide angle camera, written to two digits.
+# The calibrated entries share their raw camera's value.
 _MEASURED_CASSINI_ZERO_POINTS = {
-    'coiss_nac': 1.8e8,
+    'coiss_nac': 1.9e8,
     'coiss_wac': 1.9e7,
-    'coiss_calib_nac': 1.8e8,
+    'coiss_calib_nac': 1.9e8,
     'coiss_calib_wac': 1.9e7,
 }
 
