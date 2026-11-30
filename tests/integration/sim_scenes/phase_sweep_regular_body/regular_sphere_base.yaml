@@ -9,7 +9,7 @@ exposure_sec: 1.0
 # It is the base scene the T3 single-variable sweeps drive: the noise sweep
 # varies ``noise.read_noise_dn``, the phase sweep varies ``bodies.0.phase_angle``,
 # and the range sweep shrinks ``bodies.0.semi_{a,b,c}_px`` together.  At its base
-# value (semi-axes 45, so 90 px across, phase 30, read-noise 4) it navigates by
+# value (semi-axes 45, so 90 px across, phase 30, read noise 0.4 DN) it navigates by
 # the disc correlation and recovers the planted offset exactly.
 bodies:
   - name: RHEA
@@ -25,7 +25,9 @@ bodies:
     photometric_law: lambert
 noise:
   poisson: true
-  read_noise_dn: 4.0
+  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
+  # The scene leaves the camera's detector defaults off, so it sets the value here.
+  read_noise_dn: 0.4
 offset_v: 1.5
 offset_u: -0.5
 offset_rotation_deg: 0.0

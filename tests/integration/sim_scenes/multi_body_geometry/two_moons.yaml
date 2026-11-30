@@ -28,7 +28,9 @@ bodies:
     range_km: 700000.0
 noise:
   poisson: true
-  read_noise_dn: 4.0
+  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
+  # The scene leaves the camera's detector defaults off, so it sets the value here.
+  read_noise_dn: 0.4
 offset_v: 1.37
 offset_u: -0.84
 offset_rotation_deg: 0.0
@@ -37,5 +39,5 @@ expected:
   # The bodies shade with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.4115
-  known_offset_error_tol_px: 0.0555
+  known_offset_error_px: 0.4105
+  known_offset_error_tol_px: 0.0545

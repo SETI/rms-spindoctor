@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8400000000000001,
+  "confidence": 0.8399999999999999,
   "confidence_rank": "low",
-  "offset_du_px": -3.0011590398993055,
-  "offset_dv_px": 1.0316684763982071,
+  "offset_du_px": -2.275241900294419,
+  "offset_dv_px": 4.127010941306904,
   "scene_name": "orbit_error_ringlet",
   "status": "success"
 }

@@ -40,7 +40,9 @@ ring_system:
       propeller: {length_deg: 25.0, width_px: 3.0, contrast: -0.7}
 noise:
   poisson: true
-  read_noise_dn: 4.0
+  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
+  # The scene leaves the camera's detector defaults off, so it sets the value here.
+  read_noise_dn: 0.4
 offset_v: -0.8
 offset_u: -1.1
 offset_rotation_deg: 0.0

@@ -27,21 +27,23 @@ exposure_sec: 1.0
 # two ring techniques read one catalog model, the ensemble collapses them
 # to a single witness before the fuse, so the declared error bar isn't
 # shrunk by a second, correlated view of the same misplaced annulus.
-# Measured outcome (2026-11-20): success/LOW at (1.03, -3.00) px against
-# the planted (1.13, -1.37), fused error 1.63 px, fused sigma 2.50 px,
-# confidence 0.84 -- the sigma covers the error at ~0.65 sigma and holds the
-# tier at low.  That covering error bar is the point: the frame reports a
-# radial precision consistent with how far it can actually be from truth.
-# Over 16 noise seeds (the committed one and 101, 202, ..., 1515) the error
-# is 1.633 to 1.636 px.  While the ring edges were drawn with a tau-scaled
-# anti-aliasing ramp (#891), the arc the fit locked onto depended on the
-# noise draw, and the error ranged from 1.77 to 3.18 px.  With the edges on
-# their authored radii the fit locks the same way on every seed.  The band
-# (#960) puts each end a margin of max(0.05 px, a fifth of the 0.0024 px
-# spread) outside the measured range, giving [1.583, 1.686] px.  The fused
-# sigma covers the error on every seed, at 0.66 sigma at most.
+# Measured outcome (2026-11-29, at the camera's 0.4 DN read noise):
+# success/LOW at (4.13, -2.28) px against the planted (1.13, -1.37), fused
+# error 3.13 px, 1.25 times the fused sigma, confidence 0.84 -- the error bar
+# holds the tier at low and keeps the error well inside 3 sigma.  That wide
+# error bar is the point: the frame reports a radial precision consistent with
+# how far it can actually be from truth.
+# Over 24 draws (the committed seed, random_seed 101, 202, ..., 1515, and
+# noise_seed 101 to 808) the error is 3.113 to 3.137 px.  Under the 4 DN read
+# noise the scene first carried, the fit locked onto the other side of the
+# annulus and the error was 1.633 to 1.636 px; while the ring edges were drawn
+# with a tau-scaled anti-aliasing ramp (#891), the arc the fit locked onto
+# depended on the noise draw, and the error ranged from 1.77 to 3.18 px.  The
+# band (#960) puts each end a margin of max(0.05 px, a fifth of the 0.024 px
+# spread) outside the measured range, giving [3.063, 3.188] px.  The fused
+# error stays within 1.26 sigma on every draw.
 # NOTE ON WHAT THIS SCENE GUARDS: the recovered error staying in the
-# [1.583, 1.686] px band and the tier staying at low.  The tier is a coarse
+# [3.063, 3.188] px band and the tier staying at low.  The tier is a coarse
 # sigma check: the frame rises to medium only once the fused sigma falls to
 # the medium tier's 2.0 px bound.  The truth checks add a finer one: the fused
 # error must stay within 3 sigma (test_sim_truth_checks).  The original
@@ -52,8 +54,8 @@ exposure_sec: 1.0
 expected:
   status: success
   confidence_tier: low
-  known_offset_error_px: 1.6345
-  known_offset_error_tol_px: 0.0515
+  known_offset_error_px: 3.1255
+  known_offset_error_tol_px: 0.0625
 bodies: []
 ring_system:
   geometry:
@@ -73,7 +75,9 @@ ring_system:
       declared_orbit_sigma: {sigma_a_px: 2.5}
 noise:
   poisson: true
-  read_noise_dn: 4.0
+  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
+  # The scene leaves the camera's detector defaults off, so it sets the value here.
+  read_noise_dn: 0.4
 offset_v: 1.13
 offset_u: -1.37
 offset_rotation_deg: 0.0

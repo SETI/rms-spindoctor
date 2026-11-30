@@ -25,7 +25,7 @@ exposure_sec: 1.0
 # Known error: over the committed seed and random_seed 101, 202, ..., 1515
 # the fused error runs 0.396 to 0.399 px (spread 0.003 px).  Each end of
 # the band sits a margin of max(0.05 px, a fifth of the spread) = 0.05 px
-# outside, giving [0.346, 0.450] px.
+# outside, giving [0.342, 0.447] px.
 bodies:
   - name: FAR
     shape_model: ellipsoid
@@ -49,12 +49,14 @@ bodies:
     range_km: 500000.0
 noise:
   poisson: true
-  read_noise_dn: 4.0
+  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
+  # The scene leaves the camera's detector defaults off, so it sets the value here.
+  read_noise_dn: 0.4
 offset_v: 2.37
 offset_u: -1.62
 offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.398
-  known_offset_error_tol_px: 0.052
+  known_offset_error_px: 0.3945
+  known_offset_error_tol_px: 0.0525

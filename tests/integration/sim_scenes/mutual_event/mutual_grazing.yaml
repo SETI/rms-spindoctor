@@ -21,9 +21,9 @@ exposure_sec: 1.0
 # toward the Sun (#1110).  On Lambert bodies the disc correlation landed 0.12 to
 # 0.13 px off, and 0.017 px with a template drawn by coverage.
 # Known error: over the committed seed and random_seed 101, 202, ..., 1515
-# the fused error runs 0.383 to 0.386 px (spread 0.003 px).  Each end of the band
+# the fused error runs 0.384 to 0.385 px (spread 0.001 px).  Each end of the band
 # sits a margin of max(0.05 px, a fifth of the spread) = 0.05 px outside,
-# giving [0.332, 0.437] px.  test_sim_mutual_event (in the default suite) and
+# giving [0.334, 0.435] px.  test_sim_mutual_event (in the default suite) and
 # test_sim_expected hold the fused answer to it.
 bodies:
   - name: FAR
@@ -48,7 +48,9 @@ bodies:
     range_km: 500000.0
 noise:
   poisson: true
-  read_noise_dn: 4.0
+  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
+  # The scene leaves the camera's detector defaults off, so it sets the value here.
+  read_noise_dn: 0.4
 offset_v: 2.37
 offset_u: -1.62
 offset_rotation_deg: 0.0
@@ -56,4 +58,4 @@ expected:
   status: success
   confidence_tier: medium
   known_offset_error_px: 0.3845
-  known_offset_error_tol_px: 0.0525
+  known_offset_error_tol_px: 0.0505

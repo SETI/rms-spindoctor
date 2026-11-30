@@ -663,6 +663,13 @@ self-consistency floor. A single-variable
 sweep therefore relies on every other block staying absent so it attributes
 error to the one effect it varies.
 
+A scene that leaves the camera's detector defaults off and wants a noisy sky sets
+its read noise itself, since the camera's value applies only under
+``instrument_defaults``. Such a catalog scene sets the camera's own read noise,
+converted to DN at the camera's default gain, and the instrument chapters give the
+values. A scene that sets any other level says why in its comments: a step of a
+read-noise sweep, a noiseless twin, or a planted sky noise measured on real frames.
+
 ``SimFrame`` carries the mutable image state between stages:
 
 - ``signal`` -- the ``(V*os, U*os)`` float64 image. It holds normalized
@@ -4271,7 +4278,7 @@ ring, a couple of stars, and a planted offset the navigator must recover -- read
      - {name: S2, v: 180.0, u: 150.0, vmag: 7.5}
    noise:
      poisson: true
-     read_noise_dn: 4.0
+     read_noise_dn: 0.4
    offset_v: 1.43
    offset_u: -0.61
 

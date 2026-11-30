@@ -1341,6 +1341,12 @@ low-phase scenes ``titan_haze`` (60 deg) and ``titan_haze_limb`` (40 deg) take
 the ring of light 2782 DN above it. The noisy scenes carry the narrow angle
 camera's read noise, 12 e-, which is 0.4 DN at the 30 e-/DN of gain state 2.
 
+Every other catalog scene on the narrow angle camera that renders without the
+camera's detector defaults sets the same 0.4 DN. The quantized sky of such a scene
+measures a standard deviation of about 0.46 DN, against 0.69 DN on N1702239331, a
+150 ms clear-filter frame, whose sky also carries the detector effects those scenes
+leave off. Only the two steps of the read-noise sweep set more, 4 and 20 DN.
+
 Image library and test coverage
 ===============================
 
