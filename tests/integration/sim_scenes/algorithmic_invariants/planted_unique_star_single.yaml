@@ -23,11 +23,8 @@ optics:
 bodies: []
 stars:
   - {name: S1, v: 64.5, u: 70.5, vmag: 6.14}
-noise:
-  poisson: true
-  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
-  # The scene leaves the camera's detector defaults off, so it sets the value here.
-  read_noise_dn: 0.4
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0

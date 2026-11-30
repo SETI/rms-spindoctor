@@ -1,8 +1,8 @@
 {
-  "confidence": 0.6371708549997519,
+  "confidence": 0.6326738181075006,
   "confidence_rank": "medium",
-  "offset_du_px": -4.106993603223259,
-  "offset_dv_px": 5.060542654899393,
+  "offset_du_px": -4.107015129489497,
+  "offset_dv_px": 5.061246984198505,
   "scene_name": "planted_rotation_star_field",
   "status": "success"
 }

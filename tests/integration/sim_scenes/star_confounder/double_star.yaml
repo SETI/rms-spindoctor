@@ -14,7 +14,7 @@ exposure_sec: 1.0
 # distinct from a planted astrometric error.  The separation and delta-mag are
 # chosen so the bias stays comfortably inside tolerance.
 # Measured recovered-vs-planted error at this geometry, at the camera's 0.4 DN
-# read noise: 0.052 to 0.056 px over 24 draws, what is left of the companion's
+# read noise: 0.050 to 0.056 px over 24 draws, what is left of the companion's
 # photocenter pull.  Under a 4 DN read noise the pull left about 0.38 px.
 optics:
   psf:
@@ -26,11 +26,8 @@ stars:
     u: 110.5
     vmag: 5.64
     companion: {sep_px: 2.5, delta_mag: 2.5, angle_deg: 40.0}
-noise:
-  poisson: true
-  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
-  # The scene leaves the camera's detector defaults off, so it sets the value here.
-  read_noise_dn: 0.4
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0

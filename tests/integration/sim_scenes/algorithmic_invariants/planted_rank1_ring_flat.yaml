@@ -42,11 +42,8 @@ ring_system:
       width_px: 80.0
       navigable: true
       orbit: {a_px: 49960.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
-noise:
-  poisson: true
-  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
-  # The scene leaves the camera's detector defaults off, so it sets the value here.
-  read_noise_dn: 0.4
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 2.75
 offset_u: -1.6
 offset_rotation_deg: 0.0

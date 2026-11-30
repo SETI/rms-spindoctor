@@ -32,11 +32,8 @@ stars:
   - {name: S6, v: 150.5, u: 100.5, vmag: 6.64}
   - {name: S7, v: 112.5, u: 172.5, vmag: 6.74}
   - {name: S8, v: 88.5, u: 38.5, vmag: 6.84}
-noise:
-  poisson: true
-  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
-  # The scene leaves the camera's detector defaults off, so it sets the value here.
-  read_noise_dn: 0.4
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 0.23
 offset_u: -0.17
 offset_rotation_deg: 0.0

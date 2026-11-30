@@ -4339,9 +4339,8 @@ ring, a couple of stars, and a planted offset the navigator must recover -- read
    stars:
      - {name: S1, v: 30.0, u: 60.0, vmag: 6.0}
      - {name: S2, v: 180.0, u: 150.0, vmag: 7.5}
-   noise:
-     poisson: true
-     read_noise_dn: 0.4
+   artifacts:
+     instrument_defaults: [noise]
    offset_v: 1.43
    offset_u: -0.61
 

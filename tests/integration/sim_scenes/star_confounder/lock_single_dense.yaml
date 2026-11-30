@@ -17,7 +17,7 @@ exposure_sec: 1.0
 # density_factor across the transition and drives the seed-ensemble population.
 # Over 16 values of random_seed (the committed one and 101, 202, ..., 1515),
 # which redraw the confounder field as well as the noise, the scene succeeds on
-# 12 and fails on 4.  With the field held and only the noise redrawn
+# 9 and fails on 7.  With the field held and only the noise redrawn
 # (noise_seed 101 to 808), it succeeds as expected on all 9 draws.
 optics:
   psf:
@@ -29,11 +29,8 @@ sky_counts:
   a: -1.566982
   b: 0.34
   density_factor: 100.0
-noise:
-  poisson: true
-  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
-  # The scene leaves the camera's detector defaults off, so it sets the value here.
-  read_noise_dn: 0.4
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0

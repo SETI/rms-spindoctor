@@ -62,11 +62,8 @@ optics:
     model: radial
     center_v: 40.0
     center_u: 210.0
-noise:
-  poisson: true
-  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
-  # The scene leaves the camera's detector defaults off, so it sets the value here.
-  read_noise_dn: 0.4
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 2.37
 offset_u: -1.62
 offset_rotation_deg: 0.0

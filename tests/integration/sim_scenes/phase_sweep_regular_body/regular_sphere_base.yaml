@@ -23,11 +23,8 @@ bodies:
     # The sweeps this scene drives each vary one setting, so the body shades with
     # the navigator's own Lambert law and the floor carries no photometric mismatch.
     photometric_law: lambert
-noise:
-  poisson: true
-  # The narrow angle camera's read noise, 12 e- over the 30 e-/DN of gain state 2.
-  # The scene leaves the camera's detector defaults off, so it sets the value here.
-  read_noise_dn: 0.4
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.5
 offset_u: -0.5
 offset_rotation_deg: 0.0
