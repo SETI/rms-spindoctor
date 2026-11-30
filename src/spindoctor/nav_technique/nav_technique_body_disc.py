@@ -736,7 +736,11 @@ class BodyDiscCorrelateNav(NavTechnique):
            ``_ROTATION_SCAN_SCALE``.  Each angle's score is the NCC of its strongest
            whole-pixel correlation peak
            (:func:`~spindoctor.support.correlate.ncc_peak_quality`); the highest wins,
-           and of equal scores the first.
+           and of equal scores the first.  This ranking takes one peak per angle with no
+           prior penalty.  The full pyramid instead ranks its candidate peaks by quality
+           minus a distance penalty from the final prior, so it can select a different
+           angle.  Automatic mode selection happens only on the unrotated template, and
+           the scan and the refinement use the mode it picks.
         3. Starting from the scan's winner and its peak, the rotation and the shift are
            refined together at each scale of ``_ROTATION_REFINE_SCALES`` in turn, the
            last two at full resolution (:func:`_refine_pose`).  The refinement maximizes the

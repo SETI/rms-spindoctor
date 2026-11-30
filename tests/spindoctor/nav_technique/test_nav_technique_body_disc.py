@@ -562,7 +562,8 @@ def test_rotation_search_returns_the_pyramid_at_the_refined_rotation(
     pyramids = _record_pyramid_rotations(monkeypatch, technique)
     _stub_rotation_steps(monkeypatch, refined_deg=1.37)
     theta, _, _ = technique._search_rotation(max_rotation_deg=5.0, **_ROTATION_STUB_INPUTS)
-    assert [rotation for rotation, _ in pyramids] == pytest.approx([0.0, theta])
+    assert theta == pytest.approx(np.deg2rad(1.37))
+    assert [rotation for rotation, _ in pyramids] == pytest.approx([0.0, np.deg2rad(1.37)])
 
 
 def test_rotation_search_compares_in_the_unrotated_pyramids_mode(
