@@ -391,7 +391,7 @@ def test_search_catalogs_reports_a_budget_stop_the_list_no_longer_shows(
     The UCAC4 search stops on a full budget of usable stars, before the bins past V 10.5,
     and the bright-end correction then drops one star, as it drops a duplicate it reveals.
     """
-    max_stars = DEFAULT_CONFIG.stars.max_stars
+    max_stars = DEFAULT_CONFIG.sky.stars.max_stars
     install_fake_catalogs(monkeypatch, ucac4=_faint_ucac4(max_stars))
     monkeypatch.setattr(
         nav_catalog, 'correct_star_photometry', lambda stars, _ref, **_kw: stars[1:]
@@ -407,7 +407,7 @@ def test_search_catalogs_reports_a_merged_list_cut_to_the_budget(
     """A merged list longer than the budget is cut to it, which the search reports."""
     install_fake_catalogs(
         monkeypatch,
-        ucac4=_faint_ucac4(DEFAULT_CONFIG.stars.max_stars - 1),
+        ucac4=_faint_ucac4(DEFAULT_CONFIG.sky.stars.max_stars - 1),
         ybsc=[
             make_star(unique_number=1001, ra=0.45, dec=0.05, vmag=5.0, b_v=0.0),
             make_star(unique_number=1002, ra=0.45, dec=-0.05, vmag=5.0, b_v=0.0),
@@ -421,7 +421,7 @@ def test_search_catalogs_leaves_a_complete_list_unmarked(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:
     """A search that holds every usable star in the field reports no budget stop."""
-    install_fake_catalogs(monkeypatch, ucac4=_faint_ucac4(DEFAULT_CONFIG.stars.max_stars - 1))
+    install_fake_catalogs(monkeypatch, ucac4=_faint_ucac4(DEFAULT_CONFIG.sky.stars.max_stars - 1))
     search = search_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
     assert search.budget_reached is False
 
