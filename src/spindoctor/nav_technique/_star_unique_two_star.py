@@ -42,6 +42,7 @@ __all__ = [
     'absent_stars',
     'build_star_covariance',
     'choose_pair',
+    'on_even_background',
     'pair_brightness',
     'pair_hypotheses',
     'peak_per_snr',
@@ -58,6 +59,12 @@ __all__ = [
 
 _BACKGROUND_RING_PX = 3
 """Outer radius (px) beyond a source's box of the ring that sets its local background."""
+
+_CLEAR_SKY_MAX_SPREAD_SIGMAS = 2.0
+"""Largest robust spread, in image noise sigmas, of pixels that are clear sky."""
+
+_IQR_PER_SIGMA = 1.349
+"""Interquartile range of Gaussian noise, in units of its standard deviation."""
 
 
 @dataclass(frozen=True)
@@ -374,7 +381,7 @@ def source_peak(
     """Return a source's brightest pixel above the local background.
 
     The brightest pixel is taken over the ``(2 * box_half_px + 1)`` box centered on the
-    pixel holding ``center_vu``, and the background is the median of the ring of pixels 1
+    pixel holding ``center_vu``, and the background is the median of the ring of pixels 2
     to 3 px outside the box.  The ring median ignores another source covering less than
     half the ring.  Stars in one frame share a point-spread function and smear, so their
     peaks scale with their catalog fluxes; a sum over the box would follow the flux more
@@ -389,18 +396,81 @@ def source_peak(
         The background-subtracted peak, at least ``0.0``; ``0.0`` when the box and its
         ring do not fit inside the image.
     """
+    box_and_ring = _box_and_ring(image_ext, center_vu, box_half_px=box_half_px)
+    if box_and_ring is None:
+        return 0.0
+    box, ring = box_and_ring
+    return max(float(box.max()) - float(np.median(ring)), 0.0)
+
+
+def on_even_background(
+    image_ext: NDArrayFloatType,
+    center_vu: tuple[float, float],
+    *,
+    peak: float,
+    max_spread_ratio: float,
+    noise_sigma: float,
+    box_half_px: int,
+) -> bool:
+    """Return whether a source stands on a background even enough to tell a star from it.
+
+    The background is the ring :func:`source_peak` takes it from, and its spread is the
+    ring's interquartile range divided by 1.349, the standard deviation of Gaussian noise
+    with that range.  The background is even when the ring is clear sky, its spread at
+    most twice the image noise (the bound :func:`absent_stars` applies), or when its
+    spread is at most ``max_spread_ratio`` times the source's peak.  On sky the ring
+    varies only by the noise, and a smeared star's own trail crosses it twice, too few
+    pixels to move the quartiles.  On the edge of a body or any other extended light the
+    ring steps from the sky to that light, and while each side covers more than a quarter
+    of the ring the interquartile range is the whole step.  The median absolute
+    deviation would read the step as flat as soon as one side covered more than half.
+
+    Parameters:
+        image_ext: 2-D extfov image array.
+        center_vu: ``(v, u)`` center of the source, such as a detection centroid.
+        peak: The source's peak above its local background (:func:`source_peak`).
+        max_spread_ratio: Largest ratio of the ring's spread to ``peak`` off clear sky.
+        noise_sigma: Image noise sigma.
+        box_half_px: Half-width of the box :func:`source_peak` searches.
+
+    Returns:
+        Whether the background is even; ``True`` when the box and its ring do not fit
+        inside the image.
+    """
+    box_and_ring = _box_and_ring(image_ext, center_vu, box_half_px=box_half_px)
+    if box_and_ring is None:
+        return True
+    q1, q3 = np.percentile(box_and_ring[1], [25.0, 75.0])
+    spread = float(q3 - q1) / _IQR_PER_SIGMA
+    return spread <= max(_CLEAR_SKY_MAX_SPREAD_SIGMAS * noise_sigma, max_spread_ratio * peak)
+
+
+def _box_and_ring(
+    image_ext: NDArrayFloatType, center_vu: tuple[float, float], *, box_half_px: int
+) -> tuple[NDArrayFloatType, NDArrayFloatType] | None:
+    """Return the pixels of a source's box and of the ring that sets its background.
+
+    Parameters:
+        image_ext: 2-D extfov image array.
+        center_vu: ``(v, u)`` center of the source; the box is centered on the pixel
+            holding it.
+        box_half_px: Half-width of the box.
+
+    Returns:
+        ``(box, ring)`` as flat arrays: the ``(2 * box_half_px + 1)`` box, and the pixels
+        2 to 3 px outside it.  ``None`` when they do not fit inside the image.
+    """
     outer = box_half_px + _BACKGROUND_RING_PX
     v_c, u_c = round(center_vu[0]), round(center_vu[1])
     rows, cols = image_ext.shape
     if not (outer <= v_c < rows - outer and outer <= u_c < cols - outer):
-        return 0.0
+        return None
     patch = np.asarray(
         image_ext[v_c - outer : v_c + outer + 1, u_c - outer : u_c + outer + 1], np.float64
     )
     steps = np.abs(np.arange(-outer, outer + 1))
     dist = np.maximum(steps[:, None], steps[None, :])
-    background = float(np.median(patch[dist > box_half_px + 1]))
-    return max(float(patch[dist <= box_half_px].max()) - background, 0.0)
+    return patch[dist <= box_half_px], patch[dist > box_half_px + 1]
 
 
 def _unread_at(
@@ -664,7 +734,7 @@ def absent_stars(
             continue
         patch = np.asarray(image_ext[v - reach : v + reach + 1, u - reach : u + reach + 1])
         spread = 1.4826 * float(np.median(np.abs(patch - np.median(patch))))
-        if spread > 2.0 * noise_sigma:
+        if spread > _CLEAR_SKY_MAX_SPREAD_SIGMAS * noise_sigma:
             continue
         seen = source_peak(image_ext, (v, u), box_half_px=box_half_px)
         if seen * peak_factor < peak_per_snr * snr:
