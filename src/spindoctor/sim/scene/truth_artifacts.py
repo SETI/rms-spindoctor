@@ -16,14 +16,48 @@ sets and that the frame's detector chain renders it, are in
 from __future__ import annotations
 
 import dataclasses
-from typing import TYPE_CHECKING, Any, TypeAlias
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any, Literal, TypeAlias, get_args
 
 from spindoctor.schema import SCHEMA_CONFIG, Bool, RuleError
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.artifact_modes.params import ArtifactMode
 from spindoctor.sim.scene.declare import optional
 
-__all__ = ['Artifacts', 'artifacts_mode_maps']
+__all__ = [
+    'INSTRUMENT_DEFAULT_GROUPS',
+    'Artifacts',
+    'InstrumentDefaultGroup',
+    'artifacts_mode_maps',
+    'instrument_default_groups',
+]
+
+#: A group of the emulated camera's cataloged defaults that ``instrument_defaults`` can
+#: turn on by name: ``optics`` (the PSF kernel and distortion residual), ``noise`` (shot
+#: noise, read noise, dark current, the calibration residuals, and the vidicon read
+#: noise), ``cosmic_rays`` (the cosmic-ray rate, readout dwell, deposit, and spread), and
+#: ``detector_artifacts`` (the detector artifact modes the camera's entry turns on).
+InstrumentDefaultGroup = Literal['optics', 'noise', 'cosmic_rays', 'detector_artifacts']
+
+#: Every group name, in the order the documentation and the scene editor list them.
+INSTRUMENT_DEFAULT_GROUPS: tuple[str, ...] = get_args(InstrumentDefaultGroup)
+
+
+def instrument_default_groups(value: bool | Sequence[str] | None) -> frozenset[str]:
+    """The groups of camera defaults an ``instrument_defaults`` value turns on.
+
+    Parameters:
+        value: The switch as a scene writes it: true for every group, false or absent
+            (None) for none, or a sequence of group names.
+
+    Returns:
+        The group names it turns on.
+    """
+    if value is True:
+        return frozenset(INSTRUMENT_DEFAULT_GROUPS)
+    if value is None or value is False:
+        return frozenset()
+    return frozenset(value)
 
 
 def _mode_field(mode: ArtifactMode) -> tuple[str, Any, Any]:
@@ -36,7 +70,7 @@ def _mode_field(mode: ArtifactMode) -> tuple[str, Any, Any]:
         The field's name, annotation, and declared field.
     """
     if mode.stage == 'detector':
-        absent = 'off, unless instrument_defaults turns it on'
+        absent = 'off, unless the detector_artifacts group of instrument_defaults turns it on'
     else:
         absent = 'off'
     description = (
@@ -50,12 +84,24 @@ def _mode_field(mode: ArtifactMode) -> tuple[str, Any, Any]:
     )
 
 
-def _refuse_unimplemented(self: Any) -> None:
-    """Refuse a mode the registry reserves but the renderer does not implement yet.
+def _check_block(self: Any) -> None:
+    """Refuse an empty or repeating group list, and a mode not implemented yet.
 
     Raises:
-        RuleError: If the block sets such a mode.
+        RuleError: If ``instrument_defaults`` is an empty list or names a group twice,
+            or the block sets a mode the registry reserves but the renderer does not
+            implement yet.
     """
+    groups = self.instrument_defaults
+    if isinstance(groups, tuple):
+        if not groups:
+            raise RuleError(
+                'an empty list turns on no camera defaults; write false',
+                at='instrument_defaults',
+            )
+        repeated = sorted({name for name in groups if groups.count(name) > 1})
+        if repeated:
+            raise RuleError(f'names {", ".join(repeated)} more than once', at='instrument_defaults')
     for name, mode in ARTIFACT_MODES.items():
         if getattr(self, name) is not None and not mode.implemented:
             raise RuleError(f'artifact mode {name!r} is not yet implemented', at=name)
@@ -70,12 +116,15 @@ def _build_artifacts() -> type[Any]:
     fields: list[tuple[str, Any, Any]] = [
         (
             'instrument_defaults',
-            Bool | None,
+            Bool | tuple[InstrumentDefaultGroup, ...] | None,
             optional(
                 'truth',
-                "Whether the emulated camera's own physics render: its cataloged PSF, "
-                'distortion residual, and detector noise, and the artifact modes its '
-                'entry turns on.',
+                "Which of the emulated camera's cataloged defaults render: true for all, "
+                'or a list of groups. optics is its PSF kernel and distortion residual; '
+                'noise is its shot noise, read noise, dark current, calibration '
+                'residuals, and vidicon read noise; cosmic_rays is its cosmic-ray rate, '
+                'readout dwell, deposit, and spread; detector_artifacts is the detector '
+                'artifact modes its entry turns on. A key the scene sets wins over its group.',
                 default=False,
             ),
         ),
@@ -101,7 +150,7 @@ def _build_artifacts() -> type[Any]:
             '__pydantic_config__': SCHEMA_CONFIG,
             '__doc__': 'The artifacts block: its two switches and one map per artifact mode.',
             '__module__': __name__,
-            '__post_init__': _refuse_unimplemented,
+            '__post_init__': _check_block,
         },
     )
 

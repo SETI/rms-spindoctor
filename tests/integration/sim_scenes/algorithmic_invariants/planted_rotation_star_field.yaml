@@ -35,17 +35,16 @@ stars:
   - {name: F10, v: 45.5, u: 60.5, vmag: 6.14}
   - {name: F11, v: 140.5, u: 115.5, vmag: 6.14}
   - {name: F12, v: 60.5, u: 85.5, vmag: 6.14}
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 1.37
 # Known error: the fused translation is 5.04 px from the planted (1.43, -0.61).
 # The roll is fitted about the corner of the extended field of view, but the
 # renderer turns the stars about the boresight (#434).
-# Over 16 noise seeds (the committed one and 101, 202, ..., 1515) the error runs
-# 5.039 to 5.043 px, a spread of 0.004 px.  Each end of the band sits a margin
+# Over 24 draws (the committed seed, random_seed and noise_seed) the error runs
+# 5.040 to 5.043 px, a spread of 0.003 px.  Each end of the band sits a margin
 # of max(0.05 px, a fifth of the spread) outside, giving [4.989, 5.093] px.  A
 # fix to the rotation center drops the error out of the band, and the scene
 # fails until the check is retired.  test_sim_algorithmic_invariants checks the

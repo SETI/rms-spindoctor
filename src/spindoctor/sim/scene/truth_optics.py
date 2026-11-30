@@ -2,7 +2,7 @@
 
 Every sub-block is truth: the navigator knows only its own configured PSF and the
 camera's published distortion, and never the scene's.  Each sub-block is optional,
-and a scene that leaves one out gets no such effect unless
+and a scene that leaves one out gets no such effect unless the ``optics`` group of
 ``artifacts.instrument_defaults`` turns on the camera's own (the camera's PSF and
 distortion residual).
 """
@@ -314,7 +314,7 @@ class Optics:
     psf: OpticsPsf | None = optional(
         'truth',
         'The whole-scene point-spread function.',
-        when_absent="the camera's PSF under instrument_defaults, else none",
+        when_absent="the camera's PSF under the optics group, else none",
     )
     smear: tuple[OpticsSmear, ...] | None = optional(
         'truth',
@@ -324,7 +324,7 @@ class Optics:
     distortion: OpticsDistortion | None = optional(
         'truth',
         'The residual geometric distortion.',
-        when_absent="the camera's residual under instrument_defaults, else none",
+        when_absent="the camera's residual under the optics group, else none",
     )
     ghosts: tuple[OpticsGhost, ...] | None = optional(
         'truth',

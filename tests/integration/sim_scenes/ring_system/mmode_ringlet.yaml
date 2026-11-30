@@ -32,9 +32,8 @@ ring_system:
         rate_peri_deg_per_day: 0.0
         modes:
           - {m: 2, amp_px: 5.0, peri_deg: 40.0}
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: -1.7
 offset_u: 0.8
 offset_rotation_deg: 0.0
