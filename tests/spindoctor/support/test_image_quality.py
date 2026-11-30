@@ -99,7 +99,7 @@ def test_grow_cosmic_ray_hits_covers_a_wide_track_whole() -> None:
 
 
 def test_grow_cosmic_ray_hits_leaves_the_background_alone() -> None:
-    """Growth adds no pixel outside the track."""
+    """Growth stays inside the track."""
     image, hits = _track_frame()
     grown = grow_cosmic_ray_hits(image, hits, background=0.0, floor=5.0, fraction=0.5)
     assert int(grown.sum()) == 90
@@ -114,7 +114,7 @@ def test_grow_cosmic_ray_hits_stops_at_a_dimmer_body() -> None:
 
 
 def test_grow_cosmic_ray_hits_keeps_a_region_without_a_flag() -> None:
-    """A bright region holding no flagged pixel is not grown."""
+    """A bright region without a flagged pixel is not grown."""
     image, hits = _track_frame()
     image[5:10, 5:10] = 300.0
     grown = grow_cosmic_ray_hits(image, hits, background=0.0, floor=5.0, fraction=0.5)
