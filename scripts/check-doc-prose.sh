@@ -227,7 +227,14 @@ hits() {
 # errors", "no longer filenames") is still flagged, and so is one at the end of a
 # line, since the noun may follow on the next line.  So a "no longer" meaning "not
 # any more" is flagged after a word that can be a verb ("record", "match"); read
-# each hit.
+# each hit.  The forms of "be" (is, are, was, were, be, been, being) count as verbs,
+# so "is no peak" is flagged, with one more exemption: "there is no" and "there are
+# no", which are ordinary English.  The check runs line by line, so a "there" at the
+# end of one line and "is no" at the start of the next cannot be seen together.  A
+# "be" form that starts a line is therefore never flagged: a missed hit costs a
+# reviewer's eye, while flagging every wrapped "there" and "is" would cost a false hit
+# on a sentence that is fine.  "is no longer" is exempt too: after a form of "be" it
+# means "not any more".
 verb_no_stems_e='make|give|write|take|leave|name|move|lose|state|use|change|require|'
 verb_no_stems_e+='produce|raise'
 verb_no_ing=''
@@ -244,7 +251,8 @@ verb_no_irregular+='held|wrote|written|drew|drawn|brought|sent|saw|seen|shown'
 verb_no_on='(?:rest(?:s|ed|ing)?|rel(?:y|ies|ied|ying)|depend(?:s|ed|ing)?)\s+on'
 verb_no_comparative='more|less|longer|later|earlier|sooner|fewer|greater|larger|'
 verb_no_comparative+='smaller|wider|further|better|worse'
-VERB_NO="(?i)\\b(?:(?:${verb_no_stems_e})(?:s|d)?|${verb_no_ing}"
+verb_no_be='(?<=\S\s)(?<!\bthere\s)(?:is|are|was|were|be|been|being)(?!\s+no\s+longer\b)'
+VERB_NO="(?i)\\b(?:(?:${verb_no_stems_e})(?:s|d)?|${verb_no_ing}|${verb_no_be}"
 VERB_NO+="|(?:${verb_no_stems})(?:s|es|ed|ing)?"
 VERB_NO+="|${verb_no_irregular}|${verb_no_on})\\s+no\\b(?!\\s+(?:matter|one)\\b(?!-[A-Za-z])"
 VERB_NO+="|\\s+(?:${verb_no_comparative})(?:\\s+than\\b|\\s*[.,;:)]))"

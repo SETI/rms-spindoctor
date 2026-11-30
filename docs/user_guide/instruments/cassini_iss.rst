@@ -147,8 +147,8 @@ alike: a missing pixel reads exactly 0.
 **Classification thresholds.** An image whose data stays below the blank
 threshold is classified blank and not navigated; one whose noise estimate
 exceeds the noisy threshold is classified noisy. The raw block uses 5.0 DN and
-10.0 DN; the calibrated block uses 1.0e-4 and 0.005 in I/F. An image is no
-longer clean once more than 30% of its pixels are missing or more than 80% are
+10.0 DN; the calibrated block uses 1.0e-4 and 0.005 in I/F. An image is
+no longer clean once more than 30% of its pixels are missing or more than 80% are
 overexposed.
 
 **Corrections applied at load.** None beyond what the host reader does. The
