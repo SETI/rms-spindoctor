@@ -3776,8 +3776,9 @@ edge-on on either face, at oversample 1 and 4.
 A propeller or a density wave that reaches a ramp pixel makes its optical depth
 curve. There each piece is cut into equal lengths, and each is integrated as a
 line. A propeller's pixels take 32 lengths per piece. A wave's pixels take the fewest,
-up to 32, for which the line stays within 1e-5 of the wave's optical depth, judged
-from the wave's amplitude, wavenumber, and damping at that radius, so a wave that
+up to 32, for which the line is meant to stay within 1e-5 of the wave's optical depth,
+judged from the wave's amplitude, wavenumber, and damping at that radius. Where the cap
+of 32 is reached, the line can be further off than 1e-5. A wave that
 bends little across a pixel adds little to the ramp's cost. On a propeller with contrast 8 over a 0.5 px ramp with optical depth 3, the
 pixel is 1e-5 off on the lit face and 5e-4 off on the unlit face, where brightness
 curves most strongly with optical depth.

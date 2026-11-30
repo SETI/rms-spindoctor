@@ -73,7 +73,9 @@ WAVE_SAG_TOLERANCE: float = 1.0e-5
 """The largest departure of a wave's optical depth from a line across one cell.
 
 A wave's pixels take the fewest cells, up to :data:`CURVED_CELLS`, that keep the
-curve's sag from its chord under this, in optical depth.
+curve's sag from its chord under this, in optical depth.  The tolerance is a target:
+where the cap is reached, as for a wave with a short wavelength and little damping near
+its launch, the sag can exceed it.
 """
 
 # The most pixels integrated directly at once.
