@@ -1817,10 +1817,13 @@ class NccPeak:
         quality: The peak's peak-to-sidelobe ratio (:func:`psr_metric`), or ``-inf``
             when no shift in the search limit is valid.  It can be NaN, as
             :func:`psr_metric` can.
+        ncc: The NCC at the peak, or ``-inf`` when no shift in the search limit is
+            valid.
     """
 
     offset_vu: tuple[int, int]
     quality: float
+    ncc: float
 
 
 def ncc_peak_quality(
@@ -1865,9 +1868,10 @@ def ncc_peak_quality(
     corr = _padded_ncc_surface(image, model, mask, data_mask=data_mask).corr
     peaks = nms_topk(corr, k=1, max_offset_vu=max_offset_vu)
     if not peaks:
-        return NccPeak(offset_vu=(0, 0), quality=-math.inf)
-    row, col, _ = peaks[0]
+        return NccPeak(offset_vu=(0, 0), quality=-math.inf, ncc=-math.inf)
+    row, col, value = peaks[0]
     return NccPeak(
         offset_vu=(int_to_signed(row, corr.shape[0]), int_to_signed(col, corr.shape[1])),
         quality=psr_metric(corr, (row, col)),
+        ncc=float(value),
     )

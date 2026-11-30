@@ -14,13 +14,13 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, quiet_noise
+from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, stage_frame
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance import stars
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.radiance.stars import clear_star_caches, render_sky_counts
-from spindoctor.sim.render.stages import SimFrame, new_sim_frame
+from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
 
@@ -206,8 +206,9 @@ def _rolled_sky_radiance(offset: tuple[float, float], *, margin: int) -> SimFram
     """
     scene = _sky_scene(*offset, offset_rotation_deg=_ROLL_DEG)
     scene['optics'] = {'smear': [{'dv_px': 2.0, 'du_px': 0.0, 'object_class': 'stars'}]}
-    frame = new_sim_frame(_SIZE, _SIZE, margin_px=margin)
-    compose_scene_radiance(frame, params=validate_sim_params(scene))
+    scene = validate_sim_params(scene)
+    frame = stage_frame(scene, margin_px=margin)
+    compose_scene_radiance(frame, params=scene)
     return frame
 
 

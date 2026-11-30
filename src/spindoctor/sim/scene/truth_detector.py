@@ -4,8 +4,9 @@ Both blocks are truth.  The ``detector`` block overrides the values of the camer
 instrument entry, and each key it leaves out keeps the camera's value (for a binned
 frame, the value of the selected readout mode).  The ``noise`` block plants the
 detector's noise.  Each noise key a scene leaves out is off, unless
-``artifacts.instrument_defaults`` turns on the camera's own value; a key the scene sets
-always wins.
+``artifacts.instrument_defaults`` turns on the camera's own value: the ``cosmic_rays``
+group for the four cosmic-ray keys, the ``noise`` group for the others.  A key the
+scene sets always wins.
 
 A key that the camera's instrument entry also declares is typed by that entry's
 declaration (:mod:`spindoctor.sim.instruments.schema_detector`), so the scene and the
@@ -64,8 +65,10 @@ DEFAULT_CONTOUR_STEP = 8
 #: The DN step of the ``contour_8bit`` quantization.
 ContourStep = Annotated[Int, AfterValidator(IntWithin(1, CONTOUR_STEP_MAX))]
 
-# The reason a key is off when a scene leaves it out, unless the camera's chain is on.
-_CAMERA_DEFAULT = "the camera's value under instrument_defaults, else 0"
+# What a scene that leaves a key out gets: the camera's value when the key's group of
+# camera defaults is on, else 0.
+_CAMERA_DEFAULT = "the camera's value under the noise group, else 0"
+_CAMERA_COSMIC_RAYS = "the camera's value under the cosmic_rays group, else 0"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -114,13 +117,13 @@ class Noise:
     poisson: Bool | None = optional(
         'truth',
         'Whether the CCD chain adds Poisson shot noise to its electron image.',
-        when_absent='on under instrument_defaults, else off',
+        when_absent='on under the noise group, else off',
     )
     read_noise_dn: NonNeg | None = optional(
         'truth',
         "The CCD chain's Gaussian read-noise sigma, in DN, converted to electrons "
         "through the frame's gain.",
-        when_absent="the camera's value in electrons under instrument_defaults, else 0",
+        when_absent="the camera's value in electrons under the noise group, else 0",
         editor=EditorHint(minimum=0.0, maximum=50.0, decimals=2),
     )
     cosmic_ray_events_per_pixel_per_sec: CosmicRayEventsPerPixelPerSec | None = optional(
@@ -132,28 +135,28 @@ class Noise:
         'on the vidicon chain it is the exposure alone. The '
         'camera states its rate per native pixel, so a binned frame multiplies the '
         "camera's rate by the native pixels in a frame pixel.",
-        when_absent=_CAMERA_DEFAULT,
+        when_absent=_CAMERA_COSMIC_RAYS,
         editor=EditorHint(minimum=0.0, maximum=0.01, decimals=5, step=0.0001),
     )
     cosmic_ray_readout_dwell_sec: CosmicRayReadoutDwellSec | None = optional(
         'truth',
         'The time, in seconds, the frame collects cosmic rays outside its integration, '
         'while it waits to be read. Only the CCD chain reads it.',
-        when_absent=_CAMERA_DEFAULT,
+        when_absent=_CAMERA_COSMIC_RAYS,
     )
     cosmic_ray_amplitude_e: CosmicRayAmplitudeE | None = optional(
         'truth',
         'The smallest charge a cosmic ray deposits, in electrons. A hit leaves this '
         'times one plus a standard lognormal draw. Only the CCD chain reads it: every '
         "vidicon hit fills the chain's full scale.",
-        when_absent="the camera's value under instrument_defaults, else the full well",
+        when_absent="the camera's value under the cosmic_rays group, else the full well",
     )
     cosmic_ray_spread_px: CosmicRaySpreadPx | None = optional(
         'truth',
         "The sigma of a hit's charge diffusion on the CCD chain, in frame pixels. The "
         'camera states it in native pixels, so a binned frame sees the camera value '
         'shrink by the binning.',
-        when_absent=_CAMERA_DEFAULT,
+        when_absent=_CAMERA_COSMIC_RAYS,
     )
     dark_current_e_per_sec: DarkCurrentEPerSec | None = optional(
         'truth',

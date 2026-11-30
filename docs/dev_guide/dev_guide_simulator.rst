@@ -114,6 +114,11 @@ relative to ``sim/render/``):
      - The :class:`~spindoctor.sim.render.stages.SimFrame` dataclass and the
        :class:`~spindoctor.sim.render.stages.Stage` protocol (see
        :ref:`sim-stage-pipeline`).
+   * - ``settings.py``
+     - The :class:`~spindoctor.sim.render.settings.RenderSettings` record of what one
+       render does, which
+       :func:`~spindoctor.sim.render.settings.resolve_render_settings` builds once
+       before the first stage runs (see :ref:`sim-stage-pipeline`).
    * - ``pipeline.py``
      - The fixed-order stage registry and ``run_pipeline`` driver.
    * - ``radiance/compose.py``
@@ -572,9 +577,9 @@ What it cannot do
   declared model-error bars, cross-technique vetoes). The body-witness veto
   closes the shape-mismatch mode. It does not close the haze modes. In
   ``titan_crescent_horns`` the disc correlation returns a medium-tier success
-  10.19 px wrong and does not flag it spurious, so the veto has nothing to read.
-  In ``titan_haze_limb`` the ensemble returns a medium-tier success 7.35 to
-  7.55 px wrong. These two, the ring planted-orbit-error lock, and the other
+  9.30 px wrong and does not flag it spurious, so the veto has nothing to read.
+  In ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
+  7.43 px wrong on 14 of 16 draws. These two, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own
   fixes land (see the ensemble chapter, :doc:`dev_guide_orchestrator_ensemble`).
 - **Transfer its calibration to real frames by itself.** That path runs
@@ -660,13 +665,19 @@ pixels, banding, or bias structure. The detector always converts the composed
 signal to detector counts -- that is what makes a DN frame -- but the stochastic
 and structured effects activate only through a scene ``noise`` block (which pins
 the individual parameters, e.g. ``poisson: true`` with a ``read_noise_dn``), an
-artifact mode the scene sets, or the ``artifacts: {instrument_defaults: true}`` opt-in
-(which turns on the emulated camera's physical signal chain -- including Poisson shot
-noise -- and the artifact modes every frame of the camera shows, at its catalog
-values). A scene with none of those blocks renders a clean DN frame: the
-self-consistency floor. A single-variable
+artifact mode the scene sets, or the ``artifacts.instrument_defaults`` switch
+(which turns on groups of the emulated camera's cataloged defaults -- its optics,
+its noise including Poisson shot noise, its cosmic rays, and the artifact modes every
+frame of the camera shows -- see :ref:`sim-artifacts-catalog`). A scene with none of
+those blocks renders a clean DN frame: the self-consistency floor. A single-variable
 sweep therefore relies on every other block staying absent so it attributes
 error to the one effect it varies.
+
+A scene that wants the camera's own noisy sky and nothing else of the camera lists
+only the ``noise`` group, ``instrument_defaults: [noise]``, so its read noise, shot
+noise, and dark current follow the catalog. A scene that sets its own noise level
+says why in its comments: a step of a read-noise sweep, a noiseless twin, or a
+planted sky noise measured on real frames.
 
 ``SimFrame`` carries the mutable image state between stages:
 
@@ -681,22 +692,47 @@ error to the one effect it varies.
   The detector adds it into the electron image after the intensive conversion
   and before Poisson, so anything in it never passes through the signal scale.
   Stars deposit in signal units, so this plane stays zeroed.
-- ``oversample`` -- the oversampling factor. A scene's ``oversample`` key sets it
-  directly. Without that key, a scene the optics stage blurs with a PSF renders the
-  radiance on a 4x oversampled grid, and the box downsample returns it to the
-  detector grid; otherwise the factor is 1. The scene has a PSF when it states an
-  ``optics.psf`` block, or when it turns on ``instrument_defaults`` and its
-  camera's catalog entry states a kernel. The generic camera states none, so a
-  generic scene with ``instrument_defaults`` renders at oversample 1. The optics
-  stage gets its kernel from
-  :func:`~spindoctor.sim.render.optics.stage.effective_psf`, and the oversampling
-  choice asks the same function, so the two always agree.
+- ``settings`` -- what the render does, resolved once before the first stage runs
+  (see *Render settings* below). Every stage reads its settings from here.
+- ``oversample`` -- the planes' current oversampling factor: the settings' factor until
+  the downsample stage returns the planes to the detector grid and sets it to 1.
 - ``margin`` -- how many render-grid pixels the planes extend past the frame on
   each side (see :ref:`sim-frame-margin`). The downsample stage cuts the frame out
   and sets it to 0.
 - ``truth`` -- renderer output metadata (rendered star records, body masks,
   inventory, z-order maps), describing the frame alone. None of it crosses the
   information boundary.
+
+**Render settings.** Several settings of a render depend on more than one scene key,
+on the camera's catalog entry, and on the groups of camera defaults the
+``artifacts.instrument_defaults`` switch turns on.
+:func:`~spindoctor.sim.render.settings.resolve_render_settings` works every one of them
+out once per render, and the driver carries the result, a frozen
+:class:`~spindoctor.sim.render.settings.RenderSettings`, on the frame. It is the only
+place in the renderer that reads the switch, so one function says what each group turns
+on: it decides the ``optics`` group itself and hands the ``noise``, ``cosmic_rays``,
+and ``detector_artifacts`` groups to the detector parameters (see
+:ref:`sim-artifacts-catalog` for the members of each group). The record holds:
+
+- the oversampling factor. A scene's ``oversample`` key sets it directly. Without that
+  key, a scene with a PSF renders the radiance on a 4x oversampled grid, and the box
+  downsample returns it to the detector grid; otherwise the factor is 1. The generic
+  camera's catalog entry has no kernel, so a generic scene with the ``optics``
+  group renders at oversample 1. The oversampling choice and the
+  optics stage read the same PSF, so the two always agree.
+- the margin the planes carry past the frame (see :ref:`sim-frame-margin`).
+- the PSF: an explicit ``optics.psf`` block, else the camera's cataloged kernel when
+  the ``optics`` group is on, else none. The radiance stage records its width in
+  the star truth and sets the faint limit of the background sky from it.
+- the residual distortion, by the same rule with ``optics.distortion`` and the camera's
+  measured residual.
+- the resolved detector parameters, among them the active detector artifact modes (see
+  :ref:`sim-detector-stage`).
+- the resolved configuration of each telemetry artifact mode the scene sets and its
+  camera offers.
+
+The scene editor asks the same function what a scene will do, such as the ADC ceiling
+of the frame it shows.
 
 **Seeding by name.** A stage is handed only the frame and the scene. Each stage
 derives every random stream it needs with
@@ -807,7 +843,7 @@ a loaded scene with its defaults filled in, so the contents differ from the file
 
 **The editor's fast preview.** ``render_scene(..., preview=True)`` renders
 the approximate image the scene editor shows while its user edits. The flag reaches the
-stages as ``SimFrame.preview`` and simplifies three of them:
+render's settings, which the stages read, and simplifies three of them:
 
 - **Oversampling.** The radiance is drawn on the detector grid. A scene with a PSF
   would otherwise draw on a grid 4 times finer in each direction, 16 times the pixels,
@@ -918,8 +954,8 @@ doesn't carry. Two noise keys reproduce it, both in electrons per native pixel:
   carries the same columns.
 * ``calibration_pixel_residual_e`` is a Gaussian per pixel, drawn per frame.
 
-Both are 0 unless the scene sets them or ``instrument_defaults`` takes the
-detector defaults, and only the calibrated Cassini products' entries set them (the
+Both are 0 unless the scene sets them or the ``noise`` group of
+``instrument_defaults`` takes the detector defaults, and only the calibrated Cassini products' entries set them (the
 Cassini page gives the measured values). A binned pixel sums
 its native pixels: a column's ``b`` rows add coherently and its ``b`` columns
 independently, and the pixel term adds in quadrature.
@@ -1427,11 +1463,12 @@ sky residual and keeps every pixel off a numeric marker (see
 collapses the emulated instrument's detector defaults, the
 scene ``detector`` / ``noise`` blocks, and the
 ``artifacts.instrument_defaults`` switch into one flat
-:class:`~spindoctor.sim.render.detector.params.DetectorParams` view the chain and the
-telemetry stage read. A scene's ``detector`` key replaces the detector default, which
-applies whether or not ``instrument_defaults`` is on. A noise term takes the scene's
-``noise`` key if the scene sets one, then the detector default when
-``instrument_defaults`` is on, then the disabled floor -- the physical-chain artifacts
+:class:`~spindoctor.sim.render.detector.params.DetectorParams` view. A render resolves
+it once, as part of its settings, and the chain and the telemetry stage read it from
+there. A scene's ``detector`` key replaces the detector default, which
+applies whatever ``instrument_defaults`` says. A noise term takes the scene's
+``noise`` key if the scene sets one, then the detector default when the term's group
+(``noise`` or ``cosmic_rays``) is on, then the disabled floor -- the physical-chain artifacts
 default to zero, so an unconfigured scene renders a clean DN frame. A scene that selects
 a gain state the instrument does not catalog is a validation error.
 
@@ -1440,22 +1477,54 @@ a gain state the instrument does not catalog is a validation error.
 The instrument-defaults switch and the artifacts catalog
 ========================================================
 
-``artifacts: {instrument_defaults: true}`` opts the whole scene into the
-emulated camera's physical signal chain at its instrument entry's values: the
-whole-scene PSF kernel and the residual-distortion amplitude
-(:func:`~spindoctor.sim.render.optics.stage.instrument_defaults_on` gates the optics
-side), the detector chain's Poisson shot noise, read noise, dark
-current, and cosmic rays, and the artifact modes the camera's entry lists under
-``artifact_modes.instrument_defaults``, such as a raw Cassini camera's hot pixels,
-readout dark, bloom, banding, and bias structure (the detector side reads the same
-switch). The Cassini cameras and Galileo SSI
+``artifacts.instrument_defaults`` turns on the emulated camera's cataloged defaults at
+its instrument entry's values, in four groups. ``true`` turns on all four, ``false``
+(or leaving the key out) turns on none, and a list such as
+``instrument_defaults: [noise]`` turns on only the groups in it:
+
+.. list-table::
+   :widths: 22 48 30
+   :header-rows: 1
+
+   * - Group
+     - The camera's values it supplies
+     - The scene keys that replace them
+   * - ``optics``
+     - the whole-scene PSF kernel and the residual distortion
+     - ``optics.psf``, ``optics.distortion``
+   * - ``noise``
+     - Poisson shot noise, read noise, dark current, the calibration residuals, and
+       the vidicon read noise
+     - ``noise.poisson``, ``noise.read_noise_dn``, ``noise.dark_current_e_per_sec``,
+       ``noise.calibration_*``, ``noise.vidicon``
+   * - ``cosmic_rays``
+     - the cosmic-ray rate, readout dwell, smallest deposit, and spread
+     - ``noise.cosmic_ray_*``
+   * - ``detector_artifacts``
+     - the artifact modes the camera's entry lists under
+       ``artifact_modes.instrument_defaults``, such as a raw Cassini camera's hot
+       pixels, readout dark, bloom, banding, and bias structure
+     - each key of the mode's own map
+
+The groups follow the renderer's own seams. ``optics`` is what the optics stage reads
+from the catalog. ``noise`` holds the random terms every pixel carries, and
+``cosmic_rays`` holds the discrete radiation hits, which have their own stage and keys. A
+scene that wants the camera's noise floor therefore gets it without the hits. The
+gain, bias, ADC ceiling, full well, signal scale, shutter offset, and missing-data rate
+apply in every scene, so they belong to no group, and the switch turns on no telemetry
+mode. An unknown group name, an empty list, and a group named twice fail validation.
+
+The render settings
+(:func:`~spindoctor.sim.render.settings.resolve_render_settings`) are the one place the
+renderer reads the switch. The Cassini cameras and Galileo SSI
 carry cosmic-ray terms fitted to their cohorts' transient spikes; LORRI and
 Voyager keep a zero rate, each with its reason in the catalog. An explicit ``noise``
 key still wins in either direction -- ``noise: {poisson: false}`` turns the shot term
-off under instrument defaults -- and so does a key of a mode:
+off under the ``noise`` group -- and so does a key of a mode:
 ``banding: {probability: 0.0}`` turns the banding off, and
 ``banding: {amplitude: 60.0}`` changes its amplitude and leaves the rest as the camera
-has it. The switch turns on only what every frame of the camera shows. The other modes
+has it. The ``detector_artifacts`` group turns on only what every frame of the camera
+shows. The other modes
 (whole-line telemetry loss, compression-block dropouts, radiation transients, and
 the like) keep their activation keys at zero, so a defaults scene is a
 clean-but-realistic frame, not a damaged one.
@@ -1466,8 +1535,8 @@ distortion, the full electron-chain, gain-table, read-noise, and vidicon
 numbers, the modes its instrument defaults turn on, and the per-mode shape
 defaults -- banding amplitudes and periods, frame-transfer scrub/transfer times,
 fixed-pattern components, and the rest. A mode's parameters resolve one by one, in
-``resolve_mode_with_catalog``: the scene's value first, then, under
-``instrument_defaults``, the entry's ``artifact_modes.instrument_defaults`` value,
+``resolve_mode_with_catalog``: the scene's value first, then, under the
+``detector_artifacts`` group, the entry's ``artifact_modes.instrument_defaults`` value,
 then the entry's shape default, then the registry default. So a scene that sets only
 a mode's activation key inherits the camera's shape. A shape default never holds an
 activation key, so choosing an instrument plants nothing by itself. Every value carries
@@ -1693,8 +1762,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        calibrated product's entry sets it to its raw camera.
    * - ``detector``
      - yes
-     - The detector chain. ``instrument_defaults`` turns its noise on; the rest applies
-       to every frame. Every entry states
+     - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
+       the rest applies to every frame. Every entry states
        ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``, ``bias_dn``,
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
        ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
@@ -1747,12 +1816,12 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - ``truncation_px``, the kernel window, and optionally ``kernel``
        (``sigma_v``, ``sigma_u``, ``w``, ``r0``, ``n`` in native pixels), the
-       kernel that ``instrument_defaults`` applies. Without a kernel the frame
+       kernel that the ``optics`` group applies. Without a kernel the frame
        renders unblurred unless the scene states ``optics.psf``.
    * - ``distortion_residual``
      - no
      - ``k1``, ``k2``, and ``nonradial_rms_px``: the distortion left after the
-       navigator's own distortion model, which ``instrument_defaults`` applies.
+       navigator's own distortion model, which the ``optics`` group applies.
    * - ``downlink_tables``
      - no
      - ``tables``, the downlink tables by name, and ``default``, the table that
@@ -1767,8 +1836,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``unavailable_reasons`` (the message validation gives a scene that asks
        for a mode the camera doesn't offer), ``shape_defaults`` (each offered
        mode's shape parameter defaults, never its activation key), and
-       ``instrument_defaults`` (the detector-stage modes that
-       ``instrument_defaults`` turns on, each with the scene map it gets,
+       ``instrument_defaults`` (the detector-stage modes that a scene's
+       ``detector_artifacts`` group turns on, each with the scene map it gets,
        including a positive activation key).
    * - ``filters``
      - no
@@ -1843,7 +1912,7 @@ mode is the whole job of adding one editor row, one scene field, and one dispatc
 slot.
 
 The block's two non-mode keys are switches: ``instrument_defaults`` (the
-physical-chain opt-in above) and ``adversarial`` (placement, below). Every other
+groups of camera defaults above) and ``adversarial`` (placement, below). Every other
 key must be a registered mode name, and an unknown key or an unimplemented mode
 fails validation. If a scene sets a mode on an instrument that doesn't offer it,
 validation fails with the reason the instrument entry states or, when
@@ -1896,8 +1965,8 @@ count.
 The stage-activation rule reads the same for every key: a mode is a no-op when
 its activation key is 0, or its ``count`` where given is 0. The keys default to
 0, so listing a mode without its activation key, or its ``count`` where given, doesn't
-plant anything. Under ``instrument_defaults``, a mode the camera's entry turns on takes
-its activation key from the entry instead, unless the scene sets it.
+plant anything. Under the ``detector_artifacts`` group, a mode the camera's entry turns
+on takes its activation key from the entry instead, unless the scene sets it.
 
 A mode's map accepts only that mode's parameters, so an unknown key in it fails
 validation. The sweep harness validates each step as a whole scene, so a sweep
@@ -2036,7 +2105,8 @@ nearly the same share. The mode codes the DN the camera sent, after the detector
 stage and before every downlink loss. On a calibrated frame it codes the DN that
 the calibration maps back to. The scene validator refuses the mode on a frame that
 quantizes to 8 bits, because the budget for 8-bit frames was never measured. No
-camera turns the mode on under ``instrument_defaults``; a scene turns it on itself.
+camera turns the mode on under the ``detector_artifacts`` group; a scene turns it on
+itself.
 The coder lives in :mod:`spindoctor.sim.render.telemetry.lossless`.
 
 ``downlink_gaps`` draws the groups of whole lines that a frame loses when packets
@@ -2099,8 +2169,8 @@ defaults to, or turn on a mode its detector model never renders. If a scene
 asks for a mode that its detector model never renders, scene validation refuses
 it. The scene's detector model is its own ``detector.detector_model``, else its
 camera's default in the scene's readout mode. Validation also refuses
-``instrument_defaults`` in a scene if the camera's ``instrument_defaults`` turns
-on a mode that the scene's detector model never renders. In the Availability
+the ``detector_artifacts`` group in a scene if the camera's ``instrument_defaults``
+map turns on a mode that the scene's detector model never renders. In the Availability
 column, ``vgiss_*`` stands for the four Voyager entries.
 
 .. list-table::
@@ -2168,13 +2238,13 @@ column, ``vgiss_*`` stands for the four Voyager entries.
 Precedence
 ----------
 
-A mode's parameters resolve one by one: the scene's value, then, under
-``instrument_defaults``, the value in the instrument entry's
+A mode's parameters resolve one by one: the scene's value, then, under the
+``detector_artifacts`` group, the value in the instrument entry's
 ``artifact_modes.instrument_defaults`` map for the mode, then the entry's shape
 default, then the registry default
 (:func:`~spindoctor.sim.instruments.resolvers.resolve_mode_with_catalog`). So a scene
 that sets a mode with only its activation key inherits the instrument's cataloged
-shape, and a scene under ``instrument_defaults`` can change one parameter of a mode
+shape, and a scene under the group can change one parameter of a mode
 the camera shows, or turn the mode off by setting its activation key to 0. The shape
 defaults never hold an activation key or ``count``.
 
@@ -2191,7 +2261,7 @@ switch is off or absent. Purely periodic or commanded shapes (``alternating_line
 the frame-level edits) ignore the switch: their geometry is fixed once active. So
 does ``compression_truncated_lines``, whose cuts follow the frame's content.
 The switch is one scene-level flag, and it applies to every mode the scene sets
-itself. A mode that only ``instrument_defaults`` turns on keeps the camera's own
+itself. A mode that only the ``detector_artifacts`` group turns on keeps the camera's own
 placement. A raw Cassini camera's hot pixels therefore stay on the detector's fixed map
 in an adversarial scene, where every frame of the camera shows them. A scene that wants
 hot pixels on the features sets ``hot_pixels: {pixel_fraction: ...}`` itself.
@@ -2321,10 +2391,10 @@ other thirteen:
   of the extended field of view rather than the frame center.
 - In ``titan_crescent_horns`` and its noiseless twin, the disc correlation,
   whose template leaves the haze's ring of light out, locks onto that ring and
-  carries a medium-confidence success 10.19 px wrong.
+  carries a medium-confidence success 9.30 px wrong.
 - In ``titan_haze_limb``, the disc correlation reads the edge of a haze the
   navigator does not model as the limb and carries a medium-confidence success
-  7.3 to 7.6 px wrong.
+  7.0 to 7.4 px wrong.
 - In ``mutual_grazing`` and ``mutual_half``, the disc template keeps a dark
   outline that the image doesn't have, and the disc correlation lands on the
   maximum of its high-pass surface, pulled by that outline and by the template
@@ -3354,33 +3424,53 @@ light then comes mostly from just behind the tangent point, where the path runs
 deepest, so it is lit as the limb point at that azimuth is. The light scattered
 more than once belongs to the whole column.
 
-**The reflectance.** The haze reflects sunlight as a layer of finite optical
-depth, by Hapke's isotropic multiple-scattering approximation
-(``haze_scattering.py``)::
+**The reflectance.** The haze reflects sunlight as a plane-parallel layer of
+finite optical depth over a black surface (``haze_scattering.py``)::
 
-    I/F = (albedo / 4) * mu0 / (mu0 + mu) * [P * f + (H(mu0) * H(mu) - 1) * f**2]
+    I/F = (albedo / 4) * P * mu0 / (mu0 + mu) * f + M
 
-Here ``P`` is the phase function, ``mu0`` and ``mu`` the effective cosines of
-the incidence and emission angles, and ``H`` the H-function in Hapke's closed
-form, ``(1 + 2x) / (1 + 2x sqrt(1 - albedo))``. The first term is the light
-scattered once, the second the light scattered more than once. The factor
+Here ``P`` is the phase function at the scene's phase angle, ``mu0`` and ``mu``
+the effective cosines of the incidence and emission angles, and
 ``f = 1 - exp(-tau (1 + mu / mu0))``, with ``tau`` the column along the line of
-sight, is the share of a semi-infinite layer's light that the column reflects.
-Light scattered twice meets the column twice, so the second term takes the
-square of it. A thin column therefore reflects ``albedo * P * tau / 4``, the
-single-scattering result, and a thick one reflects what a semi-infinite haze
-would. The image is in I/F, where a white Lambert disc lit face-on is 1, and
-``P`` averages 1 over the sphere; the ring system's photometry uses the same
-factor of 1/4. A forward-scattering haze sends less of its multiply scattered
-light back than an isotropic one with the same albedo, so the second term uses
-the similarity relations: its H-functions take the albedo
-``albedo (1 - g) / (1 - albedo g)`` and the column ``(1 - albedo g) tau``, where
-``g`` is the phase function's mean cosine.
+sight. The first term is the light scattered once, exact for such a layer, so a
+thin column reflects ``albedo * P * tau / 4``. The image is in I/F, where a white
+Lambert disc lit face-on is 1, and ``P`` averages 1 over the sphere; the ring
+system's photometry uses the same factor of 1/4.
+
+``M`` is the light scattered more than once. It comes from a numerical solution
+of the radiative transfer equation for the same layer, by doubling and adding
+(Hansen and Travis 1974): a layer thin enough to scatter only once is added to
+itself until it is as deep as the column, with 24 directions in each hemisphere
+and each Fourier term of the azimuth handled on its own. A haze like Titan's
+sends most of its light within a few degrees of forward, which no practical set
+of directions can follow, so the phase function's forward peak is first cut off
+by the delta-M method (Wiscombe 1977) and the cut-off part treated as light that
+went straight on. Only a term of the phase function that scatters forward has
+such a peak, so a term that scatters backward keeps its first 48 Legendre moments
+and gives up nothing to the cut. The cut layer's own single scattering is then
+subtracted, since the exact single scattering above replaces it, in the manner of
+Nakajima and Tanaka (1988) but with the unscaled albedo and depth.
+Because the phase function enters every order, light scattered several times
+through small angles keeps going forward, which is what makes a grazing,
+high-phase view bright: the limb and the ring of light. Closed-form
+approximations that treat the multiply scattered light as isotropic, or as a
+two-stream flux, lose that forward light and leave the disc and the ring too
+dark.
+
+A scene has one phase angle, which fixes the azimuth between every pair of
+cosines, so ``M`` is worked out once per haze and phase angle as a table over the
+vertical depth and the two cosines, and each pixel reads it by interpolation.
+The deepest layer in the table reflects within 0.3% of a deeper one, even at a
+single-scattering albedo of 1, so every albedo a scene may set converges.
+Against a Monte Carlo simulation of the same layer, with Titan's haze from 455
+to 900 nm, ``M`` agrees within 4% at every geometry checked: from overhead to
+grazing sun and view, from forward to backward scattering, and from thin layers to
+semi-infinite ones. The whole reflectance agrees within 2%
+(``util/titan_haze/check_multiple_scattering.py``).
 
 **The phase function.** ``P`` is a Henyey-Greenstein function of asymmetry
 ``g``, or, when the block also sets ``g2`` and ``g2_fraction``, the two-term
-function ``(1 - g2_fraction) * HG(g) + g2_fraction * HG(g2)``, whose mean cosine
-is the same mix of ``g`` and ``g2``.
+function ``(1 - g2_fraction) * HG(g) + g2_fraction * HG(g2)``.
 
 .. _sim-titan-haze:
 
@@ -3455,24 +3545,13 @@ dims what lies behind it, and the disc shows the surface through the column.
 What the model leaves out: the surface is lit only by the sunlight that crosses
 the column unscattered and seen only through the direct beam, so light bouncing
 between the surface and the haze and light diffusely transmitted through it are
-not rendered; the multiply scattered light is isotropic; and each column is
+not rendered; the layer is plane-parallel, its curvature entering only through the
+effective cosines; and each column is
 evaluated at one point (where the line of sight meets the reflecting level, or
 its tangent point) rather than integrated along the curved path. The last means
 that at high phase the near side of a thick tangent path, which real sunlight
 reaches only through the deep atmosphere behind the limb, is lit as fully as the
 tangent point.
-
-The reflectance is an approximation, and its error was measured against a Monte
-Carlo simulation (``util/titan_haze/check_multiple_scattering.py``). For a
-semi-infinite layer of Titan's haze at 650 nm lit from straight above, it runs
-about 22% low: 0.162 against 0.207 seen at an emission cosine of 0.475, and 0.149
-against 0.186 at 0.975. The light scattered once is exact, so the shortfall is in
-the light scattered more than once: the similarity relations and an isotropic
-redistribution return less of it than a strongly forward-scattering haze does.
-With isotropic scattering the same check runs 1 to 5% low, the error
-of the closed-form H-function. For layers of vertical optical depth 0.3 to 3 the
-reflectance runs 4 to 17% low, so the scaling by the column adds little to the
-shortfall of the semi-infinite layer.
 
 The brightness across the solid limb was checked against a reference that uses
 none of the renderer's formulas (``util/titan_haze/check_solid_limb.py``): the
@@ -3482,23 +3561,19 @@ haze and cut off where the body shadows it, plus the lit surface seen through th
 column. It leaves out the light scattered more than once, so it compares the step
 across the limb rather than the brightness. For the haze above, with a scale
 height of 8 px and a tangent depth of 3 at the surface, at phase 150 deg, the reference
-steps by 1.0% across the sunward solid limb and the renderer by 0.6%. On the
+steps by 1.0% across the sunward solid limb and the renderer by 1.3%. On the
 anti-sunward side both show the dark night-side limb against the far half of the
 column, lit from behind, which the reference puts at 0.008 just outside the limb
 and the renderer at 0.010. At phase 40 deg
 the lit surface makes the sunward limb show in both, and on the anti-sunward side
-the renderer steps by 10%, all of it light scattered more than once, which the
+the renderer steps by 12%, all of it light scattered more than once, which the
 reference leaves out. Under Titan's haze at 40, 60, and 155 deg neither steps by
 more than 0.6%.
 
 Compared with real frames of Titan, the rendered disc comes out darker at low and
-moderate phase, by an amount that depends on the filter, and the forward ring of
-light is fainter at high phase. The likely main cause of the dark disc is the
-shortfall in the multiply scattered light above, since at those phases most of
-the disc's light has scattered more than once. The likely cause of the faint ring
-is light scattered forward more than once along the limb path, which an isotropic
-multiple-scattering term does not carry forward. The instrument chapters give the comparison for their
-cameras, and the published parameters are not adjusted to close it.
+moderate phase in some filters, and the forward ring of light somewhat fainter at
+high phase. The instrument chapters give the comparison for their cameras, and the
+published parameters are not adjusted to close it.
 
 Four consequences follow:
 
@@ -3641,10 +3716,10 @@ toward the sunlit limb whose size tracks the height of that edge above the solid
 radius -- the ``atmosphere`` catalog scenes measure that bias and pin the
 measured value. With Titan's haze the edge stands about 9 px above the 90 px
 radius of the low-phase ``titan_haze_limb`` scene. There the disc correlation
-lands 7.35 px off toward the sun, the limb DT fit 8.5 px off, and the blob
-centroid 1.4 px off. On every one of its 16 distinct draws the ensemble returns a
-medium-tier success 7.35 to 7.55 px off against a sigma of 1.08 to 1.19 px, an
-error of 6 to 7 sigma, and the scene holds that error to a band.
+lands 7.18 px off toward the sun, the limb DT fit 8.5 px off, and the blob
+centroid 2.0 px off. On 14 of its 16 distinct draws the ensemble returns a
+medium-tier success 7.04 to 7.43 px off against a sigma of 1.4 to 1.7 px, an
+error of 4.3 to 5.3 sigma, and the scene holds that error to a band.
 
 The Titan scenes are exposed so that the haze's peak fills as much of the
 detector's range as it does on real frames at a similar phase, and they carry
@@ -3657,7 +3732,7 @@ navigator does not model. The scenes that measure it carry a body named
 to the haze model and
 :class:`~spindoctor.nav_technique.nav_technique_titan_haze.TitanHazeNav`, which
 is not haze-blind and measures something else entirely. The ``titan_haze`` scene
-is the one that drives that technique; with Titan's haze it lands 0.49 to 0.54 px
+is the one that drives that technique; with Titan's haze it lands 0.95 to 1.01 px
 off along the sun axis, toward the night side, an error that grows with the
 rendered scale height. At high phase the haze is outright hostile: in
 ``titan_crescent_horns`` (155 deg) the haze hides the surface and the only light
@@ -3666,18 +3741,18 @@ above the solid limb. The predicted
 terminator arc is emitted but dropped by its feature reliability before any
 technique runs (its reliability, computed as the SPICE-backed model does and
 capped by ``sin(155 deg)`` = 0.42, scores 0.24 against the 0.30
-``TERMINATOR_ARC`` threshold), and the haze-dragged blob centroid lands 17.8 to
-20.1 px off. The disc correlation, whose hard-limbed template leaves the ring of
-light out, locks onto that ring on every draw, 10.19 px off toward the sun
-against a sigma of 1.03 px, a medium-tier success, and it does not flag that
+``TERMINATOR_ARC`` threshold), and the haze-dragged blob centroid lands 17.4 to
+18.1 px off. The disc correlation, whose hard-limbed template leaves the ring of
+light out, locks onto that ring on every draw, 9.30 px off toward the sun
+against a sigma of 1.06 px, a medium-tier success, and it does not flag that
 answer spurious. So the body-witness veto
 (see :doc:`dev_guide_orchestrator_ensemble`), which declines a frame whose only
 surviving body offset is the centroid beside a spurious geometric fit, has
 nothing to read. The disc correlation sets a medium-confidence success, and the
 scene holds its error, and that error in sigmas, to bands. The noiseless sibling
 ``titan_crescent_horns_noiseless`` -- Poisson and read noise off, the same haze
-and phase geometry -- pins both biases deterministically (blob centroid 19.3 px
-off, disc correlation 10.19 px off), so the ring of light alone drives them. The
+and phase geometry -- pins both biases deterministically (blob centroid 17.4 px
+off, disc correlation 9.30 px off), so the ring of light alone drives them. The
 haze evaluation is restricted to the bounding box of the body plus its halo (out
 to a detached shell's reach), so its cost scales with that box rather than the
 frame, and a body without an ``atmosphere`` block renders hard-limbed and
@@ -4049,7 +4124,7 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    into an exponential ramp that reaches past the geometric edge, and the
    terminator brightens instead of cutting off. The haze is thin enough that the
    lit surface, and its limb, show through it (see :ref:`sim-atmosphere`). On the
-   night side the limb also steps up by about 10%, all of it light scattered more
+   night side the limb also steps up by about 12%, all of it light scattered more
    than once, and that step remains. The navigator still predicts a hard limb at
    the reference radius.
 
@@ -4274,9 +4349,8 @@ ring, a couple of stars, and a planted offset the navigator must recover -- read
    stars:
      - {name: S1, v: 30.0, u: 60.0, vmag: 6.0}
      - {name: S2, v: 180.0, u: 150.0, vmag: 7.5}
-   noise:
-     poisson: true
-     read_noise_dn: 4.0
+   artifacts:
+     instrument_defaults: [noise]
    offset_v: 1.43
    offset_u: -0.61
 
@@ -4751,7 +4825,8 @@ Detector-noise block
 The optional ``noise`` dict (truth-side) pins the truth-side detector noise the
 scene plants. The detector stage consumes it. Each field is off at the floor unless the
 block sets it (or ``artifacts.instrument_defaults`` turns on the camera's
-physical chain); an explicit noise key always wins over the detector default. The
+``noise`` or ``cosmic_rays`` group); an explicit noise key always wins over the
+detector default. The
 :doc:`dev_guide_simulator_scene_schema` page lists the block's keys, and an unknown
 noise key fails loudly.
 
@@ -4888,17 +4963,17 @@ size over ``b`` (the instrument entry's ``native_frame_size_px``).
 Artifacts block
 ---------------
 
-The optional ``artifacts`` dict (truth-side) carries the physical-chain opt-in
-switch ``instrument_defaults`` (see :ref:`sim-artifacts-catalog`), the
+The optional ``artifacts`` dict (truth-side) carries the camera-defaults switch
+``instrument_defaults`` (see :ref:`sim-artifacts-catalog`), the
 ``adversarial`` placement flag, and one map per **artifact mode**. With
-``instrument_defaults`` on, the emulated camera's catalog PSF, distortion residual,
-detector noise, and the modes its entry lists under
-``artifact_modes.instrument_defaults`` render at their per-instrument values. Those
-are the modes every frame of the camera shows: hot pixels, banding, readout dark, bias
+``instrument_defaults: true``, the emulated camera's catalog PSF, distortion residual,
+detector noise, cosmic rays, and the modes its entry lists under
+``artifact_modes.instrument_defaults`` render at their per-instrument values; a list
+of groups turns on only those groups. The modes its entry listsare the modes every frame of the camera shows: hot pixels, banding, readout dark, bias
 structure, and bloom on a raw Cassini camera, or the frame-transfer smear, banding,
 and bias structure on LORRI. Every other mode stays off until the scene sets its
-activation key. With ``instrument_defaults`` off, a mode is off unless the scene sets
-its key (the self-consistency floor).
+activation key. Without the ``detector_artifacts`` group, a mode is off unless the scene
+sets its key (the self-consistency floor).
 
 The artifact modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the single source of truth for

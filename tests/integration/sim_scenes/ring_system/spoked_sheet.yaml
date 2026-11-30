@@ -33,9 +33,8 @@ ring_system:
       r_outer_px: 80.0
       contrast: -0.5
       width_deg: 14.0
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 0.9
 offset_u: 1.4
 offset_rotation_deg: 0.0
