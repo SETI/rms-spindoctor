@@ -1476,3 +1476,30 @@ def test_replace_outside_light_fills_the_rest_with_the_band_median() -> None:
     """Every other column takes the median of columns 5 to 7 and 13 to 15."""
     row = _replaced_row()
     assert set(np.concatenate([row[:8], row[13:]])) == {100.0}
+
+
+def test_replace_outside_light_counts_footprint_beyond_the_image_edge() -> None:
+    """A footprint pixel past the image edge still keeps the pixels within the margin."""
+    image = np.full((10, 10), 5.0)
+    image[9, 9] = 500.0
+    mask = np.zeros((10, 20), dtype=bool)
+    mask[0, 8] = True
+    mask[9, 10] = True
+    replaced = replace_outside_light(
+        image, mask, (0, 0), data_mask=None, margin_px=2.0, sky_band_px=3.0
+    )
+    assert replaced[9, 9] == 500.0
+
+
+def test_replace_outside_light_leaves_the_unsensed_pixels_alone() -> None:
+    """Pixels outside the data mask keep their padding values, not the sky level."""
+    image = np.full((1, 30), 10.0)
+    image[0, 20:] = 0.0
+    data_mask = np.ones((1, 30), dtype=bool)
+    data_mask[0, 20:] = False
+    mask = np.zeros((1, 30), dtype=bool)
+    mask[0, 5] = True
+    replaced = replace_outside_light(
+        image, mask, (0, 0), data_mask=data_mask, margin_px=2.0, sky_band_px=3.0
+    )
+    assert list(replaced[0, 20:]) == [0.0] * 10

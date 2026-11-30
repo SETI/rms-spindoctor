@@ -897,8 +897,9 @@ def replace_outside_light(
     ``margin_px`` from that footprint takes the sky level, which is the median of the
     sensor pixels lying between ``margin_px`` and ``margin_px + sky_band_px`` from it.
     The pixels within ``margin_px`` keep their values, so the limb and the sky just
-    beyond it stay as they were.  When no sensor pixel lies in that band, the sky level
-    is ``0.0``.
+    beyond it stay as they were, and so do the pixels outside ``data_mask``.  The
+    footprint may reach past the image edge, and its pixels there count toward the
+    distances.  When no sensor pixel lies in that band, the sky level is ``0.0``.
 
     Parameters:
         image: The image, unpadded.
@@ -917,19 +918,27 @@ def replace_outside_light(
     image_h, image_w = image.shape
     mask_h, mask_w = mask.shape
     shift_v, shift_u = peak_vu
-    footprint = np.zeros((image_h, image_w), dtype=bool)
-    v_lo, v_hi = max(0, shift_v), min(image_h, mask_h + shift_v)
-    u_lo, u_hi = max(0, shift_u), min(image_w, mask_w + shift_u)
-    if v_hi > v_lo and u_hi > u_lo:
-        footprint[v_lo:v_hi, u_lo:u_hi] = mask[
-            v_lo - shift_v : v_hi - shift_v, u_lo - shift_u : u_hi - shift_u
-        ]
-    distance = distance_transform_edt(~footprint)
+    # The canvas holds the image and the whole shifted footprint, so a footprint pixel
+    # past the image edge still counts toward the distances of the pixels near it.
+    origin_v, origin_u = min(0, shift_v), min(0, shift_u)
+    canvas_h = max(image_h, mask_h + shift_v) - origin_v
+    canvas_w = max(image_w, mask_w + shift_u) - origin_u
+    footprint = np.zeros((canvas_h, canvas_w), dtype=bool)
+    footprint[
+        shift_v - origin_v : shift_v - origin_v + mask_h,
+        shift_u - origin_u : shift_u - origin_u + mask_w,
+    ] = mask
+    distance = distance_transform_edt(~footprint)[
+        -origin_v : -origin_v + image_h, -origin_u : -origin_u + image_w
+    ]
     band = (distance > margin_px) & (distance <= margin_px + sky_band_px)
     if data_mask is not None:
         band &= data_mask
     sky = float(np.median(image[band])) if band.any() else 0.0
-    return cast(NDArrayFloatType, np.where(distance <= margin_px, image, sky))
+    keep = distance <= margin_px
+    if data_mask is not None:
+        keep |= ~data_mask
+    return cast(NDArrayFloatType, np.where(keep, image, sky))
 
 
 def evaluate_candidate(
@@ -1701,7 +1710,7 @@ def navigate_with_pyramid_kpeaks(
             winner = result_raw if raw_tier > grad_tier else result_grad
             chosen = 'raw' if raw_tier > grad_tier else 'gradient'
             if raw_tier[0] != grad_tier[0]:
-                reason_parts.append('a peak beats no peak')
+                reason_parts.append('a found peak beats a missing one')
             if raw_tier[1] != grad_tier[1]:
                 reason_parts.append('non-spurious beats spurious')
             if raw_tier[2] != grad_tier[2]:
