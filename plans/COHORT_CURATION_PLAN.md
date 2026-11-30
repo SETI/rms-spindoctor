@@ -307,17 +307,16 @@ this plan. The rest are navigation defects owned by their issues (#350 and
 #338). The ten star-frame pins the sparse-star-field fixes moved were
 ratified on 2026-10-31 and re-pinned with #754, and #346's frames pass.
 
-Two more curation items wait on the star and ring PR stack, which is frozen
+One more curation item waits on the star and ring PR stack, which is frozen
 pending a cross-mission benchmark (operator, 2026-11-06). Once the stack
 merges, the 19 frames whose tier or primary technique it changes are run on
 `main` and re-pinned to what the merged code gives, or kept with a dated note
-(#866, priority 3). Before two of them are re-pinned, two recorded truths
-that the image stars contradict are checked against a star overlay:
-`N1550270436_1` and `N1633925572_1`, whose truth sits
-exactly half a pixel from its star in each axis, which looks like a datum
-error (a third, `N1597846115_2`, was re-pinned to its stars in the #1302 PR
-with the operator's approval; #867, priority 3; the check is the operator's and can run before the
-stack merges).
+(#866, priority 3). Two recorded truths that the image stars contradicted, `N1550270436_1` and
+`N1633925572_1`, were checked against the stars independently of the star techniques
+and re-pinned to the star answers on 2026-11-29 (a third, `N1597846115_2`, was
+re-pinned in the #1302 PR; #867, **done** pending the operator's approval at merge).
+For `N1633925572_1` the difference is 0.59 px in v and 0.34 px in u, not the half
+pixel in each axis that a datum error would give.
 
 The ring-truth curation campaign is built but has never landed (#727,
 priority 3, easy). Branch `origin/rf_ring_curation_campaign` (one commit,
