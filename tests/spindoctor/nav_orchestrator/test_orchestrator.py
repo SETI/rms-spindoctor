@@ -66,6 +66,7 @@ class _FakeObs:
         # orchestrator reads.
         margin_v, margin_u = extfov_margin
         self.extfov_margin_vu = (margin_v, margin_u)
+        self.data_shape_vu = (image.shape[0], image.shape[1])
         ext_shape = (image.shape[0] + 2 * margin_v, image.shape[1] + 2 * margin_u)
         ext = np.zeros(ext_shape, dtype=image.dtype)
         ext[margin_v : margin_v + image.shape[0], margin_u : margin_u + image.shape[1]] = image
@@ -709,6 +710,39 @@ def test_the_saturation_mask_reads_the_frames_own_level(provenance: Provenance) 
     context, _ = NavOrchestrator([])._make_context(obs, provenance)  # type: ignore[arg-type]
     assert context.saturation_mask_ext.sum() == 1
     assert bool(context.saturation_mask_ext[3, 3])
+
+
+def test_the_saturation_mask_leaves_out_pixels_the_sensor_mask_excludes(
+    provenance: Provenance,
+) -> None:
+    """A pixel at the level that the sensor mask excludes is not flagged saturated."""
+    image = np.full((8, 8), 100.0)
+    image[3, 3] = 4095.0
+    image[5, 5] = 4095.0
+    sensor_mask = np.ones((8, 8), bool)
+    sensor_mask[3, 3] = False
+    obs = _FakeObs(image=image, sensor_mask=sensor_mask)
+    context, _ = NavOrchestrator([])._make_context(obs, provenance)  # type: ignore[arg-type]
+    assert not bool(context.saturation_mask_ext[3, 3])
+    assert bool(context.saturation_mask_ext[5, 5])
+
+
+def test_an_excluded_column_does_not_change_the_gradients_of_the_read_pixels(
+    provenance: Provenance,
+) -> None:
+    """The value stored in an excluded column leaves the gradients beside it unchanged."""
+    rng = np.random.default_rng(seed=7)
+    image = rng.standard_normal((16, 16)) * 5.0 + 100.0
+    sensor_mask = np.ones((16, 16), bool)
+    sensor_mask[:, 0] = False
+    gradients = []
+    for value in (0.0, 5000.0):
+        changed = image.copy()
+        changed[:, 0] = value
+        obs = _FakeObs(image=changed, sensor_mask=sensor_mask)
+        context, _ = NavOrchestrator([])._make_context(obs, provenance)  # type: ignore[arg-type]
+        gradients.append(context.image_gradient_ext[:, 1:])
+    assert np.array_equal(gradients[0], gradients[1])
 
 
 class _RaisingModel(NavModel):

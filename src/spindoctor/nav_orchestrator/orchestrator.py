@@ -1275,6 +1275,14 @@ class NavOrchestrator(NavBase):
         cr_mask = cosmic_ray_mask(
             image, image_noise_sigma=cr_noise_sigma, missing_mask=sensor_missing
         )
+        # A pixel the sensor mask excludes inside the frame (the unreliable edge columns
+        # of a summed frame) is not read, so the smoothing treats it as a missing pixel
+        # and fills it from the read pixels, as it fills the missing ones.
+        frame = np.zeros(sensor_mask.shape, dtype=bool)
+        margin_v, margin_u = obs.extfov_margin_vu
+        data_v, data_u = obs.data_shape_vu
+        frame[margin_v : margin_v + data_v, margin_u : margin_u + data_u] = True
+        unread = sensor_missing | (frame & ~sensor_mask)
         # Single-pass derivative computation: one gaussian + sobel pair
         # produces gradient magnitude, edge DT, and the signed gradient
         # vector image together rather than doing the heavy smoothing
@@ -1283,7 +1291,7 @@ class NavOrchestrator(NavBase):
             image,
             noise_sigma,
             config=self._image_derivatives_config,
-            missing_mask=sensor_missing,
+            missing_mask=unread,
             sensor_mask=sensor_mask,
         )
         context = NavContext(
@@ -1320,10 +1328,11 @@ class NavOrchestrator(NavBase):
         cannot identify which raw pixels were saturated before
         calibration.  The orchestrator therefore returns an empty mask
         without any logging; operators who need saturation flags on a
-        Cassini scene must navigate the corresponding raw frame.
+        Cassini scene must navigate the corresponding raw frame.  A pixel the sensor
+        mask excludes is never flagged.
         """
         if settings.saturation_dn is not None:
-            return saturation_mask(image, full_well_dn=settings.saturation_dn)
+            return saturation_mask(image, full_well_dn=settings.saturation_dn) & sensor_mask
         return np.zeros(image.shape, dtype=bool)
 
     @staticmethod
