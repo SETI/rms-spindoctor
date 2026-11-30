@@ -1702,8 +1702,9 @@ asserts the generated half matches the registries.
   (5.7-12x faster; the winning angle can differ from the old grid's,
   see PR #1042). Done with #1040 (rotation search): a scan of 11
   angles on quarter-size surfaces, then a joint refinement of rotation
-  and shift to the NCC's maximum, held between the scan's neighbors of
-  the winner, then one single-mode pyramid at the refined angle;
+  and shift to the NCC's maximum (at full resolution within one scan
+  step of the quarter-size answer), then one single-mode pyramid at the
+  refined angle;
   recovers planted 0.4 and 2.0 deg rolls to 0.02 deg. #1040 stays open
   for its 0.05 px offset criterion: the disc pyramid lands 0.21-0.24 px
   from the planted offset at the true roll and at zero roll alike, so the

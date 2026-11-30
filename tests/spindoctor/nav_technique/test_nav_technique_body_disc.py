@@ -752,10 +752,10 @@ def test_body_disc_translation_refines_on_the_highpass_cross_power(
 def test_body_disc_rotation_samples_refine_on_the_highpass_cross_power(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each rotation sample's correlation refines its final pass on the high-pass surface."""
+    """The rotation search's full pyramid refines its final pass on the high-pass surface."""
     calls = _record_pyramid_refinements(monkeypatch)
     inputs = {**_ROTATION_STUB_INPUTS, 'image': np.ones((8, 8))}
-    BodyDiscCorrelateNav()._ncc_at_rotation(theta_rad=0.0, **inputs)
+    BodyDiscCorrelateNav()._ncc_at_rotation(theta_rad=0.0, use_gradient='auto', **inputs)
     assert calls == ['highpass_cross_power']
 
 

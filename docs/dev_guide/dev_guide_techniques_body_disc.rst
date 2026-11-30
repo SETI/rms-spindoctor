@@ -236,9 +236,10 @@ The search then works in three steps:
    masked NCC. The template is resampled at
    those pixels at every trial pose, so the NCC changes smoothly with the pose, and the
    image is never resampled, so its noise is the same at every pose. The Nelder-Mead
-   method finds the maximum, with the angle held between the scan angles on either side
-   of the winner (and within :math:`\pm \mathrm{max\_rotation\_deg}`), since the scan
-   found the NCC lower at both. The answer is not limited to any fixed set of angles.
+   method finds the maximum. On the shrunk surfaces the angle may go anywhere within
+   :math:`\pm \mathrm{max\_rotation\_deg}`; at full resolution it stays within one
+   scan step (1 degree at the packaged limit) of the shrunk surfaces' answer. The answer
+   is not limited to any fixed set of angles.
 3. **Report.** The full pyramid runs once more at the refined angle, in the mode of the
    first pyramid, and its answer is the one reported.
 
@@ -248,16 +249,16 @@ boundaries, which is why the refinement maximizes the NCC itself.
 
 Some discs say almost nothing about rotation. A round, fully lit body centered on the
 pivot looks the same at every angle, so the NCC barely changes as the template turns, and
-small differences between the predicted and the observed disc (craters, the photometric
-model, the body's true shape) can tilt it slightly toward one end of the range. On one
-library frame of a fully lit moon seen whole, the NCC changes by less than 0.01 per
-degree, and at full resolution it keeps rising toward +5 degrees, while the limb technique
-finds a roll of 0.03 degrees. Holding the refinement between the scan's neighbors keeps it
-from following such a tilt to the end of the range: the frame reports +1.0 degree, the
-edge of that bracket, and an offset 0.23 px from the operator-verified one, where an
-unbounded refinement reported +5.0 degrees and the technique's confidence fell to zero.
-The angle on such a frame means nothing, which the reported rotation variance already
-says.
+fine detail the prediction lacks (craters, the photometric model, the body's true shape)
+can tilt the full-resolution NCC slightly toward one end of the range. On one library
+frame of a fully lit moon seen whole, the full-resolution NCC changes by less than 0.01
+per degree and keeps rising toward +5 degrees, while the shrunk surfaces put the best
+angle within 0.05 degrees of zero and the limb technique finds a roll of 0.03 degrees. An
+unbounded full-resolution refinement followed that rise to +5.0 degrees, which set the
+technique's confidence to zero; held within one scan step of the shrunk surfaces' answer,
+it reports -0.02 degrees and an offset 0.19 px from the operator-verified one. On such a
+frame the angle depends on the path the refinement takes inside that step, so it means
+little, which the reported rotation variance already says.
 
 The search costs about as much as one translation-only fit in both modes, plus one more
 pyramid in a single mode, 11 correlations at a sixteenth of the full size, and a few

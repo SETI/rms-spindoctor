@@ -90,7 +90,8 @@ def _filter_disc_features(features: list[NavFeature]) -> list[NavFeature]:
 
 # The rotation search scans this many angles evenly across +-max_rotation_deg on
 # surfaces shrunk by _ROTATION_SCAN_SCALE, then refines the best of them at each scale
-# of _ROTATION_REFINE_SCALES in turn, between the scan angles on either side of it.
+# of _ROTATION_REFINE_SCALES in turn.  The first refinement may reach any angle within
+# +-max_rotation_deg; the later ones stay within one scan step of its answer.
 # Full resolution is refined twice: a refinement
 # compares the pixels the template mask covers at its starting pose, so the second pass
 # compares the pixels it covers at the first pass's answer, as the pyramid's masked NCC
@@ -740,13 +741,14 @@ class BodyDiscCorrelateNav(NavTechnique):
            refined together at each scale of ``_ROTATION_REFINE_SCALES`` in turn, the
            last two at full resolution (:func:`_refine_pose`).  The refinement maximizes the
            NCC itself, which changes smoothly with the pose, so the angle it reports is
-           not limited to any fixed set of samples.  The angle stays between the scan
-           angles on either side of the winner, which bracket the maximum the scan found,
-           and within ``+-max_rotation_deg``.  A disc whose predicted appearance barely
-           changes as it turns about the pivot (a round, fully lit body centered on it)
-           gives an NCC that barely changes with the angle, and model mismatch can tilt
-           that NCC toward any angle; the bracket keeps the refinement from following such
-           a tilt to the end of the search range.
+           not limited to any fixed set of samples.  The first refinement, on the shrunk
+           surfaces, may reach any angle within ``+-max_rotation_deg``; the full-resolution
+           ones stay within one scan step of its answer.  A disc whose predicted
+           appearance barely changes as it turns about the pivot (a round, fully lit body
+           centered on it) gives an NCC that barely changes with the angle, and fine
+           detail the model lacks can tilt the full-resolution NCC toward any angle; the
+           bound keeps those refinements from following such a tilt to the end of the
+           search range.
         4. The full NCC pyramid runs at the refined angle in the mode of step 1, and its
            result is the one returned.
 
@@ -802,11 +804,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             max_offset_vu,
         )
         scan_step_deg = 2.0 * max_rotation_deg / (_ROTATION_SCAN_SAMPLES - 1)
-        scan_best_deg = math.degrees(pose.theta_rad)
-        bounds_deg = (
-            max(-max_rotation_deg, scan_best_deg - scan_step_deg),
-            min(max_rotation_deg, scan_best_deg + scan_step_deg),
-        )
+        bounds_deg = (-max_rotation_deg, max_rotation_deg)
         self.logger.debug(
             'Rotation scan (%s mode, %d angles across +-%.2f deg): best %+.4f deg, '
             'NCC %.5f at (%.1f, %.1f) px',
@@ -818,7 +816,13 @@ class BodyDiscCorrelateNav(NavTechnique):
             pose.shift_vu[0],
             pose.shift_vu[1],
         )
-        for scale in _ROTATION_REFINE_SCALES:
+        for index, scale in enumerate(_ROTATION_REFINE_SCALES):
+            if index == 1:
+                coarse_deg = math.degrees(pose.theta_rad)
+                bounds_deg = (
+                    max(-max_rotation_deg, coarse_deg - scan_step_deg),
+                    min(max_rotation_deg, coarse_deg + scan_step_deg),
+                )
             pose = _refine_pose(
                 surfaces_at[scale],
                 pose,
