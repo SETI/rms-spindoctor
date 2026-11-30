@@ -97,9 +97,13 @@ def twin_faint_cutoff_vmag(instrument: str, exposure_sec: float, size_vu: tuple[
         The cutoff magnitude.
     """
     # The scene keys that set the cutoff, as the twin's scene states them, with no
-    # filter.
+    # filter.  The resolver also reads the frame size and the seed; the cutoff does
+    # not depend on the seed, so any fixed one serves.
     clear_scene = {
         'instrument': instrument,
+        'size_v': int(size_vu[0]),
+        'size_u': int(size_vu[1]),
+        'random_seed': 0,
         'exposure_sec': float(exposure_sec),
         'artifacts': {'instrument_defaults': True},
         'detector': {'binning': binning_for_frame_size(instrument, size_vu)},
