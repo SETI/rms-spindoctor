@@ -1429,3 +1429,18 @@ class TestNanQualityRanking:
         """A NaN runner-up with no finite one after it gives the lone-peak ratio."""
         ratio = peak_to_runner_up_ratio([(8.0, 0.0, 0.0), (float('nan'), 1.0, 1.0)])
         assert ratio == 1.0
+
+
+def test_auto_mode_prefers_an_edge_peak_to_no_peak(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A raw pass that found no peak loses to a gradient peak at the window edge."""
+    auto_pyramid = correlate_module.navigate_with_pyramid_kpeaks
+
+    def _mode_result(*_args: Any, use_gradient: bool, **_kwargs: Any) -> dict[str, Any]:
+        if use_gradient:
+            return {'quality': 9.0, 'spurious': True, 'at_edge': True}
+        return {'quality': -np.inf, 'spurious': True, 'at_edge': False}
+
+    monkeypatch.setattr(correlate_module, 'navigate_with_pyramid_kpeaks', _mode_result)
+    model = np.zeros((8, 8))
+    result = auto_pyramid(model, model, np.ones((8, 8), dtype=bool), use_gradient='auto')
+    assert result['quality'] == 9.0

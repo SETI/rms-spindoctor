@@ -181,9 +181,12 @@ The shared NCC pyramid evaluates the correlation in two modes — raw image vs. 
 and gradient image vs. gradient template. In ``auto`` mode it runs both and keeps the
 better result, deciding in this order:
 
-1. A non-spurious result beats a spurious one.
-2. A peak inside the search window beats a peak at its edge.
-3. The higher quality wins. Raw mode wins a tie.
+1. A mode that found a peak beats a mode that found none. A mode with no peak reports a
+   zero offset away from the window's edge, so without this rule its empty answer would
+   beat a real peak at the edge.
+2. A non-spurious result beats a spurious one.
+3. A peak inside the search window beats a peak at its edge.
+4. The higher quality wins. Raw mode wins a tie.
 
 A quality that cannot be computed loses to any quality that can. If neither mode's quality
 can be computed, gradient mode is kept.

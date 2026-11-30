@@ -1429,7 +1429,8 @@ def navigate_with_pyramid_kpeaks(
               when the raw surface has a broad plateau — e.g., a body that
               fills or overflows the FOV, where only the limb carries
               unique-alignment signal.
-            - ``'auto'``: run both modes, pick the more confident result. A
+            - ``'auto'``: run both modes, pick the more confident result.  A
+              result with a peak beats one whose pass found no peak.  Next, a
               non-spurious result beats a spurious one.  Next, a peak inside the
               search window beats a peak at its edge.  Last, the higher quality
               wins, and raw wins a tie.  A NaN quality ranks last, so any finite
@@ -1539,24 +1540,40 @@ def navigate_with_pyramid_kpeaks(
         # the resulting false peak can still score high quality against a
         # plateau of similar values — so an at-edge result must lose to any
         # interior result even if the interior result has lower quality.
-        #   1. Non-spurious beats spurious.
-        #   2. Not-at-edge beats at-edge.
-        #   3. Higher quality wins within the same tier, and raw wins a tie.  A NaN
+        #   1. A pass that found a peak beats one that found none.  A pass with no
+        #      peak returns quality -inf and offset (0, 0) with at_edge False, so
+        #      without this tier its empty answer beat a peak at the window edge, and
+        #      the correlation reported no peak although one mode had found one
+        #      (#1044).  A NaN quality belongs to a peak whose quality cannot be
+        #      measured, so it counts as found.
+        #   2. Non-spurious beats spurious.
+        #   3. Not-at-edge beats at-edge.
+        #   4. Higher quality wins within the same tier, and raw wins a tie.  A NaN
         #      quality ranks last (quality_rank_key), so a finite quality beats it.
         #      If both are NaN, neither answer is better, and gradient wins, as it
         #      did before NaN was ranked (#943).  This matters because the winning
         #      spurious result feeds the body-witness veto and can change a frame's
         #      status.  Ranking NaN changes only the finite-versus-NaN case.
-        raw_tier = (not result_raw['spurious'], not result_raw['at_edge'])
-        grad_tier = (not result_grad['spurious'], not result_grad['at_edge'])
+        raw_tier = (
+            result_raw['quality'] != -math.inf,
+            not result_raw['spurious'],
+            not result_raw['at_edge'],
+        )
+        grad_tier = (
+            result_grad['quality'] != -math.inf,
+            not result_grad['spurious'],
+            not result_grad['at_edge'],
+        )
         both_nan = math.isnan(result_raw['quality']) and math.isnan(result_grad['quality'])
         reason_parts = []
         if raw_tier != grad_tier:
             winner = result_raw if raw_tier > grad_tier else result_grad
             chosen = 'raw' if raw_tier > grad_tier else 'gradient'
             if raw_tier[0] != grad_tier[0]:
-                reason_parts.append('non-spurious beats spurious')
+                reason_parts.append('a peak beats no peak')
             if raw_tier[1] != grad_tier[1]:
+                reason_parts.append('non-spurious beats spurious')
+            if raw_tier[2] != grad_tier[2]:
                 reason_parts.append('interior beats at-edge')
         elif not both_nan and quality_rank_key(result_raw['quality']) >= quality_rank_key(
             result_grad['quality']

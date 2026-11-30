@@ -1000,6 +1000,11 @@ where they differ).
     and its raw-versus-gradient choice flips, under a 1e-8 s time change;
     find the comparison sitting on a tie. Its `ncc_peak` field holds the
     PSR, which the name does not say.
+  - **#1044** (this PR's work: `rf_nav_1044_disc_auto_mode`) — in auto mode
+    a pass that found no peak (quality -inf, offset (0, 0), not at the edge)
+    beat a pass whose peak sat at the search window's edge, so the
+    correlation reported no peak although one mode had found one. Finding a
+    peak is now the first tier of the choice.
 - **#824** — a `calibrated_if` camera block that omits `noise.marker_value`
   defaults to NaN, but every real calibrated product the navigator reads
   (Cassini CALIB, Voyager GEOMED) marks missing pixels with 0; comments
