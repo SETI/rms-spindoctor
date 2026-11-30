@@ -548,6 +548,22 @@ def test_rate_fit_refuses_stars_of_one_color() -> None:
     assert fit_star_rates(rows, reference_color=0.65) is None
 
 
+def test_rate_fit_holds_a_given_color_slope() -> None:
+    """Stars of one color, with the slope held at the planted one, give the planted rate."""
+    rows = [
+        {
+            'image_id': f'F{k // 3}',
+            'vmag': 10.0 + 0.05 * k,
+            'bv': 1.65,
+            'rate': 10 ** (0.4 * (RATE_ZP + RATE_COLOR - 0.02 * (-1) ** k - 10.0 - 0.05 * k)),
+        }
+        for k in range(40)
+    ]
+    fit = fit_star_rates(rows, reference_color=0.65, color_slope=RATE_COLOR)
+    assert fit is not None
+    assert 2.5 * math.log10(fit.rate_vmag0) == pytest.approx(RATE_ZP, abs=0.005)
+
+
 def test_rate_fit_refuses_when_rejection_leaves_one_color() -> None:
     """Two stars of another color, far off in opposite directions, are rejected."""
     rows = _rate_rows(20)

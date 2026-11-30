@@ -30,7 +30,7 @@ from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
 from spindoctor.feature.geometry import StarGeometry
-from spindoctor.nav_model.stars.detection import matched_filter_image
+from spindoctor.nav_model.stars.detection import centroid_saturated, matched_filter_image
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -467,6 +467,9 @@ def _region_centroid(
     region: tuple[int, int, int, int],
     *,
     missing_mask_ext: NDArrayBoolType | None,
+    saturated_mask_ext: NDArrayBoolType | None,
+    psf_sigma_px: float,
+    box_half_px: int,
 ) -> tuple[float, float] | None:
     """Return the background-subtracted brightness-weighted centroid of a region.
 
@@ -475,6 +478,14 @@ def _region_centroid(
     mark as missing (all of them when it is ``None``), and a missing pixel adds nothing to
     the moments, whatever value it holds.  Returns ``None`` when nothing in the region
     rises above the background.
+
+    When ``saturated_mask_ext`` (``None`` when no pixel is saturated) marks a pixel of
+    the region, the star's core is clipped and the moment is pulled by which pixels
+    clipped.  The centroid is then the fit of
+    :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`, started at
+    ``psf_sigma_px``, which leaves the clipped and the missing pixels out.  Clipped pixels
+    as long as the centroid box (``2 * box_half_px + 1``) are a bleed or a streak, which
+    keeps the moment, as does a star the fit does not center.
     """
     v_lo, v_hi, u_lo, u_hi = region
     box = np.asarray(image_ext[v_lo:v_hi, u_lo:u_hi], np.float64)
@@ -485,6 +496,21 @@ def _region_centroid(
     )
     if not present.any():
         return None
+    clipped = (
+        np.zeros(box.shape, dtype=bool)
+        if saturated_mask_ext is None
+        else np.asarray(saturated_mask_ext[v_lo:v_hi, u_lo:u_hi], bool)
+    )
+    if clipped.any():
+        center = centroid_saturated(
+            box,
+            clipped,
+            psf_sigma_px=psf_sigma_px,
+            ignored=~present,
+            max_core_px=2 * box_half_px + 1,
+        )
+        if center is not None:
+            return v_lo + center[0], u_lo + center[1]
     weights = np.where(present, np.clip(box - float(np.median(box[present])), 0.0, None), 0.0)
     total = float(weights.sum())
     if total <= 0.0:
@@ -544,6 +570,8 @@ def local_centroid(
     image_noise_sigma: float,
     detection_sigma: float,
     refuse_outshone: bool,
+    missing_mask_ext: NDArrayBoolType | None,
+    saturated_mask_ext: NDArrayBoolType | None,
 ) -> tuple[tuple[float, float] | None, float]:
     """Return the strongest local detection's centroid and its peak DN.
 
@@ -582,7 +610,10 @@ def local_centroid(
        as it does a saturated core, moves over the source.  A box that
        moves more than ``centroid_box_half_px`` from the candidate, or whose
        center leaves the window, has walked onto another source, and the
-       window holds no detection.
+       window has no detection.  A box that holds a saturated pixel
+       (``saturated_mask_ext``) is centered by the fit of
+       :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`
+       instead of the moment (see :func:`_region_centroid`).
 
     The star techniques use this purely-local fit rather than a global
     ``detect_sources`` call so they stay feasible on images where the
@@ -611,6 +642,8 @@ def local_centroid(
             from outside means the star has left the window.
             ``StarUniqueMatchNav`` does not: its wide window often cuts a
             ring, whose flank would refuse windows that hold their star.
+        missing_mask_ext: ``True`` where a pixel is missing; ``None`` when none is.
+        saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
 
     Returns:
         ``(centroid, peak_dn)`` where ``centroid`` is the
@@ -630,7 +663,8 @@ def local_centroid(
         image_noise_sigma=image_noise_sigma,
         detection_sigma=detection_sigma,
         refuse_outshone=refuse_outshone,
-        missing_mask_ext=None,
+        missing_mask_ext=missing_mask_ext,
+        saturated_mask_ext=saturated_mask_ext,
     )
     return detection.centroid_vu, detection.peak_dn
 
@@ -665,13 +699,16 @@ def local_detection(
     detection_sigma: float,
     refuse_outshone: bool,
     missing_mask_ext: NDArrayBoolType | None,
+    saturated_mask_ext: NDArrayBoolType | None,
 ) -> LocalDetection:
     """Return the detection :func:`local_centroid` measures, with the region it measured.
 
     The detection reads every pixel of ``image_ext``.  The centroid's background and
     moments leave out the pixels ``missing_mask_ext`` marks as missing, whatever values
     they hold, so a caller can give the missing pixels values that suit the detection
-    without adding their light to the centroid.
+    without adding their light to the centroid.  A box that holds a pixel
+    ``saturated_mask_ext`` marks is centered by a fit that leaves the saturated pixels out
+    (:func:`_region_centroid`).
 
     Parameters:
         image_ext: 2-D extfov image array.
@@ -686,6 +723,7 @@ def local_detection(
         detection_sigma: Threshold multiplier on ``image_noise_sigma``.
         refuse_outshone: Refuse a window outshone by a source outside it.
         missing_mask_ext: ``True`` where a pixel is missing; ``None`` when none is.
+        saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
 
     Returns:
         The detection, with its centroid, peak DN, and measured region.
@@ -736,6 +774,8 @@ def local_detection(
         bounds=bounds,
         flat_tolerance_dn=detection_sigma * image_noise_sigma,
         missing_mask_ext=missing_mask_ext,
+        saturated_mask_ext=saturated_mask_ext,
+        psf_sigma_px=psf_sigma_px,
     )
     if measured is None:
         return rejected
@@ -830,6 +870,8 @@ def _recentered_centroid(
     bounds: tuple[int, int, int, int],
     flat_tolerance_dn: float,
     missing_mask_ext: NDArrayBoolType | None,
+    saturated_mask_ext: NDArrayBoolType | None,
+    psf_sigma_px: float,
 ) -> tuple[tuple[float, float], tuple[int, int, int, int]] | None:
     """Return a candidate's centroid, its box re-centered until it stops moving.
 
@@ -846,7 +888,9 @@ def _recentered_centroid(
     by the box's half-width on every side; when the core reaches the edge of the window
     padded by that half-width, or that centroid lies outside the window, the candidate is
     no point source of the window and has none.  Every centroid leaves out the pixels
-    ``missing_mask_ext`` marks as missing (:func:`_region_centroid`).
+    ``missing_mask_ext`` marks as missing, and a region that holds a pixel
+    ``saturated_mask_ext`` marks is centered by a fit that leaves the saturated pixels
+    out (:func:`_region_centroid`).
 
     Parameters:
         image_ext: 2-D extfov image array.
@@ -857,6 +901,8 @@ def _recentered_centroid(
         flat_tolerance_dn: Largest step below the brightest pixel of the candidate's box
             that is still its flat top.
         missing_mask_ext: ``True`` where a pixel is missing; ``None`` when none is.
+        saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
+        psf_sigma_px: PSF sigma in pixels, where a saturated star's fit starts.
 
     Returns:
         The ``(v, u)`` centroid and the ``(v_lo, v_hi, u_lo, u_hi)`` region it was
@@ -870,14 +916,28 @@ def _recentered_centroid(
     if flat is False:
         return None
     if isinstance(flat, tuple):
-        centroid = _region_centroid(image_ext, flat, missing_mask_ext=missing_mask_ext)
+        centroid = _region_centroid(
+            image_ext,
+            flat,
+            missing_mask_ext=missing_mask_ext,
+            saturated_mask_ext=saturated_mask_ext,
+            psf_sigma_px=psf_sigma_px,
+            box_half_px=half,
+        )
         if centroid is None:
             return None
         cv, cu = math.floor(centroid[0] + 0.5), math.floor(centroid[1] + 0.5)
         return (centroid, flat) if v_lo <= cv < v_hi and u_lo <= cu < u_hi else None
     start_v, start_u = peak_v, peak_u
     region = _box_region(image_ext.shape, peak_v, peak_u, half)
-    centroid = _region_centroid(image_ext, region, missing_mask_ext=missing_mask_ext)
+    centroid = _region_centroid(
+        image_ext,
+        region,
+        missing_mask_ext=missing_mask_ext,
+        saturated_mask_ext=saturated_mask_ext,
+        psf_sigma_px=psf_sigma_px,
+        box_half_px=half,
+    )
     for _ in range(_MAX_RECENTER):
         if centroid is None:
             return None
@@ -893,7 +953,14 @@ def _recentered_centroid(
             return None
         peak_v, peak_u = next_v, next_u
         region = _box_region(image_ext.shape, peak_v, peak_u, half)
-        centroid = _region_centroid(image_ext, region, missing_mask_ext=missing_mask_ext)
+        centroid = _region_centroid(
+            image_ext,
+            region,
+            missing_mask_ext=missing_mask_ext,
+            saturated_mask_ext=saturated_mask_ext,
+            psf_sigma_px=psf_sigma_px,
+            box_half_px=half,
+        )
     return None if centroid is None else (centroid, region)
 
 
@@ -922,6 +989,8 @@ def window_sources(
     detection_sigma: float,
     accept: Callable[[tuple[float, float]], bool],
     max_sources: int,
+    missing_mask_ext: NDArrayBoolType | None,
+    saturated_mask_ext: NDArrayBoolType | None,
 ) -> list[WindowSource]:
     """Return the strongest star-like sources in a search window, strongest first.
 
@@ -952,6 +1021,8 @@ def window_sources(
         detection_sigma: Threshold multiplier on ``image_noise_sigma``.
         accept: Returns whether a centroid is a source the caller counts.
         max_sources: Most sources returned.
+        missing_mask_ext: ``True`` where a pixel is missing; ``None`` when none is.
+        saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
 
     Returns:
         Up to ``max_sources`` sources, strongest response first; empty when the window
@@ -991,7 +1062,9 @@ def window_sources(
             half=half,
             bounds=bounds,
             flat_tolerance_dn=detection_sigma * image_noise_sigma,
-            missing_mask_ext=None,
+            missing_mask_ext=missing_mask_ext,
+            saturated_mask_ext=saturated_mask_ext,
+            psf_sigma_px=psf_sigma_px,
         )
         if measured is None:
             continue

@@ -35,6 +35,7 @@ from collections.abc import Callable
 
 import numpy as np
 import pytest
+from scipy.special import erf
 from tests.packaged_sections import raw_camera
 
 from spindoctor.config.sections_camera import CameraBlock
@@ -97,6 +98,14 @@ NavFeatureFactory = Callable[..., NavFeature]
 
 DrawGaussianStarFactory = Callable[..., None]
 """Signature of the ``draw_gaussian_star`` factory fixture (kwargs-flexible)."""
+
+SaturatedStarFieldFactory = Callable[
+    [tuple[int, int], list[tuple[float, float]]], tuple[np.ndarray, np.ndarray]
+]
+"""Signature of the ``saturated_star_field`` factory fixture."""
+
+SATURATED_FIELD_VU = [(40.5, 50.5), (60.5, 170.5), (110.5, 100.5), (170.5, 40.5), (180.5, 160.5)]
+"""Star centers, before an offset, for a field of ``saturated_star_field`` in a 220 px frame."""
 
 #: ``retune(technique_class, **changes)``: see the ``retune`` fixture.
 RetuneFactory = Callable[..., None]
@@ -199,6 +208,36 @@ def _draw_gaussian_star(
     image[v_lo:v_hi, u_lo:u_hi] += peak_dn * np.exp(
         -((vv - cv) ** 2 + (uu - cu) ** 2) / (2.0 * sigma * sigma)
     )
+
+
+def _saturated_star_field(
+    shape: tuple[int, int], centers_vu: list[tuple[float, float]]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return a field of saturated stars and the mask of its clipped pixels.
+
+    Each star is a Gaussian of sigma 0.54 px carrying 3e5 DN, integrated over each pixel,
+    on a 20 DN background, and the frame is clipped at 3,687 DN, so every core is a flat
+    top of several pixels.
+    """
+    image = np.full(shape, 20.0)
+    edges_v = np.arange(shape[0] + 1, dtype=np.float64) - 0.5
+    edges_u = np.arange(shape[1] + 1, dtype=np.float64) - 0.5
+    scale = np.sqrt(2.0) * 0.54
+    for center_v, center_u in centers_vu:
+        share_v = np.diff(erf((edges_v - center_v) / scale)) / 2.0
+        share_u = np.diff(erf((edges_u - center_u) / scale)) / 2.0
+        image += 3.0e5 * share_v[:, None] * share_u[None, :]
+    image = np.minimum(image, 3687.0)
+    return image, image >= 3687.0
+
+
+@pytest.fixture
+def saturated_star_field() -> SaturatedStarFieldFactory:
+    """Factory fixture producing a field of saturated stars and its clipped-pixel mask.
+
+    Signature: ``saturated_star_field(shape, centers_vu) -> (image, clipped)``.
+    """
+    return _saturated_star_field
 
 
 @pytest.fixture
