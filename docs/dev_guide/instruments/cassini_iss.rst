@@ -1516,7 +1516,7 @@ real frames of this camera carry together:
   than the one the scene copies, which shows the sharpest block edges. Steps of 80
   and 128 DN give 1.25 to 1.43 and 1.60. The step zeroes more of the fine detail
   than the real frames lose. The brightest 1% of the disc reads the same DN as on
-  the real frame the scene follows. The scene seeds only the noise, so it has 16
+  the real frame the scene follows. The scene seeds only the noise, so it has 24
   distinct draws, and the fused answer lands 0.39 to 0.40 px off over them, toward
   the Sun, where the navigator's Lambert template meets the lunar-Lambert surface.
   The table and the compression are realistic but left the answer where it was on

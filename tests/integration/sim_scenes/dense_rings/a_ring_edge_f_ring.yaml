@@ -40,10 +40,9 @@ exposure_sec: 2.0
 # about the boresight slides a curved arc along itself by about the twist
 # times the arc's radius of curvature on the sky, here 2.0e-4 rad times about
 # 1,300 px, or 0.26 px.  With the twist removed the committed draw is 0.039
-# px off (#1143).  The measurement covers the committed seed and
-# random_seed 101, 202, ..., 1515: 16 distinct draws.  noise_seed 101 to
-# 808 repeats random_seed 101 to 808 exactly, because the random seed draws
-# only the detector noise here.  The error is 0.340 to 0.348 px and 2.01 to
+# px off (#1143).  The measurement covers the committed seed,
+# random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws (the random
+# seed draws only the detector noise here, so the noise seeds do not repeat it).  The error is 0.340 to 0.348 px and 2.01 to
 # 2.05 sigma, at high tier on every draw.  The band puts each end max(0.05
 # px, a fifth of the spread) outside the measured range: [0.290, 0.399] px.
 expected:

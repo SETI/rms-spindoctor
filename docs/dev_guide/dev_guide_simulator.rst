@@ -3707,7 +3707,7 @@ radius -- the ``atmosphere`` catalog scenes measure that bias and pin the
 measured value. With Titan's haze the edge stands about 9 px above the 90 px
 radius of the low-phase ``titan_haze_limb`` scene. There the disc correlation
 lands 7.35 px off toward the sun, the limb DT fit 8.5 px off, and the blob
-centroid 1.4 px off. On every one of its 16 distinct draws the ensemble returns a
+centroid 1.4 px off. On every one of its 24 distinct draws the ensemble returns a
 medium-tier success 7.35 to 7.55 px off against a sigma of 1.08 to 1.19 px, an
 error of 6 to 7 sigma, and the scene holds that error to a band.
 
