@@ -23,9 +23,11 @@ function is first truncated by the delta-M method (Wiscombe 1977, J. Atmos. Sci.
 as unscattered light, and the albedo and depth are scaled to match.  The truncated
 layer's single scattering is then subtracted, leaving only the light scattered two or
 more times, and the exact single scattering with the full phase function takes its
-place (Nakajima and Tanaka 1988, J. Quant. Spectrosc. Radiat. Transfer 40, 51).  The
-phase function enters every order of scattering, so multiply scattered light keeps
-traveling forward the way a strongly forward-scattering haze sends it, and a grazing,
+place, in the manner of the single-scattering correction of Nakajima and Tanaka (1988, J.
+Quant. Spectrosc. Radiat. Transfer 40, 51), except that the exact term uses the unscaled
+albedo and depth rather than their scaled attenuation.  The phase function enters every
+order of scattering, so multiply scattered light keeps traveling forward the way a
+strongly forward-scattering haze sends it, and a grazing,
 high-phase view (the limb and the ring of light) gets the forward light it should.
 The method was chosen over a closed-form approximation because those treat the
 multiply scattered light as isotropic or as a two-stream flux, and neither carries the
@@ -117,9 +119,12 @@ _STREAMS = 24
 _TABLE_COSINES = 0.005 + 0.995 * np.linspace(0.0, 1.0, 41) ** 1.5
 
 # The optical depth of the thin layer the doubling starts from, and the doublings it
-# takes to reach a layer that reflects as a semi-infinite one does.
+# takes to reach a layer that reflects as a semi-infinite one does.  The deepest scaled
+# depth, 1024 * sqrt(2), reflects within 0.3% of a deeper layer even at a single-scattering
+# albedo of 1 (at 64 a conservative layer is still 3% short); the albedo schema's upper
+# limit of 1 therefore converges.
 _START_DEPTH = 2.0**-17
-_DOUBLINGS = 23
+_DOUBLINGS = 27
 
 # The thinnest layer the table holds; thinner columns scale as the square of the depth,
 # as light scattered twice does.
@@ -197,8 +202,9 @@ def multiple_scattering(
     """The multiple-scattering table of a haze at one phase angle.
 
     Solves a plane-parallel layer over a black surface by doubling and adding (Hansen
-    and Travis 1974) with the delta-M method (Wiscombe 1977) and the single-scattering
-    correction of Nakajima and Tanaka (1988): the layer's full reflection is found for
+    and Travis 1974) with the delta-M method (Wiscombe 1977) and a single-scattering
+    correction in the manner of Nakajima and Tanaka (1988), with the exact term using the
+    unscaled albedo and depth: the layer's full reflection is found for
     the delta-M scaled phase function, albedo, and depth, and its single scattering is
     taken out again, leaving the light scattered two or more times.  The exact single
     scattering with the full phase function is added back by :func:`haze_reflectance`.
@@ -314,12 +320,16 @@ def _multiple_scattering_cached(
     kept = np.maximum(multiple[keep].reshape(-1, *multiple.shape[2:]), 0.0)
     log_depths = np.log(depths[keep].reshape(-1) / depth_scale)
     order = np.argsort(log_depths)
-    return MultipleScattering(
+    result = MultipleScattering(
         log_depths=log_depths[order],
         cosines=_TABLE_COSINES.copy(),
         log_table=np.log(kept[order] + _TABLE_FLOOR),
         peak=float(kept.max()),
     )
+    # The table is shared through the cache, so its arrays may not be changed.
+    for array in (result.log_depths, result.cosines, result.log_table):
+        array.setflags(write=False)
+    return result
 
 
 def _double(

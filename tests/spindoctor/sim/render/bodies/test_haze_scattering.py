@@ -167,3 +167,99 @@ def test_the_twilight_weight_falls_by_e_at_one_wrap_width() -> None:
     delta = 0.1
     weight = twilight_weight(np.array(-math.sin(delta)), delta)
     assert float(weight) == pytest.approx(math.exp(-1.0), rel=1e-12)
+
+
+# Multiply scattered I/F of a plane-parallel layer of single-scattering albedo 0.9 and
+# phase function 0.9 * HG(0.8) + 0.1 * HG(-0.2), over a black surface, from the
+# Monte Carlo of util/titan_haze/check_multiple_scattering.py (a local-estimate
+# simulation, 16 million photons per geometry, noise below 0.3%).  The columns are the
+# vertical optical depth, the incidence cosine, the emergent cosine, the azimuth from
+# the sun in degrees (0 is forward scattering), and the I/F.  The renderer is within
+# 1.3% of every value; the tolerance below is 2.5%.
+_MONTE_CARLO = [
+    (1e4, 0.5, 0.5, 0.0, 0.2113),
+    (1e4, 0.5, 0.5, 90.0, 0.1293),
+    (1e4, 0.5, 0.5, 180.0, 0.1207),
+    (1e4, 0.15, 0.3, 0.0, 0.2696),
+    (1e4, 0.15, 0.3, 180.0, 0.04633),
+    (2.0, 0.5, 0.5, 0.0, 0.1854),
+    (2.0, 0.5, 0.5, 180.0, 0.09758),
+    (0.5, 0.15, 0.3, 0.0, 0.2333),
+]
+
+
+@pytest.mark.parametrize(('depth', 'mu0', 'mu', 'azimuth_deg', 'expected'), _MONTE_CARLO)
+def test_the_multiple_scattering_matches_a_monte_carlo_simulation(
+    depth: float, mu0: float, mu: float, azimuth_deg: float, expected: float
+) -> None:
+    """The table agrees with a Monte Carlo at forward, side, and backward azimuths.
+
+    The geometries include the grazing sun and view of the limb, a semi-infinite layer,
+    and finite layers, so a wrong Fourier-mode weight, reflection sign, or delta-M
+    depth scaling shifts at least one value past the tolerance.
+    """
+    cos_scattering = -mu * mu0 + math.sqrt((1.0 - mu * mu) * (1.0 - mu0 * mu0)) * math.cos(
+        math.radians(azimuth_deg)
+    )
+    table = multiple_scattering(
+        albedo=0.9,
+        g=0.8,
+        g2=-0.2,
+        g2_fraction=0.1,
+        phase_angle=math.pi - math.acos(cos_scattering),
+    )
+    value = float(table(np.array(depth), np.array(mu), np.array(mu0)))
+    assert value == pytest.approx(expected, rel=2.5e-2)
+
+
+# The same Monte Carlo for a single Henyey-Greenstein phase function of asymmetry 0.95
+# (albedo 0.9), 12 million photons per geometry, noise below 0.5%, at incidence cosine
+# 0.5 and emergent cosine 0.5.  This phase function is so peaked that the delta-M
+# truncation moves the depth by 8%, which the depth-scale test needs.  The renderer is
+# within 4% of the forward values and 1% of the backward ones.
+_MONTE_CARLO_PEAKED = [
+    (1.0, 0.0, 0.04392),
+    (1.0, 180.0, 0.00466),
+    (4.0, 0.0, 0.11382),
+    (4.0, 180.0, 0.01417),
+]
+
+
+@pytest.mark.parametrize(('depth', 'azimuth_deg', 'expected'), _MONTE_CARLO_PEAKED)
+def test_the_truncated_depth_is_rescaled_for_a_peaked_phase_function(
+    depth: float, azimuth_deg: float, expected: float
+) -> None:
+    """A strongly forward-scattering layer matches a Monte Carlo at finite depth.
+
+    Truncating the forward peak shortens the layer the doubling sees, so the table's
+    depth axis must be rescaled by the truncation, or finite layers come out wrong.
+    """
+    cos_scattering = -0.25 + 0.75 * math.cos(math.radians(azimuth_deg))
+    table = multiple_scattering(
+        albedo=0.9,
+        g=0.95,
+        g2=0.0,
+        g2_fraction=0.0,
+        phase_angle=math.pi - math.acos(cos_scattering),
+    )
+    value = float(table(np.array(depth), np.array(0.5), np.array(0.5)))
+    assert value == pytest.approx(expected, rel=6e-2)
+
+
+def test_a_conservative_layer_reflects_as_a_semi_infinite_one() -> None:
+    """At a single-scattering albedo of 1 the deepest tabulated layer has converged.
+
+    The reflection of a layer 10,000 optical depths deep (the table's deepest row) is
+    within 0.5% of that of one 1,000 deep, so the albedo limit of the scene schema works.
+    """
+    table = multiple_scattering(albedo=1.0, g=0.8, g2=-0.2, g2_fraction=0.1, phase_angle=1.0)
+    mu = np.array(0.5)
+    deep = float(table(np.array(1e4), mu, mu))
+    assert float(table(np.array(1e3), mu, mu)) == pytest.approx(deep, rel=5e-3)
+
+
+def test_the_cached_table_cannot_be_written() -> None:
+    """The arrays of a cached table are read-only, so a caller cannot corrupt the cache."""
+    table = _haze()
+    with pytest.raises(ValueError, match='read-only'):
+        table.log_table[0, 0, 0] = 0.0
