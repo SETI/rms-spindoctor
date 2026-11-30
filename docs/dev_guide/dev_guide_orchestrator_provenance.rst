@@ -34,7 +34,10 @@ The provenance envelope captures three independent kinds of state:
   config content (bundled defaults deep-merged with every applied override,
   serialized deterministically with sorted keys), and ``config_overrides`` lists the
   user/CLI override files (``nav_default_config.yaml`` or ``--config-file`` paths) in
-  application order.  Together they pin exactly which configuration shaped the run.
+  application order.  Together they pin exactly which configuration shaped the run.  The digest
+  leaves out the ``deployment`` group (file locations, logging, results-tree tuning, and fonts),
+  because nothing in it can change a result, so two runs that differ only there share a
+  ``config_hash``; the override files still show the difference.
 - **Pipeline state.**  ``technique_names`` and ``extractor_names`` enumerate every
   registered :class:`~spindoctor.nav_technique.nav_technique.NavTechnique` and
   :class:`~spindoctor.nav_model.nav_model.NavModel` under the current process — so a regression
