@@ -80,17 +80,6 @@ def test_a_camera_sets_the_keys_its_units_read(
         parse(CameraBlock, raw, source='camera')
 
 
-def test_a_saturation_level_above_the_adc_ceiling_is_refused() -> None:
-    """A level above ``saturation_dn`` would never flag a pixel, so it is refused."""
-    raw = camera_mapping(raw_camera())
-    raw['noise']['saturation_by_state'] = {'FULL': {'HIGH': raw['noise']['saturation_dn'] + 1}}
-    with pytest.raises(
-        SchemaError,
-        match=r'camera: noise\.saturation_by_state\.FULL\.HIGH: gives .* above saturation_dn',
-    ):
-        parse(CameraBlock, raw, source='camera')
-
-
 def test_a_calibrated_camera_refuses_a_saturation_table() -> None:
     """A calibrated camera has no saturation level to lower, so it leaves the table out."""
     raw = camera_mapping(calibrated_camera())

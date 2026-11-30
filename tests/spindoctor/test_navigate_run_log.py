@@ -182,6 +182,10 @@ class _FakeSnapshot:
         self.camera = 'NAC'
         self.shutter_mode: str | None = None
 
+    def saturation_level(self) -> float | None:
+        """Return the camera block's saturation level, as an observation of one level does."""
+        return self.inst_config.noise.saturation_dn
+
     def extfov_data_sensor_mask(self) -> np.ndarray:
         """Return the sensor mask.
 

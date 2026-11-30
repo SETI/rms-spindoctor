@@ -59,6 +59,10 @@ class _BlankSnapshot:
     def reset_all(self) -> None:
         """Drop cached geometry, of which this stand-in holds none."""
 
+    def saturation_level(self) -> float | None:
+        """Return the camera block's saturation level, as an observation of one level does."""
+        return self.inst_config.noise.saturation_dn
+
     def extfov_data_sensor_mask(self) -> np.ndarray:
         """Report every pixel as live sensor.
 

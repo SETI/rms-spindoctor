@@ -116,6 +116,10 @@ class _FakeSnapshot:
             'exposure_time': 0.05,
         }
 
+    def saturation_level(self) -> float | None:
+        """Return the camera block's saturation level, as an observation of one level does."""
+        return self.inst_config.noise.saturation_dn
+
     def extfov_data_sensor_mask(self) -> np.ndarray:
         """Report every pixel of the extended FOV as live sensor.
 

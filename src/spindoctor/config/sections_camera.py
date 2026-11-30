@@ -221,11 +221,11 @@ class CameraNoise:
         marker_value: The value a missing pixel carries, or ``'NaN'`` for NaN (see
             :meth:`marker`).
         saturation_dn: The ADC ceiling, in DN, at and above which a pixel is saturated.
-        saturation_by_state: The DN at and above which a pixel is saturated in a frame of a
-            readout mode and gain state whose full well lies below the ADC ceiling; every
-            level is at most ``saturation_dn``.  A frame whose mode and gain state the
-            table leaves out reads ``saturation_dn``.  A camera whose full well is always
-            above the ceiling leaves it out.
+        saturation_by_state: The DN at and above which a pixel is saturated in a frame of
+            a readout mode and gain state whose full well lies below the ADC ceiling.
+            A frame whose mode and gain state the table leaves out reads
+            ``saturation_dn``.  A camera whose full well is always above the ceiling
+            leaves it out.
         read_noise_dn: The read noise of one unbinned pixel, in DN.
         star_flux_dn_per_s_vmag0: The DN per second that a star of visual magnitude 0
             deposits in an unbinned pixel.
@@ -263,23 +263,6 @@ class CameraNoise:
         """
         levels = (self.saturation_by_state or {}).get(mode, {})
         return levels.get(gain_state, self.saturation_dn)
-
-    def __post_init__(self) -> None:
-        """Refuse a saturation level above the ADC ceiling, which no pixel could reach.
-
-        A camera without ``saturation_dn`` is refused by its block (see :class:`CameraBlock`).
-        """
-        if self.saturation_by_state is None or self.saturation_dn is None:
-            return
-        for mode, levels in self.saturation_by_state.items():
-            for gain_state, level in levels.items():
-                if level > self.saturation_dn:
-                    raise RuleError(
-                        f'gives {level:g} DN, above saturation_dn {self.saturation_dn:g}; '
-                        'a level above the ADC ceiling never flags a pixel',
-                        at=('saturation_by_state', mode, gain_state),
-                        reads=(('saturation_by_state', mode, gain_state), ('saturation_dn',)),
-                    )
 
 
 @dataclass(frozen=True)
