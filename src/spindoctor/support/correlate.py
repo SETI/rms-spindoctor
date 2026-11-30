@@ -1552,7 +1552,7 @@ def navigate_with_pyramid_kpeaks(
               fills or overflows the FOV, where only the limb carries
               unique-alignment signal.
             - ``'auto'``: run both modes, pick the more confident result.  A
-              result with a peak beats one whose pass found no peak.  Next, a
+              result with a peak beats one whose pass came back empty.  Next, a
               non-spurious result beats a spurious one.  Next, a peak inside the
               search window beats a peak at its edge.  Last, the higher quality
               wins, and raw wins a tie.  A NaN quality ranks last, so any finite
@@ -1674,7 +1674,7 @@ def navigate_with_pyramid_kpeaks(
         #   1. A pass that found a peak beats one that found none.  A pass with no
         #      peak returns quality -inf and offset (0, 0) with at_edge False, so
         #      without this tier its empty answer beat a peak at the window edge, and
-        #      the correlation reported no peak although one mode had found one
+        #      the correlation came back empty although one mode had found a peak
         #      (#1044).  A NaN quality belongs to a peak whose quality cannot be
         #      measured, so it counts as found.
         #   2. Non-spurious beats spurious.

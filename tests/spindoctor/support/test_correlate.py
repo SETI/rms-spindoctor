@@ -1433,7 +1433,7 @@ class TestNanQualityRanking:
 
 
 def test_auto_mode_prefers_an_edge_peak_to_no_peak(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A raw pass that found no peak loses to a gradient peak at the window edge."""
+    """An empty raw pass loses to a gradient peak at the window edge."""
     auto_pyramid = correlate_module.navigate_with_pyramid_kpeaks
 
     def _mode_result(*_args: Any, use_gradient: bool, **_kwargs: Any) -> dict[str, Any]:
