@@ -85,6 +85,16 @@ crashes PyQt6 workers when tests from one file split across processes. Run it at
 
 Integration runs take the same flags.
 
+**A test that hangs fails, and says which one.** Every test has 15 minutes
+(``timeout`` in ``pyproject.toml``, from ``pytest-timeout``). A test that runs
+longer prints the stack of every thread and ends its worker process, so the
+run reports that test as failed instead of waiting for it. The slowest test in
+the suite takes about a minute, so a test that needs 15 is stuck. The CI jobs
+also end after 60 minutes, where GitHub's own limit is six hours, because CI jobs
+once sat at 99% until GitHub canceled them. The CI test job sets
+``QT_QPA_PLATFORM=offscreen`` as the test configuration does, so no Qt test
+depends on a display server.
+
 **The suite opens no results index it was not handed.** An index URL resolves
 from an argument, then from the ``deployment.environment.results_index_db`` configuration
 variable, then from ``NAV_RESULTS_INDEX_DB``. A test of what a program does

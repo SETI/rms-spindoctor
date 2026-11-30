@@ -71,6 +71,7 @@ dev = [
   "pytest",
   "pytest-cov",
   "pytest-profiling",
+  "pytest-timeout",
   "pytest-xdist",
   "ruff",
   # The Cassini ISS label tests read a VICAR label directly, which is the only
@@ -170,6 +171,11 @@ pythonpath = [
   "src"
 ]
 testpaths = ["tests"]
+# A test that outlasts this fails and names itself, with every thread's stack; a hang
+# would otherwise hold a CI job to the six-hour limit.  The thread method ends the worker process,
+# which also catches a hang inside native code that a signal would never interrupt.
+timeout = 900
+timeout_method = "thread"
 addopts = ["--strict-markers", "--strict-config", "-m", "not integration and not postgres"]
 filterwarnings = [
   "error",
