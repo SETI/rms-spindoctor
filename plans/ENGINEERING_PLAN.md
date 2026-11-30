@@ -2060,6 +2060,12 @@ CI and test infrastructure:
   keeps its application until the process exits. #144 (QApplication
   lifetime) still covers the dialog's and the backplane viewer's copies of
   the old pattern.
+- **#1343** (this PR's work: `rf_nav_1343_shutter_offset_limit`) — the
+  Cassini star limit used the commanded exposure, so on short frames it was
+  too faint by 2.5 log10(t / (t - offset)), 0.84 mag at 5 ms on the NAC. The
+  camera blocks' `star_photometry` now carries `shutter_offset_sec`, the mean
+  over the detector of CISSCAL's total offset (2.6946 ms NAC, 2.0692 ms WAC),
+  and the limit uses the exposure less it.
 
 Documentation bugs:
 

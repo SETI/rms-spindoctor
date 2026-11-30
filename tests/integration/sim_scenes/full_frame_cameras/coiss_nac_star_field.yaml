@@ -15,9 +15,9 @@ exposure_sec: 2.0
 # and the fitted PSF and distortion residual.
 #
 # N1530185128 was taken through CL1+IR3, and the scene renders through it.  The
-# simulator dims each star from the camera's clear-filter zero point, 1.8e8
-# electrons per second at V 0 measured on real frames (#1294), by the filter's
-# throughput for sunlight, 22 times (3.4 mag), to 8.1e6 at V 0.  Real CL1+IR3
+# simulator dims each star from the camera's clear-filter zero point, 1.9e8
+# electrons per second at V 0 measured on real frames (#1294, #1329), by the filter's
+# throughput for sunlight, 22 times (3.4 mag), to 8.6e6 at V 0.  Real CL1+IR3
 # frames give 1.1e7 for a star of B-V 0.65, 0.3 mag brighter, and redder stars
 # read brighter still in the infrared.  So the scene's stars sit a little below
 # the real frame's: the V 8.7 star peaks about 40 DN above the sky and stars
