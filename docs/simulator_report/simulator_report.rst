@@ -1452,13 +1452,13 @@ swept across the dense sub-pixel set and the wide range described under
      - 0.006
      - 0.011
    * - StarFieldFromCatalogNav (dim field)
-     - 0.001
-     - 0.009
-     - 0.013
+     - 0.0004
+     - 0.0009
+     - 0.0018
    * - StarFieldFromCatalogNav (bright field)
-     - 0.040
-     - 0.075
-     - 0.097
+     - 0.0002
+     - 0.0012
+     - 0.0028
    * - TitanHazeNav
      - 0.112
      - 0.264
@@ -1494,9 +1494,9 @@ pixel; the distance-transform techniques carry a larger sub-pixel residual:
   circle it assumes. See
   :doc:`/dev_guide/dev_guide_techniques_titan_haze`.
 - **The star field recovers every planted offset of the dense sweep**, the
-  sub-pixel ones included: the dim field to a median 0.009 px and the bright field
-  to 0.075 px. The bright field is the less accurate of the two because every one of
-  its stars is saturated, as the next section explains; the per-star centroiding
+  sub-pixel ones included: the dim field to a median 0.0009 px and the bright field
+  to 0.0012 px. Every star of the bright field is saturated, and the next section
+  explains why that costs almost nothing; the per-star centroiding
   mechanism is in :doc:`/dev_guide/dev_guide_techniques_star_field`.
 
 The wide-range sweep confirms each technique recovers across the navigable range:
@@ -1543,17 +1543,16 @@ star's core is a flat top of 4 to 9 pixels at 4095 DN.
    :alt: Star-field sub-pixel accuracy for dim vs bright fields.
 
    Recovered-offset error (log scale) vs planted offset for the dim and bright
-   star fields. The dim field stays between 0.001 and 0.013 px; the bright field,
-   whose stars are all saturated, lies between 0.040 and 0.097 px.
+   star fields. The dim field stays between 0.0004 and 0.0018 px; the bright field,
+   whose stars are all saturated, lies between 0.0002 and 0.0028 px.
 
-The dim field recovers to a median 0.009 px (0.001 to 0.013 px) and the bright field
-to 0.075 px (0.040 to 0.097 px). Both fields are bright enough that the star field
-locates every star by its brightness-weighted center rather than by fitting the
-point-spread function. That center is accurate for a star whose core stays below the
-converter limit. For a star whose core is cut flat at the converter limit, it is off by a few
-hundredths of a pixel, by an amount that changes with where the star falls within its
-pixel. The dim field's error comes mostly from its two stars at the limit, and nearly
-all of the bright field's from its saturated stars. The centroiding mechanism is documented in
+The dim field recovers to a median 0.0009 px (0.0004 to 0.0018 px) and the bright field
+to 0.0012 px (0.0002 to 0.0028 px). Both fields are bright enough that the star field
+locates every unsaturated star by its brightness-weighted center rather than by fitting
+the point-spread function. A star whose core is cut flat at the converter limit would
+pull that center off by a few hundredths of a pixel, so such a core is located by a fit
+that leaves out its clipped pixels, and the saturated stars cost almost no accuracy. The
+centroiding mechanism is documented in
 :doc:`/dev_guide/dev_guide_techniques_star_field`.
 
 A finer characterization sweeps a uniform-brightness field across a 20x
@@ -2136,9 +2135,9 @@ Summary
   of a pixel. The disc and blob recover most tightly (~0.01 px) on the sweeps'
   Lambert bodies. The limb holds a ~0.24 px residual on its lunar-Lambert sweep
   body and the ring a ~0.03 px residual.
-* The star field recovers a dim field to a median 0.009 px and a bright field, whose
-  stars all saturate, to a median 0.075 px: the centroid of a star whose core is cut flat at the
-  converter limit is off by a few hundredths of a pixel.
+* The star field recovers a dim field to a median 0.0009 px and a bright field, whose
+  stars all saturate, to a median 0.0012 px: a star whose core is cut flat at the
+  converter limit is located by a fit that leaves out its clipped pixels.
 * The haze symmetry fit recovers a hazy body to within 0.07 px across both the dense
   sub-pixel sweep and the full navigable range, against a rendered haze limb that
   is deliberately not the circle it fits. Its randomized planted-truth campaign
