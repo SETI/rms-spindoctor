@@ -188,8 +188,7 @@ def _words(annotation: Any) -> tuple[str, str]:
         choices = [f'``{choice}``' for choice in options]
         if len(choices) == 1:
             return choices[0], choices[0]
-        listed = 'one of ' + ', '.join(choices)
-        return listed, listed
+        return 'one of ' + ', '.join(choices), 'values from ' + ', '.join(choices)
     if origin is tuple:
         items = get_args(base)
         if len(items) == 2 and items[1] is Ellipsis:
