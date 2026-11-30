@@ -681,10 +681,19 @@ def test_refine_pose_without_data_keeps_the_start() -> None:
         pivot_vu=pivot,
     )
     start = disc_module._RotationPose(theta_rad=0.0, shift_vu=(0.0, 0.0), ncc=0.5)
-    refined = disc_module._refine_pose(
-        surfaces, start, max_rotation_rad=np.deg2rad(5.0), step_deg=0.1
-    )
+    refined = disc_module._refine_pose(surfaces, start, bounds_deg=(-5.0, 5.0), step_deg=0.1)
     assert refined == start
+
+
+def test_refine_pose_stays_within_its_bounds() -> None:
+    """A refinement toward a rotation past its bounds stops at the nearer bound."""
+    frame, template, mask, pivot = _rolled_frame(3.0, (0.0, 0.0))
+    surfaces = disc_module._RotationSurfaces(
+        scale=1, image=frame, template=template, mask=mask, data_mask=None, pivot_vu=pivot
+    )
+    start = disc_module._RotationPose(theta_rad=0.0, shift_vu=(0.0, 0.0), ncc=0.5)
+    refined = disc_module._refine_pose(surfaces, start, bounds_deg=(-1.0, 1.0), step_deg=0.1)
+    assert np.rad2deg(refined.theta_rad) == pytest.approx(1.0)
 
 
 def _record_pyramid_refinements(monkeypatch: pytest.MonkeyPatch) -> list[str]:

@@ -90,7 +90,8 @@ def _filter_disc_features(features: list[NavFeature]) -> list[NavFeature]:
 
 # The rotation search scans this many angles evenly across +-max_rotation_deg on
 # surfaces shrunk by _ROTATION_SCAN_SCALE, then refines the best of them at each scale
-# of _ROTATION_REFINE_SCALES in turn.  Full resolution is refined twice: a refinement
+# of _ROTATION_REFINE_SCALES in turn, between the scan angles on either side of it.
+# Full resolution is refined twice: a refinement
 # compares the pixels the template mask covers at its starting pose, so the second pass
 # compares the pixels it covers at the first pass's answer, as the pyramid's masked NCC
 # compares the pixels under the template wherever it is shifted.
@@ -307,7 +308,7 @@ def _refine_pose(
     surfaces: _RotationSurfaces,
     start: _RotationPose,
     *,
-    max_rotation_rad: float,
+    bounds_deg: tuple[float, float],
     step_deg: float,
 ) -> _RotationPose:
     """Find the rotation and shift that maximize the NCC, starting from ``start``.
@@ -318,13 +319,15 @@ def _refine_pose(
     cubic spline, so the NCC changes smoothly with the pose and its maximum can fall
     between whole pixels and between any fixed angles.  The image is never resampled,
     so the noise it carries is the same at every pose.  The maximum is found by the
-    Nelder-Mead method, with the angle held within ``+-max_rotation_rad``.
+    Nelder-Mead method, with the angle held within ``bounds_deg``.
 
     Parameters:
         surfaces: The surfaces of the refinement's scale.
-        start: The pose to start from, its shift in full-resolution pixels.
-        max_rotation_rad: The largest rotation magnitude allowed, in radians.
-        step_deg: The angle step of the first simplex, in degrees.
+        start: The pose to start from, its shift in full-resolution pixels.  Its angle
+            lies within ``bounds_deg``.
+        bounds_deg: The lowest and highest angle allowed, in degrees.
+        step_deg: The angle step of the first simplex, in degrees, taken toward the
+            middle of ``bounds_deg``.
 
     Returns:
         The best pose found, its shift in full-resolution pixels.  When fewer than three
@@ -362,15 +365,16 @@ def _refine_pose(
         return -float(np.dot(image_values, model_values)) / denominator
 
     x0 = np.array([math.degrees(start.theta_rad), start_shift[0], start_shift[1]])
-    steps = [-math.copysign(step_deg, x0[0]), _ROTATION_REFINE_STEP_PX, _ROTATION_REFINE_STEP_PX]
+    low_deg, high_deg = bounds_deg
+    angle_step = step_deg if x0[0] <= (low_deg + high_deg) / 2.0 else -step_deg
+    steps = [angle_step, _ROTATION_REFINE_STEP_PX, _ROTATION_REFINE_STEP_PX]
     simplex = np.vstack([x0, x0 + np.diag(steps)])
-    max_deg = math.degrees(max_rotation_rad)
-    simplex[:, 0] = np.clip(simplex[:, 0], -max_deg, max_deg)
+    simplex[:, 0] = np.clip(simplex[:, 0], low_deg, high_deg)
     fit = minimize(
         _negative_ncc,
         x0,
         method='Nelder-Mead',
-        bounds=[(-max_deg, max_deg), (None, None), (None, None)],
+        bounds=[(low_deg, high_deg), (None, None), (None, None)],
         options={
             'initial_simplex': simplex,
             'xatol': _ROTATION_REFINE_XATOL,
@@ -727,8 +731,13 @@ class BodyDiscCorrelateNav(NavTechnique):
            refined together at each scale of ``_ROTATION_REFINE_SCALES`` in turn, the
            last two at full resolution (:func:`_refine_pose`).  The refinement maximizes the
            NCC itself, which changes smoothly with the pose, so the angle it reports is
-           not limited to any fixed set of samples.  The angle stays within
-           ``+-max_rotation_deg``.
+           not limited to any fixed set of samples.  The angle stays between the scan
+           angles on either side of the winner, which bracket the maximum the scan found,
+           and within ``+-max_rotation_deg``.  A disc whose predicted appearance barely
+           changes as it turns about the pivot (a round, fully lit body centered on it)
+           gives an NCC that barely changes with the angle, and model mismatch can tilt
+           that NCC toward any angle; the bracket keeps the refinement from following such
+           a tilt to the end of the search range.
         4. The full NCC pyramid runs at the refined angle in the mode of step 1, and its
            result is the one returned.
 
@@ -783,6 +792,12 @@ class BodyDiscCorrelateNav(NavTechnique):
             np.linspace(-max_rotation_rad, max_rotation_rad, _ROTATION_SCAN_SAMPLES),
             max_offset_vu,
         )
+        scan_step_deg = 2.0 * max_rotation_deg / (_ROTATION_SCAN_SAMPLES - 1)
+        scan_best_deg = math.degrees(pose.theta_rad)
+        bounds_deg = (
+            max(-max_rotation_deg, scan_best_deg - scan_step_deg),
+            min(max_rotation_deg, scan_best_deg + scan_step_deg),
+        )
         self.logger.debug(
             'Rotation scan (%s mode, %d angles across +-%.2f deg): best %+.4f deg, '
             'NCC %.5f at (%.1f, %.1f) px',
@@ -798,7 +813,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             pose = _refine_pose(
                 surfaces_at[scale],
                 pose,
-                max_rotation_rad=max_rotation_rad,
+                bounds_deg=bounds_deg,
                 step_deg=_ROTATION_REFINE_STEP_DEG[scale],
             )
             self.logger.debug(
