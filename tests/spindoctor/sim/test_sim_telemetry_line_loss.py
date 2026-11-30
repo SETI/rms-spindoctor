@@ -19,9 +19,10 @@ from spindoctor.sim.instruments.resolvers import (
     mode_available,
     resolve_mode_with_catalog,
 )
-from spindoctor.sim.render.detector.params import calibration_map, resolve_detector_params
+from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.feature_loci import FeatureLoci
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry import loss
 from spindoctor.sim.render.telemetry.loss import (
@@ -69,16 +70,16 @@ def _gaps(
     params: dict[str, Any], *, size_v: int = 1024, size_u: int = 256, seed: int = 7
 ) -> tuple[np.ndarray, list[dict[str, int]]]:
     """Render downlink gaps on a flat generic frame; return the signal and the groups."""
+    artifacts = {'downlink_gaps': {'probability': 1.0, **params}}
+    scene = {'instrument': 'generic', 'random_seed': seed, 'artifacts': artifacts}
     frame = SimFrame(
         signal=np.full((size_v, size_u), _FILL, dtype=np.float64),
         point_e=np.zeros((size_v, size_u), dtype=np.float64),
+        settings=resolve_render_settings(scene),
         oversample=1,
         truth={},
     )
-    artifacts = {'downlink_gaps': {'probability': 1.0, **params}}
-    apply_telemetry(
-        frame, params={'instrument': 'generic', 'random_seed': seed, 'artifacts': artifacts}
-    )
+    apply_telemetry(frame, params=scene)
     groups: list[dict[str, int]] = frame.truth['artifacts']['downlink_gaps']['groups']
     return frame.signal, groups
 
@@ -168,7 +169,7 @@ def test_the_probability_decides_whether_the_frame_was_compressed() -> None:
 def test_a_calibrated_frame_is_cut_in_its_transmitted_dn() -> None:
     """The I/F frame of a calibrated camera loses the lines its DN frame loses."""
     params = frame_scene(instrument='coiss_calib_nac', size=96, seed=7, exposure_sec=2.5)
-    calibration = calibration_map(resolve_detector_params(params), size_u=1024)
+    calibration = calibration_map(resolve_render_settings(params).detector, size_u=1024)
     assert calibration is not None
     dn = _noise(16, 1024, 300.0)
     cfg = {'probability': 1.0, **_RICE}
@@ -363,18 +364,19 @@ def test_a_summed_frame_draws_sizes_from_the_summed_table() -> None:
         'size_percentiles': [3.0] * 10,
         'summed_size_percentiles': [7.0] * 10,
     }
-    frame = SimFrame(
-        signal=np.full((512, 64), _FILL, dtype=np.float64),
-        point_e=np.zeros((512, 64), dtype=np.float64),
-        oversample=1,
-        truth={},
-    )
     params = {
         'instrument': 'coiss_nac',
         'random_seed': 3,
         'detector': {'binning': 2},
         'artifacts': {'downlink_gaps': cfg},
     }
+    frame = SimFrame(
+        signal=np.full((512, 64), _FILL, dtype=np.float64),
+        point_e=np.zeros((512, 64), dtype=np.float64),
+        settings=resolve_render_settings(params),
+        oversample=1,
+        truth={},
+    )
     apply_telemetry(frame, params=params)
     groups = frame.truth['artifacts']['downlink_gaps']['groups']
     assert {g['row_end'] - g['row_start'] for g in groups} == {7}

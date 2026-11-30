@@ -17,13 +17,21 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, quiet_noise, star_entry, zero_bias
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    quiet_noise,
+    stage_frame,
+    star_entry,
+    zero_bias,
+)
 
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec, DiscTextureSpec, TransitSpec
-from spindoctor.sim.render.driver import render_scene, resolve_oversample
+from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.pipeline import STAGES
-from spindoctor.sim.render.stages import downsample_to_detector, new_sim_frame
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.render.stages import downsample_to_detector
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
@@ -85,33 +93,50 @@ def _centroid(image: np.ndarray) -> tuple[float, float]:
     return float((image * vv).sum()) / total, float((image * uu).sum()) / total
 
 
-def test_resolve_oversample_defaults_to_one_without_a_psf() -> None:
+def test_render_oversample_defaults_to_one_without_a_psf() -> None:
     """A scene with no PSF renders on the detector grid."""
-    assert resolve_oversample({'size_v': 8, 'size_u': 8}) == 1
+    assert resolve_render_settings({'random_seed': 1, 'size_v': 8, 'size_u': 8}).oversample == 1
 
 
-def test_resolve_oversample_is_four_with_a_psf() -> None:
+def test_render_oversample_is_four_with_a_psf() -> None:
     """An explicit PSF block turns on 4x oversampling by default."""
-    scene = {'size_v': 8, 'size_u': 8, 'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}}}
-    assert resolve_oversample(scene) == 4
+    scene = {
+        'random_seed': 1,
+        'size_v': 8,
+        'size_u': 8,
+        'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}},
+    }
+    assert resolve_render_settings(scene).oversample == 4
 
 
-def test_resolve_oversample_is_four_for_instrument_defaults_with_a_kernel() -> None:
+def test_render_oversample_is_four_for_instrument_defaults_with_a_kernel() -> None:
     """instrument_defaults on a camera whose catalog states a PSF kernel oversamples."""
-    scene = {'instrument': 'coiss_nac', 'artifacts': {'instrument_defaults': True}}
-    assert resolve_oversample(scene) == 4
+    scene = {
+        'random_seed': 1,
+        'size_v': 8,
+        'size_u': 8,
+        'instrument': 'coiss_nac',
+        'artifacts': {'instrument_defaults': True},
+    }
+    assert resolve_render_settings(scene).oversample == 4
 
 
-def test_resolve_oversample_is_one_for_instrument_defaults_without_a_kernel() -> None:
+def test_render_oversample_is_one_for_instrument_defaults_without_a_kernel() -> None:
     """instrument_defaults on the generic camera, which states no kernel, does not."""
-    scene = {'instrument': 'generic', 'artifacts': {'instrument_defaults': True}}
-    assert resolve_oversample(scene) == 1
+    scene = {
+        'random_seed': 1,
+        'size_v': 8,
+        'size_u': 8,
+        'instrument': 'generic',
+        'artifacts': {'instrument_defaults': True},
+    }
+    assert resolve_render_settings(scene).oversample == 1
 
 
-def test_resolve_oversample_explicit_key_wins() -> None:
+def test_render_oversample_explicit_key_wins() -> None:
     """An explicit oversample key overrides the PSF-active default."""
-    scene = {'oversample': 2, 'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}}}
-    assert resolve_oversample(scene) == 2
+    scene = {'random_seed': 1, 'oversample': 2, 'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}}}
+    assert resolve_render_settings(scene).oversample == 2
 
 
 def test_no_optics_render_is_deterministic() -> None:
@@ -226,7 +251,7 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
             )
         ],
     }
-    frame = new_sim_frame(size, size, oversample=4)
+    frame = stage_frame(scene, oversample=4)
     for stage in STAGES:
         stage(frame, params=scene)
         if stage is downsample_to_detector:
@@ -428,7 +453,7 @@ def test_downsampled_mask_is_true_once_half_the_block_is() -> None:
     mask = np.zeros((4, 8), dtype=bool)
     mask[0, 0:2] = True
     mask[0, 2] = True
-    frame = new_sim_frame(2, 4, oversample=2)
+    frame = stage_frame({'random_seed': 1}, shape=(2, 4), oversample=2)
     frame.truth['body_masks'] = [mask]
     downsample_to_detector(frame, params={})
     reduced = frame.truth['body_masks'][0]
@@ -448,7 +473,7 @@ def test_downsampled_index_map_gives_a_tied_block_to_the_nearer_body() -> None:
     index_map[0:2, 0] = 1
     index_map[0:2, 1] = 2
     index_map[0, 2] = 2
-    frame = new_sim_frame(1, 2, oversample=2)
+    frame = stage_frame({'random_seed': 1}, shape=(1, 2), oversample=2)
     frame.truth['body_index_map'] = index_map
     downsample_to_detector(frame, params={})
     reduced = frame.truth['body_index_map']

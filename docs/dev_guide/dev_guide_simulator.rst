@@ -114,6 +114,11 @@ relative to ``sim/render/``):
      - The :class:`~spindoctor.sim.render.stages.SimFrame` dataclass and the
        :class:`~spindoctor.sim.render.stages.Stage` protocol (see
        :ref:`sim-stage-pipeline`).
+   * - ``settings.py``
+     - The :class:`~spindoctor.sim.render.settings.RenderSettings` record of what one
+       render does, which
+       :func:`~spindoctor.sim.render.settings.resolve_render_settings` builds once
+       before the first stage runs (see :ref:`sim-stage-pipeline`).
    * - ``pipeline.py``
      - The fixed-order stage registry and ``run_pipeline`` driver.
    * - ``radiance/compose.py``
@@ -676,22 +681,44 @@ error to the one effect it varies.
   The detector adds it into the electron image after the intensive conversion
   and before Poisson, so anything in it never passes through the signal scale.
   Stars deposit in signal units, so this plane stays zeroed.
-- ``oversample`` -- the oversampling factor. A scene's ``oversample`` key sets it
-  directly. Without that key, a scene the optics stage blurs with a PSF renders the
-  radiance on a 4x oversampled grid, and the box downsample returns it to the
-  detector grid; otherwise the factor is 1. The scene has a PSF when it states an
-  ``optics.psf`` block, or when it turns on ``instrument_defaults`` and its
-  camera's catalog entry states a kernel. The generic camera states none, so a
-  generic scene with ``instrument_defaults`` renders at oversample 1. The optics
-  stage gets its kernel from
-  :func:`~spindoctor.sim.render.optics.stage.effective_psf`, and the oversampling
-  choice asks the same function, so the two always agree.
+- ``settings`` -- what the render does, resolved once before the first stage runs
+  (see *Render settings* below). Every stage reads its settings from here.
+- ``oversample`` -- the planes' current oversampling factor: the settings' factor until
+  the downsample stage returns the planes to the detector grid and sets it to 1.
 - ``margin`` -- how many render-grid pixels the planes extend past the frame on
   each side (see :ref:`sim-frame-margin`). The downsample stage cuts the frame out
   and sets it to 0.
 - ``truth`` -- renderer output metadata (rendered star records, body masks,
   inventory, z-order maps), describing the frame alone. None of it crosses the
   information boundary.
+
+**Render settings.** Several settings of a render depend on more than one scene key,
+on the camera's catalog entry, and on the ``artifacts.instrument_defaults`` switch.
+:func:`~spindoctor.sim.render.settings.resolve_render_settings` works every one of them
+out once per render, and the driver carries the result, a frozen
+:class:`~spindoctor.sim.render.settings.RenderSettings`, on the frame. It is the only
+place in the renderer that reads the switch, so one function says what the switch turns
+on. The record holds:
+
+- the oversampling factor. A scene's ``oversample`` key sets it directly. Without that
+  key, a scene with a PSF renders the radiance on a 4x oversampled grid, and the box
+  downsample returns it to the detector grid; otherwise the factor is 1. The generic
+  camera's catalog entry states no kernel, so a generic scene with
+  ``instrument_defaults`` renders at oversample 1. The oversampling choice and the
+  optics stage read the same PSF, so the two always agree.
+- the margin the planes carry past the frame (see :ref:`sim-frame-margin`).
+- the PSF: an explicit ``optics.psf`` block, else the camera's cataloged kernel when
+  ``instrument_defaults`` is on, else none. The radiance stage records its width in
+  the star truth and sets the faint limit of the background sky from it.
+- the residual distortion, by the same rule with ``optics.distortion`` and the camera's
+  measured residual.
+- the resolved detector parameters, among them the active detector artifact modes (see
+  :ref:`sim-detector-stage`).
+- the resolved configuration of each telemetry artifact mode the scene sets and its
+  camera offers.
+
+The scene editor asks the same function what a scene will do, such as the ADC ceiling
+of the frame it shows.
 
 **Seeding by name.** A stage is handed only the frame and the scene. Each stage
 derives every random stream it needs with
@@ -802,7 +829,7 @@ a loaded scene with its defaults filled in, so the contents differ from the file
 
 **The editor's fast preview.** ``render_scene(..., preview=True)`` renders
 the approximate image the scene editor shows while its user edits. The flag reaches the
-stages as ``SimFrame.preview`` and simplifies three of them:
+render's settings, which the stages read, and simplifies three of them:
 
 - **Oversampling.** The radiance is drawn on the detector grid. A scene with a PSF
   would otherwise draw on a grid 4 times finer in each direction, 16 times the pixels,
@@ -1422,8 +1449,9 @@ sky residual and keeps every pixel off a numeric marker (see
 collapses the emulated instrument's detector defaults, the
 scene ``detector`` / ``noise`` blocks, and the
 ``artifacts.instrument_defaults`` switch into one flat
-:class:`~spindoctor.sim.render.detector.params.DetectorParams` view the chain and the
-telemetry stage read. A scene's ``detector`` key replaces the detector default, which
+:class:`~spindoctor.sim.render.detector.params.DetectorParams` view. A render resolves
+it once, as part of its settings, and the chain and the telemetry stage read it from
+there. A scene's ``detector`` key replaces the detector default, which
 applies whether or not ``instrument_defaults`` is on. A noise term takes the scene's
 ``noise`` key if the scene sets one, then the detector default when
 ``instrument_defaults`` is on, then the disabled floor -- the physical-chain artifacts
@@ -1437,13 +1465,12 @@ The instrument-defaults switch and the artifacts catalog
 
 ``artifacts: {instrument_defaults: true}`` opts the whole scene into the
 emulated camera's physical signal chain at its instrument entry's values: the
-whole-scene PSF kernel and the residual-distortion amplitude
-(:func:`~spindoctor.sim.render.optics.stage.instrument_defaults_on` gates the optics
-side), the detector chain's Poisson shot noise, read noise, dark
+whole-scene PSF kernel and the residual-distortion amplitude, the detector chain's Poisson shot noise, read noise, dark
 current, and cosmic rays, and the artifact modes the camera's entry lists under
 ``artifact_modes.instrument_defaults``, such as a raw Cassini camera's hot pixels,
-readout dark, bloom, banding, and bias structure (the detector side reads the same
-switch). The Cassini cameras and Galileo SSI
+readout dark, bloom, banding, and bias structure. The render settings
+(:func:`~spindoctor.sim.render.settings.resolve_render_settings`) are the one place the
+renderer reads the switch. The Cassini cameras and Galileo SSI
 carry cosmic-ray terms fitted to their cohorts' transient spikes; LORRI and
 Voyager keep a zero rate, each with its reason in the catalog. An explicit ``noise``
 key still wins in either direction -- ``noise: {poisson: false}`` turns the shot term
