@@ -99,8 +99,11 @@ MIN_EXPOSURE_S = 0.1
 #: readout mode) holds less saturates there instead (see :func:`saturation_dn`).
 SATURATION_DN = 4000.0
 
-#: The catalog's star budget for the deep query.
-DEEP_MAX_STARS = 3000
+#: The catalog's star budget for the deep query, above the longest list a sampled frame
+#: needs: a wide angle frame near the galactic plane holds tens of thousands of catalog stars
+#: above its deep limit.  A frame whose list still reaches it is marked and left out of the
+#: fit (see :mod:`util.star_photometry.frame_measure`).
+DEEP_MAX_STARS = 100_000
 
 #: The inverse lookup table of the calibration volume.
 LUT_PATH = Path('volumes/COISS_0xxx/COISS_0011/calib/lut/lut.tab')

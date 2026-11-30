@@ -178,11 +178,32 @@ the pair search found for it, is a hypothesis about the offset (``lone_star_hypo
 ``_star_unique_one_star``), and the other stars judge it:
 
 - A source sharper than a star, allowing nothing for noise
-  (``one_star_max_peak_sharpness``) is no lone star. The ``max_peak_sharpness`` test that
+  (``one_star_max_peak_sharpness``) is not taken for a lone star. The ``max_peak_sharpness`` test that
   decides what counts as a source allows for noise, and a cosmic-ray hit a little broader
   than a hot pixel passes it. None of 3656 stars found at the published bundles' pointing
   on the F ring and spokes star frames is sharper than 6.96; with a limit of 8, five lone
   sources between 7.03 and 7.97, each 30 to 100 px from the bundle's answer, are taken.
+- A source on an uneven background is not taken for a lone star (``on_even_background``
+  in ``_star_unique_two_star``). The background is the ring of pixels 2 to 3 px outside
+  the source's centroid box, and its spread is the ring's interquartile range divided by
+  1.349 (a standard deviation, for Gaussian noise). The background is even when the ring
+  is clear sky (its spread at most twice the image noise, the bound ``absent_stars``
+  uses) or when its spread is at most ``one_star_max_background_spread`` times the
+  source's peak above it. A bright spot on the sunlit edge of a body stands on a ring that
+  steps from sky to body. Because the matched filter subtracts the local mean, it reads
+  the body and the sky on either side of the step as flat, and the isolation test sees
+  only the step's own weak response where the edge crosses its annulus, so the spot
+  passes both the sharpness and the isolation tests. A star stands on sky, where the ring
+  varies only by the noise, and a smeared star's trail crosses the ring twice, too few
+  pixels to move the quartiles. The interquartile range sees a step while each side
+  covers more than a quarter of the ring; the median absolute deviation reads it as flat
+  once one side covers more than half. The clear-sky bound keeps a faint star on noisy
+  sky, whose peak may be only a few times the noise. On 803 frames with independent star
+  fixes the 1-star path gives 22 answers. Of the 19 within 1.5 px of the fix, the 5 whose
+  ring is not clear sky have a ratio of at most 0.031. The one answer more than 3 px off,
+  on library frame ``N1644757096_1``, took a spot on a small moon's sunlit limb, and the
+  three sources in its window have ratios of 0.72, 0.85, and 1.44; the limit of 0.25
+  refuses all three and keeps every other answer.
 - An offset is refuted when ``one_star_absent_stars`` other usable stars that it puts
   inside the image, on clear sky, show nothing there (``absent_stars``, the test the
   2-star path applies). The lone source's peak per unit of predicted SNR says how bright
@@ -572,6 +593,10 @@ are the ones in the packaged file.
   Largest ratio of a lone star's brightest-pixel excess to the mean excess of its four
   edge neighbors, allowing nothing for noise; a sharper source is not taken for a lone
   star.
+- ``one_star_max_background_spread`` — float, packaged value ``0.25`` (dimensionless), at
+  least 0. Largest ratio of the spread of a lone star's local background ring to its peak
+  above that background, when the ring is not clear sky; a source on a more uneven
+  background, such as a bright spot on a body's edge, is not taken for a lone star.
 - ``one_star_absent_stars`` — int, packaged value ``1``, at least 1. A lone star's offset
   is refuted when at least this many other usable stars lie on clear sky in the image
   where it puts them and show nothing there.

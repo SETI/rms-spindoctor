@@ -37,8 +37,14 @@ techniques left outside the surviving group are set aside, and those inside it a
 combined by weighting each by how tightly its offset is determined. Two techniques that
 measured the same feature -- two star techniques locating the same star -- count as one
 witness, not two, and they agree only if they found it in the same place to within 1.5
-pixels (``orchestrator.ensemble.shared_feature_agreement_px``). When a set-aside group
-is close enough in summed confidence to stand as a rival answer, the image is reported as
+pixels (``orchestrator.ensemble.shared_feature_agreement_px``). That witness's confidence
+is the average of theirs, weighted by how tightly each determines the offset. A match on
+one or two bright stars is left out of that average when another fit, on more stars
+including those and not started from the match's answer, puts the offset within 1.5
+standard deviations of it (``orchestrator.ensemble.unique_match_settled_sigma``). The
+match's confidence asks whether it found the right stars, and the larger fit has answered
+that. When a set-aside group is
+close enough in summed confidence to stand as a rival answer, the image is reported as
 ``conflicted``. What comes out is one offset in pixels, one uncertainty, and one confidence
 for the image.
 
@@ -613,6 +619,14 @@ sources, and the other stars judge every try:
 - On a camera whose instrument chapter gives a brightness bound, a source whose peak, per
   unit of its star's predicted signal, exceeds that measured bound is not taken for a
   lone star either.
+- A source on an uneven background is not taken for a lone star either. A bright spot on
+  the sunlit edge of a moon sits where the background steps from dark sky to bright
+  surface, and nothing tells such a spot from a star. The spread of the background is
+  how uneven the pixels are in a thin ring just outside the source, measured so that a few
+  odd pixels do not count. The background counts as uneven when that spread is more than
+  twice the image noise and more than
+  ``techniques.star_unique_match.tuning.one_star_max_background_spread`` times (0.25 by
+  default) the source's height above it.
 - A try is refused when another star, which it places on clear sky in the image and
   which should then be plainly visible, shows nothing there
   (``techniques.star_unique_match.tuning.one_star_absent_stars``, 1 by default).

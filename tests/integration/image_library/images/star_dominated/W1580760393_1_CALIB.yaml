@@ -36,11 +36,18 @@ ground_truth:
     a star listed twice in the catalog counts once, so the
     star-confirmed answer carries fewer independent stars.
 
+    Re-pinned 2026-11-29: confidence_tier medium -> high. The
+    single-star technique matched two of the stars the field fit
+    measured, and the field fit, which it did not seed, puts them
+    in the same place, so its capped confidence leaves the
+    shared-star blend. The offset is unchanged.
+
+# Re-pinned to high by the settled unique match (#1232).
 expected:
   # success | failed | conflicted
   status: success
   # high | medium | low | failed
-  confidence_tier: medium
+  confidence_tier: high
   # e.g. BodyLimbNav
   primary_technique: StarRefineNav
   techniques_must_run: [StarFieldFromCatalogNav]

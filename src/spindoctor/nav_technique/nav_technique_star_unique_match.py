@@ -5,9 +5,11 @@ Two paths share one technique:
 - **One-star path.**  When no two stars agree on an offset, each searched star paired
   with each of its candidate sources is a hypothesis about the offset (see
   ``_star_unique_one_star``).  A source sharper than a star outright
-  (``one_star_max_peak_sharpness``, allowing nothing for noise) is no lone star, and an
-  offset is refuted when ``one_star_absent_stars`` other stars it puts on clear sky in the
-  image show nothing there.  Of the rest, the hypothesis brightest for its star's
+  (``one_star_max_peak_sharpness``, allowing nothing for noise) is no lone star, nor is
+  one whose local background is uneven by more than ``one_star_max_background_spread``
+  of its peak (a bright spot on the edge of a body), and an offset is refuted when
+  ``one_star_absent_stars`` other stars it puts on clear sky in the image show nothing
+  there.  Of the rest, the hypothesis brightest for its star's
   predicted SNR is the answer, unless another source of that star's window is within
   ``one_star_min_peak_ratio`` of its peak, another star's surviving hypothesis elsewhere is
   within ``pair_vote_peak_factor`` of its brightness, or another star within
@@ -746,6 +748,7 @@ class StarUniqueMatchNav(NavTechnique):
             absent_stars_needed=self.tuning.one_star_absent_stars,
             box_half_px=half,
             missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+            max_background_spread=self.tuning.one_star_max_background_spread,
             max_peak_per_snr=self._max_peak_per_snr(context, noise_sigma),
         )
         choice = choose_lone_star(

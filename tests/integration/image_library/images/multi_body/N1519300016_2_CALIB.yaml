@@ -26,9 +26,16 @@ ground_truth:
     which predicts more stars in this frame than the old rule of thumb
     did; the star techniques now lead the answer, which stays within
     tolerance (0.41 px in v and 0.02 px in u from truth).
+
+    Re-pinned 2026-11-29 (PR #1333, pending operator review):
+    confidence_tier medium -> high. The Cassini star photometry was
+    refitted with frames near the galactic plane left out; one fewer
+    star matches here, StarUniqueMatchNav no longer offers an answer,
+    and the combined confidence rises from 0.79 to 0.90. The answer
+    stays within tolerance (0.39 px in v and 0.05 px in u from truth).
 expected:
   status: success
-  confidence_tier: medium
+  confidence_tier: high
   primary_technique: StarRefineNav
   techniques_must_run:
   - BodyLimbNav

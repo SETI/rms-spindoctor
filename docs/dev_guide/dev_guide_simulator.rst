@@ -1118,10 +1118,13 @@ keep the whole integration time. Scene validation refuses an exposure that does 
 exceed the largest offset on the frame. The vidicon chain does not take an offset.
 
 1. **Signal to electrons.** The intensive signal is scaled to electrons
-   through ``signal_full_scale_frac * full_well_e`` times the integration time over
-   ``exposure_ref_sec``. The signal is not capped first: a limb-brightened law or
-   a bright albedo spot can carry it above 1, and the full well in step 4
-   saturates it as a real camera does. A scene that sets a filter (see
+   through ``signal_full_scale_e``, the charge a signal of 1.0 deposits in a native
+   pixel over ``exposure_ref_sec``, times the integration time over
+   ``exposure_ref_sec``. The full well does not enter the scale, so it sets only
+   where pixels clip. A scene that sets ``signal_full_scale_frac`` asks instead for
+   that fraction of the full well. The signal is not capped first: a
+   limb-brightened law or a bright albedo spot can carry it above 1, and the full
+   well in step 4 saturates it as a real camera does. A scene that sets a filter (see
    :ref:`sim-detector-block`) sets ``exposure_ref_sec`` from the filter's
    measured throughput, so a signal of 1.0 collects that filter's electrons.
 2. **Point sources.** The point-source plane (``frame.point_e``) carries the
@@ -1193,9 +1196,10 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
 4. **Pixel defects, radiation, and the full well.** The anti-blooming pairs and the
    radiation hits are added. Where the ``bloom`` mode is on, charge above
    ``full_well_e`` then spills along the column up to ``bloom_length`` pixels each way,
-   and the image is capped at the well. A camera's physical saturation
-   therefore emerges from ``full_well_e / gain_e_per_dn`` (below the ADC ceiling
-   for Cassini), not from the ADC clip.
+   and the image is capped at the well. A frame therefore saturates at the lower of
+   ``full_well_e / gain_e_per_dn`` above the bias and the ADC clip, and which one
+   comes first depends on the camera and its gain state. The instrument pages
+   describe where each camera saturates.
 5. **Cosmic rays and read noise.** Cosmic rays deposit after the bloom cap. The
    detector collects them during the exposure and while the frame waits to be
    read, so the event count is a Poisson draw with mean
@@ -1688,11 +1692,14 @@ The keys of an entry, all directly under the instrument's top-level key:
        to every frame. Every entry states
        ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``, ``bias_dn``,
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
-       ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills),
+       ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
+       the vidicon chain),
        ``missing_data_rate``, ``quantization``, and
        ``cosmic_ray_events_per_pixel_per_sec``. ``full_well_dn`` is the DN full scale of
        the vidicon chain. A ``ccd`` entry also
-       states the electron chain (``full_well_e``, ``gain_e_per_dn_by_state``,
+       states the electron chain (``full_well_e``, ``signal_full_scale_e``, the charge
+       a signal of 1.0 deposits in a native pixel over the reference exposure,
+       ``gain_e_per_dn_by_state``,
        ``default_gain_state``, ``read_noise_e``, and ``dark_current_e_per_sec``); a
        ``vidicon`` entry states the ``vidicon`` read-noise sub-map, which only a vidicon
        may carry. Optional: the cosmic-ray dwell, amplitude, and spread, and
@@ -4815,10 +4822,10 @@ table doesn't list, is a validation error, and so is setting ``filter``
 together with ``exposure_ref_sec``.
 
 A scene that doesn't name a filter keeps the nominal scale its instrument entry
-derives. For the NAC that is 55,000 e-/s per I/F, close to its IR3 and HAL filters; for
-the WAC it is 47,500, close to its MT3 filter. The filter also sets the haze of a body
-whose atmosphere block sets ``haze_model: titan``: the filter's passband sets that haze's
-optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
+declares (``signal_full_scale_e``). For the NAC that is 55,000 e-/s per I/F, close to
+its IR3 and HAL filters; for the WAC it is 47,500, close to its MT3 filter. The filter
+also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: the
+filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys does not depend on the filter, and neither do body
 photometry, star color, or the PSF.
 

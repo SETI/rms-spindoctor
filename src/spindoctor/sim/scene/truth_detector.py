@@ -243,7 +243,8 @@ class DetectorOverride:
     )
     signal_full_scale_frac: SignalFullScaleFrac | None = optional(
         'truth',
-        'The fraction of the well a signal of 1.0 fills at the reference exposure.',
+        'The fraction of the well a signal of 1.0 fills at the reference exposure. On a '
+        "CCD camera it replaces the camera's nominal surface scale.",
         when_absent="the camera's value",
     )
     exposure_ref_sec: ExposureRefSec | None = optional(

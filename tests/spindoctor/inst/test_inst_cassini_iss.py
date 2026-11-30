@@ -830,15 +830,15 @@ def _star_obs(
     )
 
 
-@pytest.mark.parametrize(('mode', 'expected'), [('FULL', 13.711), ('SUM2', 12.810)])
+@pytest.mark.parametrize(('mode', 'expected'), [('FULL', 13.829), ('SUM2', 12.951)])
 def test_clear_one_second_limit_is_each_readout_modes_calibrated_value(
     mode: str, expected: float
 ) -> None:
     """At 1 s through CL1+CL2 at 29 e/DN each readout mode reaches its own limit.
 
-    1.257e8 e-/s over 30.27 e-/DN puts 4.15e6 DN/s in the image for a star of camera
-    magnitude 0, so the dimmest visible star of a full frame, 34.2 DN, is at camera
-    magnitude 12.71, and of a 2x2 summed frame, 78.4 DN, at 11.81.
+    1.393e8 e-/s over 30.27 e-/DN puts 4.60e6 DN/s in the image for a star of camera
+    magnitude 0, so the dimmest visible star of a full frame, 34.0 DN, is at camera
+    magnitude 12.83, and of a 2x2 summed frame, 76.3 DN, at 11.95.
     """
     assert _star_obs(mode=mode).star_max_usable_vmag() == pytest.approx(expected, abs=0.001)
 
@@ -850,14 +850,14 @@ def test_the_calibrated_image_reads_its_own_blocks_star_photometry() -> None:
 
 
 def test_the_cassini_color_term_is_the_camera_blocks() -> None:
-    """The camera's color term is its block's measured -0.61."""
-    assert _star_obs().star_color_term() == pytest.approx(-0.61)
+    """The camera's color term is its block's measured -0.44."""
+    assert _star_obs().star_color_term() == pytest.approx(-0.44)
 
 
 def test_the_gain_mode_selects_the_gain_state() -> None:
-    """Gain mode 3 is the 12 e/DN state: 13.53 e-/DN and a dimmest visible star of 77 DN."""
+    """Gain mode 3 is the 12 e/DN state: 13.27 e-/DN and a dimmest visible star of 76.7 DN."""
     shift = _star_obs(gain_mode=3).star_max_usable_vmag() - _star_obs().star_max_usable_vmag()
-    assert shift == pytest.approx(2.5 * math.log10((30.27 / 13.53) * (34.2 / 77.0)), abs=1e-9)
+    assert shift == pytest.approx(2.5 * math.log10((30.27 / 13.27) * (34.0 / 76.7)), abs=1e-9)
 
 
 def test_a_filter_pair_brightens_the_limit_by_its_magnitude_offset() -> None:

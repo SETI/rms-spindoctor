@@ -8,6 +8,17 @@ module queries the catalog deep, finds the pointing most catalog stars agree on 
 navigator's star techniques (leaving out stars behind a body), and measures every catalog
 star at the pointing.
 
+The deep query keeps and orders the catalog's stars by Johnson V, never by the camera
+magnitude, whose color term is one of the things these measurements fit: a list chosen with
+the configured color term would change with it.  A query that stops at the star budget of
+:func:`deep_config` holds the budget's brightest stars and stops short of the deep limit, so
+the record marks the frame ``budget_reached`` and the fit leaves it out.  The query reports
+the stop itself, since its last steps can leave the list shorter than the budget.
+
+The record also holds the galactic latitude of the frame's center, from the frame's pointing
+(:func:`galactic_latitude`): a field near the galactic plane holds stars below the catalog's
+depth and stars reddened by dust, and the fit can leave such frames out.
+
 For each star the record holds what the limit and PSF fits need:
 
 * the catalog's magnitude, and the star's Johnson V and B where the catalog holds them;
@@ -37,9 +48,12 @@ from typing import Any
 
 import numpy as np
 import scipy.ndimage
+from astropy import units
+from astropy.coordinates import SkyCoord
 from numpy.typing import NDArray
 from oops import Meshgrid
 from oops.backplane import Backplane
+from scipy.spatial import cKDTree
 from util.star_photometry.star_field import (
     aperture_photometry,
     detect_peaks,
@@ -52,13 +66,14 @@ from util.star_photometry.star_field import (
 from util.star_photometry.star_pointing import apply_fix, find_pointing
 
 from spindoctor.config.config import Config
-from spindoctor.nav_model.stars.catalog import reduce_catalogs
+from spindoctor.nav_model.stars.catalog import search_catalogs
 from spindoctor.obs import ObsSnapshotInst
 
 __all__ = [
     'FrameInput',
     'MeasureParams',
     'deep_config',
+    'galactic_latitude',
     'measure_frame',
     'run_frames',
 ]
@@ -199,6 +214,20 @@ def deep_config(max_stars: int) -> Config:
     return config
 
 
+def galactic_latitude(obs: ObsSnapshotInst) -> float:
+    """Return the galactic latitude of the frame's center, from the frame's pointing.
+
+    Parameters:
+        obs: The observation.
+
+    Returns:
+        The latitude in degrees, positive north of the galactic plane.
+    """
+    ra, dec = obs.center_ra_dec(apparent=False)
+    center = SkyCoord(ra=ra * units.rad, dec=dec * units.rad, frame='icrs')
+    return float(center.galactic.b.deg)
+
+
 def _identity_map(v: FloatArray, u: FloatArray) -> tuple[FloatArray, FloatArray]:
     """Return positions unchanged.
 
@@ -232,8 +261,10 @@ def measure_frame(
         phot_map: Maps navigator-image positions into ``phot_image``; identity when None.
 
     Returns:
-        A JSON-serializable record: the frame, the navigator's current limit, the pointing
-        fix, and one entry per catalog star measured (only when the fix was accepted).
+        A JSON-serializable record: the frame, the navigator's current limit, whether the
+        catalog list reached the star budget, the galactic latitude of the frame's center,
+        the pointing fix, and one entry per catalog star measured (only when the fix was
+        accepted).
     """
     nav = np.asarray(obs.data, dtype=np.float64)
     phot = nav if phot_image is None else np.asarray(phot_image, dtype=np.float64)
@@ -241,17 +272,29 @@ def measure_frame(
     current_limit = float(obs.star_max_usable_vmag())
     deep_limit = current_limit + params.catalog_depth_mag
     # reduce_catalogs caps its query at the observation's limit; raise it for the query only.
+    # It also keeps, orders, and trims the stars by camera magnitude, which reads the color
+    # term these measurements are used to fit; with the term at zero for the query, a
+    # frame's list holds the same stars whatever color term the configuration gives.
     navigator_limit = obs.star_max_usable_vmag
+    navigator_color_term = obs.star_color_term
     obs.star_max_usable_vmag = lambda: deep_limit  # type: ignore[method-assign]
+    obs.star_color_term = lambda: 0.0  # type: ignore[method-assign]
     try:
-        stars = reduce_catalogs(obs, config)
+        search = search_catalogs(obs, config)
     finally:
         obs.star_max_usable_vmag = navigator_limit  # type: ignore[method-assign]
+        obs.star_color_term = navigator_color_term  # type: ignore[method-assign]
+    stars = search.stars
     record: dict[str, Any] = {
         'frame': asdict(frame),
         'current_limit': current_limit,
         'deep_limit': deep_limit,
         'n_catalog': len(stars),
+        # A search that stopped at the budget stops short of the deep limit, so its stars'
+        # blend flags and sky annuli can miss real neighbors.  The search reports the stop
+        # itself: later steps of the search can shorten the list below the budget.
+        'budget_reached': search.budget_reached,
+        'galactic_latitude': galactic_latitude(obs),
         'shape': list(nav.shape),
     }
     pv = np.array([float(s.v) - _CORNER_TO_INDEX for s in stars])
@@ -322,6 +365,7 @@ def measure_frame(
     phot_v, phot_u = to_phot(tv[inside], tu[inside])
     hp_levels = np.unique(hp[np.isfinite(hp)])
     phot_levels = np.unique(phot[np.isfinite(phot)])
+    blended = _blend_flags(tv, tu, vmag, inside, params)
     record['stars'] = [
         _measure_star(
             int(k),
@@ -335,9 +379,7 @@ def measure_frame(
             phot=phot,
             hp_levels=hp_levels,
             phot_levels=phot_levels,
-            all_v=tv,
-            all_u=tu,
-            vmag=vmag,
+            blended=blended[j],
             agreeing=int(k) in set(agreeing_global),
             params=params,
         )
@@ -345,6 +387,42 @@ def measure_frame(
     ]
     record['sky_sigma_phot'] = _median_sky_sigma(record['stars'])
     return record
+
+
+def _blend_flags(
+    v: FloatArray, u: FloatArray, vmag: FloatArray, members: NDArray[np.intp], params: MeasureParams
+) -> list[bool]:
+    """Return whether each member star is blended with another catalog star.
+
+    A neighbor blends a star when it lies within ``blend_px`` and is no more than
+    ``blend_dmag`` fainter.  A k-d tree of every catalog star, built once per frame, proposes
+    each star's neighbors, so a frame of N stars costs about N log N rather than N squared.
+    The tree is queried slightly past ``blend_px`` so that rounding in its distances cannot drop
+    a neighbor, and the test then reads the same distances a scan of every star reads.
+
+    Parameters:
+        v: Fixed lines of every catalog star.
+        u: Fixed samples of every catalog star.
+        vmag: V magnitudes of every catalog star.
+        members: The indexes of the stars to test.
+        params: Measurement parameters.
+
+    Returns:
+        One flag per member, in order.
+    """
+    if members.size == 0:
+        return []
+    tree = cKDTree(np.column_stack((v, u)))
+    candidates = tree.query_ball_point(
+        np.column_stack((v[members], u[members])), params.blend_px * (1.0 + 1e-9)
+    )
+    flags = []
+    for k, found in zip(members, candidates, strict=True):
+        near = np.array([j for j in found if j != k], dtype=np.intp)
+        dist = np.hypot(v[near] - v[k], u[near] - u[k])
+        bright_enough = vmag[near] <= vmag[k] + params.blend_dmag
+        flags.append(bool(np.any((dist <= params.blend_px) & bright_enough)))
+    return flags
 
 
 #: Pixel step of the occlusion grid (the navigator's own check tests each star separately,
@@ -444,9 +522,7 @@ def _measure_star(
     phot: FloatArray,
     hp_levels: FloatArray,
     phot_levels: FloatArray,
-    all_v: FloatArray,
-    all_u: FloatArray,
-    vmag: FloatArray,
+    blended: bool,
     agreeing: bool,
     params: MeasureParams,
 ) -> dict[str, Any]:
@@ -464,18 +540,13 @@ def _measure_star(
         phot: The photometric image.
         hp_levels: The distinct finite values of ``hp``, in increasing order.
         phot_levels: The distinct finite values of ``phot``, in increasing order.
-        all_v: Fixed lines of every catalog star.
-        all_u: Fixed samples of every catalog star.
-        vmag: V magnitudes of every catalog star.
+        blended: Whether another catalog star blends it (see :func:`_blend_flags`).
         agreeing: Whether the star was one of the pointing fix's agreeing stars.
         params: Measurement parameters.
 
     Returns:
         The star's record.
     """
-    dist = np.hypot(all_v - v, all_u - u)
-    dist[index] = np.inf
-    neighbors = (dist <= params.blend_px) & (vmag <= float(star.vmag) + params.blend_dmag)
     smear = math.hypot(float(star.move_v), float(star.move_u))
     out: dict[str, Any] = {
         'index': index,
@@ -489,7 +560,7 @@ def _measure_star(
         'v': v,
         'u': u,
         'conflict': str(star.conflicts or ''),
-        'blended': bool(np.any(neighbors)),
+        'blended': blended,
         'smear_px': smear,
         'smeared': smear > params.max_smear_px,
         'agreeing': agreeing,

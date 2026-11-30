@@ -233,8 +233,8 @@ offset sweeps, with every star moved to a box SNR of 15 to 29 (vmag 9.14-10.14),
 fit refines all six inliers and the recovered-offset median falls from 0.013 px
 (moment-only) to 0.009 px; at a box SNR of 7 to 15 (vmag 10.14-11.14) it falls from
 0.031 px to 0.022 px. The sweep's own dim field (vmag 6.14-7.14, box SNR 87 to 129) sits
-above the ceiling and keeps the moment at 0.016 px, where forcing the PSF fit would
-*raise* the error to 0.058 px.
+above the ceiling and keeps the moment at 0.009 px, where forcing the PSF fit would
+*raise* the error.
 
 On the same sweeps rendered without the camera's full well, the dim field (vmag
 6.14-7.14) recovers its offset to a median 0.0008 px and the bright field (vmag 3.14-3.94) to

@@ -29,6 +29,7 @@ except (ImportError, OSError) as exc:
         allow_module_level=True,
     )
 
+from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
 from spindoctor.sim.scene.truth import SKY_COUNTS_DEFAULTS
 from spindoctor.sim.scene.truth_body import DEFAULT_ANTI_ALIASING
@@ -571,3 +572,15 @@ def test_size_controls_stop_at_the_minimum_frame_size(qapp: QApplication) -> Non
     model: Any = CreateSimulatedImageModel()
     assert model._size_v_spin.minimum() == MIN_FRAME_SIZE_PX
     assert model._size_u_spin.minimum() == MIN_FRAME_SIZE_PX
+
+
+def test_a_written_signal_fraction_keeps_the_camera_signal_scale(qapp: QApplication) -> None:
+    """The signal-fraction spin shows the ratio the frame uses, so writing it changes nothing."""
+    model: Any = CreateSimulatedImageModel()
+    model._instrument_combo.setCurrentText('coiss_nac')
+    model._detector_group.setChecked(True)
+    untouched = resolve_detector_params(model.sim_params)
+    spin = model._detector_value_spins['signal_full_scale_frac']
+    model._on_detector_value('signal_full_scale_frac', spin.value())
+    written = resolve_detector_params(model.sim_params)
+    assert written.signal_full_scale_e == pytest.approx(untouched.signal_full_scale_e, rel=1e-6)
