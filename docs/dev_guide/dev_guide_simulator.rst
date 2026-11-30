@@ -572,9 +572,9 @@ What it cannot do
   declared model-error bars, cross-technique vetoes). The body-witness veto
   closes the shape-mismatch mode. It does not close the haze modes. In
   ``titan_crescent_horns`` the disc correlation returns a medium-tier success
-  10.19 px wrong and does not flag it spurious, so the veto has nothing to read.
-  In ``titan_haze_limb`` the ensemble returns a medium-tier success 7.35 to
-  7.55 px wrong. These two, the ring planted-orbit-error lock, and the other
+  9.30 px wrong and does not flag it spurious, so the veto has nothing to read.
+  In ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
+  7.43 px wrong on 14 of 16 draws. These two, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own
   fixes land (see the ensemble chapter, :doc:`dev_guide_orchestrator_ensemble`).
 - **Transfer its calibration to real frames by itself.** That path runs
@@ -2386,10 +2386,10 @@ other thirteen:
   of the extended field of view rather than the frame center.
 - In ``titan_crescent_horns`` and its noiseless twin, the disc correlation,
   whose template leaves the haze's ring of light out, locks onto that ring and
-  carries a medium-confidence success 10.19 px wrong.
+  carries a medium-confidence success 9.30 px wrong.
 - In ``titan_haze_limb``, the disc correlation reads the edge of a haze the
   navigator does not model as the limb and carries a medium-confidence success
-  7.3 to 7.6 px wrong.
+  7.0 to 7.4 px wrong.
 - In ``mutual_grazing`` and ``mutual_half``, the disc template keeps a dark
   outline that the image doesn't have, and the disc correlation lands on the
   maximum of its high-pass surface, pulled by that outline and by the template
@@ -3419,33 +3419,53 @@ light then comes mostly from just behind the tangent point, where the path runs
 deepest, so it is lit as the limb point at that azimuth is. The light scattered
 more than once belongs to the whole column.
 
-**The reflectance.** The haze reflects sunlight as a layer of finite optical
-depth, by Hapke's isotropic multiple-scattering approximation
-(``haze_scattering.py``)::
+**The reflectance.** The haze reflects sunlight as a plane-parallel layer of
+finite optical depth over a black surface (``haze_scattering.py``)::
 
-    I/F = (albedo / 4) * mu0 / (mu0 + mu) * [P * f + (H(mu0) * H(mu) - 1) * f**2]
+    I/F = (albedo / 4) * P * mu0 / (mu0 + mu) * f + M
 
-Here ``P`` is the phase function, ``mu0`` and ``mu`` the effective cosines of
-the incidence and emission angles, and ``H`` the H-function in Hapke's closed
-form, ``(1 + 2x) / (1 + 2x sqrt(1 - albedo))``. The first term is the light
-scattered once, the second the light scattered more than once. The factor
+Here ``P`` is the phase function at the scene's phase angle, ``mu0`` and ``mu``
+the effective cosines of the incidence and emission angles, and
 ``f = 1 - exp(-tau (1 + mu / mu0))``, with ``tau`` the column along the line of
-sight, is the share of a semi-infinite layer's light that the column reflects.
-Light scattered twice meets the column twice, so the second term takes the
-square of it. A thin column therefore reflects ``albedo * P * tau / 4``, the
-single-scattering result, and a thick one reflects what a semi-infinite haze
-would. The image is in I/F, where a white Lambert disc lit face-on is 1, and
-``P`` averages 1 over the sphere; the ring system's photometry uses the same
-factor of 1/4. A forward-scattering haze sends less of its multiply scattered
-light back than an isotropic one with the same albedo, so the second term uses
-the similarity relations: its H-functions take the albedo
-``albedo (1 - g) / (1 - albedo g)`` and the column ``(1 - albedo g) tau``, where
-``g`` is the phase function's mean cosine.
+sight. The first term is the light scattered once, exact for such a layer, so a
+thin column reflects ``albedo * P * tau / 4``. The image is in I/F, where a white
+Lambert disc lit face-on is 1, and ``P`` averages 1 over the sphere; the ring
+system's photometry uses the same factor of 1/4.
+
+``M`` is the light scattered more than once. It comes from a numerical solution
+of the radiative transfer equation for the same layer, by doubling and adding
+(Hansen and Travis 1974): a layer thin enough to scatter only once is added to
+itself until it is as deep as the column, with 24 directions in each hemisphere
+and each Fourier term of the azimuth handled on its own. A haze like Titan's
+sends most of its light within a few degrees of forward, which no practical set
+of directions can follow, so the phase function's forward peak is first cut off
+by the delta-M method (Wiscombe 1977) and the cut-off part treated as light that
+went straight on. Only a term of the phase function that scatters forward has
+such a peak, so a term that scatters backward keeps its first 48 Legendre moments
+and gives up nothing to the cut. The cut layer's own single scattering is then
+subtracted, since the exact single scattering above replaces it, in the manner of
+Nakajima and Tanaka (1988) but with the unscaled albedo and depth.
+Because the phase function enters every order, light scattered several times
+through small angles keeps going forward, which is what makes a grazing,
+high-phase view bright: the limb and the ring of light. Closed-form
+approximations that treat the multiply scattered light as isotropic, or as a
+two-stream flux, lose that forward light and leave the disc and the ring too
+dark.
+
+A scene has one phase angle, which fixes the azimuth between every pair of
+cosines, so ``M`` is worked out once per haze and phase angle as a table over the
+vertical depth and the two cosines, and each pixel reads it by interpolation.
+The deepest layer in the table reflects within 0.3% of a deeper one, even at a
+single-scattering albedo of 1, so every albedo a scene may set converges.
+Against a Monte Carlo simulation of the same layer, with Titan's haze from 455
+to 900 nm, ``M`` agrees within 4% at every geometry checked: from overhead to
+grazing sun and view, from forward to backward scattering, and from thin layers to
+semi-infinite ones. The whole reflectance agrees within 2%
+(``util/titan_haze/check_multiple_scattering.py``).
 
 **The phase function.** ``P`` is a Henyey-Greenstein function of asymmetry
 ``g``, or, when the block also sets ``g2`` and ``g2_fraction``, the two-term
-function ``(1 - g2_fraction) * HG(g) + g2_fraction * HG(g2)``, whose mean cosine
-is the same mix of ``g`` and ``g2``.
+function ``(1 - g2_fraction) * HG(g) + g2_fraction * HG(g2)``.
 
 .. _sim-titan-haze:
 
@@ -3520,24 +3540,13 @@ dims what lies behind it, and the disc shows the surface through the column.
 What the model leaves out: the surface is lit only by the sunlight that crosses
 the column unscattered and seen only through the direct beam, so light bouncing
 between the surface and the haze and light diffusely transmitted through it are
-not rendered; the multiply scattered light is isotropic; and each column is
+not rendered; the layer is plane-parallel, its curvature entering only through the
+effective cosines; and each column is
 evaluated at one point (where the line of sight meets the reflecting level, or
 its tangent point) rather than integrated along the curved path. The last means
 that at high phase the near side of a thick tangent path, which real sunlight
 reaches only through the deep atmosphere behind the limb, is lit as fully as the
 tangent point.
-
-The reflectance is an approximation, and its error was measured against a Monte
-Carlo simulation (``util/titan_haze/check_multiple_scattering.py``). For a
-semi-infinite layer of Titan's haze at 650 nm lit from straight above, it runs
-about 22% low: 0.162 against 0.207 seen at an emission cosine of 0.475, and 0.149
-against 0.186 at 0.975. The light scattered once is exact, so the shortfall is in
-the light scattered more than once: the similarity relations and an isotropic
-redistribution return less of it than a strongly forward-scattering haze does.
-With isotropic scattering the same check runs 1 to 5% low, the error
-of the closed-form H-function. For layers of vertical optical depth 0.3 to 3 the
-reflectance runs 4 to 17% low, so the scaling by the column adds little to the
-shortfall of the semi-infinite layer.
 
 The brightness across the solid limb was checked against a reference that uses
 none of the renderer's formulas (``util/titan_haze/check_solid_limb.py``): the
@@ -3547,23 +3556,19 @@ haze and cut off where the body shadows it, plus the lit surface seen through th
 column. It leaves out the light scattered more than once, so it compares the step
 across the limb rather than the brightness. For the haze above, with a scale
 height of 8 px and a tangent depth of 3 at the surface, at phase 150 deg, the reference
-steps by 1.0% across the sunward solid limb and the renderer by 0.6%. On the
+steps by 1.0% across the sunward solid limb and the renderer by 1.3%. On the
 anti-sunward side both show the dark night-side limb against the far half of the
 column, lit from behind, which the reference puts at 0.008 just outside the limb
 and the renderer at 0.010. At phase 40 deg
 the lit surface makes the sunward limb show in both, and on the anti-sunward side
-the renderer steps by 10%, all of it light scattered more than once, which the
+the renderer steps by 12%, all of it light scattered more than once, which the
 reference leaves out. Under Titan's haze at 40, 60, and 155 deg neither steps by
 more than 0.6%.
 
 Compared with real frames of Titan, the rendered disc comes out darker at low and
-moderate phase, by an amount that depends on the filter, and the forward ring of
-light is fainter at high phase. The likely main cause of the dark disc is the
-shortfall in the multiply scattered light above, since at those phases most of
-the disc's light has scattered more than once. The likely cause of the faint ring
-is light scattered forward more than once along the limb path, which an isotropic
-multiple-scattering term does not carry forward. The instrument chapters give the comparison for their
-cameras, and the published parameters are not adjusted to close it.
+moderate phase in some filters, and the forward ring of light somewhat fainter at
+high phase. The instrument chapters give the comparison for their cameras, and the
+published parameters are not adjusted to close it.
 
 Four consequences follow:
 
@@ -3706,10 +3711,10 @@ toward the sunlit limb whose size tracks the height of that edge above the solid
 radius -- the ``atmosphere`` catalog scenes measure that bias and pin the
 measured value. With Titan's haze the edge stands about 9 px above the 90 px
 radius of the low-phase ``titan_haze_limb`` scene. There the disc correlation
-lands 7.35 px off toward the sun, the limb DT fit 8.5 px off, and the blob
-centroid 1.4 px off. On every one of its 16 distinct draws the ensemble returns a
-medium-tier success 7.35 to 7.55 px off against a sigma of 1.08 to 1.19 px, an
-error of 6 to 7 sigma, and the scene holds that error to a band.
+lands 7.18 px off toward the sun, the limb DT fit 8.5 px off, and the blob
+centroid 2.0 px off. On 14 of its 16 distinct draws the ensemble returns a
+medium-tier success 7.04 to 7.43 px off against a sigma of 1.4 to 1.7 px, an
+error of 4.3 to 5.3 sigma, and the scene holds that error to a band.
 
 The Titan scenes are exposed so that the haze's peak fills as much of the
 detector's range as it does on real frames at a similar phase, and they carry
@@ -3722,7 +3727,7 @@ navigator does not model. The scenes that measure it carry a body named
 to the haze model and
 :class:`~spindoctor.nav_technique.nav_technique_titan_haze.TitanHazeNav`, which
 is not haze-blind and measures something else entirely. The ``titan_haze`` scene
-is the one that drives that technique; with Titan's haze it lands 0.49 to 0.54 px
+is the one that drives that technique; with Titan's haze it lands 0.95 to 1.01 px
 off along the sun axis, toward the night side, an error that grows with the
 rendered scale height. At high phase the haze is outright hostile: in
 ``titan_crescent_horns`` (155 deg) the haze hides the surface and the only light
@@ -3731,18 +3736,18 @@ above the solid limb. The predicted
 terminator arc is emitted but dropped by its feature reliability before any
 technique runs (its reliability, computed as the SPICE-backed model does and
 capped by ``sin(155 deg)`` = 0.42, scores 0.24 against the 0.30
-``TERMINATOR_ARC`` threshold), and the haze-dragged blob centroid lands 17.8 to
-20.1 px off. The disc correlation, whose hard-limbed template leaves the ring of
-light out, locks onto that ring on every draw, 10.19 px off toward the sun
-against a sigma of 1.03 px, a medium-tier success, and it does not flag that
+``TERMINATOR_ARC`` threshold), and the haze-dragged blob centroid lands 17.4 to
+18.1 px off. The disc correlation, whose hard-limbed template leaves the ring of
+light out, locks onto that ring on every draw, 9.30 px off toward the sun
+against a sigma of 1.06 px, a medium-tier success, and it does not flag that
 answer spurious. So the body-witness veto
 (see :doc:`dev_guide_orchestrator_ensemble`), which declines a frame whose only
 surviving body offset is the centroid beside a spurious geometric fit, has
 nothing to read. The disc correlation sets a medium-confidence success, and the
 scene holds its error, and that error in sigmas, to bands. The noiseless sibling
 ``titan_crescent_horns_noiseless`` -- Poisson and read noise off, the same haze
-and phase geometry -- pins both biases deterministically (blob centroid 19.3 px
-off, disc correlation 10.19 px off), so the ring of light alone drives them. The
+and phase geometry -- pins both biases deterministically (blob centroid 17.4 px
+off, disc correlation 9.30 px off), so the ring of light alone drives them. The
 haze evaluation is restricted to the bounding box of the body plus its halo (out
 to a detached shell's reach), so its cost scales with that box rather than the
 frame, and a body without an ``atmosphere`` block renders hard-limbed and
@@ -4114,7 +4119,7 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    into an exponential ramp that reaches past the geometric edge, and the
    terminator brightens instead of cutting off. The haze is thin enough that the
    lit surface, and its limb, show through it (see :ref:`sim-atmosphere`). On the
-   night side the limb also steps up by about 10%, all of it light scattered more
+   night side the limb also steps up by about 12%, all of it light scattered more
    than once, and that step remains. The navigator still predicts a hard limb at
    the reference radius.
 
