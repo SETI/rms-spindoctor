@@ -39,7 +39,9 @@ def _disc_scene(*, offset_v: float = 0.0, offset_u: float = 0.0) -> dict[str, An
 
 def _navigate(scene: dict[str, Any]) -> Any:
     obs = ObsSim.from_file('/tmp/nav.json', sim_params=scene)
-    orchestrator = NavOrchestrator(build_models_for_obs(obs), only_models='*', only_techniques='*')
+    orchestrator = NavOrchestrator(
+        build_models_for_obs(obs), config=obs.config, only_models='*', only_techniques='*'
+    )
     return orchestrator.navigate(obs)
 
 

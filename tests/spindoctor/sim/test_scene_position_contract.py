@@ -20,6 +20,7 @@ import pytest
 from tests.shims import bare_nav_context
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.nav_model.nav_model import NavModel
@@ -112,8 +113,8 @@ def _models(kind: str, obs: ObsSim) -> list[NavModel]:
     if kind == 'body':
         return [NavModelBodySimulated('body', obs, 'BODY', obs.nav_params['bodies'][0])]
     if kind == 'titan':
-        return NavModelTitanSimulated.instances_for_obs(obs)
-    return NavModelRingsSimulated.instances_for_obs(obs)
+        return NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    return NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
 
 
 _PAYLOADS: list[tuple[str, NavFeatureType]] = [

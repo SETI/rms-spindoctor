@@ -663,9 +663,7 @@ class NavModelBody(NavModelBodyBase):
         self._phase_angle_factor: float = 0.0
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return one NavModelBody per body whose bbox lies inside extfov.
 
         Selects every in-FOV body via :func:`bodies_in_extfov` and constructs
@@ -677,14 +675,11 @@ class NavModelBody(NavModelBodyBase):
         Parameters:
             obs: Observation snapshot.
             config: Configuration whose satellite catalog decides which bodies
-                are considered; also passed to the constructed instances.  None
-                uses ``DEFAULT_CONFIG``.
+                are considered; also passed to the constructed instances.
 
         Returns:
             One ``NavModelBody`` per non-Titan body present in the extfov.
         """
-        if config is None:
-            config = DEFAULT_CONFIG
         in_extfov = bodies_in_extfov(obs, config=config)
         ranges = {
             name.upper(): float(entry.get('range', float('inf'))) for name, entry in in_extfov

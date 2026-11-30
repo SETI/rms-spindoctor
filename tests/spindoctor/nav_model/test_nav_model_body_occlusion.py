@@ -25,6 +25,7 @@ import pytest
 from tests.shims import BodyBackplaneData, FakeBackplane, FakeMeshgrid, FakeObs, bare_nav_context
 
 import spindoctor.nav_model.nav_model_body as nav_model_body_module
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.flags import LimbArcFlags, TerminatorArcFlags
 from spindoctor.feature.geometry import LimbPolyline
@@ -376,7 +377,9 @@ def test_instances_for_obs_wires_nearer_siblings(monkeypatch: pytest.MonkeyPatch
         (_OCCLUDER, occ_inv),
     ]
     monkeypatch.setattr(nav_model_body_module, 'bodies_in_extfov', lambda *_a, **_k: entries)
-    models = cast(list[NavModelBody], NavModelBody.instances_for_obs(cast(Any, obs)))
+    models = cast(
+        list[NavModelBody], NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG)
+    )
     target_model = next(m for m in models if m._body_name == _TARGET)
     assert target_model._siblings == [(_OCCLUDER, 5.0e5)]
 

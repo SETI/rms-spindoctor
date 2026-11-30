@@ -114,15 +114,12 @@ class NavModelStars(NavModel):
         self._smear_vu: tuple[float, float] = (0.0, 0.0)
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return one star NavModel per observation.
 
         Parameters:
             obs: Observation snapshot.
-            config: Configuration passed to the constructed instance.  None
-                uses ``DEFAULT_CONFIG``.
+            config: Configuration passed to the constructed instance.
 
         Returns:
             ``[NavModelStars('stars', obs)]``.

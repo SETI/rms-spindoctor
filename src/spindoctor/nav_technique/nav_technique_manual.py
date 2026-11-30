@@ -215,8 +215,6 @@ class NavTechniqueManual(NavTechnique):
 
 def run_manual_nav(
     obs: ObsSnapshotInst,
-    *,
-    config: Config | None = None,
 ) -> NavResult | None:
     """Open the manual-navigation dialog on a single observation.
 
@@ -232,8 +230,6 @@ def run_manual_nav(
 
     Parameters:
         obs: Loaded observation snapshot to navigate.
-        config: Optional :class:`~spindoctor.config.Config` override; defaults
-            to :data:`~spindoctor.config.DEFAULT_CONFIG`.
 
     Returns:
         A :class:`NavResult` with ``status='success'`` on accept, carrying
@@ -266,13 +262,13 @@ def run_manual_nav(
     from spindoctor.support.status_reason import NavStatusReason
 
     models = build_models_for_obs(obs)
-    orchestrator = NavOrchestrator(models, config=config)
+    orchestrator = NavOrchestrator(models, config=obs.config)
     # Manual nav bypasses the reliability gate: the operator visually
     # overrides the autonomous reliability decision, so even features the
     # gate would drop (low SNR, large limb uncertainty, etc.) belong on
     # the dialog overlay.
     prep = orchestrator.prepare(obs, apply_gate=False)
-    technique = NavTechniqueManual(config=config, annotations=prep.annotations)
+    technique = NavTechniqueManual(config=obs.config, annotations=prep.annotations)
     feasibility = technique.is_feasible(prep.features)
     if not feasibility.feasible:
         IMAGE_LOGGER.warning('Manual navigation skipped: %s', feasibility.reason)
