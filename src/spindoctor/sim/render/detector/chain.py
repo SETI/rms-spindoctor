@@ -4,9 +4,9 @@ This is the normative unit chain of the renderer.  For a CCD the composed
 intensive signal is converted to electrons through the integration time, the
 point-source electron plane is added, and the frame passes through Poisson shot noise,
 electron-domain full-well bloom, read noise, banding, gain to DN, bias
-structure, quantization, and the ADC clip.  A camera's physical saturation
-therefore emerges from ``full_well_e / gain_e_per_dn`` (below the ADC ceiling for
-Cassini), not from the ADC clip.
+structure, quantization, and the ADC clip.  A frame therefore saturates at the lower
+of ``full_well_e / gain_e_per_dn`` plus the bias and the ADC clip: which one comes
+first depends on the camera and its gain state.
 
 The shot noise is sampled per pixel
 (:func:`~spindoctor.sim.render.detector.shot_noise.sample_poisson`): one uniform
@@ -32,7 +32,12 @@ and the cosmic rays and other radiation hits -- collects over the integration ti
 (:attr:`~spindoctor.sim.render.detector.params.DetectorParams.integration_sec`): the
 commanded exposure plus the camera's extra integration time, zero for a camera that
 states none and for the vidicon chain.  The frame-transfer smear's share of each
-column falls as the integration time grows.
+column falls as the integration time grows.  A camera whose shutter opens for less
+than the commanded exposure has an offset for each column
+(:meth:`~spindoctor.sim.render.detector.params.DetectorParams.shutter_offset_sec`).
+That column's light collects over the integration time less its offset, and a
+calibrated frame divides by the exposure less it.  The dark current and the radiation
+hits still collect over the whole integration time.
 """
 
 from __future__ import annotations
@@ -70,6 +75,7 @@ from spindoctor.sim.render.detector.saturation import add_serial_tail, apply_sat
 from spindoctor.sim.render.detector.shot_noise import sample_poisson
 from spindoctor.sim.render.detector.shutter import (
     apply_frame_transfer_smear,
+    apply_shutter_offset,
     apply_shutter_shading,
 )
 from spindoctor.sim.render.detector.transients import (
@@ -123,14 +129,13 @@ def _feature_pool(
 def _convert_to_electrons(signal: NDArrayFloatType, dp: DetectorParams) -> NDArrayFloatType:
     """Convert the intensive signal to electrons through the integration time.
 
-    A signal of 1.0 fills ``signal_full_scale_frac`` of a native pixel's well when
-    the frame integrates for the reference exposure; a binned frame pixel sums
+    A signal of 1.0 deposits ``signal_full_scale_e`` electrons in a native pixel
+    when the frame integrates for the reference exposure; a binned frame pixel sums
     ``binning**2`` native pixels of it.  A signal above 1 is converted in proportion,
     and the full-well cap that follows saturates it.
     """
     scale = (
-        dp.signal_full_scale_frac
-        * dp.full_well_e
+        dp.signal_full_scale_e
         * dp.binning**2
         * (dp.integration_sec / dp.exposure_ref_sec if dp.exposure_ref_sec > 0.0 else 1.0)
     )
@@ -141,7 +146,8 @@ def _convert_to_electrons(signal: NDArrayFloatType, dp: DetectorParams) -> NDArr
 def _apply_ccd(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator) -> None:
     """Run the CCD electron unit chain, overwriting the signal plane with DN.
 
-    The registry's detector artifact modes render at their physical point in the
+    A camera's shutter offset scales the light of the scene and its stars first.  The
+    registry's detector artifact modes render at their physical point in the
     chain: the shutter shading and the fixed-pattern response scale the light, and
     the readout dark and the hot pixels join the dark signal, before Poisson; the
     frame-transfer smear is integrated charge before Poisson; the anti-blooming pairs,
@@ -155,6 +161,14 @@ def _apply_ccd(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator) ->
     # Point sources are already electrons; add them AFTER the intensive
     # conversion and BEFORE Poisson so stars never pass through the signal scale.
     electrons += frame.point_e
+    shutter_offset = dp.shutter_offset_sec(electrons.shape[1])
+    if shutter_offset is not None:
+        # Both terms hold the light of the whole integration time, and the shutter lets
+        # each column see it for that time less the column's offset (#1230).
+        apply_shutter_offset(
+            electrons, integration_sec=dp.integration_sec, offset_sec=shutter_offset
+        )
+        _scale_star_flux_to_shutter(frame, dp.integration_sec, shutter_offset)
     if 'shutter_shading' in modes:
         records['shutter_shading'] = _apply_shutter_shading(electrons, modes['shutter_shading'])
     if 'fixed_pattern' in modes:
@@ -294,6 +308,31 @@ def _apply_bias_structure(
         col_gradient_dn=float(cfg['col_gradient_dn'] or 0.0),
         rng=_stream_rng(dp, 'bias_structure'),
     )
+
+
+def _scale_star_flux_to_shutter(
+    frame: SimFrame, integration_sec: float, offset_sec: NDArrayFloatType
+) -> None:
+    """Scale each star's recorded electrons to what its column's shutter delivered.
+
+    The radiance stage records a star's electrons over the whole integration time, and the
+    shutter lets the star's column see the light for that time less the column's offset.
+
+    Parameters:
+        frame: The frame whose ``star_info`` truth records are updated.
+        integration_sec: The time the frame collects light, in seconds.
+        offset_sec: The shutter offset of each column, in seconds.
+    """
+    star_info = frame.truth.get('star_info')
+    if not star_info or integration_sec <= 0.0:
+        return
+    last = offset_sec.size - 1
+    scaled = []
+    for info in star_info:
+        column = min(max(int(np.floor(info['center_u'] + 0.5)), 0), last)
+        share = max(integration_sec - float(offset_sec[column]), 0.0) / integration_sec
+        scaled.append({**info, 'total_flux': info['total_flux'] * share})
+    frame.truth['star_info'] = scaled
 
 
 def _apply_shutter_shading(signal: NDArrayFloatType, cfg: dict[str, Any]) -> dict[str, Any]:
@@ -603,7 +642,7 @@ def _apply_calibration_inverse(frame: SimFrame, dp: DetectorParams, *, marker: f
         marker: The missing-data marker the navigator applies to the frame, possibly
             NaN.
     """
-    calibration = calibration_map(dp)
+    calibration = calibration_map(dp, size_u=frame.signal.shape[1])
     if calibration is None:
         return
     # The pipeline's dark model removes the readout dark line by line; the enhanced

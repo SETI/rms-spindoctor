@@ -24,8 +24,11 @@ and stay off.
 
 The ``noise.read_noise_dn`` key is a DN value, converted to electrons through
 the resolved gain, so a scene that pins a DN read-noise level gets exactly that
-DN-level behavior out of the electron chain.  ``signal_full_scale_frac`` is the
-well fraction a signal of 1.0 fills at the reference exposure.  A scene
+DN-level behavior out of the electron chain.  On the CCD chain a signal of 1.0
+deposits the entry's ``signal_full_scale_e`` over the reference exposure, so the well
+sets only where pixels clip; a scene ``detector.signal_full_scale_frac`` asks instead
+for that fraction of the well.  On the vidicon chain ``signal_full_scale_frac`` is the
+fraction of the DN full scale a signal of 1.0 fills.  A scene
 ``detector.full_well_dn`` sets the well of either chain in DN; the CCD chain converts it
 to electrons through the resolved gain.  A scene
 ``detector.filter`` replaces the reference exposure with the one the filter's
@@ -41,11 +44,8 @@ from typing import Any
 
 import numpy as np
 
-from spindoctor.sim.artifact_modes import (
-    ARTIFACT_MODES,
-    DETECTOR_MODE_ORDER,
-    PROBABILITY,
-)
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
+from spindoctor.sim.artifact_modes.params import PROBABILITY
 from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
     cataloged_binnings,
@@ -58,6 +58,8 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_downlink_table,
     resolve_filter_throughput,
     resolve_mode_with_catalog,
+    resolve_native_frame_size_px,
+    shutter_offset_profile,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
 from spindoctor.sim.render.detector.sqrt_lut import DownlinkCurve, resolve_sqrt_lut
@@ -66,9 +68,15 @@ from spindoctor.sim.scene.fields import scene_binning
 from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
 from spindoctor.sim.scene.truth_detector import DEFAULT_CONTOUR_STEP
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
 
-__all__ = ['CalibrationMap', 'DetectorParams', 'calibration_map', 'resolve_detector_params']
+__all__ = [
+    'CalibrationMap',
+    'ColumnIndex',
+    'DetectorParams',
+    'calibration_map',
+    'resolve_detector_params',
+]
 
 
 class DetectorParamError(ValueError):
@@ -84,9 +92,13 @@ class DetectorParams:
         data_units: The frame's units, 'raw_dn' or 'calibrated_if', from the
             instrument entry.
         signal_full_scale_frac: Well fraction a signal of 1.0 fills at the
-            reference exposure.
-        full_well_e: Full well in electrons (CCD path).
-        exposure_ref_sec: Exposure the well fraction references; a scene
+            reference exposure (vidicon path).
+        full_well_e: Full well in electrons (CCD path), where a pixel clips.
+        signal_full_scale_e: The electrons a native pixel collects over the reference
+            exposure from a signal of 1.0 (CCD path): the entry's nominal surface
+            scale, or the scene's ``signal_full_scale_frac`` times the full well when
+            the scene sets one.
+        exposure_ref_sec: Exposure the signal scale references; a scene
             ``detector.filter`` derives it from the filter's throughput.
         exposure_sec: The scene exposure, as commanded.  The calibration divides by it;
             whatever the frame collects follows :attr:`integration_sec`.
@@ -152,12 +164,20 @@ class DetectorParams:
         extra_integration_sec: The time the detector collects light beyond the
             commanded exposure, from the instrument entry (zero when it states none,
             and for the vidicon chain, whose signal does not scale with the exposure).
+        shutter_offset_coefficients: The instrument entry's ``shutter_offset_sec``:
+            the time by which the shutter's exposure falls short of the commanded one,
+            as polynomial coefficients across the detector.  None for a camera whose
+            entry states none and for the vidicon chain.  :meth:`shutter_offset_sec`
+            evaluates it for each column of a frame.
+        native_frame_size_px: The instrument entry's ``native_frame_size_px``, None
+            for a camera that states none.
     """
 
     detector_model: str
     data_units: str
     signal_full_scale_frac: float
     full_well_e: float
+    signal_full_scale_e: float
     exposure_ref_sec: float
     exposure_sec: float
     gain_e_per_dn: float
@@ -189,11 +209,44 @@ class DetectorParams:
     adversarial_modes: frozenset[str] = frozenset()
     detector_modes: dict[str, dict[str, Any]] = field(default_factory=dict)
     extra_integration_sec: float = 0.0
+    shutter_offset_coefficients: tuple[float, ...] | None = None
+    native_frame_size_px: int | None = None
 
     @property
     def integration_sec(self) -> float:
         """The time the frame collects light: the exposure plus the extra integration."""
         return self.exposure_sec + self.extra_integration_sec
+
+    def shutter_offset_sec(self, size_u: int) -> NDArrayFloatType | None:
+        """The shutter offset of each column of a frame ``size_u`` pixels wide.
+
+        Each column collects light for the integration time less its offset, and a
+        calibrated frame divides by the exposure less it.  The dark current and the
+        radiation hits collect whether the shutter is open or not.
+
+        Parameters:
+            size_u: The frame's width in frame pixels.
+
+        Returns:
+            The offset of each column, in seconds (see
+            :func:`~spindoctor.sim.instruments.resolvers.shutter_offset_profile`), or
+            None for a camera without a shutter offset.
+        """
+        if self.shutter_offset_coefficients is None:
+            return None
+        # The catalog refuses a shutter offset on an entry that does not state a native size.
+        assert self.native_frame_size_px is not None
+        return shutter_offset_profile(
+            self.shutter_offset_coefficients,
+            size_u=size_u,
+            binning=self.binning,
+            native_size_px=self.native_frame_size_px,
+        )
+
+
+#: Which frame columns an array holds along its last axis: a slice, or one column
+#: index per value.
+ColumnIndex = slice | NDArrayIntType
 
 
 @dataclass(frozen=True)
@@ -206,49 +259,86 @@ class CalibrationMap:
     calibrated frame as it does on a raw one.
 
     Parameters:
-        dn_per_if: DN per unit I/F at the scene exposure, the inverse's divisor.
+        dn_per_if: DN per unit I/F at the scene exposure, the inverse's divisor: one
+            value for the whole frame, or one per frame column when the exposure
+            differs from column to column.
         bias_dn: The bias pedestal the inverse subtracts, in DN.
         dark_dn: The dark pedestal the inverse subtracts, in DN.
         sky_if: The calibrated sky residual the inverse adds, in I/F.
     """
 
-    dn_per_if: float
+    dn_per_if: float | NDArrayFloatType
     bias_dn: float
     dark_dn: float
     sky_if: float
 
-    def to_if(self, dn: NDArrayFloatType) -> NDArrayFloatType:
-        """Map DN to I/F: subtract the pedestals, divide, add the sky residual."""
-        result: NDArrayFloatType = (dn - self.bias_dn - self.dark_dn) / self.dn_per_if
+    def _divisor(self, columns: ColumnIndex | None) -> float | NDArrayFloatType:
+        """The divisor of the columns ``columns`` selects, or of every column for None."""
+        if columns is None or np.ndim(self.dn_per_if) == 0:
+            return self.dn_per_if
+        divisor: NDArrayFloatType = np.asarray(self.dn_per_if)[columns]
+        return divisor
+
+    def to_if(
+        self, dn: NDArrayFloatType, *, columns: ColumnIndex | None = None
+    ) -> NDArrayFloatType:
+        """Map DN to I/F: subtract the pedestals, divide, add the sky residual.
+
+        Parameters:
+            dn: The DN values.
+            columns: The frame columns ``dn`` holds along its last axis, which pick the
+                divisors of a map that has one per column; every column by default.
+
+        Returns:
+            The I/F values.
+        """
+        result: NDArrayFloatType = (dn - self.bias_dn - self.dark_dn) / self._divisor(columns)
         return result + self.sky_if
 
-    def to_dn(self, i_over_f: NDArrayFloatType) -> NDArrayFloatType:
-        """Map I/F back to DN, the inverse of :meth:`to_if`."""
-        result: NDArrayFloatType = (i_over_f - self.sky_if) * self.dn_per_if
+    def to_dn(
+        self, i_over_f: NDArrayFloatType, *, columns: ColumnIndex | None = None
+    ) -> NDArrayFloatType:
+        """Map I/F back to DN, the inverse of :meth:`to_if`.
+
+        Parameters:
+            i_over_f: The I/F values.
+            columns: The frame columns ``i_over_f`` holds along its last axis, as for
+                :meth:`to_if`.
+
+        Returns:
+            The DN values.
+        """
+        result: NDArrayFloatType = (i_over_f - self.sky_if) * self._divisor(columns)
         return result + self.bias_dn + self.dark_dn
 
 
-def calibration_map(dp: DetectorParams) -> CalibrationMap | None:
+def calibration_map(dp: DetectorParams, *, size_u: int) -> CalibrationMap | None:
     """The DN-to-I/F map of a calibrated frame, or None for a raw-DN frame.
 
     The divisor is the derived calibration scale times the scene exposure (a
-    non-positive exposure counts as 1 s).  A non-positive divisor also gives
-    None: the frame stays in DN.
+    non-positive exposure counts as 1 s).  A camera with a shutter offset has one
+    divisor per frame column, on the exposure less that column's offset, which is the
+    time the column collected light.  A divisor that is not positive gives None: the
+    frame stays in DN.
 
     Parameters:
         dp: The resolved detector parameters of the frame.
+        size_u: The frame's width in frame pixels.
 
     Returns:
-        The map, or None when the frame is raw DN or the divisor is not positive.
+        The map, or None when the frame is raw DN or a divisor is not positive.
     """
     if dp.data_units == 'raw_dn':
         return None
     exposure = dp.exposure_sec if dp.exposure_sec > 0.0 else 1.0
-    dn_per_if = dp.calibration_scale_dn_per_s_per_if * exposure
-    if dn_per_if <= 0.0:
+    offset = dp.shutter_offset_sec(size_u)
+    divisor: float | NDArrayFloatType = dp.calibration_scale_dn_per_s_per_if * (
+        exposure if offset is None else exposure - offset
+    )
+    if float(np.min(divisor)) <= 0.0:
         return None
     return CalibrationMap(
-        dn_per_if=dn_per_if, bias_dn=dp.bias_dn, dark_dn=dp.dark_dn, sky_if=dp.calibrated_sky_if
+        dn_per_if=divisor, bias_dn=dp.bias_dn, dark_dn=dp.dark_dn, sky_if=dp.calibrated_sky_if
     )
 
 
@@ -393,13 +483,13 @@ def _resolve_detector_modes(
 
 
 def _filter_exposure_ref(
-    detector_block: Mapping[str, Any], *, instrument: str | None, filter_name: str, well_e: float
+    detector_block: Mapping[str, Any], *, instrument: str | None, filter_name: str, scale_e: float
 ) -> float:
-    """The reference exposure at which a signal of 1.0 fills ``well_e`` through a filter.
+    """The reference exposure at which a signal of 1.0 deposits ``scale_e`` via a filter.
 
     The filter's measured throughput is the electrons per second one native
-    pixel collects at I/F 1.0, so the reference exposure is the well charge a
-    signal of 1.0 stands for divided by that rate.  The forward chain and the
+    pixel collects at I/F 1.0, so the reference exposure is the charge a signal
+    of 1.0 stands for divided by that rate.  The forward chain and the
     derived calibration scale both read the reference exposure, so the raw DN
     and the calibrated DN-to-I/F scale follow the filter together.
 
@@ -407,7 +497,7 @@ def _filter_exposure_ref(
         detector_block: The scene ``detector`` block.
         instrument: The sim instrument name.
         filter_name: The scene's ``detector.filter``.
-        well_e: ``signal_full_scale_frac * full_well_e``.
+        scale_e: The charge a signal of 1.0 deposits over the reference exposure.
 
     Returns:
         The reference exposure in seconds.
@@ -430,7 +520,7 @@ def _filter_exposure_ref(
         throughput = resolve_filter_throughput(instrument, filter_name)
     except FilterCatalogError as exc:
         raise DetectorParamError(str(exc)) from exc
-    return well_e / throughput
+    return scale_e / throughput
 
 
 def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
@@ -500,13 +590,21 @@ def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
         cosmic_ray_amplitude = detector_defaults.cosmic_ray_amplitude_e
     else:
         cosmic_ray_amplitude = full_well_e
+    # The charge a signal of 1.0 deposits over the reference exposure: the entry's
+    # nominal surface scale, so the well moves only where pixels clip, or the
+    # fraction of the well a scene asks for.
+    entry_scale_e = detector_defaults.signal_full_scale_e
+    if entry_scale_e is None or 'signal_full_scale_frac' in detector_block:
+        signal_full_scale_e = signal_full_scale_frac * full_well_e
+    else:
+        signal_full_scale_e = entry_scale_e
     filter_name = detector_block.get('filter')
     if filter_name is not None:
         exposure_ref_sec = _filter_exposure_ref(
             detector_block,
             instrument=instrument,
             filter_name=str(filter_name),
-            well_e=signal_full_scale_frac * full_well_e,
+            scale_e=signal_full_scale_e,
         )
 
     # Read noise: a scene DN override wins (converted to electrons via gain);
@@ -585,13 +683,16 @@ def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
     scene_vidicon = scene_noise.get('vidicon') or {}
     vidicon = {**default_vidicon, **{k: float(v) for k, v in scene_vidicon.items()}}
 
-    # Derived I/F calibration scale.  Uses the image-side DN well (frac *
-    # full_well_e / gain for the CCD path, frac * full_well_dn for the vidicon
-    # path).  The shared inverse divides by scale * exposure_sec.  The CCD forward
-    # chain scales electrons by the integration time over exposure_ref_sec, so its
-    # scale carries 1 / exposure_ref_sec, and a noise-free signal of 1.0
+    # Derived I/F calibration scale.  Uses the image-side DN scale
+    # (signal_full_scale_e / gain for the CCD path, frac * full_well_dn for the
+    # vidicon path).  The shared inverse divides by scale * exposure_sec.  The CCD
+    # forward chain scales electrons by the integration time over exposure_ref_sec,
+    # so its scale carries 1 / exposure_ref_sec, and a noise-free signal of 1.0
     # round-trips to I/F (exposure_sec + extra_integration_sec) / exposure_sec:
-    # 1.0 for a camera that states no extra integration time.  The vidicon forward
+    # 1.0 for a camera that does not state an extra integration time.  A camera's
+    # shutter offset comes off both times, column by column, so on such a camera the
+    # round trip above takes the offset off its numerator and its denominator alike.
+    # The vidicon forward
     # mapping has no exposure term at all, so its scale folds in 1 / exposure_sec,
     # the exposure cancels (the inverse divides by the DN full scale alone), and a
     # signal of 1.0 round-trips to I/F 1.0.
@@ -599,7 +700,7 @@ def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
         image_well_dn = signal_full_scale_frac * full_well_dn
         calibration_scale = image_well_dn / exposure_sec if exposure_sec > 0.0 else image_well_dn
     else:
-        image_well_dn = signal_full_scale_frac * full_well_e / gain_e_per_dn
+        image_well_dn = signal_full_scale_e / gain_e_per_dn
         image_well_dn *= pixels_per_frame_pixel
         calibration_scale = (
             image_well_dn / exposure_ref_sec if exposure_ref_sec > 0.0 else image_well_dn
@@ -614,6 +715,10 @@ def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
         if detector_model == 'vidicon'
         else dark_current * (exposure_sec + extra_integration_sec) / gain_e_per_dn
     )
+    # The shutter shortens the light's exposure alone: the dark charge and the radiation
+    # hits collect whether it is open or not.  The vidicon chain's signal does not
+    # scale with the exposure, so it does not take an offset.
+    shutter_offset = detector_defaults.shutter_offset_sec if detector_model == 'ccd' else None
 
     detector_modes = _resolve_detector_modes(
         artifacts,
@@ -648,6 +753,7 @@ def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
         data_units=data_units,
         signal_full_scale_frac=signal_full_scale_frac,
         full_well_e=full_well_e,
+        signal_full_scale_e=signal_full_scale_e,
         exposure_ref_sec=exposure_ref_sec,
         exposure_sec=exposure_sec,
         gain_e_per_dn=gain_e_per_dn,
@@ -683,4 +789,6 @@ def resolve_detector_params(params: Mapping[str, Any]) -> DetectorParams:
         adversarial_modes=adversarial_modes,
         detector_modes=detector_modes,
         extra_integration_sec=extra_integration_sec,
+        shutter_offset_coefficients=None if shutter_offset is None else tuple(shutter_offset),
+        native_frame_size_px=resolve_native_frame_size_px(instrument),
     )

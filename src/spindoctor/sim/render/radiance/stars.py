@@ -24,7 +24,9 @@ The rendered :class:`~spindoctor.support.types.MutableStar` records and the
 ``star_info`` hit-test entries are renderer *output* metadata (they carry the
 planted offset, the rendered PSF sigma, and the deposited total flux); they stay
 on the image side of the information boundary and are never handed to the
-navigator-side models.
+navigator-side models.  The detector stage rewrites each entry's ``total_flux`` to
+the electrons the camera delivers when its shutter opens for less than the
+integration time.
 """
 
 import copy

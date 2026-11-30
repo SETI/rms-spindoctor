@@ -34,6 +34,7 @@ from __future__ import annotations
 import copy
 import functools
 import itertools
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -66,12 +67,14 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
 
 __all__ = [
     'CATALOG_MAGNITUDE_BINS',
+    'CatalogSearch',
     'aberrate_star',
     'catalog_query_margin',
     'get_tycho2_catalog',
     'get_ucac4_catalog',
     'get_ybsc_catalog',
     'reduce_catalogs',
+    'search_catalogs',
     'select_radec_list',
     'stars_in_extfov',
     'ucac4_johnson_photometry',
@@ -745,6 +748,20 @@ def stars_in_extfov(
     )
 
 
+@dataclass(frozen=True)
+class CatalogSearch:
+    """The merged star list, and whether the search stopped at the star budget.
+
+    Parameters:
+        stars: The list :func:`reduce_catalogs` returns.
+        budget_reached: Whether a catalog's search stopped on a full budget of usable stars,
+            or the merged list was cut to the budget; such a list can miss usable stars.
+    """
+
+    stars: list[MutableStar]
+    budget_reached: bool
+
+
 def reduce_catalogs(
     obs: ObsSnapshotInst,
     config: Config,
@@ -778,6 +795,25 @@ def reduce_catalogs(
         Merged star list with image-space fields populated, sorted by
         descending DN, capped at ``config.stars.max_stars``.
     """
+    return search_catalogs(obs, config, radec_movement=radec_movement).stars
+
+
+def search_catalogs(
+    obs: ObsSnapshotInst,
+    config: Config,
+    *,
+    radec_movement: tuple[float, float] | None = None,
+) -> CatalogSearch:
+    """Reduce the catalogs as :func:`reduce_catalogs` does, and report the star budget.
+
+    Parameters:
+        obs: As for :func:`reduce_catalogs`.
+        config: As for :func:`reduce_catalogs`.
+        radec_movement: As for :func:`reduce_catalogs`.
+
+    Returns:
+        The star list and whether the search stopped at the budget.
+    """
     stars_config = config.stars
     max_stars = stars_config.max_stars
     mag_min_cap = obs.star_min_usable_vmag()
@@ -790,6 +826,7 @@ def reduce_catalogs(
 
     kept: list[MutableStar] = []
     photometry_reference: list[MutableStar] = []
+    budget_reached = False
 
     for catalog_name in stars_config.catalogs:
         next_per_catalog: list[MutableStar] = []
@@ -830,6 +867,7 @@ def reduce_catalogs(
                 for star in next_per_catalog
                 if mag_min_cap <= star_camera_mag(star, color_term) <= mag_max_cap
             )
+            budget_reached = budget_reached or n_usable >= max_stars
             if n_usable >= max_stars or last_bin:
                 break
 
@@ -869,19 +907,16 @@ def reduce_catalogs(
             saturation_limit=UCAC4_SATURATION_VMAG_LIMIT,
         )
     # The bright UCAC4 stars kept past the usable range for the correction are judged
-    # now, on their corrected camera magnitudes.  A star flagged saturated stays: its
-    # magnitude is a lower bound on its brightness, and the star model exempts it.
+    # now, on their corrected camera magnitudes, like every other star.  A star flagged
+    # saturated that the correction leaves outside the range is dropped too.
     kept = [
-        star
-        for star in kept
-        if star.photometry_saturated
-        or mag_min_cap <= star_camera_mag(star, color_term) <= mag_max_cap
+        star for star in kept if mag_min_cap <= star_camera_mag(star, color_term) <= mag_max_cap
     ]
 
     _mark_visual_overlaps(kept, overlap_vmag=overlap_vmag, color_term=color_term)
 
     kept.sort(key=lambda s: s.dn, reverse=True)
-    return kept[:max_stars]
+    return CatalogSearch(kept[:max_stars], budget_reached or len(kept) > max_stars)
 
 
 def _merge_catalogs(
@@ -978,8 +1013,11 @@ def _mark_visual_overlaps(
                 # for this pair, every later sj only moves further away.
                 break
             if abs(dv) < v_gap and abs(si.u - sj.u) < u_gap:
-                if star_camera_mag(sj, color_term) - star_camera_mag(si, color_term) < overlap_vmag:
+                delta_mag = star_camera_mag(sj, color_term) - star_camera_mag(si, color_term)
+                if abs(delta_mag) < overlap_vmag:
                     si.conflicts = 'STAR'
                     sj.conflicts = 'STAR'
-                else:
+                elif delta_mag > 0:
                     sj.conflicts = 'STAR'
+                else:
+                    si.conflicts = 'STAR'

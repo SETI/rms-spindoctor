@@ -142,9 +142,9 @@ def test_calibration_terms_refuse_a_label_without_them() -> None:
         calibration_terms("UNITS = 'I/F'")
 
 
-def test_saturation_at_gain_state_2_is_the_full_well() -> None:
-    """At 30.27 e-/DN the 110,000 e- full well fills before the ADC."""
-    assert _saturation_dn('NAC', GAIN, 1, 20.0) == pytest.approx(110000.0 / GAIN)
+def test_saturation_at_95_e_per_dn_is_the_full_well() -> None:
+    """At 93.1 e-/DN the 150,000 e- full well fills before the ADC."""
+    assert _saturation_dn('NAC', 93.1, 1, 80.0) == pytest.approx(150000.0 / 93.1)
 
 
 def test_saturation_at_gain_state_3_is_the_adc() -> None:
@@ -213,8 +213,8 @@ def test_a_star_predicted_near_saturation_is_not_fitted() -> None:
 
 
 def test_a_star_measured_saturated_is_not_fitted() -> None:
-    """A star whose peak above the sky reaches 95% of the full well is left out."""
-    peak = 20.0 + 0.95 * 110000.0 / GAIN
+    """A star whose peak above the sky reaches 95% of its saturation level is left out."""
+    peak = 20.0 + 0.95 * (4095.0 - 20.0)
     selected = _rows(_record([_star(), _star(u=400.0), _star(u=600.0, raw_max=peak)]))
     assert selected.excluded['measured_saturated'] == 1
 

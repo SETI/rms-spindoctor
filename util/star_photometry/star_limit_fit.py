@@ -4,45 +4,43 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
 (:mod:`util.star_photometry.frame_measure`), and for each camera (a camera is the record's
 ``camera`` field, prefixed by its ``spacecraft`` field when the record has one):
 
-1. **Aperture correction.**  The median ratio of the large-aperture to the small-aperture DN
-   over bright, clean stars, per camera and readout mode, is reported (a measure of how much
-   light a star spreads beyond the small aperture).
-2. **Zero point.**  A star's DN is its large-aperture DN, which holds a smeared or elongated
-   star's light where the small aperture would lose a varying part of it.  For every clean,
-   unsaturated star detected at a large-aperture flux SNR of at least ``FIT_MIN_FLUX_SNR``,
-   ``2.5 log10(DN / texp) + V`` is a zero point (UCAC4 stars brighter than
-   ``UCAC4_MIN_VMAG_FOR_FIT`` are left out); a robust least-squares fit
-   (Tukey biweight) of the zero points on an intercept, one term per filter but the reference
-   filter, and one term per gain state but the reference state gives the reference rate (DN
-   per second for a V = 0 star through the reference filter in the reference gain state), the
-   filter magnitude offsets, and the gain-state DN ratios.  For a camera given to
-   ``--color-term``, the fit also gives the camera's color term ``c`` from the stars with a
-   measured color (:mod:`util.star_photometry.star_zero_point`): a star's camera magnitude
-   is ``V + c (B - V)``, with the ``B - V`` the navigator gives the star, and every later
-   step reads it in place of V.  Without it the camera magnitude is V.  A fit whose stars
-   cannot
-   separate the terms (a design matrix short of full rank, before or after the robust
-   weighting) is reported as unidentified, with no coefficients.  A filter or gain state with
-   fewer than ``MIN_STARS_PER_BIN`` fitting stars is not given a term: its stars are left
-   out, it takes the calibration document's value (``--calibration-offsets``,
-   ``--calibration-gain-ratios``), and it is reported as not measured
-   (:mod:`util.star_photometry.star_zero_point`).  Its stars are left out of steps 3 and 4
-   as well, since no measured term anchors their predicted DN.
-3. **Detection limit.**  Every clean star of the fitting frames gets a predicted DN from the
-   fit; a detection-probability model (a floor, a plateau, and a normal-integral rise in
-   log DN) fitted to the stars' detections gives the DN at which detection is ``COMPLETENESS`` of
-   the way from floor to plateau (``min_detectable_dn``), with a bootstrap over frames for its
-   uncertainty, which leaves out the resamples whose fit does not converge and counts them.
-   The limit is left undefined, as insufficient data, unless there are three times
-   ``MIN_STARS_PER_BIN`` stars, detections and non-detections each number
-   ``MIN_STARS_PER_BIN``, the stars' predicted DN spread over ``MIN_LOG_DN_SPAN`` decades,
-   the fit converges, and the fitted rise lies inside that spread.  The same holds for each
-   readout mode, and, with ``--limit-by-gain``, for each readout mode and gain state, where a
-   pair without enough stars is scaled from another gain state of its mode
-   (:func:`util.star_photometry.star_completeness.fit_gain_limits`).  The model itself is
-   :mod:`util.star_photometry.star_completeness`.  ``--limit-exclude-smeared`` leaves
-   smeared stars out of this step and the next, and ``--limit-max-texp`` frames exposed
-   longer than it.
+1. **Aperture correction.**  The median ratio of the large-aperture to the small-aperture
+   DN over bright, clean stars, per camera and readout mode (how much light a star spreads
+   beyond the small aperture).
+2. **Zero point.**  A star's DN is its large-aperture DN, which holds a smeared or
+   elongated star's light where the small aperture would lose a varying part of it.  For
+   every clean, unsaturated star detected at a large-aperture flux SNR of at least
+   ``FIT_MIN_FLUX_SNR`` (UCAC4 stars brighter than ``UCAC4_MIN_VMAG_FOR_FIT`` aside),
+   ``2.5 log10(DN / texp) + V`` is a zero point.  A robust (Tukey biweight) fit of the
+   zero points on an intercept, a term per filter, and a term per gain state (each but the
+   reference) gives the reference rate (DN per second for a V = 0 star through the
+   reference filter in the reference gain state), the filter magnitude offsets, and the
+   gain-state DN ratios (:mod:`util.star_photometry.star_zero_point`).  With
+   ``--color-term`` it also gives the camera's color term ``c`` from the stars with a
+   measured color: a star's camera magnitude is ``V + c (B - V)``, with the ``B - V`` the
+   navigator gives the star, and every later step reads it in place of V (without it, V
+   itself).  The stars of one frame share its errors (exposure, smear, sky, crowding), so
+   the rate, the color term, and the gain ratios are also given the spread of their values
+   refitted on frames drawn with replacement (``*_frames``).  A fit whose stars cannot
+   separate the terms is reported as unidentified, with no coefficients.  A filter or gain
+   state with fewer than ``MIN_STARS_PER_BIN`` fitting stars is not given a term: its
+   stars are left out of this step and steps 3 and 4, and it takes the calibration
+   document's value (``--calibration-offsets``, ``--calibration-gain-ratios``) and is
+   reported as not measured.
+3. **Detection limit.**  Every clean star of the fitting frames gets a predicted DN from
+   the fit; a detection-probability model (:mod:`util.star_photometry.star_completeness`:
+   a floor, a plateau, and a normal-integral rise in log DN) fitted to the detections
+   gives the DN at which detection is ``COMPLETENESS`` of the way from floor to plateau
+   (``min_detectable_dn``), with a bootstrap over frames for its uncertainty that counts
+   and leaves out the resamples whose fit does not converge.  The limit is undefined
+   (insufficient data) unless there are three times ``MIN_STARS_PER_BIN`` stars,
+   detections and non-detections each number ``MIN_STARS_PER_BIN``, the predicted DN
+   spreads over ``MIN_LOG_DN_SPAN`` decades, the fit converges, and the rise lies inside
+   that spread.  The same holds per readout mode, and, with ``--limit-by-gain``, per mode
+   and gain state, where a pair without enough stars is scaled from another gain state of
+   its mode (:func:`util.star_photometry.star_completeness.fit_gain_limits`).
+   ``--limit-exclude-smeared`` leaves smeared stars out of this step and the next, and
+   ``--limit-max-texp`` frames exposed longer than it.
 4. **Held-out check.**  On the frames held out of steps 2 and 3 (one in three, chosen by a hash
    of the image ID), the predicted dimmest visible magnitude is compared with the faintest
    stars detected.
@@ -53,12 +51,20 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
    the encircled-energy radii, and the narrowest star
    (:mod:`util.star_photometry.star_psf_summary`).
 
+A frame whose catalog query stopped at the measurement's star budget (``budget_reached``,
+see :mod:`util.star_photometry.frame_measure`) is left out of steps 2 to 4: it lists too
+few stars for its blend flags and sky annuli to see every neighbor.  A frame centered
+within ``--zero-point-min-galactic-latitude`` of the galactic plane is left out of step
+2: its apertures hold light from stars below the catalog's depth, and dust reddens its
+stars beyond what the color term describes.  It stays in steps 3 and 4, whose limit is a
+completeness against the DN the navigator itself would predict, in fields it meets.
+
 Usage::
 
     python -m util.star_photometry.star_limit_fit RECORDS.jsonl OUT_DIR --reference-filter CLEAR
         --reference-gain 10K [--search-depth-mag 1.0] [--color-term CAMERA ...]
         [--limit-exclude-smeared] [--limit-max-texp SECONDS] [--limit-by-gain]
-        [--ee-geometry MODE:R_MAX:N_BINS ...]
+        [--ee-geometry MODE:R_MAX:N_BINS ...] [--zero-point-min-galactic-latitude DEG]
 
 writes ``summary.json`` (every fitted quantity), ``frames.csv`` (the per-frame table), and
 ``stars.csv`` (every measured star) into ``OUT_DIR``, and prints the summary.  The summary
@@ -69,6 +75,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import hashlib
 import json
 import math
@@ -91,7 +98,7 @@ from util.star_photometry.star_completeness import (
     model_dn,
 )
 from util.star_photometry.star_psf_summary import gaussian_ee, psf_summary
-from util.star_photometry.star_zero_point import fit_zero_point
+from util.star_photometry.star_zero_point import fit_frame_resampled_sigmas, fit_zero_point
 
 __all__ = ['FitResult', 'fit_camera', 'load_records', 'main', 'summary_json']
 
@@ -123,6 +130,7 @@ FRAME_COLUMNS = (
     'n_agree',
     'current_limit',
     'deep_limit',
+    'budget_reached',
     'proposed_limit',
     'dimmest_visible',
     'faintest_detected',
@@ -148,7 +156,9 @@ def load_records(path: Path) -> list[dict[str, Any]]:
     Raises:
         ValueError: If a star lacks ``b_minus_v``.  Measurements made before the star
             colors were recorded also hold UCAC4's aperture magnitude in place of Johnson
-            V, so such a frame has to be measured again.
+            V, so such a frame has to be measured again.  The same holds for a frame
+            without ``budget_reached``, measured before the catalog query kept its stars
+            by V, and for one without ``galactic_latitude``.
     """
     with path.open() as fh:
         records = [json.loads(line) for line in fh if line.strip()]
@@ -160,6 +170,15 @@ def load_records(path: Path) -> list[dict[str, Any]]:
                 'so it was measured before the star colors and Johnson V magnitudes were '
                 'recorded; delete its line and run the measurement again'
             )
+        for key, change in (
+            ('budget_reached', 'the catalog query kept its stars by V'),
+            ('galactic_latitude', 'the galactic latitude was recorded'),
+        ):
+            if key not in record:
+                raise ValueError(
+                    f'{path}: frame {record["frame"]["image_id"]} has no {key}, so it was '
+                    f'measured before {change}; delete its line and run the measurement again'
+                )
     return records
 
 
@@ -221,18 +240,23 @@ class FitResult:
         n_fit_frames: Of those, frames with a star in the zero-point fit.
         apcorr: Aperture correction per mode.
         zero_point_identified: False when the fitting stars cannot separate the intercept,
-            the filter terms, and the gain terms (for example, every star through one
-            filter taken in one gain state and every other star in the other); the rate,
-            offsets, and ratios are then left out.
+            the filter terms, and the gain terms (as when each filter was taken in a gain
+            state of its own); the rate, offsets, and ratios are then left out.
         rate_vmag0: DN per second of a V = 0 star, reference filter and gain state.
-        rate_sigma_mag: Uncertainty of the rate, in magnitudes.
+        rate_sigma_mag: Uncertainty of the rate in magnitudes, stars counted independent.
+        rate_sigma_mag_frames: The same from refitting frames drawn with replacement (see
+            :func:`util.star_photometry.star_zero_point.fit_frame_resampled_sigmas`).
         color_term: The color term ``c`` of the camera magnitude ``V + c (B - V)``; zero
             unless it was fitted.
         color_term_sigma: Uncertainty of the color term; NaN unless it was fitted.
+        color_term_sigma_frames: The same from frames drawn with replacement.
         filter_offsets: Magnitude offset of each filter from the reference filter.
         filter_offset_sigma: Uncertainty of each filter offset.
         gain_ratio: DN of each gain state per DN of the reference state.
         gain_ratio_sigma_mag: Uncertainty of each gain ratio, in magnitudes.
+        gain_ratio_sigma_mag_frames: The same from frames drawn with replacement.
+        zero_point_draws_failed: Frame draws left out of the ``*_frames`` uncertainties
+            because their fit was unidentified.
         filters_not_measured: Filters with too few stars for a term, whose offset is the
             calibration document's (in ``filter_offsets``, with no uncertainty).
         gains_not_measured: The same for gain states and ``gain_ratio``.
@@ -251,8 +275,7 @@ class FitResult:
         min_detectable_dn_50: The same at half the span.
         min_detectable_dn_by_mode: Per readout mode with enough stars, ``[DN at
             COMPLETENESS, bootstrap sigma, DN at one half, stars, floor, plateau, mu,
-            width, bootstrap resamples left out]``; a frame of such a mode takes its mode's
-            DN.
+            width, bootstrap resamples left out]``; a frame of such a mode takes its DN.
         min_detectable_dn_empirical: The smallest DN above which the binned detection
             fraction stays at or above ``COMPLETENESS`` (a check on the model).
         min_detectable_dn_insufficient: Why the limit is undefined, for the camera (key
@@ -282,13 +305,17 @@ class FitResult:
     zero_point_identified: bool = True
     rate_vmag0: float = float('nan')
     rate_sigma_mag: float = float('nan')
+    rate_sigma_mag_frames: float = float('nan')
     color_term: float = 0.0
     color_term_sigma: float = float('nan')
+    color_term_sigma_frames: float = float('nan')
     filter_offsets: dict[str, float] = field(default_factory=dict)
     filter_offset_sigma: dict[str, float] = field(default_factory=dict)
     filter_counts: dict[str, int] = field(default_factory=dict)
     gain_ratio: dict[str, float] = field(default_factory=dict)
     gain_ratio_sigma_mag: dict[str, float] = field(default_factory=dict)
+    gain_ratio_sigma_mag_frames: dict[str, float] = field(default_factory=dict)
+    zero_point_draws_failed: int = 0
     gain_counts: dict[str, int] = field(default_factory=dict)
     filters_not_measured: list[str] = field(default_factory=list)
     gains_not_measured: list[str] = field(default_factory=list)
@@ -341,6 +368,8 @@ def _star_rows(records: Iterable[dict[str, Any]], *, gain_field: str) -> list[di
                     'texp': float(frame['texp']),
                     'held_out': is_held_out(frame['image_id']),
                     'target': frame['extra'].get('target', ''),
+                    'budget_reached': record['budget_reached'],
+                    'galactic_latitude': record['galactic_latitude'],
                 }
             )
     return rows
@@ -381,6 +410,7 @@ def fit_camera(
     calibration_offsets: dict[str, float] | None = None,
     calibration_gain_ratios: dict[str, float] | None = None,
     color_term: bool = False,
+    zero_point_min_galactic_latitude: float = 0.0,
 ) -> FitResult:
     """Fit one camera's photometric limit and summarize its PSF.
 
@@ -413,6 +443,10 @@ def fit_camera(
         calibration_gain_ratios: The calibration document's gain ratios, for gain states
             with too few stars to fit.
         color_term: Whether to fit the camera's color term.
+        zero_point_min_galactic_latitude: Frames centered closer to the galactic plane
+            than this (degrees) are left out of the zero point (they stay in the detection
+            limit and the held-out check): crowding by stars below the catalog's depth and
+            reddening by dust bias their stars' DN against the catalog magnitudes.
 
     Returns:
         The fit.
@@ -429,6 +463,8 @@ def fit_camera(
         for r in rows
         if r['texp'] >= min_texp
         and not r['held_out']
+        and not r['budget_reached']
+        and abs(r['galactic_latitude']) >= zero_point_min_galactic_latitude
         and _clean(r)
         and r['detected']
         and r['flux_big'] > 0.0
@@ -444,9 +480,8 @@ def fit_camera(
         result.frames = _frame_table(result, accepted, rows, gain_field=gain_field)
         result.psf = psf_summary(rows)
         return result
-    fit_zero_point(
-        result,
-        fit_rows,
+    fit = functools.partial(
+        fit_zero_point,
         reference_filter=reference_filter,
         reference_gain=reference_gain,
         min_term_stars=MIN_STARS_PER_BIN,
@@ -454,6 +489,9 @@ def fit_camera(
         calibration_gain_ratios=calibration_gain_ratios or {},
         color_term=color_term,
     )
+    fit(result, fit_rows)
+    if result.zero_point_identified:
+        fit_frame_resampled_sigmas(result, fit_rows, fit)
     _set_camera_mags(result, rows)
     for row in rows:
         row['pred_dn'] = _predict_dn(result, row)
@@ -463,6 +501,7 @@ def fit_camera(
             r
             for r in rows
             if r['texp'] >= min_texp
+            and not r['budget_reached']
             and r['target'] not in limit_exclude_targets
             and _clean(r)
             and not (limit_exclude_smeared and r['smeared'])
@@ -749,6 +788,7 @@ def _frame_table(
                 'n_agree': record['fix']['n_agree'],
                 'current_limit': record['current_limit'],
                 'deep_limit': record['deep_limit'],
+                'budget_reached': record['budget_reached'],
                 'proposed_limit': dimmest + result.search_depth_mag,
                 'dimmest_visible': dimmest,
                 'faintest_detected': _faintest_detected(stars, rank=1),
@@ -861,6 +901,12 @@ def main() -> None:
         help='Leave frames exposed longer than this (s) out of the detection limit',
     )
     parser.add_argument(
+        '--zero-point-min-galactic-latitude',
+        type=float,
+        default=0.0,
+        help='Leave frames closer to the galactic plane than this (deg) out of the zero point',
+    )
+    parser.add_argument(
         '--limit-by-gain',
         action='store_true',
         help='Also fit the detection limit per readout mode and gain state',
@@ -916,6 +962,7 @@ def main() -> None:
             limit_exclude_smeared=args.limit_exclude_smeared,
             limit_max_texp=args.limit_max_texp,
             limit_by_gain=args.limit_by_gain,
+            zero_point_min_galactic_latitude=args.zero_point_min_galactic_latitude,
             search_depth_mag=args.search_depth_mag,
             calibration_offsets=_calibration(args.calibration_offsets, camera),
             calibration_gain_ratios=_calibration(args.calibration_gain_ratios, camera),

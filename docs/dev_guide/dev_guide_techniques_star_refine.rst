@@ -61,12 +61,15 @@ what is left moves away from them.
 The technique handles the two in turn. The detection, the matched filter that finds the
 star's peak, needs a value at every pixel. So any missing pixel within its reach (the
 refinement window and ``2 * centroid_box_half_px`` pixels beyond it) is set to the 25th
-percentile of the other pixels there, which on sky is about two thirds of a noise sigma
-below the median. The centroid then leaves the missing pixels out altogether: its
-background is the median of the present pixels where it is measured, and only present
-pixels carry weight. The value the detection gave them cannot add light to the centroid,
-even where it lies above the background, as it does for a star on a dark patch beside a
-bright ring.
+percentile of the present pixels in a centroid box centered on it, which on sky is about two
+thirds of a noise sigma below the median. Taken over that small box, the value follows the
+local sky. A star in a dark gap beside a bright ring sees its missing pixels read as the
+gap's sky, so a lost line across the gap does not become a bright streak for the detection
+to lock onto. A missing pixel deep in a lost block, with no present pixel in its box, takes
+the value of the nearest missing pixel that has one. The centroid then leaves the missing
+pixels out altogether: its background is the median of the present pixels where it is
+measured, and only present pixels carry weight, so the value the detection gave them cannot
+add light to the centroid.
 
 After the star is centroided, the technique estimates how much its centroid moved. It
 models the star from its own light over the pixels the centroid was measured on: the

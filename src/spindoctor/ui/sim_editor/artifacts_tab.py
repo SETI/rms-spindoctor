@@ -8,7 +8,7 @@ residual, shot noise, dark / hot / bloom / banding / bias); ``adversarial`` bias
 each enabled mode's stochastic placement onto the navigation features.
 
 The mode rows are not hand-coded: each is generated from an
-:class:`~spindoctor.sim.artifact_modes.ArtifactMode` (see
+:class:`~spindoctor.sim.artifact_modes.params.ArtifactMode` (see
 :mod:`spindoctor.ui.sim_editor.artifact_mode_rows`), so a registered mode gains
 an editor row with no change here.  The whole tab keeps one discipline: an
 unchecked switch or mode leaves its key absent, an enabled mode starts as an
@@ -42,7 +42,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODELS, QUANTIZATION_MODES
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES
+from spindoctor.sim.artifact_modes.params import DETECTOR_MODELS, QUANTIZATION_MODES
 from spindoctor.sim.instruments.resolvers import (
     cataloged_binnings,
     downlink_table_names,
@@ -50,6 +51,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_detector_model,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
+from spindoctor.sim.render.detector.params import DetectorParamError, resolve_detector_params
 from spindoctor.sim.render.optics.stage import instrument_defaults_on
 from spindoctor.sim.scene.truth_detector import DEFAULT_CONTOUR_STEP
 from spindoctor.ui.sim_editor.artifact_mode_rows import ModeRow
@@ -109,9 +111,10 @@ _VALUE_SPINS: tuple[_ValueSpin, ...] = (
         key='signal_full_scale_frac',
         label='Signal full-scale frac:',
         value_range=(0.001, 10.0),
-        decimals=3,
+        decimals=6,
         step=0.05,
-        tooltip='Signal of 1.0 maps to this fraction of the full well.',
+        tooltip='Signal of 1.0 maps to this fraction of the full well. Shown as the fraction '
+        "the camera's own signal scale amounts to, so writing it back changes nothing.",
     ),
     _ValueSpin(
         key='missing_data_rate',
@@ -453,7 +456,10 @@ class ArtifactsTabMixin(SimEditorBase):
         if model_index >= 0:
             self._detector_model_combo.setCurrentIndex(model_index)
         for key, spin in self._detector_value_spins.items():
-            spin.setValue(float(block.get(key, getattr(detector_defaults, key))))
+            if key == 'signal_full_scale_frac' and key not in block:
+                spin.setValue(self._effective_signal_frac(detector_defaults))
+            else:
+                spin.setValue(float(block.get(key, getattr(detector_defaults, key))))
         self._detector_exposure_ref_spin.setValue(
             float(block.get('exposure_ref_sec', detector_defaults.exposure_ref_sec))
         )
@@ -461,6 +467,24 @@ class ArtifactsTabMixin(SimEditorBase):
         quantization_index = self._detector_quantization_combo.findText(quantization)
         if quantization_index >= 0:
             self._detector_quantization_combo.setCurrentIndex(quantization_index)
+
+    def _effective_signal_frac(self, detector_defaults: Detector) -> float:
+        """The well fraction the frame's signal scale amounts to with no scene key.
+
+        A CCD camera states its signal scale in electrons, apart from its full well, so
+        its ``signal_full_scale_frac`` is not the fraction the frame uses.  Writing
+        the key makes the frame use the fraction times the well, so the widget shows the
+        ratio the frame already uses and an untouched or round-tripped value renders alike.
+
+        Parameters:
+            detector_defaults: The instrument's detector defaults.
+        """
+        block = {k: v for k, v in self._detector_block().items() if k != 'signal_full_scale_frac'}
+        try:
+            resolved = resolve_detector_params({**self.sim_params, 'detector': block})
+        except DetectorParamError:
+            return float(detector_defaults.signal_full_scale_frac)
+        return resolved.signal_full_scale_e / resolved.full_well_e
 
     def _set_gain_state_range(self, detector_defaults: Detector, gain_state: int) -> None:
         """Span the gain-state spin over the instrument's cataloged states.

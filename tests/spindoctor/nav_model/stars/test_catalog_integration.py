@@ -18,7 +18,12 @@ from tests.shims import FakeObs, install_fake_catalogs, make_star
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model.stars import catalog as nav_catalog
-from spindoctor.nav_model.stars.catalog import _merge_catalogs, reduce_catalogs, stars_in_extfov
+from spindoctor.nav_model.stars.catalog import (
+    _merge_catalogs,
+    reduce_catalogs,
+    search_catalogs,
+    stars_in_extfov,
+)
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import MutableStar
 
@@ -370,6 +375,57 @@ def test_reduce_catalogs_budget_counts_only_usable_stars(
     assert 999 in [star.unique_number for star in out]
 
 
+def _faint_ucac4(n: int) -> list[Any]:
+    """Return ``n`` distinct UCAC4 stars of V near 10, too faint for the bright-end correction."""
+    return [
+        make_star(unique_number=i, ra=0.01 + 0.004 * i, dec=0.0, vmag=10.0 + 0.001 * i)
+        for i in range(n)
+    ]
+
+
+def test_search_catalogs_reports_a_budget_stop_the_list_no_longer_shows(
+    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
+) -> None:
+    """A search that stopped at the budget reports it after a later step shortens the list.
+
+    The UCAC4 search stops on a full budget of usable stars, before the bins past V 10.5,
+    and the bright-end correction then drops one star, as it drops a duplicate it reveals.
+    """
+    max_stars = DEFAULT_CONFIG.stars.max_stars
+    install_fake_catalogs(monkeypatch, ucac4=_faint_ucac4(max_stars))
+    monkeypatch.setattr(
+        nav_catalog, 'correct_star_photometry', lambda stars, _ref, **_kw: stars[1:]
+    )
+    search = search_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
+    assert len(search.stars) == max_stars - 1
+    assert search.budget_reached is True
+
+
+def test_search_catalogs_reports_a_merged_list_cut_to_the_budget(
+    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
+) -> None:
+    """A merged list longer than the budget is cut to it, which the search reports."""
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=_faint_ucac4(DEFAULT_CONFIG.stars.max_stars - 1),
+        ybsc=[
+            make_star(unique_number=1001, ra=0.45, dec=0.05, vmag=5.0, b_v=0.0),
+            make_star(unique_number=1002, ra=0.45, dec=-0.05, vmag=5.0, b_v=0.0),
+        ],
+    )
+    search = search_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
+    assert search.budget_reached is True
+
+
+def test_search_catalogs_leaves_a_complete_list_unmarked(
+    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
+) -> None:
+    """A search that holds every usable star in the field reports no budget stop."""
+    install_fake_catalogs(monkeypatch, ucac4=_faint_ucac4(DEFAULT_CONFIG.stars.max_stars - 1))
+    search = search_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
+    assert search.budget_reached is False
+
+
 def test_stars_in_extfov_skips_records_with_missing_radec(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:
@@ -705,13 +761,26 @@ def test_reduce_catalogs_corrects_sole_source_ucac4_in_place(
     assert out[0].vmag == pytest.approx(5.09)
 
 
-def test_reduce_catalogs_keeps_a_bright_ucac4_star_whose_v_reads_past_the_limit(
+def test_reduce_catalogs_keeps_a_saturated_ucac4_star_inside_the_range(
+    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
+) -> None:
+    """A saturated UCAC4 star whose magnitude lies in the usable range stays."""
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=4.0)],
+        ybsc=[make_star(unique_number=2, ra=0.40, dec=0.05, vmag=3.0, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
+    assert [star.unique_number for star in out if star.photometry_saturated] == [1]
+
+
+def test_reduce_catalogs_drops_a_saturated_ucac4_star_left_past_the_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A bright UCAC4 star whose saturated APASS V reads past the limit reaches the correction.
+    """A bright UCAC4 star still past the limit after the correction leaves the star list.
 
     Its aperture magnitude is 7.5 and its APASS V 8.2, past the limit of 8.  No reference
-    star lies near it, so the correction flags it saturated, and it is kept.
+    star lies near it, so the correction flags it saturated but leaves its magnitude at 8.2.
     """
     obs = FakeObs(
         data=np.zeros((100, 100), dtype=np.float64),
@@ -729,7 +798,7 @@ def test_reduce_catalogs_keeps_a_bright_ucac4_star_whose_v_reads_past_the_limit(
         ybsc=[make_star(unique_number=2, ra=0.40, dec=0.05, vmag=3.0, b_v=0.0)],
     )
     out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
-    assert [star.unique_number for star in out if star.photometry_saturated] == [1]
+    assert [(star.catalog_name, star.unique_number) for star in out] == [('ybsc', 2)]
 
 
 def test_reduce_catalogs_flags_bright_star_without_ybsc_match(

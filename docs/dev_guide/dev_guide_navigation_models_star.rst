@@ -132,9 +132,9 @@ APASS magnitudes come from a single observation.
 
 A UCAC4 star brighter than the bright-end correction's limit (below) is kept whatever its
 camera magnitude, because both its aperture magnitude and its APASS V may read too faint.
-Once the correction has run, such a star is kept only if its corrected camera magnitude
-lies in the usable range, or if the correction found no reference for it and flagged it
-saturated.
+Once the correction has run, such a star is judged like every other star: it is kept only
+if its corrected camera magnitude lies in the usable range, whether or not the correction
+flagged it saturated.
 
 Camera magnitudes
 -----------------

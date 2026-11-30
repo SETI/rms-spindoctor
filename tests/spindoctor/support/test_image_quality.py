@@ -54,3 +54,17 @@ def test_cosmic_ray_mask_rejects_non_2d() -> None:
     image = np.zeros((4, 4, 4), np.float64)
     with pytest.raises(TypeError, match='2-D'):
         cosmic_ray_mask(image, image_noise_sigma=1.0)
+
+
+def test_cosmic_ray_mask_flags_no_read_line_between_lost_lines() -> None:
+    """A read line between two lost lines is measured against its own pixels.
+
+    Every other line of a 100 DN frame is lost and filled with 0.0, so six of the nine
+    pixels around each read pixel are fill and their median is 0.0.
+    """
+    image = np.full((16, 16), 100.0)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[::2, :] = True
+    image[missing] = 0.0
+    mask = cosmic_ray_mask(image, image_noise_sigma=1.0, missing_mask=missing)
+    assert not mask.any()

@@ -22,7 +22,7 @@ from typing import Annotated
 from pydantic import AfterValidator
 
 from spindoctor.schema import SCHEMA_CONFIG, Bool, Int, NonNeg, PositiveInt, RuleError, Str
-from spindoctor.sim.artifact_modes import DetectorModel, QuantizationMode
+from spindoctor.sim.artifact_modes.params import DetectorModel, QuantizationMode
 from spindoctor.sim.instruments.schema_detector import (
     BiasDn,
     CalibrationColumnResidualE,
@@ -243,7 +243,8 @@ class DetectorOverride:
     )
     signal_full_scale_frac: SignalFullScaleFrac | None = optional(
         'truth',
-        'The fraction of the well a signal of 1.0 fills at the reference exposure.',
+        'The fraction of the well a signal of 1.0 fills at the reference exposure. On a '
+        "CCD camera it replaces the camera's nominal surface scale.",
         when_absent="the camera's value",
     )
     exposure_ref_sec: ExposureRefSec | None = optional(
