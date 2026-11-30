@@ -738,8 +738,8 @@ class BodyDiscCorrelateNav(NavTechnique):
            (:func:`~spindoctor.support.correlate.ncc_peak_quality`); the highest wins,
            and of equal scores the first.  This ranking takes one peak per angle with no
            prior penalty.  The full pyramid instead ranks its candidate peaks by quality
-           minus a distance penalty from the final prior, so it can select a different
-           angle.  Automatic mode selection happens only on the unrotated template, and
+           minus a distance penalty from the final prior, so at the refined angle it can
+           select a different peak than the scan did.  Automatic mode selection happens only on the unrotated template, and
            the scan and the refinement use the mode it picks.
         3. Starting from the scan's winner and its peak, the rotation and the shift are
            refined together at each scale of ``_ROTATION_REFINE_SCALES`` in turn, the
