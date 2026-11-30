@@ -1705,8 +1705,9 @@ asserts the generated half matches the registries.
   and shift to the NCC's maximum, held between the scan's neighbors of
   the winner, then one single-mode pyramid at the refined angle;
   recovers planted 0.4 and 2.0 deg rolls to 0.02 deg. #1040 stays open
-  for its 0.05 px offset criterion, which the rolled scenes cannot meet
-  while #825 holds (0.21-0.24 px at the true roll, zero roll too).
+  for its 0.05 px offset criterion: the disc pyramid lands 0.21-0.24 px
+  from the planted offset at the true roll and at zero roll alike, so the
+  floor is the simulated disc against the predicted one, not rotation.
   Turning rotation on for Voyager and Galileo stays an operator
   decision (#744).
 - **#118** — config validation system: schema per section, unknown-key

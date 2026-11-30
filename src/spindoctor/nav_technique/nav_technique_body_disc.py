@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import numpy as np
 from scipy.ndimage import (
@@ -156,11 +156,12 @@ def _shrink(arr: NDArrayFloatType, scale: int) -> NDArrayFloatType:
         scale: The factor; 1 returns ``arr`` unchanged.
 
     Returns:
-        ``arr`` blurred by a Gaussian of sigma ``scale / 2`` and decimated by ``scale``.
+        ``arr`` blurred by a Gaussian of sigma ``scale / 2`` and decimated by ``scale``,
+        as a compact array that does not keep the full-size blurred surface alive.
     """
     if scale == 1:
         return arr
-    return cast(NDArrayFloatType, gaussian_filter(arr, sigma=scale / 2.0)[::scale, ::scale])
+    return np.ascontiguousarray(gaussian_filter(arr, sigma=scale / 2.0)[::scale, ::scale])
 
 
 def _rotation_surfaces(
@@ -309,6 +310,7 @@ def _refine_pose(
     start: _RotationPose,
     *,
     bounds_deg: tuple[float, float],
+    max_offset_vu: tuple[int, int],
     step_deg: float,
 ) -> _RotationPose:
     """Find the rotation and shift that maximize the NCC, starting from ``start``.
@@ -316,7 +318,8 @@ def _refine_pose(
     The image pixels compared are fixed for the whole refinement: the template mask at
     the starting pose, where the image holds data, the pixels the pyramid's masked NCC
     compares.  At each trial pose the template is resampled at those pixels by
-    cubic spline, so the NCC changes smoothly with the pose and its maximum can fall
+    cubic spline, with zero outside the template's array as the scan and the pyramid
+    have, so the NCC changes smoothly with the pose and its maximum can fall
     between whole pixels and between any fixed angles.  The image is never resampled,
     so the noise it carries is the same at every pose.  The maximum is found by the
     Nelder-Mead method, with the angle held within ``bounds_deg``.
@@ -326,6 +329,8 @@ def _refine_pose(
         start: The pose to start from, its shift in full-resolution pixels.  Its angle
             lies within ``bounds_deg``.
         bounds_deg: The lowest and highest angle allowed, in degrees.
+        max_offset_vu: The translation-search window in full-resolution pixels; the
+            shift stays within it.
         step_deg: The angle step of the first simplex, in degrees, taken toward the
             middle of ``bounds_deg``.
 
@@ -348,7 +353,7 @@ def _refine_pose(
     image_values = image_values - image_values.mean()
     image_norm = float(np.sqrt(np.dot(image_values, image_values)))
     coords = np.vstack([pixels_v, pixels_u]).astype(np.float64)
-    coefficients = spline_filter(surfaces.template, order=3, mode='mirror')
+    coefficients = spline_filter(surfaces.template, order=3, mode='grid-constant')
 
     def _negative_ncc(params: NDArrayFloatType) -> float:
         matrix, offset = _inverse_pose_affine(
@@ -356,7 +361,7 @@ def _refine_pose(
         )
         sample_at = matrix @ coords + offset[:, None]
         model_values = map_coordinates(
-            coefficients, sample_at, order=3, mode='mirror', prefilter=False
+            coefficients, sample_at, order=3, mode='grid-constant', prefilter=False
         )
         model_values -= model_values.mean()
         denominator = image_norm * float(np.sqrt(np.dot(model_values, model_values)))
@@ -374,7 +379,11 @@ def _refine_pose(
         _negative_ncc,
         x0,
         method='Nelder-Mead',
-        bounds=[(low_deg, high_deg), (None, None), (None, None)],
+        bounds=[
+            (low_deg, high_deg),
+            (-max_offset_vu[0] / scale, max_offset_vu[0] / scale),
+            (-max_offset_vu[1] / scale, max_offset_vu[1] / scale),
+        ],
         options={
             'initial_simplex': simplex,
             'xatol': _ROTATION_REFINE_XATOL,
@@ -814,6 +823,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                 surfaces_at[scale],
                 pose,
                 bounds_deg=bounds_deg,
+                max_offset_vu=max_offset_vu,
                 step_deg=_ROTATION_REFINE_STEP_DEG[scale],
             )
             self.logger.debug(
@@ -824,6 +834,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                 pose.shift_vu[0],
                 pose.shift_vu[1],
             )
+        del surfaces_at  # the shrunk and gradient surfaces are not needed past here
         sigma_theta_rad = self._rotation_sigma_from_quality()
         ncc_result = self._ncc_at_rotation(
             theta_rad=pose.theta_rad, use_gradient=use_gradient, **pyramid_inputs

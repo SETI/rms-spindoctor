@@ -119,7 +119,8 @@ is the one that does; see :doc:`dev_guide_techniques_body_disc`):
 3. Starting from the best scan angle and its peak, the rotation and the shift are
    refined together, first on the shrunk surfaces and then twice at full resolution. The
    refinement maximizes the NCC over the template mask, with the template resampled by
-   cubic spline at each trial pose, so the angle can fall anywhere in
+   cubic spline at each trial pose, so the angle can fall between the scan's samples. It
+   stays between the scan angles on either side of the best one, and within
    ``±max_rotation_deg``.
 4. The full translation pyramid runs once more at the refined angle, in the mode from
    step 1, and its answer is reported with that rotation.
