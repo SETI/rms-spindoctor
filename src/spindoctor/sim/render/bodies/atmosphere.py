@@ -858,6 +858,21 @@ def apply_atmosphere(
     # does not show.  The surface shows through the column's direct
     # transmission, and the haze's own light joins it, weighted by the
     # coverage.
+    # The haze's reflectance is that of a plane-parallel slab seen at the
+    # reflecting level's angles whose slant depth along the line of sight is the
+    # line of sight's own depth to the surface, tau_in.  So the single and the
+    # multiple scattering both see the vertical depth tau_in * mu_r, which is
+    # tau_vert_in * mu_r / mu_s (mu_r and mu_s the effective emission cosines at
+    # the reflecting level and at the surface), not tau_vert_in.  The choice is
+    # deliberate: the haze that glows is the haze that hides the surface, and at
+    # the limb tau_in meets the near half of the tangent column the above-limb
+    # band takes, so the haze is continuous across the solid limb.  A slab of
+    # depth tau_vert_in at the reflecting angles breaks that join: on
+    # haze_limb_base it darkens the disc's last pixel by 15% sunward and 18% on
+    # the dark side, a step at the limb.  mu_r / mu_s is about 1.08 at the median
+    # of Titan's disc and reaches 4 at the limb, but Titan's column is deep
+    # enough that the two conventions differ by under 0.07% on the committed
+    # Titan scenes and the 16 real-frame twins.
     if band_in.any():
         height_in = scale_height_field(
             structure,
