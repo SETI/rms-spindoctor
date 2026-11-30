@@ -77,10 +77,15 @@ instruments:
       # width, on raw and calibrated images alike.  A star of Johnson V magnitude V and color
       # B - V has the camera magnitude m = V + color_term * (B - V), and deposits
       #     flux_per_s_vmag0 * 10**(-0.4 * (m + filter_mag_offset[FILTER PAIR]))
-      #         * texp / gain[gain state]
+      #         * (texp - shutter_offset_sec) / gain[gain state]
       # raw DN, the rate counting electrons and gain giving electrons per DN.  The dimmest
       # visible star deposits min_detectable_dn[readout mode][gain state], and the catalog
-      # search reaches search_depth_mag past it.  The filter pair is the label's two
+      # search reaches search_depth_mag past it.  A pixel collects light for the exposure
+      # less the shutter offset, so the limit uses texp - shutter_offset_sec: the mean over
+      # the detector's samples of the total offset CISSCAL subtracts, the sample's value in
+      # COISS_0011/calib/offset/{nac,wac}fm_so_p5.img (1,024 samples, in ms) plus the
+      # constant 2.75 ms (NAC) or 2.67 ms (WAC).  The offset runs 2.89 to 2.56 ms across the
+      # NAC and 2.14 to 2.04 ms across the WAC.  The filter pair is the label's two
       # FILTER_NAME values joined by '+'; the gain state is the nominal electrons per DN of
       # the label's GAIN_MODE_ID (215, 95, 29, or 12); the readout mode is the label's
       # INSTRUMENT_MODE_ID (FULL, or SUM2 or SUM4 for a frame summed 2x2 or 4x4 on the
@@ -169,6 +174,7 @@ instruments:
             '95': 102.8  # scaled from '29'
             '215': 42.4  # scaled from '29'
         search_depth_mag: 1.0
+        shutter_offset_sec: 2.6946e-3  # mean of nacfm_so_p5.img plus 2.75 ms
         color_term: -0.44
         filter_mag_offset:
           'BL1+BL2': 4.58
@@ -427,6 +433,7 @@ instruments:
             '95': 131.0  # scaled from '12'
             '215': 56.5  # scaled from '12'
         search_depth_mag: 1.0
+        shutter_offset_sec: 2.0692e-3  # mean of wacfm_so_p5.img plus 2.67 ms
         color_term: -0.43
         filter_mag_offset:
           'CB2+BL1': 18.07
@@ -622,6 +629,7 @@ instruments:
             '95': 102.8
             '215': 42.4
         search_depth_mag: 1.0
+        shutter_offset_sec: 2.6946e-3  # mean of nacfm_so_p5.img plus 2.75 ms
         color_term: -0.44
         filter_mag_offset:
           'BL1+BL2': 4.58
@@ -847,6 +855,7 @@ instruments:
             '95': 131.0
             '215': 56.5
         search_depth_mag: 1.0
+        shutter_offset_sec: 2.0692e-3  # mean of wacfm_so_p5.img plus 2.67 ms
         color_term: -0.43
         filter_mag_offset:
           'CB2+BL1': 18.07

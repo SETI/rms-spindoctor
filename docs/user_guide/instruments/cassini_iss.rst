@@ -147,8 +147,8 @@ alike: a missing pixel reads exactly 0.
 **Classification thresholds.** An image whose data stays below the blank
 threshold is classified blank and not navigated; one whose noise estimate
 exceeds the noisy threshold is classified noisy. The raw block uses 5.0 DN and
-10.0 DN; the calibrated block uses 1.0e-4 and 0.005 in I/F. An image is no
-longer clean once more than 30% of its pixels are missing or more than 80% are
+10.0 DN; the calibrated block uses 1.0e-4 and 0.005 in I/F. An image is
+no longer clean once more than 30% of its pixels are missing or more than 80% are
 overexposed.
 
 **Corrections applied at load.** None beyond what the host reader does. The
@@ -159,10 +159,14 @@ the filter pair, the gain state, and whether the frame was summed on the chip, a
 the star's color: both cameras see red stars brighter than their V magnitude says. At
 1 s through the two clear filters at 29 electrons per DN a full narrow angle frame
 reaches a star of the Sun's color at magnitude 14.1, and a full wide angle frame at
-magnitude 10.0. Each factor of ten in exposure reaches 2.5 magnitudes deeper, and every
-other filter pair reaches less deep by the share of sunlight it passes. The navigator
-expects a star's light to spread with a Gaussian sigma of 0.54 pixels on a full narrow
-angle frame and 0.77 pixels on a full wide angle frame, and less on a summed frame. How
+magnitude 10.0. Because of the shutter's timing, light reaches the detector for less
+than the commanded exposure: about 2.7 ms less on the narrow angle camera and 2.1 ms
+less on the wide angle camera. Each factor of ten in that shortened exposure reaches
+2.5 magnitudes deeper; the difference from the commanded exposure matters only for
+exposures of a few tens of milliseconds or less. Every other filter pair reaches less
+deep by the share of sunlight it passes. The navigator expects a star's light to spread
+with a Gaussian sigma of 0.54 pixels on a full narrow angle frame and 0.77 pixels on a
+full wide angle frame, and less on a summed frame. How
 bright a star of each color reads through the clear filters, the gain states, and the
 faintest signal each camera shows at each gain state and summation were measured on
 star fields from 2004 to 2017, on frames where the stars alone fixed the pointing. The
@@ -186,6 +190,12 @@ cover all but a few hundred frames of the Saturn tour: ``nacfm_so_p5.img`` and
 * On the wide angle camera the file runs from -0.53 ms at the first sample to -0.64 ms
   near sample 866, and the constant is 2.67 ms, so the offset runs from 2.14 ms to
   2.03 ms.
+
+The navigator's star limit uses the exposure less the offset averaged across the
+columns: 2.69 ms on the narrow angle camera and 2.07 ms on the wide angle camera. At
+5 ms that makes the narrow angle limit 0.84 magnitudes brighter than the commanded
+exposure gives, at 10 ms 0.34, and at 50 ms 0.06. A frame whose exposure does not exceed
+the offset has no star limit and no star is expected on it.
 
 A simulated frame collects light for the exposure less the offset of each column, and a
 simulated calibrated frame divides by the same time. At 5 ms a frame collects about half
