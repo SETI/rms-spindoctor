@@ -1,8 +1,8 @@
 {
-  "confidence": 0.5046145326282518,
+  "confidence": 0.5046797180056276,
   "confidence_rank": "low",
-  "offset_du_px": -0.35375011309147913,
-  "offset_dv_px": 1.7208450194517295,
+  "offset_du_px": -0.3640422932726608,
+  "offset_dv_px": 1.7058427060954673,
   "scene_name": "double_star",
   "status": "success"
 }

@@ -451,6 +451,32 @@ def test_star_refine_a_missing_pixel_brighter_than_the_box_adds_no_light(
     assert result.offset_px == pytest.approx(_LOST_LINES_OFFSET, abs=0.005)
 
 
+def test_star_refine_a_lost_line_in_a_dark_patch_leaves_the_detection_as_it_was(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A line lost across a faint star's dark patch leaves the star refused, as without it.
+
+    Each star sits on an 11-pixel 100 DN patch inside 250 DN sky.  The first, 100 DN, is
+    refused when no line is lost: the bright sky at the edge of its window outshines it.
+    Read as the surroundings' 250 DN, a line lost three rows below it is a bright streak
+    across its patch that the detection locks onto, and the star is measured.
+    """
+    image = np.full((220, 220), 250.0, dtype=np.float64)
+    for v, u in _LOST_LINES_STARS:
+        image[int(v) - 5 : int(v) + 6, int(u) - 5 : int(u) + 6] = 100.0
+    draw_gaussian_star(image, _LOST_LINES_STARS[0], peak_dn=100.0, sigma=0.6)
+    for center in _LOST_LINES_STARS[1:]:
+        draw_gaussian_star(image, center, peak_dn=500.0, sigma=0.6)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[63, :] = True
+    result = _refine_lost_pixels(make_nav_context, make_star_feature, image, missing)
+    assert isinstance(result.diagnostics, StarRefineDiagnostics)
+    assert result.diagnostics.n_stars_used == 2
+    assert result.feature_ids == ('star:UCAC4:1', 'star:UCAC4:2')
+
+
 def test_star_refine_drops_a_saturated_star_whose_core_runs_into_lost_lines(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,

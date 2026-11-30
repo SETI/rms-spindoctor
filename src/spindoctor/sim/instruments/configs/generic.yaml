@@ -22,6 +22,10 @@ generic:
   detector:
     detector_model: ccd
     full_well_e: 4095.0
+    # The nominal surface scale: the electrons a native pixel collects over the
+    # reference exposure at I/F 1.0 in a scene that does not set a filter, half the full
+    # well as before the scale was declared on its own.
+    signal_full_scale_e: 2047.5
     exposure_ref_sec: 1.0
     gain_e_per_dn_by_state: {0: 1.0}
     default_gain_state: 0
@@ -31,6 +35,8 @@ generic:
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale of the vidicon chain, for a scene that selects it.
     full_well_dn: 4095.0
+    # The vidicon chain's signal scale, for a scene that selects it; the CCD chain
+    # reads signal_full_scale_e.
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
     dark_current_e_per_sec: 0.0

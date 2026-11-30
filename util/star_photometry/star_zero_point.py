@@ -23,6 +23,11 @@ take another state below the minimum (a filter whose stars were all taken in unm
 states), so the selection is repeated until it is stable, and every fitted term rests on at
 least the minimum of the stars retained.
 
+The fit's uncertainties count the stars as independent, but the stars of one frame share
+its errors: its exposure, smear, sky, and crowding.  :func:`fit_frame_resampled_sigmas`
+refits on frames drawn with replacement and gives the spread of the rate, the color term,
+and the gain ratios over the draws, an uncertainty that carries those shared errors.
+
 :func:`fit_star_rates` fits a camera's absolute rate for the simulator instead: the rate of
 a V = 0 star of a reference color from measured rates (electrons per second, say) on an
 intercept and a color term, with the residuals tested against each grouping (gain state,
@@ -33,17 +38,18 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from numpy.typing import NDArray
+from util.star_photometry.star_completeness import N_BOOTSTRAP
 
 if TYPE_CHECKING:
     from util.star_photometry.star_limit_fit import FitResult
 
-__all__ = ['RateFit', 'fit_star_rates', 'fit_zero_point']
+__all__ = ['RateFit', 'fit_frame_resampled_sigmas', 'fit_star_rates', 'fit_zero_point']
 
 FloatArray = NDArray[np.float64]
 
@@ -216,6 +222,57 @@ def fit_zero_point(
     good = np.isfinite(bv) & (np.abs(resid) < 1.0)
     if good.sum() >= 10:
         result.color_slope = float(np.polyfit(bv[good], resid[good], 1)[0])
+
+
+def fit_frame_resampled_sigmas(
+    result: FitResult,
+    rows: list[dict[str, Any]],
+    fit: Callable[[FitResult, list[dict[str, Any]]], None],
+) -> None:
+    """Set the frame-resampled uncertainties of an identified zero-point fit in ``result``.
+
+    Draws as many frames as the rows hold, with replacement, ``N_BOOTSTRAP`` times; refits
+    each draw with ``fit``; and sets the standard deviation over the draws of the rate (in
+    magnitudes), of the color term (NaN unless ``result`` fitted one), and of each gain
+    ratio ``result`` measured (in magnitudes, over the draws that measured it).  A draw
+    whose fit is unidentified is left out and counted.  A value with fewer than two draws
+    is NaN.
+
+    Parameters:
+        result: The fit of all the rows, updated in place.
+        rows: The fitting stars, each with its frame's ``image_id``.
+        fit: The fit that gave ``result``, called as ``fit(trial, rows)`` on a fresh result.
+    """
+    by_frame: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        by_frame[r['image_id']].append(r)
+    frames = sorted(by_frame)
+    rng = np.random.default_rng(130)
+    rate_mag: list[float] = []
+    color: list[float] = []
+    gain_mag: dict[str, list[float]] = defaultdict(list)
+    for _ in range(N_BOOTSTRAP):
+        draw = rng.integers(0, len(frames), len(frames))
+        trial = type(result)(camera=result.camera)
+        fit(trial, [r for k in draw for r in by_frame[frames[k]]])
+        if not trial.zero_point_identified:
+            result.zero_point_draws_failed += 1
+            continue
+        rate_mag.append(-2.5 * math.log10(trial.rate_vmag0))
+        color.append(trial.color_term)
+        for name in set(result.gain_ratio_sigma_mag) & set(trial.gain_ratio_sigma_mag):
+            gain_mag[name].append(2.5 * math.log10(trial.gain_ratio[name]))
+
+    def spread(values: list[float]) -> float:
+        """Return the standard deviation of ``values``, NaN for fewer than two."""
+        return float(np.std(values)) if len(values) >= 2 else float('nan')
+
+    result.rate_sigma_mag_frames = spread(rate_mag)
+    if math.isfinite(result.color_term_sigma):
+        result.color_term_sigma_frames = spread(color)
+    result.gain_ratio_sigma_mag_frames = {
+        name: spread(gain_mag[name]) for name in sorted(result.gain_ratio_sigma_mag)
+    }
 
 
 #: The fewest stars a rate fit, a group's offset, or a covariate's slope rests on.

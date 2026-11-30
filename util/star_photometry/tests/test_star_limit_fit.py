@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 from pathlib import Path
@@ -10,6 +11,7 @@ from typing import Any
 import numpy as np
 import pytest
 import scipy.special
+from numpy.typing import NDArray
 from util.star_photometry.star_limit_fit import (
     FitResult,
     _dimmest_visible,
@@ -18,10 +20,18 @@ from util.star_photometry.star_limit_fit import (
     _predict_dn,
     _set_camera_mags,
     fit_camera,
+    is_held_out,
     load_records,
     summary_json,
 )
-from util.star_photometry.star_zero_point import _tukey_lstsq, fit_star_rates, fit_zero_point
+from util.star_photometry.star_zero_point import (
+    _tukey_lstsq,
+    fit_frame_resampled_sigmas,
+    fit_star_rates,
+    fit_zero_point,
+)
+
+FloatArray = NDArray[np.float64]
 
 # The planted zero point (2.5 log10 of DN per second for V = 0), filter offset, gain term,
 # and color term.
@@ -244,6 +254,177 @@ def test_zero_point_counts_only_frames_with_a_fitting_star() -> None:
         row['image_id'] = 'F1'
     result = _fit(_rows([('CLEAR', '10K')]) + red)
     assert result.n_fit_frames == 1
+
+
+# The frames of the frame-resampling tests: 40 frames of 100 stars, each frame's zero point
+# or color term off by its own amount, the same for all of its stars.
+N_SHARED_FRAMES, N_FRAME_STARS = 40, 100
+
+
+def _frame_resampled_fit(*, zp_sigma: float, color_sigma: float) -> tuple[FitResult, FloatArray]:
+    """Fit colored CLEAR stars at 10K whose frames share errors, and resample the frames.
+
+    Parameters:
+        zp_sigma: The spread of the frames' zero-point errors (magnitudes).
+        color_sigma: The spread of the frames' color-term errors.
+
+    Returns:
+        The fit (with a color term), and each frame's zero-point error.
+    """
+    rng = np.random.default_rng(1327)
+    zp_errors = rng.normal(0.0, zp_sigma, N_SHARED_FRAMES)
+    color_errors = rng.normal(0.0, color_sigma, N_SHARED_FRAMES)
+    rows = []
+    for k in range(N_SHARED_FRAMES):
+        for _ in range(N_FRAME_STARS):
+            bv = float(rng.uniform(0.0, 1.5))
+            error = float(zp_errors[k] - color_errors[k] * bv + rng.normal(0.0, 0.01))
+            row = _zp_row('CLEAR', '10K', float(rng.uniform(6.0, 10.0)), error, b_minus_v=bv)
+            rows.append(row | {'image_id': f'F{k}'})
+    fit = functools.partial(
+        fit_zero_point,
+        reference_filter='CLEAR',
+        reference_gain='10K',
+        min_term_stars=15,
+        calibration_offsets={},
+        calibration_gain_ratios={},
+        color_term=True,
+    )
+    result = FitResult(camera='TEST')
+    fit(result, rows)
+    fit_frame_resampled_sigmas(result, rows, fit)
+    return result, zp_errors
+
+
+def test_frame_resampled_rate_sigma_carries_the_frames_shared_error() -> None:
+    """The rate's spread over frame draws is the standard error of the frames' mean error."""
+    result, zp_errors = _frame_resampled_fit(zp_sigma=0.1, color_sigma=0.0)
+    expected = float(np.std(zp_errors)) / math.sqrt(N_SHARED_FRAMES)
+    assert result.rate_sigma_mag_frames == pytest.approx(expected, rel=0.25)
+
+
+def test_frame_resampled_color_term_sigma_carries_the_frames_shared_error() -> None:
+    """Frames with their own color terms spread the color term past the star-count sigma."""
+    result, _ = _frame_resampled_fit(zp_sigma=0.0, color_sigma=0.1)
+    assert result.color_term_sigma_frames > 3.0 * result.color_term_sigma
+
+
+def _record(
+    image_id: str,
+    stars: list[dict[str, Any]],
+    *,
+    budget_reached: bool = False,
+    galactic_latitude: float = 30.0,
+) -> dict[str, Any]:
+    """Return an accepted CLEAR, 10K, full-frame record of 1 s holding ``stars``.
+
+    Parameters:
+        image_id: The frame's image ID.
+        stars: The star records.
+        budget_reached: Whether the frame's catalog list reached the star budget.
+        galactic_latitude: The galactic latitude of the frame's center (degrees).
+
+    Returns:
+        The record.
+    """
+    frame = {
+        'image_id': image_id,
+        'filter_name': 'CLEAR',
+        'gain_state': '10K',
+        'mode': 'FULL',
+        'texp': 1.0,
+        'extra': {},
+    }
+    return {
+        'frame': frame,
+        'fix': {'accepted': True, 'n_agree': 3},
+        'current_limit': 10.0,
+        'deep_limit': 14.0,
+        'budget_reached': budget_reached,
+        'galactic_latitude': galactic_latitude,
+        'stars': stars,
+    }
+
+
+def _clean_star(vmag: float, zp: float) -> dict[str, Any]:
+    """Return a clean, detected Tycho-2 star record whose DN in 1 s follows a zero point.
+
+    Parameters:
+        vmag: The star's V magnitude.
+        zp: 2.5 log10 of the DN per second of a V = 0 star.
+
+    Returns:
+        The star record.
+    """
+    dn = 10 ** (0.4 * (zp - vmag))
+    return {
+        'vmag': vmag,
+        'bmag': None,
+        'b_minus_v': 0.6,
+        'catalog': 'tycho2',
+        'detected': True,
+        'flux': dn,
+        'flux_big': dn,
+        'flux_big_sigma': dn / 100.0,
+        'saturated': False,
+        'blended': False,
+        'conflict': '',
+        'photometry_saturated': False,
+        'smeared': False,
+    }
+
+
+def _left_out_fit(*, near_plane: bool = False) -> FitResult:
+    """Fit two frames of 10 stars at ``ZERO_POINT`` and a third frame of 30 to leave out.
+
+    The third frame's stars read a magnitude brighter, so they would carry the zero point
+    were they in it.  The zero point leaves out frames within 5 degrees of the galactic
+    plane.
+
+    Parameters:
+        near_plane: Whether the third frame lies 4 degrees south of the galactic plane
+            rather than reaching the star budget.
+
+    Returns:
+        The fit.
+    """
+    ids = [f'F{k}' for k in range(30) if not is_held_out(f'F{k}')][:3]
+    stars = [_clean_star(8.0 + 0.1 * j, ZERO_POINT) for j in range(10)]
+    records = [_record(ids[k], stars, galactic_latitude=5.0) for k in range(2)]
+    flagged = [_clean_star(8.0 + 0.1 * j, ZERO_POINT + 1.0) for j in range(30)]
+    if near_plane:
+        records.append(_record(ids[2], flagged, galactic_latitude=-4.0))
+    else:
+        records.append(_record(ids[2], flagged, budget_reached=True))
+    return fit_camera(
+        'TEST',
+        records,
+        reference_filter='CLEAR',
+        reference_gain='10K',
+        zero_point_min_galactic_latitude=5.0,
+    )
+
+
+def test_a_budget_reached_frame_is_left_out_of_the_zero_point() -> None:
+    """The rate comes from the two frames below the budget alone."""
+    assert 2.5 * math.log10(_left_out_fit().rate_vmag0) == pytest.approx(ZERO_POINT, abs=1e-6)
+
+
+def test_a_budget_reached_frame_is_left_out_of_the_detection_limit() -> None:
+    """The detection limit counts the 20 stars of the two frames below the budget."""
+    assert _left_out_fit().min_detectable_dn_insufficient['FULL'] == '20 stars'
+
+
+def test_a_frame_near_the_galactic_plane_is_left_out_of_the_zero_point() -> None:
+    """The rate comes from the two frames at the latitude limit; the one 4 deg south is out."""
+    rate = _left_out_fit(near_plane=True).rate_vmag0
+    assert 2.5 * math.log10(rate) == pytest.approx(ZERO_POINT, abs=1e-6)
+
+
+def test_a_frame_near_the_galactic_plane_stays_in_the_detection_limit() -> None:
+    """The detection limit counts the 50 stars of all three frames, every one detected."""
+    result = _left_out_fit(near_plane=True)
+    assert result.min_detectable_dn_insufficient['FULL'] == '50 detected and 0 undetected stars'
 
 
 # The planted rate fit: 2.5 log10 of the rate of a V = 0 star of B - V 0.65, its color term.
@@ -509,6 +690,8 @@ def test_weak_fit_keeps_the_frame_table() -> None:
             'fix': {'accepted': True, 'n_agree': 3},
             'current_limit': 10.0,
             'deep_limit': 14.0,
+            'budget_reached': False,
+            'galactic_latitude': 30.0,
             'stars': [],
         }
         for k in range(2)
@@ -536,6 +719,28 @@ def test_load_records_refuses_a_frame_measured_without_star_colors(tmp_path: Pat
     record = {'frame': {'image_id': 'F0'}, 'stars': [{'vmag': 12.0}]}
     path.write_text(json.dumps(record) + '\n')
     with pytest.raises(ValueError, match='frame F0 has stars without b_minus_v') as exc_info:
+        load_records(path)
+    assert 'run the measurement again' in str(exc_info.value)
+
+
+def test_load_records_refuses_a_frame_measured_without_the_budget_flag(tmp_path: Path) -> None:
+    """A frame without ``budget_reached`` is refused with the remedy in the message."""
+    path = tmp_path / 'records.jsonl'
+    record = {'frame': {'image_id': 'F0'}, 'stars': [{'vmag': 12.0, 'b_minus_v': 0.6}]}
+    path.write_text(json.dumps(record) + '\n')
+    with pytest.raises(ValueError, match='frame F0 has no budget_reached') as exc_info:
+        load_records(path)
+    assert 'run the measurement again' in str(exc_info.value)
+
+
+def test_load_records_refuses_a_frame_measured_without_its_galactic_latitude(
+    tmp_path: Path,
+) -> None:
+    """A frame without ``galactic_latitude`` is refused with the remedy in the message."""
+    path = tmp_path / 'records.jsonl'
+    record = {'frame': {'image_id': 'F0'}, 'budget_reached': False, 'stars': []}
+    path.write_text(json.dumps(record) + '\n')
+    with pytest.raises(ValueError, match='frame F0 has no galactic_latitude') as exc_info:
         load_records(path)
     assert 'run the measurement again' in str(exc_info.value)
 

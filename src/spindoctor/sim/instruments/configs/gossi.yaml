@@ -71,6 +71,10 @@ gossi:
   detector:
     detector_model: ccd
     full_well_e: 108.0e+3  # published (~108k e-; 432k summed)
+    # The nominal surface scale: the electrons a native pixel collects over the
+    # reference exposure at I/F 1.0 in a scene that does not set a filter, half the full
+    # well as before the scale was declared on its own.
+    signal_full_scale_e: 54.0e+3
     exposure_ref_sec: 0.2  # estimated (a typical science exposure)
     # Published gain states ~1822/377/187/39 e-/DN; state 2 is the common
     # science state.
@@ -81,6 +85,8 @@ gossi:
     saturation_dn: 255.0  # 8-bit ADC
     # The DN full scale of the vidicon chain, for a scene that selects it.
     full_well_dn: 255.0
+    # The vidicon chain's signal scale, for a scene that selects it; the CCD chain
+    # reads signal_full_scale_e.
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
     dark_current_e_per_sec: 10.0  # estimated (dark spikes from RTG neutrons)

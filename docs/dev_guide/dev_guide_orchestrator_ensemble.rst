@@ -203,6 +203,29 @@ over them, without the agreement boost one measurement does not earn -- so colla
 set can lower its tier and never raise it. Taking the representative's own confidence
 instead lets the most confident view of one measurement set the tier alone: on five
 library frames whose offsets did not move it lifted the tier from medium to high.
+
+One kind of member leaves that mean. The confidence of a
+:class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`
+result, capped at 0.8, measures whether its one or two stars are the right ones. When
+another member of the set measured those stars and more, was not seeded by the match, and
+lies within ``unique_match_settled_sigma`` (1.5) of it, that fit has answered the
+question, and the match leaves the mean (``_is_settled_unique_match``). Left in, the
+match's tight centroid bound carried 68 to 81 percent of the weight on correct star fields
+and held them below high. The settling fit must be independent of the match: a refine the
+match seeded searched where the match put the stars, and on a pair matched to the wrong
+stars it finds stars there too. On 803 frames with independent star fixes, 33 answers lie
+more than 2 px from their fixes; letting a seeded refine settle the match lifted six of
+them, up to 21 px wrong, to a confidence of 0.85 or more, with only the sigma limit
+keeping them below high. Only the unique match leaves the mean. A refine on fewer stars
+stays, since its confidence measures how well its own stars fit: in the simulator scene
+with a planted camera roll, where the star fit takes up the roll about the wrong center,
+that refine's low confidence is the one sign of the 5 px error. The 1.5 sigma limit comes
+from the 531 unique matches with an independent fit on those frames and the simulator
+scenes: 5 percent of those within it lie more than 1 px from the fix, against 29 percent
+of those between 1.5 and 2 sigma. With the limit, every offset stays where it was, 130
+answers rise from medium to high, none of them more than 0.88 px from its fix, and no
+answer more than 2 px off reaches a confidence of 0.85.
+
 The full consensus membership is reported on
 :attr:`~spindoctor.nav_orchestrator.nav_result.NavResult.consensus_techniques` for
 transparency, while the resolved set of independent witnesses drives the
@@ -528,6 +551,10 @@ other values builds a variant with :func:`dataclasses.replace`.
 - :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.shared_feature_agreement_px`
   — float, packaged value ``1.5``. Translation distance within which two results that
   consumed a common feature agree; such a pair is judged by this alone (see Step 3).
+- :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.unique_match_settled_sigma`
+  — float, packaged value ``1.5``. Mahalanobis distance within which a fit to more stars,
+  not seeded by a unique match that shares its stars, settles that match, which then
+  leaves the shared-star confidence mean (see Step 5).
 - :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.agreement_gap` — float,
   packaged value ``0.5``. Minimum summed-confidence gap between best and runner-up groups
   before declaring a conflict. Applied as an absolute gap when the runner-up has a quorum;

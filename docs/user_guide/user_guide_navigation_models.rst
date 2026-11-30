@@ -37,8 +37,14 @@ techniques left outside the surviving group are set aside, and those inside it a
 combined by weighting each by how tightly its offset is determined. Two techniques that
 measured the same feature -- two star techniques locating the same star -- count as one
 witness, not two, and they agree only if they found it in the same place to within 1.5
-pixels (``orchestrator.ensemble.shared_feature_agreement_px``). When a set-aside group
-is close enough in summed confidence to stand as a rival answer, the image is reported as
+pixels (``orchestrator.ensemble.shared_feature_agreement_px``). That witness's confidence
+is the average of theirs, weighted by how tightly each determines the offset. A match on
+one or two bright stars is left out of that average when another fit, on more stars
+including those and not started from the match's answer, puts the offset within 1.5
+standard deviations of it (``orchestrator.ensemble.unique_match_settled_sigma``). The
+match's confidence asks whether it found the right stars, and the larger fit has answered
+that. When a set-aside group is
+close enough in summed confidence to stand as a rival answer, the image is reported as
 ``conflicted``. What comes out is one offset in pixels, one uncertainty, and one confidence
 for the image.
 
@@ -516,6 +522,10 @@ brighter one. Across a body's limb the answer is known: outside is empty sky and
 sunlit surface, so the brightness must rise inward. A vertex that lands on an edge running
 the other way is discounted, which keeps a bright unrelated edge elsewhere in the frame
 from outscoring the real limb.
+
+Lines missing from the image, such as the lines a truncated readout never sent, are not
+image data. The step from the lines that were read to the missing ones is not detected as
+an edge, and no edge is detected inside the missing lines.
 
 **Levenberg-Marquardt refinement.** Starting from that guess, the fit is improved to
 fractions of a pixel by repeatedly measuring how far each vertex sits from the nearest
