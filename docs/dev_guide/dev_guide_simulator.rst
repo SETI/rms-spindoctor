@@ -660,20 +660,19 @@ pixels, banding, or bias structure. The detector always converts the composed
 signal to detector counts -- that is what makes a DN frame -- but the stochastic
 and structured effects activate only through a scene ``noise`` block (which pins
 the individual parameters, e.g. ``poisson: true`` with a ``read_noise_dn``), an
-artifact mode the scene sets, or the ``artifacts: {instrument_defaults: true}`` opt-in
-(which turns on the emulated camera's physical signal chain -- including Poisson shot
-noise -- and the artifact modes every frame of the camera shows, at its catalog
-values). A scene with none of those blocks renders a clean DN frame: the
-self-consistency floor. A single-variable
+artifact mode the scene sets, or the ``artifacts.instrument_defaults`` switch
+(which turns on groups of the emulated camera's cataloged defaults -- its optics,
+its noise including Poisson shot noise, its cosmic rays, and the artifact modes every
+frame of the camera shows -- see :ref:`sim-artifacts-catalog`). A scene with none of
+those blocks renders a clean DN frame: the self-consistency floor. A single-variable
 sweep therefore relies on every other block staying absent so it attributes
 error to the one effect it varies.
 
-A scene that leaves the camera's detector defaults off and wants a noisy sky sets
-its read noise itself, since the camera's value applies only under
-``instrument_defaults``. Such a catalog scene sets the camera's own read noise,
-converted to DN at the camera's default gain, and the instrument chapters give the
-values. A scene that sets any other level says why in its comments: a step of a
-read-noise sweep, a noiseless twin, or a planted sky noise measured on real frames.
+A scene that wants the camera's own noisy sky and nothing else of the camera lists
+only the ``noise`` group, ``instrument_defaults: [noise]``, so its read noise, shot
+noise, and dark current follow the catalog. A scene that sets its own noise level
+says why in its comments: a step of a read-noise sweep, a noiseless twin, or a
+planted sky noise measured on real frames.
 
 ``SimFrame`` carries the mutable image state between stages:
 
@@ -700,22 +699,25 @@ read-noise sweep, a noiseless twin, or a planted sky noise measured on real fram
   information boundary.
 
 **Render settings.** Several settings of a render depend on more than one scene key,
-on the camera's catalog entry, and on the ``artifacts.instrument_defaults`` switch.
+on the camera's catalog entry, and on the groups of camera defaults the
+``artifacts.instrument_defaults`` switch turns on.
 :func:`~spindoctor.sim.render.settings.resolve_render_settings` works every one of them
 out once per render, and the driver carries the result, a frozen
 :class:`~spindoctor.sim.render.settings.RenderSettings`, on the frame. It is the only
-place in the renderer that reads the switch, so one function says what the switch turns
-on. The record holds:
+place in the renderer that reads the switch, so one function says what each group turns
+on: it decides the ``optics`` group itself and hands the ``noise``, ``cosmic_rays``,
+and ``detector_artifacts`` groups to the detector parameters (see
+:ref:`sim-artifacts-catalog` for the members of each group). The record holds:
 
 - the oversampling factor. A scene's ``oversample`` key sets it directly. Without that
   key, a scene with a PSF renders the radiance on a 4x oversampled grid, and the box
   downsample returns it to the detector grid; otherwise the factor is 1. The generic
-  camera's catalog entry states no kernel, so a generic scene with
-  ``instrument_defaults`` renders at oversample 1. The oversampling choice and the
+  camera's catalog entry has no kernel, so a generic scene with the ``optics``
+  group renders at oversample 1. The oversampling choice and the
   optics stage read the same PSF, so the two always agree.
 - the margin the planes carry past the frame (see :ref:`sim-frame-margin`).
 - the PSF: an explicit ``optics.psf`` block, else the camera's cataloged kernel when
-  ``instrument_defaults`` is on, else none. The radiance stage records its width in
+  the ``optics`` group is on, else none. The radiance stage records its width in
   the star truth and sets the faint limit of the background sky from it.
 - the residual distortion, by the same rule with ``optics.distortion`` and the camera's
   measured residual.
@@ -947,8 +949,8 @@ doesn't carry. Two noise keys reproduce it, both in electrons per native pixel:
   carries the same columns.
 * ``calibration_pixel_residual_e`` is a Gaussian per pixel, drawn per frame.
 
-Both are 0 unless the scene sets them or ``instrument_defaults`` takes the
-detector defaults, and only the calibrated Cassini products' entries set them (the
+Both are 0 unless the scene sets them or the ``noise`` group of
+``instrument_defaults`` takes the detector defaults, and only the calibrated Cassini products' entries set them (the
 Cassini page gives the measured values). A binned pixel sums
 its native pixels: a column's ``b`` rows add coherently and its ``b`` columns
 independently, and the pixel term adds in quadrature.
@@ -1459,9 +1461,9 @@ scene ``detector`` / ``noise`` blocks, and the
 :class:`~spindoctor.sim.render.detector.params.DetectorParams` view. A render resolves
 it once, as part of its settings, and the chain and the telemetry stage read it from
 there. A scene's ``detector`` key replaces the detector default, which
-applies whether or not ``instrument_defaults`` is on. A noise term takes the scene's
-``noise`` key if the scene sets one, then the detector default when
-``instrument_defaults`` is on, then the disabled floor -- the physical-chain artifacts
+applies whatever ``instrument_defaults`` says. A noise term takes the scene's
+``noise`` key if the scene sets one, then the detector default when the term's group
+(``noise`` or ``cosmic_rays``) is on, then the disabled floor -- the physical-chain artifacts
 default to zero, so an unconfigured scene renders a clean DN frame. A scene that selects
 a gain state the instrument does not catalog is a validation error.
 
@@ -1470,21 +1472,54 @@ a gain state the instrument does not catalog is a validation error.
 The instrument-defaults switch and the artifacts catalog
 ========================================================
 
-``artifacts: {instrument_defaults: true}`` opts the whole scene into the
-emulated camera's physical signal chain at its instrument entry's values: the
-whole-scene PSF kernel and the residual-distortion amplitude, the detector chain's Poisson shot noise, read noise, dark
-current, and cosmic rays, and the artifact modes the camera's entry lists under
-``artifact_modes.instrument_defaults``, such as a raw Cassini camera's hot pixels,
-readout dark, bloom, banding, and bias structure. The render settings
+``artifacts.instrument_defaults`` turns on the emulated camera's cataloged defaults at
+its instrument entry's values, in four groups. ``true`` turns on all four, ``false``
+(or leaving the key out) turns on none, and a list such as
+``instrument_defaults: [noise]`` turns on only the groups in it:
+
+.. list-table::
+   :widths: 22 48 30
+   :header-rows: 1
+
+   * - Group
+     - The camera's values it supplies
+     - The scene keys that replace them
+   * - ``optics``
+     - the whole-scene PSF kernel and the residual distortion
+     - ``optics.psf``, ``optics.distortion``
+   * - ``noise``
+     - Poisson shot noise, read noise, dark current, the calibration residuals, and
+       the vidicon read noise
+     - ``noise.poisson``, ``noise.read_noise_dn``, ``noise.dark_current_e_per_sec``,
+       ``noise.calibration_*``, ``noise.vidicon``
+   * - ``cosmic_rays``
+     - the cosmic-ray rate, readout dwell, smallest deposit, and spread
+     - ``noise.cosmic_ray_*``
+   * - ``detector_artifacts``
+     - the artifact modes the camera's entry lists under
+       ``artifact_modes.instrument_defaults``, such as a raw Cassini camera's hot
+       pixels, readout dark, bloom, banding, and bias structure
+     - each key of the mode's own map
+
+The groups follow the renderer's own seams. ``optics`` is what the optics stage reads
+from the catalog. ``noise`` holds the random terms every pixel carries, and
+``cosmic_rays`` holds the discrete radiation hits, which have their own stage and keys. A
+scene that wants the camera's noise floor therefore gets it without the hits. The
+gain, bias, ADC ceiling, full well, signal scale, shutter offset, and missing-data rate
+apply in every scene, so they belong to no group, and the switch turns on no telemetry
+mode. An unknown group name, an empty list, and a group named twice fail validation.
+
+The render settings
 (:func:`~spindoctor.sim.render.settings.resolve_render_settings`) are the one place the
 renderer reads the switch. The Cassini cameras and Galileo SSI
 carry cosmic-ray terms fitted to their cohorts' transient spikes; LORRI and
 Voyager keep a zero rate, each with its reason in the catalog. An explicit ``noise``
 key still wins in either direction -- ``noise: {poisson: false}`` turns the shot term
-off under instrument defaults -- and so does a key of a mode:
+off under the ``noise`` group -- and so does a key of a mode:
 ``banding: {probability: 0.0}`` turns the banding off, and
 ``banding: {amplitude: 60.0}`` changes its amplitude and leaves the rest as the camera
-has it. The switch turns on only what every frame of the camera shows. The other modes
+has it. The ``detector_artifacts`` group turns on only what every frame of the camera
+shows. The other modes
 (whole-line telemetry loss, compression-block dropouts, radiation transients, and
 the like) keep their activation keys at zero, so a defaults scene is a
 clean-but-realistic frame, not a damaged one.
@@ -1495,8 +1530,8 @@ distortion, the full electron-chain, gain-table, read-noise, and vidicon
 numbers, the modes its instrument defaults turn on, and the per-mode shape
 defaults -- banding amplitudes and periods, frame-transfer scrub/transfer times,
 fixed-pattern components, and the rest. A mode's parameters resolve one by one, in
-``resolve_mode_with_catalog``: the scene's value first, then, under
-``instrument_defaults``, the entry's ``artifact_modes.instrument_defaults`` value,
+``resolve_mode_with_catalog``: the scene's value first, then, under the
+``detector_artifacts`` group, the entry's ``artifact_modes.instrument_defaults`` value,
 then the entry's shape default, then the registry default. So a scene that sets only
 a mode's activation key inherits the camera's shape. A shape default never holds an
 activation key, so choosing an instrument plants nothing by itself. Every value carries
@@ -1722,8 +1757,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        calibrated product's entry sets it to its raw camera.
    * - ``detector``
      - yes
-     - The detector chain. ``instrument_defaults`` turns its noise on; the rest applies
-       to every frame. Every entry states
+     - The detector chain. The ``noise`` and ``cosmic_rays`` groups turn its noise on;
+       the rest applies to every frame. Every entry states
        ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``, ``bias_dn``,
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
        ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
@@ -1776,12 +1811,12 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - ``truncation_px``, the kernel window, and optionally ``kernel``
        (``sigma_v``, ``sigma_u``, ``w``, ``r0``, ``n`` in native pixels), the
-       kernel that ``instrument_defaults`` applies. Without a kernel the frame
+       kernel that the ``optics`` group applies. Without a kernel the frame
        renders unblurred unless the scene states ``optics.psf``.
    * - ``distortion_residual``
      - no
      - ``k1``, ``k2``, and ``nonradial_rms_px``: the distortion left after the
-       navigator's own distortion model, which ``instrument_defaults`` applies.
+       navigator's own distortion model, which the ``optics`` group applies.
    * - ``downlink_tables``
      - no
      - ``tables``, the downlink tables by name, and ``default``, the table that
@@ -1796,8 +1831,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``unavailable_reasons`` (the message validation gives a scene that asks
        for a mode the camera doesn't offer), ``shape_defaults`` (each offered
        mode's shape parameter defaults, never its activation key), and
-       ``instrument_defaults`` (the detector-stage modes that
-       ``instrument_defaults`` turns on, each with the scene map it gets,
+       ``instrument_defaults`` (the detector-stage modes that a scene's
+       ``detector_artifacts`` group turns on, each with the scene map it gets,
        including a positive activation key).
    * - ``filters``
      - no
@@ -1872,7 +1907,7 @@ mode is the whole job of adding one editor row, one scene field, and one dispatc
 slot.
 
 The block's two non-mode keys are switches: ``instrument_defaults`` (the
-physical-chain opt-in above) and ``adversarial`` (placement, below). Every other
+groups of camera defaults above) and ``adversarial`` (placement, below). Every other
 key must be a registered mode name, and an unknown key or an unimplemented mode
 fails validation. If a scene sets a mode on an instrument that doesn't offer it,
 validation fails with the reason the instrument entry states or, when
@@ -1925,8 +1960,8 @@ count.
 The stage-activation rule reads the same for every key: a mode is a no-op when
 its activation key is 0, or its ``count`` where given is 0. The keys default to
 0, so listing a mode without its activation key, or its ``count`` where given, doesn't
-plant anything. Under ``instrument_defaults``, a mode the camera's entry turns on takes
-its activation key from the entry instead, unless the scene sets it.
+plant anything. Under the ``detector_artifacts`` group, a mode the camera's entry turns
+on takes its activation key from the entry instead, unless the scene sets it.
 
 A mode's map accepts only that mode's parameters, so an unknown key in it fails
 validation. The sweep harness validates each step as a whole scene, so a sweep
@@ -2065,7 +2100,8 @@ nearly the same share. The mode codes the DN the camera sent, after the detector
 stage and before every downlink loss. On a calibrated frame it codes the DN that
 the calibration maps back to. The scene validator refuses the mode on a frame that
 quantizes to 8 bits, because the budget for 8-bit frames was never measured. No
-camera turns the mode on under ``instrument_defaults``; a scene turns it on itself.
+camera turns the mode on under the ``detector_artifacts`` group; a scene turns it on
+itself.
 The coder lives in :mod:`spindoctor.sim.render.telemetry.lossless`.
 
 ``downlink_gaps`` draws the groups of whole lines that a frame loses when packets
@@ -2128,8 +2164,8 @@ defaults to, or turn on a mode its detector model never renders. If a scene
 asks for a mode that its detector model never renders, scene validation refuses
 it. The scene's detector model is its own ``detector.detector_model``, else its
 camera's default in the scene's readout mode. Validation also refuses
-``instrument_defaults`` in a scene if the camera's ``instrument_defaults`` turns
-on a mode that the scene's detector model never renders. In the Availability
+the ``detector_artifacts`` group in a scene if the camera's ``instrument_defaults``
+map turns on a mode that the scene's detector model never renders. In the Availability
 column, ``vgiss_*`` stands for the four Voyager entries.
 
 .. list-table::
@@ -2197,13 +2233,13 @@ column, ``vgiss_*`` stands for the four Voyager entries.
 Precedence
 ----------
 
-A mode's parameters resolve one by one: the scene's value, then, under
-``instrument_defaults``, the value in the instrument entry's
+A mode's parameters resolve one by one: the scene's value, then, under the
+``detector_artifacts`` group, the value in the instrument entry's
 ``artifact_modes.instrument_defaults`` map for the mode, then the entry's shape
 default, then the registry default
 (:func:`~spindoctor.sim.instruments.resolvers.resolve_mode_with_catalog`). So a scene
 that sets a mode with only its activation key inherits the instrument's cataloged
-shape, and a scene under ``instrument_defaults`` can change one parameter of a mode
+shape, and a scene under the group can change one parameter of a mode
 the camera shows, or turn the mode off by setting its activation key to 0. The shape
 defaults never hold an activation key or ``count``.
 
@@ -2220,7 +2256,7 @@ switch is off or absent. Purely periodic or commanded shapes (``alternating_line
 the frame-level edits) ignore the switch: their geometry is fixed once active. So
 does ``compression_truncated_lines``, whose cuts follow the frame's content.
 The switch is one scene-level flag, and it applies to every mode the scene sets
-itself. A mode that only ``instrument_defaults`` turns on keeps the camera's own
+itself. A mode that only the ``detector_artifacts`` group turns on keeps the camera's own
 placement. A raw Cassini camera's hot pixels therefore stay on the detector's fixed map
 in an adversarial scene, where every frame of the camera shows them. A scene that wants
 hot pixels on the features sets ``hot_pixels: {pixel_fraction: ...}`` itself.
@@ -4780,7 +4816,8 @@ Detector-noise block
 The optional ``noise`` dict (truth-side) pins the truth-side detector noise the
 scene plants. The detector stage consumes it. Each field is off at the floor unless the
 block sets it (or ``artifacts.instrument_defaults`` turns on the camera's
-physical chain); an explicit noise key always wins over the detector default. The
+``noise`` or ``cosmic_rays`` group); an explicit noise key always wins over the
+detector default. The
 :doc:`dev_guide_simulator_scene_schema` page lists the block's keys, and an unknown
 noise key fails loudly.
 
@@ -4917,17 +4954,17 @@ size over ``b`` (the instrument entry's ``native_frame_size_px``).
 Artifacts block
 ---------------
 
-The optional ``artifacts`` dict (truth-side) carries the physical-chain opt-in
-switch ``instrument_defaults`` (see :ref:`sim-artifacts-catalog`), the
+The optional ``artifacts`` dict (truth-side) carries the camera-defaults switch
+``instrument_defaults`` (see :ref:`sim-artifacts-catalog`), the
 ``adversarial`` placement flag, and one map per **artifact mode**. With
-``instrument_defaults`` on, the emulated camera's catalog PSF, distortion residual,
-detector noise, and the modes its entry lists under
-``artifact_modes.instrument_defaults`` render at their per-instrument values. Those
-are the modes every frame of the camera shows: hot pixels, banding, readout dark, bias
+``instrument_defaults: true``, the emulated camera's catalog PSF, distortion residual,
+detector noise, cosmic rays, and the modes its entry lists under
+``artifact_modes.instrument_defaults`` render at their per-instrument values; a list
+of groups turns on only those groups. The modes its entry listsare the modes every frame of the camera shows: hot pixels, banding, readout dark, bias
 structure, and bloom on a raw Cassini camera, or the frame-transfer smear, banding,
 and bias structure on LORRI. Every other mode stays off until the scene sets its
-activation key. With ``instrument_defaults`` off, a mode is off unless the scene sets
-its key (the self-consistency floor).
+activation key. Without the ``detector_artifacts`` group, a mode is off unless the scene
+sets its key (the self-consistency floor).
 
 The artifact modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the single source of truth for

@@ -24,7 +24,7 @@ noise and quantization texture in I/F units.
 The deterministic conversion (signal to DN) always runs -- it is what makes a DN
 frame -- while the stochastic and structured sub-effects (shot noise, read noise,
 cosmic rays, dark/hot pixels, banding, bias structure) activate only when their
-scene block or ``instrument_defaults`` requests them, so a scene with no such
+scene block or a group of ``instrument_defaults`` requests them, so a scene with no such
 block renders a clean DN frame (the self-consistency floor).
 
 Everything the detector collects over the exposure -- the light, the dark current,

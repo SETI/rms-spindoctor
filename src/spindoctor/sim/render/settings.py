@@ -1,16 +1,22 @@
 """What one render of a scene will do, resolved once before any stage runs.
 
 Several render settings depend on more than one scene key, on the emulated camera's
-catalog entry, and on the ``artifacts.instrument_defaults`` switch.
+catalog entry, and on the groups of camera defaults the ``artifacts.instrument_defaults``
+switch turns on.
 :func:`resolve_render_settings` works every one of them out once per render and returns
 them as one frozen :class:`RenderSettings`, which the render carries on its
 :class:`~spindoctor.sim.render.stages.SimFrame`.  Every stage reads its settings from
 the record, and the scene editor asks the same function what a scene will do.
 
-This module is the only reader of the ``instrument_defaults`` switch in the renderer:
-the switch turns on the camera's cataloged PSF kernel and distortion residual, its
-detector noise terms, and the detector artifact modes its entry lists, and each of
-those is decided here or in a resolver this module alone calls.
+This module is the only reader of the ``instrument_defaults`` switch in the renderer.
+The switch turns on the camera's cataloged defaults in four groups
+(:data:`~spindoctor.sim.scene.truth_artifacts.INSTRUMENT_DEFAULT_GROUPS`): ``optics``,
+the PSF kernel and distortion residual, decided here; ``noise``, the shot noise, read
+noise, dark current, calibration residuals, and vidicon read noise; ``cosmic_rays``, the
+cosmic-ray rate, readout dwell, deposit, and spread; and ``detector_artifacts``, the
+detector artifact modes the camera's entry lists.  The last three are decided in
+:func:`~spindoctor.sim.render.detector.params.resolve_detector_params`, which only this
+module calls.
 """
 
 from __future__ import annotations
@@ -37,6 +43,7 @@ from spindoctor.sim.render.detector.params import DetectorParams, resolve_detect
 from spindoctor.sim.render.optics.psf import binned_psf_kernel
 from spindoctor.sim.render.optics.stage import optics_margin_px
 from spindoctor.sim.scene.fields import scene_binning, scene_value
+from spindoctor.sim.scene.truth_artifacts import instrument_default_groups
 
 __all__ = ['RenderSettings', 'resolve_render_settings']
 
@@ -89,12 +96,15 @@ def resolve_render_settings(params: Mapping[str, Any], *, preview: bool = False)
     """Resolve what a render of a scene will do.
 
     The PSF is an explicit ``optics.psf`` block, else the camera's cataloged kernel
-    when ``instrument_defaults`` is on, else none.  The distortion follows the same
-    rule with ``optics.distortion`` and the camera's measured residual; the fast
-    preview applies none.  An explicit ``oversample`` key sets the oversampling
-    factor.  Otherwise a render with an active PSF oversamples 4 times so the
-    convolution resolves sub-pixel edge structure, and one without renders on the
-    detector grid; the fast preview always renders on the detector grid.
+    when ``instrument_defaults`` turns on the ``optics`` group, else none.  The
+    distortion follows the same rule with ``optics.distortion`` and the camera's
+    measured residual; the fast preview applies none.  The detector's noise, cosmic
+    rays, and artifact modes follow their own groups (see
+    :func:`~spindoctor.sim.render.detector.params.resolve_detector_params`).  An
+    explicit ``oversample`` key sets the oversampling factor.  Otherwise a render with
+    an active PSF oversamples 4 times so the convolution resolves sub-pixel edge
+    structure, and one without renders on the detector grid; the fast preview always
+    renders on the detector grid.
 
     Parameters:
         params: The full, validated scene mapping.
@@ -108,12 +118,11 @@ def resolve_render_settings(params: Mapping[str, Any], *, preview: bool = False)
             selects a detector configuration its camera does not catalog.
     """
     artifacts = params.get('artifacts') or {}
-    instrument_defaults = bool(artifacts.get('instrument_defaults', False))
+    groups = instrument_default_groups(artifacts.get('instrument_defaults'))
+    optics_defaults = 'optics' in groups
     instrument = params.get('instrument')
-    psf = _resolve_psf(params, instrument_defaults=instrument_defaults)
-    distortion = (
-        None if preview else _resolve_distortion(params, instrument_defaults=instrument_defaults)
-    )
+    psf = _resolve_psf(params, optics_defaults=optics_defaults)
+    distortion = None if preview else _resolve_distortion(params, optics_defaults=optics_defaults)
     explicit = params.get('oversample')
     if preview:
         oversample = 1
@@ -134,23 +143,23 @@ def resolve_render_settings(params: Mapping[str, Any], *, preview: bool = False)
         psf=psf,
         psf_truncation_px=psf_truncation_px,
         distortion=distortion,
-        detector=resolve_detector_params(params, instrument_defaults=instrument_defaults),
+        detector=resolve_detector_params(params, default_groups=groups),
         telemetry_modes=_resolve_telemetry_modes(artifacts, instrument),
     )
 
 
-def _resolve_psf(params: Mapping[str, Any], *, instrument_defaults: bool) -> dict[str, Any] | None:
+def _resolve_psf(params: Mapping[str, Any], *, optics_defaults: bool) -> dict[str, Any] | None:
     """The PSF block to apply: an explicit ``optics.psf``, else the catalog kernel.
 
     An explicit block wins; the authored navigator-matched form
     (``{match_navigator: true}``) resolves to the navigator's own Gaussian at the
-    emulated instrument's configured ``star_psf_sigma``.  Otherwise
-    ``instrument_defaults`` supplies the instrument's empirical kernel from the catalog,
-    widened to a binned frame's pixels.  Absent both, there is no PSF.
+    emulated instrument's configured ``star_psf_sigma``.  Otherwise the ``optics``
+    group supplies the instrument's empirical kernel from the catalog, widened to a
+    binned frame's pixels.  Absent both, there is no PSF.
 
     Parameters:
         params: The full scene mapping.
-        instrument_defaults: Whether the scene turns the instrument defaults on.
+        optics_defaults: Whether the scene turns on the camera's ``optics`` group.
 
     Returns:
         The resolved PSF parameter mapping, or None when no PSF is active.
@@ -161,7 +170,7 @@ def _resolve_psf(params: Mapping[str, Any], *, instrument_defaults: bool) -> dic
         if explicit.get('match_navigator'):
             return navigator_matched_psf(params)
         return explicit
-    if instrument_defaults:
+    if optics_defaults:
         kernel = resolve_psf_kernel(params.get('instrument'))
         if kernel is not None:
             # The catalog kernel is native; a binned frame's pixels are larger.
@@ -170,17 +179,17 @@ def _resolve_psf(params: Mapping[str, Any], *, instrument_defaults: bool) -> dic
 
 
 def _resolve_distortion(
-    params: Mapping[str, Any], *, instrument_defaults: bool
+    params: Mapping[str, Any], *, optics_defaults: bool
 ) -> dict[str, Any] | None:
     """The distortion block to apply: an explicit ``optics.distortion``, else the residual.
 
-    An explicit block wins; otherwise ``instrument_defaults`` supplies the catalog's
+    An explicit block wins; otherwise the ``optics`` group supplies the catalog's
     measured residual distortion: the radial ``k1`` and ``k2`` coefficients and the
     non-radial wander RMS from the star-field distortion analysis.
 
     Parameters:
         params: The full scene mapping.
-        instrument_defaults: Whether the scene turns the instrument defaults on.
+        optics_defaults: Whether the scene turns on the camera's ``optics`` group.
 
     Returns:
         The resolved distortion parameter mapping, or None when no distortion is
@@ -190,7 +199,7 @@ def _resolve_distortion(
     explicit = optics.get('distortion')
     if isinstance(explicit, dict):
         return explicit
-    if not instrument_defaults:
+    if not optics_defaults:
         return None
     instrument = params.get('instrument')
     if instrument is None:

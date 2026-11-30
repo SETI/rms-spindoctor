@@ -10,19 +10,19 @@ from the navigator's configuration, so a scene's frame follows the instrument en
 the scene alone, whatever the navigator believes about the camera.
 
 A scene's ``detector`` key replaces the instrument entry's value.  The entry's gain,
-bias, ADC ceiling, full well, signal scale, and missing-data rate apply whether or not
-``instrument_defaults`` is on.  The noise terms resolve in this order, highest first: an
-explicit scene ``noise`` key, then the detector default when ``instrument_defaults`` is
-on, then the disabled floor (physical-chain artifacts default to zero so an unconfigured
-scene renders a clean DN frame, per the stage-activation rule).
-``instrument_defaults`` turns on the whole physical chain, including Poisson
-shot noise, the artifact modes the instrument entry lists under
-``artifact_modes.instrument_defaults``, and the detector defaults'
-``cosmic_ray_events_per_pixel_per_sec`` (radiation on the detector is physics
-of the environment, not a transmission defect; every CCD entry records either a
-cohort-measured rate or a retained zero); the
-missing-data loss modes are transmission artifacts, not physical-chain noise,
-and stay off.
+bias, ADC ceiling, full well, signal scale, and missing-data rate apply whatever
+``instrument_defaults`` says.  Three of the switch's groups act here.  The ``noise``
+group supplies the entry's Poisson shot noise, read noise, dark current, calibration
+residuals, and vidicon read noise; the ``cosmic_rays`` group its cosmic-ray rate,
+readout dwell, deposit, and spread (radiation on the detector is physics of the
+environment, not a transmission defect; every CCD entry records either a
+cohort-measured rate or a retained zero); and the ``detector_artifacts`` group the
+artifact modes the entry lists under ``artifact_modes.instrument_defaults``.  Each term
+resolves in this order, highest first: an explicit scene ``noise`` key, then the
+detector default when the term's group is on, then the disabled floor (physical-chain
+artifacts default to zero so an unconfigured scene renders a clean DN frame, per the
+stage-activation rule).  The missing-data loss modes are transmission artifacts, not
+physical-chain noise, and no group turns them on.
 
 The ``noise.read_noise_dn`` key is a DN value, converted to electrons through
 the resolved gain, so a scene that pins a DN read-noise level gets exactly that
@@ -346,7 +346,7 @@ def _default_or_zero(
     key: str,
     default: float | None,
     *,
-    instrument_defaults: bool,
+    group_on: bool,
 ) -> float:
     """A physical-chain knob: scene override, else detector default (if on), else 0.
 
@@ -354,14 +354,15 @@ def _default_or_zero(
         scene_noise: The scene's ``noise`` keys that carry a value.
         key: The knob's key in ``scene_noise``.
         default: The detector default, or None when the entry states none.
-        instrument_defaults: Whether the scene turns the detector defaults on.
+        group_on: Whether the scene turns on the group of camera defaults the knob
+            belongs to.
 
     Returns:
         The knob's value.
     """
     if key in scene_noise:
         return float(scene_noise[key])
-    if instrument_defaults and default is not None:
+    if group_on and default is not None:
         return float(default)
     return 0.0
 
@@ -452,19 +453,19 @@ def _resolve_detector_modes(
     instrument: str | None,
     random_seed: int,
     *,
-    instrument_defaults: bool,
+    detector_artifacts: bool,
 ) -> dict[str, dict[str, Any]]:
     """Resolve the active detector-stage artifact modes for a render.
 
-    A mode the scene sets, or one ``instrument_defaults`` turns on for the instrument,
-    is resolved by
+    A mode the scene sets, or one the ``detector_artifacts`` group turns on for the
+    instrument, is resolved by
     :func:`~spindoctor.sim.instruments.resolvers.resolve_mode_with_catalog` and
     returned keyed by name if the instrument offers it and its activation key makes it
     active.  A key the scene sets replaces the instrument's value for that key alone,
-    so a scene under ``instrument_defaults`` can change one parameter of a mode the
-    camera shows, or turn the mode off by setting its activation key to 0.
+    so a scene under the group can change one parameter of a mode the camera shows, or
+    turn the mode off by setting its activation key to 0.
     """
-    supplied = instrument_default_modes(instrument) if instrument_defaults else {}
+    supplied = instrument_default_modes(instrument) if detector_artifacts else {}
     modes: dict[str, dict[str, Any]] = {}
     for name in DETECTOR_MODE_ORDER:
         if name not in artifacts and name not in supplied:
@@ -473,7 +474,7 @@ def _resolve_detector_modes(
         if not isinstance(raw, Mapping) or not mode_available(name, instrument):
             continue
         cfg = resolve_mode_with_catalog(
-            name, raw, instrument, instrument_defaults=instrument_defaults
+            name, raw, instrument, detector_artifacts=detector_artifacts
         )
         if not _mode_active(name, cfg, random_seed):
             continue
@@ -523,7 +524,7 @@ def _filter_exposure_ref(
 
 
 def resolve_detector_params(
-    params: Mapping[str, Any], *, instrument_defaults: bool
+    params: Mapping[str, Any], *, default_groups: frozenset[str]
 ) -> DetectorParams:
     """Collapse the scene and its instrument's detector defaults into one detector view.
 
@@ -533,7 +534,9 @@ def resolve_detector_params(
 
     Parameters:
         params: The scene.
-        instrument_defaults: Whether the scene turns the instrument defaults on.
+        default_groups: The groups of camera defaults the scene's
+            ``instrument_defaults`` turns on; this function reads ``noise``,
+            ``cosmic_rays``, and ``detector_artifacts``.
 
     Returns:
         The resolved :class:`DetectorParams`.
@@ -562,7 +565,8 @@ def resolve_detector_params(
         gain_e_per_dn=chain['gain_e_per_dn'],
         full_well_e=chain['full_well_e'],
         binning=binning,
-        instrument_defaults=instrument_defaults,
+        noise_defaults='noise' in default_groups,
+        cosmic_ray_defaults='cosmic_rays' in default_groups,
     )
     calibration = _resolve_calibration(
         chain,
@@ -573,7 +577,10 @@ def resolve_detector_params(
         binning=binning,
     )
     detector_modes = _resolve_detector_modes(
-        artifacts, instrument, random_seed, instrument_defaults=instrument_defaults
+        artifacts,
+        instrument,
+        random_seed,
+        detector_artifacts='detector_artifacts' in default_groups,
     )
     adversarial_modes = (
         frozenset(
@@ -696,7 +703,8 @@ def _resolve_noise(
     gain_e_per_dn: float,
     full_well_e: float,
     binning: int,
-    instrument_defaults: bool,
+    noise_defaults: bool,
+    cosmic_ray_defaults: bool,
 ) -> dict[str, Any]:
     """Resolve the physical-chain noise terms (see the module docstring for the order).
 
@@ -707,7 +715,9 @@ def _resolve_noise(
         full_well_e: The resolved full well, the smallest cosmic-ray deposit when
             nothing else sets one.
         binning: The readout mode's binning factor.
-        instrument_defaults: Whether the scene turns the instrument defaults on.
+        noise_defaults: Whether the scene turns on the camera's ``noise`` group.
+        cosmic_ray_defaults: Whether the scene turns on the camera's ``cosmic_rays``
+            group.
 
     Returns:
         The :class:`DetectorParams` noise fields, keyed by name.
@@ -715,74 +725,75 @@ def _resolve_noise(
     # A binned pixel collects the charge of its binning**2 native pixels.
     pixels_per_frame_pixel = float(binning * binning)
     # The smallest cosmic-ray deposit: a scene value, else the detector default when
-    # instrument_defaults is on, else the full well, so every hit clips.
+    # the cosmic_rays group is on, else the full well, so every hit clips.
     if 'cosmic_ray_amplitude_e' in scene_noise:
         cosmic_ray_amplitude = float(scene_noise['cosmic_ray_amplitude_e'])
-    elif instrument_defaults and detector_defaults.cosmic_ray_amplitude_e is not None:
+    elif cosmic_ray_defaults and detector_defaults.cosmic_ray_amplitude_e is not None:
         cosmic_ray_amplitude = detector_defaults.cosmic_ray_amplitude_e
     else:
         cosmic_ray_amplitude = full_well_e
     # Read noise: a scene DN override wins (converted to electrons via gain);
-    # otherwise the detector default in electrons when instrument_defaults is on;
+    # otherwise the detector default in electrons when the noise group is on;
     # otherwise zero (no read noise).
     if 'read_noise_dn' in scene_noise:
         read_noise_e = float(scene_noise['read_noise_dn']) * gain_e_per_dn
-    elif instrument_defaults:
+    elif noise_defaults:
         read_noise_e = detector_defaults.read_noise_e or 0.0
     else:
         read_noise_e = 0.0
     # Cosmic rays (expected events per pixel per second): scene value, else the
-    # detector defaults' rate when instrument_defaults is on, else none.
+    # detector defaults' rate when the cosmic_rays group is on, else none.
     cr_key = 'cosmic_ray_events_per_pixel_per_sec'
     if cr_key in scene_noise:
         cosmic_ray_rate = float(scene_noise[cr_key])
-    elif instrument_defaults:
+    elif cosmic_ray_defaults:
         rate = detector_defaults.cosmic_ray_events_per_pixel_per_sec
         cosmic_ray_rate = rate * pixels_per_frame_pixel
     else:
         cosmic_ray_rate = 0.0
 
-    def _knob(key: str) -> float:
+    def _knob(key: str, *, group_on: bool) -> float:
         """The scene's value for a knob, else the detector default if on, else 0."""
         return _default_or_zero(
-            scene_noise,
-            key,
-            getattr(detector_defaults, key),
-            instrument_defaults=instrument_defaults,
+            scene_noise, key, getattr(detector_defaults, key), group_on=group_on
         )
 
     # The detector defaults state the spread in native pixels, so a binned pixel sees
     # it shrink by the binning, as the PSF kernel does; a scene key states the
     # frame pixel's own value.
-    cosmic_ray_spread = _knob('cosmic_ray_spread_px')
+    cosmic_ray_spread = _knob('cosmic_ray_spread_px', group_on=cosmic_ray_defaults)
     if 'cosmic_ray_spread_px' not in scene_noise:
         cosmic_ray_spread /= binning
-    dark_current = _knob('dark_current_e_per_sec')
+    dark_current = _knob('dark_current_e_per_sec', group_on=noise_defaults)
     if 'dark_current_e_per_sec' not in scene_noise:
         dark_current *= pixels_per_frame_pixel
     # The vidicon DN-noise sub-parameters activate on the vidicon path only, and
-    # like every physical-chain artifact stay disabled until instrument_defaults
-    # is on or the scene sets them explicitly (the stage-activation floor).
+    # like every physical-chain artifact stay disabled until the noise group is on or
+    # the scene sets them explicitly (the stage-activation floor).
     default_vidicon = (
         dataclasses.asdict(detector_defaults.vidicon)
-        if instrument_defaults and detector_defaults.vidicon is not None
+        if noise_defaults and detector_defaults.vidicon is not None
         else {}
     )
     scene_vidicon = scene_noise.get('vidicon') or {}
     return {
         'read_noise_e': read_noise_e,
         # An explicit noise key wins (noise: {poisson: false} turns shot noise off even
-        # under instrument_defaults); otherwise the physical-chain opt-in turns it on.
-        'poisson': bool(scene_noise['poisson'])
-        if 'poisson' in scene_noise
-        else instrument_defaults,
+        # under the noise group); otherwise the group turns it on.
+        'poisson': bool(scene_noise['poisson']) if 'poisson' in scene_noise else noise_defaults,
         'cosmic_ray_events_per_pixel_per_sec': cosmic_ray_rate,
-        'cosmic_ray_readout_dwell_sec': _knob('cosmic_ray_readout_dwell_sec'),
+        'cosmic_ray_readout_dwell_sec': _knob(
+            'cosmic_ray_readout_dwell_sec', group_on=cosmic_ray_defaults
+        ),
         'cosmic_ray_amplitude_e': cosmic_ray_amplitude,
         'cosmic_ray_spread_px': cosmic_ray_spread,
         'dark_current_e_per_sec': dark_current,
-        'calibration_column_residual_e': _knob('calibration_column_residual_e'),
-        'calibration_pixel_residual_e': _knob('calibration_pixel_residual_e'),
+        'calibration_column_residual_e': _knob(
+            'calibration_column_residual_e', group_on=noise_defaults
+        ),
+        'calibration_pixel_residual_e': _knob(
+            'calibration_pixel_residual_e', group_on=noise_defaults
+        ),
         'vidicon': {**default_vidicon, **{k: float(v) for k, v in scene_vidicon.items()}},
     }
 

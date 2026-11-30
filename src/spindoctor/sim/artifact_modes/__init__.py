@@ -43,7 +43,8 @@ says what quantity it holds, so a scene line reads the same way on every mode:
 * ``pixel_fraction`` (``hot_pixels`` alone): the fraction of detector pixels that
   are hot, a spatial density in [0, 1].
 
-The key defaults to 0.  Under ``instrument_defaults``, a mode that the camera's entry
+The key defaults to 0.  Under the ``detector_artifacts`` group of
+``instrument_defaults``, a mode that the camera's entry
 turns on takes its activation key from the entry unless the scene sets it, so
 ``hot_pixels: {}`` plants the camera's hot pixels, and an activation key of 0 turns the
 mode off.  A mode renders as a no-op when its activation key is 0, or, on

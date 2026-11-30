@@ -14,7 +14,7 @@ from tests.spindoctor.sim.scenes import disc_scene, frame_scene
 
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.instruments.resolvers import resolve_calibrated_sky_if
+from spindoctor.sim.instruments.resolvers import instrument_default_modes, resolve_calibrated_sky_if
 from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
@@ -177,6 +177,64 @@ def test_a_scene_turns_an_instrument_default_mode_off() -> None:
         )
     ).detector
     assert 'banding' not in dp.detector_modes
+
+
+def _nac_detector(groups: list[str], **extra: Any) -> Any:
+    """The resolved detector of a coiss_nac disc whose instrument_defaults lists ``groups``."""
+    scene = disc_scene('coiss_nac', artifacts={'instrument_defaults': groups}, **extra)
+    return resolve_render_settings(scene).detector
+
+
+def test_the_noise_group_gives_the_cameras_read_noise() -> None:
+    """The noise group alone gives the camera's 12 e- read noise."""
+    assert _nac_detector(['noise']).read_noise_e == 12.0
+
+
+def test_the_noise_group_turns_on_shot_noise() -> None:
+    """The noise group alone turns on Poisson shot noise."""
+    assert _nac_detector(['noise']).poisson is True
+
+
+def test_the_noise_group_gives_the_cameras_dark_current() -> None:
+    """The noise group alone gives the camera's 5 e-/s dark current."""
+    assert _nac_detector(['noise']).dark_current_e_per_sec == 5.0
+
+
+def test_the_noise_group_leaves_cosmic_rays_off() -> None:
+    """The noise group alone plants no cosmic rays."""
+    assert _nac_detector(['noise']).cosmic_ray_events_per_pixel_per_sec == 0.0
+
+
+def test_the_noise_group_turns_on_no_detector_mode() -> None:
+    """The noise group alone turns on none of the modes the camera lists."""
+    assert _nac_detector(['noise']).detector_modes == {}
+
+
+def test_a_scene_noise_key_wins_over_the_noise_group() -> None:
+    """A read noise the scene sets replaces the camera's under the noise group."""
+    detector = _nac_detector(['noise'], noise={'read_noise_dn': 4.0})
+    assert detector.read_noise_e == 4.0 * detector.gain_e_per_dn
+
+
+def test_the_cosmic_rays_group_gives_the_cameras_rate() -> None:
+    """The cosmic_rays group alone gives the camera's cosmic-ray rate."""
+    assert _nac_detector(['cosmic_rays']).cosmic_ray_events_per_pixel_per_sec == 2.0e-5
+
+
+def test_the_cosmic_rays_group_leaves_the_read_noise_off() -> None:
+    """The cosmic_rays group alone gives no read noise."""
+    assert _nac_detector(['cosmic_rays']).read_noise_e == 0.0
+
+
+def test_the_detector_artifacts_group_turns_on_the_cameras_modes() -> None:
+    """The detector_artifacts group alone turns on the modes the camera lists."""
+    detector = _nac_detector(['detector_artifacts'])
+    assert sorted(detector.detector_modes) == sorted(instrument_default_modes('coiss_nac'))
+
+
+def test_the_detector_artifacts_group_leaves_shot_noise_off() -> None:
+    """The detector_artifacts group alone turns on no shot noise."""
+    assert _nac_detector(['detector_artifacts']).poisson is False
 
 
 def test_detector_mode_records_truth() -> None:
