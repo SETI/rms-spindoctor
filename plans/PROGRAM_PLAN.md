@@ -129,10 +129,10 @@ The host session owns this phase.
 | #791 | 2 Essential | yes | **Done (PR #1053)** | Disc refinement stops at its half-pixel window |
 | #483 | 3 Important | yes |  | Re-pin the frames moved by the shift-equivariance fix (operator decision; after #791) |
 | #1044 | 3 Important | yes |  | Auto mode prefers a pass that found no peak |
-| #1048 | 3 Important | yes |  | Gradient correlation reads the sensor margin |
+| #1048 | 3 Important | yes | PR #1376 open | Gradient correlation reads the sensor margin |
 | #1061 | 2 Essential | yes |  | Flag answers that stop at the refinement window edge |
-| #1055 | 3 Important | yes |  | Disc locks 145 px off on an Iapetus frame |
-| #1065 | 3 Important | yes |  | Noise lock reported as a success on a dark frame |
+| #1055 | 3 Important | yes | PR #1376 open | Disc locks 145 px off on an Iapetus frame |
+| #1065 | 3 Important | yes | PR #1376 open | Noise lock reported as a success on a dark frame |
 | #1050 | 3 Important | yes |  | Unmodeled bright structure pulls the disc correlation (also in the simulator plan) |
 | #482 | 3 Important |  |  | Disc misses by up to 1 px on a weak axis |
 | #997 | 3 Important |  |  | A constant brightness offset can reject every shift |
