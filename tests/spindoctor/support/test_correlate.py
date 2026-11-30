@@ -379,6 +379,7 @@ class TestSingleScale:
         assert sorted(result) == [
             'all_candidates',
             'offset',
+            'peak_quality',
             'peak_val',
             'peak_vu',
             'quality',
@@ -472,7 +473,7 @@ class TestWinnerCovariance:
         """Every listed candidate has its offset and scores but no covariance."""
         result = _multi_star_single_scale(logger=None)
         assert {frozenset(c) for c in result['all_candidates']} == {
-            frozenset({'offset', 'quality', 'peak_val', 'rc'})
+            frozenset({'offset', 'quality', 'peak_quality', 'peak_val', 'rc'})
         }
 
     def test_covariance_false_measures_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
