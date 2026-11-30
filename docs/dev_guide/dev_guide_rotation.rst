@@ -107,25 +107,26 @@ central differences on the rotated-vertex DT samples; the M-estimator
 information matrix at convergence is inverted via ``pinvh`` to produce
 the 3x3 covariance.
 
-Template-NCC techniques search rotation with a sample schedule around
-the existing translation pyramid
+Template-NCC techniques search rotation around the existing translation pyramid
 (:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`
 is the one that does; see :doc:`dev_guide_techniques_body_disc`):
 
-* Level 0: 11 rotation samples spanning ``±max_rotation_deg``, spaced
-  ``2 * max_rotation_deg / 10`` apart (1° at the default 5° cap).
-* Level 1: 5 samples in 0.5° steps centered on the level-0 winner.
-* Level 2: 3 samples in 0.25° steps centered on the level-1 winner.
+1. The full translation pyramid runs on the unrotated template and picks the
+   correlation mode, raw or gradient.
+2. A scan scores 11 angles spanning ``±max_rotation_deg`` (1° apart at the default 5°
+   cap) on the image and template shrunk to a quarter of their size, each by the NCC
+   of its strongest whole-pixel peak.
+3. Starting from the best scan angle and its peak, the rotation and the shift are
+   refined together, first on the shrunk surfaces and then twice at full resolution. The
+   refinement maximizes the NCC over the template mask, with the template resampled by
+   cubic spline at each trial pose, so the angle can fall anywhere in
+   ``±max_rotation_deg``.
+4. The full translation pyramid runs once more at the refined angle, in the mode from
+   step 1, and its answer is reported with that rotation.
 
-Each sample pre-rotates the composite template about the technique's
-pivot and is scored by a single full-resolution NCC in the correlation
-mode the unrotated pyramid chose. The full translation pyramid then runs
-at the level-2 winner, and its answer is reported with that rotation.
-When the winner is zero rotation, the unrotated pyramid's answer is
-reported and no second pyramid runs.
 The rotation diagonal of the 3x3 covariance carries the unobservable
-sentinel, because the NCC quality is not a likelihood and its curvature
-along the rotation axis carries no calibrated variance.
+sentinel, because the NCC is not a likelihood and its curvature along the
+rotation axis has no calibrated relation to a variance.
 
 Star techniques fit a 2-D similarity transform (rotation + translation,
 no scale).

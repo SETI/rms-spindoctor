@@ -205,8 +205,8 @@ chosen peak across pyramid levels.
 
 The PSR compares the peak with the correlation values farther than a guard radius from it.
 On a very small body, every valid shift can lie inside that radius, and then the PSR
-cannot be computed. Such a peak is flagged spurious. The technique compares peaks,
-rotation samples, and the raw and gradient results by quality. In each of these
+cannot be computed. Such a peak is flagged spurious. The technique compares peaks
+and the raw and gradient results by quality. In each of these
 comparisons, a peak whose PSR cannot be computed ranks below every peak whose PSR can.
 
 Rotation-aware schedule
@@ -214,49 +214,57 @@ Rotation-aware schedule
 
 When the per-instrument camera-rotation flag is on, the technique first runs the full NCC
 pyramid on the unrotated template, in both raw and gradient modes, exactly as it does with
-rotation off. The mode that pyramid picks is then used for every trial angle. At each
-trial angle, the technique rotates the template about the body-centroid pivot and scores
-it with a single full-resolution correlation in that mode
-(:func:`~spindoctor.support.correlate.ncc_peak_quality`). The score is the PSR of the
-strongest whole-pixel peak inside the search window. It does not include the pyramid's
-distance penalty or its choice among candidate peaks. The angles come in three rounds:
+rotation off. The mode that pyramid picks is the mode the rest of the search compares in.
+The template is always turned about the body-centroid pivot, and resampled by cubic
+spline, which passes through every pixel value: at zero rotation the template comes back
+unchanged, and at small rotations it is smoothed far less than linear interpolation would
+smooth it.
 
-1. The first round tries 11 angles spanning :math:`\pm \mathrm{max\_rotation\_deg}`.
-2. The second round tries five angles 0.5 deg apart, centered on the best of the 11.
-3. The third round tries three angles 0.25 deg apart, centered on the best of the five.
+The search then works in three steps:
 
-Every angle is clamped to :math:`\pm \mathrm{max\_rotation\_deg}`, and an angle tried in
-an earlier round is not scored again. The full pyramid, in both modes, then runs once more
-at the best of the last three angles, and its answer is the one reported. When the best
-angle is zero, the first pyramid's answer is reported.
+1. **Scan.** The image and the template are shrunk to a quarter of their size, the way
+   the pyramid's coarsest level shrinks them. The technique turns the shrunk template to
+   11 angles spanning :math:`\pm \mathrm{max\_rotation\_deg}` and correlates each with
+   the shrunk image (:func:`~spindoctor.support.correlate.ncc_peak_quality`). The angle
+   whose strongest whole-pixel peak inside the search window has the highest NCC wins.
+2. **Refine.** Starting from that angle and its peak, the rotation and the shift are
+   refined together, first on the shrunk surfaces and then at full resolution. The
+   refinement maximizes the NCC of the image with the turned and shifted template, over
+   the pixels the template mask covers at the starting pose. The full-resolution
+   refinement runs twice, the second time over the pixels the mask covers at the first
+   one's answer, so the compared pixels follow the template as they do in the pyramid's
+   masked NCC. The template is resampled at
+   those pixels at every trial pose, so the NCC changes smoothly with the pose, and the
+   image is never resampled, so its noise is the same at every pose. The Nelder-Mead
+   method finds the maximum, with the angle held within
+   :math:`\pm \mathrm{max\_rotation\_deg}`. The answer is not limited to any fixed
+   set of angles.
+3. **Report.** The full pyramid runs once more at the refined angle, in the mode of the
+   first pyramid, and its answer is the one reported.
 
-A trial angle costs one full-resolution correlation. The full pyramid in both modes costs
-four full-resolution correlations, four smaller ones, and the sub-pixel refinement of up
-to 32 candidate peaks. The search therefore costs about as much as two
-translation-only fits plus at most 19 correlations, or one translation-only fit plus the
-correlations when the best angle is zero.
+The scan exists to find the right neighborhood. Its whole-pixel score is too coarse to
+rank nearby angles, because the peak's NCC rises and falls as the true peak crosses pixel
+boundaries, which is why the refinement maximizes the NCC itself.
 
-This ranking can choose a different angle than running the full pyramid at every angle
-would. A full pyramid scores an angle by the quality of the candidate peak it picks, after
-subtracting 0.25 times that peak's distance from the coarser levels' answer, and it
-chooses the raw or gradient mode anew at each angle. The trial-angle score leaves out the
-candidate choice, the distance penalty, and the per-angle mode choice. The two scores can
-differ by more than neighboring angles' scores differ from each other, so the two
-rankings do not always agree on the best angle.
-
-The final pyramid at the best angle also runs in both modes and keeps the better one. So
-the mode it reports, and the quality that goes with it, can differ from the mode that
-ranked the angles.
+The search costs about as much as one translation-only fit in both modes, plus one more
+pyramid in a single mode, 11 correlations at a sixteenth of the full size, and a few
+hundred evaluations of the NCC at full resolution, each a sum over the template mask.
 
 The technique returns the (dv, du, theta) triple from that final pyramid, with a 3x3
 covariance. The translation block of that covariance is the matched-filter
 covariance (plus model-error terms) from the chosen rotation. The technique reports its
-rotation as unobservable. The NCC-peak quality is a PSR or PMR separation ratio rather
-than a log-likelihood. It therefore does not carry calibrated Fisher information about
-rotation, and the rotation diagonal holds the
+rotation as unobservable. The NCC is not a log-likelihood, so how sharply it falls off
+around the best angle has no calibrated relation to an angular variance, and the rotation
+diagonal holds the
 :data:`~spindoctor.nav_technique.nav_technique.ROTATION_UNOBSERVABLE_VARIANCE` sentinel. The
 ensemble's ``pinvh`` combine maps that to a near-zero rotation contribution, so the disc
 technique constrains translation while abstaining on rotation.
+
+The shift the technique reports with a rotation follows the turn about the body-centroid
+pivot: a template pixel predicted at :math:`p` is found at
+:math:`R (p - P) + P + s`, with :math:`R` the rotation, :math:`P` the pivot, and
+:math:`s` the reported shift. Another pivot gives the same rotation and a shift that
+differs by :math:`(I - R)` applied to the vector between the pivots.
 
 Restrictions and assumptions
 ----------------------------
@@ -482,19 +490,17 @@ Call path traced through
      ``None``; the (2, 2) covariance is reported.
    - **Rotation fit.**  Run the private rotation search described under the
      rotation-aware schedule above: the full NCC pyramid on the unrotated template picks
-     the correlation mode; 11 rotation samples, then 5 centered on the best of those, then
-     3 centered on the best of the 5, each scored by one correlation in that mode; then the
-     full NCC pyramid at the best of the last 3, or the first pyramid's result when the
-     best angle is zero. That pyramid gives the (dv, du) estimate and a 2x2 CRLB
-     covariance from the winning rotation's correlation curvature. The technique adds the
-     model-error terms to that covariance, takes theta from the search, and returns the
-     (dv, du, theta) triple with a 3x3 covariance whose translation block is the adjusted
-     2x2 covariance. The rotation diagonal is always the rotation-unobservable sentinel.
-     The PSR/PMR-style peak quality is not a log-likelihood, so its curvature across the
-     rotation samples does not carry Fisher information about rotation, and there is no
-     calibrated way to turn that curvature into a variance. The disc technique
-     contributes a translation estimate while abstaining on rotation (the theory section
-     above discusses why).
+     the correlation mode; a scan of 11 angles on surfaces shrunk to a quarter of their
+     size finds the neighborhood; the rotation and shift are refined together to the
+     NCC's maximum; then the full NCC pyramid runs at the refined angle in the chosen
+     mode. That pyramid gives the (dv, du) estimate and a 2x2 CRLB covariance from the
+     winning rotation's correlation curvature. The technique adds the model-error terms
+     to that covariance, takes theta from the search, and returns the (dv, du, theta)
+     triple with a 3x3 covariance whose translation block is the adjusted 2x2
+     covariance. The rotation diagonal is always the rotation-unobservable sentinel,
+     because the NCC is not a log-likelihood and there is no calibrated way to turn its
+     curvature into a variance. The disc technique contributes a translation estimate
+     while abstaining on rotation (the theory section above discusses why).
 
 5. Apply the at-edge tests against the search-window axis bounds and the rotation cap, and
    the spurious tests using the pyramid wrapper's ``spurious`` and ``consistency``
