@@ -162,9 +162,9 @@ def _titan_config() -> dict[str, Any]:
     """The Titan config values a campaign's numbers depend on."""
     from spindoctor.config import DEFAULT_CONFIG
 
-    navigation = DEFAULT_CONFIG.titan.navigation
+    navigation = DEFAULT_CONFIG.sky.titan.navigation
     return {
-        'atmosphere_height_km': DEFAULT_CONFIG.titan.atmosphere_height,
+        'atmosphere_height_km': DEFAULT_CONFIG.sky.titan.atmosphere_height,
         'min_envelope_diameter_px': navigation.min_envelope_diameter_px,
         'max_occluded_fraction': navigation.max_occluded_fraction,
         'symmetry': dataclasses.asdict(navigation.symmetry),

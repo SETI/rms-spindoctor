@@ -189,8 +189,8 @@ as zero. At-edge and spurious flags hard-zero the confidence on top of the linea
 Configuration
 =============
 
-The technique's ``tuning`` keys live in ``techniques.star_refine.tuning`` in
-``src/spindoctor/config_files/config_510_techniques.yaml``. When the configuration loads,
+The technique's ``tuning`` keys live in ``navigation.techniques.star_refine.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. When the configuration loads,
 the schema core parses them into
 :class:`~spindoctor.nav_technique.technique_tuning.StarRefineTuning` and refuses a value of the
 wrong type or out of range. None of them has a default in the code, so the values below
@@ -246,7 +246,7 @@ Per-instrument overrides
 ------------------------
 
 The keys above are global; the per-instrument YAML files in
-``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not override any of them. The
+``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not override any of them. The
 camera-rotation flag (:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`) and the rotation cap (:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.max_rotation_deg`)
 that this technique reads off the per-image
 :class:`~spindoctor.nav_orchestrator.nav_context.NavContext` come from the per-instrument
@@ -258,7 +258,7 @@ Confidence formula
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared sigmoid
 combination, see :doc:`dev_guide_techniques_confidence` for the per-term arithmetic and
 :doc:`dev_guide_techniques` for the family-level overview. The formula spec is
-``techniques.star_refine`` in the same YAML file and consumes attributes off
+``navigation.techniques.star_refine`` in the same YAML file and consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.StarRefineDiagnostics` plus :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
 
 - :attr:`~spindoctor.nav_technique.diagnostics.StarRefineDiagnostics.n_stars_used` — alpha = 1.228,

@@ -1299,8 +1299,8 @@ entries, four are shown; the two ``TERMINATOR_ARC`` entries follow the same form
           ],
           "spice_kernel_count": 79,
           "static_data_hashes": {
-            "config_220_body_shape.yaml": "ac10e82c9c141c0e449dcfc92d8c4f341400ffa51976f53c94c98eaabac7a52a",
-            "config_400_inst_coiss.yaml": "8c20d352ed0b5b690f7fc573f505f062551966c3305a01ae0e6fba63a8400f17"
+            "config_140_sky_body_shape.yaml": "ac10e82c9c141c0e449dcfc92d8c4f341400ffa51976f53c94c98eaabac7a52a",
+            "config_205_instruments_coiss.yaml": "8c20d352ed0b5b690f7fc573f505f062551966c3305a01ae0e6fba63a8400f17"
           },
           "technique_names": [
             "BodyBlobNav",
@@ -1450,8 +1450,8 @@ block follow the same form as the success example and are shortened here.
           ],
           "spice_kernel_count": 107,
           "static_data_hashes": {
-            "config_220_body_shape.yaml": "ac10e82c9c141c0e449dcfc92d8c4f341400ffa51976f53c94c98eaabac7a52a",
-            "config_410_inst_gossi.yaml": "c8c2fb961e2af58cc2b982f811a32aaed5ed4535ef5db7c5096ca24beb8a5adf"
+            "config_140_sky_body_shape.yaml": "ac10e82c9c141c0e449dcfc92d8c4f341400ffa51976f53c94c98eaabac7a52a",
+            "config_210_instruments_gossi.yaml": "c8c2fb961e2af58cc2b982f811a32aaed5ed4535ef5db7c5096ca24beb8a5adf"
           },
           "technique_names": [
             "BodyBlobNav",

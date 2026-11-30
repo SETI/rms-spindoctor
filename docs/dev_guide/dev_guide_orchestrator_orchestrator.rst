@@ -59,7 +59,7 @@ Pipeline stages
    :meth:`~spindoctor.nav_model.nav_model.NavModel.to_features` is invoked; an exception is
    logged and the model contributes zero features.
 4. **Reliability gate.**  The per-feature reliability gate (the configuration's
-   ``orchestrator.reliability_gate`` section, a
+   ``navigation.orchestrator.reliability_gate`` section, a
    :class:`~spindoctor.feature.reliability.FeatureReliabilityGate`) drops features whose
    per-feature ``reliability`` score falls below the per-type floor.
 5. **Pass 1.**  Run the registered techniques with
@@ -135,7 +135,7 @@ Configuration
 =============
 
 The orchestrator's runtime knobs come from three places: per-instrument YAML
-(``config_4N0_inst_*.yaml`` via
+(``config_2NN_instruments_*.yaml`` via
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`), construction-time
 overrides on the constructor, and the per-image
 :class:`~spindoctor.nav_orchestrator.nav_context.NavContext`'s default values.

@@ -1,7 +1,7 @@
 """Tests for :mod:`spindoctor.config.config_helper`.
 
 Covers the documented resolution order of the getters (explicit argument, then
-``config.environment``, then environment variable) and the user-config loading
+``config.deployment.environment``, then environment variable) and the user-config loading
 behavior of ``load_default_and_user_config`` (bundled defaults always; explicit
 ``--config-file`` paths when given; otherwise ``nav_default_config.yaml`` from
 the current directory).
@@ -25,13 +25,12 @@ lookup so the repository's real user-config file is never picked up.
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import re
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from tests.packaged_sections import packaged_sections
+from tests.packaged_sections import packaged_sections, replace_in_group
 
 from spindoctor.config import Config
 from spindoctor.config.config_helper import (
@@ -108,7 +107,7 @@ def _config_with_environment(environment: dict[str, str | None] | None) -> Confi
     fast and hermetic.
 
     Parameters:
-        environment: Mapping to expose as ``config.environment``, or None for
+        environment: Mapping to expose as ``config.deployment.environment``, or None for
             an empty section.
 
     Returns:
@@ -116,8 +115,10 @@ def _config_with_environment(environment: dict[str, str | None] | None) -> Confi
     """
 
     config = Config()
-    config._nav_config = dataclasses.replace(
-        packaged_sections(), environment=EnvironmentSection(**(environment or {}))
+    config._nav_config = replace_in_group(
+        packaged_sections(),
+        'deployment',
+        environment=EnvironmentSection(**(environment or {})),
     )
     return config
 
@@ -141,7 +142,7 @@ def test_getter_argument_wins_over_config_and_env(
     Parameters:
         getter: The root getter under test.
         arg_attr: Name of the argparse attribute the getter reads.
-        config_key: Key in ``config.environment`` the getter reads.
+        config_key: Key in ``config.deployment.environment`` the getter reads.
         env_var: Environment variable the getter reads.
         cli_flag: CLI flag named in the getter's error message (unused here).
         monkeypatch: Pytest fixture for environment isolation.
@@ -162,12 +163,12 @@ def test_getter_config_wins_over_env_when_argument_is_none(
     cli_flag: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With the argument None, ``config.environment`` beats the env var.
+    """With the argument None, ``config.deployment.environment`` beats the env var.
 
     Parameters:
         getter: The root getter under test.
         arg_attr: Name of the argparse attribute the getter reads.
-        config_key: Key in ``config.environment`` the getter reads.
+        config_key: Key in ``config.deployment.environment`` the getter reads.
         env_var: Environment variable the getter reads.
         cli_flag: CLI flag named in the getter's error message (unused here).
         monkeypatch: Pytest fixture for environment isolation.
@@ -192,7 +193,7 @@ def test_getter_missing_argument_attribute_uses_config(
     Parameters:
         getter: The root getter under test.
         arg_attr: Name of the argparse attribute the getter reads (unused here).
-        config_key: Key in ``config.environment`` the getter reads.
+        config_key: Key in ``config.deployment.environment`` the getter reads.
         env_var: Environment variable the getter reads (unused here).
         cli_flag: CLI flag named in the getter's error message (unused here).
     """
@@ -215,7 +216,7 @@ def test_getter_env_var_used_when_argument_and_config_unset(
     Parameters:
         getter: The root getter under test.
         arg_attr: Name of the argparse attribute the getter reads (unused here).
-        config_key: Key in ``config.environment`` the getter reads (unused here).
+        config_key: Key in ``config.deployment.environment`` the getter reads (unused here).
         env_var: Environment variable the getter reads.
         cli_flag: CLI flag named in the getter's error message (unused here).
         monkeypatch: Pytest fixture for environment isolation.
@@ -240,7 +241,7 @@ def test_getter_config_key_none_falls_through_to_env(
     Parameters:
         getter: The root getter under test.
         arg_attr: Name of the argparse attribute the getter reads (unused here).
-        config_key: Key in ``config.environment`` the getter reads.
+        config_key: Key in ``config.deployment.environment`` the getter reads.
         env_var: Environment variable the getter reads.
         cli_flag: CLI flag named in the getter's error message (unused here).
         monkeypatch: Pytest fixture for environment isolation.
@@ -267,7 +268,7 @@ def test_getter_raises_when_nothing_is_set(
     Parameters:
         getter: The root getter under test.
         arg_attr: Name of the argparse attribute the getter reads (unused here).
-        config_key: Key in ``config.environment`` the getter reads (unused here).
+        config_key: Key in ``config.deployment.environment`` the getter reads (unused here).
         env_var: Environment variable named in the error message.
         cli_flag: CLI flag named in the error message.
     """
@@ -299,7 +300,7 @@ def test_getter_empty_string_env_var_counts_as_set(
     Parameters:
         getter: The root getter under test.
         arg_attr: Name of the argparse attribute the getter reads (unused here).
-        config_key: Key in ``config.environment`` the getter reads (unused here).
+        config_key: Key in ``config.deployment.environment`` the getter reads (unused here).
         env_var: Environment variable the getter reads.
         cli_flag: CLI flag named in the getter's error message (unused here).
         monkeypatch: Pytest fixture for environment isolation.
@@ -323,7 +324,7 @@ def test_getter_empty_string_argument_wins(
     Parameters:
         getter: The root getter under test.
         arg_attr: Name of the argparse attribute the getter reads.
-        config_key: Key in ``config.environment`` the getter reads.
+        config_key: Key in ``config.deployment.environment`` the getter reads.
         env_var: Environment variable the getter reads (unused here).
         cli_flag: CLI flag named in the getter's error message (unused here).
     """
@@ -351,7 +352,7 @@ def test_getter_returns_value_verbatim(
     Parameters:
         getter: The root getter under test.
         arg_attr: Name of the argparse attribute the getter reads.
-        config_key: Key in ``config.environment`` the getter reads (unused here).
+        config_key: Key in ``config.deployment.environment`` the getter reads (unused here).
         env_var: Environment variable the getter reads (unused here).
         cli_flag: CLI flag named in the getter's error message (unused here).
         root_value: The relative-path or cloud-URL value to round-trip.
@@ -403,7 +404,7 @@ def test_results_index_db_argument_wins_over_config_and_env(
 def test_results_index_db_config_wins_over_env_when_argument_is_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With the argument None, ``config.environment`` beats the env var."""
+    """With the argument None, ``config.deployment.environment`` beats the env var."""
 
     monkeypatch.setenv('NAV_RESULTS_INDEX_DB', POSTGRES_URL)
     config = _config_with_environment({'results_index_db': SQLITE_URL})
@@ -663,11 +664,11 @@ def test_load_applies_user_default_config_from_cwd(
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / 'nav_default_config.yaml').write_text(
-        'environment:\n  nav_results_root: /user/results\n', encoding='utf-8'
+        'deployment:\n  environment:\n    nav_results_root: /user/results\n', encoding='utf-8'
     )
     config = Config()
     load_default_and_user_config(argparse.Namespace(), config)
-    assert config.environment.nav_results_root == '/user/results'
+    assert config.deployment.environment.nav_results_root == '/user/results'
     assert config.override_paths == ('nav_default_config.yaml',)
 
 
@@ -683,12 +684,12 @@ def test_load_user_default_preserves_bundled_siblings(
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / 'nav_default_config.yaml').write_text(
-        'general:\n  truetype_font_dir: /user/fonts\n', encoding='utf-8'
+        'deployment:\n  truetype_font_dir: /user/fonts\n', encoding='utf-8'
     )
     config = Config()
     load_default_and_user_config(argparse.Namespace(), config)
-    assert config.general.truetype_font_dir == '/user/fonts'
-    assert config.logging.other['annotate'] == 'ERROR'
+    assert config.deployment.truetype_font_dir == '/user/fonts'
+    assert config.deployment.logging.other['annotate'] == 'ERROR'
 
 
 def test_load_explicit_config_files_apply_in_order(
@@ -703,13 +704,17 @@ def test_load_explicit_config_files_apply_in_order(
 
     monkeypatch.chdir(tmp_path)
     first = tmp_path / 'first.yaml'
-    first.write_text('environment:\n  nav_results_root: /first\n', encoding='utf-8')
+    first.write_text(
+        'deployment:\n  environment:\n    nav_results_root: /first\n', encoding='utf-8'
+    )
     second = tmp_path / 'second.yaml'
-    second.write_text('environment:\n  nav_results_root: /second\n', encoding='utf-8')
+    second.write_text(
+        'deployment:\n  environment:\n    nav_results_root: /second\n', encoding='utf-8'
+    )
     config = Config()
     arguments = argparse.Namespace(config_file=[str(first), str(second)])
     load_default_and_user_config(arguments, config)
-    assert config.environment.nav_results_root == '/second'
+    assert config.deployment.environment.nav_results_root == '/second'
     assert config.override_paths == (str(first), str(second))
 
 
@@ -726,15 +731,18 @@ def test_load_explicit_config_files_skip_user_default(
 
     monkeypatch.chdir(tmp_path)
     explicit = tmp_path / 'explicit.yaml'
-    explicit.write_text('environment:\n  nav_results_root: /explicit\n', encoding='utf-8')
+    explicit.write_text(
+        'deployment:\n  environment:\n    nav_results_root: /explicit\n', encoding='utf-8'
+    )
     (tmp_path / 'nav_default_config.yaml').write_text(
-        'environment:\n  nav_results_root: /user\n  backplane_results_root: /user-bp\n',
+        'deployment:\n  environment:\n    nav_results_root: /user\n'
+        '    backplane_results_root: /user-bp\n',
         encoding='utf-8',
     )
     config = Config()
     load_default_and_user_config(argparse.Namespace(config_file=[str(explicit)]), config)
-    assert config.environment.nav_results_root == '/explicit'
-    assert config.environment.backplane_results_root is None
+    assert config.deployment.environment.nav_results_root == '/explicit'
+    assert config.deployment.environment.backplane_results_root is None
 
 
 def test_load_missing_explicit_config_file_raises(
@@ -793,11 +801,11 @@ def test_load_config_file_none_still_loads_user_default(
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / 'nav_default_config.yaml').write_text(
-        'environment:\n  nav_results_root: /user/results\n', encoding='utf-8'
+        'deployment:\n  environment:\n    nav_results_root: /user/results\n', encoding='utf-8'
     )
     config = Config()
     load_default_and_user_config(argparse.Namespace(config_file=None), config)
-    assert config.environment.nav_results_root == '/user/results'
+    assert config.deployment.environment.nav_results_root == '/user/results'
 
 
 def test_loaded_user_config_feeds_getter_before_env_var(
@@ -813,7 +821,7 @@ def test_loaded_user_config_feeds_getter_before_env_var(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv('NAV_RESULTS_ROOT', '/from/env')
     (tmp_path / 'nav_default_config.yaml').write_text(
-        'environment:\n  nav_results_root: /from/user/config\n', encoding='utf-8'
+        'deployment:\n  environment:\n    nav_results_root: /from/user/config\n', encoding='utf-8'
     )
     config = Config()
     load_default_and_user_config(argparse.Namespace(), config)

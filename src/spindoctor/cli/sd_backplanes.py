@@ -41,7 +41,7 @@ from spindoctor.support.misc import log_run_environment
 
 PROGRAM_NAME = SD_BACKPLANES
 """Program identity: names the main log directory and the
-``logging.programs`` configuration block for this program."""
+``deployment.logging.programs`` configuration block for this program."""
 
 DATASET: DataSet | None = None
 DATASET_NAME: str | None = None
@@ -108,7 +108,7 @@ def parse_args(command_list: list[str]) -> argparse.Namespace:
         metavar='URL',
         help="""Connection URL of the results index written by sd_results_index (a
         sqlite: URL naming a local path, or a postgresql+psycopg: URL naming a
-        server); overrides the environment.results_index_db configuration variable
+        server); overrides the deployment.environment.results_index_db configuration variable
         and NAV_RESULTS_INDEX_DB. Each image's navigation record is then read as one
         row instead of one file. Pass --results-index-db none to read the files even where
         an index is configured. Without an index the navigation results tree is read

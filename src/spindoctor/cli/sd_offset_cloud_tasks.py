@@ -34,7 +34,7 @@ from spindoctor.obs import inst_name_to_obs_class
 
 PROGRAM_NAME = SD_OFFSET
 """Program identity: names the main log directory and the
-``logging.programs`` configuration block for this program."""
+``deployment.logging.programs`` configuration block for this program."""
 
 
 def process_task(

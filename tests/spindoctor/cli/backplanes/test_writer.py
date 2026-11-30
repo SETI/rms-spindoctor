@@ -801,7 +801,7 @@ def test_a_neighboring_pixel_of_another_body_does_not_count(tmp_path: Path) -> N
 
 def test_the_shipped_ring_longitude_and_its_resolution_are_in_radians() -> None:
     """The wrapped range is found in degrees, from these two planes' statistics."""
-    units = {entry.name: entry.units for entry in DEFAULT_CONFIG.backplanes.rings}
+    units = {entry.name: entry.units for entry in DEFAULT_CONFIG.products.backplanes.rings}
     assert (units[RING_LONGITUDE], units[RING_LONGITUDINAL_RESOLUTION]) == ('rad', 'rad/pixel')
 
 

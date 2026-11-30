@@ -1,0 +1,94 @@
+sky:
+  rings:
+    # Default radial orbit uncertainty (km, 1 sigma) for a catalog ring edge
+    # that carries no fitted rms.  An edge's OWN catalog rms takes precedence;
+    # this default covers only rms-less entries.  RingEdgeNav converts it to
+    # pixels at that edge's own radial scale and adds it to its reported
+    # covariance through the translation such a displacement would be absorbed
+    # into, so a tight lock on an uncertain orbit is not reported as a tight
+    # pointing fix.
+    #
+    # Provenance, measured over config_171_sky_rings_saturn.yaml (79 rms entries,
+    # 2026-07-19): min 0.082, median 0.26, p75 1.006, p90 2.32, max 10.18 km;
+    # 21 of the 79 exceed 1 km and 8 exceed 3 km.  The distribution is strongly
+    # skewed -- well-behaved edges sit in the few-tenths-km range while resonant
+    # edges fitted without their m-modes reach 10.18 km.  2.0 km sits near p90:
+    # comfortably above the typical edge, below the resonant tail.  Note this is
+    # NOT a small term in pixels at high resolution: ring-edge navigation runs
+    # far below 5 km/px -- the ring_only_flat Keeler-gap library frames measure
+    # ~0.34 km/px at the edge, where 2 km is ~5.9 px and drives tier demotions.
+    # The term converts at that edge-local scale, not at the whole-image
+    # floored scale.  See nav_model_rings.py for the contested
+    # fully-correlated severity assumption this value is consumed under.
+    default_orbit_radial_sigma_km: 2.0
+
+    # Fraction of an edge's catalog rms treated as a COHERENT whole-edge
+    # displacement by the ring-edge orbit-uncertainty channel.  1.0 reproduces
+    # the fully-correlated severity described in nav_model_rings.py.
+    #
+    # This exists because that severity is a contested assumption, not a
+    # measurement: catalog rms is an orbit-fit residual mixing a coherent radius
+    # error with longitude-varying resonant wander, and the wander does not
+    # displace an edge coherently.  The catalog shows the mixture -- the same
+    # A-ring outer edge measures 10.18 km fitted without m-modes and 1.78 km
+    # with nine (a 5.7x reduction from mode structure alone).  Five
+    # operator-verified ring_only_flat Keeler frames sit at the low tier under
+    # 1.0; lowering this value is the reversible lever for revisiting that
+    # without a code change, pending the principled fix (decompose the catalog
+    # modes and price only the m=0 part coherently).  A value near 0.2 would
+    # approximate the mode-fitted-to-unfitted ratio above, but nothing has
+    # measured it, so the conservative 1.0 ships.
+    orbit_radial_sigma_correlated_fraction: 1.0
+
+    remove_planet_shadow: true
+    label_font: liberation2/LiberationMono-Bold.ttf
+    label_font_size: 18
+      # 512: 18
+    label_font_color: [255, 0, 0]  # Red
+    # label_font_color: [255, 255, 0]  # Yellow
+    label_mask_enlarge: 10  # Number of pixels around a ring to avoid for label placement
+    label_horiz_gap: 7  # Horizontal gap between limb and head of arrow (left/right)
+    label_vert_gap: 5   # Vertical gap between limb and head of arrow (top/bottom)
+    label_limb_color: [255, 0, 0]  # Red
+    # font:
+    #   256: *id001
+    #   512: *id001
+    #   1000: *id002
+    #   1024: *id002
+    # parameter_font:
+    #   256: *id001
+    #   512: *id001
+    #   1000: &id003
+    #     - /usr/share/fonts/truetype/liberation2/LiberationMono-Bold.ttf
+    #     - 12
+    #   1024: *id003
+    # parameter_overlay_start:
+    #   512: &id004
+    #     - 10
+    #     - 30
+    #   1000: *id004
+    #   1024: *id004
+    # parameter_overlay_step:
+    #   512:
+    #     - 100
+    #     - 100
+    #   1000: &id005
+    #     - 150
+    #     - 100
+    #   1024: *id005
+    # parameter_overlay_line_len_thickness:
+    #   512:
+    #     - 10
+    #     - 1
+    #   1000: &id006
+    #     - 20
+    #     - 1
+    #   1024: *id006
+    # parameter_overlay_box_size:
+    #   512:
+    #     - 1
+    #     - 0
+    #   1000: &id007
+    #     - 2
+    #     - 1
+    #   1024: *id007

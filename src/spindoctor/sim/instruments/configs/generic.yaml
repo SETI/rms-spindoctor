@@ -15,7 +15,7 @@ generic:
   # Frames are raw DN, which is what the navigator block below expects.
   data_units: raw_dn
 
-  # The navigator block is the navigator's flat 'sim' section.
+  # The navigator block is the 'sim' section of the navigator's instruments group.
   navigator:
     section: sim
 

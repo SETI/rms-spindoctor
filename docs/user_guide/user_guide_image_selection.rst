@@ -98,7 +98,7 @@ Where the Images Are Read From
 
 ``--pds3-holdings-root ROOT``
   The root directory or URL of the PDS3 holdings tree the images and their PDS3 index
-  tables are read from. Overrides the ``environment.pds3_holdings_root`` configuration
+  tables are read from. Overrides the ``deployment.environment.pds3_holdings_root`` configuration
   setting and the ``PDS3_HOLDINGS_DIR`` environment variable, in that order. See
   :doc:`user_guide_installation` for the layout the tree must have.
 

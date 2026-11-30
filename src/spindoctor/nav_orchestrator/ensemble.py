@@ -154,9 +154,9 @@ class TierThresholds:
 class EnsembleConfig:
     """Tunable parameters of the ensemble combine.
 
-    This is the ``orchestrator.ensemble`` configuration section, which the
+    This is the ``navigation.orchestrator.ensemble`` configuration section, which the
     configuration parses into this type when it loads.  Every value lives in the
-    packaged ``config_540_orchestrator.yaml``.
+    packaged ``config_320_navigation_orchestrator.yaml``.
 
     Parameters:
         agreement_sigma: Mahalanobis-distance threshold for grouping.
@@ -654,7 +654,7 @@ def derive_confidence_rank(
         sigma_major_px: Major semi-axis of the 1-sigma error ellipse in pixels (use
             ``None`` to mean "unknown / not applicable").
         tier_thresholds: The requirements of each tier, normally the
-            ``tier_thresholds`` of the configuration's ``orchestrator.ensemble``
+            ``tier_thresholds`` of the configuration's ``navigation.orchestrator.ensemble``
             section.
 
     Returns:
@@ -703,7 +703,7 @@ def ensemble(
         image_classifier: Image-quality classifier verdict.
         provenance: Reproducibility envelope.
         config: The ensemble's tunables, normally the configuration's
-            ``orchestrator.ensemble`` section.
+            ``navigation.orchestrator.ensemble`` section.
         model_metadata: Optional per-NavModel diagnostic dict map.
         annotations: Optional pre-built annotation collection from the
             orchestrator's ``_collect_annotations`` pass.

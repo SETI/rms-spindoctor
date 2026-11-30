@@ -395,7 +395,7 @@ A simulated scene sets an ``instrument`` (``coiss_nac``, ``vgiss_1_nac``, ...) s
 the same per-instrument units, noise, saturation, and PSF the navigator applies
 to a real frame.
 :func:`~spindoctor.sim.instruments.navigator_link.resolve_sim_inst_config` maps that
-name to the matching ``config_4N0_inst_*.yaml`` block (or the standalone ``sim``
+name to the matching ``config_2NN_instruments_*.yaml`` block (or the standalone ``sim``
 block for the ``generic`` alias).
 
 A scene may additionally carry an ``instrument_config`` mapping that is
@@ -451,7 +451,7 @@ The end-to-end checklist lives at
    :class:`~spindoctor.dataset.dataset.DataSet` subclass passes to
    :meth:`~spindoctor.obs.obs_inst.ObsInst.from_file`.
 4. Add the per-instrument config block at
-   ``src/spindoctor/config_files/config_4N0_inst_<mission>_<inst>.yaml`` so
+   ``src/spindoctor/config_files/config_2NN_instruments_<mission>_<inst>.yaml`` so
    :attr:`~spindoctor.obs.obs_inst.ObsInst.inst_config` carries the instrument's tuning
    knobs. The block sets ``data_units`` and the other camera-block keys (see
    :ref:`config-camera-blocks`).

@@ -24,7 +24,7 @@ Run::
     python util/titan_truth/fit_confidence.py _work/titan_truth/rows_final_config.jsonl
 
 With no ``--propose`` the script VERIFIES the shipped anchors read from
-``config_510_techniques.yaml``; with it, the script fits and prints a
+``config_300_navigation_techniques.yaml``; with it, the script fits and prints a
 proposal in the same form.  ``--real-rows`` additionally scores a real-frame
 cohort run under the same anchors, which is the transfer check.
 """
@@ -47,7 +47,7 @@ sys.path.insert(0, str(REPO / 'src'))
 TECHNIQUE = 'TitanHazeNav'
 
 # The spec's terms, their normalization, and the sign / magnitude bounds the
-# fit runs under.  Order matches config_510_techniques.yaml.
+# fit runs under.  Order matches config_300_navigation_techniques.yaml.
 TERMS: tuple[tuple[str, float, float, float, tuple[float, float]], ...] = (
     ('symmetry_peak_score', 0.0, 1.0, 1.0, (0.0, 6.0)),
     ('symmetry_valid_fraction', 0.0, 1.0, 1.0, (0.0, 6.0)),
@@ -94,14 +94,14 @@ def _load_sim(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarra
 
 
 def _shipped_anchors() -> np.ndarray:
-    """The alphas currently in ``config_510_techniques.yaml``, ordered by TERMS."""
+    """The alphas currently in ``config_300_navigation_techniques.yaml``, ordered by TERMS."""
     from spindoctor.config import DEFAULT_CONFIG
     from spindoctor.nav_technique import TitanHazeNav
 
     DEFAULT_CONFIG.read_config()
     # Read the parsed configuration, not the class attribute, which follows whichever
     # configuration was installed last.
-    spec = DEFAULT_CONFIG.techniques.block(TitanHazeNav).confidence_spec()
+    spec = DEFAULT_CONFIG.navigation.techniques.block(TitanHazeNav).confidence_spec()
     by_feature = {term.feature: term.alpha for term in spec.terms}
     return np.array([spec.alpha0] + [by_feature[name] for name, *_ in TERMS])
 

@@ -44,7 +44,7 @@ def _create_simulated_body_backplane(
         corresponding boolean mask.
     """
 
-    masked_value = snapshot.config.backplanes.masked_value
+    masked_value = snapshot.config.products.backplanes.masked_value
     full = np.full(snapshot.data.shape, masked_value, dtype=np.float32)
     full_mask = np.zeros(snapshot.data.shape, dtype=bool)
     # hashlib, not hash(): str hashing is salted per interpreter run and the
@@ -118,7 +118,7 @@ def create_body_backplanes(
         each pixel shows.
     """
 
-    masked_value = config.backplanes.masked_value
+    masked_value = config.products.backplanes.masked_value
 
     # maps body_name -> arrays/masks/distance
     # per_body is ordered by increasing distance
@@ -170,7 +170,7 @@ def create_body_backplanes(
         per_type_arrays: dict[str, np.ndarray] = {}
         per_type_masks: dict[str, np.ndarray] = {}
 
-        for bp_cfg in config.backplanes.bodies:
+        for bp_cfg in config.products.backplanes.bodies:
             bp_name = bp_cfg.name
             method = bp_cfg.method
 

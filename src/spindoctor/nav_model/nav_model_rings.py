@@ -212,7 +212,7 @@ class NavModelRings(NavModelRingsBase):
         # stand-ins that don't expose those are not applicable.
         if not hasattr(obs, 'extdata_shape_vu') or not hasattr(obs, 'ext_bp'):
             return []
-        rings_config = (config if config is not None else DEFAULT_CONFIG).rings
+        rings_config = (config if config is not None else DEFAULT_CONFIG).sky.rings
         if planet not in rings_config.ring_features:
             return []
         return [cls(f'rings:{planet}', obs, config=config)]
@@ -279,7 +279,7 @@ class NavModelRings(NavModelRingsBase):
             (float(self._extfov_u_size) - 1.0) / 2.0,
         )
 
-        rings_config = self._config.rings
+        rings_config = self._config.sky.rings
         catalog = rings_config.ring_features.get(planet)
         if catalog is None:
             self._logger.info('No ring features configured for planet %s', planet)
@@ -614,10 +614,12 @@ class NavModelRings(NavModelRingsBase):
             features: list[NavFeature] = []
             edge_count = 0
             straight_count = 0
-            emission = self._config.feature_emission.ring_annulus.for_planet(self._planet or '')
+            emission = self._config.navigation.feature_emission.ring_annulus.for_planet(
+                self._planet or ''
+            )
             # Default radial orbit uncertainty for a catalog feature that
             # carries no fitted rms; an edge's own rms takes precedence.  See
-            # config_050_rings.yaml for the value's provenance.
+            # config_160_sky_rings.yaml for the value's provenance.
             #
             # CONTESTED ASSUMPTION, deliberately conservative: the catalog rms
             # is consumed as a fully-correlated whole-edge displacement, but it
@@ -626,7 +628,7 @@ class NavModelRings(NavModelRingsBase):
             # wander that does NOT displace the edge coherently.  The catalog
             # shows the mixture directly -- the same A-ring outer edge is
             # fitted to rms 10.18 km with no m-modes and 1.78 km with nine
-            # (config_310_saturn_rings.yaml), a 5.7x reduction attributable to
+            # (config_171_sky_rings_saturn.yaml), a 5.7x reduction attributable to
             # mode structure alone -- so on the resonant edges that carry the
             # largest rms this term is over-severe by roughly that factor.  The
             # principled fix decomposes the catalog modes and prices only the
@@ -635,12 +637,12 @@ class NavModelRings(NavModelRingsBase):
             # compensates (wide-arc coverage shrinks the absorbed sensitivity
             # in RingEdgeNav) and the over-severity is accepted and stated
             # rather than modeled away.
-            default_orbit_sigma_km = self._config.rings.default_orbit_radial_sigma_km
+            default_orbit_sigma_km = self._config.sky.rings.default_orbit_radial_sigma_km
             # Operator-tunable severity for the contested assumption below:
             # the fraction of the catalog rms treated as coherent.  1.0 is
             # today's fully-correlated behavior; lowering it is the reversible
             # lever pending the mode-aware decomposition.
-            correlated_fraction = self._config.rings.orbit_radial_sigma_correlated_fraction
+            correlated_fraction = self._config.sky.rings.orbit_radial_sigma_correlated_fraction
             # System-level annulus gate: at or above the per-planet
             # km/px threshold the whole ring system routes to the annulus
             # composite and every surviving feature is emitted as part
@@ -648,8 +650,8 @@ class NavModelRings(NavModelRingsBase):
             # Saturn, a measured head-to-head in which the annulus fit
             # was wrong on zero accepted answers in every regime it
             # was measured) live with the
-            # ``feature_emission.ring_annulus`` block in
-            # config_510_techniques.yaml.
+            # ``navigation.feature_emission.ring_annulus`` block in
+            # config_300_navigation_techniques.yaml.
             force_annulus = self._km_per_pixel_radial >= emission.kmpp_threshold
             if force_annulus:
                 self._logger.debug(

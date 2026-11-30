@@ -10,7 +10,7 @@ exposure_sec: 12.0
 # ring into a flat plateau, the way an exposure set for the faint Cassini
 # Division does.  The frame spans 114,300 to 118,789 km.
 #
-# The radii and orbits, all from config_310_saturn_rings.yaml, with each
+# The radii and orbits, all from config_171_sky_rings_saturn.yaml, with each
 # pericenter and pattern frozen.  A gap or ringlet carries its inner edge's
 # mode-1 orbit, and its width puts its outer edge on that edge's own
 # catalog orbit in the middle of its arc in the frame (longitude 0, the

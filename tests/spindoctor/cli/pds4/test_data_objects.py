@@ -158,6 +158,6 @@ def test_the_shipped_masked_value_is_one_a_float_plane_holds() -> None:
     not finite, or that a 32-bit float does not hold exactly, would be declared as one
     no pixel holds.  Nothing checks the configuration at run time; this is the guard.
     """
-    masked_value = DEFAULT_CONFIG.backplanes.masked_value
+    masked_value = DEFAULT_CONFIG.products.backplanes.masked_value
     assert math.isfinite(masked_value)
     assert float(np.float32(masked_value)) == masked_value

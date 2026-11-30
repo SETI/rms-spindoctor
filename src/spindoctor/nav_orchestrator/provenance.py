@@ -37,9 +37,9 @@ __all__ = [
 
 
 _STATIC_DATA_PREFIXES: tuple[str, ...] = (
-    'config_220_',  # body shape catalog (Phase 3+)
-    'config_3',  # ring catalogs (300_*_rings.yaml)
-    'config_4',  # per-instrument blocks (400_inst_coiss.yaml ...)
+    'config_140_',  # body shape catalog
+    'config_17',  # ring catalogs (170_sky_rings_*.yaml)
+    'config_2',  # per-instrument blocks (200_instruments_coiss.yaml ...)
 )
 """Filename prefixes counted as static-data YAML for hashing.
 
@@ -59,8 +59,8 @@ class Provenance:
         spice_kernels: Sorted tuple of SPICE kernel filenames actually
             loaded (from ``spice.ktotal`` / ``spice.kdata``).
         static_data_hashes: Mapping ``filename -> sha256(raw bytes)`` for
-            static-data YAMLs (``config_220_body_shape.yaml``, every
-            ``config_3N0_*_rings.yaml``, every ``config_4N0_inst_*.yaml``).
+            static-data YAMLs (``config_140_sky_body_shape.yaml``, every
+            ``config_17N_sky_rings_*.yaml``, every ``config_2NN_instruments_*.yaml``).
             Comments and whitespace are included in the hashed bytes.
             Stored as a read-only ``MappingProxyType`` after construction.
         technique_names: Sorted tuple of registered technique class names.
@@ -72,7 +72,7 @@ class Provenance:
             application order (order matters -- later files win the merge),
             so it is deliberately not sorted in ``__post_init__``.
         star_catalogs: Mapping ``catalog name -> configured path or URL``
-            for every star catalog in ``config.stars.catalogs``.  The value
+            for every star catalog in ``config.sky.stars.catalogs``.  The value
             is the resolution root (env var or default), or ``''`` when the
             path cannot be determined.  No version numbers are recorded --
             the catalog data carries none.  Stored as a read-only
@@ -218,7 +218,7 @@ def _resolve_static_data_hashes() -> Mapping[str, str]:
 
     Walks ``src/nav/config_files`` and hashes any file whose name starts
     with one of the recognized static-data prefixes
-    (``config_220_``, ``config_3``, ``config_4``).  Returns the mapping
+    (``config_140_``, ``config_17``, ``config_2``).  Returns the mapping
     sorted by filename so equality testing is stable.
 
     Process-memoized: the shipped config files do not change mid-run, so the
@@ -268,7 +268,7 @@ def _resolve_config_hash(config: Config) -> str | None:
 def _resolve_star_catalogs(config: Config) -> Mapping[str, str]:
     """Return ``{catalog name: path or URL}`` for the configured catalogs.
 
-    Walks ``config.stars.catalogs`` and records, per catalog, the same
+    Walks ``config.sky.stars.catalogs`` and records, per catalog, the same
     resolution root the catalog constructors use: ``UCAC4_PATH`` for
     UCAC4, ``YBSC_PATH`` for YBSC, and ``SPICE_PATH/Stars`` (falling back
     to ``OOPS_RESOURCES/SPICE/Stars``) for the SPICE-kernel-backed
@@ -278,13 +278,13 @@ def _resolve_star_catalogs(config: Config) -> Mapping[str, str]:
     version identifier to report.
 
     Parameters:
-        config: Project ``Config`` supplying ``stars.catalogs``.
+        config: Project ``Config`` supplying ``sky.stars.catalogs``.
 
     Returns:
         Read-only mapping sorted by catalog name.
     """
     resolved: dict[str, str] = {}
-    for name in config.stars.catalogs:
+    for name in config.sky.stars.catalogs:
         if name == 'ucac4':
             resolved[name] = os.environ.get('UCAC4_PATH', '')
         elif name == 'ybsc':

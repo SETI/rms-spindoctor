@@ -112,7 +112,7 @@ def _bundle_under(
     guide = templates / shipped.pds4_user_guide_file_name()
     guide.write_bytes(b'%PDF-1.4 a stand-in user guide\n')
     block = {'template_dir': str(templates), **overrides}
-    config = nav_config_with({'pds4': {'coiss_saturn': block}})
+    config = nav_config_with({'products': {'pds4': {'coiss_saturn': block}}})
     dataset = DataSetPDS3CassiniISSSaturn(cohort.holdings_root, config=config)
     bundle_results_root = tmp_path / 'bundle'
     bundle_results_root.mkdir()
@@ -240,7 +240,7 @@ def test_the_bundle_takes_the_configured_name_and_version(
         {'bundle_name': OTHER_NAME, 'bundle_version': OTHER_VERSION},
         nav_config_with=nav_config_with,
     )
-    shipped_name = DEFAULT_CONFIG.pds4.bundle('coiss_saturn').bundle_name
+    shipped_name = DEFAULT_CONFIG.products.pds4.bundle('coiss_saturn').bundle_name
     bundle_lid = f'urn:nasa:pds:{OTHER_NAME}'
     texts = _texts(env.bundle_dir)
     shipped_externals = _external_lidvids(
@@ -304,7 +304,7 @@ def test_a_schema_moved_in_the_configuration_moves_in_every_label_declaring_it(
         nav_config_with: Builds the configuration with the moved schema.
         prefix: The dictionary whose schema is moved, by its namespace's prefix.
     """
-    shipped = DEFAULT_CONFIG.pds4.bundle('coiss_saturn').schemas
+    shipped = DEFAULT_CONFIG.products.pds4.bundle('coiss_saturn').schemas
     moved = {
         'location': f'https://example.invalid/{prefix}/v1/PDS4_MOVED',
         'lidvid': f'urn:nasa:pds:system_bundle:xml_schema:{prefix}-moved::9.9',
@@ -371,7 +371,7 @@ def test_the_shipped_configuration_gives_a_schema_for_each_dictionary_the_templa
         for template in template_dir.glob('*.lblx')
         for prefix in SCHEMA_VARIABLE.findall(template.read_text(encoding='utf-8'))
     }
-    assert set(DEFAULT_CONFIG.pds4.bundle('coiss_saturn').schemas) == declared
+    assert set(DEFAULT_CONFIG.products.pds4.bundle('coiss_saturn').schemas) == declared
 
 
 def test_the_shipped_pds_schema_is_of_the_shipped_information_model() -> None:
@@ -383,7 +383,7 @@ def test_the_shipped_pds_schema_is_of_the_shipped_information_model() -> None:
     parts, ``::1.24``.  Every other dictionary's file name carries the same code, the build
     it was generated from, before its own.
     """
-    entry = DEFAULT_CONFIG.pds4.bundle('coiss_saturn')
+    entry = DEFAULT_CONFIG.products.pds4.bundle('coiss_saturn')
     version = entry.information_model_version
     code = _version_code(version)
     schemas = entry.schemas

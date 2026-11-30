@@ -168,8 +168,8 @@ low-phase band) also clears it, because convergence is the discriminator.
 Configuration
 =============
 
-All tunables for this technique live in ``techniques.body_limb.tuning`` in
-``src/spindoctor/config_files/config_510_techniques.yaml``. The schema core parses them
+All tunables for this technique live in ``navigation.techniques.body_limb.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. The schema core parses them
 into :class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbTuning` when the
 configuration loads, so each value's type and range are checked there, and the technique
 reads them as ``self.tuning.<key>``. Each value lives in the YAML only; the values given
@@ -242,7 +242,7 @@ Per-instrument overrides
 ------------------------
 
 The thirteen keys above are global; the per-instrument YAML files in
-``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not override any of them. The
+``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not override any of them. The
 search-window margin used by the at-edge test comes from the per-instrument
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings` rather than from this block.
 
@@ -252,7 +252,7 @@ Confidence formula
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared sigmoid
 combination, see :doc:`dev_guide_techniques_confidence` for the per-term arithmetic and
 :doc:`dev_guide_techniques` for the family-level overview of confidence. The formula spec is
-``techniques.body_limb`` in the same YAML file and consumes attributes off
+``navigation.techniques.body_limb`` in the same YAML file and consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.BodyLimbDiagnostics` plus the :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious` flags carried on the result.
 

@@ -203,13 +203,13 @@ def deep_config(max_stars: int) -> Config:
         max_stars: The catalog reduction's star budget.
 
     Returns:
-        A loaded configuration whose ``stars.max_stars`` is ``max_stars``.
+        A loaded configuration whose ``sky.stars.max_stars`` is ``max_stars``.
     """
     config = Config()
     config.read_config()
     with tempfile.TemporaryDirectory() as tmp:
         override = Path(tmp) / 'deep.yaml'
-        override.write_text(f'stars:\n  max_stars: {max_stars}\n')
+        override.write_text(f'sky:\n  stars:\n    max_stars: {max_stars}\n')
         config.update_config(override)
     return config
 
@@ -436,10 +436,10 @@ def _occlusion_masks(
     """Return tests of whether a predicted star position is behind a body, or a body or ring.
 
     The bodies are the closest planet and its configured satellites; the rings are the
-    planet's ``stars.ring_occlusion_radii_km`` annuli, as in the navigator's own check.  The
+    planet's ``sky.stars.ring_occlusion_radii_km`` annuli, as in the navigator's own check.  The
     grid samples the field every ``_OCCLUSION_STEP_PX`` pixels, padded by ``margin_px`` so
     that stars predicted outside the field (which a pointing offset can bring inside) are
-    covered, and is dilated by ``stars.body_conflict_margin``.  Positions are tested where the
+    covered, and is dilated by ``sky.stars.body_conflict_margin``.  Positions are tested where the
     catalog predicts them: a pointing error moves a star and the body in front of it together.
 
     Parameters:
@@ -472,14 +472,14 @@ def _occlusion_masks(
         hit = backplane.where_intercepted(body)
         body_mask |= np.broadcast_to(np.asarray(hit.vals, dtype=bool), shape)
     mask = body_mask.copy()
-    annuli = config.stars.ring_occlusion_radii_km.get(planet.upper(), ())
-    if config.stars.ring_occlusion_enabled and annuli:
+    annuli = config.sky.stars.ring_occlusion_radii_km.get(planet.upper(), ())
+    if config.sky.stars.ring_occlusion_enabled and annuli:
         radii = backplane.ring_radius(f'{planet.lower()}:ring')
         values = np.broadcast_to(np.asarray(radii.vals, dtype=np.float64), shape)
         valid = ~np.broadcast_to(np.asarray(radii.mask, dtype=bool), shape)
         for inner, outer in annuli:
             mask |= valid & (values >= inner) & (values <= outer)
-    grow = math.ceil(float(config.stars.body_conflict_margin) / step) + 1
+    grow = math.ceil(float(config.sky.stars.body_conflict_margin) / step) + 1
 
     def tester(grid: NDArray[np.bool_]) -> Callable[[float, float], bool]:
         dilated = scipy.ndimage.binary_dilation(grid, iterations=grow)

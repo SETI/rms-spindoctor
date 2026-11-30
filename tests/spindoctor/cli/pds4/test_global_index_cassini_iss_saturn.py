@@ -382,7 +382,7 @@ def test_every_field_states_its_data_type_and_each_statistic_field_its_unit_and_
     tables, and the rings table's last three to the incidence angle's.
     """
     products = _cohort_index_products(cassini_cohort, tmp_path)
-    backplanes = cassini_cohort.dataset().config.backplanes
+    backplanes = cassini_cohort.dataset().config.products.backplanes
     incidence = backplanes.ring_incidence_angle
     configured = {
         'global_bodies_index': _configured_statistic_fields(backplanes.bodies),
@@ -707,7 +707,7 @@ def test_a_missing_statistic_s_cell_holds_the_constant_its_field_declares(
     missing = [fields['minimum_resolution'], fields['maximum_resolution']]
     cells = [field.value(product.records[0]).strip() for field in missing]
     declared = [field.missing_constant for field in missing]
-    masked_value = float(DEFAULT_CONFIG.backplanes.masked_value)
+    masked_value = float(DEFAULT_CONFIG.products.backplanes.masked_value)
     assert cells == declared
     assert [float(constant) for constant in declared] == [masked_value, masked_value]
 

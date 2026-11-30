@@ -142,7 +142,12 @@ def test_the_table_s_entries_become_targets_in_order() -> None:
         'MOON_B': TargetEntry(lid='urn:b', version='1.2', name='B', type='Satellite'),
         'MOON_A': TargetEntry(lid='urn:a', version='1.10', name='A', type='Satellite'),
     }
-    config = cast(Config, SimpleNamespace(backplanes=SimpleNamespace(target_lids=target_lids)))
+    config = cast(
+        Config,
+        SimpleNamespace(
+            products=SimpleNamespace(backplanes=SimpleNamespace(target_lids=target_lids))
+        ),
+    )
     assert list(target_table(config).values()) == [
         Pds4Target(lid='urn:b', version='1.2', name='B', target_type='Satellite'),
         Pds4Target(lid='urn:a', version='1.10', name='A', target_type='Satellite'),

@@ -120,7 +120,7 @@ def compute_image_url(obs: Any, config: Any = None) -> str:
 
     When the image, as the caller named it, lives under a known PDS3
     holdings root (resolved from ``PDS3_HOLDINGS_DIR`` first, then
-    ``config.environment.pds3_holdings_root``), the URL is rewritten to
+    ``config.deployment.environment.pds3_holdings_root``), the URL is rewritten to
     the opaque ``pds3://<relative-path>`` form the regression test
     re-resolves at load time.  Otherwise the image's own absolute path or
     URL is returned so the operator at least sees what was navigated.
@@ -128,7 +128,7 @@ def compute_image_url(obs: Any, config: Any = None) -> str:
     Parameters:
         obs: Observation snapshot; ``obs.image_url`` is the image as the caller named it.
         config: Optional ``Config`` override for the
-            ``environment.pds3_holdings_root`` fallback.
+            ``deployment.environment.pds3_holdings_root`` fallback.
 
     Returns:
         Either ``'pds3://<relative-path>'`` or the raw absolute path
@@ -151,7 +151,7 @@ def _resolve_pds3_holdings_root(config: Any) -> str:
     """Return the configured PDS3 holdings root or ``''`` if unknown.
 
     The ``PDS3_HOLDINGS_DIR`` environment variable wins, then
-    ``config.environment.pds3_holdings_root``.  An unset or empty root
+    ``config.deployment.environment.pds3_holdings_root``.  An unset or empty root
     yields ``''``.
     """
     env_root = os.environ.get('PDS3_HOLDINGS_DIR')
@@ -164,7 +164,7 @@ def _resolve_pds3_holdings_root(config: Any) -> str:
             config = DEFAULT_CONFIG
         except Exception:  # pragma: no cover - bootstrap sandbox
             return ''
-    cfg_root = config.environment.pds3_holdings_root
+    cfg_root = config.deployment.environment.pds3_holdings_root
     if not cfg_root:
         return ''
     return str(cfg_root).rstrip('/')

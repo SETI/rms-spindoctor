@@ -173,7 +173,7 @@ reported sigma. Three shared corrections restore calibration:
     Gaussian predicts; the other 122 were held out as the check. The floor
     says nothing about an answer that matched the wrong stars. The
     provenance notes live alongside the values in
-    ``config_510_techniques.yaml``.
+    ``config_300_navigation_techniques.yaml``.
 
 **Size-scaled NCC terms.**
     The correlation techniques additionally carry
@@ -231,7 +231,7 @@ From the fused covariance the result derives:
   -- from the rotation diagonal, when rotation was fitted;
 - the ``confidence_rank`` tier, whose ``max_sigma_px`` requirement is
   checked against the major semi-axis of the translation error ellipse (the
-  ``orchestrator.ensemble.tier_thresholds`` configuration): a result can be
+  ``navigation.orchestrator.ensemble.tier_thresholds`` configuration): a result can be
   confident but too imprecise to earn a tier
   (``final_sigma_above_threshold``).
 

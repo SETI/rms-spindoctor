@@ -204,7 +204,7 @@ class NavModelTitanSimulated(NavModelTitan):
             The fully-populated :class:`TitanGeometryInputs`.
         """
         params = self._body_params
-        titan_config = self._config.titan
+        titan_config = self._config.sky.titan
         margin_v = int(self.obs.extfov_margin_v)
         margin_u = int(self.obs.extfov_margin_u)
         extfov_shape_vu = (int(self.obs.extdata_shape_vu[0]), int(self.obs.extdata_shape_vu[1]))
@@ -323,7 +323,7 @@ class NavModelTitanSimulated(NavModelTitan):
             ``(mask, occluded_fraction)``; the mask is None when nothing is
             masked.
         """
-        nav_config = self._config.titan.navigation
+        nav_config = self._config.sky.titan.navigation
         data_shape = (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
         occluder_ext: NDArrayBoolType = np.zeros(extfov_shape_vu, dtype=bool)
         contaminant_ext: NDArrayBoolType = np.zeros(extfov_shape_vu, dtype=bool)

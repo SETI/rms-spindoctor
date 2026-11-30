@@ -86,7 +86,7 @@ crashes PyQt6 workers when tests from one file split across processes. Run it at
 Integration runs take the same flags.
 
 **The suite opens no results index it was not handed.** An index URL resolves
-from an argument, then from the ``environment.results_index_db`` configuration
+from an argument, then from the ``deployment.environment.results_index_db`` configuration
 variable, then from ``NAV_RESULTS_INDEX_DB``. A test of what a program does
 without a results index sets none of the three. Both ambient levels are closed
 by fixtures in ``tests/conftest.py``, which unset the environment variable and

@@ -19,7 +19,7 @@ def get_backplane_results_root(arguments: argparse.Namespace, config: Config) ->
     """Get the backplane results root from the arguments, configuration, or environment.
 
     First look in arguments.backplane_results_root, then in
-    config.environment.backplane_results_root, then in the environment variable
+    config.deployment.environment.backplane_results_root, then in the environment variable
     NAV_BACKPLANE_RESULTS_ROOT.
 
     Parameters:
@@ -38,13 +38,13 @@ def get_backplane_results_root(arguments: argparse.Namespace, config: Config) ->
     except AttributeError:
         pass
     if backplane_results_root_str is None:
-        backplane_results_root_str = config.environment.backplane_results_root
+        backplane_results_root_str = config.deployment.environment.backplane_results_root
     if backplane_results_root_str is None:
         backplane_results_root_str = os.getenv('NAV_BACKPLANE_RESULTS_ROOT')
     if backplane_results_root_str is None:
         raise ValueError(
             'One of --backplane-results-root, the configuration variable '
-            '"environment.backplane_results_root", or the NAV_BACKPLANE_RESULTS_ROOT '
+            '"deployment.environment.backplane_results_root", or the NAV_BACKPLANE_RESULTS_ROOT '
             'environment variable must be set'
         )
     return backplane_results_root_str
@@ -53,8 +53,9 @@ def get_backplane_results_root(arguments: argparse.Namespace, config: Config) ->
 def get_nav_results_root(arguments: argparse.Namespace, config: Config) -> str:
     """Get the navigation root from the arguments, configuration, or environment.
 
-    First look in arguments.nav_results_root, then in config.environment.nav_results_root,
-    then in the environment variable NAV_RESULTS_ROOT.
+    First look in arguments.nav_results_root, then in
+    config.deployment.environment.nav_results_root, then in the environment variable
+    NAV_RESULTS_ROOT.
 
     Parameters:
         arguments: The parsed arguments.
@@ -72,13 +73,13 @@ def get_nav_results_root(arguments: argparse.Namespace, config: Config) -> str:
     except AttributeError:
         pass
     if nav_results_root_str is None:
-        nav_results_root_str = config.environment.nav_results_root
+        nav_results_root_str = config.deployment.environment.nav_results_root
     if nav_results_root_str is None:
         nav_results_root_str = os.getenv('NAV_RESULTS_ROOT')
     if nav_results_root_str is None:
         raise ValueError(
             'One of --nav-results-root, the configuration variable '
-            '"environment.nav_results_root", or the NAV_RESULTS_ROOT '
+            '"deployment.environment.nav_results_root", or the NAV_RESULTS_ROOT '
             'environment variable must be set'
         )
     return nav_results_root_str
@@ -87,7 +88,7 @@ def get_nav_results_root(arguments: argparse.Namespace, config: Config) -> str:
 def get_log_root(arguments: argparse.Namespace, config: Config) -> str:
     """Get the log root from the arguments, configuration, or environment.
 
-    First look in ``arguments.log_root``, then in ``config.environment.log_root``,
+    First look in ``arguments.log_root``, then in ``config.deployment.environment.log_root``,
     then in the environment variable ``NAV_LOG_ROOT``.  Unlike the other roots
     this one has a fallback rather than an error: logs belong under the
     navigation results root by default, so a run that has not been told where to
@@ -110,7 +111,7 @@ def get_log_root(arguments: argparse.Namespace, config: Config) -> str:
     except AttributeError:
         pass
     if log_root_str is None:
-        log_root_str = config.environment.log_root
+        log_root_str = config.deployment.environment.log_root
     if log_root_str is None:
         log_root_str = os.getenv('NAV_LOG_ROOT')
     if log_root_str is None:
@@ -124,7 +125,7 @@ def get_pds4_bundle_results_root(arguments: argparse.Namespace, config: Config) 
     """Get the PDS4 bundle root from the arguments, configuration, or environment.
 
     First look in arguments.bundle_results_root, then in
-    config.environment.bundle_results_root, then in the environment variable
+    config.deployment.environment.bundle_results_root, then in the environment variable
     NAV_BUNDLE_RESULTS_ROOT.
 
     Parameters:
@@ -143,13 +144,13 @@ def get_pds4_bundle_results_root(arguments: argparse.Namespace, config: Config) 
     except AttributeError:
         pass
     if pds4_bundle_root_str is None:
-        pds4_bundle_root_str = config.environment.bundle_results_root
+        pds4_bundle_root_str = config.deployment.environment.bundle_results_root
     if pds4_bundle_root_str is None:
         pds4_bundle_root_str = os.getenv('NAV_BUNDLE_RESULTS_ROOT')
     if pds4_bundle_root_str is None:
         raise ValueError(
             'One of --bundle-results-root, the configuration variable '
-            '"environment.bundle_results_root", or the NAV_BUNDLE_RESULTS_ROOT '
+            '"deployment.environment.bundle_results_root", or the NAV_BUNDLE_RESULTS_ROOT '
             'environment variable must be set'
         )
     return pds4_bundle_root_str
@@ -159,7 +160,7 @@ def get_results_index_db_url(arguments: argparse.Namespace, config: Config) -> s
     """Get the results index URL from the arguments, configuration, or environment.
 
     First look in arguments.results_index_db, then in
-    config.environment.results_index_db, then in the environment variable
+    config.deployment.environment.results_index_db, then in the environment variable
     NAV_RESULTS_INDEX_DB.
 
     Unlike the results roots, absence is not an error: it means no index was
@@ -201,8 +202,8 @@ def get_results_index_db_url(arguments: argparse.Namespace, config: Config) -> s
     named_by = '--results-index-db'
     results_index_db_str = vars(arguments).get('results_index_db')
     if results_index_db_str is None:
-        named_by = 'the environment.results_index_db configuration variable'
-        results_index_db_str = config.environment.results_index_db
+        named_by = 'the deployment.environment.results_index_db configuration variable'
+        results_index_db_str = config.deployment.environment.results_index_db
     if results_index_db_str is None:
         named_by = 'the NAV_RESULTS_INDEX_DB environment variable'
         results_index_db_str = os.getenv('NAV_RESULTS_INDEX_DB')
