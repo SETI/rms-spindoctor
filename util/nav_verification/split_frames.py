@@ -132,6 +132,18 @@ _SKIPPED_PARTS = frozenset(
 _SKIPPED_PATTERN = re.compile(r'docs_build|sphinx_build|_build|_sources')
 
 
+def _normalized_key(key: str) -> str:
+    """A matched key in the spelling lists and candidates share.
+
+    Parameters:
+        key: A key as matched in text.
+
+    Returns:
+        The key, lower case for a LORRI frame and unchanged for every other frame.
+    """
+    return key.lower() if key[:3].lower() == 'lor' else key
+
+
 def image_key(name: str) -> str | None:
     """The key a frame is known by in lists, without version or processing suffix.
 
@@ -145,8 +157,7 @@ def image_key(name: str) -> str | None:
     match = _IMAGE_KEY.search(name)
     if not match:
         return None
-    key = match.group(1)
-    return key.lower() if key[:3].lower() == 'lor' else key
+    return _normalized_key(match.group(1))
 
 
 # --------------------------------------------------------------------------------------
@@ -359,7 +370,7 @@ def names_in_text(text: str) -> set[str]:
     Returns:
         The keys.
     """
-    return {m.group(1) for m in _IMAGE_KEY.finditer(text)}
+    return {_normalized_key(m.group(1)) for m in _IMAGE_KEY.finditer(text)}
 
 
 def _strings(value: Any) -> Iterable[str]:
@@ -788,7 +799,7 @@ def burn(frames: list[Placed], images: Iterable[str], *, seed: int, note: str) -
                 p.side, p.note = TUNING, f'burned: {note}'
                 lost[(p.candidate.camera, p.cell)] += 1
                 changes.append(f'{p.candidate.image} held_out -> tuning')
-    for (camera, cell), count in sorted(lost.items()):
+    for camera, cell in sorted(lost):
         reserve = sorted(
             {
                 p.candidate.observation
@@ -797,16 +808,18 @@ def burn(frames: list[Placed], images: Iterable[str], *, seed: int, note: str) -
             }
         )
         rng.shuffle(reserve)
-        while count > 0 and reserve:
+        while lost[(camera, cell)] > 0 and reserve:
             observation = reserve.pop()
             for p in frames:
                 if p.candidate.observation == observation and p.side == RESERVE:
                     p.side, p.note = HELD_OUT, f'promoted from the reserve: {note}'
                     changes.append(f'{p.candidate.image} reserve -> held_out')
-                    if p.cell == cell:
-                        count -= 1
-        if count > 0:
-            changes.append(f'{camera} {cell}: the reserve is empty, {count} frames short')
+                    if lost[(p.candidate.camera, p.cell)] > 0:
+                        lost[(p.candidate.camera, p.cell)] -= 1
+        if lost[(camera, cell)] > 0:
+            changes.append(
+                f'{camera} {cell}: the reserve is empty, {lost[(camera, cell)]} frames short'
+            )
     return changes
 
 

@@ -24,6 +24,7 @@ from util.nav_verification.split_frames import (
     image_key,
     list_files,
     mark_exclusions,
+    names_in_text,
     place,
     read_frames,
     scan_exclusions,
@@ -229,6 +230,26 @@ def test_burn_promotes_the_reserve() -> None:
     frames[0].side, frames[1].side = HELD_OUT, RESERVE
     burn(frames, [frames[0].candidate.image], seed=1, note='test')
     assert frames[1].side == HELD_OUT
+
+
+def test_burn_promotion_fills_every_cell_it_touches() -> None:
+    """One promoted observation settles the deficits of both its cells."""
+    frames = [
+        Placed(candidate(f'N{1000000000 + i}', name), cell)
+        for i, (name, cell) in enumerate(
+            [('A', 'x'), ('A', 'y'), ('B', 'x'), ('B', 'y'), ('C', 'x'), ('C', 'y')]
+        )
+    ]
+    frames[0].side = frames[1].side = HELD_OUT
+    for p in frames[2:]:
+        p.side = RESERVE
+    burn(frames, [frames[0].candidate.image], seed=1, note='test')
+    assert sum(p.side == HELD_OUT for p in frames) == 2
+
+
+def test_names_in_text_lowers_a_lorri_key() -> None:
+    """A LORRI name in a list matches a candidate's lower-case key."""
+    assert names_in_text('LOR_0019314691 and N1492068741') == {'lor_0019314691', 'N1492068741'}
 
 
 def test_burn_refuses_a_frame_not_held_out() -> None:
