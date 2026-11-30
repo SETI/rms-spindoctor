@@ -262,6 +262,7 @@ class StarUniqueMatchNav(NavTechnique):
                     star,
                     noise_sigma,
                     search_half_vu=window_vu,
+                    missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
                     saturated_mask_ext=context.saturation_mask_ext,
                 )
                 for star in searched
@@ -415,6 +416,7 @@ class StarUniqueMatchNav(NavTechnique):
                 target,
                 noise_sigma,
                 search_half_vu=half_vu,
+                missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
                 saturated_mask_ext=context.saturation_mask_ext,
             ),
             detect_star_like_at=lambda star, target, half_vu, scale: self._star_like_detection_at(
@@ -424,6 +426,7 @@ class StarUniqueMatchNav(NavTechnique):
                 noise_sigma,
                 search_half_vu=half_vu,
                 peak_per_snr=scale,
+                missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
                 saturated_mask_ext=context.saturation_mask_ext,
             ),
             margin_vu=search_window_for_obs(context),
@@ -459,6 +462,7 @@ class StarUniqueMatchNav(NavTechnique):
         noise_sigma: float,
         *,
         search_half_vu: tuple[float, float],
+        missing_mask_ext: NDArrayBoolType,
         saturated_mask_ext: NDArrayBoolType,
     ) -> list[tuple[float, float]]:
         """Return the centroids of the strongest isolated point sources in a star's window.
@@ -468,6 +472,7 @@ class StarUniqueMatchNav(NavTechnique):
             star: The star; its expected smear widens the isolation annulus.
             noise_sigma: Image noise sigma used by the detection threshold.
             search_half_vu: ``(v, u)`` half-widths of the window around its prediction.
+            missing_mask_ext: ``True`` where a pixel of the extended-FOV image is missing.
             saturated_mask_ext: ``True`` where a pixel of the extended-FOV image is
                 saturated.
 
@@ -501,6 +506,7 @@ class StarUniqueMatchNav(NavTechnique):
                 max_ratio=self.tuning.source_isolation_max_ratio,
             ),
             max_sources=self.tuning.pair_search_sources,
+            missing_mask_ext=missing_mask_ext,
             saturated_mask_ext=saturated_mask_ext,
         )
         return [s.centroid_vu for s in found]
@@ -513,6 +519,7 @@ class StarUniqueMatchNav(NavTechnique):
         noise_sigma: float,
         *,
         search_half_vu: tuple[float, float],
+        missing_mask_ext: NDArrayBoolType,
         saturated_mask_ext: NDArrayBoolType,
     ) -> tuple[float, float] | None:
         """Return the isolated point source in a window around ``center_vu``, else None.
@@ -530,6 +537,7 @@ class StarUniqueMatchNav(NavTechnique):
             image_noise_sigma=noise_sigma,
             detection_sigma=self.tuning.detection_sigma,
             refuse_outshone=False,
+            missing_mask_ext=missing_mask_ext,
             saturated_mask_ext=saturated_mask_ext,
         )
         if det is None or not self._is_point_source(image_ext, det, smear_px=smear_length_px(star)):
@@ -545,6 +553,7 @@ class StarUniqueMatchNav(NavTechnique):
         *,
         search_half_vu: tuple[float, float],
         peak_per_snr: float | None,
+        missing_mask_ext: NDArrayBoolType,
         saturated_mask_ext: NDArrayBoolType,
     ) -> tuple[float, float] | None:
         """Return the point source near ``center_vu`` when it is as bright as ``star``.
@@ -565,6 +574,7 @@ class StarUniqueMatchNav(NavTechnique):
                 ``center_vu``.
             peak_per_snr: The pair's peak per unit of predicted SNR
                 (:func:`peak_per_snr`), or ``None`` when the pair gave none.
+            missing_mask_ext: ``True`` where a pixel of the extended-FOV image is missing.
             saturated_mask_ext: ``True`` where a pixel of the extended-FOV image is
                 saturated.
 
@@ -582,6 +592,7 @@ class StarUniqueMatchNav(NavTechnique):
             center_vu,
             noise_sigma,
             search_half_vu=search_half_vu,
+            missing_mask_ext=missing_mask_ext,
             saturated_mask_ext=saturated_mask_ext,
         )
         if det is None:

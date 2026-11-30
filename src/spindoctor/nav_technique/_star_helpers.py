@@ -570,6 +570,7 @@ def local_centroid(
     image_noise_sigma: float,
     detection_sigma: float,
     refuse_outshone: bool,
+    missing_mask_ext: NDArrayBoolType | None,
     saturated_mask_ext: NDArrayBoolType | None,
 ) -> tuple[tuple[float, float] | None, float]:
     """Return the strongest local detection's centroid and its peak DN.
@@ -641,6 +642,7 @@ def local_centroid(
             from outside means the star has left the window.
             ``StarUniqueMatchNav`` does not: its wide window often cuts a
             ring, whose flank would refuse windows that hold their star.
+        missing_mask_ext: ``True`` where a pixel is missing; ``None`` when none is.
         saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
 
     Returns:
@@ -661,7 +663,7 @@ def local_centroid(
         image_noise_sigma=image_noise_sigma,
         detection_sigma=detection_sigma,
         refuse_outshone=refuse_outshone,
-        missing_mask_ext=None,
+        missing_mask_ext=missing_mask_ext,
         saturated_mask_ext=saturated_mask_ext,
     )
     return detection.centroid_vu, detection.peak_dn
@@ -987,6 +989,7 @@ def window_sources(
     detection_sigma: float,
     accept: Callable[[tuple[float, float]], bool],
     max_sources: int,
+    missing_mask_ext: NDArrayBoolType | None,
     saturated_mask_ext: NDArrayBoolType | None,
 ) -> list[WindowSource]:
     """Return the strongest star-like sources in a search window, strongest first.
@@ -1018,6 +1021,7 @@ def window_sources(
         detection_sigma: Threshold multiplier on ``image_noise_sigma``.
         accept: Returns whether a centroid is a source the caller counts.
         max_sources: Most sources returned.
+        missing_mask_ext: ``True`` where a pixel is missing; ``None`` when none is.
         saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
 
     Returns:
@@ -1058,7 +1062,7 @@ def window_sources(
             half=half,
             bounds=bounds,
             flat_tolerance_dn=detection_sigma * image_noise_sigma,
-            missing_mask_ext=None,
+            missing_mask_ext=missing_mask_ext,
             saturated_mask_ext=saturated_mask_ext,
             psf_sigma_px=psf_sigma_px,
         )

@@ -1059,6 +1059,7 @@ def test_star_unique_match_a_source_votes_only_with_the_peak_the_star_should_sho
         1.0,
         search_half_vu=(2.4, 2.4),
         peak_per_snr=10.0,
+        missing_mask_ext=np.zeros(image.shape, dtype=bool),
         saturated_mask_ext=np.zeros(image.shape, dtype=bool),
     )
     assert (det is not None) is found
@@ -1541,3 +1542,38 @@ def test_star_unique_match_a_star_listed_twice_is_one_star(
     result = StarUniqueMatchNav().navigate(features, make_nav_context(image))
     assert result.spurious is False
     assert result.offset_px[1] == pytest.approx(-3.0, abs=0.4)
+
+
+def test_star_unique_match_leaves_a_missing_pixel_out_of_a_saturated_detection(
+    make_star_feature: NavFeatureFactory,
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """A missing pixel beside a clipped core does not pull either detection path."""
+    center = (50.3, 60.6)
+    image, clipped = saturated_star_field((100, 100), [center])
+    image[50, 63] = 3000.0
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[50, 63] = True
+    star = make_star_feature('star:UCAC4:0', predicted_vu=center, predicted_snr=60.0)
+    technique = StarUniqueMatchNav()
+    det = technique._isolated_detection_at(
+        image,
+        star,
+        center,
+        1.0,
+        search_half_vu=(4.0, 4.0),
+        missing_mask_ext=missing,
+        saturated_mask_ext=clipped,
+    )
+    found = technique._star_sources(
+        image,
+        star,
+        1.0,
+        search_half_vu=(4.0, 4.0),
+        missing_mask_ext=missing,
+        saturated_mask_ext=clipped,
+    )
+    assert det is not None
+    assert det == pytest.approx(center, abs=0.01)
+    assert len(found) == 1
+    assert found[0] == pytest.approx(center, abs=0.01)

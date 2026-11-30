@@ -199,6 +199,7 @@ def test_boresight_star_predicts_the_position_its_image_centroids_to() -> None:
         image_noise_sigma=1.0,
         detection_sigma=5.0,
         refuse_outshone=False,
+        missing_mask_ext=None,
         saturated_mask_ext=None,
     )
     assert measured is not None
@@ -235,6 +236,7 @@ def test_the_margin_does_not_disturb_the_conversion() -> None:
         image_noise_sigma=1.0,
         detection_sigma=5.0,
         refuse_outshone=False,
+        missing_mask_ext=None,
         saturated_mask_ext=None,
     )
     assert measured is not None
@@ -313,6 +315,7 @@ def test_a_scene_star_predicts_where_the_renderer_draws_it() -> None:
         image_noise_sigma=1.0,
         detection_sigma=5.0,
         refuse_outshone=False,
+        missing_mask_ext=None,
         saturated_mask_ext=None,
     )
     assert measured is not None
