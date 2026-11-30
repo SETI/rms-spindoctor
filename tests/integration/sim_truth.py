@@ -335,12 +335,10 @@ KNOWN_ERRORS: dict[tuple[str, str], KnownErrorBand] = {
     ('mutual_deep', 'BodyBlobNav'): _b(5.553, 5.564, 0.05, 5.502, 5.614),
     ('mutual_half', 'BodyBlobNav'): _b(10.594, 12.708, 0.4227, 10.171, 13.131),
     ('mutual_grazing', 'BodyBlobNav'): _b(3.670, 3.889, 0.05, 3.620, 3.939),
-    ('titan_crescent_horns', 'BodyBlobNav'): _b(17.821, 20.080, 0.4518, 17.368, 20.532),
-    # The noiseless frame's image noise estimate rose from 0 to 0.49 DN once neighborhoods
-    # of one value were left out of it, and the blob moved to the far side of the disc:
-    # 20.060 px from the truth, where it was 19.328 px (#787).
-    ('titan_crescent_horns_noiseless', 'BodyBlobNav'): _b(20.060, 20.060, 0.05, 20.010, 20.111),
-    ('titan_haze_limb', 'BodyBlobNav'): _b(1.412, 1.416, 0.05, 1.362, 1.466),
+    ('titan_crescent_horns', 'BodyBlobNav'): _b(17.437, 18.098, 0.1322, 17.304, 18.231),
+    # The noiseless frame's blob lands 17.420 px from the truth.
+    ('titan_crescent_horns_noiseless', 'BodyBlobNav'): _b(17.420, 17.420, 0.05, 17.370, 17.470),
+    ('titan_haze_limb', 'BodyBlobNav'): _b(1.981, 1.984, 0.05, 1.930, 2.035),
     # On moon_over_ring_sheet the blob lands 0.36 px off on 6 of the 24 draws and 2.08
     # to 2.09 px off on the rest, so the band reaches down to 0.01 px.
     ('moon_over_ring_sheet', 'BodyBlobNav'): _b(0.355, 2.094, 0.348, 0.006, 2.443),
