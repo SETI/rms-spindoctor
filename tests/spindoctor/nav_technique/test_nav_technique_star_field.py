@@ -10,10 +10,12 @@ import numpy as np
 import pytest
 from psfmodel import GaussianPSF
 from tests.spindoctor.nav_technique.conftest import (
+    SATURATED_FIELD_VU,
     DrawGaussianStarFactory,
     NavContextFactory,
     NavFeatureFactory,
     RetuneFactory,
+    SaturatedStarFieldFactory,
 )
 
 from spindoctor.feature.feature import NavFeature
@@ -109,6 +111,8 @@ def test_detect_image_sources_finds_planted_stars(
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert len(detected) == 3
     detected_centers = sorted((s.v, s.u) for s in detected)
@@ -140,6 +144,8 @@ def test_detect_image_sources_caps_at_max_sources(
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert len(detected) == 4
     assert all(s.peak_dn >= detected[-1].peak_dn for s in detected)
@@ -158,6 +164,8 @@ def test_detect_image_sources_returns_empty_when_blank() -> None:
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert detected == []
 
@@ -187,6 +195,8 @@ def test_detect_image_sources_ranks_a_star_above_a_brighter_ridge(
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(40.0, abs=0.01)
@@ -468,6 +478,25 @@ def test_star_field_recovers_planted_offset(
     assert result.diagnostics.n_inliers >= 6
 
 
+def test_star_field_centers_saturated_stars(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """Stars whose cores are clipped flat recover the planted offset to a thousandth of a pixel.
+
+    A brightness-weighted moment of these clipped cores misses the offset by a few
+    hundredths of a pixel.
+    """
+    planted = (1.43, -0.61)
+    actual = [(c[0] + planted[0], c[1] + planted[1]) for c in SATURATED_FIELD_VU]
+    image, clipped = saturated_star_field((220, 220), actual)
+    features = _make_star_field_features(actual, make_feature=make_star_feature, offset=planted)
+    context = replace(make_nav_context(image), saturation_mask_ext=clipped)
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert math.hypot(result.offset_px[0] - planted[0], result.offset_px[1] - planted[1]) < 0.002
+
+
 @pytest.mark.parametrize(('smear_px', 'recovers'), [(8.5, True), (0.0, False)])
 def test_star_field_isolates_smeared_stars_at_their_smear(
     make_nav_context: NavContextFactory,
@@ -700,6 +729,26 @@ def test_psf_refine_keeps_moment_for_bright_source(
     retune(StarFieldFromCatalogNav, psf_refine_snr_max=0.0)  # every detection is "bright"
     technique = StarFieldFromCatalogNav()
     seeded = np.array([[30.8, 30.3]], dtype=np.float64)
+    refined = technique._psf_refine_positions(seeded, context)
+    assert np.array_equal(refined, seeded)
+
+
+def test_psf_refine_keeps_centroid_of_saturated_star(
+    make_nav_context: NavContextFactory,
+    retune: RetuneFactory,
+) -> None:
+    """A detection whose fit box holds a saturated pixel keeps its centroid."""
+    true_center = (30.37, 30.62)
+    image = np.full((60, 60), 20.0, dtype=np.float64)
+    _render_eval_rect_star(image, true_center, peak_dn=150.0, sigma=1.0)
+    saturation_mask = np.zeros(image.shape, dtype=bool)
+    saturation_mask[30, 31] = True
+    context = replace(
+        make_nav_context(image), obs=_PSFProviderObs(1.0), saturation_mask_ext=saturation_mask
+    )
+    retune(StarFieldFromCatalogNav, psf_refine_snr_max=1.0e18)  # refine whatever the SNR
+    technique = StarFieldFromCatalogNav()
+    seeded = np.array([[true_center[0] + 0.4, true_center[1] - 0.3]], dtype=np.float64)
     refined = technique._psf_refine_positions(seeded, context)
     assert np.array_equal(refined, seeded)
 
@@ -1584,3 +1633,30 @@ def test_wide_offset_disabled_falls_through_to_spurious(
     context = make_nav_context(image, extfov_margin_vu=(150, 150))
     result = technique.navigate(features, context)
     assert result.spurious is True
+
+
+def test_detect_image_sources_leaves_a_missing_pixel_out_of_the_saturated_fit(
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """A missing pixel beside a clipped core, whatever its stored value, does not pull the fit."""
+    center = (50.3, 60.6)
+    image, clipped = saturated_star_field((100, 100), [center])
+    image[50, 63] = 3000.0
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[50, 63] = True
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        max_sources=30,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=0.5,
+        saturated_mask=clipped,
+        missing_mask=missing,
+    )
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(center[0], abs=0.01)
+    assert detected[0].u == pytest.approx(center[1], abs=0.01)

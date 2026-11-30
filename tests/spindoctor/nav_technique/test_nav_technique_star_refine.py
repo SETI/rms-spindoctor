@@ -8,9 +8,11 @@ import math
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import (
+    SATURATED_FIELD_VU,
     DrawGaussianStarFactory,
     NavContextFactory,
     NavFeatureFactory,
+    SaturatedStarFieldFactory,
 )
 
 from spindoctor.nav_orchestrator.nav_context import NavContext
@@ -68,6 +70,31 @@ def test_star_refine_recovers_residual_correction(
     assert result.offset_px[1] == pytest.approx(true_offset[1], abs=0.5)
     assert isinstance(result.diagnostics, StarRefineDiagnostics)
     assert result.diagnostics.n_stars_used == 3
+
+
+def test_star_refine_centers_saturated_stars(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """Stars whose cores are clipped flat recover the planted offset to a thousandth of a pixel.
+
+    A brightness-weighted moment of these clipped cores misses the offset by a few
+    hundredths of a pixel.
+    """
+    planted = (1.43, -0.61)
+    actual = [(c[0] + planted[0], c[1] + planted[1]) for c in SATURATED_FIELD_VU]
+    image, clipped = saturated_star_field((220, 220), actual)
+    features = [
+        make_star_feature(
+            f'star:UCAC4:{i}', predicted_vu=(v - planted[0], u - planted[1]), predicted_snr=60.0
+        )
+        for i, (v, u) in enumerate(actual)
+    ]
+    context = dataclasses.replace(make_nav_context(image), saturation_mask_ext=clipped)
+    context = _attach_prior(context, prior_offset_px=(1.0, -1.0))
+    result = StarRefineNav().navigate(features, context)
+    assert math.hypot(result.offset_px[0] - planted[0], result.offset_px[1] - planted[1]) < 0.002
 
 
 def test_star_refine_drops_outlier_star(
