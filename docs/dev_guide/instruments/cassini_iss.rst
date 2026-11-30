@@ -254,6 +254,7 @@ wide angle frames the star cores plateau at 1402 to 1436 DN and the Saturn bleed
 at 1185 to 1250 DN, over a bias of 49 to 52 DN. Of those frames, 87 and 128 have a pixel
 at or above the new level and below 4095 DN, which the 4095 DN level did not flag. The
 mask compares the raw DN with its bias, so the levels include it.
+A label that does not give a gain state reads ``saturation_dn``, and a warning says so.
 
 The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
 them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times
@@ -262,7 +263,9 @@ in frames whose body is far below it. The navigator does not read those columns:
 camera block's ``unreliable_edge_columns`` gives one column at each side for the 2x2 and
 4x4 modes, and the observation leaves them out of its sensor mask. They therefore take no
 part in the saturation flag, star detection, or any fit, as the margin around a frame does
-not. The calibrated blocks do not set it.
+not. The smoothing before the gradients fills them from the read pixels, as it fills missing
+pixels, so their values do not reach the gradients beside them. The calibrated blocks do not
+set it.
 
 A Cassini readout that stopped early leaves its last lines unread, and the label's
 ``MISSING_LINES`` counts them. The raw and calibrated products both fill them with 0,
