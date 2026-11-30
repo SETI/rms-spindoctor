@@ -684,10 +684,11 @@ refused. Both entries leave ``shutter_shading`` out of their offered modes and s
 why. That mode ramps the light from the first line to the last at every exposure, and
 this shutter's offset runs along the lines and matters only at short exposures.
 
-The filter throughputs and the star zero points were measured by dividing by the
-exposure less the label's constant alone. On the WAC that leaves out the file's
--0.53 to -0.64 ms, which changes a rate measured at 50 ms by 1.3% and at 0.5 s by
-0.1%. On the NAC the file's mean, -0.06 ms, changes it by a tenth as much.
+The star zero points are measured on the exposure less the full offset at each
+star's sample, read from the cubic above. The filter throughputs were measured by
+dividing by the exposure less the label's constant alone. On the WAC that leaves out
+the file's -0.53 to -0.64 ms, which changes a rate measured at 50 ms by 1.3% and at
+0.5 s by 0.1%. On the NAC the file's mean, -0.06 ms, changes it by a tenth as much.
 
 W1487193390 (WAC, CL1+CL2, 5 ms) reads 1,450 raw DN per unit calibrated I/F on its
 bright pixels, from its raw frame decoded through CISSCAL's 8-to-12-bit table and
@@ -818,7 +819,7 @@ further out, and the calibrated entries inherit it.
 star-field distortion analysis. The corrected field is sub-pixel and close to
 radially symmetric, which is why the non-radial wander is zero.
 
-**Star zero points.** ``star_flux.e_per_s_vmag0`` is 1.8e8 for ``coiss_nac`` and
+**Star zero points.** ``star_flux.e_per_s_vmag0`` is 1.9e8 for ``coiss_nac`` and
 1.9e7 for ``coiss_wac``, the electrons a star of V = 0 deposits each second through
 CL1+CL2, and the calibrated entries share them. Both were measured on 12-bit sky
 frames taken through CL1+CL2 during the Saturn tour, drawn across gain states,
@@ -829,55 +830,69 @@ pixels on a summed frame), less the sky between 14 and 20 pixels (11 and 17 summ
 That sky is the ring's mean after leaving out stars, cosmic rays, and hot pixels: a
 median would be held to the raw frame's whole DN, which moves a faint star's sum by up
 to half a DN in every pixel. The sum, times the gain CISSCAL writes into the calibrated
-label, over the exposure less the label's shutter offset, is the star's rate in
-electrons. The rate was then scaled by the measured ratio of the light within twice
-that radius to the light within it, over stars bright enough that faint neighbors and
-hot pixels cannot raise it: 1.06 on full narrow angle frames and 1.04 on summed ones,
-1.04 on full wide angle frames and 1.02 on summed ones. Field stars of V 10 to 14,
-with their V and B-V from APASS, give these rates for a star of B-V 0.65:
+label, over the exposure less the shutter offset at the star's sample (the label's
+constant plus CISSCAL's per-sample term, as the simulator subtracts it from each
+column), is the star's rate in electrons. The rate was then scaled by the measured
+ratio of the light within twice that radius to the light within it, over stars bright
+enough that faint neighbors and hot pixels cannot raise it: 1.05 on full narrow angle
+frames and 1.06 on summed ones, and 1.04 on full and summed wide angle frames.
 
-* Narrow angle camera: 1.84e8 from 944 stars on 83 frames of 0.15 to 220 s, nearly
+Frames are left out as the navigator's star photometry leaves them out. A frame whose
+catalog list stopped at its budget of 100,000 stars is left out, since its list may
+miss the faint neighbors that blend a star; three wide angle frames reach it. A frame
+centered within 5 degrees of the galactic plane is left out too, since crowding and
+dust reddening bias its stars: 34 narrow angle and 20 wide angle frames lie there.
+
+Field stars of V 10 to 14, with their V and B-V from APASS, give these rates for a star
+of B-V 0.65. The fit holds the change with color at the navigator's measured color
+terms, -0.44 for the narrow angle camera and -0.43 for the wide angle camera: a star
+reads 0.44 or 0.43 mag brighter for each magnitude of B-V.
+
+* Narrow angle camera: 1.90e8 from 663 stars on 66 frames of 0.15 to 220 s, nearly
   all of them at 29 e-/DN, full and summed. The stars scatter by 0.11 mag about that
-  rate, and the frames by 0.11 mag, so the rate is good to 0.014 mag.
-* Wide angle camera: 1.90e7 from 1188 stars on 37 frames of 1 to 220 s, all at
-  29 e-/DN. The stars scatter by 0.13 mag, and the frames by 0.08 mag, so the rate is
-  good to 0.015 mag.
+  rate, and the frames by 0.13 mag, so the rate is good to 0.029 mag.
+* Wide angle camera: 1.92e7 from 439 stars on 37 frames of 1.2 to 220 s, nearly all
+  at 29 e-/DN. The stars scatter by 0.10 mag, and the frames by 0.06 mag, so the rate
+  is good to 0.012 mag.
 
-The uncertainties come from the scatter between frames, over the square root of the
-number of frames. Stars on one frame share its pointing, its sky, and its exposure, so
-the scatter of single stars, over the square root of their number, would give 0.005
-mag, which understates it.
+The uncertainties come from the scatter between frames. A frame's error enters the
+rate in proportion to the stars it holds, so the frame scatter is scaled by the square
+root of the sum of the squared star counts over the sum of the counts. Stars on one
+frame share its pointing, its sky, and its exposure, so the scatter of single stars,
+over the square root of their number, would give 0.005 mag, which understates it.
 
 Stars were chosen by catalog magnitude and never by their measured light. A star was
 left out when it was blended, when it lay behind a body or inside a ring annulus, when
 it was predicted to move more than a pixel during the exposure, or when it was
 predicted to peak above 60% of the level where its pixel saturates (the full well or
 the ADC, whichever comes first). On the narrow angle camera the predicted motion
-removed 509 stars, and 67 more sat on frames whose stars are measurably elongated
-although the attitude kept the camera still. Saturation removed 204. On the wide
-angle camera the motion removed 78 stars and saturation 48.
+removed 313 stars, and 84 more sat on frames whose stars are measurably elongated
+although the attitude kept the camera still. Saturation removed 165. On the wide
+angle camera the motion removed 25 stars and saturation 62. The deep catalog list
+marks many wide angle stars as blended with fainter neighbors, which is why the
+wide angle camera keeps fewer stars than the narrow angle camera.
 
-The rates hold across most of the checks. They change by 0.01 mag or less for each
-magnitude of the star and by less than 0.03 mag from the center of the field to its
-edge. The narrow angle rate rises by 0.02 mag for each factor of ten in the exposure,
-and the wide angle rate by less than 0.01 mag. Summed narrow angle frames read 0.045
-mag below full ones, and the 15 summed wide angle stars agree with the full ones. The
-18 narrow angle stars at 95 e-/DN read 0.04 mag below those at 29 e-/DN, within the
-scatter of their few frames. No frame at 12 e-/DN gave the narrow angle camera usable
-stars, the one frame at 215 e-/DN gave one, and no frame at a gain other than 29 e-/DN
-gave the wide angle camera any: their stars are smeared, near saturation, or behind
-the rings. Redder stars read brighter, by 0.5 mag for each magnitude of B-V on the
-narrow angle camera and 0.4 mag on the wide angle camera, and the simulator draws
-every star at the one zero point.
+The rates hold across most of the checks. They change by 0.015 mag or less for each
+magnitude of the star. The narrow angle rate changes by less than 0.01 mag from the
+center of the field to its edge, and the wide angle rate falls by 0.09 mag. The
+narrow angle rate rises by 0.02 mag for each factor of ten in the exposure, and the
+wide angle rate by 0.01 mag. Summed narrow angle frames read 0.02 mag above full
+ones, and the 57 summed wide angle stars agree with the full ones. The 25 narrow
+angle stars at 95 e-/DN read 0.09 mag below those at 29 e-/DN, from a few frames.
+Other gain states gave either camera too few stars to test: their stars are
+smeared, near saturation, or behind the rings. Fitted freely on these stars, the
+change with color is 0.53 mag for each magnitude of B-V on the narrow angle camera
+and 0.38 mag on the wide angle camera. The simulator draws every star at the one
+zero point.
 
 The same apertures on the calibrated products, times the clear-filter throughput,
-give 2.03e8 and 2.17e7, which is 0.10 and 0.14 mag above the electron rates. These
+give 2.03e8 and 2.04e7, which is 0.08 and 0.07 mag above the electron rates. These
 calibrated rates are what a calibrated simulated frame needs to show the stars as
-the real frames do. They grow with the Sun's distance, by 0.16 and 0.32 mag per AU
+the real frames do. They grow with the Sun's distance, by 0.18 and 0.28 mag per AU
 over the frames' 9.0 to 10.1 AU, because CISSCAL's I/F divides by the sunlight at
 that distance. The electron rates do not grow with it. The narrow angle rate falls,
 by 0.11 mag per AU, and since the Sun's distance grew through the tour, that is also
-a fall with time. The wide angle rate falls by 0.04 mag per AU.
+a fall with time. The wide angle rate falls by 0.07 mag per AU.
 
 The same measurement through other filters checks how the simulator dims stars by
 each filter's throughput for sunlight. Through CL1+GRN and CL1+IR1 the electron
@@ -886,7 +901,9 @@ both cameras, from 210 and 86 narrow angle stars and 61 and 74 wide angle stars.
 Through RED+CL2 the narrow angle rate, from 91 stars, is 0.20 mag above it. Through
 CL1+IR3 the narrow angle rate is 1.1e7 from 27 stars on 4 frames, 0.29 mag above the
 8.3e6 the throughput ratio gives, and in the infrared redder stars read brighter by
-0.7 to 1.1 mag for each magnitude of B-V.
+0.7 to 1.1 mag for each magnitude of B-V. These comparisons use clear rates of
+1.84e8 and 1.90e7, measured without the frame exclusions and the fixed color terms
+above, and the filter throughputs have yet to be refitted on the full shutter offset.
 
 The catalog's idealized narrow angle star scenes test one technique or one
 confounder at a time. Their stars' magnitudes, and the background sky some of them
