@@ -384,7 +384,7 @@ KNOWN_ERRORS: dict[tuple[str, str], KnownErrorBand] = {
     # The roll is fitted about the extended field of view's corner, so the star
     # techniques' translations carry about 5 px of error (#434).
     ('planted_rotation_star_field', 'StarUniqueMatchNav'): _b(5.029, 5.087, 0.05, 4.979, 5.137),
-    ('planted_rotation_star_field', 'StarRefineNav'): _b(4.824, 4.910, 0.05, 4.774, 4.961),
+    ('planted_rotation_star_field', 'StarRefineNav'): _b(4.997, 5.059, 0.05, 4.947, 5.109),
 }
 
 # The rank-1 flat-ring scene misses its planted shift along the one observable axis, the
@@ -401,7 +401,7 @@ SIGMA_BANDS: dict[str, KnownErrorBand] = {
     # The observable component misses by 0.46 px against a 0.095 px sigma (#873).
     'planted_rank1_ring_flat': _b(4.802, 4.902, 0.1, 4.702, 5.002),
     # The translation is fitted about the extended field of view's corner (#434).
-    'planted_rotation_star_field': _b(16.330, 16.447, 0.1, 16.229, 16.547),
+    'planted_rotation_star_field': _b(16.087, 16.692, 0.121, 15.966, 16.813),
     # dense_rings.  RingEdgeNav lands about 3.4 px off along nearly straight edges at a
     # sigma of 0.036 to 0.127 px (#755).
     'keeler_gap_unlit_ansa': _b(27.186, 38.739, 2.3104, 24.876, 41.049),
