@@ -22,10 +22,10 @@ exposure_sec: 1.0
 # toward the Sun (#1110).  On Lambert bodies the disc correlation landed 0.41 px
 # off, and 0.012 px with a template drawn by coverage.  The fused result stays a
 # medium-tier success rather than degrading to conflicted.
-# Known error: over the committed seed and random_seed 101, 202, ..., 1515
-# the fused error runs 0.396 to 0.399 px (spread 0.003 px).  Each end of
-# the band sits a margin of max(0.05 px, a fifth of the spread) = 0.05 px
-# outside, giving [0.346, 0.450] px.
+# Known error: over the committed seed, random_seed 101, 202, ..., 1515, and
+# noise_seed 101 to 808 the fused error runs 0.392 to 0.399 px (spread
+# 0.007 px).  Each end of the band sits a margin of max(0.05 px, a fifth of
+# the spread) = 0.05 px outside, giving [0.342, 0.450] px.
 bodies:
   - name: FAR
     shape_model: ellipsoid
@@ -47,14 +47,13 @@ bodies:
     illumination_angle: 20.0
     phase_angle: 30.0
     range_km: 500000.0
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 2.37
 offset_u: -1.62
 offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.398
-  known_offset_error_tol_px: 0.052
+  known_offset_error_px: 0.396
+  known_offset_error_tol_px: 0.054

@@ -141,6 +141,45 @@ Enceladus, Tethys, Dione, Rhea, Iapetus, Pluto, and Charon. Any other body has a
 limb unless the scene sets ``limb_roughness_rms``, and a scene that sets it keeps its
 own value. The developer guide lists the published values and their sources.
 
+The camera's own defaults
+=========================
+
+Each camera in the simulator's instrument catalog carries measured values for its
+optics, its detector noise, the cosmic rays that strike it, and the detector defects
+every one of its frames shows. A scene leaves all of them off unless its ``artifacts``
+section turns them on with ``instrument_defaults``, so a scene that sets nothing renders
+a clean frame.
+
+``instrument_defaults: true`` turns on every group, and a list turns on only the groups
+in it:
+
+``optics``
+   The camera's point-spread function and its residual lens distortion.
+
+``noise``
+   Shot noise, read noise, and dark current, plus the calibration's residual patterns
+   and the vidicon's read noise on the cameras that have them.
+
+``cosmic_rays``
+   Cosmic-ray hits at the camera's rate, with the camera's charge and spread per hit.
+
+``detector_artifacts``
+   The detector defects every frame of the camera shows, such as hot pixels and column
+   bloom. Planting defects in a scene, below, says how they combine with the defects a
+   scene plants itself.
+
+.. code-block:: yaml
+
+   artifacts:
+     instrument_defaults: [noise]
+
+A value the scene sets itself always replaces the camera's. A scene with
+``instrument_defaults: [noise]`` and ``noise: {read_noise_dn: 4.0}`` gets the camera's
+shot noise and dark current, with a read noise of 4 DN. A group name the simulator
+doesn't know, an empty list, or a group named twice is refused when the scene is loaded.
+In the editor, the Artifacts tab has one checkbox per group, and checking all four
+writes ``true``.
+
 Units of a simulated frame
 ==========================
 
@@ -157,7 +196,7 @@ reads 0, as it does in the real products.
 
 An I/F frame spans roughly 0 to 1, where a DN frame of the same scene can reach
 4095, so a display or threshold scaled for counts shows an I/F frame as black.
-With ``instrument_defaults`` on, read noise moves the dark sky about. On a
+With the camera's noise turned on, read noise moves the dark sky about. On a
 calibrated Cassini frame it scatters around 0, and more than a quarter of the
 pixels of a disc scene sit slightly below 0, as on the real frames. On a Voyager
 frame it stays above 0 on all but about 7 pixels in 100,000, as the real Voyager
@@ -228,11 +267,11 @@ Dead pixels and dead columns can also be given as a fixed ``count`` in place of
 ``expected_events``. An entry sets one of the two keys, never both. Every key defaults
 to 0, and an entry whose key, or whose ``count``, is 0 doesn't plant anything.
 
-With ``instrument_defaults`` on, the defects that every frame of the camera shows are
-turned on for you: hot pixels, banding, the readout dark, the bias structure, and
-column bloom on a raw Cassini camera, for example. An entry such as ``hot_pixels: {}``
-then plants the camera's own hot pixels, and a value you set in the entry replaces the
-camera's value for that key alone. Setting the entry's key to 0, as in
+With the ``detector_artifacts`` group turned on, the defects that every frame of the
+camera shows are turned on for you: hot pixels, banding, the readout dark, the bias
+structure, and column bloom on a raw Cassini camera, for example. An entry such as
+``hot_pixels: {}`` then plants the camera's own hot pixels, and a value you set in the
+entry replaces the camera's value for that key alone. Setting the entry's key to 0, as in
 ``banding: {probability: 0}``, turns that defect off.
 
 .. code-block:: yaml
@@ -250,12 +289,12 @@ each one is available on, and the key each one takes.
 Some defects arise in one kind of detector only. Hot pixels, column bloom, and
 radiation hits, among others, are CCD defects, and the limb bend and the prior-frame
 ghost are vidicon defects. If a scene asks for a defect its detector can't produce, the
-scene is refused when it is loaded. It is also refused if ``instrument_defaults`` would
-turn on one of its camera's defects that the scene's chosen ``detector_model`` can't
-produce. In the editor, if the scene's camera doesn't offer a defect or its detector
-can't produce it, the defect's entry is disabled, and its tooltip says why. If the
-scene already includes that defect, its entry stays enabled so that you can turn it
-off. The editor won't save the scene until you do.
+scene is refused when it is loaded. It is also refused if the ``detector_artifacts``
+group would turn on one of its camera's defects that the scene's chosen
+``detector_model`` can't produce. In the editor, if the scene's camera doesn't offer a
+defect or its detector can't produce it, the defect's entry is disabled, and its tooltip
+says why. If the scene already includes that defect, its entry stays enabled so that you
+can turn it off. The editor won't save the scene until you do.
 
 Rings in a scene
 ================

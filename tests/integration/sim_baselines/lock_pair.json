@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8013791411534039,
+  "confidence": 0.8013452425108272,
   "confidence_rank": "medium",
-  "offset_du_px": -0.6070428483802744,
-  "offset_dv_px": 1.430620473738273,
+  "offset_du_px": -0.6075293721945769,
+  "offset_dv_px": 1.4304087848982974,
   "scene_name": "lock_pair",
   "status": "success"
 }

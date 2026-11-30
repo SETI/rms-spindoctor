@@ -133,6 +133,33 @@ def test_render_oversample_is_one_for_instrument_defaults_without_a_kernel() -> 
     assert resolve_render_settings(scene).oversample == 1
 
 
+def _nac_with_default_groups(groups: list[str]) -> dict[str, Any]:
+    """A small coiss_nac scene whose instrument_defaults lists ``groups``."""
+    return {
+        'random_seed': 1,
+        'size_v': 8,
+        'size_u': 8,
+        'instrument': 'coiss_nac',
+        'artifacts': {'instrument_defaults': groups},
+    }
+
+
+def test_the_optics_group_applies_the_cataloged_kernel() -> None:
+    """The optics group alone gives the camera's PSF kernel."""
+    assert resolve_render_settings(_nac_with_default_groups(['optics'])).psf is not None
+
+
+def test_the_optics_group_applies_the_cataloged_residual() -> None:
+    """The optics group alone gives the camera's distortion residual."""
+    settings = resolve_render_settings(_nac_with_default_groups(['optics']))
+    assert settings.distortion is not None
+
+
+def test_the_noise_group_leaves_the_optics_off() -> None:
+    """A group list without optics renders with no PSF and on the detector grid."""
+    assert resolve_render_settings(_nac_with_default_groups(['noise'])).oversample == 1
+
+
 def test_render_oversample_explicit_key_wins() -> None:
     """An explicit oversample key overrides the PSF-active default."""
     scene = {'random_seed': 1, 'oversample': 2, 'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}}}

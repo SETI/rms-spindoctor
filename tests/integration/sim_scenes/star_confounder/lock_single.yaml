@@ -29,9 +29,8 @@ stars:
   - {name: X2, v: 45.5, u: 45.5, vmag: 7.14, navigable: false}
   - {name: X3, v: 155.5, u: 155.5, vmag: 7.14, navigable: false}
   - {name: X4, v: 100.5, u: 45.5, vmag: 7.14, navigable: false}
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0

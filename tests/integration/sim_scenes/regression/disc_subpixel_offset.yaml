@@ -23,9 +23,8 @@ bodies:
     semi_c_px: 45.0
     illumination_angle: 25.0
     phase_angle: 30.0
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 3.0
 offset_u: 2.0
 offset_rotation_deg: 0.0

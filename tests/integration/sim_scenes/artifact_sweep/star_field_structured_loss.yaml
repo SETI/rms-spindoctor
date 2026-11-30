@@ -29,10 +29,8 @@ stars:
   - {name: F4, v: 95.5, u: 95.5, vmag: 7.14}
   - {name: F5, v: 40.5, u: 100.5, vmag: 6.94}
   - {name: F6, v: 100.5, u: 50.5, vmag: 6.64}
-noise:
-  poisson: true
-  read_noise_dn: 4.0
 artifacts:
+  instrument_defaults: [noise]
   adversarial: false
   missing_lines:
     expected_events: 3.0
