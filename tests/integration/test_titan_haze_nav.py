@@ -28,7 +28,6 @@ if 'PDS3_HOLDINGS_DIR' not in os.environ:
         allow_module_level=True,
     )
 
-from spindoctor.config import DEFAULT_CONFIG  # noqa: E402  (guarded import)
 from spindoctor.dataset.dataset import ImageFile, ImageFiles  # noqa: E402  (guarded import)
 from spindoctor.feature.feature_type import NavFeatureType  # noqa: E402
 from spindoctor.feature.geometry import TitanHazeGeometry  # noqa: E402
@@ -53,7 +52,7 @@ def _image_url() -> FCPath:
 def titan_geometry() -> TitanHazeGeometry:
     """Build the Titan model on the real frame and return its feature geometry."""
     obs = ObsCassiniISS.from_file(_image_url())
-    models = NavModelTitan.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    models = NavModelTitan.instances_for_obs(obs, config=obs.config)
     assert len(models) == 1
     model = models[0]
     model.create_model()
@@ -66,7 +65,7 @@ def titan_geometry() -> TitanHazeGeometry:
 def titan_reliability() -> float:
     """Reliability the model scores for the real frame's haze feature."""
     obs = ObsCassiniISS.from_file(_image_url())
-    model = NavModelTitan.instances_for_obs(obs, config=DEFAULT_CONFIG)[0]
+    model = NavModelTitan.instances_for_obs(obs, config=obs.config)[0]
     model.create_model()
     return model.to_features(None)[0].reliability  # type: ignore[arg-type]
 
@@ -104,7 +103,7 @@ def nav_metadata(tmp_path_factory: pytest.TempPathFactory) -> dict[str, object]:
 def test_model_emits_one_haze_feature() -> None:
     """Titan in the extfov inventory produces exactly one TITAN_LIMB feature."""
     obs = ObsCassiniISS.from_file(_image_url())
-    model = NavModelTitan.instances_for_obs(obs, config=DEFAULT_CONFIG)[0]
+    model = NavModelTitan.instances_for_obs(obs, config=obs.config)[0]
     model.create_model()
     features = model.to_features(None)  # type: ignore[arg-type]
     assert [f.feature_type for f in features] == [NavFeatureType.TITAN_LIMB]
@@ -162,7 +161,7 @@ def test_contaminant_mask_matches_the_extended_frame(
 def test_unoccluded_frame_reports_no_occlusion(titan_geometry: TitanHazeGeometry) -> None:
     """No nearer body or ring covers Titan in this frame."""
     obs = ObsCassiniISS.from_file(_image_url())
-    model = NavModelTitan.instances_for_obs(obs, config=DEFAULT_CONFIG)[0]
+    model = NavModelTitan.instances_for_obs(obs, config=obs.config)[0]
     model.create_model()
     assert model.metadata['occluded_fraction'] == 0.0
 
