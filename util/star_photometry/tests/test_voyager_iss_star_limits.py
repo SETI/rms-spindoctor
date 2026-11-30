@@ -372,7 +372,7 @@ def _despiked_flags(spike_vu: tuple[int, int], star_vu: tuple[float, float]) -> 
     raw = np.full((40, 40), 20.0)
     cleaned = raw.copy()
     cleaned[spike_vu] = 12.0
-    return despiked_cores(raw, cleaned, np.array([star_vu])).tolist()
+    return [bool(flag) for flag in despiked_cores(raw, cleaned, np.array([star_vu]))]
 
 
 def test_a_star_with_a_despiked_core_pixel_is_flagged() -> None:
