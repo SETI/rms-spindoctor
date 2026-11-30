@@ -204,15 +204,16 @@ class ObsInst(ABC):
 
         A star of camera magnitude ``m`` (see :meth:`star_color_term`) deposits
         ``flux_per_s_vmag0 * 10**(-0.4 * (m +
-        offset)) * texp`` in the unit of ``flux_unit``, divided by the gain state's entry
+        offset)) * t`` in the unit of ``flux_unit``, divided by the gain state's entry
         for electrons or multiplied by it for DN, where ``offset`` is the filter's
         magnitude offset (0 when ``filter_name`` is None).  The dimmest visible star
         deposits ``min_detectable_dn[mode]`` DN, or ``min_detectable_dn[mode][gain_state]``
         when the mode's entry is a table by gain state, and the limit is its magnitude plus
         ``search_depth_mag`` (see :class:`~spindoctor.config.sections_camera.StarPhotometry`).
+        Here ``t`` is ``texp`` less the block's ``shutter_offset_sec`` (0 when it gives none).
 
         Parameters:
-            texp: The exposure in seconds; positive.
+            texp: The commanded exposure in seconds; positive.
             where: The key path of the camera block's ``star_photometry``, which a message
                 gives.
             gain_state: The image's gain state, as the ``gain`` table spells it.
@@ -221,7 +222,8 @@ class ObsInst(ABC):
                 for a camera whose reader does not read a filter.
 
         Returns:
-            The limiting magnitude.
+            The limiting magnitude, or ``-inf`` when the exposure does not exceed the shutter
+            offset.
 
         Raises:
             ValueError: If the block has no ``star_photometry``, or its tables leave out the
@@ -244,7 +246,10 @@ class ObsInst(ABC):
         if gain_state not in photometry.gain:
             raise ValueError(f'{where}.gain has no entry for the gain state {gain_state!r}')
         gain = photometry.gain[gain_state]
-        signal = photometry.flux_per_s_vmag0 * texp
+        collecting_sec = texp - (photometry.shutter_offset_sec or 0.0)
+        if collecting_sec <= 0.0:
+            return -math.inf
+        signal = photometry.flux_per_s_vmag0 * collecting_sec
         dn_vmag0 = signal / gain if photometry.flux_unit == 'electrons' else signal * gain
         # A table by gain state gives every gain state of the gain table.
         threshold = photometry.min_detectable_dn[mode]

@@ -1,5 +1,6 @@
 """Tests for ``spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS``."""
 
+import dataclasses
 import math
 from collections.abc import Mapping
 from pathlib import Path
@@ -831,7 +832,7 @@ def _star_obs(
     )
 
 
-@pytest.mark.parametrize(('mode', 'expected'), [('FULL', 13.829), ('SUM2', 12.951)])
+@pytest.mark.parametrize(('mode', 'expected'), [('FULL', 13.826), ('SUM2', 12.948)])
 def test_clear_one_second_limit_is_each_readout_modes_calibrated_value(
     mode: str, expected: float
 ) -> None:
@@ -839,7 +840,8 @@ def test_clear_one_second_limit_is_each_readout_modes_calibrated_value(
 
     1.393e8 e-/s over 30.27 e-/DN puts 4.60e6 DN/s in the image for a star of camera
     magnitude 0, so the dimmest visible star of a full frame, 34.0 DN, is at camera
-    magnitude 12.83, and of a 2x2 summed frame, 76.3 DN, at 11.95.
+    magnitude 12.83, and of a 2x2 summed frame, 76.3 DN, at 11.95.  The shutter offset of
+    2.6946 ms leaves the star 0.9973 s of light, which lowers each limit by 0.003.
     """
     assert _star_obs(mode=mode).star_max_usable_vmag() == pytest.approx(expected, abs=0.001)
 
@@ -865,6 +867,23 @@ def test_a_filter_pair_brightens_the_limit_by_its_magnitude_offset() -> None:
     """CL1+GRN passes less sunlight than CL1+CL2; its offset brightens the limit."""
     shift = _star_obs(filter2='GRN').star_max_usable_vmag() - _star_obs().star_max_usable_vmag()
     assert shift == pytest.approx(-1.33, abs=1e-9)
+
+
+def test_a_short_exposure_collects_light_for_the_exposure_less_the_shutter_offset() -> None:
+    """At 5 ms the limit is 2.5 log10(5 / 2.3054) mag, 0.84 mag lower than without an offset."""
+    photometry = packaged_camera('cassini_iss', 'nac').star_photometry
+    assert photometry is not None
+    bare = dataclasses.replace(photometry, shutter_offset_sec=0.0)
+    shift = (
+        _star_obs(texp=0.005).star_max_usable_vmag()
+        - _star_obs(texp=0.005, star_photometry=bare).star_max_usable_vmag()
+    )
+    assert shift == pytest.approx(2.5 * math.log10((0.005 - 0.0026946) / 0.005), abs=1e-9)
+
+
+def test_an_exposure_within_the_shutter_offset_admits_no_cassini_star() -> None:
+    """An exposure of 2.6 ms, shorter than the 2.6946 ms offset, gets a limit of -inf."""
+    assert _star_obs(texp=0.0026).star_max_usable_vmag() == -math.inf
 
 
 def test_a_non_positive_exposure_admits_no_cassini_star() -> None:

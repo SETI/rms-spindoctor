@@ -1990,6 +1990,8 @@ asserts the generated half matches the registries.
   that makes real results trees.
 - **#525** — 29 test modules exceed the 1000-line module cap the rulebook
   sets for source (counted 2026-11-17).
+- **#1336** — split `nav_model/stars/catalog.py`, which passed the 1000-line module cap,
+  into the `catalog` package of helpers, query, and reduce modules. Done in this PR; no behavior change.
 - **#473** — the test suite claims Windows support while using POSIX-only
   constructs. Decide which is true and make the suite match it.
 - **#530** — Cassini fixture clock seconds do not follow from their epochs,
@@ -2068,6 +2070,12 @@ CI and test infrastructure:
   keeps its application until the process exits. #144 (QApplication
   lifetime) still covers the dialog's and the backplane viewer's copies of
   the old pattern.
+- **#1343** (this PR's work: `rf_nav_1343_shutter_offset_limit`) — the
+  Cassini star limit used the commanded exposure, so on short frames it was
+  too faint by 2.5 log10(t / (t - offset)), 0.84 mag at 5 ms on the NAC. The
+  camera blocks' `star_photometry` now carries `shutter_offset_sec`, the mean
+  over the detector of CISSCAL's total offset (2.6946 ms NAC, 2.0692 ms WAC),
+  and the limit uses the exposure less it.
 
 Documentation bugs:
 

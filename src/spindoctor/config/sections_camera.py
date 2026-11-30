@@ -80,6 +80,7 @@ __all__ = [
     'SaturationDn',
     'SaturationThresholdDn',
     'SearchDepthMag',
+    'ShutterOffsetSec',
     'SourceImageFilter',
     'StarColorTerm',
     'StarFluxDnPerSVmag0',
@@ -184,6 +185,8 @@ MinDetectableDnTable = Annotated[dict[Str, Positive | MinDetectableDnByGain], Mi
 StarPhotometryPsfSigmaTable = Annotated[dict[Str, StarPsfSigma], MinLen(1)]
 #: The magnitudes past the dimmest visible star that the catalog search reaches.
 SearchDepthMag = NonNeg
+#: The seconds by which a pixel's exposure falls short of the commanded one.
+ShutterOffsetSec = NonNeg
 #: How a star's color changes its magnitude in the camera's band: a star of Johnson V
 #: magnitude ``V`` and color ``B - V`` has the camera magnitude ``V + c (B - V)``.
 StarColorTerm = Float
@@ -407,7 +410,7 @@ class StarPhotometry:
 
     A star of Johnson V magnitude ``V`` and color ``B - V`` has the camera magnitude
     ``m = V + color_term * (B - V)``, and deposits
-    ``flux_per_s_vmag0 * 10**(-0.4 * (m + filter_mag_offset[filter])) * texp`` in the
+    ``flux_per_s_vmag0 * 10**(-0.4 * (m + filter_mag_offset[filter])) * t`` in the
     unit that ``flux_unit`` gives, divided by the gain state's electrons per DN when the
     unit is ``electrons``, or multiplied by the gain state's factor when it is ``dn``.
     The dimmest visible star deposits ``min_detectable_dn[mode]`` DN, or
@@ -431,6 +434,9 @@ class StarPhotometry:
             mode.
         search_depth_mag: The magnitudes past the dimmest visible star that the catalog
             search reaches.
+        shutter_offset_sec: The seconds by which the light a pixel collects falls short of
+            the commanded exposure, so ``t`` above is the exposure less this.  A camera
+            whose shutter opens for the commanded exposure leaves it out.
         filter_mag_offset: How many magnitudes each filter dims a star, against the
             reference filter.  A camera whose reader does not read a filter leaves it out.
         color_term: How a star's color changes its camera magnitude (see above).  A
@@ -450,6 +456,7 @@ class StarPhotometry:
     min_detectable_dn: MinDetectableDnTable
     psf_sigma: StarPhotometryPsfSigmaTable
     search_depth_mag: SearchDepthMag
+    shutter_offset_sec: ShutterOffsetSec | None = None
     filter_mag_offset: FilterMagOffsetTable | None = None
     color_term: StarColorTerm = 0.0
 
