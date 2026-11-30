@@ -269,12 +269,18 @@ narrow angle camera, -0.43 for the wide angle), and puts
 
 .. math::
 
-    \mathrm{DN} = \frac{R \cdot 10^{-0.4\,(m + f)} \cdot t_{\mathrm{exp}}}{g}
+    \mathrm{DN} = \frac{R \cdot 10^{-0.4\,(m + f)} \cdot (t_{\mathrm{exp}} - t_{\mathrm{so}})}{g}
 
 in the image, where ``R`` is ``flux_per_s_vmag0`` (1.393e8 electrons per second for the
 narrow angle camera and 1.497e7 for the wide angle, for a star of V = 0 and B-V = 0
 through CL1+CL2), ``f`` is the frame's filter pair's ``filter_mag_offset``, and ``g`` is
-the ``gain`` entry of its gain state, in electrons per DN. The dimmest visible star puts
+the ``gain`` entry of its gain state, in electrons per DN, and ``t_so`` is the block's
+``shutter_offset_sec``, the shutter offset that CISSCAL subtracts from the exposure,
+averaged across the detector's 1,024 samples (2.6946 ms for the narrow angle camera and
+2.0692 ms for the wide angle). The mean is of the sample values in ``nacfm_so_p5.img`` and
+``wacfm_so_p5.img`` (``COISS_0011/calib/offset``) plus the label constant (2.75 ms and
+2.67 ms), which the vicar package reads. A frame is not weighted by which columns it
+covers, so a windowed frame's mean differs by under 0.2 ms. The dimmest visible star puts
 ``min_detectable_dn`` for the frame's readout mode and gain state in the image, and the
 limit is that star's camera magnitude plus ``search_depth_mag`` (1.0). At 1 s through
 CL1+CL2 at 29 e/DN a full narrow angle frame's limit is camera magnitude 13.8 and a full
@@ -293,7 +299,7 @@ mode a table by gain state. A frame is refused when its readout mode or gain sta
 not one of these values, or when the tables leave out its filter pair, gain state, or
 readout mode, and the message gives the key path (``instruments.cassini_iss.nac.star_photometry...``
 or ``instruments.cassini_iss_calib.nac.star_photometry...``). A frame whose exposure is not positive
-gets a limit of ``-inf``.
+or not longer than ``t_so`` gets a limit of ``-inf``.
 
 The values were measured in 2026 on tour star fields, read through the navigator's own
 reader, against the catalog stars' Johnson V magnitudes (see
