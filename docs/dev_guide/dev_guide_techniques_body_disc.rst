@@ -218,16 +218,16 @@ comparisons, a peak whose PSR cannot be computed ranks below every peak whose PS
 
 Each level after the coarsest takes the coarser level's answer as a prior and subtracts a
 penalty from each candidate's quality in proportion to its distance from that answer. The
-penalty keeps a stray full-resolution peak from taking over, but it can also hold the final
-pass on a wrong coarse answer while the full-resolution surface peaks somewhere else. So
-the final pass compares its candidates' qualities before the penalty as well. When a
-candidate farther from the winner than the consistency tolerance has the higher quality
-before the penalty, the full-resolution surface and the coarse levels prefer different
-answers, and the disc technique flags its answer spurious. A long exposure of Iapetus shows the case:
-the coarse levels laid the template's limb on the saturated boundary between the moon's
-bright and dark terrain, 145 px from the body. The full-resolution gradient surface peaked
-on the body, with a PSR of 12.2 against the winner's 7.4, but the penalty for the 145 px
-distance kept the winner.
+penalty keeps a stray full-resolution peak from taking over, but it can also hold the
+final pass on a wrong coarse answer while the full-resolution surface peaks somewhere
+else. So the final pass compares its candidates' qualities before the penalty as well.
+When a candidate farther from the winner than the consistency tolerance has the higher
+quality before the penalty, the full-resolution surface and the coarse levels prefer
+different answers, and the disc technique flags its answer spurious. A long exposure of
+Iapetus shows the case: the coarse levels laid the template's limb on the saturated
+boundary between the moon's bright and dark terrain, 145 px from the body. The
+full-resolution gradient surface peaked on the body, with a PSR of 12.2 against the
+winner's 7.4, but the penalty for the 145 px distance kept the winner.
 
 Gradient mode reads the image's Sobel gradient only where the 3x3 kernel lies wholly on the
 sensor. At the sensor's boundary the kernel reads the zero-filled margin, so the gradient
@@ -251,19 +251,19 @@ less than ``min_peak_kept_without_hits`` of its correlation rests on the hits an
 flagged spurious.
 
 The flags cover less of a track than the track occupies. The detector flags a pixel that
-exceeds its 3x3 median, so on a track two or more pixels wide the median is as bright as the
-track and only its ends are flagged: of a track three pixels and 30 long, four pixels. So
-before the second measurement, the flagged pixels are grown along the track they belong to
-(:func:`~spindoctor.support.image_quality.grow_cosmic_ray_hits`). A bright region is the
-connected pixels that exceed the background by ``hit_growth_floor_sigma`` noise sigmas. In a
-region that holds a flagged pixel, every connected pixel at least ``hit_growth_fraction`` as
-far above the background as the region's brightest flagged pixel is added. This is the
-hysteresis growth that LACosmic uses for the same purpose. A region larger than
-``hit_growth_max_region_px`` pixels is a body and is not grown. It follows a track, which is far
-brighter than its surroundings, and stops at a body that is dimmer than the track, so the
-growth does not remove the body from the measurement. The simulator's tracks are mostly one pixel wide, and the
-detector flags nearly all of their pixels, which is why the check already refused them before
-the growth existed.
+exceeds its 3x3 median, so on a track two or more pixels wide the median is as bright as
+the track and only its ends are flagged: of a track three pixels and 30 long, four pixels.
+So before the second measurement, the flagged pixels are grown along the track they belong
+to (:func:`~spindoctor.support.image_quality.grow_cosmic_ray_hits`). A bright region is
+the connected pixels that exceed the background by ``hit_growth_floor_sigma`` noise
+sigmas. In a region that holds a flagged pixel, every connected pixel at least
+``hit_growth_fraction`` as far above the background as the region's brightest flagged
+pixel is added. This is the hysteresis growth that LACosmic uses for the same purpose. A
+region larger than ``hit_growth_max_region_px`` pixels is a body and is not grown. It
+follows a track, which is far brighter than its surroundings, and stops at a body that is
+dimmer than the track, so the growth does not remove the body from the measurement. The
+simulator's tracks are mostly one pixel wide, and the detector flags nearly all of their
+pixels, which is why the check already refused them before the growth existed.
 
 The hits are not simply left out of the correlation itself, because the flags mark more
 than hits. They mark any pixel that stands above the median of its 3x3 neighborhood by
