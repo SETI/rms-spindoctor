@@ -167,17 +167,24 @@ mkdir -p $RUN/logs
 git -C $CODE rev-parse HEAD > $RUN/CODE_COMMIT
 /seti/newnav/capped-run.sh python util/nav_verification/split_frames.py parts \
     --frames util/nav_verification/benchmark/benchmark_frames.csv --workers 5 --out-dir $RUN/logs
+PIDS=()
 for list in $RUN/logs/*_part_*.txt; do
     inst=$(basename $list | cut -d_ -f1); vols=${list/_part_/_vols_}
     [ -s $list ] || continue
     /seti/newnav/capped-run.sh python $CODE/src/spindoctor/cli/sd_offset.py ${inst^^} --nav-results-root $RUN/results \
         --volumes $(cat $vols) --image-file-list $list --no-log-main-to-console \
         > $RUN/logs/$(basename $list .txt).log 2>&1 &
+    PIDS+=($!)
 done
-wait
+for pid in "${PIDS[@]}"; do
+    wait $pid || { echo "a worker failed; read the logs in $RUN/logs before scoring"; exit 1; }
+done
 /seti/newnav/capped-run.sh python util/nav_verification/pertech.py score --run-root $RUN \
     --frames util/nav_verification/benchmark/benchmark_frames.csv --label main
 ```
+
+To score the tuning side, give both `parts` and `score` the argument `--side tuning`, and use a
+fresh `RUN` root so that the two sides keep separate results.
 
 Run the workers under `heavy_slot.sh` when other heavy jobs share the machine. `score` writes
 `per_frame.csv` (one row per frame and answer: the final answer, then each technique) and
@@ -186,9 +193,15 @@ run root. A frame the run left no record of is scored as refused. Every held-out
 counted in `/data/nav-benchmark/held_out_scorings.csv` under its `--label`, and a label other
 than `main` is refused a third one; score the tuning set (`--side tuning`) for anything more.
 
-/seti/newnav/capped-run.sh `compare_pointing.py --truth-csv util/nav_verification/benchmark/benchmark_frames.csv` gives
-the same comparison in the layout described above, camera by camera, with the difference
-every frame shares.
+The comparison in the layout described above, camera by camera, with the difference every
+frame shares, comes from the command below. The two Voyager detectors are reported
+separately, each with its own shared difference.
+
+```bash
+/seti/newnav/capped-run.sh python util/nav_verification/compare_pointing.py \
+    --nav-results-root $RUN/results \
+    --truth-csv util/nav_verification/benchmark/benchmark_frames.csv
+```
 
 ### Comparing two runs
 
@@ -232,8 +245,16 @@ expect every held-out scoring before it to stop being comparable.
 ```
 
 When a held-out frame has been examined one by one, retire it:
-/seti/newnav/capped-run.sh `split_frames.py burn --frames ... --images N1234567890 --seed N --note 'date, reason'` moves
-its observation to tuning and promotes reserve observations of the same cell.
+
+```bash
+/seti/newnav/capped-run.sh python util/nav_verification/split_frames.py burn --frames util/nav_verification/benchmark/benchmark_frames.csv \
+    --images N1234567890 --seed N --note 'date, reason' \
+    --exclusions util/nav_verification/benchmark/benchmark_exclusions.csv
+```
+
+This moves the frame's observation to tuning and promotes reserve observations of the same
+cell. Adding the frame to the exclusion list keeps a later rebuild from putting its observation
+back in the held-out set.
 
 ## Measuring the mosaic instead
 
