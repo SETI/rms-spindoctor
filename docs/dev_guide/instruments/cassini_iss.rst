@@ -1344,11 +1344,11 @@ than on the real frames and its peak sits up to 68 km lower; at 149 deg no light
 reaches the anti-sunward side, where the real frame shows 0.028, and at 167 deg
 the anti-sunward side is a third brighter than the real one. The light the haze
 scatters more than once accounts for much of the disc and the ring at these
-phases; its renderer is checked against a Monte Carlo simulation in
-:ref:`sim-atmosphere`. What is left in ``RED`` and the clear filters is not that
-light: the haze's single-scattering albedo rises below 144 km (Tomasko et al.
-2008), which the renderer leaves out, and the methane absorbed in those
-passbands is not drawn either.
+phases; its plane-parallel solver agrees with a Monte Carlo simulation of the same
+layer in :ref:`sim-atmosphere`, but the tangent-column geometry is not settled. The
+renderer also leaves out that the haze's single-scattering albedo rises below 144 km
+(Tomasko et al. 2008), and the methane absorbed in those passbands is not drawn
+either.
 
 The Titan scenes are exposed from these frames. The haze's peak stands 1933,
 2150, and 2696 DN above the sky on the three frames at 60.6 to 63.1 deg
