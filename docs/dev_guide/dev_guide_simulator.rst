@@ -2856,6 +2856,10 @@ center: the field is attached to the body, so the outline, the shading, and the 
 read one consistent surface under any in-plane rotation (for a circular disc the two are
 identical).
 
+The envelope is kept per realization, and for a turned body per view as well, so a body
+rendered again under the same view reads it back without rebuilding it. A field built by
+hand, without a seed, rebuilds it each time.
+
 Each pixel reads the terrain where its line of sight first meets the relief surface. A
 line of sight stays in one meridian plane about the direction toward the observer, and
 the renderer walks down that meridian from the highest latitude the terrain can reach.
