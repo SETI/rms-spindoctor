@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": -0.6376885156657844,
-  "offset_dv_px": 1.4418190212635968,
+  "offset_du_px": -0.6376885156657848,
+  "offset_dv_px": 1.441819021263597,
   "scene_name": "hyperion_pose_disagree",
   "status": "success"
 }
