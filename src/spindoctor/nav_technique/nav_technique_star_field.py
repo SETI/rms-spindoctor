@@ -923,6 +923,7 @@ class StarFieldFromCatalogNav(NavTechnique):
                 missing_mask=np.asarray(context.missing_data_mask_ext, bool),
             )
             n_all_sources = len(detected)
+            brightest = detected[: self.tuning.max_sources]
             detected, n_agreeing = _matcher_cohort(
                 detected,
                 np.asarray([predicted_vu(f) for f in ranked_catalog], np.float64),
@@ -956,6 +957,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             return self._match_and_fit(
                 features=features,
                 detected=detected,
+                brightest=brightest,
                 ranked_catalog=ranked_catalog,
                 context=context,
                 n_detected_sources=n_detected_sources,
@@ -1065,12 +1067,18 @@ class StarFieldFromCatalogNav(NavTechnique):
         *,
         features: list[NavFeature],
         detected: list[_DetectedSource],
+        brightest: list[_DetectedSource],
         ranked_catalog: list[NavFeature],
         context: NavContext,
         n_detected_sources: int,
         n_catalog_predicted: int,
     ) -> NavTechniqueResult:
-        """RANSAC + Tukey-biweight verification on the prepared cohorts."""
+        """RANSAC + Tukey-biweight verification on the prepared cohorts.
+
+        ``detected`` is the triplet matcher's cohort and ``brightest`` the brightest
+        ``max_sources`` detections, which the wide-offset fallbacks take; the two are the
+        same list unless agreement with the catalog chose part of the cohort.
+        """
         det_points = [(s.v, s.u) for s in detected]
         det_points_arr = np.asarray(det_points, np.float64)
         det_brightness_rank = list(range(n_detected_sources))  # already sorted
@@ -1117,8 +1125,11 @@ class StarFieldFromCatalogNav(NavTechnique):
             # matcher, which seeds a translation from a handful of trusted
             # bright-anchor pairings and accepts a lower inlier count only
             # when the chance-alignment significance clears the false-lock
-            # budget.
-            det_dn = np.asarray([s.peak_dn for s in detected], np.float64)
+            # budget.  Its chance model counts on a few seeds among sources chosen
+            # by brightness alone, so it takes the brightest detections even when
+            # agreement with the catalog chose the triplet matcher's.
+            det_points_arr = np.asarray([(s.v, s.u) for s in brightest], np.float64)
+            det_dn = np.asarray([s.peak_dn for s in brightest], np.float64)
             image_shape = np.asarray(context.image_ext).shape
             image_area = float(image_shape[0] * image_shape[1])
             wide = self._wide_offset_asterism_match(

@@ -524,6 +524,42 @@ def test_star_field_matches_stars_outshone_by_hits_of_their_width(
     assert result.offset_px[1] == pytest.approx(planted[1], abs=0.1)
 
 
+def test_wide_offset_fallback_takes_the_brightest_detections(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """The wide-offset fallback ignores the sources agreement put in the triplet cohort.
+
+    Four stars agree with the catalog, too few for the triplet matcher, and only the
+    brightest is among the 30 brightest sources.  The fallback's chance model holds for
+    sources chosen by brightness alone, so it finds one inlier among those and refuses.
+
+    Parameters:
+        make_nav_context: Builds a populated NavContext around an image.
+        make_star_feature: Builds a STAR feature.
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    centers = [(80.0, 90.0), (300.0, 120.0), (150.0, 310.0), (320.0, 300.0)]
+    image = np.zeros((400, 400), dtype=np.float64)
+    for i, center in enumerate(centers):
+        draw_gaussian_star(image, center, peak_dn=400.0 if i == 0 else 60.0, sigma=1.2)
+    rng = np.random.default_rng(764)
+    taken = list(centers)
+    while len(taken) < len(centers) + 40:
+        hit = (float(rng.integers(10, 390)), float(rng.integers(10, 390)))
+        if all(math.hypot(hit[0] - v, hit[1] - u) > 12.0 for v, u in taken):
+            taken.append(hit)
+            draw_gaussian_star(image, hit, peak_dn=200.0, sigma=1.2)
+    features = _make_star_field_features(
+        centers, make_feature=make_star_feature, offset=(20.0, -30.0)
+    )
+    result = StarFieldFromCatalogNav().navigate(
+        features, make_nav_context(image, extfov_margin_vu=(60, 60))
+    )
+    assert result.spurious is True
+
+
 def test_star_field_centers_saturated_stars(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
