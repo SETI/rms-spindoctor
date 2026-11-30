@@ -178,6 +178,10 @@ class EnsembleConfig:
             ``agreement_pixel_floor``: two results that found the same
             detection of a shared feature agree to the centroid precision, and
             two that did not have disagreed about which detection it is.
+        unique_match_settled_sigma: Mahalanobis distance within which a fit to
+            more stars, not seeded by a ``StarUniqueMatchNav`` result that shares
+            its stars, settles that match, which then leaves the shared-feature
+            set's confidence blend (see ``blend_collapsed_confidence``).
         agreement_gap: Minimum summed-confidence gap between best and
             runner-up groups before declaring a conflict.  Applied as an
             absolute gap when the runner-up has a quorum (two or more
@@ -243,6 +247,7 @@ class EnsembleConfig:
     agreement_sigma: NonNeg
     agreement_pixel_floor: NonNeg
     shared_feature_agreement_px: NonNeg
+    unique_match_settled_sigma: NonNeg
     agreement_gap: NonNeg
     disagreement_penalty: Unit
     conflicted_confidence_multiplier: Unit
@@ -779,7 +784,10 @@ def ensemble(
         rcond=config.pinvh_rcond,
     )
     combine_set = blend_collapsed_confidence(
-        resolution.estimators, resolution.collapsed_groups, rcond=config.pinvh_rcond
+        resolution.estimators,
+        resolution.collapsed_groups,
+        settled_sigma=config.unique_match_settled_sigma,
+        rcond=config.pinvh_rcond,
     )
     for dropped in resolution.dropped_descendants:
         IMAGE_LOGGER.info(
