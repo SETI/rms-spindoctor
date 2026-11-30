@@ -311,14 +311,14 @@ def footprint_cells(
     *,
     sloped_pixels: NDArrayIntType,
     curved_pixels: NDArrayIntType,
-    curved_cells: int,
+    curved_cells: NDArrayIntType,
 ) -> FootprintCells:
     """Cut pixel footprints at the boundaries inside them.
 
     Each pixel's footprint runs from -0.5 to 0.5 render-grid pixels.  The boundaries a
     pixel lists split it into segments, and a segment of zero length is dropped.  Each
-    segment is one cell, except in a curved pixel, where it is cut into
-    ``curved_cells`` equal cells.  A cell in a sloped pixel is linear.
+    segment is one cell, except in a curved pixel, where it is cut into that
+    pixel's ``curved_cells`` equal cells.  A cell in a sloped pixel is linear.
 
     Parameters:
         pixels: The flat grid index of each boundary crossing; a pixel appears once for
@@ -328,8 +328,9 @@ def footprint_cells(
         sloped_pixels: The flat grid index of each pixel a ramp's band overlaps, in any
             order and with repeats.
         curved_pixels: The sloped pixels whose optical depth also curves, because a
-            propeller or a density wave reaches them.
-        curved_cells: How many cells each segment of a curved pixel is cut into.
+            propeller or a density wave reaches them; sorted and unique.
+        curved_cells: For each curved pixel, how many cells each of its segments is cut
+            into.
 
     Returns:
         The cells.
@@ -369,9 +370,9 @@ def footprint_cells(
 
     is_sloped = np.zeros(unique.size, dtype=np.bool_)
     is_sloped[np.searchsorted(unique, sloped_unique)] = True
-    is_curved = np.zeros(unique.size, dtype=np.bool_)
-    is_curved[np.searchsorted(unique, curved_pixels)] = True
-    count = np.where(is_curved[seg_slot], curved_cells, 1)
+    per_pixel = np.ones(unique.size, dtype=np.int64)
+    per_pixel[np.searchsorted(unique, curved_pixels)] = curved_cells
+    count = per_pixel[seg_slot]
     segment = np.repeat(np.arange(lo.size), count)
     within = np.arange(segment.size) - (np.cumsum(count) - count)[segment]
     cell_length = length[segment] / count[segment]

@@ -53,7 +53,7 @@ def _cells(
         np.array(offsets, dtype=np.float64),
         sloped_pixels=np.array(sloped or [], dtype=np.int64),
         curved_pixels=np.array(curved or [], dtype=np.int64),
-        curved_cells=4,
+        curved_cells=np.full(len(curved or []), 4, dtype=np.int64),
     )
 
 

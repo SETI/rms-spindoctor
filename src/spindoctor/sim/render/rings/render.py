@@ -314,7 +314,15 @@ def render_ring_system(
     grid = RingGrid(r=r, lam=lam, radial_scale=radial_scale)
     all_crossings = _concat_int(crossing_pixels)
     split = split_sloped_pixels(
-        slopes, all_crossings, placed, moonlets, grid=grid, unclipped_tau=tau_map, os=os
+        slopes,
+        all_crossings,
+        placed,
+        moonlets,
+        grid=grid,
+        unclipped_tau=tau_map,
+        os=os,
+        epoch=epoch,
+        time=time,
     )
     np.clip(tau_map, 0.0, None, out=tau_map)
 
@@ -385,6 +393,7 @@ def render_ring_system(
             _concat_float(crossing_offsets),
             split.cell_pixels,
             split.curved_pixels,
+            split.curved_cells,
             placed=placed,
             moonlets=moonlets,
             grid=grid,

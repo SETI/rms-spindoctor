@@ -7,8 +7,15 @@ import pytest
 from tests.spindoctor.sim.scenes import ring_system_block
 
 from spindoctor.sim.render.rings import footprint as footprint_module
-from spindoctor.sim.render.rings.footprint import RingGrid, SlopeMap, split_sloped_pixels
+from spindoctor.sim.render.rings.footprint import (
+    CURVED_CELLS,
+    PlacedFeature,
+    RingGrid,
+    SlopeMap,
+    split_sloped_pixels,
+)
 from spindoctor.sim.render.rings.render import render_ring_system
+from spindoctor.sim.shared.ring import ring_orbit_from_mapping
 
 
 def _orbit(a_px: float) -> dict[str, float]:
@@ -76,3 +83,44 @@ def test_cell_batches_change_no_pixel(monkeypatch: pytest.MonkeyPatch) -> None:
     np.testing.assert_array_equal(batched.intensity, whole.intensity)
     np.testing.assert_array_equal(batched.transmission, whole.transmission)
     np.testing.assert_array_equal(batched.mask, whole.mask)
+
+
+def _wave_cells(wavelength_px: float, tau: float) -> int:
+    """The cells per segment a wave of this wavelength and tau gets over one sloped pixel."""
+    feature = {
+        'kind': 'wave',
+        'tau': tau,
+        'wavelength_px': wavelength_px,
+        'density_wave_damping_px': 1000.0,
+        'orbit': _orbit(10.0),
+    }
+    orbit = ring_orbit_from_mapping(_orbit(10.0))
+    placed = [PlacedFeature(feature=feature, orbit=orbit, lo=0.0, hi=1.0e6)]
+    slopes = SlopeMap.empty((1, 1))
+    slopes.mask[0, 0] = True
+    grid = RingGrid(r=np.array([[50.0]]), lam=np.array([[0.0]]), radial_scale=np.array([[1.0]]))
+    split = split_sloped_pixels(
+        slopes,
+        np.zeros(0, dtype=np.int64),
+        placed,
+        [],
+        grid=grid,
+        unclipped_tau=np.zeros((1, 1)),
+        os=1,
+    )
+    return int(split.curved_cells[0])
+
+
+def test_a_wave_that_bends_little_takes_one_cell() -> None:
+    """A long, faint wave is within tolerance as a line across the pixel."""
+    assert _wave_cells(400.0, 0.001) == 1
+
+
+def test_a_wave_that_bends_sharply_takes_the_most_cells() -> None:
+    """A wave a few pixels long needs every cell the curved path has."""
+    assert _wave_cells(4.0, 1.0) == CURVED_CELLS
+
+
+def test_a_wave_between_those_takes_some_cells() -> None:
+    """A wave of moderate bend takes more than one cell and fewer than the most."""
+    assert 1 < _wave_cells(30.0, 0.5) < CURVED_CELLS

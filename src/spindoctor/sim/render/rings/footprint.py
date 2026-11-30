@@ -15,8 +15,11 @@ boundary inside it.
   cell, the line is split where it crosses zero, and the part below is empty.  The
   cost does not depend on how steep the ramp is.
 - Where a propeller or a density wave also reaches such a pixel, the optical depth
-  curves, and each segment is cut into :data:`CURVED_CELLS` equal cells, each
-  integrated the same way.  The integral of the curve is then approximate.
+  curves, and each segment is cut into equal cells, each integrated the same way.  The
+  integral of the curve is then approximate.  A propeller's pixels take
+  :data:`CURVED_CELLS` cells per segment.  A wave's pixels take as few as keep the
+  line's departure from the curve under :data:`WAVE_SAG_TOLERANCE`, so a wave whose
+  bend across a pixel is slight costs little more than a ramp alone.
 
 The ``A/4 * P`` factor of a linear cell is the tau-weighted mean at the cell's midpoint,
 which is exact unless features of different albedo or phase asymmetry overlap there.
@@ -51,6 +54,7 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayI
 
 __all__ = [
     'CURVED_CELLS',
+    'WAVE_SAG_TOLERANCE',
     'PlacedFeature',
     'RingGrid',
     'RingPhotometry',
@@ -63,7 +67,14 @@ __all__ = [
 ]
 
 CURVED_CELLS: int = 32
-"""How many cells a footprint segment is cut into where its optical depth curves."""
+"""The most cells a footprint segment is cut into where its optical depth curves."""
+
+WAVE_SAG_TOLERANCE: float = 1.0e-5
+"""The largest departure of a wave's optical depth from a line across one cell.
+
+A wave's pixels take the fewest cells, up to :data:`CURVED_CELLS`, that keep the
+curve's sag from its chord under this, in optical depth.
+"""
 
 # The most pixels integrated directly at once.
 _LINEAR_CHUNK: int = 1 << 20
@@ -242,12 +253,16 @@ class SlopedSplit:
         linear: The pixels integrated directly from their center and slope.
         cell_pixels: The sloped pixels integrated by cells, because a boundary cuts
             them or their optical depth curves.
-        curved_pixels: The sloped pixels that a propeller or a density wave reaches.
+        curved_pixels: The sloped pixels that a propeller or a density wave reaches,
+            sorted.
+        curved_cells: For each curved pixel, how many cells each of its segments is cut
+            into.
     """
 
     linear: LinearPixels
     cell_pixels: NDArrayIntType
     curved_pixels: NDArrayIntType
+    curved_cells: NDArrayIntType
 
 
 def split_sloped_pixels(
@@ -259,6 +274,8 @@ def split_sloped_pixels(
     grid: RingGrid,
     unclipped_tau: NDArrayFloatType,
     os: int,
+    epoch: float = 0.0,
+    time: float = 0.0,
 ) -> SlopedSplit:
     """Sort the sloped pixels by how they are integrated.
 
@@ -275,6 +292,8 @@ def split_sloped_pixels(
         grid: The ring-plane coordinates of the pixel centers.
         unclipped_tau: The summed optical depth at every pixel center, before clipping.
         os: The oversampling factor.
+        epoch: Ring epoch in TDB seconds.
+        time: Scene time in TDB seconds.
 
     Returns:
         The split.
@@ -282,18 +301,24 @@ def split_sloped_pixels(
     empty_int = np.zeros(0, dtype=np.int64)
     if slopes is None:
         none = LinearPixels(pixels=empty_int, tau=np.zeros(0), slope=np.zeros(0))
-        return SlopedSplit(linear=none, cell_pixels=empty_int, curved_pixels=empty_int)
+        return SlopedSplit(
+            linear=none, cell_pixels=empty_int, curved_pixels=empty_int, curved_cells=empty_int
+        )
     sloped = np.flatnonzero(slopes.mask)
     cut = np.zeros(slopes.mask.size, dtype=np.bool_)
     cut[crossing_pixels] = True
     is_cut = cut[sloped]
-    is_curved = _curved(sloped, placed, moonlets, grid=grid, os=os)
+    cells = _curved_cells(sloped, placed, moonlets, grid=grid, os=os, epoch=epoch, time=time)
+    is_curved = cells > 0
     simple = sloped[~is_cut & ~is_curved]
     linear = LinearPixels(
         pixels=simple, tau=unclipped_tau.ravel()[simple], slope=slopes.slope.ravel()[simple]
     )
     return SlopedSplit(
-        linear=linear, cell_pixels=sloped[is_cut | is_curved], curved_pixels=sloped[is_curved]
+        linear=linear,
+        cell_pixels=sloped[is_cut | is_curved],
+        curved_pixels=sloped[is_curved],
+        curved_cells=cells[is_curved],
     )
 
 
@@ -327,36 +352,64 @@ def integrate_linear_pixels(
     return emission, pixel_transmission, pixel_mask
 
 
-def _curved(
+def _curved_cells(
     pixels: NDArrayIntType,
     placed: list[PlacedFeature],
     moonlets: list[Mapping[str, Any]],
     *,
     grid: RingGrid,
     os: int,
-) -> NDArrayBoolType:
-    """Which of the pixels a density wave or a propeller reaches anywhere in its footprint.
+    epoch: float,
+    time: float,
+) -> NDArrayIntType:
+    """How many cells to cut each segment of the pixels into; 0 where nothing curves.
 
-    A wave's band already carries the footprint margin of its feature's radial bounds.
-    A propeller's reach is widened by the footprint's own reach, because a lobe
-    narrower than a pixel can cross a footprint whose center lies beyond the reach.
+    A density wave or a propeller can reach a pixel anywhere in its footprint.  A wave's
+    band already carries the footprint margin of its feature's radial bounds.  A
+    propeller's reach is widened by the footprint's own reach, because a lobe narrower
+    than a pixel can cross a footprint whose center lies beyond the reach.  A propeller
+    takes :data:`CURVED_CELLS`.  A wave takes the fewest cells that keep the line's
+    departure from its curve under :data:`WAVE_SAG_TOLERANCE`.
     """
     radius = grid.r.ravel()[pixels]
-    footprint_reach = FOOTPRINT_HALF_WIDTH_PX * grid.radial_scale.ravel()[pixels]
-    curved = np.zeros(pixels.size, dtype=np.bool_)
+    scale = grid.radial_scale.ravel()[pixels]
+    footprint_reach = FOOTPRINT_HALF_WIDTH_PX * scale
+    cells = np.zeros(pixels.size, dtype=np.int64)
     for item in placed:
         if str(item.feature.get('kind')) == 'wave':
             # The band reaches to float64 underflow, far beyond where the wave's
             # tau matters; past _WAVE_CURVED_DAMPINGS it is under 4e-18 of tau.
             damping = float(scene_value(item.feature, 'density_wave_damping_px', 0.0)) * os
             reach = item.hi - (WAVE_UNDERFLOW_DAMPINGS - _WAVE_CURVED_DAMPINGS) * damping
-            curved |= (radius >= item.lo) & (radius <= reach)
+            sel = np.flatnonzero((radius >= item.lo) & (radius <= reach))
+            if sel.size == 0:
+                continue
+            bounds = feature_boundaries(
+                item.feature,
+                item.orbit,
+                grid.lam.ravel()[pixels[sel]],
+                os=os,
+                epoch=epoch,
+                time=time,
+            )
+            # The curve's second derivative is at most its envelope times (k + 1/d)**2,
+            # and a chord of one pixel's length sags by an eighth of that over its
+            # length; cut into n cells, the sag falls by n**2.
+            wavelength = float(scene_value(item.feature, 'wavelength_px', 0.0)) * os
+            tau = float(scene_value(item.feature, 'tau', 0.0))
+            nearest = np.maximum(radius[sel] - footprint_reach[sel] - bounds.inner, 0.0)
+            bend = (2.0 * np.pi / wavelength + 1.0 / damping) ** 2
+            sag = tau * np.exp(-nearest / damping) * bend * (scale[sel] ** 2) / 8.0
+            needed = np.ceil(np.sqrt(sag / WAVE_SAG_TOLERANCE))
+            wanted = np.clip(needed, 1, CURVED_CELLS).astype(np.int64)
+            cells[sel] = np.maximum(cells[sel], wanted)
     for moonlet in moonlets:
         propeller = moonlet.get('propeller')
         if propeller:
             center, reach = propeller_radial_reach(moonlet, propeller, os=os)
-            curved |= np.abs(radius - center) <= reach + footprint_reach
-    return curved
+            hit = np.abs(radius - center) <= reach + footprint_reach
+            cells[hit] = CURVED_CELLS
+    return cells
 
 
 def _evaluate(
@@ -448,6 +501,7 @@ def integrate_footprints(
     crossing_offsets: NDArrayFloatType,
     sloped_pixels: NDArrayIntType,
     curved_pixels: NDArrayIntType,
+    curved_cells: NDArrayIntType,
     *,
     placed: list[PlacedFeature],
     moonlets: list[Mapping[str, Any]],
@@ -464,7 +518,9 @@ def integrate_footprints(
         crossing_offsets: Each boundary's offset from its pixel center, in render-grid
             pixels, strictly between -0.5 and 0.5.
         sloped_pixels: The flat grid indices of the sloped pixels to integrate by cells.
-        curved_pixels: The sloped pixels that a propeller or a density wave reaches.
+        curved_pixels: The sloped pixels that a propeller or a density wave reaches,
+            sorted and unique.
+        curved_cells: For each curved pixel, how many cells each segment is cut into.
         placed: Every feature with its orbit and radial band.
         moonlets: The scene's moonlets, for their propellers.
         grid: The ring-plane coordinates of the pixel centers.
@@ -482,7 +538,7 @@ def integrate_footprints(
     cut_pixels = crossing_pixels[order]
     cut_offsets = crossing_offsets[order]
     sloped = np.unique(sloped_pixels)
-    curved = np.unique(curved_pixels)
+    curved = curved_pixels
     pixels = np.union1d(cut_pixels, sloped)
     # An upper bound on each pixel's cell count, used only to size the batches.  Each
     # batch holds whole pixels, so every pixel's cells are summed in the same order
@@ -492,7 +548,8 @@ def integrate_footprints(
     )
     found = np.minimum(np.searchsorted(curved, pixels), max(curved.size - 1, 0))
     is_curved = curved[found] == pixels if curved.size else np.zeros(pixels.size, dtype=np.bool_)
-    cells_bound = (crossings + 1) * np.where(is_curved, CURVED_CELLS, 1)
+    per_segment = np.where(is_curved, curved_cells[found] if curved.size else 1, 1)
+    cells_bound = (crossings + 1) * per_segment
     batch = (np.cumsum(cells_bound) - 1) // _CELL_BATCH
     starts = np.concatenate([[0], np.flatnonzero(np.diff(batch)) + 1])
     stops = np.concatenate([starts[1:], [pixels.size]])
@@ -502,6 +559,7 @@ def integrate_footprints(
             cut_offsets,
             sloped,
             curved,
+            curved_cells,
             first=int(pixels[start]),
             last=int(pixels[stop - 1]),
             placed=placed,
@@ -543,6 +601,7 @@ def _integrate_batch(
     cut_offsets: NDArrayFloatType,
     sloped: NDArrayIntType,
     curved: NDArrayIntType,
+    curved_cells: NDArrayIntType,
     *,
     first: int,
     last: int,
@@ -556,12 +615,13 @@ def _integrate_batch(
 ) -> tuple[NDArrayIntType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
     """Integrate the pixels with flat indices from ``first`` through ``last``."""
     cut = _between(cut_pixels, first, last)
+    curved_part = _between(curved, first, last)
     cells = footprint_cells(
         cut_pixels[cut],
         cut_offsets[cut],
         sloped_pixels=sloped[_between(sloped, first, last)],
-        curved_pixels=curved[_between(curved, first, last)],
-        curved_cells=CURVED_CELLS,
+        curved_pixels=curved[curved_part],
+        curved_cells=curved_cells[curved_part],
     )
     emission, transmission, covered = _cell_integrals(
         cells, placed, moonlets, grid=grid, photometry=photometry, os=os, epoch=epoch, time=time
