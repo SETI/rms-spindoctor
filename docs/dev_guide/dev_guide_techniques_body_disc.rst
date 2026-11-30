@@ -163,6 +163,28 @@ solution rises from 1.64 to 2.03 px. The three that get worse are all saturated 
 than 1.7 px off with either refinement. On the other 66 frames the median distance moves
 from 0.47 to 0.49 px.
 
+**Outside-light probe.** The technique does not remove that pull from its answer. Masking
+the light out of the refinement was tried three ways, and none brought the answers closer
+to the truth overall. Replacing the image beyond 2 px of the template with the sky level
+moved the mutual event N1487595731 from 0.50 to 0.81 px off and a simulated mutual event
+from 0.51 to 0.74 px off. Windowing the filtered image around the template pulled answers
+toward the whole-pixel peak, by up to 0.46 px on simulated frames with nothing beside the
+limb. Leaving out only the bright pixels beside the limb helped some simulated frames and
+hurt five of the real ones. The technique measures the pull instead and
+widens its uncertainty by it. After the final pass picks its winner, it refines that
+winner once more on a copy of the image in which every pixel farther than
+``outside_light_margin_px`` (2 px) from the shifted template takes the sky level, the
+median of the sensor pixels in the next ``outside_light_sky_band_px`` (5 px). The distance
+the answer moves is recorded as ``outside_light_shift_px`` and added in quadrature to the
+sigma on each axis (see "Sources of uncertainty"). The light within the margin stays in
+the copy, so the move understates the pull. On 43 real disc frames with star or operator
+truth, it was 0.016 to 0.11 px on 33 and 0.20 to 1.41 px on the other 10. Those 10 hold
+the mutual event N1487595731 (0.76 px), a distant Cassini view of Saturn and its rings
+(0.39 px), two Voyager frames of Saturn in scattered light (0.20 px), and six answers the
+technique already flags as spurious. On the simulated
+scenes whose only light is the modeled bodies it was 0.000 to 0.035 px. The probe costs
+one more high-pass spectrum per final pass.
+
 **Cost.** The high-pass spectrum replaces the raw one on the final pass, so the added work
 per correlation is two Gaussian filters of the padded surfaces and one 3x3 quadratic fit
 per candidate peak: about 0.14 s per final pass on a 1100 px extended frame, where the
@@ -282,7 +304,7 @@ Restrictions and assumptions
 Sources of uncertainty
 ----------------------
 
-The reported covariance is a matched-filter (peak-curvature) statistical term plus three
+The reported covariance is a matched-filter (peak-curvature) statistical term plus four
 model-error terms added in quadrature on the translation diagonal.
 
 The statistical term is ``sigma_n**2 * inv(sum grad M grad M^T)``, evaluated on the aligned
@@ -297,7 +319,7 @@ samples.
 
 On a well-matched template that statistical term is far smaller than the true registration
 error, which is dominated by silhouette / photometric model error rather than photon noise.
-Three model-error terms restore calibration so the reported sigma **tracks** the error across
+Four model-error terms restore calibration so the reported sigma **tracks** the error across
 body size and resolution instead of pinning to a constant floor:
 
 - a **localization-spread** term ``(localization_uncertainty_scale * consistency)**2``, where
@@ -307,7 +329,11 @@ body size and resolution instead of pinning to a constant floor:
   mismatch displaces the peak by a roughly fixed fraction of the body's extent, so a large
   body's uncertainty is larger in absolute pixels than a small body's;
 - an absolute ``model_error_floor_px`` floor for the size-independent residual (pointing,
-  camera distortion, sub-pixel interpolation).
+  camera distortion, sub-pixel interpolation);
+- an **outside-light** term ``outside_light_shift_px**2``, the distance the answer moves
+  when the light far from the template is replaced by the sky level (see "Outside-light
+  probe" above). Light the template leaves out pulls the refinement, and this move is a
+  lower bound on the pull.
 
 The covariance still does not model the Z-buffer compositing bias when bodies are
 near-occluding. When the chosen peak sits within the at-edge tolerance of any axis bound,
@@ -343,6 +369,10 @@ has a default in the code, so the values below are the ones in the packaged file
   band-limit"). Removes the sharp-edge cross-power aliasing that otherwise leaves a
   ~0.03 px (up to ~0.1 px at the worst two-axis phase) sub-pixel-phase S-curve in the
   recovered offset; ``0.0`` disables it and restores that bias.
+- ``outside_light_margin_px`` / ``outside_light_sky_band_px`` — floats, packaged values
+  ``2.0`` / ``5.0`` px. The outside-light probe replaces every pixel farther than the
+  margin from the shifted template with the median of the band beyond it (see
+  "Outside-light probe").
 - ``localization_uncertainty_scale`` — float, packaged value ``1.0`` (dimensionless).
   Multiplies the inter-pyramid-level peak migration (``consistency``, px) into an added
   translation sigma (see "Sources of uncertainty"). ``0.0`` disables it.
@@ -459,6 +489,9 @@ Diagnostics
   ``auto`` mode picked the gradient pass. Diagnostic only; not in the confidence formula.
 - :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.body_count` — number of
   ``BODY_DISC`` features fused.
+- :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.outside_light_shift_px` —
+  how far the answer moved when the light far from the template was replaced by the sky
+  level. Added in quadrature to the translation sigma; not in the confidence formula.
 
 Call path
 ---------

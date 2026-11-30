@@ -110,6 +110,19 @@ navigation:
         # band-limited -- coarse pyramid levels keep sharp surfaces for
         # integer-peak selection.  0.0 disables it.
         refine_lowpass_sigma_px: 1.0
+        # Outside-light probe.  The final pass refines its winning peak once
+        # more with every pixel farther than outside_light_margin_px from the
+        # shifted template replaced by the sky level, the median of the band
+        # outside_light_sky_band_px wide beyond that margin.  How far the
+        # answer moves is added in quadrature to the translation sigma: light
+        # the template leaves out (a far body beside the limb, a ring,
+        # saturation spill) pulls the refinement, and the move is a lower bound
+        # on that pull (#1050).  On 43 real disc frames with star or operator
+        # truth it was 0.016 to 0.11 px on 33 and 0.20 to 1.41 px on the other
+        # 10 (a mutual event, Saturn with its rings, Saturn in scattered light,
+        # and six answers already flagged spurious).
+        outside_light_margin_px: 2.0
+        outside_light_sky_band_px: 5.0
         # Covariance model-error terms.  The peak-curvature (matched-filter)
         # covariance measures only the statistical precision at the winning
         # NCC peak; on a well-matched template that is far tighter than the

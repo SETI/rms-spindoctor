@@ -7,7 +7,7 @@ import numpy as np
 import numpy.typing as npt
 from pdslogger import PdsLogger
 from scipy.fft import fft2, fftfreq, ifftshift, irfft, irfft2, next_fast_len, rfft, rfft2
-from scipy.ndimage import gaussian_filter, sobel
+from scipy.ndimage import distance_transform_edt, gaussian_filter, sobel
 
 from spindoctor.config import IMAGE_LOGGER, logged_section
 from spindoctor.support.correlate_subpixel import (
@@ -862,6 +862,76 @@ def refinement_cross_spectrum(
     return cast(NDArrayComplexType, spec)
 
 
+@dataclass(frozen=True)
+class OutsideLightProbe:
+    """How the correlation measures its answer's pull toward light the model leaves out.
+
+    The final pass refines the winning peak once more on an image whose light farther
+    than ``margin_px`` from the shifted model is replaced by the sky level (see
+    :func:`replace_outside_light`), and reports how far the answer moves.
+
+    Parameters:
+        margin_px: The distance in pixels from the model's footprint within which the
+            image keeps its values.
+        sky_band_px: The width in pixels of the band beyond ``margin_px`` whose median
+            is the sky level.
+    """
+
+    margin_px: float
+    sky_band_px: float
+
+
+def replace_outside_light(
+    image: NDArrayFloatType,
+    mask: NDArrayBoolType,
+    peak_vu: tuple[int, int],
+    *,
+    data_mask: NDArrayBoolType | None,
+    margin_px: float,
+    sky_band_px: float,
+) -> NDArrayFloatType:
+    """Return the image with the light far from the shifted model replaced by sky.
+
+    The model's footprint is ``mask`` moved by the whole-pixel shift ``peak_vu``, the
+    ``(dv, du)`` lag that carries the model onto the image.  Every pixel farther than
+    ``margin_px`` from that footprint takes the sky level, which is the median of the
+    sensor pixels lying between ``margin_px`` and ``margin_px + sky_band_px`` from it.
+    The pixels within ``margin_px`` keep their values, so the limb and the sky just
+    beyond it stay as they were.  When no sensor pixel lies in that band, the sky level
+    is ``0.0``.
+
+    Parameters:
+        image: The image, unpadded.
+        mask: The model's mask, at least the shape of ``image``.
+        peak_vu: The whole-pixel shift of the model, as a signed ``(v, u)`` lag.
+        data_mask: Where ``image`` holds sensor data, the shape of ``image``, or
+            ``None`` when every pixel does.
+        margin_px: The distance in pixels from the footprint within which the image
+            keeps its values.
+        sky_band_px: The width in pixels of the band beyond ``margin_px`` whose median
+            is the sky level.
+
+    Returns:
+        A new array of the shape of ``image``.
+    """
+    image_h, image_w = image.shape
+    mask_h, mask_w = mask.shape
+    shift_v, shift_u = peak_vu
+    footprint = np.zeros((image_h, image_w), dtype=bool)
+    v_lo, v_hi = max(0, shift_v), min(image_h, mask_h + shift_v)
+    u_lo, u_hi = max(0, shift_u), min(image_w, mask_w + shift_u)
+    if v_hi > v_lo and u_hi > u_lo:
+        footprint[v_lo:v_hi, u_lo:u_hi] = mask[
+            v_lo - shift_v : v_hi - shift_v, u_lo - shift_u : u_hi - shift_u
+        ]
+    distance = distance_transform_edt(~footprint)
+    band = (distance > margin_px) & (distance <= margin_px + sky_band_px)
+    if data_mask is not None:
+        band &= data_mask
+    sky = float(np.median(image[band])) if band.any() else 0.0
+    return cast(NDArrayFloatType, np.where(distance <= margin_px, image, sky))
+
+
 def evaluate_candidate(
     *,
     corr: NDArrayFloatType,
@@ -1092,6 +1162,7 @@ def navigate_single_scale_kpeaks(
     refine_lowpass_sigma_px: float = 0.0,
     refinement: SubpixelRefinement = 'cross_power',
     covariance: bool = True,
+    outside_light: OutsideLightProbe | None = None,
 ) -> dict[str, Any]:
     """
     One-scale masked NCC + top-K candidate evaluation.
@@ -1132,6 +1203,9 @@ def navigate_single_scale_kpeaks(
         covariance: When True, measure the winning candidate's matched-filter
             covariance at its refined offset (see :func:`_candidate_covariance`).  When
             False, skip it, for a caller that reads only the offset and quality.
+        outside_light: When given, with either cross-power refinement, also measure
+            how far the winner's refined offset moves when the light far from the
+            model is replaced by the sky level (see :class:`OutsideLightProbe`).
 
     Returns:
         A dictionary with the winning candidate's ``offset``, ``quality``,
@@ -1139,6 +1213,9 @@ def navigate_single_scale_kpeaks(
         ``all_candidates``, every evaluated candidate with those four keys, sorted by
         quality with the winner first.  It also has ``peak_vu``, the winner's
         whole-pixel peak as a signed ``(v, u)`` lag before refinement.  With
+        ``outside_light`` given and a cross-power refinement, it has
+        ``outside_light_shift_px``, the distance in pixels the winner's offset moves;
+        without them, or when no peak survives, that key is absent.  With
         ``covariance`` True it also has ``cov``, the winner's ``2x2`` covariance, and
         ``sigma_xy``, the square roots of its diagonal; the other candidates carry no
         covariance.  When no peak survives, the offset is ``(0.0, 0.0)``, the quality
@@ -1289,6 +1366,50 @@ def navigate_single_scale_kpeaks(
         int_to_signed(winner['rc'][0], corr_v),
         int_to_signed(winner['rc'][1], corr_u),
     )
+    if outside_light is not None and refine_spectrum is not None:
+        # The refinement reads the image some pixels beyond the model's footprint,
+        # through its low-pass and high-pass filters and through the shifts it tries.
+        # Bright light there that the model leaves out, such as a far body beside the
+        # limb, a ring, or the spill around a saturated body, pulls the answer toward
+        # it (#1050).  How far the answer moves when that light is replaced by the sky
+        # measures how much of it rests on light the model does not predict.
+        del refine_spectrum
+        sky_spectrum = refinement_cross_spectrum(
+            pad_top_left(
+                replace_outside_light(
+                    image_raw,
+                    mask,
+                    result['peak_vu'],
+                    data_mask=data_mask,
+                    margin_px=outside_light.margin_px,
+                    sky_band_px=outside_light.sky_band_px,
+                ),
+                padded_h,
+                padded_w,
+            ),
+            pad_top_left(model_raw, padded_h, padded_w),
+            mask_pad[:padded_h, :padded_w],
+            lowpass_sigma_px=refine_lowpass_sigma_px,
+            highpass_sigma_px=HIGHPASS_SIGMA_PX if refinement == 'highpass_cross_power' else 0.0,
+        )
+        sky_offset = evaluate_candidate(
+            corr=corr,
+            refine_spectrum=sky_spectrum,
+            rc=winner['rc'],
+            upsample_factor=upsample_factor,
+            refinement=refinement,
+            logger=None,
+        )['offset']
+        del sky_spectrum
+        result['outside_light_shift_px'] = math.hypot(
+            sky_offset[0] - winner['offset'][0], sky_offset[1] - winner['offset'][1]
+        )
+        if logger is not None:
+            logger.debug(
+                '  Light beyond %.1f px of the model moves the winner by %.3f px',
+                outside_light.margin_px,
+                result['outside_light_shift_px'],
+            )
     if covariance:
         # The residual behind the covariance is measured for the winner alone: no
         # caller reads another candidate's covariance, and it is the most expensive
@@ -1387,6 +1508,7 @@ def navigate_with_pyramid_kpeaks(
     logger: PdsLogger | None = None,
     *,
     final_refinement: SubpixelRefinement = 'cross_power',
+    outside_light: OutsideLightProbe | None = None,
 ) -> dict[str, Any]:
     """TODO Clean this up
     Build class-aware effective model + mask, run coarse->fine, then evaluate K peaks at final
@@ -1450,6 +1572,9 @@ def navigate_with_pyramid_kpeaks(
             pass (see :func:`evaluate_candidate`).  Every coarser pyramid level uses
             ``'cross_power'`` whatever this is, so the level shifts and the
             ``consistency`` computed from them do not depend on it.
+        outside_light: When given, the final pass also measures how far its answer
+            moves when the light far from the model is replaced by the sky level (see
+            :class:`OutsideLightProbe`); only the cross-power refinements measure it.
 
     Returns:
         A dictionary containing the navigation result:
@@ -1463,6 +1588,10 @@ def navigate_with_pyramid_kpeaks(
         - metric: The metric used for the navigation.
         - consistency: The consistency of the navigation.
         - spurious: True if the navigation is spurious, False otherwise.
+        - outside_light_shift_px: How far in pixels the final pass's answer moves
+          when the light far from the model is replaced by the sky level.  Present
+          only when ``outside_light`` is given, the final refinement is a cross-power
+          one, and the final pass found a peak.
 
     Notes:
         The metrics are:
@@ -1512,6 +1641,7 @@ def navigate_with_pyramid_kpeaks(
             localization_uncertainty_scale=localization_uncertainty_scale,
             logger=logger,
             final_refinement=final_refinement,
+            outside_light=outside_light,
         )
         logger.debug('Auto-gradient: running gradient-magnitude pass')
         result_grad = navigate_with_pyramid_kpeaks(
@@ -1533,6 +1663,7 @@ def navigate_with_pyramid_kpeaks(
             localization_uncertainty_scale=localization_uncertainty_scale,
             logger=logger,
             final_refinement=final_refinement,
+            outside_light=outside_light,
         )
         # Pick the better result by ordered tiers. At-edge comes before
         # quality: a mode with no real peak will often drift to the search
@@ -1730,6 +1861,7 @@ def navigate_with_pyramid_kpeaks(
         # with ``consistency_tol`` (2 px by default): refining them on the NCC moved
         # Cassini WAC ring frames across it and marked good results spurious (#929).
         refinement=final_refinement,
+        outside_light=outside_light,
         logger=logger,
     )
 
@@ -1807,6 +1939,8 @@ def navigate_with_pyramid_kpeaks(
         'used_gradient': bool(use_gradient),
         'top_k_peaks': top_k_peaks,
     }
+    if 'outside_light_shift_px' in result:
+        ret['outside_light_shift_px'] = result['outside_light_shift_px']
 
     logger.debug(
         f'Correlation result: '

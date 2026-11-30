@@ -153,6 +153,10 @@ class BodyDiscTuning(NCCCovarianceTuning):
         refine_lowpass_sigma_px: The sigma in pixels of the Gaussian low-pass applied
             to both surfaces in the full-resolution sub-pixel refinement; 0 disables
             it.
+        outside_light_margin_px: The distance in pixels from the template beyond
+            which the outside-light probe replaces the image by the sky level.
+        outside_light_sky_band_px: The width in pixels of the band beyond that margin
+            whose median is the sky level.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -161,6 +165,8 @@ class BodyDiscTuning(NCCCovarianceTuning):
     consistency_max_fraction_of_diameter: NonNeg
     consistency_max_px: NonNeg
     refine_lowpass_sigma_px: NonNeg
+    outside_light_margin_px: NonNeg
+    outside_light_sky_band_px: Positive
 
 
 @dataclass(frozen=True)

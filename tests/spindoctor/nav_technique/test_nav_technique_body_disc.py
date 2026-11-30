@@ -789,3 +789,75 @@ def test_body_disc_correlation_reads_the_configured_upsample_factor(
     context = make_nav_context(disc_image(shape, (80.0, 80.0), 20.0), extfov_margin_vu=(16, 16))
     BodyDiscCorrelateNav(config=upsample_override_config).navigate([feature], context)
     assert seen == [OVERRIDDEN_UPSAMPLE_FACTOR]
+
+
+def _outside_light_shift(image: NDArrayFloatType, make_nav_context: NavContextFactory) -> float:
+    """Navigate a 20 px disc at (80, 80) and return its outside-light shift.
+
+    Parameters:
+        image: The 160 x 160 frame.
+        make_nav_context: The navigation-context factory fixture.
+
+    Returns:
+        The diagnostics' ``outside_light_shift_px``.
+    """
+    feature = _make_disc_feature(
+        'moonA',
+        extfov_shape=(160, 160),
+        image_center_vu=(80.0, 80.0),
+        radius=20.0,
+        planted_offset_vu=(2.0, -3.0),
+    )
+    context = make_nav_context(image, extfov_margin_vu=(16, 16))
+    diagnostics = BodyDiscCorrelateNav().navigate([feature], context).diagnostics
+    assert isinstance(diagnostics, BodyDiscDiagnostics)
+    return diagnostics.outside_light_shift_px
+
+
+def test_body_disc_measures_the_pull_of_a_crescent_beside_the_limb(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A bright far body's crescent against the limb moves the answer without it."""
+    image = disc_image((160, 160), (80.0, 80.0), 20.0)
+    far_body = disc_image((160, 160), (80.0, 50.0), 20.0)
+    image = np.where(image > 0.0, image, 4.0 * far_body)
+    assert _outside_light_shift(image, make_nav_context) > 0.1
+
+
+def test_body_disc_outside_light_shift_is_small_on_a_lone_disc(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """With nothing beside the limb, replacing the far light hardly moves the answer."""
+    image = disc_image((160, 160), (80.0, 80.0), 20.0)
+    assert _outside_light_shift(image, make_nav_context) < 0.02
+
+
+def test_body_disc_outside_light_shift_adds_its_square_to_covariance(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The outside-light shift enters the covariance as one sigma on each axis."""
+    shifts = iter([0.0, 0.7])
+
+    def _with_shift(**kwargs: Any) -> dict[str, Any]:
+        result = navigate_with_pyramid_kpeaks(**kwargs)
+        result['outside_light_shift_px'] = next(shifts)
+        return result
+
+    monkeypatch.setattr(disc_module, 'navigate_with_pyramid_kpeaks', _with_shift)
+    feature = _make_disc_feature(
+        'moonA',
+        extfov_shape=(160, 160),
+        image_center_vu=(80.0, 80.0),
+        radius=20.0,
+        planted_offset_vu=(2.0, -3.0),
+    )
+    context = make_nav_context(
+        disc_image((160, 160), (80.0, 80.0), 20.0), extfov_margin_vu=(16, 16)
+    )
+    cov_none = np.asarray(BodyDiscCorrelateNav().navigate([feature], context).covariance_px2)
+    cov_pulled = np.asarray(BodyDiscCorrelateNav().navigate([feature], context).covariance_px2)
+    assert np.diag(cov_pulled) == pytest.approx(np.diag(cov_none) + 0.7**2, rel=1e-9)

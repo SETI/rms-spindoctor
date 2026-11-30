@@ -30,6 +30,7 @@ from spindoctor.support.correlate import (
     nms_topk,
     peak_to_runner_up_ratio,
     psr_metric,
+    replace_outside_light,
 )
 from spindoctor.support.image import normalize_array, pad_top_left
 from spindoctor.support.misc import mad_std
@@ -1444,3 +1445,34 @@ def test_auto_mode_prefers_an_edge_peak_to_no_peak(monkeypatch: pytest.MonkeyPat
     model = np.zeros((8, 8))
     result = auto_pyramid(model, model, np.ones((8, 8), dtype=bool), use_gradient='auto')
     assert result['quality'] == 9.0
+
+
+def _replaced_row() -> NDArrayFloatType:
+    """Replace the light beyond 2 px of a one-pixel footprint shifted to column 10.
+
+    The image is ``10 * column`` along a 1 x 30 row, the mask marks column 7, and the
+    shift is 3 columns, so the footprint is column 10.  The sky band is the 3 px
+    beyond the margin on each side: columns 5 to 7 and 13 to 15.
+
+    Returns:
+        The replaced row.
+    """
+    image = 10.0 * np.arange(30, dtype=np.float64)[np.newaxis, :]
+    mask = np.zeros((1, 30), dtype=bool)
+    mask[0, 7] = True
+    replaced = replace_outside_light(
+        image, mask, (0, 3), data_mask=None, margin_px=2.0, sky_band_px=3.0
+    )
+    row: NDArrayFloatType = replaced[0]
+    return row
+
+
+def test_replace_outside_light_keeps_the_pixels_within_the_margin() -> None:
+    """Columns 8 to 12, within 2 px of the footprint, keep their values."""
+    assert list(_replaced_row()[8:13]) == [80.0, 90.0, 100.0, 110.0, 120.0]
+
+
+def test_replace_outside_light_fills_the_rest_with_the_band_median() -> None:
+    """Every other column takes the median of columns 5 to 7 and 13 to 15."""
+    row = _replaced_row()
+    assert set(np.concatenate([row[:8], row[13:]])) == {100.0}

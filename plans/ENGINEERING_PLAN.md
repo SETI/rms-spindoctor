@@ -1005,6 +1005,16 @@ where they differ).
     beat a pass whose peak sat at the search window's edge, so the
     correlation reported no peak although one mode had found one. Finding a
     peak is now the first tier of the choice.
+  - **#1050** (this PR's work: `rf_nav_1044_disc_auto_mode`) — bright
+    structure the disc template leaves out (a far body's crescent, rings,
+    saturation spill) pulls the disc refinement. Masking it out of the
+    refinement made the answers worse on real and simulated frames, so the
+    final pass now measures the pull instead: it refines the winner again with
+    the light beyond 2 px of the template replaced by the sky level, and adds
+    the move in quadrature to the disc's sigma (`outside_light_shift_px`).
+    The answer itself is unchanged. The haze-crescent locks
+    (`titan_crescent_horns`, 10.2 px) are whole-pixel locks the probe cannot
+    reach.
 - **#824** — a `calibrated_if` camera block that omits `noise.marker_value`
   defaults to NaN, but every real calibrated product the navigator reads
   (Cassini CALIB, Voyager GEOMED) marks missing pixels with 0; comments
