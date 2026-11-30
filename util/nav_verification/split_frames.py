@@ -1005,14 +1005,14 @@ def main() -> None:
         print(json.dumps(counts))
     else:
         frames = read_frames(args.frames)
+        excluded = read_exclusions(args.exclusions) if args.exclusions is not None else None
         for line in burn(frames, args.images, seed=args.seed, note=args.note):
             print(line)
         write_frames(args.frames, frames)
-        if args.exclusions is not None:
-            found = read_exclusions(args.exclusions)
+        if excluded is not None:
             for image in args.images:
-                found.setdefault(image_key(image) or image, f'burned: {args.note}')
-            write_exclusions(args.exclusions, found)
+                excluded.setdefault(image_key(image) or image, f'burned: {args.note}')
+            write_exclusions(args.exclusions, excluded)
 
 
 if __name__ == '__main__':

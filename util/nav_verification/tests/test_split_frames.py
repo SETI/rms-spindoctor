@@ -303,6 +303,22 @@ def test_burn_adds_the_frame_to_the_exclusion_list(
     assert read_exclusions(exclusions) == {image_key(frames[0].candidate.image): 'burned: why'}
 
 
+def test_burn_with_a_missing_exclusion_list_leaves_the_split_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The split stays retryable when the exclusion list cannot be read."""
+    frames = placed(('A', 1), ('B', 1))
+    frames[0].side, frames[1].side = HELD_OUT, RESERVE
+    write_frames(tmp_path / 'frames.csv', frames)
+    before = (tmp_path / 'frames.csv').read_text()
+    argv = ['x', 'burn', '--frames', str(tmp_path / 'frames.csv'), '--images']
+    argv += [frames[0].candidate.image, '--seed', '1', '--note', 'why']
+    monkeypatch.setattr(sys, 'argv', [*argv, '--exclusions', str(tmp_path / 'none.csv')])
+    with pytest.raises(FileNotFoundError):
+        main()
+    assert (tmp_path / 'frames.csv').read_text() == before
+
+
 def test_a_lorri_frame_is_listed_by_its_clock_name() -> None:
     """The LORRI dataset takes the upper-case clock name."""
     lorri = candidate('lor_0019314691_0x630_sci', 'O', instrument='nhlorri')
