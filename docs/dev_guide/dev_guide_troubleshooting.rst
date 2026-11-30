@@ -93,7 +93,7 @@ it.
     frames, deep-space pointings with sub-threshold stars) are correctly
     refused; a marginally dark but navigable frame is a threshold question
     -- the per-instrument ``image_quality_thresholds`` block in
-    ``config_4N0_inst_*.yaml`` owns the cutoffs.
+    ``config_2NN_instruments_*.yaml`` owns the cutoffs.
 
 ``image_overexposed``
     Most pixels at full-well DN; see ``saturation_frac``.
@@ -122,7 +122,7 @@ Environment failures
 ``instrument_not_configured``
     No per-instrument configuration block exists for this camera. This is a
     setup defect, not an image property: the instrument's
-    ``config_4N0_inst_*.yaml`` block is missing or does not cover the
+    ``config_2NN_instruments_*.yaml`` block is missing or does not cover the
     camera/mode the image reports.
 
 Feature-stage failures
@@ -158,7 +158,7 @@ Feature-stage failures
     ``reliability_reasons`` breakdown that produced it (a low
     ``visible_arc_fraction``, a poor ``blob_snr``, a star inside a body
     silhouette, ...). The per-type thresholds live in the
-    ``orchestrator.reliability_gate`` configuration block. Raising a
+    ``navigation.orchestrator.reliability_gate`` configuration block. Raising a
     threshold's floor is rarely the answer; the breakdown usually shows the
     scene genuinely lacks a reliable feature.
 
@@ -183,13 +183,13 @@ Technique- and ensemble-stage failures
 
 ``final_confidence_below_threshold``
     The ensemble fused a result but its combined confidence sat below
-    ``orchestrator.ensemble.min_confidence``. The offset is withheld. The
+    ``navigation.orchestrator.ensemble.min_confidence``. The offset is withheld. The
     ``per_technique`` confidences show whether one weak technique dragged
     the combine down or everything was marginal.
 
 ``final_sigma_above_threshold``
     Confident but too imprecise: the fused sigma exceeded every tier's
-    ``max_sigma_px`` (``orchestrator.ensemble.tier_thresholds``). Typical
+    ``max_sigma_px`` (``navigation.orchestrator.ensemble.tier_thresholds``). Typical
     of scenes whose only features constrain the offset weakly (a small
     blob, a short arc). See :doc:`dev_guide_uncertainty` for where the
     sigma comes from.

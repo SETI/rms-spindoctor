@@ -74,7 +74,7 @@ def add_logging_arguments(
         default=None,
         metavar='PATH',
         help="""Root directory for this run's log files; overrides the
-        environment.log_root configuration variable and the NAV_LOG_ROOT
+        deployment.environment.log_root configuration variable and the NAV_LOG_ROOT
         environment variable. Defaults to a "logs" directory under the
         navigation results root.""",
     )

@@ -55,7 +55,7 @@ from spindoctor.support.misc import log_run_environment
 
 PROGRAM_NAME = SD_OFFSET
 """Program identity: names the main log directory and the
-``logging.programs`` configuration block for this program."""
+``deployment.logging.programs`` configuration block for this program."""
 
 DATASET: DataSet | None = None
 DATASET_NAME: str | None = None
@@ -126,7 +126,8 @@ def parse_args(command_list: list[str]) -> argparse.Namespace:
         metavar='URL',
         help="""Connection URL of the results index written by sd_results_index (a sqlite:
         URL naming a local path, or a postgresql+psycopg: URL naming a server); overrides
-        the environment.results_index_db configuration variable and NAV_RESULTS_INDEX_DB. The image
+        the deployment.environment.results_index_db configuration variable and
+        NAV_RESULTS_INDEX_DB. The image
         selection options that read the navigation results are then answered by one query
         over that index instead of by reading the results tree. The index is a snapshot of
         its last ingest, so an image navigated since is one it does not hold; pass

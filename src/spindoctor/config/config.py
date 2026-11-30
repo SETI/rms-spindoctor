@@ -7,12 +7,12 @@ any user override files, then any overrides held in memory, and merges them with
 other value replaces the earlier one whole, and a null in any layer is refused.  It then
 parses the whole merged configuration into one
 :class:`~spindoctor.config.sections.NavConfig`, so an unknown key in any section, and a
-top-level section that the navigator does not declare, are refused when the
+top-level key that is not one of the five groups, are refused when the
 configuration loads.
 
 :class:`Config` holds the current :class:`~spindoctor.config.sections.NavConfig` and the
-overrides it was built from.  Its section properties return the sections of that
-object.  :data:`DEFAULT_CONFIG` is the configuration the programs share.
+overrides it was built from.  Each of its properties returns one of the five groups
+of that object.  :data:`DEFAULT_CONFIG` is the configuration the programs share.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from spindoctor.config.sections_camera import CameraBlock
+from spindoctor.config.sections_camera import CameraBlock, camera_sections
 from spindoctor.schema import (
     Issue,
     Layer,
@@ -37,34 +37,23 @@ from spindoctor.schema import (
 )
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
-    # nav_records is imported whole so the results_tree annotation is qualified: the
-    # documentation lists its class where it is defined and where it is re-exported, and
-    # a bare name would match both.
-    import spindoctor.nav_records
-    from spindoctor.config.logging_keys import LoggingSection
     from spindoctor.config.sections import (
-        EnvironmentSection,
-        GeneralSection,
+        DeploymentGroup,
+        InstrumentsGroup,
         NavConfig,
-        OffsetSection,
-        OrchestratorSection,
+        NavigationGroup,
+        ProductsGroup,
+        SkyGroup,
     )
-    from spindoctor.config.sections_models import (
-        BodiesSection,
-        BodyShapeEntry,
-        FeatureEmissionSection,
-        StarsSection,
-        TitanSection,
-    )
-    from spindoctor.config.sections_products import BackplanesSection, Pds4Section
-    from spindoctor.config.sections_rings import RingsSection
-    from spindoctor.nav_technique.confidence_config import TechniquesSection
 
 _PACKAGED_CONFIG_DIR = Path(__file__).resolve().parent.parent / 'config_files'
 """The directory of the packaged configuration files, merged in filename order."""
 
 _PACKAGED_LABEL = 'the packaged configuration'
 """The source a message gives for a packaged value when no file is recorded for it."""
+
+CONFIG_GROUPS = ('deployment', 'sky', 'instruments', 'navigation', 'products')
+"""The top-level groups of the configuration, each holding the sections of one concern."""
 
 
 def _nav_config_type(
@@ -96,39 +85,63 @@ def _configure_techniques(nav_config: NavConfig) -> None:
     from spindoctor.nav_technique.confidence_config import shipped_techniques
 
     for technique in shipped_techniques():
-        block = nav_config.techniques.block(technique)
+        block = nav_config.navigation.techniques.block(technique)
         technique.confidence_spec = block.confidence_spec()
         technique.tuning = block.technique_tuning()
 
 
-def _refuse_replaced_sections(packaged: Mapping[Any, Any], layer: Layer) -> None:
-    """Refuse an override that gives a section as anything but a mapping.
+def _replaced_sections(
+    packaged: Mapping[Any, Any], override: Mapping[Any, Any], label: str, prefix: str
+) -> list[Issue]:
+    """Return an issue for each key of an override that replaces a packaged mapping.
 
-    A section is a top-level key whose value in the packaged configuration is a
-    mapping.  The merge would let a scalar or a list replace it whole, which would
-    leave a camera section to be refused as an unknown key rather than as a value of
-    the wrong type.  A null is left to the merge, which refuses every null.
+    Parameters:
+        packaged: The packaged mapping at this level, merged.
+        override: The override's mapping at the same level.
+        label: The override's label.
+        prefix: The dotted key path of this level, ending in a dot; empty at the top.
+
+    Returns:
+        One issue for each key that the packaged mapping gives as a mapping and the
+        override gives as anything else but a null.
+    """
+    return [
+        Issue(
+            label,
+            f'{prefix}{key}',
+            f'expected a mapping, since {prefix}{key} is a section of the configuration; '
+            f'got {describe_value(value)}',
+        )
+        for key, value in override.items()
+        if value is not None
+        and isinstance(packaged.get(key), dict)
+        and not isinstance(value, Mapping)
+    ]
+
+
+def _refuse_replaced_sections(packaged: Mapping[Any, Any], layer: Layer) -> None:
+    """Refuse an override that gives a group or a section as anything but a mapping.
+
+    A group is a top-level key of :data:`CONFIG_GROUPS`, and a section is a key of a
+    group whose value in the packaged configuration is a mapping.  The merge would let a
+    scalar or a list replace it whole, which would leave a camera section to be refused as
+    an unknown key rather than as a value of the wrong type.  A null is left to the merge,
+    which refuses every null.
 
     Parameters:
         packaged: The packaged configuration, merged.
         layer: An override to be merged over it.
 
     Raises:
-        SchemaError: If the override gives a section as something else, with one line
-            for each such section, which gives the override's label and the section.
+        SchemaError: If the override gives a group or a section as something else, with
+            one line for each, which gives the override's label and the key path.
     """
-    issues = [
-        Issue(
-            layer.label,
-            str(key),
-            f'expected a mapping, since {key} is a section of the configuration; '
-            f'got {describe_value(value)}',
-        )
-        for key, value in layer.data.items()
-        if value is not None
-        and isinstance(packaged.get(key), dict)
-        and not isinstance(value, Mapping)
-    ]
+    issues = _replaced_sections(packaged, layer.data, layer.label, '')
+    for group in CONFIG_GROUPS:
+        packaged_group = packaged.get(group)
+        override_group = layer.data.get(group)
+        if isinstance(packaged_group, dict) and isinstance(override_group, Mapping):
+            issues += _replaced_sections(packaged_group, override_group, layer.label, f'{group}.')
     if issues:
         raise SchemaError(issues)
 
@@ -170,31 +183,30 @@ def load_nav_config(
     for layer in layers:
         _refuse_replaced_sections(base.data, layer)
     merged = merge([*packaged, *layers], nulls=NullPolicy.REFUSE)
-    known_cameras = frozenset(_nav_config_type(base.data, frozenset()).CAMERA_SECTIONS)
+    known_cameras = frozenset(
+        name for name, _ in camera_sections(base.data.get('instruments', {}), known=frozenset())
+    )
     nav_config_type = _nav_config_type(merged.data, known_cameras)
     source = layers[-1].label if layers else _PACKAGED_LABEL
     return parse(nav_config_type, merged.data, source=source, origins=merged.origins)
 
 
-HASH_EXCLUDED_SECTIONS = frozenset({'environment', 'logging', 'results_tree'})
-"""Sections left out of :meth:`Config.resolved_config_hash`.
+HASH_EXCLUDED_GROUPS = frozenset({'deployment'})
+"""Top-level groups left out of :meth:`Config.resolved_config_hash`.
 
-A configuration section belongs here when it cannot change what the pipeline
-computes.  ``logging`` decides what is written down about a run, never what
-the run concludes, so two results that differ only in it were produced by the
-same configuration and should compare as such.  ``environment`` holds
-deployment locations -- where the holdings are read from, where results are
-written, which database indexes them -- and moving a directory does not change
-a single number the pipeline produces, so a digest that shifted when it moved
-would answer its own question wrongly.  ``results_tree`` says how many requests
-a pass over a results tree makes at once, which decides how long the pass takes
-and nothing about what any document in it says.
+A group belongs here when nothing in it can change what the pipeline computes.  The
+``deployment`` group's ``logging`` section decides what is written down about a run, never
+what the run concludes.  Its ``environment`` section holds deployment locations -- where
+the holdings are read from, where results are written, which database indexes them -- and
+moving a directory does not change a single number the pipeline produces.  Its
+``results_tree`` section says how many requests a pass over a results tree makes at once,
+which decides how long the pass takes and nothing about what any document in it says.  Its
+font directory decides how annotation text looks.  Two results that differ only in this
+group were produced by the same configuration and compare as such.
 
-Named explicitly rather than inferred, so that a section added later has to be
-a deliberate choice rather than inheriting one.  Adding a section here changes
-every future digest, and results either side of that change compare as
-differently configured -- which is the cost this set exists to stop paying
-repeatedly.
+Named explicitly rather than inferred, so that a group added later has to be a deliberate
+choice.  Adding one here changes every future digest, and results either side of that
+change compare as differently configured.
 """
 
 
@@ -348,7 +360,7 @@ class Config:
         content produce identical digests regardless of load order or
         comment/whitespace changes in the source YAML files.
 
-        Sections in :data:`HASH_EXCLUDED_SECTIONS` are left out, because this
+        The groups in :data:`HASH_EXCLUDED_GROUPS` are left out, because this
         digest answers "was this result produced by the same configuration",
         and a setting that cannot change a result would answer it wrongly.
         Raising one component's log level to look into a technique would
@@ -362,7 +374,7 @@ class Config:
         hashed = {
             key: value
             for key, value in dataclasses.asdict(self.nav_config).items()
-            if key not in HASH_EXCLUDED_SECTIONS
+            if key not in HASH_EXCLUDED_GROUPS
         }
         canonical = json.dumps(
             _stringify_keys(hashed),
@@ -373,42 +385,48 @@ class Config:
         return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
 
     @property
-    def general(self) -> GeneralSection:
-        """Returns the general section: settings no single part of the pipeline owns."""
+    def deployment(self) -> DeploymentGroup:
+        """Returns the deployment group: locations, logging, results-tree tuning, and fonts.
 
-        return self.nav_config.general
-
-    @property
-    def environment(self) -> EnvironmentSection:
-        """Returns the environment section, which says where a deployment keeps its files.
-
-        The packaged file leaves every location unset, so a location is None unless an
-        override sets it.  The helpers in :mod:`spindoctor.config.config_helper` define
-        the usual order for a location: the command line, then here, then an environment
-        variable.  A reader may apply its own order, but each takes its location from one
-        of those three places.
+        Its ``environment`` section says where a deployment keeps its files.  The packaged
+        file leaves every location unset, so a location is None unless an override sets
+        it.  The helpers in :mod:`spindoctor.config.config_helper` define the usual order
+        for a location: the command line, then here, then an environment variable.
         """
 
-        return self.nav_config.environment
+        return self.nav_config.deployment
 
     @property
-    def logging(self) -> LoggingSection:
-        """Returns the logging section: the levels and terminal sinks of the two loggers.
+    def instruments(self) -> InstrumentsGroup:
+        """Returns the instruments group: one section for each camera section of the files.
 
-        Holds the per-logger defaults (``main``, ``image``), the per-module
-        override categories (``techniques``, ``models``, ``other``), the
-        ``strict_scope`` switch, and per-program overrides under ``programs``.
-        The section is parsed when the configuration loads, so every key and
-        level has been checked.
+        Read a camera's block with :meth:`camera_block`.
         """
 
-        return self.nav_config.logging
+        return self.nav_config.instruments
+
+    @property
+    def products(self) -> ProductsGroup:
+        """Returns the products group: the backplanes and the PDS4 bundles.
+
+        Its ``pds4`` section's
+        :meth:`~spindoctor.config.sections_products.Pds4Section.bundle` method gives one
+        bundle's entry.
+        """
+
+        return self.nav_config.products
+
+    @property
+    def sky(self) -> SkyGroup:
+        """Returns the sky group: the planets, satellites, bodies, rings, Titan, and stars."""
+
+        return self.nav_config.sky
 
     @property
     def planets(self) -> list[str]:
         """Returns the SPICE names of the configured planets."""
 
-        return list(self.nav_config.planets)
+        return list(self.nav_config.sky.planets)
 
     def satellites(self, planet: str) -> list[str]:
         """Returns the list of satellites for the specified planet.
@@ -417,11 +435,11 @@ class Config:
             planet: The name of the planet to get satellites for, in any case.
 
         Returns:
-            A list of satellite names for the specified planet; empty for a planet the
-            ``satellites`` section leaves out.
+            A list of satellite names for the specified planet; empty for a planet
+            ``sky.satellites`` leaves out.
         """
 
-        return list(self.nav_config.satellites.get(planet.upper(), ()))
+        return list(self.nav_config.sky.satellites.get(planet.upper(), ()))
 
     def camera_block(self, section: str, camera: str | None = None) -> CameraBlock:
         """Returns one camera's block.
@@ -457,112 +475,26 @@ class Config:
             KeyError: If ``section`` is not a camera section of the configuration.
         """
 
-        nav_config = self.nav_config
-        if section not in nav_config.CAMERA_SECTIONS:
+        instruments = self.nav_config.instruments
+        if section not in instruments.CAMERA_SECTIONS:
             raise KeyError(f'{section!r} is not a camera section of the configuration')
-        value: CameraBlock | dict[str, CameraBlock] = getattr(nav_config, section)
+        value: CameraBlock | dict[str, CameraBlock] = getattr(instruments, section)
         if isinstance(value, CameraBlock):
             return (None,)
         return tuple(value)
 
     @property
-    def offset(self) -> OffsetSection:
-        """Returns the offset section, which sets how finely a correlation resolves a peak."""
+    def navigation(self) -> NavigationGroup:
+        """Returns the navigation group: the techniques, feature emission, and orchestrator.
 
-        return self.nav_config.offset
-
-    @property
-    def bodies(self) -> BodiesSection:
-        """Returns the ``bodies`` section: how a body is rendered, gated, and labeled."""
-
-        return self.nav_config.bodies
-
-    @property
-    def body_shape(self) -> Mapping[str, BodyShapeEntry]:
-        """Returns the body-shape table, keyed by each body's SPICE name in upper case.
-
-        A key that an entry leaves out reads as None, and
-        :func:`~spindoctor.nav_model.body_shape.load_body_shape` then takes its value from
-        the next tier.
-        """
-
-        return self.nav_config.body_shape
-
-    @property
-    def rings(self) -> RingsSection:
-        """Returns the ``rings`` section: the ring model's settings and the ring catalogs."""
-
-        return self.nav_config.rings
-
-    @property
-    def stars(self) -> StarsSection:
-        """Returns the ``stars`` section: the catalogs, their reduction, and conflicts."""
-
-        return self.nav_config.stars
-
-    @property
-    def titan(self) -> TitanSection:
-        """Returns the ``titan`` section: the haze envelope, its feature, and its fit."""
-
-        return self.nav_config.titan
-
-    @property
-    def feature_emission(self) -> FeatureEmissionSection:
-        """Returns the ``feature_emission`` section: which features the ring model emits."""
-
-        return self.nav_config.feature_emission
-
-    @property
-    def orchestrator(self) -> OrchestratorSection:
-        """Returns the orchestrator section: the ensemble and the reliability gate.
-
-        The section is parsed when the configuration loads, so every value has been
-        checked against its type and range.
-        """
-
-        return self.nav_config.orchestrator
-
-    @property
-    def techniques(self) -> TechniquesSection:
-        """Returns the techniques section: each technique's confidence formula and tuning.
-
-        The section is parsed when the configuration loads.  Its
+        The ``techniques`` section is parsed when the configuration loads.  Its
         :meth:`~spindoctor.nav_technique.confidence_config.TechniquesSection.block`
-        method gives one technique's block.
+        method gives one technique's block.  The ``orchestrator`` section holds the
+        ensemble and the reliability gate, and the ``feature_emission`` section says
+        which features the ring model emits.
         """
 
-        return self.nav_config.techniques
-
-    @property
-    def results_tree(self) -> spindoctor.nav_records.TreeTuning:
-        """Returns how much of a pass over a results tree runs at once.
-
-        These settings have no command-line option or environment variable, because they
-        describe a machine rather than a run.  A program reads the section once and
-        passes it to whatever reads the tree.
-        """
-
-        return self.nav_config.results_tree
-
-    @property
-    def backplanes(self) -> BackplanesSection:
-        """Returns the backplanes section: the planes each image gets, and their targets.
-
-        The section is parsed when the configuration loads, so every value has been
-        checked against its type.
-        """
-
-        return self.nav_config.backplanes
-
-    @property
-    def pds4(self) -> Pds4Section:
-        """Returns the pds4 section: each PDS4 bundle's settings, keyed by its bundle key.
-
-        Its :meth:`~spindoctor.config.sections_products.Pds4Section.bundle` method gives
-        one bundle's entry.
-        """
-
-        return self.nav_config.pds4
+        return self.nav_config.navigation
 
 
 DEFAULT_CONFIG = Config()

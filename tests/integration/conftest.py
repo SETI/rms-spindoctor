@@ -39,7 +39,9 @@ def rotation_fitting_config() -> Config:
     ``extra_params``.  Every other setting is the packaged default, and the
     process-wide default configuration is left untouched.
     """
-    override = Layer({'galileo_ssi': {'fit_camera_rotation': True}}, 'the rotation override')
+    override = Layer(
+        {'instruments': {'galileo_ssi': {'fit_camera_rotation': True}}}, 'the rotation override'
+    )
     config = Config(overrides=[override])
     config.read_config()
     return config

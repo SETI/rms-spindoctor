@@ -18,8 +18,8 @@ silently drop every module configured more verbose than it -- and the section
 summary would still count the dropped records, reporting output that was never
 written.
 
-Levels resolve in two steps.  The top-level ``logging`` block is first merged
-with ``logging.programs.<program>``, the program block winning key by key;
+Levels resolve in two steps.  The ``deployment.logging`` block is first merged
+with ``deployment.logging.programs.<program>``, the program block winning key by key;
 then, against that merged result, the most specific setting wins:
 
     --log-level MODULE=LEVEL
@@ -267,7 +267,7 @@ def resolve_log_levels(
 
     Parameters:
         program_name: The program's identity, used to select its block under
-            ``logging.programs``.
+            ``deployment.logging.programs``.
         arguments: Parsed command-line arguments, or None to resolve from the
             configuration alone.  Recognized attributes are ``log_level``,
             ``log_level_main``, and ``log_level_image``.
@@ -276,7 +276,7 @@ def resolve_log_levels(
     Returns:
         The resolved :class:`LogLevels`.
     """
-    section = config.logging.for_program(program_name)
+    section = config.deployment.logging.for_program(program_name)
 
     cli_global, cli_modules = _parse_log_level_arguments(arguments)
     cli_main = _level_or_none(getattr(arguments, 'log_level_main', None), '--log-level-main')
@@ -678,7 +678,7 @@ def sinks_from_arguments(
         arguments: Parsed command-line arguments, or None for the defaults.
         log_root: Resolved log root for this run, absolute or not.
         program_name: The program's identity, for selecting its block under
-            ``logging.programs``.  Empty selects the global block only.
+            ``deployment.logging.programs``.  Empty selects the global block only.
         config: The loaded configuration, or None to consult the command line
             and the built-in defaults alone.
 
@@ -688,7 +688,7 @@ def sinks_from_arguments(
     """
     root = absolute_log_root(log_root)
     defaults = LogSinks(log_root=root)
-    section = config.logging.for_program(program_name) if config is not None else None
+    section = config.deployment.logging.for_program(program_name) if config is not None else None
 
     def console(argument_name: str, configured: bool | None, default: bool) -> bool:
         from_arguments = getattr(arguments, argument_name, None)

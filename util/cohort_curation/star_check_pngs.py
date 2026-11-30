@@ -41,7 +41,7 @@ STAR_CLASSES = {'stars_plus_body', 'two_bright_stars_no_body',
                 'star_dominated', 'scattered_light'}
 
 # extfov_margin_vu per instrument (src/spindoctor/config_files/
-# config_4N0_inst_*.yaml), keyed by image size where it varies.
+# config_2NN_instruments_*.yaml), keyed by image size where it varies.
 MARGINS = {
     ('COISS', 'NAC'): {1024: (50, 140), 512: (25, 50), 256: (13, 25)},
     ('COISS', 'WAC'): {1024: (5, 10), 512: (5, 10), 256: (5, 10)},

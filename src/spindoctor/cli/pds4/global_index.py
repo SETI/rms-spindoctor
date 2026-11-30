@@ -16,7 +16,7 @@ naming the columns, separated by commas, and then the rows, each field padded to
 longest value written in its column, with a comma between fields.  Where an image's
 backplane metadata records no value for a cell -- no statistic for a plane, no wrapped
 range, or no member of the incidence angle -- the cell holds the configured masked value,
-``backplanes.masked_value``, written in the column's format.
+``products.backplanes.masked_value``, written in the column's format.
 
 Each table's label describes it as the reference bundle's index labels do: a ``Header``
 over the header line, then a ``Table_Character`` over the records with one
@@ -24,7 +24,7 @@ over the header line, then a ``Table_Character`` over the records with one
 The columns a configured plane gives both are built from its configuration entry, which
 names each column, its data type and its description; its unit is the unit the plane's
 statistic is in, and its missing constant the masked value as the column writes it.  The
-incidence angle's three are built the same way, from ``backplanes.ring_incidence_angle``.
+incidence angle's three are built the same way, from ``products.backplanes.ring_incidence_angle``.
 """
 
 import json
@@ -355,7 +355,7 @@ def generate_global_index_files(
     whose entry gives wrapped columns, as the ring longitude's does, gives two more,
     where its range wrapped at zero starts and where it ends; and the rings table ends
     with the incidence angle's least, greatest and mean, from
-    ``backplanes.ring_incidence_angle``.  A cell whose value the supplemental file does
+    ``products.backplanes.ring_incidence_angle``.  A cell whose value the supplemental file does
     not record -- a wrapped range, or a member of the incidence angle, as backplanes an
     earlier version generated leave out -- holds the missing constant too, and nothing
     is failed for it.

@@ -46,7 +46,7 @@ from spindoctor.dataset.dataset import DataSet, ImageFile, ImageFiles, Pds4Pass
 
 PROGRAM_NAME = SD_CREATE_BUNDLE
 """Program identity: names the main log directory and the
-``logging.programs`` configuration block for this program."""
+``deployment.logging.programs`` configuration block for this program."""
 
 DATASET: DataSet | None = None
 DATASET_NAME: str | None = None

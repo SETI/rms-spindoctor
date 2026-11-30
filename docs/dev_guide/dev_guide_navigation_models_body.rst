@@ -390,10 +390,10 @@ Configuration
 =============
 
 The model's runtime knobs are split across two YAML files: the rendering / extraction
-parameters live under ``bodies`` in ``src/spindoctor/config_files/config_040_bodies.yaml`` (consumed
+parameters live under ``bodies`` in ``src/spindoctor/config_files/config_130_sky_bodies.yaml`` (consumed
 by the model itself plus its annotation helpers and the reprojection pipeline); per-body
 shape, albedo, and SPK-residual values live under ``body_shape`` in
-``src/spindoctor/config_files/config_220_body_shape.yaml`` (consumed via the
+``src/spindoctor/config_files/config_140_sky_body_shape.yaml`` (consumed via the
 :func:`~spindoctor.nav_model.body_shape.load_body_shape` lookup chain). Module-level Python
 constants in :mod:`spindoctor.nav_model.nav_model_body` set the emission-gate thresholds that are
 not exposed to YAML.
@@ -406,7 +406,7 @@ are read by classes other than
 :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`. The section is parsed at load
 into :class:`~spindoctor.config.sections_models.BodiesSection`. Its fields give each key's
 type and range, and a key it does not declare is refused. The grep
-``grep -c '^  [a-z_]\+:' src/spindoctor/config_files/config_040_bodies.yaml``
+``grep -c '^  [a-z_]\+:' src/spindoctor/config_files/config_130_sky_bodies.yaml``
 returns 18 keys, which matches the 18 bullets here.
 
 - ``min_bounding_box_area`` — int, default ``9`` px². Recorded on the model's metadata as
@@ -476,7 +476,7 @@ returns 18 keys, which matches the 18 bullets here.
 Body-shape catalog
 --------------------
 
-``src/spindoctor/config_files/config_220_body_shape.yaml`` carries the per-body
+``src/spindoctor/config_files/config_140_sky_body_shape.yaml`` carries the per-body
 :class:`~spindoctor.nav_model.body_shape.BodyShape` overrides under a ``body_shape`` mapping keyed by
 upper-case SPICE body name. The loader parses each entry into a
 :class:`~spindoctor.config.sections_models.BodyShapeEntry`. An entry may set any
@@ -536,7 +536,7 @@ tools read the canonical values via these symbols.
 Per-instrument overrides
 ------------------------
 
-The ``bodies`` block is global: per-instrument YAML (``config_4N0_inst_*.yaml``) does not
+The ``bodies`` block is global: per-instrument YAML (``config_2NN_instruments_*.yaml``) does not
 override any of the keys above. Instrument-specific behavior enters through the
 observation snapshot — the optical PSF sigma read from
 :meth:`~spindoctor.obs.obs_inst.ObsInst.star_psf` and the extended-FOV margin set by
@@ -613,7 +613,7 @@ which reads the body's entry from the configuration's ``body_shape`` section, ov
 the keys it sets onto the hard-coded baseline, and returns the merged
 :class:`~spindoctor.nav_model.body_shape.BodyShape`. Priority order:
 
-1. Operator-curated YAML (``config_220_body_shape.yaml``) — each field the entry sets
+1. Operator-curated YAML (``config_140_sky_body_shape.yaml``) — each field the entry sets
    overrides the baseline.
 2. Hard-coded :data:`~spindoctor.nav_model.body_shape.BODY_SHAPE_TABLE` profile for the body
    (Saturn-moon, irregular-moon, or gas-giant).

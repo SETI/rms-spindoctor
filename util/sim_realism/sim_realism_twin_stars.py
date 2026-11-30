@@ -191,7 +191,7 @@ def stars_behind_a_body_or_ring(
     Returns:
         One flag per star, in the order of ``stars``: True when the star is hidden.
     """
-    stars_config = config.stars
+    stars_config = config.sky.stars
     margin = stars_config.body_conflict_margin
     body_list = _conflict_body_list(obs, config)
     planet = obs.closest_planet
@@ -314,7 +314,7 @@ class _UncappedConfig:
     @property
     def stars(self) -> StarsSection:
         """The star settings with no cap on the number of stars kept."""
-        return dataclasses.replace(self._config.stars, max_stars=sys.maxsize)
+        return dataclasses.replace(self._config.sky.stars, max_stars=sys.maxsize)
 
     def __getattr__(self, name: str) -> Any:
         """Every other setting of the wrapped config."""

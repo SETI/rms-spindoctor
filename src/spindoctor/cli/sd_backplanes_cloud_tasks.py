@@ -36,7 +36,7 @@ from spindoctor.obs import inst_name_to_obs_class
 
 PROGRAM_NAME = SD_BACKPLANES
 """Program identity: names the main log directory and the
-``logging.programs`` configuration block for this program."""
+``deployment.logging.programs`` configuration block for this program."""
 
 
 def _task_pointing_source(
@@ -234,7 +234,7 @@ async def async_main() -> None:
         metavar='URL',
         help=(
             'Connection URL of the results index written by sd_results_index; overrides '
-            'the environment.results_index_db configuration variable and '
+            'the deployment.environment.results_index_db configuration variable and '
             "NAV_RESULTS_INDEX_DB. Each image's navigation record is then read as one row "
             'instead of one file. Pass --results-index-db none to read the files even where '
             'an index is configured.'

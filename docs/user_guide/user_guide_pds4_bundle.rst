@@ -497,7 +497,7 @@ failed rather than bundled without them.
 
 The data label describes each HDU of the FITS beside it, and each image HDU's array:
 its name, its size in lines and samples, its element type, and, where it has one,
-its unit. Each float array declares the masked value (``backplanes.masked_value``,
+its unit. Each float array declares the masked value (``products.backplanes.masked_value``,
 ``-999.0`` as shipped) as its missing constant.
 
 Each data label states when its image's exposure began and ended, in its
@@ -652,7 +652,7 @@ unit: three decimal places for ``deg``, one for ``km``, eight for ``deg/pixel``,
 five significant figures for ``km/pixel``.
 
 Where an image has no value for a backplane, both of its columns hold the masked value
-(``backplanes.masked_value``, ``-999`` as shipped), written with the column's own
+(``products.backplanes.masked_value``, ``-999`` as shipped), written with the column's own
 precision: ``-999.000`` in a column of degrees, ``-999.0`` in kilometers,
 ``-999.00000000`` in degrees per pixel, and ``-999.00`` in kilometers per pixel. The
 label declares that value, as written, as the column's missing constant. A column whose
@@ -736,20 +736,21 @@ and version are set, and where the schemas its labels declare are found:
 
 .. code-block:: yaml
 
-   pds4:
-     coiss_saturn:
-       template_dir: cassini_iss_saturn_1.0
-       bundle_name: cassini_iss_saturn_backplanes_rsfrench2027
-       bundle_version: '1.0'
-       information_model_version: '1.24.0.0'
-       schemas:
-         pds:
-           location: https://pds.nasa.gov/pds4/pds/v1/PDS4_PDS_1O00
-           lidvid: urn:nasa:pds:system_bundle:xml_schema:pds-xml_schema::1.24
-         geom:
-           location: https://pds.nasa.gov/pds4/geom/v1/PDS4_GEOM_1O00_19B0
-           lidvid: urn:nasa:pds:system_bundle:xml_schema:geom-xml_schema::1.19
-         # and one entry for each other dictionary the labels declare
+   products:
+     pds4:
+       coiss_saturn:
+         template_dir: cassini_iss_saturn_1.0
+         bundle_name: cassini_iss_saturn_backplanes_rsfrench2027
+         bundle_version: '1.0'
+         information_model_version: '1.24.0.0'
+         schemas:
+           pds:
+             location: https://pds.nasa.gov/pds4/pds/v1/PDS4_PDS_1O00
+             lidvid: urn:nasa:pds:system_bundle:xml_schema:pds-xml_schema::1.24
+           geom:
+             location: https://pds.nasa.gov/pds4/geom/v1/PDS4_GEOM_1O00_19B0
+             lidvid: urn:nasa:pds:system_bundle:xml_schema:geom-xml_schema::1.19
+           # and one entry for each other dictionary the labels declare
 
 The ``cassini_iss_saturn_1.0`` template directory ships with the package. The
 ``coiss_cruise`` dataset's does not; to bundle it, add an entry whose
@@ -801,7 +802,7 @@ a version written as a number is refused.
 Targets
 -------
 
-The targets a label lists come from the ``backplanes.target_lids`` configuration
+The targets a label lists come from the ``products.backplanes.target_lids`` configuration
 setting, one entry per target, keyed by the name the backplane metadata gives it: a body
 by its SPICE name in upper case, such as ``SATURN``, and the rings by the ring target
 their backplanes are computed for. :doc:`user_guide_configuration` says where the values
@@ -811,13 +812,14 @@ the target:
 
 .. code-block:: yaml
 
-   backplanes:
-     target_lids:
-       SATURN:
-         lid: urn:nasa:pds:context:target:planet.saturn
-         version: '1.4'
-         name: Saturn
-         type: Planet
+   products:
+     backplanes:
+       target_lids:
+         SATURN:
+           lid: urn:nasa:pds:context:target:planet.saturn
+           version: '1.4'
+           name: Saturn
+           type: Planet
 
 A label refers to a target by its logical identifier, and the context collection lists
 it at its version. The shipped table has an entry for every body and ring target the
@@ -830,7 +832,7 @@ Bundle Results Root
 The bundle results root can be specified via:
 
 1. Command-line argument: ``--bundle-results-root``
-2. Configuration file: ``environment.bundle_results_root``
+2. Configuration file: ``deployment.environment.bundle_results_root``
 3. Environment variable: ``NAV_BUNDLE_RESULTS_ROOT``
 
 They are consulted in that order, so a value in a configuration file wins over the same
@@ -986,7 +988,7 @@ Common Issues
 
 * **No entry for a target**: if an image's backplanes cover a body or rings that the
   targets table does not identify, the labels pass fails the image and logs the target
-  it could not identify. Add an entry for it to ``backplanes.target_lids`` (see
+  it could not identify. Add an entry for it to ``products.backplanes.target_lids`` (see
   `Targets`_), giving its PDS4 context product, and run the labels pass again into an
   empty directory.
 

@@ -123,7 +123,7 @@ snapshot = SimpleNamespace(
     sim_body_mask_map={},
     sim_body_order_near_to_far=[],
     sim_body_index_map=None,
-    config=SimpleNamespace(backplanes=SimpleNamespace(masked_value=-999.0)),
+    config=SimpleNamespace(products=SimpleNamespace(backplanes=SimpleNamespace(masked_value=-999.0))),
 )
 full, _ = _create_simulated_body_backplane(snapshot, 'MOON_A', 'body_latitude', 2, 3, 3, 5)
 print(repr(float(full[2, 3])))

@@ -99,7 +99,7 @@ def test_technique_runs_without_a_prior() -> None:
 
 
 def test_confidence_spec_loads_from_config() -> None:
-    """The confidence spec comes from config_510, not from hardcoded terms."""
+    """The confidence spec comes from config_300, not from hardcoded terms."""
     technique = TitanHazeNav()
     assert technique.confidence_spec is not None
 

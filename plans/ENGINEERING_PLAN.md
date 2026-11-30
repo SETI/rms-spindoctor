@@ -1649,7 +1649,11 @@ asserts the generated half matches the registries.
   simulator only and changes no navigator config. Deferred by the
   operator on 2026-11-17 with #1029 (the navigator camera blocks) and
   #1032 (every other section, and deleting the packaged keys nothing
-  reads); resumed on 2026-11-23, starting with #1032.
+  reads); resumed on 2026-11-23, starting with #1032. The operator ruled on
+  the layout on 2026-11-27: five groups (`deployment`, `sky`, `instruments`,
+  `navigation`, `products`), `general` and `offset` dissolved, file prefixes by
+  group, and old paths refused with no shims. Done (2026-11-29) in one PR on
+  branch `rf_nav_427_config_groups`, which also does #712.
 - **#141 / #142** — dedup the CLI driver preamble and cloud-task loop;
   fix the dropped `extra_params` and the ImageFiles cardinality
   disagreement.

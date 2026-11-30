@@ -1,0 +1,5 @@
+# The deployment group's own settings.  Its sections, environment, logging, and
+# results_tree, each have a file of their own.
+deployment:
+  # The directory searched for the TrueType fonts that annotation text is drawn in.
+  truetype_font_dir: /usr/share/fonts/truetype  # TODO

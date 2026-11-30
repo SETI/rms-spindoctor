@@ -18,7 +18,7 @@ Code map
      - :class:`~spindoctor.dataset.dataset_pds3_galileo_ssi.DataSetPDS3GalileoSSI`,
        registered under ``gossi`` with a ``gossi_pds3`` alias
    * - Config block
-     - ``galileo_ssi`` in ``config_410_inst_gossi.yaml``, flat
+     - ``galileo_ssi`` in ``config_210_instruments_gossi.yaml``, flat
    * - Sim instrument key
      - ``gossi``
    * - Statistics key
@@ -176,7 +176,7 @@ with the gain state, so ``min_detectable_dn`` gives each mode a table by gain st
 frame is refused when its
 ``GAIN`` or ``TLMFMT`` item is not one of these values, or when the tables leave out its
 filter, gain state, or readout mode, and the message gives the key path
-(``galileo_ssi.star_photometry...``). A frame whose exposure is not positive gets a limit
+(``instruments.galileo_ssi.star_photometry...``). A frame whose exposure is not positive gets a limit
 of ``-inf``.
 
 The rate, the detection thresholds, and the star widths were measured in 2026 on the
@@ -641,7 +641,7 @@ image records a corrected C-matrix and the stage takes the C-matrix path;
 
 **Statistics.** Nothing particular.
 :func:`~spindoctor.cli.stats.report_sections.resolve_offset_limit` reads
-``galileo_ssi.extfov_margin_vu`` from the flat section, and since the value is
+``instruments.galileo_ssi.extfov_margin_vu`` from the flat section, and since the value is
 not a size-keyed table the recorded image height is not consulted. The report's
 image-name rule is the extension-stripped stem with nothing further removed,
 since this instrument's product names carry no suffix.
@@ -649,7 +649,7 @@ since this instrument's product names carry no suffix.
 Open items
 ==========
 
-* Every value marked ``# PLACEHOLDER`` in ``config_410_inst_gossi.yaml``:
+* Every value marked ``# PLACEHOLDER`` in ``config_210_instruments_gossi.yaml``:
   ``read_noise_dn``, ``blank_max_dn``,
   ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
 * The 1990 cruise star frames read 0.4 to 1.7 mag fainter than the 1992 frames at

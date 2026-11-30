@@ -83,7 +83,7 @@ def _refused(cls: type, data: dict[str, Any], expected: str) -> None:
 
 def test_packaged_rings_section_parses() -> None:
     """The packaged ``rings`` section parses, with a catalog for Saturn."""
-    rings = Config().rings
+    rings = Config().sky.rings
     assert isinstance(rings, RingsSection)
     assert isinstance(rings.ring_features['SATURN'], RingCatalog)
 
@@ -278,7 +278,7 @@ def test_features_that_do_not_overlap_are_accepted(features: dict[str, Any]) -> 
 def test_a_ring_catalog_planet_not_in_the_planets_section_is_refused(
     nav_config_with: NavConfigWith,
 ) -> None:
-    """A catalog's planet must be a planet of ``planets``, written in upper case."""
+    """A catalog's planet must be a planet of ``sky.planets``, written in upper case."""
     catalog = {
         'epoch': '2008-01-01 12:00:00',
         'fade_width_pix': 100.0,
@@ -287,8 +287,8 @@ def test_a_ring_catalog_planet_not_in_the_planets_section_is_refused(
         'features': {},
     }
     expected = (
-        f"{TEST_OVERRIDE_LABEL}: rings.ring_features.saturn: 'saturn' is not a planet of the "
-        'planets section; a planet is written in upper case, as SPICE spells it'
+        f"{TEST_OVERRIDE_LABEL}: sky.rings.ring_features.saturn: 'saturn' is not a planet of "
+        'sky.planets; a planet is written in upper case, as SPICE spells it'
     )
     with pytest.raises(SchemaError, match=re.escape(expected)):
-        nav_config_with({'rings': {'ring_features': {'saturn': catalog}}})
+        nav_config_with({'sky': {'rings': {'ring_features': {'saturn': catalog}}}})

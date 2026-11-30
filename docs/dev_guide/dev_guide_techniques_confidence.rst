@@ -122,8 +122,8 @@ Configuration
 
 Confidence calibration is the *consumer* of YAML, not a producer. Every technique's
 confidence spec lives in its block of the ``techniques`` section in
-``src/spindoctor/config_files/config_510_techniques.yaml``, alongside its ``tuning`` block,
-under the technique's snake_case key, as in ``techniques.body_limb`` (see
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``, alongside its ``tuning`` block,
+under the technique's snake_case key, as in ``navigation.techniques.body_limb`` (see
 :ref:`config-techniques-section`). The loader parses each block through the schema core each
 time a configuration is installed, so a value of the wrong type or out of range, and an
 unknown key, are refused with the file and key path. The spec shape is:

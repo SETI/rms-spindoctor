@@ -865,7 +865,7 @@ class ManualNavDialog(QDialog):
         # into the extfov zero-padded margin from biasing the peak toward
         # |dV| = extfov_margin_v.
         config = DEFAULT_CONFIG if self._config is None else self._config
-        up_factor = config.offset.correlation_fft_upsample_factor
+        up_factor = config.navigation.techniques.correlation_fft_upsample_factor
         res = navigate_with_pyramid_kpeaks(
             image=self._img_ext,
             model=self._model_img_ext,

@@ -62,7 +62,7 @@ class NavReliabilityBreakdown:
         in_saturation_or_cosmic: STAR — True if the predicted star pixel
             falls inside a saturation/cosmic-ray mask pixel.
         smear_length_ok: STAR — True if smear length is below the
-            ``stars.max_smear`` reject gate.
+            ``sky.stars.max_smear`` reject gate.
         titan_envelope_diameter_px: TITAN_LIMB — apparent diameter of the
             haze envelope in pixels.  The sigmoid on this quantity is the
             reliability's size term: too small a disc leaves the
