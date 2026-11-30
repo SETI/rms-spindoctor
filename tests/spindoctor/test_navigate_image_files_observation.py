@@ -51,6 +51,8 @@ class _BlankSnapshot:
         """Build the snapshot around an all-zero image, which carries no data."""
         self.data = np.zeros((32, 48), np.float64)
         self.extdata = self.data
+        self.data_shape_vu = self.data.shape
+        self.extfov_margin_vu = (0, 0)
         self.midtime = 1234.8178901
         self.inst_config = raw_camera()
         self.camera = 'CAM'
@@ -58,6 +60,10 @@ class _BlankSnapshot:
 
     def reset_all(self) -> None:
         """Drop cached geometry, of which this stand-in holds none."""
+
+    def saturation_level(self) -> float | None:
+        """Return the camera block's saturation level, as an observation of one level does."""
+        return self.inst_config.noise.saturation_dn
 
     def extfov_data_sensor_mask(self) -> np.ndarray:
         """Report every pixel as live sensor.

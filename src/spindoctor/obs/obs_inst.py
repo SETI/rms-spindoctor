@@ -103,6 +103,21 @@ class ObsInst(ABC):
         """
         return None
 
+    def saturation_level(self) -> float | None:
+        """Return the DN at and above which a pixel of this observation is saturated.
+
+        This generic implementation returns the camera block's ``noise.saturation_dn``,
+        which holds for every frame; an instrument whose full well depends on the frame's
+        readout mode and gain state returns the level of this frame.
+
+        Returns:
+            The level in DN, or None for a camera that has no saturation level.
+
+        Raises:
+            ValueError: If the observation has no camera block.
+        """
+        return self.inst_config.noise.saturation_dn
+
     @staticmethod
     @abstractmethod
     def from_file(

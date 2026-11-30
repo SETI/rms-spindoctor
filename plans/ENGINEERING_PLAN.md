@@ -850,8 +850,16 @@ where they differ).
   angle sweeps clip at 4095 DN and show the fit: the bright field recovers
   to a median 0.0012 px (0.075 px with the moment) and the dim field to
   0.0009 px (0.009 px). Nine simulator baselines and the planted-rotation
-  scene's known-error bands move with it. The 95 e/DN flag levels stay open
-  in #1350.
+  scene's known-error bands move with it. The 95 e/DN flag levels are set in
+  #1350.
+- **#1350** (this PR) — **Done in this PR.** The Cassini saturation flag reads
+  the frame's own level. A camera block's `noise.saturation_by_state` table,
+  keyed by readout mode and gain state, lowers the 4095 DN ceiling where the
+  full well comes first: 1500 DN for narrow angle and 1150 DN for wide angle
+  full frames at 95 e/DN, set from 125 and 153 sampled real frames with the
+  evidence beside the values. A camera's `unreliable_edge_columns` table takes
+  the first and last column of a summed frame out of the sensor mask, since
+  they read 1.4 to 1.8 times their neighbor.
 - **#1232** (this PR) — a capped single-star answer lowered a shared star
   witness's confidence. A unique match now leaves the witness's confidence
   mean when a fit to more stars that it did not seed agrees within
