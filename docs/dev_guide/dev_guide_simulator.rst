@@ -6558,12 +6558,13 @@ published values:
 With the published values, every resolved moon's twin comes within about 0.4 px of its
 real median width, and the pooled limb widths of the co-populated strata match with a
 W1/IQR of 0.31 on the calibrated NAC (0.63 with smooth twins) and 0.52 on the calibrated
-WAC (0.77 smooth).  At 7 km per pixel or coarser a moon's roughness spans a few
-hundredths of a pixel and changes nothing.  Two kinds of NAC limb stay wider than their
-twins with or without it: small moons, 50 to 90 px across, at low phase in the ring
-frames (2.33 to 3.50 px real against 1.79 to 2.57 px), and the two limbs above 120
-degrees phase (1.71 and 1.75 px against 1.51 and 1.39 px).  The photometric-law study's
-twins stay smooth.
+WAC (0.77 smooth).  On the cohort's moons seen at 7 km per pixel or coarser, the
+roughness spans under a tenth of a pixel and moves the measured width by 0.01 px or less;
+under a twentieth of a pixel the body is drawn smooth.  Two kinds of NAC limb stay
+wider than their twins with or without it: small moons, 50 to 90 px across, at low phase
+in the ring frames (2.33 to 3.50 px real against 1.79 to 2.57 px), and the two limbs
+above 120 degrees phase (1.71 and 1.75 px against 1.51 and 1.39 px).  The
+photometric-law study's twins stay smooth.
 
 .. _sim-realism-law-study:
 
