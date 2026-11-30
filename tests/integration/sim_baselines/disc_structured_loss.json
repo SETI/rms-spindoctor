@@ -1,7 +1,7 @@
 {
   "confidence": 0.8283089077828816,
   "confidence_rank": "medium",
-  "offset_du_px": -0.4609375000000001,
+  "offset_du_px": -0.4609375,
   "offset_dv_px": 0.9218750000000001,
   "scene_name": "disc_structured_loss",
   "status": "success"

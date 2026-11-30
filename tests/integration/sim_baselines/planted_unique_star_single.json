@@ -1,8 +1,8 @@
 {
-  "confidence": 0.5058217689841398,
+  "confidence": 0.5058216692815047,
   "confidence_rank": "low",
   "offset_du_px": -0.5666507658875304,
-  "offset_dv_px": 1.45269518206392,
+  "offset_dv_px": 1.4526951820639198,
   "scene_name": "planted_unique_star_single",
   "status": "success"
 }
