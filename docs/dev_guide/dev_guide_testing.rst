@@ -93,7 +93,9 @@ goes on. A plain ``pytest`` run ends altogether, with no report and no fixture
 teardown, and the printed stacks name the test. The slowest test in
 the suite takes about a minute, so a test that needs 15 is stuck. The timer
 runs in a Python thread, so a hang inside native code that holds the GIL does
-not print the stacks or identify the test, and only the job limit ends it. The
+not print the stacks or identify the test. In CI the job limit ends it. Locally
+it runs until stopped; ``kill -ABRT`` on the stuck process makes ``faulthandler``,
+which pytest turns on, print every thread's stack as it ends. The
 CI jobs end after 60 minutes, where GitHub's own limit is six hours, because CI
 jobs once sat at 99% until GitHub canceled them. The CI test job sets
 ``QT_QPA_PLATFORM=offscreen``, and the test configuration uses ``offscreen``
