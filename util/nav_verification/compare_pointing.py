@@ -72,6 +72,7 @@ sys.path.insert(0, str(REPO / 'src'))
 
 import numpy as np  # noqa: E402
 from filecache import FCPath  # noqa: E402
+from util.nav_verification.benchmark_truth import CAMERAS  # noqa: E402
 from util.nav_verification.boresight import (  # noqa: E402
     boresight_from_cmatrix,
     offset_in_camera_px,
@@ -383,15 +384,18 @@ def read_truth(path: Path, *, side: str = HELD_OUT) -> dict[str, tuple[str, Inde
         side: The side of the split to read.
 
     Returns:
-        Each frame's image file stem, with its camera and its truth.
+        Each frame's image file stem, with its comparison group and its truth.  The group is
+        the benchmark camera, followed by the detector when several detectors share that
+        camera, because each detector has its own optics and so its own shared offset.
     """
     out = {}
     for frame in read_frames(path):
         if frame.side != side:
             continue
         c = frame.candidate
+        shared = sum(1 for camera in CAMERAS.values() if camera == c.camera) > 1
         out[Path(c.holdings_path).stem] = (
-            c.camera,
+            f'{c.camera} {c.detector}' if shared else c.camera,
             IndependentAnswer(
                 boresight=vector_from_ra_dec(c.truth_ra_deg, c.truth_dec_deg),
                 navigation_type=c.truth_source,
@@ -773,6 +777,8 @@ def main() -> None:
         parser.error('give exactly one of --observation and --truth-csv')
 
     if args.truth_csv is not None:
+        if args.images is not None:
+            parser.error('--images selects bundle frames; --truth-csv reports the whole side')
         truth = read_truth(args.truth_csv, side=args.side)
         by_camera, duplicated, unreadable = compare_truth(args.nav_results_root, truth)
         report_truth(
@@ -784,7 +790,10 @@ def main() -> None:
             wrong_px=args.wrong_px,
         )
         if args.output is not None:
-            detail = {camera: [vars(r) for r in rows] for camera, rows in by_camera.items()}
+            detail = {
+                camera: [vars(r) for r in by_camera.get(camera, [])]
+                for camera in sorted({c for c, _ in truth.values()})
+            }
             args.output.write_text(json.dumps(detail, indent=1))
         return
 
