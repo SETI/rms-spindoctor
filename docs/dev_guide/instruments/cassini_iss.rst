@@ -395,10 +395,14 @@ filter slots, and the table carries one entry with a default of 0.0. Both are
 placeholders. The star limit does not read them; it reads the filter pair's offset in
 ``star_photometry``.
 
-**Photometric zero points.** ``star_flux_dn_per_s_vmag0`` is 6.00e6 DN per
+**Photometric zero points.** ``star_flux_dn_per_s_vmag0`` is 6.33e6 DN per
 second for the NAC and 6.79e5 for the WAC: the simulator's measured star zero
-points (see the simulator model below), 1.8e8 and 1.9e7 e- per second, over each
-camera's standard gain state, 30 and 28 e-/DN.
+points (see the simulator model below), 1.9e8 and 1.9e7 e- per second, over each
+camera's standard gain state, 30 and 28 e-/DN. The NAC value is a refit of the
+simulator's zero point from 1.843e8 to 1.895e8 e- per second, stored as 1.9e8. The
+fit leaves out frames within 5 degrees of the galactic plane and frames that reached
+the star budget, holds the navigator's color terms, and fits a per-column shutter
+offset.
 
 **Summed readout modes.** ``noise.by_binning`` gives each raw camera's values
 for the SUM2 and SUM4 modes, keyed by the binning factor: the read noise of one
@@ -407,7 +411,7 @@ simulated frame reads them. The published sources give the summation modes no
 read noise or gain of their own, so each entry is the full-resolution camera at
 gain state 2. For the NAC that is the published 12 e- over 30 e-/DN, or
 0.400 DN; for the WAC it is 12 e- over an estimated 28 e-/DN, or 0.429 DN. The
-zero points stay 6.00e6 and 6.79e5. Each full-resolution ``read_noise_dn`` is a
+zero points stay 6.33e6 and 6.79e5. Each full-resolution ``read_noise_dn`` is a
 placeholder above the published value, so part of the step from an unbinned
 frame's star limit to a summed one's comes from the placeholder: 1.5 of 2.2 mag
 on the NAC, and 1.5 of 2.9 mag on the WAC. Both summed read noises are below the
