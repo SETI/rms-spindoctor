@@ -127,7 +127,10 @@ def grow_cosmic_ray_hits(
     growing).  A region without a flagged pixel is left alone, as is a region of more
     than ``max_region_px`` pixels, which is a body and not a track.  Growth stops at
     pixels fainter than that fraction, so it follows a track without spreading
-    through a body that is dimmer than the track.
+    through a body that is dimmer than the track.  The size cap is the only test that
+    separates a track from a body, so a body of ``max_region_px`` pixels or fewer
+    that holds a flagged pixel is grown whole, as far as its pixels reach the
+    fraction.
 
     Parameters:
         image: 2-D float input array.
