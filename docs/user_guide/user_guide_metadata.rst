@@ -801,7 +801,8 @@ The image-quality verdict for this frame:
        ``mostly_missing_data``, or ``corrupt``.
    * - ``saturation_frac``
      - number
-     - Fraction of pixels at or above the saturation DN, 3 decimals.
+     - Fraction of pixels read at or above the saturation DN, 3 decimals. Missing
+       pixels never count as saturated.
    * - ``missing_frac``
      - number
      - Fraction of pixels that are missing, 3 decimals.
@@ -814,11 +815,11 @@ The image-quality verdict for this frame:
        read out, if those lines hold enough to navigate on.
    * - ``noise_sigma``
      - number
-     - Per-image MAD-based noise sigma in DN units, 3 decimals. Areas where every pixel
-       holds the same value, such as the zero-filled lines of a truncated readout, do not
-       count toward it. Where almost every pixel matches its neighbors exactly, the noise is
-       too small to measure, and the value is 0.494 for data in whole counts and 0 for
-       other data.
+     - Per-image MAD-based noise sigma in DN units, 3 decimals. Missing pixels, such as
+       the lines of a truncated readout, do not count toward it, and neither do areas
+       where every pixel holds the same value. Where almost every pixel matches its
+       neighbors exactly, the noise is too small to measure, and the value is 0.494 for
+       data in whole counts and 0 for other data.
    * - ``max_dn``
      - number
      - Maximum DN observed in the image, 3 decimals.

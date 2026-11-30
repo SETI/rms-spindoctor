@@ -63,10 +63,12 @@ __all__ = [
 ]
 
 # The raw product's full scale, by the label's DATA_CONVERSION_TYPE.  A frame sent
-# through the 12-to-8-bit table tops out at the table's last entry.  If a real gain-2
-# frame fills its full well below the ADC limit (#854), a disc clipped there plateaus
-# lower and is not caught.  On 2026-11-22 no NAC or WAC limb disc whose highest DN fell
-# short of these levels had more than 4 pixels at that DN, so none plateaus there.
+# through the 12-to-8-bit table tops out at the table's last entry.  At 12 and 29 e-/DN
+# the cameras clip at the ADC limit in every readout mode, but a full frame at 95 e-/DN
+# fills its full well first, near 1,650 DN on the NAC and 1,424 DN on the WAC (#854), so
+# a disc clipped there plateaus lower and is not caught.  On 2026-11-22 no NAC or WAC
+# limb disc whose highest DN fell short of these levels had more than 4 pixels at that
+# DN, so none plateaus there.
 _RAW_FULL_SCALE_DN = {'12BIT': 4095, 'TABLE': 255}
 
 # The radii (a, b, c) in km of the mid-sized moons from NAIF's pck00010.tpc and

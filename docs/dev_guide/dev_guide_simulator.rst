@@ -234,11 +234,13 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        navigator block of a sim instrument, the matched PSF, the missing-data
        marker, and the extended-FOV margin (see
        :ref:`Instruments <sim-instruments>`).
-   * - ``artifact_modes.py``
-     - The artifact-mode registry: each mode's stage, parameter schema, and
-       implementation status, read by the validator, both stages, and the scene
-       editor (see :ref:`sim-artifact-framework`).  It also lists the detector
-       models and quantization modes.
+   * - ``artifact_modes/``
+     - The artifact-mode registry: each mode's stage, parameters, and
+       implementation status, read by the scene's ``artifacts`` type, both stages,
+       and the scene editor (see :ref:`sim-artifact-framework`).  ``params.py``
+       says how a mode and its parameters are declared and lists the detector
+       models and quantization modes; ``telemetry.py`` and ``detector.py`` hold
+       the entries of each stage.
 
 **The navigator side** predicts what the scene *should* look like, standing in
 for the SPICE-backed models that predict a real frame; those production models
@@ -297,9 +299,8 @@ them. :data:`spindoctor.sim.scene.boundary.TRUTH_KEYS` is the machine-readable t
 inventory. The typed scene builds the classification into its structure: the idealized
 types in :mod:`spindoctor.sim.scene.idealized` hold the keys a real pipeline could know,
 the truth types extend them with the keys only the test knows, and every field declares
-its class, so a key can't be added without one. The ``artifacts`` block, which is not
-typed yet, takes its class from :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS`, and an
-import-time assertion in :mod:`spindoctor.sim.scene.boundary` fails if a key lands in two
+its class, so a key can't be added without one. The whole ``artifacts`` block is truth.
+An import-time assertion in :mod:`spindoctor.sim.scene.boundary` fails if a key lands in two
 classes. The boundary filter is default-deny, so the test-only keys are stripped from the
 navigator view alongside the truth keys.
 
@@ -1117,10 +1118,13 @@ keep the whole integration time. Scene validation refuses an exposure that does 
 exceed the largest offset on the frame. The vidicon chain does not take an offset.
 
 1. **Signal to electrons.** The intensive signal is scaled to electrons
-   through ``signal_full_scale_frac * full_well_e`` times the integration time over
-   ``exposure_ref_sec``. The signal is not capped first: a limb-brightened law or
-   a bright albedo spot can carry it above 1, and the full well in step 4
-   saturates it as a real camera does. A scene that sets a filter (see
+   through ``signal_full_scale_e``, the charge a signal of 1.0 deposits in a native
+   pixel over ``exposure_ref_sec``, times the integration time over
+   ``exposure_ref_sec``. The full well does not enter the scale, so it sets only
+   where pixels clip. A scene that sets ``signal_full_scale_frac`` asks instead for
+   that fraction of the full well. The signal is not capped first: a
+   limb-brightened law or a bright albedo spot can carry it above 1, and the full
+   well in step 4 saturates it as a real camera does. A scene that sets a filter (see
    :ref:`sim-detector-block`) sets ``exposure_ref_sec`` from the filter's
    measured throughput, so a signal of 1.0 collects that filter's electrons.
 2. **Point sources.** The point-source plane (``frame.point_e``) carries the
@@ -1192,9 +1196,10 @@ exceed the largest offset on the frame. The vidicon chain does not take an offse
 4. **Pixel defects, radiation, and the full well.** The anti-blooming pairs and the
    radiation hits are added. Where the ``bloom`` mode is on, charge above
    ``full_well_e`` then spills along the column up to ``bloom_length`` pixels each way,
-   and the image is capped at the well. A camera's physical saturation
-   therefore emerges from ``full_well_e / gain_e_per_dn`` (below the ADC ceiling
-   for Cassini), not from the ADC clip.
+   and the image is capped at the well. A frame therefore saturates at the lower of
+   ``full_well_e / gain_e_per_dn`` above the bias and the ADC clip, and which one
+   comes first depends on the camera and its gain state. The instrument pages
+   describe where each camera saturates.
 5. **Cosmic rays and read noise.** Cosmic rays deposit after the bloom cap. The
    detector collects them during the exposure and while the frame waits to be
    read, so the event count is a Poisson draw with mean
@@ -1687,11 +1692,14 @@ The keys of an entry, all directly under the instrument's top-level key:
        to every frame. Every entry states
        ``detector_model`` (``ccd`` or ``vidicon``), ``exposure_ref_sec``, ``bias_dn``,
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
-       ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills),
+       ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
+       the vidicon chain),
        ``missing_data_rate``, ``quantization``, and
        ``cosmic_ray_events_per_pixel_per_sec``. ``full_well_dn`` is the DN full scale of
        the vidicon chain. A ``ccd`` entry also
-       states the electron chain (``full_well_e``, ``gain_e_per_dn_by_state``,
+       states the electron chain (``full_well_e``, ``signal_full_scale_e``, the charge
+       a signal of 1.0 deposits in a native pixel over the reference exposure,
+       ``gain_e_per_dn_by_state``,
        ``default_gain_state``, ``read_noise_e``, and ``dark_current_e_per_sec``); a
        ``vidicon`` entry states the ``vidicon`` read-noise sub-map, which only a vidicon
        may carry. Optional: the cosmic-ray dwell, amplitude, and spread, and
@@ -1806,23 +1814,28 @@ map per *artifact mode*: a named scene defect (a telemetry loss, a
 detector-electronics effect, an archive-processing scar) the operator opts into
 one at a time. The modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the ``ARTIFACT_MODES`` registry
-is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.ArtifactMode`
+is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode`
 fixes the mode's name, its rendering stage (``telemetry`` or ``detector``), its
-parameters, and its activation key with that key's meaning for the mode. Each
-:class:`~spindoctor.sim.artifact_modes.ModeParam` gives a parameter's type as a
-schema annotation, such as ``NonNeg``, ``Unit``, or ``Literal['drop', 'keep']``
-(see :doc:`dev_guide_schema`). From those the mode builds one frozen dataclass,
-:attr:`~spindoctor.sim.artifact_modes.ArtifactMode.params_type`, and
-:func:`~spindoctor.sim.artifact_modes.parse_mode_params` checks a mode's map
-against it. The scene validator and the instrument catalog both check a mode's
-map this way, so a scene and a shape default are refused with the same words. Each
-instrument entry's ``artifact_modes`` list says which modes that
-instrument offers (see :ref:`sim-instrument-files`). Every consumer reads that
-description rather than carrying its own copy: the scene validator
-(:func:`spindoctor.sim.scene.rules_artifacts._check_artifacts`), the telemetry
-and detector stages, and the scene-editor GUI all iterate the registry, so
-registering a mode is the whole job of adding one editor row, one validation
-entry, and one dispatch slot.
+parameters, its activation key with that key's meaning for the mode, and a sentence
+saying what it plants. Each :class:`~spindoctor.sim.artifact_modes.params.ModeParam`
+gives a parameter's type as a schema annotation, such as ``NonNeg``, ``Unit``, or
+``Literal['drop', 'keep']`` (see :doc:`dev_guide_schema`), its default, and what it
+means. From those the mode builds one frozen dataclass,
+:attr:`~spindoctor.sim.artifact_modes.params.ArtifactMode.params_type`, whose fields
+carry each key's scene declaration, as every typed scene field does. The scene's
+``artifacts`` type (:data:`~spindoctor.sim.scene.truth_artifacts.Artifacts`) holds one
+field per mode of that type, and the instrument catalog checks its shape defaults with
+it too, so a scene and a shape default are refused with the same words, and the
+generated scene schema reference lists every mode's parameters. The rule between two
+keys of one map, that ``count`` and ``expected_events`` exclude each other, is on the
+mode's type. Each instrument entry's ``artifact_modes`` list says which modes that
+instrument offers (see :ref:`sim-instrument-files`), and the rules that read it, with
+the rule that the frame's detector chain must render each mode, are in
+:mod:`spindoctor.sim.scene.rules_detector`. Every consumer reads the registry's
+description rather than carrying its own copy: the scene's type, the telemetry and
+detector stages, and the scene-editor GUI all iterate the registry, so registering a
+mode is the whole job of adding one editor row, one scene field, and one dispatch
+slot.
 
 The block's two non-mode keys are switches: ``instrument_defaults`` (the
 physical-chain opt-in above) and ``adversarial`` (placement, below). Every other
@@ -2030,7 +2043,7 @@ from ``size_percentiles``, a percentile table in lines, and rounds to a whole
 number of lines, at least one. A percentile table gives a distribution by its
 values at the 0th, 5th, 10th, 25th, 50th, 75th, 90th, 95th, 99th, and 100th
 percentiles, in rising order
-(:data:`~spindoctor.sim.artifact_modes.PERCENTILE_POINTS`); a size table is
+(:data:`~spindoctor.sim.artifact_modes.params.PERCENTILE_POINTS`); a size table is
 interpolated in the logarithm, so its top decile does not crowd toward the
 largest size. A binned frame draws its sizes from ``summed_size_percentiles``
 when the map sets it, and from ``size_percentiles`` otherwise.
@@ -2072,7 +2085,7 @@ which mode's truth record is written first.
 
 Each mode renders only in the chains that have a stage for it, which its
 registry entry lists as
-:attr:`~spindoctor.sim.artifact_modes.ArtifactMode.detector_models`.
+:attr:`~spindoctor.sim.artifact_modes.params.ArtifactMode.detector_models`.
 ``hot_pixels``, ``bloom``, ``radiation_transients``, ``bright_dark_pairs``,
 ``frame_transfer_smear``, ``serial_tail``, and ``fixed_pattern`` act in the CCD
 electron chain alone; ``beam_bend`` and ``residual_image`` act in the vidicon DN
@@ -4188,10 +4201,11 @@ the rules that read the scene's camera are in
 with another, and the rule that reads the camera's passbands for a body that takes
 Titan's haze, are in :mod:`spindoctor.sim.scene.rules_body`. A rule within one typed
 block, such as a ring feature's orbit error leaving its drawn orbit closed, is on the
-block's type. The mapping stays the scene's saved form: a key the scene leaves out stays
-out, and is None in the typed scene. Every block is typed except ``artifacts``, which is
-listed in :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS` and checked by
-:mod:`spindoctor.sim.scene.rules_artifacts` until its type lands.
+block's type. The ``artifacts`` block's mode maps take their types from the
+artifact-mode registry (see :ref:`sim-artifact-framework`), and the rules that read the
+camera's offered modes are in :mod:`spindoctor.sim.scene.rules_detector`. The mapping
+stays the scene's saved form: a key the scene leaves out stays out, and is None in the
+typed scene.
 
 The scene classes (for example ``algorithmic_invariants``,
 ``phase_sweep_regular_body``, ``phase_sweep_irregular_body``, ``range_sweep``,
@@ -4407,16 +4421,15 @@ Top-level fields
 ----------------
 
 A scene either sets a key or leaves it out to take its default. The
-:doc:`dev_guide_simulator_scene_schema` page lists every key of every block but
-``artifacts``, with its type, range, default, side, and meaning: the top level, the
-``optics``, ``detector``, ``noise``, ``spk_error``, ``instrument_config``,
-``sky_counts``, and ``expected`` blocks, a ``bodies`` or ``stars`` entry, and the
+:doc:`dev_guide_simulator_scene_schema` page lists every key of every block, with its
+type, range, default, side, and meaning: the top level, the ``optics``, ``detector``,
+``noise``, ``spk_error``, ``artifacts``, ``instrument_config``, ``sky_counts``, and
+``expected`` blocks, each artifact mode's map, a ``bodies`` or ``stars`` entry, and the
 ``ring_system`` block with each kind of feature. The page is generated from the scene's
 types when the documentation is built, and lists exactly what the validator accepts.
 The bodies, the stars, and the ring system also have sections of their own,
 :ref:`sim-body-params`, :ref:`sim-star-params`, and :ref:`sim-ring-system`, and so do
-``artifacts`` (:ref:`sim-artifacts-block`), which the page does not list yet, and
-``expected`` (:ref:`sim-expected`). How ``instrument_config`` merges over the navigator
+``artifacts`` (:ref:`sim-artifacts-block`) and ``expected`` (:ref:`sim-expected`). How ``instrument_config`` merges over the navigator
 block is in :ref:`sim-instrument-config`.
 
 ``sky_counts`` (truth) sets the background-sky star field: ``a`` and ``b`` set the
@@ -4809,10 +4822,10 @@ table doesn't list, is a validation error, and so is setting ``filter``
 together with ``exposure_ref_sec``.
 
 A scene that doesn't name a filter keeps the nominal scale its instrument entry
-derives. For the NAC that is 55,000 e-/s per I/F, close to its IR3 and HAL filters; for
-the WAC it is 47,500, close to its MT3 filter. The filter also sets the haze of a body
-whose atmosphere block sets ``haze_model: titan``: the filter's passband sets that haze's
-optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
+declares (``signal_full_scale_e``). For the NAC that is 55,000 e-/s per I/F, close to
+its IR3 and HAL filters; for the WAC it is 47,500, close to its MT3 filter. The filter
+also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: the
+filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys does not depend on the filter, and neither do body
 photometry, star color, or the PSF.
 
@@ -4944,7 +4957,8 @@ any parameter the scene spells out overrides its default. The test helper
 ``tests/spindoctor/sim/artifact_counts.py`` reads back the geometry each mode
 records for the planted-versus-measured match (see :ref:`sim-artifact-truth`).
 The conceptual overview, the full mode tables, and the ``artifact_sweep`` scene
-class are in :ref:`sim-artifact-framework`.
+class are in :ref:`sim-artifact-framework`, and each mode's parameters, with their
+types, defaults, and meanings, are listed in :doc:`dev_guide_simulator_scene_schema`.
 
 .. _sim-instrument-config:
 

@@ -238,7 +238,7 @@ def test_a_calibrated_frame_keeps_its_i_over_f_when_summed() -> None:
 def test_a_summed_pixel_saturates_at_its_blocks_well() -> None:
     """A summed pixel holds four native wells, so a bright disc keeps its I/F.
 
-    At the full exposure four native pixels of the disc hold twice one native
+    At the full exposure four native pixels of the disc hold 1.47 times one native
     well; the lowest gain state keeps that charge below the ADC clip.  The
     tolerance is one DN of the native frame's 236 DN disc.
     """

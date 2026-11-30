@@ -184,6 +184,24 @@ def test_mark_visual_overlaps_compares_camera_magnitudes() -> None:
     assert bright.conflicts == 'STAR'
 
 
+def test_mark_visual_overlaps_tags_only_fainter_when_the_later_star_is_brighter() -> None:
+    """A much brighter star lower in the frame is left unmarked."""
+    faint = _FakeStar(u=5.0, v=5.0, psf_size=(5, 5), vmag=8.0)
+    bright = _FakeStar(u=5.5, v=5.5, psf_size=(5, 5), vmag=2.0)
+    _mark_visual_overlaps(_as_stars([faint, bright]), overlap_vmag=2.0, color_term=0.0)
+    assert bright.conflicts == ''
+    assert faint.conflicts == 'STAR'
+
+
+def test_mark_visual_overlaps_tags_both_when_the_later_star_is_slightly_brighter() -> None:
+    """A later star slightly brighter than the earlier one still tags both."""
+    earlier = _FakeStar(u=5.0, v=5.0, psf_size=(5, 5), vmag=5.5)
+    later = _FakeStar(u=5.5, v=5.5, psf_size=(5, 5), vmag=5.0)
+    _mark_visual_overlaps(_as_stars([earlier, later]), overlap_vmag=2.0, color_term=0.0)
+    assert earlier.conflicts == 'STAR'
+    assert later.conflicts == 'STAR'
+
+
 def test_catalog_query_margin_widens_by_the_color_term() -> None:
     """A UCAC4 query reaches its own margin plus the color term's share."""
     margin = catalog_query_margin('ucac4', -0.5)

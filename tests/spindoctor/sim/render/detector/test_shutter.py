@@ -270,7 +270,13 @@ def test_a_calibrated_cassini_frame_reads_the_same_if_at_a_short_exposure() -> N
 # A bright narrow angle frame: the disc reads thousands of DN in 20 ms, so the DN
 # rounding is far below the shutter offset's 0.25 ms spread across the frame.  The
 # columns and rows are those inside the disc.
-_BRIGHT_DETECTOR = {'quantization': 'exact', 'full_well_dn': 1.0e6, 'saturation_dn': 1.0e7}
+_BRIGHT_DETECTOR = {
+    'quantization': 'exact',
+    'full_well_dn': 1.0e6,
+    'saturation_dn': 1.0e7,
+    # The surface scale follows the well only when the scene asks for a fraction of it.
+    'signal_full_scale_frac': 0.5,
+}
 _DISC_COLUMNS = slice(130, 891)
 _DISC_ROWS = slice(462, 562)
 

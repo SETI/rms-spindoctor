@@ -61,6 +61,15 @@ navigation:
       # never sit more than 1.27 px apart (99th percentile 0.79 px) and a pair
       # with a misidentified star at least 2.25 px apart.
       shared_feature_agreement_px: 1.5
+      # Mahalanobis distance within which a fit to more stars, which the
+      # unique match did not seed, settles a StarUniqueMatchNav result that
+      # shares its stars; the settled match leaves the shared-star
+      # witness's confidence blend.  Of the 531 unique matches with such a
+      # fit on 803 frames with independent star fixes and the simulator
+      # scenes, 24 of the 486 within 1.5 sigma lie more than 1 px from the
+      # fix (5 percent), and 6 of the 21 between 1.5 and 2 sigma (29
+      # percent).
+      unique_match_settled_sigma: 1.5
       # Minimum summed-confidence gap between best and runner-up groups
       # before declaring a conflict.  Absolute when the runner-up has a
       # quorum (two or more members); in a lone-vs-lone standoff the gap

@@ -264,12 +264,12 @@ TRUTH_TOLERANCES: dict[tuple[str, str], TruthTolerance] = {
     # tolerance.  coiss_nac_lossy_moon, gossi_ict_moon, and nhlorri_moon_raw shade
     # lunar-Lambert and carry a known error in their expected blocks (#1110).  On the
     # gibbous Iapetus of coiss_nac_stars_moon_lost_lines, rendered through the real
-    # frame's CL1+UV3, the fused answer follows the star refinement on every draw; the
-    # worst, noise_seed 101, lands 0.294 px off.  On the committed seed four groups
-    # cross the disc, and the disc correlation, which correlates the lost lines as zeros
-    # (#1164), lands 0.163 px off against 0.074 px without them; the stars hold the
-    # fused answer at 0.128 px with the groups and 0.131 px without them.
-    ('coiss_nac_stars_moon_lost_lines', FUSED): _t(0.128, 0.294, 0.266, 0.06),
+    # frame's CL1+UV3 at its gain state, the fused answer follows the star refinement on
+    # every draw; the worst, noise_seed 101, lands 0.361 px off.  On the committed seed
+    # four groups cross the disc, and the disc correlation, which correlates the lost
+    # lines as zeros (#1164), lands 0.163 px off against 0.074 px without them; the
+    # stars hold the fused answer at 0.141 px with the groups and 0.143 px without them.
+    ('coiss_nac_stars_moon_lost_lines', FUSED): _t(0.141, 0.361, 0.330, 0.08),
     # multi_body_geometry.  two_moons carries a known error in its expected block
     # (#1110).
     # mutual_event.  All three scenes carry a known error in their expected blocks
@@ -346,9 +346,9 @@ KNOWN_ERRORS: dict[tuple[str, str], KnownErrorBand] = {
     # the limb relief.  The spreads are 0.009 px and 0.013 px.
     ('textured_moon_offset', 'BodyBlobNav'): _b(0.643, 0.652, 0.05, 0.593, 0.702),
     ('relief_psf_stray_light', 'BodyBlobNav'): _b(1.115, 1.128, 0.05, 1.064, 1.179),
-    # The annulus correlation lands 0.58 px off on the saturated B ring, unflagged; the
+    # The annulus correlation lands 0.48 to 0.49 px off on the saturated B ring, unflagged; the
     # saturated edge (#1145) and the unfit twist (#1143) share the edge fit's error.
-    ('b_ring_saturated_plateau', 'RingAnnulusNav'): _b(0.573, 0.579, 0.05, 0.522, 0.629),
+    ('b_ring_saturated_plateau', 'RingAnnulusNav'): _b(0.478, 0.493, 0.05, 0.428, 0.544),
     # The edge fit follows a ringlet drawn eccentric while the navigator's orbit is
     # circular, 6.8 px off at a sigma near 0.06 px (#1144).  The annulus correlation,
     # pulled by the same ringlet, lands 11.8 px off and does not flag it, so the
@@ -379,12 +379,12 @@ KNOWN_ERRORS: dict[tuple[str, str], KnownErrorBand] = {
     # the disc correlation lands 2.82 px off on the committed draw, outside its band,
     # and the limb fit flags its answer, so the scene still fails if the planted error
     # stops reaching the body techniques.
-    ('stars_body_ephemeris_error', 'BodyDiscCorrelateNav'): _b(3.485, 3.485, 0.05, 3.434, 3.535),
-    ('stars_body_ephemeris_error', 'BodyLimbNav'): _b(3.342, 3.342, 0.05, 3.291, 3.392),
+    ('stars_body_ephemeris_error', 'BodyDiscCorrelateNav'): _b(3.109, 3.109, 0.05, 3.058, 3.159),
+    ('stars_body_ephemeris_error', 'BodyLimbNav'): _b(3.085, 3.089, 0.05, 3.034, 3.140),
     # The roll is fitted about the extended field of view's corner, so the star
     # techniques' translations carry about 5 px of error (#434).
     ('planted_rotation_star_field', 'StarUniqueMatchNav'): _b(5.029, 5.087, 0.05, 4.979, 5.137),
-    ('planted_rotation_star_field', 'StarRefineNav'): _b(4.607, 4.697, 0.05, 4.557, 4.747),
+    ('planted_rotation_star_field', 'StarRefineNav'): _b(4.824, 4.910, 0.05, 4.774, 4.961),
 }
 
 # The rank-1 flat-ring scene misses its planted shift along the one observable axis, the
@@ -407,7 +407,7 @@ SIGMA_BANDS: dict[str, KnownErrorBand] = {
     'keeler_gap_unlit_ansa': _b(27.186, 38.739, 2.3104, 24.876, 41.049),
     # The saturated edge reads farther out than the same edge unsaturated, and the
     # reported sigma does not cover it (#1145).
-    'b_ring_saturated_plateau': _b(5.353, 5.384, 0.1, 5.253, 5.485),
+    'b_ring_saturated_plateau': _b(4.450, 4.477, 0.1, 4.349, 4.578),
     # At a ring opening of 2.5 degrees the Keeler gap is resolved only near the ansa,
     # and fitting its two edges puts the answer 0.84 px off at a sigma of 0.023 to
     # 0.051 px (#1152).

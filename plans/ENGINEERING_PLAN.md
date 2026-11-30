@@ -803,8 +803,12 @@ where they differ).
   zero-point scatter; found by #1257.
 - **#1296** — the star-limit fit leaves out UCAC4 stars brighter than V 9.5,
   which the reduction now corrects; found by #1257.
-- **#1297** — star overlap marking compares magnitudes with a signed
-  difference; found by the CodeRabbit CLI on #1257.
+- **#1297** (this PR's work: `rf_nav_1310_star_list`) — star overlap
+  marking compares magnitudes with a signed difference; found by the
+  CodeRabbit CLI on #1257.
+- **#1310** (this PR's work: `rf_nav_1310_star_list`) — saturation
+  candidates past the star limit stay in the star list after the bright-end
+  correction; found in #1304's review.
 - **#1298** — LORRI 1X1 frames lose star answers with the joint color term;
   found by #1257's comparison.
 - **#1299** — the Cassini star limit ignores the extra noise of long
@@ -821,15 +825,38 @@ where they differ).
 - **#1303** — the Cassini methane-filter star field N1461997416_1 loses its
   stars under the narrow-filter limit (library expected failure); found by
   #1257's Cassini limit.
-- **#1312** — a lone-star match on Calypso's limb becomes the primary
-  technique on N1644757096_1 (library expected failure); found by #1257's
-  Cassini limit.
+- **#1312** (this PR) — **Done in this PR.** A lone-star match on Calypso's
+  limb became the primary technique on N1644757096_1 (library expected
+  failure); found by #1257's Cassini limit. A lone source must now stand on
+  an even background (clear sky, or a background spread at most
+  `one_star_max_background_spread` of its peak); the frame passes, and no
+  other answer on 803 frames with independent star fixes moves.
 - **#1270** (this PR) — the star-photometry tools' noise floor took its
   quantization step from the gap to an outlier the clipping had rejected.
 - **#1271** (this PR) — the star-photometry pointing vote refined only its
   best-ranked tier and paired stars with peaks outside the search window.
 - **#1272** (this PR) — the star-limit fit wrote undefined values as bare
   `NaN` tokens and reported an unconverged completeness fit as a value.
+- **#1232** (this PR) — a capped single-star answer lowered a shared star
+  witness's confidence. A unique match now leaves the witness's confidence
+  mean when a fit to more stars that it did not seed agrees within
+  `unique_match_settled_sigma` (1.5); no offset moves, 130 of 803 answers
+  rise to high (none more than 0.88 px from its fix), four library sidecars
+  are re-pinned to high, and 14 simulator baselines and two scene tiers are
+  regenerated in this PR, reviewed by the simulator session.
+- **#1327** (this PR) — the Cassini star photometry depended on its own
+  color term: the measurement kept each frame's catalog list by camera
+  magnitude, and one NAC frame whose list reached the star budget carried
+  the fitted color term. The lists are now kept by V, a frame at the budget
+  is left out of the fit, the fit reports frame-resampled uncertainties,
+  and the Cassini values are refitted.
+- **#1334** (partly this PR: each measurement record holds its frame's
+  galactic latitude, and the Cassini zero point leaves out frames within
+  5 degrees of the galactic plane) — the star photometry fit takes crowded,
+  dust-reddened galactic-plane frames at face value. Open: a crowding flag
+  measured from the image, and the developer-guide note on reddened stars.
+  New Horizons LORRI (198 of its 342 frames with a pointing fix lie within
+  5 degrees of the plane) and Voyager would move under the same rule.
 - **#1211** — the Galileo 1990 cruise star frames read 0.4-1.7 mag fainter
   than the 1992 frames at the same settings; the star limit uses the 1992
   scale until this is explained.
@@ -883,6 +910,21 @@ where they differ).
 - **#1281** — on N1719311354, a truncated F ring frame, `RingEdgeNav`
   answers 1.5 px from a 19-star consensus at medium tier and outweighs the
   one star read out; found by #1249.
+- **#1251** (this PR's work: `rf_nav_1251_missing_pixels`) — the noise
+  estimate, the cosmic-ray mask, and the gradient and edge distance-transform
+  images read the filled missing pixels as data, so a boundary between read
+  and lost lines was an edge the DT techniques could fit. All three now leave
+  the missing pixels out, and no edge lies on a missing pixel.
+- **#1253** (this PR's work: `rf_nav_1251_missing_pixels`) — the star
+  refinement's detection read each missing pixel near a star as the 25th
+  percentile of the whole region, which beside a bright ring or limb is
+  brighter than the star's own sky. Each missing pixel now reads as the 25th
+  percentile of the present pixels in its own centroid box.
+- **#1325** (this PR's work: `rf_nav_1251_missing_pixels`) — the image-quality
+  check counted a marker at or above the saturation threshold as saturation,
+  and with a blank limit of 0 let a frame with no pixel read pass as clean.
+  The saturated share now counts read pixels only, and a frame with no pixel
+  read is blank.
 - **#836 / #994** — the star model sometimes emits one catalog star twice
   under one feature ID (#836, 23 of 1986 F ring and spokes frames). #994 is
   a likely cause: the catalog reduction queries magnitude bins whose ends

@@ -21,8 +21,8 @@ along with the clear combination its star zero point refers to and the clear
 element each polarizer folds onto.  The catalog value is the electrons per second
 one native pixel collects from a surface at I/F 1.0, so the detector chain renders
 a signal of 1.0 at that rate and the calibrated products divide by the same scale.
-If a scene sets no filter, it keeps the nominal scale its detector entry derives
-(``signal_full_scale_frac * full_well_e / exposure_ref_sec``).  The throughput is
+If a scene does not set a filter, it keeps the nominal scale its detector entry declares
+(``signal_full_scale_e / exposure_ref_sec``).  The throughput is
 the only filter-dependent quantity the simulator models: haze, body photometry,
 star color, and the PSF render the same for every filter.
 """
@@ -605,7 +605,7 @@ def resolve_detector_model(instrument: str | None, detector: Mapping[str, Any] |
 
     Returns:
         The detector model, one of
-        :data:`~spindoctor.sim.artifact_modes.DETECTOR_MODELS`.
+        :data:`~spindoctor.sim.artifact_modes.params.DETECTOR_MODELS`.
 
     Raises:
         ValueError: If the instrument is not in the catalog.

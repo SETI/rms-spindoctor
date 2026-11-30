@@ -33,7 +33,7 @@ from spindoctor.schema import (
     Unit,
 )
 from spindoctor.schema.errors import RangeError
-from spindoctor.sim.artifact_modes import DetectorModel, QuantizationMode
+from spindoctor.sim.artifact_modes.params import DetectorModel, QuantizationMode
 
 __all__ = [
     'BiasDn',
@@ -63,6 +63,7 @@ __all__ = [
 # The electron-chain keys a CCD entry carries.
 _CCD_REQUIRED: tuple[str, ...] = (
     'full_well_e',
+    'signal_full_scale_e',
     'gain_e_per_dn_by_state',
     'default_gain_state',
     'read_noise_e',
@@ -224,9 +225,9 @@ class Detector:
     """An entry's detector block: the values of its detector chain.
 
     Every entry states the first nine keys.  A CCD entry also states its electron
-    chain: the full well, gain table, default gain state, read noise, and dark
-    current.  A vidicon entry states its ``vidicon`` chain.  The other keys are
-    optional.
+    chain: the full well, nominal surface scale, gain table, default gain state, read
+    noise, and dark current.  A vidicon entry states its ``vidicon`` chain.  The other
+    keys are optional.
 
     Parameters:
         detector_model: The chain the detector stage renders with.
@@ -238,11 +239,17 @@ class Detector:
             ADC ceiling here, which only a scene that renders the camera through the
             vidicon chain reads.
         signal_full_scale_frac: The fraction of the well that a signal of 1.0 fills at
-            the reference exposure.
+            the reference exposure, on the vidicon chain.  The CCD chain reads
+            ``signal_full_scale_e`` instead, so a CCD entry's value is read only by a
+            scene that renders the camera through the vidicon chain.
         missing_data_rate: The fraction of the pixels lost at random in the downlink.
         quantization: How the frame is quantized to DN.
         cosmic_ray_events_per_pixel_per_sec: The cosmic-ray rate.
-        full_well_e: The full well, in electrons.
+        full_well_e: The full well, in electrons.  It sets where a pixel clips and
+            nothing else.
+        signal_full_scale_e: The nominal surface scale of the CCD chain: the
+            electrons a native pixel collects over the reference exposure from a
+            signal of 1.0, in a scene that does not set a filter.
         gain_e_per_dn_by_state: Electrons per DN, keyed by gain state.
         default_gain_state: The gain state a scene gets when it sets none.
         read_noise_e: The read noise, in electrons.
@@ -286,6 +293,7 @@ class Detector:
     quantization: QuantizationMode
     cosmic_ray_events_per_pixel_per_sec: CosmicRayEventsPerPixelPerSec
     full_well_e: Positive | None = None
+    signal_full_scale_e: Positive | None = None
     gain_e_per_dn_by_state: GainTable | None = None
     default_gain_state: GainState | None = None
     read_noise_e: NonNeg | None = None
@@ -379,6 +387,7 @@ class ReadoutMode:
         quantization: As :class:`Detector`.
         cosmic_ray_events_per_pixel_per_sec: As :class:`Detector`.
         full_well_e: As :class:`Detector`.
+        signal_full_scale_e: As :class:`Detector`.
         gain_e_per_dn_by_state: As :class:`Detector`.
         default_gain_state: As :class:`Detector`.
         read_noise_e: As :class:`Detector`.
@@ -407,6 +416,7 @@ class ReadoutMode:
     quantization: QuantizationMode | None = None
     cosmic_ray_events_per_pixel_per_sec: CosmicRayEventsPerPixelPerSec | None = None
     full_well_e: Positive | None = None
+    signal_full_scale_e: Positive | None = None
     gain_e_per_dn_by_state: GainTable | None = None
     default_gain_state: GainState | None = None
     read_noise_e: NonNeg | None = None

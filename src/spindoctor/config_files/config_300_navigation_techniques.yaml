@@ -933,6 +933,19 @@ navigation:
         # each 30 to 100 px from the bundle's answer, are refused at 7 and
         # taken at 8.  Must be finite and at least 1.
         one_star_max_peak_sharpness: 7.0
+        # Largest ratio of the spread of a lone star's local background (the
+        # ring 2 to 3 px outside its centroid box; interquartile range / 1.349)
+        # to its peak above that background, when that ring is not clear sky
+        # (spread above twice the noise); a source on a more uneven background
+        # is no lone star.  A bright spot on the sunlit edge of a body stands on
+        # a ring that steps from sky to body, which the matched filter and the
+        # isolation test read as flat on both sides.  Of the 22 lone-star
+        # answers on 803 frames with independent star fixes, 19 lie within
+        # 1.5 px of the fix; the 5 of those off clear sky read at most 0.031.
+        # The one answer more than 3 px off, N1644757096_1, took a spot on
+        # Calypso's limb, and the three sources in its window read 0.72, 0.85,
+        # and 1.44.  At least 0.
+        one_star_max_background_spread: 0.25
         # A lone star's offset is refuted when at least this many other usable
         # stars lie where it puts them inside the image, on clear sky (robust
         # spread at most twice the noise), and show a peak below their expected

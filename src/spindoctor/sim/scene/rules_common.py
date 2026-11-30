@@ -2,11 +2,9 @@
 
 :func:`_refuse_nulls` refuses a null at any depth of a scene, the first check
 :func:`~spindoctor.sim.scene.validate.parse_scene` makes.  :func:`_require_str` and
-:func:`_require_int` read the scene file's header keys before the scene is parsed, and
-:func:`_check_optional_bool` checks a switch of the ``artifacts`` block, which
-:mod:`spindoctor.sim.scene.rules_artifacts` checks until its type lands.  The typed
-blocks are checked by their types (see :mod:`spindoctor.sim.scene.idealized`).  Every
-violation raises :class:`~spindoctor.sim.scene.errors.SimSceneValidationError`.
+:func:`_require_int` read the scene file's header keys before the scene is parsed.  The
+scene's blocks are checked by their types (see :mod:`spindoctor.sim.scene.idealized`).
+Every violation raises :class:`~spindoctor.sim.scene.errors.SimSceneValidationError`.
 """
 
 from __future__ import annotations
@@ -65,11 +63,3 @@ def _require_int(raw: dict[str, Any], key: str, *, source: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise SimSceneValidationError(f'{source}: {key} must be an integer')
     return value
-
-
-def _check_optional_bool(value: Any, key: str, *, source: str) -> None:
-    """Fail validation unless ``value`` is None or a boolean."""
-    if value is None:
-        return
-    if not isinstance(value, bool):
-        raise SimSceneValidationError(f'{source}: {key} must be a boolean when present')

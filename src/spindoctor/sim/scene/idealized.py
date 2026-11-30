@@ -36,9 +36,7 @@ block's, which live in :mod:`spindoctor.sim.scene.idealized_ring`.  The truth ty
 live in the ``truth`` modules (:mod:`spindoctor.sim.scene.truth`,
 :mod:`spindoctor.sim.scene.truth_optics`, :mod:`spindoctor.sim.scene.truth_detector`,
 :mod:`spindoctor.sim.scene.truth_body`, :mod:`spindoctor.sim.scene.truth_atmosphere`,
-and :mod:`spindoctor.sim.scene.truth_ring`).  Every block is typed except
-``artifacts``, which is listed in :data:`spindoctor.sim.scene.truth.UNTYPED_BLOCKS` and
-checked by its rules module until its type lands.
+:mod:`spindoctor.sim.scene.truth_ring`, and :mod:`spindoctor.sim.scene.truth_artifacts`).
 
 One value crosses from a truth block into the navigator's view: the readout binning.
 A real frame's label states its readout mode, so a real pipeline knows it, but a

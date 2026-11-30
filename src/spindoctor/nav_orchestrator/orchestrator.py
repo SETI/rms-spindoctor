@@ -43,6 +43,7 @@ from spindoctor.nav_orchestrator.image_classifier_result import (
 from spindoctor.nav_orchestrator.image_derivatives import (
     ImageDerivativesConfig,
     compute_all_image_derivatives,
+    fill_missing_pixels,
 )
 from spindoctor.nav_orchestrator.instrument_config import (
     InstrumentSettings,
@@ -1233,7 +1234,12 @@ class NavOrchestrator(NavBase):
         if missing_mask.any():
             raw_image = np.where(missing_mask, 0.0, raw_image)
         sensor_missing = missing_mask & sensor_mask
-        image, pre_filter = self._apply_source_image_filter(raw_image, settings.source_image_filter)
+        image, pre_filter = self._apply_source_image_filter(
+            raw_image,
+            settings.source_image_filter,
+            missing_mask=sensor_missing,
+            sensor_mask=sensor_mask,
+        )
         # The classifier and the saturation mask read the *raw* image, not the
         # source-image-filtered ``image``: their absolute-DN gates (blank /
         # saturation / overexposed, and the full-well saturation mask) are
@@ -1257,10 +1263,15 @@ class NavOrchestrator(NavBase):
         # that image (not the raw classifier sigma) to stay self-consistent with
         # the gradients the DT techniques actually fit.  A near-zero estimate is
         # clamped to a tiny value so the CR mask is well-defined on near-blank
-        # inputs.
-        noise_sigma = estimate_image_noise_sigma(image, sensor_mask)
+        # inputs.  The missing pixels are fill, so the noise estimate,
+        # the CR mask, and the derivatives all leave them out (#1251); a frame
+        # with no pixel read has a noise sigma of 0.
+        read_mask = sensor_mask & ~sensor_missing
+        noise_sigma = estimate_image_noise_sigma(image, read_mask) if read_mask.any() else 0.0
         cr_noise_sigma = max(noise_sigma, 1e-6)
-        cr_mask = cosmic_ray_mask(image, image_noise_sigma=cr_noise_sigma)
+        cr_mask = cosmic_ray_mask(
+            image, image_noise_sigma=cr_noise_sigma, missing_mask=sensor_missing
+        )
         # Single-pass derivative computation: one gaussian + sobel pair
         # produces gradient magnitude, edge DT, and the signed gradient
         # vector image together rather than doing the heavy smoothing
@@ -1269,6 +1280,8 @@ class NavOrchestrator(NavBase):
             image,
             noise_sigma,
             config=self._image_derivatives_config,
+            missing_mask=sensor_missing,
+            sensor_mask=sensor_mask,
         )
         context = NavContext(
             obs=obs,
@@ -1312,13 +1325,26 @@ class NavOrchestrator(NavBase):
 
     @staticmethod
     def _apply_source_image_filter(
-        image: np.ndarray, block: SourceImageFilter
+        image: np.ndarray,
+        block: SourceImageFilter,
+        *,
+        missing_mask: np.ndarray,
+        sensor_mask: np.ndarray,
     ) -> tuple[np.ndarray, NavFilterSpec | None]:
         """Apply the camera's source-image filter when it is enabled.
+
+        The missing pixels hold only fill, and a filter wider than a pixel would carry
+        it into the read pixels around them.  So the filter reads a copy in which they
+        are filled from the read pixels by :func:`fill_missing_pixels`, and in the
+        filtered image they are 0.0 again, as in an image that is not filtered.
 
         Parameters:
             image: The image to filter.
             block: The camera's ``source_image_filter`` block.
+            missing_mask: ``True`` where a sensor pixel is missing, of the same shape as
+                ``image``.
+            sensor_mask: ``True`` where a pixel holds sensor data, of the same shape as
+                ``image``.
 
         Returns:
             The filtered image and the ``NavFilterSpec`` that produced it (so
@@ -1334,8 +1360,10 @@ class NavOrchestrator(NavBase):
             )
         else:
             spec = NavFilterSpec(kind=kind, sigma_xy=(block.sigma_px, block.sigma_px))
-        filtered = apply_filter(image, spec)
-        return filtered, spec
+        if not missing_mask.any():
+            return apply_filter(image, spec), spec
+        filled = fill_missing_pixels(image, missing_mask, sensor_mask=sensor_mask)
+        return np.where(missing_mask, 0.0, apply_filter(filled, spec)), spec
 
     def _make_provenance(self, obs: ObsSnapshotInst) -> Provenance:
         """Build the per-image Provenance envelope.
