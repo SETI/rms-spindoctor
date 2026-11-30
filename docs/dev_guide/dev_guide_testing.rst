@@ -87,8 +87,10 @@ Integration runs take the same flags.
 
 **A test that hangs fails, and says which one.** Every test has 15 minutes
 (``timeout`` in ``pyproject.toml``, from ``pytest-timeout``). A test that runs
-longer prints the stack of every thread and ends its worker process, so the
-run reports that test as failed instead of waiting for it. The slowest test in
+longer prints the stack of every thread and ends its process. Under
+``pytest-xdist`` that is a worker, and the run reports its test as failed and
+goes on. A plain ``pytest`` run ends altogether, with no report and no fixture
+teardown, and the printed stacks name the test. The slowest test in
 the suite takes about a minute, so a test that needs 15 is stuck. The CI jobs
 also end after 60 minutes, where GitHub's own limit is six hours, because CI jobs
 once sat at 99% until GitHub canceled them. The CI test job sets
