@@ -176,8 +176,11 @@ winner once more on a copy of the image in which every pixel farther than
 ``outside_light_margin_px`` (2 px) from the shifted template takes the sky level, the
 median of the sensor pixels in the next ``outside_light_sky_band_px`` (5 px). The distance
 the answer moves is recorded as ``outside_light_shift_px`` and added in quadrature to the
-sigma on each axis (see "Sources of uncertainty"). The light within the margin stays in
-the copy, so the move understates the pull. On 43 real disc frames with star or operator
+sigma on each axis (see "Sources of uncertainty"). Pixels outside the sensor data keep their
+values. When no sensor pixel lies in the sky band, the sky level is 0.0. The light within
+the margin stays in the copy, so the move is a sensitivity measurement: it shows how much
+the answer depends on the light far from the template, and it is not a bound on the error.
+On 43 real disc frames with star or operator
 truth, it was 0.016 to 0.11 px on 33 and 0.20 to 1.41 px on the other 10. Those 10 hold
 the mutual event N1487595731 (0.76 px), a distant Cassini view of Saturn and its rings
 (0.39 px), two Voyager frames of Saturn in scattered light (0.20 px), and six answers the
@@ -333,7 +336,7 @@ body size and resolution instead of pinning to a constant floor:
 - an **outside-light** term ``outside_light_shift_px**2``, the distance the answer moves
   when the light far from the template is replaced by the sky level (see "Outside-light
   probe" above). Light the template leaves out pulls the refinement, and this move is a
-  lower bound on the pull.
+  sensitivity measurement of that pull, not a bound on it.
 
 The covariance still does not model the Z-buffer compositing bias when bodies are
 near-occluding. When the chosen peak sits within the at-edge tolerance of any axis bound,
@@ -492,6 +495,9 @@ Diagnostics
 - :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.outside_light_shift_px` —
   how far the answer moved when the light far from the template was replaced by the sky
   level. Added in quadrature to the translation sigma; not in the confidence formula.
+  When the final pass finds a peak, this is the measured move. When it finds none, the
+  technique records 0.0, so a recorded 0.0 does not tell a measured zero from a missing
+  measurement.
 
 Call path
 ---------

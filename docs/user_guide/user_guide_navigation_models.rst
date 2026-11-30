@@ -803,7 +803,10 @@ step with the light more than
 default) outside the bodies replaced by the level of the surrounding sky, and widens the
 reported uncertainty by the distance the answer moves, combined with the uncertainty it
 already had as the square root of the sum of squares. The answer itself stays as it was.
-When nothing lies beside the edge, the uncertainty grows by a few hundredths of a pixel.
+When nothing lies beside the edge, the answer moves by a few hundredths of a pixel, and
+because the two combine as a square root of the sum of squares, the uncertainty grows by much
+less than that. For example, a move of 0.03 pixel raises an uncertainty of 1 pixel by about
+0.0005 pixel.
 
 This is the technique that carries a near-fully-lit body, which is the case where the limb
 fit is weakest.
