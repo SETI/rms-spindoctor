@@ -598,7 +598,12 @@ The operator froze this stack on 2026-11-06. Its rules were tuned on F ring
 and spokes bundle frames, about 5% of Cassini, yet apply to every mission;
 its PRs' benchmarks cannot be compared with each other; and there is no
 clean held-out test. No further work goes into these PRs until a
-cross-mission benchmark exists; #1033 builds it. On revisit, the principled
+cross-mission benchmark exists; #1033 builds it. Its tools and frame split
+are in `util/nav_verification/` (this PR's work for #1033; split committed as
+`benchmark/benchmark_frames.csv`, 406 held-out frames against the 770 the design
+asked for, with the shortfalls listed in `benchmark/benchmark_split.json`); scoring
+`main` twice and each PR waits on the operator's answers to the design's open
+questions. On revisit, the principled
 pieces (star photometry, smear, ring-edge axes) are re-landed and measured
 on that benchmark, each ensemble rule earns its place on it, and #822's
 catalog-edge work is finished. #754, #756, and #758 merged before the
