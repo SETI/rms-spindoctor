@@ -144,12 +144,11 @@ not" with the verb, use "has no", or say what does happen ("is not a peak").
   the bundle".
 
 "Has no" is fine where it reads naturally, and the script does not flag it. It does
-not flag "there is no" or "there are no" either, nor "is no longer", "is no larger
-than", "no matter", "no one", or "no more". Because it reads one line at a time, it
-also skips a form of "be" that starts a line, so a "there" at the end of the line
-above cannot cause a false hit. Some phrases are ordinary English, such as "makes
-no difference", so read each hit
-before changing it. `--warnings` flags the likely cases in the documentation files,
+not flag "there" right before a form of "be" ("there is no", "there was no") either,
+nor "is no longer", "is no larger than", "no matter", "no one", or "no more". Because
+it reads one line at a time, it also skips a form of "be" that starts a line, so a
+"there" at the end of the line above cannot cause a false hit. Some phrases are
+ordinary English, such as "makes no difference", so read each hit before changing it. `--warnings` flags the likely cases in the documentation files,
 and `--diff BASE` flags them in the lines a branch adds elsewhere.
 
 ### Say a shared property once

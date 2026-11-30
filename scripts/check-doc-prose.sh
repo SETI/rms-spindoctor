@@ -228,8 +228,8 @@ hits() {
 # line, since the noun may follow on the next line.  So a "no longer" meaning "not
 # any more" is flagged after a word that can be a verb ("record", "match"); read
 # each hit.  The forms of "be" (is, are, was, were, be, been, being) count as verbs,
-# so "is no peak" is flagged, with one more exemption: "there is no" and "there are
-# no", which are ordinary English.  The check runs line by line, so a "there" at the
+# so "is no peak" is flagged, with one more exemption: "there" right before a form of
+# "be" ("there is no", "there were no"), which is ordinary English in every tense.  The check runs line by line, so a "there" at the
 # end of one line and "is no" at the start of the next cannot be seen together.  A
 # "be" form that starts a line is therefore never flagged: a missed hit costs a
 # reviewer's eye, while flagging every wrapped "there" and "is" would cost a false hit
