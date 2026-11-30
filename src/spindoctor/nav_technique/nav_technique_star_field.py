@@ -303,6 +303,7 @@ def _detect_image_sources(
     isolation_outer_px: int,
     isolation_max_ratio: float,
     saturated_mask: NDArrayBoolType | None,
+    missing_mask: NDArrayBoolType,
 ) -> list[_DetectedSource]:
     """Detect bright isolated point sources in ``image`` and return the brightest set.
 
@@ -327,8 +328,9 @@ def _detect_image_sources(
        small box around the peak to pull a sub-pixel centroid.  A box that
        holds a saturated pixel (``saturated_mask``) is centered instead by
        the fit of :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`,
-       which leaves the clipped core out; a bleed or streak as long as the box,
-       and a peak the fit does not center, keep the moment.
+       which fits the unclipped pixels and bounds the fit below at the clipped ones; a
+       bleed or streak as long as the box, and a peak the fit does not center, keep the
+       moment.
 
     Detections are ranked by ``(peak_dn descending, v ascending,
     u ascending)`` and the first ``max_sources`` are returned -- the
@@ -350,6 +352,8 @@ def _detect_image_sources(
             excess over the annulus mean to the peak's excess over it.
         saturated_mask: ``True`` where a pixel of ``image`` is saturated; ``None`` when
             none is.
+        missing_mask: ``True`` where a pixel of ``image`` is missing; the saturated-star fit
+            leaves those pixels out.
 
     Returns:
         List of ``_DetectedSource`` records, ordered by brightness
@@ -383,7 +387,11 @@ def _detect_image_sources(
         clipped = None if saturated_mask is None else saturated_mask[v_lo:v_hi, u_lo:u_hi]
         if clipped is not None and clipped.any():
             center = centroid_saturated(
-                box, clipped, psf_sigma_px=sigma_px, ignored=None, max_core_px=kernel_size
+                box,
+                clipped,
+                psf_sigma_px=sigma_px,
+                ignored=missing_mask[v_lo:v_hi, u_lo:u_hi],
+                max_core_px=kernel_size,
             )
             if center is not None:
                 peak = float(response[v_i, u_i])
@@ -808,6 +816,7 @@ class StarFieldFromCatalogNav(NavTechnique):
                 isolation_outer_px=isolation_outer_px,
                 isolation_max_ratio=self.tuning.source_isolation_max_ratio,
                 saturated_mask=np.asarray(context.saturation_mask_ext, bool),
+                missing_mask=np.asarray(context.missing_data_mask_ext, bool),
             )
             n_detected_sources = len(detected)
             self.logger.info(

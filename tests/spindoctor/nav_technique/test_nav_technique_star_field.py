@@ -112,6 +112,7 @@ def test_detect_image_sources_finds_planted_stars(
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
         saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert len(detected) == 3
     detected_centers = sorted((s.v, s.u) for s in detected)
@@ -144,6 +145,7 @@ def test_detect_image_sources_caps_at_max_sources(
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
         saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert len(detected) == 4
     assert all(s.peak_dn >= detected[-1].peak_dn for s in detected)
@@ -163,6 +165,7 @@ def test_detect_image_sources_returns_empty_when_blank() -> None:
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
         saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert detected == []
 
@@ -193,6 +196,7 @@ def test_detect_image_sources_ranks_a_star_above_a_brighter_ridge(
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
         saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(40.0, abs=0.01)
@@ -1629,3 +1633,30 @@ def test_wide_offset_disabled_falls_through_to_spurious(
     context = make_nav_context(image, extfov_margin_vu=(150, 150))
     result = technique.navigate(features, context)
     assert result.spurious is True
+
+
+def test_detect_image_sources_leaves_a_missing_pixel_out_of_the_saturated_fit(
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """A missing pixel beside a clipped core, whatever its stored value, does not pull the fit."""
+    center = (50.3, 60.6)
+    image, clipped = saturated_star_field((100, 100), [center])
+    image[50, 63] = 3000.0
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[50, 63] = True
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        max_sources=30,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=0.5,
+        saturated_mask=clipped,
+        missing_mask=missing,
+    )
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(center[0], abs=0.01)
+    assert detected[0].u == pytest.approx(center[1], abs=0.01)
