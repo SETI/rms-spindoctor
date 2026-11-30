@@ -614,6 +614,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             background=float(np.median(image[sensor])),
             floor=self.tuning.hit_growth_floor_sigma * max(context.image_noise_sigma, 1e-6),
             fraction=self.tuning.hit_growth_fraction,
+            max_region_px=self.tuning.hit_growth_max_region_px,
         )
         clean = sensor & ~hits
         shift = (int(peak_vu[0]), int(peak_vu[1]))

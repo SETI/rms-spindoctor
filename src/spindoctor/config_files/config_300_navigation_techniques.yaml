@@ -125,6 +125,9 @@ navigation:
         # body dimmer than the track is not.
         hit_growth_floor_sigma: 5.0
         hit_growth_fraction: 0.5
+        # A bright region larger than this many pixels is a body, and the growth leaves
+        # its flags alone.  A track is a compact feature of a few hundred pixels at most.
+        hit_growth_max_region_px: 400
         # Covariance model-error terms.  The peak-curvature (matched-filter)
         # covariance measures only the statistical precision at the winning
         # NCC peak; on a well-matched template that is far tighter than the

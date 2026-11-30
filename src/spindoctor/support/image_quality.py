@@ -115,6 +115,7 @@ def grow_cosmic_ray_hits(
     background: float,
     floor: float,
     fraction: float,
+    max_region_px: int,
 ) -> NDArrayBoolType:
     """Grow flagged cosmic-ray pixels along the bright structure they sit in.
 
@@ -123,7 +124,8 @@ def grow_cosmic_ray_hits(
     flagged.  Each flagged pixel is grown into the connected pixels that stand above
     ``background`` by at least ``fraction`` of the brightest flagged excess in the
     same connected bright region (hysteresis growth, as in LACosmic's neighbor
-    growing).  A region without a flagged pixel is left alone, and growth stops at
+    growing).  A region without a flagged pixel is left alone, as is a region of more
+    than ``max_region_px`` pixels, which is a body and not a track.  Growth stops at
     pixels fainter than that fraction, so it follows a track without spreading
     through a body that is dimmer than the track.
 
@@ -135,6 +137,8 @@ def grow_cosmic_ray_hits(
             bright region.
         fraction: The fraction of a region's brightest flagged excess that a pixel
             needs to be grown into.
+        max_region_px: The largest bright region, in pixels, that is grown; a larger
+            region is a body and its flags are left as they are.
 
     Returns:
         Boolean mask of the same shape as ``image``, holding ``hits`` and the grown
@@ -142,7 +146,9 @@ def grow_cosmic_ray_hits(
     """
     excess = np.asarray(image, np.float64) - background
     regions, count = label(excess > floor, structure=np.ones((3, 3), bool))
+    sizes = np.bincount(regions.ravel(), minlength=count + 1)
     seeded = np.unique(regions[hits & (regions > 0)])
+    seeded = seeded[sizes[seeded] <= max_region_px]
     if seeded.size == 0:
         return hits.copy()
     needed = np.full(count + 1, np.inf)

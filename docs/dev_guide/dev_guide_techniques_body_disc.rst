@@ -258,7 +258,8 @@ before the second measurement, the flagged pixels are grown along the track they
 connected pixels that exceed the background by ``hit_growth_floor_sigma`` noise sigmas. In a
 region that holds a flagged pixel, every connected pixel at least ``hit_growth_fraction`` as
 far above the background as the region's brightest flagged pixel is added. This is the
-hysteresis growth that LACosmic uses for the same purpose. It follows a track, which is far
+hysteresis growth that LACosmic uses for the same purpose. A region larger than
+``hit_growth_max_region_px`` pixels is a body and is not grown. It follows a track, which is far
 brighter than its surroundings, and stops at a body that is dimmer than the track, so the
 growth does not remove the body from the measurement. The simulator's tracks are mostly one pixel wide, and the
 detector flags nearly all of their pixels, which is why the check already refused them before
@@ -411,6 +412,8 @@ has a default in the code, so the values below are the ones in the packaged file
   excess over the background of a pixel that a flagged hit can be grown into.
 - ``hit_growth_fraction`` — float, packaged value ``0.5`` (dimensionless). The fraction of the
   brightest flagged excess in a bright region that a pixel needs to be grown into.
+- ``hit_growth_max_region_px`` — integer, packaged value ``400`` (pixels). The largest bright
+  region whose flags are grown; a larger region is a body.
 - ``localization_uncertainty_scale`` — float, packaged value ``1.0`` (dimensionless).
   Multiplies the inter-pyramid-level peak migration (``consistency``, px) into an added
   translation sigma (see "Sources of uncertainty"). ``0.0`` disables it.

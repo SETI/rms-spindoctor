@@ -161,6 +161,8 @@ class BodyDiscTuning(NCCCovarianceTuning):
         hit_growth_fraction: The fraction of the brightest flagged excess in a bright
             region that a pixel needs to be grown into; this covers the body of a
             track the detector flags only at its ends.
+        hit_growth_max_region_px: The largest bright region, in pixels, whose flags are
+            grown; a larger region is a body, and its flags stay as they are.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -172,6 +174,7 @@ class BodyDiscTuning(NCCCovarianceTuning):
     min_peak_kept_without_hits: Unit
     hit_growth_floor_sigma: NonNeg
     hit_growth_fraction: Unit
+    hit_growth_max_region_px: PositiveInt
 
 
 @dataclass(frozen=True)

@@ -94,14 +94,18 @@ def test_cosmic_ray_mask_flags_only_the_ends_of_a_wide_track() -> None:
 def test_grow_cosmic_ray_hits_covers_a_wide_track_whole() -> None:
     """Growth from the flagged ends covers every pixel of the track."""
     image, hits = _track_frame()
-    grown = grow_cosmic_ray_hits(image, hits, background=0.0, floor=5.0, fraction=0.5)
+    grown = grow_cosmic_ray_hits(
+        image, hits, background=0.0, floor=5.0, fraction=0.5, max_region_px=1000
+    )
     assert bool(grown[30:33, 10:40].all())
 
 
 def test_grow_cosmic_ray_hits_leaves_the_background_alone() -> None:
     """Growth stays inside the track."""
     image, hits = _track_frame()
-    grown = grow_cosmic_ray_hits(image, hits, background=0.0, floor=5.0, fraction=0.5)
+    grown = grow_cosmic_ray_hits(
+        image, hits, background=0.0, floor=5.0, fraction=0.5, max_region_px=1000
+    )
     assert int(grown.sum()) == 90
 
 
@@ -109,7 +113,9 @@ def test_grow_cosmic_ray_hits_stops_at_a_dimmer_body() -> None:
     """A body touching the track, dimmer than half its excess, is not grown into."""
     image, hits = _track_frame()
     image[33:50, 10:40] = 300.0
-    grown = grow_cosmic_ray_hits(image, hits, background=0.0, floor=5.0, fraction=0.5)
+    grown = grow_cosmic_ray_hits(
+        image, hits, background=0.0, floor=5.0, fraction=0.5, max_region_px=1000
+    )
     assert not bool(grown[33:50, 10:40].any())
 
 
@@ -117,5 +123,16 @@ def test_grow_cosmic_ray_hits_keeps_a_region_without_a_flag() -> None:
     """A bright region without a flagged pixel is not grown."""
     image, hits = _track_frame()
     image[5:10, 5:10] = 300.0
-    grown = grow_cosmic_ray_hits(image, hits, background=0.0, floor=5.0, fraction=0.5)
+    grown = grow_cosmic_ray_hits(
+        image, hits, background=0.0, floor=5.0, fraction=0.5, max_region_px=1000
+    )
     assert not bool(grown[5:10, 5:10].any())
+
+
+def test_grow_cosmic_ray_hits_leaves_a_body_sized_region_alone() -> None:
+    """A bright region larger than the cap is a body and keeps its flags only."""
+    image, hits = _track_frame()
+    grown = grow_cosmic_ray_hits(
+        image, hits, background=0.0, floor=5.0, fraction=0.5, max_region_px=50
+    )
+    assert int(grown.sum()) == 4
