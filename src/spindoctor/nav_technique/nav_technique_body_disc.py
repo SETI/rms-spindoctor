@@ -197,6 +197,9 @@ def _rotation_surfaces(
     if use_gradient:
         image_s = gradient_magnitude(image_s)
         template_s = gradient_magnitude(template_s)
+    if data_mask_s is not None:
+        # Filtering spreads values past the data edge; the NCC sums need zero there.
+        image_s = np.where(data_mask_s, image_s, 0.0)
     return _RotationSurfaces(
         scale=scale,
         image=image_s,

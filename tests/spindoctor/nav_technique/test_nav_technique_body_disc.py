@@ -554,6 +554,25 @@ def _stub_rotation_steps(monkeypatch: pytest.MonkeyPatch, *, refined_deg: float)
     return modes
 
 
+def test_rotation_surfaces_zero_the_image_outside_the_data_mask() -> None:
+    """Filtering never leaves image values where the data mask is false."""
+    image = np.zeros((32, 32))
+    image[:, :16] = 100.0
+    data_mask = np.zeros((32, 32), dtype=bool)
+    data_mask[:, :16] = True
+    surfaces = disc_module._rotation_surfaces(
+        image=image,
+        template_img=image,
+        template_mask=data_mask,
+        data_mask=data_mask,
+        pivot_vu=(16.0, 16.0),
+        use_gradient=False,
+        scale=2,
+    )
+    assert surfaces.data_mask is not None
+    assert not np.any(surfaces.image[~surfaces.data_mask])
+
+
 def test_rotation_search_returns_the_pyramid_at_the_refined_rotation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
