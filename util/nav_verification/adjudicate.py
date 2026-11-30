@@ -231,10 +231,8 @@ def credit(
             d_truth = float(np.hypot(*(measured - truth)))
             if toward_answer and d_answer <= AGREE_PX and d_answer < d_truth:
                 n_answer += 1
-                break
             if not toward_answer and d_truth <= AGREE_PX and d_truth < d_answer:
                 n_truth += 1
-                break
     return n_answer, n_truth
 
 

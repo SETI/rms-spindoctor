@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from util.nav_verification.bundle_cassini_fring import (
     NAC_PLATE_SCALE_URAD,
@@ -16,10 +17,13 @@ from util.nav_verification.bundle_cassini_fring import (
 from util.nav_verification.compare_pointing import (
     COMMON_OFFSET_TOLERANCE_PX,
     FrameComparison,
+    IndependentAnswer,
     compare,
+    compare_truth,
     consensus_spread,
     measure_common_offset,
     report,
+    report_truth,
 )
 
 from spindoctor.nav_records import METADATA_SUFFIX
@@ -455,3 +459,45 @@ def test_the_report_counts_what_the_bundle_reader_did(capsys: pytest.CaptureFixt
         row.bundle_note = WAC_OFFSET_RESTORED
     reported(rows)
     assert f'    3  {WAC_OFFSET_RESTORED}' in capsys.readouterr().out
+
+
+def lorri_truth(stem: str, camera: str = 'New Horizons LORRI') -> dict[str, tuple[str, Any]]:
+    """A frame list of one frame.
+
+    Parameters:
+        stem: The image file stem the frame is matched by.
+        camera: The frame's camera.
+    """
+    answer = IndependentAnswer(
+        boresight=np.array([0.0, 0.0, 1.0]), navigation_type='star_fix', plate_scale_urad=5.0
+    )
+    return {stem: (camera, answer)}
+
+
+def test_a_truth_comparison_names_the_frame_by_its_file_stem(tmp_path: Path) -> None:
+    """A LORRI image name is not cut at its first underscore."""
+    stem = 'lor_0019314691_0x630_sci'
+    path = tmp_path / 'nav' / f'{stem}{METADATA_SUFFIX}'
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        json.dumps({'status': 'success', 'observation': {'image_path': f'/h/{stem}.fit'}}),
+        encoding='utf-8',
+    )
+    by_camera, _, _ = compare_truth(tmp_path / 'nav', lorri_truth(stem))
+    assert by_camera['New Horizons LORRI'][0].image == stem
+
+
+def test_a_camera_with_no_record_is_still_reported(capsys: pytest.CaptureFixture[str]) -> None:
+    """A camera the pass never reached is not silently left out."""
+    report_truth({}, lorri_truth('lor_1'), duplicated=[], unreadable=[], agree_px=1.0, wrong_px=2.0)
+    assert 'no record       1' in capsys.readouterr().out
+
+
+def test_a_duplicate_is_reported_under_its_own_camera(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Another camera's duplicated frame does not count against this one."""
+    truth = {**lorri_truth('lor_1'), **lorri_truth('N1_1', camera='Cassini NAC')}
+    report_truth({}, truth, duplicated=['N1_1'], unreadable=[], agree_px=1.0, wrong_px=2.0)
+    lorri_report = capsys.readouterr().out.split('=== New Horizons LORRI ===')[1]
+    assert 'more than one' not in lorri_report

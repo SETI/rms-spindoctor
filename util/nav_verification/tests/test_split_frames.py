@@ -17,6 +17,7 @@ from util.nav_verification.split_frames import (
     Cell,
     CellPlan,
     Placed,
+    build,
     burn,
     dataset_image_name,
     draw_split,
@@ -259,3 +260,51 @@ def test_frames_survive_a_round_trip(tmp_path: Path) -> None:
     frames[0].side, frames[0].tags = HELD_OUT, ['any', 'other']
     write_frames(tmp_path / 'f.csv', frames)
     assert read_frames(tmp_path / 'f.csv') == frames
+
+
+def test_image_key_reads_an_upper_case_lorri_name_as_the_lower_case_key() -> None:
+    """The LORRI dataset's own spelling names the same frame."""
+    assert image_key('LOR_0019314691') == 'lor_0019314691'
+
+
+def test_a_walk_that_cannot_list_a_directory_stops(tmp_path: Path) -> None:
+    """A partial scan must not become an exclusion list."""
+    with pytest.raises(OSError, match='No such file'):
+        list_files(tmp_path / 'missing')
+
+
+def test_a_named_frame_in_no_cell_still_excludes_its_observation() -> None:
+    """An unplaced frame identifies the observation it taints."""
+    unplaced = candidate('N1000000001', 'A')
+    smeared = candidate('N1000000002', 'A', smear_px=5.0)
+    chosen, _ = build([unplaced, smeared], {'N1000000001': 'listed:x'}, observation_of={}, seed=1)
+    assert [p.excluded_by for p in chosen] == ['observation of N1000000001 (listed:x)']
+
+
+def test_an_observation_keeps_one_side_across_cameras() -> None:
+    """Another camera's draw of the same observation joins the side already taken."""
+    claimed: dict[str, str] = {}
+    draw_split(placed(('A', 1)), ONE_CELL, seed=1, claimed=claimed)
+    for seed in range(5):
+        again = placed(('A', 1), ('B', 1), ('C', 1), ('D', 1))
+        draw_split(again, ONE_CELL, seed=seed, claimed=dict(claimed))
+        side_of_a = next(p.side for p in again if p.candidate.observation == 'A')
+        assert side_of_a in ('', claimed['A'])
+
+
+def test_burn_changes_nothing_when_a_later_frame_is_not_held_out() -> None:
+    """A bad target is found before any frame moves."""
+    frames = placed(('A', 1), ('B', 1))
+    frames[0].side, frames[1].side = HELD_OUT, TUNING
+    images = [frames[0].candidate.image, frames[1].candidate.image]
+    with pytest.raises(ValueError, match='is not a held-out frame'):
+        burn(frames, images, seed=1, note='test')
+    assert frames[0].side == HELD_OUT
+
+
+def test_burn_takes_two_frames_of_one_observation_once() -> None:
+    """The second frame of a movie already burned is not an error."""
+    frames = placed(('A', 2))
+    frames[0].side = frames[1].side = HELD_OUT
+    changes = burn(frames, [p.candidate.image for p in frames], seed=1, note='test')
+    assert sum('held_out -> tuning' in c for c in changes) == 2

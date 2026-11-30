@@ -304,6 +304,27 @@ def test_a_frame_newly_answered_wrong_at_a_confident_tier_fails() -> None:
     assert not verdict.passed
 
 
+def test_a_candidate_missing_a_base_frame_fails() -> None:
+    """A candidate cannot pass by omitting the frames it would lose."""
+    verdict = compare_runs(
+        [score('a', 'right', error=0.1), score('b', 'right', error=0.1)],
+        [score('a', 'right', error=0.1)],
+        control_scores=None,
+        targets=[],
+        library_new_failures=0,
+    )
+    assert not verdict.passed
+
+
+def test_a_target_with_no_frames_fails() -> None:
+    """A target the comparison cannot evaluate is an error, not a pass."""
+    base = [score('a', 'right', error=0.5)]
+    verdict = compare_runs(
+        base, base, control_scores=base, targets=['Cassini NAC:nowhere'], library_new_failures=0
+    )
+    assert not verdict.passed
+
+
 def test_an_unrun_library_fails() -> None:
     """Rule 5 cannot pass without the library tier."""
     base = [score('a', 'right', error=0.5)]

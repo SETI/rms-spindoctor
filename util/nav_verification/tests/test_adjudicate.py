@@ -89,6 +89,15 @@ def test_a_star_at_the_truth_credits_the_truth() -> None:
     assert counts == (0, 1)
 
 
+def test_a_star_for_both_answers_is_counted_for_both() -> None:
+    """Evidence for each hypothesis is not decided by looking at the answer first."""
+    star = Star('1', 10.0, 10.0, 9.0, on_ring=False)
+    at_answer = Peak(v=13.0, u=10.0, snr=20.0, pixels_over_5_sigma=5)
+    at_truth = Peak(v=10.1, u=10.0, snr=20.0, pixels_over_5_sigma=5)
+    counts = credit([star], [at_answer], [at_truth], answer=(3.0, 0.0), truth=(0.0, 0.0))
+    assert counts == (1, 1)
+
+
 def test_a_ring_star_is_not_counted() -> None:
     """A star over a ring could be ring structure."""
     star = Star('1', 0.0, 0.0, 9.0, on_ring=True)

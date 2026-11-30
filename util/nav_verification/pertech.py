@@ -600,15 +600,21 @@ def compare_runs(
     cand = {k: v for k, v in _finals(candidate_scores, answer=answer).items() if k not in dropped}
     control = _finals(control_scores, answer=answer) if control_scores is not None else None
     common = sorted(set(base) & set(cand))
+    missing = sorted(set(base) - set(cand))
     lines = [
         f'compared {len(common)} frames on the {answer} answer; '
         f'{len(dropped)} left out after adjudication'
     ]
     for image in sorted(dropped):
         lines.append(f'  left out, truth found wrong: {image}')
-    passed = True
+    passed = not missing
+    for image in missing:
+        lines.append(f'  FAIL: the candidate has no score for the base frame {image}')
     cells = sorted({(base[i].camera, base[i].cell) for i in common})
     target_set = set(targets)
+    for target in sorted(target_set - {f'{camera}:{cell}' for camera, cell in cells}):
+        passed = False
+        lines.append(f'  FAIL: target {target} has no comparable frames')
     for camera, cell in cells:
         images = [i for i in common if (base[i].camera, base[i].cell) == (camera, cell)]
         table = Counter((base[i].verdict, cand[i].verdict) for i in images)

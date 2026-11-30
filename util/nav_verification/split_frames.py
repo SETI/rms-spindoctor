@@ -120,7 +120,7 @@ SPLIT_JSON = 'benchmark_split.json'
 # Image names as they appear in lists, logs, and prose: Cassini ISS, Voyager ISS, Galileo
 # SSI, and New Horizons LORRI.  The match is the frame's key, without version or suffix.
 _IMAGE_KEY = re.compile(
-    r'(?<![A-Za-z0-9])([NW]1\d{9}|C\d{10}R|C\d{7}|lor_\d{10})(?!\d)',
+    r'(?<![A-Za-z0-9])([NW]1\d{9}|C\d{10}R|C\d{7}|(?i:lor)_\d{10})(?!\d)',
 )
 
 # Files a study list can be in, and paths that hold copies of code, built documents, or a
@@ -143,7 +143,10 @@ def image_key(name: str) -> str | None:
         text holds no image name.
     """
     match = _IMAGE_KEY.search(name)
-    return match.group(1) if match else None
+    if not match:
+        return None
+    key = match.group(1)
+    return key.lower() if key[:3].lower() == 'lor' else key
 
 
 # --------------------------------------------------------------------------------------
@@ -401,6 +404,18 @@ def text_of(path: Path) -> str:
     return text
 
 
+def _raise_walk_error(error: OSError) -> None:
+    """Stop a directory walk at a directory that cannot be listed.
+
+    Parameters:
+        error: The error ``os.walk`` met.
+
+    Raises:
+        OSError: Always, so that no exclusion list is written from a partial scan.
+    """
+    raise error
+
+
 def list_files(root: Path) -> list[Path]:
     """The files under a directory that can be study lists.
 
@@ -416,7 +431,7 @@ def list_files(root: Path) -> list[Path]:
     if root.is_file():
         return [root]
     found: list[Path] = []
-    for directory, subdirs, files in os.walk(root):
+    for directory, subdirs, files in os.walk(root, onerror=_raise_walk_error):
         if 'pyproject.toml' in files:
             subdirs[:] = []
             continue
@@ -587,6 +602,7 @@ def draw_split(
     seed: int,
     reserve_fraction: float = RESERVE_FRACTION,
     by_observation: bool = SPLIT_BY_OBSERVATION,
+    claimed: dict[str, str] | None = None,
 ) -> dict[str, Counter[str]]:
     """Draw one camera's split, setting ``side`` on the frames drawn.
 
@@ -596,6 +612,8 @@ def draw_split(
         seed: The seed of the draw.
         reserve_fraction: The reserve's share of the held-out count.
         by_observation: Whether frames of one observation stay together.
+        claimed: The side each observation already went to in another camera's draw, which an
+            observation of this camera joins; changed in place with the sides drawn here.
 
     Returns:
         Per side, how many frames each cell still lacks.
@@ -610,7 +628,10 @@ def draw_split(
     for name in order:
         group = groups[name]
         rng.shuffle(group)
-        for side in (TUNING,) if observation_excluded(group) else SIDES:
+        sides = (TUNING,) if observation_excluded(group) else SIDES
+        if claimed is not None and by_observation and name and name in claimed:
+            sides = (claimed[name],)
+        for side in sides:
             by_cell: dict[str, list[Placed]] = defaultdict(list)
             for p in group:
                 if side != TUNING and p.excluded_by:
@@ -622,6 +643,8 @@ def draw_split(
                 break
         else:
             continue
+        if claimed is not None and by_observation and name:
+            claimed[name] = side
         for cell, members in by_cell.items():
             take = min(len(members), need[side][cell])
             for p in members[:take]:
@@ -658,13 +681,14 @@ def build(
             continue
         placed.append(Placed(candidate, cell, tags))
     known = dict(observation_of)
-    for p in placed:
-        known.setdefault(image_key(p.candidate.image) or p.candidate.image, p.candidate.observation)
+    for candidate in candidates:
+        known.setdefault(image_key(candidate.image) or candidate.image, candidate.observation)
     mark_exclusions(placed, exclusions, observation_of=known)
     summary: dict[str, Any] = {}
+    claimed: dict[str, str] = {}
     for offset, (camera, plan) in enumerate(sorted(CELL_PLANS.items())):
         members = [p for p in placed if p.candidate.camera == camera]
-        short = draw_split(members, plan, seed=seed + offset)
+        short = draw_split(members, plan, seed=seed + offset, claimed=claimed)
         drawn = Counter((p.side, p.cell) for p in members if p.side)
         summary[camera] = {
             'candidates': len(members) + unplaced[camera],
@@ -750,12 +774,15 @@ def burn(frames: list[Placed], images: Iterable[str], *, seed: int, note: str) -
     """
     rng = random.Random(seed)
     by_image = {p.candidate.image: p for p in frames}
-    changes = []
-    lost: Counter[tuple[str, str]] = Counter()
+    targets: dict[str, Placed] = {}
     for image in images:
         target = by_image.get(image)
         if target is None or target.side != HELD_OUT:
             raise ValueError(f'{image} is not a held-out frame of this split')
+        targets.setdefault(target.candidate.observation, target)
+    changes = []
+    lost: Counter[tuple[str, str]] = Counter()
+    for target in targets.values():
         for p in frames:
             if p.candidate.observation == target.candidate.observation and p.side == HELD_OUT:
                 p.side, p.note = TUNING, f'burned: {note}'

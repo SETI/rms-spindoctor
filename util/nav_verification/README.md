@@ -153,7 +153,8 @@ parameter, and how many frames each cell received.
 
 A scoring is a batch run of one side of the split from a worktree frozen at the commit being
 judged, followed by `pertech.py score`. Each run gets its own root, named after the branch and
-commit.
+commit.  A second run of the same commit, such as a control, needs a fresh root of its own:
+add a suffix to `RUN` (for example `_control`) so that the two runs keep separate results.
 
 ```bash
 source /seti/newnav/setup.sh

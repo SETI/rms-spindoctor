@@ -438,9 +438,44 @@ def compare_truth(
     for stem in sorted(found):
         camera, independent = truth[stem]
         row = describe_record(found[stem])
+        row.image = stem
         measure_against(row, found[stem], independent)
         by_camera.setdefault(camera, []).append(row)
     return by_camera, sorted(duplicated), unreadable
+
+
+def report_truth(
+    by_camera: dict[str, list[FrameComparison]],
+    truth: dict[str, tuple[str, IndependentAnswer]],
+    *,
+    duplicated: list[str],
+    unreadable: list[str],
+    agree_px: float,
+    wrong_px: float,
+) -> None:
+    """Print one report per camera of the frame list, including a camera with no record.
+
+    Parameters:
+        by_camera: The comparisons, as ``compare_truth`` returns them.
+        truth: The frame list the comparison was made against.
+        duplicated: The file stems more than one record was found for.
+        unreadable: The names of files that were not records.
+        agree_px: Within this many pixels a frame agrees.
+        wrong_px: Beyond this many pixels a frame is wrong.
+    """
+    for camera in sorted({c for c, _ in truth.values()}):
+        camera_rows = by_camera.get(camera, [])
+        print(f'=== {camera} ===')
+        report(
+            camera_rows,
+            common=measure_common_offset(camera_rows, agree_px=agree_px),
+            agree_px=agree_px,
+            wrong_px=wrong_px,
+            bundle_frames=sum(1 for c, _ in truth.values() if c == camera),
+            duplicated=[s for s in duplicated if truth[s][0] == camera],
+            unreadable=unreadable,
+        )
+        print()
 
 
 def compare(
@@ -738,20 +773,16 @@ def main() -> None:
         parser.error('give exactly one of --observation and --truth-csv')
 
     if args.truth_csv is not None:
-        by_camera, duplicated, unreadable = compare_truth(
-            args.nav_results_root, read_truth(args.truth_csv, side=args.side)
+        truth = read_truth(args.truth_csv, side=args.side)
+        by_camera, duplicated, unreadable = compare_truth(args.nav_results_root, truth)
+        report_truth(
+            by_camera,
+            truth,
+            duplicated=duplicated,
+            unreadable=unreadable,
+            agree_px=args.agree_px,
+            wrong_px=args.wrong_px,
         )
-        for camera, camera_rows in sorted(by_camera.items()):
-            print(f'=== {camera} ===')
-            report(
-                camera_rows,
-                common=measure_common_offset(camera_rows, agree_px=args.agree_px),
-                agree_px=args.agree_px,
-                wrong_px=args.wrong_px,
-                duplicated=duplicated,
-                unreadable=unreadable,
-            )
-            print()
         if args.output is not None:
             detail = {camera: [vars(r) for r in rows] for camera, rows in by_camera.items()}
             args.output.write_text(json.dumps(detail, indent=1))
