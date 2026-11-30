@@ -35,8 +35,9 @@ the shell renders solely as a second band in the tangent glow.
 
 **Scattering.**  The haze reflects sunlight as a layer of finite optical depth,
 single and multiple scattering together, by the reflectance of
-:mod:`spindoctor.sim.render.bodies.haze_scattering` (Hapke's isotropic
-multiple-scattering approximation, scaled for a finite column).  It takes the
+:mod:`spindoctor.sim.render.bodies.haze_scattering` (the exact single scattering
+plus a doubling-and-adding solution for the light scattered more than once, which
+keeps the phase function's forward peak in every order).  It takes the
 block's single-scattering ``albedo``
 (:data:`~spindoctor.sim.scene.truth_atmosphere.DEFAULT_HAZE_ALBEDO` when the scene leaves
 it out) and a Henyey-Greenstein phase factor ``P`` (forward-scattering when
@@ -137,11 +138,11 @@ from spindoctor.sim.render.bodies.haze_geometry import (
     scaled_body_cosines,
 )
 from spindoctor.sim.render.bodies.haze_scattering import (
-    chandrasekhar_h,
+    MultipleScattering,
     effective_cosine,
     grazing_constant,
     haze_reflectance,
-    mean_cosine,
+    multiple_scattering,
     tangent_reflectance,
     twilight_weight,
 )
@@ -447,34 +448,53 @@ def _phase_factor(spec: AtmosphereSpec, phase_angle: float) -> float:
     return (1.0 - spec.g2_fraction) * first + spec.g2_fraction * second
 
 
-def _source_scale(spec: AtmosphereSpec, hg: float) -> float:
+def _multiple_table(spec: AtmosphereSpec, phase_angle: float) -> MultipleScattering:
+    """The haze's multiple-scattering table at the scene's phase angle.
+
+    Parameters:
+        spec: The haze spec.
+        phase_angle: Phase angle in radians.
+
+    Returns:
+        The table of :func:`~spindoctor.sim.render.bodies.haze_scattering.multiple_scattering`.
+    """
+    return multiple_scattering(
+        albedo=spec.albedo,
+        g=spec.g,
+        g2=spec.g2,
+        g2_fraction=spec.g2_fraction,
+        phase_angle=phase_angle,
+    )
+
+
+def _source_scale(spec: AtmosphereSpec, hg: float, multiple: MultipleScattering) -> float:
     """An upper bound on the I/F of a fully lit tangent column.
 
     The single-scattering source ``albedo * P / 4`` once for each half of the column
-    plus the most the multiple scattering adds, ``albedo * (H(1)**2 - 1) / 4`` at the
-    similarity albedo (see
+    plus the most the multiple scattering adds anywhere in its table (see
     :func:`~spindoctor.sim.render.bodies.haze_scattering.tangent_reflectance`); the
     geometric factor ``mu0 / (mu0 + mu)`` stays below 1.
 
     Parameters:
         spec: The haze spec.
         hg: The phase function at the scene's phase angle.
+        multiple: The haze's multiple-scattering table at that phase angle.
 
     Returns:
         The bound in I/F.
     """
-    g_mean = mean_cosine(spec.g, spec.g2, spec.g2_fraction)
-    similar_albedo = spec.albedo * (1.0 - g_mean) / max(1.0 - spec.albedo * g_mean, 1e-12)
-    h_overhead = float(chandrasekhar_h(np.array(1.0), similar_albedo))
-    return spec.albedo * (2.0 * hg + h_overhead * h_overhead - 1.0) * _SINGLE_SCATTERING_FACTOR
+    return spec.albedo * 2.0 * hg * _SINGLE_SCATTERING_FACTOR + multiple.peak
 
 
-def _outer_scale(spec: AtmosphereSpec, *, hg: float, r_mean: float) -> float:
+def _outer_scale(
+    spec: AtmosphereSpec, *, hg: float, multiple: MultipleScattering, r_mean: float
+) -> float:
     """The normalized ellipse radius of the halo's outer edge (1 on the limb).
 
     Parameters:
         spec: The haze spec.
         hg: The phase function at the scene's phase angle.
+        multiple: The haze's multiple-scattering table at that phase angle.
         r_mean: Mean apparent body radius in grid pixels.
 
     Returns:
@@ -482,7 +502,7 @@ def _outer_scale(spec: AtmosphereSpec, *, hg: float, r_mean: float) -> float:
     """
     structure = spec.structure
     brightening = 1.0 + max(0.0, 0.0 if structure is None else structure.ns_asymmetry_amplitude)
-    peak_glow = _source_scale(spec, hg) * brightening
+    peak_glow = _source_scale(spec, hg, multiple) * brightening
     return 1.0 + _outer_altitude(spec, peak_glow=peak_glow) / r_mean
 
 
@@ -517,7 +537,8 @@ def halo_reach(
     semi_a = max(semi_a, 1e-6)
     semi_b = max(semi_b, 1e-6)
     hg = _phase_factor(spec, phase_angle)
-    e_outer = _outer_scale(spec, hg=hg, r_mean=0.5 * (semi_a + semi_b))
+    multiple = _multiple_table(spec, phase_angle)
+    e_outer = _outer_scale(spec, hg=hg, multiple=multiple, r_mean=0.5 * (semi_a + semi_b))
     reach_a = e_outer * outline_semi_a(semi_a, semi_c, sub_observer_lat)
     reach_b = e_outer * semi_b
     cos_rz = abs(math.cos(rotation_z))
@@ -636,7 +657,8 @@ def apply_atmosphere(
 
     structure = spec.structure
     hg = _phase_factor(spec, phase_angle)
-    e_outer = _outer_scale(spec, hg=hg, r_mean=r_mean)
+    multiple = _multiple_table(spec, phase_angle)
+    e_outer = _outer_scale(spec, hg=hg, multiple=multiple, r_mean=r_mean)
 
     # The whole disc carries haze, the column down to the surface never being
     # zero.  Coordinate grids and every per-pixel term below are built only inside
@@ -750,7 +772,6 @@ def apply_atmosphere(
         mu_eff = effective_cosine(cosines[0], c)
         mu0_eff = effective_cosine(cosines[1], c)
         tau = np.minimum(tau_los, _MAX_EXP_ARG)
-        g_mean = mean_cosine(spec.g, spec.g2, spec.g2_fraction)
         weight = twilight_weight(cosines[1], delta_wrap)
         if far_incidence is not None:
             haze = tangent_reflectance(
@@ -759,15 +780,15 @@ def apply_atmosphere(
                 mu0_eff,
                 effective_cosine(far_incidence, c),
                 albedo=spec.albedo,
-                g=g_mean,
                 phase_function=hg,
+                multiple=multiple,
                 weight=weight,
                 weight_far=twilight_weight(far_incidence, delta_wrap),
             )
         else:
             haze = (
                 haze_reflectance(
-                    tau, mu_eff, mu0_eff, albedo=spec.albedo, g=g_mean, phase_function=hg
+                    tau, mu_eff, mu0_eff, albedo=spec.albedo, phase_function=hg, multiple=multiple
                 )
                 * weight
             )

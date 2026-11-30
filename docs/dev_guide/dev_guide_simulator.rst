@@ -3349,33 +3349,48 @@ light then comes mostly from just behind the tangent point, where the path runs
 deepest, so it is lit as the limb point at that azimuth is. The light scattered
 more than once belongs to the whole column.
 
-**The reflectance.** The haze reflects sunlight as a layer of finite optical
-depth, by Hapke's isotropic multiple-scattering approximation
-(``haze_scattering.py``)::
+**The reflectance.** The haze reflects sunlight as a plane-parallel layer of
+finite optical depth over a black surface (``haze_scattering.py``)::
 
-    I/F = (albedo / 4) * mu0 / (mu0 + mu) * [P * f + (H(mu0) * H(mu) - 1) * f**2]
+    I/F = (albedo / 4) * P * mu0 / (mu0 + mu) * f + M
 
-Here ``P`` is the phase function, ``mu0`` and ``mu`` the effective cosines of
-the incidence and emission angles, and ``H`` the H-function in Hapke's closed
-form, ``(1 + 2x) / (1 + 2x sqrt(1 - albedo))``. The first term is the light
-scattered once, the second the light scattered more than once. The factor
+Here ``P`` is the phase function at the scene's phase angle, ``mu0`` and ``mu``
+the effective cosines of the incidence and emission angles, and
 ``f = 1 - exp(-tau (1 + mu / mu0))``, with ``tau`` the column along the line of
-sight, is the share of a semi-infinite layer's light that the column reflects.
-Light scattered twice meets the column twice, so the second term takes the
-square of it. A thin column therefore reflects ``albedo * P * tau / 4``, the
-single-scattering result, and a thick one reflects what a semi-infinite haze
-would. The image is in I/F, where a white Lambert disc lit face-on is 1, and
-``P`` averages 1 over the sphere; the ring system's photometry uses the same
-factor of 1/4. A forward-scattering haze sends less of its multiply scattered
-light back than an isotropic one with the same albedo, so the second term uses
-the similarity relations: its H-functions take the albedo
-``albedo (1 - g) / (1 - albedo g)`` and the column ``(1 - albedo g) tau``, where
-``g`` is the phase function's mean cosine.
+sight. The first term is the light scattered once, exact for such a layer, so a
+thin column reflects ``albedo * P * tau / 4``. The image is in I/F, where a white
+Lambert disc lit face-on is 1, and ``P`` averages 1 over the sphere; the ring
+system's photometry uses the same factor of 1/4.
+
+``M`` is the light scattered more than once. It comes from a numerical solution
+of the radiative transfer equation for the same layer, by doubling and adding
+(Hansen and Travis 1974): a layer thin enough to scatter only once is added to
+itself until it is as deep as the column, with 24 directions in each hemisphere
+and each Fourier term of the azimuth handled on its own. A haze like Titan's
+sends most of its light within a few degrees of forward, which no practical set
+of directions can follow, so the phase function's forward peak is first cut off
+by the delta-M method (Wiscombe 1977) and the cut-off part treated as light that
+went straight on. The cut layer's own single scattering is then subtracted,
+since the exact single scattering above replaces it (Nakajima and Tanaka 1988).
+Because the phase function enters every order, light scattered several times
+through small angles keeps going forward, which is what makes a grazing,
+high-phase view bright: the limb and the ring of light. Closed-form
+approximations that treat the multiply scattered light as isotropic, or as a
+two-stream flux, lose that forward light and leave the disc and the ring too
+dark.
+
+A scene has one phase angle, which fixes the azimuth between every pair of
+cosines, so ``M`` is worked out once per haze and phase angle as a table over the
+vertical depth and the two cosines, and each pixel reads it by interpolation.
+Against a Monte Carlo simulation of the same layer, with Titan's haze from 455
+to 900 nm, ``M`` agrees within 4% at every geometry checked: from overhead to
+grazing sun and view, from forward to backward scattering, and from thin layers to
+semi-infinite ones. The whole reflectance agrees within 2%
+(``util/titan_haze/check_multiple_scattering.py``).
 
 **The phase function.** ``P`` is a Henyey-Greenstein function of asymmetry
 ``g``, or, when the block also sets ``g2`` and ``g2_fraction``, the two-term
-function ``(1 - g2_fraction) * HG(g) + g2_fraction * HG(g2)``, whose mean cosine
-is the same mix of ``g`` and ``g2``.
+function ``(1 - g2_fraction) * HG(g) + g2_fraction * HG(g2)``.
 
 .. _sim-titan-haze:
 
@@ -3450,24 +3465,13 @@ dims what lies behind it, and the disc shows the surface through the column.
 What the model leaves out: the surface is lit only by the sunlight that crosses
 the column unscattered and seen only through the direct beam, so light bouncing
 between the surface and the haze and light diffusely transmitted through it are
-not rendered; the multiply scattered light is isotropic; and each column is
+not rendered; the layer is plane-parallel, its curvature entering only through the
+effective cosines; and each column is
 evaluated at one point (where the line of sight meets the reflecting level, or
 its tangent point) rather than integrated along the curved path. The last means
 that at high phase the near side of a thick tangent path, which real sunlight
 reaches only through the deep atmosphere behind the limb, is lit as fully as the
 tangent point.
-
-The reflectance is an approximation, and its error was measured against a Monte
-Carlo simulation (``util/titan_haze/check_multiple_scattering.py``). For a
-semi-infinite layer of Titan's haze at 650 nm lit from straight above, it runs
-about 22% low: 0.162 against 0.207 seen at an emission cosine of 0.475, and 0.149
-against 0.186 at 0.975. The light scattered once is exact, so the shortfall is in
-the light scattered more than once: the similarity relations and an isotropic
-redistribution return less of it than a strongly forward-scattering haze does.
-With isotropic scattering the same check runs 1 to 5% low, the error
-of the closed-form H-function. For layers of vertical optical depth 0.3 to 3 the
-reflectance runs 4 to 17% low, so the scaling by the column adds little to the
-shortfall of the semi-infinite layer.
 
 The brightness across the solid limb was checked against a reference that uses
 none of the renderer's formulas (``util/titan_haze/check_solid_limb.py``): the
@@ -3487,13 +3491,9 @@ reference leaves out. Under Titan's haze at 40, 60, and 155 deg neither steps by
 more than 0.6%.
 
 Compared with real frames of Titan, the rendered disc comes out darker at low and
-moderate phase, by an amount that depends on the filter, and the forward ring of
-light is fainter at high phase. The likely main cause of the dark disc is the
-shortfall in the multiply scattered light above, since at those phases most of
-the disc's light has scattered more than once. The likely cause of the faint ring
-is light scattered forward more than once along the limb path, which an isotropic
-multiple-scattering term does not carry forward. The instrument chapters give the comparison for their
-cameras, and the published parameters are not adjusted to close it.
+moderate phase in some filters, and the forward ring of light somewhat fainter at
+high phase. The instrument chapters give the comparison for their cameras, and the
+published parameters are not adjusted to close it.
 
 Four consequences follow:
 

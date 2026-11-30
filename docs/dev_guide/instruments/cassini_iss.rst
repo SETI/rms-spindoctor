@@ -1287,70 +1287,68 @@ The ``CL1+VIO`` frame has no simulated twin, since the haze is not modeled there
    * - W1552216540
      - CL1, RED
      - 60.6
-     - 0.134 / 0.084
-     - 0.266 / 0.168
-     - -321 / 3
-     - 260 / 209
-     - 0.020 / 0.019
+     - 0.134 / 0.108
+     - 0.266 / 0.216
+     - -321 / -20
+     - 260 / 193
+     - 0.020 / 0.023
    * - W1822132529
      - CL1, BL1
      - 63.1
-     - 0.062 / 0.052
-     - 0.126 / 0.115
-     - -335 / 164
-     - 259 / 265
-     - 0.013 / 0.013
+     - 0.062 / 0.067
+     - 0.126 / 0.148
+     - -335 / 138
+     - 259 / 259
+     - 0.013 / 0.016
    * - N1634463227
      - CL1, CL2
      - 81.1
-     - 0.052 / 0.029
-     - 0.224 / 0.158
-     - -250 / 126
-     - 222 / 213
+     - 0.052 / 0.036
+     - 0.224 / 0.209
+     - -250 / 30
+     - 222 / 195
      - 0.002 / 0.001
    * - N1702239331
      - CL1, CL2
      - 107.1
-     - 0.0024 / 0.0014
-     - 0.287 / 0.152
-     - -43 / 132
-     - 232 / 220
+     - 0.0024 / 0.0016
+     - 0.287 / 0.240
+     - -43 / 89
+     - 232 / 207
      - 0.001 / 0.000
    * - W1721822901
      - CL1, CL2
      - 149.2
      - 0.005 / 0.000
-     - 0.847 / 0.282
-     - 217 / 217
-     - 326 / 290
+     - 0.847 / 0.665
+     - 217 / 202
+     - 326 / 259
      - 0.028 / 0.000
    * - W1561790952
      - CL1, CL2
      - 166.5
      - 0.102 / 0.000
-     - 2.693 / 1.765
-     - 310 / 249
-     - 399 / 303
-     - 0.321 / 0.298
+     - 2.693 / 2.436
+     - 310 / 242
+     - 399 / 297
+     - 0.321 / 0.429
 
 The 0.102 at the center of W1561790952 is scattered light from the bright ring
 around it. The real haze's limb stands higher in the violet: at 60.6 deg the
 ``VIO`` frame's sunward edge falls to half its peak at 347 km, against 260 km in
-``RED``. The simulated haze's limb stands 56 km higher in ``BL1`` than in ``RED``,
-while the real ``BL1`` frame's half max, at 259 km, matches the ``RED`` frame's.
-From 60 to 107 deg the simulated disc runs 16 to 44% darker than the real one,
-least in ``BL1``, and in ``RED`` its sunward edge falls to half its peak 51 km
-lower. At 149 and 167 deg the ring of light is 3.0 and 1.5 times fainter than on
-the real frames and its peak sits up to 61 km lower, and at 149 deg no light
-reaches the anti-sunward side, where the real frame shows 0.028. The likely cause
-of the faint ring is light scattered forward more than once along the long limb
-path, which the renderer's isotropic multiple-scattering term cannot carry
-forward. The likely main cause of the dark disc is the multiple-scattering term
-itself: for a semi-infinite layer of the haze at 650 nm lit from straight above,
-the renderer's reflectance runs about 22% below a Monte Carlo simulation's (0.162
-against 0.207 seen at an emission cosine of 0.475, and 0.149 against 0.186 at
-0.975), and at these phases most of the disc's light has scattered more than
-once.
+``RED``. From 60 to 107 deg the simulated disc runs 19% darker than the real one
+in ``RED``, 31 and 33% darker in the clear filters, and 8% brighter in ``BL1``,
+and the sunward peak runs 7 to 19% fainter, except in ``BL1``, where it is 17%
+brighter. At 149 and 167 deg the ring of light is 1.27 and 1.11 times fainter
+than on the real frames and its peak sits up to 68 km lower; at 149 deg no light
+reaches the anti-sunward side, where the real frame shows 0.028, and at 167 deg
+the anti-sunward side is a third brighter than the real one. The light the haze
+scatters more than once accounts for much of the disc and the ring at these
+phases; its renderer is checked against a Monte Carlo simulation in
+:ref:`sim-atmosphere`. What is left in ``RED`` and the clear filters is not that
+light: the haze's single-scattering albedo rises below 144 km (Tomasko et al.
+2008), which the renderer leaves out, and the methane absorbed in those
+passbands is not drawn either.
 
 The Titan scenes are exposed from these frames. The haze's peak stands 1933,
 2150, and 2696 DN above the sky on the three frames at 60.6 to 63.1 deg
