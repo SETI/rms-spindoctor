@@ -19,10 +19,16 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import numpy as np
-from scipy.ndimage import rotate as ndimage_rotate
+from scipy.ndimage import (
+    affine_transform,
+    gaussian_filter,
+    map_coordinates,
+    spline_filter,
+)
+from scipy.optimize import minimize
 
 from spindoctor.config import Config
 from spindoctor.feature.composition import compose_template_features
@@ -41,6 +47,7 @@ from spindoctor.nav_technique.nav_technique import (
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import BodyDiscTuning
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.correlate import (
     gradient_magnitude,
     navigate_with_pyramid_kpeaks,
@@ -82,96 +89,151 @@ def _filter_disc_features(features: list[NavFeature]) -> list[NavFeature]:
     ]
 
 
-# The rotation schedule: level 0 spreads its samples evenly across the configured
-# +-max_rotation_deg, and each later level tries the listed multiples of its step
-# around the previous level's winner, clamped to that range.
-_LEVEL0_ROTATION_SAMPLES = 11
-_LEVEL1_ROTATION_STEP_DEG = 0.5
-_LEVEL1_ROTATION_MULTIPLES = (-2, -1, 0, 1, 2)
-_LEVEL2_ROTATION_STEP_DEG = 0.25
-_LEVEL2_ROTATION_MULTIPLES = (-1, 0, 1)
-# Rotation samples that agree to this many decimal places of a degree are one sample.
-# A later level's angle is computed from the earlier winner by adding a multiple of
-# its step, so an angle level 0 already tried comes back differing in its last bits.
-_ROTATION_SAMPLE_DECIMALS_DEG = 9
+# The rotation search scans this many angles evenly across +-max_rotation_deg on
+# surfaces shrunk by _ROTATION_SCAN_SCALE, then refines the best of them at each scale
+# of _ROTATION_REFINE_SCALES in turn.  The first refinement may reach any angle within
+# +-max_rotation_deg; the later ones stay within one scan step of its answer.
+# Full resolution is refined twice: a refinement
+# compares the pixels the template mask covers at its starting pose, so the second pass
+# compares the pixels it covers at the first pass's answer, as the pyramid's masked NCC
+# compares the pixels under the template wherever it is shifted.
+_ROTATION_SCAN_SAMPLES = 11
+_ROTATION_SCAN_SCALE = 4
+_ROTATION_REFINE_SCALES = (4, 1, 1)
+# The first simplex of each refinement steps the angle by this many degrees and each
+# shift component by this many pixels of that scale.
+_ROTATION_REFINE_STEP_DEG = {4: 0.5, 1: 0.1}
+_ROTATION_REFINE_STEP_PX = 0.5
+# The refinement stops when the simplex is this small in degrees and pixels and its
+# NCCs agree this closely.
+_ROTATION_REFINE_XATOL = 1e-3
+_ROTATION_REFINE_FATOL = 1e-8
 
 
 @dataclass(frozen=True)
-class _RotationCandidate:
-    """One rotation sample's correlation peak.
+class _RotationPose:
+    """A rotation of the template about its pivot and the shift that follows it.
 
     Parameters:
-        theta_rad: Rotation angle (radians) at which the template was rotated about
-            the body-centroid pivot.
-        quality: The quality of the strongest correlation peak at that rotation, from
-            :func:`spindoctor.support.correlate.ncc_peak_quality`.
-        offset_vu: The whole-pixel ``(dv, du)`` shift of that peak.
+        theta_rad: The rotation in radians, from ``+v`` toward ``+u``.
+        shift_vu: The ``(dv, du)`` shift in full-resolution pixels applied after the
+            rotation.
+        ncc: The normalized cross-correlation of the image with the template at this
+            pose.
     """
 
     theta_rad: float
-    quality: float
-    offset_vu: tuple[int, int]
+    shift_vu: tuple[float, float]
+    ncc: float
 
 
 @dataclass(frozen=True)
-class _RotationSearchInputs:
-    """What every rotation sample of one search correlates.
+class _RotationSurfaces:
+    """The surfaces one scale of the rotation search compares.
 
     Parameters:
-        image_surface: The ext-FOV image, or its gradient magnitude when the search
-            runs in gradient mode.
-        template_img: Composite body-disc template (pre-rotation).
-        template_mask: Mask of the composite template.
-        pivot_vu: Pivot ``(v, u)`` about which the template is rotated.
-        max_offset_vu: Translation-search window in pixels.
-        data_mask: Optional sensor mask for the bi-directional NCC.
-        use_gradient: Whether each rotated template is replaced by its gradient
-            magnitude before the correlation.
+        scale: How many full-resolution pixels one pixel of these surfaces spans.
+        image: The ext-FOV image at this scale, or its gradient magnitude in gradient
+            mode.
+        template: The composite template at this scale, or its gradient magnitude in
+            gradient mode.
+        mask: The template mask at this scale.
+        data_mask: Where the image holds sensor data at this scale, or ``None``.
+        pivot_vu: The rotation pivot ``(v, u)`` in this scale's pixels.
     """
 
-    image_surface: NDArrayFloatType
-    template_img: NDArrayFloatType
-    template_mask: NDArrayBoolType
-    pivot_vu: tuple[float, float]
-    max_offset_vu: tuple[int, int]
+    scale: int
+    image: NDArrayFloatType
+    template: NDArrayFloatType
+    mask: NDArrayBoolType
     data_mask: NDArrayBoolType | None
-    use_gradient: bool
+    pivot_vu: tuple[float, float]
 
 
-def _zero_padded_shift(
-    arr: NDArrayFloatType,
-    shift_v: int,
-    shift_u: int,
-    *,
-    fill_value: float = 0.0,
-) -> NDArrayFloatType:
-    """Translate ``arr`` by ``(shift_v, shift_u)`` with zero (or ``fill_value``)
-    padding on the boundary.
+def _shrink(arr: NDArrayFloatType, scale: int) -> NDArrayFloatType:
+    """Shrink a surface by an integer factor the way the correlation pyramid does.
 
-    Equivalent to ``np.roll`` but drops out-of-bounds pixels rather than
-    wrapping them to the opposite edge -- the wrapping behavior is wrong
-    for body / ring templates whose support sits anywhere off the array
-    center, because rotation about a pivot followed by a shift back
-    would otherwise smear template content into the diametrically
-    opposite corner of the image.
+    Parameters:
+        arr: The surface.
+        scale: The factor; 1 returns ``arr`` unchanged.
 
-    Works on 2-D arrays of any dtype; the destination is allocated with
-    ``arr.dtype`` so boolean masks stay boolean.
+    Returns:
+        ``arr`` blurred by a Gaussian of sigma ``scale / 2`` and decimated by ``scale``,
+        as a compact array that does not keep the full-size blurred surface alive.
     """
-    h, w = arr.shape[:2]
-    out = np.full(arr.shape, fill_value, dtype=arr.dtype)
-    src_v_lo = max(0, -shift_v)
-    src_v_hi = min(h, h - shift_v)
-    src_u_lo = max(0, -shift_u)
-    src_u_hi = min(w, w - shift_u)
-    if src_v_hi <= src_v_lo or src_u_hi <= src_u_lo:
-        return out
-    dst_v_lo = src_v_lo + shift_v
-    dst_u_lo = src_u_lo + shift_u
-    dst_v_hi = dst_v_lo + (src_v_hi - src_v_lo)
-    dst_u_hi = dst_u_lo + (src_u_hi - src_u_lo)
-    out[dst_v_lo:dst_v_hi, dst_u_lo:dst_u_hi] = arr[src_v_lo:src_v_hi, src_u_lo:src_u_hi]
-    return out
+    if scale == 1:
+        return arr
+    return np.ascontiguousarray(gaussian_filter(arr, sigma=scale / 2.0)[::scale, ::scale])
+
+
+def _rotation_surfaces(
+    *,
+    image: NDArrayFloatType,
+    template_img: NDArrayFloatType,
+    template_mask: NDArrayBoolType,
+    data_mask: NDArrayBoolType | None,
+    pivot_vu: tuple[float, float],
+    use_gradient: bool,
+    scale: int,
+) -> _RotationSurfaces:
+    """Build the surfaces one scale of the rotation search compares.
+
+    Parameters:
+        image: The ext-FOV image.
+        template_img: The composite template.
+        template_mask: The composite template's mask.
+        data_mask: Where ``image`` holds sensor data, or ``None``.
+        pivot_vu: The rotation pivot ``(v, u)`` in full-resolution pixels.
+        use_gradient: Whether to compare gradient magnitudes instead of brightness.
+        scale: How many full-resolution pixels one pixel of the surfaces spans.
+
+    Returns:
+        The surfaces at ``scale``.
+    """
+    image_s = _shrink(np.asarray(image, np.float64), scale)
+    template_s = _shrink(np.asarray(template_img, np.float64), scale)
+    mask_s = _shrink(template_mask.astype(np.float64), scale) > 0.5
+    data_mask_s = None if data_mask is None else _shrink(data_mask.astype(np.float64), scale) > 0.5
+    if use_gradient:
+        image_s = gradient_magnitude(image_s)
+        template_s = gradient_magnitude(template_s)
+    if data_mask_s is not None:
+        # Filtering spreads values past the data edge; the NCC sums need zero there.
+        image_s = np.where(data_mask_s, image_s, 0.0)
+    return _RotationSurfaces(
+        scale=scale,
+        image=image_s,
+        template=template_s,
+        mask=mask_s,
+        data_mask=data_mask_s,
+        pivot_vu=(pivot_vu[0] / scale, pivot_vu[1] / scale),
+    )
+
+
+def _inverse_pose_affine(
+    pivot_vu: tuple[float, float], theta_rad: float, shift_vu: tuple[float, float]
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """Return the map from a posed template's pixels back to the template's own.
+
+    A template pixel ``p`` lands at ``R (p - P) + P + s``, with ``R`` the rotation by
+    ``theta_rad`` from ``+v`` toward ``+u``, ``P`` the pivot, and ``s`` the shift.  This
+    returns the matrix and offset of the inverse, ``p = R^T x + (P - R^T (P + s))``,
+    in the form :func:`scipy.ndimage.affine_transform` takes.
+
+    Parameters:
+        pivot_vu: The pivot ``(v, u)``.
+        theta_rad: The rotation in radians.
+        shift_vu: The shift ``(dv, du)`` in the pivot's pixels.
+
+    Returns:
+        The 2x2 matrix and the offset.
+    """
+    cos_t = math.cos(theta_rad)
+    sin_t = math.sin(theta_rad)
+    matrix = np.array([[cos_t, sin_t], [-sin_t, cos_t]], dtype=np.float64)
+    pivot = np.asarray(pivot_vu, np.float64)
+    offset = pivot - matrix @ (pivot + np.asarray(shift_vu, np.float64))
+    return matrix, offset
 
 
 def _rotate_template(
@@ -180,92 +242,164 @@ def _rotate_template(
     pivot_vu: tuple[float, float],
     theta_rad: float,
 ) -> tuple[NDArrayFloatType, NDArrayBoolType]:
-    """Rotate the composite template + mask about ``pivot_vu`` by ``theta_rad``.
+    """Rotate the composite template and its mask about ``pivot_vu`` by ``theta_rad``.
 
-    Uses :func:`scipy.ndimage.rotate` followed by a zero-padded translate
-    that re-centers the rotation pivot -- ``ndimage.rotate`` rotates about
-    the array center, so we shift the array so the pivot is at the center,
-    rotate, then shift back.  Both shifts use :func:`_zero_padded_shift`
-    rather than ``np.roll`` so out-of-bounds pixels are dropped instead of
-    wrapping to the opposite edge (a wrap would smear template content
-    across the image after the second shift).  The shift is integer-
-    rounded which sacrifices < 1 px of pivot accuracy for a much simpler
-    implementation; the rotation samples are coarse (≥ 0.25 deg) so the
-    rounding error is well below the per-pixel template grid.
-
-    Returns the rotated template (float64, same shape as input) and the
-    rotated mask (bool, same shape).  The mask uses nearest-neighbor
-    interpolation so it stays binary.
-    """
-    if abs(theta_rad) < 1e-12:
-        return template_img.astype(np.float64, copy=True), template_mask.astype(bool, copy=True)
-    pivot_v, pivot_u = pivot_vu
-    h, w = template_img.shape[:2]
-    center_v = (h - 1) / 2.0
-    center_u = (w - 1) / 2.0
-    shift_v = round(center_v - pivot_v)
-    shift_u = round(center_u - pivot_u)
-    shifted = _zero_padded_shift(template_img.astype(np.float64, copy=False), shift_v, shift_u)
-    shifted_mask = _zero_padded_shift(
-        template_mask.astype(np.uint8, copy=False), shift_v, shift_u, fill_value=0
-    )
-    rotated = ndimage_rotate(
-        shifted,
-        angle=math.degrees(theta_rad),
-        reshape=False,
-        order=1,
-        mode='constant',
-        cval=0.0,
-    )
-    rotated_mask = ndimage_rotate(
-        shifted_mask,
-        angle=math.degrees(theta_rad),
-        reshape=False,
-        order=0,
-        mode='constant',
-        cval=0,
-    )
-    rotated = _zero_padded_shift(rotated, -shift_v, -shift_u)
-    rotated_mask = _zero_padded_shift(rotated_mask, -shift_v, -shift_u, fill_value=0)
-    return (
-        rotated.astype(np.float64, copy=False),
-        rotated_mask.astype(bool, copy=False),
-    )
-
-
-def _clamped_rotation_samples(
-    center_rad: float,
-    step_rad: float,
-    multiples: tuple[int, ...],
-    max_rotation_rad: float,
-) -> list[float]:
-    """Return rotation samples at multiples of a step around a center, clamped.
+    The template is resampled by cubic spline and the mask by nearest neighbor, so the
+    mask stays binary.  A pixel that falls outside the template reads zero.  The cubic
+    spline passes through every pixel value, so at zero rotation the template comes back
+    unchanged, and at small rotations it is smoothed far less than by linear
+    interpolation, which would score every turned template against a sharper unturned
+    one.
 
     Parameters:
-        center_rad: The angle the samples are centered on, in radians.
-        step_rad: The spacing between samples, in radians.
-        multiples: The multiples of ``step_rad`` to add to ``center_rad``, in order.
-        max_rotation_rad: The largest rotation magnitude allowed, in radians.
+        template_img: The composite template.
+        template_mask: The composite template's mask.
+        pivot_vu: The pivot ``(v, u)`` in pixels.
+        theta_rad: The rotation in radians, from ``+v`` toward ``+u``.
 
     Returns:
-        ``center_rad + k * step_rad`` for each ``k`` in ``multiples``, each clamped to
-        ``[-max_rotation_rad, max_rotation_rad]``.
+        The rotated template (float64) and the rotated mask (bool), each the shape of
+        the input.
     """
-    return [
-        max(-max_rotation_rad, min(max_rotation_rad, center_rad + k * step_rad)) for k in multiples
-    ]
+    matrix, offset = _inverse_pose_affine(pivot_vu, theta_rad, (0.0, 0.0))
+    rotated = affine_transform(
+        np.asarray(template_img, np.float64), matrix, offset, order=3, mode='constant', cval=0.0
+    )
+    rotated_mask = affine_transform(
+        template_mask.astype(np.uint8), matrix, offset, order=0, mode='constant', cval=0
+    )
+    return rotated.astype(np.float64, copy=False), rotated_mask.astype(bool)
 
 
-def _rotation_sample_key(theta_rad: float) -> float:
-    """Return the key under which a rotation sample is recorded in one search.
+def _scan_rotations(
+    surfaces: _RotationSurfaces, thetas_rad: NDArrayFloatType, max_offset_vu: tuple[int, int]
+) -> _RotationPose:
+    """Score each angle by its strongest correlation peak and return the best.
 
     Parameters:
-        theta_rad: The sample's rotation, in radians.
+        surfaces: The surfaces of the scan's scale.
+        thetas_rad: The angles to score, in radians.
+        max_offset_vu: The translation-search window in full-resolution pixels.
 
     Returns:
-        The rotation in degrees, rounded to ``_ROTATION_SAMPLE_DECIMALS_DEG`` places.
+        The angle whose strongest whole-pixel peak has the highest NCC, with that
+        peak's shift in full-resolution pixels.  Of equal NCCs the first angle is kept.
     """
-    return round(math.degrees(theta_rad), _ROTATION_SAMPLE_DECIMALS_DEG)
+    window = (
+        max(1, math.ceil(max_offset_vu[0] / surfaces.scale)),
+        max(1, math.ceil(max_offset_vu[1] / surfaces.scale)),
+    )
+    best: _RotationPose | None = None
+    for theta in thetas_rad:
+        model, mask = _rotate_template(
+            surfaces.template, surfaces.mask, surfaces.pivot_vu, float(theta)
+        )
+        peak = ncc_peak_quality(
+            surfaces.image, model, mask, max_offset_vu=window, data_mask=surfaces.data_mask
+        )
+        if best is None or quality_rank_key(peak.ncc) > quality_rank_key(best.ncc):
+            best = _RotationPose(
+                theta_rad=float(theta),
+                shift_vu=(
+                    float(peak.offset_vu[0] * surfaces.scale),
+                    float(peak.offset_vu[1] * surfaces.scale),
+                ),
+                ncc=peak.ncc,
+            )
+    assert best is not None  # thetas_rad is never empty
+    return best
+
+
+def _refine_pose(
+    surfaces: _RotationSurfaces,
+    start: _RotationPose,
+    *,
+    bounds_deg: tuple[float, float],
+    max_offset_vu: tuple[int, int],
+    step_deg: float,
+) -> _RotationPose:
+    """Find the rotation and shift that maximize the NCC, starting from ``start``.
+
+    The image pixels compared are fixed for the whole refinement: the template mask at
+    the starting pose, where the image holds data, the pixels the pyramid's masked NCC
+    compares.  At each trial pose the template is resampled at those pixels by
+    cubic spline, with zero outside the template's array as the scan and the pyramid
+    have, so the NCC changes smoothly with the pose and its maximum can fall
+    between whole pixels and between any fixed angles.  The image is never resampled,
+    so the noise it carries is the same at every pose.  The maximum is found by the
+    Nelder-Mead method, with the angle held within ``bounds_deg``.
+
+    Parameters:
+        surfaces: The surfaces of the refinement's scale.
+        start: The pose to start from, its shift in full-resolution pixels.  Its angle
+            lies within ``bounds_deg``.
+        bounds_deg: The lowest and highest angle allowed, in degrees.
+        max_offset_vu: The translation-search window in full-resolution pixels; the
+            shift stays within it.
+        step_deg: The angle step of the first simplex, in degrees, taken toward the
+            middle of ``bounds_deg``.
+
+    Returns:
+        The best pose found, its shift in full-resolution pixels.  When fewer than three
+        image pixels are compared, ``start`` is returned unchanged.
+    """
+    scale = surfaces.scale
+    start_shift = (start.shift_vu[0] / scale, start.shift_vu[1] / scale)
+    matrix, offset = _inverse_pose_affine(surfaces.pivot_vu, start.theta_rad, start_shift)
+    region = affine_transform(
+        surfaces.mask.astype(np.uint8), matrix, offset, order=0, mode='constant', cval=0
+    ).astype(bool)
+    if surfaces.data_mask is not None:
+        region &= surfaces.data_mask
+    pixels_v, pixels_u = np.nonzero(region)
+    if pixels_v.size < 3:
+        return start
+    image_values = surfaces.image[pixels_v, pixels_u]
+    image_values = image_values - image_values.mean()
+    image_norm = float(np.sqrt(np.dot(image_values, image_values)))
+    coords = np.vstack([pixels_v, pixels_u]).astype(np.float64)
+    coefficients = spline_filter(surfaces.template, order=3, mode='grid-constant')
+
+    def _negative_ncc(params: NDArrayFloatType) -> float:
+        matrix, offset = _inverse_pose_affine(
+            surfaces.pivot_vu, math.radians(params[0]), (params[1], params[2])
+        )
+        sample_at = matrix @ coords + offset[:, None]
+        model_values = map_coordinates(
+            coefficients, sample_at, order=3, mode='grid-constant', prefilter=False
+        )
+        model_values -= model_values.mean()
+        denominator = image_norm * float(np.sqrt(np.dot(model_values, model_values)))
+        if denominator <= 0.0:
+            return 1.0
+        return -float(np.dot(image_values, model_values)) / denominator
+
+    x0 = np.array([math.degrees(start.theta_rad), start_shift[0], start_shift[1]])
+    low_deg, high_deg = bounds_deg
+    angle_step = step_deg if x0[0] <= (low_deg + high_deg) / 2.0 else -step_deg
+    steps = [angle_step, _ROTATION_REFINE_STEP_PX, _ROTATION_REFINE_STEP_PX]
+    simplex = np.vstack([x0, x0 + np.diag(steps)])
+    simplex[:, 0] = np.clip(simplex[:, 0], low_deg, high_deg)
+    fit = minimize(
+        _negative_ncc,
+        x0,
+        method='Nelder-Mead',
+        bounds=[
+            (low_deg, high_deg),
+            (-max_offset_vu[0] / scale, max_offset_vu[0] / scale),
+            (-max_offset_vu[1] / scale, max_offset_vu[1] / scale),
+        ],
+        options={
+            'initial_simplex': simplex,
+            'xatol': _ROTATION_REFINE_XATOL,
+            'fatol': _ROTATION_REFINE_FATOL,
+        },
+    )
+    return _RotationPose(
+        theta_rad=math.radians(float(fit.x[0])),
+        shift_vu=(float(fit.x[1]) * scale, float(fit.x[2]) * scale),
+        ncc=-float(fit.fun),
+    )
 
 
 def _composite_pivot_vu(features: list[NavFeature]) -> tuple[float, float]:
@@ -297,6 +431,66 @@ def _composite_pivot_vu(features: list[NavFeature]) -> tuple[float, float]:
     cv = sum(c[0] for c in centers) / len(centers)
     cu = sum(c[1] for c in centers) / len(centers)
     return float(cv), float(cu)
+
+
+def _fov_center_extfov_vu(extfov_shape_vu: tuple[int, int]) -> tuple[float, float]:
+    """Return the field-of-view center in extfov pixel centric coordinates.
+
+    The extfov margin is the same on both sides of the sensor, so the sensor's center
+    is the center of the extfov array.  In pixel corner coordinates it is half the
+    shape, which is ``(size_v / 2, size_u / 2)`` for the sensor, and it is the pivot the
+    simulator rolls a frame about.
+
+    Parameters:
+        extfov_shape_vu: The extfov array shape ``(v, u)``.
+
+    Returns:
+        The center ``(v, u)`` in pixel centric coordinates.
+    """
+    return (
+        float(extfov_shape_vu[0]) / 2.0 - PIXEL_CENTER_TO_CORNER_PX,
+        float(extfov_shape_vu[1]) / 2.0 - PIXEL_CENTER_TO_CORNER_PX,
+    )
+
+
+def _offset_about_fov_center(
+    offset_vu: tuple[float, float],
+    covariance_vu: NDArrayFloatType,
+    *,
+    theta_rad: float,
+    pivot_vu: tuple[float, float],
+    fov_center_vu: tuple[float, float],
+) -> tuple[tuple[float, float], NDArrayFloatType]:
+    """Convert a shift fitted about the body pivot to the field-of-view center convention.
+
+    The search turns the template by ``R`` about the pivot ``P`` and then shifts it by
+    ``s``, so a template pixel ``x`` lands at ``R (x - P) + P + s``.  The reported offset
+    ``d`` is the shift that comes first, with the turn about the field-of-view center
+    ``C`` after it: ``x`` lands at ``C + R (x - C + d)``.  Equating the two gives
+    ``d = R^T (s - (R - I) (P - C))``.  Only the offset is converted: the angle is the
+    same for every pivot, and its variance is the unobservable sentinel, so the
+    covariance is only turned by ``R^T``.
+
+    Parameters:
+        offset_vu: The shift ``(dv, du)`` about ``pivot_vu``.
+        covariance_vu: The 2 x 2 covariance of that shift.
+        theta_rad: The fitted rotation in radians, from ``+v`` toward ``+u``.
+        pivot_vu: The pivot ``P`` the search turned about.
+        fov_center_vu: The field-of-view center ``C``, in the same coordinates.
+
+    Returns:
+        The offset about the field-of-view center and its covariance.
+    """
+    cos_t = math.cos(theta_rad)
+    sin_t = math.sin(theta_rad)
+    rot = np.array([[cos_t, -sin_t], [sin_t, cos_t]], np.float64)
+    lever = np.asarray(pivot_vu, np.float64) - np.asarray(fov_center_vu, np.float64)
+    shift = np.asarray(offset_vu, np.float64) - (rot - np.eye(2)) @ lever
+    converted = rot.T @ shift
+    return (
+        (float(converted[0]), float(converted[1])),
+        np.asarray(rot.T @ covariance_vu @ rot, np.float64),
+    )
 
 
 class BodyDiscCorrelateNav(NavTechnique):
@@ -407,6 +601,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                 consistency_tol,
             )
             fit_rotation = bool(context.fit_camera_rotation)
+            pivot = (0.0, 0.0)
             if fit_rotation:
                 pivot = _composite_pivot_vu(eligible)
                 best_theta_rad, ncc_result, sigma_theta_rad = self._search_rotation(
@@ -457,6 +652,16 @@ class BodyDiscCorrelateNav(NavTechnique):
                 size_frac=self.tuning.model_error_size_frac,
                 floor_px=self.tuning.model_error_floor_px,
             )
+            if fit_rotation:
+                # The search turns about the body center to keep the body inside the
+                # window; the reported offset is about the field-of-view center.
+                (dv, du), covariance_2x2 = _offset_about_fov_center(
+                    (dv, du),
+                    covariance_2x2,
+                    theta_rad=best_theta_rad,
+                    pivot_vu=pivot,
+                    fov_center_vu=_fov_center_extfov_vu(extfov_shape),
+                )
             spurious = bool(ncc_result['spurious'])
             at_edge_translation = bool(ncc_result['at_edge'])
             quality = float(ncc_result['quality'])
@@ -596,34 +801,36 @@ class BodyDiscCorrelateNav(NavTechnique):
     ) -> tuple[float, dict[str, Any], float | None]:
         """Find the rotation whose template correlates best, and correlate it in full.
 
-        The search first runs the full NCC pyramid on the unrotated template, in both
-        raw and gradient modes (``use_gradient='auto'``).  The mode that pyramid
-        picks is the mode every rotation sample is then scored in.  Each sample's
-        score is the quality of its strongest whole-pixel correlation peak, from one
-        full-resolution correlation
-        (:func:`~spindoctor.support.correlate.ncc_peak_quality`), so a sample costs
-        a small fraction of a pyramid.  The samples follow three levels:
+        The search runs in four steps:
 
-        * Level 0 -- 11 samples spanning ``+-max_rotation_deg`` (1 deg apart at the
-          default ``max_rotation_deg = 5``).
-        * Level 1 -- 5 samples 0.5 deg apart, centered on the level-0 winner.
-        * Level 2 -- 3 samples 0.25 deg apart, centered on the level-1 winner.
-
-        Every sample is clamped to ``+-max_rotation_deg``.  Within a level the highest
-        quality wins, the first of equal qualities is kept, and a NaN quality ranks
-        last.  A rotation sampled twice (to within 1e-9 deg) is scored once.  The full
-        NCC pyramid, again in both modes, then runs at the level-2 winner, and its
-        result is the one returned; when the winner is zero rotation, the first
-        pyramid's result is returned.
-
-        A sample's score leaves out three things the full pyramid's quality includes:
-        the choice among several candidate peaks, the penalty of
-        ``prior_weight_final`` (0.25) times the chosen peak's distance from the coarser
-        levels' answer, and a mode chosen anew at that sample.  The winning sample can
-        therefore differ from the sample whose full pyramid would have the highest
-        quality.  The final pyramid at the winner chooses its mode anew, so the mode it
-        returns, and the quality that goes with it, can differ from the mode the
-        samples were scored in.
+        1. The full NCC pyramid runs on the unrotated template, in both raw and
+           gradient modes (``use_gradient='auto'``).  The mode it picks is the mode the
+           next two steps compare in.
+        2. A scan scores ``_ROTATION_SCAN_SAMPLES`` angles spread evenly across
+           ``+-max_rotation_deg`` on the image and template shrunk by
+           ``_ROTATION_SCAN_SCALE``.  Each angle's score is the NCC of its strongest
+           whole-pixel correlation peak
+           (:func:`~spindoctor.support.correlate.ncc_peak_quality`); the highest wins,
+           and of equal scores the first.  This ranking takes one peak per angle with no
+           prior penalty.  The full pyramid instead ranks its candidate peaks by quality
+           minus a distance penalty from the final prior, so at the refined angle it can
+           select a different peak than the scan did.  Automatic mode selection happens
+           only on the unrotated template, and the scan and the refinement use the mode
+           it picks.
+        3. Starting from the scan's winner and its peak, the rotation and the shift are
+           refined together at each scale of ``_ROTATION_REFINE_SCALES`` in turn, the
+           last two at full resolution (:func:`_refine_pose`).  The refinement maximizes the
+           NCC itself, which changes smoothly with the pose, so the angle it reports is
+           not limited to any fixed set of samples.  The first refinement, on the shrunk
+           surfaces, may reach any angle within ``+-max_rotation_deg``; the full-resolution
+           ones stay within one scan step of its answer.  A disc whose predicted
+           appearance barely changes as it turns about the pivot (a round, fully lit body
+           centered on it) gives an NCC that barely changes with the angle, and fine
+           detail the model lacks can tilt the full-resolution NCC toward any angle; the
+           bound keeps those refinements from following such a tilt to the end of the
+           search range.
+        4. The full NCC pyramid runs at the refined angle in the mode of step 1, and its
+           result is the one returned.
 
         Parameters:
             image: Source ext-FOV image.
@@ -637,7 +844,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             consistency_tol: Pyramid consistency tolerance of the full pyramids.
 
         Returns:
-            ``(best_theta_rad, best_ncc_result, sigma_theta_rad)``: the winning
+            ``(best_theta_rad, best_ncc_result, sigma_theta_rad)``: the refined
             rotation, the full pyramid's result at it (see
             :func:`~spindoctor.support.correlate.navigate_with_pyramid_kpeaks`), and
             the rotation uncertainty, which is always ``None`` (see
@@ -654,146 +861,77 @@ class BodyDiscCorrelateNav(NavTechnique):
             'upsample_factor': upsample_factor,
             'consistency_tol': consistency_tol,
         }
-        unrotated_result = self._ncc_at_rotation(theta_rad=0.0, **pyramid_inputs)
-        # Choose the correlation mode once, from the unrotated template, rather than
-        # running both modes at every rotation sample: the rotation search then costs
-        # one correlation per sample, and the winner is checked in both modes by the
-        # final pyramid (#126).
+        unrotated_result = self._ncc_at_rotation(
+            theta_rad=0.0, use_gradient='auto', **pyramid_inputs
+        )
         use_gradient = bool(unrotated_result['used_gradient'])
-        search = _RotationSearchInputs(
-            image_surface=gradient_magnitude(image) if use_gradient else image,
-            template_img=template_img,
-            template_mask=template_mask,
-            pivot_vu=pivot_vu,
-            max_offset_vu=max_offset_vu,
-            data_mask=data_mask,
-            use_gradient=use_gradient,
-        )
-        scored: dict[float, _RotationCandidate] = {}
-
         max_rotation_rad = math.radians(max_rotation_deg)
-        l0_thetas = np.linspace(-max_rotation_rad, max_rotation_rad, _LEVEL0_ROTATION_SAMPLES)
+        surfaces_at = {
+            scale: _rotation_surfaces(
+                image=image,
+                template_img=template_img,
+                template_mask=template_mask,
+                data_mask=data_mask,
+                pivot_vu=pivot_vu,
+                use_gradient=use_gradient,
+                scale=scale,
+            )
+            for scale in {_ROTATION_SCAN_SCALE, *_ROTATION_REFINE_SCALES}
+        }
+        pose = _scan_rotations(
+            surfaces_at[_ROTATION_SCAN_SCALE],
+            np.linspace(-max_rotation_rad, max_rotation_rad, _ROTATION_SCAN_SAMPLES),
+            max_offset_vu,
+        )
+        scan_step_deg = 2.0 * max_rotation_deg / (_ROTATION_SCAN_SAMPLES - 1)
+        bounds_deg = (-max_rotation_deg, max_rotation_deg)
         self.logger.debug(
-            'Rotation search level 0: %d samples across +-%.2f deg (step %.3f deg), %s mode',
-            l0_thetas.size,
-            max_rotation_deg,
-            2.0 * max_rotation_deg / (_LEVEL0_ROTATION_SAMPLES - 1),
+            'Rotation scan (%s mode, %d angles across +-%.2f deg): best %+.4f deg, '
+            'NCC %.5f at (%.1f, %.1f) px',
             'gradient' if use_gradient else 'raw',
+            _ROTATION_SCAN_SAMPLES,
+            max_rotation_deg,
+            math.degrees(pose.theta_rad),
+            pose.ncc,
+            pose.shift_vu[0],
+            pose.shift_vu[1],
         )
-        l0_winner = self._best_rotation_sample(l0_thetas.tolist(), search, scored)
-        l1_winner = self._best_rotation_sample(
-            _clamped_rotation_samples(
-                l0_winner.theta_rad,
-                math.radians(_LEVEL1_ROTATION_STEP_DEG),
-                _LEVEL1_ROTATION_MULTIPLES,
-                max_rotation_rad,
-            ),
-            search,
-            scored,
+        for index, scale in enumerate(_ROTATION_REFINE_SCALES):
+            if index == 1:
+                coarse_deg = math.degrees(pose.theta_rad)
+                bounds_deg = (
+                    max(-max_rotation_deg, coarse_deg - scan_step_deg),
+                    min(max_rotation_deg, coarse_deg + scan_step_deg),
+                )
+            pose = _refine_pose(
+                surfaces_at[scale],
+                pose,
+                bounds_deg=bounds_deg,
+                max_offset_vu=max_offset_vu,
+                step_deg=_ROTATION_REFINE_STEP_DEG[scale],
+            )
+            self.logger.debug(
+                'Rotation refined at scale %d: %+.4f deg, NCC %.6f at (%.3f, %.3f) px',
+                scale,
+                math.degrees(pose.theta_rad),
+                pose.ncc,
+                pose.shift_vu[0],
+                pose.shift_vu[1],
+            )
+        del surfaces_at  # the shrunk and gradient surfaces are not needed past here
+        sigma_theta_rad = self._rotation_sigma_from_quality()
+        ncc_result = self._ncc_at_rotation(
+            theta_rad=pose.theta_rad, use_gradient=use_gradient, **pyramid_inputs
         )
-        l2_thetas = _clamped_rotation_samples(
-            l1_winner.theta_rad,
-            math.radians(_LEVEL2_ROTATION_STEP_DEG),
-            _LEVEL2_ROTATION_MULTIPLES,
-            max_rotation_rad,
-        )
-        l2_winner = self._best_rotation_sample(l2_thetas, search, scored)
-        sigma_theta_rad = self._rotation_sigma_from_quality(
-            candidates=[scored[_rotation_sample_key(theta)] for theta in l2_thetas],
-            winner=l2_winner,
-            step_rad=math.radians(_LEVEL2_ROTATION_STEP_DEG),
-        )
-        if l2_winner.theta_rad == 0.0:
-            ncc_result = unrotated_result
-        else:
-            ncc_result = self._ncc_at_rotation(theta_rad=l2_winner.theta_rad, **pyramid_inputs)
         sigma_str = f'{math.degrees(sigma_theta_rad):.4f}' if sigma_theta_rad is not None else 'inf'
         self.logger.info(
-            'Rotation search winner: %+.4f deg after %d rotation samples, search quality '
-            '%.3f, quality %.3f, sigma_theta %s deg',
-            math.degrees(l2_winner.theta_rad),
-            len(scored),
-            l2_winner.quality,
+            'Rotation search winner: %+.4f deg, NCC %.5f, quality %.3f, sigma_theta %s deg',
+            math.degrees(pose.theta_rad),
+            pose.ncc,
             float(ncc_result['quality']),
             sigma_str,
         )
-        return l2_winner.theta_rad, ncc_result, sigma_theta_rad
-
-    def _best_rotation_sample(
-        self,
-        thetas_rad: list[float],
-        search: _RotationSearchInputs,
-        scored: dict[float, _RotationCandidate],
-    ) -> _RotationCandidate:
-        """Score each rotation sample and return the highest-quality one.
-
-        Parameters:
-            thetas_rad: Rotation samples (radians) to score, in order.  Must not be
-                empty.
-            search: What every sample correlates.
-            scored: Samples already scored in this search, keyed by
-                :func:`_rotation_sample_key`.  A sample found here is not scored again,
-                and each newly scored sample is added.
-
-        Returns:
-            The sample with the highest quality.  Of equal qualities the first in
-            ``thetas_rad`` is kept, and a NaN quality ranks last, level with
-            ``-inf``.
-
-        Raises:
-            ValueError: If ``thetas_rad`` is empty.
-        """
-        best: _RotationCandidate | None = None
-        for theta in thetas_rad:
-            key = _rotation_sample_key(theta)
-            if key not in scored:
-                scored[key] = self._score_rotation(theta, search)
-            candidate = scored[key]
-            # Strict > keeps the first of equal qualities.  A NaN quality ranks last,
-            # level with -inf, so a first sample with a NaN quality cannot block a
-            # later sample.
-            if best is None or quality_rank_key(candidate.quality) > quality_rank_key(best.quality):
-                best = candidate
-        if best is None:
-            raise ValueError('_best_rotation_sample needs at least one rotation sample')
-        return best
-
-    def _score_rotation(
-        self, theta_rad: float, search: _RotationSearchInputs
-    ) -> _RotationCandidate:
-        """Rotate the template and score its strongest correlation peak.
-
-        Parameters:
-            theta_rad: Rotation angle (radians) to apply about ``search.pivot_vu``.
-            search: What the sample correlates.
-
-        Returns:
-            The sample's angle, peak quality, and whole-pixel peak shift.
-        """
-        rotated_img, rotated_mask = _rotate_template(
-            search.template_img,
-            search.template_mask,
-            pivot_vu=search.pivot_vu,
-            theta_rad=theta_rad,
-        )
-        model_surface = gradient_magnitude(rotated_img) if search.use_gradient else rotated_img
-        peak = ncc_peak_quality(
-            search.image_surface,
-            model_surface,
-            rotated_mask,
-            max_offset_vu=search.max_offset_vu,
-            data_mask=search.data_mask,
-        )
-        self.logger.debug(
-            '  Rotation %+.4f deg: quality %.3f at (%d, %d) px',
-            math.degrees(theta_rad),
-            peak.quality,
-            peak.offset_vu[0],
-            peak.offset_vu[1],
-        )
-        return _RotationCandidate(
-            theta_rad=theta_rad, quality=peak.quality, offset_vu=peak.offset_vu
-        )
+        return pose.theta_rad, ncc_result, sigma_theta_rad
 
     def _ncc_at_rotation(
         self,
@@ -807,6 +945,7 @@ class BodyDiscCorrelateNav(NavTechnique):
         data_mask: NDArrayBoolType | None,
         upsample_factor: int,
         consistency_tol: float,
+        use_gradient: bool | Literal['auto'],
     ) -> dict[str, Any]:
         """Rotate the template about ``pivot_vu`` and run a single NCC pyramid.
 
@@ -820,6 +959,9 @@ class BodyDiscCorrelateNav(NavTechnique):
             max_offset_vu: Translation-search window in pixels.
             data_mask: Optional sensor mask threaded into the pyramid.
             upsample_factor: FFT upsample factor.
+            consistency_tol: Pyramid consistency tolerance.
+            use_gradient: The correlation mode, or ``'auto'`` to run both and keep the
+                better.
 
         Returns:
             The raw dict returned by
@@ -841,7 +983,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             consistency_tol=consistency_tol,
             max_offset_vu=max_offset_vu,
             data_mask=data_mask,
-            use_gradient='auto',
+            use_gradient=use_gradient,
             refine_lowpass_sigma_px=self.tuning.refine_lowpass_sigma_px,
             final_refinement=_FINAL_REFINEMENT,
             localization_uncertainty_scale=self.tuning.localization_uncertainty_scale,
@@ -849,26 +991,15 @@ class BodyDiscCorrelateNav(NavTechnique):
         )
 
     @staticmethod
-    def _rotation_sigma_from_quality(
-        *,
-        candidates: list[_RotationCandidate],
-        winner: _RotationCandidate,
-        step_rad: float,
-    ) -> float | None:
+    def _rotation_sigma_from_quality() -> float | None:
         """Report disc rotation uncertainty as unobservable (always ``None``).
 
-        NAV-010.  The NCC peak quality the rotation samples are ranked by
-        (:func:`spindoctor.support.correlate.ncc_peak_quality`) is a
-        PSR / PMR-style separation ratio, not a log-likelihood.  The
-        former curvature-to-variance map ``sigma_theta**2 = 1 / (-H *
-        q_center)`` (with ``H`` the level-2 quality second derivative)
-        is dimensionally ``rad**2 / quality**2`` and has no calibrated
-        relationship to angular variance: PSR/PMR do not live on a
-        log-likelihood scale, so the curvature carries no Fisher
-        information about rotation.  A calibrated mapping from the
-        NCC-peak rotation curvature to an angular variance is not yet
-        available, so disc rotation uncertainty is reported as
-        unobservable.
+        NAV-010.  The rotation search maximizes a normalized cross-correlation, which
+        is not a log-likelihood: how sharply it falls off around the best angle depends
+        on the body's brightness pattern and the image's noise in ways that have no
+        calibrated relationship to an angular variance, so its curvature does not
+        carry Fisher information about rotation.  Until a calibrated mapping exists, disc
+        rotation uncertainty is reported as unobservable.
 
         Returning ``None`` routes the caller to the
         :data:`~spindoctor.nav_technique.nav_technique.ROTATION_UNOBSERVABLE_VARIANCE`
@@ -877,16 +1008,8 @@ class BodyDiscCorrelateNav(NavTechnique):
         rotation information contribution), so the disc technique
         contributes a translation estimate while abstaining on rotation.
 
-        Parameters:
-            candidates: The three level-2 :class:`_RotationCandidate`
-                samples (unused; retained for the call-site signature
-                and a future calibrated implementation).
-            winner: The rotation-search winner (unused; see above).
-            step_rad: Angular sampling step in radians (unused).
-
         Returns:
-            Always ``None`` -- disc rotation variance is reported as
-            unobservable pending a calibrated curvature -> variance map.
+            Always ``None``.
         """
         return None
 

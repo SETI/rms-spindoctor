@@ -396,7 +396,7 @@ class Scene(IdealizedScene):
     optics: Optics | None = optional(
         'truth',
         'The optical path: the PSF, smear, distortion, ghosts, and stray light.',
-        when_absent="the camera's optics under instrument_defaults, else none",
+        when_absent="the camera's optics under the optics group, else none",
     )
     detector: DetectorOverride | None = optional(
         'truth',
@@ -406,7 +406,7 @@ class Scene(IdealizedScene):
     noise: Noise | None = optional(
         'truth',
         'The detector noise the scene plants.',
-        when_absent="the camera's noise under instrument_defaults, else none",
+        when_absent="the camera's noise under the noise and cosmic_rays groups, else none",
     )
     spk_error: SpkError | None = optional(
         'truth',
@@ -416,8 +416,8 @@ class Scene(IdealizedScene):
     artifacts: Artifacts | None = optional(
         'truth',
         'The defects the scene plants: telemetry losses, detector electronics effects, '
-        'and archive scars, one map per artifact mode, and the switch that turns the '
-        "camera's own physics on.",
+        'and archive scars, one map per artifact mode, and the switch that turns on '
+        "groups of the camera's own defaults.",
         when_absent='no artifact modes, and instrument_defaults off',
     )
     bodies: tuple[Body, ...] | None = optional(

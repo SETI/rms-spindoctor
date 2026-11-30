@@ -26,9 +26,8 @@ stars:
   - {name: S6, v: 150.5, u: 100.5, vmag: 6.44}
   - {name: S7, v: 112.5, u: 172.5, vmag: 6.44}
   - {name: S8, v: 88.5, u: 38.5, vmag: 6.44}
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 0.41
 offset_u: -0.33
 offset_rotation_deg: 0.0

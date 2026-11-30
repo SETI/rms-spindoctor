@@ -24,7 +24,7 @@ noise and quantization texture in I/F units.
 The deterministic conversion (signal to DN) always runs -- it is what makes a DN
 frame -- while the stochastic and structured sub-effects (shot noise, read noise,
 cosmic rays, dark/hot pixels, banding, bias structure) activate only when their
-scene block or ``instrument_defaults`` requests them, so a scene with no such
+scene block or a group of ``instrument_defaults`` requests them, so a scene with no such
 block renders a clean DN frame (the self-consistency floor).
 
 Everything the detector collects over the exposure -- the light, the dark current,
@@ -60,11 +60,7 @@ from spindoctor.sim.render.detector.fixed_pattern import (
     add_fixed_pattern_dn,
     add_fixed_pattern_response,
 )
-from spindoctor.sim.render.detector.params import (
-    DetectorParams,
-    calibration_map,
-    resolve_detector_params,
-)
+from spindoctor.sim.render.detector.params import DetectorParams, calibration_map
 from spindoctor.sim.render.detector.pixel_defects import (
     HotPixelPopulation,
     add_bright_dark_pairs,
@@ -677,10 +673,11 @@ def apply_detector(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
 
     Parameters:
         frame: The frame whose signal plane is converted in place.
-        params: The full scene mapping; resolved into detector parameters via
-            :func:`spindoctor.sim.render.detector.params.resolve_detector_params`.
+        params: The full scene mapping, for the navigator's missing-data marker.  The
+            detector parameters are the frame's settings'
+            (:attr:`~spindoctor.sim.render.settings.RenderSettings.detector`).
     """
-    dp = resolve_detector_params(params)
+    dp = frame.settings.detector
     # The stream carries the stage's own name and must never be renamed: it seeds the
     # shot and read noise of every committed scene that has them.
     rng = np.random.default_rng(derive_effect_seed(dp.noise_seed, 'detector'))

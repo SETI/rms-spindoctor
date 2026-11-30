@@ -83,8 +83,8 @@ class ArtifactModeController(Protocol):
     def _mode_map(self, mode_name: str) -> dict[str, Any] | None:
         """Return the mode's scene map, or None when the mode key is absent."""
 
-    def _instrument_defaults_on(self) -> bool:
-        """Whether the scene turns the instrument defaults on."""
+    def _detector_artifacts_on(self) -> bool:
+        """Whether the scene turns on the camera's ``detector_artifacts`` group."""
 
     def _set_mode_enabled(self, mode_name: str, on: bool) -> None:
         """Insert an empty mode map, or remove the mode key entirely."""
@@ -366,7 +366,7 @@ class ModeRow:
 
         Signals are blocked, so syncing never writes to the scene.  A key the scene
         leaves unset shows the value the renderer gives it: the camera's value, when
-        the instrument defaults turn the mode on or the camera's config has a shape
+        the camera's detector artifacts turn the mode on or its config has a shape
         default for the key, else the registry default.  A key that has no default at
         all shows 0.
         """
@@ -399,7 +399,7 @@ class ModeRow:
                 self.mode.name,
                 {},
                 self._instrument,
-                instrument_defaults=self._controller._instrument_defaults_on(),
+                detector_artifacts=self._controller._detector_artifacts_on(),
             )[param.name]
         widget.blockSignals(True)
         if isinstance(widget, QCheckBox):
@@ -431,7 +431,7 @@ class ModeRow:
                 self.mode.name,
                 {},
                 self._instrument,
-                instrument_defaults=self._controller._instrument_defaults_on(),
+                detector_artifacts=self._controller._detector_artifacts_on(),
             )[param.name]
         if isinstance(value, (list, tuple)):
             for spin, entry in zip(spins, value, strict=False):
@@ -451,7 +451,7 @@ class ModeRow:
         tooltip gives the instrument's reason.  If the scene's detector chain can't
         render the mode, the row is disabled, and its tooltip says why.  Otherwise
         the row is enabled, and its tooltip gives its activation key's semantics and
-        says whether the instrument defaults turn the mode on.
+        says whether the camera's detector artifacts turn the mode on.
         If the scene already includes an unavailable mode, the mode's row stays
         enabled, with the reason in its tooltip, so the author can turn the mode off.
         The row also shows the instrument's values for the keys the scene leaves unset.
@@ -477,11 +477,11 @@ class ModeRow:
         if reason is None:
             tip = f'{self.mode.activation}: {self.mode.activation_semantics}'
             if (
-                self._controller._instrument_defaults_on()
+                self._controller._detector_artifacts_on()
                 and self.mode.name in instrument_default_modes(instrument)
             ):
                 tip += (
-                    '\nThe instrument defaults turn this mode on. Each key set here '
+                    '\nThe camera detector artifacts turn this mode on. Each key set here '
                     f"replaces the camera's value for that key, and {self.mode.activation} "
                     '0 turns the mode off.'
                 )
