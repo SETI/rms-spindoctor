@@ -209,6 +209,36 @@ cannot be computed. Such a peak is flagged spurious. The technique compares peak
 rotation samples, and the raw and gradient results by quality. In each of these
 comparisons, a peak whose PSR cannot be computed ranks below every peak whose PSR can.
 
+Gradient mode reads the image's Sobel gradient only where the 3x3 kernel lies wholly on the
+sensor. At the sensor's boundary the kernel reads the zero-filled margin, so the gradient
+there measures the step from the sensor's background down to zero, which is not an edge in the
+scene. On a frame whose background sits above zero, that step draws a bright frame around
+the sensor, and on a frame with almost no signal it is the strongest structure left, so a
+template's limb locks onto it at the shift that lays the limb along the sensor's edge. The
+gradient is set to zero wherever the kernel reaches past the sensor, and the correlation
+leaves those pixels out.
+
+Leaving out cosmic-ray hits
+---------------------------
+
+The correlation reads every sensor pixel, cosmic-ray hits included. On a dark frame a hit
+is far brighter than the body, and its gradient is brighter than any limb, so a template
+laid across one or two hits can make a peak that passes the quality test while the body's
+light is somewhere else. After the pyramid, the technique measures the correlation at the
+winning whole-pixel shift twice, in the mode that won: once over every sensor pixel, and
+once with the pixels the navigator flags as cosmic-ray hits left out. A peak that keeps
+less than ``min_peak_kept_without_hits`` of its correlation rests on the hits and is
+flagged spurious.
+
+The hits are not simply left out of the correlation itself, because the flags mark more
+than hits. They mark any pixel that stands above the median of its 3x3 neighborhood by
+five times the frame's noise, and the frame's noise is measured mostly on dark sky. On a
+bright body that rule marks the body's own texture: on one Iapetus frame it marks about
+7,900 of the body's 39,000 pixels. Leaving those out of the search would change answers on
+bright frames for no gain. Measured at one shift, the flags are harmless there: on that
+frame the correlation at the body rises from 0.45 to 0.58 without them. On simulated dark
+frames, a peak on hits keeps 6% to 20% of its correlation.
+
 Rotation-aware schedule
 -----------------------
 
@@ -340,6 +370,9 @@ has a default in the code, so the values below are the ones in the packaged file
   band-limit"). Removes the sharp-edge cross-power aliasing that otherwise leaves a
   ~0.03 px (up to ~0.1 px at the worst two-axis phase) sub-pixel-phase S-curve in the
   recovered offset; ``0.0`` disables it and restores that bias.
+- ``min_peak_kept_without_hits`` — float, packaged value ``0.5`` (dimensionless). The
+  smallest fraction of the winning peak's correlation that must remain when the pixels
+  flagged as cosmic-ray hits are left out (see "Leaving out cosmic-ray hits").
 - ``localization_uncertainty_scale`` — float, packaged value ``1.0`` (dimensionless).
   Multiplies the inter-pyramid-level peak migration (``consistency``, px) into an added
   translation sigma (see "Sources of uncertainty"). ``0.0`` disables it.
@@ -498,7 +531,8 @@ Call path traced through
 
 5. Apply the at-edge tests against the search-window axis bounds and the rotation cap, and
    the spurious tests using the pyramid wrapper's ``spurious`` and ``consistency``
-   readouts.
+   readouts, and the cosmic-ray test at the pyramid's winning whole-pixel peak
+   (``peak_vu``).
 6. Build a :class:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics` from the pyramid
    wrapper's quality / consistency / used-gradient / runner-up-ratio readouts plus the
    composite body count, evaluate the confidence spec via

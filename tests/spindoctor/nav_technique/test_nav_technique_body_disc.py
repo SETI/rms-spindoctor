@@ -789,3 +789,51 @@ def test_body_disc_correlation_reads_the_configured_upsample_factor(
     context = make_nav_context(disc_image(shape, (80.0, 80.0), 20.0), extfov_margin_vu=(16, 16))
     BodyDiscCorrelateNav(config=upsample_override_config).navigate([feature], context)
     assert seen == [OVERRIDDEN_UPSAMPLE_FACTOR]
+
+
+def _hits_context(
+    make_nav_context: NavContextFactory, disc_image: DiscImageFactory, *, body_at_shift: bool
+) -> tuple[NavContext, NDArrayFloatType, NDArrayBoolType]:
+    """Build a frame whose cosmic-ray hits sit inside the template shifted by (5, 5).
+
+    The template is a disc of radius 20 at the frame's center.  With
+    ``body_at_shift`` the frame also holds that disc at the shift; without it the
+    frame holds only noise and the hits.
+
+    Parameters:
+        make_nav_context: The NavContext factory fixture.
+        disc_image: The disc image factory fixture.
+        body_at_shift: Whether the body's light lies at the shift.
+
+    Returns:
+        The context, the template, and the template's mask.
+    """
+    shape = (120, 120)
+    template_img = disc_image(shape, (60.0, 60.0), 20.0)
+    template_mask = template_img > 1e-6
+    rng = np.random.default_rng(1065)
+    image = rng.normal(scale=1.0, size=shape)
+    if body_at_shift:
+        image += disc_image(shape, (65.0, 65.0), 20.0)
+    hits = np.zeros(shape, dtype=bool)
+    hits[60:63, 55:75] = True
+    image = np.where(hits, 5000.0, image)
+    context = dataclasses.replace(make_nav_context(image), cosmic_ray_mask_ext=hits)
+    return context, template_img, template_mask
+
+
+@pytest.mark.parametrize(('body_at_shift', 'expected'), [(False, False), (True, True)])
+def test_peak_holds_without_hits_only_where_the_body_is(
+    make_nav_context: NavContextFactory,
+    disc_image: DiscImageFactory,
+    body_at_shift: bool,
+    expected: bool,
+) -> None:
+    """A peak resting on cosmic-ray hits fails the check; one on the body passes it."""
+    context, template_img, template_mask = _hits_context(
+        make_nav_context, disc_image, body_at_shift=body_at_shift
+    )
+    holds = BodyDiscCorrelateNav()._peak_holds_without_hits(
+        context, template_img, template_mask, peak_vu=(5, 5), use_gradient=False
+    )
+    assert holds is expected

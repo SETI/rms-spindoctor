@@ -21,15 +21,18 @@ from spindoctor.support.correlate import (
     _correlate_from_spectra,
     _crop_circular,
     _masked_ncc_bidir,
+    _padded_ncc_surface,
     _residual_correlation_area,
     gradient_magnitude,
     masked_ncc,
     matched_filter_covariance,
     navigate_single_scale_kpeaks,
     navigate_with_pyramid_kpeaks,
+    ncc_at_shift,
     nms_topk,
     peak_to_runner_up_ratio,
     psr_metric,
+    sensor_gradient_magnitude,
 )
 from spindoctor.support.image import normalize_array, pad_top_left
 from spindoctor.support.misc import mad_std
@@ -1429,3 +1432,47 @@ class TestNanQualityRanking:
         """A NaN runner-up with no finite one after it gives the lone-peak ratio."""
         ratio = peak_to_runner_up_ratio([(8.0, 0.0, 0.0), (float('nan'), 1.0, 1.0)])
         assert ratio == 1.0
+
+
+# =========================================================================
+# Gradient measured from sensor data alone
+# =========================================================================
+
+
+def _flat_sensor_frame() -> tuple[NDArrayFloatType, NDArrayBoolType]:
+    """Return a frame of 20 DN inside a 10 x 10 sensor and zero in its margin."""
+    data_mask = np.zeros((16, 16), dtype=bool)
+    data_mask[3:13, 3:13] = True
+    return np.where(data_mask, 20.0, 0.0), data_mask
+
+
+def test_sensor_gradient_magnitude_leaves_out_the_sensor_edge_step() -> None:
+    """A flat sensor has no gradient once the step down to the margin is left out."""
+    image, data_mask = _flat_sensor_frame()
+    grad, _ = sensor_gradient_magnitude(image, data_mask)
+    assert float(grad.max()) == 0.0
+
+
+def test_sensor_gradient_magnitude_shrinks_the_data_mask_by_one_pixel() -> None:
+    """The returned mask holds only pixels whose Sobel kernel reads sensor alone."""
+    image, data_mask = _flat_sensor_frame()
+    _, measured = sensor_gradient_magnitude(image, data_mask)
+    assert measured is not None
+    assert int(measured.sum()) == 64
+
+
+def test_ncc_at_shift_matches_the_masked_ncc_surface() -> None:
+    """The single-shift NCC equals the bidirectional surface at that shift."""
+    rng = np.random.default_rng(1055)
+    image = gaussian_filter(rng.normal(size=(40, 40)), 1.5)
+    model = gaussian_filter(rng.normal(size=(40, 40)), 1.5)
+    mask = np.zeros(model.shape, dtype=bool)
+    mask[10:30, 12:28] = True
+    data_mask = np.ones(image.shape, dtype=bool)
+    data_mask[:, 34:] = False
+    image = np.where(data_mask, image, 0.0)
+    corr = _padded_ncc_surface(image, model, mask, data_mask=data_mask).corr
+    expected = float(corr[3 % corr.shape[0], -4 % corr.shape[1]])
+    assert ncc_at_shift(image, model, mask, (3, -4), data_mask=data_mask) == pytest.approx(
+        expected, abs=1e-9
+    )

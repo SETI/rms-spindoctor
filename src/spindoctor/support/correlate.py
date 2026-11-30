@@ -7,7 +7,7 @@ import numpy as np
 import numpy.typing as npt
 from pdslogger import PdsLogger
 from scipy.fft import fft2, fftfreq, ifftshift, irfft, irfft2, next_fast_len, rfft, rfft2
-from scipy.ndimage import gaussian_filter, sobel
+from scipy.ndimage import binary_erosion, gaussian_filter, sobel
 
 from spindoctor.config import IMAGE_LOGGER, logged_section
 from spindoctor.support.correlate_subpixel import (
@@ -48,6 +48,89 @@ def gradient_magnitude(arr: NDArrayFloatType) -> NDArrayFloatType:
     gx = sobel(a, axis=1, mode='constant', cval=0.0)
     gy = sobel(a, axis=0, mode='constant', cval=0.0)
     return cast(NDArrayFloatType, np.hypot(gx, gy))
+
+
+def sensor_gradient_magnitude(
+    image: NDArrayFloatType, data_mask: NDArrayBoolType | None
+) -> tuple[NDArrayFloatType, NDArrayBoolType | None]:
+    """Sobel gradient magnitude of an image, measured only from sensor data.
+
+    The Sobel kernel at a pixel reads its eight neighbors.  At the boundary of the
+    sensor the neighbors on one side lie in the zero-filled margin, so the gradient
+    there measures the step from the sensor's background level down to zero rather
+    than any edge in the scene.  On a frame with a background above zero that step
+    draws a bright line around the sensor, and a gradient template's limb can lock
+    onto it: on a frame with no signal at all the line was the only structure, and a
+    body's limb matched it at the shift that laid the limb on the sensor's edge.  So
+    the gradient is kept only where the kernel reads sensor pixels alone, and the
+    returned data mask is shrunk to match, so that the masked NCC leaves the pixels it
+    drops out of its sums rather than reading them as a gradient of zero.
+
+    Parameters:
+        image: 2-D image.
+        data_mask: Where ``image`` holds sensor data, the shape of ``image``, or
+            ``None`` when every pixel does.
+
+    Returns:
+        The gradient magnitude, zero wherever the kernel reads a pixel outside
+        ``data_mask``, and the mask of the pixels where it is measured: ``data_mask``
+        shrunk by one pixel, or ``None`` when ``data_mask`` is ``None``.
+    """
+    grad = gradient_magnitude(image)
+    if data_mask is None:
+        return grad, None
+    # The sensor-edge line was the disc correlation's only structure on noise-only
+    # frames, which it then reported as a success (#1065).
+    measured = cast(
+        NDArrayBoolType,
+        binary_erosion(np.asarray(data_mask, bool), structure=np.ones((3, 3), bool)),
+    )
+    return cast(NDArrayFloatType, np.where(measured, grad, 0.0)), measured
+
+
+def ncc_at_shift(
+    image: NDArrayFloatType,
+    model: NDArrayFloatType,
+    mask: NDArrayBoolType,
+    shift_vu: tuple[int, int],
+    *,
+    data_mask: NDArrayBoolType,
+) -> float:
+    """Return the masked NCC of an image and a model at one whole-pixel shift.
+
+    The value is the one the masked NCC surface holds at that shift: the Pearson
+    correlation of the image and the model over the pixels where the shifted model
+    mask meets the data mask.
+
+    Parameters:
+        image: The image surface.
+        model: The model surface, the shape of ``image``.
+        mask: The model mask, the shape of ``model``.
+        shift_vu: The ``(dv, du)`` displacement that carries the model onto the image.
+        data_mask: Where ``image`` holds data, the shape of ``image``.
+
+    Returns:
+        The correlation, or NaN when fewer than two pixels overlap or either side is
+        constant over the overlap.
+    """
+    dv, du = shift_vu
+    rows, cols = np.nonzero(mask)
+    img_rows, img_cols = rows + dv, cols + du
+    height, width = image.shape
+    inside = (img_rows >= 0) & (img_rows < height) & (img_cols >= 0) & (img_cols < width)
+    rows, cols = rows[inside], cols[inside]
+    img_rows, img_cols = img_rows[inside], img_cols[inside]
+    measured = data_mask[img_rows, img_cols]
+    if np.count_nonzero(measured) < 2:
+        return math.nan
+    a = np.asarray(image, np.float64)[img_rows[measured], img_cols[measured]]
+    b = np.asarray(model, np.float64)[rows[measured], cols[measured]]
+    a = a - a.mean()
+    b = b - b.mean()
+    denom = math.sqrt(float(np.dot(a, a)) * float(np.dot(b, b)))
+    if denom == 0.0:
+        return math.nan
+    return float(np.dot(a, b)) / denom
 
 
 def int_to_signed(idx: int, size: int) -> int:
@@ -1119,8 +1202,9 @@ def navigate_single_scale_kpeaks(
             model extending into the padded margin does not bias the
             peak toward ``|dV| = margin_v``.
         use_gradient: When True, replace ``image`` and ``model`` with their
-            Sobel gradient magnitudes before the NCC. Use this when the raw
-            intensity surface has a broad plateau — e.g., a body that fills
+            Sobel gradient magnitudes before the NCC, the image's measured only
+            from sensor data (:func:`sensor_gradient_magnitude`). Use this when the
+            raw intensity surface has a broad plateau — e.g., a body that fills
             or overflows the FOV, where the only unique-alignment signal is
             at the limb.
         refine_lowpass_sigma_px: Sigma in pixels of the Gaussian low-pass that
@@ -1156,8 +1240,9 @@ def navigate_single_scale_kpeaks(
     # unnormalized numerator surface used in refinement.
     image_raw = np.asarray(image, np.float64)
     model_raw = np.asarray(model, np.float64)
+    ncc_data_mask = data_mask
     if use_gradient:
-        image_orig = np.asarray(gradient_magnitude(image), np.float64)
+        image_orig, ncc_data_mask = sensor_gradient_magnitude(image_raw, data_mask)
         model_arr = np.asarray(gradient_magnitude(model), np.float64)
     else:
         image_orig = image_raw
@@ -1173,7 +1258,7 @@ def navigate_single_scale_kpeaks(
             f'image is not supported (pad the model to at least image size first)'
         )
     padded_h, padded_w = image_h + model_h, image_w + model_w
-    surface = _padded_ncc_surface(image_orig, model_arr, mask, data_mask=data_mask)
+    surface = _padded_ncc_surface(image_orig, model_arr, mask, data_mask=ncc_data_mask)
     image_pad, model_pad, mask_pad = surface.image_pad, surface.model_pad, surface.mask_pad
     corr = surface.corr
 
@@ -1455,6 +1540,8 @@ def navigate_with_pyramid_kpeaks(
         - offset: The ``(dv, du)`` displacement that carries the model onto the
           image.  A displacement is a difference of two positions, so it belongs
           to no pixel coordinate system and crosses between them unchanged.
+        - peak_vu: The final pass's winning whole-pixel peak as a signed ``(v, u)``
+          lag, before the sub-pixel refinement.
         - cov: The covariance matrix, measured at the final pass's winning peak (the
           coarser levels measure none).
         - sigma_xy: The sigma_xy.
@@ -1780,6 +1867,7 @@ def navigate_with_pyramid_kpeaks(
 
     ret = {
         'offset': result['offset'],
+        'peak_vu': result['peak_vu'],
         'cov': cov_out,
         'sigma_xy': sigma_xy_out,
         'quality': result['quality'],

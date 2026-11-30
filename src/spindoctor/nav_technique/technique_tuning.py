@@ -153,6 +153,9 @@ class BodyDiscTuning(NCCCovarianceTuning):
         refine_lowpass_sigma_px: The sigma in pixels of the Gaussian low-pass applied
             to both surfaces in the full-resolution sub-pixel refinement; 0 disables
             it.
+        min_peak_kept_without_hits: The smallest fraction of the winning peak's
+            correlation that must remain when the pixels flagged as cosmic-ray hits are
+            left out; a peak that keeps less rests on the hits and is spurious.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -161,6 +164,7 @@ class BodyDiscTuning(NCCCovarianceTuning):
     consistency_max_fraction_of_diameter: NonNeg
     consistency_max_px: NonNeg
     refine_lowpass_sigma_px: NonNeg
+    min_peak_kept_without_hits: Unit
 
 
 @dataclass(frozen=True)

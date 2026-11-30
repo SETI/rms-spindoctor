@@ -44,9 +44,11 @@ from spindoctor.nav_technique.technique_tuning import BodyDiscTuning
 from spindoctor.support.correlate import (
     gradient_magnitude,
     navigate_with_pyramid_kpeaks,
+    ncc_at_shift,
     ncc_peak_quality,
     peak_to_runner_up_ratio,
     quality_rank_key,
+    sensor_gradient_magnitude,
 )
 from spindoctor.support.correlate_subpixel import SubpixelRefinement
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -118,13 +120,15 @@ class _RotationSearchInputs:
     """What every rotation sample of one search correlates.
 
     Parameters:
-        image_surface: The ext-FOV image, or its gradient magnitude when the search
-            runs in gradient mode.
+        image_surface: The ext-FOV image, or its gradient magnitude measured from
+            sensor data alone (:func:`~spindoctor.support.correlate.sensor_gradient_magnitude`)
+            when the search runs in gradient mode.
         template_img: Composite body-disc template (pre-rotation).
         template_mask: Mask of the composite template.
         pivot_vu: Pivot ``(v, u)`` about which the template is rotated.
         max_offset_vu: Translation-search window in pixels.
-        data_mask: Optional sensor mask for the bi-directional NCC.
+        data_mask: Optional sensor mask for the bi-directional NCC, shrunk to the
+            pixels where the gradient is measured when the search runs in gradient mode.
         use_gradient: Whether each rotated template is replaced by its gradient
             magnitude before the correlation.
     """
@@ -377,8 +381,9 @@ class BodyDiscCorrelateNav(NavTechnique):
                 types.  Features without a template payload are dropped
                 before fitting.
             context: Per-image NavContext.  Reads ``image_ext``,
-                ``sensor_mask_ext``, ``obs.extfov_margin_vu``, plus
-                ``fit_camera_rotation`` / ``max_rotation_deg``.
+                ``sensor_mask_ext``, ``cosmic_ray_mask_ext``,
+                ``obs.extfov_margin_vu``, plus ``fit_camera_rotation`` /
+                ``max_rotation_deg``.
 
         Returns:
             A ``NavTechniqueResult`` with the recovered offset, 2x2 or
@@ -457,7 +462,20 @@ class BodyDiscCorrelateNav(NavTechnique):
                 size_frac=self.tuning.model_error_size_frac,
                 floor_px=self.tuning.model_error_floor_px,
             )
-            spurious = bool(ncc_result['spurious'])
+            if fit_rotation:
+                final_img, final_mask = _rotate_template(
+                    template_img, template_mask, pivot_vu=pivot, theta_rad=best_theta_rad
+                )
+            else:
+                final_img, final_mask = template_img, template_mask
+            peak_holds = self._peak_holds_without_hits(
+                context,
+                final_img,
+                final_mask,
+                peak_vu=ncc_result['peak_vu'],
+                use_gradient=bool(ncc_result.get('used_gradient', False)),
+            )
+            spurious = bool(ncc_result['spurious']) or not peak_holds
             at_edge_translation = bool(ncc_result['at_edge'])
             quality = float(ncc_result['quality'])
             consistency = float(ncc_result['consistency'])
@@ -542,6 +560,70 @@ class BodyDiscCorrelateNav(NavTechnique):
                 sigma_rotation_rad=sigma_rotation_rad,
                 source_bodies=body_names_from_features(eligible),
             )
+
+    def _peak_holds_without_hits(
+        self,
+        context: NavContext,
+        template_img: NDArrayFloatType,
+        template_mask: NDArrayBoolType,
+        *,
+        peak_vu: tuple[int, int],
+        use_gradient: bool,
+    ) -> bool:
+        """Tell whether the winning peak survives leaving out the cosmic-ray hits.
+
+        The correlation reads every sensor pixel, cosmic-ray hits included.  On a dark
+        frame a hit is far brighter than the body, and its gradient brighter than any
+        limb, so a template laid across one or two hits can make a peak that passes
+        the quality test while the body's light is elsewhere.  The correlation at the
+        winning whole-pixel shift is measured again with the pixels flagged as hits
+        left out, in the mode the winner used.  A peak that keeps less than
+        ``min_peak_kept_without_hits`` of its correlation rests on the hits.
+
+        Parameters:
+            context: Per-image NavContext.  Reads ``image_ext``,
+                ``sensor_mask_ext``, and ``cosmic_ray_mask_ext``.
+            template_img: The template the winner was found with, rotated when the
+                rotation was fitted.
+            template_mask: The mask of ``template_img``.
+            peak_vu: The winning whole-pixel peak, as a signed ``(v, u)`` lag.
+            use_gradient: Whether the winner was found in gradient mode.
+
+        Returns:
+            True when the peak keeps at least the configured fraction of its
+            correlation without the hits, or when the frame has no hit.
+        """
+        sensor = np.asarray(context.sensor_mask_ext, bool)
+        hits = sensor & np.asarray(context.cosmic_ray_mask_ext, bool)
+        if not hits.any():
+            return True
+        image = np.asarray(context.image_ext, np.float64)
+        clean = sensor & ~hits
+        shift = (int(peak_vu[0]), int(peak_vu[1]))
+        if use_gradient:
+            image_all, mask_all = sensor_gradient_magnitude(image, sensor)
+            image_clean, mask_clean = sensor_gradient_magnitude(np.where(clean, image, 0.0), clean)
+            model = gradient_magnitude(template_img)
+        else:
+            image_all, mask_all = image, sensor
+            image_clean, mask_clean = image, clean
+            model = template_img
+        assert mask_all is not None  # sensor_gradient_magnitude keeps a given mask
+        assert mask_clean is not None
+        corr_all = ncc_at_shift(image_all, model, template_mask, shift, data_mask=mask_all)
+        corr_clean = ncc_at_shift(image_clean, model, template_mask, shift, data_mask=mask_clean)
+        # Written so a NaN fails it: a peak whose overlap is all hits holds nothing.
+        holds = bool(corr_clean >= self.tuning.min_peak_kept_without_hits * corr_all)
+        self.logger.debug(
+            'Correlation at (%d, %d) px: %.4f with the %d cosmic-ray pixels, %.4f without them%s',
+            shift[0],
+            shift[1],
+            corr_all,
+            int(hits.sum()),
+            corr_clean,
+            '' if holds else '; the peak rests on the hits, marking result spurious',
+        )
+        return holds
 
     def _consistency_tol_for(self, features: list[NavFeature]) -> float:
         """Return the diameter-scaled inter-pyramid consistency cap.
@@ -660,13 +742,16 @@ class BodyDiscCorrelateNav(NavTechnique):
         # one correlation per sample, and the winner is checked in both modes by the
         # final pyramid (#126).
         use_gradient = bool(unrotated_result['used_gradient'])
+        image_surface, surface_data_mask = (
+            sensor_gradient_magnitude(image, data_mask) if use_gradient else (image, data_mask)
+        )
         search = _RotationSearchInputs(
-            image_surface=gradient_magnitude(image) if use_gradient else image,
+            image_surface=image_surface,
             template_img=template_img,
             template_mask=template_mask,
             pivot_vu=pivot_vu,
             max_offset_vu=max_offset_vu,
-            data_mask=data_mask,
+            data_mask=surface_data_mask,
             use_gradient=use_gradient,
         )
         scored: dict[float, _RotationCandidate] = {}
