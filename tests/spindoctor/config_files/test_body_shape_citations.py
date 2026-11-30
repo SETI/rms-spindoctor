@@ -10,12 +10,16 @@ into its type once the citations are dropped.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
+import pytest
 from ruamel.yaml import YAML
+from tests.packaged_sections import TEST_OVERRIDE_LABEL, NavConfigWith
 
 from spindoctor.config import Config
+from spindoctor.schema import SchemaError
 
 _BODY_SHAPE_PATH = (
     Path(__file__).resolve().parents[3]
@@ -111,3 +115,11 @@ def test_packaged_body_shape_section_parses() -> None:
     the loader drops every ``_sources`` block first.
     """
     assert sorted(Config().sky.body_shape) == sorted(_load_raw_yaml())
+
+
+def test_an_unknown_residual_basis_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A residual basis outside the three classes is refused, with its path in the message."""
+    override = {'sky': {'body_shape': {'MIMAS': {'ellipsoid_rms_residual_basis': 'guess'}}}}
+    expected = f'{TEST_OVERRIDE_LABEL}: sky.body_shape.MIMAS.ellipsoid_rms_residual_basis'
+    with pytest.raises(SchemaError, match=re.escape(expected)):
+        nav_config_with(override)
