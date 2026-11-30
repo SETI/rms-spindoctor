@@ -187,6 +187,12 @@ cover all but a few hundred frames of the Saturn tour: ``nacfm_so_p5.img`` and
   near sample 866, and the constant is 2.67 ms, so the offset runs from 2.14 ms to
   2.03 ms.
 
+The navigator's star limit uses the exposure less the offset averaged across the
+columns: 2.69 ms on the narrow angle camera and 2.07 ms on the wide angle camera. At
+5 ms that makes the narrow angle limit 0.84 magnitudes brighter than the commanded
+exposure gives, at 10 ms 0.34, and at 50 ms 0.06. A frame whose exposure does not exceed
+the offset has no star limit and no star is expected on it.
+
 A simulated frame collects light for the exposure less the offset of each column, and a
 simulated calibrated frame divides by the same time. At 5 ms a frame collects about half
 the light the commanded exposure suggests, and above 0.3 s the difference is under 1%.

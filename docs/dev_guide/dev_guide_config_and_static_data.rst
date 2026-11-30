@@ -304,14 +304,19 @@ every camera, from which the star model's limiting magnitude follows (see
   state of ``gain``; the loader refuses a table that leaves one out.
 - ``search_depth_mag`` — how many magnitudes past the dimmest visible star the catalog
   search reaches.
+- ``shutter_offset_sec`` — the seconds by which the light a pixel collects falls short of
+  the commanded exposure; the star's signal uses the exposure less it, and a frame whose
+  exposure does not exceed it has a limit of ``-inf``. A camera whose shutter opens for
+  the commanded exposure leaves it out.
 - ``color_term`` — how a star's color changes its magnitude in the camera's band: a star
   of Johnson V magnitude ``V`` and color ``B - V`` has the camera magnitude
   ``V + color_term * (B - V)``, so ``flux_per_s_vmag0`` is the rate of a star of V = 0 and
   ``B - V`` = 0. A camera whose stars have not measured one leaves it out, and its camera
   magnitude is then V.
 
-A star of camera magnitude ``m`` puts ``flux_per_s_vmag0 * 10**(-0.4 * (m + offset)) * texp``
-in the image, divided or multiplied by its gain state's entry, and the dimmest visible
+A star of camera magnitude ``m`` puts ``flux_per_s_vmag0 * 10**(-0.4 * (m + offset)) * t``
+in the image, where ``t`` is the exposure less ``shutter_offset_sec``, divided or multiplied
+by its gain state's entry, and the dimmest visible
 star puts ``min_detectable_dn`` for the image's readout mode (and gain state) there. The keys of the gain, filter, and mode tables are
 spelled the way the camera's observation class spells the image's gain state, filter, and
 readout mode, so the loader cannot tell a misspelled key from one the camera never reads.
