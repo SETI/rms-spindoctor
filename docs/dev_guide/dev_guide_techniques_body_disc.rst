@@ -317,8 +317,8 @@ drift across levels as
 Configuration
 =============
 
-All tunables for this technique live in ``techniques.body_disc_correlate.tuning`` in
-``src/spindoctor/config_files/config_510_techniques.yaml``. When the configuration loads,
+All tunables for this technique live in ``navigation.techniques.body_disc_correlate.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. When the configuration loads,
 the schema core parses them into
 :class:`~spindoctor.nav_technique.technique_tuning.BodyDiscTuning`, which checks each
 value's type and range. The technique reads them as ``self.tuning.<key>``. The last three
@@ -356,7 +356,7 @@ shared across every pyramid-NCC technique and live as module-level constants in
 Per-instrument overrides
 ------------------------
 
-The per-instrument YAML files in ``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not
+The per-instrument YAML files in ``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not
 override ``rotation_at_edge_fraction``. The search-window margin used by the
 at-edge test comes from the per-instrument
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`.
@@ -366,7 +366,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence`. The formula spec is
-``techniques.body_disc_correlate`` and consumes attributes off
+``navigation.techniques.body_disc_correlate`` and consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.

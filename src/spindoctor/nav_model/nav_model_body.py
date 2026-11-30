@@ -12,7 +12,7 @@ The pipeline:
    silhouette masks.
 3. Looks up the per-body shape parameters via
    :func:`spindoctor.nav_model.body_shape.load_body_shape`, which merges the
-   operator-curated ``config_220_body_shape.yaml`` over the hard-coded
+   operator-curated ``config_140_sky_body_shape.yaml`` over the hard-coded
    ``BODY_SHAPE_TABLE`` profiles.
 4. Decides which features to emit by computing
    ``limb_uncertainty_px`` and the ``visible_lit_fraction`` /
@@ -153,7 +153,7 @@ LIMB_ARC_MIN_VERTICES: int = 30
 """Minimum limb-polyline vertices to emit a LIMB_ARC.
 
 Matches ``BodyLimbNav``'s ``min_arc_vertices`` feasibility floor
-(``config_510_techniques.yaml``): an arc the technique is guaranteed to
+(``config_300_navigation_techniques.yaml``): an arc the technique is guaranteed to
 reject cannot constrain any fit, so emitting it only starves the body of
 its BODY_BLOB feature.  The uncertainty cap above cannot stand in for
 this check -- the per-vertex sigma scales with the shape residual in
@@ -803,7 +803,7 @@ class NavModelBody(NavModelBodyBase):
         obs = self.obs
         ext_bp = obs.ext_bp
         body_name = self._body_name
-        body_config = self._config.bodies
+        body_config = self._config.sky.bodies
         inventory = self._inventory
         assert inventory is not None  # resolved in create_model, ahead of the decline
 
@@ -928,7 +928,7 @@ class NavModelBody(NavModelBodyBase):
         """
         obs = self.obs
         body_name = self._body_name
-        body_config = self._config.bodies
+        body_config = self._config.sky.bodies
         inventory = self._inventory
         assert inventory is not None  # populated in _render
 
@@ -1174,7 +1174,7 @@ class NavModelBody(NavModelBodyBase):
                     'BODY_DISC; BODY_BLOB may still emit',
                     self._body_name,
                     self._predicted_diameter_px,
-                    math.sqrt(self._config.bodies.min_bounding_box_area),
+                    math.sqrt(self._config.sky.bodies.min_bounding_box_area),
                 )
             limb_arc_emitted = False
             blob_min_px = max(BODY_BLOB_MIN_DIAMETER_PX, shape.min_blob_diameter_px)
@@ -1401,12 +1401,12 @@ def shape_features_suppressed(
     Parameters:
         shape: The body's catalog shape profile.
         predicted_diameter_px: Predicted silhouette diameter in pixels.
-        config: Configuration supplying ``bodies.min_bounding_box_area``.
+        config: Configuration supplying ``sky.bodies.min_bounding_box_area``.
 
     Returns:
         True when the body's shape features must not be emitted.
     """
-    resolved_diameter_px = math.sqrt(config.bodies.min_bounding_box_area)
+    resolved_diameter_px = math.sqrt(config.sky.bodies.min_bounding_box_area)
     return (
         shape.shape_class_hint == 'highly_irregular'
         and predicted_diameter_px > resolved_diameter_px

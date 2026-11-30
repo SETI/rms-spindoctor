@@ -69,7 +69,7 @@ A four-pass filter removes edges that cannot contribute a useful constraint:
 - **Visibility.**  Edges whose predicted bounding box has no overlap with the extfov are
   dropped.
 - **Resolvability.**  Edges whose maximum radial pixel extent compresses below
-  ``feature_emission.ring_annulus.<planet>.max_radial_px`` are flagged for the annulus path.
+  ``navigation.feature_emission.ring_annulus.<planet>.max_radial_px`` are flagged for the annulus path.
 - **Detectability.**  Edges whose per-pixel signal-to-noise falls below the per-instrument
   detection threshold are dropped.
 
@@ -113,7 +113,7 @@ projected to pixels at the ring's radial scale:
         \frac{\sigma_{\mathrm{rms,\,km}}}{\mathrm{km/px}_{\mathrm{radial}}}.
 
 The numerator is the maximum of the inner-edge and outer-edge ``rms`` values supplied by
-the per-planet ring catalog (``config_3N0_<planet>_rings.yaml``); taking the maximum
+the per-planet ring catalog (``config_17N_sky_rings_<planet>.yaml``); taking the maximum
 rather than the average is conservative — a feature's overall radial uncertainty is
 dominated by its least well-characterized edge. The denominator is the per-image radial
 km/px scale at the ring (the mean of the per-pixel ring-radial-resolution backplane). A
@@ -137,8 +137,8 @@ shared M-estimator robust-weighting machinery in :mod:`spindoctor.nav_technique.
 The same catalog RMS is carried a second time, on the emitted geometry's
 ``sigma_orbit_radial_px``, as the coherent radial orbit-solution uncertainty of the whole
 edge (an edge with no catalog ``rms`` falls back to
-``rings.default_orbit_radial_sigma_km``, and
-``rings.orbit_radial_sigma_correlated_fraction`` scales the whole term). The per-vertex sigma is a statistical scale
+``sky.rings.default_orbit_radial_sigma_km``, and
+``sky.rings.orbit_radial_sigma_correlated_fraction`` scales the whole term). The per-vertex sigma is a statistical scale
 that averages down as the vertex count grows; an orbit-solution error displaces every
 vertex of the edge coherently and does not, so the ring-edge technique adds this term in
 quadrature to its reported covariance along the fit's radial direction instead of folding
@@ -161,8 +161,8 @@ The annulus feature also carries the same coherent orbit-uncertainty channel as 
 path, so the correlation technique can price a misplaced catalog orbit rather than reporting
 a tight lock on it. The constituent edges' outward normals are concatenated onto
 :attr:`~spindoctor.feature.geometry.RingAnnulusGeometry.orbit_normals_vu`, and their per-edge
-orbit sigmas (each the catalog RMS, or ``rings.default_orbit_radial_sigma_km`` in its absence,
-scaled by ``rings.orbit_radial_sigma_correlated_fraction`` and converted at the edge's own
+orbit sigmas (each the catalog RMS, or ``sky.rings.default_orbit_radial_sigma_km`` in its absence,
+scaled by ``sky.rings.orbit_radial_sigma_correlated_fraction`` and converted at the edge's own
 radial scale) combine into a vertex-weighted effective
 :attr:`~spindoctor.feature.geometry.RingAnnulusGeometry.sigma_orbit_radial_px`.
 :class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav` widens its reported
@@ -177,7 +177,7 @@ Restrictions and assumptions
   than dropping the feature. The ``rms`` of that base orbit is optional: an edge that
   omits it is read with an RMS of zero, which contributes nothing to the feature's
   per-vertex radial sigma, and its coherent whole-edge orbit term falls back to
-  ``rings.default_orbit_radial_sigma_km``.
+  ``sky.rings.default_orbit_radial_sigma_km``.
 - The model assumes the per-image SPICE pose is good enough that the predicted ring
   geometry is approximately correct. A wrong pose shifts every edge polyline by the same
   pose error; the downstream DT fit recovers the offset.
@@ -207,11 +207,11 @@ Configuration
 =============
 
 The model's runtime knobs are split across three locations: the ``rings`` block in
-``src/spindoctor/config_files/config_050_rings.yaml`` (general per-model knobs and label
+``src/spindoctor/config_files/config_160_sky_rings.yaml`` (general per-model knobs and label
 rendering), the per-planet ring catalogs in
-``src/spindoctor/config_files/config_3N0_*_rings.yaml`` (one file per planet, holding its
-entry in ``rings.ring_features``), and the per-planet annulus-emission thresholds under
-``feature_emission.ring_annulus`` in ``src/spindoctor/config_files/config_510_techniques.yaml``
+``src/spindoctor/config_files/config_17N_sky_rings_*.yaml`` (one file per planet, holding its
+entry in ``sky.rings.ring_features``), and the per-planet annulus-emission thresholds under
+``navigation.feature_emission.ring_annulus`` in ``src/spindoctor/config_files/config_300_navigation_techniques.yaml``
 (consumed by the per-feature emission gate; see :doc:`dev_guide_techniques_ring_annulus`).
 Module-level Python constants in :mod:`spindoctor.nav_model.nav_model_rings` set per-vertex
 sigma and curvature thresholds that are not exposed to YAML.
@@ -242,7 +242,7 @@ declare.
 - ``ring_features`` — the per-planet ring catalogs, each a
   :class:`~spindoctor.config.sections_rings.RingCatalog`, keyed by the planet's SPICE
   name, which must appear in the ``planets`` section. They are set in the per-planet
-  ``config_3N0_*_rings.yaml`` files (see below). A planet that has no catalog has no
+  ``config_17N_sky_rings_*.yaml`` files (see below). A planet that has no catalog has no
   ring model. Consumed by
   :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings`.
 - ``label_font`` — str, packaged as ``liberation2/LiberationMono-Bold.ttf``. Font used
@@ -269,8 +269,8 @@ declare.
 Per-planet ring catalog
 -------------------------
 
-Each ``config_3N0_<planet>_rings.yaml`` file holds one planet's catalog under
-``rings.ring_features.<PLANET>``, where ``<PLANET>`` is the planet's SPICE name in upper
+Each ``config_17N_sky_rings_<planet>.yaml`` file holds one planet's catalog under
+``sky.rings.ring_features.<PLANET>``, where ``<PLANET>`` is the planet's SPICE name in upper
 case. There is one file for each of Jupiter, Saturn, Uranus, and Neptune. The catalog
 values are measured orbits from published fits, entered as published. Each per-planet
 entry sets:
@@ -337,7 +337,7 @@ downstream tools read the canonical values via these symbols.
 Per-instrument overrides
 ------------------------
 
-The ``rings`` block is global: per-instrument YAML (``config_4N0_inst_*.yaml``) does not
+The ``rings`` block is global: per-instrument YAML (``config_2NN_instruments_*.yaml``) does not
 override any of the keys above. Instrument-specific behavior enters through the
 observation snapshot — the optical PSF sigma read from
 :meth:`~spindoctor.obs.obs_inst.ObsInst.star_psf` and the extended-FOV margin set by
@@ -418,7 +418,7 @@ curator to surface in the per-image JSON sidecar:
   build.
 - ``planet`` — upper-case SPICE planet name. Absent when no planet is in the FOV.
 - ``epoch`` — UTC epoch string for the ring solution (the per-planet
-  ``rings.ring_features.<PLANET>.epoch`` value advanced precessing solutions are
+  ``sky.rings.ring_features.<PLANET>.epoch`` value advanced precessing solutions are
   evaluated against).
 - ``feature_count`` — int, number of ring features that survived the four-pass filter.
 - ``features`` — list[dict[str, str]], one entry per surviving ring feature carrying

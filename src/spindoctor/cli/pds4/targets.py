@@ -2,7 +2,7 @@
 
 A label names a target by its PDS4 context product: the product's logical identifier,
 with the name and the type the product gives the target, and an inventory lists the
-product at its version.  ``backplanes.target_lids`` in the configuration holds one entry
+product at its version.  ``products.backplanes.target_lids`` in the configuration holds one entry
 per target, keyed by the name the backplane metadata gives it: a body by the name the
 backplane stage looks for it under, and the rings by the ring target their backplanes are
 computed for.
@@ -62,7 +62,7 @@ def target_table(config: Config) -> dict[str, Pds4Target]:
     """Return the configured targets, keyed by the name the backplane metadata gives each.
 
     Parameters:
-        config: The configuration whose ``backplanes.target_lids`` is read.
+        config: The configuration whose ``products.backplanes.target_lids`` is read.
 
     Returns:
         One target per entry, each from the entry's ``lid``, ``version``, ``name`` and
@@ -72,7 +72,7 @@ def target_table(config: Config) -> dict[str, Pds4Target]:
         key: Pds4Target(
             lid=entry.lid, version=entry.version, name=entry.name, target_type=entry.type
         )
-        for key, entry in config.backplanes.target_lids.items()
+        for key, entry in config.products.backplanes.target_lids.items()
     }
 
 
@@ -160,7 +160,7 @@ def _in_table_order(keys: Iterable[str], table: Mapping[str, Pds4Target]) -> tup
     unknown = sorted(wanted - table.keys())
     if len(unknown) > 0:
         raise KeyError(
-            f'backplanes.target_lids has no entry for {", ".join(unknown)}, which the '
+            f'products.backplanes.target_lids has no entry for {", ".join(unknown)}, which the '
             'backplane metadata names'
         )
     return tuple(target for key, target in table.items() if key in wanted)

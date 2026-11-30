@@ -157,7 +157,8 @@ def test_compute_image_url_falls_through_when_holdings_unset(
     monkeypatch.delenv('PDS3_HOLDINGS_DIR', raising=False)
     # Drop the global config's pds3_holdings_root if present so the
     # fallback path does not silently route through it.
-    config_stub = type('C', (), {'environment': type('E', (), {'pds3_holdings_root': None})()})()
+    environment = type('E', (), {'pds3_holdings_root': None})()
+    config_stub = type('C', (), {'deployment': type('D', (), {'environment': environment})()})()
     obs = _fake_obs(image_url=Path('/tmp/x.IMG'))
     assert compute_image_url(obs, config_stub) == '/tmp/x.IMG'
 
@@ -165,12 +166,18 @@ def test_compute_image_url_falls_through_when_holdings_unset(
 def test_compute_image_url_uses_config_when_env_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """When the env var is unset, ``config.environment.pds3_holdings_root`` wins."""
+    """When the env var is unset, ``config.deployment.environment.pds3_holdings_root`` wins."""
     monkeypatch.delenv('PDS3_HOLDINGS_DIR', raising=False)
     config_stub = type(
         'C',
         (),
-        {'environment': type('E', (), {'pds3_holdings_root': '/srv/pds_holdings'})()},
+        {
+            'deployment': type(
+                'D',
+                (),
+                {'environment': type('E', (), {'pds3_holdings_root': '/srv/pds_holdings'})()},
+            )()
+        },
     )()
     obs = _fake_obs(image_url=Path('/srv/pds_holdings/calibrated/COISS/y.IMG'))
     assert compute_image_url(obs, config_stub) == 'pds3://calibrated/COISS/y.IMG'

@@ -825,9 +825,12 @@ where they differ).
 - **#1303** — the Cassini methane-filter star field N1461997416_1 loses its
   stars under the narrow-filter limit (library expected failure); found by
   #1257's Cassini limit.
-- **#1312** — a lone-star match on Calypso's limb becomes the primary
-  technique on N1644757096_1 (library expected failure); found by #1257's
-  Cassini limit.
+- **#1312** (this PR) — **Done in this PR.** A lone-star match on Calypso's
+  limb became the primary technique on N1644757096_1 (library expected
+  failure); found by #1257's Cassini limit. A lone source must now stand on
+  an even background (clear sky, or a background spread at most
+  `one_star_max_background_spread` of its peak); the frame passes, and no
+  other answer on 803 frames with independent star fixes moves.
 - **#1270** (this PR) — the star-photometry tools' noise floor took its
   quantization step from the gap to an outlier the clipping had rejected.
 - **#1271** (this PR) — the star-photometry pointing vote refined only its
@@ -1646,7 +1649,11 @@ asserts the generated half matches the registries.
   simulator only and changes no navigator config. Deferred by the
   operator on 2026-11-17 with #1029 (the navigator camera blocks) and
   #1032 (every other section, and deleting the packaged keys nothing
-  reads); resumed on 2026-11-23, starting with #1032.
+  reads); resumed on 2026-11-23, starting with #1032. The operator ruled on
+  the layout on 2026-11-27: five groups (`deployment`, `sky`, `instruments`,
+  `navigation`, `products`), `general` and `offset` dissolved, file prefixes by
+  group, and old paths refused with no shims. Done (2026-11-29) in one PR on
+  branch `rf_nav_427_config_groups`, which also does #712.
 - **#141 / #142** — dedup the CLI driver preamble and cloud-task loop;
   fix the dropped `extra_params` and the ImageFiles cardinality
   disagreement.

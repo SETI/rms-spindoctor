@@ -118,7 +118,7 @@ Options both commands accept
      - Root of the navigation results written by ``sd_offset`` (see
        :doc:`user_guide_navigation_running`). Each image is reprojected on its
        navigated pointing. A root is required: give it here, or as
-       ``environment.nav_results_root`` in a configuration file, or as the
+       ``deployment.environment.nav_results_root`` in a configuration file, or as the
        ``NAV_RESULTS_ROOT`` environment variable. If none of those places gives
        one, the run stops.
    * - ``--results-index-db URL``
@@ -131,7 +131,7 @@ Options both commands accept
        results index must already hold a completed ingest of the root given by
        ``--nav-results-root``, and its rows are a snapshot of that root as of
        the ingest. The option takes precedence over the
-       ``environment.results_index_db`` configuration setting and the
+       ``deployment.environment.results_index_db`` configuration setting and the
        ``NAV_RESULTS_INDEX_DB`` environment variable. When none of the three
        gives a results index, the navigation results are read as files.
        ``--results-index-db none`` reads the files even when the configuration

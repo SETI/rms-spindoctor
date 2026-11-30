@@ -72,7 +72,7 @@ class FakeStar:
             catalog but has no reference match, so its magnitude is
             unreliable and potentially too faint.
         spectral_class: MK spectral class, e.g. ``'G0'``.  The
-            reduction defaults to ``stars.default_star_class`` when
+            reduction defaults to ``sky.stars.default_star_class`` when
             absent.
         temperature: Surface temperature (K).  The reduction supplies
             a default when absent.

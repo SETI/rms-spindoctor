@@ -80,10 +80,10 @@ def _index_env(
 
     Parameters:
         tmp_path: Base temporary directory.
-        bodies: ``config.backplanes.bodies`` entries, each as ``plane_entry``
+        bodies: ``config.products.backplanes.bodies`` entries, each as ``plane_entry``
             builds one.  When None, a 'latitude' in radians and a 'resolution' in
             kilometers per pixel.
-        rings: ``config.backplanes.rings`` entries on the same terms.  When
+        rings: ``config.products.backplanes.rings`` entries on the same terms.  When
             None, a 'radius' in kilometers.
 
     Returns:
@@ -128,7 +128,7 @@ MISCELLANEOUS = f'urn:nasa:pds:{DEFAULT_BUNDLE_NAME}:miscellaneous'
 """The miscellaneous collection's LID, which each index product's LID begins with."""
 
 RING_LONGITUDE_ENTRY = next(
-    entry for entry in DEFAULT_CONFIG.backplanes.rings if entry.name == 'ring_longitude'
+    entry for entry in DEFAULT_CONFIG.products.backplanes.rings if entry.name == 'ring_longitude'
 )
 """The shipped ring longitude plane, whose index block gives it two wrapped columns."""
 
@@ -188,7 +188,7 @@ def test_a_partial_incidence_block_gives_each_member_it_records(tmp_path: Path) 
 
 
 BODY_LONGITUDE_ENTRY = next(
-    entry for entry in DEFAULT_CONFIG.backplanes.bodies if entry.name == 'body_longitude'
+    entry for entry in DEFAULT_CONFIG.products.backplanes.bodies if entry.name == 'body_longitude'
 )
 """The shipped body longitude plane, whose index block gives it two wrapped columns."""
 

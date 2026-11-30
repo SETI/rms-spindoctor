@@ -26,7 +26,7 @@ XS_IMPORT = '{http://www.w3.org/2001/XMLSchema}import'
 
 def test_every_schema_the_configuration_names_has_a_local_copy() -> None:
     """Each dataset's configured schemas have their XML schema and Schematron copied."""
-    section = DEFAULT_CONFIG.pds4
+    section = DEFAULT_CONFIG.products.pds4
     bundles = [getattr(section, field.name) for field in dataclasses.fields(section)]
     missing = [
         url

@@ -126,7 +126,7 @@ Where the files go
 ==================
 
 Both kinds live under one log root, named by ``--log-root``, the
-``environment.log_root`` configuration variable, or the ``NAV_LOG_ROOT``
+``deployment.environment.log_root`` configuration variable, or the ``NAV_LOG_ROOT``
 environment variable, in that order of precedence.
 
 With none of those set, the root is derived: a ``logs`` directory under the
@@ -224,7 +224,7 @@ to a file only.
    An interactive run therefore shows top-level progress rather than
    per-component detail. The detail is not lost -- it is in the per-image log
    file. Pass ``--log-image-to-console`` to see it on screen as well, or set
-   ``logging.image_console: true`` to see it on every run.
+   ``deployment.logging.image_console: true`` to see it on every run.
 
    ``sd_offset`` summarizes each image's answer to the main log regardless, so
    the offset, status, and confidence stay on the terminal without asking for
@@ -262,14 +262,14 @@ below.
 
 ``--log-main-to-console`` / ``--no-log-main-to-console``
     Whether the main log reaches the terminal. Default on. Set
-    ``logging.main_console`` to change the default for every run.
+    ``deployment.logging.main_console`` to change the default for every run.
 
 ``--log-main-to-file`` / ``--no-log-main-to-file``
     Whether the main log is written to a file. Default on.
 
 ``--log-image-to-console`` / ``--no-log-image-to-console``
     Whether image logs reach the terminal. Default off. Set
-    ``logging.image_console`` to change the default for every run.
+    ``deployment.logging.image_console`` to change the default for every run.
 
 ``--log-image-to-file`` / ``--no-log-image-to-file``
     Whether image logs are written to files. Default on.
@@ -343,21 +343,22 @@ setting that quietly does nothing.
 
 .. code-block:: yaml
 
-   logging:
-     main: INFO            # the run's logger
-     image: INFO           # image logs, and any component not named below
-     main_console: true    # whether the run's log reaches the terminal
-     image_console: false  # whether image logs do
-     techniques:
-       titan_haze: DEBUG   # one technique
-       default: WARNING    # every other technique
-     models:
-       rings: WARNING      # one model family
-     other:
-       annotate: ERROR
-     programs:
-       sd_mosaic:          # applies to that program only
-         main: WARNING
+   deployment:
+     logging:
+       main: INFO            # the run's logger
+       image: INFO           # image logs, and any component not named below
+       main_console: true    # whether the run's log reaches the terminal
+       image_console: false  # whether image logs do
+       techniques:
+         titan_haze: DEBUG   # one technique
+         default: WARNING    # every other technique
+       models:
+         rings: WARNING      # one model family
+       other:
+         annotate: ERROR
+       programs:
+         sd_mosaic:          # applies to that program only
+           main: WARNING
 
 The most specific setting wins:
 
@@ -368,7 +369,7 @@ The most specific setting wins:
      > its category's "default"
      > --log-level-main / --log-level-image
      > --log-level LEVEL
-     > logging.main / logging.image
+     > deployment.logging.main / deployment.logging.image
      > INFO
 
 Note that a level set for a component in a configuration file outranks a bare
@@ -460,8 +461,8 @@ theirs to write to however it is configured.
 A worker shares its interactive sibling's identity: ``sd_offset`` for
 ``sd_offset_cloud_tasks``, and so on. A ``programs`` block therefore covers
 both forms of a program and cannot distinguish them.
-``logging.programs.sd_offset`` governs the program you run and the worker
-alike, and there is no ``logging.programs.sd_offset_cloud_tasks``. An image's
+``deployment.logging.programs.sd_offset`` governs the program you run and the worker
+alike, and there is no ``deployment.logging.programs.sd_offset_cloud_tasks``. An image's
 log reads the same whichever of the two produced it, which is the same reason
 the two write into one tree.
 

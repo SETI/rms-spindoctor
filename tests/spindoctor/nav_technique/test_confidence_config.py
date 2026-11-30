@@ -14,13 +14,13 @@ from tests.packaged_sections import TEST_OVERRIDE_LABEL, NavConfigWith
 
 from spindoctor.config import Config
 from spindoctor.nav_technique import BodyLimbNav
-from spindoctor.nav_technique.confidence_config import shipped_techniques
+from spindoctor.nav_technique.confidence_config import MAX_UPSAMPLE_FACTOR, shipped_techniques
 from spindoctor.schema import SchemaError
 
 
 def test_packaged_techniques_section_parses() -> None:
     """Every shipped technique has a block, and its tuning has the technique's type."""
-    section = Config().techniques
+    section = Config().navigation.techniques
     for technique in shipped_techniques():
         tuning = section.block(technique).technique_tuning()
         assert isinstance(tuning, technique.Tuning), technique.name
@@ -45,16 +45,32 @@ def test_an_undeclared_attribute_is_refused(
         path: The key path the message gives inside the block.
     """
     message = 'BodyLimbNav declares no such attribute'
-    expected = f'{TEST_OVERRIDE_LABEL}: techniques.body_limb.{path}: {message}'
+    expected = f'{TEST_OVERRIDE_LABEL}: navigation.techniques.body_limb.{path}: {message}'
     with pytest.raises(SchemaError, match=re.escape(expected)):
-        nav_config_with({'techniques': {'body_limb': block}})
+        nav_config_with({'navigation': {'techniques': {'body_limb': block}}})
 
 
 def test_a_technique_block_under_its_class_name_is_refused(nav_config_with: NavConfigWith) -> None:
     """A block under a technique's class name is an unknown key, and leaves the tuning alone."""
-    tuning = Config().techniques.block(BodyLimbNav).technique_tuning()
-    overrides = {'techniques': {'BodyLimbNav': {'tuning': {'spurious_dt_floor_px': 9.0}}}}
-    expected = f"{TEST_OVERRIDE_LABEL}: techniques: unknown keys: ['BodyLimbNav']"
+    tuning = Config().navigation.techniques.block(BodyLimbNav).technique_tuning()
+    overrides = {
+        'navigation': {'techniques': {'BodyLimbNav': {'tuning': {'spurious_dt_floor_px': 9.0}}}}
+    }
+    expected = f"{TEST_OVERRIDE_LABEL}: navigation.techniques: unknown keys: ['BodyLimbNav']"
     with pytest.raises(SchemaError, match=re.escape(expected)):
         nav_config_with(overrides)
     assert BodyLimbNav.tuning is tuning
+
+
+def test_an_upsample_factor_above_the_bound_is_refused_at_load(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A factor past the bound would hang a correlation, so the load refuses it."""
+    with pytest.raises(SchemaError, match='correlation_fft_upsample_factor'):
+        nav_config_with(
+            {
+                'navigation': {
+                    'techniques': {'correlation_fft_upsample_factor': MAX_UPSAMPLE_FACTOR + 1}
+                }
+            }
+        )

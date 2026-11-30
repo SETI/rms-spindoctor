@@ -85,7 +85,7 @@ the analytic geometry alone.  It stays hard-coded on purpose -- it is a
 numerical-conditioning guard of the same kind as
 :data:`_RANK1_NULL_RELATIVE_THRESHOLD` and ``DEFAULT_PINVH_RCOND``, not a
 physics knob.  The physics lever is
-``rings.orbit_radial_sigma_correlated_fraction``.
+``sky.rings.orbit_radial_sigma_correlated_fraction``.
 """
 
 

@@ -326,8 +326,8 @@ class FakePds4DataSet:
             shard: Directory prefix used by :meth:`pds4_path_stub` for every image.
             template_variables: Dict returned (by reference) from
                 :meth:`pds4_template_variables`; empty dict when None.
-            bodies: ``config.backplanes.bodies``.
-            rings: ``config.backplanes.rings``.
+            bodies: ``config.products.backplanes.bodies``.
+            rings: ``config.products.backplanes.rings``.
             information_model_version: Served by :meth:`pds4_information_model_version`.
             schemas: Served by :meth:`pds4_schemas`; the neutral stand-in when None, and
                 a registered dataset's own for templates it ships, which declare them.
@@ -342,8 +342,10 @@ class FakePds4DataSet:
         )
         self.template_variables_calls: list[dict[str, Any]] = []
         self.config = SimpleNamespace(
-            backplanes=packaged_backplanes(
-                bodies=tuple(bodies), rings=tuple(rings), target_lids=TARGET_LIDS
+            products=SimpleNamespace(
+                backplanes=packaged_backplanes(
+                    bodies=tuple(bodies), rings=tuple(rings), target_lids=TARGET_LIDS
+                )
             )
         )
 
@@ -476,7 +478,9 @@ class NoPds4DataSet:
     def __init__(self) -> None:
         """Build the dataset with a configuration declaring no backplanes."""
         self.config = SimpleNamespace(
-            backplanes=packaged_backplanes(bodies=(), rings=(), target_lids=TARGET_LIDS)
+            products=SimpleNamespace(
+                backplanes=packaged_backplanes(bodies=(), rings=(), target_lids=TARGET_LIDS)
+            )
         )
 
     def as_dataset(self) -> DataSet:
@@ -590,8 +594,8 @@ def make_bundle_env(
         template_variables: Variables served by the fake dataset's
             ``pds4_template_variables`` hook; defaults to DATA_LID / BROWSE_LID
             entries matching ``image_name``.
-        bodies: ``config.backplanes.bodies`` entries for the fake dataset.
-        rings: ``config.backplanes.rings`` entries for the fake dataset.
+        bodies: ``config.products.backplanes.bodies`` entries for the fake dataset.
+        rings: ``config.products.backplanes.rings`` entries for the fake dataset.
         information_model_version: The information model version the fake dataset gives
             the labels.
         schemas: The dictionary schemas the fake dataset gives the labels; the neutral

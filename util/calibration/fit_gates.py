@@ -1,10 +1,10 @@
 """Derive orchestrator-level gates from fused sim results.
 
 The per-technique alphas (``fit.py``) change every fused confidence, so the
-ensemble-level acceptance parameters in ``config_540_orchestrator.yaml``
+ensemble-level acceptance parameters in ``config_320_navigation_orchestrator.yaml``
 (tier ``min_confidence`` boundaries and the final ``min_confidence`` gate)
 must be derived from a collection run AFTER the fitted alphas are written
-into ``config_510_techniques.yaml``.
+into ``config_300_navigation_techniques.yaml``.
 
 Method ("tier boundaries map to stated error percentiles"):
 

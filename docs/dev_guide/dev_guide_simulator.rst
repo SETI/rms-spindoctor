@@ -1492,8 +1492,8 @@ holds four instruments (``coiss_nac``, ``coiss_wac``, ``coiss_calib_nac``, and
 instrument-agnostic one: a scene renders through it when it doesn't set ``instrument``
 or sets it to ``generic`` or ``sim``. The directory sits outside ``config_files/``, so
 the navigator's :class:`~spindoctor.config.config.Config` never loads a simulator value.
-What the navigator knows about a camera stays in its own ``config_4N0`` block, and the
-sim entry points at that block.
+What the navigator knows about a camera stays in its own section of the ``instruments`` group,
+and the sim entry points at that section.
 
 An entry may set another instrument as its ``base``, and then inherits that
 instrument's entry. The base's entry is merged under the entry's own keys:
@@ -1787,8 +1787,8 @@ Write a number so YAML reads it as one: ``1.0e+7`` and ``1.0e7`` are numbers,
 but ``.5e3`` is a string, which the loader refuses.
 
 **Adding a camera.** Add a top-level entry for it to its mission's file, or
-start a file for a mission that has none. Add the navigator's ``config_4N0``
-block for the camera it emulates too, if there isn't one yet. Point the entry's
+start a file for a mission that has none. Add the navigator's
+``instruments`` section for the camera it emulates too, if there isn't one yet. Point the entry's
 ``navigator`` key at that block, and give the entry the same ``data_units`` as the
 block. State every required key with the value's provenance as a comment beside it,
 and list the artifact modes the camera offers. For each offered mode whose shape is
@@ -5701,17 +5701,17 @@ filter shows a star the clear filter can't.
 
 The list holds every catalog star inside the frame down to the cutoff.  The
 navigator keeps only the 100 brightest stars in and around the frame
-(``stars.max_stars``), which is plenty to navigate on.  A dense field holds far
+(``sky.stars.max_stars``), which is plenty to navigate on.  A dense field holds far
 more stars than that down to the cutoff: the 26-second wide-angle frame W1580760393
 holds 9,081.  The catalog reduction can list a star twice, and the matched scene
 keeps one copy, since two would draw the star at twice its brightness.  A star
 that lies behind a body or an opaque ring in the real frame is left out, because
 the real frame can't show it and the matched star scene has no body or ring to
 hide it.  The test is the navigator's own.  It looks at a grid of points around
-the star, out to 5 pixels along each axis (``stars.body_conflict_margin``).  The
+the star, out to 5 pixels along each axis (``sky.stars.body_conflict_margin``).  The
 star is hidden if the planet or one of its moons covers any of those points.  It
 is also hidden if an opaque ring covers at least a quarter of the points that lie
-on the ring plane (``stars.ring_occlusion_min_opaque_fraction``).  The navigator
+on the ring plane (``sky.stars.ring_occlusion_min_opaque_fraction``).  The navigator
 skips the test for a star that overlaps another star, because it already leaves
 such a star out of navigation.  The matched scene applies the test to every
 star, since in a dense field most stars overlap another: 8,600 of the 9,393 stars

@@ -23,14 +23,16 @@ class _FakeJupiterObs:
 def _config_with_jupiter_rings(nav_config_with: NavConfigWith) -> Config:
     return nav_config_with(
         {
-            'rings': {
-                'ring_features': {
-                    'JUPITER': {
-                        'epoch': '2000-01-01 12:00:00',
-                        'fade_width_pix': 100.0,
-                        'min_allowed_fade_width_pix': 3.0,
-                        'min_feature_pixels': 2.0,
-                        'features': {},
+            'sky': {
+                'rings': {
+                    'ring_features': {
+                        'JUPITER': {
+                            'epoch': '2000-01-01 12:00:00',
+                            'fade_width_pix': 100.0,
+                            'min_allowed_fade_width_pix': 3.0,
+                            'min_feature_pixels': 2.0,
+                            'features': {},
+                        }
                     }
                 }
             }
@@ -74,7 +76,7 @@ class _FakeSaturnObs:
 def _config_with_titan_only_satellites(nav_config_with: NavConfigWith) -> Config:
     # List values replace wholesale on merge, so this shrinks Saturn's
     # satellite catalog to a single body.
-    return nav_config_with({'satellites': {'SATURN': ['TITAN']}})
+    return nav_config_with({'sky': {'satellites': {'SATURN': ['TITAN']}}})
 
 
 def test_body_selection_uses_config_satellite_catalog(nav_config_with: NavConfigWith) -> None:

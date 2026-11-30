@@ -292,13 +292,13 @@ class NavOrchestrator(NavBase):
             models=_ModelRegistry(models=models).filter_by_glob(only_models)
         )
         self._only_techniques = only_techniques
-        self._ensemble_config = self.config.orchestrator.ensemble
+        self._ensemble_config = self.config.navigation.orchestrator.ensemble
         # ``image_quality_thresholds`` overrides the per-instrument config
         # block when supplied; otherwise the orchestrator builds the
         # thresholds from ``obs.inst_config`` per image.
         self._explicit_thresholds = image_quality_thresholds
         self._image_derivatives_config = image_derivatives_config or ImageDerivativesConfig()
-        self._gate = self.config.orchestrator.reliability_gate
+        self._gate = self.config.navigation.orchestrator.reliability_gate
         self._spindoctor_version = spindoctor_version
 
     def prepare(

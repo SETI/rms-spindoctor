@@ -50,7 +50,7 @@ def _config_with_logging(nav_config_with: NavConfigWith, logging: Mapping[str, A
     Returns:
         A loaded Config carrying the shipped defaults plus ``logging``.
     """
-    return nav_config_with({'logging': logging})
+    return nav_config_with({'deployment': {'logging': logging}})
 
 
 # ---------------------------------------------------------------------------
@@ -165,19 +165,19 @@ def test_no_backend_key_leaked_into_other() -> None:
 
 def test_packaged_logging_section_parses() -> None:
     """The packaged section parses, and names no program of its own."""
-    section = Config().logging
+    section = Config().deployment.logging
     assert isinstance(section, LoggingSection)
     assert section.programs == {}
 
 
 def test_shipped_defaults_preserve_the_annotation_level() -> None:
     """The shipped annotation level matches the behavior it replaces."""
-    assert Config().logging.other['annotate'] == 'ERROR'
+    assert Config().deployment.logging.other['annotate'] == 'ERROR'
 
 
 def test_shipped_defaults_disable_strict_scope() -> None:
     """Strict scope is off by default, so production warns rather than raising."""
-    assert Config().logging.strict_scope is False
+    assert Config().deployment.logging.strict_scope is False
 
 
 @pytest.mark.parametrize(
@@ -195,7 +195,7 @@ def test_a_registered_module_key_is_accepted(
         key: A module key the category's registry holds.
     """
     config = _config_with_logging(nav_config_with, {category: {key: 'DEBUG'}})
-    assert config.logging.categories()[category][key] == 'DEBUG'
+    assert config.deployment.logging.categories()[category][key] == 'DEBUG'
 
 
 def test_a_program_block_merges_over_the_top_level_settings(
@@ -225,7 +225,7 @@ def test_a_program_block_merges_over_the_top_level_settings(
             },
         },
     )
-    section = config.logging.for_program(SD_MOSAIC)
+    section = config.deployment.logging.for_program(SD_MOSAIC)
     assert section.main == 'DEBUG'
     assert section.image == 'WARNING'
     assert section.main_console is True
@@ -234,7 +234,7 @@ def test_a_program_block_merges_over_the_top_level_settings(
     assert dict(section.models) == {'rings': 'ERROR', 'stars': 'DEBUG'}
     assert dict(section.other) == {'obs': 'ERROR', 'annotate': 'DEBUG'}
     assert dict(section.programs) == {}
-    assert section.strict_scope is config.logging.strict_scope
+    assert section.strict_scope is config.deployment.logging.strict_scope
 
 
 @pytest.mark.parametrize(
@@ -242,24 +242,25 @@ def test_a_program_block_merges_over_the_top_level_settings(
     [
         (
             {'techniques': {'titan_hazey': 'DEBUG'}},
-            "logging.techniques.titan_hazey: 'titan_hazey' is not a known techniques key",
+            "deployment.logging.techniques.titan_hazey: 'titan_hazey' is not a known "
+            'techniques key',
         ),
         (
             {'models': {'ringz': 'DEBUG'}},
-            "logging.models.ringz: 'ringz' is not a known models key",
+            "deployment.logging.models.ringz: 'ringz' is not a known models key",
         ),
         (
             {'other': {'reproj': 'DEBUG'}},
-            "logging.other.reproj: 'reproj' is not a known other key",
+            "deployment.logging.other.reproj: 'reproj' is not a known other key",
         ),
-        ({'main': 'CHATTY'}, "logging.main: 'CHATTY' is not one of"),
+        ({'main': 'CHATTY'}, "deployment.logging.main: 'CHATTY' is not one of"),
         (
             {'programs': {'sd_nonesuch': {'main': 'INFO'}}},
-            "logging.programs.sd_nonesuch: 'sd_nonesuch' is not a known program",
+            "deployment.logging.programs.sd_nonesuch: 'sd_nonesuch' is not a known program",
         ),
         (
             {'programs': {SD_OFFSET: {'strict_scope': True}}},
-            f"logging.programs.{SD_OFFSET}: unknown keys: ['strict_scope']",
+            f"deployment.logging.programs.{SD_OFFSET}: unknown keys: ['strict_scope']",
         ),
     ],
     ids=[
@@ -294,7 +295,8 @@ def test_the_parse_reads_complete_registries_on_its_own(tmp_path: Path) -> None:
     """
     override = tmp_path / 'override.yaml'
     override.write_text(
-        'logging:\n  techniques:\n    titan_haze: DEBUG\n  models:\n    titan: DEBUG\n'
+        'deployment:\n  logging:\n    techniques:\n      titan_haze: DEBUG\n'
+        '    models:\n      titan: DEBUG\n'
     )
     script = (
         'import sys\n'
@@ -302,7 +304,8 @@ def test_the_parse_reads_complete_registries_on_its_own(tmp_path: Path) -> None:
         "assert 'spindoctor.nav_technique' not in sys.modules\n"
         'config = Config()\n'
         'config.update_config(sys.argv[1])\n'
-        'print(sorted(config.logging.techniques), sorted(config.logging.models))\n'
+        'logging = config.deployment.logging\n'
+        'print(sorted(logging.techniques), sorted(logging.models))\n'
     )
     package_root = str(Path(spindoctor.__file__).resolve().parent.parent)
     completed = subprocess.run(
@@ -374,9 +377,9 @@ def test_every_other_key_names_a_component_that_opens_a_section() -> None:
 def test_startup_load_names_the_section_for_an_empty_override(tmp_path: Path) -> None:
     """A section written with no body is reported by name, not as an AttributeError."""
     override = tmp_path / 'empty_section.yaml'
-    override.write_text('general:\n')
+    override.write_text('deployment:\n')
     arguments = argparse.Namespace(config_file=[str(override)])
-    with pytest.raises(ValueError, match='general'):
+    with pytest.raises(ValueError, match='deployment'):
         load_default_and_user_config(arguments, Config())
 
 
@@ -390,11 +393,11 @@ def test_startup_load_tolerates_a_namespace_without_config_file() -> None:
 def test_startup_load_accepts_a_good_logging_section(tmp_path: Path) -> None:
     """A valid override survives the startup load and reaches the merged config."""
     override = tmp_path / 'good.yaml'
-    override.write_text('logging:\n  techniques:\n    titan_haze: DEBUG\n')
+    override.write_text('deployment:\n  logging:\n    techniques:\n      titan_haze: DEBUG\n')
     arguments = argparse.Namespace(config_file=[str(override)])
     config = Config()
     load_default_and_user_config(arguments, config)
-    assert config.logging.techniques['titan_haze'] == 'DEBUG'
+    assert config.deployment.logging.techniques['titan_haze'] == 'DEBUG'
 
 
 # ---------------------------------------------------------------------------

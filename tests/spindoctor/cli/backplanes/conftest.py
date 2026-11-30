@@ -9,6 +9,7 @@ would otherwise reach SPICE: the per-image body inventory, the full-frame
 """
 
 from collections.abc import Callable, Sequence
+from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
@@ -334,7 +335,7 @@ def make_fake_body_backplane_cls(values_fn: BodyValuesFn) -> type:
 class FakeBackplanesConfig:
     """Duck-typed ``Config`` stand-in exposing only what the backplane modules read.
 
-    ``backplanes`` is the packaged section with the given planes.  Satellite queries
+    ``products.backplanes`` is the packaged section with the given planes.  Satellite queries
     are answered from a table of the test's own planets, and recorded on
     ``satellites_calls``.
     """
@@ -354,7 +355,9 @@ class FakeBackplanesConfig:
             satellites: Planet name to satellite-name-list map for
                 :meth:`satellites`.
         """
-        self.backplanes = packaged_backplanes(bodies=tuple(bodies), rings=tuple(rings))
+        self.products = SimpleNamespace(
+            backplanes=packaged_backplanes(bodies=tuple(bodies), rings=tuple(rings))
+        )
         self._satellites = satellites if satellites is not None else {}
         self.satellites_calls: list[str] = []
 

@@ -47,7 +47,7 @@ def test_cassini_data_lid_canonical_form(tmp_path: Path) -> None:
 
 def test_cassini_lidvid_version_field(tmp_path: Path, nav_config_with: NavConfigWith) -> None:
     """A LIDVID is its LID at the version the configuration gives the bundle."""
-    config = nav_config_with({'pds4': {'coiss_saturn': {'bundle_version': '2.5'}}})
+    config = nav_config_with({'products': {'pds4': {'coiss_saturn': {'bundle_version': '2.5'}}}})
     dataset = _cassini_dataset(tmp_path, config=config)
     lid = dataset.pds4_image_name_to_data_lid('N1454725799')
     lidvid = dataset.pds4_image_name_to_data_lidvid('N1454725799')
@@ -176,7 +176,7 @@ def test_cassini_shipped_configuration_sets_the_bundle_version() -> None:
     ``version_id`` pattern allows, ``[0-9]+.[0-9]+``, since a YAML number standing in for
     it would lose a version such as 1.10.
     """
-    version = DEFAULT_CONFIG.pds4.bundle('coiss_saturn').bundle_version
+    version = DEFAULT_CONFIG.products.pds4.bundle('coiss_saturn').bundle_version
     assert re.fullmatch(r'[0-9]+\.[0-9]+', version) is not None
 
 
@@ -198,10 +198,12 @@ def test_cassini_config_overrides_template_dir_and_bundle_name(
     """config pds4.<dataset>.template_dir/bundle_name override the shipped values."""
     config = nav_config_with(
         {
-            'pds4': {
-                'coiss_saturn': {
-                    'template_dir': '/absolute/custom/templates',
-                    'bundle_name': 'custom_bundle_name',
+            'products': {
+                'pds4': {
+                    'coiss_saturn': {
+                        'template_dir': '/absolute/custom/templates',
+                        'bundle_name': 'custom_bundle_name',
+                    }
                 }
             }
         }
@@ -215,7 +217,9 @@ def test_cassini_relative_template_dir_override_resolves_under_templates(
     tmp_path: Path, nav_config_with: NavConfigWith
 ) -> None:
     """A bare-name template_dir override resolves under the packaged templates dir."""
-    config = nav_config_with({'pds4': {'coiss_saturn': {'template_dir': 'my_custom_set'}}})
+    config = nav_config_with(
+        {'products': {'pds4': {'coiss_saturn': {'template_dir': 'my_custom_set'}}}}
+    )
     dataset = _cassini_dataset(tmp_path, config=config)
     template_dir = Path(dataset.pds4_bundle_template_dir())
     assert template_dir.name == 'my_custom_set'

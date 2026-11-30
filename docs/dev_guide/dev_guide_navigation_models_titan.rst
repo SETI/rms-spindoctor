@@ -57,7 +57,7 @@ is a pure function of a dataclass and is testable with no observation and no SPI
   axis this method fits.
 - **Scale and radii.** The image scale is the mean of the per-axis center resolutions at the
   body. The solid radius follows from the body's own radius; the envelope radius adds the
-  configured ``titan.atmosphere_height``. No modified body is registered with ``oops``: nothing
+  configured ``sky.titan.atmosphere_height``. No modified body is registered with ``oops``: nothing
   here needs an inflated body in the inventory, and mutating a process-wide registry to obtain
   two numbers would be a poor trade.
 - **Symmetry axis.** The incidence-angle backplane is evaluated over the envelope bounding box
@@ -65,7 +65,7 @@ is a pure function of a dataclass and is testable with no observation and no SPI
   the sunward image direction; the maximum-incidence pixel is the anti-solar surface point,
   which becomes visible above 90 degrees of phase and points the wrong way. The box is never
   clipped, because the sunward pixel may lie outside the frame, so above
-  ``titan.navigation.backplane_max_samples`` samples it is strided instead. Striping it, as
+  ``sky.titan.navigation.backplane_max_samples`` samples it is strided instead. Striping it, as
   the mask box is striped, would bound the memory just as well and would cost no accuracy,
   but the work is one evaluation per sample however the samples are grouped, and it is the
   work that is unbounded here; striding is the only bound that reaches it. The stride is the
@@ -188,10 +188,10 @@ image with ``status_reason=internal_error``, recording the component.
 Configuration
 =============
 
-``config_060_titan.yaml`` carries the whole consumed schema. The section is parsed at load into
+``config_150_sky_titan.yaml`` carries the whole consumed schema. The section is parsed at load into
 :class:`~spindoctor.config.sections_models.TitanSection`. Its fields give each key's type and
 range, and a key it does not declare is refused. The emission-side keys are here; the two fit
-blocks (``titan.navigation.symmetry`` and ``titan.navigation.arc``) are documented with the
+blocks (``sky.titan.navigation.symmetry`` and ``sky.titan.navigation.arc``) are documented with the
 technique that reads them, at :doc:`dev_guide_techniques_titan_haze`.
 
 .. list-table::
@@ -201,67 +201,67 @@ technique that reads them, at :doc:`dev_guide_techniques_titan_haze`.
    * - Key
      - Default
      - Effect
-   * - ``titan.atmosphere_height``
+   * - ``sky.titan.atmosphere_height``
      - ``700``
      - Haze envelope above the solid radius, in kilometers. Sets the envelope radius that bounds
        the search annulus and the ray windows.
-   * - ``titan.navigation.min_envelope_diameter_px``
+   * - ``sky.titan.navigation.min_envelope_diameter_px``
      - ``40.0``
      - Hard-zero floor: an envelope smaller than this scores zero reliability.
-   * - ``titan.navigation.max_occluded_fraction``
+   * - ``sky.titan.navigation.max_occluded_fraction``
      - ``0.10``
      - Hard-zero floor on the occluded fraction of the envelope disc.
-   * - ``titan.navigation.ring_occlusion_radii_km``
+   * - ``sky.titan.navigation.ring_occlusion_radii_km``
      - ``[74490.0, 140500.0]``
      - Ring-plane radius range treated as opaque, from the C-ring inner edge to just outside the
        F ring. An inner radius that is not below the outer radius is refused at load.
-   * - ``titan.navigation.axis_min_offset_px``
+   * - ``sky.titan.navigation.axis_min_offset_px``
      - ``3.0``
      - Predicted-center-to-minimum-incidence distance below which the symmetry axis is reported
        degenerate. Applied at the sampling quantum in use: multiplied by the stride the
        incidence backplane is evaluated at.
-   * - ``titan.navigation.backplane_max_samples``
+   * - ``sky.titan.navigation.backplane_max_samples``
      - ``1000000``
      - Largest sample count the symmetry-axis incidence backplane is evaluated over. A larger
        envelope box is strided to fit, by a whole number of pixels, costing the angular
        resolution described above; zero or negative imposes no bound.
-   * - ``titan.navigation.recenter_threshold_px``
+   * - ``sky.titan.navigation.recenter_threshold_px``
      - ``8.0``
      - Along-track shift above which the technique runs its second pass; also the mask's
        along-axis dilation in that pass.
-   * - ``titan.navigation.star_mask_vmag_limit``
+   * - ``sky.titan.navigation.star_mask_vmag_limit``
      - ``8.0``
      - Catalog V magnitude above which a star is masked.
-   * - ``titan.navigation.star_mask_radius_px``
+   * - ``sky.titan.navigation.star_mask_radius_px``
      - ``4.0``
      - Radius of each masked star disc, in pixels.
-   * - ``titan.navigation.reliability_diameter_midpoint_px``
+   * - ``sky.titan.navigation.reliability_diameter_midpoint_px``
      - ``52.0``
      - Midpoint of the reliability size sigmoid, chosen so reliability crosses the 0.30
        ``TITAN_LIMB`` type gate near the hard-zero diameter floor.
-   * - ``titan.navigation.reliability_diameter_scale_px``
+   * - ``sky.titan.navigation.reliability_diameter_scale_px``
      - ``14.0``
      - Width of that sigmoid.
-   * - ``titan.navigation.surface_window_filters``
+   * - ``sky.titan.navigation.surface_window_filters``
      - ``[CB3]``
      - Filters that see through the haze to the surface. Sets the feature's
        ``surface_window_filter`` flag; the fit does not branch on it.
-   * - ``titan.navigation.high_phase_deg``
+   * - ``sky.titan.navigation.high_phase_deg``
      - ``150.0``
      - Phase angle above which the feature's ``high_phase`` flag is set,
        marking frames whose sunward arc carries its least support.
-   * - ``titan.annotation.gated_dot_spacing``
+   * - ``sky.titan.annotation.gated_dot_spacing``
      - ``4``
      - Sample spacing that dots the overlay's curves for a feature below
        the per-type reliability gate; raise it when
-       ``bodies.outline_thicken`` is nonzero, since thickening closes the
+       ``sky.bodies.outline_thicken`` is nonzero, since thickening closes the
        one-pixel gaps.
-   * - ``titan.annotation.center_marker_half_px``
+   * - ``sky.titan.annotation.center_marker_half_px``
      - ``4``
      - Half-length of the cross drawn at the disc center.
 
 The per-type reliability threshold the emitted feature is gated against is the ``TITAN_LIMB``
-entry under ``reliability_gate`` in ``config_540_orchestrator.yaml``.
+entry under ``reliability_gate`` in ``config_320_navigation_orchestrator.yaml``.
 
 Implementation
 ==============

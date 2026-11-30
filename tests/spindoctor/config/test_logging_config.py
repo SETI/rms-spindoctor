@@ -96,20 +96,24 @@ def test_image_default_resolves_to_info() -> None:
 
 def test_config_sets_the_main_level(nav_config_with: NavConfigWith) -> None:
     """A configured main level is used."""
-    levels = resolve_log_levels(SD_OFFSET, None, nav_config_with({'logging': {'main': 'WARNING'}}))
+    levels = resolve_log_levels(
+        SD_OFFSET, None, nav_config_with({'deployment': {'logging': {'main': 'WARNING'}}})
+    )
     assert levels.main == 'WARNING'
 
 
 def test_config_level_is_canonicalized(nav_config_with: NavConfigWith) -> None:
     """A lower-case configured level resolves to its canonical spelling."""
-    levels = resolve_log_levels(SD_OFFSET, None, nav_config_with({'logging': {'main': 'warning'}}))
+    levels = resolve_log_levels(
+        SD_OFFSET, None, nav_config_with({'deployment': {'logging': {'main': 'warning'}}})
+    )
     assert levels.main == 'WARNING'
 
 
 def test_module_override_beats_the_image_default(nav_config_with: NavConfigWith) -> None:
     """A named module takes its own level rather than the image default."""
     config = nav_config_with(
-        {'logging': {'image': 'WARNING', 'techniques': {'titan_haze': 'DEBUG'}}}
+        {'deployment': {'logging': {'image': 'WARNING', 'techniques': {'titan_haze': 'DEBUG'}}}}
     )
     levels = resolve_log_levels(SD_OFFSET, None, config)
     assert levels.for_module('titan_haze') == 'DEBUG'
@@ -118,7 +122,7 @@ def test_module_override_beats_the_image_default(nav_config_with: NavConfigWith)
 def test_unnamed_module_takes_the_image_default(nav_config_with: NavConfigWith) -> None:
     """A module with no override of its own follows the image level."""
     config = nav_config_with(
-        {'logging': {'image': 'WARNING', 'techniques': {'titan_haze': 'DEBUG'}}}
+        {'deployment': {'logging': {'image': 'WARNING', 'techniques': {'titan_haze': 'DEBUG'}}}}
     )
     levels = resolve_log_levels(SD_OFFSET, None, config)
     assert levels.for_module('body_limb') == 'WARNING'
@@ -126,14 +130,14 @@ def test_unnamed_module_takes_the_image_default(nav_config_with: NavConfigWith) 
 
 def test_category_default_applies_to_its_members(nav_config_with: NavConfigWith) -> None:
     """A category default governs every module in that category."""
-    config = nav_config_with({'logging': {'techniques': {'default': 'DEBUG'}}})
+    config = nav_config_with({'deployment': {'logging': {'techniques': {'default': 'DEBUG'}}}})
     levels = resolve_log_levels(SD_OFFSET, None, config)
     assert levels.for_module('body_limb') == 'DEBUG'
 
 
 def test_category_default_does_not_cross_categories(nav_config_with: NavConfigWith) -> None:
     """A technique category default leaves models alone."""
-    config = nav_config_with({'logging': {'techniques': {'default': 'DEBUG'}}})
+    config = nav_config_with({'deployment': {'logging': {'techniques': {'default': 'DEBUG'}}}})
     levels = resolve_log_levels(SD_OFFSET, None, config)
     assert levels.for_module('rings') == DEFAULT_LEVEL
 
@@ -141,7 +145,7 @@ def test_category_default_does_not_cross_categories(nav_config_with: NavConfigWi
 def test_module_override_beats_its_category_default(nav_config_with: NavConfigWith) -> None:
     """A named module wins over the default of its own category."""
     config = nav_config_with(
-        {'logging': {'techniques': {'default': 'DEBUG', 'titan_haze': 'ERROR'}}}
+        {'deployment': {'logging': {'techniques': {'default': 'DEBUG', 'titan_haze': 'ERROR'}}}}
     )
     levels = resolve_log_levels(SD_OFFSET, None, config)
     assert levels.for_module('titan_haze') == 'ERROR'
@@ -161,7 +165,7 @@ def test_shipped_annotation_level_survives_resolution() -> None:
 def test_program_block_overrides_the_global_default(nav_config_with: NavConfigWith) -> None:
     """A program's block wins over the top-level value for that program."""
     config = nav_config_with(
-        {'logging': {'main': 'INFO', 'programs': {SD_MOSAIC: {'main': 'WARNING'}}}}
+        {'deployment': {'logging': {'main': 'INFO', 'programs': {SD_MOSAIC: {'main': 'WARNING'}}}}}
     )
     levels = resolve_log_levels(SD_MOSAIC, None, config)
     assert levels.main == 'WARNING'
@@ -170,7 +174,7 @@ def test_program_block_overrides_the_global_default(nav_config_with: NavConfigWi
 def test_program_block_does_not_affect_another_program(nav_config_with: NavConfigWith) -> None:
     """One program's block leaves every other program untouched."""
     config = nav_config_with(
-        {'logging': {'main': 'INFO', 'programs': {SD_MOSAIC: {'main': 'WARNING'}}}}
+        {'deployment': {'logging': {'main': 'INFO', 'programs': {SD_MOSAIC: {'main': 'WARNING'}}}}}
     )
     levels = resolve_log_levels(SD_OFFSET, None, config)
     assert levels.main == 'INFO'
@@ -179,7 +183,11 @@ def test_program_block_does_not_affect_another_program(nav_config_with: NavConfi
 def test_program_block_inherits_unmentioned_keys(nav_config_with: NavConfigWith) -> None:
     """Overriding one key leaves the rest of the global block in force."""
     config = nav_config_with(
-        {'logging': {'image': 'WARNING', 'programs': {SD_MOSAIC: {'main': 'ERROR'}}}}
+        {
+            'deployment': {
+                'logging': {'image': 'WARNING', 'programs': {SD_MOSAIC: {'main': 'ERROR'}}}
+            }
+        }
     )
     levels = resolve_log_levels(SD_MOSAIC, None, config)
     assert levels.image == 'WARNING'
@@ -189,9 +197,11 @@ def test_program_block_merges_within_a_category(nav_config_with: NavConfigWith) 
     """A program overriding one module keeps the global entries for the others."""
     config = nav_config_with(
         {
-            'logging': {
-                'techniques': {'titan_haze': 'DEBUG', 'body_limb': 'ERROR'},
-                'programs': {SD_MOSAIC: {'techniques': {'titan_haze': 'WARNING'}}},
+            'deployment': {
+                'logging': {
+                    'techniques': {'titan_haze': 'DEBUG', 'body_limb': 'ERROR'},
+                    'programs': {SD_MOSAIC: {'techniques': {'titan_haze': 'WARNING'}}},
+                }
             }
         }
     )
@@ -203,9 +213,11 @@ def test_program_block_wins_within_a_category(nav_config_with: NavConfigWith) ->
     """The program's value for a module wins over the global one."""
     config = nav_config_with(
         {
-            'logging': {
-                'techniques': {'titan_haze': 'DEBUG'},
-                'programs': {SD_MOSAIC: {'techniques': {'titan_haze': 'WARNING'}}},
+            'deployment': {
+                'logging': {
+                    'techniques': {'titan_haze': 'DEBUG'},
+                    'programs': {SD_MOSAIC: {'techniques': {'titan_haze': 'WARNING'}}},
+                }
             }
         }
     )
@@ -260,7 +272,7 @@ def test_module_form_leaves_other_modules_alone() -> None:
 
 def test_module_form_beats_the_configuration(nav_config_with: NavConfigWith) -> None:
     """A module named on the command line wins over the configured value."""
-    config = nav_config_with({'logging': {'techniques': {'titan_haze': 'ERROR'}}})
+    config = nav_config_with({'deployment': {'logging': {'techniques': {'titan_haze': 'ERROR'}}}})
     args = _args(log_level=['titan_haze=DEBUG'])
     levels = resolve_log_levels(SD_OFFSET, args, config)
     assert levels.for_module('titan_haze') == 'DEBUG'
@@ -289,14 +301,16 @@ def test_a_later_bare_form_wins() -> None:
 
 def test_command_line_beats_a_program_block(nav_config_with: NavConfigWith) -> None:
     """A per-logger flag wins over a per-program configured value."""
-    config = nav_config_with({'logging': {'programs': {SD_MOSAIC: {'main': 'WARNING'}}}})
+    config = nav_config_with(
+        {'deployment': {'logging': {'programs': {SD_MOSAIC: {'main': 'WARNING'}}}}}
+    )
     levels = resolve_log_levels(SD_MOSAIC, _args(log_level_main='ERROR'), config)
     assert levels.main == 'ERROR'
 
 
 def test_configured_module_beats_a_bare_command_line_level(nav_config_with: NavConfigWith) -> None:
     """A configured module is more specific than a global command-line default."""
-    config = nav_config_with({'logging': {'techniques': {'titan_haze': 'ERROR'}}})
+    config = nav_config_with({'deployment': {'logging': {'techniques': {'titan_haze': 'ERROR'}}}})
     levels = resolve_log_levels(SD_OFFSET, _args(log_level=['DEBUG']), config)
     assert levels.for_module('titan_haze') == 'ERROR'
 
@@ -767,7 +781,7 @@ def test_log_level_image_leaves_the_main_logger_alone() -> None:
 
 def test_a_models_category_default_applies(nav_config_with: NavConfigWith) -> None:
     """A models category default governs every model."""
-    config = nav_config_with({'logging': {'models': {'default': 'DEBUG'}}})
+    config = nav_config_with({'deployment': {'logging': {'models': {'default': 'DEBUG'}}}})
     levels = resolve_log_levels(SD_OFFSET, None, config)
     assert levels.for_module('rings') == 'DEBUG'
 
@@ -780,7 +794,7 @@ def test_a_shipped_module_key_beats_an_other_category_default(
     The shipped configuration sets ``other.annotate`` explicitly, so adding a
     category default must not override it.
     """
-    config = nav_config_with({'logging': {'other': {'default': 'DEBUG'}}})
+    config = nav_config_with({'deployment': {'logging': {'other': {'default': 'DEBUG'}}}})
     levels = resolve_log_levels(SD_OFFSET, None, config)
     assert levels.for_module('annotate') == 'ERROR'
 
@@ -789,7 +803,9 @@ def test_an_other_category_default_can_be_overridden_per_module(
     nav_config_with: NavConfigWith,
 ) -> None:
     """Naming the module alongside the default takes the module's value."""
-    config = nav_config_with({'logging': {'other': {'default': 'DEBUG', 'annotate': 'WARNING'}}})
+    config = nav_config_with(
+        {'deployment': {'logging': {'other': {'default': 'DEBUG', 'annotate': 'WARNING'}}}}
+    )
     levels = resolve_log_levels(SD_OFFSET, None, config)
     assert levels.for_module('annotate') == 'WARNING'
 
@@ -801,7 +817,9 @@ def test_run_timestamp_matches_the_documented_format() -> None:
 
 def test_resolution_is_stable_across_repeated_calls(nav_config_with: NavConfigWith) -> None:
     """Resolving twice gives the same answer, so nothing is mutated in place."""
-    config = nav_config_with({'logging': {'programs': {SD_MOSAIC: {'main': 'WARNING'}}}})
+    config = nav_config_with(
+        {'deployment': {'logging': {'programs': {SD_MOSAIC: {'main': 'WARNING'}}}}}
+    )
     first = resolve_log_levels(SD_MOSAIC, None, config)
     second = resolve_log_levels(SD_MOSAIC, None, config)
     assert first == second
@@ -810,7 +828,7 @@ def test_resolution_is_stable_across_repeated_calls(nav_config_with: NavConfigWi
 def test_resolving_one_program_does_not_leak_into_another(nav_config_with: NavConfigWith) -> None:
     """A program's merge does not contaminate the shared configuration."""
     config = nav_config_with(
-        {'logging': {'main': 'INFO', 'programs': {SD_MOSAIC: {'main': 'WARNING'}}}}
+        {'deployment': {'logging': {'main': 'INFO', 'programs': {SD_MOSAIC: {'main': 'WARNING'}}}}}
     )
     resolve_log_levels(SD_MOSAIC, None, config)
     assert resolve_log_levels(SD_OFFSET, None, config).main == 'INFO'
@@ -1109,7 +1127,7 @@ def test_an_image_level_does_not_enable_the_image_console(
     and a level key that reached sink selection would quietly answer the
     second.
     """
-    config = nav_config_with({'logging': {'image': 'DEBUG'}})
+    config = nav_config_with({'deployment': {'logging': {'image': 'DEBUG'}}})
     sinks = sinks_from_arguments(_args(), FCPath(tmp_path), config=config)
     assert sinks.image_console is False
 
@@ -1137,7 +1155,7 @@ def _console_sinks(
         _args(**arguments),
         root,
         program_name=SD_OFFSET,
-        config=nav_config_with({'logging': logging}),
+        config=nav_config_with({'deployment': {'logging': logging}}),
     )
 
 
@@ -1185,7 +1203,9 @@ def test_a_program_block_scopes_the_console_to_that_program(
     tmp_path: Path, nav_config_with: NavConfigWith
 ) -> None:
     """A console set for one program is not set for another."""
-    config = nav_config_with({'logging': {'programs': {SD_MOSAIC: {'image_console': True}}}})
+    config = nav_config_with(
+        {'deployment': {'logging': {'programs': {SD_MOSAIC: {'image_console': True}}}}}
+    )
     mosaic = sinks_from_arguments(_args(), FCPath(tmp_path), program_name=SD_MOSAIC, config=config)
     assert mosaic.image_console is True
 
@@ -1194,7 +1214,9 @@ def test_a_program_block_leaves_another_program_alone(
     tmp_path: Path, nav_config_with: NavConfigWith
 ) -> None:
     """The counterpart: the program that was not named keeps the default."""
-    config = nav_config_with({'logging': {'programs': {SD_MOSAIC: {'image_console': True}}}})
+    config = nav_config_with(
+        {'deployment': {'logging': {'programs': {SD_MOSAIC: {'image_console': True}}}}}
+    )
     offset = sinks_from_arguments(_args(), FCPath(tmp_path), program_name=SD_OFFSET, config=config)
     assert offset.image_console is False
 

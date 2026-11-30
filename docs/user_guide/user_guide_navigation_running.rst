@@ -64,13 +64,13 @@ These say where configuration and results live.
 
 ``--nav-results-root PATH``
   The root directory or URL the navigation results are written under. Overrides the
-  ``environment.nav_results_root`` configuration setting and the ``NAV_RESULTS_ROOT``
+  ``deployment.environment.nav_results_root`` configuration setting and the ``NAV_RESULTS_ROOT``
   environment variable. A run must have this from one of the three, since there is no
   built-in default.
 
 ``--results-index-db URL``
   The connection URL of a results index: a ``sqlite:`` URL for a local file, or a
-  ``postgresql+psycopg:`` URL for a server. Overrides the ``environment.results_index_db``
+  ``postgresql+psycopg:`` URL for a server. Overrides the ``deployment.environment.results_index_db``
   configuration setting and the ``NAV_RESULTS_INDEX_DB`` environment variable. Given a
   results index, the selection options that ask what a previous run recorded are answered
   from its rows instead of by reading the results tree; see

@@ -24,7 +24,10 @@ from spindoctor.schema import SchemaError, parse
 def test_packaged_camera_blocks_parse() -> None:
     """Every packaged camera section is typed, the simulated camera's included."""
     sections = packaged_sections()
-    assert tuple(dict.fromkeys(name for name, _ in PACKAGED_CAMERAS)) == sections.CAMERA_SECTIONS
+    assert (
+        tuple(dict.fromkeys(name for name, _ in PACKAGED_CAMERAS))
+        == sections.instruments.CAMERA_SECTIONS
+    )
     for section, camera in PACKAGED_CAMERAS:
         assert isinstance(sections.camera_block(section, camera), CameraBlock)
 
@@ -33,8 +36,10 @@ def test_an_override_that_replaces_every_camera_is_refused(
     nav_config_with: NavConfigWith,
 ) -> None:
     """An override that leaves a camera section no camera block is still checked."""
-    with pytest.raises(SchemaError, match=re.escape(f'{TEST_OVERRIDE_LABEL}: cassini_iss.nac')):
-        nav_config_with({'cassini_iss': {'nac': False, 'wac': False}})
+    with pytest.raises(
+        SchemaError, match=re.escape(f'{TEST_OVERRIDE_LABEL}: instruments.cassini_iss.nac')
+    ):
+        nav_config_with({'instruments': {'cassini_iss': {'nac': False, 'wac': False}}})
 
 
 def test_a_camera_name_on_a_one_camera_section_is_refused() -> None:
@@ -45,9 +50,11 @@ def test_a_camera_name_on_a_one_camera_section_is_refused() -> None:
 
 def test_a_bad_camera_value_in_an_override_is_refused(nav_config_with: NavConfigWith) -> None:
     """A bad camera value in an override is refused at load, with its source and key path."""
-    expected = f'{TEST_OVERRIDE_LABEL}: cassini_iss.wac.one_star_ellipse_fraction: '
+    expected = f'{TEST_OVERRIDE_LABEL}: instruments.cassini_iss.wac.one_star_ellipse_fraction: '
     with pytest.raises(SchemaError, match=re.escape(expected)):
-        nav_config_with({'cassini_iss': {'wac': {'one_star_ellipse_fraction': 1.5}}})
+        nav_config_with(
+            {'instruments': {'cassini_iss': {'wac': {'one_star_ellipse_fraction': 1.5}}}}
+        )
 
 
 @pytest.mark.parametrize(

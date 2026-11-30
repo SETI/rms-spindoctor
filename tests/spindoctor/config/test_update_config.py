@@ -22,22 +22,27 @@ def test_update_config_preserves_sibling_defaults(tmp_path: Path) -> None:
     """A user override of one leaf keeps unrelated sibling defaults."""
     config = Config()
     config.read_config()
-    agreement_sigma = config.orchestrator.ensemble.agreement_sigma
+    agreement_sigma = config.navigation.orchestrator.ensemble.agreement_sigma
 
     user_path = tmp_path / 'user_config.yaml'
-    user_path.write_text('orchestrator:\n  ensemble:\n    min_confidence: 0.1\n', encoding='utf-8')
+    user_path.write_text(
+        'navigation:\n  orchestrator:\n    ensemble:\n      min_confidence: 0.1\n', encoding='utf-8'
+    )
     config.update_config(user_path)
 
-    assert config.orchestrator.ensemble.min_confidence == 0.1
-    assert config.orchestrator.ensemble.agreement_sigma == agreement_sigma
+    assert config.navigation.orchestrator.ensemble.min_confidence == 0.1
+    assert config.navigation.orchestrator.ensemble.agreement_sigma == agreement_sigma
 
 
 def test_a_null_in_an_override_is_refused_naming_the_file_and_key(tmp_path: Path) -> None:
     """A null in a user override is refused at load, with its file and key path."""
     user_path = tmp_path / 'user_config.yaml'
-    user_path.write_text('orchestrator:\n  ensemble:\n    min_confidence: null\n', encoding='utf-8')
+    user_path.write_text(
+        'navigation:\n  orchestrator:\n    ensemble:\n      min_confidence: null\n',
+        encoding='utf-8',
+    )
     config = Config()
-    expected = f'{user_path}: orchestrator.ensemble.min_confidence: null is refused'
+    expected = f'{user_path}: navigation.orchestrator.ensemble.min_confidence: null is refused'
     with pytest.raises(ValueError, match=re.escape(expected)):
         config.update_config(user_path)
 
@@ -45,29 +50,47 @@ def test_a_null_in_an_override_is_refused_naming_the_file_and_key(tmp_path: Path
 def test_a_section_given_as_a_scalar_is_refused(tmp_path: Path) -> None:
     """An override cannot replace a whole section with a value that is not a mapping."""
     user_path = tmp_path / 'user_config.yaml'
-    user_path.write_text('orchestrator: 3\n', encoding='utf-8')
+    user_path.write_text('navigation: 3\n', encoding='utf-8')
     config = Config()
-    expected = f'{user_path}: orchestrator: expected a mapping'
+    expected = f'{user_path}: navigation: expected a mapping'
     with pytest.raises(ValueError, match=re.escape(expected)):
         config.update_config(user_path)
+
+
+def test_a_section_of_a_group_given_as_a_scalar_is_refused(tmp_path: Path) -> None:
+    """An override cannot replace a section of a group with a value that is not a mapping."""
+    user_path = tmp_path / 'user_config.yaml'
+    user_path.write_text('deployment:\n  environment: 3\n', encoding='utf-8')
+    expected = f'{user_path}: deployment.environment: expected a mapping'
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        Config().update_config(user_path)
+
+
+def test_a_section_at_its_ungrouped_path_is_refused(tmp_path: Path) -> None:
+    """A section belongs under its group, so the same section at the top is unknown."""
+    user_path = tmp_path / 'user_config.yaml'
+    user_path.write_text('environment:\n  nav_results_root: /results\n', encoding='utf-8')
+    expected = f"{user_path}: unknown keys: ['environment']"
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        Config().update_config(user_path)
 
 
 def test_an_override_refused_by_a_typed_section_changes_nothing(tmp_path: Path) -> None:
     """A typed section refusing an override keeps the config, its overrides, and tuning."""
     config = Config()
     config.read_config()
-    bodies = config.bodies
+    bodies = config.sky.bodies
     tuning = RingEdgeNav.tuning
     refused = tmp_path / 'refused.yaml'
     refused.write_text(
-        'techniques:\n  ring_edge:\n    tuning:\n'
-        '      rotation_at_edge_fraction: 0.5\n'
-        'bodies:\n  not_a_bodies_key: 1\n',
+        'navigation:\n  techniques:\n    ring_edge:\n      tuning:\n'
+        '        rotation_at_edge_fraction: 0.5\n'
+        'sky:\n  bodies:\n    not_a_bodies_key: 1\n',
         encoding='utf-8',
     )
     with pytest.raises(ValueError, match='not_a_bodies_key'):
         config.update_config(refused)
-    assert config.bodies is bodies
+    assert config.sky.bodies is bodies
     assert not config.override_paths
     assert RingEdgeNav.tuning is tuning
 
@@ -84,12 +107,14 @@ def test_an_unknown_section_is_refused_naming_the_file(tmp_path: Path) -> None:
 def test_a_reread_drops_the_files_merged_since(tmp_path: Path) -> None:
     """A reread starts again from the packaged files, so no override survives it."""
     config = Config()
-    packaged = config.orchestrator.ensemble.min_confidence
+    packaged = config.navigation.orchestrator.ensemble.min_confidence
     user_path = tmp_path / 'user_config.yaml'
-    user_path.write_text('orchestrator:\n  ensemble:\n    min_confidence: 0.1\n', encoding='utf-8')
+    user_path.write_text(
+        'navigation:\n  orchestrator:\n    ensemble:\n      min_confidence: 0.1\n', encoding='utf-8'
+    )
     config.update_config(user_path)
     config.read_config(reread=True)
-    assert config.orchestrator.ensemble.min_confidence == packaged
+    assert config.navigation.orchestrator.ensemble.min_confidence == packaged
     assert config.override_paths == ()
 
 
@@ -127,6 +152,7 @@ def test_a_tuning_override_reaches_its_technique(
     _apply_technique_override(
         tmp_path,
         monkeypatch,
-        'techniques:\n  ring_edge:\n    tuning:\n      gradient_ridge_refine: false\n',
+        'navigation:\n  techniques:\n    ring_edge:\n      tuning:\n'
+        '        gradient_ridge_refine: false\n',
     )
     assert RingEdgeNav.tuning.gradient_ridge_refine is False

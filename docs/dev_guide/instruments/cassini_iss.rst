@@ -24,7 +24,7 @@ Code map
        a ``_pds3`` alias for each
    * - Config block
      - ``cassini_iss`` and ``cassini_iss_calib`` in
-       ``config_400_inst_coiss.yaml``, each nested per detector
+       ``config_205_instruments_coiss.yaml``, each nested per detector
    * - Sim instrument keys
      - ``coiss_nac``, ``coiss_wac``, ``coiss_calib_nac``, ``coiss_calib_wac``
    * - Statistics key
@@ -275,8 +275,8 @@ width of a star in pixels, so ``min_detectable_dn`` and ``psf_sigma`` are given 
 The noise in DN also changes with the gain state, so ``min_detectable_dn`` gives each
 mode a table by gain state. A frame is refused when its readout mode or gain state is
 not one of these values, or when the tables leave out its filter pair, gain state, or
-readout mode, and the message gives the key path (``cassini_iss.nac.star_photometry...``
-or ``cassini_iss_calib.nac.star_photometry...``). A frame whose exposure is not positive
+readout mode, and the message gives the key path (``instruments.cassini_iss.nac.star_photometry...``
+or ``instruments.cassini_iss_calib.nac.star_photometry...``). A frame whose exposure is not positive
 gets a limit of ``-inf``.
 
 The values were measured in 2026 on tour star fields, read through the navigator's own
@@ -1529,10 +1529,10 @@ PDS4 hooks
 
 This dataset is the reference implementation, and implements every hook.
 
-* ``pds4_bundle_template_dir`` reads ``config.pds4.<key>.template_dir`` and resolves a
+* ``pds4_bundle_template_dir`` reads ``config.products.pds4.<key>.template_dir`` and resolves a
   relative name against ``src/spindoctor/cli/pds4/templates/``.
 * ``pds4_bundle_name``, ``pds4_bundle_version``, ``pds4_information_model_version``,
-  and ``pds4_schemas`` read ``config.pds4.<key>.bundle_name``, ``bundle_version``,
+  and ``pds4_schemas`` read ``config.products.pds4.<key>.bundle_name``, ``bundle_version``,
   ``information_model_version``, and ``schemas``.  The shipped ``coiss_saturn`` entry
   gives the schemas of the ``pds``, ``disp``, ``geom``, and ``cassini`` dictionaries.
   The last is the Cassini mission dictionary, whose namespace the data label declares
@@ -1590,7 +1590,7 @@ recorded image height. The report's image-name rule is
 Open items
 ==========
 
-* Every value marked ``# PLACEHOLDER`` in ``config_400_inst_coiss.yaml``: the
+* Every value marked ``# PLACEHOLDER`` in ``config_205_instruments_coiss.yaml``: the
   raw block's ``read_noise_dn``, the calibrated
   block's ``blank_max_if`` and ``noisy_threshold_if``, and the magnitude-offset
   tables on all four detector entries.

@@ -28,6 +28,7 @@ def _hyp(
     peak_per_snr: float | None,
     *,
     star_like: bool = True,
+    even_background: bool = True,
     refutation: str | None = None,
 ) -> LoneStarHypothesis:
     """Build a hypothesis whose source sits at its offset from a prediction at the origin.
@@ -38,6 +39,7 @@ def _hyp(
         peak: The source's peak.
         peak_per_snr: The peak per unit of the star's predicted SNR.
         star_like: Whether the source is no sharper than a star.
+        even_background: Whether the source's local background is even.
         refutation: Why the other stars refute the offset, or None.
 
     Returns:
@@ -50,6 +52,7 @@ def _hyp(
         peak=peak,
         peak_per_snr=peak_per_snr,
         star_like=star_like,
+        even_background=even_background,
         refutation=refutation,
     )
 
@@ -285,6 +288,28 @@ def test_lone_star_is_found_beside_a_brighter_ridge(
     assert result.spurious is False
     assert result.offset_px[0] == pytest.approx(2.0, abs=0.3)
     assert result.offset_px[1] == pytest.approx(-3.0, abs=0.3)
+
+
+def test_lone_star_refuses_a_source_on_a_bright_limb(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A star-shaped bump on the edge of a bright body is no lone star.
+
+    The body fills the left of the frame at 300 DN, and a bump peaking 300 DN above it sits
+    on its edge.  The matched filter reads the body and the sky as flat, so the bump passes
+    the isolation test, but the ring of pixels around it steps from sky to body.  Fails if
+    a lone source's background is not required to be flat.
+    """
+    image = np.zeros((200, 200), dtype=np.float64)
+    image[:, :100] = 300.0
+    draw_gaussian_star(image, (100.0, 99.0), peak_dn=300.0, sigma=1.2)
+    feature = make_star_feature('star:UCAC4:A', predicted_vu=(98.0, 103.0), predicted_snr=40.0)
+    result = StarUniqueMatchNav().navigate([feature], make_nav_context(image))
+    assert result.spurious is True
+    assert 'on an uneven background' in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(('bound', 'spurious'), [(4.0, True), (6.0, False)])

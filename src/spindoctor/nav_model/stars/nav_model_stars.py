@@ -109,7 +109,7 @@ class NavModelStars(NavModel):
         config: Config | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
-        self._stars_config = self._config.stars
+        self._stars_config = self._config.sky.stars
         self._stars: list[MutableStar] = []
         self._smear_vu: tuple[float, float] = (0.0, 0.0)
 
@@ -534,7 +534,7 @@ def _snr_reason_score(snr: float, min_snr: float) -> float:
 
     Parameters:
         snr: Effective magnitude-margin SNR.
-        min_snr: Configured floor (``stars.min_predicted_snr``); 0
+        min_snr: Configured floor (``sky.stars.min_predicted_snr``); 0
             when unset.
 
     Returns:

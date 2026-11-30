@@ -4,7 +4,7 @@ The body extractor's covariance and emission gates consult the per-body
 shape, albedo, and SPICE-residual quantities returned by
 :func:`load_body_shape`.  The lookup takes each value from three tiers in
 turn: the body's entry in the ``body_shape`` section of the configuration
-(``config_220_body_shape.yaml``), then the hard-coded ``BODY_SHAPE_TABLE``
+(``config_140_sky_body_shape.yaml``), then the hard-coded ``BODY_SHAPE_TABLE``
 profile for a value the entry leaves out, and finally ``DEFAULT_BODY_SHAPE``
 for a body without a profile.
 
@@ -148,7 +148,7 @@ BODY_SHAPE_TABLE: dict[str, BodyShape] = {
 """Hard-coded fallback profiles, keyed by upper-case SPICE body name.
 
 Used when the corresponding body is missing from
-``config_220_body_shape.yaml`` or when its entry leaves out a
+``config_140_sky_body_shape.yaml`` or when its entry leaves out a
 key (the configured value wins when it is set).
 Bodies absent from this table fall through to ``DEFAULT_BODY_SHAPE``.
 """
@@ -162,8 +162,8 @@ def load_body_shape(body_name: str, config: Config | None = None) -> BodyShape:
 
     Merges three sources, in priority order:
 
-    1. ``config.body_shape[<BODY>]`` -- operator-curated entry from
-       ``config_220_body_shape.yaml``.  Each key it sets overrides
+    1. ``config.sky.body_shape[<BODY>]`` -- operator-curated entry from
+       ``config_140_sky_body_shape.yaml``.  Each key it sets overrides
        the hard-coded baseline.
     2. ``BODY_SHAPE_TABLE[<BODY>]`` -- hard-coded per-class profile, for
        a key the entry leaves out and for a body without an entry.
@@ -180,7 +180,7 @@ def load_body_shape(body_name: str, config: Config | None = None) -> BodyShape:
     """
     upper = body_name.upper()
     baseline = BODY_SHAPE_TABLE.get(upper, DEFAULT_BODY_SHAPE)
-    entry = (DEFAULT_CONFIG if config is None else config).body_shape.get(upper)
+    entry = (DEFAULT_CONFIG if config is None else config).sky.body_shape.get(upper)
     if entry is None:
         return baseline
     return BodyShape(

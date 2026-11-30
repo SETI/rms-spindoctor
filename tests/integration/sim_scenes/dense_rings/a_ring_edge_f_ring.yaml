@@ -9,7 +9,7 @@ exposure_sec: 2.0
 # its real distance outside the A ring's edge and the navigator told only
 # about the cataloged edges.
 #
-# The cataloged edges, all from config_310_saturn_rings.yaml: the Encke gap,
+# The cataloged edges, all from config_171_sky_rings_saturn.yaml: the Encke gap,
 # 133,423.24 to 133,744.84 km; the Keeler gap, 136,484.91 to 136,522.087 km;
 # and the A ring's outer edge at 136,770.41 km, the circular solution the
 # catalog uses after 2013-08.  All three are navigable.

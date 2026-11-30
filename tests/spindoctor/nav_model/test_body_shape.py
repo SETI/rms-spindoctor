@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 
 import pytest
+from tests.packaged_sections import replace_in_group
 
 from spindoctor.config import Config
 from spindoctor.config.sections_models import BodyShapeEntry
@@ -26,7 +27,7 @@ def _config_with(body_shape: dict[str, BodyShapeEntry]) -> Config:
         A configuration with every other section packaged.
     """
     config = Config()
-    config._nav_config = dataclasses.replace(config.nav_config, body_shape=body_shape)
+    config._nav_config = replace_in_group(config.nav_config, 'sky', body_shape=body_shape)
     return config
 
 
@@ -99,7 +100,7 @@ def test_gas_giants_share_shape_profile() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Configured entries (config_220_body_shape.yaml)
+# Configured entries (config_140_sky_body_shape.yaml)
 # ---------------------------------------------------------------------------
 
 

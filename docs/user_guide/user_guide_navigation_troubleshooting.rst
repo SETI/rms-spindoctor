@@ -23,7 +23,7 @@ The run stops before it navigates anything
 The run stops with this message::
 
    One of --nav-results-root, the configuration variable
-   "environment.nav_results_root", or the NAV_RESULTS_ROOT environment variable
+   "deployment.environment.nav_results_root", or the NAV_RESULTS_ROOT environment variable
    must be set
 
 There is no built-in results root, so every run has to be told where to write. Supply it

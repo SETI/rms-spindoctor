@@ -145,7 +145,7 @@ Configuration
 =============
 
 The pre-filter block lives in each instrument's configuration
-(``config_4N0_inst_*.yaml``), per camera where the instrument has more than
+(``config_2NN_instruments_*.yaml``), per camera where the instrument has more than
 one::
 
     source_image_filter:

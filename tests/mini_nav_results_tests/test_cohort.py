@@ -93,8 +93,8 @@ def test_each_fits_carries_the_hdus_the_configuration_implies(cohort: Cohort) ->
     and not the order the configuration lists them in, so a merge that stopped
     sorting is reported.  The byte blob a stand-in writes has no HDUs to find.
     """
-    body_hdus = _hdu_names(DEFAULT_CONFIG.backplanes.bodies)
-    ring_hdus = _hdu_names(DEFAULT_CONFIG.backplanes.rings)
+    body_hdus = _hdu_names(DEFAULT_CONFIG.products.backplanes.bodies)
+    ring_hdus = _hdu_names(DEFAULT_CONFIG.products.backplanes.rings)
     found: dict[str, tuple[str, ...]] = {}
     expected: dict[str, tuple[str, ...]] = {}
     for image in cohort.images():

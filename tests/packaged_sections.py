@@ -78,6 +78,21 @@ def preserved_technique_settings() -> Iterator[None]:
                 delattr(cls, name)
 
 
+def replace_in_group(nav_config: NavConfig, group: str, **changes: Any) -> NavConfig:
+    """Return a configuration with sections or keys of one group replaced.
+
+    Parameters:
+        nav_config: The configuration to start from.
+        group: The group whose fields change, as the files write it.
+        **changes: The group's fields to replace, by name.
+
+    Returns:
+        The configuration with the group's fields replaced.
+    """
+    replaced = dataclasses.replace(getattr(nav_config, group), **changes)
+    return dataclasses.replace(nav_config, **{group: replaced})
+
+
 @functools.cache
 def packaged_sections() -> NavConfig:
     """Return the packaged configuration, parsed.
@@ -97,7 +112,7 @@ def packaged_tree_tuning(**changes: Any) -> TreeTuning:
     Returns:
         The tuning.
     """
-    return dataclasses.replace(packaged_sections().results_tree, **changes)
+    return dataclasses.replace(packaged_sections().deployment.results_tree, **changes)
 
 
 def configure_tree_tuning(
@@ -110,7 +125,7 @@ def configure_tree_tuning(
         config: The configuration to change.
         tuning: The section it answers until then.
     """
-    nav_config = dataclasses.replace(config.nav_config, results_tree=tuning)
+    nav_config = replace_in_group(config.nav_config, 'deployment', results_tree=tuning)
     monkeypatch.setattr(config, '_nav_config', nav_config)
 
 
@@ -123,7 +138,7 @@ def packaged_bodies(**changes: Any) -> BodiesSection:
     Returns:
         The section.
     """
-    return dataclasses.replace(packaged_sections().bodies, **changes)
+    return dataclasses.replace(packaged_sections().sky.bodies, **changes)
 
 
 def packaged_stars(**changes: Any) -> StarsSection:
@@ -135,17 +150,17 @@ def packaged_stars(**changes: Any) -> StarsSection:
     Returns:
         The section.
     """
-    return dataclasses.replace(packaged_sections().stars, **changes)
+    return dataclasses.replace(packaged_sections().sky.stars, **changes)
 
 
 def packaged_titan() -> TitanSection:
     """Return the packaged ``titan`` section."""
-    return packaged_sections().titan
+    return packaged_sections().sky.titan
 
 
 def packaged_orchestrator() -> OrchestratorSection:
     """Return the ``orchestrator`` section of the packaged configuration."""
-    return packaged_sections().orchestrator
+    return packaged_sections().navigation.orchestrator
 
 
 def packaged_ensemble(**changes: Any) -> EnsembleConfig:
@@ -186,7 +201,7 @@ def packaged_rings(**changes: Any) -> RingsSection:
     Returns:
         The section.
     """
-    return dataclasses.replace(packaged_sections().rings, **changes)
+    return dataclasses.replace(packaged_sections().sky.rings, **changes)
 
 
 def ring_catalog(data: Mapping[str, Any]) -> RingCatalog:
@@ -225,7 +240,7 @@ def config_with_rings(rings: RingsSection) -> Config:
         A configuration with every other section packaged.
     """
     config = Config()
-    config._nav_config = dataclasses.replace(config.nav_config, rings=rings)
+    config._nav_config = replace_in_group(config.nav_config, 'sky', rings=rings)
     return config
 
 
@@ -238,7 +253,7 @@ def packaged_backplanes(**changes: Any) -> BackplanesSection:
     Returns:
         The section.
     """
-    return dataclasses.replace(packaged_sections().backplanes, **changes)
+    return dataclasses.replace(packaged_sections().products.backplanes, **changes)
 
 
 def plane_entry(name: str, units: str, *, method: str | None = None) -> PlaneEntry:
@@ -269,6 +284,7 @@ def plane_entry(name: str, units: str, *, method: str | None = None) -> PlaneEnt
 # The sections of the packaged cameras, the simulated camera's included, and the cameras
 # inside them; None for a section that is one camera's block.
 PACKAGED_CAMERAS: tuple[tuple[str, str | None], ...] = (
+    ('sim', None),
     ('cassini_iss', 'nac'),
     ('cassini_iss', 'wac'),
     ('cassini_iss_calib', 'nac'),
@@ -279,7 +295,6 @@ PACKAGED_CAMERAS: tuple[tuple[str, str | None], ...] = (
     ('voyager_iss', 'vgiss_1_wac'),
     ('voyager_iss', 'vgiss_2_nac'),
     ('voyager_iss', 'vgiss_2_wac'),
-    ('sim', None),
 )
 
 

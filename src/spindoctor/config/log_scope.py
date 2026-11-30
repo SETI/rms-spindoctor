@@ -10,7 +10,7 @@ open the proxy forwards to the real logger underneath, and every nested
 section, model and technique writes into the same per-image log.  Outside any
 scope there is nothing sensible to forward to, so the proxy routes the record
 to the main logger and warns once about the call site.  With
-``logging.strict_scope`` enabled it raises instead; that is off by default,
+``deployment.logging.strict_scope`` enabled it raises instead; that is off by default,
 because one mis-scoped call should not abort a batch over a log line.
 
 Configuring the image logger -- setting a level, attaching a handler -- is not
@@ -88,7 +88,7 @@ def set_strict_scope(enabled: bool | None) -> None:
 
     Parameters:
         enabled: True to raise, False to warn, or None to defer to
-            ``logging.strict_scope`` in the configuration.
+            ``deployment.logging.strict_scope`` in the configuration.
     """
     global _strict_scope_override
     _strict_scope_override = enabled
@@ -110,7 +110,7 @@ def strict_scope_override() -> bool | None:
 def strict_scope() -> bool:
     """Whether an out-of-scope image log currently raises.
 
-    Falls back to ``logging.strict_scope`` in the configuration when no
+    Falls back to ``deployment.logging.strict_scope`` in the configuration when no
     override is in force, so the shipped key is what actually governs
     behavior rather than being a setting nothing reads.
 
@@ -121,7 +121,7 @@ def strict_scope() -> bool:
         return _strict_scope_override
     from .config import DEFAULT_CONFIG
 
-    return DEFAULT_CONFIG.logging.strict_scope
+    return DEFAULT_CONFIG.deployment.logging.strict_scope
 
 
 def image_scope_is_open() -> bool:

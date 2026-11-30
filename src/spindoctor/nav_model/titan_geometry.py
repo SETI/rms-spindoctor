@@ -409,7 +409,7 @@ def _body_scale(obs: ObsSnapshotInst, config: Config) -> _BodyScale | None:
             'Titan: degenerate image scale (km/px = %r, radius = %r km)', km_per_px, radius_km
         )
         return None
-    atmosphere_height_km = config.titan.atmosphere_height
+    atmosphere_height_km = config.sky.titan.atmosphere_height
     return _BodyScale(
         km_per_px=km_per_px,
         r_solid_px=radius_km / km_per_px,
@@ -995,7 +995,7 @@ def _contaminant_mask(
         The mask (``None`` when nothing is masked) and the fraction of the
         envelope disc that the occlusion components alone cover.
     """
-    nav_config = config.titan.navigation
+    nav_config = config.sky.titan.navigation
     pad = nav_config.symmetry.annulus_outer_pad_px + 2.0 * window_px
     pad_int = math.ceil(pad)
     u_min, u_max, v_min, v_max = bbox_nominal
@@ -1213,9 +1213,9 @@ def geometry_from_obs(
         env_bbox,
         center_vu,
         margin_vu,
-        axis_min_offset_px=config.titan.navigation.axis_min_offset_px,
+        axis_min_offset_px=config.sky.titan.navigation.axis_min_offset_px,
         r_solid_px=scale.r_solid_px,
-        max_samples=config.titan.navigation.backplane_max_samples,
+        max_samples=config.sky.titan.navigation.backplane_max_samples,
     )
     contaminant = _contaminant_mask(
         obs,
