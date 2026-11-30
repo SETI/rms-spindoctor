@@ -838,12 +838,20 @@ where they differ).
 - **#1272** (this PR) — the star-limit fit wrote undefined values as bare
   `NaN` tokens and reported an unconverged completeness fit as a value.
 - **#1337** (this PR) — **Done in this PR.** A star whose core reaches the
-  saturation level is centered by a Gaussian fit that leaves its clipped
-  pixels out, in all three star techniques, in place of the moment, which
-  clipping biased by a few hundredths of a pixel. Real Cassini frames clip
-  at the 4095 DN converter ceiling at 12 and 29 e/DN, so the camera blocks'
-  4095 DN stands; the simulated narrow angle camera clips near 3,690 DN,
-  which leaves its sweeps unflagged (simulator follow-up).
+  saturation level is centered, in all three star techniques, by an attempt
+  at a Gaussian fit to its unclipped pixels that takes each clipped pixel as
+  a lower bound and leaves missing pixels out, in place of the moment, which
+  clipping biased by a few hundredths of a pixel. A flagged core keeps the
+  moment when the clipped pixels run as long as the box, the nominal width is
+  below the fit's floor, too few unclipped pixels remain, or the fit fails or
+  leaves the box. Real Cassini frames clip at the 4095 DN converter ceiling
+  at 12 and 29 e/DN, so the camera blocks' 4095 DN stands. With the
+  simulator's full wells set from real frames (merged), the simulated narrow
+  angle sweeps clip at 4095 DN and show the fit: the bright field recovers
+  to a median 0.0012 px (0.075 px with the moment) and the dim field to
+  0.0009 px (0.009 px). Nine simulator baselines and the planted-rotation
+  scene's known-error bands move with it. The 95 e/DN flag levels stay open
+  in #1350.
 - **#1232** (this PR) — a capped single-star answer lowered a shared star
   witness's confidence. A unique match now leaves the witness's confidence
   mean when a fit to more stars that it did not seed agrees within

@@ -110,10 +110,11 @@ below).
   re-centering moves the box over the core. A box that moves more than
   ``centroid_box_half_px`` from the candidate, or whose center leaves the window, has
   walked onto another source, often a brighter one beyond the window, and the window holds
-  no detection. A box that holds a pixel of the saturation mask is centered instead by the
-  fit that leaves the clipped pixels out, described in the
-  the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>`
-  section of the star field chapter.
+  no detection. A box that holds a pixel of the saturation mask is centered instead by an
+  attempt at a fit to its unclipped pixels that takes each clipped pixel as a lower bound,
+  described in the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>` section
+  of the star field chapter. Where the fit cannot run or fails, the box keeps its moment
+  centroid.
 - **A clipped core as long as the box** is measured whole. A clipped core and its
   column bleed are flat. A box lying wholly on them is centered on its own centroid
   wherever it lies, so re-centering stops a half-width in from the end it started at. On
@@ -503,10 +504,11 @@ Restrictions and assumptions
   WAC frames within 1 px of the bundle that those windows refuse.
 - A saturated star is centered by the fit only where the saturation mask flags its clipped
   pixels. On a calibrated (I/F) image the mask is empty, so a clipped core keeps the moment
-  and its bias of a few hundredths of a pixel. The predicted-position saturation /
-  cosmic-ray mask is not consulted to reject stars (a star's predicted pixel is not special once an offset is
-  present), so among the predictable stars occlusion is the only thing that makes one
-  unusable.
+  and its bias of a few hundredths of a pixel. A star feature whose predicted-position
+  saturation or cosmic-ray flag is set is dropped before matching, occluded or not. The
+  star model sets that flag to false for every star, so the drop applies only to a feature
+  given the flag some other way, and among the predictable stars occlusion is the only
+  thing that makes one unusable.
 
 Sources of uncertainty
 ----------------------

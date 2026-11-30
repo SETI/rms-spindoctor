@@ -45,10 +45,11 @@ detection's centroid box does not stand the detection threshold above the box's 
 when the window's brightest pixel is the edge-cut flank of a brighter source outside it
 (the star has left the window, and anything chosen inside it is noise), or when the
 implied per-star residual exceeds a configured cap; the surviving correspondences are the
-inlier set. A star whose box holds a pixel of the saturation mask is centered by the fit
-that leaves its clipped pixels out, described in the
-the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>`
-section of the star field chapter.
+inlier set. A star whose box holds a pixel of the saturation mask is centered by an
+attempt at a fit to its unclipped pixels that takes each clipped pixel as a lower bound,
+described in the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>` section of
+the star field chapter. Where the fit cannot run or fails, the star keeps its moment
+centroid.
 
 Lost lines
 ----------
