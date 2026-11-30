@@ -64,12 +64,36 @@ flat; a ridge along a ring or a limb runs through the annulus at nearly the peak
 and is refused. Both radii move out by half the frame's median expected star smear, so a
 star streaked by the spacecraft's motion does not cross its own annulus. A
 brightness-weighted moment around each kept peak gives the sub-pixel centroid, and up to
-``max_sources`` brightest detections feed the hash-space search; the catalog side is
-similarly capped. Before the cap, the matcher leaves out every catalog star that no offset
+``max_sources`` detections feed the hash-space search; the catalog side is capped at the
+``max_sources`` brightest stars. Before the cap, the matcher leaves out every catalog star that no offset
 within the extended-FOV margin would put on a sensor pixel that was read. Deep in the unread
 lines of a truncated readout, such a star cannot be seen, so it does not count among the
 ``max_sources`` catalog stars, in the catalog count of the false-lock expectation, or in
 the catalog count of the confidence.
+
+With more detections than ``max_sources``, the matcher does not simply take the brightest.
+Cosmic-ray hits and hot pixels can outnumber and outshine a raw frame's stars, and a hit
+whose charge spreads over a star's width has a star's shape, so no brightness or sharpness
+test separates them. What a hit lacks is agreement with the catalog.
+:func:`~spindoctor.nav_technique.nav_technique_star_field._matcher_cohort` pairs every
+detection with every catalog star in whose search window it lies, at the offset that would
+put the star on it. A detection's agreement is the largest number of distinct catalog
+stars with a pair within ``inlier_tolerance_px`` of one of its offsets, its own included.
+At the true offset every detected catalog star agrees with every other; a hit agrees only
+by chance. The chance level comes from a Poisson model of uniformly scattered offsets:
+:func:`~spindoctor.nav_technique.nav_technique_star_field._chance_agreement_floor` returns
+the fewest agreeing stars for which the expected number of pairs that reach it by chance
+is at most ``agreement_false_lock_budget``. Detections at or above that floor are taken
+first, most agreeing first, and the brightest other detections fill the remaining places.
+When no detection reaches the floor, the matcher keeps the brightest ``max_sources``, as
+it does whenever there are no more detections than that. The agreement test is a pure translation
+with the inlier tolerance, the same model the triplet search scores its candidates with.
+
+The simulated raw Cassini NAC star field shows the effect. Its 458 isolated detections
+include 17 of its 18 stars, and only one of them is among the 30 brightest, so the matcher
+found 1 inlier and refused every draw. Each of the 17 stars agrees with all 17, no hit
+with more than 2, and the floor is 5, so the matcher now takes all 17 stars and answers
+within 0.1 px of the planted offset.
 
 The isolation test is what lets the matcher see the stars on a frame crossed by a bright
 ring. On 16 F ring frames of ``ISS_006RI_LPHRLFMOV001_PRIME`` examined in detail, every
@@ -371,10 +395,14 @@ the schema core parses them into
 wrong type or out of range. None of them has a default in the code, so the values below
 are the ones in the packaged file.
 
-- ``max_sources`` — int, packaged value ``30`` (count). Maximum number of brightest
+- ``max_sources`` — int, packaged value ``30`` (count). Maximum number of
   detected sources / brightest catalog stars per side feeding the matcher. Triplet count
   is :math:`O(M^{3})`, so 30 keeps the candidate list bounded at ~27,000 triplets per
   side.
+- ``agreement_false_lock_budget`` — float, packaged value ``0.01`` (expected count). The
+  largest expected number of chance pairs of a detection and a catalog star that reach the
+  agreement floor. A detection at or above the floor enters the matcher ahead of brighter
+  ones; see Source detection.
 - ``detection_sigma`` — float, packaged value ``4.0`` (dimensionless). Detection-threshold
   multiplier on the per-image noise sigma; matched-filter peaks above this threshold are
   candidate detections.
@@ -622,7 +650,9 @@ Call path traced through
    :attr:`~spindoctor.feature.feature.NavFeature.flags`.
 2. Run the matched-filter detection over
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` to find the brightest
-   sources. Cap the catalog and detection cohorts at ``max_sources`` each.
+   sources. Cap the catalog cohort at its ``max_sources`` brightest stars and the
+   detection cohort at ``max_sources`` detections, those agreeing with the catalog beyond
+   chance first.
 3. Compute every catalog and detection triplet's (ratio, ratio, angle) hash. Scan every
    detection-triplet / catalog-triplet pair and keep all candidates whose weighted hash
    distance falls within ``hash_match_tolerance``, sorted for deterministic iteration.
