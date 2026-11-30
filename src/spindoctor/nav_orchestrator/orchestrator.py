@@ -1332,7 +1332,9 @@ class NavOrchestrator(NavBase):
         mask excludes is never flagged.
         """
         if settings.saturation_dn is not None:
-            return saturation_mask(image, full_well_dn=settings.saturation_dn) & sensor_mask
+            flagged: np.ndarray = saturation_mask(image, full_well_dn=settings.saturation_dn)
+            masked: np.ndarray = flagged & sensor_mask
+            return masked
         return np.zeros(image.shape, dtype=bool)
 
     @staticmethod

@@ -741,6 +741,7 @@ def test_an_excluded_column_does_not_change_the_gradients_of_the_read_pixels(
         changed[:, 0] = value
         obs = _FakeObs(image=changed, sensor_mask=sensor_mask)
         context, _ = NavOrchestrator([])._make_context(obs, provenance)  # type: ignore[arg-type]
+        assert context.image_gradient_ext is not None
         gradients.append(context.image_gradient_ext[:, 1:])
     assert np.array_equal(gradients[0], gradients[1])
 
