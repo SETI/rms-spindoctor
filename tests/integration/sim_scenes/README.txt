@@ -433,11 +433,12 @@ The appearance keys are truth, which the navigator never sees:
   pose_scatter are blocks; the developer guide's simulator chapter describes
   each of their keys.
 
-A polyhedral_mesh body refuses each of thirteen keys, which the mesh renderer
+A polyhedral_mesh body refuses each of fourteen keys, which the mesh renderer
 would silently ignore: the ellipsoid-only appearance keys atmosphere,
 photometric_law, minnaert_k, opposition_surge, albedo_texture, disc_texture,
 transits, crater_fill, crater_min_radius, crater_max_radius,
-crater_power_law_exponent, and crater_relief_scale, and sub_observer_lat_deg,
+crater_power_law_exponent, crater_relief_scale, and limb_roughness_rms, and
+sub_observer_lat_deg,
 since a mesh body is turned by its pose_euler_deg instead. A mesh body's
 appearance keys are shading, normal_albedo, limb_relief_rms,
 limb_relief_corr_deg, mesh_detail_octaves, and pose_scatter. The scene editor disables the controls

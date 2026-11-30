@@ -27,7 +27,7 @@ T = TypeVar('T')
 DEFAULT_BINNING = 1
 
 # Body keys the polyhedral-mesh render path does not consume: the ellipsoid
-# renderer's crater carving, photometric laws, and
+# renderer's crater carving, photometric laws, limb roughness, and
 # surface texture, the ellipsoid-frame atmosphere halo (whose geometry is
 # built from rotation_z / sub_observer_lat_deg around the ellipse, which a mesh's
 # arbitrary Euler pose and lumpy limb do not follow), and the ellipsoid's
@@ -50,6 +50,7 @@ MESH_UNSUPPORTED_KEYS: tuple[str, ...] = (
     'crater_max_radius',
     'crater_power_law_exponent',
     'crater_relief_scale',
+    'limb_roughness_rms',
     'sub_observer_lat_deg',
 )
 

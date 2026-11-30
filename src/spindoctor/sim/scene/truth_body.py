@@ -58,6 +58,7 @@ __all__ = [
     'DEFAULT_SURGE_WIDTH_DEG',
     'DEFAULT_TRANSIT_RADIUS_PX',
     'MAX_LIMB_RELIEF_RMS',
+    'MAX_LIMB_ROUGHNESS_RMS',
     'MIN_LIMB_RELIEF_CORR_DEG',
     'PHOTOMETRIC_LAWS',
     'Body',
@@ -148,6 +149,13 @@ MIN_LIMB_RELIEF_CORR_DEG = 1.0
 
 #: A limb-relief RMS, a fraction of the body radius.
 LimbReliefRms = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_LIMB_RELIEF_RMS))]
+# The largest limb-roughness RMS (a fraction of the body radius) a scene may
+# command.  The roughness is terrain too fine to resolve along the limb, so it
+# belongs well below the resolved relief's range: the Saturnian moons' limbs
+# measure 0.0009 to 0.0026 of their radii.
+MAX_LIMB_ROUGHNESS_RMS = 0.01
+#: A limb-roughness RMS, a fraction of the body radius.
+LimbRoughnessRms = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_LIMB_ROUGHNESS_RMS))]
 #: A limb-relief correlation length, in degrees of arc.
 LimbReliefCorrDeg = Annotated[Float, AfterValidator(FloatWithin(MIN_LIMB_RELIEF_CORR_DEG))]
 #: The exponent of the crater radii's power law, which normalizes only above 1.
@@ -449,6 +457,8 @@ class Body(IdealizedBody):
         anti_aliasing: The limb supersampling.
         limb_relief_rms: The relief's RMS, a fraction of the radius.
         limb_relief_corr_deg: The relief's correlation length, in degrees.
+        limb_roughness_rms: The RMS of the terrain too fine to resolve along the limb,
+            a fraction of the radius.
         photometric_law: The surface scattering law.
         minnaert_k: The Minnaert exponent.
         normal_albedo: The surface's normal albedo, which multiplies the law's value.
@@ -529,6 +539,15 @@ class Body(IdealizedBody):
         'The cost of drawing the relief grows as the inverse cube of it.',
         default=DEFAULT_LIMB_RELIEF_CORR_DEG,
         editor=EditorHint(minimum=MIN_LIMB_RELIEF_CORR_DEG, maximum=180.0, decimals=1, step=1.0),
+    )
+    limb_roughness_rms: LimbRoughnessRms | None = optional(
+        'truth',
+        "The RMS height of an ellipsoid body's terrain too fine to resolve along the "
+        'limb, as a fraction of the radius, at most 0.01. The outline rises and falls '
+        'by it over distances shorter than the blur, so the limb softens by it without '
+        'a visible wobble. Zero leaves the outline sharp.',
+        default=0.0,
+        editor=EditorHint(minimum=0.0, maximum=MAX_LIMB_ROUGHNESS_RMS, decimals=5, step=0.0005),
     )
     photometric_law: PhotometricLaw | None = optional(
         'truth',

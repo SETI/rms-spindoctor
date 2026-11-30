@@ -40,6 +40,7 @@ from spindoctor.sim.scene.truth_body import (
     DEFAULT_CRATER_MIN_RADIUS,
     DEFAULT_CRATER_POWER_LAW_EXPONENT,
     DEFAULT_CRATER_RELIEF_SCALE,
+    MAX_LIMB_ROUGHNESS_RMS,
     Body,
 )
 from spindoctor.sim.shared.mesh import mesh_spec_from_params
@@ -313,6 +314,18 @@ class BodyTabMixin(SimEditorBase):
         crs.setValue(float(scene_value(p, 'crater_relief_scale', DEFAULT_CRATER_RELIEF_SCALE)))
         crs.valueChanged.connect(lambda v, i=idx: self._on_body_field(i, 'crater_relief_scale', v))
         fl.addRow('Crater relief scale:', crs)
+        rough = QDoubleSpinBox()
+        rough.setRange(0.0, MAX_LIMB_ROUGHNESS_RMS)
+        rough.setDecimals(5)
+        rough.setSingleStep(0.0005)
+        rough.setValue(float(scene_value(p, 'limb_roughness_rms', 0.0)))
+        rough.setToolTip(
+            'RMS of the terrain too fine to resolve along the limb, as a fraction of the '
+            'body radius: 0.002 softens the limb of a 500-pixel-radius body by 1 pixel RMS.'
+        )
+        rough.valueChanged.connect(lambda v, i=idx: self._on_body_field(i, 'limb_roughness_rms', v))
+        fl.addRow('Limb roughness:', rough)
+        w.limb_roughness_spin = rough  # type: ignore[attr-defined]
         w.crater_min_radius_spin = cmin  # type: ignore[attr-defined]
         w.crater_max_radius_spin = cmax  # type: ignore[attr-defined]
         w.crater_exponent_spin = cexp  # type: ignore[attr-defined]

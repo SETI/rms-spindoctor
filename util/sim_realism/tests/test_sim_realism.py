@@ -27,7 +27,7 @@ from util.sim_realism.sim_realism import (
     discover_cohort,
     pool_frame_pairs,
 )
-from util.sim_realism.sim_realism_scenes import matched_scene
+from util.sim_realism.sim_realism_scenes import MATCHED_LIMB_ROUGHNESS, matched_scene
 from util.sim_realism.sim_realism_sky import pair_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
@@ -89,6 +89,22 @@ def test_matched_scenes_validate_per_instrument(instrument: str) -> None:
             stars=_STARS,
         )
         validate_sim_params(scene)
+
+
+def test_a_measured_moon_gets_its_limb_roughness() -> None:
+    """A matched Enceladus limb takes Enceladus's measured roughness."""
+    scene = matched_scene(
+        'N1', 'body_full_fov', 'coiss_calib_nac', 0.1, size_vu=(1024, 1024), body_name='ENCELADUS'
+    )
+    assert scene['bodies'][0]['limb_roughness_rms'] == MATCHED_LIMB_ROUGHNESS['ENCELADUS']
+
+
+def test_an_unmeasured_moon_keeps_a_sharp_limb() -> None:
+    """A matched body without a measured roughness leaves the key out."""
+    scene = matched_scene(
+        'N1', 'body_full_fov', 'coiss_calib_nac', 0.1, size_vu=(1024, 1024), body_name='HYPERION'
+    )
+    assert 'limb_roughness_rms' not in scene['bodies'][0]
 
 
 def test_a_binned_cohort_frame_renders_through_its_readout_mode() -> None:

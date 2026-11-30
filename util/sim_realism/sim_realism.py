@@ -469,6 +469,7 @@ def _sim_obs_for_record(record: FrameRecord) -> tuple[ObsSim, dict[str, Any]]:
         phase_angle_deg=record.phase_angle_deg,
         normal_albedo=record.normal_albedo,
         illumination_deg=0.0 if record.light_deg is None else record.light_deg,
+        body_name=record.body_name,
         filter_name=record.filter_name,
         gain_state=record.gain_state,
         quantization=record.quantization,

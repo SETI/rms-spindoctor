@@ -32,6 +32,7 @@ from spindoctor.sim.scene.validate import validate_sim_params
 
 __all__ = [
     'MATCHED_BODY_LAW',
+    'MATCHED_LIMB_ROUGHNESS',
     'STAR_CLASSES',
     'limb_scene',
     'matched_scene',
@@ -67,6 +68,23 @@ _RING_CLASSES = frozenset({'ring_only_flat', 'ring_only_curved', 'ring_plus_body
 MATCHED_BODY_LAW = 'lunar_lambert'
 """The photometric law of every matched body, and the law its normal albedo is
 measured against."""
+
+# Content matching: each moon's limb roughness, the RMS height of its terrain too fine
+# to resolve along the limb, as a fraction of its mean radius.  Measured 2026-11-29 from
+# the cohort's resolved limbs (#1163): each value gives its moon's twins the median limb
+# rise width of the real frames.  The roughness is a property of the surface, so it
+# holds at every resolution: Enceladus's three frames, at 0.58 to 0.78 km per pixel and
+# 21 to 117 deg phase, ask for 0.0021 to 0.0022 each, about 0.53 km.  A moon seen only
+# at resolutions where its roughness spans a few hundredths of a pixel is left smooth,
+# which renders the same.
+MATCHED_LIMB_ROUGHNESS: dict[str, float] = {
+    'ENCELADUS': 0.0021,  # 0.53 km: N1637475277, N1699263827, N1858933303
+    'MIMAS': 0.0026,  # 0.52 km: N1855878123 (1.05 km per pixel)
+    'TETHYS': 0.0017,  # 0.92 km: N1634226853 (1.4 km per pixel, 1.5 deg phase)
+    'DIONE': 0.0009,  # 0.49 km: N1481737141 (0.97 km per pixel)
+    'RHEA': 0.0011,  # 0.86 km: W1637520502 (1.8 km per pixel)
+}
+"""Each moon's limb roughness RMS, a fraction of its mean radius, by body name."""
 
 
 def _seed_for(image_id: str) -> int:
@@ -353,6 +371,7 @@ def matched_scene(
     phase_angle_deg: float = 45.0,
     normal_albedo: float | None = None,
     illumination_deg: float = 0.0,
+    body_name: str | None = None,
     filter_name: str | None = None,
     gain_state: int | None = None,
     quantization: str | None = None,
@@ -380,6 +399,9 @@ def matched_scene(
             leaves the body white.
         illumination_deg: The in-image direction the real body's light comes from, for
             the limb classes and ring_plus_body, as a scene's ``illumination_angle``.
+        body_name: The real body's name.  A moon in :data:`MATCHED_LIMB_ROUGHNESS`
+            gives the matched body its limb roughness; None, or another body, leaves
+            the limb sharp.
         filter_name: The real frame's filter combination.  It sets the sim's
             DN-to-I/F scale and dims every star by the filter's throughput.  None
             keeps the camera's nominal scale and the clear filter.
@@ -431,6 +453,9 @@ def matched_scene(
         )
     else:
         scene = sky_scene(image_id, instrument, exposure_sec, size_vu)
+    roughness = MATCHED_LIMB_ROUGHNESS.get(body_name or '')
+    if roughness is not None and scene['bodies']:
+        scene['bodies'][0]['limb_roughness_rms'] = roughness
     if filter_name is not None:
         scene.setdefault('detector', {})['filter'] = filter_name
     if gain_state is not None:

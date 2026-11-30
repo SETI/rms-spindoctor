@@ -2898,6 +2898,35 @@ On an oversampled or anti-aliased body, the relief's tilt is computed once per d
 pixel and interpolated over most of the disc. :ref:`sim-shading-grids` explains where
 and why.
 
+.. _sim-limb-roughness:
+
+Limb roughness
+--------------
+
+A real moon's limb is lined with hills and crater rims a kilometer or so high, spaced
+more closely along the limb than the camera's blur. Each pixel near the limb then sees
+the outline at many heights at once, so the limb fades over a wider band than a smooth
+outline would, with no wobble a fit could follow. The relief field can't draw terrain
+that fine: its correlation length is at least 1 degree of arc, about 7 pixels along the
+limb of a 400-pixel-radius moon, and its cost grows as the inverse cube of that length.
+
+An ellipsoid body's ``limb_roughness_rms`` key gives the RMS height of that unresolved
+terrain, as a fraction of the radius like ``limb_relief_rms``, and at most 0.01. Because
+each pixel averages over the heights, the image is the average of the body drawn with
+its outline at each height. :func:`~spindoctor.sim.render.bodies.render.roughness_nodes`
+picks the heights: Gaussian weights out to 3 RMS each way, half a detector pixel apart,
+and at most 25 of them. Each drawing scales every semi-axis by one plus its height, so
+the outline moves by that height and the disc inside by less. Each drawing's edge already
+spreads over a pixel, so the half-pixel steps add up to a smooth ramp, and the body's
+total light changes only by the square of the roughness. A body whose roughness spans
+under a twentieth of a pixel is drawn once, as a smooth body. Drawing time grows with
+the number of heights: 13 for a roughness of one pixel. The key is truth only, since
+the navigator's template is always the smooth body, and a mesh body refuses it because
+its vertices carry their own relief.
+
+The realism match gives each matched moon its measured roughness (see
+:ref:`sim-realism-limb-roughness`).
+
 .. _sim-shading-grids:
 
 Shading grids
@@ -3224,15 +3253,15 @@ prediction consumes:
   rotation state; the draw is recorded in the render truth as
   ``pose_scatter_drawn_deg``.
 
-The non-Lambert photometric laws, opposition surge, crater carving, the
-surface-texture and transit families, and the atmosphere halo are
+The non-Lambert photometric laws, opposition surge, crater carving, limb
+roughness, the surface-texture and transit families, and the atmosphere halo are
 ellipsoid-path features; a mesh body carries the relief, shading, detail, and
-pose-scatter keys. The scene validator *rejects* each of thirteen ellipsoid-only
+pose-scatter keys. The scene validator *rejects* each of fourteen ellipsoid-only
 keys on a ``polyhedral_mesh`` body: the appearance keys ``atmosphere``,
 ``photometric_law``, ``minnaert_k``, ``opposition_surge``, ``albedo_texture``,
 ``disc_texture``, ``transits``, ``crater_fill``, ``crater_min_radius``,
-``crater_max_radius``, ``crater_power_law_exponent``, and ``crater_relief_scale``,
-and ``sub_observer_lat_deg``, since a mesh body is turned by its ``pose_euler_deg``
+``crater_max_radius``, ``crater_power_law_exponent``, ``crater_relief_scale``, and
+``limb_roughness_rms``, and ``sub_observer_lat_deg``, since a mesh body is turned by its ``pose_euler_deg``
 instead. The mesh renderer
 would silently ignore these keys, and a scene that asks for an effect must render
 it or fail loudly. The list is ``MESH_UNSUPPORTED_KEYS`` in
@@ -6379,8 +6408,63 @@ matched frame that overflows does not look like a real clipped frame.
 
 **Which law the limbs follow.**  The photometric-law study below renders a twin of each
 measured real disc under every law, and where the realism match measured the real
-frame's limb, it measures the twin's limb too.  Its per-law limb peaks are in the next
-section.
+frame's limb, it measures the twin's limb too.  Its per-law limb peaks are in
+:ref:`sim-realism-law-study`.
+
+.. _sim-realism-limb-roughness:
+
+The moons' limb roughness
+-------------------------
+
+A smooth matched moon's limb rises over the camera's blur alone, and on the moons seen
+at about a kilometer per pixel that is too narrow: on the calibrated NAC, smooth twins
+of Enceladus, Tethys, Dione, and Mimas at 0.6 to 1.4 km per pixel measure 2.19 to 2.57
+px against 2.54 to 3.27 px real.  Twins of moons seen at 7 to 17 km per pixel and above
+60 degrees phase measure 2.06 to 2.20 px against 2.04 to 2.12 px real, so the blur
+itself is right, and so is the sampling, which the two sides share.  The photometric law
+doesn't account for it either: spreading the outline alone brings each resolved moon's
+twin to its real width, from 1.5 to 117 degrees phase.
+
+The extra spread has one size on the surface whatever the resolution, as unresolved
+terrain would, while a property of the camera would have one size in pixels.
+Enceladus's three resolved frames, at 0.58, 0.64, and 0.78 km per pixel, need 2.29,
+2.16, and 1.66 px of extra 10-90% width (added in quadrature to the smooth twin's), which
+is one roughness of about 0.53 km in each.  So each matched moon carries its measured
+limb roughness (:ref:`sim-limb-roughness`), as a fraction of its mean radius:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Moon
+     - Roughness (radius fraction)
+     - About
+     - Measured on
+   * - Enceladus
+     - 0.0021
+     - 0.53 km
+     - three NAC frames, 0.58 to 0.78 km per pixel
+   * - Mimas
+     - 0.0026
+     - 0.52 km
+     - one NAC frame, 1.05 km per pixel
+   * - Tethys
+     - 0.0017
+     - 0.92 km
+     - one NAC frame, 1.4 km per pixel
+   * - Dione
+     - 0.0009
+     - 0.49 km
+     - one NAC frame, 0.97 km per pixel
+   * - Rhea
+     - 0.0011
+     - 0.86 km
+     - one WAC frame, 1.8 km per pixel
+
+At 7 km per pixel or coarser a moon's roughness spans a few hundredths of a pixel and
+changes nothing.  Two kinds of NAC limb stay wider than their twins with or without it:
+small moons, 50 to 90 px across, at low phase in the ring frames (2.33 to 3.50 px real
+against 1.79 to 2.55 px), and the two limbs above 120 degrees phase (1.71 and 1.75 px
+against 1.49 and 1.36 px).  The photometric-law study's twins stay smooth.
 
 .. _sim-realism-law-study:
 
