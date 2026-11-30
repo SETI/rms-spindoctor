@@ -124,3 +124,32 @@ def test_a_wave_that_bends_sharply_takes_the_most_cells() -> None:
 def test_a_wave_between_those_takes_some_cells() -> None:
     """A wave of moderate bend takes more than one cell and fewer than the most."""
     assert 1 < _wave_cells(30.0, 0.5) < CURVED_CELLS
+
+
+def test_a_footprint_holding_a_wave_launch_takes_the_most_cells() -> None:
+    """A faint, long wave still takes every cell where its launch falls in the pixel."""
+    feature = {
+        'kind': 'wave',
+        'tau': 1.0,
+        'wavelength_px': 1000.0,
+        'density_wave_damping_px': 10000.0,
+        'orbit': _orbit(10.0),
+    }
+    orbit = ring_orbit_from_mapping(_orbit(10.0))
+    placed = [PlacedFeature(feature=feature, orbit=orbit, lo=0.0, hi=1.0e9)]
+    slopes = SlopeMap.empty((1, 2))
+    slopes.mask[0, :] = True
+    grid = RingGrid(
+        r=np.array([[9.7, 5.0]]), lam=np.array([[0.0, 0.0]]), radial_scale=np.ones((1, 2))
+    )
+    split = split_sloped_pixels(
+        slopes,
+        np.zeros(0, dtype=np.int64),
+        placed,
+        [],
+        grid=grid,
+        unclipped_tau=np.zeros((1, 2)),
+        os=1,
+    )
+    assert split.curved_cells[0] == CURVED_CELLS
+    assert split.curved_cells[1] == 1

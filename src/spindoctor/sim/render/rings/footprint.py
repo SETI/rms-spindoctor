@@ -371,7 +371,8 @@ def _curved_cells(
     propeller's reach is widened by the footprint's own reach, because a lobe narrower
     than a pixel can cross a footprint whose center lies beyond the reach.  A propeller
     takes :data:`CURVED_CELLS`.  A wave takes the fewest cells that keep the line's
-    departure from its curve under :data:`WAVE_SAG_TOLERANCE`.
+    departure from its curve under :data:`WAVE_SAG_TOLERANCE`, and every cell where its
+    launch radius falls inside the footprint.
     """
     radius = grid.r.ravel()[pixels]
     scale = grid.radial_scale.ravel()[pixels]
@@ -404,6 +405,10 @@ def _curved_cells(
             sag = tau * np.exp(-nearest / damping) * bend * (scale[sel] ** 2) / 8.0
             needed = np.ceil(np.sqrt(sag / WAVE_SAG_TOLERANCE))
             wanted = np.clip(needed, 1, CURVED_CELLS).astype(np.int64)
+            # A footprint holding the launch sees the wave's slope jump, which the
+            # smooth estimate does not cover, so it takes every cell.
+            at_launch = np.abs(bounds.inner - radius[sel]) <= footprint_reach[sel]
+            wanted[at_launch] = CURVED_CELLS
             cells[sel] = np.maximum(cells[sel], wanted)
     for moonlet in moonlets:
         propeller = moonlet.get('propeller')
