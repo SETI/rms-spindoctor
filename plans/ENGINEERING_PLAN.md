@@ -1702,9 +1702,13 @@ asserts the generated half matches the registries.
   (5.7-12x faster; the winning angle can differ from the old grid's,
   see PR #1042). Done with #1040 (rotation search): a scan of 11
   angles on quarter-size surfaces, then a joint refinement of rotation
-  and shift to the NCC's maximum, then one single-mode pyramid at the
-  refined angle; recovers planted 0.4 and 2.0 deg rolls. Turning
-  rotation on for Voyager and Galileo stays an operator decision (#744).
+  and shift to the NCC's maximum, held between the scan's neighbors of
+  the winner, then one single-mode pyramid at the refined angle;
+  recovers planted 0.4 and 2.0 deg rolls to 0.02 deg. #1040 stays open
+  for its 0.05 px offset criterion, which the rolled scenes cannot meet
+  while #825 holds (0.21-0.24 px at the true roll, zero roll too).
+  Turning rotation on for Voyager and Galileo stays an operator
+  decision (#744).
 - **#118** — config validation system: schema per section, unknown-key
   rejection, type/range checks at load
   (`src/spindoctor/config/config.py`); pairs well with #176's
@@ -2091,9 +2095,9 @@ same change.
 
 - **Voyager ISS:** #19 — star navigation broken; overlaps the per-camera
   Voyager distortion split (#355) and limiting-magnitude (#130) work, so
-  schedule together. Rotation fitting is off: its cost and accuracy are
-  fixed (#126 and #1040, done), and turning it on waits on an operator
-  decision.
+  schedule together. Rotation fitting is off: its cost is fixed (#126,
+  done) and its accuracy mostly (#1040), and turning it on waits on an
+  operator decision.
 - **Galileo SSI:** #18 — star navigation broken (same cluster).
 - **New Horizons LORRI:** #2 — PSF sigma calibration (done with #130 and
   #342, 2026-11-25: 0.9 px unbinned, 0.45 px binned); #138 — decide and
