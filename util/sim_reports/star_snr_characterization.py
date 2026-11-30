@@ -48,7 +48,7 @@ _SEEDS = list(range(6))
 _PLANTED = (0.382, -0.213)  # one representative off-grid sub-pixel offset
 
 # (label, mode-override) for the three centroiding modes compared at every step.
-_SHIPPED_SNR_MAX = 30.0  # mirrors config_510 psf_refine_snr_max
+_SHIPPED_SNR_MAX = 30.0  # mirrors config_300 psf_refine_snr_max
 _MODES = [
     ('moment only', {'enabled': False, 'snr_max': 0.0}),
     ('PSF everywhere', {'enabled': True, 'snr_max': 1.0e18}),

@@ -825,15 +825,25 @@ where they differ).
 - **#1303** — the Cassini methane-filter star field N1461997416_1 loses its
   stars under the narrow-filter limit (library expected failure); found by
   #1257's Cassini limit.
-- **#1312** — a lone-star match on Calypso's limb becomes the primary
-  technique on N1644757096_1 (library expected failure); found by #1257's
-  Cassini limit.
+- **#1312** (this PR) — **Done in this PR.** A lone-star match on Calypso's
+  limb became the primary technique on N1644757096_1 (library expected
+  failure); found by #1257's Cassini limit. A lone source must now stand on
+  an even background (clear sky, or a background spread at most
+  `one_star_max_background_spread` of its peak); the frame passes, and no
+  other answer on 803 frames with independent star fixes moves.
 - **#1270** (this PR) — the star-photometry tools' noise floor took its
   quantization step from the gap to an outlier the clipping had rejected.
 - **#1271** (this PR) — the star-photometry pointing vote refined only its
   best-ranked tier and paired stars with peaks outside the search window.
 - **#1272** (this PR) — the star-limit fit wrote undefined values as bare
   `NaN` tokens and reported an unconverged completeness fit as a value.
+- **#1232** (this PR) — a capped single-star answer lowered a shared star
+  witness's confidence. A unique match now leaves the witness's confidence
+  mean when a fit to more stars that it did not seed agrees within
+  `unique_match_settled_sigma` (1.5); no offset moves, 130 of 803 answers
+  rise to high (none more than 0.88 px from its fix), four library sidecars
+  are re-pinned to high, and 14 simulator baselines and two scene tiers are
+  regenerated in this PR, reviewed by the simulator session.
 - **#1327** (this PR) — the Cassini star photometry depended on its own
   color term: the measurement kept each frame's catalog list by camera
   magnitude, and one NAC frame whose list reached the star budget carried
@@ -1639,7 +1649,11 @@ asserts the generated half matches the registries.
   simulator only and changes no navigator config. Deferred by the
   operator on 2026-11-17 with #1029 (the navigator camera blocks) and
   #1032 (every other section, and deleting the packaged keys nothing
-  reads); resumed on 2026-11-23, starting with #1032.
+  reads); resumed on 2026-11-23, starting with #1032. The operator ruled on
+  the layout on 2026-11-27: five groups (`deployment`, `sky`, `instruments`,
+  `navigation`, `products`), `general` and `offset` dissolved, file prefixes by
+  group, and old paths refused with no shims. Done (2026-11-29) in one PR on
+  branch `rf_nav_427_config_groups`, which also does #712.
 - **#141 / #142** — dedup the CLI driver preamble and cloud-task loop;
   fix the dropped `extra_params` and the ImageFiles cardinality
   disagreement.

@@ -97,7 +97,7 @@ def psf_sigma_px(psf: PSF) -> float:
 
     Treats every PSF as a 2-D Gaussian for SNR / CRLB purposes.  The
     pipeline ships ``psfmodel.GaussianPSF`` instances populated from
-    ``star_psf_sigma`` in ``config_4N0_inst_*.yaml``; that class exposes
+    ``star_psf_sigma`` in ``config_2NN_instruments_*.yaml``; that class exposes
     per-axis ``sigma_x`` / ``sigma_y`` attributes (typically equal).
     When neither per-axis sigma is available we fall back to a single
     ``sigma`` attribute (legacy interface) or ``fwhm() / 2.3548`` (a

@@ -27,7 +27,7 @@ class _FakeObsNoPlanet:
 
 def test_conflict_body_list_includes_planet_and_satellites(nav_config_with: NavConfigWith) -> None:
     """``_conflict_body_list`` returns the planet plus its satellites."""
-    config = nav_config_with({'satellites': {'SATURN': ['MIMAS', 'TETHYS']}})
+    config = nav_config_with({'sky': {'satellites': {'SATURN': ['MIMAS', 'TETHYS']}}})
     out = _conflict_body_list(cast(Any, _FakeObsWithSaturn()), config)
     assert out == ['SATURN', 'MIMAS', 'TETHYS']
 

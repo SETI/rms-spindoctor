@@ -53,7 +53,7 @@ gates mirror the SPICE-backed :class:`~spindoctor.nav_model.nav_model_body.NavMo
 suppresses the terminator of a resolved ``highly_irregular`` body), so a simulated body
 offers the same feature set a real one would. The terminator technique is sim-fitted on
 these emissions (2026-07-18 campaign; the fit came out single-class, so its formula is a
-low plateau -- see ``config_510_techniques.yaml``), and a terminator fix stays
+low plateau -- see ``config_300_navigation_techniques.yaml``), and a terminator fix stays
 ``confidence_provisional``: the realism match has no terminator-side rise-width verdict,
 which is the condition on which trust in its confidences depends.
 

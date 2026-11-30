@@ -230,8 +230,8 @@ gate forces confidence to zero.
 Configuration
 =============
 
-All tunables for this technique live in ``techniques.body_blob.tuning`` in
-``src/spindoctor/config_files/config_510_techniques.yaml``. When the configuration loads,
+All tunables for this technique live in ``navigation.techniques.body_blob.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. When the configuration loads,
 the schema core parses them into
 :class:`~spindoctor.nav_technique.technique_tuning.BodyBlobTuning`, which checks each
 value's type and range. The technique reads them as ``self.tuning.<key>``. None of them
@@ -260,7 +260,7 @@ Per-instrument overrides
 ------------------------
 
 The ``at_edge_tolerance_px`` knob is global; per-instrument YAML files in
-``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not override it. The
+``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not override it. The
 search-window margin used by the at-edge test comes from the per-instrument
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`.
 
@@ -269,7 +269,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence` for the per-term arithmetic.
-The formula spec is ``techniques.body_blob`` in the same YAML file and consumes attributes
+The formula spec is ``navigation.techniques.body_blob`` in the same YAML file and consumes attributes
 off :class:`~spindoctor.nav_technique.diagnostics.BodyBlobDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
 

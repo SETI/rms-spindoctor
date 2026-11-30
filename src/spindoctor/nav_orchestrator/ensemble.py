@@ -154,9 +154,9 @@ class TierThresholds:
 class EnsembleConfig:
     """Tunable parameters of the ensemble combine.
 
-    This is the ``orchestrator.ensemble`` configuration section, which the
+    This is the ``navigation.orchestrator.ensemble`` configuration section, which the
     configuration parses into this type when it loads.  Every value lives in the
-    packaged ``config_540_orchestrator.yaml``.
+    packaged ``config_320_navigation_orchestrator.yaml``.
 
     Parameters:
         agreement_sigma: Mahalanobis-distance threshold for grouping.
@@ -178,6 +178,10 @@ class EnsembleConfig:
             ``agreement_pixel_floor``: two results that found the same
             detection of a shared feature agree to the centroid precision, and
             two that did not have disagreed about which detection it is.
+        unique_match_settled_sigma: Mahalanobis distance within which a fit to
+            more stars, not seeded by a ``StarUniqueMatchNav`` result that shares
+            its stars, settles that match, which then leaves the shared-feature
+            set's confidence blend (see ``blend_collapsed_confidence``).
         agreement_gap: Minimum summed-confidence gap between best and
             runner-up groups before declaring a conflict.  Applied as an
             absolute gap when the runner-up has a quorum (two or more
@@ -243,6 +247,7 @@ class EnsembleConfig:
     agreement_sigma: NonNeg
     agreement_pixel_floor: NonNeg
     shared_feature_agreement_px: NonNeg
+    unique_match_settled_sigma: NonNeg
     agreement_gap: NonNeg
     disagreement_penalty: Unit
     conflicted_confidence_multiplier: Unit
@@ -649,7 +654,7 @@ def derive_confidence_rank(
         sigma_major_px: Major semi-axis of the 1-sigma error ellipse in pixels (use
             ``None`` to mean "unknown / not applicable").
         tier_thresholds: The requirements of each tier, normally the
-            ``tier_thresholds`` of the configuration's ``orchestrator.ensemble``
+            ``tier_thresholds`` of the configuration's ``navigation.orchestrator.ensemble``
             section.
 
     Returns:
@@ -698,7 +703,7 @@ def ensemble(
         image_classifier: Image-quality classifier verdict.
         provenance: Reproducibility envelope.
         config: The ensemble's tunables, normally the configuration's
-            ``orchestrator.ensemble`` section.
+            ``navigation.orchestrator.ensemble`` section.
         model_metadata: Optional per-NavModel diagnostic dict map.
         annotations: Optional pre-built annotation collection from the
             orchestrator's ``_collect_annotations`` pass.
@@ -779,7 +784,10 @@ def ensemble(
         rcond=config.pinvh_rcond,
     )
     combine_set = blend_collapsed_confidence(
-        resolution.estimators, resolution.collapsed_groups, rcond=config.pinvh_rcond
+        resolution.estimators,
+        resolution.collapsed_groups,
+        settled_sigma=config.unique_match_settled_sigma,
+        rcond=config.pinvh_rcond,
     )
     for dropped in resolution.dropped_descendants:
         IMAGE_LOGGER.info(

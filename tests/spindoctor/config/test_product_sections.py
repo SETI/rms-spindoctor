@@ -28,25 +28,25 @@ _COLUMN = {'name': 'minimum_x', 'description': 'The least x.'}
 
 def test_packaged_backplanes_section_parses() -> None:
     """The packaged section parses."""
-    assert isinstance(Config().backplanes, BackplanesSection)
+    assert isinstance(Config().products.backplanes, BackplanesSection)
 
 
 def test_packaged_pds4_section_parses() -> None:
     """The packaged section parses."""
-    assert isinstance(Config().pds4, Pds4Section)
+    assert isinstance(Config().products.pds4, Pds4Section)
 
 
 def test_the_pds4_section_accepts_each_registered_dataset_s_bundle() -> None:
     """Each registered dataset class's bundle key is a field of the section."""
-    fields = set(Config().pds4.__dataclass_fields__)
+    fields = set(Config().products.pds4.__dataclass_fields__)
     assert fields == set(pds4_config_keys())
 
 
 def test_a_pds4_key_no_dataset_names_is_refused_at_load(nav_config_with: NavConfigWith) -> None:
     """An entry for a bundle that no dataset makes is refused with the source and the key."""
-    expected = f"{TEST_OVERRIDE_LABEL}: pds4: unknown keys: ['no_such_bundle']"
+    expected = f"{TEST_OVERRIDE_LABEL}: products.pds4: unknown keys: ['no_such_bundle']"
     with pytest.raises(SchemaError, match=re.escape(expected)):
-        nav_config_with({'pds4': {'no_such_bundle': {'bundle_name': 'x'}}})
+        nav_config_with({'products': {'pds4': {'no_such_bundle': {'bundle_name': 'x'}}}})
 
 
 def test_the_pds4_section_accepts_exactly_the_bundle_keys_of_the_datasets() -> None:
@@ -58,9 +58,9 @@ def test_an_entry_for_a_dataset_that_has_no_bundle_is_refused_at_load(
     nav_config_with: NavConfigWith,
 ) -> None:
     """An entry under a key that is not a bundle key, such as vgiss, is refused."""
-    expected = f"{TEST_OVERRIDE_LABEL}: pds4: unknown keys: ['vgiss']"
+    expected = f"{TEST_OVERRIDE_LABEL}: products.pds4: unknown keys: ['vgiss']"
     with pytest.raises(SchemaError, match=re.escape(expected)):
-        nav_config_with({'pds4': {'vgiss': {'bundle_name': 'x'}}})
+        nav_config_with({'products': {'pds4': {'vgiss': {'bundle_name': 'x'}}}})
 
 
 def test_a_bundle_with_no_entry_is_refused() -> None:
@@ -73,20 +73,22 @@ def test_a_bundle_with_no_entry_is_refused() -> None:
 def test_a_lower_case_target_key_is_refused_at_load(nav_config_with: NavConfigWith) -> None:
     """A target key is a SPICE name, so one not in upper case is refused."""
     override = {
-        'backplanes': {
-            'target_lids': {
-                'saturn': {
-                    'lid': 'urn:x',
-                    'version': '1.0',
-                    'name': 'Saturn',
-                    'type': 'Planet',
+        'products': {
+            'backplanes': {
+                'target_lids': {
+                    'saturn': {
+                        'lid': 'urn:x',
+                        'version': '1.0',
+                        'name': 'Saturn',
+                        'type': 'Planet',
+                    }
                 }
             }
         }
     }
     expected = (
-        f"{TEST_OVERRIDE_LABEL}: backplanes.target_lids.saturn: 'saturn' is not in upper "
-        'case; a target is written in upper case, as SPICE and the PDS spell it'
+        f"{TEST_OVERRIDE_LABEL}: products.backplanes.target_lids.saturn: 'saturn' is not in "
+        'upper case; a target is written in upper case, as SPICE and the PDS spell it'
     )
     with pytest.raises(SchemaError, match=re.escape(expected)):
         nav_config_with(override)

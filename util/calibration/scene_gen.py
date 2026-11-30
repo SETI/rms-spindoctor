@@ -80,7 +80,7 @@ FAMILIES = (
 )
 
 # Body identities the campaign draws from, with mean radius and published
-# ellipsoid RMS residual pulled live from config_220_body_shape.yaml (so
+# ellipsoid RMS residual pulled live from config_140_sky_body_shape.yaml (so
 # the campaign always matches the shipped table).  A regular moon renders
 # as a smooth ellipsoid, which the navigator predicts exactly apart from
 # the truth axes it draws.  An irregular moon renders as a polyhedral mesh
@@ -98,12 +98,12 @@ _IRREGULAR_BODIES = ('HYPERION', 'PHOEBE', 'JANUS', 'EPIMETHEUS')
 
 
 def _body_catalog() -> dict[str, tuple[float, float]]:
-    """Return ``{name: (mean_radius_km, rms_residual_km)}`` from config_220."""
+    """Return ``{name: (mean_radius_km, rms_residual_km)}`` from config_140."""
     from spindoctor.config import DEFAULT_CONFIG
 
     catalog: dict[str, tuple[float, float]] = {}
     for name in _REGULAR_BODIES + _IRREGULAR_BODIES:
-        entry = DEFAULT_CONFIG.body_shape[name]
+        entry = DEFAULT_CONFIG.sky.body_shape[name]
         assert entry.radii_km is not None, f'body_shape.{name} does not set radii_km'
         assert entry.ellipsoid_rms_residual_km is not None, (
             f'body_shape.{name} does not set ellipsoid_rms_residual_km'
@@ -254,7 +254,7 @@ def _catalog_body(
 ) -> dict[str, Any]:
     """A named catalog moon drawn at its apparent radius.
 
-    Draws the identity from the config_220-backed catalog (regular vs irregular per
+    Draws the identity from the config_140-backed catalog (regular vs irregular per
     ``irregular_fraction``).  Semi-axis a is ``radius``, so the body is ``2 * radius``
     across.  ``km_per_pixel`` is the catalog mean radius over the drawn body's mean
     radius in pixels, the arithmetic mean of its three semi-axes (the same mean the

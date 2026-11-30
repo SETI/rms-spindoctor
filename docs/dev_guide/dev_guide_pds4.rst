@@ -296,32 +296,32 @@ the bundle drivers refuse to run.
 A dataset that makes bundles sets the class attribute
 :attr:`~spindoctor.dataset.dataset.DataSet.PDS4_CONFIG_KEY` to the key of its entry in
 the ``pds4`` config block. The hooks that read the configuration read that entry,
-written ``config.pds4.<key>`` below.
+written ``config.products.pds4.<key>`` below.
 
 The full extension-point set:
 
 - :meth:`~spindoctor.dataset.dataset.DataSet.pds4_bundle_template_dir` — absolute
   path to the directory of ``pdstemplate`` ``.lblx`` files this dataset uses.
-  Lookups consult ``config.pds4.<key>.template_dir``; relative paths resolve under
+  Lookups consult ``config.products.pds4.<key>.template_dir``; relative paths resolve under
   ``src/spindoctor/cli/pds4/templates/``. The reference Cassini ISS Saturn dataset
   uses ``cassini_iss_saturn_1.0/``.
 - :meth:`~spindoctor.dataset.dataset.DataSet.pds4_bundle_name` — the bundle's
   external name (for example
   ``cassini_iss_saturn_backplanes_rsfrench2027``). The bundle root is
   ``<bundle_results_root>/<bundle_name>/``. Lookups consult
-  ``config.pds4.<key>.bundle_name``.
+  ``config.products.pds4.<key>.bundle_name``.
 - :meth:`~spindoctor.dataset.dataset.DataSet.pds4_bundle_version` — the bundle's
   version.  The bundle, each of its collections, and each product it writes state it as
   their ``version_id``, and every LIDVID that refers to one of them carries it.  Lookups
-  consult ``config.pds4.<key>.bundle_version``.
+  consult ``config.products.pds4.<key>.bundle_version``.
 - :meth:`~spindoctor.dataset.dataset.DataSet.pds4_information_model_version` and
   :meth:`~spindoctor.dataset.dataset.DataSet.pds4_schemas` — the PDS4 information model
   the labels are written against, and the schema of each dictionary they declare.
   Each schema is a :class:`~spindoctor.config.sections_products.Pds4Schema`, keyed by
   the prefix its namespace takes in a label, holding the schema's location without the
   extension and the LIDVID under which the XML schema collection lists it.  Lookups
-  consult ``config.pds4.<key>.information_model_version``
-  and ``config.pds4.<key>.schemas``.
+  consult ``config.products.pds4.<key>.information_model_version``
+  and ``config.products.pds4.<key>.schemas``.
 - :meth:`~spindoctor.dataset.dataset.DataSet.pds4_required_templates` — the
   file names one pass takes from that directory, the templates it renders and the
   files it copies: ``labels`` for the per-image pass and ``summary`` for the pass
@@ -399,9 +399,9 @@ same class, which bundles, or does not, the same way.
 The ``pds4`` config block
 -------------------------
 
-Each dataset that bundles has an entry in ``config.pds4``, in a configuration file of its
+Each dataset that bundles has an entry in ``config.products.pds4``, in a configuration file of its
 own named for its mission and target --
-``src/spindoctor/config_files/config_951_pds4_coiss_saturn.yaml`` for ``coiss_saturn``
+``src/spindoctor/config_files/config_506_products_pds4_coiss_saturn.yaml`` for ``coiss_saturn``
 -- holding its template directory, the bundle's name and
 version (``bundle_name``, ``bundle_version``), and the information model version and the
 dictionary schemas its labels are written against (``information_model_version``,
@@ -423,12 +423,12 @@ The bundle check fetches each schema by its URL (see `Checking a bundle`_), and 
 tests read local copies, so a schema listed here needs a copy in
 ``tests/spindoctor/cli/pds4/check/schemas/``, which a test holds the shipped
 configuration to.  The entry is kept in a file named for the mission, since nothing
-mission-specific goes in a generically named file, and at the ``95x`` tier rather than in
-the instrument's ``config_4*`` file: every navigation document records a hash of each
-``config_4*`` file's bytes as the instrument's static data, and a new bundle version or
-a moved schema there would read as a change of that data.  No ``9xx`` file is hashed that
-way.  See :doc:`dev_guide_config_and_static_data` for the loader contract; the file is
-loaded by the standard numeric-prefix order at the ``9xx`` "downstream products" tier.
+mission-specific goes in a generically named file, and in the ``5xx`` range rather than in
+the instrument's ``config_2*`` file: every navigation document records a hash of each
+``config_2*`` file's bytes as the instrument's static data, and a new bundle version or
+a moved schema there would read as a change of that data.  No products file is hashed
+that way.  See :doc:`dev_guide_config_and_static_data` for the loader contract; the file is
+loaded by the standard numeric-prefix order in the ``5xx`` range of the products group.
 
 Once another dataset has its templates, its PDS4 hooks, and a ``PDS4_CONFIG_KEY``, it
 needs an entry like one of these, in a file of its own named the way ``coiss_saturn``'s
@@ -437,21 +437,22 @@ information model version, and the schemas of the dictionaries its templates dec
 
 .. code-block:: yaml
 
-   pds4:
-     # Abbreviated: each entry also carries the information model version and the
-     # schemas of the dictionaries its templates declare, as coiss_saturn does.
-     gossi:
-       template_dir: galileo_ssi_jupiter_1.0
-       bundle_name: galileo_ssi_jupiter_backplanes_rsfrench2027
-       bundle_version: '1.0'
-     nhlorri:
-       template_dir: newhorizons_lorri_pluto_1.0
-       bundle_name: newhorizons_lorri_pluto_backplanes_rsfrench2027
-       bundle_version: '1.0'
-     vgiss:
-       template_dir: voyager_iss_saturn_1.0
-       bundle_name: voyager_iss_saturn_backplanes_rsfrench2027
-       bundle_version: '1.0'
+   products:
+     pds4:
+       # Abbreviated: each entry also carries the information model version and the
+       # schemas of the dictionaries its templates declare, as coiss_saturn does.
+       gossi:
+         template_dir: galileo_ssi_jupiter_1.0
+         bundle_name: galileo_ssi_jupiter_backplanes_rsfrench2027
+         bundle_version: '1.0'
+       nhlorri:
+         template_dir: newhorizons_lorri_pluto_1.0
+         bundle_name: newhorizons_lorri_pluto_backplanes_rsfrench2027
+         bundle_version: '1.0'
+       vgiss:
+         template_dir: voyager_iss_saturn_1.0
+         bundle_name: voyager_iss_saturn_backplanes_rsfrench2027
+         bundle_version: '1.0'
 
 Templated label workflow
 ========================
@@ -623,7 +624,7 @@ element type comes from its ``BITPIX`` through
 big-endian), its unit is its ``BUNIT`` when it has one, its ``Line`` and ``Sample``
 extents are ``NAXIS2`` and ``NAXIS1``, and its local identifier is its HDU name in
 lower case.  A float array's missing constant is the configuration's
-``backplanes.masked_value`` as the 32-bit float the plane holds, spelled as the
+``products.backplanes.masked_value`` as the 32-bit float the plane holds, spelled as the
 shortest decimal that reads back as that value when parsed as a 64-bit float, so a
 reader comparing in either precision finds it.  The body identity map declares no missing constant and carries
 :data:`~spindoctor.cli.pds4.data_objects.BODY_ID_MAP_DESCRIPTION` instead: its
@@ -725,7 +726,7 @@ Targets
 
 A label refers to a target by its PDS4 context product.
 :func:`~spindoctor.cli.pds4.targets.target_table` reads the configuration's
-``backplanes.target_lids`` into :class:`~spindoctor.cli.pds4.targets.Pds4Target` entries,
+``products.backplanes.target_lids`` into :class:`~spindoctor.cli.pds4.targets.Pds4Target` entries,
 each the context product's LID and version and the name and type the product gives the
 target, keyed by the name the backplane metadata gives the target: a body by the name
 :func:`~spindoctor.cli.backplanes.backplanes_bodies.backplane_body_names` looks for it
@@ -831,7 +832,7 @@ Both then give ``pds:start_date_time`` and ``pds:stop_date_time``
 supplemental file records, to the millisecond, as the data label states them.
 Then each configured plane gives its table two columns, the least and the greatest value
 its statistic spans, as :class:`~spindoctor.cli.pds4.index_columns.IndexColumn` entries
-built from the plane's entry in ``config_900_backplanes.yaml``.  The entry's ``index``
+built from the plane's entry in ``config_400_products_backplanes.yaml``.  The entry's ``index``
 block gives each of the two columns its name, ``data_type``, and description:
 
 .. code-block:: yaml
@@ -874,7 +875,7 @@ own.  The body longitude's block gives them as ``minimum_wrapped_body_longitude`
 ``maximum_wrapped_body_longitude``, names of their own: geom's ``minimum_longitude`` and
 ``maximum_longitude`` define a range wrapped at the prime meridian, but in planetocentric
 longitude, which the IAU convention measures positive east, where the body longitude is
-measured westward.  The rings table ends with the three columns ``backplanes.ring_incidence_angle``
+measured westward.  The rings table ends with the three columns ``products.backplanes.ring_incidence_angle``
 describes, ``rings:minimum_incidence_angle``, ``rings:maximum_incidence_angle`` and
 ``rings:mean_incidence_angle``: the ``min``, ``max`` and ``mean`` of the rings block's
 ``incidence_angle``, in the unit that entry's ``units`` gives.  The ``rings:`` names are
@@ -886,7 +887,7 @@ dictionary.  :mod:`spindoctor.cli.pds4.index_columns` builds every statistic col
 which the bundle check holds each index label's fields to.
 
 **Missing values.**  Where an image has no statistic for a plane, both of its cells hold
-the configured masked value, ``backplanes.masked_value``, written in the column's format:
+the configured masked value, ``products.backplanes.masked_value``, written in the column's format:
 ``-999.000`` in a ``deg`` column, ``-999.0`` in ``km``, ``-999.00000000`` in
 ``deg/pixel`` and ``-999.00`` in ``km/pixel``.  Every statistic field of a label declares
 that text as the ``missing_constant`` of a ``Special_Constants`` block, in the spelling
@@ -1336,7 +1337,7 @@ The end-to-end checklist:
    variables (see `The bundle's variables`_) rather than spelling them.
 3. Set the dataset class's ``PDS4_CONFIG_KEY``, and add an entry under that key in the
    ``pds4`` block. Put the entry in a configuration file of its own, named for its
-   mission and target as ``config_951_pds4_coiss_saturn.yaml`` is (see the ``pds4``
+   mission and target as ``config_506_products_pds4_coiss_saturn.yaml`` is (see the ``pds4``
    config block above). The entry points at the new template directory and sets the
    bundle's name and version, the information model version, and the schema of each
    dictionary the new templates declare.

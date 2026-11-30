@@ -10,7 +10,7 @@ exposure_sec: 1.0
 # only about the cataloged edges.
 #
 # The features are those of a_ring_edge_f_ring.  The cataloged edges, all
-# from config_310_saturn_rings.yaml and all navigable: the Encke gap,
+# from config_171_sky_rings_saturn.yaml and all navigable: the Encke gap,
 # 133,423.24 to 133,744.84 km; the Keeler gap, 136,484.91 to 136,522.087
 # km; and the A ring's outer edge at 136,770.41 km.  Drawn but not known to
 # the navigator: the F ring at 140,224 km with its strands and envelope,

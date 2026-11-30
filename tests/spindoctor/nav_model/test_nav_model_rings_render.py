@@ -298,7 +298,7 @@ def _ring_config(features: dict[str, Any]) -> Config:
     """Return a ``Config`` whose SATURN ring catalog is exactly ``features``.
 
     Every other section, and every other key of ``rings``, keeps its packaged value;
-    ``rings.ring_features`` holds a single synthetic SATURN catalog.
+    ``sky.rings.ring_features`` holds a single synthetic SATURN catalog.
 
     Parameters:
         features: Per-feature catalog entries keyed by feature name.
@@ -500,7 +500,7 @@ def test_annulus_forced_at_low_resolution(monkeypatch: pytest.MonkeyPatch) -> No
     """Above the per-planet km/px threshold a single RING_ANNULUS is emitted.
 
     A 1500 km/px scene sits far above Saturn's
-    ``feature_emission.ring_annulus`` threshold, so every edge must
+    ``navigation.feature_emission.ring_annulus`` threshold, so every edge must
     collapse into one composite annulus.
     """
     config = _ring_config({'TESTR': _ringlet(80_000.0, 110_000.0)})

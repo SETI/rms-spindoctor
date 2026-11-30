@@ -105,14 +105,14 @@ The :mod:`spindoctor.annotation` subsystem itself consumes no YAML
 configuration. The label / color knobs live in the per-:class:`~spindoctor.nav_model.nav_model.NavModel`
 config blocks instead:
 
-- ``bodies.label_*`` and ``bodies.outline_thicken``
-  in ``src/spindoctor/config_files/config_040_bodies.yaml`` (consumed via
+- ``sky.bodies.label_*`` and ``sky.bodies.outline_thicken``
+  in ``src/spindoctor/config_files/config_130_sky_bodies.yaml`` (consumed via
   :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`).
-- ``rings.label_*`` in ``src/spindoctor/config_files/config_050_rings.yaml``
+- ``sky.rings.label_*`` in ``src/spindoctor/config_files/config_160_sky_rings.yaml``
   (consumed via
   :class:`~spindoctor.nav_model.nav_model_rings_base.NavModelRingsBase`).
-- ``stars.label_*`` and ``stars.label_star_color`` in
-  ``src/spindoctor/config_files/config_030_stars.yaml`` (consumed via
+- ``sky.stars.label_*`` and ``sky.stars.label_star_color`` in
+  ``src/spindoctor/config_files/config_100_sky_stars.yaml`` (consumed via
   :class:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars`).
 
 Each per-:class:`~spindoctor.nav_model.nav_model.NavModel` page documents the relevant subset:

@@ -52,7 +52,7 @@ with the configuration files.
 The flag
 ========
 
-Each per-camera config block under ``config_4N0_inst_*.yaml`` carries:
+Each per-camera config block under ``config_2NN_instruments_*.yaml`` carries:
 
 .. code-block:: yaml
 
@@ -203,7 +203,7 @@ at_edge for rotation
 The ``at_edge`` flag fires when the converged rotation magnitude
 crosses ``rotation_at_edge_fraction * max_rotation_deg``, where
 ``rotation_at_edge_fraction`` is read from each technique's tuning
-block in ``config_510_techniques.yaml`` (``0.95`` for every technique in the
+block in ``config_300_navigation_techniques.yaml`` (``0.95`` for every technique in the
 packaged file). This is a separate
 condition from translation ``at_edge`` (which checks proximity to
 the search-window margin); both are OR-ed together onto the

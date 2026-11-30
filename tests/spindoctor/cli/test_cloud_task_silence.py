@@ -231,7 +231,7 @@ class _Quiet:
     warning = error = debug = exception = info
 
 
-tuning = DEFAULT_CONFIG.results_tree
+tuning = DEFAULT_CONFIG.deployment.results_tree
 tasks = fan_out_ingest_tasks(engine, [root.as_posix()], logger=_Quiet(), tuning=tuning).tasks
 engine.dispose()
 

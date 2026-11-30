@@ -21,14 +21,19 @@ from spindoctor.schema import SchemaError
 
 def test_packaged_results_tree_section_parses() -> None:
     """The packaged section parses into the tuning every tree reader is handed."""
-    assert isinstance(Config().results_tree, TreeTuning)
+    assert isinstance(Config().deployment.results_tree, TreeTuning)
 
 
 def test_the_loader_refuses_a_section_no_pass_can_run_at(tmp_path: Path) -> None:
     """A round smaller than its pool is refused at load, and the error gives its key."""
     override = tmp_path / 'override.yaml'
-    override.write_text('results_tree:\n  retrieve_threads: 64\n  retrieve_batch_size: 8\n')
+    override.write_text(
+        'deployment:\n  results_tree:\n    retrieve_threads: 64\n    retrieve_batch_size: 8\n'
+    )
     arguments = argparse.Namespace(config_file=[str(override)])
-    expected = f'{override}: results_tree.retrieve_batch_size: must be at least retrieve_threads'
+    expected = (
+        f'{override}: deployment.results_tree.retrieve_batch_size: must be at least '
+        'retrieve_threads'
+    )
     with pytest.raises(SchemaError, match=re.escape(expected)):
         load_default_and_user_config(arguments, Config())

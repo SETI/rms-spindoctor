@@ -76,7 +76,7 @@ Configuration
 
 Diagnostics carry no YAML configuration of their own. Each technique's confidence formula —
 which references diagnostic-attribute names by string — lives in the technique's block of the
-``techniques`` section in ``src/spindoctor/config_files/config_510_techniques.yaml``; see
+``techniques`` section in ``src/spindoctor/config_files/config_300_navigation_techniques.yaml``; see
 :doc:`dev_guide_techniques_confidence` for the YAML schema.
 
 Implementation
@@ -217,21 +217,22 @@ raises :exc:`AssertionError` and fails the build before any image is processed.
 
 **Confidence-formula reference.**  The YAML stanza for ``BodyLimbNav`` declares::
 
-    techniques:
-      body_limb:
-        alpha0: 0.132
-        terms:
-          - feature: visible_limb_arc_fraction
-            alpha: 1.068
-          - feature: dt_fit_rms_px
-            alpha: -1.303
-          - feature: visible_arc_px
-            alpha: 0.776
-            divisor: 440.0
-            cap_at: 1.0
-        hard_zero_if:
-          at_edge: true
-          spurious: true
+    navigation:
+      techniques:
+        body_limb:
+          alpha0: 0.132
+          terms:
+            - feature: visible_limb_arc_fraction
+              alpha: 1.068
+            - feature: dt_fit_rms_px
+              alpha: -1.303
+            - feature: visible_arc_px
+              alpha: 0.776
+              divisor: 440.0
+              cap_at: 1.0
+          hard_zero_if:
+            at_edge: true
+            spurious: true
 
 Each ``feature`` value, and each ``hard_zero_if`` key, is the name of an attribute that the
 technique's confidence context exposes. Most come from

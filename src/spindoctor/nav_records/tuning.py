@@ -13,7 +13,7 @@ service will do concurrently, not to this program, so they are configuration:
 the ``results_tree`` section carries them, and the configuration parses that
 section into a :class:`TreeTuning` when it loads.  Every value lives in the
 packaged YAML, so the type has no defaults.  A program reads the parsed section
-once, as ``config.results_tree``, and passes it down.  This package does not read
+once, as ``config.deployment.results_tree``, and passes it down.  This package does not read
 the configuration itself.
 """
 

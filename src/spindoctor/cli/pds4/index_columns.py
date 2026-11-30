@@ -8,7 +8,7 @@ decimals or of significant figures, by its unit (:data:`INDEX_VALUE_FORMATS`).
 The statistic columns are built from the configuration's ``backplanes`` section.  Each
 configured plane gives its table the columns of its least and its greatest value, and a
 plane whose index block gives them, as a plane of longitudes' can, the two of its range
-wrapped at zero (:class:`IndexPlane`); ``backplanes.ring_incidence_angle`` gives the
+wrapped at zero (:class:`IndexPlane`); ``products.backplanes.ring_incidence_angle`` gives the
 rings table the incidence angle's least, greatest and mean (:class:`RingIncidence`).
 Where an image records no value for a cell, the cell holds the configured masked value
 written in the column's format, which the column declares as its missing constant.
@@ -244,9 +244,9 @@ class IndexPlane:
         at zero, in the same unit and format.
 
         Parameters:
-            entry: The plane's configuration entry, from ``backplanes.bodies`` or
-                ``backplanes.rings``.
-            masked_value: The configured masked value, ``backplanes.masked_value``.
+            entry: The plane's configuration entry, from ``products.backplanes.bodies``
+                or ``products.backplanes.rings``.
+            masked_value: The configured masked value, ``products.backplanes.masked_value``.
 
         Returns:
             The plane.
@@ -345,7 +345,7 @@ class RingIncidence:
 
     @classmethod
     def from_entry(cls, entry: IncidenceEntry, *, masked_value: float) -> Self:
-        """Return the columns ``backplanes.ring_incidence_angle`` describes.
+        """Return the columns ``products.backplanes.ring_incidence_angle`` describes.
 
         Each takes its name and its description from the entry's ``index`` block, and the
         data type the block gives all three; its unit is the entry's ``units`` restated
@@ -353,8 +353,8 @@ class RingIncidence:
         format and its missing constant are the ones a plane's columns in that unit take.
 
         Parameters:
-            entry: The configuration's ``backplanes.ring_incidence_angle``.
-            masked_value: The configured masked value, ``backplanes.masked_value``.
+            entry: The configuration's ``products.backplanes.ring_incidence_angle``.
+            masked_value: The configured masked value, ``products.backplanes.masked_value``.
 
         Returns:
             The columns.
@@ -433,7 +433,7 @@ def configured_columns(
     Raises:
         KeyError: If a column's values are in a unit the index has no format for.
     """
-    backplanes = config.backplanes
+    backplanes = config.products.backplanes
     masked_value = backplanes.masked_value
     return (
         [IndexPlane.from_entry(entry, masked_value=masked_value) for entry in backplanes.bodies],

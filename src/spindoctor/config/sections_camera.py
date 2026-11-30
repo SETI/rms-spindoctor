@@ -567,31 +567,27 @@ class CameraBlock:
 
 
 def camera_sections(
-    config: Mapping[str, Any],
-    *,
-    typed: frozenset[str],
-    known: frozenset[str] = frozenset(),
+    instruments: Mapping[str, Any], *, known: frozenset[str] = frozenset()
 ) -> tuple[tuple[str, bool], ...]:
-    """Find the top-level sections of a configuration that hold camera blocks.
+    """Find the sections of the ``instruments`` group, and which hold several cameras.
 
     A section that sets :data:`CAMERA_MARKER_KEY` is one camera's block.  A section, any
     of whose entries is a mapping that sets it, holds several cameras keyed by camera
-    name.  A section the configuration already types for another purpose is never a
-    camera section.  A section in ``known`` stays a camera section whatever an override
-    has put in it, so a malformed override is checked against the camera type instead of
-    escaping it; it holds several cameras unless it sets the marker itself.
+    name.  A section in ``known`` stays a camera section whatever an override has put in
+    it, so a malformed override is checked against the camera type instead of escaping
+    it; it holds several cameras unless it sets the marker itself.  Any other section is
+    left out, and the schema refuses it as an unknown key.
 
     Parameters:
-        config: The merged configuration.
-        typed: The names of the sections typed for another purpose.
+        instruments: The merged ``instruments`` group.
         known: The camera sections of the configuration an override is merged over.
 
     Returns:
         ``(name, holds_several)`` for each camera section, in the configuration's order.
     """
     found: list[tuple[str, bool]] = []
-    for name, section in config.items():
-        if name in typed or not isinstance(section, Mapping):
+    for name, section in instruments.items():
+        if not isinstance(section, Mapping):
             continue
         if CAMERA_MARKER_KEY in section:
             found.append((name, False))

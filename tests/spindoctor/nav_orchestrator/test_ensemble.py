@@ -2100,6 +2100,8 @@ def test_ensemble_collapsed_star_set_reports_the_blended_confidence() -> None:
     The seven-star refine represents the set, but the set's confidence is the
     precision-weighted mean of the members' confidences, as the fusion of the members
     would give before any agreement boost; the refine's own 0.95 alone would earn high.
+    The two-star match agrees with the refine, which measured its stars, so it leaves
+    the mean.
     """
     stars = tuple(f'star:{i}' for i in range(7))
     field = dataclasses.replace(
@@ -2139,7 +2141,6 @@ def test_ensemble_collapsed_star_set_reports_the_blended_confidence() -> None:
         provenance=_provenance(),
         config=packaged_ensemble(),
     )
-    weights = (1 / 0.09, 1 / 0.05, 1 / 0.09)
-    blend = (weights[0] * 0.6 + weights[1] * 0.8 + weights[2] * 0.95) / sum(weights)
+    blend = (0.6 + 0.95) / 2.0
     assert result.confidence == pytest.approx(blend)
     assert result.confidence_rank == 'medium'

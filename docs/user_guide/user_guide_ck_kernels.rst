@@ -372,7 +372,7 @@ Environment options
 
 * ``--nav-results-root PATH``: the root of the navigation results to read.
   The whole tree is walked for ``*_metadata.json`` files. Takes precedence
-  over the ``environment.nav_results_root`` configuration variable, which
+  over the ``deployment.environment.nav_results_root`` configuration variable, which
   takes precedence over the ``NAV_RESULTS_ROOT`` environment variable. One of
   the three is required.
 
@@ -382,7 +382,7 @@ Environment options
   one file per image, which is what makes a cloud results root affordable: an
   archive-scale root costs one paid round trip per image otherwise, and a
   Cassini-scale root holds several hundred thousand. Takes precedence over the
-  ``environment.results_index_db`` configuration variable and
+  ``deployment.environment.results_index_db`` configuration variable and
   ``NAV_RESULTS_INDEX_DB``. ``--results-index-db none`` turns the results index
   off, which is how a machine that has one configured is told to read the tree
   for this run. By default no results index is used, and the tree is read.

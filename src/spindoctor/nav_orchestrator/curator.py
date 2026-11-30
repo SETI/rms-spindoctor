@@ -323,7 +323,7 @@ def build_metadata_dict(result: NavResult) -> dict[str, Any]:
         # Literal marker (always true) flagging that confidence values and
         # confidence_rank tiers are calibrated against simulated
         # planted-truth recovery only (sim-anchored; see the provenance
-        # note in config_510_techniques.yaml) and must not be read as
+        # note in config_300_navigation_techniques.yaml) and must not be read as
         # probabilities of real-image accuracy; it stays true until a
         # calibration against real-image error measurements lands.
         'confidence_provisional': True,

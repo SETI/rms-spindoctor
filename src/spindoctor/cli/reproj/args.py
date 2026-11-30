@@ -63,7 +63,7 @@ def add_common_env_args(parser: argparse.ArgumentParser) -> None:
         help=(
             'Connection URL of the results index written by sd_results_index (a sqlite: '
             'URL naming a local path, or a postgresql+psycopg: URL naming a server); '
-            'overrides the environment.results_index_db configuration variable and '
+            'overrides the deployment.environment.results_index_db configuration variable and '
             "NAV_RESULTS_INDEX_DB. Each image's navigation record is then read as one row "
             'instead of one file, and --nav-results-root names the ingested root the rows are '
             'read under. Pass --results-index-db none to read the files even where an index '

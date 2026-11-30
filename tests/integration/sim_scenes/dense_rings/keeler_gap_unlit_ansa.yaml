@@ -23,7 +23,7 @@ exposure_sec: 3.8
 # optical depths.  On the frame, the gap's inner edge falls within 1 km of
 # its cataloged radius and the outer edge rises about 3 km inside it.
 #
-# The cataloged edges, from config_310_saturn_rings.yaml.  The gap's inner
+# The cataloged edges, from config_171_sky_rings_saturn.yaml.  The gap's inner
 # edge is keeler_gap, 136,484.91 km and circular, and the gap carries that
 # orbit.  Its outer edge is the inner edge of Keeler-A Ring OE, 136,522.087
 # km with ae = 0.99 km and its pericenter frozen at 322.44 deg.  The gap's

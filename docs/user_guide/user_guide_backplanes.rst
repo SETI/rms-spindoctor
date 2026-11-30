@@ -102,7 +102,7 @@ What the FITS file holds
 - ``BODY_ID_MAP`` is the first image extension, after the primary one. It gives
   the NAIF identifier of the body each pixel shows.
 - A pixel a backplane did not measure carries the masked value, which is
-  ``-999.0`` as shipped (``backplanes.masked_value``). It sits outside the range
+  ``-999.0`` as shipped (``products.backplanes.masked_value``). It sits outside the range
   of every plane, so comparing against the configured value selects the measured
   pixels of any of them. Read the value out of the configuration of the run that
   wrote the file rather than assuming the default. ``BODY_ID_MAP`` is the
@@ -155,7 +155,7 @@ Options
   on a cloud results root replaces a round trip per image with a query. The
   results index must already hold a completed ingest of the root given by
   ``--nav-results-root``, and its rows are a snapshot of that root as of the
-  ingest. The option takes precedence over the ``environment.results_index_db``
+  ingest. The option takes precedence over the ``deployment.environment.results_index_db``
   configuration setting and the ``NAV_RESULTS_INDEX_DB`` environment variable.
   By default none of the three gives a results index, and the
   navigation results tree is read directly. ``--results-index-db none`` reads the

@@ -316,10 +316,10 @@ a machine, its link to the root, and what the service will do concurrently:
 where the useful value stops rising is where that particular round trip becomes
 what is left, and another provider or another link puts it somewhere else. So
 the numbers are configuration rather than constants, and they travel through the
-code one way. The ``results_tree`` section of the configuration holds them, and
+code one way. The ``deployment.results_tree`` section of the configuration holds them, and
 the configuration parses it into a :class:`~spindoctor.nav_records.TreeTuning`
 when it loads. The type has no defaults, so the packaged file is the one place
-the values are written. A program reads ``config.results_tree`` once, in its
+the values are written. A program reads ``config.deployment.results_tree`` once, in its
 entry point, and passes it down to whatever reads the tree ---
 :class:`~spindoctor.nav_records.TreeRecordSource`,
 :func:`~spindoctor.results_index.open_record_source`, the ingest --- the way it
@@ -331,11 +331,12 @@ can run at is therefore refused before the program has written anything, and the
 message gives the file and the key path, as for every typed section (see
 :doc:`dev_guide_config_and_static_data`). Three kinds of value are refused: a
 count that is not a positive integer, a setting the section does not have, and a
-round of work smaller than the pool it feeds. The section
-is also one of the three
-:data:`~spindoctor.config.config.HASH_EXCLUDED_SECTIONS`: how many requests a
-pass makes at once cannot change what any document says, so tuning it must not
-re-stamp a run's results as differently configured.
+round of work smaller than the pool it feeds. The section belongs to the
+``deployment`` group, which
+:data:`~spindoctor.config.config.HASH_EXCLUDED_GROUPS` leaves out of the
+configuration digest: how many requests a pass makes at once cannot change what
+any document says, so tuning it must not re-stamp a run's results as differently
+configured.
 
 **What a check cannot report is the size and the modification time.** Those come
 from a directory entry, and an entry a check produced carries neither and says
@@ -547,7 +548,7 @@ A results index URL resolves only for a program that **declares**
 ``results_index_db`` attribute, which :mod:`argparse` supplies with its default
 as soon as the option is added, so an operator need type nothing: a declaring
 program still resolves the URL through the command line, then the
-``environment.results_index_db`` configuration variable, then
+``deployment.environment.results_index_db`` configuration variable, then
 ``NAV_RESULTS_INDEX_DB``. A program that declares no such option has no
 attribute to find, so an exported variable cannot quietly change what its
 selection means. ``--results-index-db none`` is the deliberate spelling of "no
@@ -689,7 +690,7 @@ chunk.
 A chunk is retrieved in batches, so a chunk smaller than a retrieval batch
 would cap the batch at itself and throw away the download concurrency the batch
 is sized for. The chunk is therefore stated as a multiple of the batch ---
-``results_tree.ingest_commit_batches``, read off the same
+``deployment.results_tree.ingest_commit_batches``, read off the same
 :class:`~spindoctor.nav_records.TreeTuning` as the batch --- rather than as a
 count of its own. A fixed chunk beside a configurable batch would let an
 operator raise the batch past it and get a quieter, slower pass with nothing to

@@ -298,8 +298,8 @@ def test_high_phase_flag_is_clear_at_moderate_phase(config: Config) -> None:
 
 
 def test_high_phase_threshold_is_configurable(nav_config_with: NavConfigWith) -> None:
-    """Lowering titan.navigation.high_phase_deg moves the flag's threshold."""
-    config = nav_config_with({'titan': {'navigation': {'high_phase_deg': 90.0}}})
+    """Lowering sky.titan.navigation.high_phase_deg moves the flag's threshold."""
+    config = nav_config_with({'sky': {'titan': {'navigation': {'high_phase_deg': 90.0}}}})
     feature = build_titan_feature(
         _inputs(phase_deg=120.0), source_model='titan:TITAN', config=config
     )
@@ -908,7 +908,7 @@ def test_every_titan_backplane_stays_within_the_sample_cap(
     scene.ring_radius_at_u = None
     calls = _recorded_boxes(monkeypatch)
     config = _titan_only_config(nav_config_with)
-    cap = config.titan.navigation.backplane_max_samples
+    cap = config.sky.titan.navigation.backplane_max_samples
     _geometry(
         _close_scene_obs(resolution_km_px=_TITAN_RADIUS_KM / 2000.0, half_size_px=2000.0), config
     )
@@ -1177,7 +1177,7 @@ def test_ring_material_outside_the_annulus_does_not_occlude(
 
 def _satellites_override(names: tuple[str, ...]) -> dict[str, Any]:
     """Return a satellite-list override listing exactly ``names`` for Saturn."""
-    return {'satellites': {'SATURN': list(names)}}
+    return {'sky': {'satellites': {'SATURN': list(names)}}}
 
 
 # ---------------------------------------------------------------------------
@@ -1740,7 +1740,7 @@ def test_annotation_uses_the_body_overlay_color(
     """Titan's overlay is drawn in the same color as every other body's limb."""
     model, _obs = _annotated_model(scene, nav_config_with)
     annotation = model.to_annotations(cast(Any, None)).annotations[0]
-    assert tuple(annotation.overlay_color) == tuple(Config().bodies.label_limb_color)
+    assert tuple(annotation.overlay_color) == tuple(Config().sky.bodies.label_limb_color)
 
 
 def test_annotation_labels_the_body(
@@ -1780,14 +1780,14 @@ def test_low_reliability_annotation_overlay_is_dotted(
 def test_gated_dot_spacing_is_configurable(
     scene: type[_SceneBackplane], nav_config_with: NavConfigWith
 ) -> None:
-    """titan.annotation.gated_dot_spacing of one renders a gated overlay solid."""
+    """sky.titan.annotation.gated_dot_spacing of one renders a gated overlay solid."""
     kept_model, _kept_obs = _annotated_model(scene, nav_config_with)
     kept = kept_model.to_annotations(cast(Any, None)).annotations[0]
     solid_gated_model, _obs = _annotated_model(
         scene,
         nav_config_with,
         occluder=True,
-        config_override={'titan': {'annotation': {'gated_dot_spacing': 1}}},
+        config_override={'sky': {'titan': {'annotation': {'gated_dot_spacing': 1}}}},
     )
     solid_gated = solid_gated_model.to_annotations(cast(Any, None)).annotations[0]
     assert int(solid_gated.overlay.sum()) == int(kept.overlay.sum())

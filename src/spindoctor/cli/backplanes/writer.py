@@ -150,13 +150,15 @@ def write_fits(
 
     # The planes each statistic is taken from, in the configuration's order, with the
     # units each declares.  The ring distance is not written as a master backplane type.
-    body_units = {bp.name: bp.units for bp in config.backplanes.bodies}
-    ring_units = {rp.name: rp.units for rp in config.backplanes.rings if rp.name != 'distance'}
+    body_units = {bp.name: bp.units for bp in config.products.backplanes.bodies}
+    ring_units = {
+        rp.name: rp.units for rp in config.products.backplanes.rings if rp.name != 'distance'
+    }
     units_map = body_units | ring_units
 
     # Filter out backplanes with no valid pixels (unclaimed pixels carry the
     # configured masked value; non-finite values never count as valid)
-    masked_value = config.backplanes.masked_value
+    masked_value = config.products.backplanes.masked_value
     filtered_master = {
         k: v for k, v in master_by_type.items() if np.any((v != masked_value) & np.isfinite(v))
     }

@@ -263,7 +263,7 @@ class RingAnnulusNav(NavTechnique):
             extfov_shape = context.image_ext.shape
             template_img, template_mask = compose_template_features(eligible, extfov_shape)
             margin_v, margin_u = search_window_for_obs(context)
-            up_factor = self.config.offset.correlation_fft_upsample_factor
+            up_factor = self.config.navigation.techniques.correlation_fft_upsample_factor
             self.logger.debug(
                 'Composite annulus template: %d painted pixels; '
                 'search window (v, u) = (%d, %d) px; upsample factor = %d',

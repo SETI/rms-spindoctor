@@ -94,7 +94,7 @@ Configuration
 =============
 
 :class:`~spindoctor.nav_technique.nav_technique_manual.NavTechniqueManual` carries no per-technique
-``tuning`` block in ``config_510_techniques.yaml`` and no
+``tuning`` block in ``config_300_navigation_techniques.yaml`` and no
 :attr:`~spindoctor.nav_technique.nav_technique.NavTechnique.confidence_spec`. The technique opts
 out of the autonomous registry (sets ``_abstract = True``) so the config-load validation
 walk skips it. The single Python module-level constant is ``_MANUAL_OFFSET_SIGMA_PX = 1.0``,

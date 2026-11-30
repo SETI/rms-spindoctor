@@ -37,8 +37,14 @@ techniques left outside the surviving group are set aside, and those inside it a
 combined by weighting each by how tightly its offset is determined. Two techniques that
 measured the same feature -- two star techniques locating the same star -- count as one
 witness, not two, and they agree only if they found it in the same place to within 1.5
-pixels (``orchestrator.ensemble.shared_feature_agreement_px``). When a set-aside group
-is close enough in summed confidence to stand as a rival answer, the image is reported as
+pixels (``navigation.orchestrator.ensemble.shared_feature_agreement_px``). That witness's confidence
+is the average of theirs, weighted by how tightly each determines the offset. A match on
+one or two bright stars is left out of that average when another fit, on more stars
+including those and not started from the match's answer, puts the offset within 1.5
+standard deviations of it (``navigation.orchestrator.ensemble.unique_match_settled_sigma``). The
+match's confidence asks whether it found the right stars, and the larger fit has answered
+that. When a set-aside group is
+close enough in summed confidence to stand as a rival answer, the image is reported as
 ``conflicted``. What comes out is one offset in pixels, one uncertainty, and one confidence
 for the image.
 
@@ -88,7 +94,7 @@ how measurable this particular item is in this particular image. A star predicte
 behind a moon scores zero. A limb whose predicted position is uncertain by several pixels
 scores low. Before any technique runs, features scoring below a per-type minimum are set
 aside and never fitted. They still appear in the metadata document, marked as set aside
-and carrying the reason. The minimums are the ``orchestrator.reliability_gate`` settings:
+and carrying the reason. The minimums are the ``navigation.orchestrator.reliability_gate`` settings:
 0.20 for stars and blobs, and 0.30 for every other type.
 
 Confidence
@@ -109,7 +115,7 @@ loose. Such an answer never contributes to the reported offset. It is still reco
 the verdict beside it, and a status reason of ``all_techniques_spurious`` means every
 technique that ran reached that verdict.
 
-An image whose combined confidence falls below ``orchestrator.ensemble.min_confidence``
+An image whose combined confidence falls below ``navigation.orchestrator.ensemble.min_confidence``
 (0.35) is recorded as a failed navigation and reports no offset.
 
 Above that floor, the result is also placed in one of five **confidence tiers**, and the
@@ -151,7 +157,7 @@ and loosely the other, and it is judged by the loose direction, at whatever angl
 direction lies in the image. A direction no feature constrains at all (an offset along
 a single straight edge, say) is reported separately as unconstrained, and the tier is
 judged on the directions the features do constrain. The thresholds themselves are the
-``orchestrator.ensemble.tier_thresholds`` settings.
+``navigation.orchestrator.ensemble.tier_thresholds`` settings.
 
 One caveat travels with every confidence value SpinDoctor writes. The numbers and the tier
 boundaries are calibrated against simulated images whose true offsets were known, so they
@@ -175,16 +181,16 @@ Star Navigation Model
 The star model works out which catalog stars should be visible, where each should fall on
 the detector, and how sharply each should appear.
 
-It searches its catalogs in the order given by ``stars.catalogs``, from the most precise
+It searches its catalogs in the order given by ``sky.stars.catalogs``, from the most precise
 to the least; the default order is UCAC4, then Tycho-2, then the Yale Bright Star catalog
 (YBSC). A star found in more than one catalog is kept once, from the most precise catalog
 that has it. Two stars count as the same star when their positions agree to within
-``stars.duplicate_ra_dec_threshold_arcsec`` and their magnitudes to within
-``stars.duplicate_vmag_threshold``. Where two different stars are close enough that their
+``sky.stars.duplicate_ra_dec_threshold_arcsec`` and their magnitudes to within
+``sky.stars.duplicate_vmag_threshold``. Where two different stars are close enough that their
 images overlap, the fainter one is set aside, and both are set aside when they are within
-``stars.overlapping_vmag_threshold`` magnitudes of each other, because neither centroid
+``sky.stars.overlapping_vmag_threshold`` magnitudes of each other, because neither centroid
 can then be trusted. What survives is sorted brightest first and cut to
-``stars.max_stars``.
+``sky.stars.max_stars``.
 
 Every star magnitude the model uses is a Johnson V magnitude. YBSC and Tycho-2 give V
 directly. UCAC4 gives its own magnitude, measured through one wide filter, which differs
@@ -204,7 +210,7 @@ say which cameras have this correction and how large it is.
 Each catalog position is then corrected for the star's own proper motion at the time of
 the exposure, and for stellar aberration, the small apparent displacement caused by the
 spacecraft's own velocity. Both corrections are on by default and can be turned off with
-``stars.proper_motion`` and ``stars.stellar_aberration``.
+``sky.stars.proper_motion`` and ``sky.stars.stellar_aberration``.
 
 How faint a star can be and still be used is not a setting. It is worked out for each
 image from the camera's measured sensitivity and the faintest signal it shows, and from
@@ -220,16 +226,16 @@ start and at the end of the exposure, so stars in different parts of a distorted
 trail by different amounts. A trail lengthens a star's uncertainty along the trail and
 leaves it alone across the trail, and it makes the star's predicted image a smeared
 version of the camera's point-spread function rather than a compact spot. A star whose
-trail exceeds ``stars.max_smear`` pixels is dropped as unmeasurable; the default of 100
+trail exceeds ``sky.stars.max_smear`` pixels is dropped as unmeasurable; the default of 100
 pixels is permissive enough that it rarely applies.
 
 Finally the model checks each star's predicted pixel against the solid bodies in the
 frame, and against the opaque parts of the ring system. A star predicted to fall on a
-body, allowing ``stars.body_conflict_margin`` pixels of slop, is marked as hidden behind
-that body. Otherwise, when ``stars.ring_occlusion_enabled`` is on, the same neighborhood
-is tested against the ring radius ranges listed in ``stars.ring_occlusion_radii_km`` for
+body, allowing ``sky.stars.body_conflict_margin`` pixels of slop, is marked as hidden behind
+that body. Otherwise, when ``sky.stars.ring_occlusion_enabled`` is on, the same neighborhood
+is tested against the ring radius ranges listed in ``sky.stars.ring_occlusion_radii_km`` for
 that planet, and the star is marked as hidden when at least
-``stars.ring_occlusion_min_opaque_fraction`` of the tested pixels fall inside an opaque
+``sky.stars.ring_occlusion_min_opaque_fraction`` of the tested pixels fall inside an opaque
 range. A body always wins over a ring. Hidden stars are still emitted as features, with
 reliability zero, so a run can report how many stars were lost and to what; no technique
 ever fits them.
@@ -261,7 +267,7 @@ how large the body is, how it is lit, and how well its real form is known.
    cross-check that can catch a curve fit that locked onto the wrong outline.
 
    No blob is emitted, in either role, for a body that overflows the image by more than
-   5 percent (``bodies.blob_max_overflow_fraction``). The predicted centroid covers the
+   5 percent (``sky.bodies.blob_max_overflow_fraction``). The predicted centroid covers the
    whole body while the image records only the part inside the frame, so the measured
    centroid of a body cut off by the frame edge lands farther from the prediction than
    the uncertainty the blob reports. The fraction compares the part of the body in a
@@ -294,10 +300,10 @@ predicted outline describes it: Hyperion and Phoebe are the cases to expect.
 The bodies considered are the planet nearest the line of sight plus that planet's
 satellites as listed under the ``satellites`` configuration key. Rendering is skipped
 entirely for a body whose predicted outline covers less area than
-``bodies.min_bounding_box_area`` pixels. ``bodies.use_lambert`` controls whether the
+``sky.bodies.min_bounding_box_area`` pixels. ``sky.bodies.use_lambert`` controls whether the
 silhouette is shaded at all or rendered as a flat disc. Applying each body's own
-reflectivity when computing brightness is off by default; turning on ``bodies.use_albedo``
-enables it, and the values it then uses come from ``bodies.geometric_albedo``.
+reflectivity when computing brightness is off by default; turning on ``sky.bodies.use_albedo``
+enables it, and the values it then uses come from ``sky.bodies.geometric_albedo``.
 
 Ring Navigation Model
 ---------------------
@@ -331,9 +337,9 @@ Accordingly the model emits one of two feature types:
    edges that went into it.
 
 Both thresholds are configurable per planet, as
-``feature_emission.ring_annulus.planets.<PLANET>.kmpp_threshold`` and
-``feature_emission.ring_annulus.planets.<PLANET>.max_radial_px``, with fallbacks under
-``feature_emission.ring_annulus.default``.
+``navigation.feature_emission.ring_annulus.planets.<PLANET>.kmpp_threshold`` and
+``navigation.feature_emission.ring_annulus.planets.<PLANET>.max_radial_px``, with fallbacks under
+``navigation.feature_emission.ring_annulus.default``.
 
 Saturn's threshold is 25 kilometers per pixel. Coarser than that, the edge-by-edge fit
 becomes unreliable while the brightness match does not, so the brightness match is the one
@@ -351,7 +357,7 @@ under ``RingEdgeNav`` below.
 
 Only Saturn's ring catalog is populated. The per-edge definitions live in the ring
 configuration, under
-``rings.ring_features.<PLANET>.features``; the Jupiter, Uranus, and Neptune entries are
+``sky.rings.ring_features.<PLANET>.features``; the Jupiter, Uranus, and Neptune entries are
 empty. The full layout of an edge definition is documented in
 :doc:`/dev_guide/dev_guide_navigation_models_rings`.
 
@@ -363,15 +369,16 @@ are dark in the image. A model that still shows them bright would ask the naviga
 align a bright prediction against a dark part of the image, which drags the fitted offset
 off the truth.
 
-The ``rings.remove_planet_shadow`` setting, on by default, zeroes every model pixel that
+The ``sky.rings.remove_planet_shadow`` setting, on by default, zeroes every model pixel that
 falls inside the planet's shadow, so those arcs enter neither the traced edges nor the
 rendered picture. To compare navigation with and without it, turn it off in a
 configuration file passed with ``--config-file``:
 
 .. code-block:: yaml
 
-   rings:
-     remove_planet_shadow: false
+   sky:
+     rings:
+       remove_planet_shadow: false
 
 If you write a ``rings:`` override of your own, keep the key: when it is absent altogether
 the model treats shadow removal as off.
@@ -381,8 +388,8 @@ them, so a moon's shadow shows in the image but not in the model that is matched
 it.
 
 Ring positions also depend on how well the rings' own orbits are known, and that
-contribution is quoted as ``rings.default_orbit_radial_sigma_km``, applied with the
-correlated fraction ``rings.orbit_radial_sigma_correlated_fraction``. Raising the first
+contribution is quoted as ``sky.rings.default_orbit_radial_sigma_km``, applied with the
+correlated fraction ``sky.rings.orbit_radial_sigma_correlated_fraction``. Raising the first
 widens the reported uncertainty of every ring-derived offset.
 
 Titan Navigation Model
@@ -430,10 +437,10 @@ zero, after which the usual reliability minimum removes it before any fitting ha
 
 * the haze envelope, allowing for the whole pointing search window, does not fit inside
   the detector;
-* more than ``titan.navigation.max_occluded_fraction`` of the envelope is hidden by a
+* more than ``sky.titan.navigation.max_occluded_fraction`` of the envelope is hidden by a
   nearer moon or by the rings, the main rings being treated as opaque, so a Titan seen
   through the C ring or through a gap is refused rather than fitted through ring stripes;
-* the envelope is narrower than ``titan.navigation.min_envelope_diameter_px`` across.
+* the envelope is narrower than ``sky.titan.navigation.min_envelope_diameter_px`` across.
 
 The metadata document records the measured envelope diameter and hidden fraction that
 caused the refusal, so the cause is readable without re-running anything. A frame that
@@ -478,13 +485,13 @@ frame that committed an answer the circle lands on the fitted position, and on o
 did not it stays at the SPICE prediction. A refused feature is drawn as a dotted circle
 labeled ``TITAN (low reliability)``.
 
-The settings most likely to matter to you are ``titan.atmosphere_height``, the assumed
+The settings most likely to matter to you are ``sky.titan.atmosphere_height``, the assumed
 haze height above the solid radius in kilometers, which bounds the region searched without
 entering the fit itself; the two refusal conditions
-``titan.navigation.min_envelope_diameter_px`` and
-``titan.navigation.max_occluded_fraction``; ``titan.navigation.ring_occlusion_radii_km``,
-the ring radius range treated as opaque; ``titan.navigation.star_mask_vmag_limit``, above
-which a catalog star is masked out of the fit; and ``titan.navigation.high_phase_deg``,
+``sky.titan.navigation.min_envelope_diameter_px`` and
+``sky.titan.navigation.max_occluded_fraction``; ``sky.titan.navigation.ring_occlusion_radii_km``,
+the ring radius range treated as opaque; ``sky.titan.navigation.star_mask_vmag_limit``, above
+which a catalog star is masked out of the fit; and ``sky.titan.navigation.high_phase_deg``,
 which defaults to 150 degrees and is the phase above which a frame is marked as
 strongly backlit. It is not the 60-degree figure quoted above, which describes where
 the measured accuracy falls off rather than where a frame is marked. The measurements
@@ -581,9 +588,9 @@ is measured again. A brightness-weighted center is unbiased but noisy; fitting t
 camera's modeled point-spread function instead is the more precise estimator for a faint
 star, but it carries a small fixed bias of its own. So the point-spread fit is applied to
 a star only while its measured signal-to-noise ratio is below
-``techniques.star_field_from_catalog.tuning.psf_refine_snr_max`` (30), above which the
+``navigation.techniques.star_field_from_catalog.tuning.psf_refine_snr_max`` (30), above which the
 simpler brightness-weighted center is already better than the fit's bias floor. Setting
-``techniques.star_field_from_catalog.tuning.psf_refine_enabled`` to false uses the
+``navigation.techniques.star_field_from_catalog.tuning.psf_refine_enabled`` to false uses the
 brightness-weighted center everywhere. This step is what makes a well-exposed star field
 the most accurate thing SpinDoctor can navigate on.
 
@@ -595,9 +602,9 @@ nothing to work with. This technique handles exactly that case, and needs only o
 star.
 
 A source's strength is the light it spreads over a star's footprint (the width set by
-``techniques.star_unique_match.tuning.psf_sigma_px``, 1 pixel by default). A source whose
+``navigation.techniques.star_unique_match.tuning.psf_sigma_px``, 1 pixel by default). A source whose
 brightest pixel stands far above its four neighbors, more than
-``techniques.star_unique_match.tuning.max_peak_sharpness`` times (8 by default), is a
+``navigation.techniques.star_unique_match.tuning.max_peak_sharpness`` times (8 by default), is a
 cosmic ray or hot pixel and is passed over, since no star concentrates its light that
 much; otherwise such a spike can outshine a star whose image is sharper than that
 footprint, as the instrument chapters describe.
@@ -608,21 +615,29 @@ the catalog, or small moons. So each searched star is tried against each of its 
 sources, and the other stars judge every try:
 
 - A source whose brightest pixel stands more than
-  ``techniques.star_unique_match.tuning.one_star_max_peak_sharpness`` times (7 by
+  ``navigation.techniques.star_unique_match.tuning.one_star_max_peak_sharpness`` times (7 by
   default) above its four neighbors is not taken for a lone star.
 - On a camera whose instrument chapter gives a brightness bound, a source whose peak, per
   unit of its star's predicted signal, exceeds that measured bound is not taken for a
   lone star either.
+- A source on an uneven background is not taken for a lone star either. A bright spot on
+  the sunlit edge of a moon sits where the background steps from dark sky to bright
+  surface, and nothing tells such a spot from a star. The spread of the background is
+  how uneven the pixels are in a thin ring just outside the source, measured so that a few
+  odd pixels do not count. The background counts as uneven when that spread is more than
+  twice the image noise and more than
+  ``navigation.techniques.star_unique_match.tuning.one_star_max_background_spread`` times (0.25 by
+  default) the source's height above it.
 - A try is refused when another star, which it places on clear sky in the image and
   which should then be plainly visible, shows nothing there
-  (``techniques.star_unique_match.tuning.one_star_absent_stars``, 1 by default).
+  (``navigation.techniques.star_unique_match.tuning.one_star_absent_stars``, 1 by default).
 
 Of the tries left, the one whose source is brightest for its star's catalog magnitude is
 the answer. The frame has no answer when another source in that star's window is nearly
 as bright (within a factor of
-``techniques.star_unique_match.tuning.one_star_min_peak_ratio``, 1.5 by default), when
+``navigation.techniques.star_unique_match.tuning.one_star_min_peak_ratio``, 1.5 by default), when
 another star explains a different source nearly as well, or when another star within
-``techniques.star_unique_match.tuning.brightness_margin_to_next_catalog_star_mag``
+``navigation.techniques.star_unique_match.tuning.brightness_margin_to_next_catalog_star_mag``
 magnitudes (1.5 by default) could be the same source. Confidence is capped at 0.7, because
 a single match has nothing to check itself against. Where no pixel of the window other
 than the star's own rises above the background at all, as around a lone hot pixel on a
@@ -630,13 +645,13 @@ flat frame, the match is accepted only if it sits close to the predicted positio
 
 With two or more stars, the technique looks for the offset the most stars agree on. Each
 of the five brightest predicted stars
-(``techniques.star_unique_match.tuning.pair_search_stars``) is searched for over the
+(``navigation.techniques.star_unique_match.tuning.pair_search_stars``) is searched for over the
 camera's offset window, and the three strongest point sources in its window
-(``techniques.star_unique_match.tuning.pair_search_sources``) are its candidates. The
+(``navigation.techniques.star_unique_match.tuning.pair_search_sources``) are its candidates. The
 star need not be the strongest of them: a brighter star, a cosmic-ray hit, or the edge of
 a ring can be stronger, and the star is still among the candidates. Any two candidates,
 each in a different star's window, that imply the same offset to within
-``techniques.star_unique_match.tuning.max_residual_px``, 1.2 pixels by default, form a
+``navigation.techniques.star_unique_match.tuning.max_residual_px``, 1.2 pixels by default, form a
 pair that checks itself; two correctly matched stars agree to a few tenths of a pixel.
 Every other searched star with a candidate where the pair puts it backs the pair, and the
 pair backed by the most stars is the answer. Trying more than the brightest two stars
@@ -647,14 +662,14 @@ Two stars can still agree by coincidence, and the other stars searched then say 
 is looked for where the pair puts it, and a source found there counts as the star only
 when its peak brightness is within a factor of 4 of what the pair's two stars predict
 from the catalog magnitudes
-(``techniques.star_unique_match.tuning.pair_vote_peak_factor``), so a faint field star or
+(``navigation.techniques.star_unique_match.tuning.pair_vote_peak_factor``), so a faint field star or
 a small cosmic-ray hit lying there by chance does not count for the pair. The pair is
 refused if none of them is found there and at least three of them are found somewhere
 else, each as the one source in its window as bright as it should be
-(``techniques.star_unique_match.tuning.pair_contradiction_stars``). It is refused too
+(``navigation.techniques.star_unique_match.tuning.pair_contradiction_stars``). It is refused too
 if at least two of them, each at least as bright as the fainter star of the pair, should
 appear on clear sky in the image and nothing is there, and they outnumber the stars found
-there (``techniques.star_unique_match.tuning.pair_absent_stars``); one such star is enough
+there (``navigation.techniques.star_unique_match.tuning.pair_absent_stars``); one such star is enough
 when both of the pair's stars are predicted just outside the image. A star that the pair
 puts on a ring, a limb, or beside a bright source is not counted as missing, since its
 light could be hidden there. A star that the pair, or a single-star try, places in or
@@ -716,7 +731,7 @@ puts all their vertices into one set, and solves for the single shift that best 
 combined curve onto the brightness edges in the image, using the coarse search,
 refinement, and reweighting described above. It is feasible when at least one limb arc has
 30 or more surviving vertices, which is set by
-``techniques.body_limb.tuning.min_arc_vertices``.
+``navigation.techniques.body_limb.tuning.min_arc_vertices``.
 
 Fitting several bodies at once is better than fitting one. A single shift is solved for
 all of them, and because the bodies are in fixed positions relative to one another, a
@@ -729,7 +744,7 @@ the Cassini ISS views of Mimas, Enceladus, Tethys, Dione, and Rhea are the typic
 One thing to expect from the reported uncertainty: a limb's predicted position carries
 2.61 pixels of unavoidable model error, from surface relief, albedo markings, and shading
 that a smooth predicted outline cannot capture. That figure is
-``techniques.body_limb.tuning.model_error_floor_px``, and it is added to every limb
+``navigation.techniques.body_limb.tuning.model_error_floor_px``, and it is added to every limb
 result, so an image navigated on a limb alone usually lands in the ``low`` confidence tier
 however cleanly the curve fit. Corroboration from a star field or a disc correlation is
 what lifts it.
@@ -772,8 +787,8 @@ also yields a useful quality signal: if the winning position moves as the resolu
 improves, the answer is genuinely less well localized, and the reported uncertainty is
 widened accordingly. How far the position may move between scales before the answer is
 called inconsistent is the larger of
-``techniques.body_disc_correlate.tuning.consistency_max_px``, 4 pixels by default, and
-``techniques.body_disc_correlate.tuning.consistency_max_fraction_of_diameter`` times the
+``navigation.techniques.body_disc_correlate.tuning.consistency_max_px``, 4 pixels by default, and
+``navigation.techniques.body_disc_correlate.tuning.consistency_max_fraction_of_diameter`` times the
 body's diameter in pixels. The technique also chooses for itself, per image,
 whether to correlate raw brightness or brightness gradients, running both and keeping the
 more confident result. Raw brightness wins on a smooth shaded disc that fills the frame;
@@ -827,7 +842,7 @@ brightness crosses a threshold, not where the body's outline is. It can settle o
 wrong contour on a textured surface with nothing in the fit itself to reveal the mistake,
 and measurements against known truth put its typical error at 5.2 pixels. The model error
 added to every terminator result is accordingly
-``techniques.body_terminator.tuning.model_error_floor_px``, 4.32 pixels, which is large
+``navigation.techniques.body_terminator.tuning.model_error_floor_px``, 4.32 pixels, which is large
 enough that a terminator answer cannot carry an image by itself. It is treated as a
 fallback and is set aside whenever a limb fit or a disc correlation on the same body
 produced a result that was not flagged spurious. Its value is in covering a body that
@@ -836,7 +851,7 @@ offers nothing else.
 Because it is prone to settling on the wrong contour, this technique also asks a question
 the others do not: after converging, it scans the rest of the search window for a rival
 position that fits nearly as well. When a rival's cost is less than
-``techniques.body_terminator.tuning.basin_cost_ratio_threshold`` times the winner's, 1.2
+``navigation.techniques.body_terminator.tuning.basin_cost_ratio_threshold`` times the winner's, 1.2
 times by default, the answer is not distinctive and is marked spurious.
 
 Ring Techniques
@@ -925,7 +940,7 @@ the disc correlation, the search runs from a coarse downsampled copy up to full
 resolution, which is both faster than a full-resolution sweep and informative: a winning
 position that drifts between scales is less well localized, and the reported uncertainty
 grows to say so, scaled by
-``techniques.ring_annulus.tuning.localization_uncertainty_scale``. The technique also
+``navigation.techniques.ring_annulus.tuning.localization_uncertainty_scale``. The technique also
 runs both a raw-brightness pass and a gradient pass and keeps the more confident of the
 two, since a coarse view of Saturn's rings is mostly broad brightness variation while a
 closer one is mostly sharp ringlet edges.

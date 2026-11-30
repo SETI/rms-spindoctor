@@ -199,7 +199,7 @@ the instrument class.
 An instrument also needs, in the same change:
 
 1. **A configuration block** in
-   ``src/spindoctor/config_files/config_4N0_inst_*.yaml``, carrying the
+   ``src/spindoctor/config_files/config_2NN_instruments_*.yaml``, carrying the
    instrument's units, saturation ceiling, missing-pixel marker, image-quality
    thresholds, extended-FOV margins, PSF parameters, rotation-fitting flag, and
    lone-star ellipse fraction (``one_star_ellipse_fraction``). The keys are listed in

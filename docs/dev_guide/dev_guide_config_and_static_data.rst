@@ -43,11 +43,11 @@ Each file is read with :func:`~spindoctor.schema.layers.read_layer`, and the fil
 merged in the order above by :func:`~spindoctor.schema.layers.merge`, the same merge the
 simulator's files use (see :doc:`dev_guide_schema`):
 
-- A mapping merges key by key. An override that sets ``bodies.use_lambert: false``
+- A mapping merges key by key. An override that sets ``sky.bodies.use_lambert: false``
   keeps every other key under ``bodies``, and the same holds for a key set deeper in a
   section.
 - Any other value replaces the earlier one whole. A list replaces the earlier list, so
-  an override of ``stars.catalogs`` takes the place of the packaged list instead of
+  an override of ``sky.stars.catalogs`` takes the place of the packaged list instead of
   adding to it.
 - A null is refused, in every file, under
   :attr:`~spindoctor.schema.layers.NullPolicy.REFUSE`. A key that is not set is left
@@ -98,8 +98,8 @@ Direct programmatic use:
 
    cfg = Config()                            # lazy; reads the stack on first access
    cfg.update_config('custom.yaml')          # merge in an override file
-   print(cfg.offset.correlation_fft_upsample_factor)
-   print(cfg.environment.pds3_holdings_root)
+   print(cfg.navigation.techniques.correlation_fft_upsample_factor)
+   print(cfg.deployment.environment.pds3_holdings_root)
 
    nav_config = load_nav_config(['custom.yaml'])   # the parsed object alone
 
@@ -126,90 +126,100 @@ Typed sections
 The whole merged configuration is parsed into one
 :class:`~spindoctor.config.sections.NavConfig` through the schema core (see
 :doc:`dev_guide_schema`), every time a configuration is loaded: once when the packaged
-files are read, and again for each override. Each top-level section is a field of it,
-named after its top-level key, and a top-level key that is not a field is refused as an
-unknown key, with the file that set it. The matching
-:class:`~spindoctor.config.config.Config` property returns each section:
+files are read, and again for each override. Each top-level group is a field of it,
+named after its key, and each section is a field of its group's type. A key that is not
+a field is refused as an unknown key, with the file that set it. The matching
+:class:`~spindoctor.config.config.Config` property returns each group:
 
-- ``planets`` — the SPICE names of the planets the navigator knows, read through
+- ``sky`` — :class:`~spindoctor.config.sections.SkyGroup`, read through
+  :attr:`~spindoctor.config.config.Config.sky`. It holds seven sections, listed next.
+- ``sky.planets`` — the SPICE names of the planets the navigator knows, read through
   :attr:`~spindoctor.config.config.Config.planets`.
-- ``orchestrator`` — :class:`~spindoctor.config.sections.OrchestratorSection`, holding
+- ``navigation`` — :class:`~spindoctor.config.sections.NavigationGroup`, read through
+  :attr:`~spindoctor.config.config.Config.navigation`. It holds three sections, listed next.
+- ``navigation.orchestrator`` — :class:`~spindoctor.config.sections.OrchestratorSection`, holding
   ``ensemble`` (an :class:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig`; see
   :doc:`dev_guide_orchestrator_ensemble`) and ``reliability_gate`` (a
   :class:`~spindoctor.feature.reliability.FeatureReliabilityGate`).
-- ``bodies`` — :class:`~spindoctor.config.sections_models.BodiesSection`. A key of
+- ``sky.bodies`` — :class:`~spindoctor.config.sections_models.BodiesSection`. A key of
   ``geometric_albedo`` is a body's SPICE name and must be in upper case.
-- ``stars`` — :class:`~spindoctor.config.sections_models.StarsSection`. An opaque ring
+- ``sky.stars`` — :class:`~spindoctor.config.sections_models.StarsSection`. An opaque ring
   annulus in ``ring_occlusion_radii_km`` must have its inner radius below its outer
   radius.
-- ``titan`` — :class:`~spindoctor.config.sections_models.TitanSection`. Its
+- ``sky.titan`` — :class:`~spindoctor.config.sections_models.TitanSection`. Its
   ``navigation.symmetry`` and ``navigation.arc`` blocks parse straight into the haze
   fit's :class:`~spindoctor.nav_technique.titan_fitting.SymmetryFitParams` and
   :class:`~spindoctor.nav_technique.titan_fitting.ArcFitParams`, and its opaque ring
   annulus follows the same rule as the star one.
-- ``satellites`` — a list of satellites for each planet, keyed by the planet's SPICE
+- ``sky.satellites`` — a list of satellites for each planet, keyed by the planet's SPICE
   name and read through :meth:`~spindoctor.config.config.Config.satellites`. Each
   satellite is its SPICE name and must be in upper case.
-- ``feature_emission`` — :class:`~spindoctor.config.sections_models.FeatureEmissionSection`.
+- ``navigation.feature_emission`` — :class:`~spindoctor.config.sections_models.FeatureEmissionSection`.
   A planet's entry under ``ring_annulus.planets`` may leave a key out, and that key
   keeps the ``default`` entry's value.
-- ``rings`` — :class:`~spindoctor.config.sections_rings.RingsSection`, holding the ring
+- ``sky.rings`` — :class:`~spindoctor.config.sections_rings.RingsSection`, holding the ring
   model's settings and, under ``ring_features``, each planet's ring catalog as a
   :class:`~spindoctor.config.sections_rings.RingCatalog`. The rules a catalog follows
   are listed in :doc:`dev_guide_navigation_models_ring`.
-- ``general`` — :class:`~spindoctor.config.sections.GeneralSection`: the directory of
-  TrueType fonts that annotation text and summary labels are drawn in
-  (``truetype_font_dir``).
-- ``offset`` — :class:`~spindoctor.config.sections.OffsetSection`: the FFT upsample
-  factor of the image correlation (``correlation_fft_upsample_factor``), from 1 to
-  :data:`~spindoctor.config.sections.MAX_UPSAMPLE_FACTOR`. The disc correlation, the ring
-  annulus correlation, and the manual navigation dialog read it from here.
-- ``results_tree`` — a :class:`~spindoctor.nav_records.TreeTuning`: how much of a pass
-  over a navigation results tree runs at once; see :doc:`dev_guide_results_index`. It
-  refuses a round of work smaller than the thread pool that the round feeds.
-- ``environment`` — :class:`~spindoctor.config.sections.EnvironmentSection`: deployment
-  locations (``pds3_holdings_root``, ``nav_results_root``, ``backplane_results_root``,
-  ``bundle_results_root``, ``log_root``, and ``results_index_db``). Every key is
-  optional, and a key left out reads as None. The packaged file
-  (``config_005_environment.yaml``) leaves every key unset and lists each as a
-  commented-out line. The schema does not decide whether the command line, this section,
+- ``deployment`` — :class:`~spindoctor.config.sections.DeploymentGroup`, read through
+  :attr:`~spindoctor.config.config.Config.deployment`. Its own key
+  ``truetype_font_dir`` is the directory of TrueType fonts that annotation text and
+  summary labels are drawn in. It holds three sections, listed next.
+- ``deployment.results_tree`` — a :class:`~spindoctor.nav_records.TreeTuning`: how much
+  of a pass over a navigation results tree runs at once; see
+  :doc:`dev_guide_results_index`. It refuses a round of work smaller than the thread
+  pool that the round feeds.
+- ``deployment.environment`` — :class:`~spindoctor.config.sections.EnvironmentSection`:
+  deployment locations (``pds3_holdings_root``, ``nav_results_root``,
+  ``backplane_results_root``, ``bundle_results_root``, ``log_root``, and
+  ``results_index_db``). Every key is optional, and a key left out reads as None. The
+  packaged file (``config_010_deployment_environment.yaml``) leaves every key unset and
+  lists each as a commented-out line. The schema does not decide whether the command line, this section,
   or an environment variable wins. Each reader applies its own order, and the helpers in
   :mod:`spindoctor.config.config_helper` define the usual one.
-- ``body_shape`` — the body-shape table: one
+- ``sky.body_shape`` — the body-shape table: one
   :class:`~spindoctor.config.sections_models.BodyShapeEntry` per body, keyed by the
   body's SPICE name. Every key of an entry is optional, and a key that the entry leaves
   out takes its value from the next tier (see :ref:`static-data-citations`).
-- ``logging`` — :class:`~spindoctor.config.logging_keys.LoggingSection`, holding the
+- ``deployment.logging`` — :class:`~spindoctor.config.logging_keys.LoggingSection`, holding the
   levels and terminal settings of the two loggers, with each program's overrides under
   ``programs`` as a :class:`~spindoctor.config.logging_keys.ProgramLogging`. Its
   module keys come from the technique and model registries, so the set of keys it
   accepts is known only when the program runs; see :doc:`dev_guide_logging`.
-- ``techniques`` — one block per technique the package ships: its confidence formula
-  and its tuning (see :ref:`config-techniques-section`).
-- ``backplanes`` — :class:`~spindoctor.config.sections_products.BackplanesSection`,
+- ``navigation.techniques`` — one block per technique the package ships: its confidence formula
+  and its tuning (see :ref:`config-techniques-section`). Beside the blocks, its key
+  ``correlation_fft_upsample_factor`` is the FFT upsample factor of the image
+  correlation, from 1 to
+  :data:`~spindoctor.nav_technique.confidence_config.MAX_UPSAMPLE_FACTOR`. The disc
+  correlation, the ring annulus correlation, and the manual navigation dialog read it.
+- ``products`` — :class:`~spindoctor.config.sections.ProductsGroup`, read through
+  :attr:`~spindoctor.config.config.Config.products`. It holds two sections, listed
+  next.
+- ``products.backplanes`` — :class:`~spindoctor.config.sections_products.BackplanesSection`,
   holding the body and ring planes, the ring incidence angle, the masked value, and
   ``target_lids``; see :doc:`dev_guide_backplanes`. ``target_lids`` maps each body
   and ring system to its PDS4 target. Its keys are SPICE names in upper case, and the
   loader refuses a key that is not.
-- ``pds4`` — one :class:`~spindoctor.config.sections_products.Pds4Bundle` per bundle.
+- ``products.pds4`` — one :class:`~spindoctor.config.sections_products.Pds4Bundle` per bundle.
   As with the ``techniques`` section, its type is built from a registry. Each
   registered dataset class that sets ``PDS4_CONFIG_KEY`` adds one optional field under
   that key, and the loader refuses an entry under any other key.
   :meth:`~spindoctor.config.sections_products.Pds4Section.bundle` returns one bundle's
   entry; see :doc:`dev_guide_pds4`.
-- the camera sections — each camera's block, a
-  :class:`~spindoctor.config.sections_camera.CameraBlock`, under the section the files
-  give it; see :ref:`config-camera-blocks`.
+- ``instruments`` — :class:`~spindoctor.config.sections.InstrumentsGroup`, read through
+  :attr:`~spindoctor.config.config.Config.instruments`. Each of its sections holds
+  camera blocks, each a :class:`~spindoctor.config.sections_camera.CameraBlock`, under the
+  section the files give it; see :ref:`config-camera-blocks`.
 
-Four mappings are keyed by planet: ``satellites``, ``stars.ring_occlusion_radii_km``,
-``feature_emission.ring_annulus.planets``, and ``rings.ring_features``. Each of their
-keys must be a planet of ``planets``, written in upper case as SPICE spells it. Every
+Four mappings are keyed by planet: ``sky.satellites``, ``sky.stars.ring_occlusion_radii_km``,
+``navigation.feature_emission.ring_annulus.planets``, and ``sky.rings.ring_features``. Each of their
+keys must be a planet of ``sky.planets``, written in upper case as SPICE spells it. Every
 reader looks a planet up by its upper-case name, and would never read a key that is
 misspelled or in lower case, so such a key is refused at load. That rule reads two
 sections, so :class:`~spindoctor.config.sections.NavConfig` checks it. The message
-gives the key and the file that last set either it or ``planets``.
+gives the key and the file that last set either it or ``sky.planets``.
 
-Two mappings are keyed by body: ``bodies.geometric_albedo`` and ``body_shape``. For the
+Two mappings are keyed by body: ``sky.bodies.geometric_albedo`` and ``body_shape``. For the
 same reason, each of their keys must be in upper case, as SPICE spells it, and the loader
 refuses a key that is not. One rule in :class:`~spindoctor.config.sections.NavConfig`
 checks both mappings, so both give the same message.
@@ -250,13 +260,14 @@ exported under a name of its own, such as
 same keys can type them with the same ranges.
 
 The loader finds the camera blocks by the key that every one of them sets,
-``data_units`` (:func:`~spindoctor.config.sections_camera.camera_sections`). A top-level
-section that sets it is one camera's block. A section whose entries set it holds
+``data_units`` (:func:`~spindoctor.config.sections_camera.camera_sections`). A section of the
+``instruments`` group that sets it is one camera's block. A section whose entries set it holds
 several cameras, keyed by camera name, and parses into a mapping of camera name to
 block. Each camera section becomes a field of
-:class:`~spindoctor.config.sections.NavConfig` under its own name, so the key path of a
-problem starts at the section, followed by the camera in a section that holds several. :meth:`~spindoctor.config.config.Config.camera_block` returns one
-camera's block, :meth:`~spindoctor.config.config.Config.camera_names` gives the names of
+:class:`~spindoctor.config.sections.InstrumentsGroup` under its own name, so the key path of a
+problem starts at ``instruments`` and the section, followed by the camera in a section that
+holds several. :meth:`~spindoctor.config.config.Config.camera_block` takes the bare section name
+and returns one camera's block, :meth:`~spindoctor.config.config.Config.camera_names` gives the names of
 a section's cameras, and an observation carries its camera's block as
 :attr:`~spindoctor.obs.obs_inst.ObsInst.inst_config`.
 
@@ -372,14 +383,14 @@ A block holds the technique's confidence formula (``alpha0``, ``terms``,
   ``model_error_floor_px`` in its tuning, and passes it to
   :func:`~spindoctor.nav_technique.nav_technique.add_model_error_floor`. The floor is one
   number for every camera.
-- Each block is keyed by the technique's snake_case key, the one ``logging.techniques``
+- Each block is keyed by the technique's snake_case key, the one ``deployment.logging.techniques``
   uses (:func:`~spindoctor.config.logging_keys.log_key_for`), such as ``body_limb``,
   ``star_field_from_catalog``, or ``titan_haze``. Results and metadata still identify
   the technique by its ``name``.
 - The ``terms`` and the ``hard_zero_if`` keys of a block may refer only to the
   diagnostic attributes its technique declares in ``confidence_attributes``. Any other
   attribute is refused at load with the file and key path, as in
-  ``techniques.body_limb.terms[0].feature``.
+  ``navigation.techniques.body_limb.terms[0].feature``.
 
 Each time a :class:`~spindoctor.config.config.Config` installs a configuration, it
 assigns every shipped technique class its ``confidence_spec`` and ``tuning`` from the
@@ -397,7 +408,7 @@ The rules for a typed section:
   the configuration loads, and so is a broken rule that ties two keys together. The
   message has one line per problem, in the form ``file: key.path: message``. The file
   is the one that set the value, and the key path starts at the section's name, as in
-  ``orchestrator.ensemble.min_confidence``.
+  ``navigation.orchestrator.ensemble.min_confidence``.
 - A reader takes the typed object from the configuration and never repeats a check the
   type makes. A test that needs different values builds a variant of the packaged section
   with :func:`dataclasses.replace`.
@@ -405,50 +416,66 @@ The rules for a typed section:
 Sections
 --------
 
-Every top-level key of the configuration is a section, and every section is typed. The
-shipping sections:
+The configuration has five top-level groups, and each group holds the sections of one
+concern. Every section is typed. A key path starts at the group, as in
+``deployment.environment.nav_results_root``, and a section written at the top level
+instead of under its group is refused as an unknown key.
 
-- ``general`` — global settings shared across programs; a typed section (see
-  :ref:`config-typed-sections`).
-- ``planets`` — the planets the navigator knows, by SPICE name; a typed section.
-- ``logging`` — logger defaults, per-module levels, and per-program
-  overrides; a typed section (see :ref:`config-typed-sections`).
-- ``offset`` — the FFT upsample factor of the image correlation
-  (``correlation_fft_upsample_factor``); a typed section.
-- ``stars`` — star-model and ring-occlusion parameters; a typed section (see
-  :ref:`config-typed-sections`) described in :doc:`dev_guide_navigation_models_star`.
-- ``bodies`` — body rendering parameters; a typed section described in
-  :doc:`dev_guide_navigation_models_body`.
-- ``rings`` — ring-model parameters (planet shadow removal, fade widths,
-  per-planet ``ring_features``); a typed section described in
-  :doc:`dev_guide_navigation_models_ring`.
-- ``titan`` — Titan-specific parameters: the haze envelope height, the emission-side
-  reliability floors and mask settings, and the two blocks of fit tunables the haze
-  technique reads (``titan.navigation.symmetry`` and ``titan.navigation.arc``); a typed
-  section. See :doc:`dev_guide_navigation_models_titan` and
-  :doc:`dev_guide_techniques_titan_haze`.
-- ``backplanes`` — the body and ring backplanes to generate, and the PDS4 target of
-  each body and ring system; a typed section (see :ref:`config-typed-sections`)
-  described in :doc:`dev_guide_backplanes`.
-- ``pds4`` — each bundle's template directory, name, version, and schemas; a typed
-  section (see :ref:`config-typed-sections`) described in :doc:`dev_guide_pds4`.
-- ``body_shape`` — static per-body shape catalog; a typed section (see
-  :ref:`static-data-citations` below).
-- the camera sections — each camera's block (``noise``, ``mag_offset``,
-  ``image_quality_thresholds``, ``source_image_filter``, and the rest); typed (see
-  :ref:`config-camera-blocks`).
-- ``techniques`` — per-:class:`~spindoctor.nav_technique.nav_technique.NavTechnique`
-  tunables and confidence-formula
-  coefficients; see :doc:`dev_guide_techniques`.
-- ``orchestrator`` — the ensemble combine's tunables and confidence tiers, and the
-  per-feature-type reliability gate; a typed section (see :ref:`config-typed-sections`).
+``deployment`` — how one installation runs, which never changes what the pipeline
+computes:
+
+- ``environment`` — deployment locations; see :ref:`config-typed-sections` and
+  `Path resolution`_ below.
+- ``logging`` — logger defaults, per-module levels, and per-program overrides; see
+  :doc:`dev_guide_logging`.
+- ``results_tree`` — how much of a pass over a navigation results tree runs at once;
+  see :doc:`dev_guide_results_index`.
+- ``truetype_font_dir`` — a key of the group itself: the directory of TrueType fonts
+  that annotation text and summary labels are drawn in.
+
+``sky`` — what the navigator knows about the bodies, rings, and stars in view:
+
+- ``planets`` — the planets the navigator knows, by SPICE name.
 - ``satellites`` — per-planet satellite lists used by the body
   :class:`~spindoctor.nav_model.nav_model.NavModel`'s inventory query, by the star
-  model's body conflicts, and by the backplanes; a typed section.
+  model's body conflicts, and by the backplanes.
+- ``bodies`` — body rendering parameters, described in
+  :doc:`dev_guide_navigation_models_body`.
+- ``body_shape`` — static per-body shape catalog (see :ref:`static-data-citations`
+  below).
+- ``rings`` — ring-model parameters (planet shadow removal, fade widths) and each
+  planet's ring catalog under ``ring_features``, described in
+  :doc:`dev_guide_navigation_models_ring`.
+- ``titan`` — the haze envelope height, the emission-side reliability floors and mask
+  settings, and the two blocks of fit tunables the haze technique reads
+  (``navigation.symmetry`` and ``navigation.arc``). See
+  :doc:`dev_guide_navigation_models_titan` and :doc:`dev_guide_techniques_titan_haze`.
+- ``stars`` — star-model and ring-occlusion parameters, described in
+  :doc:`dev_guide_navigation_models_star`.
+
+``instruments`` — the camera sections, each camera's block (``noise``, ``mag_offset``,
+``image_quality_thresholds``, ``source_image_filter``, and the rest); see
+:ref:`config-camera-blocks`.
+
+``navigation`` — how features are emitted, matched, and combined:
+
+- ``techniques`` — per-:class:`~spindoctor.nav_technique.nav_technique.NavTechnique`
+  tunables and confidence-formula coefficients, and the FFT upsample factor of the
+  image correlation (``correlation_fft_upsample_factor``); see
+  :doc:`dev_guide_techniques`.
 - ``feature_emission`` — per-planet
   :attr:`~spindoctor.feature.feature_type.NavFeatureType.RING_EDGE` vs
-  :attr:`~spindoctor.feature.feature_type.NavFeatureType.RING_ANNULUS` gates; a typed
-  section. See :doc:`dev_guide_techniques_ring_annulus`.
+  :attr:`~spindoctor.feature.feature_type.NavFeatureType.RING_ANNULUS` gates. See
+  :doc:`dev_guide_techniques_ring_annulus`.
+- ``orchestrator`` — the ensemble combine's tunables and confidence tiers, and the
+  per-feature-type reliability gate.
+
+``products`` — what is made from the navigation results:
+
+- ``backplanes`` — the body and ring backplanes to generate, and the PDS4 target of
+  each body and ring system, described in :doc:`dev_guide_backplanes`.
+- ``pds4`` — each bundle's template directory, name, version, and schemas, described
+  in :doc:`dev_guide_pds4`.
 
 The user-facing tour at :doc:`/user_guide/user_guide_configuration` covers how operators
 override these defaults with their own files; this chapter is the reference for
@@ -459,86 +486,93 @@ what ships and where.
 File layout
 ===========
 
-The numeric prefix encodes the load order and hints at the section's role. The
-ranges are conventional, not enforced by the loader:
+The numeric prefix sets the load order, and its hundreds digit gives the group the file
+belongs to. Each file name carries its group and, for a file of one section, the
+section. The loader does not enforce the ranges:
 
 .. list-table::
    :header-rows: 1
-   :widths: 18 35 47
+   :widths: 18 22 60
 
    * - Prefix
      - Group
      - Files
    * - ``0xx``
-     - Global / model-shared
-     - ``config_010_general``, ``config_015_logging``, ``config_020_offset``,
-       ``config_030_stars``,
-       ``config_040_bodies``, ``config_050_rings``, ``config_060_titan``
+     - ``deployment``
+     - ``config_000_deployment``, ``config_010_deployment_environment``,
+       ``config_020_deployment_logging``, ``config_030_deployment_results_tree``
    * - ``1xx``
-     - Catalogs
-     - ``config_100_satellites``
+     - ``sky``
+     - ``config_100_sky_stars``, ``config_110_sky_planets``,
+       ``config_120_sky_satellites``, ``config_130_sky_bodies``,
+       ``config_140_sky_body_shape``, ``config_150_sky_titan``,
+       ``config_160_sky_rings``, ``config_170_sky_rings_jupiter``,
+       ``config_171_sky_rings_saturn``, ``config_172_sky_rings_uranus``,
+       ``config_173_sky_rings_neptune``
    * - ``2xx``
-     - Per-target tables (static data)
-     - ``config_220_body_shape``
+     - ``instruments``
+     - ``config_200_instruments_sim``, ``config_205_instruments_coiss``,
+       ``config_210_instruments_gossi``, ``config_215_instruments_nhlorri``,
+       ``config_220_instruments_vgiss``
    * - ``3xx``
-     - Per-planet ring catalogs (static data)
-     - ``config_300_jupiter_rings``, ``config_310_saturn_rings``,
-       ``config_320_uranus_rings``, ``config_330_neptune_rings``
+     - ``navigation``
+     - ``config_300_navigation_techniques``,
+       ``config_310_navigation_feature_emission``,
+       ``config_320_navigation_orchestrator``
    * - ``4xx``
-     - Per-instrument camera blocks (mixed runtime + static)
-     - ``config_400_inst_coiss``, ``config_410_inst_gossi``,
-       ``config_420_inst_nhlorri``, ``config_430_inst_vgiss``,
-       ``config_440_sim``
+     - ``products``
+     - ``config_400_products_backplanes``
    * - ``5xx``
-     - Per-technique and orchestrator tunables
-     - ``config_510_techniques``, ``config_540_orchestrator``
-   * - ``9xx``
-     - Downstream-product settings
-     - ``config_900_backplanes``, ``config_951_pds4_coiss_saturn``,
-       ``config_960_results_tree``
+     - ``products``
+     - ``config_506_products_pds4_coiss_saturn``
 
 Per-file contents
 -----------------
 
 Each shipping file and what it holds:
 
-- ``config_010_general`` — general settings shared across programs.
-- ``config_015_logging`` — logging defaults, per-module levels, and
+- ``config_000_deployment`` — the ``deployment`` group's own key, the TrueType font
+  directory.
+- ``config_010_deployment_environment`` — the ``environment`` section, which ships
+  empty.
+- ``config_020_deployment_logging`` — logging defaults, per-module levels, and
   per-program overrides.
-- ``config_020_offset`` — the image correlation's FFT upsample factor.
-- ``config_030_stars`` — star-model and ring-occlusion parameters.
-- ``config_040_bodies`` — body (planet / moon) rendering parameters.
-- ``config_050_rings`` — ring-model parameters.
-- ``config_060_titan`` — Titan-specific navigation parameters.
-- ``config_100_satellites`` — satellite definitions for each planet.
-- ``config_220_body_shape`` — per-body shape table (radii, ellipsoid residual,
+- ``config_030_deployment_results_tree`` — how much of a pass over a navigation results
+  tree runs at once; see :doc:`dev_guide_results_index`.
+- ``config_100_sky_stars`` — star-model and ring-occlusion parameters.
+- ``config_110_sky_planets`` — the planets the navigator knows.
+- ``config_120_sky_satellites`` — satellite definitions for each planet.
+- ``config_130_sky_bodies`` — body (planet / moon) rendering parameters.
+- ``config_140_sky_body_shape`` — per-body shape table (radii, ellipsoid residual,
   crater scale, albedo) consumed by the body NavModel and feature extractors;
   see :ref:`static-data-citations`.
-- ``config_300_jupiter_rings`` / ``config_310_saturn_rings`` /
-  ``config_320_uranus_rings`` / ``config_330_neptune_rings`` — per-planet ring
-  system parameters.
-- ``config_400_inst_coiss`` — Cassini ISS instrument-specific settings.
-- ``config_410_inst_gossi`` — Galileo SSI instrument-specific settings.
-- ``config_420_inst_nhlorri`` — New Horizons LORRI instrument-specific settings.
-- ``config_430_inst_vgiss`` — Voyager ISS instrument-specific settings.
-- ``config_440_sim`` — simulated-image settings.
-- ``config_510_techniques`` — the ``techniques`` section, each technique's
+- ``config_150_sky_titan`` — Titan-specific navigation parameters.
+- ``config_160_sky_rings`` — ring-model parameters.
+- ``config_170_sky_rings_jupiter`` / ``config_171_sky_rings_saturn`` /
+  ``config_172_sky_rings_uranus`` / ``config_173_sky_rings_neptune`` — per-planet ring
+  catalogs.
+- ``config_200_instruments_sim`` — simulated-image settings.
+- ``config_205_instruments_coiss`` — Cassini ISS instrument-specific settings.
+- ``config_210_instruments_gossi`` — Galileo SSI instrument-specific settings.
+- ``config_215_instruments_nhlorri`` — New Horizons LORRI instrument-specific settings.
+- ``config_220_instruments_vgiss`` — Voyager ISS instrument-specific settings.
+- ``config_300_navigation_techniques`` — the ``techniques`` section: each technique's
   confidence-formula coefficients and runtime tunables (spurious-detection thresholds,
-  at-edge tolerances, minimum arc lengths), plus the planet-specific
-  ``feature_emission.ring_annulus`` block that decides RING_EDGE vs RING_ANNULUS
+  at-edge tolerances, minimum arc lengths), and the image correlation's FFT upsample
+  factor.
+- ``config_310_navigation_feature_emission`` — the planet-specific
+  ``navigation.feature_emission.ring_annulus`` block that decides RING_EDGE vs RING_ANNULUS
   emission.
-- ``config_540_orchestrator`` — the ``orchestrator`` section: the ensemble combine's
-  tunables and confidence tiers, and the per-feature-type reliability gate.
-- ``config_900_backplanes`` — backplane-generation settings.
-- ``config_951_pds4_coiss_saturn`` — the ``coiss_saturn`` dataset's PDS4 bundle
-  settings, ``pds4.coiss_saturn``: its template directory, the bundle's name and
-  version (``bundle_name``, ``bundle_version``), and the information model version and
-  the dictionary schemas its labels are written against (``information_model_version``,
-  ``schemas``).  Each dataset that bundles has such a file, named for its mission and
-  target; like every ``9xx`` file, none is hashed as static data (see
-  :doc:`dev_guide_pds4`).
-- ``config_960_results_tree`` — how much of a pass over a navigation results
-  tree runs at once; see :doc:`dev_guide_results_index`.
+- ``config_320_navigation_orchestrator`` — the ``orchestrator`` section: the ensemble
+  combine's tunables and confidence tiers, and the per-feature-type reliability gate.
+- ``config_400_products_backplanes`` — backplane-generation settings.
+- ``config_506_products_pds4_coiss_saturn`` — the ``coiss_saturn`` dataset's PDS4
+  bundle settings, ``products.pds4.coiss_saturn``: its template directory, the bundle's
+  name and version (``bundle_name``, ``bundle_version``), and the information model
+  version and the dictionary schemas its labels are written against
+  (``information_model_version``, ``schemas``).  Each dataset that bundles has such a
+  file, named for its mission and target; like every ``products`` file, none is hashed
+  as static data (see :doc:`dev_guide_pds4`).
 
 Path resolution
 ---------------
@@ -597,17 +631,17 @@ already calibrated.
 Static-data files
 -----------------
 
-- ``config_220_body_shape.yaml`` populates ``config.body_shape`` — per-body
+- ``config_140_sky_body_shape.yaml`` populates ``config.body_shape`` — per-body
   radii, ellipsoid residuals, albedo, crater scale; consumed by
   :func:`~spindoctor.nav_model.body_shape.load_body_shape` and from there by every
   body :class:`~spindoctor.nav_technique.nav_technique.NavTechnique`'s covariance
   and reliability formula. See
   :doc:`dev_guide_navigation_models_body`.
-- ``config_3N0_*_rings.yaml`` populate ``config.rings.<planet>.ring_features``
+- ``config_17N_sky_rings_*.yaml`` populate ``config.sky.rings.ring_features.<planet>``
   — per-ring-edge radii, eccentricities, RMS radial precision; consumed by
   the ring-edge extractor to derive per-edge ``sigma_radial``. See
   :doc:`dev_guide_navigation_models_ring`.
-- ``config_4N0_inst_*.yaml`` populate the camera sections (see
+- ``config_2NN_instruments_*.yaml`` populate the camera sections (see
   :ref:`config-camera-blocks`) — each camera's ``noise``, ``mag_offset``,
   ``image_quality_thresholds``, and ``source_image_filter`` blocks; consumed by the
   orchestrator preflight, the star photometry helper, and the per-instrument PSF model.
@@ -615,8 +649,8 @@ Static-data files
 Citation requirement
 --------------------
 
-Every numeric value in ``config_220_body_shape.yaml`` and any new value added
-to a ``config_4N0_inst_*.yaml`` ``noise:`` / ``mag_offset:`` block **requires
+Every numeric value in ``config_140_sky_body_shape.yaml`` and any new value added
+to a ``config_2NN_instruments_*.yaml`` ``noise:`` / ``mag_offset:`` block **requires
 an accurate, non-fabricated citation**. The reasoning:
 
 - Navigation trust is downstream-safety-critical. An invented
@@ -629,8 +663,8 @@ an accurate, non-fabricated citation**. The reasoning:
 Schema
 ------
 
-Each body block in ``config_220_body_shape.yaml`` is wrapped in a top-level
-``body_shape:`` mapping; each entry is keyed by upper-case SPICE body name and
+Each body block in ``config_140_sky_body_shape.yaml`` sits in the
+``sky.body_shape`` mapping; each entry is keyed by upper-case SPICE body name and
 carries an optional sibling ``_sources`` mapping. The loader drops it (see
 :ref:`config-merge`), so the citation lives in the file for human review only.
 
@@ -643,19 +677,20 @@ and a body name that is not in upper case.
 
 .. code-block:: yaml
 
-    body_shape:
-      MIMAS:
-        radii_km: [207.8, 196.7, 190.6]
-        ellipsoid_rms_residual_km: 0.74
-        crater_scale_km: 1.0
-        albedo_variation: 0.06
-        shape_class_hint: regular
-        _sources:
-          radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas
-                     2010, Icarus 208); PDF fetched in-session 2026-07-10'
-          ellipsoid_rms_residual_km: '...'
-          albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
-          # ... and so on for every numeric field.
+    sky:
+      body_shape:
+        MIMAS:
+          radii_km: [207.8, 196.7, 190.6]
+          ellipsoid_rms_residual_km: 0.74
+          crater_scale_km: 1.0
+          albedo_variation: 0.06
+          shape_class_hint: regular
+          _sources:
+            radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas
+                       2010, Icarus 208); PDF fetched in-session 2026-07-10'
+            ellipsoid_rms_residual_km: '...'
+            albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
+            # ... and so on for every numeric field.
 
 Body-shape table: sources
 -------------------------
@@ -737,7 +772,7 @@ AI agents drafting body-shape entries:
 Human review
 ------------
 
-Every PR touching ``config_220_body_shape.yaml`` requires a reviewer to
+Every PR touching ``config_140_sky_body_shape.yaml`` requires a reviewer to
 spot-check **at least 5 randomly-selected citations** by opening the cited
 document and verifying the value appears at the cited location. PRs are
 merged only after the reviewer marks the PR with the
@@ -758,8 +793,8 @@ Validation tests
   file.
 
 The same validation pattern extends to per-camera ``noise`` /
-``mag_offset`` blocks in ``config_4N0_inst_*.yaml`` and to any new entries
-added to ``config_3N0_*_rings.yaml``. Existing ring-catalog values are
+``mag_offset`` blocks in ``config_2NN_instruments_*.yaml`` and to any new entries
+added to ``config_17N_sky_rings_*.yaml``. Existing ring-catalog values are
 grandfathered (they were curated by orbit-fitting astronomers and the
 catalogs document their pedigree in the file header) — only *new*
 additions need explicit ``_sources`` entries.
@@ -770,14 +805,13 @@ Adding a new tunable
 When a new YAML knob is added:
 
 1. Pick the file whose section it belongs to (e.g. a new ``bodies`` key goes
-   in ``config_040_bodies.yaml``). If no existing file fits, allocate a new
+   in ``config_130_sky_bodies.yaml``). If no existing file fits, allocate a new
    numeric prefix per the layout table above.
 2. Declare the key as a field of the type its section parses into: the section types
    in ``config/sections*.py``, the logging types in ``config/logging_keys.py``, or a
    technique's own tuning type in ``nav_technique``. The loader parses the whole
-   configuration, so a key the type lacks is refused at load as unknown. A new top-level section also needs its own type, a field of
-   :class:`~spindoctor.config.sections.NavConfig`, and a ``Config`` property that
-   returns it.
+   configuration, so a key the type lacks is refused at load as unknown. A new section also needs its own type, a field of its
+   group's type in ``config/sections.py``.
 3. Add the key with a sensible default and a one-line YAML comment that
    identifies the consumer.
 4. Document the key on the consumer's dev-guide page (for example,

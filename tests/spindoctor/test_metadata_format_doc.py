@@ -236,7 +236,7 @@ def _provenance() -> Provenance:
         pipeline_run_iso8601='2026-08-08T16:46:29Z',
         spindoctor_git_sha='719cde5',
         spice_kernels=('naif0012.tls',),
-        static_data_hashes={'config_220_body_shape.yaml': 'ab' * 32},
+        static_data_hashes={'config_140_sky_body_shape.yaml': 'ab' * 32},
         technique_names=('BodyLimbNav',),
         extractor_names=('body:RHEA',),
         config_hash='cd' * 32,

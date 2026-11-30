@@ -128,7 +128,7 @@ def describe_backplane_fits(
     Parameters:
         fits_path: The local FITS to describe, as the backplane writer writes one.
         masked_value: The value a float plane holds wherever it measured nothing, the
-            configuration's ``backplanes.masked_value``.
+            configuration's ``products.backplanes.masked_value``.
         methods: The oops backplane method each plane was computed with, by the plane's
             configured name, as :func:`configured_methods` gives them; a plane it does
             not name is described without one.
@@ -154,13 +154,13 @@ def configured_methods(config: Config) -> dict[str, str]:
     """Return the oops backplane method each configured plane is computed with.
 
     Parameters:
-        config: The configuration whose ``backplanes.bodies`` and ``backplanes.rings``
-            entries are read.
+        config: The configuration whose ``products.backplanes.bodies`` and
+            ``products.backplanes.rings`` entries are read.
 
     Returns:
         Each entry's ``method`` by its ``name``.
     """
-    entries = [*config.backplanes.bodies, *config.backplanes.rings]
+    entries = [*config.products.backplanes.bodies, *config.products.backplanes.rings]
     return {entry.name: entry.method for entry in entries}
 
 
