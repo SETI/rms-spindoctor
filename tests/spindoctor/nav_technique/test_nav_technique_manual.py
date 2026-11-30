@@ -40,9 +40,15 @@ class _FakeObsForRunManual:
         rng = np.random.default_rng(seed=7)
         self.data = rng.standard_normal((48, 48)) + 100.0
         self.extdata = self.data
+        self.data_shape_vu = self.data.shape
+        self.extfov_margin_vu = (0, 0)
         self._sensor_mask = np.ones(self.data.shape, bool)
         self.midtime = 0.0
         self.inst_config = raw_camera()
+
+    def saturation_level(self) -> float | None:
+        """Return the camera block's saturation level, as an observation of one level does."""
+        return self.inst_config.noise.saturation_dn
 
     def extfov_data_sensor_mask(self) -> np.ndarray:
         return self._sensor_mask
