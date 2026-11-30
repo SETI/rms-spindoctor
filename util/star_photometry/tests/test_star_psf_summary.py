@@ -15,6 +15,7 @@ from util.star_photometry.star_field import (
 from util.star_photometry.star_psf_summary import (
     kernel_encircled_energy,
     kernel_encircled_energy_like_stars,
+    psf_summary,
     resampled_kernel,
 )
 
@@ -236,3 +237,37 @@ def test_bilinear_interpolation_widens_the_core_by_its_triangle() -> None:
     """Bilinear interpolation adds the variance of a triangle one input pixel each way."""
     expected = (STRETCH**2 * (0.7**2 + 1 / 12 + 1 / 6) - 1 / 12) ** 0.5
     assert _resampled_sigma(bilinear=True) == pytest.approx(expected, abs=0.01)
+
+
+def _psf_row(sigma: float, *, despiked: bool) -> dict[str, Any]:
+    """Return a star row of the PSF summary, its fits all of width ``sigma``.
+
+    Parameters:
+        sigma: The fitted Gaussian sigma (pixels).
+        despiked: Whether the archive's despike step changed the star's core.
+
+    Returns:
+        The row.
+    """
+    psf = {
+        'sigma': sigma,
+        'sigma_major': sigma,
+        'sigma_minor': sigma,
+        'ee50': sigma,
+        'ee80': 2 * sigma,
+        'rms_residual': 0.0,
+    }
+    return {
+        'psf': psf,
+        'smear_px': 0.0,
+        'mode': '1:1',
+        'filter': 'CLEAR',
+        'image_id': 'C0000001',
+        'core_despiked': despiked,
+    }
+
+
+def test_a_star_whose_core_was_despiked_is_left_out_of_the_psf_summary() -> None:
+    """Three intact stars of width 1 px set the median; three despiked ones of 2 px do not."""
+    rows = [_psf_row(1.0, despiked=False)] * 3 + [_psf_row(2.0, despiked=True)] * 3
+    assert psf_summary(rows)['mode 1:1']['sigma_median'] == 1.0

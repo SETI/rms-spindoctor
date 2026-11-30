@@ -69,6 +69,7 @@ from spindoctor.obs import ObsVoyagerISS
 __all__ = [
     'PARAMS',
     'FrameTwist',
+    'despiked_cores',
     'extract_raw_cutouts',
     'fit_frame_twist',
     'frame_raw_cutouts',
@@ -491,6 +492,40 @@ def fit_frame_twist(
     return twist
 
 
+def despiked_cores(raw: FloatArray, cleaned: FloatArray, raw_vu: FloatArray) -> NDArray[np.bool_]:
+    """Return which stars had a pixel of their core changed by the archive's despike step.
+
+    A star's core is the pixels within :data:`CORE_RADIUS_RAW_PX` of its position.  A core
+    pixel whose raw and cleaned values differ was replaced by the despike step, which
+    takes the sharp core of a faint star for a spike, so the star's light in the cleaned,
+    calibrated, and GEOMED products is short in its core and its shape there is not the
+    camera's.
+
+    Parameters:
+        raw: The raw image (``*_RAW.IMG``).
+        cleaned: The cleaned image (``*_CLEANED.IMG``), in the raw geometry.
+        raw_vu: The stars' raw ``(v, u)`` array-index positions, one row per star.  A NaN
+            row (off the tiepoint mesh) is never flagged.
+
+    Returns:
+        One flag per star.
+    """
+    changed = raw != cleaned
+    gv, gu = np.mgrid[: raw.shape[0], : raw.shape[1]]
+    reach = math.ceil(CORE_RADIUS_RAW_PX)
+    flags = np.zeros(len(raw_vu), dtype=bool)
+    for k, (v, u) in enumerate(raw_vu):
+        if not (math.isfinite(v) and math.isfinite(u)):
+            continue
+        window = (
+            slice(max(round(v) - reach, 0), max(round(v) + reach + 1, 0)),
+            slice(max(round(u) - reach, 0), max(round(u) + reach + 1, 0)),
+        )
+        core = np.hypot(gv[window] - v, gu[window] - u) < CORE_RADIUS_RAW_PX
+        flags[k] = bool(np.any(changed[window] & core))
+    return flags
+
+
 def geomed_stretch(mapping: GeomaMap, v: float, u: float) -> float:
     """Return the GEOMED pixels per raw pixel at a GEOMED position.
 
@@ -910,6 +945,12 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
 def measure(frame: FrameInput) -> dict[str, Any]:
     """Measure one Voyager ISS frame (the pool worker).
 
+    Each measured star's record also carries ``core_despiked``: whether the archive's
+    despike step changed a pixel of its core (:func:`despiked_cores`, at its fixed
+    position carried to the raw geometry).  Such a star stays in the detection limit,
+    since the navigator meets it so, and is left out of the aperture correction, the zero
+    point, and the PSF summary of :mod:`util.star_photometry.star_limit_fit`.
+
     Parameters:
         frame: The frame.
 
@@ -918,8 +959,7 @@ def measure(frame: FrameInput) -> dict[str, Any]:
     """
     config = deep_config(DEEP_MAX_STARS)
     obs = ObsVoyagerISS.from_file(frame.path, config=config)
-    cleaned = VicarImage.from_file(frame.path.replace(_GEOMED, _CLEANED))
-    assert isinstance(cleaned, VicarImage)  # A tuple only when extraneous='include'.
+    cleaned = _image(frame.path.replace(_GEOMED, _CLEANED))
     mapping = geoma_map(Path(frame.path.replace(_GEOMED, _GEOMA)))
 
     def to_cleaned(v: FloatArray, u: FloatArray) -> tuple[FloatArray, FloatArray]:
@@ -931,9 +971,15 @@ def measure(frame: FrameInput) -> dict[str, Any]:
         frame,
         PARAMS,
         config=config,
-        phot_image=np.asarray(cleaned.data_2d, dtype=np.float64),
+        phot_image=cleaned,
         phot_map=to_cleaned,
     )
+    stars = record.get('stars', [])
+    if stars:
+        raw_vu = mapping(np.array([[s['v'], s['u']] for s in stars], dtype=np.float64))
+        flags = despiked_cores(_image(frame.path.replace(_GEOMED, _RAW)), cleaned, raw_vu)
+        for star, flag in zip(stars, flags, strict=True):
+            star['core_despiked'] = bool(flag)
     record['obs_texp'] = float(obs.texp)
     record['obs_detector'] = str(obs.detector)
     record['spacecraft'] = obs.spacecraft_digit

@@ -786,6 +786,15 @@ where they differ).
   placeholder on Galileo, Voyager and LORRI. The measured sigmas live in
   each camera block's `star_photometry.psf_sigma`, per readout mode on
   Galileo and per binning mode on LORRI; Voyager 1's stays a marked placeholder (three measurable frames).
+- **#1321** (this PR) — the archive's despike step cuts the cores of faint
+  Voyager stars, which the navigator finds on GEOMED. Measured on 83
+  Voyager 2 frames with the raw cores put back into GEOMED: the pointing
+  error does not change overall (median 0.68 px over 49 frames, 6 better
+  and 6 worse by more than 0.1 px), so the navigator is unchanged. A cut
+  star reads up to 44% faint and fits 0.1-0.5 px wider, so
+  `util/star_photometry` now flags such stars (`core_despiked`) and leaves
+  them out of the aperture correction, the zero point, and the PSF summary.
+  #1263 and #1311 get this by rerunning the tools.
 - **#1210** (this PR, with #1257) — UCAC4 stars at V 8-9 keep magnitudes
   0.5-0.9 mag too faint after the catalog reduction's correction, which
   stops at V 8.0; found by the #130 measurement on all three cameras. The

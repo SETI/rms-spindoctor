@@ -17,6 +17,7 @@ from util.star_photometry.star_field import KernelStarFit, fit_kernel_star, kern
 from util.star_photometry.voyager_iss_star_limits import (
     RAW_CENTER,
     _raw_cutouts_guarded,
+    despiked_cores,
     extract_raw_cutouts,
     fit_frame_twist,
     geomed_stretch,
@@ -356,3 +357,34 @@ def test_a_star_with_no_usable_core_pixel_is_not_cut_out() -> None:
     gv, gu = np.mgrid[:800, :800]
     raw[np.hypot(gv - STAR_RAW_VU[0], gu - STAR_RAW_VU[1]) < 3.0] = 0.0
     assert raw_star_cutouts(raw, raw.copy(), geomed, _to_raw, stars, np.zeros((0, 2))) == []
+
+
+def _despiked_flags(spike_vu: tuple[int, int], star_vu: tuple[float, float]) -> list[bool]:
+    """Return :func:`despiked_cores` for one star when the despike step changed one pixel.
+
+    Parameters:
+        spike_vu: The changed pixel.
+        star_vu: The star's raw position.
+
+    Returns:
+        The star's flag, in a list.
+    """
+    raw = np.full((40, 40), 20.0)
+    cleaned = raw.copy()
+    cleaned[spike_vu] = 12.0
+    return despiked_cores(raw, cleaned, np.array([star_vu])).tolist()
+
+
+def test_a_star_with_a_despiked_core_pixel_is_flagged() -> None:
+    """A changed pixel 2.2 raw px from the star lies in its core."""
+    assert _despiked_flags((22, 20), (20.0, 19.0)) == [True]
+
+
+def test_a_star_with_a_despiked_pixel_beyond_its_core_is_not_flagged() -> None:
+    """A changed pixel 2.8 raw px from the star lies beyond its core."""
+    assert _despiked_flags((22, 22), (20.0, 20.0)) == [False]
+
+
+def test_a_star_off_the_tiepoint_mesh_is_not_flagged() -> None:
+    """A star whose raw position is NaN has no core in the frame."""
+    assert _despiked_flags((20, 20), (math.nan, math.nan)) == [False]
