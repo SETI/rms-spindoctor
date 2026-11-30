@@ -241,10 +241,31 @@ the narrow angle camera's clipped star peaks read 1620 to 1740 DN, with no star 
 and 1620 DN, and frame maxima reach 1960 DN. At 93.1 e-/DN that is a full well of about
 145,000 to 155,000 electrons, which at 30.27 e-/DN would be above 4095 DN. Summed frames
 at 12, 29, and 95 e-/DN, and frames summed 4x4 at 215 e-/DN, reach 4095 DN away from their
-first and last columns, so the 4095 DN level flags their clipped pixels. It leaves
-unflagged the clipped pixels of full frames at 95 e-/DN, whose saturated stars therefore
-keep the moment centroid instead of the fit the star-field technique chapter describes
-under "Saturated stars".
+first and last columns, so the 4095 DN level flags their clipped pixels.
+
+The raw blocks' ``noise.saturation_by_state`` table lowers the level for the readout mode
+and gain state whose full well comes first, and a frame whose mode and gain state it
+leaves out reads ``saturation_dn``. The table has one entry in each block, full frames at
+95 e-/DN: 1500 DN for the narrow angle camera and 1150 DN for the wide angle camera. Each
+sits below the lowest plateau measured on real frames at that state, with room for the
+read noise. Of 125 sampled narrow angle frames the star cores plateau at 1625 to 1732 DN
+and the Titan bleed columns at 1556 to 1596 DN, over a bias of 79 to 80 DN. Of 153 sampled
+wide angle frames the star cores plateau at 1402 to 1436 DN and the Saturn bleed columns
+at 1185 to 1250 DN, over a bias of 49 to 52 DN. Of those frames, 87 and 128 have a pixel
+at or above the new level and below 4095 DN, which the 4095 DN level did not flag. The
+mask compares the raw DN with its bias, so the levels include it.
+A label that does not give a gain state reads ``saturation_dn``, and a warning says so.
+
+The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
+them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times
+at 2x2 and 1.35 to 1.45 times at 4x4, at both ends, and edge columns alone reach 4095 DN
+in frames whose body is far below it. The navigator does not read those columns: the
+camera block's ``unreliable_edge_columns`` gives one column at each side for the 2x2 and
+4x4 modes, and the observation leaves them out of its sensor mask. They therefore take no
+part in the saturation flag, star detection, or any fit, as the margin around a frame does
+not. The smoothing before the gradients fills them from the read pixels, as it fills missing
+pixels, so their values do not reach the gradients beside them. The calibrated blocks do not
+set it.
 
 A Cassini readout that stopped early leaves its last lines unread, and the label's
 ``MISSING_LINES`` counts them. The raw and calibrated products both fill them with 0,
@@ -269,12 +290,18 @@ narrow angle camera, -0.43 for the wide angle), and puts
 
 .. math::
 
-    \mathrm{DN} = \frac{R \cdot 10^{-0.4\,(m + f)} \cdot t_{\mathrm{exp}}}{g}
+    \mathrm{DN} = \frac{R \cdot 10^{-0.4\,(m + f)} \cdot (t_{\mathrm{exp}} - t_{\mathrm{so}})}{g}
 
 in the image, where ``R`` is ``flux_per_s_vmag0`` (1.393e8 electrons per second for the
 narrow angle camera and 1.497e7 for the wide angle, for a star of V = 0 and B-V = 0
 through CL1+CL2), ``f`` is the frame's filter pair's ``filter_mag_offset``, and ``g`` is
-the ``gain`` entry of its gain state, in electrons per DN. The dimmest visible star puts
+the ``gain`` entry of its gain state, in electrons per DN, and ``t_so`` is the block's
+``shutter_offset_sec``, the shutter offset that CISSCAL subtracts from the exposure,
+averaged across the detector's 1,024 samples (2.6946 ms for the narrow angle camera and
+2.0692 ms for the wide angle). The mean is of the sample values in ``nacfm_so_p5.img`` and
+``wacfm_so_p5.img`` (``COISS_0011/calib/offset``) plus the label constant (2.75 ms and
+2.67 ms), which the vicar package reads. A frame is not weighted by which columns it
+covers, so a windowed frame's mean differs by under 0.2 ms. The dimmest visible star puts
 ``min_detectable_dn`` for the frame's readout mode and gain state in the image, and the
 limit is that star's camera magnitude plus ``search_depth_mag`` (1.0). At 1 s through
 CL1+CL2 at 29 e/DN a full narrow angle frame's limit is camera magnitude 13.8 and a full
@@ -293,7 +320,7 @@ mode a table by gain state. A frame is refused when its readout mode or gain sta
 not one of these values, or when the tables leave out its filter pair, gain state, or
 readout mode, and the message gives the key path (``instruments.cassini_iss.nac.star_photometry...``
 or ``instruments.cassini_iss_calib.nac.star_photometry...``). A frame whose exposure is not positive
-gets a limit of ``-inf``.
+or not longer than ``t_so`` gets a limit of ``-inf``.
 
 The values were measured in 2026 on tour star fields, read through the navigator's own
 reader, against the catalog stars' Johnson V magnitudes (see
@@ -591,9 +618,9 @@ clip of a 2x2 summed frame at gain state 0 has not been checked against a real f
 The first or last column of a summed frame can read almost twice its neighbor and reach
 4095 DN by itself.
 
-The navigator flags a raw pixel as saturated at 4095 DN. That catches a simulated star
-clipped at the ADC. It misses a simulated star clipped at the well, at gain state 0 or
-1, and a real star clipped at 95 e-/DN.
+A simulated frame reads the saturation level of its camera block's ``saturation_dn``,
+4095 DN. That catches a simulated star clipped at the ADC. It misses a simulated star
+clipped at the well, at gain state 0 or 1.
 
 **Units.** A ``coiss_calib_*`` frame is in I/F with a ``0`` missing-data marker,
 as the CALIB products are: across 24 CALIB images from four volumes no pixel is
@@ -1359,6 +1386,14 @@ low-phase scenes ``titan_haze`` (60 deg) and ``titan_haze_limb`` (40 deg) take
 ``titan_crescent_horns`` and its noiseless twin (155 deg) take 1.67 s, which puts
 the ring of light 2782 DN above it. The noisy scenes carry the narrow angle
 camera's read noise, 12 e-, which is 0.4 DN at the 30 e-/DN of gain state 2.
+
+Every other catalog scene on the narrow angle camera that renders without the
+camera's whole chain turns on only its noise, with ``instrument_defaults: [noise]``, so
+it takes the same 12 e- read noise along with the camera's shot noise and dark current.
+The quantized sky of such a scene measures a standard deviation of 0.48 to 0.57 DN,
+against 0.69 DN on N1702239331, a 150 ms clear-filter frame, whose sky also carries the
+detector effects those scenes leave off. Only the two steps of the read-noise sweep set
+their own level, 4 and 20 DN.
 
 Image library and test coverage
 ===============================

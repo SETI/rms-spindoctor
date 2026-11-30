@@ -1,10 +1,12 @@
 """Tests for ``spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS``."""
 
+import dataclasses
 import math
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
+import numpy as np
 import pytest
 import vicar
 from filecache import FCPath
@@ -830,7 +832,7 @@ def _star_obs(
     )
 
 
-@pytest.mark.parametrize(('mode', 'expected'), [('FULL', 13.829), ('SUM2', 12.951)])
+@pytest.mark.parametrize(('mode', 'expected'), [('FULL', 13.826), ('SUM2', 12.948)])
 def test_clear_one_second_limit_is_each_readout_modes_calibrated_value(
     mode: str, expected: float
 ) -> None:
@@ -838,7 +840,8 @@ def test_clear_one_second_limit_is_each_readout_modes_calibrated_value(
 
     1.393e8 e-/s over 30.27 e-/DN puts 4.60e6 DN/s in the image for a star of camera
     magnitude 0, so the dimmest visible star of a full frame, 34.0 DN, is at camera
-    magnitude 12.83, and of a 2x2 summed frame, 76.3 DN, at 11.95.
+    magnitude 12.83, and of a 2x2 summed frame, 76.3 DN, at 11.95.  The shutter offset of
+    2.6946 ms leaves the star 0.9973 s of light, which lowers each limit by 0.003.
     """
     assert _star_obs(mode=mode).star_max_usable_vmag() == pytest.approx(expected, abs=0.001)
 
@@ -866,6 +869,23 @@ def test_a_filter_pair_brightens_the_limit_by_its_magnitude_offset() -> None:
     assert shift == pytest.approx(-1.33, abs=1e-9)
 
 
+def test_a_short_exposure_collects_light_for_the_exposure_less_the_shutter_offset() -> None:
+    """At 5 ms the limit is 2.5 log10(5 / 2.3054) mag, 0.84 mag lower than without an offset."""
+    photometry = packaged_camera('cassini_iss', 'nac').star_photometry
+    assert photometry is not None
+    bare = dataclasses.replace(photometry, shutter_offset_sec=0.0)
+    shift = (
+        _star_obs(texp=0.005).star_max_usable_vmag()
+        - _star_obs(texp=0.005, star_photometry=bare).star_max_usable_vmag()
+    )
+    assert shift == pytest.approx(2.5 * math.log10((0.005 - 0.0026946) / 0.005), abs=1e-9)
+
+
+def test_an_exposure_within_the_shutter_offset_admits_no_cassini_star() -> None:
+    """An exposure of 2.6 ms, shorter than the 2.6946 ms offset, gets a limit of -inf."""
+    assert _star_obs(texp=0.0026).star_max_usable_vmag() == -math.inf
+
+
 def test_a_non_positive_exposure_admits_no_cassini_star() -> None:
     """A zero-length exposure gets a limit of -inf."""
     assert _star_obs(texp=0.0).star_max_usable_vmag() == -math.inf
@@ -884,6 +904,62 @@ def test_an_unknown_gain_mode_is_refused() -> None:
     """A gain mode the host could not read appears in the error."""
     with pytest.raises(ValueError, match='ISS label does not give a known gain state: None'):
         _star_obs(gain_mode=None).star_max_usable_vmag()
+
+
+def test_an_unknown_gain_state_saturates_at_the_adc_ceiling_and_warns(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A label without a gain state gives the camera's one level and logs a warning."""
+    assert _star_obs(gain_mode=None).saturation_level() == 4095.0
+    assert 'gain state' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ('mode', 'gain_mode', 'expected'),
+    [
+        ('FULL', 1, 1500.0),
+        ('FULL', 2, 4095.0),
+        ('FULL', 0, 4095.0),
+        ('SUM2', 1, 4095.0),
+        ('SUM4', 0, 4095.0),
+    ],
+)
+def test_only_the_full_frame_at_95_electrons_per_dn_saturates_below_the_adc(
+    mode: str, gain_mode: int, expected: float
+) -> None:
+    """A full frame at 95 e-/DN clips at 1500 DN; every other state at the 4095 DN ceiling."""
+    assert _star_obs(mode=mode, gain_mode=gain_mode).saturation_level() == expected
+
+
+def test_the_wide_angle_full_frame_at_95_electrons_per_dn_has_its_own_level() -> None:
+    """The wide angle camera's full well is lower than the narrow angle camera's."""
+    obs = _star_obs(mode='FULL', gain_mode=1)
+    obs.detector = 'WAC'
+    obs._camera_block = packaged_camera('cassini_iss', 'wac')
+    assert obs.saturation_level() == 1150.0
+
+
+def _edge_obs(mode: str) -> ObsCassiniISS:
+    """Build a bare observation of a 6 x 8 frame inside a margin of 1 row and 2 columns."""
+    obs = _star_obs(mode=mode)
+    obs._extdata = np.zeros((8, 12))
+    obs._extfov_margin_vu = (1, 2)
+    obs._data_shape_vu = (6, 8)
+    return obs
+
+
+@pytest.mark.parametrize('mode', ['SUM2', 'SUM4'])
+def test_the_first_and_last_columns_of_a_summed_frame_are_not_sensor_data(mode: str) -> None:
+    """A summed frame's edge columns are False in the mask; the rest of the frame is True."""
+    mask = _edge_obs(mode).extfov_data_sensor_mask()
+    assert mask.sum() == 6 * 6
+    assert not mask[:, 2].any()
+    assert not mask[:, 9].any()
+
+
+def test_a_full_frame_keeps_every_column() -> None:
+    """A full frame's mask covers the whole frame."""
+    assert _edge_obs('FULL').extfov_data_sensor_mask().sum() == 6 * 8
 
 
 @pytest.mark.parametrize(('mode', 'expected'), [('FULL', 0.54), ('SUM2', 0.39), ('SUM4', 0.32)])

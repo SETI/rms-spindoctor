@@ -11,10 +11,13 @@ prefer them.
 """
 
 import copy
+import dataclasses
 from typing import Any
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import instrument_default_modes
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.render.stages import SimFrame, new_sim_frame
 from spindoctor.sim.scene.idealized import CURRENT_SCHEMA_VERSION
 
 __all__ = [
@@ -62,6 +65,34 @@ def quiet_instrument_defaults(instrument: str) -> dict[str, Any]:
         for name in instrument_default_modes(instrument)
     }
     return {'instrument_defaults': True, **off}
+
+
+def stage_frame(
+    scene: dict[str, Any],
+    *,
+    shape: tuple[int, int] | None = None,
+    oversample: int = 1,
+    margin_px: int = 0,
+) -> SimFrame:
+    """A zeroed frame carrying a scene's settings, on a grid the test chooses.
+
+    A test that runs one stage by itself picks the grid it reads, so the frame's
+    oversampling factor and margin replace the ones the scene's settings resolve.
+
+    Parameters:
+        scene: The scene, which needs at least ``random_seed``.
+        shape: The detector-grid rows and columns; the scene's size by default.
+        oversample: The render grid's oversampling factor.
+        margin_px: How many detector pixels the planes extend past the frame.
+
+    Returns:
+        The frame.
+    """
+    settings = dataclasses.replace(
+        resolve_render_settings(scene), oversample=oversample, margin_px=margin_px
+    )
+    size_v, size_u = shape if shape is not None else (int(scene['size_v']), int(scene['size_u']))
+    return new_sim_frame(size_v, size_u, settings=settings)
 
 
 def frame_scene(

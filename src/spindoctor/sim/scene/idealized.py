@@ -436,7 +436,7 @@ class IdealizedScene:
         'idealized',
         'The simulated camera, by its name or one of its aliases in the instrument '
         "catalog. The camera's catalog entry supplies the detector values, the navigator "
-        'block, and the optics that ``artifacts.instrument_defaults`` turns on.',
+        'block, and the defaults that ``artifacts.instrument_defaults`` turns on.',
     )
     size_v: FrameSide = required(
         'idealized',

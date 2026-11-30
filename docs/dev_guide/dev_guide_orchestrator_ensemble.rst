@@ -289,7 +289,7 @@ score:
   all star techniques is capped at ``'medium'`` when they matched two stars or fewer, or
   when every one of them is a single-star solution. Two stars are the least that checks
   itself, and nothing checks the pair: a unique-match pair caps its own confidence for
-  that reason, and a refine that consumed the same two stars is no second witness
+  that reason, and a refine that consumed the same two stars is not a second witness
   however sharp its own sigma and confidence. Before this cap, a one-star match whose
   refine kept two inliers reached ``'high'`` on the refine's confidence alone (frame
   ``N1492074698``, among 16 such answers in the F ring movies set aside for tuning and

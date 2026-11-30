@@ -8,12 +8,11 @@ the right length and direction), the zero-length no-op, and differential smear
 from typing import Any
 
 import numpy as np
-from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, star_entry, zero_bias
+from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, stage_frame, star_entry, zero_bias
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.optics.smear import apply_smear, smear_kernel
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
-from spindoctor.sim.render.stages import new_sim_frame
 
 
 def test_zero_length_kernel_is_none() -> None:
@@ -33,7 +32,7 @@ def test_kernel_streaks_along_the_motion_direction() -> None:
 
 def test_whole_scene_smear_streaks_a_point() -> None:
     """A single point smears into a streak of about the commanded length."""
-    frame = new_sim_frame(40, 40)
+    frame = stage_frame({'random_seed': 1}, shape=(40, 40))
     frame.signal[20, 20] = 1.0
     apply_smear(frame, smear=[{'dv_px': 0.0, 'du_px': 8.0, 'object_class': 'all'}], oversample=1)
     lit_u = np.where(frame.signal[20, :] > 1e-3)[0]
@@ -44,7 +43,7 @@ def test_whole_scene_smear_streaks_a_point() -> None:
 
 def test_whole_scene_smear_conserves_signal() -> None:
     """Averaging over the drift conserves the interior signal."""
-    frame = new_sim_frame(40, 40)
+    frame = stage_frame({'random_seed': 1}, shape=(40, 40))
     frame.signal[20, 20] = 1.0
     apply_smear(frame, smear=[{'dv_px': 4.0, 'du_px': 0.0, 'object_class': 'all'}], oversample=1)
     assert abs(float(frame.signal.sum()) - 1.0) < 1e-6
@@ -100,7 +99,7 @@ def test_star_layer_render_matches_primary_deposit() -> None:
         ],
         optics={'smear': [{'dv_px': 2.0, 'du_px': 0.0, 'object_class': 'stars'}]},
     )
-    frame = new_sim_frame(64, 64)
+    frame = stage_frame(params)
     compose_scene_radiance(frame, params=params)
     layers = frame.truth['radiance_layers']
     assert np.array_equal(layers['stars'], frame.point_e)
