@@ -1967,6 +1967,8 @@ asserts the generated half matches the registries.
   that makes real results trees.
 - **#525** — 29 test modules exceed the 1000-line module cap the rulebook
   sets for source (counted 2026-11-17).
+- **#1336** — split `nav_model/stars/catalog.py`, which passed the 1000-line module cap,
+  into the `catalog` package of helpers, query, and reduce modules. Done in this PR; no behavior change.
 - **#473** — the test suite claims Windows support while using POSIX-only
   constructs. Decide which is true and make the suite match it.
 - **#530** — Cassini fixture clock seconds do not follow from their epochs,
