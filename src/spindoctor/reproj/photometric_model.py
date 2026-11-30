@@ -332,7 +332,7 @@ def photometric_model_from_name(
 
     Returns:
         A fresh model instance, or ``None`` when ``name`` is ``None`` or normalizes
-        to an empty string / ``none`` / ``null`` (explicit “no model”).
+        to an empty string / ``none`` / ``null`` (explicit "no model").
 
     Raises:
         ValueError: If ``name`` is non-empty after normalization but not one of the

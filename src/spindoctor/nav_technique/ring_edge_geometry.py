@@ -101,7 +101,7 @@ def _is_rank_1(covariance: NDArrayFloatType) -> bool:
     """Return True when the covariance is rank-deficient in its translation block.
 
     For both 2x2 (translation-only) and 3x3 (translation + rotation) inputs
-    the test runs on the top-left 2x2 block — flat-ring rank-deficiency is
+    the test runs on the top-left 2x2 block -- flat-ring rank-deficiency is
     a property of the translation parameterization, regardless of whether
     rotation is fit.  Uses the same scale-independent test as the ensemble
     combine: the ratio of the smallest absolute eigenvalue to the largest
@@ -445,7 +445,7 @@ def _rank1_projected_covariance(
     per-axis sigma that would poison the tier check.
 
     The normal orientation is the dominant eigenvector of the per-vertex
-    normals' outer-product sum, which is polarity-sign-independent — the
+    normals' outer-product sum, which is polarity-sign-independent -- the
     aggregated edges' normals point in opposite senses (a gap's inner and
     outer edges), so a plain mean could cancel.
 

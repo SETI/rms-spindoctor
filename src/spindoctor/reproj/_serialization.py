@@ -145,7 +145,7 @@ def infer_format(
     if suffix in ('.fz',):
         return 'fits'
 
-    # Try removing a second extension (e.g. .fits.gz → .fits)
+    # Try removing a second extension (e.g. .fits.gz -> .fits)
     stem = fcpath.stem
     second_suffix = Path(stem).suffix.lower()
     if second_suffix in ('.fits', '.fit'):
@@ -256,7 +256,7 @@ def save_npz(
         path: Output path (``str``, ``Path``, or ``FCPath``).
         kind: Dataclass kind string (e.g. 'BodyMosaicData').
         version: Schema version integer.
-        payload: Mapping of field name → value. Supported types: ndarray,
+        payload: Mapping of field name -> value. Supported types: ndarray,
             MaskedArray, numeric 2-tuples, tuple[str, ...] (including empty),
             str, float, int, bool, np.dtype, dict, None.
         compress: If True use ``np.savez_compressed``; otherwise
@@ -386,7 +386,7 @@ def load_npz(
         for k in keys - handled:
             arr = raw[k]
             if arr.ndim == 0:
-                # Unwrap scalars: unicode → str, others → Python scalar
+                # Unwrap scalars: unicode -> str, others -> Python scalar
                 v = arr.item()
                 result[k] = v
             else:
@@ -437,7 +437,7 @@ def save_fits(
         path: Output path (``str``, ``Path``, or ``FCPath``).
         kind: Dataclass kind string (e.g. 'BodyMosaicData').
         version: Schema version integer.
-        payload: Mapping of field name → value (same supported types as :func:`save_npz`,
+        payload: Mapping of field name -> value (same supported types as :func:`save_npz`,
             with tuple-of-strings encoded as an ImageHDU).
     """
     fcpath = _as_fcpath(path)
@@ -707,7 +707,7 @@ def verify_dtype(
     """Verify that loaded arrays have the expected dtypes.
 
     Parameters:
-        arrays: Dict of field name → array.
+        arrays: Dict of field name -> array.
         image_dtype: Expected dtype for image arrays.
         metadata_dtype: Expected dtype for metadata arrays.
         image_fields: List of field names that should have ``image_dtype``.

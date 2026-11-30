@@ -1,9 +1,9 @@
-"""``RingEdgeNav`` — translation fit from ring-edge polylines.
+"""``RingEdgeNav`` -- translation fit from ring-edge polylines.
 
 Consumes every ``RING_EDGE`` feature in the input set and produces a
 single combined translation by minimizing the joint distance-transform
 cost.  When every input ring edge is flagged ``is_straight_line`` the
-combined Jacobian is rank-deficient — all parallel ring edges share a
+combined Jacobian is rank-deficient -- all parallel ring edges share a
 single ring-plane normal, so the along-edge axis is unobservable.  The
 returned covariance is rank-1 in that case; the ensemble
 combine fuses it with any orthogonal-axis result (a star, body limb,
@@ -168,7 +168,7 @@ class RingEdgeNav(NavTechnique):
 
     Class attributes:
         accepts_feature_types: ``frozenset({RING_EDGE})``.
-        requires_prior: ``False`` — the technique runs in pass 1.
+        requires_prior: ``False`` -- the technique runs in pass 1.
     """
 
     name = 'RingEdgeNav'
@@ -237,7 +237,7 @@ class RingEdgeNav(NavTechnique):
             features: Feature list filtered to the technique's accepted
                 types.
             context: Per-image NavContext.  Must carry
-                ``image_edge_dt_ext`` and ``image_gradient_vu_ext`` —
+                ``image_edge_dt_ext`` and ``image_gradient_vu_ext`` --
                 both populated by the orchestrator's ``_make_context``.
 
         Returns:
@@ -347,7 +347,7 @@ class RingEdgeNav(NavTechnique):
                 # slide to the search-window boundary along it (Tikhonov is
                 # off by default).  Gating per axis would hard-zero a
                 # perfectly valid normal-component fix; gate on the
-                # observable component instead — at-edge along the normal
+                # observable component instead -- at-edge along the normal
                 # means the *measurement* is pinned at the window limit.
                 n_hat = _aggregate_normal_orientation(polarity_normals)
                 offset_along_normal = abs(dv_final * n_hat[0] + du_final * n_hat[1])
@@ -573,7 +573,7 @@ class RingEdgeNav(NavTechnique):
                 # covariance often comes back numerically tight along the
                 # tangent anyway: the model polyline's *ends* anchor the
                 # along-edge coordinate against wherever the detected edge
-                # happens to enter and leave the frame — a false
+                # happens to enter and leave the frame -- a false
                 # constraint.  Rebuild the translation covariance as the
                 # LM's marginal variance along the aggregate edge normal
                 # with the tangent variance exactly zero (the Moore-Penrose
@@ -798,7 +798,7 @@ def aggregate_edge_normal_angle_deg(features: list[NavFeature]) -> float | None:
     """Return the dominant edge-normal orientation of an all-straight scene.
 
     The angle is in degrees in the ``(v, u)`` frame, measured from ``+v``
-    toward ``+u`` (the unit normal is ``(cos, sin)``) — the same convention
+    toward ``+u`` (the unit normal is ``(cos, sin)``) -- the same convention
     as the sidecar schema's ``ground_truth.constraint.normal_angle_deg``.
     The orientation is the dominant eigenvector of the per-vertex normals'
     outer-product sum, so it is independent of each edge's polarity sign.
@@ -809,7 +809,7 @@ def aggregate_edge_normal_angle_deg(features: list[NavFeature]) -> float | None:
     Returns:
         The orientation in degrees, normalized to ``(-90, 90]``, or ``None``
         unless at least one ring-edge polyline is present and every one is
-        straight — the constraint direction is only meaningful for a rank-1
+        straight -- the constraint direction is only meaningful for a rank-1
         scene.
     """
     _vertices, normals, _sigmas, ids, every_straight = _aggregate_ring_edges(features)

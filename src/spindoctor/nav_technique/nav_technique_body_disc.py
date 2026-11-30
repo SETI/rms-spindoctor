@@ -1,11 +1,11 @@
-"""``BodyDiscCorrelateNav`` — full-disc NCC translation fit.
+"""``BodyDiscCorrelateNav`` -- full-disc NCC translation fit.
 
 Consumes every ``BODY_DISC`` feature in the input set, fuses the per-body
 templates into a single composite by Z-buffer paint (closer body's pixels
 overwrite farther body's), runs the existing pyramid kpeaks NCC against
 the composite, and returns one combined translation.  ``use_gradient``
 defaults to ``'auto'`` so the NCC self-selects raw vs gradient mode per
-image — raw wins on smooth Lambert-shaded discs that fill the FOV;
+image -- raw wins on smooth Lambert-shaded discs that fill the FOV;
 gradient wins when only the limb carries unique-alignment signal.
 
 Multi-body composites improve disambiguation: with ``N`` bodies the
@@ -149,7 +149,7 @@ def _zero_padded_shift(
     padding on the boundary.
 
     Equivalent to ``np.roll`` but drops out-of-bounds pixels rather than
-    wrapping them to the opposite edge — the wrapping behavior is wrong
+    wrapping them to the opposite edge -- the wrapping behavior is wrong
     for body / ring templates whose support sits anywhere off the array
     center, because rotation about a pivot followed by a shift back
     would otherwise smear template content into the diametrically
@@ -183,7 +183,7 @@ def _rotate_template(
     """Rotate the composite template + mask about ``pivot_vu`` by ``theta_rad``.
 
     Uses :func:`scipy.ndimage.rotate` followed by a zero-padded translate
-    that re-centers the rotation pivot — ``ndimage.rotate`` rotates about
+    that re-centers the rotation pivot -- ``ndimage.rotate`` rotates about
     the array center, so we shift the array so the pivot is at the center,
     rotate, then shift back.  Both shifts use :func:`_zero_padded_shift`
     rather than ``np.roll`` so out-of-bounds pixels are dropped instead of
@@ -304,7 +304,7 @@ class BodyDiscCorrelateNav(NavTechnique):
 
     Class attributes:
         accepts_feature_types: ``frozenset({BODY_DISC})``.
-        requires_prior: ``False`` — the technique runs in pass 1.
+        requires_prior: ``False`` -- the technique runs in pass 1.
     """
 
     name = 'BodyDiscCorrelateNav'
@@ -338,7 +338,7 @@ class BodyDiscCorrelateNav(NavTechnique):
     def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
         """Return whether the input set carries any usable BODY_DISC feature.
 
-        Reads only feature metadata — never any pixels — so the report is
+        Reads only feature metadata -- never any pixels -- so the report is
         cheap to obtain even on large feature sets.
 
         Parameters:

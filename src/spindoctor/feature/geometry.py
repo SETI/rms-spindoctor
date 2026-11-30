@@ -2,7 +2,7 @@
 
 Each ``NavFeature`` carries a ``geometry`` payload whose concrete dataclass
 type matches the ``feature_type``.  The payload holds whatever the consuming
-technique needs to know about *where in the image* the feature lives —
+technique needs to know about *where in the image* the feature lives --
 image-side operations remain global, so no payload describes a per-feature
 image crop.
 
@@ -110,7 +110,7 @@ class LimbPolyline:
 class TerminatorPolyline:
     """Geometry payload for a TERMINATOR_ARC feature.
 
-    Mirrors ``LimbPolyline`` with terminator-specific semantics — the vertices
+    Mirrors ``LimbPolyline`` with terminator-specific semantics -- the vertices
     lie along the terminator (where ``cos(incidence) == 0``) rather than the
     silhouette.  Per-vertex sigma_normal is generally larger than the
     matching limb because albedo variation softens the photometric edge.
@@ -270,7 +270,7 @@ class CartographicModelGeometry:
 
     A pre-built cartographic mosaic of a body, reprojected into the predicted
     body silhouette and stored on ``NavFeature.template_img``.  Same shape
-    as ``BodyDiscGeometry`` — the difference is that the template carries
+    as ``BodyDiscGeometry`` -- the difference is that the template carries
     surface detail rather than smooth Lambert shading.
 
     Parameters:

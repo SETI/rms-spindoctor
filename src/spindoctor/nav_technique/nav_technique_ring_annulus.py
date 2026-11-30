@@ -1,11 +1,11 @@
-"""``RingAnnulusNav`` — multi-ring composite NCC translation fit.
+"""``RingAnnulusNav`` -- multi-ring composite NCC translation fit.
 
 Consumes every ``RING_ANNULUS`` feature in the input set, fuses the per-
 planet templates into a single composite by Z-buffer paint (closer ring
 system's pixels overwrite farther ones), runs the existing pyramid
 kpeaks NCC against the composite, and returns one combined translation.
 ``use_gradient`` defaults to ``'auto'`` so the NCC self-selects raw vs
-gradient mode per image — raw wins on broad-brightness-gradient ring
+gradient mode per image -- raw wins on broad-brightness-gradient ring
 geometries (low-resolution Saturn rings where the C-ring is uniformly
 dim), gradient wins when sharp ringlet edges dominate.
 
@@ -156,7 +156,7 @@ class RingAnnulusNav(NavTechnique):
 
     Class attributes:
         accepts_feature_types: ``frozenset({RING_ANNULUS})``.
-        requires_prior: ``False`` — the technique runs in pass 1.
+        requires_prior: ``False`` -- the technique runs in pass 1.
     """
 
     name = 'RingAnnulusNav'
@@ -190,7 +190,7 @@ class RingAnnulusNav(NavTechnique):
     def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
         """Return whether the input set carries any usable RING_ANNULUS feature.
 
-        Reads only feature metadata — never any pixels — so the report is
+        Reads only feature metadata -- never any pixels -- so the report is
         cheap to obtain even on large feature sets.  The feature list may
         carry one ``RING_ANNULUS`` per detectable ring system in
         multi-planet scenes; the technique handles ``len(features) > 1``

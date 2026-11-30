@@ -11,7 +11,7 @@ The star pipeline pulls catalog records, then reduces them through:
    observation epoch.  With the option disabled it projects the catalog
    coordinates.
 3. **Multi-catalog precedence.**  ``reduce_catalogs`` walks the
-   configured catalog order (``ucac4`` → ``tycho2`` → ``ybsc`` by
+   configured catalog order (``ucac4`` -> ``tycho2`` -> ``ybsc`` by
    default), pulls stars in incremental magnitude bins, and dedupes
    matching entries so the most precise catalog wins per star.  A UCAC4
    star's own magnitude is UCAC's aperture magnitude, so each UCAC4 star

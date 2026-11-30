@@ -1,4 +1,4 @@
-"""NavOrchestrator — top-level driver for autonomous navigation.
+"""NavOrchestrator -- top-level driver for autonomous navigation.
 
 The orchestrator turns one observation into one ``NavResult``:
 
@@ -314,7 +314,7 @@ class NavOrchestrator(NavBase):
         registered NavModel's ``create_model``, extracts features,
         builds the feature inventory, snapshots per-model metadata, and
         merges annotations.  Hard-failure image classes are logged but
-        **not** short-circuited — the caller (manual-nav dialog,
+        **not** short-circuited -- the caller (manual-nav dialog,
         debugger) decides what to do on a blank or saturated frame.
 
         A NavModel that raises propagates here rather than being converted:
@@ -329,7 +329,7 @@ class NavOrchestrator(NavBase):
                 kept features and ``feature_inventory`` records the
                 gate verdict for both kept and gated entries.  When
                 ``False`` every emitted feature is returned (with
-                ``feature_inventory`` marking each as un-gated) — used
+                ``feature_inventory`` marking each as un-gated) -- used
                 by the manual-nav dialog, where the operator overrides
                 the autonomous reliability decision.
         """
@@ -606,7 +606,7 @@ class NavOrchestrator(NavBase):
                 model_metadata=model_metadata,
                 annotations=annotations,
             )
-        # Pass 1 — prior-free techniques.  Primaries run first so the
+        # Pass 1 -- prior-free techniques.  Primaries run first so the
         # fallback pass can skip techniques whose source body already
         # has a non-spurious primary result; that matches the
         # "fallback runs only when the primary fails" semantic
@@ -655,7 +655,7 @@ class NavOrchestrator(NavBase):
                 pass1_ensemble.offset_px[1],
                 pass1_ensemble.confidence,
             )
-        # Pass 2 — prior-required techniques refine on the pass-1 prior.  Only
+        # Pass 2 -- prior-required techniques refine on the pass-1 prior.  Only
         # a 'success' pass-1 ensemble seeds the prior: a 'conflicted' result is
         # an explicitly untrustworthy "best group" offset, and installing it
         # would lock pass-2 toward one arbitrary mode instead of letting pass-2
@@ -1088,7 +1088,7 @@ class NavOrchestrator(NavBase):
         gets a per-technique DEBUG line reporting why it was skipped
         (name filter, no accepted feature type available, infeasible
         with the technique's own rejection reason) or, when feasible,
-        how many features it would consume — the per-technique
+        how many features it would consume -- the per-technique
         feasibility breakdown an engineer needs to answer "why didn't
         technique X run on image Y" from the log alone.
 
@@ -1323,7 +1323,7 @@ class NavOrchestrator(NavBase):
 
         For raw-DN instruments the mask is ``image >= saturation_dn``.
         For calibrated-IF instruments the saturation gate is intentionally
-        off — the calibrated I/F values that survive the CALIB pipeline
+        off -- the calibrated I/F values that survive the CALIB pipeline
         depend on exposure, filter, and gain, so a single threshold
         cannot identify which raw pixels were saturated before
         calibration.  The orchestrator therefore returns an empty mask
