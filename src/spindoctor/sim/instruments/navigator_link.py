@@ -50,6 +50,7 @@ from spindoctor.config.sections_camera import CameraBlock, ExtfovMargin
 from spindoctor.schema import Issue, SchemaError, parse
 from spindoctor.sim.instruments.catalog import InstrumentCatalog, load_instrument_catalog
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, overlay_camera_block
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.support.image_class import missing_data_marker
 
 __all__ = [
@@ -194,20 +195,22 @@ def navigator_matched_psf(sim_params: Mapping[str, Any]) -> dict[str, float]:
     return {'sigma_v': sigma, 'sigma_u': sigma, 'w': 0.0, 'r0': 2.0, 'n': 3.0}
 
 
-def navigator_marker(sim_params: Mapping[str, Any]) -> float:
+def navigator_marker(scene: Scene) -> float:
     """Return the missing-data marker the navigator applies to a scene's frame.
 
     A lost pixel carries this value, and the calibration inverse keeps every delivered
     pixel of a calibrated frame off it.
 
     Parameters:
-        sim_params: The scene mapping.
+        scene: The typed scene.
 
     Returns:
         The marker, possibly NaN (see
         :func:`~spindoctor.support.image_class.missing_data_marker`).
     """
-    return missing_data_marker(scene_camera_block(DEFAULT_CONFIG, sim_params))
+    return missing_data_marker(
+        resolve_sim_inst_config(DEFAULT_CONFIG, scene.instrument, scene.instrument_config)
+    )
 
 
 def resolve_extfov_margin(

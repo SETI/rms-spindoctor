@@ -203,7 +203,7 @@ def test_vidicon_noise_draws_from_the_detector_stream() -> None:
     dp = expected.settings.detector
     chain._apply_vidicon(expected, dp, np.random.default_rng(derive_effect_seed(11, 'detector')))
     # vgiss renders calibrated I/F, so the stage ends with the calibration inverse.
-    chain._apply_calibration_inverse(expected, dp, marker=navigator_marker(params))
+    chain._apply_calibration_inverse(expected, dp, marker=navigator_marker(typed_scene(params)))
     assert np.array_equal(staged.signal, expected.signal)
 
 

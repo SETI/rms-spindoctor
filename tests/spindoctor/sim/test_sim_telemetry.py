@@ -59,6 +59,7 @@ def _render(
     """Apply the telemetry stage with an artifacts block; return its truth record."""
     params = {'instrument': instrument, 'random_seed': seed, 'artifacts': artifacts}
     frame.settings = resolve_render_settings(params)
+    frame.scene = typed_scene(params)
     apply_telemetry(frame, params=params)
     record: dict[str, Any] = frame.truth.get('artifacts', {})
     return record
@@ -598,7 +599,14 @@ def test_unavailable_loss_mode_via_dict_path_is_skipped() -> None:
     validator, so the loss loop itself must honor the registry availability.
     """
     frame = _frame(fill=200.0)
-    record = _render(frame, {'pixel_spikes': {'expected_events': 50.0}}, instrument='coiss_nac')
+    params = {
+        'instrument': 'coiss_nac',
+        'random_seed': 7,
+        'artifacts': {'pixel_spikes': {'expected_events': 50.0}},
+    }
+    frame.settings = resolve_render_settings(params)
+    apply_telemetry(frame, params=params)
+    record: dict[str, Any] = frame.truth.get('artifacts', {})
     assert 'pixel_spikes' not in record
     assert np.all(frame.signal == 200.0)
 
