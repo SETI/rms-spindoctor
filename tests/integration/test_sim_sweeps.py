@@ -875,22 +875,27 @@ def test_atmosphere_haze_thickest_step_is_conflicted() -> None:
 
 
 # The haze albedo sweep runs at tau_ref 4 on a body whose surface is black, so the only
-# light is the haze's own.  Up to albedo 0.3 the haze is too faint to navigate on, and
-# from albedo 0.6 its edge puts the answer about half a pixel off.
-_HAZE_ALBEDO_FAINT_STEPS = 3
+# light is the haze's own.  Up to albedo 0.15 the haze is too faint to navigate on, and
+# from albedo 0.6 its edge puts the answer about half a pixel off.  The albedo 0.3 step
+# sits between: the scene's own draw navigates it 0.11 px off since the sensor-edge rule,
+# and it is not asserted.
+_HAZE_ALBEDO_FAINT_STEPS = 2
+_HAZE_ALBEDO_BRIGHT_STEP = 3
 _HAZE_ALBEDO_FAINT_BOUND_PX = 1.0
 _HAZE_ALBEDO_BRIGHT_BAND_PX = (0.200, 0.494)
 
 
 def test_atmosphere_haze_albedo_faint_haze_gives_no_answer_near_the_truth() -> None:
-    """Up to albedo 0.3 no answer comes within 1 px of the planted offset.
+    """Up to albedo 0.15 no answer comes within 1 px of the planted offset.
 
-    A single-draw tripwire: over 25 noise draws the albedo 0, 0.15, and 0.3 steps fail
-    on 20, 19, and 16 draws.  The rest report a success far off: 45.6 to 59.4 px at
-    albedo 0, where the frame is blank, and 41.2 to 42.5 px at 0.15 and 0.3.
+    A single-draw tripwire: over 25 noise draws the albedo 0 and 0.15 steps fail on 20
+    and 19 draws.  The rest report a success far off: 45.6 to 59.4 px at albedo 0, where
+    the frame is blank, and 41.2 to 42.5 px at 0.15.  The albedo 0.3 step is not asserted:
+    on the scene's own draw it navigates 0.11 px off, where it failed before the
+    sensor-edge rule removed the false lock on the sensor's border.
     """
     rows = _rows('atmosphere_haze_albedo')[:_HAZE_ALBEDO_FAINT_STEPS]
-    assert rows[-1].value == 0.3
+    assert rows[-1].value == 0.15
     for row in rows:
         assert row.offset_error_px is None or row.offset_error_px > _HAZE_ALBEDO_FAINT_BOUND_PX
 
@@ -903,7 +908,7 @@ def test_atmosphere_haze_albedo_bright_haze_edge_sits_in_its_band() -> None:
     px margin each side.  The albedo 1.0 step is not asserted: over the same draws it
     lands 0.48 to 0.49 px off on 22 and is conflicted 3.8 to 4.5 px off on 3.
     """
-    row = _rows('atmosphere_haze_albedo')[_HAZE_ALBEDO_FAINT_STEPS]
+    row = _rows('atmosphere_haze_albedo')[_HAZE_ALBEDO_BRIGHT_STEP]
     low, high = _HAZE_ALBEDO_BRIGHT_BAND_PX
     assert row.value == 0.6
     assert row.offset_error_px is not None
