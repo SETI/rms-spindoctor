@@ -72,7 +72,7 @@ below).
 - **A detection is a peak inside the window**: a pixel whose response is the largest
   within the kernel's footprint, judged with the image outside the window in view, the
   local-maximum rule ``StarFieldFromCatalogNav`` uses. A window pixel on the flank of a
-  source outside the window is no peak, so a star whose own peak lies outside the window
+  source outside the window is not a peak, so a star whose own peak lies outside the window
   is not measured. Taking the brightest pixel of the window instead measures such a star
   through the light its flank spreads across the window's edge, with a centroid box that
   reaches outside the window, and takes the edge of a ring or a limb where the window cuts
@@ -103,14 +103,18 @@ below).
 - **The threshold** applies to the brightest pixel of the detection's centroid box, which
   must stand ``detection_sigma * image_noise_sigma`` above the box's median. A noise
   bump on the floor of a saturated ring or body, which the response can make a peak,
-  stands nowhere near that far above its own surroundings and is no detection.
+  stands nowhere near that far above its own surroundings and is not a detection.
 - **The centroid** is the background-subtracted moment of the box, with the box
   re-centered on its own centroid until it stops moving (at most five times). The
   response peaks at the edge of a saturated core, where a box first straddles it; the
   re-centering moves the box over the core. A box that moves more than
   ``centroid_box_half_px`` from the candidate, or whose center leaves the window, has
   walked onto another source, often a brighter one beyond the window, and the window holds
-  no detection.
+  no detection. A box that holds a pixel of the saturation mask is centered instead by an
+  attempt at a fit to its unclipped pixels that takes each clipped pixel as a lower bound,
+  described in the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>` section
+  of the star field chapter. Where the fit cannot run or fails, the box keeps its moment
+  centroid.
 - **A clipped core as long as the box** is measured whole. A clipped core and its
   column bleed are flat. A box lying wholly on them is centered on its own centroid
   wherever it lies, so re-centering stops a half-width in from the end it started at. On
@@ -126,8 +130,9 @@ below).
   pulled a lone star's centroid 1.95 px onto the ring, and its bordering pixels lie only
   4.3 tolerances below it. The moment is taken over the core padded by
   ``centroid_box_half_px`` on every side; the scene's fused offset then lies 0.03 px from
-  the planted one. A core that reaches the edge of the window padded by
-  ``centroid_box_half_px``, or whose moment lies outside the window, is no point source
+  the planted one. Such a core is a bleed, which keeps the moment even where the
+  saturation mask flags it. A core that reaches the edge of the window padded by
+  ``centroid_box_half_px``, or whose moment lies outside the window, is not a point source
   of the window. A clipped core in a calibrated (I/F) image is divided by the flat field
   and is no longer flat within the tolerance; the re-centered box measures it.
 - **The detection must be isolated**, by the test
@@ -497,12 +502,13 @@ Restrictions and assumptions
   or the offset lies outside the lone-star ellipse, and on the WAC frame another star
   explains another source nearly as well. In turn the whole window answers 310 NAC and 38
   WAC frames within 1 px of the bundle that those windows refuse.
-- Both paths assume the matched detection is unsaturated. A saturated star whose centroid
-  has been clipped will produce a biased centroid; in practice the brightest catalog stars
-  are held off by the magnitude gate. The predicted-position saturation / cosmic-ray mask is
-  not consulted to reject stars (a star's predicted pixel is not special once an offset is
-  present), so among the predictable stars occlusion is the only thing that makes one
-  unusable.
+- A saturated star is centered by the fit only where the saturation mask flags its clipped
+  pixels. On a calibrated (I/F) image the mask is empty, so a clipped core keeps the moment
+  and its bias of a few hundredths of a pixel. A star feature whose predicted-position
+  saturation or cosmic-ray flag is set is dropped before matching, occluded or not. The
+  star model sets that flag to false for every star, so the drop applies only to a feature
+  given the flag some other way, and among the predictable stars occlusion is the only
+  thing that makes one unusable.
 
 Sources of uncertainty
 ----------------------
