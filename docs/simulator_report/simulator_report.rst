@@ -1530,7 +1530,7 @@ Star-field centroiding: dim vs bright
 
 Two sweeps measure the star field on the same six-star Cassini NAC geometry and
 planted offset, varying only the stars' brightness. ``star_offset_fine`` plants a dim
-field (vmag 6.14-7.14, peaks of 2,100 to 3,700 DN raw), and ``star_offset_fine_bright``
+field (vmag 6.14-7.14, peaks from about 2,100 DN to the 4,095 DN converter limit), and ``star_offset_fine_bright``
 a bright field three magnitudes brighter (vmag 3.14-3.94). The simulator's NAC full
 well holds 150,000 electrons, measured on real full frames, which is more than the
 12-bit converter's 4095 DN limit at gain state 2, so a star clips at the converter
@@ -1551,7 +1551,7 @@ to 0.0012 px (0.0002 to 0.0028 px). Both fields are bright enough that the star 
 locates every unsaturated star by its brightness-weighted center rather than by fitting
 the point-spread function. A star whose core is cut flat at the converter limit would
 pull that center off by a few hundredths of a pixel, so such a core is located by a fit
-that leaves out its clipped pixels, and the saturated stars cost almost no accuracy. The
+that uses the unclipped pixels and takes the clipped pixels as lower bounds, and the saturated stars cost almost no accuracy. The
 centroiding mechanism is documented in
 :doc:`/dev_guide/dev_guide_techniques_star_field`.
 
@@ -2137,7 +2137,8 @@ Summary
   body and the ring a ~0.03 px residual.
 * The star field recovers a dim field to a median 0.0009 px and a bright field, whose
   stars all saturate, to a median 0.0012 px: a star whose core is cut flat at the
-  converter limit is located by a fit that leaves out its clipped pixels.
+  converter limit is located by a fit of its unclipped pixels, with the clipped pixels as
+  lower bounds, when that fit succeeds.
 * The haze symmetry fit recovers a hazy body to within 0.07 px across both the dense
   sub-pixel sweep and the full navigable range, against a rendered haze limb that
   is deliberately not the circle it fits. Its randomized planted-truth campaign
