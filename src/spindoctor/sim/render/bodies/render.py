@@ -87,7 +87,7 @@ ROUGHNESS_NODE_SPACING_PX = 0.5
 #: How many roughness RMS the averaged heights reach each way.
 ROUGHNESS_REACH_SIGMAS = 3.0
 #: The most outline heights a rough limb is averaged over.
-ROUGHNESS_MAX_NODES = 25
+ROUGHNESS_MAX_NODES = 101
 #: The fewest outline heights a rough limb is averaged over, which keeps the heights
 #: within one RMS of each other so their weighted RMS matches the roughness.
 ROUGHNESS_MIN_NODES = 7

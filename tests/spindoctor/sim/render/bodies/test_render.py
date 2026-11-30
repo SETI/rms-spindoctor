@@ -4,8 +4,11 @@ Each body's drawing is cached at the reference center until the cache is cleared
 rough body's limb is the average of its drawings over the roughness's outline heights.
 """
 
+import math
+
 import numpy as np
 import pytest
+from scipy.special import erfc
 
 from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
@@ -16,26 +19,29 @@ from spindoctor.support.types import NDArrayFloatType
 _LIMB_U = 228.0
 
 
-def _middle_row(roughness_rms: float | None, *, name: str = 'b') -> NDArrayFloatType:
+def _middle_row(
+    roughness_rms: float | None, *, name: str = 'b', radius_px: float = 100.0
+) -> NDArrayFloatType:
     """The middle row of a fully lit Lommel-Seeliger sphere, which renders flat at 0 phase.
 
     Parameters:
         roughness_rms: The body's ``limb_roughness_rms``, or None to leave the key out.
         name: The body's name.
+        radius_px: The body's radius, in pixels.
     """
     params: dict[str, object] = {
         'name': name,
         'center_v': 64.0,
-        'center_u': 128.0,
-        'semi_a_px': 100.0,
-        'semi_b_px': 100.0,
-        'semi_c_px': 100.0,
+        'center_u': radius_px + 28.0,
+        'semi_a_px': radius_px,
+        'semi_b_px': radius_px,
+        'semi_c_px': radius_px,
         'phase_angle': 0.0,
         'photometric_law': 'lommel_seeliger',
     }
     if roughness_rms is not None:
         params['limb_roughness_rms'] = roughness_rms
-    img = np.zeros((128, 256))
+    img = np.zeros((128, int(2 * radius_px + 56)))
     body_render.render_single_body(img, parse_body(params), 0.0, shift_u=0.0, body_streams_seed=7)
     row: NDArrayFloatType = img[64]
     return row
@@ -79,8 +85,18 @@ def test_roughness_nodes_tiny_roughness_draws_once() -> None:
 
 def test_roughness_nodes_cap_the_drawings() -> None:
     """A roughness too large for half-pixel steps is drawn at the most heights allowed."""
-    heights, _weights = body_render.roughness_nodes(50.0)
+    heights, _weights = body_render.roughness_nodes(200.0)
     assert heights.size == body_render.ROUGHNESS_MAX_NODES
+
+
+def test_rough_limb_stays_smooth_above_the_old_node_cap() -> None:
+    """A 6 px roughness, past a 25-node cap, still ramps as a smooth Gaussian."""
+    row = _middle_row(0.01, radius_px=600.0)
+    limb_u = 2 * 600.0 + 28.0
+    u = np.arange(row.size) + 0.5
+    expected = 0.5 * erfc((u - limb_u) / (6.0 * math.sqrt(2.0)))
+    window = slice(int(limb_u) - 40, int(limb_u) + 40)
+    assert float(np.max(np.abs(row[window] / row[628] - expected[window]))) < 0.005
 
 
 def test_rough_limb_lifts_light_past_the_smooth_limb() -> None:
