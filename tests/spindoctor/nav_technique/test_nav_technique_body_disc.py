@@ -29,6 +29,7 @@ from spindoctor.nav_technique.nav_technique_body_disc import (
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.support.correlate import navigate_with_pyramid_kpeaks
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
+from spindoctor.support.image_quality import cosmic_ray_mask
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 
@@ -794,7 +795,10 @@ def test_body_disc_correlation_reads_the_configured_upsample_factor(
 def _hits_context(
     make_nav_context: NavContextFactory, disc_image: DiscImageFactory, *, body_at_shift: bool
 ) -> tuple[NavContext, NDArrayFloatType, NDArrayBoolType]:
-    """Build a frame whose cosmic-ray hits sit inside the template shifted by (5, 5).
+    """Build a frame whose cosmic-ray track sits inside the template shifted by (5, 5).
+
+    The track is a bright band three pixels tall.  The hit mask is the one the
+    pipeline builds, ``cosmic_ray_mask``, run on the frame.
 
     The template is a disc of radius 20 at the frame's center.  With
     ``body_at_shift`` the frame also holds that disc at the shift; without it the
@@ -815,9 +819,10 @@ def _hits_context(
     image = rng.normal(scale=1.0, size=shape)
     if body_at_shift:
         image += disc_image(shape, (65.0, 65.0), 20.0)
-    hits = np.zeros(shape, dtype=bool)
-    hits[60:63, 55:75] = True
-    image = np.where(hits, 5000.0, image)
+    track = np.zeros(shape, dtype=bool)
+    track[60:63, 55:75] = True
+    image = np.where(track, 5000.0, image)
+    hits = cosmic_ray_mask(image, image_noise_sigma=1.0)
     context = dataclasses.replace(make_nav_context(image), cosmic_ray_mask_ext=hits)
     return context, template_img, template_mask
 

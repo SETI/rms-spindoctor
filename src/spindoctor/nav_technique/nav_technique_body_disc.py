@@ -51,6 +51,7 @@ from spindoctor.support.correlate import (
     sensor_gradient_magnitude,
 )
 from spindoctor.support.correlate_subpixel import SubpixelRefinement
+from spindoctor.support.image_quality import grow_cosmic_ray_hits
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
@@ -580,7 +581,9 @@ class BodyDiscCorrelateNav(NavTechnique):
         The correlation reads every sensor pixel, cosmic-ray hits included.  On a dark
         frame a hit is far brighter than the body, and its gradient brighter than any
         limb, so a template laid across one or two hits can make a peak that passes
-        the quality test while the body's light is elsewhere.  The correlation at the
+        the quality test while the body's light is elsewhere.  The flagged pixels are
+        first grown along the track they belong to, since the detector flags only the
+        ends of a track wider than one pixel.  The correlation at the
         winning whole-pixel shift is measured again with the pixels flagged as hits
         left out, in the mode the winner used.  A peak that keeps less than
         ``min_peak_kept_without_hits`` of its correlation rests on the hits.
@@ -599,10 +602,19 @@ class BodyDiscCorrelateNav(NavTechnique):
             correlation without the hits, or when the frame has no hit.
         """
         sensor = np.asarray(context.sensor_mask_ext, bool)
-        hits = sensor & np.asarray(context.cosmic_ray_mask_ext, bool)
-        if not hits.any():
+        flagged = sensor & np.asarray(context.cosmic_ray_mask_ext, bool)
+        if not flagged.any():
             return True
         image = np.asarray(context.image_ext, np.float64)
+        # A track wider than one pixel is flagged only at its ends, so its body is grown
+        # from the flagged pixels before it is left out.
+        hits = sensor & grow_cosmic_ray_hits(
+            image,
+            flagged,
+            background=float(np.median(image[sensor])),
+            floor=self.tuning.hit_growth_floor_sigma * max(context.image_noise_sigma, 1e-6),
+            fraction=self.tuning.hit_growth_fraction,
+        )
         clean = sensor & ~hits
         shift = (int(peak_vu[0]), int(peak_vu[1]))
         if use_gradient:

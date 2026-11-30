@@ -250,6 +250,20 @@ once with the pixels the navigator flags as cosmic-ray hits left out. A peak tha
 less than ``min_peak_kept_without_hits`` of its correlation rests on the hits and is
 flagged spurious.
 
+The flags cover less of a track than the track occupies. The detector flags a pixel that
+exceeds its 3x3 median, so on a track two or more pixels wide the median is as bright as the
+track and only its ends are flagged: of a track three pixels and 30 long, four pixels. So
+before the second measurement, the flagged pixels are grown along the track they belong to
+(:func:`~spindoctor.support.image_quality.grow_cosmic_ray_hits`). A bright region is the
+connected pixels that exceed the background by ``hit_growth_floor_sigma`` noise sigmas. In a
+region that holds a flagged pixel, every connected pixel at least ``hit_growth_fraction`` as
+far above the background as the region's brightest flagged pixel is added. This is the
+hysteresis growth that LACosmic uses for the same purpose. It follows a track, which is far
+brighter than its surroundings, and stops at a body that is dimmer than the track, so the
+growth does not remove the body from the measurement. The simulator's tracks are mostly one pixel wide, and the
+detector flags nearly all of their pixels, which is why the check already refused them before
+the growth existed.
+
 The hits are not simply left out of the correlation itself, because the flags mark more
 than hits. They mark any pixel that stands above the median of its 3x3 neighborhood by
 five times the frame's noise, and the frame's noise is measured mostly on dark sky. On a
@@ -393,6 +407,10 @@ has a default in the code, so the values below are the ones in the packaged file
 - ``min_peak_kept_without_hits`` — float, packaged value ``0.5`` (dimensionless). The
   smallest fraction of the winning peak's correlation that must remain when the pixels
   flagged as cosmic-ray hits are left out (see "Leaving out cosmic-ray hits").
+- ``hit_growth_floor_sigma`` — float, packaged value ``5.0`` (noise sigmas). The smallest
+  excess over the background of a pixel that a flagged hit can be grown into.
+- ``hit_growth_fraction`` — float, packaged value ``0.5`` (dimensionless). The fraction of the
+  brightest flagged excess in a bright region that a pixel needs to be grown into.
 - ``localization_uncertainty_scale`` — float, packaged value ``1.0`` (dimensionless).
   Multiplies the inter-pyramid-level peak migration (``consistency``, px) into an added
   translation sigma (see "Sources of uncertainty"). ``0.0`` disables it.

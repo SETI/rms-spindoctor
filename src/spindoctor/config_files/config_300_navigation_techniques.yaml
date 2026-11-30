@@ -117,6 +117,14 @@ navigation:
         # the body keeps all of it or gains, because the flags on a bright body mark
         # its own texture rather than any edge the template matches.
         min_peak_kept_without_hits: 0.5
+        # The detector flags a pixel that exceeds its 3x3 median, so a track two or
+        # more pixels wide is flagged only at its ends.  The flags are grown into the
+        # connected pixels that exceed the background by at least this many noise
+        # sigmas (the detector's own threshold) and by this fraction of the brightest
+        # flagged excess in their bright region, so a track is left out whole while a
+        # body dimmer than the track is not.
+        hit_growth_floor_sigma: 5.0
+        hit_growth_fraction: 0.5
         # Covariance model-error terms.  The peak-curvature (matched-filter)
         # covariance measures only the statistical precision at the winning
         # NCC peak; on a well-matched template that is far tighter than the
