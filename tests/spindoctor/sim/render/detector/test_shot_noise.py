@@ -21,6 +21,7 @@ from spindoctor.sim.render.detector.shot_noise import (
     poisson_inverse_cdf,
     sample_poisson,
 )
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 
 # The coiss_nac floor converts a signal of 1.0 to its 55,000 e- nominal surface scale.
@@ -237,13 +238,17 @@ def _detector_dn(signal: np.ndarray) -> np.ndarray:
     Parameters:
         signal: The signal plane.
     """
-    frame = SimFrame(signal=signal.copy(), point_e=np.zeros_like(signal))
     params: dict[str, Any] = {
         'instrument': 'coiss_nac',
         'random_seed': _SEED,
         'exposure_sec': 1.0,
         'noise': {'poisson': True, 'read_noise_dn': 5.0},
     }
+    frame = SimFrame(
+        signal=signal.copy(),
+        point_e=np.zeros_like(signal),
+        settings=resolve_render_settings(params),
+    )
     apply_detector(frame, params=params)
     return frame.signal
 

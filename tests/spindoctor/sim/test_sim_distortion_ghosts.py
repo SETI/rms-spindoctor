@@ -13,21 +13,19 @@ from typing import Any
 import numpy as np
 import pytest
 from scipy import ndimage
+from tests.spindoctor.sim.scenes import stage_frame
 
 from spindoctor.sim.render.optics import distortion as distortion_module
 from spindoctor.sim.render.optics.distortion import apply_distortion
 from spindoctor.sim.render.optics.ghosts import apply_ghosts
-from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.sim.seeds import derive_effect_seed
 
 
 def _distort(signal: np.ndarray, distortion: dict[str, Any], *, seed: int = 7) -> np.ndarray:
     """Apply a distortion block to a fresh frame's signal and return it."""
-    frame = new_sim_frame(signal.shape[0], signal.shape[1])
+    frame = stage_frame({'random_seed': seed}, shape=signal.shape)
     frame.signal[:] = signal
-    apply_distortion(
-        frame, params={'optics': {'distortion': distortion}, 'random_seed': seed}, oversample=1
-    )
+    apply_distortion(frame, params={'random_seed': seed}, oversample=1, distortion=distortion)
     return frame.signal
 
 
@@ -214,7 +212,7 @@ def test_a_fully_lit_plane_is_warped_in_one_piece() -> None:
 
 def test_ghost_appears_at_offset_with_expected_amplitude() -> None:
     """A bright source casts a displaced copy scaled by the ghost amplitude."""
-    frame = new_sim_frame(60, 60)
+    frame = stage_frame({'random_seed': 1}, shape=(60, 60))
     frame.signal[30, 30] = 1.0
     apply_ghosts(
         frame,
@@ -229,7 +227,7 @@ def test_ghost_appears_at_offset_with_expected_amplitude() -> None:
 
 def test_ghost_zero_amplitude_is_a_noop() -> None:
     """A zero-amplitude ghost contributes nothing."""
-    frame = new_sim_frame(30, 30)
+    frame = stage_frame({'random_seed': 1}, shape=(30, 30))
     frame.signal[15, 15] = 1.0
     before = frame.signal.copy()
     apply_ghosts(

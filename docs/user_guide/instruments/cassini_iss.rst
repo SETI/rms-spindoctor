@@ -129,7 +129,11 @@ camera.
 **Units.** Calibrated frames are in I/F; raw frames are in DN.
 
 **Saturation.** The raw block declares a 4095 DN ceiling, the 12-bit ADC
-limit. The calibrated block declares **no saturation threshold at all**, and
+limit, and lowers it for full frames at 95 electrons per DN, whose pixels fill
+before the converter does: a pixel at or above 1500 DN on the narrow angle
+camera, or 1150 DN on the wide angle camera, counts as saturated. The first and
+last column of a frame summed 2x2 or 4x4 read high on their own, so the
+navigator does not read them. The calibrated block declares **no saturation threshold at all**, and
 that is deliberate: the calibration pipeline applies an exposure-, filter-, and
 gain-dependent scaling, so no single I/F constant identifies the physically
 saturated DN ceiling. The consequence for a user is concrete -- on a

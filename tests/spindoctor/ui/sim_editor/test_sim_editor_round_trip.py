@@ -32,6 +32,7 @@ except (ImportError, OSError) as exc:
         allow_module_level=True,
     )
 
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import TOP_LEVEL_KEYS
 from spindoctor.sim.scene.declare import typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
@@ -620,9 +621,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     resaved = load_sim_scene(out)
     assert resaved['detector'] == {'exposure_ref_sec': 3.0}
 
-    from spindoctor.sim.render.detector.params import resolve_detector_params
-
-    assert resolve_detector_params(resaved).detector_model == 'vidicon'
+    assert resolve_render_settings(resaved).detector.detector_model == 'vidicon'
 
 
 def test_load_full_optics_syncs_group_states(

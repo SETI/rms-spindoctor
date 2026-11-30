@@ -24,12 +24,12 @@ from tests.spindoctor.sim.scenes import (
     frame_scene,
     quiet_noise,
     ring_system_block,
+    stage_frame,
     zero_bias,
 )
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
-from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
@@ -204,7 +204,7 @@ def _rb_radiance(*, body: bool, ring: bool, tau: float = _RB_TAU) -> NDArrayFloa
             km_per_pixel=1000.0,
         )
     scene = validate_sim_params(frame_scene(size=_RB_SIZE, seed=3, exposure_sec=1.0, **blocks))
-    frame = new_sim_frame(_RB_SIZE, _RB_SIZE)
+    frame = stage_frame(scene)
     compose_scene_radiance(frame, params=scene)
     return frame.signal
 
