@@ -50,9 +50,8 @@ bodies:
     illumination_angle: 20.0
     phase_angle: 30.0
     range_km: 500000.0
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 2.37
 offset_u: -1.62
 offset_rotation_deg: 0.0

@@ -72,7 +72,7 @@ below).
 - **A detection is a peak inside the window**: a pixel whose response is the largest
   within the kernel's footprint, judged with the image outside the window in view, the
   local-maximum rule ``StarFieldFromCatalogNav`` uses. A window pixel on the flank of a
-  source outside the window is no peak, so a star whose own peak lies outside the window
+  source outside the window is not a peak, so a star whose own peak lies outside the window
   is not measured. Taking the brightest pixel of the window instead measures such a star
   through the light its flank spreads across the window's edge, with a centroid box that
   reaches outside the window, and takes the edge of a ring or a limb where the window cuts
@@ -103,7 +103,7 @@ below).
 - **The threshold** applies to the brightest pixel of the detection's centroid box, which
   must stand ``detection_sigma * image_noise_sigma`` above the box's median. A noise
   bump on the floor of a saturated ring or body, which the response can make a peak,
-  stands nowhere near that far above its own surroundings and is no detection.
+  stands nowhere near that far above its own surroundings and is not a detection.
 - **The centroid** is the background-subtracted moment of the box, with the box
   re-centered on its own centroid until it stops moving (at most five times). The
   response peaks at the edge of a saturated core, where a box first straddles it; the
@@ -132,7 +132,7 @@ below).
   ``centroid_box_half_px`` on every side; the scene's fused offset then lies 0.03 px from
   the planted one. Such a core is a bleed, which keeps the moment even where the
   saturation mask flags it. A core that reaches the edge of the window padded by
-  ``centroid_box_half_px``, or whose moment lies outside the window, is no point source
+  ``centroid_box_half_px``, or whose moment lies outside the window, is not a point source
   of the window. A clipped core in a calibrated (I/F) image is divided by the flat field
   and is no longer flat within the tolerance; the re-centered box measures it.
 - **The detection must be isolated**, by the test

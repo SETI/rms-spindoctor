@@ -28,13 +28,27 @@ instruments:
         100: [9, 9]
       fit_camera_rotation: false
       max_rotation_deg: 5.0
+      # The first and last column of a summed frame read about 1.4 to 1.8 times their
+      # neighbor.  Measured on 633 summed frames (#1350): the median column excess over the
+      # bias is 1.73 (SUM2 215), 1.75 (SUM2 95), and 1.41 to 1.45 (SUM4 95 and 215)
+      # against the next column, at both ends, and edge columns alone reach 4095 DN in
+      # frames whose body is far below it.  The navigator does not read them.
+      unreliable_edge_columns:
+        SUM2: 1
+        SUM4: 1
       noise:
-        # Measured on tour star fields (#1337): at 12 and 29 e/DN, in every readout mode, the
-        # brightest stars clip at exactly the 12-bit ADC's 4095 DN, and unclipped star peaks
-        # reach 4080 DN, so the full well lies above the ADC there.  At 95 e/DN in FULL mode
-        # the full well clips near 1620 to 1960 DN, which this single level does not flag
-        # (#1350).
+        # Measured on tour star fields (#1337, #1350): at 12 and 29 e/DN, in every
+        # readout mode, the brightest stars clip at exactly the 12-bit ADC's 4095 DN, and
+        # so do summed frames at 95 e/DN (SUM2 and SUM4) and 4x4 frames at 215 e/DN, away
+        # from their edge columns.  In full frames at 95 e/DN the full well lies below the
+        # ADC: of 125 sampled frames, star cores plateau at 1625 to 1732 DN, Titan bleed
+        # columns at 1556 to 1596 DN (anti-blooming on), all over a bias of 79 to 80 DN.
+        # The level is 1500 DN, 56 DN under the lowest plateau and over the 4 DN read
+        # noise, and no unclipped star core reads that high.
         saturation_dn: 4095          # 12-bit ADC
+        saturation_by_state:
+          FULL:
+            '95': 1500
         marker_value: 0              # CISS RAW missing-pixel marker
         read_noise_dn: 4.0           # PLACEHOLDER — calibrate in Phase 10
         # Photometric zero point (DN a vmag-0 star deposits per second): the
@@ -77,10 +91,15 @@ instruments:
       # width, on raw and calibrated images alike.  A star of Johnson V magnitude V and color
       # B - V has the camera magnitude m = V + color_term * (B - V), and deposits
       #     flux_per_s_vmag0 * 10**(-0.4 * (m + filter_mag_offset[FILTER PAIR]))
-      #         * texp / gain[gain state]
+      #         * (texp - shutter_offset_sec) / gain[gain state]
       # raw DN, the rate counting electrons and gain giving electrons per DN.  The dimmest
       # visible star deposits min_detectable_dn[readout mode][gain state], and the catalog
-      # search reaches search_depth_mag past it.  The filter pair is the label's two
+      # search reaches search_depth_mag past it.  A pixel collects light for the exposure
+      # less the shutter offset, so the limit uses texp - shutter_offset_sec: the mean over
+      # the detector's samples of the total offset CISSCAL subtracts, the sample's value in
+      # COISS_0011/calib/offset/{nac,wac}fm_so_p5.img (1,024 samples, in ms) plus the
+      # constant 2.75 ms (NAC) or 2.67 ms (WAC).  The offset runs 2.89 to 2.56 ms across the
+      # NAC and 2.14 to 2.04 ms across the WAC.  The filter pair is the label's two
       # FILTER_NAME values joined by '+'; the gain state is the nominal electrons per DN of
       # the label's GAIN_MODE_ID (215, 95, 29, or 12); the readout mode is the label's
       # INSTRUMENT_MODE_ID (FULL, or SUM2 or SUM4 for a frame summed 2x2 or 4x4 on the
@@ -169,6 +188,7 @@ instruments:
             '95': 102.8  # scaled from '29'
             '215': 42.4  # scaled from '29'
         search_depth_mag: 1.0
+        shutter_offset_sec: 2.6946e-3  # mean of nacfm_so_p5.img plus 2.75 ms
         color_term: -0.44
         filter_mag_offset:
           'BL1+BL2': 4.58
@@ -344,10 +364,22 @@ instruments:
         100: [9, 9]
       fit_camera_rotation: false
       max_rotation_deg: 5.0
+      # As for the NAC: the first and last column of a summed frame read 1.37 to 1.8 times
+      # their neighbor (#1350).
+      unreliable_edge_columns:
+        SUM2: 1
+        SUM4: 1
       noise:
-        # Measured on tour star fields (#1337): at 12 and 29 e/DN, in every readout mode, the
-        # brightest stars clip at exactly the 12-bit ADC's 4095 DN.
+        # Measured on tour star fields (#1337, #1350): at 12 and 29 e/DN, in every readout
+        # mode, the brightest stars clip at exactly the 12-bit ADC's 4095 DN, and so do
+        # summed frames at 95 e/DN and 4x4 frames at 215 e/DN.  In full frames at 95 e/DN
+        # the full well lies below the ADC: of 153 sampled frames, star cores plateau at
+        # 1402 to 1436 DN, and Saturn bleed columns at 1185 to 1250 DN, over a bias of 49
+        # to 52 DN.  The level is 1150 DN, 35 DN under the lowest plateau.
         saturation_dn: 4095
+        saturation_by_state:
+          FULL:
+            '95': 1150
         marker_value: 0
         read_noise_dn: 4.0           # PLACEHOLDER — calibrate in Phase 10
         # Photometric zero point (DN a vmag-0 star deposits per second): the
@@ -427,6 +459,7 @@ instruments:
             '95': 131.0  # scaled from '12'
             '215': 56.5  # scaled from '12'
         search_depth_mag: 1.0
+        shutter_offset_sec: 2.0692e-3  # mean of wacfm_so_p5.img plus 2.67 ms
         color_term: -0.43
         filter_mag_offset:
           'CB2+BL1': 18.07
@@ -622,6 +655,7 @@ instruments:
             '95': 102.8
             '215': 42.4
         search_depth_mag: 1.0
+        shutter_offset_sec: 2.6946e-3  # mean of nacfm_so_p5.img plus 2.75 ms
         color_term: -0.44
         filter_mag_offset:
           'BL1+BL2': 4.58
@@ -847,6 +881,7 @@ instruments:
             '95': 131.0
             '215': 56.5
         search_depth_mag: 1.0
+        shutter_offset_sec: 2.0692e-3  # mean of wacfm_so_p5.img plus 2.67 ms
         color_term: -0.43
         filter_mag_offset:
           'CB2+BL1': 18.07

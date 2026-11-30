@@ -27,7 +27,7 @@ def add_dark_current(
 
     The dark signal accumulates over the exposure.  Because the chain adds it
     before the Poisson stage, it carries its own shot noise whenever that
-    stage is on (as it is under ``instrument_defaults``); with Poisson
+    stage is on (as it is under the ``noise`` group of camera defaults); with Poisson
     explicitly disabled it is a noise-free pedestal.  A zero rate is a no-op.
 
     Parameters:

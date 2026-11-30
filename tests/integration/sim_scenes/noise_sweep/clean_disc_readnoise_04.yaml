@@ -17,6 +17,8 @@ bodies:
     phase_angle: 40.0
 noise:
   poisson: true
+  # A point of the read-noise series this class steps through, so the level is
+  # the setting under study, ten times the narrow angle camera's 0.4 DN.
   read_noise_dn: 4.0
 offset_v: 0.0
 offset_u: 0.0

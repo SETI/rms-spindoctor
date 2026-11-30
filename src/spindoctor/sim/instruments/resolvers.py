@@ -83,12 +83,14 @@ __all__ = [
     'shutter_offset_profile',
 ]
 
-# The *missing-data* loss modes default to 0 even under ``instrument_defaults`` --
+# The *missing-data* loss modes default to 0 under every group of
+# ``instrument_defaults`` --
 # choosing an instrument selects a signal chain and plants no transmission defects --
 # so they are planted only by scenes that configure them explicitly.  Cosmic rays
 # are different: radiation on the detector is environment physics, so each CCD
 # instrument's detector entry carries a ``cosmic_ray_events_per_pixel_per_sec``
-# that is either cohort-measured or an explicit retained zero with its reason.
+# that is either cohort-measured or an explicit retained zero with its reason, which
+# the ``cosmic_rays`` group turns on.
 
 
 def resolve_data_units(instrument: str | None) -> str:
@@ -363,7 +365,7 @@ def mode_unavailable_message(mode_name: str, instrument: str | None) -> str:
 
 
 def instrument_default_modes(instrument: str | None) -> dict[str, dict[str, Any]]:
-    """The detector-stage modes ``instrument_defaults`` turns on for an instrument.
+    """The detector-stage modes the ``detector_artifacts`` group turns on for a camera.
 
     Parameters:
         instrument: The sim instrument name, an alias, or ``None``.
@@ -624,32 +626,34 @@ def resolve_mode_with_catalog(
     scene_cfg: Mapping[str, Any],
     instrument: str | None,
     *,
-    instrument_defaults: bool = False,
+    detector_artifacts: bool = False,
 ) -> dict[str, Any]:
     """Resolve an artifact mode's parameters with the per-instrument catalog.
 
     Each parameter takes the scene's value if the scene sets one.  Otherwise it takes,
     in this order, the value in the instrument's ``artifact_modes.instrument_defaults``
-    map for the mode when ``instrument_defaults`` is on, the instrument's shape default
+    map for the mode when the scene's ``instrument_defaults`` turns on the
+    ``detector_artifacts`` group, the instrument's shape default
     (``artifact_modes.shape_defaults``), or the registry default.  A mode's activation
     key (``expected_events``, ``expected_events_per_sec``, ``probability``, or
     ``pixel_fraction``) and the fixed-count alternative ``count`` are never read from
     the shape defaults, and the catalog refuses a shape default that sets either.  A
-    mode is therefore active only when the scene sets its activation key, or when
-    ``instrument_defaults`` is on and the instrument lists the mode.
+    mode is therefore active only when the scene sets its activation key, or when the
+    group is on and the instrument lists the mode.
 
     Parameters:
         mode_name: A registered artifact-mode name.
         scene_cfg: The scene's map for the mode (already validated), empty when the
             scene does not set the mode.
         instrument: The sim instrument name, for the catalog lookup.
-        instrument_defaults: Whether the scene turns the instrument defaults on.
+        detector_artifacts: Whether the scene turns on the camera's
+            ``detector_artifacts`` group.
 
     Returns:
         A fresh dict carrying every parameter at its resolved value.
     """
     catalog = dict(instrument_entry(instrument).shape_default_map(mode_name))
-    if instrument_defaults:
+    if detector_artifacts:
         catalog.update(instrument_default_modes(instrument).get(mode_name, {}))
     resolved: dict[str, Any] = {}
     for param in ARTIFACT_MODES[mode_name].params:
