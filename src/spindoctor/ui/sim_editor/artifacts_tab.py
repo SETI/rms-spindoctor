@@ -2,10 +2,11 @@
 
 Authors the scene-level ``artifacts`` block: the ``instrument_defaults`` switch,
 the ``adversarial`` switch, the ``detector`` override, and one generated row per
-artifact mode in the registry.  ``instrument_defaults`` opts the whole scene into
-the emulated camera's physical signal chain at catalog values (PSF, distortion
-residual, shot noise, dark / hot / bloom / banding / bias); ``adversarial`` biases
-each enabled mode's stochastic placement onto the navigation features.
+artifact mode in the registry.  ``instrument_defaults`` has one checkbox per group of
+the emulated camera's cataloged defaults (optics, noise, cosmic rays, and detector
+artifacts); every group checked writes ``true``, and some write the list of their
+names.  ``adversarial`` biases each enabled mode's stochastic placement onto the
+navigation features.
 
 The mode rows are not hand-coded: each is generated from an
 :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode` (see
@@ -51,11 +52,37 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_detector_model,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
-from spindoctor.sim.render.detector.params import DetectorParamError, resolve_detector_params
-from spindoctor.sim.render.optics.stage import instrument_defaults_on
+from spindoctor.sim.render.detector.params import DetectorParamError
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.truth_artifacts import (
+    INSTRUMENT_DEFAULT_GROUPS,
+    instrument_default_groups,
+)
 from spindoctor.sim.scene.truth_detector import DEFAULT_CONTOUR_STEP
 from spindoctor.ui.sim_editor.artifact_mode_rows import ModeRow
 from spindoctor.ui.sim_editor.base import SimEditorBase
+
+# The label and tooltip of each group of camera defaults ``instrument_defaults`` names.
+_DEFAULT_GROUP_WIDGETS: dict[str, tuple[str, str]] = {
+    'optics': (
+        'Camera optics:',
+        "Render with the camera's cataloged PSF kernel and distortion residual.",
+    ),
+    'noise': (
+        'Camera noise:',
+        "Render with the camera's shot noise, read noise, dark current, calibration "
+        'residuals, and vidicon read noise.',
+    ),
+    'cosmic_rays': (
+        'Camera cosmic rays:',
+        "Render with the camera's cosmic-ray rate, readout dwell, deposit, and spread.",
+    ),
+    'detector_artifacts': (
+        'Camera detector artifacts:',
+        "Turn on the detector artifact modes the camera's entry lists, such as hot pixels, "
+        "banding, and bloom, at the camera's values.",
+    ),
+}
 
 # The rendering stages the mode rows are grouped under, in tab order.
 _STAGE_TITLES: tuple[tuple[str, str], ...] = (
@@ -152,44 +179,70 @@ class ArtifactsTabMixin(SimEditorBase):
     # ---- Instrument-defaults and adversarial switches ----
 
     def _build_artifacts_switch_group(self) -> QGroupBox:
-        """Build the physical-signal-chain opt-in and adversarial-placement group."""
+        """Build the camera-default groups and the adversarial-placement switch."""
         group = QGroupBox('Artifacts')
         form = QFormLayout(group)
-        self._instrument_defaults_check = QCheckBox()
-        self._instrument_defaults_check.setToolTip(
-            "Turn on the emulated camera's physical signal chain at catalog "
-            'values (PSF, distortion residual, shot noise, dark / hot / bloom '
-            '/ banding / bias noise).'
-        )
-        self._instrument_defaults_check.setChecked(instrument_defaults_on(self.sim_params))
-        form.addRow('Instrument defaults:', self._instrument_defaults_check)
-        self._instrument_defaults_check.toggled.connect(self._on_instrument_defaults)
+        on = self._instrument_default_groups()
+        self._default_group_checks = {}
+        for name in INSTRUMENT_DEFAULT_GROUPS:
+            label, tip = _DEFAULT_GROUP_WIDGETS[name]
+            check = QCheckBox()
+            check.setToolTip(tip)
+            check.setChecked(name in on)
+            form.addRow(label, check)
+            check.toggled.connect(partial(self._on_instrument_default_group, name))
+            self._default_group_checks[name] = check
 
         self._adversarial_check = QCheckBox()
         self._adversarial_check.setToolTip(
             "Bias every enabled mode's stochastic placement onto the navigation "
             'features (worst-case placement); uniform when off.'
         )
-        self._adversarial_check.setChecked(self._adversarial_on())
+        self._adversarial_check.setChecked(self._artifacts_switch('adversarial'))
         form.addRow('Adversarial placement:', self._adversarial_check)
         self._adversarial_check.toggled.connect(self._on_adversarial)
         return group
 
-    def _adversarial_on(self) -> bool:
-        """Whether the scene requests adversarial artifact placement."""
-        artifacts = self.sim_params.get('artifacts')
-        return isinstance(artifacts, dict) and bool(artifacts.get('adversarial', False))
+    def _artifacts_switch(self, name: str) -> bool:
+        """Whether the scene turns on one of the ``artifacts`` block's on-off switches.
 
-    def _instrument_defaults_on(self) -> bool:
-        """Whether the scene turns the instrument defaults on."""
-        return instrument_defaults_on(self.sim_params)
-
-    def _on_instrument_defaults(self, checked: bool) -> None:
-        """Set or clear the instrument-defaults switch, keeping other keys.
-
-        The mode rows show the values the switch supplies, so they are refreshed.
+        Parameters:
+            name: The switch, ``adversarial``.
         """
-        self._set_artifacts_switch('instrument_defaults', checked)
+        artifacts = self.sim_params.get('artifacts')
+        return isinstance(artifacts, dict) and bool(artifacts.get(name, False))
+
+    def _instrument_default_groups(self) -> frozenset[str]:
+        """The groups of camera defaults the scene's ``instrument_defaults`` turns on."""
+        artifacts = self.sim_params.get('artifacts')
+        if not isinstance(artifacts, dict):
+            return frozenset()
+        return instrument_default_groups(artifacts.get('instrument_defaults'))
+
+    def _detector_artifacts_on(self) -> bool:
+        """Whether the scene turns on the camera's ``detector_artifacts`` group."""
+        return 'detector_artifacts' in self._instrument_default_groups()
+
+    def _on_instrument_default_group(self, name: str, checked: bool) -> None:
+        """Add or remove one group of camera defaults, keeping other keys.
+
+        Every group on writes ``true``, none removes the key, and some writes the list
+        in the canonical order.  The mode rows show the values the
+        ``detector_artifacts`` group supplies, so they are refreshed.
+
+        Parameters:
+            name: The group.
+            checked: Whether its checkbox is now checked.
+        """
+        on = set(self._instrument_default_groups())
+        if checked:
+            on.add(name)
+        else:
+            on.discard(name)
+        value: bool | list[str] = len(on) == len(INSTRUMENT_DEFAULT_GROUPS) or [
+            group for group in INSTRUMENT_DEFAULT_GROUPS if group in on
+        ]
+        self._set_artifacts_switch('instrument_defaults', value)
         self._refresh_artifact_mode_availability()
 
     def _on_adversarial(self, checked: bool) -> None:
@@ -212,12 +265,18 @@ class ArtifactsTabMixin(SimEditorBase):
         if isinstance(block, dict) and not block:
             self.sim_params.pop('artifacts', None)
 
-    def _set_artifacts_switch(self, key: str, on: bool) -> None:
-        """Write a boolean switch key, or remove it (unchecked = absent)."""
+    def _set_artifacts_switch(self, key: str, value: bool | list[str]) -> None:
+        """Write a switch key, or remove it when it is off (unchecked = absent).
+
+        Parameters:
+            key: The switch.
+            value: True, or a non-empty list of the groups a switch names, to write; False
+                or an empty list to remove the key.
+        """
         if self._syncing:
             return
-        if on:
-            self._artifacts_block()[key] = True
+        if value:
+            self._artifacts_block()[key] = value
         else:
             block = self.sim_params.get('artifacts')
             if isinstance(block, dict):
@@ -481,7 +540,7 @@ class ArtifactsTabMixin(SimEditorBase):
         """
         block = {k: v for k, v in self._detector_block().items() if k != 'signal_full_scale_frac'}
         try:
-            resolved = resolve_detector_params({**self.sim_params, 'detector': block})
+            resolved = resolve_render_settings({**self.sim_params, 'detector': block}).detector
         except DetectorParamError:
             return float(detector_defaults.signal_full_scale_frac)
         return resolved.signal_full_scale_e / resolved.full_well_e
@@ -665,8 +724,10 @@ class ArtifactsTabMixin(SimEditorBase):
         """Rebuild every Artifacts-tab widget from the current sim_params."""
         self._syncing = True
         try:
-            self._instrument_defaults_check.setChecked(instrument_defaults_on(self.sim_params))
-            self._adversarial_check.setChecked(self._adversarial_on())
+            on = self._instrument_default_groups()
+            for name, check in self._default_group_checks.items():
+                check.setChecked(name in on)
+            self._adversarial_check.setChecked(self._artifacts_switch('adversarial'))
             self._set_detector_widget_values()
             self._detector_group.setChecked(isinstance(self.sim_params.get('detector'), dict))
             for row in self._mode_rows.values():

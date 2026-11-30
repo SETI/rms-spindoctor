@@ -23,6 +23,13 @@ from util.star_photometry.cassini_iss_star_zero_points import (
 # The calibrated label's terms every synthetic frame carries.
 GAIN, OFFSET_S, TEXP = 30.27, 0.00275, 1.0
 
+# The NAC's shutter offset at samples 200 and 1023 of a full frame: the coiss_nac cubic,
+# 2.890e-3 - 4.546e-4 x + 3.787e-6 x**2 + 1.210e-4 x**3 s at x = sample / 1023.
+SAMPLE_200_S = (
+    2.890e-3 - 4.546e-4 * (200 / 1023) + 3.787e-6 * (200 / 1023) ** 2 + 1.210e-4 * (200 / 1023) ** 3
+)
+SAMPLE_1023_S = 2.890e-3 - 4.546e-4 + 3.787e-6 + 1.210e-4
+
 LABEL = """
   GAIN_CORRECTION = '30.27 e-/DN'
   EXPOSURE_CORRECTION_FLAG = 1
@@ -45,6 +52,7 @@ def _star(**changes: Any) -> dict[str, Any]:
         'vmag': 12.0,
         'johnson_v': 12.0,
         'bmag': 12.65,
+        'b_minus_v': 0.65,
         'v': 100.0,
         'u': 200.0,
         'conflict': '',
@@ -76,6 +84,8 @@ def _record(
     texp: float = TEXP,
     spread_px: float = 0.2,
     binning: int = 1,
+    budget_reached: bool = False,
+    galactic_latitude: float = -30.0,
 ) -> dict[str, Any]:
     """Return a NAC clear-filter record whose pointing fix was accepted.
 
@@ -85,6 +95,8 @@ def _record(
         texp: The exposure (seconds).
         spread_px: The RMS of the pointing fix's agreeing stars (frame pixels).
         binning: The summation factor.
+        budget_reached: Whether the frame's catalog query reached its star budget.
+        galactic_latitude: The galactic latitude of the frame's center (degrees).
 
     Returns:
         The record.
@@ -109,6 +121,8 @@ def _record(
         'gain_e_per_dn': GAIN,
         'exposure_offset_s': OFFSET_S,
         'sun_distance_au': 9.5,
+        'budget_reached': budget_reached,
+        'galactic_latitude': galactic_latitude,
         'stars': stars,
     }
 
@@ -156,7 +170,26 @@ def test_rate_is_the_corrected_light_over_the_effective_exposure() -> None:
     """A star's rate is its DN within r times the aperture correction and the gain, per second."""
     selected = _rows(_record([_star(), _star(u=400.0)]))
     assert selected.aperture_correction['FULL'] == pytest.approx(1.1)
-    assert selected.rows[0]['rate'] == pytest.approx(1000.0 * 1.1 * GAIN / (TEXP - OFFSET_S))
+    assert selected.rows[0]['rate'] == pytest.approx(1000.0 * 1.1 * GAIN / (TEXP - SAMPLE_200_S))
+
+
+def test_a_star_takes_the_shutter_offset_of_its_sample() -> None:
+    """A star at sample 1023 of a 50 ms frame divides by the exposure less 2.56 ms."""
+    quiet = {'raw_sky_sigma': 0.01}
+    selected = _rows(_record([_star(u=1023.0, **quiet), _star(u=400.0, **quiet)], texp=0.05))
+    assert selected.rows[0]['rate'] == pytest.approx(1000.0 * 1.1 * GAIN / (0.05 - SAMPLE_1023_S))
+
+
+def test_a_frame_whose_catalog_query_reached_its_budget_is_not_fitted() -> None:
+    """The stars of a frame flagged budget_reached are counted and left out."""
+    selected = _rows(_record([_star(), _star(u=400.0)], budget_reached=True))
+    assert selected.excluded['frame_budget_reached'] == 2
+
+
+def test_a_frame_near_the_galactic_plane_is_not_fitted() -> None:
+    """The stars of a frame centered 4.9 degrees south of the galactic plane are left out."""
+    selected = _rows(_record([_star(), _star(u=400.0)], galactic_latitude=-4.9))
+    assert selected.excluded['frame_near_galactic_plane'] == 2
 
 
 def test_aperture_correction_leaves_out_a_star_under_snr_100() -> None:

@@ -88,8 +88,9 @@ from util.sim_realism.sim_realism_support import (
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.bodies.photometry import incidence_cosines
-from spindoctor.sim.render.detector.params import calibration_map, resolve_detector_params
+from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.detector.quantization import quantize_dn
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.truth_body import PHOTOMETRIC_LAWS
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.memory import release_transient_memory
@@ -545,7 +546,7 @@ def twin_ceiling_if(scene: Mapping[str, Any]) -> float | NDArrayFloatType:
     Returns:
         The level in I/F (one per column under a shutter offset), or infinity in DN.
     """
-    dp = resolve_detector_params(scene)
+    dp = resolve_render_settings(scene).detector
     calibration = calibration_map(dp, size_u=int(scene['size_u']))
     if calibration is None:
         return math.inf
