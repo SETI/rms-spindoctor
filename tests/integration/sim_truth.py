@@ -413,12 +413,14 @@ SIGMA_BANDS: dict[str, KnownErrorBand] = {
     # 0.051 px (#1152).
     'a_ring_low_opening': _b(15.877, 17.969, 0.4185, 15.458, 18.388),
     # atmosphere.  A haze-blind navigator reads the edge of an unmodeled thick haze as
-    # the limb and lands 7.35 to 7.55 px off at a sigma of 1.08 to 1.19 px (#1190).
-    'titan_haze_limb': _b(6.165, 6.965, 0.1599, 6.005, 7.125),
+    # the limb and lands 7.35 to 7.55 px off at a sigma of about 1.6 px, which includes the
+    # outside-light widening of the disc sigma (#1190, #1050).
+    'titan_haze_limb': _b(4.720, 5.520, 0.1599, 4.560, 5.680),
     # The disc correlation's hard-limbed template leaves the ring of light out and locks
-    # onto it, 10.19 px toward the sun at a sigma of 1.03 px (#1050).
-    'titan_crescent_horns': _b(9.917, 9.949, 0.1, 9.817, 10.049),
-    'titan_crescent_horns_noiseless': _b(9.921, 9.921, 0.1, 9.820, 10.021),
+    # onto it, 10.19 px toward the sun.  The outside-light probe widens the sigma to
+    # about 1.04 px, which lowers the fused error in sigmas; the answer does not move (#1050).
+    'titan_crescent_horns': _b(9.780, 9.812, 0.1, 9.680, 9.912),
+    'titan_crescent_horns_noiseless': _b(9.780, 9.780, 0.1, 9.680, 9.880),
 }
 
 # The planted roll is recovered 0.018 to 0.020 deg short over the seeds; the margin is

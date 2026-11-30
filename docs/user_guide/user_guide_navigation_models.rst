@@ -801,7 +801,8 @@ overexposed body. The technique measures that pull on every image. It repeats it
 step with the light more than
 ``navigation.techniques.body_disc_correlate.tuning.outside_light_margin_px`` (2 pixels by
 default) outside the bodies replaced by the level of the surrounding sky, and widens the
-reported uncertainty by the distance the answer moves. The answer itself stays as it was.
+reported uncertainty by the distance the answer moves, combined with the uncertainty it
+already had as the square root of the sum of squares. The answer itself stays as it was.
 When nothing lies beside the edge, the uncertainty grows by a few hundredths of a pixel.
 
 This is the technique that carries a near-fully-lit body, which is the case where the limb
