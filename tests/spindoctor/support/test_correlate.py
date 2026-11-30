@@ -1423,6 +1423,52 @@ class TestNanQualityRanking:
         """In the same tier, two NaN qualities keep the gradient result."""
         assert self._auto_mode_choice(monkeypatch, float('nan'), float('nan')) is True
 
+    @staticmethod
+    def _auto_mode_with_overruled_raw(
+        monkeypatch: pytest.MonkeyPatch, *, overruled_is_spurious: bool
+    ) -> bool:
+        """Run auto mode where raw wins on quality but its prior was overruled.
+
+        Parameters:
+            monkeypatch: The pytest monkeypatch fixture, used to stub the two passes.
+            overruled_is_spurious: The caller's ``prior_overruled_is_spurious`` setting.
+
+        Returns:
+            Whether auto mode kept the gradient result.
+        """
+        auto_pyramid = correlate_module.navigate_with_pyramid_kpeaks
+
+        def _mode_result(*_args: Any, use_gradient: bool, **_kwargs: Any) -> dict[str, Any]:
+            return {
+                'quality': 5.0 if use_gradient else 9.0,
+                'spurious': False,
+                'at_edge': False,
+                'prior_overruled': not use_gradient,
+            }
+
+        monkeypatch.setattr(correlate_module, 'navigate_with_pyramid_kpeaks', _mode_result)
+        model = np.zeros((8, 8))
+        result = auto_pyramid(
+            model,
+            model,
+            np.ones((8, 8), dtype=bool),
+            use_gradient='auto',
+            prior_overruled_is_spurious=overruled_is_spurious,
+        )
+        return bool(result['used_gradient'])
+
+    def test_auto_mode_prefers_a_clean_gradient_when_overruled_counts(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A caller that treats an overruled prior as spurious gets the clean mode."""
+        assert self._auto_mode_with_overruled_raw(monkeypatch, overruled_is_spurious=True) is True
+
+    def test_auto_mode_ignores_an_overruled_prior_by_default(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without the setting, quality alone separates two non-spurious results."""
+        assert self._auto_mode_with_overruled_raw(monkeypatch, overruled_is_spurious=False) is False
+
     def test_peak_to_runner_up_ratio_skips_a_nan_runner_up(self) -> None:
         """A NaN runner-up is skipped in favor of the next finite one."""
         ratio = peak_to_runner_up_ratio(

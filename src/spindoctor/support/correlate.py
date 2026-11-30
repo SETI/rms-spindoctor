@@ -1476,6 +1476,7 @@ def navigate_with_pyramid_kpeaks(
     logger: PdsLogger | None = None,
     *,
     final_refinement: SubpixelRefinement = 'cross_power',
+    prior_overruled_is_spurious: bool = False,
 ) -> dict[str, Any]:
     """TODO Clean this up
     Build class-aware effective model + mask, run coarse->fine, then evaluate K peaks at final
@@ -1523,7 +1524,8 @@ def navigate_with_pyramid_kpeaks(
               search window beats a peak at its edge.  Last, the higher quality
               wins, and raw wins a tie.  A NaN quality ranks last, so any finite
               quality beats it.  If both qualities are NaN, the gradient result
-              is kept.
+              is kept.  With ``prior_overruled_is_spurious``, a result whose
+              prior was overruled counts as spurious in this ranking.
         localization_uncertainty_scale: Scales the inter-pyramid-level peak
             migration (``consistency``, in px) into an added translation
             uncertainty.  The peak-curvature covariance measures only the
@@ -1538,6 +1540,10 @@ def navigate_with_pyramid_kpeaks(
             pass (see :func:`evaluate_candidate`).  Every coarser pyramid level uses
             ``'cross_power'`` whatever this is, so the level shifts and the
             ``consistency`` computed from them do not depend on it.
+        prior_overruled_is_spurious: Only for ``use_gradient='auto'``.  When True,
+            the mode choice treats a result with ``prior_overruled`` set as spurious,
+            so a mode whose answer the caller would discard loses to one it keeps.
+            The returned ``spurious`` is unchanged.
 
     Returns:
         A dictionary containing the navigation result:
@@ -1591,6 +1597,12 @@ def navigate_with_pyramid_kpeaks(
         logger = IMAGE_LOGGER
 
     if use_gradient == 'auto':
+
+        def _tier_clean(result: dict[str, Any]) -> bool:
+            """Tell whether a mode's result passes the caller's spurious test."""
+            overruled = prior_overruled_is_spurious and bool(result['prior_overruled'])
+            return not (result['spurious'] or overruled)
+
         logger.debug('Auto-gradient: running raw-intensity pass')
         result_raw = navigate_with_pyramid_kpeaks(
             image,
@@ -1647,8 +1659,12 @@ def navigate_with_pyramid_kpeaks(
         #      did before NaN was ranked (#943).  This matters because the winning
         #      spurious result feeds the body-witness veto and can change a frame's
         #      status.  Ranking NaN changes only the finite-versus-NaN case.
-        raw_tier = (not result_raw['spurious'], not result_raw['at_edge'])
-        grad_tier = (not result_grad['spurious'], not result_grad['at_edge'])
+        #      A caller that discards an overruled-prior answer (the disc does) sets
+        #      ``prior_overruled_is_spurious``, so tier 1 also counts that flag and
+        #      the mode choice does not hand it an answer it will throw away.  The
+        #      returned ``spurious`` stays caller-neutral.
+        raw_tier = (_tier_clean(result_raw), not result_raw['at_edge'])
+        grad_tier = (_tier_clean(result_grad), not result_grad['at_edge'])
         both_nan = math.isnan(result_raw['quality']) and math.isnan(result_grad['quality'])
         reason_parts = []
         if raw_tier != grad_tier:

@@ -188,6 +188,13 @@ better result, deciding in this order:
 A quality that cannot be computed loses to any quality that can. If neither mode's quality
 can be computed, gradient mode is kept.
 
+The disc technique asks the pyramid to count a result whose prior was overruled as spurious
+in step 1 (the ``prior_overruled_is_spurious`` option; see "Search strategy"). It discards
+such a result, so a mode whose answer it would discard loses to a mode whose answer it keeps,
+even when the discarded one has the higher quality. The result's own ``spurious`` value is
+not changed, and a caller that does not ask, such as the ring annulus technique, ranks the
+modes as before.
+
 Raw mode wins on a smooth, Lambert-shaded disc that fills the FOV, because the brightness
 of each pixel helps fix the alignment. Gradient mode wins when only the limb edge carries
 useful signal: a bright disc on a bright background, or an overexposed or saturated body.
