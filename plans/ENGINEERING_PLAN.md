@@ -2055,7 +2055,7 @@ CI and test infrastructure:
   scans two volumes rather than 91). Done: CI no longer sets
   `PDS3_HOLDINGS_DIR`, so the tests marked `REQUIRES_PDS3_HOLDINGS` skip
   there and run locally against a local holdings tree.
-- **#832** — CI test jobs have hung for six hours and segfaulted in a PyQt6
+- **#832** (this PR's work: `rf_nav_832_ci_qt`) — CI test jobs have hung for six hours and segfaulted in a PyQt6
   editor test, on code that passes on every other Python version of the
   same commit. Check whether the Qt tests run headless, and whether a
   per-test timeout should make a hang fail in minutes and name the test.

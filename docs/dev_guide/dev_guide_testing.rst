@@ -85,6 +85,23 @@ crashes PyQt6 workers when tests from one file split across processes. Run it at
 
 Integration runs take the same flags.
 
+**A test that hangs fails, and says which one.** Every test has 15 minutes
+(``timeout`` in ``pyproject.toml``, from ``pytest-timeout``). A test that runs
+longer prints the stack of every thread and ends its process. Under
+``pytest-xdist`` that is a worker, and the run reports its test as failed and
+goes on. A plain ``pytest`` run ends altogether, with no report and no fixture
+teardown, and the printed stacks name the test. The slowest test in
+the suite takes about a minute, so a test that needs 15 is stuck. The timer
+runs in a Python thread, so a hang inside native code that holds the GIL does
+not print the stacks or identify the test. In CI the job limit ends it. Locally
+it runs until stopped; ``kill -ABRT`` on the stuck process makes ``faulthandler``,
+which pytest turns on, print every thread's stack as it ends. The
+CI jobs end after 60 minutes, where GitHub's own limit is six hours, because CI
+jobs once sat at 99% until GitHub canceled them. The CI test job sets
+``QT_QPA_PLATFORM=offscreen``, and the test configuration uses ``offscreen``
+only when the variable is unset, so a local run that sets it to ``xcb`` keeps
+that, and its Qt tests need a display server.
+
 **The suite opens no results index it was not handed.** An index URL resolves
 from an argument, then from the ``deployment.environment.results_index_db`` configuration
 variable, then from ``NAV_RESULTS_INDEX_DB``. A test of what a program does
