@@ -70,6 +70,15 @@ camera sets each key unless it is marked as one that a camera's units leave out:
 - ``noise.saturation_dn`` — float. Per-instrument full-well DN. Set by a ``raw_dn``
   camera and left out by a ``calibrated_if`` one, whose saturation cannot be identified
   after calibration.
+- ``noise.saturation_by_state`` — optional table, keyed by readout mode and then gain
+  state, of levels at or below ``saturation_dn``. A camera whose full well comes below
+  the ADC ceiling in some modes and gain states lists them, and a frame whose mode and
+  gain state the table leaves out reads ``saturation_dn``. The observation's
+  ``saturation_level()`` resolves it, and the orchestrator reads that level for the
+  mask. A ``calibrated_if`` camera leaves it out.
+- ``unreliable_edge_columns`` — optional table, keyed by readout mode, of the number of
+  columns at each side of a frame that the navigator does not read. The observation
+  leaves them out of its sensor mask.
 - ``noise.marker_value`` — a number, or ``NaN`` for a product that fills a lost pixel
   with NaN. The value a missing pixel carries. On a calibrated frame whose marker is 0, a
   pixel of exactly 0 I/F counts as missing; a valid calibrated pixel is never exactly 0.

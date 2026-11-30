@@ -2943,8 +2943,8 @@ masks every other pixel to zero.
 
 The craters are carved on the detector grid and their slopes taken there by
 central differences. On a finer grid those slopes are interpolated, so a body has
-the same craters at every oversampling factor. The price is that a crater is no
-finer than the detector grid it is carved on: a crater about a pixel across is a
+the same craters at every oversampling factor. The price is that a crater is
+no finer than the detector grid it is carved on: a crater about a pixel across is a
 pixel-sized dimple, even at oversample 4 or under full anti-aliasing.
 
 A body that has no relief and no craters is shaded wholly on its working grid,

@@ -24,8 +24,11 @@ calibrated label, and the Sun's distance from Saturn.
 **Fit.**  ``fit`` gives each star two rates.  The raw rate, the zero point's, is the raw DN
 within ``r`` times the camera and readout mode's aperture correction (the median ratio of
 the light within ``2r`` to the light within ``r`` over bright clean stars), times CISSCAL's
-gain, over the exposure less CISSCAL's shutter offset: the electrons the detector collected
-each second.  The calibrated rate, the check, is the I/F sum within ``r`` times the
+gain, over the exposure less the shutter offset at the star's sample: the electrons the
+detector collected each second.  The offset is the one the simulator subtracts from each
+column (:func:`spindoctor.sim.instruments.resolvers.resolve_shutter_offset_sec`), CISSCAL's
+label constant plus its per-sample file term.  The calibrated rate, the check, is the I/F
+sum within ``r`` times the
 calibrated aperture correction, times the binning squared (a summed pixel's I/F is the
 mean of the native pixels it sums), times the simulator's clear-filter throughput: the
 rate at which a calibrated simulated frame would show the star as the real one does.  It
@@ -34,9 +37,13 @@ that distance where the raw rate does not.  Stars are
 chosen by catalog magnitude, never by measured flux: UCAC4 stars with an APASS V of
 ``FIT_VMAG_RANGE``, unblended, clear of bodies and rings, unsmeared, whose predicted signal
 at a provisional rate reaches ``MIN_PREDICTED_SNR`` and whose predicted peak stays under
-``MAX_PEAK_FRACTION`` of saturation.  :func:`util.star_photometry.star_zero_point.fit_star_rates`
-gives the rate of a star of B - V ``REFERENCE_COLOR`` and tests the residuals against gain
-state, readout mode, exposure, magnitude, and field position.
+``MAX_PEAK_FRACTION`` of saturation.  Frames are left out as the navigator's rate fit leaves
+them out: a frame whose catalog query reached its star budget (``budget_reached``), and a
+frame centered within ``MIN_GALACTIC_LATITUDE_DEG`` of the galactic plane, where crowding
+and dust reddening bias the stars.  :func:`util.star_photometry.star_zero_point.fit_star_rates`
+gives the rate of a star of B - V ``REFERENCE_COLOR`` on the navigator's color term for the
+camera, held fixed, and tests the residuals against gain state, readout mode, exposure,
+magnitude, and field position.
 
 Usage::
 
@@ -51,7 +58,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import math
 import os
 import random
@@ -67,6 +73,7 @@ from filecache import FCPath
 from numpy.typing import NDArray
 from pdstable import PdsTable
 from ruamel.yaml import YAML
+from util.star_photometry.cassini_iss_star_limits import DEEP_MAX_STARS
 from util.star_photometry.frame_measure import (
     FrameInput,
     MeasureParams,
@@ -75,12 +82,14 @@ from util.star_photometry.frame_measure import (
     run_frames,
 )
 from util.star_photometry.star_field import aperture_photometry
-from util.star_photometry.star_limit_fit import summary_json
+from util.star_photometry.star_limit_fit import load_records, summary_json
 from util.star_photometry.star_zero_point import RateFit, fit_star_rates
 from vicar import VicarImage
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs import ObsCassiniISS
 from spindoctor.sim.instruments.catalog import instrument_entry
+from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec
 
 __all__ = [
     'PARAMS',
@@ -109,9 +118,6 @@ NATIVE_SIZE_PX = 1024
 
 #: The 12-bit ADC's largest DN.
 ADC_MAX_DN = 4095.0
-
-#: The catalog's star budget for the deep query.
-DEEP_MAX_STARS = 3000
 
 #: The simulator instrument of each camera (raw products; the calibrated entries share
 #: its star zero point, gains, full well, and throughputs).
@@ -152,6 +158,11 @@ MIN_FIX_AGREE = 5
 
 #: The largest RMS of a pointing fix's agreeing stars used in the fit (frame pixels).
 MAX_FIX_SPREAD_PX = 0.7
+
+#: Frames centered closer to the galactic plane than this (degrees) are left out, as the
+#: navigator's Cassini rate fit leaves them out (operator ruling, #1334): crowding and
+#: dust reddening bias their stars.
+MIN_GALACTIC_LATITUDE_DEG = 5.0
 
 #: The smallest flux SNR within ``2r`` of a star used for the aperture correction and the
 #: peak fraction: the recorded ``flux_big`` over ``flux_big_sigma``, whose noise is the
@@ -666,8 +677,15 @@ def _usable_frame(record: dict[str, Any], stars: list[dict[str, Any]]) -> str:
         ``MIN_FIX_AGREE`` stars, ``'frame_fix_loose'`` for one whose agreeing stars spread
         more than ``MAX_FIX_SPREAD_PX``, ``'frame_not_12_bit'`` for a frame whose raw DN
         went through the downlink table, ``'frame_elongated'`` for a frame whose stars are
-        elongated (smeared by a motion the predicted smear misses), else ``''``.
+        elongated (smeared by a motion the predicted smear misses),
+        ``'frame_budget_reached'`` for a frame whose catalog query reached its star budget,
+        ``'frame_near_galactic_plane'`` for a frame centered within
+        ``MIN_GALACTIC_LATITUDE_DEG`` of the galactic plane, else ``''``.
     """
+    if record['budget_reached']:
+        return 'frame_budget_reached'
+    if abs(record['galactic_latitude']) < MIN_GALACTIC_LATITUDE_DEG:
+        return 'frame_near_galactic_plane'
     fix = record['fix']
     if not fix['accepted'] or fix['n_agree'] < MIN_FIX_AGREE:
         return 'frame_fix_refused'
@@ -683,6 +701,28 @@ def _usable_frame(record: dict[str, Any], stars: list[dict[str, Any]]) -> str:
     if len(axes) >= MIN_ELONGATION_STARS and float(np.median(axes)) > MAX_ELONGATION:
         return 'frame_elongated'
     return ''
+
+
+def _star_offset_s(record: dict[str, Any], star: dict[str, Any]) -> float:
+    """Return the shutter offset at a star's sample, as the simulator subtracts it.
+
+    Parameters:
+        record: The frame's record.
+        star: The star, with its frame column ``u`` (pixel centers at whole numbers).
+
+    Returns:
+        The offset in seconds: CISSCAL's label constant plus its per-sample file term, read
+        from the simulator's Cassini entry for the star's column.
+    """
+    offsets = resolve_shutter_offset_sec(
+        SIM_INSTRUMENT[record['frame']['camera']],
+        size_u=int(record['shape'][1]),
+        binning=int(record['binning']),
+    )
+    # Both Cassini entries state a shutter offset.
+    assert offsets is not None
+    column = min(max(round(float(star['u'])), 0), offsets.size - 1)
+    return float(offsets[column])
 
 
 def star_rows(
@@ -752,9 +792,9 @@ def star_rows(
             continue
         binning = int(r['binning'])
         gain = float(r['gain_e_per_dn'])
-        t_eff = float(frame['texp']) - float(r['exposure_offset_s'])
         peak_fraction = _peak_fraction(clean_by_mode[mode])
         for s in candidates:
+            t_eff = float(frame['texp']) - _star_offset_s(r, s)
             reason = _star_exclusion(s, rate=rate, gain=gain, t_eff=t_eff, peak=peak_fraction)
             if reason:
                 excluded[reason] += 1
@@ -879,17 +919,18 @@ def fit_camera(
         The camera's fit and its final fitting rows.
     """
     rate = PROVISIONAL_RATE[camera]
+    slope = _color_slope(camera)
     selected = star_rows(records, camera, rate=rate, filters=filters)
-    raw = _fit_rows(selected.rows, 'rate')
+    raw = _fit_rows(selected.rows, 'rate', color_slope=slope)
     for _ in range(SELECTION_PASSES - 1):
         if raw is None:
             break
         selected = star_rows(records, camera, rate=raw.rate_vmag0, filters=filters)
-        raw = _fit_rows(selected.rows, 'rate')
+        raw = _fit_rows(selected.rows, 'rate', color_slope=slope)
     fit = CameraFit(
         camera=camera,
         raw=raw,
-        calibrated=_fit_rows(selected.rows, 'rate_cal'),
+        calibrated=_fit_rows(selected.rows, 'rate_cal', color_slope=slope),
         aperture_correction=selected.aperture_correction,
         aperture_correction_3r=selected.aperture_correction_3r,
         excluded=selected.excluded,
@@ -897,21 +938,42 @@ def fit_camera(
     return fit, selected.rows
 
 
-def _fit_rows(rows: list[dict[str, Any]], key: str) -> RateFit | None:
+def _color_slope(camera: str) -> float:
+    """Return the slope of a star's zero point on its B - V from the navigator's color term.
+
+    A star of B - V has the camera magnitude V + c (B - V) for the color term c of
+    the camera's block in the navigator's configuration, so its zero point changes by
+    -c per magnitude of B - V.
+
+    Parameters:
+        camera: ``'NAC'`` or ``'WAC'``.
+
+    Returns:
+        The slope, -c.
+    """
+    photometry = DEFAULT_CONFIG.camera_block('cassini_iss', camera.lower()).star_photometry
+    # The navigator's Cassini blocks state their star photometry.
+    assert photometry is not None
+    return -float(photometry.color_term)
+
+
+def _fit_rows(rows: list[dict[str, Any]], key: str, *, color_slope: float | None) -> RateFit | None:
     """Fit the rows' rates under one key, with the checks every fit reports.
 
     Parameters:
         rows: Fitting rows.
         key: The row key of the rate fitted.
+        color_slope: The slope on B - V to hold fixed, or None to fit it.
 
     Returns:
-        The fit, or None with too few rows or stars of one color.
+        The fit, or None with too few rows (or, with the slope fitted, stars of one color).
     """
     return fit_star_rates(
         [{**row, 'rate': row[key]} for row in rows if key in row],
         reference_color=REFERENCE_COLOR,
         group_keys=_GROUP_KEYS,
         covariates=_COVARIATES,
+        color_slope=color_slope,
     )
 
 
@@ -945,21 +1007,22 @@ def _library_check(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _load(path: Path) -> list[dict[str, Any]]:
-    """Return the last record of each frame in a JSON-lines file.
+    """Return the last record of each frame in a JSON-lines file, as the navigator reads it.
+
+    :func:`util.star_photometry.star_limit_fit.load_records` leaves out frames that failed
+    to load, and refuses a record measured before the star colors, the budget flag, or the
+    galactic latitude were recorded.
 
     Parameters:
         path: The records.
 
     Returns:
         The records.
+
+    Raises:
+        ValueError: A record lacks a field the fit reads.
     """
-    latest: dict[str, dict[str, Any]] = {}
-    with path.open() as fh:
-        for line in fh:
-            if line.strip():
-                record = json.loads(line)
-                latest[record['frame']['image_id']] = record
-    return list(latest.values())
+    return list({r['frame']['image_id']: r for r in load_records(path)}.values())
 
 
 def _main_measure(args: argparse.Namespace) -> None:

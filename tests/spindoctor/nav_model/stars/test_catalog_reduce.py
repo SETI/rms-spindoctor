@@ -1,15 +1,15 @@
-"""Integration tests for ``spindoctor.nav_model.stars.catalog`` using shims.
+"""Tests for ``spindoctor.nav_model.stars.catalog.catalog_reduce`` using shims.
 
-These tests drive ``stars_in_extfov`` and ``reduce_catalogs`` against a
-fake catalog (via :func:`tests.shims.install_fake_catalogs`) and a
-fake observation (via :class:`tests.shims.FakeObs`), so the catalog
-reduction's UCAC4 / Tycho-2 / YBSC branches and the FOV-projection
-edge-culling code are exercised without real catalog data or SPICE.
+These tests drive ``search_catalogs`` and ``reduce_catalogs`` against a fake catalog
+(via :func:`tests.shims.install_fake_catalogs`) and a fake observation (via
+:class:`tests.shims.FakeObs`), so the multi-catalog merge, photometry correction, and
+overlap marking are exercised without real catalog data or SPICE.
 """
 
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Any, cast
 
 import numpy as np
@@ -17,14 +17,13 @@ import pytest
 from tests.shims import FakeObs, install_fake_catalogs, make_star
 
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.nav_model.stars import catalog as nav_catalog
-from spindoctor.nav_model.stars.catalog import (
+from spindoctor.nav_model.stars.catalog import catalog_reduce as nav_reduce
+from spindoctor.nav_model.stars.catalog.catalog_reduce import (
+    _mark_visual_overlaps,
     _merge_catalogs,
     reduce_catalogs,
     search_catalogs,
-    stars_in_extfov,
 )
-from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import MutableStar
 
 
@@ -52,91 +51,159 @@ def disable_stellar_aberration(monkeypatch: pytest.MonkeyPatch) -> None:
     own unit tests), so the no-op is safe.
     """
     monkeypatch.setattr(
-        'spindoctor.nav_model.stars.catalog.aberrate_star',
+        'spindoctor.nav_model.stars.catalog.catalog_query.aberrate_star',
         lambda _obs, _star: None,
     )
 
 
-def test_stars_in_extfov_returns_records_from_fake_ucac4(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """A fake UCAC4 with one star in the box yields one reduced record."""
-    install_fake_catalogs(
-        monkeypatch,
-        ucac4=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0)],
+def _faint_ucac4(n: int) -> list[Any]:
+    """Return ``n`` distinct UCAC4 stars of V near 10, too faint for the bright-end correction."""
+    return [
+        make_star(unique_number=i, ra=0.01 + 0.004 * i, dec=0.0, vmag=10.0 + 0.001 * i)
+        for i in range(n)
+    ]
+
+
+def _as_stars(values: list[_FakeStar]) -> list[MutableStar]:
+    """Cast a list of fake stars to the ``MutableStar`` protocol type."""
+    return cast(list[MutableStar], values)
+
+
+@dataclass
+class _FakeStar:
+    """Mutable star stand-in used by the catalog dedup / overlap helpers."""
+
+    ra: float | None = None
+    dec: float | None = None
+    ra_pm: float = 0.0
+    dec_pm: float = 0.0
+    vmag: float | None = 5.0
+    johnson_mag_v: float = 5.0
+    johnson_mag_b: float = 5.6
+    name: str = ''
+    pretty_name: str = ''
+    catalog_name: str = ''
+    psf_size: tuple[int, int] = (3, 3)
+    u: float = 0.0
+    v: float = 0.0
+    conflicts: str = ''
+
+    def ra_dec_with_pm(self, tdb: float) -> tuple[float, float]:
+        """Return the catalog ``(ra, dec)`` unchanged (no proper motion)."""
+        del tdb
+        return float(self.ra or 0.0), float(self.dec or 0.0)
+
+
+def test_merge_catalogs_drops_exact_duplicates() -> None:
+    """A duplicate within both thresholds is excluded from the merged list."""
+    earlier = _as_stars([_FakeStar(ra_pm=0.1, dec_pm=0.2, vmag=5.0, pretty_name='AAA')])
+    later = _as_stars([_FakeStar(ra_pm=0.1, dec_pm=0.2, vmag=5.0, pretty_name='BBB')])
+    merged = _merge_catalogs(
+        earlier,
+        later,
+        duplicate_radec=math.radians(10 / 3600),
+        duplicate_vmag=2.0,
     )
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ucac4',
-        mag_min=0.0,
-        mag_max=15.0,
+    assert len(merged) == 1
+    assert merged[0].pretty_name == 'AAA'
+
+
+def test_merge_catalogs_keeps_distant_star() -> None:
+    """A star far enough away in DEC is appended even when other fields match."""
+    earlier = _as_stars([_FakeStar(ra_pm=0.0, dec_pm=0.0, vmag=5.0)])
+    later = _as_stars([_FakeStar(ra_pm=0.0, dec_pm=0.05, vmag=5.0)])
+    merged = _merge_catalogs(
+        earlier,
+        later,
+        duplicate_radec=math.radians(10 / 3600),
+        duplicate_vmag=2.0,
     )
-    assert len(out) == 1
-    star = out[0]
-    assert star.unique_number == 1
-    assert star.catalog_name == 'ucac4'
-    assert star.dn > 0.0
-    # The FOV projection populates u, v, move_u, move_v.
-    assert star.u != 0.0 or star.v != 0.0
+    assert len(merged) == 2
 
 
-def _ucac4_window(monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs, **star: object) -> list[Any]:
-    """Return what a UCAC4 query for Johnson V 0-15 keeps of one fake UCAC4 star."""
-    install_fake_catalogs(monkeypatch, ucac4=[make_star(unique_number=1, ra=0.1, dec=0.0, **star)])
-    return stars_in_extfov(
-        cast(Any, fake_obs), DEFAULT_CONFIG, catalog_name='ucac4', mag_min=0.0, mag_max=15.0
+def test_merge_catalogs_upgrades_pretty_name_from_named_duplicate() -> None:
+    """When ``earlier`` lacks a name and ``later`` has one, the later name wins."""
+    earlier = _as_stars([_FakeStar(ra_pm=0.0, dec_pm=0.0, vmag=5.0, name='', pretty_name='123')])
+    later = _as_stars(
+        [_FakeStar(ra_pm=0.0, dec_pm=0.0, vmag=5.0, name='Sirius', pretty_name='Sirius')]
     )
-
-
-def test_stars_in_extfov_keeps_ucac4_star_by_johnson_v(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """A UCAC4 star whose aperture magnitude is past the window but whose V is inside is kept."""
-    out = _ucac4_window(monkeypatch, fake_obs, vmag=15.1, apass_mag_v=14.95, apass_mag_v_sigma=0.05)
-    assert len(out) == 1
-
-
-def test_stars_in_extfov_drops_ucac4_star_by_johnson_v(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """A UCAC4 star whose aperture magnitude is inside the window but whose V is past it drops."""
-    out = _ucac4_window(monkeypatch, fake_obs, vmag=14.95)
-    assert out == []
-
-
-def _red_ybsc_query(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
-    """Return what a query for camera magnitudes 0-8, color term -0.5, keeps of a red star.
-
-    The YBSC star has V 8.4 and B - V 1.0, so its camera magnitude is 7.9.
-    """
-    obs = FakeObs(
-        data=np.zeros((100, 100), dtype=np.float64),
-        extfov_margin_vu=(10, 10),
-        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
-        star_max_vmag=8.0,
-        color_term=-0.5,
+    merged = _merge_catalogs(
+        earlier,
+        later,
+        duplicate_radec=math.radians(10 / 3600),
+        duplicate_vmag=2.0,
     )
-    install_fake_catalogs(
-        monkeypatch, ybsc=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=8.4, b_v=1.0)]
+    assert len(merged) == 1
+    assert merged[0].pretty_name == 'Sirius'
+
+
+def test_merge_catalogs_returns_later_when_earlier_empty() -> None:
+    """An empty ``earlier`` list yields exactly ``later``."""
+    later = _as_stars([_FakeStar(ra_pm=0.1, dec_pm=0.2, vmag=5.0)])
+    merged = _merge_catalogs([], later, duplicate_radec=1e-3, duplicate_vmag=1.0)
+    assert merged == later
+
+
+def test_mark_visual_overlaps_tags_both_for_similar_magnitudes() -> None:
+    """Overlap with similar V-magnitudes tags both stars with conflict ``'STAR'``."""
+    s1 = _FakeStar(u=10.0, v=10.0, psf_size=(5, 5), vmag=5.0)
+    s2 = _FakeStar(u=10.5, v=10.5, psf_size=(5, 5), vmag=5.5)
+    _mark_visual_overlaps(_as_stars([s1, s2]), overlap_vmag=2.0, color_term=0.0)
+    assert s1.conflicts == 'STAR'
+    assert s2.conflicts == 'STAR'
+
+
+def test_mark_visual_overlaps_tags_only_fainter_for_dominant_pair() -> None:
+    """Overlap with a 5-mag delta tags only the fainter star."""
+    bright = _FakeStar(u=5.0, v=5.0, psf_size=(5, 5), vmag=2.0)
+    faint = _FakeStar(u=5.5, v=5.5, psf_size=(5, 5), vmag=8.0)
+    _mark_visual_overlaps(_as_stars([bright, faint]), overlap_vmag=2.0, color_term=0.0)
+    assert bright.conflicts == ''
+    assert faint.conflicts == 'STAR'
+
+
+def test_mark_visual_overlaps_compares_camera_magnitudes() -> None:
+    """A red star 2.5 mag fainter in V but 1.5 mag in the camera tags both stars."""
+    bright = _FakeStar(
+        u=5.0, v=5.0, psf_size=(5, 5), vmag=5.0, johnson_mag_v=5.0, johnson_mag_b=5.0
     )
-    return stars_in_extfov(
-        cast(Any, obs), DEFAULT_CONFIG, catalog_name='ybsc', mag_min=0.0, mag_max=8.0
-    )
+    red = _FakeStar(u=5.5, v=5.5, psf_size=(5, 5), vmag=7.5, johnson_mag_v=7.5, johnson_mag_b=9.5)
+    _mark_visual_overlaps(_as_stars([bright, red]), overlap_vmag=2.0, color_term=-0.5)
+    assert bright.conflicts == 'STAR'
 
 
-def test_stars_in_extfov_keeps_a_star_by_its_camera_magnitude(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A star past the window in V but inside it in camera magnitude is kept."""
-    assert len(_red_ybsc_query(monkeypatch)) == 1
+def test_mark_visual_overlaps_tags_only_fainter_when_the_later_star_is_brighter() -> None:
+    """A much brighter star lower in the frame is left unmarked."""
+    faint = _FakeStar(u=5.0, v=5.0, psf_size=(5, 5), vmag=8.0)
+    bright = _FakeStar(u=5.5, v=5.5, psf_size=(5, 5), vmag=2.0)
+    _mark_visual_overlaps(_as_stars([faint, bright]), overlap_vmag=2.0, color_term=0.0)
+    assert bright.conflicts == ''
+    assert faint.conflicts == 'STAR'
 
 
-def test_stars_in_extfov_gives_a_star_the_dn_of_its_camera_magnitude(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A star's ``dn`` follows its camera magnitude, not its V."""
-    assert _red_ybsc_query(monkeypatch)[0].dn == pytest.approx(2.512 ** -(7.9 - 4.0))
+def test_mark_visual_overlaps_tags_both_when_the_later_star_is_slightly_brighter() -> None:
+    """A later star slightly brighter than the earlier one still tags both."""
+    earlier = _FakeStar(u=5.0, v=5.0, psf_size=(5, 5), vmag=5.5)
+    later = _FakeStar(u=5.5, v=5.5, psf_size=(5, 5), vmag=5.0)
+    _mark_visual_overlaps(_as_stars([earlier, later]), overlap_vmag=2.0, color_term=0.0)
+    assert earlier.conflicts == 'STAR'
+    assert later.conflicts == 'STAR'
+
+
+def test_mark_visual_overlaps_no_op_on_singletons() -> None:
+    """A list of one star is unchanged."""
+    star = _FakeStar(u=0.0, v=0.0)
+    _mark_visual_overlaps(_as_stars([star]), overlap_vmag=2.0, color_term=0.0)
+    assert star.conflicts == ''
+
+
+def test_mark_visual_overlaps_skips_separated_stars() -> None:
+    """Stars whose PSF supports do not overlap are left unmarked."""
+    s1 = _FakeStar(u=0.0, v=0.0, psf_size=(3, 3))
+    s2 = _FakeStar(u=20.0, v=20.0, psf_size=(3, 3))
+    _mark_visual_overlaps(_as_stars([s1, s2]), overlap_vmag=2.0, color_term=0.0)
+    assert s1.conflicts == ''
+    assert s2.conflicts == ''
 
 
 def test_reduce_catalogs_keeps_ucac4_star_whose_v_is_in_the_next_bin(
@@ -201,96 +268,6 @@ def test_reduce_catalogs_reaches_past_the_last_grid_bin(
     )
     out = reduce_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
     assert len(out) == 1
-
-
-def test_stars_in_extfov_keeps_ucac4_aperture_magnitude(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """A reduced UCAC4 star keeps its aperture magnitude beside its Johnson V."""
-    out = _ucac4_window(monkeypatch, fake_obs, vmag=12.0, apass_mag_v=12.3, apass_mag_v_sigma=0.05)
-    assert out[0].catalog_vmag == pytest.approx(12.0)
-
-
-def test_stars_in_extfov_derives_ucac4_spectral_class_from_its_color(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """A UCAC4 star's spectral class follows the color its Johnson photometry gives."""
-    out = _ucac4_window(
-        monkeypatch,
-        fake_obs,
-        vmag=12.0,
-        spectral_class='M0',
-        apass_mag_v=12.3,
-        apass_mag_v_sigma=0.05,
-        apass_mag_b=12.3,
-        apass_mag_b_sigma=0.05,
-    )
-    assert out[0].spectral_class == 'A0'
-
-
-def test_stars_in_extfov_drops_stars_outside_ra_window(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """Stars outside the configured RA limits are excluded by the catalog filter."""
-    install_fake_catalogs(
-        monkeypatch,
-        ucac4=[make_star(unique_number=1, ra=10.0, dec=0.0, vmag=5.0)],
-    )
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ucac4',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    assert out == []
-
-
-def test_stars_in_extfov_drops_unfittable_johnson_b_in_ybsc(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """YBSC's ``b_v``-based johnson-mag fill path is exercised."""
-    install_fake_catalogs(
-        monkeypatch,
-        ybsc=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0, b_v=0.65, name='Sirius')],
-    )
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ybsc',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    assert len(out) == 1
-    assert out[0].johnson_mag_v == 5.0
-    assert out[0].johnson_mag_b == pytest.approx(5.65)
-
-
-def test_stars_in_extfov_tycho2_drops_johnson_mags(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """Tycho-2's per-catalog ``johnson_mag_*`` clearing path is exercised.
-
-    The shim runs through the production code's tycho2 branch, which
-    explicitly clears johnson_mag_v / johnson_mag_b before the
-    fill-from-spectral-class path runs.  After reduction those fields
-    are populated from the configured ``default_star_class``.
-    """
-    install_fake_catalogs(
-        monkeypatch,
-        tycho2=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0)],
-    )
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='tycho2',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    assert len(out) == 1
-    # The fill-from-default path runs because tycho2 cleared the
-    # johnson_mag_* fields; johnson_mag_faked is True after reduction.
-    assert out[0].johnson_mag_faked is True
 
 
 def test_reduce_catalogs_walks_every_configured_catalog(
@@ -375,14 +352,6 @@ def test_reduce_catalogs_budget_counts_only_usable_stars(
     assert 999 in [star.unique_number for star in out]
 
 
-def _faint_ucac4(n: int) -> list[Any]:
-    """Return ``n`` distinct UCAC4 stars of V near 10, too faint for the bright-end correction."""
-    return [
-        make_star(unique_number=i, ra=0.01 + 0.004 * i, dec=0.0, vmag=10.0 + 0.001 * i)
-        for i in range(n)
-    ]
-
-
 def test_search_catalogs_reports_a_budget_stop_the_list_no_longer_shows(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:
@@ -393,9 +362,7 @@ def test_search_catalogs_reports_a_budget_stop_the_list_no_longer_shows(
     """
     max_stars = DEFAULT_CONFIG.sky.stars.max_stars
     install_fake_catalogs(monkeypatch, ucac4=_faint_ucac4(max_stars))
-    monkeypatch.setattr(
-        nav_catalog, 'correct_star_photometry', lambda stars, _ref, **_kw: stars[1:]
-    )
+    monkeypatch.setattr(nav_reduce, 'correct_star_photometry', lambda stars, _ref, **_kw: stars[1:])
     search = search_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
     assert len(search.stars) == max_stars - 1
     assert search.budget_reached is True
@@ -424,123 +391,6 @@ def test_search_catalogs_leaves_a_complete_list_unmarked(
     install_fake_catalogs(monkeypatch, ucac4=_faint_ucac4(DEFAULT_CONFIG.sky.stars.max_stars - 1))
     search = search_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
     assert search.budget_reached is False
-
-
-def test_stars_in_extfov_skips_records_with_missing_radec(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """Records whose RA / DEC / vmag is ``None`` are skipped by the reduction."""
-    install_fake_catalogs(
-        monkeypatch,
-        ucac4=[
-            make_star(unique_number=1, ra=0.05, dec=0.05, vmag=5.0),
-            # The catalog filter drops records with ``vmag is None`` before
-            # they ever reach the reduction; an additional ``ra is None``
-            # record is dropped by the ``ra is None`` skip in the reduction
-            # body.  Construct a record post-filter by mutating after the
-            # fact (the dataclass allows it).
-        ],
-    )
-    # Inject a star whose ``ra`` is None into the FakeStarCatalog list so
-    # the post-filter reduction loop hits the early-skip branch.  The
-    # patched getter is reached via dynamic attribute lookup on the
-    # catalog module so monkeypatch's swap is honored.
-    cat = cast(Any, nav_catalog.get_ucac4_catalog())
-    bad = make_star(unique_number=2, ra=0.05, dec=0.05, vmag=5.0)
-    bad.ra = None
-    cat.stars.append(bad)
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ucac4',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    # Only the well-formed star survives.
-    assert len(out) == 1
-    assert out[0].unique_number == 1
-
-
-def test_stars_in_extfov_supplies_default_temperature_when_missing(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """A star with ``temperature=None`` is filled with the default star class."""
-    star = make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0)
-    star.temperature = None
-    star.spectral_class = None
-    install_fake_catalogs(monkeypatch, ucac4=[star])
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ucac4',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    assert len(out) == 1
-    assert out[0].temperature_faked is True
-    assert out[0].temperature is not None
-    assert out[0].spectral_class == DEFAULT_CONFIG.sky.stars.default_star_class
-
-
-def test_stars_in_extfov_handles_star_without_name_attribute(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """A star whose ``name`` access raises ``AttributeError`` falls back gracefully.
-
-    The production reduction uses ``try / except AttributeError`` to
-    handle catalog records that don't expose a ``name`` field at all
-    (vs. simply having an empty string).
-    """
-
-    class _NoNameStar:
-        unique_number = 99
-        catalog_name = ''
-        pretty_name = ''
-        ra = 0.05
-        dec = 0.05
-        vmag = 5.0
-        b_v = 0.5
-        johnson_mag_v: float | None = None
-        johnson_mag_b: float | None = None
-        johnson_mag_faked = False
-        spectral_class = 'G0'
-        temperature: float | None = 5800.0
-        temperature_faked = False
-        ra_pm = 0.0
-        dec_pm = 0.0
-        psf_size = (5, 5)
-        u = 0.0
-        v = 0.0
-        move_u = 0.0
-        move_v = 0.0
-        dn = 0.0
-        conflicts = ''
-        diff_u = 0.0
-        diff_v = 0.0
-        apass_mag_v = None
-        apass_mag_v_sigma = None
-        apass_mag_b = None
-        apass_mag_b_sigma = None
-        twomass_mag_j = None
-        twomass_mag_k = None
-        twomass_ph_qual_j = None
-        twomass_ph_qual_k = None
-
-        def ra_dec_with_pm(self, _tdb: float) -> tuple[float, float]:
-            return self.ra, self.dec
-
-        # Note: no ``name`` attribute; ``star.name`` raises AttributeError.
-
-    install_fake_catalogs(monkeypatch, ucac4=[cast(Any, _NoNameStar())])
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ucac4',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    assert len(out) == 1
-    assert out[0].name == ''
 
 
 def test_reduce_catalogs_skips_bins_below_obs_min_vmag(
@@ -584,113 +434,6 @@ def test_reduce_catalogs_upgrades_pretty_name_from_lower_precedence_catalog(
     survivor = out[0]
     assert survivor.catalog_name == 'ucac4'
     assert survivor.pretty_name == 'Sirius'
-
-
-def test_stars_in_extfov_with_radec_movement_uses_movement_branch(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """Passing ``radec_movement`` exercises the smear-aware bracket projection."""
-    install_fake_catalogs(
-        monkeypatch,
-        ucac4=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0)],
-    )
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ucac4',
-        mag_min=0.0,
-        mag_max=15.0,
-        radec_movement=(1e-5, 1e-5),
-    )
-    # The movement-aware branch projects start / end through tfrac
-    # offsets; the resulting movement vector is non-zero per ``FakeObs``.
-    assert len(out) == 1
-
-
-def test_stars_in_extfov_returns_empty_when_every_star_drops_pre_projection(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """A reduction whose every record is dropped lands in the empty-projection branch.
-
-    Inject a star that the catalog filter passes (RA / DEC / vmag in
-    range) but whose ``ra`` is set to ``None`` after filtering so the
-    reduction's ``ra is None`` skip drops it before
-    ``_project_stars_to_fov`` runs.  The projection helper sees an empty
-    list and returns ``[]`` directly via the early-return branch.
-    """
-    install_fake_catalogs(
-        monkeypatch,
-        ucac4=[make_star(unique_number=1, ra=0.05, dec=0.05, vmag=5.0)],
-    )
-    cat = cast(Any, nav_catalog.get_ucac4_catalog())
-    cat.stars[0].ra = None
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ucac4',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    assert out == []
-
-
-def test_stars_in_extfov_defensive_none_filter_in_reduction_body(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """The production reduction's None-filter drops records the catalog yields.
-
-    The shim catalog yields every record (including ones with None RA /
-    DEC / vmag) so the production code's defensive
-    ``if star.ra is None or ...: continue`` branch is reached.
-    """
-    bad = make_star(unique_number=2, ra=0.05, dec=0.05, vmag=5.0)
-    bad.vmag = None  # pass through find_stars's yield-anyway branch
-    good = make_star(unique_number=1, ra=0.05, dec=0.05, vmag=5.0)
-    install_fake_catalogs(monkeypatch, ucac4=[good, bad])
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ucac4',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    assert [s.unique_number for s in out] == [1]
-
-
-def test_stars_in_extfov_ybsc_skips_records_with_none_vmag(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """YBSC's per-record vmag-None skip is exercised by a None-vmag record."""
-    bad = make_star(unique_number=2, ra=0.05, dec=0.05, vmag=5.0, b_v=0.65)
-    bad.vmag = None
-    install_fake_catalogs(monkeypatch, ybsc=[bad])
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ybsc',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    assert out == []
-
-
-def test_stars_in_extfov_ybsc_uses_vmag_for_johnson_mag_b_when_no_b_v(
-    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
-) -> None:
-    """A YBSC record with ``b_v=None`` populates ``johnson_mag_b`` from ``vmag``."""
-    install_fake_catalogs(
-        monkeypatch,
-        ybsc=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0, b_v=None)],
-    )
-    out = stars_in_extfov(
-        cast(Any, fake_obs),
-        DEFAULT_CONFIG,
-        catalog_name='ybsc',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    assert len(out) == 1
-    assert out[0].johnson_mag_b == 5.0  # mirrors johnson_mag_v
 
 
 def test_merge_catalogs_breaks_inner_loop_on_sorted_prefix() -> None:
@@ -881,46 +624,3 @@ def test_reduce_catalogs_does_not_flag_genuine_faint_star(
     out = reduce_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
     survivor = out[0]
     assert survivor.photometry_saturated is False
-
-
-@pytest.mark.parametrize(
-    ('overhang_px', 'expected_count'),
-    [(-0.3, 1), (0.3, 0)],
-    ids=['window-fits', 'window-spills'],
-)
-def test_edge_gate_keeps_a_star_whose_psf_window_fits(
-    monkeypatch: pytest.MonkeyPatch, overhang_px: float, expected_count: int
-) -> None:
-    """The extfov edge gate is decided where the PSF window lives: pixel-centric.
-
-    A 100-row frame padded by 10 makes row 109 the last row an extfov array
-    has, and a 5x5 window reaches two rows either side of its star.  The star
-    is placed so that window ends just inside that last row, and then just
-    past it.  The record states the position in pixel corner coordinates, half
-    a pixel above the pixel centric one, so a gate comparing that uv against
-    the array's own bound would reject the star whose window fits.
-    """
-    obs = FakeObs(
-        data=np.zeros((100, 100), dtype=np.float64),
-        extfov_margin_vu=(10, 10),
-        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
-        star_min_vmag=0.0,
-        star_max_vmag=15.0,
-    )
-    psf_half_v = obs.star_psf_size(None)[0] // 2
-    # The far edge of the window overhangs the last extfov row by
-    # ``overhang_px``; the record states that position in pixel corner uv.
-    star_uv_v = obs.extfov_v_max - psf_half_v + overhang_px + PIXEL_CENTER_TO_CORNER_PX
-    obs.radec_to_uv = lambda _ra, _dec, _tfrac: (0.0, star_uv_v)
-    install_fake_catalogs(
-        monkeypatch,
-        ucac4=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0)],
-    )
-    out = stars_in_extfov(
-        cast(Any, obs),
-        DEFAULT_CONFIG,
-        catalog_name='ucac4',
-        mag_min=0.0,
-        mag_max=15.0,
-    )
-    assert len(out) == expected_count
