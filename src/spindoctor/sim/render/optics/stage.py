@@ -46,13 +46,8 @@ from spindoctor.sim.render.optics.psf import apply_psf
 from spindoctor.sim.render.optics.smear import apply_smear, smear_reach_px
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.fields import scene_value
-from spindoctor.sim.scene.truth_optics import (
-    DEFAULT_PSF_N,
-    DEFAULT_PSF_R0_PX,
-    DEFAULT_PSF_W,
-    Optics,
-)
+from spindoctor.sim.scene.fields import value_or
+from spindoctor.sim.scene.truth_optics import Optics, OpticsDistortion
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
@@ -67,7 +62,7 @@ def optics_margin_px(
     random_seed: int,
     frame_size: tuple[int, int],
     psf_truncation_px: int | None,
-    distortion: Mapping[str, Any] | None,
+    distortion: OpticsDistortion | None,
     oversample: int,
 ) -> int:
     """How far past the frame the optics stage reads light, in detector pixels.
@@ -279,16 +274,16 @@ def apply_optics(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
 
     psf = settings.psf
     if psf is not None:
-        sigma_v = float(psf['sigma_v'])
-        sigma_u = float(scene_value(psf, 'sigma_u', sigma_v))
+        sigma_v = float(declared_value(psf, 'sigma_v'))
+        sigma_u = float(value_or(psf.sigma_u, sigma_v))
         apply_psf(
             frame.signal,
             frame.point_e,
             sigma_v=sigma_v,
             sigma_u=sigma_u,
-            w=float(scene_value(psf, 'w', DEFAULT_PSF_W)),
-            r0=float(scene_value(psf, 'r0', DEFAULT_PSF_R0_PX)),
-            n=float(scene_value(psf, 'n', DEFAULT_PSF_N)),
+            w=float(declared_value(psf, 'w')),
+            r0=float(declared_value(psf, 'r0')),
+            n=float(declared_value(psf, 'n')),
             truncation_px=settings.psf_truncation_px,
             oversample=oversample,
         )

@@ -16,7 +16,7 @@ from typing import Any
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import instrument_default_modes
-from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.render.settings import RenderSettings, resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame, new_sim_frame
 from spindoctor.sim.scene.idealized import CURRENT_SCHEMA_VERSION
 from spindoctor.sim.scene.truth import Scene
@@ -82,6 +82,20 @@ def typed_scene(scene: dict[str, Any]) -> Scene:
     return parse_scene({'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, **scene})
 
 
+def settings_for(scene: dict[str, Any], *, preview: bool = False) -> RenderSettings:
+    """The render settings of a scene a test names only the keys it reads of.
+
+    Parameters:
+        scene: The scene, which needs at least ``random_seed``; an ``instrument`` it
+            leaves out is the generic camera, and a size it leaves out is 64 by 64.
+        preview: Whether the render is the scene editor's fast preview.
+
+    Returns:
+        The resolved settings.
+    """
+    return resolve_render_settings(typed_scene({'instrument': 'generic', **scene}), preview=preview)
+
+
 def stage_frame(
     scene: dict[str, Any],
     *,
@@ -104,9 +118,7 @@ def stage_frame(
         The frame.
     """
     size_v, size_u = shape if shape is not None else (int(scene['size_v']), int(scene['size_u']))
-    settings = dataclasses.replace(
-        resolve_render_settings(scene), oversample=oversample, margin_px=margin_px
-    )
+    settings = dataclasses.replace(settings_for(scene), oversample=oversample, margin_px=margin_px)
     return new_sim_frame(size_v, size_u, settings=settings, scene=typed_scene(scene))
 
 

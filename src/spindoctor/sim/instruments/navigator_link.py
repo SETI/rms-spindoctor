@@ -51,6 +51,7 @@ from spindoctor.schema import Issue, SchemaError, parse
 from spindoctor.sim.instruments.catalog import InstrumentCatalog, load_instrument_catalog
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, overlay_camera_block
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_optics import OpticsPsf
 from spindoctor.support.image_class import missing_data_marker
 
 __all__ = [
@@ -173,7 +174,7 @@ def _check_units_agree(
     raise SchemaError([Issue(catalog.sources[name], 'data_units', message)])
 
 
-def navigator_matched_psf(sim_params: Mapping[str, Any]) -> dict[str, float]:
+def navigator_matched_psf(scene: Scene) -> OpticsPsf:
     """Return the navigator-matched whole-scene PSF block for a scene's instrument.
 
     The self-consistency floor sets the image-side PSF equal to the navigator's
@@ -185,14 +186,16 @@ def navigator_matched_psf(sim_params: Mapping[str, Any]) -> dict[str, float]:
     the kernel.
 
     Parameters:
-        sim_params: The scene mapping.
+        scene: The typed scene.
 
     Returns:
-        A concrete PSF parameter mapping (``sigma_v``, ``sigma_u``, ``w``,
-        ``r0``, ``n``) equal to the navigator's Gaussian.
+        A concrete PSF block (``sigma_v``, ``sigma_u``, ``w``, ``r0``, ``n``) equal to
+        the navigator's Gaussian.
     """
-    sigma = scene_camera_block(DEFAULT_CONFIG, sim_params).star_psf_sigma
-    return {'sigma_v': sigma, 'sigma_u': sigma, 'w': 0.0, 'r0': 2.0, 'n': 3.0}
+    sigma = resolve_sim_inst_config(
+        DEFAULT_CONFIG, scene.instrument, scene.instrument_config
+    ).star_psf_sigma
+    return OpticsPsf(sigma_v=sigma, sigma_u=sigma, w=0.0, r0=2.0, n=3.0)
 
 
 def navigator_marker(scene: Scene) -> float:

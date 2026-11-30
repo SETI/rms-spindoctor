@@ -24,7 +24,7 @@ from typing import Any
 import pytest
 from ruamel.yaml import YAML
 from ruamel.yaml.nodes import MappingNode, Node
-from tests.spindoctor.sim.scenes import frame_scene
+from tests.spindoctor.sim.scenes import frame_scene, settings_for
 
 import spindoctor
 from spindoctor.config import DEFAULT_CONFIG
@@ -44,7 +44,6 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_data_units,
     resolve_star_flux_zero_point,
 )
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_scene, validate_sim_params
 
@@ -127,7 +126,7 @@ def test_the_navigator_zero_point_matches_the_simulators(instrument: str) -> Non
     """
     zero_point, domain = resolve_star_flux_zero_point(instrument)
     if domain == 'electrons':
-        zero_point /= resolve_render_settings(
+        zero_point /= settings_for(
             {'instrument': instrument, 'random_seed': 42}
         ).detector.gain_e_per_dn
     # A block without the key fails here and in the test above, which says why.
@@ -172,7 +171,7 @@ def _binned_mode_detector(instrument: str, binning: int) -> Any:
         'detector': {'binning': binning},
         'artifacts': {'instrument_defaults': True},
     }
-    return resolve_render_settings(scene).detector
+    return settings_for(scene).detector
 
 
 @pytest.mark.parametrize(('instrument', 'binning'), _BINNED_RAW_DN_MODES)

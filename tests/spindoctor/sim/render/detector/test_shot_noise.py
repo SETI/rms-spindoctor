@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from scipy import special, stats
 from scipy.signal import fftconvolve
-from tests.spindoctor.sim.scenes import typed_scene
+from tests.spindoctor.sim.scenes import settings_for, typed_scene
 
 from spindoctor.sim.render.detector import apply_detector
 from spindoctor.sim.render.detector.shot_noise import (
@@ -22,7 +22,6 @@ from spindoctor.sim.render.detector.shot_noise import (
     poisson_inverse_cdf,
     sample_poisson,
 )
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 
 # The coiss_nac floor converts a signal of 1.0 to its 55,000 e- nominal surface scale.
@@ -248,7 +247,7 @@ def _detector_dn(signal: np.ndarray) -> np.ndarray:
     frame = SimFrame(
         signal=signal.copy(),
         point_e=np.zeros_like(signal),
-        settings=resolve_render_settings(params),
+        settings=settings_for(params),
         scene=typed_scene(params),
     )
     apply_detector(frame, params=params)

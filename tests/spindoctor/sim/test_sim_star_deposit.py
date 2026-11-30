@@ -20,6 +20,7 @@ from scipy.signal import fftconvolve
 from tests.spindoctor.sim.scenes import (
     frame_scene,
     quiet_instrument_defaults,
+    settings_for,
     star_entry,
     zero_bias,
 )
@@ -35,7 +36,6 @@ from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.optics.psf import psf_kernel
 from spindoctor.sim.render.radiance.compose import _nominal_read_noise, sky_star_faint_cutoff_mag
 from spindoctor.sim.render.radiance.stars import faint_sky_cutoff_mag, render_sky_counts
-from spindoctor.sim.render.settings import resolve_render_settings
 
 # Explicit zeroing of every stochastic detector knob, so the star-profile
 # measurements below see only the deterministic signal chain.
@@ -245,7 +245,7 @@ def test_vidicon_star_renders_in_the_dn_domain() -> None:
         optics={'psf': {'match_navigator': True}},
     )
     img, meta = render_scene(scene)
-    calibration = calibration_map(resolve_render_settings(scene).detector, size_u=img.shape[1])
+    calibration = calibration_map(settings_for(scene).detector, size_u=img.shape[1])
     assert calibration is not None
     total_dn = float(meta['star_info'][0]['total_flux'])
     got = float(calibration.to_dn(img[15:50, 15:50]).sum())
@@ -401,7 +401,7 @@ def test_the_sky_cutoff_without_a_psf_counts_a_one_pixel_core() -> None:
     read_noise = _nominal_read_noise('gossi', domain, binning=2)
     expected = _cutoff_from_formula(zero_point, 2.0, read_noise, 1.0 / math.sqrt(2.0 * math.pi))
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=resolve_render_settings(scene).psf_sigma
+        scene, psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -417,7 +417,7 @@ def test_the_sky_cutoff_takes_the_wider_axis_of_the_scene_psf() -> None:
     read_noise = _nominal_read_noise('coiss_nac', domain, binning=1)
     expected = _cutoff_from_formula(zero_point, 1.0, read_noise, 2.0)
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=resolve_render_settings(scene).psf_sigma
+        scene, psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -438,7 +438,7 @@ def test_the_sky_cutoff_dims_the_zero_point_by_the_scene_filter() -> None:
     read_noise = _nominal_read_noise('coiss_nac', domain, binning=1)
     expected = _cutoff_from_formula(zero_point, 1.0, read_noise, 1.0 / math.sqrt(2.0 * math.pi))
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=resolve_render_settings(scene).psf_sigma
+        scene, psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -480,5 +480,5 @@ def test_the_sky_cutoff_without_a_psf_ignores_the_navigator_star_sigma() -> None
     scene = {'random_seed': 1, 'instrument': 'coiss_nac', 'exposure_sec': 10.0}
     believed = {**scene, 'instrument_config': {'star_psf_sigma': 4.0}}
     assert sky_star_faint_cutoff_mag(
-        believed, psf_sigma=resolve_render_settings(believed).psf_sigma
-    ) == sky_star_faint_cutoff_mag(scene, psf_sigma=resolve_render_settings(scene).psf_sigma)
+        believed, psf_sigma=settings_for(believed).psf_sigma
+    ) == sky_star_faint_cutoff_mag(scene, psf_sigma=settings_for(scene).psf_sigma)

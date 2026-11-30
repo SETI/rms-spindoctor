@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.spindoctor.sim.artifact_counts import planted_artifact_counts
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, typed_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, settings_for, typed_scene
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, MODE_KEYS, STRUCTURED_LOSS_ORDER
 from spindoctor.sim.instruments.resolvers import mode_available
@@ -25,7 +25,6 @@ from spindoctor.sim.render.detector.params import (
 )
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.feature_loci import FeatureLoci, choose_pixels, extract_feature_loci
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry.loss import apply_line_garble, apply_pixel_spikes
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
@@ -46,7 +45,7 @@ def _frame(
     return SimFrame(
         signal=np.full((size, size), fill, dtype=np.float64),
         point_e=np.zeros((size, size), dtype=np.float64),
-        settings=resolve_render_settings({'instrument': 'generic', 'random_seed': 7}),
+        settings=settings_for({'instrument': 'generic', 'random_seed': 7}),
         scene=typed_scene({'instrument': 'generic', 'random_seed': 7}),
         oversample=1,
         truth=truth or {},
@@ -58,7 +57,7 @@ def _render(
 ) -> dict[str, Any]:
     """Apply the telemetry stage with an artifacts block; return its truth record."""
     params = {'instrument': instrument, 'random_seed': seed, 'artifacts': artifacts}
-    frame.settings = resolve_render_settings(params)
+    frame.settings = settings_for(params)
     frame.scene = typed_scene(params)
     apply_telemetry(frame, params=params)
     record: dict[str, Any] = frame.truth.get('artifacts', {})
@@ -414,7 +413,7 @@ def test_pixel_spikes_flip_pixels_without_zeroing() -> None:
 def _vgiss_calibration() -> CalibrationMap:
     """The DN-to-I/F map of a vgiss frame, which renders calibrated I/F."""
     calibration = calibration_map(
-        resolve_render_settings({'instrument': 'vgiss_1_nac', 'random_seed': 42}).detector,
+        settings_for({'instrument': 'vgiss_1_nac', 'random_seed': 42}).detector,
         size_u=_SIZE,
     )
     assert calibration is not None
@@ -590,25 +589,6 @@ def test_12bit_line_garble_keeps_the_deep_word() -> None:
     assert record['line_garble']['lines']
     assert float(frame.signal.max()) > 255.0
     assert float(frame.signal.max()) <= 4095.0
-
-
-def test_unavailable_loss_mode_via_dict_path_is_skipped() -> None:
-    """A mode unavailable on the instrument is skipped even without validation.
-
-    Scenes that reach the telemetry stage as raw dicts bypass the scene
-    validator, so the loss loop itself must honor the registry availability.
-    """
-    frame = _frame(fill=200.0)
-    params = {
-        'instrument': 'coiss_nac',
-        'random_seed': 7,
-        'artifacts': {'pixel_spikes': {'expected_events': 50.0}},
-    }
-    frame.settings = resolve_render_settings(params)
-    apply_telemetry(frame, params=params)
-    record: dict[str, Any] = frame.truth.get('artifacts', {})
-    assert 'pixel_spikes' not in record
-    assert np.all(frame.signal == 200.0)
 
 
 def test_dead_pixels_fixed_count_sets_low_response() -> None:

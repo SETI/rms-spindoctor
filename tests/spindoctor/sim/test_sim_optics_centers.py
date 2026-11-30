@@ -20,6 +20,7 @@ from tests.spindoctor.sim.scenes import stage_frame
 
 from spindoctor.sim.render.optics.distortion import apply_distortion
 from spindoctor.sim.render.optics.stage import apply_optics, apply_stray_light
+from spindoctor.sim.scene.truth_optics import OpticsDistortion
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 
 _SIZE = 64
@@ -141,7 +142,10 @@ def _warp_fixed_point(distortion: dict[str, Any]) -> float:
     frame = stage_frame(_scene({}), shape=(_SIZE, _SIZE), oversample=_OVERSAMPLE)
     frame.signal[:] = np.arange(size, dtype=np.float64)[:, None]
     apply_distortion(
-        frame, random_seed=_scene({})['random_seed'], oversample=_OVERSAMPLE, distortion=distortion
+        frame,
+        random_seed=_scene({})['random_seed'],
+        oversample=_OVERSAMPLE,
+        distortion=OpticsDistortion(**distortion),
     )
 
     rows = np.arange(size, dtype=np.float64)

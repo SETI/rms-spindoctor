@@ -52,13 +52,14 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_detector_model,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
-from spindoctor.sim.render.detector.params import DetectorParamError
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_artifacts import (
     INSTRUMENT_DEFAULT_GROUPS,
     instrument_default_groups,
 )
 from spindoctor.sim.scene.truth_detector import DEFAULT_CONTOUR_STEP
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.ui.sim_editor.artifact_mode_rows import ModeRow
 from spindoctor.ui.sim_editor.base import SimEditorBase
 
@@ -540,8 +541,10 @@ class ArtifactsTabMixin(SimEditorBase):
         """
         block = {k: v for k, v in self._detector_block().items() if k != 'signal_full_scale_frac'}
         try:
-            resolved = resolve_render_settings({**self.sim_params, 'detector': block}).detector
-        except DetectorParamError:
+            resolved = resolve_render_settings(
+                parse_scene({**self.sim_params, 'detector': block})
+            ).detector
+        except SimSceneValidationError:
             return float(detector_defaults.signal_full_scale_frac)
         return resolved.signal_full_scale_e / resolved.full_well_e
 

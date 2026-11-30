@@ -18,7 +18,7 @@ from tests.spindoctor.sim.scenes import stage_frame
 from spindoctor.sim.render.optics import distortion as distortion_module
 from spindoctor.sim.render.optics.distortion import apply_distortion
 from spindoctor.sim.render.optics.ghosts import apply_ghosts
-from spindoctor.sim.scene.truth_optics import OpticsGhost
+from spindoctor.sim.scene.truth_optics import OpticsDistortion, OpticsGhost
 from spindoctor.sim.seeds import derive_effect_seed
 
 
@@ -26,7 +26,9 @@ def _distort(signal: np.ndarray, distortion: dict[str, Any], *, seed: int = 7) -
     """Apply a distortion block to a fresh frame's signal and return it."""
     frame = stage_frame({'random_seed': seed}, shape=signal.shape)
     frame.signal[:] = signal
-    apply_distortion(frame, random_seed=seed, oversample=1, distortion=distortion)
+    apply_distortion(
+        frame, random_seed=seed, oversample=1, distortion=OpticsDistortion(**distortion)
+    )
     return frame.signal
 
 

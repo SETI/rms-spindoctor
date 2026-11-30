@@ -40,6 +40,7 @@ __all__ = [
     'declared_value',
     'optional',
     'required',
+    'set_values',
     'typed_blocks',
     'union_tag',
 ]
@@ -289,6 +290,30 @@ def declared_value(block: object, name: str) -> Any:
             value = getattr(block, name)
             return value if value is not None else declaration_of(item).default
     raise TypeError(f'{type(block).__name__} has no field {name!r}')
+
+
+def set_values(block: object) -> dict[str, Any]:
+    """The fields of a typed scene block that the scene sets, keyed by name.
+
+    A key the scene leaves out holds None in the typed block and is left out here, so
+    the result answers ``name in values`` the way the scene mapping did.
+
+    Parameters:
+        block: A typed scene block.
+
+    Returns:
+        Each field whose value is not None, with its value (nested blocks stay typed).
+
+    Raises:
+        TypeError: If the block is not a dataclass instance.
+    """
+    if not dataclasses.is_dataclass(block) or isinstance(block, type):
+        raise TypeError(f'{type(block).__name__} is not a typed scene block')
+    return {
+        item.name: getattr(block, item.name)
+        for item in dataclasses.fields(block)
+        if getattr(block, item.name) is not None
+    }
 
 
 def declaration_of(item: dataclasses.Field[Any]) -> FieldDeclaration:

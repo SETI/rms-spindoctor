@@ -92,9 +92,9 @@ def _render_scene_cached(
     # times finer in each direction costs 16 times the pixels, for detail its display
     # can't show.  The radiance is drawn past the frame edge as far as the optics carry
     # light into the frame; the downsample stage cuts the frame back out.
-    settings = resolve_render_settings(sim_params, preview=preview)
     # The scene was validated before it reached here, so only its typed form is built.
     scene = parse(Scene, sim_params, source='sim_params')
+    settings = resolve_render_settings(scene, preview=preview)
     frame = new_sim_frame(scene.size_v, scene.size_u, settings=settings, scene=scene)
     run_pipeline(frame, sim_params)
     return frame.signal, frame.truth

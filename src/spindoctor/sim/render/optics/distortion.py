@@ -34,10 +34,8 @@ diffuse sky has lit everywhere is warped that way, and gains nothing.
 """
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any
 
 import numpy as np
 from scipy import ndimage
@@ -49,7 +47,9 @@ from spindoctor.sim.render.optics.lit_clusters import (
     widen_slice,
 )
 from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.fields import value_or
+from spindoctor.sim.scene.truth_optics import OpticsDistortion
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
@@ -303,7 +303,7 @@ def apply_distortion(
     *,
     random_seed: int,
     oversample: int,
-    distortion: Mapping[str, Any],
+    distortion: OpticsDistortion,
 ) -> None:
     """Warp the signal and point-source planes by the residual distortion.
 
@@ -334,7 +334,7 @@ def apply_distortion(
 
 
 def distortion_reach_px(
-    distortion: Mapping[str, Any] | None,
+    distortion: OpticsDistortion | None,
     random_seed: int,
     *,
     frame_shape: tuple[int, int],
@@ -371,7 +371,7 @@ def distortion_reach_px(
 
 
 def _resolve_warp(
-    distortion: Mapping[str, Any] | None,
+    distortion: OpticsDistortion | None,
     random_seed: int,
     *,
     frame_shape: tuple[int, int],
@@ -398,11 +398,11 @@ def _resolve_warp(
     Returns:
         The warp, or None when the block is absent or disabled.
     """
-    if not isinstance(distortion, Mapping):
+    if distortion is None:
         return None
-    k1 = float(scene_value(distortion, 'k1', 0.0))
-    k2 = float(scene_value(distortion, 'k2', 0.0))
-    nonradial_rms = float(scene_value(distortion, 'nonradial_rms_px', 0.0))
+    k1 = float(declared_value(distortion, 'k1'))
+    k2 = float(declared_value(distortion, 'k2'))
+    nonradial_rms = float(declared_value(distortion, 'nonradial_rms_px'))
     if k1 == 0.0 and k2 == 0.0 and nonradial_rms == 0.0:
         return None
 
@@ -415,12 +415,12 @@ def _resolve_warp(
     # (size - 1) / 2 by the same route.  The frame starts ``margin`` pixels into
     # the plane.
     center_v = (
-        float(scene_value(distortion, 'center_v', (size_v / oversample) / 2.0)) * oversample
+        float(value_or(distortion.center_v, (size_v / oversample) / 2.0)) * oversample
         - PIXEL_CENTER_TO_CORNER_PX
         + margin
     )
     center_u = (
-        float(scene_value(distortion, 'center_u', (size_u / oversample) / 2.0)) * oversample
+        float(value_or(distortion.center_u, (size_u / oversample) / 2.0)) * oversample
         - PIXEL_CENTER_TO_CORNER_PX
         + margin
     )

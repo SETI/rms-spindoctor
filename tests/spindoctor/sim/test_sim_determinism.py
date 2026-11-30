@@ -14,6 +14,7 @@ from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
     quiet_noise,
+    settings_for,
     star_entry,
     typed_scene,
     zero_bias,
@@ -22,7 +23,6 @@ from tests.spindoctor.sim.scenes import (
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector import chain
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
 from spindoctor.sim.seeds import derive_effect_seed
@@ -165,7 +165,7 @@ def _flat_frame(value: float, params: dict[str, Any]) -> SimFrame:
     return SimFrame(
         signal=np.full((48, 48), value, dtype=np.float64),
         point_e=np.zeros((48, 48), dtype=np.float64),
-        settings=resolve_render_settings(params),
+        settings=settings_for(params),
         scene=typed_scene(params),
     )
 
@@ -280,9 +280,7 @@ _FIXED_PATTERN_STREAMS = frozenset(
 
 def _follows_noise_seed(params: dict[str, Any], name: str) -> bool:
     """Return True when the detector stream ``name`` draws from the scene's noise_seed."""
-    drawn = chain._stream_rng(resolve_render_settings(params).detector, name).integers(
-        0, 2**62, size=4
-    )
+    drawn = chain._stream_rng(settings_for(params).detector, name).integers(0, 2**62, size=4)
     seed = derive_effect_seed(params['noise_seed'], f'detector/{name}')
     expected = np.random.default_rng(seed).integers(0, 2**62, size=4)
     return bool(np.array_equal(drawn, expected))
@@ -350,5 +348,5 @@ def test_noise_seed_leaves_each_mode_activation_in_place() -> None:
         for name in ('fixed_pattern', 'readout_dark', 'banding', 'bias_structure', 'bloom')
     }
     scene = frame_scene(seed=3, artifacts=modes)
-    reseeded = resolve_render_settings({**scene, 'noise_seed': 23}).detector
-    assert reseeded.detector_modes == resolve_render_settings(scene).detector.detector_modes
+    reseeded = settings_for({**scene, 'noise_seed': 23}).detector
+    assert reseeded.detector_modes == settings_for(scene).detector.detector_modes

@@ -29,7 +29,8 @@ except (ImportError, OSError) as exc:
         allow_module_level=True,
     )
 
-from spindoctor.sim.render.settings import resolve_render_settings
+from tests.spindoctor.sim.scenes import settings_for
+
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
 from spindoctor.sim.scene.truth import SKY_COUNTS_DEFAULTS
 from spindoctor.sim.scene.truth_body import DEFAULT_ANTI_ALIASING
@@ -579,8 +580,8 @@ def test_a_written_signal_fraction_keeps_the_camera_signal_scale(qapp: QApplicat
     model: Any = CreateSimulatedImageModel()
     model._instrument_combo.setCurrentText('coiss_nac')
     model._detector_group.setChecked(True)
-    untouched = resolve_render_settings(model.sim_params).detector
+    untouched = settings_for(model.sim_params).detector
     spin = model._detector_value_spins['signal_full_scale_frac']
     model._on_detector_value('signal_full_scale_frac', spin.value())
-    written = resolve_render_settings(model.sim_params).detector
+    written = settings_for(model.sim_params).detector
     assert written.signal_full_scale_e == pytest.approx(untouched.signal_full_scale_e, rel=1e-6)
