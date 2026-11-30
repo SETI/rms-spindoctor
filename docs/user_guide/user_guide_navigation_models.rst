@@ -797,9 +797,10 @@ gradients win when only the edge carries distinctive information.
 Two more checks mark a result spurious. If the full-resolution correlation peaks
 clearly elsewhere than the answer the coarser scales led to, the two disagree, and neither
 is trusted. If the answer holds only because of a few cosmic-ray hits, so that measuring
-it again without them leaves less than half its correlation
-(``navigation.techniques.body_disc_correlate.tuning.min_peak_kept_without_hits``), it is
-marked spurious too. Gradients are measured only inside the sensor, so the step down to
+it again without them leaves less than a set fraction of its correlation, it is marked
+spurious too. The setting
+``navigation.techniques.body_disc_correlate.tuning.min_peak_kept_without_hits`` decides
+the fraction, and its default is one half. Gradients are measured only inside the sensor, so the step down to
 the empty border around the image is never taken for the edge of a body.
 
 This is the technique that carries a near-fully-lit body, which is the case where the limb
