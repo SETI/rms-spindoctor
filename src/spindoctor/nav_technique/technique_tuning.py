@@ -361,8 +361,11 @@ class StarFieldTuning(StarTuning):
     """The tuning keys of ``StarFieldFromCatalogNav``, beyond those all star techniques share.
 
     Parameters:
-        max_sources: The number of brightest detected sources, and of brightest catalog
-            stars, fed to the matcher; at least 3, one triplet per side.
+        max_sources: The number of detected sources, and of brightest catalog stars, fed
+            to the matcher; at least 3, one triplet per side.
+        agreement_false_lock_budget: The largest expected number of chance pairings of a
+            detection with a catalog star that agree with the catalog as well as a source
+            the matcher takes ahead of brighter ones.
         source_isolation_inner_px: The inner radius in pixels of the annulus the
             source-isolation test examines.
         source_isolation_outer_px: The outer radius in pixels of that annulus.
@@ -417,6 +420,7 @@ class StarFieldTuning(StarTuning):
     __pydantic_config__ = SCHEMA_CONFIG
 
     max_sources: _AtLeastThree
+    agreement_false_lock_budget: Positive
     source_isolation_inner_px: NonNegInt
     source_isolation_outer_px: PositiveInt
     source_isolation_max_ratio: NonNeg
