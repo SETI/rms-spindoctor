@@ -11,7 +11,7 @@ from filecache import FCPath
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
-from spindoctor.support.types import NDArrayAnyType, PathLike
+from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 from .obs_snapshot_inst import HostLabel, ObsSnapshotInst
 
@@ -371,6 +371,72 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             )
         return str(mode)
 
+    @property
+    def _gain_state(self) -> str:
+        """The gain state of this frame, as the config tables spell it.
+
+        Returns:
+            ``'215'``, ``'95'``, ``'29'``, or ``'12'``: the nominal electrons per DN of
+            :attr:`gain_mode`.
+
+        Raises:
+            ValueError: If the label does not give a known gain state.
+        """
+        if self.gain_mode is None or not 0 <= self.gain_mode < len(_GAIN_STATES):
+            raise ValueError(f'ISS label does not give a known gain state: {self.gain_mode!r}')
+        return _GAIN_STATES[self.gain_mode]
+
+    def saturation_level(self) -> float | None:
+        """Return the DN at and above which a pixel of this frame is saturated.
+
+        The level is the camera block's ``noise.saturation_by_state`` entry for the frame's
+        readout mode and gain state, and the ADC ceiling ``noise.saturation_dn`` where the
+        table has none.
+
+        A label that does not give a gain state leaves the frame without a table entry, so
+        it saturates at ``noise.saturation_dn`` and one warning says so.
+
+        Returns:
+            The level in DN, or None for a camera block that has no saturation level.
+
+        Raises:
+            ValueError: If the label does not give a readout mode the camera has.
+        """
+        mode = self.readout_mode
+        if self.gain_mode is None or not 0 <= self.gain_mode < len(_GAIN_STATES):
+            IMAGE_LOGGER.warning(
+                f'ISS label does not give a known gain state ({self.gain_mode!r}); '
+                'using the camera saturation level'
+            )
+            return self.inst_config.noise.saturation_dn
+        return self.inst_config.noise.saturation_for(mode, self._gain_state)
+
+    def extfov_data_sensor_mask(self) -> NDArrayBoolType:
+        """Return the mask of the frame's reliable pixels, over ``extdata``.
+
+        The camera block's ``unreliable_edge_columns`` gives how many columns at each side
+        of the frame the navigator does not read in the frame's readout mode.  Those columns
+        are False in the mask, as the margin around the frame is.
+
+        Returns:
+            Boolean array with the shape of ``extdata``.
+
+        Raises:
+            ValueError: If the block gives edge columns and the label does not give a
+                readout mode the camera has.
+        """
+        mask = super().extfov_data_sensor_mask()
+        edge_columns = self.inst_config.unreliable_edge_columns
+        if edge_columns is None:
+            return mask
+        count = edge_columns.get(self.readout_mode, 0)
+        if count:
+            margin_u = self.extfov_margin_u
+            width = self._data_shape_vu[1]
+            mask[:, margin_u : margin_u + count] = False
+            mask[:, margin_u + width - count : margin_u + width] = False
+        return mask
+
     def star_max_usable_vmag(self) -> float:
         """Returns the faintest camera magnitude of a catalog star the star model uses.
 
@@ -391,12 +457,10 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         """
         if self.texp <= 0.0:
             return -math.inf
-        if self.gain_mode is None or not 0 <= self.gain_mode < len(_GAIN_STATES):
-            raise ValueError(f'ISS label does not give a known gain state: {self.gain_mode!r}')
         return self._photometric_star_limit(
             texp=self.texp,
             where=self._star_photometry_path,
-            gain_state=_GAIN_STATES[self.gain_mode],
+            gain_state=self._gain_state,
             mode=self.readout_mode,
             filter_name=f'{self.filter1}+{self.filter2}',
         )

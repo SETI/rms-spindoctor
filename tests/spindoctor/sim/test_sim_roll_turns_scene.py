@@ -28,11 +28,17 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, quiet_noise, star_entry, zero_bias
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    quiet_noise,
+    stage_frame,
+    star_entry,
+    zero_bias,
+)
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.optics.stage import apply_optics
-from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 96
@@ -552,12 +558,12 @@ _RAMP_ROLL_DEG = 37.0
 
 def _ramp_signal(roll_deg: float) -> NDArrayFloatType:
     """The optics stage's signal plane holding only a linear ramp, at ``roll_deg``."""
-    frame = new_sim_frame(_RAMP_SIZE[0], _RAMP_SIZE[1])
     params = frame_scene(
         size=_RAMP_SIZE,
         optics={'stray_light': {'amplitude': 0.4, 'direction_deg': 20.0, 'model': 'linear'}},
     )
     params['offset_rotation_deg'] = roll_deg
+    frame = stage_frame(params)
     apply_optics(frame, params=params)
     return frame.signal
 

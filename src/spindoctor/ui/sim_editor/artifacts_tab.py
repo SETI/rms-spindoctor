@@ -51,8 +51,8 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_detector_model,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
-from spindoctor.sim.render.detector.params import DetectorParamError, resolve_detector_params
-from spindoctor.sim.render.optics.stage import instrument_defaults_on
+from spindoctor.sim.render.detector.params import DetectorParamError
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.truth_detector import DEFAULT_CONTOUR_STEP
 from spindoctor.ui.sim_editor.artifact_mode_rows import ModeRow
 from spindoctor.ui.sim_editor.base import SimEditorBase
@@ -161,7 +161,7 @@ class ArtifactsTabMixin(SimEditorBase):
             'values (PSF, distortion residual, shot noise, dark / hot / bloom '
             '/ banding / bias noise).'
         )
-        self._instrument_defaults_check.setChecked(instrument_defaults_on(self.sim_params))
+        self._instrument_defaults_check.setChecked(self._instrument_defaults_on())
         form.addRow('Instrument defaults:', self._instrument_defaults_check)
         self._instrument_defaults_check.toggled.connect(self._on_instrument_defaults)
 
@@ -170,19 +170,23 @@ class ArtifactsTabMixin(SimEditorBase):
             "Bias every enabled mode's stochastic placement onto the navigation "
             'features (worst-case placement); uniform when off.'
         )
-        self._adversarial_check.setChecked(self._adversarial_on())
+        self._adversarial_check.setChecked(self._artifacts_switch('adversarial'))
         form.addRow('Adversarial placement:', self._adversarial_check)
         self._adversarial_check.toggled.connect(self._on_adversarial)
         return group
 
-    def _adversarial_on(self) -> bool:
-        """Whether the scene requests adversarial artifact placement."""
+    def _artifacts_switch(self, name: str) -> bool:
+        """Whether the scene sets one of the ``artifacts`` block's two switches.
+
+        Parameters:
+            name: The switch, ``instrument_defaults`` or ``adversarial``.
+        """
         artifacts = self.sim_params.get('artifacts')
-        return isinstance(artifacts, dict) and bool(artifacts.get('adversarial', False))
+        return isinstance(artifacts, dict) and bool(artifacts.get(name, False))
 
     def _instrument_defaults_on(self) -> bool:
         """Whether the scene turns the instrument defaults on."""
-        return instrument_defaults_on(self.sim_params)
+        return self._artifacts_switch('instrument_defaults')
 
     def _on_instrument_defaults(self, checked: bool) -> None:
         """Set or clear the instrument-defaults switch, keeping other keys.
@@ -481,7 +485,7 @@ class ArtifactsTabMixin(SimEditorBase):
         """
         block = {k: v for k, v in self._detector_block().items() if k != 'signal_full_scale_frac'}
         try:
-            resolved = resolve_detector_params({**self.sim_params, 'detector': block})
+            resolved = resolve_render_settings({**self.sim_params, 'detector': block}).detector
         except DetectorParamError:
             return float(detector_defaults.signal_full_scale_frac)
         return resolved.signal_full_scale_e / resolved.full_well_e
@@ -665,8 +669,8 @@ class ArtifactsTabMixin(SimEditorBase):
         """Rebuild every Artifacts-tab widget from the current sim_params."""
         self._syncing = True
         try:
-            self._instrument_defaults_check.setChecked(instrument_defaults_on(self.sim_params))
-            self._adversarial_check.setChecked(self._adversarial_on())
+            self._instrument_defaults_check.setChecked(self._instrument_defaults_on())
+            self._adversarial_check.setChecked(self._artifacts_switch('adversarial'))
             self._set_detector_widget_values()
             self._detector_group.setChecked(isinstance(self.sim_params.get('detector'), dict))
             for row in self._mode_rows.values():
