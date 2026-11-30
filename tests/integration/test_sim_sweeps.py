@@ -269,6 +269,7 @@ def test_range_sweep_largest_body_uses_resolved_body_technique() -> None:
     assert rows[0].primary_technique in ('BodyDiscCorrelateNav', 'BodyLimbNav')
 
 
+# The 4 px body fails through the noise-lock spurious flag; #941 is still open.
 def test_range_sweep_smallest_body_fails() -> None:
     """The smallest body is unnavigable.
 
