@@ -41,6 +41,17 @@ Run after ``source /seti/newnav/setup.sh``, from the repository root::
 
 With no ``--images`` it compares every record under the root that the bundle
 also holds a frame for.
+
+The independent answer can instead come from the cross-mission benchmark's frame
+list, whose truth is an absolute boresight per frame from catalog stars, for every
+camera the benchmark covers::
+
+    /seti/newnav/capped-run.sh python util/nav_verification/compare_pointing.py \\
+        --nav-results-root /data/nav-benchmark/main_68f7215c \\
+        --truth-csv util/nav_verification/benchmark/benchmark_frames.csv
+
+That compares every frame of the held-out set (``--side`` picks another) and reports
+each camera on its own, since a difference every frame shares belongs to one camera.
 """
 
 from __future__ import annotations
@@ -65,6 +76,7 @@ from util.nav_verification.boresight import (  # noqa: E402
     boresight_from_cmatrix,
     offset_in_camera_px,
     separation_px,
+    vector_from_ra_dec,
 )
 from util.nav_verification.bundle_cassini_fring import (  # noqa: E402
     DEFAULT_BUNDLE_DIR,
@@ -73,6 +85,7 @@ from util.nav_verification.bundle_cassini_fring import (  # noqa: E402
     read_bundle_pointing,
     suppl_path,
 )
+from util.nav_verification.split_frames import HELD_OUT, SIDES, read_frames  # noqa: E402
 
 from spindoctor.config import DEFAULT_CONFIG  # noqa: E402
 from spindoctor.nav_records import (  # noqa: E402
@@ -210,24 +223,35 @@ def consensus_spread(navigation: dict[str, Any]) -> tuple[float, int]:
     return max([*pairs, 0.0]), len(offsets)
 
 
-def compare_record(
-    record: NavRecord,
-    *,
-    observation_id: str,
-    bundle_dir: str | Path | FCPath,
-) -> FrameComparison:
-    """Compare one record against the bundle's answer for the same frame.
+@dataclass(frozen=True)
+class IndependentAnswer:
+    """Where something other than the pass says a frame pointed.
 
     Parameters:
-        record: The record to compare.
-        observation_id: The observation the frame belongs to.
-        bundle_dir: The bundle's reprojected-image collection.
+        boresight: The camera boresight as a unit vector in J2000.
+        navigation_type: How that answer was itself found.
+        from_cmatrix: Whether it was read at full precision.
+        note: What the reader did to it before it was compared, or None.
+        plate_scale_urad: The frame's microradians per pixel, or None to use the
+            Cassini ISS camera's from the record.
+    """
+
+    boresight: np.ndarray
+    navigation_type: str
+    from_cmatrix: bool = True
+    note: str | None = None
+    plate_scale_urad: float | None = None
+
+
+def describe_record(record: NavRecord) -> FrameComparison:
+    """What a record says about its own navigation, before anything is compared.
+
+    Parameters:
+        record: The record.
 
     Returns:
-        The comparison, with ``error_px`` left None when the bundle holds no
-        answer for this frame or the record carries no attitude.
+        The comparison row with every field but the independent answer's filled.
     """
-    image = bare_image_name(record)
     navigation = record.metadata.get('navigation_result') or {}
     spread, contributing = consensus_spread(navigation)
     excluded = set(navigation.get('excluded_from_consensus') or [])
@@ -243,7 +267,7 @@ def compare_record(
     sigmas = navigation.get('sigma_px')
     answer = navigation.get('offset_px')
     row = FrameComparison(
-        image=image,
+        image=bare_image_name(record),
         status=record.metadata.get('status'),
         reason=navigation.get('status_reason'),
         confidence=navigation.get('confidence'),
@@ -261,33 +285,162 @@ def compare_record(
         row.top_technique_to_answer_px = round(
             math.hypot(top['offset_px'][0] - answer[0], top['offset_px'][1] - answer[1]), 3
         )
+    return row
 
-    path = suppl_path(image, observation_id=observation_id, bundle_dir=bundle_dir)
+
+def measure_against(
+    row: FrameComparison, record: NavRecord, independent: IndependentAnswer
+) -> None:
+    """Fill in how far a record's attitude is from an independent answer.
+
+    Parameters:
+        row: The record's comparison row, changed in place.
+        record: The record.
+        independent: The answer to measure against.
+    """
+    row.bundle_navigation_type = independent.navigation_type
+    row.bundle_from_cmatrix = independent.from_cmatrix
+    row.bundle_note = independent.note
+    navigation = record.metadata.get('navigation_result') or {}
+    cmatrix = (navigation.get('pointing') or {}).get('cmatrix')
+    if not cmatrix:
+        return
+    scale = independent.plate_scale_urad
+    if scale is None:
+        observation = record.metadata['observation']
+        scale = plate_scale_urad(observation['camera'], int(observation['image_shape'][1]))
+    row.error_px = separation_px(
+        boresight_from_cmatrix(cmatrix), independent.boresight, plate_scale_urad=scale
+    )
+    # An answer behind the camera has no place on the detector, so it gets no
+    # axis values; its separation alone still marks the frame wrong.
+    with contextlib.suppress(ValueError):
+        row.error_x_px, row.error_y_px = offset_in_camera_px(
+            cmatrix, independent.boresight, plate_scale_urad=scale
+        )
+
+
+def compare_record(
+    record: NavRecord,
+    *,
+    observation_id: str,
+    bundle_dir: str | Path | FCPath,
+) -> FrameComparison:
+    """Compare one record against the bundle's answer for the same frame.
+
+    Parameters:
+        record: The record to compare.
+        observation_id: The observation the frame belongs to.
+        bundle_dir: The bundle's reprojected-image collection.
+
+    Returns:
+        The comparison, with ``error_px`` left None when the bundle holds no
+        answer for this frame or the record carries no attitude.
+    """
+    row = describe_record(record)
+    path = suppl_path(row.image, observation_id=observation_id, bundle_dir=bundle_dir)
     try:
         independent = read_bundle_pointing(path)
     except FileNotFoundError:
         return row
     if independent is None:
         return row
-    row.bundle_navigation_type = independent.navigation_type
-    row.bundle_from_cmatrix = independent.from_cmatrix
-    row.bundle_note = independent.note
-    cmatrix = (navigation.get('pointing') or {}).get('cmatrix')
-    if cmatrix:
-        observation = record.metadata['observation']
-        scale = plate_scale_urad(observation['camera'], int(observation['image_shape'][1]))
-        row.error_px = separation_px(
-            boresight_from_cmatrix(cmatrix),
-            independent.boresight,
-            plate_scale_urad=scale,
-        )
-        # An answer behind the camera has no place on the detector, so it gets no
-        # axis values; its separation alone still marks the frame wrong.
-        with contextlib.suppress(ValueError):
-            row.error_x_px, row.error_y_px = offset_in_camera_px(
-                cmatrix, independent.boresight, plate_scale_urad=scale
-            )
+    measure_against(
+        row,
+        record,
+        IndependentAnswer(
+            boresight=independent.boresight,
+            navigation_type=independent.navigation_type,
+            from_cmatrix=independent.from_cmatrix,
+            note=independent.note,
+        ),
+    )
     return row
+
+
+def record_file_stem(record: NavRecord) -> str:
+    """The name of the image file a record was navigated from, without its extension.
+
+    The benchmark's frames are matched to records by this rather than by image name,
+    because image names of different instruments do not share one pattern.
+
+    Parameters:
+        record: The record.
+
+    Returns:
+        The stem, or the record's stub when the document names no file.
+    """
+    observation = record.metadata.get('observation') or {}
+    path = str(observation.get('image_path') or '')
+    return Path(path).stem if path else Path(str(record.stub)).name
+
+
+def read_truth(path: Path, *, side: str = HELD_OUT) -> dict[str, tuple[str, IndependentAnswer]]:
+    """Read the benchmark's frame list as independent answers.
+
+    Parameters:
+        path: The frame list CSV.
+        side: The side of the split to read.
+
+    Returns:
+        Each frame's image file stem, with its camera and its truth.
+    """
+    out = {}
+    for frame in read_frames(path):
+        if frame.side != side:
+            continue
+        c = frame.candidate
+        out[Path(c.holdings_path).stem] = (
+            c.camera,
+            IndependentAnswer(
+                boresight=vector_from_ra_dec(c.truth_ra_deg, c.truth_dec_deg),
+                navigation_type=c.truth_source,
+                plate_scale_urad=c.plate_scale_urad,
+            ),
+        )
+    return out
+
+
+def compare_truth(
+    nav_results_root: str | Path | FCPath,
+    truth: dict[str, tuple[str, IndependentAnswer]],
+) -> tuple[dict[str, list[FrameComparison]], list[str], list[str]]:
+    """Compare every record under a results root that the frame list holds truth for.
+
+    Parameters:
+        nav_results_root: The results root holding the pass to check.
+        truth: The frame list, as ``read_truth`` returns it.
+
+    Returns:
+        Per camera, one comparison per frame exactly one record was found for, sorted
+        by image; the file stems more than one record was found for; and the names of
+        files that were not records.
+    """
+    found: dict[str, NavRecord] = {}
+    duplicated: set[str] = set()
+    unreadable: list[str] = []
+    with TreeRecordSource(
+        [nav_results_root], tuning=DEFAULT_CONFIG.deployment.results_tree
+    ) as source:
+        for record in source.records(Selection()):
+            if isinstance(record, UnreadableFile):
+                unreadable.append(f'{record.stub}: {record.reason}')
+                continue
+            stem = record_file_stem(record)
+            if stem not in truth:
+                continue
+            if stem in found or stem in duplicated:
+                duplicated.add(stem)
+                found.pop(stem, None)
+                continue
+            found[stem] = record
+    by_camera: dict[str, list[FrameComparison]] = {}
+    for stem in sorted(found):
+        camera, independent = truth[stem]
+        row = describe_record(found[stem])
+        measure_against(row, found[stem], independent)
+        by_camera.setdefault(camera, []).append(row)
+    return by_camera, sorted(duplicated), unreadable
 
 
 def compare(
@@ -327,7 +480,9 @@ def compare(
     compared: dict[str, FrameComparison] = {}
     duplicated: set[str] = set()
     unreadable: list[str] = []
-    with TreeRecordSource([nav_results_root], tuning=DEFAULT_CONFIG.deployment.results_tree) as source:
+    with TreeRecordSource(
+        [nav_results_root], tuning=DEFAULT_CONFIG.deployment.results_tree
+    ) as source:
         for found in source.records(Selection()):
             if isinstance(found, UnreadableFile):
                 unreadable.append(f'{found.stub}: {found.reason}')
@@ -531,7 +686,19 @@ def main() -> None:
     parser.add_argument(
         '--nav-results-root', required=True, help='the results root holding the pass to check'
     )
-    parser.add_argument('--observation', required=True, help='the observation the frames belong to')
+    parser.add_argument('--observation', help='the observation the frames belong to')
+    parser.add_argument(
+        '--truth-csv',
+        type=Path,
+        default=None,
+        help='compare against the benchmark frame list instead of the bundle',
+    )
+    parser.add_argument(
+        '--side',
+        choices=SIDES,
+        default=HELD_OUT,
+        help=f'the side of the frame list to compare (default {HELD_OUT})',
+    )
     parser.add_argument(
         '--images',
         type=Path,
@@ -567,6 +734,28 @@ def main() -> None:
         help='a local file to write the per-frame detail to, as JSON',
     )
     args = parser.parse_args()
+    if (args.truth_csv is None) == (args.observation is None):
+        parser.error('give exactly one of --observation and --truth-csv')
+
+    if args.truth_csv is not None:
+        by_camera, duplicated, unreadable = compare_truth(
+            args.nav_results_root, read_truth(args.truth_csv, side=args.side)
+        )
+        for camera, camera_rows in sorted(by_camera.items()):
+            print(f'=== {camera} ===')
+            report(
+                camera_rows,
+                common=measure_common_offset(camera_rows, agree_px=args.agree_px),
+                agree_px=args.agree_px,
+                wrong_px=args.wrong_px,
+                duplicated=duplicated,
+                unreadable=unreadable,
+            )
+            print()
+        if args.output is not None:
+            detail = {camera: [vars(r) for r in rows] for camera, rows in by_camera.items()}
+            args.output.write_text(json.dumps(detail, indent=1))
+        return
 
     images = None
     bundle_frames = None
