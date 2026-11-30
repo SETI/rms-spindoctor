@@ -100,6 +100,15 @@ def test_a_measured_moon_gets_its_limb_roughness() -> None:
     assert scene['bodies'][0]['limb_roughness_rms'] == default_limb_roughness_rms('ENCELADUS')
 
 
+def test_an_irregular_moon_keeps_a_sharp_limb_and_a_valid_scene() -> None:
+    """Phoebe's limb fit exceeds the key's range, so its matched scene leaves the key out."""
+    scene = matched_scene(
+        'N1', 'body_full_fov', 'coiss_calib_nac', 0.1, size_vu=(1024, 1024), body_name='PHOEBE'
+    )
+    validate_sim_params(scene)
+    assert 'limb_roughness_rms' not in scene['bodies'][0]
+
+
 def test_an_unmeasured_moon_keeps_a_sharp_limb() -> None:
     """A matched body without a measured roughness leaves the key out."""
     scene = matched_scene(

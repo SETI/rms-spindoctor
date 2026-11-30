@@ -3033,7 +3033,8 @@ limb picks themselves, which the paper puts at about 1 km.
 Phoebe's entry is a ``limb_fit`` as well, but its limb departs from its ellipsoid by
 0.0215 of its radius (Thomas et al. 2007, Fig. 8a), more than the key accepts. That
 departure is the shape of an irregular body, and irregular bodies are drawn as meshes,
-which refuse the key, so Phoebe takes no roughness. So do Hyperion, the small inner
+which refuse the key, so the simulator skips an entry whose shape class is irregular and
+Phoebe takes no roughness. So do Hyperion, the small inner
 satellites, and the other irregular moons. Bodies with no ``limb_fit`` entry include
 Titan, Io, Europa, Ganymede, Callisto, Miranda, Ariel, Umbriel, Titania, Oberon,
 Triton, the Moon, and the planets, whose limbs are atmospheric.

@@ -193,10 +193,11 @@ def default_body_range_km(index: int) -> float:
 def default_limb_roughness_rms(name: str | None, config: Config | None = None) -> float:
     """The limb roughness an ellipsoid body takes when its entry leaves the key out.
 
-    A body named after an entry of the navigator's body-shape table whose residual
-    basis is ``limb_fit``, compared without regard to case, takes that entry's
-    ``ellipsoid_rms_residual_km`` divided by the mean of its ``radii_km``.  Any other
-    body is smooth: the table's other bases (an IAU table column and a stated
+    A body named after an entry of the navigator's body-shape table, compared without
+    regard to case, takes that entry's ``ellipsoid_rms_residual_km`` divided by the mean
+    of its ``radii_km``, when the entry's residual basis is ``limb_fit`` and its shape
+    class is not irregular (an irregular body is drawn as a mesh, which refuses the key).
+    Any other body is smooth: the table's other bases (an IAU table column and a stated
     estimate) are not measured limb fits.  The table's entry is read as it stands, never
     the navigator's built-in fallbacks.  The renderer and the scene editor both read
     the default here.
@@ -217,6 +218,7 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
         or entry.ellipsoid_rms_residual_basis != 'limb_fit'
         or entry.ellipsoid_rms_residual_km is None
         or entry.radii_km is None
+        or entry.shape_class_hint in ('irregular', 'highly_irregular')
     ):
         return 0.0
     return float(entry.ellipsoid_rms_residual_km) / (sum(entry.radii_km) / 3.0)

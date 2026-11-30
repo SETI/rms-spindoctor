@@ -694,9 +694,7 @@ def test_default_limb_roughness_of_an_unnamed_body_is_zero() -> None:
 _LIMB_FIT_NAMES = sorted(
     name
     for name, entry in DEFAULT_CONFIG.sky.body_shape.items()
-    # Phoebe's limb fit is 2% of its radius, over the key's range, and a mesh body
-    # refuses the key, so no ellipsoid body takes that value.
-    if entry.ellipsoid_rms_residual_basis == 'limb_fit' and name != 'PHOEBE'
+    if entry.ellipsoid_rms_residual_basis == 'limb_fit' and entry.shape_class_hint != 'irregular'
 )
 
 
@@ -713,6 +711,11 @@ def test_limb_fit_roughness_is_the_residual_over_the_mean_radius() -> None:
     assert entry.ellipsoid_rms_residual_km is not None
     expected = entry.ellipsoid_rms_residual_km / (sum(entry.radii_km) / 3.0)
     assert default_limb_roughness_rms('mimas') == pytest.approx(expected)
+
+
+def test_an_irregular_body_takes_no_roughness() -> None:
+    """Phoebe's limb fit is over the key's range, and an irregular body is a mesh."""
+    assert default_limb_roughness_rms('PHOEBE') == 0.0
 
 
 @pytest.mark.parametrize('name', ['TITAN', 'HYPERION'])
