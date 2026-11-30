@@ -19,7 +19,9 @@ detector noise alone instead: the committed draw and the scene key ``noise_seed`
 renders, which a new ``random_seed`` would redraw.  Every check also holds on 8 draws of
 the detector noise alone, ``noise_seed`` at 101, 202, ..., 808.  On a scene whose only
 random content is the detector noise, those draws repeat the ``random_seed`` draws of the
-same values, so they add no distinct draws.
+same values, so they add no distinct draws: such a scene is measured on 16 distinct draws,
+not 24, and a count of outcomes over its draws is out of 16.  The seeds stay 101 to 808,
+because every band and tolerance below was measured on them.
 
 The two rules.
 
