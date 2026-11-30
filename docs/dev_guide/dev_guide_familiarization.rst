@@ -272,7 +272,7 @@ Stars (model + star techniques)
 - :doc:`dev_guide_techniques_star_field` — full star-field correlation.
 - :mod:`spindoctor.nav_model.stars` subpackage:
 
-  - :mod:`spindoctor.nav_model.stars.catalog`
+  - :mod:`spindoctor.nav_model.stars.catalog` package
   - :mod:`spindoctor.nav_model.stars.detection`
   - :mod:`spindoctor.nav_model.stars.predicted_snr`
   - :mod:`spindoctor.nav_model.stars.smeared_psf`
