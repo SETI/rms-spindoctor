@@ -78,14 +78,14 @@ frames the star-limit measurement accepted, it reads 0.16 mag brighter than APAS
 average, 0.04 mag fainter for a star bluer than :math:`B-V` 0.3, and 0.43 mag brighter for
 one of :math:`B-V` 1.6 to 2.0.
 
-So :func:`~spindoctor.nav_model.stars.catalog.ucac4_johnson_photometry` gives each UCAC4
+So :func:`~spindoctor.nav_model.stars.catalog.catalog_helpers.ucac4_johnson_photometry` gives each UCAC4
 star a Johnson V and a :math:`B-V` from the first of these sources that its record
 carries:
 
 1. APASS V, where APASS measured it. UCAC4 also carries a Tycho-2 magnitude in the APASS
    column for some bright stars; it marks those with an error of zero, and they are not
    used. Neither is a magnitude whose error lies outside the documented :math:`\pm 0.90`
-   mag (:data:`~spindoctor.nav_model.stars.catalog.UCAC4_APASS_MAX_SIGMA`).
+   mag (:data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.UCAC4_APASS_MAX_SIGMA`).
 2. The aperture magnitude converted with the 2MASS :math:`J-K` color, where 2MASS J and K
    are both of photometric grade A to D:
    :math:`V = m_\mathrm{aper} - 0.0707 + 0.4893\,(J-K)`, which matches APASS V with a
@@ -112,7 +112,7 @@ correction below reads. UCAC4 cuts a query on the aperture magnitude, and a star
 V can fall in a different magnitude bin from its aperture magnitude. So the reduction walks
 UCAC4 in bins of aperture magnitude, keeps each star it reads whose camera magnitude lies
 in the observation's usable range, and lets the first and last bins reach past that range
-by :data:`~spindoctor.nav_model.stars.catalog.UCAC4_QUERY_MARGIN_MAG` (0.2 mag) plus the
+by :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.UCAC4_QUERY_MARGIN_MAG` (0.2 mag) plus the
 camera's color-term margin (see `Camera magnitudes`_). A single query for a range of
 camera magnitudes, as other callers make, reaches the same margin past both ends.
 
@@ -162,9 +162,9 @@ for every camera whose star limit is not photometric, the simulated cameras amon
 
 A catalog cuts its query on the magnitude it lists, and a star's camera magnitude can sit
 :math:`|c|\,(B-V)` from its V. So every query reaches
-:data:`~spindoctor.nav_model.stars.catalog.STAR_QUERY_MAX_B_MINUS_V` (3.5) times
+:data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.STAR_QUERY_MAX_B_MINUS_V` (3.5) times
 :math:`|c|` past the camera-magnitude range at both ends
-(:func:`~spindoctor.nav_model.stars.catalog.catalog_query_margin`), and UCAC4 adds its own
+(:func:`~spindoctor.nav_model.stars.catalog.catalog_helpers.catalog_query_margin`), and UCAC4 adds its own
 0.2 mag. Of the measured colors of the stars in the star-limit measurement's fields, 99.9%
 are below 3.15. The reddest are in the LORRI fields, which lie near the galactic center.
 
@@ -481,26 +481,26 @@ Tests and downstream tools read the canonical values via these symbols.
   computed as the per-axis Gaussian-marginal asymmetry; values outside
   :math:`[-1, 1]` point at a CCD bloom or one-axis trail rather than a smear-oriented
   PSF.
-- :data:`~spindoctor.nav_model.stars.catalog.CATALOG_MAGNITUDE_BINS` — tuple[float, ...]. The
+- :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.CATALOG_MAGNITUDE_BINS` — tuple[float, ...]. The
   coarse magnitude grid the catalog reducer pulls stars by. Stars are pulled bin by bin
   until the configured ``max_stars`` budget is hit, which avoids the worst case of
   pulling every dim star in a degree-square chunk of UCAC4.
-- :data:`~spindoctor.nav_model.stars.catalog.UCAC4_APASS_MAX_SIGMA` — float, ``0.90``. The
+- :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.UCAC4_APASS_MAX_SIGMA` — float, ``0.90``. The
   largest APASS error UCAC4 documents as valid; a magnitude with an error of zero or outside
   this range is not an APASS measurement.
-- :data:`~spindoctor.nav_model.stars.catalog.UCAC4_TWOMASS_V_ZERO_POINT` and
-  :data:`~spindoctor.nav_model.stars.catalog.UCAC4_TWOMASS_V_PER_J_MINUS_K` — floats,
+- :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.UCAC4_TWOMASS_V_ZERO_POINT` and
+  :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.UCAC4_TWOMASS_V_PER_J_MINUS_K` — floats,
   ``-0.0707`` and ``0.4893``. Johnson V minus the aperture magnitude as a line in 2MASS
   :math:`J-K`.
-- :data:`~spindoctor.nav_model.stars.catalog.UCAC4_TWOMASS_B_MINUS_V_ZERO_POINT` and
-  :data:`~spindoctor.nav_model.stars.catalog.UCAC4_TWOMASS_B_MINUS_V_PER_J_MINUS_K` —
+- :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.UCAC4_TWOMASS_B_MINUS_V_ZERO_POINT` and
+  :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.UCAC4_TWOMASS_B_MINUS_V_PER_J_MINUS_K` —
   floats, ``0.0980`` and ``1.5294``. Johnson :math:`B-V` as a line in 2MASS :math:`J-K`.
-- :data:`~spindoctor.nav_model.stars.catalog.UCAC4_UNCORRECTED_V_OFFSET` — float,
+- :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.UCAC4_UNCORRECTED_V_OFFSET` — float,
   ``0.161``. Johnson V minus the aperture magnitude for a star with no usable color.
-- :data:`~spindoctor.nav_model.stars.catalog.UCAC4_QUERY_MARGIN_MAG` — float, ``0.2``. How
+- :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.UCAC4_QUERY_MARGIN_MAG` — float, ``0.2``. How
   far a UCAC4 query reaches past the range it serves, at both ends, for the difference
   between a star's aperture magnitude and its Johnson V.
-- :data:`~spindoctor.nav_model.stars.catalog.STAR_QUERY_MAX_B_MINUS_V` — float, ``3.5``.
+- :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.STAR_QUERY_MAX_B_MINUS_V` — float, ``3.5``.
   The largest :math:`|B-V|` a catalog query allows for: every query reaches this times the
   size of the camera's color term past the range it serves, at both ends.
 - :data:`~spindoctor.nav_model.stars.saturation.UCAC4_SATURATION_VMAG_LIMIT` — float,
@@ -529,9 +529,18 @@ Source files:
   :class:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars` plus the per-star
   CRLB-covariance helper, the smear-resolver, and the per-summary-PNG annotation
   builder.
-- ``src/spindoctor/nav_model/stars/catalog.py`` —
-  :mod:`spindoctor.nav_model.stars.catalog` multi-catalog reduction helpers and
-  :data:`~spindoctor.nav_model.stars.catalog.CATALOG_MAGNITUDE_BINS`.
+- ``src/spindoctor/nav_model/stars/catalog/catalog_helpers.py`` —
+  :mod:`spindoctor.nav_model.stars.catalog.catalog_helpers`, the shared pieces: the query
+  margins, UCAC4 Johnson photometry, the cached catalog getters, stellar aberration,
+  proper motion, and
+  :data:`~spindoctor.nav_model.stars.catalog.catalog_helpers.CATALOG_MAGNITUDE_BINS`.
+- ``src/spindoctor/nav_model/stars/catalog/catalog_query.py`` —
+  :mod:`spindoctor.nav_model.stars.catalog.catalog_query`, the stars of one catalog in the
+  extfov, projected and culled for PSF support.
+- ``src/spindoctor/nav_model/stars/catalog/catalog_reduce.py`` —
+  :mod:`spindoctor.nav_model.stars.catalog.catalog_reduce`, the bin-by-bin search over the
+  catalogs, duplicate merging, overlap marking, and
+  :func:`~spindoctor.nav_model.stars.catalog.catalog_reduce.reduce_catalogs`.
 - ``src/spindoctor/nav_model/stars/saturation.py`` —
   :mod:`spindoctor.nav_model.stars.saturation` UCAC4 bright-end saturation correction against
   a YBSC and Tycho-2 reference, exposed as
@@ -650,7 +659,7 @@ Call path traced through
    :func:`~spindoctor.nav_model.stars.smeared_psf.compute_smear_vector_px`. Stars whose smear
    length exceeds ``max_smear`` are dropped from the emission set at feature-build time.
 3. Reduce the configured catalogs into a deduplicated star list via
-   :func:`~spindoctor.nav_model.stars.catalog.reduce_catalogs`. The function returns a list of
+   :func:`~spindoctor.nav_model.stars.catalog.catalog_reduce.reduce_catalogs`. The function returns a list of
    mutable star records carrying RA/Dec, magnitude, spectral class, parallax, proper
    motion, and per-catalog provenance.
 4. Mark body / ring conflicts on each star via

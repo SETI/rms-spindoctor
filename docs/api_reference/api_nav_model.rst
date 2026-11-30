@@ -94,6 +94,18 @@ spindoctor.nav_model.stars
    :show-inheritance:
 
 .. automodule:: spindoctor.nav_model.stars.catalog
+
+.. automodule:: spindoctor.nav_model.stars.catalog.catalog_helpers
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.nav_model.stars.catalog.catalog_query
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.nav_model.stars.catalog.catalog_reduce
    :members:
    :undoc-members:
    :show-inheritance:

@@ -21,7 +21,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, star_entry
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, stage_frame, star_entry
 
 from spindoctor.sim.render.bodies.atmosphere import (
     AtmosphereSpec,
@@ -32,7 +32,6 @@ from spindoctor.sim.render.bodies.atmosphere import (
 from spindoctor.sim.render.bodies.haze import HazeStructure
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
-from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
 from spindoctor.sim.scene.validate import parse_body, validate_sim_params
@@ -628,7 +627,7 @@ def _compose_scene(**extra: Any) -> Any:
     params = frame_scene(size=_C_SIZE, seed=3, exposure_sec=1.0)
     params.update(extra)
     scene = validate_sim_params(params)
-    frame = new_sim_frame(_C_SIZE, _C_SIZE)
+    frame = stage_frame(scene)
     compose_scene_radiance(frame, params=scene)
     return frame
 

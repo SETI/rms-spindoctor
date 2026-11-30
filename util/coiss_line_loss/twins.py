@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from coiss_raw import RawFrame, read_raw_frame
 
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry.lossless import block_bits
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
@@ -96,12 +97,18 @@ def real_cuts(frame: RawFrame) -> dict[int, int]:
 
 def sim_cuts(twin: np.ndarray, camera: str) -> tuple[dict[int, int], dict[str, Any]]:
     """Run the twin through the telemetry stage; return its odd-line cuts and the record."""
-    frame = SimFrame(signal=twin.copy(), point_e=np.zeros_like(twin), oversample=1, truth={})
     params = {
         'instrument': camera,
         'random_seed': 1,
         'artifacts': {'compression_truncated_lines': {'probability': 1.0}},
     }
+    frame = SimFrame(
+        signal=twin.copy(),
+        point_e=np.zeros_like(twin),
+        settings=resolve_render_settings(params),
+        oversample=1,
+        truth={},
+    )
     apply_telemetry(frame, params=params)
     record: dict[str, Any] = frame.truth['artifacts']['compression_truncated_lines']
     cuts = {c['row']: c['lost_from'] for c in record['cuts'] if c['row'] % 2 == 1}

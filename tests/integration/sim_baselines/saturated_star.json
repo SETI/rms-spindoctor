@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8652779212403452,
+  "confidence": 0.8648671541950335,
   "confidence_rank": "high",
-  "offset_du_px": -0.5929953000986127,
-  "offset_dv_px": 1.399783590470216,
+  "offset_du_px": -0.5913744069793608,
+  "offset_dv_px": 1.3973428217220993,
   "scene_name": "saturated_star",
   "status": "success"
 }

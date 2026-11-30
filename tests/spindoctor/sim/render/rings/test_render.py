@@ -15,14 +15,19 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    ring_system_block,
+    stage_frame,
+    star_entry,
+)
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.render import render_ring_system
-from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -285,7 +290,7 @@ def _body_at_center(range_km: float) -> dict[str, Any]:
 
 def _signal_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
     """Run only the radiance stage and return its signal plane."""
-    frame = new_sim_frame(int(scene['size_v']), int(scene['size_u']))
+    frame = stage_frame(scene)
     compose_scene_radiance(frame, params=scene)
     return frame.signal
 
@@ -319,7 +324,7 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
 
 def _point_e_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
     """Run only the radiance stage and return its point-source plane."""
-    frame = new_sim_frame(int(scene['size_v']), int(scene['size_u']))
+    frame = stage_frame(scene)
     compose_scene_radiance(frame, params=scene)
     return frame.point_e
 

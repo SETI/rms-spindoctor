@@ -13,9 +13,8 @@ import pytest
 from tests.spindoctor.sim.scenes import frame_scene, zero_bias
 
 from spindoctor.sim.render.detector import chain
-from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.optics.stage import instrument_defaults_on
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 
 
@@ -108,8 +107,9 @@ def test_vidicon_target_saturates_on_its_total_charge(
     frame = SimFrame(
         signal=np.full((64, 64), signal, dtype=np.float64),
         point_e=np.full((64, 64), point_dn, dtype=np.float64),
+        settings=resolve_render_settings(scene),
     )
-    chain._apply_vidicon(frame, resolve_detector_params(scene), np.random.default_rng(5))
+    chain._apply_vidicon(frame, frame.settings.detector, np.random.default_rng(5))
     assert 0.4 < float((frame.signal < 255.0).mean()) < 0.6
 
 
@@ -145,10 +145,16 @@ def test_instrument_defaults_activates_the_physical_chain() -> None:
     assert float(physical[:8, :8].std()) > 0.0
 
 
-def test_instrument_defaults_on_accepts_any_mapping() -> None:
+def test_instrument_defaults_switch_accepts_any_mapping() -> None:
     """A read-only artifacts mapping opts into the physical chain as a dict does."""
-    scene = {'artifacts': MappingProxyType({'instrument_defaults': True})}
-    assert instrument_defaults_on(scene)
+    scene = {
+        'instrument': 'coiss_nac',
+        'random_seed': 1,
+        'size_v': 64,
+        'size_u': 64,
+        'artifacts': MappingProxyType({'instrument_defaults': True}),
+    }
+    assert resolve_render_settings(scene).detector.poisson
 
 
 def test_gain_state_selection_changes_dn_scale() -> None:
@@ -161,9 +167,10 @@ def test_gain_state_selection_changes_dn_scale() -> None:
 
 def test_instrument_defaults_turns_on_poisson_and_catalog_bloom() -> None:
     """The physical-chain opt-in resolves shot noise and the camera's bloom on."""
-    from spindoctor.sim.render.detector.params import resolve_detector_params
 
-    resolved = resolve_detector_params(_disc('coiss_nac', artifacts={'instrument_defaults': True}))
+    resolved = resolve_render_settings(
+        _disc('coiss_nac', artifacts={'instrument_defaults': True})
+    ).detector
     assert resolved.poisson is True
     assert resolved.detector_modes['bloom']['bloom_length'] == 4
 
@@ -180,9 +187,10 @@ def test_instrument_defaults_adopt_the_fitted_cosmic_ray_terms(
     instrument: str, expected: tuple[float, float, float, float]
 ) -> None:
     """Each CCD with a fitted cohort carries its rate, dwell, deposit scale, and spread."""
-    from spindoctor.sim.render.detector.params import resolve_detector_params
 
-    resolved = resolve_detector_params(_disc(instrument, artifacts={'instrument_defaults': True}))
+    resolved = resolve_render_settings(
+        _disc(instrument, artifacts={'instrument_defaults': True})
+    ).detector
     assert (
         resolved.cosmic_ray_events_per_pixel_per_sec,
         resolved.cosmic_ray_readout_dwell_sec,
@@ -193,31 +201,30 @@ def test_instrument_defaults_adopt_the_fitted_cosmic_ray_terms(
 
 def test_cosmic_ray_scene_value_activates_the_stage() -> None:
     """A scene noise value still turns the cosmic-ray stage on."""
-    from spindoctor.sim.render.detector.params import resolve_detector_params
 
-    resolved = resolve_detector_params(
+    resolved = resolve_render_settings(
         _disc(
             'gossi',
             artifacts={'instrument_defaults': True},
             noise={'cosmic_ray_events_per_pixel_per_sec': 2.0e-4},
         )
-    )
+    ).detector
     assert resolved.cosmic_ray_events_per_pixel_per_sec == pytest.approx(2.0e-4)
 
 
 def test_cosmic_ray_retained_zero_for_lorri() -> None:
     """The LORRI catalog entry explicitly retains a zero cosmic-ray rate."""
-    from spindoctor.sim.render.detector.params import resolve_detector_params
 
-    resolved = resolve_detector_params(_disc('nhlorri', artifacts={'instrument_defaults': True}))
+    resolved = resolve_render_settings(
+        _disc('nhlorri', artifacts={'instrument_defaults': True})
+    ).detector
     assert resolved.cosmic_ray_events_per_pixel_per_sec == 0.0
 
 
 def test_floor_resolves_poisson_off_and_no_bloom() -> None:
     """Without artifacts or a noise block, shot noise and every mode stay off."""
-    from spindoctor.sim.render.detector.params import resolve_detector_params
 
-    resolved = resolve_detector_params(_disc('coiss_nac'))
+    resolved = resolve_render_settings(_disc('coiss_nac')).detector
     assert resolved.poisson is False
     assert resolved.detector_modes == {}
     # No instrument_defaults: the catalog cosmic-ray rate does not activate.
@@ -226,15 +233,14 @@ def test_floor_resolves_poisson_off_and_no_bloom() -> None:
 
 def test_explicit_noise_override_beats_instrument_defaults() -> None:
     """noise: {poisson: false} wins over the instrument_defaults opt-in."""
-    from spindoctor.sim.render.detector.params import resolve_detector_params
 
-    resolved = resolve_detector_params(
+    resolved = resolve_render_settings(
         _disc(
             'coiss_nac',
             artifacts={'instrument_defaults': True},
             noise={'poisson': False},
         )
-    )
+    ).detector
     assert resolved.poisson is False
 
 

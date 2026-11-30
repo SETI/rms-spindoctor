@@ -26,13 +26,13 @@ enabled, and adding a stream never reseeds the others.  A stream name is part of
 noise realization of every scene that uses it.  Renaming one reseeds those scenes and
 moves their committed renders, so a stream name must never change.
 
-A scene with an active whole-scene PSF renders its radiance on an oversampled
-grid (``oversample`` > 1) so the convolution resolves sub-detector-pixel edge
-structure; the box downsample after optics returns the image and the
-pixel-space truth metadata to the detector grid.  A scene with no PSF (no
-``optics.psf`` block, and no catalog kernel from ``instrument_defaults``) renders
-at ``oversample`` 1, where the downsample is a no-op.  An explicit ``oversample``
-key sets the factor either way.
+Before the first stage runs, the render resolves its settings once
+(:func:`~spindoctor.sim.render.settings.resolve_render_settings`) and carries them on the
+frame, and every stage reads its settings from there.  A scene with an active
+whole-scene PSF renders its radiance on an oversampled grid (``oversample`` > 1) so the
+convolution resolves sub-detector-pixel edge structure; the box downsample after optics
+returns the image and the pixel-space truth metadata to the detector grid.  A scene with
+no PSF renders at ``oversample`` 1, where the downsample is a no-op.
 
 The ``signal`` plane carries normalized intensive scene units through the optics
 stage, where 1 is a white disc lit face-on and a bright law, spot, or haze can carry it
@@ -56,13 +56,20 @@ alone: the radiance stage cuts its per-pixel arrays to the frame and states ever
 position in frame pixels.
 """
 
+from __future__ import annotations
+
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 
 from spindoctor.support.types import NDArrayFloatType
+
+# The settings module imports the stages that import this one, so the record's type is
+# named for the type checker alone.
+if TYPE_CHECKING:
+    from spindoctor.sim.render.settings import RenderSettings
 
 __all__ = ['SimFrame', 'Stage', 'crop_to_frame', 'downsample_to_detector', 'new_sim_frame']
 
@@ -80,20 +87,16 @@ class SimFrame:
             unit systems through the detector stage's signal-to-electron
             conversion.  Electrons for a CCD, DN for the vidicon (see the module
             docstring); zeroed on a scene with no stars.
-        oversample: Oversampling factor ``os >= 1``; the detector grid is
-            ``(V, U)``.
+        settings: What the render does, resolved once before the first stage runs.
+        oversample: The planes' current oversampling factor ``os >= 1``: the settings'
+            factor until the downsample stage returns the planes to the detector grid
+            ``(V, U)`` and sets it to 1.
         truth: Feature truth accumulated by the radiance stage (the rendered
             star records, body masks, inventory, and z-order maps).  This is
             renderer output metadata; none of it crosses the information
             boundary to the navigator side.  Pixel-space entries are carried on
             the oversampled grid and returned to the detector grid by the
             downsample stage.
-        preview: Whether this is the scene editor's fast preview, which simplifies
-            the full render in three ways.  The frame is built at oversample 1,
-            whatever the scene asks for.  The radiance stage reads this flag and
-            draws each body's limb without anti-aliasing, and the optics stage reads
-            it and skips the distortion warp.  Nothing but the editor's preview sets
-            it (see :func:`~spindoctor.sim.render.driver.render_scene`).
         margin: How many render-grid pixels the planes extend past the frame on each
             side, a whole number of detector pixels (see the module docstring).  The
             frame's first pixel is plane pixel ``(margin, margin)``.  The downsample
@@ -102,9 +105,9 @@ class SimFrame:
 
     signal: NDArrayFloatType
     point_e: NDArrayFloatType
+    settings: RenderSettings
     oversample: int = 1
     truth: dict[str, Any] = field(default_factory=dict)
-    preview: bool = False
     margin: int = 0
 
     @property
@@ -138,34 +141,28 @@ class Stage(Protocol):
     def __call__(self, frame: SimFrame, *, params: Mapping[str, Any]) -> None: ...
 
 
-def new_sim_frame(
-    size_v: int,
-    size_u: int,
-    *,
-    oversample: int = 1,
-    preview: bool = False,
-    margin_px: int = 0,
-) -> SimFrame:
+def new_sim_frame(size_v: int, size_u: int, *, settings: RenderSettings) -> SimFrame:
     """Allocate a zeroed :class:`SimFrame` for a ``(size_v, size_u)`` detector.
+
+    The planes are on the settings' oversampled grid and extend past the frame by the
+    settings' margin.
 
     Parameters:
         size_v: Detector-grid height in pixels.
         size_u: Detector-grid width in pixels.
-        oversample: Oversampling factor of the radiance grid.
-        preview: Whether the frame is the scene editor's fast preview.
-        margin_px: How many detector pixels the planes extend past the frame on
-            each side.
+        settings: The render's settings.
 
     Returns:
         A frame with zeroed ``signal`` and ``point_e`` planes.
     """
-    margin = int(margin_px) * oversample
+    oversample = settings.oversample
+    margin = settings.margin_px * oversample
     shape = (size_v * oversample + 2 * margin, size_u * oversample + 2 * margin)
     return SimFrame(
         signal=np.zeros(shape, dtype=np.float64),
         point_e=np.zeros(shape, dtype=np.float64),
+        settings=settings,
         oversample=oversample,
-        preview=preview,
         margin=margin,
     )
 
