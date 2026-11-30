@@ -78,6 +78,8 @@ class _FakeSnapshot:
         # fake uses zero extfov margin so ``extdata`` is the same shape
         # as ``data``.
         self.extdata = self.data
+        self.data_shape_vu = self.data.shape
+        self.extfov_margin_vu = (0, 0)
         self._sensor_mask = np.ones(self.data.shape, bool)
         self.midtime = midtime
         self.inst_config = raw_camera()
@@ -115,6 +117,10 @@ class _FakeSnapshot:
             'filters': ('CL1',),
             'exposure_time': 0.05,
         }
+
+    def saturation_level(self) -> float | None:
+        """Return the camera block's saturation level, as an observation of one level does."""
+        return self.inst_config.noise.saturation_dn
 
     def extfov_data_sensor_mask(self) -> np.ndarray:
         """Report every pixel of the extended FOV as live sensor.

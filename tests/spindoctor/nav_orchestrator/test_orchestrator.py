@@ -29,6 +29,7 @@ from spindoctor.feature.geometry import (
 from spindoctor.nav_model import NavModel
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
+from spindoctor.nav_orchestrator.provenance import Provenance
 from spindoctor.nav_technique.diagnostics import StarFieldDiagnostics
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import NavTechnique
@@ -50,8 +51,12 @@ class _FakeObs:
         midtime: float = 0.0,
         extfov_margin: tuple[int, int] = (0, 0),
         inst_config: CameraBlock | None = None,
+        saturation_dn: float | None = None,
     ) -> None:
         self.inst_config = raw_camera() if inst_config is None else inst_config
+        self.saturation_dn = (
+            self.inst_config.noise.saturation_dn if saturation_dn is None else saturation_dn
+        )
         if image is None:
             rng = np.random.default_rng(seed=42)
             image = rng.standard_normal(size=(64, 64)) + 100.0
@@ -61,6 +66,7 @@ class _FakeObs:
         # orchestrator reads.
         margin_v, margin_u = extfov_margin
         self.extfov_margin_vu = (margin_v, margin_u)
+        self.data_shape_vu = (image.shape[0], image.shape[1])
         ext_shape = (image.shape[0] + 2 * margin_v, image.shape[1] + 2 * margin_u)
         ext = np.zeros(ext_shape, dtype=image.dtype)
         ext[margin_v : margin_v + image.shape[0], margin_u : margin_u + image.shape[1]] = image
@@ -78,6 +84,9 @@ class _FakeObs:
 
     def extfov_data_sensor_mask(self) -> np.ndarray:
         return self._sensor_mask
+
+    def saturation_level(self) -> float | None:
+        return self.saturation_dn
 
     def reset_all(self) -> None:
         """Drop cached geometry, as a real snapshot does, and count the call.
@@ -691,6 +700,50 @@ def test_orchestrator_passes_classifier_thresholds_through(fake_obs: _FakeObs) -
     )
     result = orch.navigate(obs)  # type: ignore[arg-type]
     assert result.status_reason == NavStatusReason.IMAGE_OVEREXPOSED
+
+
+def test_the_saturation_mask_reads_the_frames_own_level(provenance: Provenance) -> None:
+    """The mask flags a pixel at the level the observation gives, not the camera's ceiling."""
+    image = np.full((8, 8), 100.0)
+    image[3, 3] = 1600.0
+    obs = _FakeObs(image=image, saturation_dn=1500.0)
+    context, _ = NavOrchestrator([])._make_context(obs, provenance)  # type: ignore[arg-type]
+    assert context.saturation_mask_ext.sum() == 1
+    assert bool(context.saturation_mask_ext[3, 3])
+
+
+def test_the_saturation_mask_leaves_out_pixels_the_sensor_mask_excludes(
+    provenance: Provenance,
+) -> None:
+    """A pixel at the level that the sensor mask excludes is not flagged saturated."""
+    image = np.full((8, 8), 100.0)
+    image[3, 3] = 4095.0
+    image[5, 5] = 4095.0
+    sensor_mask = np.ones((8, 8), bool)
+    sensor_mask[3, 3] = False
+    obs = _FakeObs(image=image, sensor_mask=sensor_mask)
+    context, _ = NavOrchestrator([])._make_context(obs, provenance)  # type: ignore[arg-type]
+    assert not bool(context.saturation_mask_ext[3, 3])
+    assert bool(context.saturation_mask_ext[5, 5])
+
+
+def test_an_excluded_column_does_not_change_the_gradients_of_the_read_pixels(
+    provenance: Provenance,
+) -> None:
+    """The value stored in an excluded column leaves the gradients beside it unchanged."""
+    rng = np.random.default_rng(seed=7)
+    image = rng.standard_normal((16, 16)) * 5.0 + 100.0
+    sensor_mask = np.ones((16, 16), bool)
+    sensor_mask[:, 0] = False
+    gradients = []
+    for value in (0.0, 5000.0):
+        changed = image.copy()
+        changed[:, 0] = value
+        obs = _FakeObs(image=changed, sensor_mask=sensor_mask)
+        context, _ = NavOrchestrator([])._make_context(obs, provenance)  # type: ignore[arg-type]
+        assert context.image_gradient_ext is not None
+        gradients.append(context.image_gradient_ext[:, 1:])
+    assert np.array_equal(gradients[0], gradients[1])
 
 
 class _RaisingModel(NavModel):
