@@ -91,11 +91,14 @@ longer prints the stack of every thread and ends its process. Under
 ``pytest-xdist`` that is a worker, and the run reports its test as failed and
 goes on. A plain ``pytest`` run ends altogether, with no report and no fixture
 teardown, and the printed stacks name the test. The slowest test in
-the suite takes about a minute, so a test that needs 15 is stuck. The CI jobs
-also end after 60 minutes, where GitHub's own limit is six hours, because CI jobs
-once sat at 99% until GitHub canceled them. The CI test job sets
-``QT_QPA_PLATFORM=offscreen`` as the test configuration does, so no Qt test
-depends on a display server.
+the suite takes about a minute, so a test that needs 15 is stuck. The timer
+runs in a Python thread, so a hang inside native code that holds the GIL does
+not print the stacks or identify the test, and only the job limit ends it. The
+CI jobs end after 60 minutes, where GitHub's own limit is six hours, because CI
+jobs once sat at 99% until GitHub canceled them. The CI test job sets
+``QT_QPA_PLATFORM=offscreen``, and the test configuration uses ``offscreen``
+only when the variable is unset, so a local run that sets it to ``xcb`` keeps
+that, and its Qt tests need a display server.
 
 **The suite opens no results index it was not handed.** An index URL resolves
 from an argument, then from the ``deployment.environment.results_index_db`` configuration

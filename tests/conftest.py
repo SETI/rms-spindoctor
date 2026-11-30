@@ -34,8 +34,8 @@ from tests.packaged_sections import (
 if TYPE_CHECKING:
     from tests.mini_nav_results.cohort import WrittenCohorts
 
-# Every test process runs Qt headless, so a test outside the UI directories that reaches Qt
-# (a manual navigation pass, say) needs no display server either.
+# Test processes run Qt headless unless QT_QPA_PLATFORM is already set, so a test outside
+# the UI directories that reaches Qt (a manual navigation pass, say) needs no display server.
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 
