@@ -865,8 +865,10 @@ def apply_atmosphere(
     # tau_vert_in * mu_r / mu_s (mu_r and mu_s the effective emission cosines at
     # the reflecting level and at the surface), not tau_vert_in.  The choice is
     # deliberate: the haze that glows is the haze that hides the surface, and at
-    # the limb tau_in meets the near half of the tangent column the above-limb
-    # band takes, so the haze is continuous across the solid limb.  A slab of
+    # the limb tau_in meets the near half of the exponential tangent column the
+    # above-limb band takes, so that column is continuous across the solid limb.
+    # (A detached shell adds to the tangent column only, so a shell reaching down
+    # to the surface still leaves a step of half its own depth there.)  A slab of
     # depth tau_vert_in at the reflecting angles breaks that join: on
     # haze_limb_base it darkens the disc's last pixel by 15% sunward and 18% on
     # the dark side, a step at the limb.  mu_r / mu_s is about 1.08 at the median
