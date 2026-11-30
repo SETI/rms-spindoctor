@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ from util.nav_verification.pertech import (
     axis_matrix,
     camera_sigmas,
     compare_runs,
+    main,
     read_scores,
     record_scoring,
     score_record,
@@ -179,6 +181,21 @@ def test_a_wrong_answer_at_a_confident_tier_is_confident_wrong() -> None:
     assert final.confident_wrong
 
 
+def test_a_final_error_just_over_the_bound_is_not_right() -> None:
+    """The verdict is of the exact error, not of the value rounded for the file."""
+    final = scored(
+        1.00004, offset_px=[0.0, 0.0], pointing={'cmatrix': IDENTITY, 'cmatrix_original': IDENTITY}
+    )[0]
+    assert (final.error_px, final.verdict) == (1.0, 'marginal')
+
+
+def test_a_technique_error_just_over_the_bound_is_not_right() -> None:
+    """A technique's verdict is of its exact error as well."""
+    technique = {'technique_name': 'StarRefineNav', 'offset_px': [0.0, 0.0]}
+    scores = scored(1.00004, per_technique=[technique])
+    assert (scores[1].error_px, scores[1].verdict) == (1.0, 'marginal')
+
+
 def test_a_technique_is_measured_through_the_axis_map() -> None:
     """A technique offset of minus three samples moves the answer onto the truth."""
     technique = {'technique_name': 'StarRefineNav', 'offset_px': [0.0, 3.0]}
@@ -325,6 +342,12 @@ def test_a_target_with_no_frames_fails() -> None:
     assert not verdict.passed
 
 
+def test_a_comparison_with_no_common_frame_fails() -> None:
+    """Two empty score sets cannot pass by having nothing to lose."""
+    verdict = compare_runs([], [], control_scores=None, targets=[], library_new_failures=0)
+    assert not verdict.passed
+
+
 def test_an_unrun_library_fails() -> None:
     """Rule 5 cannot pass without the library tier."""
     base = [score('a', 'right', error=0.5)]
@@ -339,6 +362,18 @@ def test_a_third_held_out_scoring_is_refused(tmp_path: Path) -> None:
     record_scoring(ledger, 'pr766', tmp_path)
     with pytest.raises(ValueError, match='has had 2 held-out scorings'):
         record_scoring(ledger, 'pr766', tmp_path)
+
+
+def test_a_missing_frame_list_leaves_the_ledger_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A scoring that cannot start does not use up an allowance."""
+    ledger = tmp_path / 'ledger.csv'
+    argv = ['x', 'score', '--run-root', str(tmp_path), '--frames', str(tmp_path / 'none.csv')]
+    monkeypatch.setattr(sys, 'argv', [*argv, '--label', 'pr1', '--ledger', str(ledger)])
+    with pytest.raises(FileNotFoundError):
+        main()
+    assert not ledger.exists()
 
 
 def test_the_base_is_never_capped(tmp_path: Path) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -15,6 +16,7 @@ from util.nav_verification.adjudicate import (
     credit,
     highpass,
     measure_peak,
+    run_files,
     stars_from_log,
     truth_offset,
     verdict,
@@ -139,3 +141,23 @@ def test_truth_offset_moves_the_answer_onto_the_truth() -> None:
     offset = truth_offset([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], frame)
     moved = np.array([4.0, 0.0]) + axis_matrix('-u,-v') @ np.array(offset)
     assert np.hypot(*moved) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_a_frame_with_one_document_and_one_log_is_found(tmp_path: Path) -> None:
+    """The run's log belongs to the run's document."""
+    (tmp_path / 'logs').mkdir()
+    (tmp_path / 'N1_metadata.json').write_text('{}')
+    (tmp_path / 'logs' / 'N1_a.log').write_text('')
+    assert run_files(tmp_path, 'N1') == (
+        tmp_path / 'N1_metadata.json',
+        tmp_path / 'logs' / 'N1_a.log',
+    )
+
+
+def test_a_frame_with_two_logs_is_not_matched(tmp_path: Path) -> None:
+    """Nothing says which of two logs produced the document."""
+    (tmp_path / 'logs').mkdir()
+    (tmp_path / 'N1_metadata.json').write_text('{}')
+    (tmp_path / 'logs' / 'N1_a.log').write_text('')
+    (tmp_path / 'logs' / 'N1_b.log').write_text('')
+    assert run_files(tmp_path, 'N1') is None

@@ -306,6 +306,24 @@ def adjudicate_frame(frame: Placed, metadata: Path, log: Path) -> tuple[str, int
     return verdict(n_answer, n_truth), n_answer, n_truth
 
 
+def run_files(results: Path, stem: str) -> tuple[Path, Path] | None:
+    """Find the metadata document and the log one run left for a frame.
+
+    Parameters:
+        results: The run's results directory.
+        stem: The frame's image file stem.
+
+    Returns:
+        The metadata document and the log, or None unless the run holds exactly one of each:
+        with several, nothing says which log belongs to the document.
+    """
+    metadata = sorted(results.rglob(f'{stem}_metadata.json'))
+    logs = sorted((results / 'logs').rglob(f'{stem}_*.log'))
+    if len(metadata) != 1 or len(logs) != 1:
+        return None
+    return metadata[0], logs[0]
+
+
 def main() -> None:
     """Adjudicate the frames a scoring called wrong, or the frames named."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -330,12 +348,11 @@ def main() -> None:
         writer.writerow(('image', 'verdict', 'stars_for_answer', 'stars_for_truth'))
         for image, frame in sorted(frames.items()):
             stem = Path(frame.candidate.holdings_path).stem
-            metadata = sorted(results.rglob(f'{stem}_metadata.json'))
-            logs = sorted((results / 'logs').rglob(f'{stem}_*.log'))
-            if not metadata or not logs:
+            files = run_files(results, stem)
+            if files is None:
                 writer.writerow((image, NOT_ADJUDICABLE, 0, 0))
                 continue
-            outcome = adjudicate_frame(frame, metadata[0], logs[-1])
+            outcome = adjudicate_frame(frame, *files)
             writer.writerow((image, *outcome))
             print(image, *outcome)
 

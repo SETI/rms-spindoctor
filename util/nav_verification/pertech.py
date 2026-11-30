@@ -48,6 +48,7 @@ import argparse
 import contextlib
 import csv
 import datetime
+import fcntl
 import math
 import statistics
 import sys
@@ -266,17 +267,17 @@ def score_record(record: NavRecord, frame: Placed) -> list[Score]:
         confidence=navigation.get('confidence'),
     )
     cmatrix = pointing.get('cmatrix')
+    final_error: float | None = None
     if record.metadata.get('status') == 'success' and cmatrix and offset:
         final.offset_dv, final.offset_du = (float(x) for x in offset)
-        final.error_px = round(
-            separation_px(boresight_from_cmatrix(cmatrix), truth, plate_scale_urad=scale), 4
-        )
+        final_error = separation_px(boresight_from_cmatrix(cmatrix), truth, plate_scale_urad=scale)
+        final.error_px = round(final_error, 4)
         with contextlib.suppress(ValueError):
             x, y = offset_in_camera_px(cmatrix, truth, plate_scale_urad=scale)
             final.error_x_px, final.error_y_px = round(x, 4), round(y, 4)
             if sigmas is not None:
                 final.z_x, final.z_y = _z(x, sigmas[0]), _z(y, sigmas[1])
-    final.verdict = verdict_of(final.error_px)
+    final.verdict = verdict_of(final_error)
     final.confident_wrong = final.verdict == 'wrong' and final.tier in CONFIDENT_TIERS
     scores = [final]
 
@@ -299,6 +300,7 @@ def score_record(record: NavRecord, frame: Placed) -> list[Score]:
             excluded=technique.get('technique_name') in excluded,
         )
         proposed = technique.get('offset_px')
+        exact_error = None
         if proposed and truth_xy is not None:
             score.offset_dv, score.offset_du = (float(x) for x in proposed)
             error = truth_xy + matrix @ np.asarray(proposed, dtype=float)
@@ -306,12 +308,13 @@ def score_record(record: NavRecord, frame: Placed) -> list[Score]:
                 round(float(error[0]), 4),
                 round(float(error[1]), 4),
             )
-            score.error_px = round(float(np.hypot(*error)), 4)
+            exact_error = float(np.hypot(*error))
+            score.error_px = round(exact_error, 4)
             if technique.get('covariance_px2'):
                 variances = np.abs(matrix) @ np.diag(np.asarray(technique['covariance_px2']))
                 score.z_x = _z(score.error_x_px, math.sqrt(max(float(variances[0]), 0.0)))
                 score.z_y = _z(score.error_y_px, math.sqrt(max(float(variances[1]), 0.0)))
-        score.verdict = verdict_of(score.error_px)
+        score.verdict = verdict_of(exact_error)
         scores.append(score)
     return scores
 
@@ -466,26 +469,30 @@ def record_scoring(ledger: Path, label: str, run_root: Path) -> None:
         ValueError: If the label already has ``MAX_HELD_OUT_SCORINGS`` held-out scorings
             and is not ``BASE_LABEL``.
     """
-    rows: list[dict[str, str]] = []
-    if ledger.exists():
-        with ledger.open(newline='') as stream:
-            rows = list(csv.DictReader(stream))
-    if label != BASE_LABEL and sum(r['label'] == label for r in rows) >= MAX_HELD_OUT_SCORINGS:
-        raise ValueError(
-            f'{label} has had {MAX_HELD_OUT_SCORINGS} held-out scorings; score it on the tuning set'
-        )
-    rows.append(
-        {
-            'label': label,
-            'run_root': str(run_root),
-            'utc': datetime.datetime.now(datetime.UTC).isoformat(),
-        }
-    )
     ledger.parent.mkdir(parents=True, exist_ok=True)
-    with ledger.open('w', newline='') as stream:
+    # The count and the append are one step under an exclusive lock, so that two scorings
+    # started together cannot both pass the cap or drop each other's row.
+    with ledger.open('a+', newline='') as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        stream.seek(0)
+        rows = list(csv.DictReader(stream))
+        if label != BASE_LABEL and sum(r['label'] == label for r in rows) >= MAX_HELD_OUT_SCORINGS:
+            raise ValueError(
+                f'{label} has had {MAX_HELD_OUT_SCORINGS} held-out scorings; '
+                'score it on the tuning set'
+            )
         writer = csv.DictWriter(stream, fieldnames=('label', 'run_root', 'utc'))
-        writer.writeheader()
-        writer.writerows(rows)
+        if not rows:
+            stream.seek(0)
+            stream.truncate()
+            writer.writeheader()
+        writer.writerow(
+            {
+                'label': label,
+                'run_root': str(run_root),
+                'utc': datetime.datetime.now(datetime.UTC).isoformat(),
+            }
+        )
 
 
 # --------------------------------------------------------------------------------------
@@ -608,6 +615,9 @@ def compare_runs(
     for image in sorted(dropped):
         lines.append(f'  left out, truth found wrong: {image}')
     passed = not missing
+    if not common:
+        passed = False
+        lines.append('  FAIL: the two runs have no frame in common to compare')
     for image in missing:
         lines.append(f'  FAIL: the candidate has no score for the base frame {image}')
     cells = sorted({(base[i].camera, base[i].cell) for i in common})
@@ -728,9 +738,10 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command == 'score':
+        frames = read_frames(args.frames)
         if args.side == HELD_OUT:
             record_scoring(args.ledger, args.label, args.run_root)
-        scores, missing = score_run(args.run_root, read_frames(args.frames), side=args.side)
+        scores, missing = score_run(args.run_root, frames, side=args.side)
         write_scores(args.run_root / PER_FRAME_CSV, scores)
         lines = (
             cell_report(scores)
