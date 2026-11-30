@@ -71,6 +71,7 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'ROUGHNESS_MAX_NODES',
+    'ROUGHNESS_MIN_NODES',
     'ROUGHNESS_NODE_SPACING_PX',
     'ROUGHNESS_REACH_SIGMAS',
     'clear_ellipsoid_shape_caches',
@@ -87,6 +88,9 @@ ROUGHNESS_NODE_SPACING_PX = 0.5
 ROUGHNESS_REACH_SIGMAS = 3.0
 #: The most outline heights a rough limb is averaged over.
 ROUGHNESS_MAX_NODES = 25
+#: The fewest outline heights a rough limb is averaged over, which keeps the heights
+#: within one RMS of each other so their weighted RMS matches the roughness.
+ROUGHNESS_MIN_NODES = 7
 
 
 def resolve_scene_body(
@@ -184,7 +188,9 @@ def roughness_nodes(sigma_px: float) -> tuple[NDArrayFloatType, NDArrayFloatType
     RMS each way, each weighted by the Gaussian.  Each drawing's edge already spreads
     over one pixel, so steps half a pixel apart add up to a smooth ramp.  At most
     :data:`ROUGHNESS_MAX_NODES` heights are drawn; a roughness so large it would
-    need more spaces them wider.
+    need more spaces them wider, and a roughness so small that half-pixel steps would
+    leave fewer than :data:`ROUGHNESS_MIN_NODES` spaces them closer, so the heights'
+    weighted RMS stays within 2 percent of ``sigma_px``.
 
     Parameters:
         sigma_px: The roughness RMS, in detector pixels.
@@ -197,6 +203,7 @@ def roughness_nodes(sigma_px: float) -> tuple[NDArrayFloatType, NDArrayFloatType
         return np.zeros(1), np.ones(1)
     reach_px = ROUGHNESS_REACH_SIGMAS * sigma_px
     half = min(math.ceil(reach_px / ROUGHNESS_NODE_SPACING_PX), (ROUGHNESS_MAX_NODES - 1) // 2)
+    half = max(half, (ROUGHNESS_MIN_NODES - 1) // 2)
     heights = np.linspace(-ROUGHNESS_REACH_SIGMAS, ROUGHNESS_REACH_SIGMAS, 2 * half + 1)
     weights = np.exp(-0.5 * heights**2)
     return heights, weights / weights.sum()

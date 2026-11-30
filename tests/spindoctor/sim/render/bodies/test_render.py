@@ -57,6 +57,13 @@ def test_roughness_nodes_spacing_is_half_a_pixel() -> None:
     assert float(np.diff(heights)[0]) == pytest.approx(0.5, abs=1e-12)
 
 
+@pytest.mark.parametrize('sigma_px', [0.05, 0.1, 0.17, 0.3, 1.0, 5.0, 50.0])
+def test_roughness_nodes_rms_matches_the_commanded_rms(sigma_px: float) -> None:
+    """The weighted RMS of the heights is within 5 percent of one RMS across the range."""
+    heights, weights = body_render.roughness_nodes(sigma_px)
+    assert float(np.sqrt(np.sum(weights * heights**2))) == pytest.approx(1.0, rel=0.05)
+
+
 def test_roughness_nodes_tiny_roughness_draws_once() -> None:
     """A roughness under a twentieth of a pixel draws the body once, at height 0."""
     heights, _weights = body_render.roughness_nodes(0.04)
