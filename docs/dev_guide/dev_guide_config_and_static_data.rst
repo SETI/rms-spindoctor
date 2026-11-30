@@ -682,6 +682,7 @@ and a body name that is not in upper case.
         MIMAS:
           radii_km: [207.8, 196.7, 190.6]
           ellipsoid_rms_residual_km: 0.74
+          ellipsoid_rms_residual_basis: limb_fit
           crater_scale_km: 1.0
           albedo_variation: 0.06
           shape_class_hint: regular
@@ -735,6 +736,15 @@ runtime consumer, and each entry's ``_sources`` says so.
 either, so the loader refuses a value written for it.  A developer adding a consumer
 should add the key to the type and populate it with cited values at that point,
 following the procedure below.
+
+Every entry that sets ``ellipsoid_rms_residual_km`` also sets
+``ellipsoid_rms_residual_basis``, which says where the residual came from. A value of
+``limb_fit`` is a published limb-fit residual whose method is stated, as in Thomas et al.
+(2007) and Nimmo et al. (2017). A value of ``iau_table`` is the "RMS deviation from
+ellipsoid" column of the IAU WGCCRE reports, which does not say how each value was
+measured. A value of ``estimate`` is a stated order-of-magnitude estimate. The simulator
+reads the key and takes only the ``limb_fit`` residuals as limb roughness; no navigator
+code reads it.
 
 Downstream, ``ellipsoid_rms_residual_km`` drives the LIMB_ARC
 normal-sigma quadrature and the ``max_phase_irregularity_factor``

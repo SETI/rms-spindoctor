@@ -850,8 +850,16 @@ where they differ).
   angle sweeps clip at 4095 DN and show the fit: the bright field recovers
   to a median 0.0012 px (0.075 px with the moment) and the dim field to
   0.0009 px (0.009 px). Nine simulator baselines and the planted-rotation
-  scene's known-error bands move with it. The 95 e/DN flag levels stay open
-  in #1350.
+  scene's known-error bands move with it. The 95 e/DN flag levels are set in
+  #1350.
+- **#1350** (this PR) — **Done in this PR.** The Cassini saturation flag reads
+  the frame's own level. A camera block's `noise.saturation_by_state` table,
+  keyed by readout mode and gain state, lowers the 4095 DN ceiling where the
+  full well comes first: 1500 DN for narrow angle and 1150 DN for wide angle
+  full frames at 95 e/DN, set from 125 and 153 sampled real frames with the
+  evidence beside the values. A camera's `unreliable_edge_columns` table takes
+  the first and last column of a summed frame out of the sensor mask, since
+  they read 1.4 to 1.8 times their neighbor.
 - **#1232** (this PR) — a capped single-star answer lowered a shared star
   witness's confidence. A unique match now leaves the witness's confidence
   mean when a fit to more stars that it did not seed agrees within
@@ -1982,6 +1990,8 @@ asserts the generated half matches the registries.
   that makes real results trees.
 - **#525** — 29 test modules exceed the 1000-line module cap the rulebook
   sets for source (counted 2026-11-17).
+- **#1336** — split `nav_model/stars/catalog.py`, which passed the 1000-line module cap,
+  into the `catalog` package of helpers, query, and reduce modules. Done in this PR; no behavior change.
 - **#473** — the test suite claims Windows support while using POSIX-only
   constructs. Decide which is true and make the suite match it.
 - **#530** — Cassini fixture clock seconds do not follow from their epochs,
@@ -2066,6 +2076,11 @@ CI and test infrastructure:
   camera blocks' `star_photometry` now carries `shutter_offset_sec`, the mean
   over the detector of CISSCAL's total offset (2.6946 ms NAC, 2.0692 ms WAC),
   and the limit uses the exposure less it.
+- **#1401** (this PR's work: `rf_nav_limb_residuals`) — the body-shape table's
+  `ellipsoid_rms_residual_km` for Enceladus, Tethys, Dione, and Rhea were rounded
+  readings of Thomas et al. 2007 Fig. 8, and Pluto's and Charon's were estimates.
+  They now carry the sourced readings (0.44, 1.25, 0.59, 1.00, 1.57, and 1.70 km),
+  each with its citation updated.
 
 Documentation bugs:
 

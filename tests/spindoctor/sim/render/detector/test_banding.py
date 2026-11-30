@@ -7,8 +7,8 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_scene, frame_scene, quiet_noise
 
 from spindoctor.sim.render.detector.banding import add_banding
-from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 64
@@ -266,7 +266,9 @@ def test_the_vidicon_chain_adds_the_dark_step_in_dn() -> None:
     quiet = {'vidicon': {'read_noise_line_dn': 0.0, 'read_noise_pixel_dn': 0.0}}
     scene = _dark_step_frame('vgiss_1_nac', quiet)
     img, _ = render_scene(scene)
-    step_if = 10.0 / (resolve_detector_params(scene).calibration_scale_dn_per_s_per_if * 0.1)
+    step_if = 10.0 / (
+        resolve_render_settings(scene).detector.calibration_scale_dn_per_s_per_if * 0.1
+    )
     step = float(img[_SIZE // 2 :].mean() - img[: _SIZE // 2].mean())
     assert step == pytest.approx(step_if)
 
@@ -321,9 +323,9 @@ def test_banding_disabled_at_zero_amplitude() -> None:
 
 def test_the_calibrated_cassini_products_show_no_banding() -> None:
     """The instrument defaults of a calibrated Cassini camera leave banding off."""
-    dp = resolve_detector_params(
+    dp = resolve_render_settings(
         disc_scene('coiss_calib_nac', artifacts={'instrument_defaults': True})
-    )
+    ).detector
     assert 'banding' not in dp.detector_modes
 
 

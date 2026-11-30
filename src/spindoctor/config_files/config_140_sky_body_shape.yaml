@@ -5,6 +5,9 @@
 #   <BODY_NAME>:                     # every field is optional; leave out what is not known
 #     radii_km: [a, b, c]             # tri-axial ellipsoid (km)
 #     ellipsoid_rms_residual_km: float
+#     ellipsoid_rms_residual_basis: limb_fit | iau_table | estimate
+#                                     # how the residual was obtained; the simulator
+#                                     # reads only the limb_fit values
 #     crater_scale_km: float
 #     albedo_variation: float         # relative albedo std on visible hemisphere
 #     shape_class_hint: regular | irregular | highly_irregular | unknown
@@ -29,14 +32,22 @@
 #   majors, and Proteus; Table 4 planet radii).  Pluto and Charon radii
 #   are from Nimmo et al. (2017), Icarus 287 (arXiv:1603.00821,
 #   abstract fetched).
+# The ellipsoid_rms_residual_basis key classifies each residual by its
+# source: limb_fit is a published limb-fit residual whose method is stated
+# (Thomas et al. 2007, Nimmo et al. 2017); iau_table is the "RMS deviation
+# from ellipsoid" column of the IAU WGCCRE reports (Archinal et al. 2011
+# and 2018), which does not say how each value was measured; estimate is a
+# stated order-of-magnitude estimate.
+#
 # - SEARCH-TRACEABLE: value obtained from an in-session search-result
 #   summary of a named table, where the underlying PDF resisted
 #   fetching.  Flagged 'reviewer spot-check required' (Io and Ganymede
 #   RMS, from Archinal et al. 2018 Table 5).
 # - ESTIMATE: order-of-magnitude judgment with its physical basis
-#   stated.  Used only for crater_scale_km and albedo_variation, which
+#   stated.  Used for crater_scale_km and albedo_variation, which
 #   feed sigma/reliability terms (not science products) and whose
-#   runtime fallbacks are themselves per-class estimates.
+#   runtime fallbacks are themselves per-class estimates, and for the
+#   residuals whose basis is estimate.
 #
 # albedo_mean is left out throughout: nothing at run time reads it, so the
 # type does not declare it and a value for it is refused at load.  Each
@@ -50,6 +61,7 @@ sky:
     MIMAS:
       radii_km: [207.8, 196.7, 190.6]
       ellipsoid_rms_residual_km: 0.74
+      ellipsoid_rms_residual_basis: limb_fit
       crater_scale_km: 1.0
       albedo_variation: 0.06
       shape_class_hint: regular
@@ -63,13 +75,14 @@ sky:
 
     ENCELADUS:
       radii_km: [256.6, 251.4, 248.3]
-      ellipsoid_rms_residual_km: 0.4
+      ellipsoid_rms_residual_km: 0.44
+      ellipsoid_rms_residual_basis: limb_fit
       crater_scale_km: 0.5
       albedo_variation: 0.05
       shape_class_hint: regular
       _sources:
         radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas 2010); PDF fetched in-session 2026-07-10'
-        ellipsoid_rms_residual_km: 'Thomas et al. 2007, Icarus 190, Fig. 8b (~0.4 km; narrowest residual distribution in Fig. 3; global-fit residual extremes ~2.5 km per section 3.3); PDF fetched in-session 2026-07-10'
+        ellipsoid_rms_residual_km: 'Thomas et al. 2007, Icarus 190, Fig. 8b (0.44 km, read from a 600 dpi render of the page by locating the markers, frame, and ticks; reading recorded 2026-11-30 in the simulator table of published limb roughness, not re-read from the paper here); the narrowest residual distribution in Fig. 3; global-fit residual extremes ~2.5 km per section 3.3'
         crater_scale_km: 'ESTIMATE — smoothest saturnian satellite; limb-profile relief sub-km (Thomas et al. 2007 Fig. 7 top panels)'
         albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
         albedo_variation: 'ESTIMATE — near-uniform E-ring frost coverage'
@@ -77,13 +90,14 @@ sky:
 
     TETHYS:
       radii_km: [538.4, 528.3, 526.3]
-      ellipsoid_rms_residual_km: 1.2
+      ellipsoid_rms_residual_km: 1.25
+      ellipsoid_rms_residual_basis: limb_fit
       crater_scale_km: 1.0
       albedo_variation: 0.10
       shape_class_hint: regular
       _sources:
         radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas 2010); PDF fetched in-session 2026-07-10'
-        ellipsoid_rms_residual_km: 'Thomas et al. 2007, Icarus 190, Fig. 8 (~0.0022 of mean radius x 531 km); PDF fetched in-session 2026-07-10'
+        ellipsoid_rms_residual_km: 'Thomas et al. 2007, Icarus 190, Fig. 8b (1.25 km, 0.00235 of the 533.0 km mean radius, read from a 600 dpi render of the page by locating the markers, frame, and ticks; reading recorded 2026-11-30 in the simulator table of published limb roughness, not re-read from the paper here)'
         crater_scale_km: 'ESTIMATE — Odysseus basin (relaxed) and Ithaca Chasma (~3 km deep, localized)'
         albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
         albedo_variation: 'ESTIMATE — modest hemispheric asymmetry'
@@ -91,13 +105,14 @@ sky:
 
     DIONE:
       radii_km: [563.4, 561.3, 559.6]
-      ellipsoid_rms_residual_km: 0.5
+      ellipsoid_rms_residual_km: 0.59
+      ellipsoid_rms_residual_basis: limb_fit
       crater_scale_km: 0.5
       albedo_variation: 0.15
       shape_class_hint: regular
       _sources:
         radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas 2010); PDF fetched in-session 2026-07-10'
-        ellipsoid_rms_residual_km: 'Thomas et al. 2007, Icarus 190, Fig. 8b (~0.5 km; with Rhea the smoothest relative roughness, section 4); PDF fetched in-session 2026-07-10'
+        ellipsoid_rms_residual_km: 'Thomas et al. 2007, Icarus 190, Fig. 8b (0.59 km, read from a 600 dpi render of the page by locating the markers, frame, and ticks; reading recorded 2026-11-30 in the simulator table of published limb roughness, not re-read from the paper here); with Rhea the smoothest relative roughness, section 4'
         crater_scale_km: 'ESTIMATE — subdued crater relief'
         albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
         albedo_variation: 'ESTIMATE — wispy fractured trailing hemisphere vs bright leading'
@@ -105,13 +120,14 @@ sky:
 
     RHEA:
       radii_km: [765.0, 763.1, 762.4]
-      ellipsoid_rms_residual_km: 0.9
+      ellipsoid_rms_residual_km: 1.0
+      ellipsoid_rms_residual_basis: limb_fit
       crater_scale_km: 1.0
       albedo_variation: 0.10
       shape_class_hint: regular
       _sources:
         radii_km: 'Archinal et al. 2011, CMDA 109, Table 5 (per Thomas 2010; mean 763.5 +- 0.6); PDF fetched in-session 2026-07-10'
-        ellipsoid_rms_residual_km: 'Thomas et al. 2007, Icarus 190, Fig. 8 (~0.0012 of mean radius x 764 km); PDF fetched in-session 2026-07-10'
+        ellipsoid_rms_residual_km: 'Thomas et al. 2007, Icarus 190, Fig. 8b (1.00 km, 0.00131 of the 764.3 km mean radius, read from a 600 dpi render of the page by locating the markers, frame, and ticks; reading recorded 2026-11-30 in the simulator table of published limb roughness, not re-read from the paper here)'
         crater_scale_km: 'ESTIMATE — heavily cratered, typical limb relief ~1 km'
         albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
         albedo_variation: 'ESTIMATE — modest wispy-terrain contrast'
@@ -120,6 +136,7 @@ sky:
     TITAN:
       radii_km: [2575.15, 2574.78, 2574.47]
       ellipsoid_rms_residual_km: 0.26
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 0.3
       albedo_variation: 0.03
       shape_class_hint: regular
@@ -134,6 +151,7 @@ sky:
     HYPERION:
       radii_km: [180.1, 133.0, 102.7]
       ellipsoid_rms_residual_km: 10.0
+      ellipsoid_rms_residual_basis: estimate
       crater_scale_km: 8.0
       albedo_variation: 0.20
       shape_class_hint: highly_irregular
@@ -148,6 +166,7 @@ sky:
     IAPETUS:
       radii_km: [745.7, 745.7, 712.1]
       ellipsoid_rms_residual_km: 4.1
+      ellipsoid_rms_residual_basis: limb_fit
       crater_scale_km: 3.0
       albedo_variation: 0.60
       shape_class_hint: regular
@@ -162,6 +181,7 @@ sky:
     PHOEBE:
       radii_km: [109.4, 108.5, 101.8]
       ellipsoid_rms_residual_km: 2.3
+      ellipsoid_rms_residual_basis: limb_fit
       crater_scale_km: 5.0
       albedo_variation: 0.25
       shape_class_hint: irregular
@@ -176,6 +196,7 @@ sky:
     JANUS:
       radii_km: [101.5, 92.5, 76.3]
       ellipsoid_rms_residual_km: 3.5
+      ellipsoid_rms_residual_basis: estimate
       crater_scale_km: 3.0
       albedo_variation: 0.10
       shape_class_hint: irregular
@@ -190,6 +211,7 @@ sky:
     EPIMETHEUS:
       radii_km: [64.9, 57.0, 53.1]
       ellipsoid_rms_residual_km: 2.9
+      ellipsoid_rms_residual_basis: estimate
       crater_scale_km: 3.0
       albedo_variation: 0.10
       shape_class_hint: irregular
@@ -204,6 +226,7 @@ sky:
     PROMETHEUS:
       radii_km: [67.8, 39.7, 29.7]
       ellipsoid_rms_residual_km: 2.6
+      ellipsoid_rms_residual_basis: estimate
       crater_scale_km: 2.0
       albedo_variation: 0.10
       shape_class_hint: highly_irregular
@@ -218,6 +241,7 @@ sky:
     PANDORA:
       radii_km: [52.0, 40.5, 32.0]
       ellipsoid_rms_residual_km: 2.4
+      ellipsoid_rms_residual_basis: estimate
       crater_scale_km: 2.0
       albedo_variation: 0.10
       shape_class_hint: highly_irregular
@@ -232,6 +256,7 @@ sky:
     SATURN:
       radii_km: [60268.0, 60268.0, 54364.0]
       ellipsoid_rms_residual_km: 50.0
+      ellipsoid_rms_residual_basis: estimate
       crater_scale_km: 0.0
       albedo_variation: 0.05
       shape_class_hint: regular
@@ -247,6 +272,7 @@ sky:
     IO:
       radii_km: [1829.4, 1819.4, 1815.7]
       ellipsoid_rms_residual_km: 1.4
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 1.5
       albedo_variation: 0.25
       shape_class_hint: regular
@@ -261,6 +287,7 @@ sky:
     EUROPA:
       radii_km: [1562.6, 1560.3, 1559.5]
       ellipsoid_rms_residual_km: 0.32
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 0.3
       albedo_variation: 0.10
       shape_class_hint: regular
@@ -275,6 +302,7 @@ sky:
     GANYMEDE:
       radii_km: [2631.2, 2631.2, 2631.2]
       ellipsoid_rms_residual_km: 0.6
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 0.7
       albedo_variation: 0.15
       shape_class_hint: regular
@@ -289,6 +317,7 @@ sky:
     CALLISTO:
       radii_km: [2410.3, 2410.3, 2410.3]
       ellipsoid_rms_residual_km: 0.6
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 0.7
       albedo_variation: 0.15
       shape_class_hint: regular
@@ -303,6 +332,7 @@ sky:
     AMALTHEA:
       radii_km: [125.0, 73.0, 64.0]
       ellipsoid_rms_residual_km: 3.2
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 3.0
       albedo_variation: 0.20
       shape_class_hint: highly_irregular
@@ -317,6 +347,7 @@ sky:
     JUPITER:
       radii_km: [71492.0, 71492.0, 66854.0]
       ellipsoid_rms_residual_km: 30.0
+      ellipsoid_rms_residual_basis: estimate
       crater_scale_km: 0.0
       albedo_variation: 0.15
       shape_class_hint: regular
@@ -332,6 +363,7 @@ sky:
     MIRANDA:
       radii_km: [240.4, 234.2, 232.9]
       ellipsoid_rms_residual_km: 1.6
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 2.0
       albedo_variation: 0.15
       shape_class_hint: regular
@@ -346,6 +378,7 @@ sky:
     ARIEL:
       radii_km: [581.1, 577.9, 577.7]
       ellipsoid_rms_residual_km: 0.9
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 1.0
       albedo_variation: 0.10
       shape_class_hint: regular
@@ -360,6 +393,7 @@ sky:
     UMBRIEL:
       radii_km: [584.7, 584.7, 584.7]
       ellipsoid_rms_residual_km: 2.6
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 1.5
       albedo_variation: 0.10
       shape_class_hint: regular
@@ -374,6 +408,7 @@ sky:
     TITANIA:
       radii_km: [788.9, 788.9, 788.9]
       ellipsoid_rms_residual_km: 1.3
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 1.0
       albedo_variation: 0.10
       shape_class_hint: regular
@@ -388,6 +423,7 @@ sky:
     OBERON:
       radii_km: [761.4, 761.4, 761.4]
       ellipsoid_rms_residual_km: 1.5
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 1.5
       albedo_variation: 0.10
       shape_class_hint: regular
@@ -402,6 +438,7 @@ sky:
     URANUS:
       radii_km: [25559.0, 25559.0, 24973.0]
       ellipsoid_rms_residual_km: 30.0
+      ellipsoid_rms_residual_basis: estimate
       crater_scale_km: 0.0
       albedo_variation: 0.02
       shape_class_hint: regular
@@ -417,6 +454,7 @@ sky:
     TRITON:
       radii_km: [1352.6, 1352.6, 1352.6]
       ellipsoid_rms_residual_km: 1.0
+      ellipsoid_rms_residual_basis: estimate
       crater_scale_km: 0.5
       albedo_variation: 0.15
       shape_class_hint: regular
@@ -431,6 +469,7 @@ sky:
     PROTEUS:
       radii_km: [218.0, 208.0, 201.0]
       ellipsoid_rms_residual_km: 7.9
+      ellipsoid_rms_residual_basis: iau_table
       crater_scale_km: 5.0
       albedo_variation: 0.10
       shape_class_hint: highly_irregular
@@ -445,6 +484,7 @@ sky:
     NEPTUNE:
       radii_km: [24764.0, 24764.0, 24341.0]
       ellipsoid_rms_residual_km: 30.0
+      ellipsoid_rms_residual_basis: estimate
       crater_scale_km: 0.0
       albedo_variation: 0.05
       shape_class_hint: regular
@@ -459,13 +499,14 @@ sky:
     # ---------------------------------------------------------------- Pluto
     PLUTO:
       radii_km: [1188.3, 1188.3, 1188.3]
-      ellipsoid_rms_residual_km: 1.0
+      ellipsoid_rms_residual_km: 1.57
+      ellipsoid_rms_residual_basis: limb_fit
       crater_scale_km: 1.5
       albedo_variation: 0.35
       shape_class_hint: regular
       _sources:
         radii_km: 'Nimmo et al. 2017, Icarus 287 (arXiv:1603.00821, fetched in-session 2026-07-10): mean radius 1188.3 +- 1.6 km (2-sigma); oblateness upper bound < 0.6%'
-        ellipsoid_rms_residual_km: 'ESTIMATE — no tidal/rotational distortion detected (Nimmo et al. 2017, fetched in-session); New Horizons topography spans a few km extremes with typical relief ~1 km'
+        ellipsoid_rms_residual_km: 'Nimmo et al. 2017, Icarus 287, Appendix B (1.57 km, the RMS deviation from the best-fit shape, visit73p at 3.82 km per pixel; value recorded 2026-11-30 in the simulator table of published limb roughness, taken from the paper text and tables, not re-read from the paper here); includes limb-pick scatter of about 1 km'
         crater_scale_km: 'ESTIMATE — mountain blocks and pits, localized relief to ~4 km'
         albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
         albedo_variation: 'ESTIMATE — extreme regional contrast (bright Sputnik Planitia vs dark Cthulhu)'
@@ -473,13 +514,14 @@ sky:
 
     CHARON:
       radii_km: [606.0, 606.0, 606.0]
-      ellipsoid_rms_residual_km: 1.5
+      ellipsoid_rms_residual_km: 1.7
+      ellipsoid_rms_residual_basis: limb_fit
       crater_scale_km: 2.0
       albedo_variation: 0.15
       shape_class_hint: regular
       _sources:
         radii_km: 'Nimmo et al. 2017, Icarus 287 (arXiv:1603.00821, fetched in-session 2026-07-10): mean radius 606.0 +- 1.0 km (2-sigma); oblateness upper bound < 0.5%'
-        ellipsoid_rms_residual_km: 'ESTIMATE — no detected distortion (Nimmo et al. 2017, fetched in-session); tectonic relief locally to ~5 km, typical 1-2 km'
+        ellipsoid_rms_residual_km: 'Nimmo et al. 2017, Icarus 287, Table 5 (1.70 km, the mean of the method A and B fits at 2.31 km per pixel, 1.49 to 1.80 km; value recorded 2026-11-30 in the simulator table of published limb roughness, taken from the paper text and tables, not re-read from the paper here); includes limb-pick scatter of about 1 km'
         crater_scale_km: 'ESTIMATE — Serenity Chasma walls to ~5 km, localized'
         albedo_mean: 'PLACEHOLDER — no in-session source fetched; no runtime consumer'
         albedo_variation: 'ESTIMATE — dark Mordor Macula polar region'

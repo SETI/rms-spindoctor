@@ -63,7 +63,6 @@ from spindoctor.sim.render.bodies.render import (
     resolve_scene_body,
     scaled_body,
 )
-from spindoctor.sim.render.optics.stage import effective_psf
 from spindoctor.sim.render.radiance.compositing import (
     ScreenOp,
     apply_screen_op,
@@ -149,7 +148,7 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
             ``bodies``, ``ring_features``, ``inventory``, ``star_info``,
             ``body_masks``, ``ring_masks``, ``order_near_to_far``,
             ``body_index_map``, ``body_mask_map``, ``body_occlusion``).  On the
-            scene editor's fast preview frame (``frame.preview``), each body's limb
+            scene editor's fast preview (the frame's ``settings.preview``), each body's limb
             is drawn without anti-aliasing supersampling.  The scene is drawn across
             the frame's margin as well as the frame; the truth describes the frame
             alone, its per-pixel arrays cut to the frame.
@@ -211,13 +210,8 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     # the navigator's configured sigma here instead would falsely mark the
     # scene as PSF-matched in the truth metadata, hiding a real
     # render-vs-navigate mismatch from any floor-integrity check that reads it.
-    scene_psf = effective_psf(params)
-    if scene_psf is not None:
-        sigma_v_psf = float(scene_psf['sigma_v'])
-        rendered_sigma_det = max(sigma_v_psf, float(scene_value(scene_psf, 'sigma_u', sigma_v_psf)))
-    else:
-        rendered_sigma_det = 0.0
-    rendered_sigma = rendered_sigma_det * os
+    psf_sigma = frame.settings.psf_sigma
+    rendered_sigma = psf_sigma * os
 
     # The photometric zero point and its unit domain (electrons for a CCD, DN for
     # the vidicon) drive the flux each star deposits into the point-source plane.
@@ -238,6 +232,7 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     _render_sky(
         point_e,
         params,
+        psf_sigma=psf_sigma,
         os=os,
         seed=background_stars_seed,
         margin=margin,
@@ -333,7 +328,7 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
             center_u=cu * os,
             range_km=range_km,
             oversample=os,
-            preview=frame.preview,
+            preview=frame.settings.preview,
         )
         bodies_with_ranges.append((render_body, truth_params))
 
@@ -551,6 +546,7 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
         _render_sky(
             stars_layer,
             params,
+            psf_sigma=psf_sigma,
             os=os,
             seed=background_stars_seed,
             margin=margin,
@@ -837,22 +833,23 @@ def _body_occlusion_truth(
     return occlusion
 
 
-def sky_star_faint_cutoff_mag(params: Mapping[str, Any]) -> float:
+def sky_star_faint_cutoff_mag(params: Mapping[str, Any], *, psf_sigma: float) -> float:
     """The faint magnitude at which a scene's background sky stars stop.
 
     The cutoff is where a star's total flux equals the camera's nominal read noise over
     the star's PSF core
     (:func:`~spindoctor.sim.render.radiance.stars.faint_sky_cutoff_mag`).  The flux
     comes from the camera's star zero point, scaled by the scene filter's throughput,
-    and the frame's integration time.  The core's sigma is the wider axis of the
-    scene's PSF (:func:`~spindoctor.sim.render.optics.stage.effective_psf`), or, for a
-    scene without one, zero, since the frame is unblurred, which gives the one-pixel
-    core.  The core covers ``2 pi sigma**2`` pixels, and at least one.  The read noise
-    is the camera's published value for the scene's readout mode, whether or not the
-    scene enables read noise, and at least 1 (electron, or DN on the vidicon).
+    and the frame's integration time.  The core's sigma is the render's PSF sigma, zero
+    for an unblurred frame, which gives the one-pixel core.  The core covers
+    ``2 pi sigma**2`` pixels, and at least one.  The read noise is the camera's
+    published value for the scene's readout mode, whether or not the scene enables read
+    noise, and at least 1 (electron, or DN on the vidicon).
 
     Parameters:
         params: The full scene mapping.
+        psf_sigma: The render's PSF sigma
+            (:attr:`~spindoctor.sim.render.settings.RenderSettings.psf_sigma`).
 
     Returns:
         The faint cutoff magnitude.
@@ -860,13 +857,6 @@ def sky_star_faint_cutoff_mag(params: Mapping[str, Any]) -> float:
     instrument = params.get('instrument')
     zero_point, domain = _star_zero_point(params)
     binning = scene_binning(params)
-    scene_psf = effective_psf(params)
-    if scene_psf is not None:
-        sigma_v_psf = float(scene_psf['sigma_v'])
-        psf_sigma = max(sigma_v_psf, float(scene_value(scene_psf, 'sigma_u', sigma_v_psf)))
-    else:
-        # An unblurred frame deposits a star in one pixel: the one-pixel core.
-        psf_sigma = 0.0
     return faint_sky_cutoff_mag(
         zero_point=zero_point,
         exposure_sec=resolve_integration_sec(params),
@@ -879,6 +869,7 @@ def _render_sky(
     plane: NDArrayFloatType,
     params: Mapping[str, Any],
     *,
+    psf_sigma: float,
     os: int,
     seed: int,
     margin: int,
@@ -895,6 +886,7 @@ def _render_sky(
     Parameters:
         plane: The oversampled point-source plane to deposit into.
         params: The full scene mapping.
+        psf_sigma: The render's PSF sigma in detector pixels.
         os: The oversampling factor.
         seed: The sky realization sub-seed.
         margin: How many pixels the plane extends past the frame on each side.
@@ -908,7 +900,7 @@ def _render_sky(
     instrument = params.get('instrument')
     zero_point, _ = _star_zero_point(params)
     integration_sec = resolve_integration_sec(params)
-    cutoff = sky_star_faint_cutoff_mag(params)
+    cutoff = sky_star_faint_cutoff_mag(params, psf_sigma=psf_sigma)
     render_sky_counts(
         plane,
         seed=seed,

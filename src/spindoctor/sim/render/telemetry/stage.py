@@ -48,8 +48,7 @@ from spindoctor.sim.artifact_modes import (
     TELEMETRY_PRE_LOSS_ORDER,
 )
 from spindoctor.sim.instruments.navigator_link import navigator_marker
-from spindoctor.sim.instruments.resolvers import mode_available, resolve_mode_with_catalog
-from spindoctor.sim.render.detector.params import calibration_map, resolve_detector_params
+from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.feature_loci import FeatureLoci, extract_feature_loci
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry.artifacts import (
@@ -79,9 +78,10 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
         frame: The frame whose signal plane is modified in place; its
             ``truth['artifacts']`` map receives each applied mode's realized
             geometry.  Must be at the detector grid (``oversample == 1``).
-        params: The full scene mapping; reads the ``artifacts`` block (per-mode
-            maps plus ``adversarial``) and the resolved detector's ADC ceiling,
-            missing-data rate, and calibration.
+        params: The full scene mapping; reads the ``artifacts`` block's
+            ``adversarial`` switch.  Each mode's resolved configuration and the
+            resolved detector's ADC ceiling, missing-data rate, and calibration are the
+            frame's settings (:class:`~spindoctor.sim.render.settings.RenderSettings`).
     """
     if frame.oversample != 1:
         raise AssertionError(
@@ -89,7 +89,8 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
             f'(oversample={frame.oversample})'
         )
     artifacts = params.get('artifacts') or {}
-    dp = resolve_detector_params(params)
+    dp = frame.settings.detector
+    modes = frame.settings.telemetry_modes
     marker_dn = navigator_marker(params)
     # The loss appliers bound the wrong values they write (garble fills, pixel spikes)
     # by the ADC ceiling, so an 8-bit camera never carries an impossible DN.
@@ -98,12 +99,11 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
     adversarial = bool(artifacts.get('adversarial', False))
     loci = extract_feature_loci(frame.truth, frame.signal.shape) if adversarial else _EMPTY_LOCI
 
-    instrument = params.get('instrument')
     records: dict[str, Any] = {}
     # The commanded truth window is resolved first so both compression and
     # missing_blocks can leave it clean.
     protect = _resolve_truth_window(
-        artifacts, frame.signal.shape, random_seed, records, instrument=instrument
+        modes.get('truth_window'), frame.signal.shape, random_seed, records
     )
     # A calibrated frame holds I/F; the modes that act on the transmitted DN map
     # it back first (None on a raw-DN frame).
@@ -114,10 +114,9 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
     # frame is compressed in the DN the spacecraft sent, pedestal included, so a
     # dark sky keeps its level instead of rounding onto the marker.
     for mode_name in TELEMETRY_PRE_LOSS_ORDER:
-        raw_cfg = artifacts.get(mode_name)
-        if raw_cfg is None or not mode_available(mode_name, instrument):
+        cfg = modes.get(mode_name)
+        if cfg is None:
             continue
-        cfg = resolve_mode_with_catalog(mode_name, raw_cfg, instrument)
         mode_rng = np.random.default_rng(derive_effect_seed(random_seed, f'telemetry/{mode_name}'))
         records[mode_name] = apply_compression_dct(
             frame.signal, cfg, rng=mode_rng, protect=protect, calibration=calibration
@@ -125,10 +124,9 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
 
     # Sub-stage 2: structured data loss.
     for mode_name in STRUCTURED_LOSS_ORDER:
-        raw_cfg = artifacts.get(mode_name)
-        if raw_cfg is None or not mode_available(mode_name, instrument):
+        cfg = modes.get(mode_name)
+        if cfg is None:
             continue
-        cfg = resolve_mode_with_catalog(mode_name, raw_cfg, instrument)
         mode_rng = np.random.default_rng(derive_effect_seed(random_seed, f'telemetry/{mode_name}'))
         result = LOSS_APPLIERS[mode_name](
             frame.signal,
@@ -149,10 +147,9 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
     # resampling, not raw readout): reseau-removal smudges, then the resample
     # texture.
     for mode_name in TELEMETRY_POST_LOSS_ORDER:
-        raw_cfg = artifacts.get(mode_name)
-        if raw_cfg is None or not mode_available(mode_name, instrument):
+        cfg = modes.get(mode_name)
+        if cfg is None:
             continue
-        cfg = resolve_mode_with_catalog(mode_name, raw_cfg, instrument)
         mode_rng = np.random.default_rng(derive_effect_seed(random_seed, f'telemetry/{mode_name}'))
         if mode_name == 'reseau_scars':
             records[mode_name] = apply_reseau_scars(frame.signal, cfg, rng=mode_rng)
@@ -167,12 +164,10 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
 
 
 def _resolve_truth_window(
-    artifacts: Mapping[str, Any],
+    cfg: Mapping[str, Any] | None,
     shape: tuple[int, int],
     random_seed: int,
     records: dict[str, Any],
-    *,
-    instrument: str | None,
 ) -> tuple[int, int, int, int] | None:
     """Resolve the commanded truth-window carve-out (a protected clean region).
 
@@ -182,11 +177,15 @@ def _resolve_truth_window(
     resolves through the instrument's shape defaults like every other mode's.
     Returns the protected ``(v0, v1, u0, u1)`` rectangle, or None when it is not
     active, and records its geometry.
+
+    Parameters:
+        cfg: The mode's resolved configuration, or None when the scene does not set it.
+        shape: The frame's rows and columns.
+        random_seed: The scene seed.
+        records: The applied modes' truth records, which receive the window's.
     """
-    raw_cfg = artifacts.get('truth_window')
-    if raw_cfg is None:
+    if cfg is None:
         return None
-    cfg = resolve_mode_with_catalog('truth_window', raw_cfg, instrument)
     rng = np.random.default_rng(derive_effect_seed(random_seed, 'telemetry/truth_window'))
     probability = float(cfg['probability'])
     if probability <= 0.0 or not bool(rng.random() < probability):
