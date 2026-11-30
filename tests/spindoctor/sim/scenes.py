@@ -16,10 +16,12 @@ from typing import Any
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import instrument_default_modes
+from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.settings import RenderSettings, resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame, new_sim_frame
 from spindoctor.sim.scene.idealized import CURRENT_SCHEMA_VERSION
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet, RingSystem
 from spindoctor.sim.scene.validate import parse_scene
 
 __all__ = [
@@ -29,8 +31,12 @@ __all__ = [
     'frame_scene',
     'quiet_instrument_defaults',
     'quiet_noise',
+    'render_ring_mapping',
     'ring_system_block',
     'star_entry',
+    'typed_moonlet',
+    'typed_ring_feature',
+    'typed_ring_system',
     'zero_bias',
 ]
 
@@ -80,6 +86,67 @@ def typed_scene(scene: dict[str, Any]) -> Scene:
         The typed scene.
     """
     return parse_scene({'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, **scene})
+
+
+_RING_GEOMETRY: dict[str, Any] = {'opening_deg_obs': 45.0, 'opening_deg_sun': 45.0}
+
+
+def typed_ring_system(ring_system: dict[str, Any]) -> RingSystem:
+    """The typed form of a ``ring_system`` block.
+
+    Parameters:
+        ring_system: The block, which needs a ``geometry``.
+
+    Returns:
+        The typed block.
+    """
+    system = typed_scene({'random_seed': 0, 'ring_system': ring_system}).ring_system
+    assert system is not None
+    return system
+
+
+def render_ring_mapping(
+    shape: tuple[int, int], ring_system: dict[str, Any], **kwargs: Any
+) -> RingSystemMaps:
+    """Render a ``ring_system`` block a test writes as a mapping.
+
+    Parameters:
+        shape: The render-grid shape.
+        ring_system: The block, which needs a ``geometry``.
+        **kwargs: The keywords of :func:`render_ring_system`.
+
+    Returns:
+        The rendered maps.
+    """
+    return render_ring_system(shape, typed_ring_system(ring_system), **kwargs)
+
+
+def typed_ring_feature(feature: dict[str, Any]) -> RingFeatureEntry:
+    """The typed form of one ring feature.
+
+    Parameters:
+        feature: The feature's mapping.
+
+    Returns:
+        The typed feature.
+    """
+    system = typed_ring_system({'geometry': _RING_GEOMETRY, 'features': [feature]})
+    assert system.features is not None
+    return system.features[0]
+
+
+def typed_moonlet(moonlet: dict[str, Any]) -> RingMoonlet:
+    """The typed form of one ring moonlet.
+
+    Parameters:
+        moonlet: The moonlet's mapping.
+
+    Returns:
+        The typed moonlet.
+    """
+    system = typed_ring_system({'geometry': _RING_GEOMETRY, 'moonlets': [moonlet]})
+    assert system.moonlets is not None
+    return system.moonlets[0]
 
 
 def settings_for(scene: dict[str, Any], *, preview: bool = False) -> RenderSettings:
