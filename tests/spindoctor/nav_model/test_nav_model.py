@@ -107,4 +107,9 @@ def test_models_take_the_observation_configuration(
     models = build_models_for_obs(obs)
     assert len(models) == 1
     assert load_body_shape('ZZTESTBODY', config=models[0].config).crater_scale_km == 123.0
-    assert load_body_shape('ZZTESTBODY').crater_scale_km != 123.0
+    default_obs = cast(
+        ObsSnapshotInst, SimpleNamespace(model_source='spice', config=DEFAULT_CONFIG)
+    )
+    default_models = build_models_for_obs(default_obs)
+    assert default_models[0].config is DEFAULT_CONFIG
+    assert load_body_shape('ZZTESTBODY', config=default_models[0].config).crater_scale_km != 123.0
