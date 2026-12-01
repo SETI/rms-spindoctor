@@ -409,6 +409,9 @@ def psf_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
         psf = r.get('psf')
         if psf is None or r['smear_px'] > PSF_MAX_SMEAR_PX or not math.isfinite(psf['ee50']):
             continue
+        # The archive's cleaning (mainly despike) cut this star's core, which widens its fitted PSF.
+        if r.get('core_cleaned', False):
+            continue
         groups[f'mode {r["mode"]}'].append(r)
         groups[f'mode {r["mode"]} filter {r["filter"]}'].append(r)
     out: dict[str, Any] = {}

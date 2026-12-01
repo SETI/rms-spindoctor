@@ -167,7 +167,9 @@ def navigate_scene(sim_params: dict[str, Any]) -> NavResult:
         The orchestrator's fused result for the rendered frame.
     """
     obs = ObsSim.from_file('/tmp/sim_expected.yaml', sim_params=sim_params)
-    orchestrator = NavOrchestrator(build_models_for_obs(obs), only_models='*', only_techniques='*')
+    orchestrator = NavOrchestrator(
+        build_models_for_obs(obs), config=obs.config, only_models='*', only_techniques='*'
+    )
     return orchestrator.navigate(obs)
 
 

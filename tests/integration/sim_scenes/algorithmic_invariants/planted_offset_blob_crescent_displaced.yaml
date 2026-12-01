@@ -45,3 +45,6 @@ expected:
   status: failed
   confidence_tier: failed
   status_reason: lone_blob_in_collapsed_regime
+  techniques:
+    BodyBlobNav:
+      known_error: {smallest: 9.218, largest: 9.226, margin: 0.05, low: 9.168, high: 9.277}

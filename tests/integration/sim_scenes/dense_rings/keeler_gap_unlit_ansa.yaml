@@ -73,6 +73,11 @@ exposure_sec: 3.8
 # stay within the top of the band (#1418).
 expected:
   max_success_error_px: 3.707
+  techniques:
+    # dense_rings.  RingEdgeNav lands about 3.4 px off along nearly straight edges at a
+    # sigma of 0.036 to 0.127 px (#755).
+    fused:
+      sigma_band: {smallest: 27.186, largest: 38.989, margin: 2.3606, low: 24.825, high: 41.350}
 artifacts:
   instrument_defaults: true
 detector:

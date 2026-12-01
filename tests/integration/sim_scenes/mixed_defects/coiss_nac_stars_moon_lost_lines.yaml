@@ -135,3 +135,17 @@ offset_rotation_deg: 0.0115
 # within the fused truth tolerance, 0.361 + 0.08 px (#1418).
 expected:
   max_success_error_px: 0.441
+  techniques:
+    # mixed_defects.  The seed also places the lost lines and blocks, so the 16 seeds
+    # cover 16 placements of the damage; every noise_seed draw also lies inside each
+    # tolerance.  coiss_nac_lossy_moon, gossi_ict_moon, and nhlorri_moon_raw shade
+    # lunar-Lambert and carry a known error in their expected blocks (#1110).  On the
+    # gibbous Iapetus of coiss_nac_stars_moon_lost_lines, rendered through the real
+    # frame's CL1+UV3 at its gain state, the fused answer follows the star refinement on
+    # every draw; the worst, a noise draw of the first measurement (noise_seed 101),
+    # lands 0.361 px off.  On the committed seed
+    # four groups cross the disc, and the disc correlation, which correlates the lost
+    # lines as zeros (#1164), lands 0.163 px off against 0.074 px without them; the
+    # stars hold the fused answer at 0.141 px with the groups and 0.143 px without them.
+    fused:
+      tolerance: {error_px: 0.141, worst_px: 0.361, spread_px: 0.330, margin_px: 0.08}

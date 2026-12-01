@@ -34,7 +34,7 @@ def _pin_technique(scene_name: str, technique: str) -> NavTechniqueResult:
     scene = load_sim_scene(_REGRESSION_DIR / f'{scene_name}.yaml')
     obs = ObsSim.from_file('/tmp/regression.yaml', sim_params=scene)
     result = NavOrchestrator(
-        build_models_for_obs(obs), only_models='*', only_techniques=technique
+        build_models_for_obs(obs), config=obs.config, only_models='*', only_techniques=technique
     ).navigate(obs)
     pinned = next((t for t in result.per_technique if t.technique_name == technique), None)
     assert pinned is not None

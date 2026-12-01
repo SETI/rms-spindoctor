@@ -57,3 +57,14 @@ stars:
 offset_v: 7.71
 offset_u: 12.39
 offset_rotation_deg: 0.0115
+expected:
+  status: success
+  techniques:
+    # mixed_content.  In stars_body_ephemeris_error the body sits 1.81 px from where the
+    # stars put it, and the fused answer lies between the two, 0.10 to 0.13 px from the
+    # truth toward the body; the tolerance stays well below the body techniques' own
+    # 3.3 to 3.5 px errors.  In crescent_stars the fused answer follows the stars, a
+    # little off the disc's 0.01 px.  moon_over_ring_sheet is expected to conflict (#755).
+    # saturn_rings_wac follows its ring edges.
+    fused:
+      tolerance: {error_px: 0.033, worst_px: 0.037, spread_px: 0.022, margin_px: 0.05}

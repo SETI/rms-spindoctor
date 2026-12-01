@@ -16,6 +16,7 @@ from filecache import FCPath
 from tests.packaged_sections import raw_camera
 
 from spindoctor.config import (
+    DEFAULT_CONFIG,
     IMAGE_LOGGER,
     MAIN_LOGGER,
     LogLevels,
@@ -171,6 +172,7 @@ class _FakeSnapshot:
     """Minimal stand-in for an observation the driver can navigate."""
 
     model_source = 'spice'
+    config = DEFAULT_CONFIG
 
     def __init__(self) -> None:
         """Build a snapshot with a plain noise field."""

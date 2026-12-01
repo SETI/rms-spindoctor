@@ -70,3 +70,6 @@ offset_rotation_deg: 0.0115
 # stay within the fused truth tolerance, 0.263 + 0.06 px (#1418).
 expected:
   max_success_error_px: 0.323
+  techniques:
+    fused:
+      tolerance: {error_px: 0.022, worst_px: 0.263, spread_px: 0.255, margin_px: 0.06}

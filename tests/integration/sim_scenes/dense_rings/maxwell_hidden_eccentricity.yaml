@@ -69,6 +69,15 @@ exposure_sec: 2.0
 expected:
   status: conflicted
   status_reason: conflicted_techniques
+  techniques:
+    # The edge fit follows a ringlet drawn eccentric while the navigator's orbit is
+    # circular, 6.8 px off at a sigma near 0.06 px (#1144).  The annulus correlation,
+    # pulled by the same ringlet, lands 11.8 px off and does not flag it, so the
+    # two disagree and the frame conflicts.
+    RingEdgeNav:
+      known_error: {smallest: 6.800, largest: 6.820, margin: 0.05, low: 6.750, high: 6.871}
+    RingAnnulusNav:
+      known_error: {smallest: 11.804, largest: 11.804, margin: 0.05, low: 11.753, high: 11.854}
 artifacts:
   instrument_defaults: true
 bodies: []

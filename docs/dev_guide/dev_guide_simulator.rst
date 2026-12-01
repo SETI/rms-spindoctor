@@ -2459,7 +2459,7 @@ Each scene that navigates has its fused answer held to a tolerance measured
 over 16 seeds or more, like the other validation scenes. A scene the navigator fails is
 an expected failure: its expected block holds the failure, so a fix fails the
 scene until the block is retired. A scene whose answer depends on a navigator
-weakness says so in its comments and in ``sim_truth.py``.
+weakness says so in its comments and in the bands of its ``expected`` block.
 
 The instrument chapters list each camera's scenes, with their content, their
 measured errors, and the failures they hold.
@@ -2585,8 +2585,10 @@ sweeps and their floors:
   bright the haze must be before the body navigates on its edge. Its base scene,
   ``haze_limb_black_base``, blackens the surface with a single
   ``albedo_texture`` spot of albedo factor 0 that covers the whole sphere. At
-  albedo 0 the frame is blank, and up to albedo 0.3 no answer comes within 1 px:
-  most draws fail, and the rest lock 41 to 59 px off. At albedo 0.6 every draw
+  albedo 0 the frame is blank, and the two faintest steps, albedo 0 and 0.15, give
+  no answer within 1 px: most draws fail, and the rest lock 41 to 59 px off. At
+  albedo 0.3, the boundary step, the scene may or may not navigate, but it is never
+  confidently wrong: a success lands within 0.5 px. At albedo 0.6 every draw
   lands 0.25 to 0.44 px off. This axis has no self-consistency floor, since its
   first step leaves nothing to navigate on.
 
@@ -5167,7 +5169,8 @@ change alters rendered output:
 
 - **Structural tests** (``tests/integration/test_sim_scenes.py``): every scene
   validates, sits in a declared class, has a unique name, and renders.
-- **Truth checks** (``tests/integration/sim_truth.py``): a *validation scene*
+- **Truth checks** (``tests/integration/sim_truth.py``, with each scene's limits
+  in its own file): a *validation scene*
   is one in a class that checks accuracy on a frame. The other classes are
   sweeps, which vary one setting. Every validation scene is compared with its
   planted offset, and the error is the distance between the two in two
@@ -5176,9 +5179,9 @@ change alters rendered output:
 
   - An accurate answer is held to a tolerance. The tolerance is the largest
     error over the seeds plus a margin of 0.05 px or a fifth of that error,
-    whichever is larger. Each tolerance entry in ``sim_truth.py`` records the
-    error on the scene's own seed, the largest error, the spread over the
-    seeds, and the margin.
+    whichever is larger. Each tolerance, under ``expected.techniques`` in the
+    scene's file, records the error on the scene's own seed, the largest error,
+    the spread over the seeds, and the margin.
   - A wrong answer with an understood cause is held to a band around its
     known error, so a fix fails as visibly as a regression. A known error is a
     bias, and its spread over the seeds is noise. The band therefore runs from
@@ -5190,11 +5193,24 @@ change alters rendered output:
     ring edge, the only direction that scene can measure.
 
   The default suite runs the algorithmic invariants and the technique-pinned
-  regression tests, which read their limits from ``sim_truth.py``, and the fused
+  regression tests, which read their limits from the scene files through
+  ``sim_truth.py``, and the fused
   check on ``mutual_grazing``, which reads the known error its scene records. The
   integration tier runs the rest. There,
   ``test_sim_truth_checks.py`` checks the fused answer of every validation scene
   outside ``algorithmic_invariants``, and every single-technique band.
+
+  The limits measured for one scene sit in that scene's own file, in the
+  ``expected`` block beside the fused band, so re-measuring one scene edits that
+  scene's file alone. The limits every scene shares, such as the 3 sigma limit,
+  stay in ``sim_truth.py``. The
+  block's ``techniques`` mapping has one entry per technique, keyed by the
+  technique's name, or by ``fused`` for the fused answer. An entry holds a
+  ``tolerance``, a ``known_error`` band, or a ``sigma_band``, each with the
+  numbers it was measured from, and a ``#`` comment above the entry says why a
+  known error is wrong. The scene with a rank-1 result also holds
+  ``rank1_normal_error`` in its ``expected`` block. ``sim_truth.py`` keeps the
+  rules and the constants, and gathers the entries into its tables when it loads.
 
   The same module compares each fused error with the sigma the navigator
   reports. The error is measured in units of the reported covariance, and a
@@ -5233,7 +5249,9 @@ change alters rendered output:
   confidence rank, each offset axis within 0.02 px, and the confidence within 0.02
   (``test_sim_baselines.py``, integration tier, run by CI); regenerate with
   ``python -m tests.integration.update_sim_baselines`` and review the diff
-  (see :ref:`reproducing-sim-baselines`).
+  (see :ref:`reproducing-sim-baselines`). The updater writes a scene's file only
+  when its outcome moved beyond those tolerances, changed status or rank, or had
+  no baseline, so a regeneration touches only the scenes that changed.
 - **The render-diff contact sheet**
   (``python -m tests.integration.render_contact_sheet``): one
   before / after / amplified-absolute-difference panel per scene, composed into one

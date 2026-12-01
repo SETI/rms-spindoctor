@@ -35,3 +35,6 @@ offset_rotation_deg: 0.0
 # within 0.09 px, the fused truth tolerance of this scene (#1418).
 expected:
   max_success_error_px: 0.09
+  techniques:
+    fused:
+      tolerance: {error_px: 0.038, worst_px: 0.039, spread_px: 0.001, margin_px: 0.05}

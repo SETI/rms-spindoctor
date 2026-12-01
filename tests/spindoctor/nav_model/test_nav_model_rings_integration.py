@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 from tests.shims import FakeObs
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import RingAnnulusFlags, RingEdgeFlags
 from spindoctor.feature.geometry import RingAnnulusGeometry, RingEdgePolyline
@@ -363,7 +364,7 @@ def test_instances_for_obs_returns_no_models_without_extdata_shape() -> None:
     class _BareObs:
         closest_planet = 'SATURN'
 
-    instances = NavModelRings.instances_for_obs(cast(Any, _BareObs()))
+    instances = NavModelRings.instances_for_obs(cast(Any, _BareObs()), config=DEFAULT_CONFIG)
     assert instances == []
 
 

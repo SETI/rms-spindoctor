@@ -836,9 +836,9 @@ def gen_star_unique(rng: random.Random) -> dict[str, Any]:
     return params
 
 
-# Titan family: the apparent-size range, phase range, and haze column the
-# planted-truth campaign draws (util/titan_truth/scene_gen.py), narrowed
-# only where this campaign's purpose differs.  The planted offset comes from
+# Titan family: the apparent-size range, phase range, and haze the planted-truth
+# campaign draws (util/titan_truth/scene_gen.py, with Titan's published haze),
+# narrowed only where this campaign's purpose differs.  The planted offset comes from
 # the shared ``_base`` draw, so Titan rows sit in the same pointing-error
 # regime as every other family and the fitted confidence is comparable
 # across techniques.
@@ -867,12 +867,9 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
     center = _TITAN_FRAME_PX / 2.0
     r_solid_px = rng.uniform(_TITAN_MIN_SOLID_RADIUS_PX, _TITAN_MAX_SOLID_RADIUS_PX)
     illumination_deg = rng.uniform(0.0, 360.0)
-    atmosphere: dict[str, Any] = {
-        'scale_height_px': r_solid_px * rng.uniform(0.08, 0.18),
-        'tau_ref': rng.uniform(2.0, 5.0),
-        'ref_altitude_px': r_solid_px * rng.uniform(0.02, 0.10),
-        'g': rng.uniform(0.2, 0.7),
-    }
+    # Titan's published haze, an opaque column that hides the surface; this campaign
+    # does not sweep the haze column as an axis, so no explicit column keys are drawn.
+    atmosphere: dict[str, Any] = {'haze_model': 'titan'}
     if rng.random() < _TITAN_CLOUD_FRAC:
         blobs = []
         for _ in range(rng.randint(1, 4)):

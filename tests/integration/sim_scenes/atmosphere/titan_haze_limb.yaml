@@ -57,3 +57,10 @@ offset_rotation_deg: 0.0
 # stay within the top of the old known-error band, 7.226 + 0.289 px (#1418).
 expected:
   max_success_error_px: 7.52
+  techniques:
+    BodyBlobNav:
+      known_error: {smallest: 0.193, largest: 0.198, margin: 0.05, low: 0.142, high: 0.248}
+    # atmosphere.  A haze-blind navigator reads the edge of an unmodeled thick haze as
+    # the limb and lands 7.02 to 7.43 px off, 3.8 to 4.9 sigmas (#1190).
+    fused:
+      sigma_band: {smallest: 3.844, largest: 4.925, margin: 0.2162, low: 3.627, high: 5.142}

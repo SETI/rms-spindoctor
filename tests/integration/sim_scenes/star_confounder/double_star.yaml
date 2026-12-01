@@ -37,3 +37,10 @@ expected:
   status: success
   confidence_tier: low
   status_reason: single_star_only
+  techniques:
+    # star_confounder.  double_star's error is what is left of the unresolved companion's
+    # pull on the photocenter: 0.05 px at the camera's read noise, where a 4 DN read
+    # noise left 0.39 px.  lock_single_dense fails on 7 of the 24 draws; its numbers
+    # come from the 17 where it succeeds.
+    fused:
+      tolerance: {error_px: 0.052, worst_px: 0.056, spread_px: 0.006, margin_px: 0.05}

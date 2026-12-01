@@ -322,6 +322,7 @@ def navigate_image_files(
                 try:
                     orchestrator = NavOrchestrator(
                         build_models_for_obs(snapshot_inst),
+                        config=snapshot_inst.config,
                         only_models=nav_models or '*',
                         only_techniques=nav_techniques or '*',
                     )
