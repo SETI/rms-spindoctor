@@ -2573,7 +2573,8 @@ sweeps and their floors:
   ``albedo_texture`` spot of albedo factor 0 that covers the whole sphere. At
   albedo 0 the frame is blank, and the two faintest steps, albedo 0 and 0.15, give
   no answer within 1 px: most draws fail, and the rest lock 41 to 59 px off. At
-  albedo 0.3 the scene's own draw navigates 0.11 px off. At albedo 0.6 every draw
+  albedo 0.3, the boundary step, the scene may or may not navigate, but it is never
+  confidently wrong: a success lands within 0.5 px. At albedo 0.6 every draw
   lands 0.25 to 0.44 px off. This axis has no self-consistency floor, since its
   first step leaves nothing to navigate on.
 
