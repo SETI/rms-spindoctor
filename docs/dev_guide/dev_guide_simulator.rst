@@ -320,10 +320,15 @@ applies where. The *channel* is structural:
   then dropped (the navigator sees what it *believes*, never the true values
   underneath), and all values are deep copies. A key that ``nav_override`` leaves
   out keeps the body's own idealized value.
-  One value inside the truth-side ``detector`` block is published: the readout
+  Two values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as a top-level ``binning`` key (1 when the
-  scene sets none). A real frame's label states its readout mode, so a real
-  pipeline always knows it. No other ``detector`` key crosses.
+  scene sets none), and the gain state, as a top-level ``gain_state`` key (None
+  when the scene sets none, which leaves the camera's default state). A real
+  frame's label states its readout mode and gain state, so a real pipeline always
+  knows them. A simulated frame reads its saturation level and its unreliable edge
+  columns from the navigator's camera block for that readout mode and gain state, as
+  a real frame does. The gain state is matched to a listed state by its electrons
+  per DN, within 10%. No other ``detector`` key crosses.
   Nothing reachable *through the navigator view* carries truth.
 - The navigator-side models read **only** ``obs.nav_params``. None of the
   renderer's output -- rendered star records, body masks, z-order maps, all
@@ -2857,6 +2862,10 @@ center: the field is attached to the body, so the outline, the shading, and the 
 read one consistent surface under any in-plane rotation (for a circular disc the two are
 identical).
 
+The envelope is kept per realization, and for a turned body per view as well, so a body
+rendered again under the same view reads it back without rebuilding it. A field built by
+hand, without a seed, rebuilds it each time.
+
 Each pixel reads the terrain where its line of sight first meets the relief surface. A
 line of sight stays in one meridian plane about the direction toward the observer, and
 the renderer walks down that meridian from the highest latitude the terrain can reach.
@@ -3850,8 +3859,12 @@ Against an exact integral, every pixel stays within 3e-10 of the peak for ramps
 edge-on on either face, at oversample 1 and 4.
 
 A propeller or a density wave that reaches a ramp pixel makes its optical depth
-curve. There each piece is cut into 32 equal lengths, and each is integrated as a
-line. On a propeller with contrast 8 over a 0.5 px ramp with optical depth 3, the
+curve. There each piece is cut into equal lengths, and each is integrated as a
+line. A propeller's pixels take 32 lengths per piece. A wave's pixels take the fewest,
+up to 32, for which the line is meant to stay within 1e-5 of the wave's optical depth,
+judged from the wave's amplitude, wavenumber, and damping at that radius. Where the cap
+of 32 is reached, the line can be further off than 1e-5. A wave that
+bends little across a pixel adds little to the ramp's cost. On a propeller with contrast 8 over a 0.5 px ramp with optical depth 3, the
 pixel is 1e-5 off on the lit face and 5e-4 off on the unlit face, where brightness
 curves most strongly with optical depth.
 
@@ -3867,8 +3880,10 @@ budget scene renders its ring system in 1.9 s, against 1.8 s if every pixel were
 drawn at its center. A system of 150 ringlets, each 0.7 px wide and 2.5 px apart,
 takes 3.6 s against 2.7 s and needs 0.6 GB more memory, and one ramp 300 px wide
 takes 1.9 s against 1.2 s and needs 0.6 GB more. A ramp whose whole band a density
-wave reaches is the costly case, since every pixel is cut into 32 lengths: the same
-300 px ramp under a wave takes 69 s. Those pixels are integrated in batches, which
+wave reaches is the costly case, since the wave's bend sets how many lengths each
+pixel needs: the same 300 px ramp under a wave 12 px long, damped over 150 px, takes
+about 30 s, where it took 69 s when every pixel was cut into 32 lengths. A wave over
+the same ramp that bends less takes a few seconds. Those pixels are integrated in batches, which
 holds its memory to 3.9 GB.
 
 The catalog orbit: m-modes and edge waves
