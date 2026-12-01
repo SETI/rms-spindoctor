@@ -724,7 +724,16 @@ class BodyTabMixin(SimEditorBase):
     def _on_body_name(self, idx: int, text: str) -> None:
         """Rename a body and refresh the tab titles."""
         if 0 <= idx < len(self.sim_params['bodies']):
-            self.sim_params['bodies'][idx]['name'] = text
+            body = self.sim_params['bodies'][idx]
+            body['name'] = text
+            # An unset roughness takes the renamed body's default, so show it.
+            tab_idx = self._find_tab_by_properties('body', idx)
+            tab_w = self._tabs.widget(tab_idx) if tab_idx is not None else None
+            if tab_w is not None and 'limb_roughness_rms' not in body:
+                spin = tab_w.limb_roughness_spin  # type: ignore[attr-defined]
+                spin.blockSignals(True)
+                spin.setValue(default_limb_roughness_rms(text))
+                spin.blockSignals(False)
             # update tab title
             self._update_tab_titles()
             self._updater.request_update()
