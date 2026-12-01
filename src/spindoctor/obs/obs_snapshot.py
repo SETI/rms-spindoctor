@@ -561,7 +561,7 @@ class ObsSnapshot(Obs, Snapshot):
             offset exceeds the extfov margin in either axis, the requested slice is
             partly outside the extfov; the in-bounds portion is copied from ``array``
             and the out-of-bounds portion is zero-filled (or ``False`` for boolean
-            input). This is the right semantic for overlay / model arrays — pixels
+            input). This is the right semantic for overlay / model arrays -- pixels
             outside the extfov simply have no predicted content there.
         """
 

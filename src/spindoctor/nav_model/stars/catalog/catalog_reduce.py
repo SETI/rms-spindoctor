@@ -61,7 +61,9 @@ def reduce_catalogs(
     :func:`~spindoctor.nav_model.stars.predicted_snr.star_camera_mag`) lies
     within the observation's usable range (a UCAC4 star brighter than the
     saturation limit is judged after the bright-end correction instead); the
-    first and last bins reach :func:`catalog_query_margin` past that range.  Across
+    first and last bins reach
+    :func:`~spindoctor.nav_model.stars.catalog.catalog_helpers.catalog_query_margin`
+    past that range.  Across
     catalogs, stars whose RA/DEC and magnitude match a star already kept
     from an earlier (more precise) catalog are dropped; the kept entry
     inherits any nicer ``name`` field the later catalog supplies.
@@ -268,7 +270,7 @@ def _mark_visual_overlaps(
     * If both stars have similar magnitudes (``|delta_mag| <
       overlap_vmag``), tag both with conflict ``'STAR'``: each one
       blinds the centroid fit for the other.
-    * Otherwise, tag only the fainter one — the brighter star's PSF
+    * Otherwise, tag only the fainter one -- the brighter star's PSF
       will dominate.
 
     Parameters:
@@ -290,7 +292,7 @@ def _mark_visual_overlaps(
             u_gap = (si.psf_size[1] + sj.psf_size[1]) / 2
             dv = sj.v - si.v
             if dv >= v_gap:
-                # Stars are sorted by v ascending — once the v-gap is exceeded
+                # Stars are sorted by v ascending -- once the v-gap is exceeded
                 # for this pair, every later sj only moves further away.
                 break
             if abs(dv) < v_gap and abs(si.u - sj.u) < u_gap:

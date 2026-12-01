@@ -66,7 +66,8 @@ def _find_stars_in_one_catalog(
         mag_min, mag_max: Camera magnitude bounds, inclusive (see
             :func:`~spindoctor.nav_model.stars.predicted_snr.star_camera_mag`).  A UCAC4
             star's camera magnitude starts from the Johnson V of
-            :func:`ucac4_johnson_photometry`, not from its aperture magnitude.  A UCAC4
+            :func:`~spindoctor.nav_model.stars.catalog.catalog_helpers.ucac4_johnson_photometry`,
+            not from its aperture magnitude.  A UCAC4
             star whose aperture magnitude is brighter than
             :data:`~spindoctor.nav_model.stars.saturation.UCAC4_SATURATION_VMAG_LIMIT` is
             kept whatever its camera magnitude, for the bright-end correction.
@@ -348,7 +349,8 @@ def stars_in_extfov(
         catalog_name: One of ``'ucac4'``, ``'tycho2'``, ``'ybsc'``.
         mag_min, mag_max: Camera magnitude window, inclusive (see
             :func:`~spindoctor.nav_model.stars.predicted_snr.star_camera_mag`; for
-            UCAC4 it starts from the Johnson V of :func:`ucac4_johnson_photometry`).
+            UCAC4 it starts from the Johnson V of
+            :func:`~spindoctor.nav_model.stars.catalog.catalog_helpers.ucac4_johnson_photometry`).
         catalog_window: The ``(min, max)`` magnitudes, inclusive, that the catalog lists
             to query (the aperture magnitude for UCAC4, Johnson V for Tycho-2 and
             YBSC); the stars it returns are then kept by their camera magnitude, but for

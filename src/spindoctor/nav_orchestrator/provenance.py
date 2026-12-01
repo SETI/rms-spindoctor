@@ -1,4 +1,4 @@
-"""Provenance — reproducibility metadata attached to every NavResult.
+"""Provenance -- reproducibility metadata attached to every NavResult.
 
 Two navigations with identical inputs produce byte-identical
 ``Provenance`` *except* for ``pipeline_run_iso8601``, which is wall-clock

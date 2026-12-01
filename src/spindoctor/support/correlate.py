@@ -34,7 +34,7 @@ def gradient_magnitude(arr: NDArrayFloatType) -> NDArrayFloatType:
     """Sobel gradient magnitude.
 
     Emphasizes edges over flat interior regions, which is what you want when
-    the raw-intensity NCC has a broad plateau — e.g., a lit body disc that
+    the raw-intensity NCC has a broad plateau -- e.g., a lit body disc that
     overflows the FOV, where interior brightness is near-uniform and the only
     unique-alignment signal lies at the limb.
 
@@ -1200,7 +1200,7 @@ def navigate_single_scale_kpeaks(
             peak toward ``|dV| = margin_v``.
         use_gradient: When True, replace ``image`` and ``model`` with their
             Sobel gradient magnitudes before the NCC. Use this when the raw
-            intensity surface has a broad plateau — e.g., a body that fills
+            intensity surface has a broad plateau -- e.g., a body that fills
             or overflows the FOV, where the only unique-alignment signal is
             at the limb.
         refine_lowpass_sigma_px: Sigma in pixels of the Gaussian low-pass that
@@ -1557,7 +1557,7 @@ def navigate_with_pyramid_kpeaks(
 
             - ``False`` (default): raw-intensity NCC at every pyramid level.
             - ``True``: gradient-magnitude NCC at every pyramid level. Use this
-              when the raw surface has a broad plateau — e.g., a body that
+              when the raw surface has a broad plateau -- e.g., a body that
               fills or overflows the FOV, where only the limb carries
               unique-alignment signal.
             - ``'auto'``: run both modes, pick the more confident result.  A
@@ -1678,7 +1678,7 @@ def navigate_with_pyramid_kpeaks(
         # quality: a mode with no real peak will often drift to the search
         # boundary where the bidirectional NCC overlap weight maximizes, and
         # the resulting false peak can still score high quality against a
-        # plateau of similar values — so an at-edge result must lose to any
+        # plateau of similar values -- so an at-edge result must lose to any
         # interior result even if the interior result has lower quality.
         #   1. A pass that found a peak beats one that found none.  A pass with no
         #      peak returns quality -inf and offset (0, 0) with at_edge False, so
@@ -1726,7 +1726,7 @@ def navigate_with_pyramid_kpeaks(
             chosen = 'gradient'
             reason_parts.append('higher quality')
         logger.debug(
-            'Auto-gradient: picked %s (%s) — '
+            'Auto-gradient: picked %s (%s) -- '
             'raw: quality=%.3f spurious=%s at_edge=%s; '
             'grad: quality=%.3f spurious=%s at_edge=%s',
             chosen,

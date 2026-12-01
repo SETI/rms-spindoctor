@@ -11,17 +11,17 @@ for a body without a profile.
 Each ``BodyShape`` instance carries the values the navigation pipeline
 actually consumes:
 
-- ``ellipsoid_rms_residual_km`` — RMS deviation of the body silhouette
+- ``ellipsoid_rms_residual_km`` -- RMS deviation of the body silhouette
   from the best-fit ellipsoid.  Drives the LIMB_ARC normal-sigma.
-- ``crater_scale_km`` — characteristic per-image limb roughness from
+- ``crater_scale_km`` -- characteristic per-image limb roughness from
   craters and topography.
-- ``albedo_variation`` — fractional brightness variation across the
+- ``albedo_variation`` -- fractional brightness variation across the
   disc; drives the terminator photometric error budget.
-- ``spice_orbital_residual_km`` — SPK ephemeris uncertainty projected
+- ``spice_orbital_residual_km`` -- SPK ephemeris uncertainty projected
   to the limb plane.
-- ``min_blob_diameter_px`` — minimum predicted disc diameter at which
+- ``min_blob_diameter_px`` -- minimum predicted disc diameter at which
   ``BODY_BLOB`` is preferred over an unresolved limb.
-- ``shape_class_hint`` — ``regular`` / ``irregular`` /
+- ``shape_class_hint`` -- ``regular`` / ``irregular`` /
   ``highly_irregular`` / ``unknown``; used in human-readable logs and
   by reviewers reading sidecar diagnostics.
 

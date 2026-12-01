@@ -320,8 +320,8 @@ class ManualNavDialog(QDialog):
             constraint_normal_seed_deg: Optional seed for the
                 constrained-drag normal angle (degrees in the ``(v, u)``
                 frame, ``+v`` toward ``+u``).  Supplied by the caller when
-                the scene's observable axis is known — e.g. the aggregate
-                edge normal of an all-straight flat-ring scene — so the
+                the scene's observable axis is known -- e.g. the aggregate
+                edge normal of an all-straight flat-ring scene -- so the
                 operator can toggle the constraint on without measuring
                 the angle by eye.  ``None`` leaves the angle at 0.
             parent: Optional Qt parent widget.
@@ -939,7 +939,7 @@ class ManualNavDialog(QDialog):
         # produce, drawn at the chosen (dv, du) so the snapshot matches
         # the YAML's offset.  Falls back to the source-image grayscale
         # alone when no NavModel emitted any annotations.  PNG-write
-        # failures are non-fatal — the YAML is the load-bearing
+        # failures are non-fatal -- the YAML is the load-bearing
         # artifact.
         png_path = Path(path_str).with_suffix('.png')
         png_warning = ''

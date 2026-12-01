@@ -478,7 +478,7 @@ class RingMosaicData:
     - ``orbit_model_name is not None``: longitudes are co-rotating in the
       named orbit model's frame; ``radius_inner`` and ``radius_outer`` are
       signed offsets in km from the orbital radius at each (longitude, time)
-      — i.e. from ``orbit_model.radius_at_longitude(inertial_lon, et)``.
+      -- i.e. from ``orbit_model.radius_at_longitude(inertial_lon, et)``.
 
     This is a :func:`dataclasses.dataclass`; each field is documented on its own
     member entry below.

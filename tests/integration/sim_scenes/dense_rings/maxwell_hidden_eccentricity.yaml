@@ -60,9 +60,9 @@ exposure_sec: 2.0
 # with the ringlet drawn circular the annulus answer is 0.40 px off and
 # flagged, and with only the twist removed it is 6.62 px off and flagged,
 # and the frame succeeds on RingEdgeNav alone.  The measurement covers the
-# committed seed and random_seed 101, 202, ..., 1515: 16 distinct draws.
-# noise_seed 101 to 808 repeats random_seed 101 to 808 exactly, because the
-# random seed draws only the detector noise here.  RingEdgeNav is 6.801 to
+# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
+# draws (the random seed draws only the detector noise here, so the noise seeds
+# do not repeat it).  RingEdgeNav is 6.800 to
 # 6.820 px off and RingAnnulusNav 11.804 px off on every draw; each is held
 # to a band with ends max(0.05 px, a fifth of the spread) outside the
 # measured range.

@@ -1,4 +1,4 @@
-"""NavFeature — the smallest independently-navigable scene element.
+"""NavFeature -- the smallest independently-navigable scene element.
 
 Every scene that the orchestrator considers is decomposed into NavFeatures by
 the registered feature extractors.  Each feature carries everything a
@@ -35,40 +35,40 @@ class NavReliabilityBreakdown:
     missing field means "not applicable for this feature type", not zero.
 
     Parameters:
-        predicted_snr: STAR — detection contribution derived from the
+        predicted_snr: STAR -- detection contribution derived from the
             star's magnitude margin to the limiting magnitude (effective
             SNR), not a DN-based photometric SNR.
-        visible_arc_fraction: LIMB_ARC, TERMINATOR_ARC, RING_EDGE — fraction
+        visible_arc_fraction: LIMB_ARC, TERMINATOR_ARC, RING_EDGE -- fraction
             of total predicted arc length in extfov and not occluded.
-        incidence_factor: LIMB_ARC — limb-incidence-angle softening
+        incidence_factor: LIMB_ARC -- limb-incidence-angle softening
             factor.
-        albedo_penalty: TERMINATOR_ARC — albedo-variation penalty term.
-        shadow_occluded_fraction: RING_EDGE — fraction of polyline vertices
+        albedo_penalty: TERMINATOR_ARC -- albedo-variation penalty term.
+        shadow_occluded_fraction: RING_EDGE -- fraction of polyline vertices
             dropped to planet shadow.
-        visible_lit_fraction: BODY_DISC — fraction of the *whole* predicted
+        visible_lit_fraction: BODY_DISC -- fraction of the *whole* predicted
             disc (lit + dark) that is both lit (cos(incidence) >= 0) and
             inside the sensor.  Despite the name the denominator is the
             entire disc, not the lit hemisphere, so this falls with phase
-            even for a fully-framed body — intentional, so the BODY_DISC
+            even for a fully-framed body -- intentional, so the BODY_DISC
             gate screens out thin high-phase crescents (a poor disc
             template) as well as partially-framed discs.
-        overflow_fraction: BODY_DISC — fraction of the predicted disc area
+        overflow_fraction: BODY_DISC -- fraction of the predicted disc area
             outside the sensor.
-        blob_snr: BODY_BLOB — image SNR within the predicted body bbox.
-        blob_extent_px: BODY_BLOB — predicted body extent (longer axis) in
+        blob_snr: BODY_BLOB -- image SNR within the predicted body bbox.
+        blob_extent_px: BODY_BLOB -- predicted body extent (longer axis) in
             pixels.
-        in_body_silhouette: STAR — True if the predicted star is inside a
+        in_body_silhouette: STAR -- True if the predicted star is inside a
             predicted body silhouette.
-        in_saturation_or_cosmic: STAR — True if the predicted star pixel
+        in_saturation_or_cosmic: STAR -- True if the predicted star pixel
             falls inside a saturation/cosmic-ray mask pixel.
-        smear_length_ok: STAR — True if smear length is below the
+        smear_length_ok: STAR -- True if smear length is below the
             ``sky.stars.max_smear`` reject gate.
-        titan_envelope_diameter_px: TITAN_LIMB — apparent diameter of the
+        titan_envelope_diameter_px: TITAN_LIMB -- apparent diameter of the
             haze envelope in pixels.  The sigmoid on this quantity is the
             reliability's size term: too small a disc leaves the
             mirror-symmetry annulus and the limb arc too few pixels to
             measure.
-        titan_occluded_fraction: TITAN_LIMB — fraction of the predicted
+        titan_occluded_fraction: TITAN_LIMB -- fraction of the predicted
             envelope disc hidden by a nearer body or by the rings.
             Multiplies the size term, and beyond the configured maximum
             forces the reliability to zero.

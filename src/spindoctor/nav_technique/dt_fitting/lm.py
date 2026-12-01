@@ -335,7 +335,7 @@ def lm_subpixel_refine(
         # Scaled by ``sum(weights)`` so the penalty tracks the data
         # size: ``alpha`` is a dimensionless ratio (penalty per
         # weighted-residual-equivalent at displacement = 1 px).
-        # ``rotation`` is never penalized — only the translation
+        # ``rotation`` is never penalized -- only the translation
         # block of the (2 or 3)-DoF Hessian / RHS receives the term.
         if tikhonov_alpha > 0.0:
             tikhonov_lambda = float(tikhonov_alpha) * float(weights.sum())
@@ -572,7 +572,7 @@ def lm_subpixel_refine(
     #
     # Guard against the "no information" cases that would otherwise let
     # information_matrix_to_covariance produce a misleading zero-covariance
-    # answer (pinvh of the zero information matrix is zero — which would
+    # answer (pinvh of the zero information matrix is zero -- which would
     # falsely advertise perfect certainty about the fit).  These conditions
     # mean there is no inlier evidence to constrain the parameters; the inf
     # sentinel correctly signals "fully unconstrained" and stays consistent

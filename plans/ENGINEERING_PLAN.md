@@ -2103,6 +2103,11 @@ CI and test infrastructure:
   camera blocks' `star_photometry` now carries `shutter_offset_sec`, the mean
   over the detector of CISSCAL's total offset (2.6946 ms NAC, 2.0692 ms WAC),
   and the limit uses the exposure less it.
+- **#1401** (this PR's work: `rf_nav_limb_residuals`) — the body-shape table's
+  `ellipsoid_rms_residual_km` for Enceladus, Tethys, Dione, and Rhea were rounded
+  readings of Thomas et al. 2007 Fig. 8, and Pluto's and Charon's were estimates.
+  They now carry the sourced readings (0.44, 1.25, 0.59, 1.00, 1.57, and 1.70 km),
+  each with its citation updated.
 
 Documentation bugs:
 
