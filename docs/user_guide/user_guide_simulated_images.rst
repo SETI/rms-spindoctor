@@ -139,7 +139,23 @@ resolve, which soften the edge of its disc. An ellipsoid body named after a moon
 dwarf planet whose limb roughness has been published takes that roughness: Mimas,
 Enceladus, Tethys, Dione, Rhea, Iapetus, Pluto, and Charon. Any other body has a sharp
 limb unless the scene sets ``limb_roughness_rms``, and a scene that sets it keeps its
-own value. The values come from the body definitions the navigator also uses, and the developer guide says how.
+own value. The values come from the body definitions the navigator also uses, and the
+developer guide says how.
+
+The key gives the height of that unresolved terrain as a fraction of the body's radius.
+It runs from 0 to 0.01, and 0 turns the softening off. For example, this body's hills
+average 0.2 percent of its radius:
+
+.. code-block:: yaml
+
+   bodies:
+     - name: Mimas
+       semi_a_px: 200
+       semi_b_px: 200
+       limb_roughness_rms: 0.002
+
+Only ellipsoid bodies use the key. A body whose shape model is a polyhedral mesh
+refuses it, because the mesh already carries its own relief.
 
 The camera's own defaults
 =========================

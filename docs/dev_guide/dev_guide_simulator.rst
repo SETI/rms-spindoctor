@@ -2994,7 +2994,9 @@ terrain, as a fraction of the radius like ``limb_relief_rms``, and at most 0.01.
 each pixel averages over the heights, the image is the average of the body drawn with
 its outline at each height. :func:`~spindoctor.sim.render.bodies.render.roughness_nodes`
 picks the heights: Gaussian weights out to 3 RMS each way, half a detector pixel apart,
-and at most 101 of them. Each drawing scales every semi-axis by one plus its height, so
+and at most 101 of them. When the cap applies, the range stays at 3 RMS each way and the
+spacing widens: a 5000-pixel body at the largest roughness, 0.01, has an RMS of 50 pixels,
+so the 101 heights span 300 pixels and sit 3 pixels apart. Each drawing scales every semi-axis by one plus its height, so
 the outline moves by that height and the disc inside by less. Each drawing's edge already
 spreads over a pixel, so the half-pixel steps add up to a smooth ramp, and the body's
 total light changes only by the square of the roughness. A body whose roughness spans

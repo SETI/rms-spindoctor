@@ -729,7 +729,9 @@ class BodyTabMixin(SimEditorBase):
             # An unset roughness takes the renamed body's default, so show it.
             tab_idx = self._find_tab_by_properties('body', idx)
             tab_w = self._tabs.widget(tab_idx) if tab_idx is not None else None
-            if tab_w is not None and 'limb_roughness_rms' not in body:
+            # A mesh body's explicit roughness sits in the stash, not the body.
+            view = self._mesh_key_stash.view(body)
+            if tab_w is not None and 'limb_roughness_rms' not in view:
                 spin = tab_w.limb_roughness_spin  # type: ignore[attr-defined]
                 spin.blockSignals(True)
                 spin.setValue(default_limb_roughness_rms(text))
