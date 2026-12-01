@@ -32,6 +32,7 @@ from tests.integration.sim_baseline import (
     load_sim_baseline,
 )
 from tests.integration.sim_scene_checks import has_own_module
+from tests.integration.update_sim_baselines import rewrite_reason
 
 # Exact-match navigation reproduction is fragile under parallel load (the same
 # reason the real-image baseline test is integration-marked), so this runs in
@@ -175,3 +176,43 @@ def test_a_baseline_without_a_confidence_rank_is_refused(tmp_path: Path) -> None
     )
     with pytest.raises(KeyError, match='confidence_rank'):
         load_sim_baseline(path)
+
+
+def test_a_scene_within_tolerance_is_left_alone(tmp_path: Path) -> None:
+    """The updater does not rewrite a file whose scene moved only within tolerance."""
+    path = tmp_path / 'example.json'
+    path.write_text(_success_baseline().to_json())
+    nudge = 0.9 * OFFSET_TOLERANCE_PX
+    fresh = replace(_success_baseline(), offset_dv_px=2.5 + nudge)
+    assert rewrite_reason(path, fresh) is None
+
+
+def test_a_scene_beyond_tolerance_is_rewritten_with_the_reason(tmp_path: Path) -> None:
+    """A move past the tolerance is rewritten and the reason names the field."""
+    path = tmp_path / 'example.json'
+    path.write_text(_success_baseline().to_json())
+    fresh = replace(_success_baseline(), offset_du_px=-1.25 + 1.1 * OFFSET_TOLERANCE_PX)
+    reason = rewrite_reason(path, fresh)
+    assert reason is not None
+    assert reason.startswith('offset_du_px:')
+
+
+def test_a_changed_rank_is_rewritten(tmp_path: Path) -> None:
+    """A confidence rank change is rewritten even when the numbers barely moved."""
+    path = tmp_path / 'example.json'
+    path.write_text(_success_baseline().to_json())
+    reason = rewrite_reason(path, replace(_success_baseline(), confidence_rank='low'))
+    assert reason is not None
+    assert reason.startswith('confidence_rank:')
+
+
+def test_a_scene_without_a_baseline_is_written(tmp_path: Path) -> None:
+    """A scene with no committed file gets one."""
+    assert rewrite_reason(tmp_path / 'new.json', _success_baseline()) == 'no baseline yet'
+
+
+def test_force_rewrites_a_scene_within_tolerance(tmp_path: Path) -> None:
+    """--force writes a file that would otherwise be left alone."""
+    path = tmp_path / 'example.json'
+    path.write_text(_success_baseline().to_json())
+    assert rewrite_reason(path, _success_baseline(), force=True) == 'forced'
