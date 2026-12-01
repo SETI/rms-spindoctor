@@ -1,8 +1,8 @@
 {
-  "confidence": 0.7973084950193636,
+  "confidence": 0.7870506001183087,
   "confidence_rank": "medium",
-  "offset_du_px": -1.3515625000000007,
-  "offset_dv_px": 1.9375,
+  "offset_du_px": -1.4453125,
+  "offset_dv_px": 1.9609375,
   "scene_name": "mutual_deep",
   "status": "success"
 }

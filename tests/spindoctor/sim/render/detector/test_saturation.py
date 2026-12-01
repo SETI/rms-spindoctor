@@ -25,9 +25,9 @@ from spindoctor.nav_orchestrator.instrument_config import instrument_settings_fr
 from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import cataloged_binnings, resolve_detector_defaults
-from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.render.detector.saturation import add_serial_tail, apply_saturation
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
 
 _SIZE = 64
 # coiss_nac: the full well and gain state 1, a state whose well comes before the ADC
@@ -158,7 +158,7 @@ def _overexposed_disc_clip(instrument: str, gain_state: int, binning: int) -> tu
         bodies=[disc_body(16.0, 16.0, 10.0)],
     )
     image, _meta = render_scene(scene)
-    return float(image.max()), resolve_detector_params(scene).bias_dn
+    return float(image.max()), resolve_render_settings(scene).detector.bias_dn
 
 
 def test_every_cataloged_gain_state_and_mode_has_a_real_clip() -> None:
@@ -243,7 +243,9 @@ def test_the_bloom_mode_spreads_a_saturated_source_along_its_column() -> None:
 
 def test_lorri_does_not_bloom_under_instrument_defaults() -> None:
     """LORRI's CCD drains the charge above the well, so its defaults turn no bloom on."""
-    dp = resolve_detector_params(disc_scene('nhlorri', artifacts={'instrument_defaults': True}))
+    dp = resolve_render_settings(
+        disc_scene('nhlorri', artifacts={'instrument_defaults': True})
+    ).detector
     assert 'bloom' not in dp.detector_modes
 
 

@@ -298,8 +298,8 @@ class RateFit:
             stars' scatter (magnitudes).  Stars of one frame share its errors, so it
             understates the uncertainty when the frames scatter.
         color_slope: The change of ``z`` per magnitude of B - V; positive when redder
-            stars read brighter.
-        color_slope_sigma: Its one-sigma uncertainty.
+            stars read brighter.  A slope the fit was given is reported as given.
+        color_slope_sigma: Its one-sigma uncertainty, zero for a slope the fit was given.
         n_stars: The stars the robust fit kept (nonzero biweight).
         n_frames: The frames those stars come from.
         star_scatter_mag: The robust scatter of the kept stars about the fit.
@@ -338,11 +338,14 @@ def fit_star_rates(
     reference_color: float,
     group_keys: Sequence[str] = (),
     covariates: Sequence[str] = (),
+    color_slope: float | None = None,
 ) -> RateFit | None:
     """Fit the rate of a V = 0 star of the reference color, and test the residuals.
 
     A robust least-squares fit (Tukey biweight) of each star's ``z`` on an intercept and
-    ``B - V`` less the reference color gives the rate at the reference color.  The
+    ``B - V`` less the reference color gives the rate at the reference color.  With
+    ``color_slope`` given, the slope on ``B - V`` is held at it and the intercept alone
+    is fitted, to the zero points less that slope times the color.  The
     residuals of the stars the fit keeps are then grouped by each key in ``group_keys``
     (a group's median residual says how far its stars sit from the common rate) and
     regressed on each covariate in ``covariates``.  A row whose covariate is not finite
@@ -355,18 +358,25 @@ def fit_star_rates(
         reference_color: The B - V the rate refers to.
         group_keys: Row keys whose values group the residuals.
         covariates: Row keys of numeric values the residuals are regressed on.
+        color_slope: The change of ``z`` per magnitude of B - V to hold fixed (a camera's
+            color term ``c`` is ``-c`` here), or None to fit it.  A fixed slope is
+            reported with a zero uncertainty.
 
     Returns:
         The fit, or None when there are fewer than ``MIN_RATE_STARS`` rows, when the robust
-        weighting leaves fewer than that many stars, or when the stars, before or after
-        the weighting drops outliers, all share one color so that the rate and the color
-        term cannot be told apart.
+        weighting leaves fewer than that many stars, or when the slope is fitted and the
+        stars, before or after the weighting drops outliers, all share one color so that
+        the rate and the color term cannot be told apart.
     """
     if len(rows) < MIN_RATE_STARS:
         return None
     z = np.array([2.5 * math.log10(r['rate']) + r['vmag'] for r in rows])
     color = np.array([r['bv'] - reference_color for r in rows], dtype=np.float64)
-    design = np.column_stack([np.ones(len(rows)), color])
+    if color_slope is None:
+        design = np.column_stack([np.ones(len(rows)), color])
+    else:
+        design = np.ones((len(rows), 1))
+        z = z - color_slope * color
     if not _full_rank(design):
         return None
     x, sx, resid, weights = _tukey_lstsq(design, z)
@@ -386,8 +396,8 @@ def fit_star_rates(
     fit = RateFit(
         rate_vmag0=float(10 ** (0.4 * x[0])),
         rate_sigma_mag=float(sx[0]),
-        color_slope=float(x[1]),
-        color_slope_sigma=float(sx[1]),
+        color_slope=float(x[1]) if color_slope is None else color_slope,
+        color_slope_sigma=float(sx[1]) if color_slope is None else 0.0,
         n_stars=int(used.sum()),
         n_frames=len(by_frame),
         star_scatter_mag=scatter,

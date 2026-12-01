@@ -9,7 +9,7 @@ the frame's quantization never reads is refused, and so is a downlink table that
 decodes above the frame's ADC ceiling.  So is an exposure no longer than the camera's
 shutter offset, which would leave part of the frame without light.  Each artifact mode the
 scene sets must be offered by the camera and rendered by the frame's detector chain, and
-so must each mode ``instrument_defaults`` turns on.
+so must each mode the ``detector_artifacts`` group of ``instrument_defaults`` turns on.
 
 :func:`spindoctor.sim.scene.validate.parse_scene` runs :func:`check_scene_camera`
 after the typed scene is built.
@@ -37,7 +37,7 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
 from spindoctor.sim.scene.truth import Scene
-from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps
+from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 
 __all__ = ['check_scene_camera']
@@ -61,8 +61,9 @@ def check_scene_camera(scene: Scene, *, source: str) -> None:
             frame's quantization never reads; if the frame's downlink table
             decodes above its ADC ceiling; if the exposure is no longer than the
             camera's shutter offset in some column of the frame; or if the scene sets, or
-            ``instrument_defaults`` turns on, an artifact mode the camera does not
-            offer or the frame's detector chain never renders.
+            the ``detector_artifacts`` group of ``instrument_defaults`` turns on, an
+            artifact mode the camera does not offer or the frame's detector chain never
+            renders.
     """
     instrument = scene.instrument
     allowed = load_instrument_catalog().allowed_names()
@@ -88,9 +89,10 @@ def _check_artifacts(
 
     A mode the scene sets must be offered by the camera, which the camera's entry says,
     and rendered by the frame's detector chain, the block's ``detector_model`` else the
-    camera's.  So must each mode ``instrument_defaults`` turns on, since a scene that
-    overrides ``detector_model`` can select a chain without that mode's stage.  The
-    lossless compressor's cuts need a frame of 12-bit words.
+    camera's.  So must each mode the ``detector_artifacts`` group of
+    ``instrument_defaults`` turns on, since a scene that overrides ``detector_model`` can
+    select a chain without that mode's stage.  The lossless compressor's cuts need a
+    frame of 12-bit words.
 
     Parameters:
         scene: The typed scene, which sets ``artifacts``.
@@ -113,15 +115,18 @@ def _check_artifacts(
                 f'{source}: artifact mode {name!r} renders only in the {_chain_names(mode)} '
                 f'detector chain; this scene renders with detector_model {model}'
             )
-    if getattr(scene.artifacts, 'instrument_defaults', None):
+    if 'detector_artifacts' in instrument_default_groups(
+        getattr(scene.artifacts, 'instrument_defaults', None)
+    ):
         for name in sorted(instrument_default_modes(instrument)):
             mode = ARTIFACT_MODES[name]
             if model not in mode.detector_models:
                 raise SimSceneValidationError(
-                    f'{source}: artifacts.instrument_defaults turns on artifact mode '
-                    f'{name!r}, which renders only in the {_chain_names(mode)} detector '
-                    f'chain; this scene renders with detector_model {model}; drop '
-                    f'instrument_defaults or the detector_model override'
+                    f'{source}: the detector_artifacts group of '
+                    f'artifacts.instrument_defaults turns on artifact mode {name!r}, which '
+                    f'renders only in the {_chain_names(mode)} detector chain; this scene '
+                    f'renders with detector_model {model}; drop the group or the '
+                    f'detector_model override'
                 )
     quantization = detector.quantization or defaults.quantization
     if 'compression_truncated_lines' in modes and quantization in _EIGHT_BIT_QUANTIZATIONS:

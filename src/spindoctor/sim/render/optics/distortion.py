@@ -303,7 +303,7 @@ def apply_distortion(
     *,
     params: Mapping[str, Any],
     oversample: int,
-    distortion: Mapping[str, Any] | None = None,
+    distortion: Mapping[str, Any],
 ) -> None:
     """Warp the signal and point-source planes by the residual distortion.
 
@@ -314,17 +314,12 @@ def apply_distortion(
     Parameters:
         frame: The frame whose planes are warped in place.
         params: The full scene mapping; supplies the scene ``random_seed`` for
-            the non-radial field's stream and, when ``distortion`` is not passed,
-            the ``optics.distortion`` block.
+            the non-radial field's stream.
         oversample: The render-grid oversampling factor (center and amplitude
             are in detector pixels and scale to the render grid).
-        distortion: An explicit distortion block; when None the block is read
-            from ``params['optics']['distortion']`` (the instrument-defaults
-            residual is passed here explicitly).
+        distortion: The resolved distortion block (see
+            :class:`~spindoctor.sim.render.settings.RenderSettings`).
     """
-    if distortion is None:
-        optics = params.get('optics') or {}
-        distortion = optics.get('distortion')
     warp = _resolve_warp(
         distortion,
         params,

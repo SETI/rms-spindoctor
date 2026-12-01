@@ -1,8 +1,8 @@
 {
-  "confidence": 0.9265024868602367,
+  "confidence": 0.9286205119872076,
   "confidence_rank": "high",
-  "offset_du_px": -12.40217974139155,
-  "offset_dv_px": -27.570334957821178,
+  "offset_du_px": -12.424133427845074,
+  "offset_dv_px": -27.582145423968704,
   "scene_name": "coiss_nac_stars_moon_lost_lines",
   "status": "success"
 }

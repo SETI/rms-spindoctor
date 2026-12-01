@@ -88,11 +88,10 @@ def _star_regime_figure() -> None:
     """Overlay the dim- and bright-star field sweeps to show the cost of saturation.
 
     The two sweeps share geometry and planted offset; only the stars' brightness
-    differs.  On the Cassini narrow angle camera both fields sit above the PSF-refine
-    SNR ceiling, so every star keeps its moment centroid.  The dim field's two
-    brightest stars just reach the full well; every bright-field star is saturated,
-    and its flat-topped core pulls the moment centroid off by a few hundredths of a
-    pixel, so the bright field recovers the offset less accurately than the dim one.
+    differs.  Two to four of the dim field's stars reach the 4,095 DN converter limit,
+    depending on the planted offset, and every bright-field star clips there.  The star techniques locate a saturated core
+    by a fit that leaves out its clipped pixels, so both fields recover the offset to
+    about a thousandth of a pixel.
     """
     if not _all_ran(['star_offset_fine', 'star_offset_fine_bright']):
         return
@@ -100,7 +99,7 @@ def _star_regime_figure() -> None:
     bright = _load('star_offset_fine_bright')
     fig, ax = plt.subplots(figsize=(8.0, 5.0))
     for rows, marker, label in [
-        (dim, 'v', 'dim field (vmag 6.14-7.14, two stars reach the full well)'),
+        (dim, 'v', 'dim field (vmag 6.14-7.14, two to four stars clip at 4,095 DN)'),
         (bright, 'o', 'bright field (vmag 3.14-3.94, every star saturated)'),
     ]:
         xs, ys = _xy(rows, 'offset_error_px')
@@ -110,10 +109,10 @@ def _star_regime_figure() -> None:
     ax.set_xlabel('planted offset (px)')
     ax.set_ylabel('recovered-offset error (px, log scale)')
     ax.set_title('Star-field sub-pixel accuracy: dim vs saturated bright field')
-    ticks = [0.002, 0.005, 0.01, 0.02, 0.05, 0.1]
+    ticks = [0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01]
     ax.set_yticks(ticks, labels=[f'{t:g}' for t in ticks])
     ax.grid(True, which='both', ls=':', alpha=0.5)
-    ax.legend(fontsize=8, loc='lower left')
+    ax.legend(fontsize=8, loc='upper left')
     fig.tight_layout()
     fig.savefig(_FIGURES_ROOT / 'star_regime_accuracy.png', dpi=110)
     plt.close(fig)

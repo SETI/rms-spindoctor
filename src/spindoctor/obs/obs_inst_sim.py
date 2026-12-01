@@ -19,7 +19,11 @@ from oops.observation import Snapshot
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
-from spindoctor.sim.instruments.navigator_link import resolve_extfov_margin, scene_camera_block
+from spindoctor.sim.instruments.navigator_link import (
+    navigator_readout_state,
+    resolve_extfov_margin,
+    scene_camera_block,
+)
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.io import load_sim_scene
@@ -299,6 +303,48 @@ class ObsSim(ObsSnapshotInst):
         # above ~1 DN even on a read-noise-free frame.
         sigma_eff = max(read_noise_dn, 1.0)
         return 2.5 * math.log10(peak0_dn / (2.0 * sigma_eff))
+
+    def saturation_level(self) -> float | None:
+        """Return the DN at and above which a pixel of this frame is saturated.
+
+        A frame reads the level the navigator's camera block gives for its readout mode
+        and gain state, as a real frame of that camera does, and the block's ADC ceiling
+        where the block lists no level for them.  The mode and gain state are what a real
+        label states; no truth key is read.
+
+        Returns:
+            The level in DN, or None for a camera block that has no saturation level.
+        """
+        noise = self.inst_config.noise
+        if not noise.saturation_by_state:
+            return noise.saturation_dn
+        mode, gain = navigator_readout_state(self.sim_params, self.nav_params, self.inst_config)
+        if gain is None:
+            return noise.saturation_dn
+        return noise.saturation_for(mode, gain)
+
+    def extfov_data_sensor_mask(self) -> NDArrayBoolType:
+        """Return the mask of the frame's reliable pixels, over ``extdata``.
+
+        The camera block's ``unreliable_edge_columns`` gives how many columns at each side
+        of the frame the navigator does not read in the frame's readout mode, as it does
+        for a real frame.  Those columns are False in the mask, as the margin is.
+
+        Returns:
+            Boolean array with the shape of ``extdata``.
+        """
+        mask = super().extfov_data_sensor_mask()
+        edge_columns = self.inst_config.unreliable_edge_columns
+        if not edge_columns:
+            return mask
+        mode, _gain = navigator_readout_state(self.sim_params, self.nav_params, self.inst_config)
+        count = edge_columns.get(mode, 0)
+        if count:
+            margin_u = self.extfov_margin_u
+            width = self._data_shape_vu[1]
+            mask[:, margin_u : margin_u + count] = False
+            mask[:, margin_u + width - count : margin_u + width] = False
+        return mask
 
     @property
     def camera(self) -> str:

@@ -243,6 +243,11 @@ spindoctor.sim.render
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.render.settings
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.render.feature_loci
    :members:
    :undoc-members:

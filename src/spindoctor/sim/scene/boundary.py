@@ -27,7 +27,7 @@ import dataclasses
 from typing import Any
 
 from spindoctor.sim.scene.declare import Boundary, declaration_of, typed_blocks
-from spindoctor.sim.scene.fields import scene_binning
+from spindoctor.sim.scene.fields import scene_binning, scene_gain_state
 from spindoctor.sim.scene.idealized import IdealizedBody, IdealizedScene, IdealizedStar
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
 from spindoctor.sim.scene.truth import Scene, Star
@@ -74,9 +74,10 @@ def _top_level_keys(boundary: Boundary) -> frozenset[str]:
 TOP_LEVEL_IDEALIZED_KEYS: frozenset[str] = _top_level_keys('idealized')
 
 # Top-level truth keys: the planted pointing error the navigator must recover, the RNG
-# realizations, and the contaminant and noise blocks.  One value inside the 'detector'
-# block is published: build_nav_params echoes the readout binning, which a real frame's
-# label states, as a top-level 'binning' key of the navigator view.
+# realizations, and the contaminant and noise blocks.  Two values inside the 'detector'
+# block are published: build_nav_params echoes the readout binning and the gain state, which
+# a real frame's label states, as top-level 'binning' and 'gain_state' keys of the navigator
+# view.
 TOP_LEVEL_TRUTH_KEYS: frozenset[str] = _top_level_keys('truth')
 
 # Top-level test-only keys: the scene's expected navigation outcome, read only by the
@@ -230,6 +231,9 @@ def build_nav_params(sim_params: dict[str, Any]) -> dict[str, Any]:
     # The readout binning is a commanded mode that a real frame's label states, so
     # the navigator may know it; the rest of the detector block stays behind (#993).
     nav['binning'] = scene_binning(sim_params)
+    # The gain state is commanded and stated by a real label too, and the navigator reads
+    # its saturation level by gain state; None leaves the camera's default state.
+    nav['gain_state'] = scene_gain_state(sim_params)
     ring_system = sim_params.get('ring_system')
     if isinstance(ring_system, dict):
         nav['ring_system'] = _filter_ring_system(ring_system)

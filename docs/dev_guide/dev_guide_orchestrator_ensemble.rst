@@ -289,7 +289,7 @@ score:
   all star techniques is capped at ``'medium'`` when they matched two stars or fewer, or
   when every one of them is a single-star solution. Two stars are the least that checks
   itself, and nothing checks the pair: a unique-match pair caps its own confidence for
-  that reason, and a refine that consumed the same two stars is no second witness
+  that reason, and a refine that consumed the same two stars is not a second witness
   however sharp its own sigma and confidence. Before this cap, a one-star match whose
   refine kept two inliers reached ``'high'`` on the refine's confidence alone (frame
   ``N1492074698``, among 16 such answers in the F ring movies set aside for tuning and
@@ -453,16 +453,16 @@ a regression test, and each also shows where the veto's coverage ends:
   the planted offset sub-pixel and stays a success, so the veto doesn't blanket
   the walk.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
-  its noiseless twin) -- a 155-degree haze crescent drags the blob centroid 17.8
-  to 20.1 px off. A spurious disc correlation would leave the blob as the
+  its noiseless twin) -- a 155-degree haze crescent drags the blob centroid 17.4
+  to 18.1 px off. A spurious disc correlation would leave the blob as the
   lone survivor, and the collapsed-regime veto would decline the frame. Here the
   disc correlation, whose template leaves the ring of light out, locks onto that
-  ring 10.19 px off on every noise draw, and it doesn't flag that answer
+  ring 9.30 px off on every noise draw, and it doesn't flag that answer
   spurious. The blob is dropped from the fuse
   as a fallback, and neither veto applies. At 155 degrees the blob is past half
   phase, where the shape-lock check does not trust it. The collapsed-regime check
   applies only when the disc correlation flags itself spurious, and here it does
-  not. The frame ends a medium-confidence success 10.19 px wrong, and the scene
+  not. The frame ends a medium-confidence success 9.30 px wrong, and the scene
   holds that error to a band.
 
 The witness is a defense against a geometric lock, not a cure for the blob's

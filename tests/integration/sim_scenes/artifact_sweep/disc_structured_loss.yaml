@@ -10,7 +10,7 @@ exposure_sec: 1.0
 # count the loss is a small fraction of the 220-line frame, so the disc
 # correlation still navigates -- the artifact stress axis at a survivable level.
 # The body shades with the default lunar-Lambert law, and the navigator's Lambert
-# template pulls the answer 0.53 px toward the Sun (#1110), which the expected
+# template pulls the answer 0.38 to 0.47 px toward the Sun (#1110), which the expected
 # block holds to a band.  The adversarial sibling plants the same expected count
 # biased onto the disc.
 # The loss pattern is a stress axis, not a real form.  A real Cassini frame loses
@@ -27,10 +27,8 @@ bodies:
     semi_c_px: 45.0
     illumination_angle: 25.0
     phase_angle: 30.0
-noise:
-  poisson: true
-  read_noise_dn: 4.0
 artifacts:
+  instrument_defaults: [noise]
   adversarial: false
   missing_lines:
     expected_events: 3.0
@@ -44,5 +42,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.5295
-  known_offset_error_tol_px: 0.0505
+  known_offset_error_px: 0.4235
+  known_offset_error_tol_px: 0.0995
