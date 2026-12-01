@@ -321,9 +321,10 @@ entry with a default of 0.0. Both are placeholders.
 **Recalibrating.** The measurement tools are in ``util/star_photometry``; its Voyager
 frame selection and the fit are described in its module docstrings. The Voyager
 measurement flags each star whose core the archive's cleaning changed (raw against
-cleaned pixels around the star's position; the despike step is the main cause), and the fit leaves flagged stars out of the
-aperture correction, the star brightness, and the star width while keeping them in the
-detection limit. Rerun the fit on
+cleaned pixels around the star's position; the despike step is the main cause), and the
+fit leaves flagged stars out of the aperture correction, the star brightness, and the star
+width while keeping them in the detection limit. A star outside the tiepoint mesh has no
+position in the raw image, so it is never flagged and the fit keeps it. Rerun the fit on
 new star fields, on each camera of each spacecraft, and update that camera block's
 ``star_photometry`` and its comments together. The simulator's PSF kernels are measured
 on the raw frames instead (see PSF kernel under Simulator model). To measure a camera's
