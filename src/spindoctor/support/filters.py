@@ -251,7 +251,7 @@ def _apply_distance_transform(arr: NDArrayFloatType, spec: NavFilterSpec) -> NDA
     """
     bin_arr = arr != 0
     if not bin_arr.any():
-        # No edge pixels — every pixel is "infinitely far"; use the half-width
+        # No edge pixels -- every pixel is "infinitely far"; use the half-width
         # as the saturation value.
         return cast(
             NDArrayFloatType,
@@ -296,7 +296,7 @@ def apply_filter(arr: NDArrayFloatType, spec: NavFilterSpec) -> NDArrayFloatType
     # negligible blur really is ~identity.  It must NOT apply to
     # GRADIENT_OF_GAUSSIAN (whose output is a gradient magnitude, not the
     # intensity image), MORPH_DILATE (handled by its own half_width<=0 guard),
-    # or DISTANCE_TRANSFORM (no "sigma" concept — half_width governs
+    # or DISTANCE_TRANSFORM (no "sigma" concept -- half_width governs
     # saturation).  Short-circuiting those would silently change the meaning of
     # the result to the raw intensity image.
     _BLUR_FAMILY = (

@@ -47,7 +47,15 @@ from spindoctor.sim.shared.mesh import (
 )
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
+BODY_PEDESTAL: float = 0.05
+"""Brightness added to every body pixel after the Lambert law, as the SPICE-backed model does."""
+
+UNLIT_BODY_BRIGHTNESS: float = 0.01
+"""Brightness of every body pixel when no pixel of the body is lit."""
+
 __all__ = [
+    'BODY_PEDESTAL',
+    'UNLIT_BODY_BRIGHTNESS',
     'PredictedBody',
     'predicted_canvas_px',
     'predicted_center_vu',
@@ -64,8 +72,10 @@ class PredictedBody:
     """A body's predicted render on one canvas.
 
     Parameters:
-        image: The predicted brightness in ``[0, 1]``, 0 outside the body and on its
-            night side.
+        image: The predicted brightness, 0 outside the body, the Lambert brightness plus
+            :data:`BODY_PEDESTAL` on it (so 0.05 on the night side and up to 1.05 in
+            the light), or :data:`UNLIT_BODY_BRIGHTNESS` everywhere on it when no
+            pixel of the body is lit.
         silhouette: The pixels the body's outline touches, lit or not.
         lit: The silhouette pixels whose mean angle of incidence over their
             subpixels on the body is below 90 deg, the SPICE-backed body model's
@@ -144,6 +154,29 @@ def predicted_canvas_px(nav_body: Mapping[str, Any]) -> int:
     return math.ceil(2.0 * predicted_reach_px(nav_body)) + 16
 
 
+def _with_pedestal(
+    lambert: NDArrayFloatType, silhouette: NDArrayBoolType, lit: NDArrayBoolType
+) -> NDArrayFloatType:
+    """Return a Lambert render with the SPICE-backed model's pedestal on the body.
+
+    Parameters:
+        lambert: The Lambert brightness, 0 on the night side and outside the body.
+        silhouette: The pixels the body's outline touches.
+        lit: The silhouette pixels whose mean angle of incidence is below 90 deg.
+
+    Returns:
+        The image, 0 off the body.  On it, the Lambert brightness plus
+        :data:`BODY_PEDESTAL`, or :data:`UNLIT_BODY_BRIGHTNESS` everywhere when
+        no pixel of the body is lit.
+    """
+    image = np.zeros(lambert.shape, dtype=np.float64)
+    if not lit.any():
+        image[silhouette] = UNLIT_BODY_BRIGHTNESS
+        return image
+    image[silhouette] = lambert[silhouette] + BODY_PEDESTAL
+    return image
+
+
 def render_predicted_body(
     nav_body: Mapping[str, Any],
     phase_angle_rad: float,
@@ -180,9 +213,10 @@ def render_predicted_body(
             with_lit=True,
         )
         assert mesh_render.lit is not None
+        mesh_silhouette = np.asarray(mesh_render.coverage > 0.0, dtype=bool)
         return PredictedBody(
-            image=mesh_render.intensity,
-            silhouette=np.asarray(mesh_render.coverage > 0.0, dtype=bool),
+            image=_with_pedestal(mesh_render.intensity, mesh_silhouette, mesh_render.lit),
+            silhouette=mesh_silhouette,
             lit=mesh_render.lit,
         )
     projection = project_ellipsoid(
@@ -195,14 +229,15 @@ def render_predicted_body(
         sub_observer_lat=math.radians(float(nav_body.get('sub_observer_lat_deg', 0.0))),
         anti_aliasing=1.0,
     )
+    silhouette = ellipsoid_coverage(projection)
+    lit = ellipsoid_lit(
+        projection, illumination_angle=illumination_angle_rad, phase_angle=phase_angle_rad
+    )
+    lambert = render_lambert_ellipsoid(
+        projection, illumination_angle=illumination_angle_rad, phase_angle=phase_angle_rad
+    )
     return PredictedBody(
-        image=render_lambert_ellipsoid(
-            projection, illumination_angle=illumination_angle_rad, phase_angle=phase_angle_rad
-        ),
-        silhouette=ellipsoid_coverage(projection),
-        lit=ellipsoid_lit(
-            projection, illumination_angle=illumination_angle_rad, phase_angle=phase_angle_rad
-        ),
+        image=_with_pedestal(lambert, silhouette, lit), silhouette=silhouette, lit=lit
     )
 
 

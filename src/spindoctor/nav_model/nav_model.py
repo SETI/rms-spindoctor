@@ -1,4 +1,4 @@
-"""NavModel — the base class for predicted-scene generators.
+"""NavModel -- the base class for predicted-scene generators.
 
 Each NavModel renders the predicted appearance of one part of the scene
 (stars, a body, or rings) given the observation's SPICE prediction.  The
@@ -115,7 +115,7 @@ class NavModel(NavBase, ABC):
 
         Default returns ``[]``.  Subclasses that auto-instantiate from an
         observation (stars, body, rings) override this to construct the
-        appropriate set of instances — typically one per body in FOV, one
+        appropriate set of instances -- typically one per body in FOV, one
         per planet with visible rings, one stars model.
 
         ``build_models_for_obs`` calls this only when the observation's

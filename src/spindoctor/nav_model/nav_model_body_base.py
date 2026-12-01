@@ -2,7 +2,7 @@
 
 ``NavModelBodyBase`` carries the limb-mask helper and the body-label
 annotation pipeline shared between every concrete body NavModel.  It is
-abstract — registered subclasses (``NavModelBodySimulated`` today, plus
+abstract -- registered subclasses (``NavModelBodySimulated`` today, plus
 the real-scene body model when it lands) inherit the helpers and supply
 the per-image rendering.
 

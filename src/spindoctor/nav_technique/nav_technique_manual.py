@@ -1,4 +1,4 @@
-"""Manual navigation technique — interactive PyQt6 dialog.
+"""Manual navigation technique -- interactive PyQt6 dialog.
 
 Renders the composite predicted scene from every NavModel's template
 features and lets the operator pick a (dv, du) offset by hand.  An
@@ -85,10 +85,10 @@ class NavTechniqueManual(NavTechnique):
     bbox).
 
     Class attributes:
-        _abstract: ``True`` — kept out of the auto-discovery registry so
+        _abstract: ``True`` -- kept out of the auto-discovery registry so
             the orchestrator does not invoke the dialog during background
             navigation runs.
-        accepts_feature_types: every feature type — manual navigation
+        accepts_feature_types: every feature type -- manual navigation
             looks at whatever the scene has rendered.
     """
 
@@ -119,14 +119,14 @@ class NavTechniqueManual(NavTechnique):
         (see :func:`~spindoctor.feature.composition.compose_dialog_overlay`):
 
         - template-bearing (``BODY_DISC``, ``RING_ANNULUS``,
-          ``CARTOGRAPHIC_MODEL``) — full bitmap silhouette;
+          ``CARTOGRAPHIC_MODEL``) -- full bitmap silhouette;
         - polyline-bearing (``LIMB_ARC``, ``TERMINATOR_ARC``,
-          ``RING_EDGE``) — single-pixel marks at every vertex;
-        - ``BODY_BLOB`` — 1-pixel circle outline at the predicted
+          ``RING_EDGE``) -- single-pixel marks at every vertex;
+        - ``BODY_BLOB`` -- 1-pixel circle outline at the predicted
           centroid with the predicted-diameter radius;
         - ``TITAN_LIMB`` -- 1-pixel circle outline at the predicted disc
           center with the haze-envelope radius;
-        - ``STAR`` — rectangle outline at the predicted-vu position
+        - ``STAR`` -- rectangle outline at the predicted-vu position
           sized by the per-feature PSF bbox so the operator can see
           where the catalog says the star sits.
 

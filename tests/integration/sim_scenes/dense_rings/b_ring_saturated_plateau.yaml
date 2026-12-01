@@ -58,17 +58,17 @@ exposure_sec: 12.0
 # removed the frame sits at 5.5 sigma saturated and 0.87 sigma at 2 s
 # (#1145).  And the unfit twist slides the arcs along themselves: with it
 # removed the committed draw is 0.073 px off (#1143).  The measurement
-# covers the committed seed and random_seed 101, 202, ..., 1515: 16
-# distinct draws.  noise_seed 101 to 808 repeats random_seed 101 to 808
-# exactly, because the random seed draws only the detector noise here.  The
-# error is 0.300 to 0.306 px and 5.35 to 5.38 sigma, at high tier on every
+# covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
+# distinct draws (the random seed draws only the detector noise here, so the
+# noise seeds do not repeat it).  The
+# error is 0.295 to 0.306 px and 4.450 to 4.481 sigma, at high tier on every
 # draw.  The band puts each end max(0.05 px, a fifth of the spread) outside
-# the measured range: [0.250, 0.357] px.
+# the measured range: [0.244, 0.357] px.
 expected:
   status: success
   confidence_tier: high
-  known_offset_error_px: 0.3035
-  known_offset_error_tol_px: 0.0535
+  known_offset_error_px: 0.3005
+  known_offset_error_tol_px: 0.0565
 artifacts:
   instrument_defaults: true
 bodies: []

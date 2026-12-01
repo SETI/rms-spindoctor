@@ -1,4 +1,4 @@
-"""``BodyBlobNav`` — joint-translation fit from body brightness centroids.
+"""``BodyBlobNav`` -- joint-translation fit from body brightness centroids.
 
 Consumes every ``BODY_BLOB`` feature in the input set, computes a
 brightness-weighted-moment centroid for each body inside its predicted
@@ -847,7 +847,7 @@ class BodyBlobNav(NavTechnique):
 
         Reads only feature metadata; never any pixels.  The technique
         requires at least one ``BODY_BLOB`` with a non-zero predicted
-        diameter — otherwise the centroid moment is degenerate.
+        diameter -- otherwise the centroid moment is degenerate.
         """
         eligible = _eligible_blobs(features)
         if not eligible:

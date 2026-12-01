@@ -60,7 +60,7 @@ from spindoctor.ui.mosaic_viewer.projections import (
 )
 from spindoctor.ui.mosaic_viewer.sphere_render import render_to_image
 
-# Zoom slider maps to log scale: slider 1..1000  →  zoom 0.05x.._ZOOM_MAX
+# Zoom slider maps to log scale: slider 1..1000  ->  zoom 0.05x.._ZOOM_MAX
 _ZOOM_MAX = 100.0
 _ZOOM_LOG_LO = np.log10(0.05)
 _ZOOM_LOG_HI = np.log10(_ZOOM_MAX)
@@ -193,7 +193,7 @@ def _body_sphere_lon_bin_to_dc_map(
     lon_res_deg: float,
     n_cols: int,
 ) -> tuple[int, float, np.ndarray]:
-    """Map full-grid longitude bin index → column index (``-1`` if absent).
+    """Map full-grid longitude bin index -> column index (``-1`` if absent).
 
     Matches :meth:`spindoctor.reproj.bodies.BodyMosaic.to_bounded` logic, including
     the case ``lon_min > lon_max`` (longitude wraps through 0°/360°).
@@ -1223,7 +1223,7 @@ class TiledImageWidget(QAbstractScrollArea):
 
         if self._y_flip:
             # pixel_y = (n_rows-1) - arr_row
-            # py_start (top of screen) → arr_row_max; py_end (bottom) → arr_row_min
+            # py_start (top of screen) -> arr_row_max; py_end (bottom) -> arr_row_min
             arr_row_max = min(self._n_rows - 1, (self._n_rows - 1) - py_start)
             arr_row_min = max(0, (self._n_rows - 1) - py_end)
             tile_raw = self._image_ma[arr_row_min : arr_row_max + 1, px_start : px_end + 1]
@@ -1772,8 +1772,8 @@ class TiledImageWidget(QAbstractScrollArea):
                     self._proj_cx = self._proj_drag_start_cx + dx
                     self._proj_cy = self._proj_drag_start_cy + dy
                 else:
-                    # 3D rotation: drag right → yaw decreases (see more west);
-                    # drag down → pitch increases (see more north).
+                    # 3D rotation: drag right -> yaw decreases (see more west);
+                    # drag down -> pitch increases (see more north).
                     k = 180.0 / (math.pi * max(self._proj_scale, 1.0))
                     self._yaw_deg = self._proj_drag_start_yaw - dx * k
                     self._pitch_deg = float(

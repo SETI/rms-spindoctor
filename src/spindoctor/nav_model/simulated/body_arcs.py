@@ -116,7 +116,8 @@ class BodyArcInputs:
         body_name: Upper-case body name, used in feature IDs and flags.
         source_model: Name of the model instance emitting the features.
         model_img: Extfov-shape rendered body image at the model's phase.  It is 0 on
-            the night side, so brightness above 0 is the lit region.
+            the night side by the 0.05 pedestal the SPICE-backed model adds, so the lit
+            region is ``lit_mask`` and not the brightness.
         body_mask: Extfov-shape boolean silhouette of the body: the pixels its
             outline touches, lit or not.
         lit_mask: Extfov-shape boolean lit region: the silhouette pixels whose mean
@@ -234,13 +235,10 @@ def _polyline_from_mask(
     return vertices_vu, normals_vu
 
 
-def _terminator_ridge_mask(
-    model_img: NDArrayFloatType, disc: NDArrayBoolType
-) -> tuple[NDArrayBoolType, NDArrayBoolType]:
-    """Interior lit/unlit boundary ridge of a rendered body image.
+def _terminator_ridge_mask(lit: NDArrayBoolType, disc: NDArrayBoolType) -> NDArrayBoolType:
+    """Interior lit/unlit boundary ridge of a body's lit region.
 
-    The night side renders 0, so brightness above 0 is the lit region, and the
-    unlit disc is the silhouette minus the lit region.  A ridge pixel is a lit
+    The unlit disc is the silhouette minus the lit region.  A ridge pixel is a lit
     pixel with an unlit *interior* disc pixel as a 4-neighbor.  The interior
     restriction drops the night side's limb ring, which keeps the ridge off the
     silhouette everywhere the lit and unlit regions are separated by more than a
@@ -248,13 +246,12 @@ def _terminator_ridge_mask(
     ``_terminator_polyline``).
 
     Parameters:
-        model_img: A rendered body image (any canvas).
+        lit: The body's lit region on a canvas.
         disc: The body's silhouette on the same canvas.
 
     Returns:
-        ``(ridge_mask, lit_mask)`` boolean arrays of the same shape.
+        The boolean ridge mask, of the same shape.
     """
-    lit = model_img > 0.0
     dark_disc = disc & ~lit
     touches_sky = (
         shift_array(~disc, (-1, 0))
@@ -269,8 +266,7 @@ def _terminator_ridge_mask(
         | shift_array(dark_disc_interior, (0, -1))
         | shift_array(dark_disc_interior, (0, 1))
     )
-    ridge = lit & neighbor_dark
-    return ridge, lit
+    return lit & neighbor_dark
 
 
 def _drop_occluded_vertices(
@@ -529,12 +525,11 @@ def _terminator_polyline(
     The terminator is the boundary *inside* the disc where the lit
     hemisphere meets the unlit one -- distinct from the geometric limb,
     which is the disc's silhouette edge against sky.  The body mask is the whole
-    visible disc, and the night side renders 0, so ``model_img > 0`` is the lit
-    region and the unlit disc is their difference.  A terminator vertex is a lit
-    pixel with an unlit *interior* disc pixel as a 4-neighbor -- the interior
-    restriction drops the night side's limb ring, keeping the polyline interior to
-    the disc everywhere except the cusp-adjacent vertices of a very thin crescent,
-    where terminator and limb meet within a pixel and a few vertices land
+    visible disc, and the unlit disc is the silhouette minus the lit region.  A
+    terminator vertex is a lit pixel with an unlit *interior* disc pixel as a
+    4-neighbor -- the interior restriction drops the night side's limb ring, keeping the
+    polyline interior to the disc everywhere except the cusp-adjacent vertices of a very
+    thin crescent, where terminator and limb meet within a pixel and a few vertices land
     on the silhouette (at phase 150 on a sphere of radius 60 px, 13 of 152
     vertices; the SPICE-backed model's sampler shares the behavior).  The outward
     normal is the gradient of the lit mask, so it points from the lit side
@@ -549,10 +544,8 @@ def _terminator_polyline(
         when the body renders no interior lit/unlit boundary (a fully lit
         or fully unlit visible disc).
     """
-    terminator_ridge, lit = _terminator_ridge_mask(
-        np.asarray(inputs.model_img, dtype=np.float64), inputs.body_mask
-    )
-    return _polyline_from_mask(terminator_ridge, lit)
+    lit = np.asarray(inputs.lit_mask, dtype=bool)
+    return _polyline_from_mask(_terminator_ridge_mask(lit, inputs.body_mask), lit)
 
 
 def build_terminator_arc_feature(inputs: BodyArcInputs) -> NavFeature | None:
@@ -601,7 +594,7 @@ def build_terminator_arc_feature(inputs: BodyArcInputs) -> NavFeature | None:
     visible_arc_fraction = _visible_arc_fraction(
         inputs,
         vertices_vu.shape[0],
-        edge_mask=lambda full: _terminator_ridge_mask(full.image, full.silhouette)[0],
+        edge_mask=lambda full: _terminator_ridge_mask(full.lit, full.silhouette),
     )
     albedo_penalty = min(1.0, shape.albedo_variation)
     reliability = terminator_reliability(
