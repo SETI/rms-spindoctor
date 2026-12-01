@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": -0.6466252388014383,
-  "offset_dv_px": 1.4998742195082428,
+  "offset_du_px": -0.6472981514545978,
+  "offset_dv_px": 1.4995823834142692,
   "scene_name": "psf_limb_body",
   "status": "success"
 }

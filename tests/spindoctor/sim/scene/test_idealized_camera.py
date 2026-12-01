@@ -119,8 +119,12 @@ def test_every_overlay_mapping_takes_the_camera_block_key_type() -> None:
     ]
 
 
-# A scene cannot change the units, and a simulated frame never reads star_photometry.
-_NOT_IN_THE_OVERLAY = frozenset({'data_units', 'star_photometry'})
+# A scene cannot change the units, and a simulated frame never reads star_photometry.  It reads
+# the navigator's saturation levels by readout mode and gain state and its unreliable edge
+# columns for the frame's own mode and gain state, and a scene cannot pin them.
+_NOT_IN_THE_OVERLAY = frozenset(
+    {'data_units', 'star_photometry', 'saturation_by_state', 'unreliable_edge_columns'}
+)
 
 
 def test_the_overlay_states_every_camera_key_a_simulated_frame_reads() -> None:

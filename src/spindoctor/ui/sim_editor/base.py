@@ -144,7 +144,7 @@ class SimEditorBase(QMainWindow):
 
     # ---- Artifacts tab: fixed tab and its groups ----
     _artifacts_tab: QWidget
-    _instrument_defaults_check: QCheckBox
+    _default_group_checks: dict[str, QCheckBox]
     _adversarial_check: QCheckBox
     _detector_group: QGroupBox
     _detector_gain_state_spin: QSpinBox

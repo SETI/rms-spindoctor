@@ -34,25 +34,18 @@ which no light the frame receives comes from.  Stray light is defined over the f
 spread by nothing after it, so it is added to the frame alone.
 """
 
-import dataclasses
 import math
 from collections.abc import Mapping
 from typing import Any, cast
 
 import numpy as np
 
-from spindoctor.sim.instruments.navigator_link import navigator_matched_psf
-from spindoctor.sim.instruments.resolvers import (
-    resolve_distortion_residual,
-    resolve_psf_kernel,
-    resolve_psf_truncation_px,
-)
 from spindoctor.sim.render.optics.distortion import apply_distortion, distortion_reach_px
 from spindoctor.sim.render.optics.ghosts import apply_ghosts, ghost_reach_px
-from spindoctor.sim.render.optics.psf import apply_psf, binned_psf_kernel
+from spindoctor.sim.render.optics.psf import apply_psf
 from spindoctor.sim.render.optics.smear import apply_smear, smear_reach_px
 from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.fields import scene_binning, scene_value
+from spindoctor.sim.scene.fields import scene_value
 from spindoctor.sim.scene.truth_optics import (
     DEFAULT_PSF_N,
     DEFAULT_PSF_R0_PX,
@@ -63,87 +56,16 @@ from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = [
-    'apply_optics',
-    'apply_stray_light',
-    'effective_psf',
-    'instrument_defaults_on',
-    'optics_margin_px',
-]
+__all__ = ['apply_optics', 'apply_stray_light', 'optics_margin_px']
 
 
-def instrument_defaults_on(params: Mapping[str, Any]) -> bool:
-    """Whether the scene opts into the instrument's physical signal chain."""
-    artifacts = params.get('artifacts')
-    return isinstance(artifacts, Mapping) and bool(artifacts.get('instrument_defaults', False))
-
-
-def effective_psf(params: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The PSF block to apply: an explicit optics.psf, else the catalog kernel.
-
-    An explicit ``optics.psf`` block wins; the authored navigator-matched form
-    (``{match_navigator: true}``) resolves here to the navigator's own Gaussian
-    at the emulated instrument's configured ``star_psf_sigma``.  Otherwise
-    ``instrument_defaults`` supplies the instrument's empirical kernel from the
-    catalog.  Absent both, there is no PSF (the stage-activation floor).
-
-    Parameters:
-        params: The full scene mapping.
-
-    Returns:
-        The resolved PSF parameter mapping, or None when no PSF is active.
-    """
-    optics = params.get('optics') or {}
-    explicit = optics.get('psf')
-    if isinstance(explicit, dict):
-        if explicit.get('match_navigator'):
-            return navigator_matched_psf(params)
-        return explicit
-    if instrument_defaults_on(params):
-        kernel = resolve_psf_kernel(params.get('instrument'))
-        if kernel is not None:
-            # The catalog kernel is native; a binned frame's pixels are larger.
-            return binned_psf_kernel(dataclasses.asdict(kernel), scene_binning(params))
-    return None
-
-
-def _effective_distortion(params: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The distortion block to apply: explicit optics.distortion, else residual.
-
-    An explicit block wins; otherwise ``instrument_defaults`` supplies the
-    catalog's measured per-instrument residual distortion -- the radial ``k1`` /
-    ``k2`` coefficients and the non-radial wander RMS from the star-field FOV
-    distortion analysis.
-
-    Parameters:
-        params: The full scene mapping.
-
-    Returns:
-        The resolved distortion parameter mapping, or None when no distortion is
-        active.
-    """
-    optics = params.get('optics') or {}
-    explicit = optics.get('distortion')
-    if isinstance(explicit, dict):
-        return explicit
-    if not instrument_defaults_on(params):
-        return None
-    instrument = params.get('instrument')
-    if instrument is None:
-        return None
-    residual = resolve_distortion_residual(instrument)
-    if residual is None:
-        return None
-    # k1 and k2 act on the radius normalized to the frame, so a full binned
-    # frame keeps them; the non-radial wander is in native pixels.
-    return {
-        'k1': residual.k1,
-        'k2': residual.k2,
-        'nonradial_rms_px': residual.nonradial_rms_px / scene_binning(params),
-    }
-
-
-def optics_margin_px(params: Mapping[str, Any], *, oversample: int, preview: bool = False) -> int:
+def optics_margin_px(
+    params: Mapping[str, Any],
+    *,
+    psf_truncation_px: int | None,
+    distortion: Mapping[str, Any] | None,
+    oversample: int,
+) -> int:
     """How far past the frame the optics stage reads light, in detector pixels.
 
     Smear, distortion, the PSF, and ghosts each move light by up to a fixed reach,
@@ -159,13 +81,14 @@ def optics_margin_px(params: Mapping[str, Any], *, oversample: int, preview: boo
     widened by the other three reaches, which holds every pixel the stages after it
     read, plus the two pixels its cubic spline reads.  Its spline also responds to
     the plane's edge, so the distortion adds 27 render-grid pixels, across which that
-    response falls below 4e-16.  The scene editor's fast preview skips the
-    distortion, so its margin leaves the distortion out.
+    response falls below 4e-16.
 
     Parameters:
         params: The full scene mapping.
+        psf_truncation_px: The PSF kernel's half-width in detector pixels, or None
+            when the render applies no PSF.
+        distortion: The resolved distortion block the render applies, or None.
         oversample: The render-grid oversampling factor.
-        preview: Whether the render is the scene editor's fast preview.
 
     Returns:
         The margin, in detector pixels.
@@ -177,14 +100,14 @@ def optics_margin_px(params: Mapping[str, Any], *, oversample: int, preview: boo
         reach += smear_reach_px(
             smear, oversample=oversample, roll_deg=float(params.get('offset_rotation_deg', 0.0))
         )
-    if effective_psf(params) is not None:
-        reach += resolve_psf_truncation_px(params.get('instrument')) * oversample
+    if psf_truncation_px is not None:
+        reach += psf_truncation_px * oversample
     ghosts = optics.get('ghosts')
     if ghosts:
         reach += ghost_reach_px(ghosts, oversample=oversample)
-    if not preview:
+    if distortion is not None:
         reach += distortion_reach_px(
-            _effective_distortion(params),
+            distortion,
             params,
             frame_shape=(int(params['size_v']) * oversample, int(params['size_u']) * oversample),
             margin=reach,
@@ -318,17 +241,19 @@ def apply_optics(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
     """Optics stage: apply the scene's optical-path effects in place.
 
     Runs the smear, distortion, PSF, ghost, and stray-light sub-stages in the
-    fixed internal order documented at the module level.  A sub-stage whose
-    block is absent from the scene ``optics`` mapping contributes nothing.  On the
-    scene editor's fast preview frame (``frame.preview``), the distortion warp is
-    skipped.  The first four sub-stages run over the frame's margin as well as the
-    frame, and stray light is added to the frame alone (see the module docstring).
+    fixed internal order documented at the module level.  The PSF and the distortion
+    are the ones the frame's settings resolved
+    (:class:`~spindoctor.sim.render.settings.RenderSettings`); every other sub-stage
+    whose block is absent from the scene ``optics`` mapping contributes nothing.  The
+    first four sub-stages run over the frame's margin as well as the frame, and stray
+    light is added to the frame alone (see the module docstring).
 
     Parameters:
         frame: The frame whose signal and point-source planes are modified.
         params: The full scene mapping; reads the ``optics`` block.
     """
     optics = params.get('optics') or {}
+    settings = frame.settings
     oversample = int(frame.oversample)
     roll_deg = float(params.get('offset_rotation_deg', 0.0))
 
@@ -336,15 +261,15 @@ def apply_optics(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
     if smear:
         apply_smear(frame, smear=smear, oversample=oversample, roll_deg=roll_deg)
 
-    # The residual warp moves light by under a pixel for most cameras, which the
-    # editor's preview can't show, and it is one of the slowest optics steps.
-    if not frame.preview:
+    # The settings leave out the residual warp on the editor's fast preview: it moves
+    # light by under a pixel for most cameras, and it is one of the slowest steps.
+    if settings.distortion is not None:
         apply_distortion(
-            frame, params=params, oversample=oversample, distortion=_effective_distortion(params)
+            frame, params=params, oversample=oversample, distortion=settings.distortion
         )
 
-    psf = effective_psf(params)
-    if isinstance(psf, dict):
+    psf = settings.psf
+    if psf is not None:
         sigma_v = float(psf['sigma_v'])
         sigma_u = float(scene_value(psf, 'sigma_u', sigma_v))
         apply_psf(
@@ -355,7 +280,7 @@ def apply_optics(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
             w=float(scene_value(psf, 'w', DEFAULT_PSF_W)),
             r0=float(scene_value(psf, 'r0', DEFAULT_PSF_R0_PX)),
             n=float(scene_value(psf, 'n', DEFAULT_PSF_N)),
-            truncation_px=resolve_psf_truncation_px(params.get('instrument')),
+            truncation_px=settings.psf_truncation_px,
             oversample=oversample,
         )
 

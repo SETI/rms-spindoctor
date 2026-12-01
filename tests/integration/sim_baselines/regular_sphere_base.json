@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8288983242763801,
+  "confidence": 0.8288137853185013,
   "confidence_rank": "medium",
-  "offset_du_px": -0.5234375000000002,
-  "offset_dv_px": 1.5703125000000002,
+  "offset_du_px": -0.5234374999999997,
+  "offset_dv_px": 1.5703124999999998,
   "scene_name": "regular_sphere_base",
   "status": "success"
 }

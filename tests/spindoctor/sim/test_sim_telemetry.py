@@ -22,10 +22,10 @@ from spindoctor.sim.instruments.resolvers import mode_available
 from spindoctor.sim.render.detector.params import (
     CalibrationMap,
     calibration_map,
-    resolve_detector_params,
 )
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.feature_loci import FeatureLoci, choose_pixels, extract_feature_loci
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry.loss import apply_line_garble, apply_pixel_spikes
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
@@ -39,10 +39,14 @@ _SIZE = 64
 def _frame(
     *, fill: float = 1.0, truth: dict[str, Any] | None = None, size: int = _SIZE
 ) -> SimFrame:
-    """A detector-grid frame filled with a constant DN, plus optional truth."""
+    """A detector-grid frame of a bare generic scene, filled with a constant DN.
+
+    :func:`_render` gives the frame the settings of the scene it renders.
+    """
     return SimFrame(
         signal=np.full((size, size), fill, dtype=np.float64),
         point_e=np.zeros((size, size), dtype=np.float64),
+        settings=resolve_render_settings({'instrument': 'generic', 'random_seed': 7}),
         oversample=1,
         truth=truth or {},
     )
@@ -52,10 +56,9 @@ def _render(
     frame: SimFrame, artifacts: dict[str, Any], *, seed: int = 7, instrument: str = 'generic'
 ) -> dict[str, Any]:
     """Apply the telemetry stage with an artifacts block; return its truth record."""
-    apply_telemetry(
-        frame,
-        params={'instrument': instrument, 'random_seed': seed, 'artifacts': artifacts},
-    )
+    params = {'instrument': instrument, 'random_seed': seed, 'artifacts': artifacts}
+    frame.settings = resolve_render_settings(params)
+    apply_telemetry(frame, params=params)
     record: dict[str, Any] = frame.truth.get('artifacts', {})
     return record
 
@@ -409,7 +412,8 @@ def test_pixel_spikes_flip_pixels_without_zeroing() -> None:
 def _vgiss_calibration() -> CalibrationMap:
     """The DN-to-I/F map of a vgiss frame, which renders calibrated I/F."""
     calibration = calibration_map(
-        resolve_detector_params({'instrument': 'vgiss_1_nac', 'random_seed': 42}), size_u=_SIZE
+        resolve_render_settings({'instrument': 'vgiss_1_nac', 'random_seed': 42}).detector,
+        size_u=_SIZE,
     )
     assert calibration is not None
     return calibration

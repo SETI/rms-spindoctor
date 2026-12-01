@@ -11,10 +11,16 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    ring_system_block,
+    stage_frame,
+    star_entry,
+)
 
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
-from spindoctor.sim.render.stages import SimFrame, new_sim_frame
+from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
 
 _SIZE = 64
@@ -66,7 +72,7 @@ def _ring_system() -> dict[str, Any]:
 def _compose(**blocks: Any) -> SimFrame:
     """Run the radiance stage on a noiseless frame holding ``blocks``."""
     scene = validate_sim_params(frame_scene(size=_SIZE, seed=3, exposure_sec=1.0, **blocks))
-    frame = new_sim_frame(_SIZE, _SIZE)
+    frame = stage_frame(scene)
     compose_scene_radiance(frame, params=scene)
     return frame
 

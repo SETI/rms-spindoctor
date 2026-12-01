@@ -177,10 +177,16 @@ class _FakeSnapshot:
         rng = np.random.default_rng(seed=99)
         self.data = rng.standard_normal(size=(32, 32)) + 100.0
         self.extdata = self.data
+        self.data_shape_vu = self.data.shape
+        self.extfov_margin_vu = (0, 0)
         self.midtime = 100.0
         self.inst_config = raw_camera()
         self.camera = 'NAC'
         self.shutter_mode: str | None = None
+
+    def saturation_level(self) -> float | None:
+        """Return the camera block's saturation level, as an observation of one level does."""
+        return self.inst_config.noise.saturation_dn
 
     def extfov_data_sensor_mask(self) -> np.ndarray:
         """Return the sensor mask.

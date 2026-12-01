@@ -235,9 +235,9 @@ fit refines all six inliers and the recovered-offset median falls from 0.013 px
 0.031 px to 0.022 px. The sweep's own dim field (vmag 6.14-7.14, box SNR 87 to 129) sits
 above the ceiling, so its stars keep the moment, where forcing the PSF fit would *raise*
 the error, except its two brightest, which reach the converter's limit. The dim field
-recovers its offset to a median 0.0009 px (0.0003 to 0.0014 px) and the bright field
+recovers its offset to a median 0.0009 px (0.0004 to 0.0018 px) and the bright field
 (vmag 3.14-3.94), every star of which reaches that limit, to 0.0012 px (0.0002 to
-0.0029 px). `Saturated stars`_ below describes how the stars at the limit are measured.
+0.0028 px). `Saturated stars`_ below describes how the stars at the limit are measured.
 
 .. _dev_guide_star_field_saturated_stars:
 

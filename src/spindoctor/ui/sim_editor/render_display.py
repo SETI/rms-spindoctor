@@ -41,8 +41,8 @@ from spindoctor.sim.instruments.navigator_link import (
     resolve_sim_inst_config,
     scene_camera_block,
 )
-from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_body_name, scene_value
 from spindoctor.sim.scene.validate import validate_scene
@@ -357,7 +357,7 @@ class RenderDisplayMixin(SimEditorBase):
 
     def _current_saturation_dn(self) -> float | None:
         """The ADC ceiling the displayed frame was clipped at, or None if it is not in DN."""
-        dp = resolve_detector_params(self._displayed_params)
+        dp = resolve_render_settings(self._displayed_params).detector
         return dp.saturation_dn if dp.data_units == 'raw_dn' else None
 
     def _display_image(self) -> None:
