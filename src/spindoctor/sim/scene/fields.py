@@ -30,6 +30,12 @@ T = TypeVar('T')
 #: readout, one native pixel per frame pixel.
 DEFAULT_BINNING = 1
 
+# The largest limb-roughness RMS (a fraction of the body radius) a scene may
+# command.  The roughness is terrain too fine to resolve along the limb, so it
+# belongs well below the resolved relief's range: the Saturnian moons' limbs
+# measure 0.0009 to 0.0026 of their radii.
+MAX_LIMB_ROUGHNESS_RMS = 0.01
+
 # Body keys the polyhedral-mesh render path does not consume: the ellipsoid
 # renderer's crater carving, photometric laws, limb roughness, and
 # surface texture, the ellipsoid-frame atmosphere halo (whose geometry is
@@ -197,10 +203,11 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
     regard to case, takes that entry's ``ellipsoid_rms_residual_km`` divided by the mean
     of its ``radii_km``, when the entry's residual basis is ``limb_fit`` and its shape
     class is not irregular (an irregular body is drawn as a mesh, which refuses the key).
-    Any other body is smooth: the table's other bases (an IAU table column and a stated
-    estimate) are not measured limb fits.  The table's entry is read as it stands, never
-    the navigator's built-in fallbacks.  The renderer and the scene editor both read
-    the default here.
+    A residual over :data:`MAX_LIMB_ROUGHNESS_RMS` is capped there, the most the scene
+    key accepts.  Any other body is smooth: the table's other bases (an IAU table column
+    and a stated estimate) are not measured limb fits.  The table's entry is read as it
+    stands, never the navigator's built-in fallbacks.  The renderer and the scene editor
+    both read the default here.
 
     Parameters:
         name: The body's ``name`` key, or None when the entry leaves it out.
@@ -221,7 +228,8 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
         or entry.shape_class_hint in ('irregular', 'highly_irregular')
     ):
         return 0.0
-    return float(entry.ellipsoid_rms_residual_km) / (sum(entry.radii_km) / 3.0)
+    rough = float(entry.ellipsoid_rms_residual_km) / (sum(entry.radii_km) / 3.0)
+    return min(rough, MAX_LIMB_ROUGHNESS_RMS)
 
 
 def scene_binning(params: Mapping[str, Any]) -> int:

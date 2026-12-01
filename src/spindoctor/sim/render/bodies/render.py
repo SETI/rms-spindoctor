@@ -584,7 +584,7 @@ def _ellipsoid_reach(
             relief_seed,
         )
         lift += max(abs(field.h_min), abs(field.h_max))
-    lift += ROUGHNESS_REACH_SIGMAS * body.limb_roughness()
+    lift *= 1.0 + ROUGHNESS_REACH_SIGMAS * body.limb_roughness()
     half_v, half_u = outline_half_extents(
         semi_a_px,
         semi_b_px=semi_b_px,

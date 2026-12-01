@@ -30,6 +30,7 @@ from spindoctor.schema import SCHEMA_CONFIG, Float, NonNeg, Positive, RuleError,
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, optional, required
 from spindoctor.sim.scene.fields import (
     ELLIPSOID_UNSUPPORTED_KEYS,
+    MAX_LIMB_ROUGHNESS_RMS,
     MESH_UNSUPPORTED_KEYS,
     default_limb_roughness_rms,
     ellipsoid_unsupported_message,
@@ -151,11 +152,6 @@ MIN_LIMB_RELIEF_CORR_DEG = 1.0
 
 #: A limb-relief RMS, a fraction of the body radius.
 LimbReliefRms = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_LIMB_RELIEF_RMS))]
-# The largest limb-roughness RMS (a fraction of the body radius) a scene may
-# command.  The roughness is terrain too fine to resolve along the limb, so it
-# belongs well below the resolved relief's range: the Saturnian moons' limbs
-# measure 0.0009 to 0.0026 of their radii.
-MAX_LIMB_ROUGHNESS_RMS = 0.01
 #: A limb-roughness RMS, a fraction of the body radius.
 LimbRoughnessRms = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_LIMB_ROUGHNESS_RMS))]
 #: A limb-relief correlation length, in degrees of arc.

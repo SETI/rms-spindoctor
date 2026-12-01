@@ -594,6 +594,7 @@ def test_renaming_a_body_shows_its_default_limb_roughness(qapp: QApplication) ->
     assert _body_tab(model, 0).limb_roughness_spin.value() == pytest.approx(
         default_limb_roughness_rms('Mimas'), abs=1e-5
     )
+    assert 'limb_roughness_rms' not in model.sim_params['bodies'][0]
 
 
 def test_renaming_a_body_keeps_a_set_limb_roughness(qapp: QApplication) -> None:

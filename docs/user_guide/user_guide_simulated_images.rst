@@ -142,9 +142,9 @@ limb unless the scene sets ``limb_roughness_rms``, and a scene that sets it keep
 own value. The values come from the body definitions the navigator also uses, and the
 developer guide says how.
 
-The key gives the height of that unresolved terrain as a fraction of the body's radius.
-It runs from 0 to 0.01, and 0 turns the softening off. For example, this body's hills
-average 0.2 percent of its radius:
+The key gives the root-mean-square (RMS) height of that unresolved terrain as a fraction
+of the body's radius. It runs from 0 to 0.01, and 0 turns the softening off. For example,
+this body's hills have an RMS height of 0.2 percent of its radius:
 
 .. code-block:: yaml
 

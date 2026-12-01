@@ -101,7 +101,7 @@ def test_a_measured_moon_gets_its_limb_roughness() -> None:
 
 
 def test_an_irregular_moon_keeps_a_sharp_limb_and_a_valid_scene() -> None:
-    """Phoebe's limb fit exceeds the key's range, so its matched scene leaves the key out."""
+    """Phoebe is an irregular body, drawn as a mesh, so its matched scene leaves the key out."""
     scene = matched_scene(
         'N1', 'body_full_fov', 'coiss_calib_nac', 0.1, size_vu=(1024, 1024), body_name='PHOEBE'
     )
