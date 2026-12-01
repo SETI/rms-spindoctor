@@ -123,6 +123,24 @@ navigation:
         # and six answers already flagged spurious).
         outside_light_margin_px: 2.0
         outside_light_sky_band_px: 5.0
+        # The smallest fraction of the winning peak's correlation that must remain
+        # when the pixels flagged as cosmic-ray hits are left out.  On dark frames
+        # a template laid across one or two hits made a peak that passed the quality
+        # test; leaving the hits out kept 6% to 20% of its correlation.  A peak on
+        # the body keeps all of it or gains, because the flags on a bright body mark
+        # its own texture rather than any edge the template matches.
+        min_peak_kept_without_hits: 0.5
+        # The detector flags a pixel that exceeds its 3x3 median, so a track two or
+        # more pixels wide is flagged only at its ends.  The flags are grown into the
+        # connected pixels that exceed the background by at least this many noise
+        # sigmas (the detector's own threshold) and by this fraction of the brightest
+        # flagged excess in their bright region, so a track is left out whole while a
+        # body dimmer than the track is not.
+        hit_growth_floor_sigma: 5.0
+        hit_growth_fraction: 0.5
+        # A bright region larger than this many pixels is a body, and the growth leaves
+        # its flags alone.  A track is a compact feature of a few hundred pixels at most.
+        hit_growth_max_region_px: 400
         # Covariance model-error terms.  The peak-curvature (matched-filter)
         # covariance measures only the statistical precision at the winning
         # NCC peak; on a well-matched template that is far tighter than the

@@ -134,27 +134,20 @@ MIN_READ_NOISE_DN: float = 1.5
 MAX_READ_NOISE_DN: float = 16.0
 
 
-def _haze_block(rng: random.Random, r_solid_px: float) -> dict[str, Any]:
-    """Draw the plain (mirror-symmetric) haze column for one scene.
+def _haze_block() -> dict[str, Any]:
+    """Return the plain (mirror-symmetric) haze block of every scene.
 
-    The scale height is drawn as a fraction of the apparent radius so the
-    rendered optical limb sits a few pixels above the solid surface at every
-    apparent size -- the altitude mismatch the free-radius arc fit absorbs --
-    rather than vanishing on a large body and swamping a small one.
-
-    Parameters:
-        rng: The scene's random source.
-        r_solid_px: The apparent solid radius in pixels.
+    The block names Titan's published haze, which the renderer evaluates over the
+    camera's clear passband.  The haze is an opaque column that hides the solid
+    surface, as Titan's does, and its scale height follows the scene's km per pixel,
+    so the optical limb sits a few pixels above the solid radius at every apparent
+    size: the altitude mismatch the free-radius arc fit absorbs.  The campaign does
+    not sweep the haze column as an axis, so no explicit column keys are drawn.
 
     Returns:
         The ``atmosphere`` mapping.
     """
-    return {
-        'scale_height_px': round(r_solid_px * rng.uniform(0.08, 0.18), 4),
-        'tau_ref': round(rng.uniform(2.0, 5.0), 4),
-        'ref_altitude_px': round(r_solid_px * rng.uniform(0.02, 0.10), 4),
-        'g': round(rng.uniform(0.2, 0.7), 4),
-    }
+    return {'haze_model': 'titan'}
 
 
 def _cloud_blobs(rng: random.Random, r_solid_px: float) -> list[dict[str, Any]]:
@@ -359,7 +352,7 @@ def _base_scene(rng: random.Random, seed: int) -> tuple[dict[str, Any], float]:
                 'phase_angle': round(rng.uniform(MIN_PHASE_DEG, MAX_PHASE_DEG), 4),
                 'km_per_pixel': round(TITAN_RADIUS_KM / r_solid_px, 6),
                 'range_km': RANGE_KM,
-                'atmosphere': _haze_block(rng, r_solid_px),
+                'atmosphere': _haze_block(),
             }
         ],
         'noise': {

@@ -52,11 +52,14 @@ from spindoctor.support.correlate import (
     OutsideLightProbe,
     gradient_magnitude,
     navigate_with_pyramid_kpeaks,
+    ncc_at_shift,
     ncc_peak_quality,
     peak_to_runner_up_ratio,
     quality_rank_key,
+    sensor_gradient_magnitude,
 )
 from spindoctor.support.correlate_subpixel import SubpixelRefinement
+from spindoctor.support.image_quality import grow_cosmic_ray_hits
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
@@ -196,7 +199,7 @@ def _rotation_surfaces(
     mask_s = _shrink(template_mask.astype(np.float64), scale) > 0.5
     data_mask_s = None if data_mask is None else _shrink(data_mask.astype(np.float64), scale) > 0.5
     if use_gradient:
-        image_s = gradient_magnitude(image_s)
+        image_s, data_mask_s = sensor_gradient_magnitude(image_s, data_mask_s)
         template_s = gradient_magnitude(template_s)
     if data_mask_s is not None:
         # Filtering spreads values past the data edge; the NCC sums need zero there.
@@ -572,8 +575,9 @@ class BodyDiscCorrelateNav(NavTechnique):
                 types.  Features without a template payload are dropped
                 before fitting.
             context: Per-image NavContext.  Reads ``image_ext``,
-                ``sensor_mask_ext``, ``obs.extfov_margin_vu``, plus
-                ``fit_camera_rotation`` / ``max_rotation_deg``.
+                ``sensor_mask_ext``, ``cosmic_ray_mask_ext``,
+                ``obs.extfov_margin_vu``, plus ``fit_camera_rotation`` /
+                ``max_rotation_deg``.
 
         Returns:
             A ``NavTechniqueResult`` with the recovered offset, 2x2 or
@@ -628,6 +632,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                     max_offset_vu=(margin_v, margin_u),
                     data_mask=context.sensor_mask_ext,
                     use_gradient='auto',
+                    prior_overruled_is_spurious=True,
                     refine_lowpass_sigma_px=self.tuning.refine_lowpass_sigma_px,
                     final_refinement=_FINAL_REFINEMENT,
                     outside_light=self._outside_light_probe(),
@@ -664,6 +669,11 @@ class BodyDiscCorrelateNav(NavTechnique):
                     pivot_vu=pivot,
                     fov_center_vu=_fov_center_extfov_vu(extfov_shape),
                 )
+                final_img, final_mask = _rotate_template(
+                    template_img, template_mask, pivot_vu=pivot, theta_rad=best_theta_rad
+                )
+            else:
+                final_img, final_mask = template_img, template_mask
             # Light the template leaves out pulls the refinement; how far the answer
             # moved without that light is a lower bound on the pull, taken as one
             # sigma in each axis (#1050).  A pass without a peak reports a shift of zero.
@@ -671,7 +681,18 @@ class BodyDiscCorrelateNav(NavTechnique):
             covariance_2x2 = covariance_2x2 + np.diag(
                 [outside_light_shift**2, outside_light_shift**2]
             )
-            spurious = bool(ncc_result['spurious'])
+            peak_holds = self._peak_holds_without_hits(
+                context,
+                final_img,
+                final_mask,
+                peak_vu=ncc_result['peak_vu'],
+                use_gradient=bool(ncc_result.get('used_gradient', False)),
+            )
+            spurious = (
+                bool(ncc_result['spurious'])
+                or bool(ncc_result['prior_overruled'])
+                or not peak_holds
+            )
             at_edge_translation = bool(ncc_result['at_edge'])
             quality = float(ncc_result['quality'])
             consistency = float(ncc_result['consistency'])
@@ -757,6 +778,82 @@ class BodyDiscCorrelateNav(NavTechnique):
                 sigma_rotation_rad=sigma_rotation_rad,
                 source_bodies=body_names_from_features(eligible),
             )
+
+    def _peak_holds_without_hits(
+        self,
+        context: NavContext,
+        template_img: NDArrayFloatType,
+        template_mask: NDArrayBoolType,
+        *,
+        peak_vu: tuple[int, int],
+        use_gradient: bool,
+    ) -> bool:
+        """Tell whether the winning peak survives leaving out the cosmic-ray hits.
+
+        The correlation reads every sensor pixel, cosmic-ray hits included.  On a dark
+        frame a hit is far brighter than the body, and its gradient brighter than any
+        limb, so a template laid across one or two hits can make a peak that passes
+        the quality test while the body's light is elsewhere.  The flagged pixels are
+        first grown along the track they belong to, since the detector flags only the
+        ends of a track wider than one pixel.  The correlation at the
+        winning whole-pixel shift is measured again with the pixels flagged as hits
+        left out, in the mode the winner used.  A peak that keeps less than
+        ``min_peak_kept_without_hits`` of its correlation rests on the hits.
+
+        Parameters:
+            context: Per-image NavContext.  Reads ``image_ext``,
+                ``sensor_mask_ext``, and ``cosmic_ray_mask_ext``.
+            template_img: The template the winner was found with, rotated when the
+                rotation was fitted.
+            template_mask: The mask of ``template_img``.
+            peak_vu: The winning whole-pixel peak, as a signed ``(v, u)`` lag.
+            use_gradient: Whether the winner was found in gradient mode.
+
+        Returns:
+            True when the peak keeps at least the configured fraction of its
+            correlation without the hits, or when the frame has no hit.
+        """
+        sensor = np.asarray(context.sensor_mask_ext, bool)
+        flagged = sensor & np.asarray(context.cosmic_ray_mask_ext, bool)
+        if not flagged.any():
+            return True
+        image = np.asarray(context.image_ext, np.float64)
+        # A track wider than one pixel is flagged only at its ends, so its body is grown
+        # from the flagged pixels before it is left out.
+        hits = sensor & grow_cosmic_ray_hits(
+            image,
+            flagged,
+            background=float(np.median(image[sensor])),
+            floor=self.tuning.hit_growth_floor_sigma * max(context.image_noise_sigma, 1e-6),
+            fraction=self.tuning.hit_growth_fraction,
+            max_region_px=self.tuning.hit_growth_max_region_px,
+        )
+        clean = sensor & ~hits
+        shift = (int(peak_vu[0]), int(peak_vu[1]))
+        if use_gradient:
+            image_all, mask_all = sensor_gradient_magnitude(image, sensor)
+            image_clean, mask_clean = sensor_gradient_magnitude(np.where(clean, image, 0.0), clean)
+            model = gradient_magnitude(template_img)
+        else:
+            image_all, mask_all = image, sensor
+            image_clean, mask_clean = image, clean
+            model = template_img
+        assert mask_all is not None  # sensor_gradient_magnitude keeps a given mask
+        assert mask_clean is not None
+        corr_all = ncc_at_shift(image_all, model, template_mask, shift, data_mask=mask_all)
+        corr_clean = ncc_at_shift(image_clean, model, template_mask, shift, data_mask=mask_clean)
+        # Written so a NaN fails it: a peak whose overlap is all hits holds nothing.
+        holds = bool(corr_clean >= self.tuning.min_peak_kept_without_hits * corr_all)
+        self.logger.debug(
+            'Correlation at (%d, %d) px: %.4f with the %d cosmic-ray pixels, %.4f without them%s',
+            shift[0],
+            shift[1],
+            corr_all,
+            int(hits.sum()),
+            corr_clean,
+            '' if holds else '; the peak rests on the hits, marking result spurious',
+        )
+        return holds
 
     def _consistency_tol_for(self, features: list[NavFeature]) -> float:
         """Return the diameter-scaled inter-pyramid consistency cap.
@@ -1001,6 +1098,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             max_offset_vu=max_offset_vu,
             data_mask=data_mask,
             use_gradient=use_gradient,
+            prior_overruled_is_spurious=True,
             refine_lowpass_sigma_px=self.tuning.refine_lowpass_sigma_px,
             final_refinement=_FINAL_REFINEMENT,
             outside_light=self._outside_light_probe(),

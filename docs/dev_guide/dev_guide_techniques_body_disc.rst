@@ -216,6 +216,13 @@ better result, deciding in this order:
 A quality that cannot be computed loses to any quality that can. If neither mode's quality
 can be computed, gradient mode is kept.
 
+The disc technique asks the pyramid to count a result whose prior was overruled as spurious
+in step 1 (the ``prior_overruled_is_spurious`` option; see "Search strategy"). It discards
+such a result, so a mode whose answer it would discard loses to a mode whose answer it keeps,
+even when the discarded one has the higher quality. The result's own ``spurious`` value is
+not changed, and a caller that does not ask, such as the ring annulus technique, ranks the
+modes as before.
+
 Raw mode wins on a smooth, Lambert-shaded disc that fills the FOV, because the brightness
 of each pixel helps fix the alignment. Gradient mode wins when only the limb edge carries
 useful signal: a bright disc on a bright background, or an overexposed or saturated body.
@@ -236,6 +243,65 @@ On a very small body, every valid shift can lie inside that radius, and then the
 cannot be computed. Such a peak is flagged spurious. The technique compares peaks
 and the raw and gradient results by quality. In each of these
 comparisons, a peak whose PSR cannot be computed ranks below every peak whose PSR can.
+
+Each level after the coarsest takes the coarser level's answer as a prior and subtracts a
+penalty from each candidate's quality in proportion to its distance from that answer. The
+penalty keeps a stray full-resolution peak from taking over, but it can also hold the
+final pass on a wrong coarse answer while the full-resolution surface peaks somewhere
+else. So the final pass compares its candidates' qualities before the penalty as well.
+When a candidate farther from the winner than the consistency tolerance has the higher
+quality before the penalty, the full-resolution surface and the coarse levels prefer
+different answers, and the disc technique flags its answer spurious. A long exposure of
+Iapetus shows the case: the coarse levels laid the template's limb on the saturated
+boundary between the moon's bright and dark terrain, 145 px from the body. The
+full-resolution gradient surface peaked on the body, with a PSR of 12.2 against the
+winner's 7.4, but the penalty for the 145 px distance kept the winner.
+
+Gradient mode reads the image's Sobel gradient only where the 3x3 kernel lies wholly on the
+sensor. At the sensor's boundary the kernel reads the zero-filled margin, so the gradient
+there measures the step from the sensor's background down to zero, which is not an edge in the
+scene. On a frame whose background sits above zero, that step draws a bright frame around
+the sensor, and on a frame with almost no signal it is the strongest structure left, so a
+template's limb locks onto it at the shift that lays the limb along the sensor's edge. The
+gradient is set to zero wherever the kernel reaches past the sensor, and the correlation
+leaves those pixels out.
+
+Leaving out cosmic-ray hits
+---------------------------
+
+The correlation reads every sensor pixel, cosmic-ray hits included. On a dark frame a hit
+is far brighter than the body, and its gradient is brighter than any limb, so a template
+laid across one or two hits can make a peak that passes the quality test while the body's
+light is somewhere else. After the pyramid, the technique measures the correlation at the
+winning whole-pixel shift twice, in the mode that won: once over every sensor pixel, and
+once with the pixels the navigator flags as cosmic-ray hits left out. A peak that keeps
+less than ``min_peak_kept_without_hits`` of its correlation rests on the hits and is
+flagged spurious.
+
+The flags cover less of a track than the track occupies. The detector flags a pixel that
+exceeds its 3x3 median, so on a track two or more pixels wide the median is as bright as
+the track and only its ends are flagged: of a track three pixels and 30 long, four pixels.
+So before the second measurement, the flagged pixels are grown along the track they belong
+to (:func:`~spindoctor.support.image_quality.grow_cosmic_ray_hits`). A bright region is
+the connected pixels that exceed the background by ``hit_growth_floor_sigma`` noise
+sigmas. In a region that holds a flagged pixel, every connected pixel at least
+``hit_growth_fraction`` as far above the background as the region's brightest flagged
+pixel is added. This is the hysteresis growth that LACosmic uses for the same purpose. A
+region larger than ``hit_growth_max_region_px`` pixels is a body and is not grown. The
+growth follows a track, which is far brighter than its surroundings, and stops at body
+pixels below the fraction of the track's peak. Body pixels that touch a track and reach
+that fraction are grown with it, and only the region-size limit bounds that growth. The
+simulator's tracks are mostly one pixel wide, and the detector flags nearly all of their
+pixels, which is why the check already refused them before the growth existed.
+
+The hits are not simply left out of the correlation itself, because the flags mark more
+than hits. They mark any pixel that stands above the median of its 3x3 neighborhood by
+five times the frame's noise, and the frame's noise is measured mostly on dark sky. On a
+bright body that rule marks the body's own texture: on one Iapetus frame it marks about
+7,900 of the body's 39,000 pixels. Leaving those out of the search would change answers on
+bright frames for no gain. Measured at one shift, the flags are harmless there: on that
+frame the correlation at the body rises from 0.45 to 0.58 without them. On simulated dark
+frames, a peak on hits keeps 6% to 20% of its correlation.
 
 Rotation-aware schedule
 -----------------------
@@ -412,6 +478,15 @@ has a default in the code, so the values below are the ones in the packaged file
   ``2.0`` / ``5.0`` px. The outside-light probe replaces every pixel farther than the
   margin from the shifted template with the median of the band beyond it (see
   "Outside-light probe").
+- ``min_peak_kept_without_hits`` — float, packaged value ``0.5`` (dimensionless). The
+  smallest fraction of the winning peak's correlation that must remain when the pixels
+  flagged as cosmic-ray hits are left out (see "Leaving out cosmic-ray hits").
+- ``hit_growth_floor_sigma`` — float, packaged value ``5.0`` (noise sigmas). The smallest
+  excess over the background of a pixel that a flagged hit can be grown into.
+- ``hit_growth_fraction`` — float, packaged value ``0.5`` (dimensionless). The fraction of the
+  brightest flagged excess in a bright region that a pixel needs to be grown into.
+- ``hit_growth_max_region_px`` — integer, packaged value ``400`` (pixels). The largest bright
+  region whose flags are grown; a larger region is a body.
 - ``localization_uncertainty_scale`` — float, packaged value ``1.0`` (dimensionless).
   Multiplies the inter-pyramid-level peak migration (``consistency``, px) into an added
   translation sigma (see "Sources of uncertainty"). ``0.0`` disables it.
@@ -574,7 +649,8 @@ Call path traced through
 
 5. Apply the at-edge tests against the search-window axis bounds and the rotation cap, and
    the spurious tests using the pyramid wrapper's ``spurious`` and ``consistency``
-   readouts.
+   readouts, and the cosmic-ray test at the pyramid's winning whole-pixel peak
+   (``peak_vu``).
 6. Build a :class:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics` from the pyramid
    wrapper's quality / consistency / used-gradient / runner-up-ratio readouts plus the
    composite body count, evaluate the confidence spec via
