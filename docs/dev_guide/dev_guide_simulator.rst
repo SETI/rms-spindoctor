@@ -2571,8 +2571,10 @@ sweeps and their floors:
   bright the haze must be before the body navigates on its edge. Its base scene,
   ``haze_limb_black_base``, blackens the surface with a single
   ``albedo_texture`` spot of albedo factor 0 that covers the whole sphere. At
-  albedo 0 the frame is blank, and up to albedo 0.3 no answer comes within 1 px:
-  most draws fail, and the rest lock 41 to 59 px off. At albedo 0.6 every draw
+  albedo 0 the frame is blank, and the two faintest steps, albedo 0 and 0.15, give
+  no answer within 1 px: most draws fail, and the rest lock 41 to 59 px off. At
+  albedo 0.3, the boundary step, the scene may or may not navigate, but it is never
+  confidently wrong: a success lands within 0.5 px. At albedo 0.6 every draw
   lands 0.25 to 0.44 px off. This axis has no self-consistency floor, since its
   first step leaves nothing to navigate on.
 

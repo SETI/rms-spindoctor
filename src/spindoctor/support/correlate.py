@@ -7,7 +7,7 @@ import numpy as np
 import numpy.typing as npt
 from pdslogger import PdsLogger
 from scipy.fft import fft2, fftfreq, ifftshift, irfft, irfft2, next_fast_len, rfft, rfft2
-from scipy.ndimage import gaussian_filter, sobel
+from scipy.ndimage import binary_erosion, gaussian_filter, sobel
 
 from spindoctor.config import IMAGE_LOGGER, logged_section
 from spindoctor.support.correlate_subpixel import (
@@ -48,6 +48,89 @@ def gradient_magnitude(arr: NDArrayFloatType) -> NDArrayFloatType:
     gx = sobel(a, axis=1, mode='constant', cval=0.0)
     gy = sobel(a, axis=0, mode='constant', cval=0.0)
     return cast(NDArrayFloatType, np.hypot(gx, gy))
+
+
+def sensor_gradient_magnitude(
+    image: NDArrayFloatType, data_mask: NDArrayBoolType | None
+) -> tuple[NDArrayFloatType, NDArrayBoolType | None]:
+    """Sobel gradient magnitude of an image, measured only from sensor data.
+
+    The Sobel kernel at a pixel reads its eight neighbors.  At the boundary of the
+    sensor the neighbors on one side lie in the zero-filled margin, so the gradient
+    there measures the step from the sensor's background level down to zero rather
+    than any edge in the scene.  On a frame with a background above zero that step
+    draws a bright line around the sensor, and a gradient template's limb can lock
+    onto it: on a frame with no signal at all the line was the only structure, and a
+    body's limb matched it at the shift that laid the limb on the sensor's edge.  So
+    the gradient is kept only where the kernel reads sensor pixels alone, and the
+    returned data mask is shrunk to match, so that the masked NCC leaves the pixels it
+    drops out of its sums rather than reading them as a gradient of zero.
+
+    Parameters:
+        image: 2-D image.
+        data_mask: Where ``image`` holds sensor data, the shape of ``image``, or
+            ``None`` when every pixel does.
+
+    Returns:
+        The gradient magnitude, zero wherever the kernel reads a pixel outside
+        ``data_mask``, and the mask of the pixels where it is measured: ``data_mask``
+        shrunk by one pixel, or ``None`` when ``data_mask`` is ``None``.
+    """
+    grad = gradient_magnitude(image)
+    if data_mask is None:
+        return grad, None
+    # The sensor-edge line was the disc correlation's only structure on noise-only
+    # frames, which it then reported as a success (#1065).
+    measured = cast(
+        NDArrayBoolType,
+        binary_erosion(np.asarray(data_mask, bool), structure=np.ones((3, 3), bool)),
+    )
+    return cast(NDArrayFloatType, np.where(measured, grad, 0.0)), measured
+
+
+def ncc_at_shift(
+    image: NDArrayFloatType,
+    model: NDArrayFloatType,
+    mask: NDArrayBoolType,
+    shift_vu: tuple[int, int],
+    *,
+    data_mask: NDArrayBoolType,
+) -> float:
+    """Return the masked NCC of an image and a model at one whole-pixel shift.
+
+    The value is the one the masked NCC surface holds at that shift: the Pearson
+    correlation of the image and the model over the pixels where the shifted model
+    mask meets the data mask.
+
+    Parameters:
+        image: The image surface.
+        model: The model surface, the shape of ``image``.
+        mask: The model mask, the shape of ``model``.
+        shift_vu: The ``(dv, du)`` displacement that carries the model onto the image.
+        data_mask: Where ``image`` holds data, the shape of ``image``.
+
+    Returns:
+        The correlation, or NaN when fewer than two pixels overlap or either side is
+        constant over the overlap.
+    """
+    dv, du = shift_vu
+    rows, cols = np.nonzero(mask)
+    img_rows, img_cols = rows + dv, cols + du
+    height, width = image.shape
+    inside = (img_rows >= 0) & (img_rows < height) & (img_cols >= 0) & (img_cols < width)
+    rows, cols = rows[inside], cols[inside]
+    img_rows, img_cols = img_rows[inside], img_cols[inside]
+    measured = data_mask[img_rows, img_cols]
+    if np.count_nonzero(measured) < 2:
+        return math.nan
+    a = np.asarray(image, np.float64)[img_rows[measured], img_cols[measured]]
+    b = np.asarray(model, np.float64)[rows[measured], cols[measured]]
+    a = a - a.mean()
+    b = b - b.mean()
+    denom = math.sqrt(float(np.dot(a, a)) * float(np.dot(b, b)))
+    if denom == 0.0:
+        return math.nan
+    return float(np.dot(a, b)) / denom
 
 
 def int_to_signed(idx: int, size: int) -> int:
@@ -913,7 +996,8 @@ def evaluate_candidate(
             offset the refinement gives.
 
     Returns:
-        A dictionary with the candidate's ``offset``, ``quality``, ``peak_val`` (the
+        A dictionary with the candidate's ``offset``, ``quality``, ``peak_quality``
+        (the quality before the prior penalty is taken off), ``peak_val`` (the
         correlation at the candidate), and ``rc`` (the candidate's row and column in
         ``corr``).  The ``offset`` is the ``(dv, du)`` displacement that carries the
         model onto the image.  A displacement is a difference of two positions, so it
@@ -1001,6 +1085,7 @@ def evaluate_candidate(
         quality = per_metric(corr, peak_val)
     else:
         raise ValueError(f"metric must be 'psr', 'pmr', or 'per', not '{metric}'")
+    peak_quality = quality
 
     # Prior penalty (encourage pyramid consistency or external priors)
     if prior_shift is not None and prior_weight > 0.0:
@@ -1016,6 +1101,7 @@ def evaluate_candidate(
     return {
         'offset': (float(dy), float(dx)),
         'quality': float(quality.real),
+        'peak_quality': float(peak_quality.real),
         'peak_val': float(peak_val.real),
         'rc': (int(p), int(q)),
     }
@@ -1119,8 +1205,9 @@ def navigate_single_scale_kpeaks(
             model extending into the padded margin does not bias the
             peak toward ``|dV| = margin_v``.
         use_gradient: When True, replace ``image`` and ``model`` with their
-            Sobel gradient magnitudes before the NCC. Use this when the raw
-            intensity surface has a broad plateau -- e.g., a body that fills
+            Sobel gradient magnitudes before the NCC, the image's measured only
+            from sensor data (:func:`sensor_gradient_magnitude`). Use this when the
+            raw intensity surface has a broad plateau -- e.g., a body that fills
             or overflows the FOV, where the only unique-alignment signal is
             at the limb.
         refine_lowpass_sigma_px: Sigma in pixels of the Gaussian low-pass that
@@ -1135,8 +1222,8 @@ def navigate_single_scale_kpeaks(
 
     Returns:
         A dictionary with the winning candidate's ``offset``, ``quality``,
-        ``peak_val``, and ``rc`` (see :func:`evaluate_candidate`), and
-        ``all_candidates``, every evaluated candidate with those four keys, sorted by
+        ``peak_quality``, ``peak_val``, and ``rc`` (see :func:`evaluate_candidate`), and
+        ``all_candidates``, every evaluated candidate with those five keys, sorted by
         quality with the winner first.  It also has ``peak_vu``, the winner's
         whole-pixel peak as a signed ``(v, u)`` lag before refinement.  With
         ``covariance`` True it also has ``cov``, the winner's ``2x2`` covariance, and
@@ -1156,8 +1243,9 @@ def navigate_single_scale_kpeaks(
     # unnormalized numerator surface used in refinement.
     image_raw = np.asarray(image, np.float64)
     model_raw = np.asarray(model, np.float64)
+    ncc_data_mask = data_mask
     if use_gradient:
-        image_orig = np.asarray(gradient_magnitude(image), np.float64)
+        image_orig, ncc_data_mask = sensor_gradient_magnitude(image_raw, data_mask)
         model_arr = np.asarray(gradient_magnitude(model), np.float64)
     else:
         image_orig = image_raw
@@ -1173,7 +1261,7 @@ def navigate_single_scale_kpeaks(
             f'image is not supported (pad the model to at least image size first)'
         )
     padded_h, padded_w = image_h + model_h, image_w + model_w
-    surface = _padded_ncc_surface(image_orig, model_arr, mask, data_mask=data_mask)
+    surface = _padded_ncc_surface(image_orig, model_arr, mask, data_mask=ncc_data_mask)
     image_pad, model_pad, mask_pad = surface.image_pad, surface.model_pad, surface.mask_pad
     corr = surface.corr
 
@@ -1204,6 +1292,7 @@ def navigate_single_scale_kpeaks(
         no_peak: dict[str, Any] = {
             'offset': (0.0, 0.0),
             'quality': -np.inf,
+            'peak_quality': -np.inf,
             'peak_val': 0.0,
             'rc': (0, 0),
             'peak_vu': (0, 0),
@@ -1387,6 +1476,7 @@ def navigate_with_pyramid_kpeaks(
     logger: PdsLogger | None = None,
     *,
     final_refinement: SubpixelRefinement = 'cross_power',
+    prior_overruled_is_spurious: bool = False,
 ) -> dict[str, Any]:
     """TODO Clean this up
     Build class-aware effective model + mask, run coarse->fine, then evaluate K peaks at final
@@ -1434,7 +1524,8 @@ def navigate_with_pyramid_kpeaks(
               search window beats a peak at its edge.  Last, the higher quality
               wins, and raw wins a tie.  A NaN quality ranks last, so any finite
               quality beats it.  If both qualities are NaN, the gradient result
-              is kept.
+              is kept.  With ``prior_overruled_is_spurious``, a result whose
+              prior was overruled counts as spurious in this ranking.
         localization_uncertainty_scale: Scales the inter-pyramid-level peak
             migration (``consistency``, in px) into an added translation
             uncertainty.  The peak-curvature covariance measures only the
@@ -1449,19 +1540,34 @@ def navigate_with_pyramid_kpeaks(
             pass (see :func:`evaluate_candidate`).  Every coarser pyramid level uses
             ``'cross_power'`` whatever this is, so the level shifts and the
             ``consistency`` computed from them do not depend on it.
+        prior_overruled_is_spurious: Only for ``use_gradient='auto'``.  When True,
+            the mode choice treats a result with ``prior_overruled`` set as spurious,
+            so a mode whose answer the caller would discard loses to one it keeps.
+            The returned ``spurious`` is unchanged.
 
     Returns:
         A dictionary containing the navigation result:
         - offset: The ``(dv, du)`` displacement that carries the model onto the
           image.  A displacement is a difference of two positions, so it belongs
           to no pixel coordinate system and crosses between them unchanged.
+        - peak_vu: The final pass's winning whole-pixel peak as a signed ``(v, u)``
+          lag, before the sub-pixel refinement.
         - cov: The covariance matrix, measured at the final pass's winning peak (the
           coarser levels measure none).
         - sigma_xy: The sigma_xy.
         - quality: The quality of the navigation.
         - metric: The metric used for the navigation.
         - consistency: The consistency of the navigation.
-        - spurious: True if the navigation is spurious, False otherwise.
+        - spurious: True if the navigation is spurious, False otherwise.  It is
+          True when the quality is below ``quality_thresh`` or NaN, when the
+          consistency exceeds ``consistency_tol``, or when ``at_edge`` is True.
+        - at_edge: True if the winning peak lies at the search window's edge, or
+          within 2 pixels of it.
+        - prior_overruled: True if a final-pass candidate farther than
+          ``consistency_tol`` from the winner has the higher quality before the
+          prior penalty, so the full-resolution surface prefers a different answer
+          from the one the coarser levels led to.  It does not set ``spurious``; each
+          caller decides what the disagreement means for its own answer.
 
     Notes:
         The metrics are:
@@ -1491,6 +1597,12 @@ def navigate_with_pyramid_kpeaks(
         logger = IMAGE_LOGGER
 
     if use_gradient == 'auto':
+
+        def _tier_clean(result: dict[str, Any]) -> bool:
+            """Tell whether a mode's result passes the caller's spurious test."""
+            overruled = prior_overruled_is_spurious and bool(result['prior_overruled'])
+            return not (result['spurious'] or overruled)
+
         logger.debug('Auto-gradient: running raw-intensity pass')
         result_raw = navigate_with_pyramid_kpeaks(
             image,
@@ -1547,8 +1659,12 @@ def navigate_with_pyramid_kpeaks(
         #      did before NaN was ranked (#943).  This matters because the winning
         #      spurious result feeds the body-witness veto and can change a frame's
         #      status.  Ranking NaN changes only the finite-versus-NaN case.
-        raw_tier = (not result_raw['spurious'], not result_raw['at_edge'])
-        grad_tier = (not result_grad['spurious'], not result_grad['at_edge'])
+        #      A caller that discards an overruled-prior answer (the disc does) sets
+        #      ``prior_overruled_is_spurious``, so tier 1 also counts that flag and
+        #      the mode choice does not hand it an answer it will throw away.  The
+        #      returned ``spurious`` stays caller-neutral.
+        raw_tier = (_tier_clean(result_raw), not result_raw['at_edge'])
+        grad_tier = (_tier_clean(result_grad), not result_grad['at_edge'])
         both_nan = math.isnan(result_raw['quality']) and math.isnan(result_grad['quality'])
         reason_parts = []
         if raw_tier != grad_tier:
@@ -1739,6 +1855,20 @@ def navigate_with_pyramid_kpeaks(
     # cannot be compared with a sidelobe.  Every ranking of candidates by quality
     # puts a NaN last, level with -inf (quality_rank_key).
     quality_ok = bool(result['quality'] >= quality_thresh)
+    # The coarser levels steer the final pass through the prior penalty.  When a
+    # candidate farther from the winner than the consistency tolerance has the
+    # higher quality before that penalty, the full-resolution surface prefers a
+    # different answer from the one the coarse levels led to, and nothing in the
+    # frame says which of the two is right.  On a long exposure of Iapetus the coarse
+    # levels locked the template's limb onto the saturated albedo boundary 145 px
+    # from the body, while the full-resolution surface peaked at the body (#1055).
+    winner_peak_quality = quality_rank_key(result['peak_quality'])
+    prior_overruled = any(
+        quality_rank_key(c['peak_quality']) > winner_peak_quality
+        and math.hypot(c['offset'][0] - result['offset'][0], c['offset'][1] - result['offset'][1])
+        > consistency_tol
+        for c in result['all_candidates']
+    )
     spurious = (not quality_ok) or (consistency > consistency_tol) or at_edge
     if at_edge:
         logger.debug(
@@ -1780,6 +1910,7 @@ def navigate_with_pyramid_kpeaks(
 
     ret = {
         'offset': result['offset'],
+        'peak_vu': result['peak_vu'],
         'cov': cov_out,
         'sigma_xy': sigma_xy_out,
         'quality': result['quality'],
@@ -1787,6 +1918,7 @@ def navigate_with_pyramid_kpeaks(
         'consistency': consistency,
         'spurious': bool(spurious),
         'at_edge': bool(at_edge),
+        'prior_overruled': bool(prior_overruled),
         'used_gradient': bool(use_gradient),
         'top_k_peaks': top_k_peaks,
     }
