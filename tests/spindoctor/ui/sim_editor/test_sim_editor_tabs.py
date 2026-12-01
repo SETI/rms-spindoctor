@@ -340,12 +340,39 @@ def test_spk_error_toggle_inserts_and_removes(model: Any) -> None:
     assert 'spk_error' not in model.sim_params
 
 
-def test_instrument_defaults_toggles_artifacts_key(model: Any) -> None:
-    """The instrument-defaults checkbox inserts and removes the artifacts key."""
-    model._instrument_defaults_check.setChecked(True)
+def test_one_default_group_writes_its_name(model: Any) -> None:
+    """Checking one group of camera defaults writes a list holding its name."""
+    model._default_group_checks['noise'].setChecked(True)
+    assert model.sim_params['artifacts'] == {'instrument_defaults': ['noise']}
+
+
+def test_default_groups_write_in_canonical_order(model: Any) -> None:
+    """Two groups checked in either order write the list in the canonical order."""
+    model._default_group_checks['noise'].setChecked(True)
+    model._default_group_checks['optics'].setChecked(True)
+    assert model.sim_params['artifacts'] == {'instrument_defaults': ['optics', 'noise']}
+
+
+def test_every_default_group_writes_true(model: Any) -> None:
+    """Checking every group of camera defaults writes true."""
+    for check in model._default_group_checks.values():
+        check.setChecked(True)
     assert model.sim_params['artifacts'] == {'instrument_defaults': True}
-    model._instrument_defaults_check.setChecked(False)
+
+
+def test_last_default_group_unchecked_removes_the_key(model: Any) -> None:
+    """Unchecking the last group of camera defaults removes the switch and its block."""
+    model._default_group_checks['noise'].setChecked(True)
+    model._default_group_checks['noise'].setChecked(False)
     assert 'artifacts' not in model.sim_params
+
+
+def test_loaded_group_list_checks_its_groups(model: Any) -> None:
+    """A scene that lists groups checks exactly those groups' boxes."""
+    model.sim_params['artifacts'] = {'instrument_defaults': ['cosmic_rays']}
+    model._sync_artifacts_from_params()
+    checked = [name for name, check in model._default_group_checks.items() if check.isChecked()]
+    assert checked == ['cosmic_rays']
 
 
 def test_detector_group_toggles_key(model: Any) -> None:
@@ -589,33 +616,41 @@ def test_mode_int_list_param_absent_until_set(model: Any) -> None:
 
 def test_switches_and_modes_coexist_in_block(model: Any) -> None:
     """Instrument-defaults, adversarial, and a mode share one artifacts block."""
-    model._instrument_defaults_check.setChecked(True)
+    model._default_group_checks['noise'].setChecked(True)
     model._adversarial_check.setChecked(True)
     model._mode_rows['missing_lines'].group.setChecked(True)
     assert model.sim_params['artifacts'] == {
-        'instrument_defaults': True,
+        'instrument_defaults': ['noise'],
         'adversarial': True,
         'missing_lines': {},
     }
 
 
-def test_instrument_defaults_fill_a_default_modes_row(model: Any) -> None:
-    """Turning the instrument defaults on shows the values they give a mode's unset keys."""
+def test_detector_artifacts_fill_a_default_modes_row(model: Any) -> None:
+    """The detector artifacts group shows the values it gives a mode's unset keys."""
     model.sim_params['instrument'] = 'gossi'
     model._refresh_artifact_mode_availability()
     row = model._mode_rows['banding']
     before = row._scalar_widgets['probability'].value()
-    model._instrument_defaults_check.setChecked(True)
+    model._default_group_checks['detector_artifacts'].setChecked(True)
     assert before == 0.0
     assert row._scalar_widgets['probability'].value() == 1.0
-    assert 'instrument defaults turn this mode on' in row.group.toolTip()
+    assert 'camera detector artifacts turn this mode on' in row.group.toolTip()
+
+
+def test_noise_group_leaves_a_default_modes_row_off(model: Any) -> None:
+    """The noise group alone gives a mode the camera turns on no activation."""
+    model.sim_params['instrument'] = 'gossi'
+    model._refresh_artifact_mode_availability()
+    model._default_group_checks['noise'].setChecked(True)
+    assert model._mode_rows['banding']._scalar_widgets['probability'].value() == 0.0
 
 
 def test_a_default_modes_tooltip_waits_for_the_instrument_defaults(model: Any) -> None:
-    """With the instrument defaults off, a mode's tooltip doesn't say they turn it on."""
+    """With the detector artifacts off, a mode's tooltip doesn't say they turn it on."""
     model.sim_params['instrument'] = 'gossi'
     model._refresh_artifact_mode_availability()
-    assert 'instrument defaults' not in model._mode_rows['banding'].group.toolTip()
+    assert 'detector artifacts turn' not in model._mode_rows['banding'].group.toolTip()
 
 
 def test_mode_availability_disables_unavailable_row(model: Any) -> None:

@@ -362,7 +362,8 @@ def _declaration(mode: ArtifactMode, param: ModeParam) -> FieldDeclaration:
 
     A parameter other than the activation key and ``count`` takes the camera's value
     when the map leaves it out, from the instrument entry's shape defaults or, under
-    ``instrument_defaults``, its map for the mode, and the registry default otherwise.
+    the ``detector_artifacts`` group of ``instrument_defaults``, its map for the mode,
+    and the registry default otherwise.
 
     Parameters:
         mode: The mode.
@@ -373,10 +374,10 @@ def _declaration(mode: ArtifactMode, param: ModeParam) -> FieldDeclaration:
     """
     if param.name == mode.activation:
         semantics = mode.activation_semantics
-        # Only a detector-stage mode can be one that instrument_defaults turns on.
+        # Only a detector-stage mode can be one that detector_artifacts turns on.
         absent = '0'
         if mode.stage == 'detector':
-            absent = "0, or the camera's value if instrument_defaults turns the mode on"
+            absent = "0, or the camera's value if the detector_artifacts group turns it on"
         return FieldDeclaration(
             'truth', f'{semantics[0].upper()}{semantics[1:]}.', when_absent=absent
         )
