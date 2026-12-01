@@ -73,3 +73,12 @@ offset_rotation_deg: 0.0115
 expected:
   status: conflicted
   status_reason: conflicted_techniques
+  techniques:
+    # On moon_over_ring_sheet the blob lands 0.36 px off on 6 of the 24 draws and 2.08
+    # to 2.09 px off on the rest, so the band reaches down to 0.01 px.
+    BodyBlobNav:
+      known_error: {smallest: 0.355, largest: 2.094, margin: 0.348, low: 0.006, high: 2.443}
+    # RingEdgeNav slides 8.6 to 9.5 px along gently curved arcs, with a sigma along them
+    # near 0.1 px (#755).
+    RingEdgeNav:
+      known_error: {smallest: 8.560, largest: 9.467, margin: 0.1814, low: 8.378, high: 9.649}

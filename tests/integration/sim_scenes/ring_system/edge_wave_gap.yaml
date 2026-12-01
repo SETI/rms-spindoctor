@@ -49,3 +49,7 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: high
+  techniques:
+    # ring_system.  orbit_error_ringlet carries a known error in its expected block.
+    fused:
+      tolerance: {error_px: 0.009, worst_px: 0.011, spread_px: 0.003, margin_px: 0.05}

@@ -115,3 +115,18 @@ ring_system:
 offset_v: 19.63
 offset_u: -24.87
 offset_rotation_deg: 0.0227
+expected:
+  status: success
+  techniques:
+    # full_frame_cameras, Voyager.  These rows are measured on all 24 draws, the 16
+    # random_seed draws and the 8 noise_seed draws, which are distinct here.  In
+    # vgiss_2_wac_star_field the +0.358 deg twist moves the mean position of the stars
+    # it measures by 1.6 px, and the answer lands 1.0 to 1.4 px off; without the twist
+    # it lands 0.16 px off, so a lost twist passes this tolerance and fails the
+    # baseline.  The other three twists move their answers by 0.08 px at most.
+    # vgiss_1_wac_saturn's error is the disc correlation's own: the navigator's
+    # Lambert prediction finds the scene's Minnaert disc 0.17 to 0.68 px off.
+    # vgiss_1_nac_disc shades lunar-Lambert and carries a known error in its expected
+    # block (#1110).
+    fused:
+      tolerance: {error_px: 0.343, worst_px: 0.678, spread_px: 0.510, margin_px: 0.14}

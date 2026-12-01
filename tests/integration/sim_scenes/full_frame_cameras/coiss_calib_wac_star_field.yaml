@@ -126,3 +126,30 @@ stars:
 offset_v: -9.38
 offset_u: 7.71
 offset_rotation_deg: -0.0115
+expected:
+  status: success
+  techniques:
+    # full_frame_cameras.  On these scenes a noise_seed draw gives the same answer as the
+    # random_seed of the same value: random_seed reaches the noise and, apart from that,
+    # only the fixed-pattern and sky streams, which change a few pixels of the render.  The
+    # noise seeds are 2101 to 2808, so the 24 draws are distinct.
+    # The unfit twist sets the larger errors on the LORRI star fields and the Galileo
+    # disc, since a translation follows the turned stars or disc it measures.  The roll turns
+    # the scene about the boresight, the frame center after the offset.  The Galileo
+    # and LORRI star-field rows are measured on all 24 draws, with the simulator's star
+    # zero points measured on real frames and the navigator's star limits and star
+    # widths measured on real frames too (#1153, #1213).  The Cassini star-field rows
+    # are measured on all 24 draws too, with the Cassini zero points measured on real
+    # frames (#1294).  coiss_nac_star_field renders through the real frame's CL1+IR3;
+    # it fails on random seed 909 and on noise seeds 2505 and 2606, where
+    # the star-field and single-star techniques both return spurious (#1146).  In
+    # nhlorri_star_field the navigator measures all 18 stars, whose mean position lies
+    # about 120 px from the boresight, and the +0.19 deg twist moves it about 0.4 px;
+    # at 1 s it also measures all 18, and the answer lands 0.41 to 0.43 px off.  In the
+    # two Galileo star fields, rendered with the camera's PSF measured on real stars
+    # (#1258), the navigator measures 11 stars and lands 0.03 to 0.04 px off, and 0.025
+    # and 0.038 px off on the committed draw without the twist.  The three disc scenes
+    # shade lunar-Lambert and carry a known error in their expected blocks (#1110).
+    # The large-offset scene fails as its expected block declares (#785).
+    fused:
+      tolerance: {error_px: 0.017, worst_px: 0.022, spread_px: 0.010, margin_px: 0.05}

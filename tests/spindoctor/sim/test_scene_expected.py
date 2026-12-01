@@ -112,3 +112,52 @@ def test_validate_sim_params_rejects_nonpositive_known_error() -> None:
     }
     with pytest.raises(SimSceneValidationError, match=r'known_offset_error_px'):
         validate_sim_params(params)
+
+
+_TOLERANCE = {'error_px': 0.01, 'worst_px': 0.05, 'spread_px': 0.04, 'margin_px': 0.05}
+_BAND = {'smallest': 1.0, 'largest': 1.2, 'margin': 0.05, 'low': 0.95, 'high': 1.25}
+
+
+def test_validate_sim_params_accepts_technique_bands() -> None:
+    """Per-technique bands and the rank-1 band validate in the expected block."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {'tolerance': _TOLERANCE, 'sigma_band': _BAND},
+            'BodyBlobNav': {'known_error': _BAND},
+        },
+        'rank1_normal_error': _BAND,
+    }
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_unknown_band_key() -> None:
+    """A key a band does not declare is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': {**_TOLERANCE, 'worst': 1.0}}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'worst'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_null_band_value() -> None:
+    """A null in a band is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'known_error': {**_BAND, 'low': None}}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'low'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_missing_band_value() -> None:
+    """A band that leaves out one of its numbers is refused."""
+    params = _sim_params()
+    band = {k: v for k, v in _BAND.items() if k != 'high'}
+    params['expected'] = {'status': 'success', 'rank1_normal_error': band}
+    with pytest.raises(SimSceneValidationError, match=r'high'):
+        validate_sim_params(params)

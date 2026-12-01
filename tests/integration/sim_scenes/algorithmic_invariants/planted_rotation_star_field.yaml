@@ -54,3 +54,13 @@ expected:
   confidence_tier: medium
   known_offset_error_px: 5.0415
   known_offset_error_tol_px: 0.0535
+  techniques:
+    # The roll is fitted about the extended field of view's corner, so the star
+    # techniques' translations carry about 5 px of error (#434).
+    StarUniqueMatchNav:
+      known_error: {smallest: 5.035, largest: 5.046, margin: 0.05, low: 4.985, high: 5.096}
+    StarRefineNav:
+      known_error: {smallest: 5.010, largest: 5.060, margin: 0.05, low: 4.960, high: 5.111}
+    # The translation is fitted about the extended field of view's corner (#434).
+    fused:
+      sigma_band: {smallest: 15.356, largest: 16.784, margin: 0.2857, low: 15.070, high: 17.070}

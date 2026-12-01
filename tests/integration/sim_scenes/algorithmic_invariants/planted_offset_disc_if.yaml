@@ -27,3 +27,8 @@ offset_rotation_deg: 0.0
 # Propagated shot + read noise, carried through the calibration inverse into I/F.
 artifacts:
   instrument_defaults: [noise]
+expected:
+  status: success
+  techniques:
+    fused:
+      known_error: {smallest: 0.378, largest: 0.381, margin: 0.05, low: 0.328, high: 0.432}

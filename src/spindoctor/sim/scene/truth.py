@@ -47,8 +47,11 @@ __all__ = [
     'NOISE_SEED_MAX',
     'SKY_COUNTS_DEFAULTS',
     'Expected',
+    'ExpectedBand',
     'ExpectedStatus',
+    'ExpectedTechnique',
     'ExpectedTier',
+    'ExpectedTolerance',
     'NoiseSeed',
     'Scene',
     'SkyCounts',
@@ -234,6 +237,85 @@ class SkyCounts:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ExpectedTolerance:
+    """The error measured on a scene's draws and the tolerance derived from it.
+
+    Parameters:
+        error_px: The error on the scene's committed seed, in pixels.
+        worst_px: The largest error over the draws measured, in pixels.
+        spread_px: The largest minus the smallest error over the draws, in pixels.
+        margin_px: The margin added to ``worst_px``, in pixels.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    error_px: NonNeg = required('test', "The error on the scene's committed seed, in pixels.")
+    worst_px: NonNeg = required('test', 'The largest error over the draws measured, in pixels.')
+    spread_px: NonNeg = required(
+        'test', 'The largest minus the smallest error over the draws, in pixels.'
+    )
+    margin_px: NonNeg = required('test', 'The margin added to ``worst_px``, in pixels.')
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExpectedBand:
+    """A known error's measured range over the draws and the band that holds it.
+
+    The values are in pixels for an offset error, and in sigmas for a band on the error
+    measured in units of the reported covariance.
+
+    Parameters:
+        smallest: The smallest value measured over the draws.
+        largest: The largest value measured over the draws.
+        margin: The margin outside the measured range on each side.
+        low: The band's lower end.
+        high: The band's upper end.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    smallest: NonNeg = required('test', 'The smallest value measured over the draws.')
+    largest: NonNeg = required('test', 'The largest value measured over the draws.')
+    margin: NonNeg = required('test', 'The margin outside the measured range on each side.')
+    low: NonNeg = required('test', "The band's lower end.")
+    high: NonNeg = required('test', "The band's upper end.")
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExpectedTechnique:
+    """The bands that check one technique's answer, or the fused answer.
+
+    Parameters:
+        tolerance: The tolerance on an accurate answer's error.
+        known_error: The band around a known wrong answer's error.
+        sigma_band: The band on the fused error in sigmas, for a scene above the limit
+            for a known reason.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    tolerance: ExpectedTolerance | None = optional(
+        'test',
+        "The tolerance on an accurate answer's error, in pixels, with the measurement it "
+        'came from.',
+        when_absent='no tolerance check',
+    )
+    known_error: ExpectedBand | None = optional(
+        'test',
+        "The band, in pixels, around a known wrong answer's error, with the measurement "
+        'it came from.',
+        when_absent='no known-error band',
+    )
+    sigma_band: ExpectedBand | None = optional(
+        'test',
+        'The band, in sigmas, on the fused error measured in units of the reported '
+        'covariance, for a scene that sits above the usual limit for a known reason. It '
+        'applies to the ``fused`` entry.',
+        when_absent='the usual limit',
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
 class Expected:
     """The navigation outcome a scene expects, which the integration tests check.
 
@@ -248,6 +330,10 @@ class Expected:
         known_offset_error_px: The offset error the scene pins as a known hazard, in
             pixels.
         known_offset_error_tol_px: The tolerance on the pinned offset error, in pixels.
+        techniques: The bands that check each technique's answer, keyed by technique
+            name, and ``fused`` for the fused answer.
+        rank1_normal_error: The band on the error along the observable axis of a rank-1
+            result.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -279,6 +365,18 @@ class Expected:
         'test',
         'The tolerance on ``known_offset_error_px``, in pixels, which needs it.',
         when_absent='no known-error check',
+    )
+    techniques: dict[Str, ExpectedTechnique] | None = optional(
+        'test',
+        "The bands that check each technique's answer, keyed by the technique's name, "
+        'and by ``fused`` for the fused answer.',
+        when_absent='no per-technique checks',
+    )
+    rank1_normal_error: ExpectedBand | None = optional(
+        'test',
+        "The band, in pixels, on the magnitude of the error along a rank-1 result's one "
+        'observable axis.',
+        when_absent='no check along that axis',
     )
 
     def __post_init__(self) -> None:
