@@ -31,7 +31,10 @@ inspected on its own.
 Every scene renders Titan at its published radius, at a randomly drawn range
 (28-78 px apparent solid radius), phase (10-140 deg), sun direction, read
 noise (1.5-16 DN), and planted pointing offset (0-40 px, uniform in
-direction). The families differ only in what else is on the frame:
+direction). Every scene's haze is Titan's published haze (`haze_model: titan`),
+which hides the solid surface as the real haze does; the campaign does not
+sweep the haze column as an axis, so no explicit column parameters are drawn.
+The families differ only in what else is on the frame:
 
 | family | what it adds |
 |---|---|

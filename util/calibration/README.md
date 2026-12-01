@@ -20,7 +20,8 @@ package); generated artifacts go under `_work/calibration/` (gitignored).
    titan), spanning each technique's regime from clean through the failure
    cliff: noise, feature size/count/brightness, and the controlled
    model-error axes (irregular-body shape mismatch, predicted-pose error,
-   and the surface truth axes).  The four body families draw each body
+   and the surface truth axes).  The titan family draws Titan's published
+   haze (`haze_model: titan`) in every scene.  The four body families draw each body
    from a catalog of Saturn's moons at its drawn apparent radius, so a
    body of radius r is 2r pixels across.  The regular moons (Mimas,
    Enceladus, Tethys, Dione, Rhea) render as ellipsoids and draw the

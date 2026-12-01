@@ -153,6 +153,16 @@ class BodyDiscTuning(NCCCovarianceTuning):
         refine_lowpass_sigma_px: The sigma in pixels of the Gaussian low-pass applied
             to both surfaces in the full-resolution sub-pixel refinement; 0 disables
             it.
+        min_peak_kept_without_hits: The smallest fraction of the winning peak's
+            correlation that must remain when the pixels flagged as cosmic-ray hits are
+            left out; a peak that keeps less rests on the hits and is spurious.
+        hit_growth_floor_sigma: The smallest excess over the background, in noise
+            sigmas, of a pixel that a flagged hit can be grown into.
+        hit_growth_fraction: The fraction of the brightest flagged excess in a bright
+            region that a pixel needs to be grown into; this covers the body of a
+            track the detector flags only at its ends.
+        hit_growth_max_region_px: The largest bright region, in pixels, whose flags are
+            grown; a larger region is a body, and its flags stay as they are.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -161,6 +171,10 @@ class BodyDiscTuning(NCCCovarianceTuning):
     consistency_max_fraction_of_diameter: NonNeg
     consistency_max_px: NonNeg
     refine_lowpass_sigma_px: NonNeg
+    min_peak_kept_without_hits: Unit
+    hit_growth_floor_sigma: NonNeg
+    hit_growth_fraction: Unit
+    hit_growth_max_region_px: PositiveInt
 
 
 @dataclass(frozen=True)

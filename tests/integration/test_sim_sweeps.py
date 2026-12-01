@@ -266,37 +266,20 @@ def test_range_sweep_largest_body_uses_resolved_body_technique() -> None:
     assert rows[0].primary_technique in ('BodyDiscCorrelateNav', 'BodyLimbNav')
 
 
-class _SmallestBodyNavigatedError(Exception):
-    """The smallest range-sweep body navigated when it should have failed."""
-
-
-# #941
-@pytest.mark.xfail(
-    strict=True,
-    raises=_SmallestBodyNavigatedError,
-    reason=(
-        'With wrap-aware PSR the 4 px body navigates on a PSR computed from about five '
-        'background cells, and nothing yet requires a minimum background size.'
-    ),
-)
+# The 4 px body fails through the noise-lock spurious flag; #941 is still open.
 def test_range_sweep_smallest_body_fails() -> None:
     """The smallest body is unnavigable.
 
-    The expected failure is its own exception, so an assertion raised while the sweep
-    runs is reported as a failure rather than absorbed by the marker.  A single-draw
-    tripwire: the 4 px body ends a success on each of 9 noise draws.
+    A single-draw tripwire.
     """
     rows = _rows('range_body_size')
-    if rows[-1].status != 'failed':
-        raise _SmallestBodyNavigatedError(
-            f'the 4 px body ended {rows[-1].status} by {rows[-1].primary_technique}'
-        )
+    assert rows[-1].status == 'failed'
 
 
 def test_range_sweep_smallest_body_is_not_a_blob() -> None:
     """The 4 px body is below the blob floor, so BodyBlobNav never navigates it.
 
-    A single-draw tripwire: the disc correlation carries it on each of 9 noise draws.
+    A single-draw tripwire: no technique navigates it.
     """
     rows = _rows('range_body_size')
     assert rows[-1].primary_technique != 'BodyBlobNav'
@@ -889,24 +872,37 @@ def test_atmosphere_haze_thickest_step_is_conflicted() -> None:
 
 
 # The haze albedo sweep runs at tau_ref 4 on a body whose surface is black, so the only
-# light is the haze's own.  Up to albedo 0.3 the haze is too faint to navigate on, and
-# from albedo 0.6 its edge puts the answer about half a pixel off.
-_HAZE_ALBEDO_FAINT_STEPS = 3
+# light is the haze's own.  Up to albedo 0.15 the haze is too faint to navigate on, the
+# albedo 0.3 step navigates, and from albedo 0.6 the haze's edge puts the answer about
+# half a pixel off.
+_HAZE_ALBEDO_NO_ANSWER_STEPS = 2
+_HAZE_ALBEDO_NAVIGABLE_STEP = 2
+_HAZE_ALBEDO_BRIGHT_STEP = 3
 _HAZE_ALBEDO_FAINT_BOUND_PX = 1.0
+_HAZE_ALBEDO_NAVIGABLE_BOUND_PX = 0.5
 _HAZE_ALBEDO_BRIGHT_BAND_PX = (0.200, 0.494)
 
 
 def test_atmosphere_haze_albedo_faint_haze_gives_no_answer_near_the_truth() -> None:
-    """Up to albedo 0.3 no answer comes within 1 px of the planted offset.
+    """The two faintest albedo steps give no answer within 1 px; albedo 0.3 is never wrong.
 
-    A single-draw tripwire: over 25 noise draws the albedo 0, 0.15, and 0.3 steps fail
-    on 20, 19, and 16 draws.  The rest report a success far off: 45.6 to 59.4 px at
-    albedo 0, where the frame is blank, and 41.2 to 42.5 px at 0.15 and 0.3.
+    A single-draw tripwire: over 25 noise draws the albedo 0 and 0.15 steps fail on 20
+    and 19 draws.  The rest report a success far off: 45.6 to 59.4 px at albedo 0, where
+    the frame is blank, and 41.2 to 42.5 px at 0.15.  The albedo 0.3 step is the boundary
+    of navigability and may or may not navigate, but it is never confidently wrong: a
+    success must be within 0.5 px.
     """
-    rows = _rows('atmosphere_haze_albedo')[:_HAZE_ALBEDO_FAINT_STEPS]
-    assert rows[-1].value == 0.3
-    for row in rows:
+    rows = _rows('atmosphere_haze_albedo')
+    assert rows[_HAZE_ALBEDO_NO_ANSWER_STEPS - 1].value == 0.15
+    for row in rows[:_HAZE_ALBEDO_NO_ANSWER_STEPS]:
         assert row.offset_error_px is None or row.offset_error_px > _HAZE_ALBEDO_FAINT_BOUND_PX
+    # The step at 0.3 sits on the navigability boundary: it measured success at 0.112 px
+    # when the disc changes of #1376 met main, and conflicted after #1390.
+    boundary = rows[_HAZE_ALBEDO_NAVIGABLE_STEP]
+    assert boundary.value == 0.3
+    if boundary.status == 'success':
+        assert boundary.offset_error_px is not None
+        assert boundary.offset_error_px <= _HAZE_ALBEDO_NAVIGABLE_BOUND_PX
 
 
 def test_atmosphere_haze_albedo_bright_haze_edge_sits_in_its_band() -> None:
@@ -917,7 +913,7 @@ def test_atmosphere_haze_albedo_bright_haze_edge_sits_in_its_band() -> None:
     px margin each side.  The albedo 1.0 step is not asserted: over the same draws it
     lands 0.48 to 0.49 px off on 22 and is conflicted 3.8 to 4.5 px off on 3.
     """
-    row = _rows('atmosphere_haze_albedo')[_HAZE_ALBEDO_FAINT_STEPS]
+    row = _rows('atmosphere_haze_albedo')[_HAZE_ALBEDO_BRIGHT_STEP]
     low, high = _HAZE_ALBEDO_BRIGHT_BAND_PX
     assert row.value == 0.6
     assert row.offset_error_px is not None
