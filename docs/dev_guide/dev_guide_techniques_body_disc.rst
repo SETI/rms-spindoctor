@@ -259,9 +259,10 @@ the connected pixels that exceed the background by ``hit_growth_floor_sigma`` no
 sigmas. In a region that holds a flagged pixel, every connected pixel at least
 ``hit_growth_fraction`` as far above the background as the region's brightest flagged
 pixel is added. This is the hysteresis growth that LACosmic uses for the same purpose. A
-region larger than ``hit_growth_max_region_px`` pixels is a body and is not grown. It
-follows a track, which is far brighter than its surroundings, and stops at a body that is
-dimmer than the track, so the growth does not remove the body from the measurement. The
+region larger than ``hit_growth_max_region_px`` pixels is a body and is not grown. The
+growth follows a track, which is far brighter than its surroundings, and stops at body
+pixels below the fraction of the track's peak. Body pixels that touch a track and reach
+that fraction are grown with it, and only the region-size limit bounds that growth. The
 simulator's tracks are mostly one pixel wide, and the detector flags nearly all of their
 pixels, which is why the check already refused them before the growth existed.
 
