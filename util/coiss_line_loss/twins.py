@@ -103,11 +103,12 @@ def sim_cuts(twin: np.ndarray, camera: str) -> tuple[dict[int, int], dict[str, A
         'random_seed': 1,
         'artifacts': {'compression_truncated_lines': {'probability': 1.0}},
     }
+    scene = parse_scene({**params, 'size_v': twin.shape[0], 'size_u': twin.shape[1]})
     frame = SimFrame(
         signal=twin.copy(),
         point_e=np.zeros_like(twin),
-        settings=resolve_render_settings(params),
-        scene=parse_scene({**params, 'size_v': twin.shape[0], 'size_u': twin.shape[1]}),
+        settings=resolve_render_settings(scene),
+        scene=scene,
         oversample=1,
         truth={},
     )

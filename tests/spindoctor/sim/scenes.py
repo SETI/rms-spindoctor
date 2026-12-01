@@ -176,7 +176,8 @@ def stage_frame(
     oversampling factor and margin replace the ones the scene's settings resolve.
 
     Parameters:
-        scene: The scene, which needs at least ``random_seed``.
+        scene: The scene, which needs at least ``random_seed``; an ``instrument`` it
+            leaves out is the generic camera, for the frame's scene as for its settings.
         shape: The detector-grid rows and columns; the scene's size by default.
         oversample: The render grid's oversampling factor.
         margin_px: How many detector pixels the planes extend past the frame.
@@ -185,8 +186,11 @@ def stage_frame(
         The frame.
     """
     size_v, size_u = shape if shape is not None else (int(scene['size_v']), int(scene['size_u']))
-    settings = dataclasses.replace(settings_for(scene), oversample=oversample, margin_px=margin_px)
-    return new_sim_frame(size_v, size_u, settings=settings, scene=typed_scene(scene))
+    typed = typed_scene({'instrument': 'generic', **scene})
+    settings = dataclasses.replace(
+        resolve_render_settings(typed), oversample=oversample, margin_px=margin_px
+    )
+    return new_sim_frame(size_v, size_u, settings=settings, scene=typed)
 
 
 def frame_scene(
