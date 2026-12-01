@@ -72,6 +72,11 @@ expected:
   status: success
   known_offset_error_px: 3.4785
   known_offset_error_tol_px: 0.2285
+  techniques:
+    # dense_rings.  RingEdgeNav lands about 3.4 px off along nearly straight edges at a
+    # sigma of 0.036 to 0.127 px (#755).
+    fused:
+      sigma_band: {smallest: 27.186, largest: 38.989, margin: 2.3606, low: 24.825, high: 41.350}
 artifacts:
   instrument_defaults: true
 detector:

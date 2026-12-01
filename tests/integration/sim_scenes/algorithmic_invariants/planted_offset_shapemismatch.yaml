@@ -55,3 +55,11 @@ artifacts:
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
+expected:
+  status: success
+  techniques:
+    # The prediction is the smooth limit of the rendered lumpy mesh.  This error is the
+    # cost of that mismatch.  The high-pass disc refinement weighs the mismatched limb
+    # more than the raw one did, so the error grew from 0.657 to 0.792 px (#791).
+    fused:
+      tolerance: {error_px: 0.794, worst_px: 0.851, spread_px: 0.061, margin_px: 0.18}

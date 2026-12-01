@@ -459,7 +459,9 @@ navigate in-process and need no holdings.
    * - ``python -m util.sim_reports.limb_bias_runner``
      - The limb-navigation bias tables under ``util/calibration/limb_bias/``.
    * - ``python -m tests.integration.update_sim_baselines``
-     - Regenerates the simulator regression baselines under ``sim_baselines/``.
+     - Regenerates the simulator regression baselines under ``sim_baselines/``. It
+       rewrites only the scenes that moved beyond the comparison tolerances, and
+       prints each with the reason; ``--force`` rewrites every file.
    * - ``python -m tests.integration.update_baselines``
      - Regenerates the real-image regression baselines (needs holdings).
    * - ``python -m tests.mini_nav_results results_tree
@@ -570,7 +572,10 @@ renders, and review the sheets, the galleries, and the baseline diff:
    python -m tests.integration.update_sim_baselines
 
 When a change moves a baseline, regenerate it in that change and say in the
-commit message why it moved. A baseline left stale fails CI and gets blamed on
+commit message why it moved. The updater leaves a scene alone when it moved only
+within the comparison tolerances, so the diff holds the scenes that really
+changed. Pass ``--force`` for a deliberate refresh of every file, such as after a
+NumPy release. A baseline left stale fails CI and gets blamed on
 whatever change is in flight when somebody notices.
 
 Run the updaters against the checkout's own source. ``pytest`` puts ``src`` on
