@@ -518,7 +518,17 @@ check that sits near its threshold. So the test package pins NumPy to the
 x86-64-v2 baseline: before NumPy is first imported, ``tests/__init__.py`` sets
 ``NPY_DISABLE_CPU_FEATURES`` to every dispatch group above it.
 ``tests/integration/test_simd_pin.py`` fails if the pin didn't take effect. The
-pin covers ``pytest`` and the ``python -m tests.integration...`` tools alike.
+pin covers ``pytest`` and the ``python -m tests.integration...`` tools alike, and
+the programs under ``util/sim_reports`` and ``util/sim_realism``, whose packages
+import ``tests`` first.
+
+NumPy reads the variable only when it is first imported. A script that imports
+NumPy, or ``spindoctor``, before ``tests`` would run unpinned, and about a third
+of the simulator baselines would then come out different in their last digits.
+Such a scene looks as if its result depends on what ran before it, though a
+pinned run gives the same values alone, in catalog order, and in reverse order.
+So importing ``tests`` after NumPy, with the variable unset, raises an error. Make
+``import tests`` the first import of such a script.
 
 The pin doesn't reach two other libraries that NumPy calls. OpenBLAS, which runs
 ``@``, picks its kernel by CPU, and the C library's ``hypot``, which runs

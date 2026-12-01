@@ -14,3 +14,8 @@ guide describes the match, the photometric-law study, and the band tool
 are in ``util/sim_realism/tests/`` and run with
 ``pytest util/sim_realism/tests`` from the checkout root.
 """
+
+# Importing ``tests`` first applies its NumPy SIMD pin (``NPY_DISABLE_CPU_FEATURES``)
+# before any module here imports NumPy, as ``util/sim_reports`` does.  ``python -m
+# util.sim_realism.<name>`` and pytest import this package before the module.
+import tests  # noqa: F401
