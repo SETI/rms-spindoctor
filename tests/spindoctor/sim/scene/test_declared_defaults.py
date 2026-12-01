@@ -123,6 +123,7 @@ _BODY_BASE = frame_scene(
             'anti_aliasing': 0.5,
             'limb_relief_rms': 0.02,
             'limb_relief_corr_deg': 10.0,
+            'limb_roughness_rms': 0.01,
             'photometric_law': 'minnaert',
             'minnaert_k': 0.8,
             'normal_albedo': 0.6,

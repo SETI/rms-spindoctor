@@ -2979,6 +2979,82 @@ On an oversampled or anti-aliased body, the relief's tilt is computed once per d
 pixel and interpolated over most of the disc. :ref:`sim-shading-grids` explains where
 and why.
 
+.. _sim-limb-roughness:
+
+Limb roughness
+--------------
+
+A real moon's limb is lined with hills and crater rims a kilometer or so high, spaced
+more closely along the limb than the camera's blur. Each pixel near the limb then sees
+the outline at many heights at once, so the limb fades over a wider band than a smooth
+outline would, with no wobble a fit could follow. The relief field can't draw terrain
+that fine: its correlation length is at least 1 degree of arc, about 7 pixels along the
+limb of a 400-pixel-radius moon, and its cost grows as the inverse cube of that length.
+
+An ellipsoid body's ``limb_roughness_rms`` key gives the RMS height of that unresolved
+terrain, as a fraction of the radius like ``limb_relief_rms``, and at most 0.01. Because
+each pixel averages over the heights, the image is the average of the body drawn with
+its outline at each height. :func:`~spindoctor.sim.render.bodies.render.roughness_nodes`
+picks the heights: Gaussian weights out to 3 RMS each way, half a detector pixel apart,
+and at most 101 of them. When the cap applies, the range stays at 3 RMS each way and the
+spacing widens: a 5000-pixel body at the largest roughness, 0.01, has an RMS of 50 pixels,
+so the 101 heights span 300 pixels and sit 3 pixels apart. Each drawing scales every semi-axis by one plus its height, so
+the outline moves by that height and the disc inside by less. Each drawing's edge already
+spreads over a pixel, so the half-pixel steps add up to a smooth ramp, and the body's
+total light changes only by the square of the roughness. A body whose roughness spans
+under a twentieth of a pixel is drawn once, as a smooth body. Drawing time grows with
+the number of heights: 13 for a roughness of one pixel. The key is truth only, since
+the navigator's template is always the smooth body, and a mesh body refuses it because
+its vertices carry their own relief.
+
+.. _sim-published-limb-roughness:
+
+Published limb roughness
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+An ellipsoid body that leaves ``limb_roughness_rms`` out takes the roughness of the
+body definition its ``name`` key refers to, compared without regard to case. The
+simulator keeps no table of its own: the body definitions are the entries of the body
+shape section of the navigator's configuration (``sky.body_shape``), so the navigator
+and the simulator read one value for each body. A scene that sets the key keeps its own
+value, and 0 turns the roughness off.
+
+The simulator takes an entry's ``ellipsoid_rms_residual_km`` only when the entry's
+``ellipsoid_rms_residual_basis`` is ``limb_fit``, a published fit whose method is
+stated. It divides the residual by the mean of the entry's ``radii_km`` to get the
+fraction of the radius that ``limb_roughness_rms`` holds, and
+:func:`~spindoctor.sim.scene.fields.default_limb_roughness_rms` returns it. The
+renderer, the scene editor, and the realism match all read it there. The function reads
+the configuration's entry as it stands. The navigator's built-in fallback profiles
+carry no basis, so they are never consulted.
+
+The residual of a ``limb_fit`` entry is the RMS of the radial residuals of measured
+limb points from the body's best-fit ellipsoid or sphere, the measure Thomas et al.
+(2007) define as limb roughness. The entries whose basis is ``iau_table`` take their
+value from the RMS deviation column of the IAU cartographic working group's satellite
+table, which does not say how each value was measured, and its values come from limb
+fits, altimetry, radar, and control networks alike. The entries whose basis is
+``estimate`` are order-of-magnitude judgments. Neither kind is a limb fit, so a body
+with one of those bases renders a smooth limb. So does a body with no entry. The
+configuration file gives the source of each value.
+
+The bodies that take a roughness are the ``limb_fit`` entries: Mimas, Enceladus,
+Tethys, Dione, Rhea, Iapetus, Pluto, and Charon. The New Horizons limbs were measured
+at 2.3 to 3.8 km per pixel, so the Pluto and Charon values include the scatter of the
+limb picks themselves, which the paper puts at about 1 km.
+
+Phoebe's entry is a ``limb_fit`` as well, but its limb departs from its ellipsoid by
+0.0215 of its radius (Thomas et al. 2007, Fig. 8a), more than the key accepts. That
+departure is the shape of an irregular body, and irregular bodies are drawn as meshes,
+which refuse the key, so the simulator skips an entry whose shape class is irregular and
+Phoebe takes no roughness. So do Hyperion, the small inner
+satellites, and the other irregular moons. Bodies with no ``limb_fit`` entry include
+Titan, Io, Europa, Ganymede, Callisto, Miranda, Ariel, Umbriel, Titania, Oberon,
+Triton, the Moon, and the planets, whose limbs are atmospheric.
+
+The realism match's twins take the same values (see
+:ref:`sim-realism-limb-roughness`).
+
 .. _sim-shading-grids:
 
 Shading grids
@@ -3305,15 +3381,15 @@ prediction consumes:
   rotation state; the draw is recorded in the render truth as
   ``pose_scatter_drawn_deg``.
 
-The non-Lambert photometric laws, opposition surge, crater carving, the
-surface-texture and transit families, and the atmosphere halo are
+The non-Lambert photometric laws, opposition surge, crater carving, limb
+roughness, the surface-texture and transit families, and the atmosphere halo are
 ellipsoid-path features; a mesh body carries the relief, shading, detail, and
-pose-scatter keys. The scene validator *rejects* each of thirteen ellipsoid-only
+pose-scatter keys. The scene validator *rejects* each of fourteen ellipsoid-only
 keys on a ``polyhedral_mesh`` body: the appearance keys ``atmosphere``,
 ``photometric_law``, ``minnaert_k``, ``opposition_surge``, ``albedo_texture``,
 ``disc_texture``, ``transits``, ``crater_fill``, ``crater_min_radius``,
-``crater_max_radius``, ``crater_power_law_exponent``, and ``crater_relief_scale``,
-and ``sub_observer_lat_deg``, since a mesh body is turned by its ``pose_euler_deg``
+``crater_max_radius``, ``crater_power_law_exponent``, ``crater_relief_scale``, and
+``limb_roughness_rms``, and ``sub_observer_lat_deg``, since a mesh body is turned by its ``pose_euler_deg``
 instead. The mesh renderer
 would silently ignore these keys, and a scene that asks for an effect must render
 it or fail loudly. The list is ``MESH_UNSUPPORTED_KEYS`` in
@@ -6486,8 +6562,77 @@ matched frame that overflows does not look like a real clipped frame.
 
 **Which law the limbs follow.**  The photometric-law study below renders a twin of each
 measured real disc under every law, and where the realism match measured the real
-frame's limb, it measures the twin's limb too.  Its per-law limb peaks are in the next
-section.
+frame's limb, it measures the twin's limb too.  Its per-law limb peaks are in
+:ref:`sim-realism-law-study`.
+
+.. _sim-realism-limb-roughness:
+
+The moons' limb roughness
+-------------------------
+
+A smooth matched moon's limb rises over the camera's blur alone, and on the moons seen
+at about a kilometer per pixel that is too narrow: on the calibrated NAC, smooth twins
+of Enceladus, Tethys, Dione, and Mimas at 0.6 to 1.4 km per pixel measure 2.19 to 2.57
+px against 2.54 to 3.27 px real.  Twins of moons seen at 7 to 17 km per pixel and above
+60 degrees phase measure 2.06 to 2.20 px against 2.04 to 2.12 px real, so the blur
+itself is right, and so is the sampling, which the two sides share.  The photometric law
+doesn't account for it either: spreading the outline alone brings each resolved moon's
+twin to its real width, from 1.5 to 117 degrees phase.
+
+The extra spread has one size on the surface whatever the resolution, as unresolved
+terrain would, while a property of the camera would have one size in pixels.
+Enceladus's three resolved frames, at 0.58, 0.64, and 0.78 km per pixel, need 2.29,
+2.16, and 1.66 px of extra 10-90% width (added in quadrature to the smooth twin's), which
+is one roughness of about 0.53 km in each, close to the 0.44 km Thomas et al. (2007)
+measured on Enceladus's limb.  So each matched moon carries its published limb roughness
+(:ref:`sim-published-limb-roughness`).  Fitting each moon's roughness to its own real
+widths instead, with one to three frames per moon, gives 0.70 to 1.20 times the
+published values:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Moon
+     - Published (radius fraction)
+     - Fitted to the real widths
+     - Fitted / published
+     - Fitted on
+   * - Enceladus
+     - 0.00175
+     - 0.0021
+     - 1.20
+     - three NAC frames, 0.58 to 0.78 km per pixel
+   * - Mimas
+     - 0.00373
+     - 0.0026
+     - 0.70
+     - one NAC frame, 1.05 km per pixel
+   * - Tethys
+     - 0.00235
+     - 0.0017
+     - 0.72
+     - one NAC frame, 1.4 km per pixel
+   * - Dione
+     - 0.00105
+     - 0.0009
+     - 0.86
+     - one NAC frame, 0.97 km per pixel
+   * - Rhea
+     - 0.00131
+     - 0.0011
+     - 0.84
+     - one WAC frame, 1.8 km per pixel
+
+With the published values, every resolved moon's twin comes within about 0.4 px of its
+real median width, and the pooled limb widths of the co-populated strata match with a
+W1/IQR of 0.31 on the calibrated NAC (0.63 with smooth twins) and 0.52 on the calibrated
+WAC (0.77 smooth).  On the cohort's moons seen at 7 km per pixel or coarser, the
+roughness spans under a tenth of a pixel and moves the measured width by 0.01 px or less;
+under a twentieth of a pixel the body is drawn smooth.  Two kinds of NAC limb stay
+wider than their twins with or without it: small moons, 50 to 90 px across, at low phase
+in the ring frames (2.33 to 3.50 px real against 1.79 to 2.57 px), and the two limbs
+above 120 degrees phase (1.71 and 1.75 px against 1.51 and 1.39 px).  The
+photometric-law study's twins stay smooth.
 
 .. _sim-realism-law-study:
 

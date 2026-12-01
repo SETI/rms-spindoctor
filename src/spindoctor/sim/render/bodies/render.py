@@ -70,11 +70,27 @@ from spindoctor.sim.shared.ellipsoid import outline_half_extents
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
+    'ROUGHNESS_MAX_NODES',
+    'ROUGHNESS_MIN_NODES',
+    'ROUGHNESS_NODE_SPACING_PX',
+    'ROUGHNESS_REACH_SIGMAS',
     'clear_ellipsoid_shape_caches',
     'render_single_body',
     'resolve_scene_body',
+    'roughness_nodes',
     'scaled_body',
 ]
+
+#: The spacing of the outline heights a rough limb is averaged over, in detector
+#: pixels (see :func:`roughness_nodes`).
+ROUGHNESS_NODE_SPACING_PX = 0.5
+#: How many roughness RMS the averaged heights reach each way.
+ROUGHNESS_REACH_SIGMAS = 3.0
+#: The most outline heights a rough limb is averaged over.
+ROUGHNESS_MAX_NODES = 101
+#: The fewest outline heights a rough limb is averaged over, which keeps the heights
+#: within one RMS of each other so their weighted RMS matches the roughness.
+ROUGHNESS_MIN_NODES = 7
 
 
 def resolve_scene_body(
@@ -161,19 +177,104 @@ def _reference_center(size_v: int, size_u: int) -> tuple[float, float]:
     return size_v / 2.0, size_u / 2.0
 
 
+def roughness_nodes(sigma_px: float) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The outline heights and weights that average a limb's unresolved roughness.
+
+    Terrain too fine to resolve along the limb lifts and drops the outline by a
+    Gaussian height of RMS ``sigma_px`` over distances shorter than the blur, so each
+    pixel near the limb sees the average over those heights.  The average is taken
+    as a sum of drawings of the body scaled to heights spaced
+    :data:`ROUGHNESS_NODE_SPACING_PX` apart out to :data:`ROUGHNESS_REACH_SIGMAS`
+    RMS each way, each weighted by the Gaussian.  Each drawing's edge already spreads
+    over one pixel, so steps half a pixel apart add up to a smooth ramp.  At most
+    :data:`ROUGHNESS_MAX_NODES` heights are drawn; a roughness so large it would
+    need more spaces them wider, and a roughness so small that half-pixel steps would
+    leave fewer than :data:`ROUGHNESS_MIN_NODES` spaces them closer, so the heights'
+    weighted RMS stays within 2 percent of ``sigma_px``.
+
+    Parameters:
+        sigma_px: The roughness RMS, in detector pixels.
+
+    Returns:
+        The heights in units of the RMS, and their weights, which sum to 1.  A
+        roughness under a twentieth of a pixel gives the one height 0.
+    """
+    if sigma_px < ROUGHNESS_NODE_SPACING_PX / 10.0:
+        return np.zeros(1), np.ones(1)
+    reach_px = ROUGHNESS_REACH_SIGMAS * sigma_px
+    half = min(math.ceil(reach_px / ROUGHNESS_NODE_SPACING_PX), (ROUGHNESS_MAX_NODES - 1) // 2)
+    half = max(half, (ROUGHNESS_MIN_NODES - 1) // 2)
+    heights = np.linspace(-ROUGHNESS_REACH_SIGMAS, ROUGHNESS_REACH_SIGMAS, 2 * half + 1)
+    weights = np.exp(-0.5 * heights**2)
+    return heights, weights / weights.sum()
+
+
+def _draw_ellipsoid(
+    shape: tuple[int, int],
+    center: tuple[float, float],
+    crater_plane: CraterPlane | None,
+    spec: EllipsoidBodySpec,
+    roughness_rms: float,
+) -> EllipsoidBodyRender:
+    """Draw one ellipsoid body, its outline softened by its unresolved roughness.
+
+    A body without roughness is drawn once.  A rough one is drawn at each height
+    :func:`roughness_nodes` gives, every semi-axis scaled by one plus the height
+    times the roughness, and the drawings' radiance and silhouettes are averaged.
+    The scale moves the limb by the roughness and the disc inside by no more.
+
+    Parameters:
+        shape: The canvas dimensions (rows, columns) on the render grid.
+        center: The body center (v, u) on the canvas.
+        crater_plane: The craters' detector grid, as :func:`render_ellipsoid_body`
+            takes it.
+        spec: The body's ellipsoid spec.
+        roughness_rms: The limb roughness RMS, a fraction of the radius.
+
+    Returns:
+        The averaged :class:`EllipsoidBodyRender`.
+    """
+    if roughness_rms <= 0.0:
+        return render_ellipsoid_body(shape, center, spec, crater_plane=crater_plane)
+    radius_px = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px) / max(1, spec.oversample)
+    heights, weights = roughness_nodes(roughness_rms * radius_px)
+    intensity = np.zeros(shape)
+    silhouette = np.zeros(shape)
+    for height, weight in zip(heights, weights, strict=True):
+        scale = 1.0 + float(height) * roughness_rms
+        drawing = render_ellipsoid_body(
+            shape,
+            center,
+            replace(
+                spec,
+                semi_a_px=spec.semi_a_px * scale,
+                semi_b_px=spec.semi_b_px * scale,
+                semi_c_px=spec.semi_c_px * scale,
+            ),
+            crater_plane=crater_plane,
+        )
+        intensity += weight * drawing.intensity
+        silhouette += weight * drawing.silhouette
+    return EllipsoidBodyRender(intensity=intensity, silhouette=silhouette)
+
+
 @lru_cache(maxsize=30)
 def _render_ellipsoid_shape_cached(
-    size_v: int, size_u: int, crater_plane: CraterPlane | None, spec: EllipsoidBodySpec
+    size_v: int,
+    size_u: int,
+    crater_plane: CraterPlane | None,
+    spec: EllipsoidBodySpec,
+    roughness_rms: float,
 ) -> EllipsoidBodyRender:
     """Cache ellipsoid body shapes drawn on the frame at the reference center.
 
-    The frozen spec is the cache key, so bodies differing in any geometry,
-    texture, relief, or photometry knob occupy distinct entries; the caller
-    translates the shape and its silhouette into place.  The crater plane is None
-    except for a cratered body turned by a planted roll.
+    The frozen spec and the roughness are the cache key, so bodies differing in any
+    geometry, texture, relief, roughness, or photometry knob occupy distinct entries;
+    the caller translates the shape and its silhouette into place.  The crater plane
+    is None except for a cratered body turned by a planted roll.
     """
-    return render_ellipsoid_body(
-        (size_v, size_u), _reference_center(size_v, size_u), spec, crater_plane=crater_plane
+    return _draw_ellipsoid(
+        (size_v, size_u), _reference_center(size_v, size_u), crater_plane, spec, roughness_rms
     )
 
 
@@ -183,6 +284,7 @@ def _render_partial_ellipsoid_cached(
     center: tuple[float, float],
     crater_plane: CraterPlane | None,
     spec: EllipsoidBodySpec,
+    roughness_rms: float,
 ) -> EllipsoidBodyRender:
     """Cache the last ellipsoid body drawn on a canvas reaching past the frame.
 
@@ -191,7 +293,7 @@ def _render_partial_ellipsoid_cached(
     enough for a scene with one such body, drawn twice when the scene smears each
     layer apart, and an offset sweep, which never reuses one, holds one drawing.
     """
-    return render_ellipsoid_body(shape, center, spec, crater_plane=crater_plane)
+    return _draw_ellipsoid(shape, center, crater_plane, spec, roughness_rms)
 
 
 def clear_ellipsoid_shape_caches() -> None:
@@ -386,11 +488,12 @@ def _render_single_ellipsoid_body(
     crater_plane = _crater_plane(
         canvas, crater_canvas, crater_fill=crater_fill, roll_deg=roll_deg, oversample=oversample
     )
+    roughness_rms = body.limb_roughness()
     ellipsoid_render = (
-        _render_ellipsoid_shape_cached(size_v, size_u, crater_plane, ellipsoid_spec)
+        _render_ellipsoid_shape_cached(size_v, size_u, crater_plane, ellipsoid_spec, roughness_rms)
         if canvas.on_frame
         else _render_partial_ellipsoid_cached(
-            canvas.shape, canvas.center, crater_plane, ellipsoid_spec
+            canvas.shape, canvas.center, crater_plane, ellipsoid_spec, roughness_rms
         )
     )
     body_shape, halo = _apply_body_atmosphere(
@@ -481,6 +584,7 @@ def _ellipsoid_reach(
             relief_seed,
         )
         lift += max(abs(field.h_min), abs(field.h_max))
+    lift *= 1.0 + ROUGHNESS_REACH_SIGMAS * body.limb_roughness()
     half_v, half_u = outline_half_extents(
         semi_a_px,
         semi_b_px=semi_b_px,

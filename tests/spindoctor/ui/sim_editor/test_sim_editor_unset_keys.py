@@ -30,6 +30,7 @@ except (ImportError, OSError) as exc:
     )
 
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
 from spindoctor.sim.scene.truth import SKY_COUNTS_DEFAULTS
 from spindoctor.sim.scene.truth_body import DEFAULT_ANTI_ALIASING
@@ -584,3 +585,21 @@ def test_a_written_signal_fraction_keeps_the_camera_signal_scale(qapp: QApplicat
     model._on_detector_value('signal_full_scale_frac', spin.value())
     written = resolve_render_settings(model.sim_params).detector
     assert written.signal_full_scale_e == pytest.approx(untouched.signal_full_scale_e, rel=1e-6)
+
+
+def test_renaming_a_body_shows_its_default_limb_roughness(qapp: QApplication) -> None:
+    """A rename shows the new name's default roughness while the key is unset."""
+    model = _loaded({**_FRAME_300_BY_400, 'bodies': [{'semi_a_px': 20.0, 'semi_b_px': 15.0}]})
+    model._on_body_name(0, 'Mimas')
+    assert _body_tab(model, 0).limb_roughness_spin.value() == pytest.approx(
+        default_limb_roughness_rms('Mimas'), abs=1e-5
+    )
+    assert 'limb_roughness_rms' not in model.sim_params['bodies'][0]
+
+
+def test_renaming_a_body_keeps_a_set_limb_roughness(qapp: QApplication) -> None:
+    """A rename leaves the control alone once the scene sets the roughness."""
+    body = {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'limb_roughness_rms': 0.0}
+    model = _loaded({**_FRAME_300_BY_400, 'bodies': [body]})
+    model._on_body_name(0, 'Mimas')
+    assert _body_tab(model, 0).limb_roughness_spin.value() == 0.0
