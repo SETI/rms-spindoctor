@@ -135,5 +135,5 @@ def test_the_telemetry_stage_calibrates_each_column_by_its_own_open_time() -> No
         oversample=1,
         truth={},
     )
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     np.testing.assert_allclose(frame.signal, calibration.to_if(from_dn), rtol=0.0, atol=1e-9)

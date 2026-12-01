@@ -79,7 +79,7 @@ def _gaps(
         oversample=1,
         truth={},
     )
-    apply_telemetry(frame, params=scene)
+    apply_telemetry(frame)
     groups: list[dict[str, int]] = frame.truth['artifacts']['downlink_gaps']['groups']
     return frame.signal, groups
 
@@ -378,7 +378,7 @@ def test_a_summed_frame_draws_sizes_from_the_summed_table() -> None:
         oversample=1,
         truth={},
     )
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     groups = frame.truth['artifacts']['downlink_gaps']['groups']
     assert {g['row_end'] - g['row_start'] for g in groups} == {7}
 

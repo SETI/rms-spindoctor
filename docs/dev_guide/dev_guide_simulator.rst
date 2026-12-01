@@ -2628,11 +2628,10 @@ imports run one way. The dispatcher imports both renderers and the placement, th
 ellipsoid renderer imports the crater carving, and the mesh renderer imports the
 placement. No body module imports the dispatcher.
 
-**The typed body.** The scene radiance stage parses each ``bodies`` entry into the
-typed body, :class:`~spindoctor.sim.scene.truth_body.Body`
-(:func:`~spindoctor.sim.scene.validate.parse_body`). Under a planted roll the stage
-first turns the entry about the body's own center
-(:func:`~spindoctor.sim.render.roll.roll_body_params`; see
+**The typed body.** The scene radiance stage reads each ``bodies`` entry as the typed
+body, :class:`~spindoctor.sim.scene.truth_body.Body`, which the scene parse built. Under a
+planted roll the stage first turns the body about its own center
+(:func:`~spindoctor.sim.render.roll.roll_body`; see
 :ref:`the planted roll <sim-planted-roll>`), and it hands the roll to the body renderer,
 which turns the crater layout by it. A body that takes Titan's haze by name gets the
 haze in the column's keys

@@ -42,7 +42,6 @@ hits still collect over the whole integration time.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -654,7 +653,7 @@ def _apply_calibration_inverse(frame: SimFrame, dp: DetectorParams, *, marker: f
     frame.signal[:] = calibrated
 
 
-def apply_detector(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
+def apply_detector(frame: SimFrame) -> None:
     """Detector stage: convert the composed signal to detector counts in place.
 
     All signal is composed before this stage runs, so the shot term sees the
@@ -673,8 +672,7 @@ def apply_detector(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
 
     Parameters:
         frame: The frame whose signal plane is converted in place.
-        params: The full scene mapping, for the navigator's missing-data marker.  The
-            detector parameters are the frame's settings'
+            The detector parameters are the frame's settings'
             (:attr:`~spindoctor.sim.render.settings.RenderSettings.detector`).
     """
     dp = frame.settings.detector

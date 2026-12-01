@@ -30,16 +30,17 @@ integration time.
 """
 
 import copy
-import json
 import math
+from collections.abc import Sequence
 from functools import lru_cache
 from typing import Any
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth import Star
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.sim.shared.stars import star_record_from_params
+from spindoctor.sim.shared.stars import DEFAULT_PSF_SIZE, star_record_from_values
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayFloatType
@@ -163,11 +164,43 @@ def _deposit_point_mass(
                 img[vv, uu] += weight * frac
 
 
+def _star_record_from_typed(
+    star: Star, *, index: int, default_v: float, default_u: float
+) -> MutableStar:
+    """Build one catalog star record from a typed scene star.
+
+    This reads the entry as :func:`~spindoctor.sim.shared.stars.star_record_from_params`
+    reads a mapping, with the same defaults.
+
+    Parameters:
+        star: One typed scene ``stars`` entry (idealized keys only are read).
+        index: Zero-based position in the scene's star list.
+        default_v: V position used when the entry has no ``v`` (frame center).
+        default_u: U position used when the entry has no ``u`` (frame center).
+
+    Returns:
+        A fully populated star record at the unshifted catalog position.
+    """
+    psf_size = star.psf_size if star.psf_size is not None else DEFAULT_PSF_SIZE
+    return star_record_from_values(
+        index=index,
+        catalog_name=str(declared_value(star, 'catalog_name')),
+        name=star.name if star.name is not None else f'SIM-{index + 1}',
+        v=float(default_v if star.v is None else star.v),
+        u=float(default_u if star.u is None else star.u),
+        move_v=float(declared_value(star, 'move_v')),
+        move_u=float(declared_value(star, 'move_u')),
+        vmag=float(declared_value(star, 'vmag')),
+        spectral_class=str(declared_value(star, 'spectral_class')),
+        psf_size=(int(psf_size[0]), int(psf_size[1])),
+    )
+
+
 @lru_cache(maxsize=1)
 def _render_stars_cached(
     size_v: int,
     size_u: int,
-    stars_params_json: str,
+    stars_params: tuple[Star, ...],
     *,
     shift_v: float,
     shift_u: float,
@@ -185,7 +218,6 @@ def _render_stars_cached(
     ``size_v`` and ``size_u`` are the frame's; the plane extends ``margin`` pixels
     past it on each side, and every position below is a frame position.
     """
-    stars_params = json.loads(stars_params_json)
     img = np.zeros((size_v + 2 * margin, size_u + 2 * margin), dtype=np.float64)
     sim_star_list: list[MutableStar] = []
     star_info: list[dict[str, Any]] = []
@@ -246,7 +278,7 @@ def _render_stars_cached(
         # model, so both sides' catalog defaults match.  It reads only idealized
         # keys, so the record carries the catalog (v, u) and vmag -- never the
         # planted error that displaces the rendered star below.
-        star = star_record_from_params(
+        star = _star_record_from_typed(
             star_params, index=i, default_v=size_v / 2, default_u=size_u / 2
         )
         sim_star_list.append(star)
@@ -265,8 +297,8 @@ def _render_stars_cached(
         # The planted per-star catalog error (explicit plus the seeded scene
         # scatter draw) displaces the RENDERED star off the catalog position the
         # navigator predicts from; it is unrecoverable astrometric residual.
-        err_v = float(scene_value(star_params, 'catalog_error_v', 0.0))
-        err_u = float(scene_value(star_params, 'catalog_error_u', 0.0))
+        err_v = float(declared_value(star_params, 'catalog_error_v'))
+        err_u = float(declared_value(star_params, 'catalog_error_u'))
         if scatter_rng is not None:
             err_v += float(scatter_rng.normal(0.0, catalog_scatter_px))
             err_u += float(scatter_rng.normal(0.0, catalog_scatter_px))
@@ -278,7 +310,7 @@ def _render_stars_cached(
         # A variable star renders at a brightness delta_mag off its catalog vmag
         # (positive = fainter); the catalog vmag stays what the navigator sees.
         vmag = star.vmag if star.vmag is not None else 8.0
-        delta_mag = float(scene_value(star_params, 'delta_mag', 0.0))
+        delta_mag = float(declared_value(star_params, 'delta_mag'))
         total = total_flux_for_vmag(
             float(vmag) + delta_mag, zero_point=zero_point, exposure_sec=exposure_sec
         )
@@ -298,14 +330,12 @@ def _render_stars_cached(
         # photocenter sits off the catalog position by a magnitude-weighted
         # amount -- a physical catalog error, rendered here, never told to the
         # navigator.
-        companion = star_params.get('companion')
-        has_companion = (
-            isinstance(companion, dict) and float(scene_value(companion, 'sep_px', 0.0)) > 0.0
-        )
-        if has_companion:
-            sep = float(scene_value(companion, 'sep_px', 0.0))
-            angle = np.radians(float(scene_value(companion, 'angle_deg', 0.0)))
-            comp_dmag = float(scene_value(companion, 'delta_mag', 0.0))
+        companion = star_params.companion
+        has_companion = companion is not None and float(declared_value(companion, 'sep_px')) > 0.0
+        if companion is not None and has_companion:
+            sep = float(declared_value(companion, 'sep_px'))
+            angle = np.radians(float(declared_value(companion, 'angle_deg')))
+            comp_dmag = float(declared_value(companion, 'delta_mag'))
             comp_total = total_flux_for_vmag(
                 float(vmag) + delta_mag + comp_dmag,
                 zero_point=zero_point,
@@ -340,7 +370,7 @@ def _render_stars_cached(
                 'catalog_error_u': err_u,
                 'delta_mag': delta_mag,
                 'has_companion': has_companion,
-                'navigable': bool(scene_value(star_params, 'navigable', True)),
+                'navigable': bool(declared_value(star_params, 'navigable')),
             }
         )
 
@@ -349,7 +379,7 @@ def _render_stars_cached(
 
 def render_stars(
     point_plane: NDArrayFloatType,
-    stars_params: list[dict[str, Any]],
+    stars_params: Sequence[Star],
     shift_v: float,
     *,
     shift_u: float,
@@ -375,7 +405,7 @@ def render_stars(
     Parameters:
         point_plane: The (oversampled) point-source plane, deposited into in
             place (electrons for a CCD, DN for the vidicon).
-        stars_params: Per-star parameter dictionaries.
+        stars_params: The typed scene stars, already scaled to the render grid.
         shift_v: V shift (oversampled units) applied to every star after the roll.
             The radiance stage passes the planted offset turned by the roll, R d (see
             :func:`~spindoctor.sim.render.roll.boresight_shift`), so the roll turns
@@ -407,11 +437,10 @@ def render_stars(
         return point_plane, [], []
     size_v = point_plane.shape[0] - 2 * margin
     size_u = point_plane.shape[1] - 2 * margin
-    stars_params_json = json.dumps(stars_params, sort_keys=True)
     cached_img, cached_star_list, cached_star_info = _render_stars_cached(
         size_v,
         size_u,
-        stars_params_json,
+        tuple(stars_params),
         shift_v=shift_v,
         shift_u=shift_u,
         zero_point=zero_point,

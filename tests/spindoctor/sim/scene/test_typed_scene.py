@@ -19,7 +19,7 @@ from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
 from spindoctor.sim.instruments.schema_detector import Detector, VidiconChain
-from spindoctor.sim.render.roll import roll_body_params
+from spindoctor.sim.render.roll import roll_body
 from spindoctor.sim.scene import boundary
 from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional, typed_blocks
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -570,10 +570,10 @@ def test_parse_body_refuses_a_key_that_is_not_a_string() -> None:
         parse_body(entry, source='probe')
 
 
-def test_parse_body_accepts_a_body_the_planted_roll_turned() -> None:
-    """The roll writes a mesh body's turned pose as a list, which ``parse_body`` takes."""
-    turned = roll_body_params(_mesh_entry([10.0, 20.0, 30.0]), roll_deg=15.0)
-    assert parse_body(turned).pose_euler_deg == (10.0, 20.0, 15.0)
+def test_roll_body_turns_a_mesh_bodys_line_of_sight_angle() -> None:
+    """The roll subtracts from the line-of-sight angle of a mesh body's pose."""
+    turned = roll_body(parse_body(_mesh_entry([10.0, 20.0, 30.0])), roll_deg=15.0)
+    assert turned.pose_euler_deg == (10.0, 20.0, 15.0)
 
 
 def test_parse_scene_types_the_bodies_and_stars() -> None:

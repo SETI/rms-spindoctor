@@ -43,14 +43,17 @@ Only the image side reads this module.  The roll is a truth key, so the navigato
 never learns it.
 """
 
-import copy
 import math
-from collections.abc import Mapping
-from typing import Any
+from dataclasses import replace
+from typing import Any, TypeVar
 
-from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
+from spindoctor.sim.scene.truth_body import Body, BodyTransitMoon, BodyTransitShadow
 
-__all__ = ['boresight_shift', 'roll_body_params', 'turn_vector']
+__all__ = ['boresight_shift', 'roll_body', 'turn_vector']
+
+_OffsetBlock = TypeVar('_OffsetBlock', BodyTransitMoon, BodyTransitShadow)
 
 
 def turn_vector(dv: float, du: float, *, roll_deg: float) -> tuple[float, float]:
@@ -89,7 +92,7 @@ def boresight_shift(offset_v: float, offset_u: float, *, roll_deg: float) -> tup
     return turn_vector(offset_v, offset_u, roll_deg=roll_deg)
 
 
-def _turned_offset_block(block: Any, *, roll_deg: float) -> Any:
+def _turned_offset_block(block: _OffsetBlock | None, *, roll_deg: float) -> _OffsetBlock | None:
     """A transit ``moon`` or ``shadow`` block with its offset from the body turned.
 
     Parameters:
@@ -97,46 +100,43 @@ def _turned_offset_block(block: Any, *, roll_deg: float) -> Any:
         roll_deg: The roll in degrees.
 
     Returns:
-        A copy with ``dv_px`` and ``du_px`` turned, or the input unchanged when it is
-        not a mapping.
+        A copy with ``dv_px`` and ``du_px`` turned, or None when there is no block.
     """
-    if not isinstance(block, Mapping):
-        return block
-    turned = dict(block)
+    if block is None:
+        return None
     dv, du = turn_vector(
-        float(scene_value(block, 'dv_px', 0.0)),
-        float(scene_value(block, 'du_px', 0.0)),
+        float(declared_value(block, 'dv_px')),
+        float(declared_value(block, 'du_px')),
         roll_deg=roll_deg,
     )
-    turned['dv_px'] = dv
-    turned['du_px'] = du
-    return turned
+    return replace(block, dv_px=dv, du_px=du)
 
 
-def _turned_atmosphere(atmosphere: Any, *, roll_deg: float) -> Any:
+def _turned_atmosphere(atmosphere: BodyAtmosphere, *, roll_deg: float) -> BodyAtmosphere:
     """An ``atmosphere`` block with each cloud's offset from the body center turned.
 
     The haze's other directions follow the body's orientation and light, which the
     caller turns.
 
     Parameters:
-        atmosphere: The block, or None.
+        atmosphere: The block.
         roll_deg: The roll in degrees.
 
     Returns:
         A copy with each ``cloud_blobs`` entry's ``center_vu`` turned, or the input
         unchanged when it carries no clouds.
     """
-    if not isinstance(atmosphere, Mapping) or not atmosphere.get('cloud_blobs'):
+    if not atmosphere.cloud_blobs:
         return atmosphere
-    turned = copy.deepcopy(dict(atmosphere))
-    for blob in turned['cloud_blobs']:
-        center = scene_value(blob, 'center_vu', (0.0, 0.0))
-        blob['center_vu'] = list(turn_vector(float(center[0]), float(center[1]), roll_deg=roll_deg))
-    return turned
+    blobs = []
+    for blob in atmosphere.cloud_blobs:
+        center = blob.center_vu if blob.center_vu is not None else (0.0, 0.0)
+        turned = turn_vector(float(center[0]), float(center[1]), roll_deg=roll_deg)
+        blobs.append(replace(blob, center_vu=turned))
+    return replace(atmosphere, cloud_blobs=tuple(blobs))
 
 
-def roll_body_params(body_params: Mapping[str, Any], *, roll_deg: float) -> dict[str, Any]:
+def roll_body(body: Body, *, roll_deg: float) -> Body:
     """A scene body turned by the roll about its own center.
 
     The orientation (``rotation_z`` for an ellipsoid, the line-of-sight angle of
@@ -151,27 +151,29 @@ def roll_body_params(body_params: Mapping[str, Any], *, roll_deg: float) -> dict
     left alone: it turns about the frame center, which the caller handles.
 
     Parameters:
-        body_params: One validated scene body.
+        body: One parsed scene body.
         roll_deg: The roll in degrees, from ``+v`` toward ``+u``.
 
     Returns:
-        A new body mapping; the input is only read.
+        A new body; the input is unchanged.
     """
-    rolled = dict(body_params)
-    if scene_value(body_params, 'shape_model', 'ellipsoid') == 'polyhedral_mesh':
-        pose = scene_value(body_params, 'pose_euler_deg', (0.0, 0.0, 0.0))
-        rolled['pose_euler_deg'] = [float(pose[0]), float(pose[1]), float(pose[2]) - roll_deg]
+    changes: dict[str, Any] = {
+        'illumination_angle': float(declared_value(body, 'illumination_angle')) - roll_deg
+    }
+    if declared_value(body, 'shape_model') == 'polyhedral_mesh':
+        pose = body.pose_euler_deg if body.pose_euler_deg is not None else (0.0, 0.0, 0.0)
+        changes['pose_euler_deg'] = (float(pose[0]), float(pose[1]), float(pose[2]) - roll_deg)
     else:
-        rolled['rotation_z'] = float(scene_value(body_params, 'rotation_z', 0.0)) - roll_deg
-    rolled['illumination_angle'] = (
-        float(scene_value(body_params, 'illumination_angle', 0.0)) - roll_deg
-    )
-    transits = body_params.get('transits')
-    if isinstance(transits, list):
-        rolled['transits'] = [
-            {key: _turned_offset_block(value, roll_deg=roll_deg) for key, value in entry.items()}
-            for entry in transits
-        ]
-    if 'atmosphere' in body_params:
-        rolled['atmosphere'] = _turned_atmosphere(body_params['atmosphere'], roll_deg=roll_deg)
-    return rolled
+        changes['rotation_z'] = float(declared_value(body, 'rotation_z')) - roll_deg
+    if body.transits is not None:
+        changes['transits'] = tuple(
+            replace(
+                entry,
+                moon=_turned_offset_block(entry.moon, roll_deg=roll_deg),
+                shadow=_turned_offset_block(entry.shadow, roll_deg=roll_deg),
+            )
+            for entry in body.transits
+        )
+    if body.atmosphere is not None:
+        changes['atmosphere'] = _turned_atmosphere(body.atmosphere, roll_deg=roll_deg)
+    return replace(body, **changes)

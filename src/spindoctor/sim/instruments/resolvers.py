@@ -29,7 +29,7 @@ star color, and the PSF render the same for every filter.
 
 import copy
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -48,7 +48,11 @@ from spindoctor.sim.instruments.schema import (
     mode_table_maps,
 )
 from spindoctor.sim.instruments.schema_detector import Detector, ReadoutMode
+from spindoctor.sim.scene.declare import declared_value
 from spindoctor.support.types import NDArrayFloatType
+
+if TYPE_CHECKING:
+    from spindoctor.sim.scene.truth import Scene
 
 __all__ = [
     'FilterCatalogError',
@@ -504,7 +508,7 @@ def resolve_detector_defaults(instrument: str | None, binning: int) -> Detector:
     return native.with_readout_mode(resolve_readout_mode(instrument, binning))
 
 
-def resolve_integration_sec(scene: Mapping[str, Any]) -> float:
+def resolve_integration_sec(scene: 'Scene') -> float:
     """Return how long a scene's frame collects light.
 
     A CCD collects for the commanded ``exposure_sec`` plus its entry's
@@ -519,8 +523,8 @@ def resolve_integration_sec(scene: Mapping[str, Any]) -> float:
     with the exposure.
 
     Parameters:
-        scene: The scene, whose ``instrument`` (absent for the generic entry),
-            ``exposure_sec`` (1 s when absent), and ``detector`` block it reads.
+        scene: The typed scene, whose ``instrument``, ``exposure_sec`` (1 s when absent),
+            and ``detector`` block it reads.
 
     Returns:
         The integration time, in seconds.
@@ -528,9 +532,15 @@ def resolve_integration_sec(scene: Mapping[str, Any]) -> float:
     Raises:
         ValueError: If the instrument is not in the catalog.
     """
-    instrument = scene.get('instrument')
-    exposure_sec = float(scene.get('exposure_sec', 1.0))
-    if resolve_detector_model(instrument, scene.get('detector')) != 'ccd':
+    instrument = scene.instrument
+    exposure_sec = float(declared_value(scene, 'exposure_sec'))
+    detector = scene.detector
+    if detector is not None and detector.detector_model is not None:
+        model = str(detector.detector_model)
+    else:
+        binning = 1 if detector is None or detector.binning is None else detector.binning
+        model = resolve_detector_defaults(instrument, binning).detector_model
+    if model != 'ccd':
         return exposure_sec
     return exposure_sec + instrument_entry(instrument).detector.extra_integration_sec
 

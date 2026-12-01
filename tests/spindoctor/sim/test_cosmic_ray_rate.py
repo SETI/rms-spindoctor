@@ -72,7 +72,7 @@ def _detector_dn(scene: dict[str, Any]) -> np.ndarray:
         settings=settings_for(scene),
         scene=typed_scene(scene),
     )
-    apply_detector(frame, params=scene)
+    apply_detector(frame)
     return frame.signal.copy()
 
 
