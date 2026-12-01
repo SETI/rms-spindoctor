@@ -17,7 +17,7 @@ from util.star_photometry.star_field import KernelStarFit, fit_kernel_star, kern
 from util.star_photometry.voyager_iss_star_limits import (
     RAW_CENTER,
     _raw_cutouts_guarded,
-    despiked_cores,
+    cleaned_cores,
     extract_raw_cutouts,
     fit_frame_twist,
     geomed_stretch,
@@ -359,8 +359,8 @@ def test_a_star_with_no_usable_core_pixel_is_not_cut_out() -> None:
     assert raw_star_cutouts(raw, raw.copy(), geomed, _to_raw, stars, np.zeros((0, 2))) == []
 
 
-def _despiked_flags(spike_vu: tuple[int, int], star_vu: tuple[float, float]) -> list[bool]:
-    """Return :func:`despiked_cores` for one star when the despike step changed one pixel.
+def _cleaned_flags(spike_vu: tuple[int, int], star_vu: tuple[float, float]) -> list[bool]:
+    """Return :func:`cleaned_cores` for one star when the archive cleaning changed one pixel.
 
     Parameters:
         spike_vu: The changed pixel.
@@ -372,19 +372,19 @@ def _despiked_flags(spike_vu: tuple[int, int], star_vu: tuple[float, float]) -> 
     raw = np.full((40, 40), 20.0)
     cleaned = raw.copy()
     cleaned[spike_vu] = 12.0
-    return [bool(flag) for flag in despiked_cores(raw, cleaned, np.array([star_vu]))]
+    return [bool(flag) for flag in cleaned_cores(raw, cleaned, np.array([star_vu]))]
 
 
-def test_a_star_with_a_despiked_core_pixel_is_flagged() -> None:
+def test_a_star_with_a_cleaned_core_pixel_is_flagged() -> None:
     """A changed pixel 2.2 raw px from the star lies in its core."""
-    assert _despiked_flags((22, 20), (20.0, 19.0)) == [True]
+    assert _cleaned_flags((22, 20), (20.0, 19.0)) == [True]
 
 
-def test_a_star_with_a_despiked_pixel_beyond_its_core_is_not_flagged() -> None:
+def test_a_star_with_a_cleaned_pixel_beyond_its_core_is_not_flagged() -> None:
     """A changed pixel 2.8 raw px from the star lies beyond its core."""
-    assert _despiked_flags((22, 22), (20.0, 20.0)) == [False]
+    assert _cleaned_flags((22, 22), (20.0, 20.0)) == [False]
 
 
 def test_a_star_off_the_tiepoint_mesh_is_not_flagged() -> None:
     """A star whose raw position is NaN has no core in the frame."""
-    assert _despiked_flags((20, 20), (math.nan, math.nan)) == [False]
+    assert _cleaned_flags((20, 20), (math.nan, math.nan)) == [False]

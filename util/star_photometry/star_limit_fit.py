@@ -53,7 +53,7 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
 
 A star flagged ``core_cleaned`` (the archive's cleaning, mainly its despike step, changed a
 pixel of its core, see
-:func:`util.star_photometry.voyager_iss_star_limits.despiked_cores`) is left out of steps 1,
+:func:`util.star_photometry.voyager_iss_star_limits.cleaned_cores`) is left out of steps 1,
 2, and 6: its core is short of light, so it reads faint and its fitted PSF wide.
 It stays in steps 3 and 4, which describe the stars as the navigator meets them.
 
