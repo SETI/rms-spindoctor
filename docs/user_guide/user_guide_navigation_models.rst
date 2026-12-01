@@ -806,7 +806,10 @@ already had as the square root of the sum of squares. The answer itself stays as
 When nothing lies beside the edge, the answer moves by a few hundredths of a pixel, and
 because the two combine as a square root of the sum of squares, the uncertainty grows by much
 less than that. For example, a move of 0.03 pixel raises an uncertainty of 1 pixel by about
-0.0005 pixel.
+0.0005 pixel. The measurement shows how sensitive the answer is to the treatment of outside
+light. It does not bound the error: light inside the margin can still pull the answer when the
+measurement finds no movement, so the reported uncertainty does not cover every effect of
+outside light.
 
 This is the technique that carries a near-fully-lit body, which is the case where the limb
 fit is weakest.
