@@ -5184,8 +5184,10 @@ change alters rendered output:
   ``test_sim_truth_checks.py`` checks the fused answer of every validation scene
   outside ``algorithmic_invariants``, and every single-technique band.
 
-  Every limit sits in the scene's own file, in the ``expected`` block beside the
-  fused band, so re-measuring one scene edits that scene's file alone. The
+  The limits measured for one scene sit in that scene's own file, in the
+  ``expected`` block beside the fused band, so re-measuring one scene edits that
+  scene's file alone. The limits every scene shares, such as the 3 sigma limit,
+  stay in ``sim_truth.py``. The
   block's ``techniques`` mapping has one entry per technique, keyed by the
   technique's name, or by ``fused`` for the fused answer. An entry holds a
   ``tolerance``, a ``known_error`` band, or a ``sigma_band``, each with the
