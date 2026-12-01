@@ -1,7 +1,7 @@
 {
-  "confidence": 0.8158398722829826,
+  "confidence": 0.815899492536493,
   "confidence_rank": "medium",
-  "offset_du_px": -0.49218749999999994,
+  "offset_du_px": -0.4921874999999999,
   "offset_dv_px": 1.0624999999999998,
   "scene_name": "planted_offset_small",
   "status": "success"
