@@ -237,11 +237,11 @@ class NavModelRings(NavModelRingsBase):
         meta = self._metadata
         planet = meta.get('planet')
         if not planet:
-            self._logger.info('No planet identified — model is empty')
+            self._logger.info('No planet identified -- model is empty')
             return
         feature_count = meta.get('feature_count', 0)
         if feature_count == 0:
-            self._logger.info('Planet = %s, surviving features = 0 — model is empty', planet)
+            self._logger.info('Planet = %s, surviving features = 0 -- model is empty', planet)
             return
         self._logger.info(
             'Planet = %s, surviving features = %d, km/px radial = %.4f, subject range = %.0f km',
@@ -817,7 +817,7 @@ class NavModelRings(NavModelRingsBase):
                     composite_radial_extent_px,
                 )
             self._logger.info(
-                'Emitted %d feature(s) — %d edge (%d straight), %d annulus',
+                'Emitted %d feature(s) -- %d edge (%d straight), %d annulus',
                 len(features),
                 edge_count,
                 straight_count,

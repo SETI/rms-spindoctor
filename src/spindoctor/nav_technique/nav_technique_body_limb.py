@@ -1,4 +1,4 @@
-"""``BodyLimbNav`` — translation fit from body limb polylines.
+"""``BodyLimbNav`` -- translation fit from body limb polylines.
 
 Consumes every ``LIMB_ARC`` feature in the input set, concatenates their
 per-vertex positions, weights them by ``1 / sigma_normal_per_vertex_px**2``,
@@ -58,7 +58,7 @@ def _aggregate_limb_features(
 
     The model normals are negated relative to the geometric outward normal
     so that the ``polarity_filter`` ``dot > 0`` rule corresponds to "image
-    gradient points into the body silhouette" — which is the typical
+    gradient points into the body silhouette" -- which is the typical
     bright-body convention used by the body NavModel.
 
     Returns:
@@ -122,7 +122,7 @@ class BodyLimbNav(NavTechnique):
 
     Class attributes:
         accepts_feature_types: ``frozenset({LIMB_ARC})``.
-        requires_prior: ``False`` — the technique runs in pass 1.
+        requires_prior: ``False`` -- the technique runs in pass 1.
     """
 
     name = 'BodyLimbNav'
@@ -155,8 +155,8 @@ class BodyLimbNav(NavTechnique):
     def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
         """Return whether the input set carries any usable limb arc.
 
-        Reads only the polyline vertex count per feature — never any
-        pixels — so the report is cheap to obtain even on large feature
+        Reads only the polyline vertex count per feature -- never any
+        pixels -- so the report is cheap to obtain even on large feature
         sets.
 
         Parameters:
@@ -193,9 +193,9 @@ class BodyLimbNav(NavTechnique):
                 types.  Polylines with fewer than the configured
                 ``min_arc_vertices`` vertices are dropped before fitting.
             context: Per-image NavContext.  Must carry
-                ``image_edge_dt_ext`` and ``image_gradient_vu_ext`` —
+                ``image_edge_dt_ext`` and ``image_gradient_vu_ext`` --
                 both populated by the orchestrator's ``_make_context``
-                — plus ``fit_camera_rotation`` and ``max_rotation_deg``.
+                -- plus ``fit_camera_rotation`` and ``max_rotation_deg``.
 
         Returns:
             A :class:`NavTechniqueResult` with the recovered offset,
@@ -325,7 +325,7 @@ class BodyLimbNav(NavTechnique):
             # ``at_edge`` fires when the converged offset reaches or passes
             # the search-window boundary along either axis.  ``>=`` covers
             # both the "just inside the boundary within tolerance" case and
-            # the "LM walked past the boundary" case — the latter happens
+            # the "LM walked past the boundary" case -- the latter happens
             # when the LM follows a DT gradient outside the coarse-NCC
             # window and produces an offset that ``ObsSnapshot.extract_offset_array``
             # cannot honor without zero-fill.

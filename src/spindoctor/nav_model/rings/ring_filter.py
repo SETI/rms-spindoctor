@@ -214,7 +214,7 @@ class RingFeatureFilter:
                     # outermost edge), replace it in place rather than
                     # appending a second entry with the same key.  This can
                     # arise when ``_apply_fade_filter`` returns a trimmed
-                    # version that drops the outer edge — preserving the
+                    # version that drops the outer edge -- preserving the
                     # original (untrimmed) feature is what restores the
                     # navigation-useful outer reference.
                     existing_index = next(

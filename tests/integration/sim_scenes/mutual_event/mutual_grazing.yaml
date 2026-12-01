@@ -20,10 +20,10 @@ exposure_sec: 1.0
 # lunar-Lambert law, and the navigator's Lambert template pulls both answers
 # toward the Sun (#1110).  On Lambert bodies the disc correlation landed 0.12 to
 # 0.13 px off, and 0.017 px with a template drawn by coverage.
-# Known error: over the committed seed and random_seed 101, 202, ..., 1515
-# the fused error runs 0.325 to 0.326 px (spread 0.001 px).  Each end of the band
-# sits a margin of max(0.05 px, a fifth of the spread) = 0.05 px outside,
-# giving [0.275, 0.376] px.  test_sim_mutual_event (in the default suite) and
+# Known error: over the committed seed, random_seed 101, 202, ..., 1515, and
+# noise_seed 2101 to 2808 the fused error runs 0.324 to 0.326 px (spread 0.002 px).
+# Each end of the band sits a margin of max(0.05 px, a fifth of the spread) = 0.05 px
+# outside, giving [0.273, 0.376] px.  test_sim_mutual_event (in the default suite) and
 # test_sim_expected hold the fused answer to it.
 bodies:
   - name: FAR
@@ -54,5 +54,5 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.3255
-  known_offset_error_tol_px: 0.0505
+  known_offset_error_px: 0.3245
+  known_offset_error_tol_px: 0.0515

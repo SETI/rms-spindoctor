@@ -125,7 +125,7 @@ class ConfidenceTermContribution:
         raw: The raw value read off the diagnostics object.
         normalized: ``raw`` after offset / divisor / cap_at.
         alpha: Linear coefficient applied.
-        contribution: ``alpha * normalized`` — the term's signed
+        contribution: ``alpha * normalized`` -- the term's signed
             contribution to the sigmoid argument.
     """
 

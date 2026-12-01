@@ -11,7 +11,7 @@ the implementations:
 
 Each helper operates on the entire image and produces a boolean mask
 consumed by feature extractors and the gradient computation.  Image-side
-operations are global by design — no helper here crops to a predicted
+operations are global by design -- no helper here crops to a predicted
 position.
 """
 
