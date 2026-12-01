@@ -304,7 +304,7 @@ RESEAU_MASK_PX = 3.5
 RESEAU_EXCLUDE_PX = 6.0
 
 #: Pixels within this distance (raw pixels) of a star's predicted center are its core,
-#: where a value the archive's despike step changed is still the star's own.
+#: where a value the archive's cleaning changed is still the star's own.
 CORE_RADIUS_RAW_PX = 2.5
 
 #: The sky of a raw cutout is the pixels at least this far (pixels) from its center.
@@ -493,13 +493,15 @@ def fit_frame_twist(
 
 
 def despiked_cores(raw: FloatArray, cleaned: FloatArray, raw_vu: FloatArray) -> NDArray[np.bool_]:
-    """Return which stars had a pixel of their core changed by the archive's despike step.
+    """Return which stars had a pixel of their core changed by the archive's cleaning.
 
     A star's core is the pixels within :data:`CORE_RADIUS_RAW_PX` of its position.  A core
-    pixel whose raw and cleaned values differ was replaced by the despike step, which
-    takes the sharp core of a faint star for a spike, so the star's light in the cleaned,
-    calibrated, and GEOMED products is short in its core and its shape there is not the
-    camera's.
+    pixel whose raw and cleaned values differ was replaced by one of the cleaning steps,
+    which also include line filling, reseau removal, and blemish removal.  This is a
+    conservative test for any change to the core, and the despike step is the main cause:
+    it takes the sharp core of a faint star for a spike, so the star's light in the
+    cleaned, calibrated, and GEOMED products is short in its core and its shape there is
+    not the camera's.
 
     Parameters:
         raw: The raw image (``*_RAW.IMG``).
@@ -655,9 +657,9 @@ def raw_star_cutouts(
     and is at least :data:`MIN_VALID_FRACTION` usable, and it peaks at least
     :data:`RAW_MIN_PEAK_DN` above the sky.  A pixel is unusable when it is zero, lies
     within :data:`RESEAU_MASK_PX` of a reseau mark, or differs between the raw and
-    cleaned images outside the star's core: the archive's despike step changed it, so
-    it held a spike.  Inside the core (:data:`CORE_RADIUS_RAW_PX`) the raw value is kept,
-    because the despike step also cuts sharp star cores.
+    cleaned images outside the star's core: the archive's cleaning changed it, mainly
+    the despike step, so it held a spike.  Inside the core (:data:`CORE_RADIUS_RAW_PX`) the
+    raw value is kept, because the despike step also cuts sharp star cores.
 
     Each star's center is fitted on its cutout with :data:`PROVISIONAL_KERNEL`.  The first
     fit places the core at the predicted position, which is only good to a pixel or so;
@@ -946,10 +948,11 @@ def measure(frame: FrameInput) -> dict[str, Any]:
     """Measure one Voyager ISS frame (the pool worker).
 
     Each measured star's record also carries ``core_despiked``: whether the archive's
-    despike step changed a pixel of its core (:func:`despiked_cores`, at its fixed
-    position carried to the raw geometry).  Such a star stays in the detection limit,
-    since the navigator meets it so, and is left out of the aperture correction, the zero
-    point, and the PSF summary of :mod:`util.star_photometry.star_limit_fit`.
+    cleaning, mainly its despike step, changed a pixel of its core
+    (:func:`despiked_cores`, at its fixed position carried to the raw geometry).  Such a
+    star stays in the detection limit, since the navigator meets it so, and is left out of
+    the aperture correction, the zero point, and the PSF summary of
+    :mod:`util.star_photometry.star_limit_fit`.
 
     Parameters:
         frame: The frame.

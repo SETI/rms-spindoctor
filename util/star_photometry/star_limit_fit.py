@@ -51,9 +51,10 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
    the encircled-energy radii, and the narrowest star
    (:mod:`util.star_photometry.star_psf_summary`).
 
-A star flagged ``core_despiked`` (the archive's despike step changed a pixel of its core,
-see :func:`util.star_photometry.voyager_iss_star_limits.despiked_cores`) is left out of
-steps 1, 2, and 6: its core is short of light, so it reads faint and its fitted PSF wide.
+A star flagged ``core_despiked`` (the archive's cleaning, mainly its despike step, changed a
+pixel of its core, see
+:func:`util.star_photometry.voyager_iss_star_limits.despiked_cores`) is left out of steps 1,
+2, and 6: its core is short of light, so it reads faint and its fitted PSF wide.
 It stays in steps 3 and 4, which describe the stars as the navigator meets them.
 
 A frame whose catalog query stopped at the measurement's star budget (``budget_reached``,
@@ -238,9 +239,9 @@ def _clean(star: dict[str, Any]) -> bool:
 def _core_intact(star: dict[str, Any]) -> bool:
     """Return whether a star's core holds its own light in the photometric image.
 
-    A measurement program whose archive replaced pixels of a star's core (Voyager's
-    despike step) flags the star ``core_despiked``.  Its light there is short and its shape
-    is not the camera's, so it is left out of the aperture correction, the zero point, and
+    A measurement program whose archive's cleaning replaced pixels of a star's core
+    (mainly Voyager's despike step) flags the star ``core_despiked``.  Its light there is short and
+    its shape is not the camera's, so it is left out of the aperture correction, the zero point, and
     the PSF summary, and kept in the detection limit, which describes the stars as the
     navigator meets them.
 
