@@ -1432,9 +1432,10 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
   detects, and the frame's cosmic rays crowd the faint stars out of that list, so
   it returns spurious on every draw. With the cosmic rays turned off it finds the
   offset to 0.02 px, hot pixels and all. The single-star and refinement
-  techniques carry the answer, 0.008 to 0.26 px off on 15 of the 16 distinct
-  draws. On the 16th both star-field and single-star techniques return spurious
-  and the frame fails.
+  techniques carry the answer, 0.01 to 0.27 px off. The fused answer lands
+  0.008 to 0.26 px off on 21 of the 24 distinct draws. On random seed 909 and
+  noise seeds 2505 and 2606 the single-star technique also returns spurious,
+  the refinement has no start, and the frame fails.
 - ``coiss_calib_nac_disc``: a calibrated narrow angle frame of a moon 280 px
   across, offset 57 px, as bright as Dione in a real frame at 34 degrees phase.
   The answer lands 0.23 px off, toward the Sun, where the navigator's Lambert
@@ -1514,8 +1515,8 @@ real frames of this camera carry together:
   than the one the scene copies, which shows the sharpest block edges. Steps of 80
   and 128 DN give 1.25 to 1.43 and 1.60. The step zeroes more of the fine detail
   than the real frames lose. The brightest 1% of the disc reads the same DN as on
-  the real frame the scene follows. The scene seeds only the noise, so it has 16
-  distinct draws, and the fused answer lands 0.39 to 0.40 px off over them, toward
+  the real frame the scene follows. The scene seeds only the noise, so it has 24
+  distinct draws, and the fused answer lands 0.33 to 0.34 px off over them, toward
   the Sun, where the navigator's Lambert template meets the lunar-Lambert surface.
   The table and the compression are realistic but left the answer where it was on
   a white Lambert surface with a 128 DN step: the fused answer landed 0.043 to

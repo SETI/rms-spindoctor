@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": 10.028449140071722,
-  "offset_dv_px": 18.271335899058823,
+  "offset_du_px": 9.97176282400976,
+  "offset_dv_px": 18.285704459935577,
   "scene_name": "coiss_nac_lossy_moon",
   "status": "success"
 }

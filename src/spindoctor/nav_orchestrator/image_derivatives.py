@@ -465,7 +465,7 @@ def compute_image_gradient_vu(
 
     The image is first smoothed with an isotropic Gaussian of standard
     deviation ``sigma_px``; gradients are then computed by Sobel along each
-    axis.  The output preserves the sign of the gradient — required by the
+    axis.  The output preserves the sign of the gradient -- required by the
     polarity filter, which compares the image gradient direction to the
     model's outward normal.
 
@@ -537,10 +537,10 @@ def compute_all_image_derivatives(
     Returns:
         Tuple ``(gradient_ext, edge_dt_ext, gradient_vu_ext)``:
 
-        - ``gradient_ext`` — gradient magnitude shaped ``(H, W)``.
-        - ``edge_dt_ext`` — truncated distance transform of the
+        - ``gradient_ext`` -- gradient magnitude shaped ``(H, W)``.
+        - ``edge_dt_ext`` -- truncated distance transform of the
           thresholded edge mask, shaped ``(H, W)``.
-        - ``gradient_vu_ext`` — signed ``(g_v, g_u)`` gradient vector
+        - ``gradient_vu_ext`` -- signed ``(g_v, g_u)`` gradient vector
           image, shaped ``(H, W, 2)``.
 
     Raises:

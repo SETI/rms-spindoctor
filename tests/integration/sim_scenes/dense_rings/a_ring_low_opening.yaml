@@ -42,10 +42,9 @@ exposure_sec: 1.0
 # production ring model would keep this one too, since it judges a feature
 # by the finest radial resolution in the frame.  So the fit uses two edges
 # the image does not resolve over most of their length (#1152).  The
-# measurement covers the committed seed and random_seed 101, 202, ...,
-# 1515: 16 distinct draws.  noise_seed 101 to 808 repeats random_seed 101
-# to 808 exactly, because the random seed draws only the detector noise
-# here.  The error is 0.832 to 0.874 px and 15.9 to 18.0 sigma, at medium
+# measurement covers the committed seed, random_seed 101, 202, ...,
+# 1515, and noise_seed 2101 to 2808: 24 distinct draws (the random seed draws only the
+# detector noise here, so the noise seeds do not repeat it).  The error is 0.832 to 0.874 px and 15.9 to 18.0 sigma, at medium
 # tier on every draw.  The band puts each end max(0.05 px, a fifth of the
 # spread) outside the measured range: [0.782, 0.924] px.
 expected:

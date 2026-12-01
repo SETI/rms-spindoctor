@@ -12,7 +12,7 @@ underscore-prefixed surface.
 
 The submodule itself is private (leading underscore on the file
 name); the helpers carry no underscore prefix because they are
-public-but-internal — every star technique imports them, but they
+public-but-internal -- every star technique imports them, but they
 are not part of the package's public API.
 """
 
@@ -142,7 +142,7 @@ def brightness_margin_mag(brightest_snr: float, runner_up_snr: float) -> float:
 
     A non-positive ``brightest_snr`` is unpopulated / garbage input and
     is checked **first** so a zero-SNR cohort cannot accidentally be
-    treated as "uniquely bright" — it returns ``0.0``.  Only after the
+    treated as "uniquely bright" -- it returns ``0.0``.  Only after the
     brightest is known to carry signal does a non-positive
     ``runner_up_snr`` mean "no other predictable star competes with the
     brightest", which is reported as ``+inf``.
@@ -159,7 +159,7 @@ class SimilarityFit:
     """Result of a 2-D similarity-transform fit aligning catalog -> detection.
 
     Maps a catalog point ``c`` to ``R(theta) @ c + translation`` in the
-    image (``v, u``) frame — i.e. ``translation_vu`` is the global-frame
+    image (``v, u``) frame -- i.e. ``translation_vu`` is the global-frame
     translation, *not* a pivot-relative offset.  ``pivot_vu`` reports
     the weighted catalog centroid the SVD was centered on so callers can
     recover the equivalent pivot-relative form

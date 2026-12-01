@@ -1,4 +1,4 @@
-"""Curator — turn a NavResult into a JSON-friendly metadata dict.
+"""Curator -- turn a NavResult into a JSON-friendly metadata dict.
 
 The curator picks JSON-friendly fields from a NavResult, rounds floats to
 documented precision, replaces ``inf`` with the ``JSON_INF_SENTINEL`` finite

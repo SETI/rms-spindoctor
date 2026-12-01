@@ -8,11 +8,14 @@ frozenset itself, so a truth key added to the schema without a filter/test
 extension fails here, not silently.
 """
 
+import dataclasses
 from typing import Any
 
 import pytest
 from tests.spindoctor.sim.scenes import frame_scene, star_entry
 
+from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
+from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.boundary import (
@@ -524,18 +527,84 @@ def test_the_readout_binning_crosses_the_boundary() -> None:
     assert nav['binning'] == 2
 
 
-def test_the_binning_is_the_only_detector_value_that_crosses() -> None:
-    """Every top-level key of ``nav_params`` is idealized except the echoed binning."""
+def test_the_binning_and_gain_state_are_the_only_detector_values_that_cross() -> None:
+    """Every top-level key of ``nav_params`` is idealized except the echoed binning and gain."""
     scene = _truth_exercising_scene()
     scene['detector'] = {**scene['detector'], 'binning': 2}
     nav = build_nav_params(validate_sim_params(scene, source='boundary_probe'))
-    assert set(nav) - TOP_LEVEL_IDEALIZED_KEYS == {'binning'}
+    assert set(nav) - TOP_LEVEL_IDEALIZED_KEYS == {'binning', 'gain_state'}
 
 
 def test_an_unbinned_scene_states_binning_one() -> None:
     """A scene that sets no binning is read out unbinned, and ``nav_params`` says so."""
     nav = build_nav_params(_star_only_scene(1.0))
     assert nav['binning'] == 1
+
+
+def test_the_stated_gain_state_crosses_the_boundary() -> None:
+    """A scene's stated gain state is in ``nav_params``, as a real label states it."""
+    scene = frame_scene(detector={'gain_state': 1})
+    assert build_nav_params(scene)['gain_state'] == 1
+
+
+def test_a_scene_without_a_gain_state_states_none() -> None:
+    """A scene that sets no gain state leaves the camera's default, and says so."""
+    assert build_nav_params(frame_scene())['gain_state'] is None
+
+
+def _nac_frame(gain_state: int | None, binning: int) -> ObsSim:
+    """A bright star on a narrow angle frame at a gain state and binning."""
+    detector: dict[str, Any] = {'binning': binning}
+    if gain_state is not None:
+        detector['gain_state'] = gain_state
+    scene = frame_scene(
+        size=128,
+        seed=5,
+        exposure_sec=5.0,
+        detector=detector,
+        stars=[star_entry(64.0, 64.0, 2.0)],
+    )
+    return ObsSim.from_file('/tmp/saturation_probe.yaml', sim_params=scene)
+
+
+def test_a_full_frame_at_95_electrons_per_dn_saturates_at_its_full_well_level() -> None:
+    """The level is the navigator block's 1,500 DN for a full frame at gain state 1."""
+    assert _nac_frame(1, 1).saturation_level() == 1500.0
+
+
+def test_a_clipped_core_at_95_electrons_per_dn_is_flagged_as_saturated() -> None:
+    """The star clips below the ADC ceiling, and the navigator's mask flags its core."""
+    obs = _nac_frame(1, 1)
+    image = obs.extdata.astype('float64')
+    assert image.max() < 4095.0
+    settings = dataclasses.replace(
+        instrument_settings_from_obs(obs), saturation_dn=obs.saturation_level()
+    )
+    flagged = NavOrchestrator._build_saturation_mask(image, obs.extfov_data_sensor_mask(), settings)
+    assert flagged.sum() > 0
+
+
+@pytest.mark.parametrize(
+    ('gain_state', 'binning'),
+    [(2, 1), (None, 1), (1, 2)],
+    ids=['gain_29', 'default_gain', 'summed'],
+)
+def test_other_states_saturate_at_the_adc_ceiling(gain_state: int | None, binning: int) -> None:
+    """A state the block lists no level for reads the ADC ceiling."""
+    assert _nac_frame(gain_state, binning).saturation_level() == 4095.0
+
+
+def test_a_summed_frame_loses_its_edge_columns_from_the_sensor_mask() -> None:
+    """The navigator block's one unreliable column at each side of a summed frame is masked."""
+    full = _nac_frame(2, 1)
+    summed = _nac_frame(2, 2)
+    rows = slice(summed.extfov_margin_v, summed.extfov_margin_v + 128)
+    left = summed.extfov_margin_u
+    assert full.extfov_data_sensor_mask()[rows, left].all()
+    mask = summed.extfov_data_sensor_mask()
+    assert not mask[rows, left].any()
+    assert not mask[rows, left + 127].any()
+    assert mask[rows, left + 1].all()
 
 
 def test_test_only_keys_are_stripped_from_nav_params() -> None:

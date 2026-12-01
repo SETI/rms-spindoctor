@@ -1,7 +1,7 @@
 """Body and ring conflict marking for star records.
 
 A star whose predicted pixel falls inside the silhouette of a body, or
-inside a known opaque ring annulus, cannot be detected — the body or
+inside a known opaque ring annulus, cannot be detected -- the body or
 ring overrides its signal.  ``mark_body_and_ring_conflicts`` walks every
 star in the reduced list and, for each one, builds a tiny ``oops``
 backplane around the predicted position and queries the body intercept

@@ -1,4 +1,4 @@
-"""``StarRefineNav`` — pass-2 star-refinement technique.
+"""``StarRefineNav`` -- pass-2 star-refinement technique.
 
 Consumes the pass-1 ensemble's prior offset and refines it via local
 moment centroids on every predicted catalog star.  For each STAR
@@ -20,7 +20,7 @@ predicted SNR get less weight.  Stars whose detection is too far from
 the shifted prediction (likely a wrong peak) are dropped before the
 fit.
 
-The refined offset is reported as a *delta* from the prior — the
+The refined offset is reported as a *delta* from the prior -- the
 ensemble combine adds it back.  The covariance reflects the residual
 scatter across the surviving stars; with two or more inliers the
 technique reports the actual scatter, with a single inlier the CRLB
@@ -189,7 +189,7 @@ class StarRefineNav(NavTechnique):
     """Star-refinement technique consuming the pass-1 prior.
 
     A 1-inlier refine carries no independent cross-check information
-    beyond the prior it was handed — it is the same single observation
+    beyond the prior it was handed -- it is the same single observation
     that drove the pass-1 fit, just polished.  The post-sigmoid
     ``single_inlier_confidence_cap`` (default 0.5) prevents the
     technique from promoting itself above ``StarUniqueMatchNav``'s
@@ -199,7 +199,7 @@ class StarRefineNav(NavTechnique):
 
     Class attributes:
         accepts_feature_types: ``frozenset({STAR})``.
-        requires_prior: ``True`` — runs in pass 2.
+        requires_prior: ``True`` -- runs in pass 2.
     """
 
     name = 'StarRefineNav'

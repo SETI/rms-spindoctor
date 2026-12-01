@@ -1,4 +1,4 @@
-"""NavFeasibilityReport — what a NavTechnique reports about its applicability.
+"""NavFeasibilityReport -- what a NavTechnique reports about its applicability.
 
 Each technique's ``is_feasible(features)`` returns one of these reports.  The
 orchestrator consults the report before invoking ``navigate``; infeasible

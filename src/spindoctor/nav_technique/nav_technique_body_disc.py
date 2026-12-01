@@ -1,11 +1,11 @@
-"""``BodyDiscCorrelateNav`` — full-disc NCC translation fit.
+"""``BodyDiscCorrelateNav`` -- full-disc NCC translation fit.
 
 Consumes every ``BODY_DISC`` feature in the input set, fuses the per-body
 templates into a single composite by Z-buffer paint (closer body's pixels
 overwrite farther body's), runs the existing pyramid kpeaks NCC against
 the composite, and returns one combined translation.  ``use_gradient``
 defaults to ``'auto'`` so the NCC self-selects raw vs gradient mode per
-image — raw wins on smooth Lambert-shaded discs that fill the FOV;
+image -- raw wins on smooth Lambert-shaded discs that fill the FOV;
 gradient wins when only the limb carries unique-alignment signal.
 
 Multi-body composites improve disambiguation: with ``N`` bodies the
@@ -498,7 +498,7 @@ class BodyDiscCorrelateNav(NavTechnique):
 
     Class attributes:
         accepts_feature_types: ``frozenset({BODY_DISC})``.
-        requires_prior: ``False`` — the technique runs in pass 1.
+        requires_prior: ``False`` -- the technique runs in pass 1.
     """
 
     name = 'BodyDiscCorrelateNav'
@@ -532,7 +532,7 @@ class BodyDiscCorrelateNav(NavTechnique):
     def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
         """Return whether the input set carries any usable BODY_DISC feature.
 
-        Reads only feature metadata — never any pixels — so the report is
+        Reads only feature metadata -- never any pixels -- so the report is
         cheap to obtain even on large feature sets.
 
         Parameters:
