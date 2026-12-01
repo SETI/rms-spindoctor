@@ -384,9 +384,26 @@ class Expected:
 
         Raises:
             RuleError: If a ``failed`` or ``conflicted`` status or tier lacks its
-                partner, or the known-error check lacks its error, its tolerance, or a
-                ``success`` status.
+                partner, the known-error check lacks its error, its tolerance, or a
+                ``success`` status, a technique declares both a ``tolerance`` and a
+                ``known_error``, or a ``sigma_band`` sits under a key other than
+                ``fused``.
         """
+        for technique, entry in (self.techniques or {}).items():
+            if entry.tolerance is not None and entry.known_error is not None:
+                raise RuleError(
+                    f'technique {technique!r} declares both tolerance and known_error '
+                    '(one rule sets each check, so keep one)',
+                    at=('techniques', technique),
+                    reads=('techniques',),
+                )
+            if entry.sigma_band is not None and technique != 'fused':
+                raise RuleError(
+                    f'technique {technique!r} declares a sigma_band, which belongs to the '
+                    'fused entry alone',
+                    at=('techniques', technique, 'sigma_band'),
+                    reads=('techniques',),
+                )
         tier = self.confidence_tier
         if tier is not None:
             for pinned in ('failed', 'conflicted'):

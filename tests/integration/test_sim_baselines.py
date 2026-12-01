@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from spindoctor.sim.scene.io import iter_scene_paths, load_sim_scene
+from tests.integration import update_sim_baselines
 from tests.integration.sim_baseline import (
     CONFIDENCE_TOLERANCE,
     OFFSET_TOLERANCE_PX,
@@ -30,6 +31,7 @@ from tests.integration.sim_baseline import (
     baseline_mismatches,
     discover_sim_baseline_paths,
     load_sim_baseline,
+    sim_baseline_path,
 )
 from tests.integration.sim_scene_checks import has_own_module
 from tests.integration.update_sim_baselines import rewrite_reason
@@ -216,3 +218,43 @@ def test_force_rewrites_a_scene_within_tolerance(tmp_path: Path) -> None:
     path = tmp_path / 'example.json'
     path.write_text(_success_baseline().to_json())
     assert rewrite_reason(path, _success_baseline(), force=True) == 'forced'
+
+
+def _stub_updater(monkeypatch: pytest.MonkeyPatch, baselines_dir: Path, fresh: SimBaseline) -> None:
+    """Point the updater at one stub scene whose navigation yields ``fresh``."""
+    scene_path = baselines_dir.parent / 'example.yaml'
+    monkeypatch.setattr(update_sim_baselines, '_BASELINES_DIR', baselines_dir)
+    monkeypatch.setattr(update_sim_baselines, 'iter_scene_paths', lambda root: [scene_path])
+    monkeypatch.setattr(
+        update_sim_baselines, 'load_sim_scene', lambda path: {'scene_name': 'example'}
+    )
+    monkeypatch.setattr(update_sim_baselines, 'baseline_for_scene', lambda scene: fresh)
+
+
+def test_main_keeps_the_bytes_of_an_accepted_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A scene that moved only within tolerance keeps its committed file byte for byte."""
+    baselines_dir = tmp_path / 'baselines'
+    baselines_dir.mkdir()
+    path = sim_baseline_path(baselines_dir, 'example')
+    committed = _success_baseline().to_json()
+    path.write_text(committed)
+    nudged = replace(_success_baseline(), offset_dv_px=2.5 + 0.9 * OFFSET_TOLERANCE_PX)
+    _stub_updater(monkeypatch, baselines_dir, nudged)
+    assert update_sim_baselines.main([]) == 0
+    assert path.read_bytes() == committed.encode()
+
+
+def test_main_force_replaces_an_accepted_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """--force replaces a within-tolerance file with the fresh JSON."""
+    baselines_dir = tmp_path / 'baselines'
+    baselines_dir.mkdir()
+    path = sim_baseline_path(baselines_dir, 'example')
+    path.write_text(_success_baseline().to_json())
+    nudged = replace(_success_baseline(), offset_dv_px=2.5 + 0.9 * OFFSET_TOLERANCE_PX)
+    _stub_updater(monkeypatch, baselines_dir, nudged)
+    assert update_sim_baselines.main(['--force']) == 0
+    assert path.read_text() == nudged.to_json()

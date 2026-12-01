@@ -161,3 +161,25 @@ def test_validate_sim_params_rejects_missing_band_value() -> None:
     params['expected'] = {'status': 'success', 'rank1_normal_error': band}
     with pytest.raises(SimSceneValidationError, match=r'high'):
         validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_tolerance_with_known_error() -> None:
+    """A technique that declares both a tolerance and a known-error band is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'BodyBlobNav': {'tolerance': _TOLERANCE, 'known_error': _BAND}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'BodyBlobNav.*both tolerance'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_sigma_band_off_fused() -> None:
+    """A sigma band under a technique other than fused is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'BodyBlobNav': {'sigma_band': _BAND}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'BodyBlobNav.*fused entry alone'):
+        validate_sim_params(params)

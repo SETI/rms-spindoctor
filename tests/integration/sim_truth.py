@@ -264,7 +264,8 @@ def assert_matches_truth(
     """Assert an offset meets the scene's truth check for ``technique``.
 
     The check is the scene's tolerance when :data:`TRUTH_TOLERANCES` holds one, and its
-    known-error band when :data:`KNOWN_ERRORS` does.
+    known-error band when :data:`KNOWN_ERRORS` does.  The scene schema refuses a
+    technique that declares both, so one rule sets each check.
 
     Parameters:
         offset_px: The navigated ``(dv, du)``, or None when navigation gave no offset.
