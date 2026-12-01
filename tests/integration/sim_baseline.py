@@ -34,8 +34,9 @@ tolerance.
 A scene on a threshold (its ``expected`` block sets ``max_success_error_px``) flips its
 status, rank, and confidence whenever unrelated work moves a quantity across the
 threshold, so :func:`baseline_mismatches` leaves those three out for it and compares the
-offsets only when the fresh outcome is a success.  The ``expected`` block holds the
-scene to the property that matters, that a success is accurate.
+offsets only when the fresh status and rank both equal the baseline's, because a success
+reached at another rank or by another technique can move the offset past the tolerance.  The
+``expected`` block holds the scene to the property that matters, that a success is accurate.
 """
 
 from __future__ import annotations
@@ -122,7 +123,8 @@ def baseline_mismatches(
 
     For a ``threshold_adjacent`` scene the status, the confidence rank, and the
     confidence are not compared, and the offsets are compared only when the fresh
-    outcome is a success and the baseline holds offsets.
+    status and confidence rank both equal the baseline's.  A different outcome is held
+    to the scene's accuracy limit alone.
 
     Parameters:
         expected: The committed baseline.
@@ -143,7 +145,9 @@ def baseline_mismatches(
     problems = [
         f'{name}: expected {want!r}, got {got!r}' for name, want, got in fields if want != got
     ]
-    if threshold_adjacent and (actual.status != 'success' or expected.offset_dv_px is None):
+    if threshold_adjacent and (
+        actual.status != expected.status or actual.confidence_rank != expected.confidence_rank
+    ):
         return problems
     for name, want_px, got_px in (
         ('offset_dv_px', expected.offset_dv_px, actual.offset_dv_px),

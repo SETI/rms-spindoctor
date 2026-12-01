@@ -2373,7 +2373,8 @@ offset. The optional ``accurate_from_tier`` gives the lowest tier whose success 
 to that limit, and a block that sets the limit cannot also set a status, a tier, a
 status reason, or the known-error check. The scene's regression baseline follows the
 same rule: its status, tier, and confidence are not compared, and its offsets are
-compared only when the fresh result is a success. Each marked scene's comment states the
+compared only when the fresh status and tier both equal the baseline's, so a different
+outcome is covered by the accuracy limit alone. Each marked scene's comment states the
 threshold it sits on, and a scene whose purpose is a specific outcome keeps its pin.
 
 The ``expected_fail`` scene class (``tests/integration/sim_scenes/expected_fail/``)

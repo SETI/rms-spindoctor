@@ -187,8 +187,8 @@ def test_threshold_adjacent_ignores_status_rank_and_confidence() -> None:
     assert baseline_mismatches(_success_baseline(), actual, threshold_adjacent=True) == []
 
 
-def test_threshold_adjacent_compares_offsets_of_a_success() -> None:
-    """A success whose offset moved past the tolerance is still reported."""
+def test_threshold_adjacent_compares_offsets_of_the_same_outcome() -> None:
+    """An outcome with the baseline's status and rank is held to its offsets."""
     actual = replace(_success_baseline(), offset_dv_px=2.5 + 1.1 * OFFSET_TOLERANCE_PX)
     assert [
         line.split(':')[0]
@@ -199,4 +199,12 @@ def test_threshold_adjacent_compares_offsets_of_a_success() -> None:
 def test_threshold_adjacent_skips_offsets_of_a_failure() -> None:
     """A failed outcome has no offsets to compare."""
     actual = replace(_success_baseline(), status='failed', offset_dv_px=None, offset_du_px=None)
+    assert baseline_mismatches(_success_baseline(), actual, threshold_adjacent=True) == []
+
+
+def test_threshold_adjacent_skips_offsets_of_a_different_rank() -> None:
+    """A success at another rank is held to the accuracy limit, not the baseline offsets."""
+    actual = replace(
+        _success_baseline(), confidence_rank='low', offset_dv_px=2.5 + 10 * OFFSET_TOLERANCE_PX
+    )
     assert baseline_mismatches(_success_baseline(), actual, threshold_adjacent=True) == []
