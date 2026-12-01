@@ -32,7 +32,12 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.sim.scene.declare import EditorHint, declaration_of
-from spindoctor.sim.scene.fields import default_body_name, default_body_range_km, scene_value
+from spindoctor.sim.scene.fields import (
+    default_body_name,
+    default_body_range_km,
+    default_limb_roughness_rms,
+    scene_value,
+)
 from spindoctor.sim.scene.idealized import DEFAULT_SHAPE_MODEL
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_ANTI_ALIASING,
@@ -40,6 +45,7 @@ from spindoctor.sim.scene.truth_body import (
     DEFAULT_CRATER_MIN_RADIUS,
     DEFAULT_CRATER_POWER_LAW_EXPONENT,
     DEFAULT_CRATER_RELIEF_SCALE,
+    MAX_LIMB_ROUGHNESS_RMS,
     Body,
 )
 from spindoctor.sim.shared.mesh import mesh_spec_from_params
@@ -313,6 +319,20 @@ class BodyTabMixin(SimEditorBase):
         crs.setValue(float(scene_value(p, 'crater_relief_scale', DEFAULT_CRATER_RELIEF_SCALE)))
         crs.valueChanged.connect(lambda v, i=idx: self._on_body_field(i, 'crater_relief_scale', v))
         fl.addRow('Crater relief scale:', crs)
+        rough = QDoubleSpinBox()
+        rough.setRange(0.0, MAX_LIMB_ROUGHNESS_RMS)
+        rough.setDecimals(5)
+        rough.setSingleStep(0.0005)
+        rough.setValue(
+            float(scene_value(p, 'limb_roughness_rms', default_limb_roughness_rms(p.get('name'))))
+        )
+        rough.setToolTip(
+            'RMS of the terrain too fine to resolve along the limb, as a fraction of the '
+            'body radius: 0.002 softens the limb of a 500-pixel-radius body by 1 pixel RMS.'
+        )
+        rough.valueChanged.connect(lambda v, i=idx: self._on_body_field(i, 'limb_roughness_rms', v))
+        fl.addRow('Limb roughness:', rough)
+        w.limb_roughness_spin = rough  # type: ignore[attr-defined]
         w.crater_min_radius_spin = cmin  # type: ignore[attr-defined]
         w.crater_max_radius_spin = cmax  # type: ignore[attr-defined]
         w.crater_exponent_spin = cexp  # type: ignore[attr-defined]
@@ -704,7 +724,18 @@ class BodyTabMixin(SimEditorBase):
     def _on_body_name(self, idx: int, text: str) -> None:
         """Rename a body and refresh the tab titles."""
         if 0 <= idx < len(self.sim_params['bodies']):
-            self.sim_params['bodies'][idx]['name'] = text
+            body = self.sim_params['bodies'][idx]
+            body['name'] = text
+            # An unset roughness takes the renamed body's default, so show it.
+            tab_idx = self._find_tab_by_properties('body', idx)
+            tab_w = self._tabs.widget(tab_idx) if tab_idx is not None else None
+            # A mesh body's explicit roughness sits in the stash, not the body.
+            view = self._mesh_key_stash.view(body)
+            if tab_w is not None and 'limb_roughness_rms' not in view:
+                spin = tab_w.limb_roughness_spin  # type: ignore[attr-defined]
+                spin.blockSignals(True)
+                spin.setValue(default_limb_roughness_rms(text))
+                spin.blockSignals(False)
             # update tab title
             self._update_tab_titles()
             self._updater.request_update()

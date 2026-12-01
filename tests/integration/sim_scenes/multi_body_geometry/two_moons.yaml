@@ -36,5 +36,10 @@ expected:
   # The bodies shade with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.4105
-  known_offset_error_tol_px: 0.0545
+  known_offset_error_px: 0.3905
+  known_offset_error_tol_px: 0.0515
+  techniques:
+    # BodyBlobNav answers far from the truth and does not flag these answers spurious
+    # (#975).
+    BodyBlobNav:
+      known_error: {smallest: 37.208, largest: 37.689, margin: 0.0963, low: 37.111, high: 37.786}

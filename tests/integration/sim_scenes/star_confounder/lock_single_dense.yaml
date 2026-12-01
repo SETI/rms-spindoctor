@@ -18,7 +18,7 @@ exposure_sec: 1.0
 # Over 16 values of random_seed (the committed one and 101, 202, ..., 1515),
 # which redraw the confounder field as well as the noise, the scene succeeds on
 # 9 and fails on 7.  With the field held and only the noise redrawn
-# (noise_seed 101 to 808), it succeeds as expected on all 9 draws.
+# (noise_seed 2101 to 2808), it succeeds as expected on all 9 draws.
 optics:
   psf:
     match_navigator: true
@@ -40,3 +40,6 @@ expected:
   status: success
   confidence_tier: low
   status_reason: single_star_only
+  techniques:
+    fused:
+      tolerance: {error_px: 0.001, worst_px: 0.024, spread_px: 0.024, margin_px: 0.05}

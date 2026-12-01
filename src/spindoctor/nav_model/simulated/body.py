@@ -197,9 +197,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         self._arc_inputs: BodyArcInputs | None = None
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Build one simulated body model per body of a simulated obs.
 
         Reads the per-body entries of the navigator view
@@ -230,8 +228,7 @@ class NavModelBodySimulated(NavModelBodyBase):
 
         Parameters:
             obs: Observation snapshot.
-            config: Configuration passed to the constructed instances.  None
-                uses ``DEFAULT_CONFIG``.
+            config: Configuration passed to the constructed instances.
 
         Returns:
             One ``NavModelBodySimulated`` per non-Titan body in the sim

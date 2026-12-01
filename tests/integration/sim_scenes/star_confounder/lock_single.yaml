@@ -40,3 +40,6 @@ expected:
   status: success
   confidence_tier: low
   status_reason: single_star_only
+  techniques:
+    fused:
+      tolerance: {error_px: 0.002, worst_px: 0.005, spread_px: 0.004, margin_px: 0.05}

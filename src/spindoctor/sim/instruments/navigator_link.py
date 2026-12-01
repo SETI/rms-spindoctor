@@ -11,6 +11,9 @@ here:
   therefore the value a lost pixel is written with.
 - :func:`resolve_extfov_margin`: the extended-FOV margin the simulated observation pads
   its frame with.
+- :func:`navigator_readout_state`: the readout mode and gain state of a frame, spelled as
+  the navigator's per-state tables spell them (``saturation_by_state``,
+  ``unreliable_edge_columns``).
 - :func:`resolve_sim_inst_config` and :func:`scene_camera_block`: the navigator block
   itself, a :class:`~spindoctor.config.sections_camera.CameraBlock`.  The simulated
   observation hands it to the navigator, which reads it as it reads a real camera's.
@@ -49,6 +52,7 @@ from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.config.sections_camera import CameraBlock, ExtfovMargin
 from spindoctor.schema import Issue, SchemaError, parse
 from spindoctor.sim.instruments.catalog import InstrumentCatalog, load_instrument_catalog
+from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, overlay_camera_block
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_optics import OpticsPsf
@@ -57,6 +61,7 @@ from spindoctor.support.image_class import missing_data_marker
 __all__ = [
     'navigator_marker',
     'navigator_matched_psf',
+    'navigator_readout_state',
     'resolve_extfov_margin',
     'resolve_sim_inst_config',
     'scene_camera_block',
@@ -214,6 +219,50 @@ def navigator_marker(scene: Scene) -> float:
     return missing_data_marker(
         resolve_sim_inst_config(DEFAULT_CONFIG, scene.instrument, scene.instrument_config)
     )
+
+
+#: How far, as a fraction, a simulated camera's electrons per DN may sit from a navigator
+#: table's nominal gain state and still be that state: the simulator measures a gain of 30
+#: e-/DN where the label's nominal state is 29, and 233 where it is 215.
+_GAIN_MATCH_FRACTION = 0.10
+
+
+def navigator_readout_state(
+    sim_params: Mapping[str, Any],
+    nav_params: Mapping[str, Any],
+    block: CameraBlock,
+) -> tuple[str, str | None]:
+    """Return a frame's readout mode and gain state as the navigator's tables spell them.
+
+    Only what a real label states is read: the binning and the gain state of
+    ``nav_params``, and the camera's own default gain state and gain table.
+
+    Parameters:
+        sim_params: The scene mapping, for its instrument name.
+        nav_params: The scene's navigator view.
+        block: The scene's navigator block, whose ``saturation_by_state`` lists the gain
+            states the navigator spells out.
+
+    Returns:
+        The readout mode (``'FULL'`` for an unbinned frame, ``'SUM2'`` for 2x2, and so on)
+        and the key of the block's gain state nearest the frame's gain, or None when no
+        listed state is within 10% of it.
+    """
+    binning = int(nav_params['binning'])
+    mode = 'FULL' if binning == 1 else f'SUM{binning}'
+    defaults = resolve_detector_defaults(sim_params.get('instrument'), binning)
+    state = nav_params.get('gain_state')
+    if state is None:
+        state = defaults.default_gain_state or 0
+    table = defaults.gain_e_per_dn_by_state
+    if not table or int(state) not in table:
+        return mode, None
+    gain = table[int(state)]
+    listed = (block.noise.saturation_by_state or {}).get(mode, {})
+    nearest = min(listed, key=lambda key: abs(float(key) - gain), default=None)
+    if nearest is None or abs(float(nearest) - gain) > _GAIN_MATCH_FRACTION * float(nearest):
+        return mode, None
+    return mode, nearest
 
 
 def resolve_extfov_margin(

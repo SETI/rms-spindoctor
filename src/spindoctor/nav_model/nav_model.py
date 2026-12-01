@@ -1,4 +1,4 @@
-"""NavModel — the base class for predicted-scene generators.
+"""NavModel -- the base class for predicted-scene generators.
 
 Each NavModel renders the predicted appearance of one part of the scene
 (stars, a body, or rings) given the observation's SPICE prediction.  The
@@ -108,14 +108,12 @@ class NavModel(NavBase, ABC):
         return self._metadata
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return concrete NavModel instances applicable to ``obs``.
 
         Default returns ``[]``.  Subclasses that auto-instantiate from an
         observation (stars, body, rings) override this to construct the
-        appropriate set of instances — typically one per body in FOV, one
+        appropriate set of instances -- typically one per body in FOV, one
         per planet with visible rings, one stars model.
 
         ``build_models_for_obs`` calls this only when the observation's
@@ -125,7 +123,8 @@ class NavModel(NavBase, ABC):
         Parameters:
             obs: Observation snapshot to inspect.
             config: Configuration used both to decide which instances apply
-                and to construct them.  None uses ``DEFAULT_CONFIG``.
+                and to construct them.  ``build_models_for_obs`` passes the
+                observation's own configuration.
 
         Returns:
             Zero or more NavModel instances.
@@ -176,7 +175,7 @@ class NavModel(NavBase, ABC):
         """
 
 
-def build_models_for_obs(obs: ObsSnapshotInst, *, config: Config | None = None) -> list[NavModel]:
+def build_models_for_obs(obs: ObsSnapshotInst) -> list[NavModel]:
     """Construct every NavModel applicable to ``obs``.
 
     Iterates ``NavModel._registry`` and lets each registered concrete
@@ -187,12 +186,13 @@ def build_models_for_obs(obs: ObsSnapshotInst, *, config: Config | None = None) 
     represented (stars, body, rings, ...) lives entirely inside the NavModel
     subclasses, not in the driver.
 
+    The models are built from the observation's own configuration
+    (``obs.config``), which decides which instances apply and how they
+    behave, so a configuration layer attached to one observation reaches
+    that observation's models and no other.
+
     Parameters:
         obs: Observation snapshot.
-        config: Configuration used both to decide which instances apply and
-            to construct them, so a per-run override changes model selection
-            the same way it changes model behavior.  None uses
-            ``DEFAULT_CONFIG``.
 
     Returns:
         Flat list of NavModel instances ready for the orchestrator.
@@ -200,5 +200,5 @@ def build_models_for_obs(obs: ObsSnapshotInst, *, config: Config | None = None) 
     out: list[NavModel] = []
     for cls in NavModel._registry:
         if cls.inputs == obs.model_source:
-            out.extend(cls.instances_for_obs(obs, config=config))
+            out.extend(cls.instances_for_obs(obs, config=obs.config))
     return out

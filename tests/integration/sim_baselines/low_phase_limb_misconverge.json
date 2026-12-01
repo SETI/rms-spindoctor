@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": 0.5176814328249865,
-  "offset_dv_px": -0.1663068927804446,
+  "offset_du_px": 0.5243367683239384,
+  "offset_dv_px": -0.19035161651585225,
   "scene_name": "low_phase_limb_misconverge",
   "status": "success"
 }

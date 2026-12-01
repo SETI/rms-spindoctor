@@ -60,7 +60,7 @@ COMBINED_CONFIDENCE_CAP: float = 0.99
 """Maximum value the precision-weighted combined confidence may take.
 
 Two correlated estimators that agree strongly reach at most 0.99,
-never 1.0 — confidence is a calibrated proxy, not a probability.
+never 1.0 -- confidence is a calibrated proxy, not a probability.
 """
 
 

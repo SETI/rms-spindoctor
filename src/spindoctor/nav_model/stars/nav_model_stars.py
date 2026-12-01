@@ -73,7 +73,7 @@ __all__ = [
 # extra magnitude of headroom multiplies the effective SNR by one Pogson
 # ratio (``2.512``), matching the flux ratio per magnitude.
 #
-# ``SNR_REF`` is set to 8.0 — just below the reliability sigmoid center
+# ``SNR_REF`` is set to 8.0 -- just below the reliability sigmoid center
 # (snr=10) so a star at the very edge of usability lands near the steep
 # part of the curve (reliability ~0.34) rather than saturating it, while a
 # star a few magnitudes brighter saturates the curve toward 1.0.
@@ -114,15 +114,12 @@ class NavModelStars(NavModel):
         self._smear_vu: tuple[float, float] = (0.0, 0.0)
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return one star NavModel per observation.
 
         Parameters:
             obs: Observation snapshot.
-            config: Configuration passed to the constructed instance.  None
-                uses ``DEFAULT_CONFIG``.
+            config: Configuration passed to the constructed instance.
 
         Returns:
             ``[NavModelStars('stars', obs)]``.
@@ -140,7 +137,7 @@ class NavModelStars(NavModel):
         Steps:
 
         1. Compute the per-image smear vector via ``compute_smear_vector_px``.
-        2. Reduce all configured catalogs through ``reduce_catalogs`` —
+        2. Reduce all configured catalogs through ``reduce_catalogs`` --
            pulls per-bin chunks, dedupes against precedence, marks
            visual overlaps.
         3. Mark body and ring conflicts via ``mark_body_and_ring_conflicts``.
@@ -205,14 +202,14 @@ class NavModelStars(NavModel):
 
     def _emit_features(self, context: NavContext) -> list[NavFeature]:
         if not self._stars:
-            self._logger.info('Catalog is empty — emitting no features')
+            self._logger.info('Catalog is empty -- emitting no features')
             return []
         psf = self.obs.star_psf()
         sigma_psf = psf_sigma_px(psf)
         image_noise_sigma = float(context.image_noise_sigma)
         if image_noise_sigma <= 0.0:
             self._logger.info(
-                'Image noise sigma is non-positive (%.3f) — emitting no features',
+                'Image noise sigma is non-positive (%.3f) -- emitting no features',
                 image_noise_sigma,
             )
             return []
@@ -268,7 +265,7 @@ class NavModelStars(NavModel):
             snr_eff = SNR_REF * (2.512 ** (mag_limit - eff_mag))
             snr_eff = max(snr_eff, SNR_FLOOR)
             smear_len = smear_length_px(star.move_v, star.move_u)
-            # Per the design's "max_smear" gate — stars with a smear longer
+            # Per the design's "max_smear" gate -- stars with a smear longer
             # than the per-instrument cap are unfittable even with the
             # smear-aware kernel, so we drop them from the feature list
             # rather than emit a structurally-broken feature.
@@ -573,7 +570,7 @@ def _reliability_from_snr(
     """
     if in_body or in_ring or in_saturation:
         return 0.0
-    # Sigmoid centered near snr=10 with a span of ~5 — stars at snr=20 are
+    # Sigmoid centered near snr=10 with a span of ~5 -- stars at snr=20 are
     # saturated to ~1, stars at snr=5 are around 0.27.  Coefficients are
     # the calibration starting point; phase-5 fitting will refine them.
     z = 0.2 * (snr - 10.0)

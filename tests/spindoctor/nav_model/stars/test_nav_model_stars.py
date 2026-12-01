@@ -18,6 +18,7 @@ import pytest
 from tests.packaged_sections import packaged_stars, raw_camera
 
 from spindoctor.annotation import Annotations
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.constants import MIN_ANISOTROPIC_SMEAR_PX
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
@@ -396,7 +397,7 @@ def test_to_annotations_empty_when_no_stars() -> None:
 def test_instances_for_obs_returns_single_stars_model() -> None:
     """``NavModelStars.instances_for_obs`` returns one model per observation."""
     obs = _FakeObs()
-    instances = NavModelStars.instances_for_obs(cast(Any, obs))
+    instances = NavModelStars.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG)
     assert len(instances) == 1
     assert instances[0].name == 'stars'
 

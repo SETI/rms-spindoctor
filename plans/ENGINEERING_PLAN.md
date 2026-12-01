@@ -790,6 +790,15 @@ where they differ).
   placeholder on Galileo, Voyager and LORRI. The measured sigmas live in
   each camera block's `star_photometry.psf_sigma`, per readout mode on
   Galileo and per binning mode on LORRI; Voyager 1's stays a marked placeholder (three measurable frames).
+- **#1321** (this PR) — the archive's despike step cuts the cores of faint
+  Voyager stars, which the navigator finds on GEOMED. Measured on 83
+  Voyager 2 frames with the raw cores put back into GEOMED: the pointing
+  error does not change overall (median 0.68 px over 49 frames, 6 better
+  and 6 worse by more than 0.1 px), so the navigator is unchanged. A cut
+  star reads up to 44% faint and fits 0.1-0.5 px wider, so
+  `util/star_photometry` now flags such stars (`core_cleaned`) and leaves
+  them out of the aperture correction, the zero point, and the PSF summary.
+  #1263 and #1311 get this by rerunning the tools.
 - **#1210** (this PR, with #1257) — UCAC4 stars at V 8-9 keep magnitudes
   0.5-0.9 mag too faint after the catalog reduction's correction, which
   stops at V 8.0; found by the #130 measurement on all three cameras. The
@@ -813,6 +822,9 @@ where they differ).
 - **#1310** (this PR's work: `rf_nav_1310_star_list`) — saturation
   candidates past the star limit stay in the star list after the bright-end
   correction; found in #1304's review.
+- **#1408** (this PR's work: `rf_nav_1408_obs_config`) — **Done in this PR.** The
+  navigator's models read the observation's own configuration; found by the
+  simulator session.
 - **#1298** — LORRI 1X1 frames lose star answers with the joint color term;
   found by #1257's comparison.
 - **#1299** — the Cassini star limit ignores the extra noise of long
@@ -2088,6 +2100,11 @@ CI and test infrastructure:
   camera blocks' `star_photometry` now carries `shutter_offset_sec`, the mean
   over the detector of CISSCAL's total offset (2.6946 ms NAC, 2.0692 ms WAC),
   and the limit uses the exposure less it.
+- **#1401** (this PR's work: `rf_nav_limb_residuals`) — the body-shape table's
+  `ellipsoid_rms_residual_km` for Enceladus, Tethys, Dione, and Rhea were rounded
+  readings of Thomas et al. 2007 Fig. 8, and Pluto's and Charon's were estimates.
+  They now carry the sourced readings (0.44, 1.25, 0.59, 1.00, 1.57, and 1.70 km),
+  each with its citation updated.
 
 Documentation bugs:
 

@@ -12,6 +12,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.composition import compose_template_features
 from spindoctor.feature.geometry import RingEdgePolyline
 from spindoctor.nav_model.simulated.predicted_ring import create_predicted_ring_feature
@@ -356,7 +357,7 @@ def _factory_outputs(ring_system: dict[str, Any]) -> list[Any]:
             'ring_system': ring_system,
         },
     )
-    models = NavModelRingsSimulated.instances_for_obs(obs)
+    models = NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert len(models) == 1
     models[0].create_model()
     features = models[0].to_features(cast(NavContext, None))

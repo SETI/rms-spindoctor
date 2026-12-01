@@ -48,16 +48,16 @@ exposure_sec: 0.085
 # (about 1.2 px each).  The roll is the camera's measured twist, +0.1912 deg,
 # planted with roll fitting off as the camera ships.
 #
-# The fused answer lands 0.55 px off over 24 draws, toward the Sun, at medium
+# The fused answer lands 0.48 to 0.49 px off over 24 draws, toward the Sun, at medium
 # tier, from the disc correlation and the limb fit together.  The disc correlation
-# lands 0.64 to 0.65 px off on every draw without flagging it, and the limb fit 0.29
+# lands 0.57 to 0.58 px off without flagging it, and the limb fit 0.29
 # to 0.30 px off; the Lambert template's bias on the lunar-Lambert body (#1110)
 # sets most of those errors.  On a Lambert surface the fused answer landed 0.11 to
 # 0.12 px off, the disc correlation 0.18 to 0.19 px off, with the smear removed too,
 # and 0.004 to 0.022 px off without the roll, and the limb fit 0.25 to 0.32 px off,
 # and 0.43 to 0.48 px without the roll, so the twist offsets part of its own error.
 #
-# BodyBlobNav lands 7.3 to 7.6 px off without flagging it (#975).  On a Lambert
+# BodyBlobNav lands 6.0 to 6.34 px off without flagging it (#975).  On a Lambert
 # surface it landed 6.8 to 7.1 px off, and 0.16 to 0.19 px off without the smear,
 # so the smear causes it.  Real raw frames
 # carry the smear too, but the simulated smear is a step at each column's
@@ -92,5 +92,17 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.551
-  known_offset_error_tol_px: 0.052
+  known_offset_error_px: 0.4855
+  known_offset_error_tol_px: 0.0545
+  techniques:
+    # coiss_nac_stars_moon_lost_lines has no BodyBlobNav band.  Its committed seed loses
+    # line groups across the disc, and the blob drops a body whose lost lines would move
+    # its centroid by more than 1% of the radius, so it answers spurious there (#1207).
+    # Measured on all 24 draws.  On nhlorri_moon_raw the frame-transfer smear pulls the
+    # blob 6.0 to 6.34 px off; without the smear it lands 0.16 to 0.19 px off (#975).  The
+    # simulated smear is a step at each column's centroid, where the real smear builds
+    # up across the disc (#920), so part of the pull may be the simulator's.  Two draws,
+    # noise_seed 808 and random_seed 606, land 6.0 px off; every other draw lies within
+    # 6.31 to 6.34 px.
+    BodyBlobNav:
+      known_error: {smallest: 6.007, largest: 6.331, margin: 0.0649, low: 5.942, high: 6.397}

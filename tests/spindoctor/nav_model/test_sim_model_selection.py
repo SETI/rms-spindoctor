@@ -10,6 +10,7 @@ from typing import Any, cast
 
 import pytest
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import NavModel, build_models_for_obs
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_model.simulated.titan import (
@@ -142,7 +143,7 @@ def test_sim_titan_without_axes_builds_no_model() -> None:
     body = _titan_body()
     del body['semi_b_px']
     obs = _fake_obs({'bodies': [body]})
-    assert NavModelTitanSimulated.instances_for_obs(obs) == []
+    assert NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG) == []
 
 
 def test_sim_titan_with_every_required_param_builds_one_model() -> None:
@@ -152,7 +153,7 @@ def test_sim_titan_with_every_required_param_builds_one_model() -> None:
     required key from the tuple would silently stop being tested.
     """
     obs = _fake_obs({'bodies': [_titan_body()]})
-    instances = NavModelTitanSimulated.instances_for_obs(obs)
+    instances = NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert len(instances) == 1
 
 
@@ -162,7 +163,7 @@ def test_required_sim_param_is_load_bearing(key: str) -> None:
     body = _titan_body()
     del body[key]
     obs = _fake_obs({'bodies': [body]})
-    assert NavModelTitanSimulated.instances_for_obs(obs) == []
+    assert NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG) == []
 
 
 def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:

@@ -266,7 +266,7 @@ def _composite_ring_renderings(
             tuples (radial_extent is unused by this helper but kept on
             the input row so the caller can read it without a second
             iteration).
-        extfov_shape: ``(v, u)`` shape of the ext-FOV array — every
+        extfov_shape: ``(v, u)`` shape of the ext-FOV array -- every
             input rendering shares this shape.
 
     Returns:

@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8529065520049393,
-  "confidence_rank": "high",
-  "offset_du_px": -0.7109374999999999,
-  "offset_dv_px": 0.9765624999999998,
+  "confidence": 0.8493242690637666,
+  "confidence_rank": "medium",
+  "offset_du_px": -0.7187500000000002,
+  "offset_dv_px": 1.0000000000000004,
   "scene_name": "two_moons",
   "status": "success"
 }

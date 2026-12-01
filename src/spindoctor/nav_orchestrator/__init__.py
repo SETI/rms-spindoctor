@@ -1,4 +1,4 @@
-"""Orchestrator layer — turns observations into navigation results.
+"""Orchestrator layer -- turns observations into navigation results.
 
 The orchestrator extracts features, gates them by reliability, runs each
 feasible technique, and reconciles the per-technique results into one
@@ -7,29 +7,29 @@ feasible technique, and reconciles the per-technique results into one
 Modules:
 
     ``nav_context``
-        ``NavContext`` — per-image global state.
+        ``NavContext`` -- per-image global state.
     ``feature_summary``
-        ``NavFeatureSummary`` — per-feature post-mortem entry.
+        ``NavFeatureSummary`` -- per-feature post-mortem entry.
     ``image_classifier``
-        ``NavImageClassifier`` — quick-fail image-quality classifier.
+        ``NavImageClassifier`` -- quick-fail image-quality classifier.
     ``image_classifier_result``
-        ``NavImageClassifierResult`` — output of the classifier.
+        ``NavImageClassifierResult`` -- output of the classifier.
     ``image_derivatives``
         ``build_image_edge_dt``, ``compute_image_gradient_vu``,
-        ``compute_all_image_derivatives``, and ``ImageDerivativesConfig`` —
+        ``compute_all_image_derivatives``, and ``ImageDerivativesConfig`` --
         shared gradient / edge-DT / gradient-vector computation.  The
         combined entry point (``compute_all_image_derivatives``) shares
         the heavy gaussian + sobel pass between all three products.
     ``provenance``
-        ``Provenance`` — reproducibility metadata.
+        ``Provenance`` -- reproducibility metadata.
     ``ensemble``
-        ``ensemble`` — free function that reconciles per-technique results.
+        ``ensemble`` -- free function that reconciles per-technique results.
     ``nav_result``
-        ``NavResult`` — final output dataclass.
+        ``NavResult`` -- final output dataclass.
     ``curator``
-        ``build_metadata_dict`` — JSON output curation.
+        ``build_metadata_dict`` -- JSON output curation.
     ``status_reason_info``
-        ``STATUS_REASON_INFO_TEMPLATE`` — per-``status_reason`` operator log
+        ``STATUS_REASON_INFO_TEMPLATE`` -- per-``status_reason`` operator log
         templates.
 """
 

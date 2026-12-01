@@ -1,4 +1,4 @@
-"""NavModel — predicted-scene generators consumed by the orchestrator.
+"""NavModel -- predicted-scene generators consumed by the orchestrator.
 
 A NavModel is one of: ``stars``, a body, or a planet's rings.  Each model
 renders the predicted scene from SPICE prediction (or operator-supplied
@@ -11,15 +11,15 @@ Modules:
         ``NavModel`` ABC.  Concrete subclasses implement ``create_model``,
         ``to_features``, and ``to_annotations``.
     ``nav_model_body``
-        ``NavModelBody`` — catalog-driven body NavModel.
+        ``NavModelBody`` -- catalog-driven body NavModel.
     ``nav_model_body_base``
-        ``NavModelBodyBase`` — shared annotation helpers for body models.
+        ``NavModelBodyBase`` -- shared annotation helpers for body models.
     ``nav_model_rings``
-        ``NavModelRings`` — catalog-driven ring NavModel.
+        ``NavModelRings`` -- catalog-driven ring NavModel.
     ``nav_model_rings_base``
-        ``NavModelRingsBase`` — shared annotation helpers for ring models.
+        ``NavModelRingsBase`` -- shared annotation helpers for ring models.
     ``nav_model_titan``
-        ``NavModelTitan`` — haze-envelope model for a body whose opaque
+        ``NavModelTitan`` -- haze-envelope model for a body whose opaque
         atmosphere hides its surface.
     ``simulated``
         The simulated sibling of each model above, built from the filtered

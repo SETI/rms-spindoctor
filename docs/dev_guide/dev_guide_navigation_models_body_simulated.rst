@@ -34,15 +34,16 @@ techniques consume:
 
 The terminator is distinct from the limb: the limb is the silhouette edge against sky,
 while the terminator cuts *across* the disc where the lit hemisphere meets the unlit one.
-The predicted night side is black, so the body mask comes from the geometry: the pixels
-the outline touches, lit or not (:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage`
-for an ellipsoid, the mesh renderer's coverage for a mesh). The SPICE-backed model's
-prediction differs here: it adds 0.05 to its Lambert brightness over the whole body, so its
-night side is a 0.05 pedestal under a lit maximum of 1.05. The limb keeps the silhouette
+The prediction follows the SPICE-backed model's brightness: it adds 0.05 to the Lambert
+brightness over the whole body, so the night side is a 0.05 pedestal under a lit maximum of
+1.05, and a body with no lit pixel is a flat 0.01. The brightness does not mark the lit
+region, so the body mask comes from the geometry: the pixels the outline touches, lit or not
+(:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` for an ellipsoid, the mesh
+renderer's coverage for a mesh). The simulated image itself keeps its night side black. The limb keeps the silhouette
 boundary pixels whose mean angle of incidence is below 90 deg, the rule the SPICE-backed
 model uses for its lit region
 (:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_lit` for an ellipsoid). The terminator
-polyline is the pixels brighter than zero adjacent to the interior unlit disc, with the
+polyline is the lit pixels adjacent to the interior unlit disc, with the
 limb ring excluded so the polyline stays interior to the disc -- except at the
 cusp-adjacent vertices of a very thin crescent, where terminator and limb meet within a
 pixel and a handful of vertices land on the silhouette (the SPICE-backed model's sampler

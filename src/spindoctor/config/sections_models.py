@@ -51,6 +51,7 @@ __all__ = [
     'BodiesSection',
     'BodyShapeEntry',
     'FeatureEmissionSection',
+    'ResidualBasis',
     'RingAnnulusEmission',
     'RingAnnulusEmissionOverride',
     'RingAnnulusEmissionTable',
@@ -74,6 +75,10 @@ StarCatalog = Literal['ucac4', 'tycho2', 'ybsc']
 #: A body's coarse shape class, from a regular ellipsoid to a highly irregular body.
 ShapeClass = Literal['regular', 'irregular', 'highly_irregular', 'unknown']
 
+#: How a body's ellipsoid residual was obtained: a published limb fit, the IAU table, or an
+#: estimate.
+ResidualBasis = Literal['limb_fit', 'iau_table', 'estimate']
+
 
 @dataclass(frozen=True)
 class BodyShapeEntry:
@@ -84,6 +89,11 @@ class BodyShapeEntry:
             takes its radii from SPICE; the calibration tooling reads these.
         ellipsoid_rms_residual_km: The RMS deviation, in km, of the body's limb from the
             best-fit ellipsoid.
+        ellipsoid_rms_residual_basis: How ``ellipsoid_rms_residual_km`` was obtained, read
+            by the simulator; no navigator code reads it.  ``limb_fit`` is a published
+            limb-fit residual whose method is stated.  ``iau_table`` is the "RMS deviation
+            from ellipsoid" column of the IAU WGCCRE report, which does not say how each
+            value was measured.  ``estimate`` is a stated order-of-magnitude estimate.
         crater_scale_km: The characteristic limb relief, in km, from craters and
             topography beyond the ellipsoid.
         albedo_variation: The fractional brightness variation across the disc.
@@ -98,6 +108,7 @@ class BodyShapeEntry:
 
     radii_km: tuple[Positive, Positive, Positive] | None = None
     ellipsoid_rms_residual_km: NonNeg | None = None
+    ellipsoid_rms_residual_basis: ResidualBasis | None = None
     crater_scale_km: NonNeg | None = None
     albedo_variation: Unit | None = None
     spice_orbital_residual_km: NonNeg | None = None

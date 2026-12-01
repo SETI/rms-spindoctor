@@ -17,6 +17,7 @@ from typing import Any, cast
 import numpy as np
 from tests.spindoctor.sim.scenes import frame_scene, ring_system_block
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.geometry import RingEdgePolyline
 from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 from spindoctor.nav_orchestrator.nav_context import NavContext
@@ -65,7 +66,7 @@ def _obs(ring_epoch: float) -> ObsSim:
 
 def _predicted_edge_vertices(obs: ObsSim) -> dict[str, Any]:
     """The navigator's predicted inner/outer edge vertices, in data coords."""
-    models = NavModelRingsSimulated.instances_for_obs(obs)
+    models = NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert len(models) == 1
     model = models[0]
     model.create_model()

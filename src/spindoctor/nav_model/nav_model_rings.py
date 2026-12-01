@@ -30,7 +30,7 @@ from oops import Meshgrid
 from oops.backplane import Backplane
 
 from spindoctor.annotation import Annotations
-from spindoctor.config import DEFAULT_CONFIG, Config
+from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.nav_model.nav_model import NavModel
 from spindoctor.nav_model.nav_model_rings_base import NavModelRingsBase
@@ -190,16 +190,13 @@ class NavModelRings(NavModelRingsBase):
         self._subject_range_km: float = float('inf')
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return one NavModelRings per planet whose ring catalog touches the FOV.
 
         Parameters:
             obs: Observation snapshot.
             config: Configuration whose ring catalog decides which planets have
-                navigable rings; also passed to the constructed instances.  None
-                uses ``DEFAULT_CONFIG``.
+                navigable rings; also passed to the constructed instances.
 
         Returns:
             ``[NavModelRings]`` for the closest planet when its ring catalog is
@@ -212,7 +209,7 @@ class NavModelRings(NavModelRingsBase):
         # stand-ins that don't expose those are not applicable.
         if not hasattr(obs, 'extdata_shape_vu') or not hasattr(obs, 'ext_bp'):
             return []
-        rings_config = (config if config is not None else DEFAULT_CONFIG).sky.rings
+        rings_config = config.sky.rings
         if planet not in rings_config.ring_features:
             return []
         return [cls(f'rings:{planet}', obs, config=config)]
@@ -237,11 +234,11 @@ class NavModelRings(NavModelRingsBase):
         meta = self._metadata
         planet = meta.get('planet')
         if not planet:
-            self._logger.info('No planet identified — model is empty')
+            self._logger.info('No planet identified -- model is empty')
             return
         feature_count = meta.get('feature_count', 0)
         if feature_count == 0:
-            self._logger.info('Planet = %s, surviving features = 0 — model is empty', planet)
+            self._logger.info('Planet = %s, surviving features = 0 -- model is empty', planet)
             return
         self._logger.info(
             'Planet = %s, surviving features = %d, km/px radial = %.4f, subject range = %.0f km',
@@ -817,7 +814,7 @@ class NavModelRings(NavModelRingsBase):
                     composite_radial_extent_px,
                 )
             self._logger.info(
-                'Emitted %d feature(s) — %d edge (%d straight), %d annulus',
+                'Emitted %d feature(s) -- %d edge (%d straight), %d annulus',
                 len(features),
                 edge_count,
                 straight_count,

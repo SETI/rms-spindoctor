@@ -91,6 +91,7 @@ _FULL_ELLIPSOID: dict[str, Any] = {
     'crater_max_radius': 0.2,
     'crater_power_law_exponent': 2.5,
     'crater_relief_scale': 0.5,
+    'limb_roughness_rms': 0.002,
     'sub_observer_lat_deg': 20.0,
 }
 
@@ -266,6 +267,14 @@ def test_a_rebuilt_mesh_tab_shows_the_stashed_values(model: Any) -> None:
     tab = _tab(model)
     assert tab.photometry_group.isChecked()  # type: ignore[attr-defined]
     assert tab.crater_min_radius_spin.value() == pytest.approx(0.06)  # type: ignore[attr-defined]
+
+
+def test_renaming_a_mesh_body_keeps_its_stashed_roughness(model: Any) -> None:
+    """A rename leaves the disabled roughness control showing the stashed explicit value."""
+    model._add_body_tab(_full_ellipsoid())
+    _set_shape(model, 'polyhedral_mesh')
+    model._on_body_name(0, 'Mimas')
+    assert _tab(model).limb_roughness_spin.value() == pytest.approx(0.002)  # type: ignore[attr-defined]
 
 
 def test_a_mesh_round_trip_adds_no_keys(model: Any) -> None:
