@@ -293,8 +293,24 @@ handled downstream.
 of the geometrically corrected image. On Voyager 2 it is the median Gaussian sigma of
 stars on frames read out at 5:1: 1.2 px for the narrow-angle camera (53 stars on 15
 frames) and 1.1 px for the wide-angle camera (213 stars on 26 frames). A star's core is
-about 0.8 px, and platform motion elongates a long exposure. The Voyager 1 values are a
-3.0 px placeholder, since its one frame holds too few stars to fit. Each camera block's
+about 0.8 px, and platform motion elongates a long exposure. The archive's despike step
+cut the cores of some of those stars, which makes them look wider; without them the
+medians are 1.21 px (42 stars) and 1.06 px (149 stars), which round to the same values.
+The Voyager 1 values are a 3.0 px placeholder, since its one frame holds too few stars to
+fit.
+
+**Despiked star cores.** The archive's despike step, which makes the cleaned product
+that the calibrated and GEOMED products are made from, takes the sharp core of a faint
+star for a spike and replaces its brightest pixels with values near the sky. On 83
+Voyager 2 frames, it changed a pixel within 2.5 raw pixels of 23 to 57% of the stars
+peaking 8 to 100 DN above the sky. Such a star reads up to 44% faint, its fitted width
+grows by 0.1 to 0.5 px, and its centroid lands about 0.2 px farther from the star's
+position on the raw product than an intact star's. The navigator still detects nearly
+all of them. Putting the raw core values back into GEOMED left the pointing error the
+same overall: over the 49 frames navigated within 5 px of the raw stars' pointing, the
+median error stayed 0.68 px, with 6 frames better and 6 worse by more than 0.1 px. So
+the navigator uses these stars as they are, and the measurement tools leave them out of
+the star width and the star brightness fits. Each camera block's
 own ``star_psf_sigma``, 3.0 px in all four, is read only by the simulator.
 ``star_psf_sizes`` is a single ``100: [7, 7]``, so every star gets a 7x7 cutout regardless
 of magnitude and regardless of camera.
@@ -303,7 +319,12 @@ of magnitude and regardless of camera.
 entry with a default of 0.0. Both are placeholders.
 
 **Recalibrating.** The measurement tools are in ``util/star_photometry``; its Voyager
-frame selection and the fit are described in its module docstrings. Rerun the fit on
+frame selection and the fit are described in its module docstrings. The Voyager
+measurement flags each star whose core the archive's cleaning changed (raw against
+cleaned pixels around the star's position; the despike step is the main cause), and the
+fit leaves flagged stars out of the aperture correction, the star brightness, and the star
+width while keeping them in the detection limit. A star outside the tiepoint mesh has no
+position in the raw image, so it is never flagged and the fit keeps it. Rerun the fit on
 new star fields, on each camera of each spacecraft, and update that camera block's
 ``star_photometry`` and its comments together. The simulator's PSF kernels are measured
 on the raw frames instead (see PSF kernel under Simulator model). To measure a camera's

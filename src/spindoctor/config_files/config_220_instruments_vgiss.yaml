@@ -232,7 +232,9 @@ instruments:
           UV: 3.98
         # Gaussian sigma of a star, in pixels of the geometrically corrected image: the
         # median of 53 stars on 15 frames read out at 5:1 (p16-p84 1.05-1.35).  The core is
-        # about 0.8 px; platform motion elongates a long exposure.
+        # about 0.8 px; platform motion elongates a long exposure.  The archive's despike
+        # step cut the cores of 11 of those stars, which widens them; the 42 intact stars on
+        # 13 frames give 1.21 px, the same value.
         psf_sigma:
           ALL: 1.2
 
@@ -301,6 +303,8 @@ instruments:
           SODIUM: 5.43
           CH4_U: 4.20
         # Gaussian sigma of a star, in pixels of the geometrically corrected image: the
-        # median of 213 stars on 26 frames read out at 5:1 (p16-p84 0.99-1.49).
+        # median of 213 stars on 26 frames read out at 5:1 (p16-p84 0.99-1.49).  The
+        # archive's despike step cut the cores of 64 of those stars, which widens them; the
+        # 149 intact stars give 1.06 px, which rounds to the same value.
         psf_sigma:
           ALL: 1.1

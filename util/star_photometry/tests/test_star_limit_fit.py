@@ -14,6 +14,7 @@ import scipy.special
 from numpy.typing import NDArray
 from util.star_photometry.star_limit_fit import (
     FitResult,
+    _apcorr,
     _dimmest_visible,
     _fit_detection_limit,
     _measured_terms,
@@ -374,7 +375,7 @@ def _clean_star(vmag: float, zp: float) -> dict[str, Any]:
     }
 
 
-def _left_out_fit(*, near_plane: bool = False) -> FitResult:
+def _left_out_fit(*, near_plane: bool = False, despiked: bool = False) -> FitResult:
     """Fit two frames of 10 stars at ``ZERO_POINT`` and a third frame of 30 to leave out.
 
     The third frame's stars read a magnitude brighter, so they would carry the zero point
@@ -384,6 +385,9 @@ def _left_out_fit(*, near_plane: bool = False) -> FitResult:
     Parameters:
         near_plane: Whether the third frame lies 4 degrees south of the galactic plane
             rather than reaching the star budget.
+        despiked: Whether the third frame's stars are flagged as having their cores
+            changed by the archive's despike step, rather than the frame reaching the star
+            budget.
 
     Returns:
         The fit.
@@ -394,6 +398,8 @@ def _left_out_fit(*, near_plane: bool = False) -> FitResult:
     flagged = [_clean_star(8.0 + 0.1 * j, ZERO_POINT + 1.0) for j in range(30)]
     if near_plane:
         records.append(_record(ids[2], flagged, galactic_latitude=-4.0))
+    elif despiked:
+        records.append(_record(ids[2], [dict(s, core_cleaned=True) for s in flagged]))
     else:
         records.append(_record(ids[2], flagged, budget_reached=True))
     return fit_camera(
@@ -425,6 +431,29 @@ def test_a_frame_near_the_galactic_plane_stays_in_the_detection_limit() -> None:
     """The detection limit counts the 50 stars of all three frames, every one detected."""
     result = _left_out_fit(near_plane=True)
     assert result.min_detectable_dn_insufficient['FULL'] == '50 detected and 0 undetected stars'
+
+
+def test_a_despiked_star_is_left_out_of_the_zero_point() -> None:
+    """The rate comes from the 20 intact stars; the 30 with despiked cores are out."""
+    rate = _left_out_fit(despiked=True).rate_vmag0
+    assert 2.5 * math.log10(rate) == pytest.approx(ZERO_POINT, abs=1e-6)
+
+
+def test_a_despiked_star_stays_in_the_detection_limit() -> None:
+    """The detection limit counts all 50 stars, the despiked ones as the navigator meets them."""
+    result = _left_out_fit(despiked=True)
+    assert result.min_detectable_dn_insufficient['FULL'] == '50 detected and 0 undetected stars'
+
+
+def test_a_despiked_star_is_left_out_of_the_aperture_correction() -> None:
+    """Five intact stars set the ratio of 1.2; five despiked ones reading 2.0 do not."""
+    rows = [
+        {**_clean_star(8.0, ZERO_POINT), 'mode': 'FULL', 'core_cleaned': despiked}
+        for despiked in [False] * 5 + [True] * 5
+    ]
+    for row in rows:
+        row['flux_big'] = row['flux'] * (2.0 if row['core_cleaned'] else 1.2)
+    assert _apcorr(rows) == {'FULL': pytest.approx(1.2)}
 
 
 # The planted rate fit: 2.5 log10 of the rate of a V = 0 star of B - V 0.65, its color term.
