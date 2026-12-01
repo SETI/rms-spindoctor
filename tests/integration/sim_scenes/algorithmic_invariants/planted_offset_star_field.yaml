@@ -15,7 +15,8 @@ exposure_sec: 1.0
 # noise; the two brightest just reach the 4095 DN converter limit at which real
 # stars clip (the simulator's full well sits above it at gain state 2; #854).  Every
 # star sits far above the PSF-refine SNR ceiling, so the star field keeps its moment
-# centroid.  The stars spread across the frame so the
+# centroid, except for those two, whose clipped cores are fitted without the clipped
+# pixels.  The stars spread across the frame so the
 # field matcher's triplet geometry is well-conditioned.
 # Stars deposit as point masses; an explicit navigator-matched PSF gives them a
 # finite (floor-form) profile instead of a 1-pixel spike.

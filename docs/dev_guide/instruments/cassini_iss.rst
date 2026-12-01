@@ -1314,78 +1314,76 @@ The ``CL1+VIO`` frame has no simulated twin, since the haze is not modeled there
    * - W1552216540
      - CL1, RED
      - 60.6
-     - 0.134 / 0.084
-     - 0.266 / 0.168
-     - -321 / 3
-     - 260 / 209
-     - 0.020 / 0.019
+     - 0.134 / 0.108
+     - 0.266 / 0.216
+     - -321 / -20
+     - 260 / 193
+     - 0.020 / 0.023
    * - W1822132529
      - CL1, BL1
      - 63.1
-     - 0.062 / 0.052
-     - 0.126 / 0.115
-     - -335 / 164
-     - 259 / 265
-     - 0.013 / 0.013
+     - 0.062 / 0.067
+     - 0.126 / 0.148
+     - -335 / 138
+     - 259 / 259
+     - 0.013 / 0.016
    * - N1634463227
      - CL1, CL2
      - 81.1
-     - 0.052 / 0.029
-     - 0.224 / 0.158
-     - -250 / 126
-     - 222 / 213
+     - 0.052 / 0.036
+     - 0.224 / 0.209
+     - -250 / 30
+     - 222 / 195
      - 0.002 / 0.001
    * - N1702239331
      - CL1, CL2
      - 107.1
-     - 0.0024 / 0.0014
-     - 0.287 / 0.152
-     - -43 / 132
-     - 232 / 220
+     - 0.0024 / 0.0016
+     - 0.287 / 0.240
+     - -43 / 89
+     - 232 / 207
      - 0.001 / 0.000
    * - W1721822901
      - CL1, CL2
      - 149.2
      - 0.005 / 0.000
-     - 0.847 / 0.282
-     - 217 / 217
-     - 326 / 290
+     - 0.847 / 0.665
+     - 217 / 202
+     - 326 / 259
      - 0.028 / 0.000
    * - W1561790952
      - CL1, CL2
      - 166.5
      - 0.102 / 0.000
-     - 2.693 / 1.765
-     - 310 / 249
-     - 399 / 303
-     - 0.321 / 0.298
+     - 2.693 / 2.436
+     - 310 / 242
+     - 399 / 297
+     - 0.321 / 0.429
 
 The 0.102 at the center of W1561790952 is scattered light from the bright ring
 around it. The real haze's limb stands higher in the violet: at 60.6 deg the
 ``VIO`` frame's sunward edge falls to half its peak at 347 km, against 260 km in
-``RED``. The simulated haze's limb stands 56 km higher in ``BL1`` than in ``RED``,
-while the real ``BL1`` frame's half max, at 259 km, matches the ``RED`` frame's.
-From 60 to 107 deg the simulated disc runs 16 to 44% darker than the real one,
-least in ``BL1``, and in ``RED`` its sunward edge falls to half its peak 51 km
-lower. At 149 and 167 deg the ring of light is 3.0 and 1.5 times fainter than on
-the real frames and its peak sits up to 61 km lower, and at 149 deg no light
-reaches the anti-sunward side, where the real frame shows 0.028. The likely cause
-of the faint ring is light scattered forward more than once along the long limb
-path, which the renderer's isotropic multiple-scattering term cannot carry
-forward. The likely main cause of the dark disc is the multiple-scattering term
-itself: for a semi-infinite layer of the haze at 650 nm lit from straight above,
-the renderer's reflectance runs about 22% below a Monte Carlo simulation's (0.162
-against 0.207 seen at an emission cosine of 0.475, and 0.149 against 0.186 at
-0.975), and at these phases most of the disc's light has scattered more than
-once.
+``RED``. From 60 to 107 deg the simulated disc runs 19% darker than the real one
+in ``RED``, 31 and 33% darker in the clear filters, and 8% brighter in ``BL1``,
+and the sunward peak runs 7 to 19% fainter, except in ``BL1``, where it is 17%
+brighter. At 149 and 167 deg the ring of light is 1.27 and 1.11 times fainter
+than on the real frames and its peak sits up to 68 km lower; at 149 deg no light
+reaches the anti-sunward side, where the real frame shows 0.028, and at 167 deg
+the anti-sunward side is a third brighter than the real one. The light the haze
+scatters more than once accounts for much of the disc and the ring at these
+phases; its plane-parallel solver agrees with a Monte Carlo simulation of the same
+layer in :ref:`sim-atmosphere`, but the tangent-column geometry is not settled. The
+renderer also leaves out that the haze's single-scattering albedo rises below 144 km
+(Tomasko et al. 2008), and the methane absorbed in those passbands is not drawn
+either.
 
 The Titan scenes are exposed from these frames. The haze's peak stands 1933,
 2150, and 2696 DN above the sky on the three frames at 60.6 to 63.1 deg
 (W1552216646, W1552216540, and W1822132529), a median of 2150 DN, and 2787 DN
 above it on W1721822901 at 149.2 deg, the cohort frame nearest 155 deg. The
 low-phase scenes ``titan_haze`` (60 deg) and ``titan_haze_limb`` (40 deg) take
-7.3 s and 7.5 s, which put their haze's peak 2117 and 2114 DN above the sky, and
-``titan_crescent_horns`` and its noiseless twin (155 deg) take 3.6 s, which puts
+5.68 s and 5.81 s, which put their haze's peak 2117 and 2114 DN above the sky, and
+``titan_crescent_horns`` and its noiseless twin (155 deg) take 1.67 s, which puts
 the ring of light 2782 DN above it. The noisy scenes carry the narrow angle
 camera's read noise, 12 e-, which is 0.4 DN at the 30 e-/DN of gain state 2.
 
@@ -1434,9 +1432,10 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
   detects, and the frame's cosmic rays crowd the faint stars out of that list, so
   it returns spurious on every draw. With the cosmic rays turned off it finds the
   offset to 0.02 px, hot pixels and all. The single-star and refinement
-  techniques carry the answer, 0.008 to 0.26 px off on 15 of the 16 distinct
-  draws. On the 16th both star-field and single-star techniques return spurious
-  and the frame fails.
+  techniques carry the answer, 0.01 to 0.27 px off. The fused answer lands
+  0.008 to 0.26 px off on 21 of the 24 distinct draws. On random seed 909 and
+  noise seeds 2505 and 2606 the single-star technique also returns spurious,
+  the refinement has no start, and the frame fails.
 - ``coiss_calib_nac_disc``: a calibrated narrow angle frame of a moon 280 px
   across, offset 57 px, as bright as Dione in a real frame at 34 degrees phase.
   The answer lands 0.23 px off, toward the Sun, where the navigator's Lambert
@@ -1517,7 +1516,7 @@ real frames of this camera carry together:
   and 128 DN give 1.25 to 1.43 and 1.60. The step zeroes more of the fine detail
   than the real frames lose. The brightest 1% of the disc reads the same DN as on
   the real frame the scene follows. The scene seeds only the noise, so it has 24
-  distinct draws, and the fused answer lands 0.39 to 0.40 px off over them, toward
+  distinct draws, and the fused answer lands 0.33 to 0.34 px off over them, toward
   the Sun, where the navigator's Lambert template meets the lunar-Lambert surface.
   The table and the compression are realistic but left the answer where it was on
   a white Lambert surface with a 128 DN step: the fused answer landed 0.043 to

@@ -67,7 +67,7 @@ exposure_sec: 3.8
 # 3.641 px and 27.2 to 39.0 sigma.  The confidence is 0.84 on every draw,
 # just under the high tier's 0.85 floor, so the tier is medium on all 24
 # and is not asserted.  The band puts each end max(0.05 px, a fifth of the
-# spread) outside the measured range: [3.252, 3.697] px.
+# spread) outside the measured range: [3.250, 3.707] px.
 expected:
   status: success
   known_offset_error_px: 3.4785
