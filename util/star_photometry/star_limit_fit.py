@@ -51,7 +51,7 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
    the encircled-energy radii, and the narrowest star
    (:mod:`util.star_photometry.star_psf_summary`).
 
-A star flagged ``core_despiked`` (the archive's cleaning, mainly its despike step, changed a
+A star flagged ``core_cleaned`` (the archive's cleaning, mainly its despike step, changed a
 pixel of its core, see
 :func:`util.star_photometry.voyager_iss_star_limits.despiked_cores`) is left out of steps 1,
 2, and 6: its core is short of light, so it reads faint and its fitted PSF wide.
@@ -240,7 +240,7 @@ def _core_intact(star: dict[str, Any]) -> bool:
     """Return whether a star's core holds its own light in the photometric image.
 
     A measurement program whose archive's cleaning replaced pixels of a star's core
-    (mainly Voyager's despike step) flags the star ``core_despiked``.  Its light there is short and
+    (mainly Voyager's despike step) flags the star ``core_cleaned``.  Its light there is short and
     its shape is not the camera's, so it is left out of the aperture correction, the zero point, and
     the PSF summary, and kept in the detection limit, which describes the stars as the
     navigator meets them.
@@ -251,7 +251,7 @@ def _core_intact(star: dict[str, Any]) -> bool:
     Returns:
         False when the star is flagged.
     """
-    return not star.get('core_despiked', False)
+    return not star.get('core_cleaned', False)
 
 
 @dataclass

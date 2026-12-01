@@ -947,7 +947,7 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
 def measure(frame: FrameInput) -> dict[str, Any]:
     """Measure one Voyager ISS frame (the pool worker).
 
-    Each measured star's record also carries ``core_despiked``: whether the archive's
+    Each measured star's record also carries ``core_cleaned``: whether the archive's
     cleaning, mainly its despike step, changed a pixel of its core
     (:func:`despiked_cores`, at its fixed position carried to the raw geometry).  Such a
     star stays in the detection limit, since the navigator meets it so, and is left out of
@@ -982,7 +982,7 @@ def measure(frame: FrameInput) -> dict[str, Any]:
         raw_vu = mapping(np.array([[s['v'], s['u']] for s in stars], dtype=np.float64))
         flags = despiked_cores(_image(frame.path.replace(_GEOMED, _RAW)), cleaned, raw_vu)
         for star, flag in zip(stars, flags, strict=True):
-            star['core_despiked'] = bool(flag)
+            star['core_cleaned'] = bool(flag)
     record['obs_texp'] = float(obs.texp)
     record['obs_detector'] = str(obs.detector)
     record['spacecraft'] = obs.spacecraft_digit

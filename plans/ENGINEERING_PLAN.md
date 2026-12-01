@@ -796,7 +796,7 @@ where they differ).
   error does not change overall (median 0.68 px over 49 frames, 6 better
   and 6 worse by more than 0.1 px), so the navigator is unchanged. A cut
   star reads up to 44% faint and fits 0.1-0.5 px wider, so
-  `util/star_photometry` now flags such stars (`core_despiked`) and leaves
+  `util/star_photometry` now flags such stars (`core_cleaned`) and leaves
   them out of the aperture correction, the zero point, and the PSF summary.
   #1263 and #1311 get this by rerunning the tools.
 - **#1210** (this PR, with #1257) — UCAC4 stars at V 8-9 keep magnitudes

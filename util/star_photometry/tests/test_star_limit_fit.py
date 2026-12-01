@@ -399,7 +399,7 @@ def _left_out_fit(*, near_plane: bool = False, despiked: bool = False) -> FitRes
     if near_plane:
         records.append(_record(ids[2], flagged, galactic_latitude=-4.0))
     elif despiked:
-        records.append(_record(ids[2], [dict(s, core_despiked=True) for s in flagged]))
+        records.append(_record(ids[2], [dict(s, core_cleaned=True) for s in flagged]))
     else:
         records.append(_record(ids[2], flagged, budget_reached=True))
     return fit_camera(
@@ -448,11 +448,11 @@ def test_a_despiked_star_stays_in_the_detection_limit() -> None:
 def test_a_despiked_star_is_left_out_of_the_aperture_correction() -> None:
     """Five intact stars set the ratio of 1.2; five despiked ones reading 2.0 do not."""
     rows = [
-        {**_clean_star(8.0, ZERO_POINT), 'mode': 'FULL', 'core_despiked': despiked}
+        {**_clean_star(8.0, ZERO_POINT), 'mode': 'FULL', 'core_cleaned': despiked}
         for despiked in [False] * 5 + [True] * 5
     ]
     for row in rows:
-        row['flux_big'] = row['flux'] * (2.0 if row['core_despiked'] else 1.2)
+        row['flux_big'] = row['flux'] * (2.0 if row['core_cleaned'] else 1.2)
     assert _apcorr(rows) == {'FULL': pytest.approx(1.2)}
 
 

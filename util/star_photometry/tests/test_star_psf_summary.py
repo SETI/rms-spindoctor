@@ -263,7 +263,7 @@ def _psf_row(sigma: float, *, despiked: bool) -> dict[str, Any]:
         'mode': '1:1',
         'filter': 'CLEAR',
         'image_id': 'C0000001',
-        'core_despiked': despiked,
+        'core_cleaned': despiked,
     }
 
 
