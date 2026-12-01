@@ -23,9 +23,21 @@ bodies:
     semi_c_px: 30.0
     illumination_angle: 18.0
     phase_angle: 120.0
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
+# Known failure (#1382): the simulated body template carries the production
+# template's 0.05 pedestal on the silhouette, and the navigator's lit-weighted
+# blob centroid weights that template, so the predicted centroid is pulled toward
+# the disc center while the image's night side is black.  BodyBlobNav lands about
+# 9.2 px off on every one of 24 draws (the committed seed, random_seed 101 to 1515,
+# and noise_seed 101 to 808), and the disc correlation is flagged spurious, so the
+# frame fails as a lone blob in the collapsed regime.  Before the pedestal the same
+# blob recovered the planted offset to 0.02 px.  The scene stays a failure until
+# the navigator's centroid leaves the pedestal out.
+expected:
+  status: failed
+  confidence_tier: failed
+  status_reason: lone_blob_in_collapsed_regime

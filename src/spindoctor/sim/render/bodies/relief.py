@@ -142,6 +142,9 @@ class ReliefField:
         outline: The outline envelope ``max over lat of (1 + h) cos(lat) - 1``
             at evenly spaced longitudes ``0 .. 2*pi`` inclusive (the last
             repeats the first), or None for a field that never draws a limb.
+        seed: The realization seed of a synthesized field, which with the
+            correlation length and RMS identifies its grid; None for a field built
+            by hand, whose turned outline is then never cached.
     """
 
     grid: NDArrayFloatType
@@ -151,6 +154,7 @@ class ReliefField:
     h_max: float
     slope_max: float = 0.0
     outline: NDArrayFloatType | None = None
+    seed: int | None = None
 
     def sample(self, lat: NDArrayFloatType, lon: NDArrayFloatType) -> NDArrayFloatType:
         """Bilinearly sample the periodic field at (lat, lon) in radians.
@@ -218,7 +222,10 @@ class ReliefField:
         if view[0] == 0.0:
             phi_nodes = np.linspace(0.0, 2.0 * np.pi, self.outline.size)
             return np.interp(wrapped, phi_nodes, self.outline)
-        lons, envelope = _turned_outline_envelope(self, view)
+        if self.seed is None:
+            lons, envelope = _turned_outline_envelope(self, view)
+        else:
+            lons, envelope = _cached_turned_outline(self.corr_deg, self.seed, self.rms, view)
         return np.interp(wrapped, lons, envelope)
 
     def sample_points(self, points: NDArrayFloatType) -> NDArrayFloatType:
@@ -574,6 +581,31 @@ def _turned_outline_envelope(
     return lons, envelope - 1.0
 
 
+@lru_cache(maxsize=8)
+def _cached_turned_outline(
+    corr_deg: float, seed: int, rms: float, view: tuple[float, float]
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The turned outline envelope of a synthesized field, kept per field and view.
+
+    Parameters:
+        corr_deg: Correlation length in degrees of surface arc.
+        seed: The realization seed.
+        rms: The commanded RMS the unit realization is scaled by.
+        view: The unit direction toward the observer, its ``x`` and ``z`` components.
+
+    Returns:
+        What :func:`_turned_outline_envelope` returns, as read-only arrays.
+    """
+    grid = _unit_relief_grid(corr_deg, seed) * rms
+    field = ReliefField(
+        grid=grid, rms=rms, corr_deg=corr_deg, h_min=float(grid.min()), h_max=float(grid.max())
+    )
+    lons, envelope = _turned_outline_envelope(field, view)
+    lons.flags.writeable = False
+    envelope.flags.writeable = False
+    return lons, envelope
+
+
 def synthesize_relief_field(rms: float, corr_deg: float, seed: int) -> ReliefField:
     """Synthesize one relief-field realization.
 
@@ -598,6 +630,7 @@ def synthesize_relief_field(rms: float, corr_deg: float, seed: int) -> ReliefFie
         h_max=float(grid.max()),
         slope_max=_unit_relief_slope(corr, seed_int) * abs(rms_f),
         outline=_outline_envelope(corr, seed_int, rms_f),
+        seed=seed_int,
     )
 
 
@@ -638,6 +671,7 @@ def clear_relief_caches() -> None:
     _unit_albedo_grid.cache_clear()
     _unit_relief_slope.cache_clear()
     _outline_envelope.cache_clear()
+    _cached_turned_outline.cache_clear()
 
 
 def cast_shadows(

@@ -16,10 +16,10 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import stage_frame
 
 from spindoctor.sim.render.optics.distortion import apply_distortion
 from spindoctor.sim.render.optics.stage import apply_optics, apply_stray_light
-from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 
 _SIZE = 64
@@ -95,20 +95,18 @@ def test_stray_light_converts_its_center_onto_the_oversampled_grid() -> None:
     omitted, doubled, or applied with the wrong sign.  Samples placed
     symmetrically about the expected center are equal only where it actually is.
     """
-    frame = new_sim_frame(_SIZE, _SIZE, oversample=_OVERSAMPLE)
-    apply_optics(
-        frame,
-        params=_scene(
-            {
-                'stray_light': {
-                    'model': 'radial',
-                    'amplitude': 0.5,
-                    'center_v': _CENTER,
-                    'center_u': _CENTER,
-                }
+    scene = _scene(
+        {
+            'stray_light': {
+                'model': 'radial',
+                'amplitude': 0.5,
+                'center_v': _CENTER,
+                'center_u': _CENTER,
             }
-        ),
+        }
     )
+    frame = stage_frame(scene, shape=(_SIZE, _SIZE), oversample=_OVERSAMPLE)
+    apply_optics(frame, params=scene)
     expected = _expected_oversampled_center(_CENTER)
     lo = math.floor(expected)
     hi = lo + 1
@@ -140,7 +138,7 @@ def _warp_fixed_point(distortion: dict[str, Any]) -> float:
         The v coordinate the warp holds fixed, on the oversampled grid.
     """
     size = _SIZE * _OVERSAMPLE
-    frame = new_sim_frame(_SIZE, _SIZE, oversample=_OVERSAMPLE)
+    frame = stage_frame(_scene({}), shape=(_SIZE, _SIZE), oversample=_OVERSAMPLE)
     frame.signal[:] = np.arange(size, dtype=np.float64)[:, None]
     apply_distortion(frame, params=_scene({}), oversample=_OVERSAMPLE, distortion=distortion)
 

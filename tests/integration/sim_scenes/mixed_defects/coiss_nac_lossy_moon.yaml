@@ -43,10 +43,10 @@ exposure_sec: 0.06
 # pointing down and right.  The roll is the camera's measured twist,
 # +0.0115 deg, planted with roll fitting off as the camera ships.
 #
-# The fused answer lands 0.39 to 0.40 px off over 16 distinct draws, toward the
+# The fused answer lands 0.33 to 0.34 px off over 16 distinct draws, toward the
 # Sun, at medium tier on all of them: the scene seeds nothing but the noise, so its
-# noise_seed draws repeat random_seed 101 to 808.  The disc correlation lands 0.45 to
-# 0.46 px off and BodyLimbNav 0.14 to 0.17 px off, and the Lambert template's bias
+# noise_seed draws repeat random_seed 101 to 808.  The disc correlation lands 0.38 to
+# 0.39 px off and BodyLimbNav 0.13 to 0.17 px off, and the Lambert template's bias
 # on the lunar-Lambert body (#1110) sets those errors.  The table and the
 # compression are realistic but left the answer where it was on a white Lambert
 # surface with a 128 DN step: the fused answer landed 0.043 to 0.054 px off, and on
@@ -76,5 +76,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the seeds, measured as sim_truth.py describes.
-  known_offset_error_px: 0.3955
+  known_offset_error_px: 0.3335
   known_offset_error_tol_px: 0.0545

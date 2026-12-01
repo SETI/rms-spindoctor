@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": -1.0244922785777701,
-  "offset_dv_px": 0.01618278448444247,
+  "offset_du_px": -1.0658711332542519,
+  "offset_dv_px": -0.04148239035663965,
   "scene_name": "haze_limb_base",
   "status": "success"
 }

@@ -1,8 +1,8 @@
 {
-  "confidence": 0.7934428512552893,
+  "confidence": 0.7817663241285998,
   "confidence_rank": "medium",
-  "offset_du_px": -0.6171874999999999,
-  "offset_dv_px": 1.4218749999999996,
+  "offset_du_px": -0.6171875000000001,
+  "offset_dv_px": 1.4453124999999998,
   "scene_name": "planted_offset_blob_mesh_crescent",
   "status": "success"
 }

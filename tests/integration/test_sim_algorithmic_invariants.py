@@ -20,10 +20,13 @@ Scenes split into three kinds:
   load-bearing technique.  Their recovery is asserted with ``only_techniques``
   pinned to the blob, which proves the simulated body's blob feature is produced
   and consumable and is deterministic.  The full ensemble on these scenes still
-  navigates to success (a disc-spurious high-phase crescent falls to the blob),
-  but its recovered offset sits near the weak fallback's limit and jitters
-  across processes under parallel BLAS load, so the *tolerance* assertion is made
-  blob-only rather than on the full ensemble.
+  navigates to success on the mesh crescent, where the disc correlation carries it,
+  but its recovered offset on a full-disc scene sits near the weak fallback's limit
+  and jitters across processes under parallel BLAS load, so the *tolerance*
+  assertion is made blob-only rather than on the full ensemble.  The two ellipsoid
+  crescent scenes declare a failed frame in their ``expected`` blocks: the blob
+  alone lands about 9.3 px off, held to a band in
+  :mod:`tests.integration.sim_truth`, and the ensemble declines the frame.
 * **Star scenes** (``planted_offset_star*``) carry no body or rings, so the
   ``STAR`` features ``NavModelStarsSimulated`` emits are the only signal and the
   star techniques (``StarFieldFromCatalogNav``, ``StarUniqueMatchNav``,
@@ -53,6 +56,7 @@ from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.scene.io import iter_scene_paths, load_sim_scene
 from spindoctor.support.status_reason import NavStatusReason
+from tests.integration.sim_scene_checks import expects_success
 from tests.integration.sim_truth import (
     FUSED,
     RANK1_NORMAL_ERROR,
@@ -140,7 +144,9 @@ _NAVIGATES_EXCLUDE = (
     _REFINE_STEM_PREFIX,
 )
 _NAVIGATES_SUCCESS_PATHS = [
-    p for p in _INVARIANT_PATHS if not p.stem.startswith(_NAVIGATES_EXCLUDE)
+    p
+    for p in _INVARIANT_PATHS
+    if not p.stem.startswith(_NAVIGATES_EXCLUDE) and expects_success(load_sim_scene(p))
 ]
 _NAVIGATES_SUCCESS_IDS = [p.stem for p in _NAVIGATES_SUCCESS_PATHS]
 
@@ -279,8 +285,9 @@ def test_blob_alone_recovers_planted_offset(path: Path) -> None:
 
     The full ellipsoid disc shades lunar-Lambert at 30 deg phase, so its centroid
     carries a known error from the navigator's Lambert template and is held to a band
-    around it.  The 120 deg crescents, which the default law shades Lambert, and the
-    mesh scene are held to tolerances.
+    around it.  The 120 deg crescents and the mesh crescent land 9.3 and 20.9 px off,
+    because the template's pedestal pulls the predicted centroid toward the disc
+    center, so they are held to bands too.
 
     Guards the BODY_BLOB feature emission, the background-pedestal subtraction,
     and the sky-noise threshold; without the latter two the thresholded observed

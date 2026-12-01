@@ -241,10 +241,31 @@ the narrow angle camera's clipped star peaks read 1620 to 1740 DN, with no star 
 and 1620 DN, and frame maxima reach 1960 DN. At 93.1 e-/DN that is a full well of about
 145,000 to 155,000 electrons, which at 30.27 e-/DN would be above 4095 DN. Summed frames
 at 12, 29, and 95 e-/DN, and frames summed 4x4 at 215 e-/DN, reach 4095 DN away from their
-first and last columns, so the 4095 DN level flags their clipped pixels. It leaves
-unflagged the clipped pixels of full frames at 95 e-/DN, whose saturated stars therefore
-keep the moment centroid instead of the fit the star-field technique chapter describes
-under "Saturated stars".
+first and last columns, so the 4095 DN level flags their clipped pixels.
+
+The raw blocks' ``noise.saturation_by_state`` table lowers the level for the readout mode
+and gain state whose full well comes first, and a frame whose mode and gain state it
+leaves out reads ``saturation_dn``. The table has one entry in each block, full frames at
+95 e-/DN: 1500 DN for the narrow angle camera and 1150 DN for the wide angle camera. Each
+sits below the lowest plateau measured on real frames at that state, with room for the
+read noise. Of 125 sampled narrow angle frames the star cores plateau at 1625 to 1732 DN
+and the Titan bleed columns at 1556 to 1596 DN, over a bias of 79 to 80 DN. Of 153 sampled
+wide angle frames the star cores plateau at 1402 to 1436 DN and the Saturn bleed columns
+at 1185 to 1250 DN, over a bias of 49 to 52 DN. Of those frames, 87 and 128 have a pixel
+at or above the new level and below 4095 DN, which the 4095 DN level did not flag. The
+mask compares the raw DN with its bias, so the levels include it.
+A label that does not give a gain state reads ``saturation_dn``, and a warning says so.
+
+The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
+them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times
+at 2x2 and 1.35 to 1.45 times at 4x4, at both ends, and edge columns alone reach 4095 DN
+in frames whose body is far below it. The navigator does not read those columns: the
+camera block's ``unreliable_edge_columns`` gives one column at each side for the 2x2 and
+4x4 modes, and the observation leaves them out of its sensor mask. They therefore take no
+part in the saturation flag, star detection, or any fit, as the margin around a frame does
+not. The smoothing before the gradients fills them from the read pixels, as it fills missing
+pixels, so their values do not reach the gradients beside them. The calibrated blocks do not
+set it.
 
 A Cassini readout that stopped early leaves its last lines unread, and the label's
 ``MISSING_LINES`` counts them. The raw and calibrated products both fill them with 0,
@@ -597,9 +618,9 @@ clip of a 2x2 summed frame at gain state 0 has not been checked against a real f
 The first or last column of a summed frame can read almost twice its neighbor and reach
 4095 DN by itself.
 
-The navigator flags a raw pixel as saturated at 4095 DN. That catches a simulated star
-clipped at the ADC. It misses a simulated star clipped at the well, at gain state 0 or
-1, and a real star clipped at 95 e-/DN.
+A simulated frame reads the saturation level of its camera block's ``saturation_dn``,
+4095 DN. That catches a simulated star clipped at the ADC. It misses a simulated star
+clipped at the well, at gain state 0 or 1.
 
 **Units.** A ``coiss_calib_*`` frame is in I/F with a ``0`` missing-data marker,
 as the CALIB products are: across 24 CALIB images from four volumes no pixel is
@@ -1293,80 +1314,86 @@ The ``CL1+VIO`` frame has no simulated twin, since the haze is not modeled there
    * - W1552216540
      - CL1, RED
      - 60.6
-     - 0.134 / 0.084
-     - 0.266 / 0.168
-     - -321 / 3
-     - 260 / 209
-     - 0.020 / 0.019
+     - 0.134 / 0.108
+     - 0.266 / 0.216
+     - -321 / -20
+     - 260 / 193
+     - 0.020 / 0.023
    * - W1822132529
      - CL1, BL1
      - 63.1
-     - 0.062 / 0.052
-     - 0.126 / 0.115
-     - -335 / 164
-     - 259 / 265
-     - 0.013 / 0.013
+     - 0.062 / 0.067
+     - 0.126 / 0.148
+     - -335 / 138
+     - 259 / 259
+     - 0.013 / 0.016
    * - N1634463227
      - CL1, CL2
      - 81.1
-     - 0.052 / 0.029
-     - 0.224 / 0.158
-     - -250 / 126
-     - 222 / 213
+     - 0.052 / 0.036
+     - 0.224 / 0.209
+     - -250 / 30
+     - 222 / 195
      - 0.002 / 0.001
    * - N1702239331
      - CL1, CL2
      - 107.1
-     - 0.0024 / 0.0014
-     - 0.287 / 0.152
-     - -43 / 132
-     - 232 / 220
+     - 0.0024 / 0.0016
+     - 0.287 / 0.240
+     - -43 / 89
+     - 232 / 207
      - 0.001 / 0.000
    * - W1721822901
      - CL1, CL2
      - 149.2
      - 0.005 / 0.000
-     - 0.847 / 0.282
-     - 217 / 217
-     - 326 / 290
+     - 0.847 / 0.665
+     - 217 / 202
+     - 326 / 259
      - 0.028 / 0.000
    * - W1561790952
      - CL1, CL2
      - 166.5
      - 0.102 / 0.000
-     - 2.693 / 1.765
-     - 310 / 249
-     - 399 / 303
-     - 0.321 / 0.298
+     - 2.693 / 2.436
+     - 310 / 242
+     - 399 / 297
+     - 0.321 / 0.429
 
 The 0.102 at the center of W1561790952 is scattered light from the bright ring
 around it. The real haze's limb stands higher in the violet: at 60.6 deg the
 ``VIO`` frame's sunward edge falls to half its peak at 347 km, against 260 km in
-``RED``. The simulated haze's limb stands 56 km higher in ``BL1`` than in ``RED``,
-while the real ``BL1`` frame's half max, at 259 km, matches the ``RED`` frame's.
-From 60 to 107 deg the simulated disc runs 16 to 44% darker than the real one,
-least in ``BL1``, and in ``RED`` its sunward edge falls to half its peak 51 km
-lower. At 149 and 167 deg the ring of light is 3.0 and 1.5 times fainter than on
-the real frames and its peak sits up to 61 km lower, and at 149 deg no light
-reaches the anti-sunward side, where the real frame shows 0.028. The likely cause
-of the faint ring is light scattered forward more than once along the long limb
-path, which the renderer's isotropic multiple-scattering term cannot carry
-forward. The likely main cause of the dark disc is the multiple-scattering term
-itself: for a semi-infinite layer of the haze at 650 nm lit from straight above,
-the renderer's reflectance runs about 22% below a Monte Carlo simulation's (0.162
-against 0.207 seen at an emission cosine of 0.475, and 0.149 against 0.186 at
-0.975), and at these phases most of the disc's light has scattered more than
-once.
+``RED``. From 60 to 107 deg the simulated disc runs 19% darker than the real one
+in ``RED``, 31 and 33% darker in the clear filters, and 8% brighter in ``BL1``,
+and the sunward peak runs 7 to 19% fainter, except in ``BL1``, where it is 17%
+brighter. At 149 and 167 deg the ring of light is 1.27 and 1.11 times fainter
+than on the real frames and its peak sits up to 68 km lower; at 149 deg no light
+reaches the anti-sunward side, where the real frame shows 0.028, and at 167 deg
+the anti-sunward side is a third brighter than the real one. The light the haze
+scatters more than once accounts for much of the disc and the ring at these
+phases; its plane-parallel solver agrees with a Monte Carlo simulation of the same
+layer in :ref:`sim-atmosphere`, but the tangent-column geometry is not settled. The
+renderer also leaves out that the haze's single-scattering albedo rises below 144 km
+(Tomasko et al. 2008), and the methane absorbed in those passbands is not drawn
+either.
 
 The Titan scenes are exposed from these frames. The haze's peak stands 1933,
 2150, and 2696 DN above the sky on the three frames at 60.6 to 63.1 deg
 (W1552216646, W1552216540, and W1822132529), a median of 2150 DN, and 2787 DN
 above it on W1721822901 at 149.2 deg, the cohort frame nearest 155 deg. The
 low-phase scenes ``titan_haze`` (60 deg) and ``titan_haze_limb`` (40 deg) take
-7.3 s and 7.5 s, which put their haze's peak 2117 and 2114 DN above the sky, and
-``titan_crescent_horns`` and its noiseless twin (155 deg) take 3.6 s, which puts
+5.68 s and 5.81 s, which put their haze's peak 2117 and 2114 DN above the sky, and
+``titan_crescent_horns`` and its noiseless twin (155 deg) take 1.67 s, which puts
 the ring of light 2782 DN above it. The noisy scenes carry the narrow angle
 camera's read noise, 12 e-, which is 0.4 DN at the 30 e-/DN of gain state 2.
+
+Every other catalog scene on the narrow angle camera that renders without the
+camera's whole chain turns on only its noise, with ``instrument_defaults: [noise]``, so
+it takes the same 12 e- read noise along with the camera's shot noise and dark current.
+The quantized sky of such a scene measures a standard deviation of 0.48 to 0.57 DN,
+against 0.69 DN on N1702239331, a 150 ms clear-filter frame, whose sky also carries the
+detector effects those scenes leave off. Only the two steps of the read-noise sweep set
+their own level, 4 and 20 DN.
 
 Image library and test coverage
 ===============================

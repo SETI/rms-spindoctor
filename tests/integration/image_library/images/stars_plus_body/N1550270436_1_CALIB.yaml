@@ -8,8 +8,8 @@ scene_tags:
 - stars_plus_body
 - hyperion
 ground_truth:
-  offset_dv_px: -0.5316
-  offset_du_px: -8.2157
+  offset_dv_px: 0.4
+  offset_du_px: -8.6
   offset_uncertainty_px: 1.0
   source: operator_verified
   operator: rfrench
@@ -22,6 +22,11 @@ ground_truth:
     Pipeline at curation: status=conflicted, confidence=0.13, rank=conflicted, techniques=['BodyBlobNav', 'BodyTerminatorNav', 'StarRefineNav', 'StarUniqueMatchNav'], per-technique offsets={"StarUniqueMatchNav": [-1.0316, -8.7157], "BodyBlobNav": [3.4608, -23.0015], "BodyTerminatorNav": [-3.2845, 32.46], "StarRefineNav": [0.0, 0.0]}.
 
     The expected pins follow the seed-20260718 recalibration (attribution basis util/calibration/CAMPAIGN_20260718.md). The primary is StarRefineNav: this two-star refine (0.809) rises above the two-star match 0.80 cap.
+
+    Re-pinned 2026-11-29 (operator decision, issue #867): the ground truth moves from (-0.5316, -8.2157) to the stars' (0.4, -8.6), 1.0 px away, with uncertainty 1.0 px.
+    The old truth equals the earlier one-star match, which sat about 0.9 px in v from the V 9.19 star (UCAC4 219951): that star is a 77-sigma source smeared diagonally that centroids at (0.373, -8.644), and the old truth puts its cross off the core.
+    The new offset is the peak of a shift-and-add stack of the 81 predicted catalog stars from V 9.7 to 14, measured independently of the star techniques: (0.40, -8.60), with a bootstrap scatter of 0.10 px in v and 0.13 px in u; the stack without the brightest star gives the same peak.
+    Five individually centroided stars (V 9.19 to 12.97) average (0.31, -8.48) with scatter 0.25 px in v and 0.16 px in u. The V 12.42 source (UCAC4 32116946) is 69 sigma but centroids at (1.06, -7.76), so it is probably not a single star and is left out.
 expected:
   status: success
   confidence_tier: medium

@@ -40,7 +40,7 @@ def _shifted_scene(
 
 @pytest.mark.parametrize('with_data_mask', [False, True], ids=['no_data_mask', 'data_mask'])
 def test_peak_quality_matches_the_single_scale_search(with_data_mask: bool) -> None:
-    """The peak and quality are those the single-scale search gives its winner."""
+    """The peak, its quality, and its NCC are those the single-scale search gives its winner."""
     image, model, mask, data_mask = _shifted_scene(with_data_mask=with_data_mask)
     full = navigate_single_scale_kpeaks(
         image=image,
@@ -56,7 +56,7 @@ def test_peak_quality_matches_the_single_scale_search(with_data_mask: bool) -> N
         int_to_signed(full['rc'][0], image.shape[0] + model.shape[0]),
         int_to_signed(full['rc'][1], image.shape[1] + model.shape[1]),
     )
-    assert peak == NccPeak(offset_vu=expected_offset, quality=full['quality'])
+    assert peak == NccPeak(offset_vu=expected_offset, quality=full['quality'], ncc=full['peak_val'])
 
 
 def test_peak_quality_finds_the_planted_shift() -> None:
@@ -67,7 +67,7 @@ def test_peak_quality_finds_the_planted_shift() -> None:
 
 
 def test_peak_quality_without_a_valid_shift_is_minus_infinity() -> None:
-    """A search limit that admits no shift returns zero shift and quality -inf."""
+    """A search limit that admits no shift returns zero shift, and quality and NCC -inf."""
     image, model, mask, _ = _shifted_scene(with_data_mask=False)
     peak = ncc_peak_quality(image, model, mask, max_offset_vu=(0, 0))
-    assert peak == NccPeak(offset_vu=(0, 0), quality=-math.inf)
+    assert peak == NccPeak(offset_vu=(0, 0), quality=-math.inf, ncc=-math.inf)

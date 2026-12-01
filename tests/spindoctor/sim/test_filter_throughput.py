@@ -24,9 +24,9 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.render.detector.params import (
     DetectorParamError,
     calibration_map,
-    resolve_detector_params,
 )
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -116,7 +116,7 @@ def test_the_star_scale_is_the_throughput_over_the_clear_throughput(
 
 def test_an_unnamed_filter_keeps_the_catalog_reference_exposure() -> None:
     """A scene without a filter resolves the scale it always had."""
-    assert resolve_detector_params(_scene('coiss_nac')).exposure_ref_sec == 1.0
+    assert resolve_render_settings(_scene('coiss_nac')).detector.exposure_ref_sec == 1.0
 
 
 @pytest.mark.parametrize(
@@ -132,9 +132,9 @@ def test_a_filter_sets_the_calibrated_divisor_from_its_throughput(
     instrument: str, filter_name: str, binning: int
 ) -> None:
     """DN per I/F is throughput / gain x open-shutter time x the binned pixel count."""
-    dp = resolve_detector_params(
+    dp = resolve_render_settings(
         _scene(instrument, detector={'filter': filter_name, 'binning': binning})
-    )
+    ).detector
     cal = calibration_map(dp, size_u=64)
     assert cal is not None
     throughput = resolve_filter_throughput(instrument, filter_name)
@@ -148,20 +148,20 @@ def test_a_filter_and_a_reference_exposure_are_refused_together_at_render() -> N
     """Both keys set the signal scale, so the resolver refuses the pair."""
     scene = _scene('coiss_nac', detector={'filter': 'CL1+CL2', 'exposure_ref_sec': 1.0})
     with pytest.raises(DetectorParamError, match='set one of them'):
-        resolve_detector_params(scene)
+        resolve_render_settings(scene)
 
 
 def test_a_filter_with_the_vidicon_model_is_refused_at_render() -> None:
     """The vidicon DN path has no reference exposure for a filter to set."""
     scene = _scene('coiss_nac', detector={'filter': 'CL1+CL2', 'detector_model': 'vidicon'})
     with pytest.raises(DetectorParamError, match='vidicon DN path'):
-        resolve_detector_params(scene)
+        resolve_render_settings(scene)
 
 
 def test_an_uncataloged_filter_is_refused_at_render() -> None:
     """The resolver refuses a filter the camera does not catalog."""
     with pytest.raises(DetectorParamError, match="'gossi' has no filter table"):
-        resolve_detector_params(_scene('gossi', detector={'filter': 'GRN'}))
+        resolve_render_settings(_scene('gossi', detector={'filter': 'GRN'}))
 
 
 # ---- Validation ----
