@@ -128,23 +128,23 @@ class ExpectedOutcomeMixin(SimEditorBase):
         self._updater.request_update()
 
     def _on_expected_status(self, text: str) -> None:
-        """Update the expected status when the block is present."""
+        """Update the expected status; a threshold-adjacent block pins none."""
         expected = self.sim_params.get('expected')
-        if isinstance(expected, dict):
+        if isinstance(expected, dict) and 'max_success_error_px' not in expected:
             expected['status'] = text
             self._updater.request_update()
 
     def _on_expected_tier(self, text: str) -> None:
         """Update the expected confidence tier when the block is present."""
         expected = self.sim_params.get('expected')
-        if isinstance(expected, dict):
+        if isinstance(expected, dict) and 'max_success_error_px' not in expected:
             self._set_tier(expected, text)
             self._updater.request_update()
 
     def _on_expected_reason(self, text: str) -> None:
         """Set or clear the expected status-reason token when present."""
         expected = self.sim_params.get('expected')
-        if isinstance(expected, dict):
+        if isinstance(expected, dict) and 'max_success_error_px' not in expected:
             reason = text.strip()
             if reason:
                 expected['status_reason'] = reason
