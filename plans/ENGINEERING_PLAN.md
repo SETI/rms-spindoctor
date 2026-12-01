@@ -822,6 +822,9 @@ where they differ).
 - **#1310** (this PR's work: `rf_nav_1310_star_list`) — saturation
   candidates past the star limit stay in the star list after the bright-end
   correction; found in #1304's review.
+- **#1408** (this PR's work: `rf_nav_1408_obs_config`) — **Done in this PR.** The
+  navigator's models read the observation's own configuration; found by the
+  simulator session.
 - **#1298** — LORRI 1X1 frames lose star answers with the joint color term;
   found by #1257's comparison.
 - **#1299** — the Cassini star limit ignores the extra noise of long

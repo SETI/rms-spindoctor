@@ -573,7 +573,7 @@ def step_renavigate(image_id: str, work: Path) -> None:
         for label, claim in generated['claimed'].items()
     }
     scale_u, scale_v = pixel_scales(obs.fov)
-    orchestrator = NavOrchestrator(build_models_for_obs(obs))
+    orchestrator = NavOrchestrator(build_models_for_obs(obs), config=obs.config)
     result = orchestrator.navigate(obs)
     _write_json(
         step_path(work, image_id, RENAVIGATE),

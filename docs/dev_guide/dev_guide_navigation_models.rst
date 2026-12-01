@@ -34,13 +34,16 @@ the class raises ``TypeError``. Two of the simulated models subclass the real on
 :class:`~spindoctor.nav_model.simulated.titan.NavModelTitanSimulated`). Without this
 rule, one that left ``inputs`` out would quietly inherit its parent's ``'spice'``.
 
-The class method
-:meth:`~spindoctor.nav_model.nav_model.NavModel.instances_for_obs` is the per-class hook that
-:func:`~spindoctor.nav_model.nav_model.build_models_for_obs` iterates. Both take a
-keyword-only ``config`` parameter used for *selection* (which ring systems have
-catalogs, which satellites are considered) as well as for constructing the
-instances, so a per-run configuration override changes which models exist the
-same way it changes how they behave; ``None`` uses ``DEFAULT_CONFIG``.
+:func:`~spindoctor.nav_model.nav_model.build_models_for_obs` takes only the observation,
+and builds every model from the observation's own configuration, ``obs.config``. The class
+method :meth:`~spindoctor.nav_model.nav_model.NavModel.instances_for_obs` is the per-class
+hook it iterates, and it takes a required keyword-only ``config`` parameter that has no
+default. The configuration decides which models exist (which ring systems have catalogs,
+which satellites are considered) and how they behave, so a configuration layer attached
+to one observation reaches that observation's models and no other. A caller that builds a
+:class:`~spindoctor.nav_orchestrator.orchestrator.NavOrchestrator` from those models passes
+``config=obs.config`` as well, so both read the same
+configuration.
 
 Registered concrete models, grouped by feature family:
 

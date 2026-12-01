@@ -7,7 +7,7 @@ from typing import Any, cast
 import numpy as np
 from tests.packaged_sections import NavConfigWith
 
-from spindoctor.config import Config
+from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.nav_model_rings import NavModelRings
 
@@ -42,7 +42,7 @@ def _config_with_jupiter_rings(nav_config_with: NavConfigWith) -> Config:
 
 def test_rings_selection_defaults_to_no_jupiter_model() -> None:
     # The bundled defaults carry no Jupiter ring catalog, so no model applies.
-    instances = NavModelRings.instances_for_obs(cast(Any, _FakeJupiterObs()))
+    instances = NavModelRings.instances_for_obs(cast(Any, _FakeJupiterObs()), config=DEFAULT_CONFIG)
     assert instances == []
 
 
@@ -87,7 +87,9 @@ def test_body_selection_uses_config_satellite_catalog(nav_config_with: NavConfig
     config = _config_with_titan_only_satellites(nav_config_with)
     instances = NavModelBody.instances_for_obs(cast(Any, _FakeSaturnObs()), config=config)
     assert sorted(m.name for m in instances) == ['body:saturn']
-    default_instances = NavModelBody.instances_for_obs(cast(Any, _FakeSaturnObs()))
+    default_instances = NavModelBody.instances_for_obs(
+        cast(Any, _FakeSaturnObs()), config=DEFAULT_CONFIG
+    )
     assert len(default_instances) > len(instances)
 
 

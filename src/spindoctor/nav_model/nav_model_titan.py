@@ -49,7 +49,7 @@ from spindoctor.annotation import (
     AnnotationTextInfo,
     TextLocInfo,
 )
-from spindoctor.config import DEFAULT_CONFIG, Config
+from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature, NavReliabilityBreakdown
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import TitanHazeFlags
@@ -489,22 +489,18 @@ class NavModelTitan(NavModel):
         self._geometry: TitanGeometryInputs | None = None
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return one instance when Titan is inside the extfov, else none.
 
         Parameters:
             obs: Observation snapshot.
             config: Configuration whose satellite catalog decides whether
-                Titan is in the mission set.  ``None`` uses ``DEFAULT_CONFIG``.
+                Titan is in the mission set.
 
         Returns:
             A single ``NavModelTitan`` when Titan is present in the extfov,
             otherwise an empty list.
         """
-        if config is None:
-            config = DEFAULT_CONFIG
         in_extfov = bodies_in_extfov(obs, config=config)
         out: list[NavModel] = []
         for body_name, entry in in_extfov:

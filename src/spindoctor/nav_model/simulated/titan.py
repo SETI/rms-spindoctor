@@ -37,7 +37,7 @@ from typing import Any
 
 import numpy as np
 
-from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config
+from spindoctor.config import IMAGE_LOGGER, Config
 from spindoctor.nav_model.nav_model import NavModel
 from spindoctor.nav_model.nav_model_body import TITAN_BODY_NAME
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
@@ -135,9 +135,7 @@ class NavModelTitanSimulated(NavModelTitan):
         self._star_records: list[dict[str, Any]] = [dict(s) for s in star_records or []]
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return one instance per configured simulated Titan, else none.
 
         Reads the navigator view (``obs.nav_params``) and never the
@@ -147,7 +145,6 @@ class NavModelTitanSimulated(NavModelTitan):
         Parameters:
             obs: Observation snapshot.
             config: Configuration passed to the constructed instances.
-                None uses ``DEFAULT_CONFIG``.
 
         Returns:
             One ``NavModelTitanSimulated`` per adequately configured
@@ -177,7 +174,7 @@ class NavModelTitanSimulated(NavModelTitan):
                     dict(body_params),
                     sibling_bodies=siblings,
                     star_records=stars,
-                    config=config or DEFAULT_CONFIG,
+                    config=config,
                 )
             )
         return out

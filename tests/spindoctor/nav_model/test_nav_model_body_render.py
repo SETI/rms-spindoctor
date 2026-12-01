@@ -39,6 +39,7 @@ from tests.shims import BodyBackplaneData, FakeBackplane, FakeMeshgrid, FakeObs,
 
 import spindoctor.nav_model.nav_model_body as nav_model_body_module
 from spindoctor.annotation import Annotations
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.geometry import (
@@ -1042,13 +1043,13 @@ def test_disc_template_matches_model_crop(monkeypatch: pytest.MonkeyPatch) -> No
 def test_instances_for_obs_requires_closest_planet() -> None:
     """No closest planet means no candidate body list."""
     obs = types.SimpleNamespace(closest_planet=None)
-    assert NavModelBody.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_requires_callable_inventory() -> None:
     """A non-callable inventory attribute yields no instances."""
     obs = types.SimpleNamespace(closest_planet='SATURN', inventory=None)
-    assert NavModelBody.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_tolerates_inventory_failure() -> None:
@@ -1059,7 +1060,7 @@ def test_instances_for_obs_tolerates_inventory_failure() -> None:
         raise ValueError('no SPICE kernels')
 
     obs = types.SimpleNamespace(closest_planet='SATURN', inventory=_raise)
-    assert NavModelBody.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_returns_one_model_per_body_in_extfov() -> None:
@@ -1081,7 +1082,7 @@ def test_instances_for_obs_returns_one_model_per_body_in_extfov() -> None:
         closest_planet='SATURN',
         inventory_records={'SATURN': in_fov, 'MIMAS': out_of_fov},
     )
-    instances = NavModelBody.instances_for_obs(cast(Any, obs))
+    instances = NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG)
     assert [inst.name for inst in instances] == ['body:SATURN']
 
 

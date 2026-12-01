@@ -14,6 +14,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import StarGeometry
 from spindoctor.nav_model.simulated.stars import NavModelStarsSimulated
@@ -53,21 +54,21 @@ class _FakeContext:
 def test_instances_built_for_simulated_obs_with_stars() -> None:
     """A simulated obs that rendered stars yields exactly one star model."""
     obs = _obs([{'name': 'S1', 'v': 40.5, 'u': 50.5, 'vmag': 3.0}])
-    instances = NavModelStarsSimulated.instances_for_obs(obs)
+    instances = NavModelStarsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert len(instances) == 1
 
 
 def test_instance_is_the_simulated_subclass() -> None:
     """The built instance is the simulated star model, not the base class."""
     obs = _obs([{'name': 'S1', 'v': 40.5, 'u': 50.5, 'vmag': 3.0}])
-    instances = NavModelStarsSimulated.instances_for_obs(obs)
+    instances = NavModelStarsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert isinstance(instances[0], NavModelStarsSimulated)
 
 
 def test_no_instance_for_simulated_obs_without_stars() -> None:
     """A simulated obs with no rendered stars yields no star model."""
     obs = _obs(None)
-    assert NavModelStarsSimulated.instances_for_obs(obs) == []
+    assert NavModelStarsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG) == []
 
 
 def test_create_model_adopts_scene_star_catalog() -> None:

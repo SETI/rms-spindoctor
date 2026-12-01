@@ -59,7 +59,7 @@ _WRONG_POSE_ROLL_DEG = 20.0
 def _navigate(sim_params: dict[str, Any], technique: str) -> Any:
     obs = ObsSim.from_file('/tmp/pose.json', sim_params=sim_params)
     orchestrator = NavOrchestrator(
-        build_models_for_obs(obs), only_models='*', only_techniques=technique
+        build_models_for_obs(obs), config=obs.config, only_models='*', only_techniques=technique
     )
     return orchestrator.navigate(obs)
 
