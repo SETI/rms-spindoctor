@@ -62,7 +62,6 @@ offset_rotation_deg: 0.0115
 # with hot pixels off, and with cosmic rays off it finds the offset to 0.02 px
 # with hot pixels on and 0.04 px with them off.  The single-star and refinement
 # techniques carry the answer, 0.01 to 0.27 px off.  The fused answer lands 0.008
-# to 0.26 px off at medium confidence on 15 of the 16 distinct draws (the noise
-# draws repeat the random ones), within 0.7 of its reported sigmas.  On random
-# seed 909 the single-star technique also returns spurious, the refinement has
-# no start, and the frame fails.
+# to 0.26 px off at medium confidence on 21 of the 24 distinct draws, within 0.7 of its reported sigmas.  On random
+# seed 909 and noise_seed 2505 and 2606 the single-star technique also returns spurious,
+# the refinement has no start, and the frame fails.

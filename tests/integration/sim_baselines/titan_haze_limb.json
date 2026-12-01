@@ -1,8 +1,8 @@
 {
-  "confidence": 0.7318251923072047,
+  "confidence": 0.7186515996976135,
   "confidence_rank": "medium",
-  "offset_du_px": 8.34375,
-  "offset_dv_px": -1.3046875,
+  "offset_du_px": 8.281249999999998,
+  "offset_dv_px": -1.3203125,
   "scene_name": "titan_haze_limb",
   "status": "success"
 }

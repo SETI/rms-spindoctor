@@ -1,4 +1,4 @@
-"""NavImageClassifierResult — output of the image-quality classifier.
+"""NavImageClassifierResult -- output of the image-quality classifier.
 
 Carried on every ``NavResult`` (success or failure) so downstream consumers
 can see at a glance which class the input image fell into and which optional
@@ -46,7 +46,7 @@ noise sigma exceeds the per-instrument threshold.
 class NavImageClassifierResult:
     """The image-quality classifier's verdict for one image.
 
-    ``noisy`` is a flag, not a class — a noisy-but-clean image is
+    ``noisy`` is a flag, not a class -- a noisy-but-clean image is
     ``image_class='clean', flags=['noisy']``.  Images whose file fails
     to read get ``image_class='corrupt'``.
 

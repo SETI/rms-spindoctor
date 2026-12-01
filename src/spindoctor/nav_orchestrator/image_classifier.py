@@ -1,7 +1,7 @@
-"""NavImageClassifier — quick-fail classifier for incoming images.
+"""NavImageClassifier -- quick-fail classifier for incoming images.
 
 Operates on the entire sensor area and assigns an image to one of a small
-set of classes.  Most "bad" classes never invoke an extractor —
+set of classes.  Most "bad" classes never invoke an extractor --
 corrupted images fail in milliseconds with a clear reason.
 
 The classifier is global: no predicted feature positions are used.  These

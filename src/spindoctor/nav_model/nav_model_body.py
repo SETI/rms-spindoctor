@@ -1002,7 +1002,7 @@ class NavModelBody(NavModelBodyBase):
         is_dark = (incidence_vals >= HALFPI) & body_mask_valid
         # The geometric limb is the silhouette boundary (lit + unlit).
         # The DT-fit LIMB_ARC technique can only see the *lit* limb in
-        # the image — the unlit limb merges into dark space and has no
+        # the image -- the unlit limb merges into dark space and has no
         # gradient.  Including unlit-side vertices in the polyline gives
         # the LM no useful signal there, but the high sigma assigned to
         # those vertices widens their Tukey inlier band so they happily
@@ -1054,7 +1054,7 @@ class NavModelBody(NavModelBodyBase):
         # match the masks.  When the predicted silhouette is empty the
         # backplane query is skipped (it would return masked values
         # anyway) and the downsampled-shape zeros array is used
-        # directly — feeding it back through ``filter_downsample`` would
+        # directly -- feeding it back through ``filter_downsample`` would
         # try to downsample an already-downsampled array, asserting on
         # the (downsampled-)shape vs oversample divisibility.
         if body_mask_valid.any():
@@ -1107,10 +1107,10 @@ class NavModelBody(NavModelBodyBase):
         body_visible = int(np.count_nonzero(body_mask & in_sensor))
         # ``visible_lit_fraction`` measures the fraction of the *whole
         # predicted disc* (lit + dark together) whose cos(incidence) >= 0
-        # AND which lies inside the sensor FOV — not the lit hemisphere
+        # AND which lies inside the sensor FOV -- not the lit hemisphere
         # alone, which would always score ~1.0 for a fully-in-frame
         # body and lose discriminating power for the BODY_DISC gate.
-        # NOTE: the name is narrower than the quantity — the denominator is
+        # NOTE: the name is narrower than the quantity -- the denominator is
         # the whole disc, so this deliberately falls with phase (a thin
         # high-phase crescent scores low even when fully framed) as well as
         # with partial framing.  Both regimes make the disc-correlation
@@ -1144,7 +1144,7 @@ class NavModelBody(NavModelBodyBase):
         """Emit the body's NavFeatures per the design's gate rules."""
         with self.log_section(f'EMIT BODY FEATURES: {self._body_name}'):
             if self._body_mask is None:
-                self._logger.debug('body_mask is None — emitting no features')
+                self._logger.debug('body_mask is None -- emitting no features')
                 return []
             shape = load_body_shape(self._body_name, config=self._config)
             features: list[NavFeature] = []

@@ -10,7 +10,7 @@ nearer features paint over farther ones.
 :func:`compose_template_features` is the bitmap-only composer (limbs,
 terminators, ring edges are skipped; their geometry belongs to the
 annotation pipeline).  :func:`compose_dialog_overlay` extends it by
-rasterizing every polyline-bearing feature on top — that is the composite
+rasterizing every polyline-bearing feature on top -- that is the composite
 the manual-navigation dialog overlays on the source image so an operator
 sees limbs / terminators / ring edges even when the body emits no
 full-disc template.
@@ -127,7 +127,7 @@ def compose_dialog_overlay(
       predicted-vu position so the operator can manually align
       catalog stars with the observed bright pixels.
 
-    All rasterization is intentionally minimal — it is a visibility
+    All rasterization is intentionally minimal -- it is a visibility
     aid, not a precise renderer; the autonomous DT / RANSAC pipeline
     owns the quantitative fit.
 
@@ -161,7 +161,7 @@ def compose_dialog_overlay(
                 v_idx = v_idx[in_bounds]
                 u_idx = u_idx[in_bounds]
                 if v_idx.size > 0:
-                    # Polyline pixels paint a value of 1.0 — the dialog
+                    # Polyline pixels paint a value of 1.0 -- the dialog
                     # re-stretches the model channel for display, so any
                     # positive value is visible against the zero background.
                     image[v_idx, u_idx] = 1.0
@@ -238,7 +238,7 @@ def _paint_star_marker(
 ) -> None:
     """Paint a rectangle outline around a STAR feature's predicted bbox.
 
-    ``draw_rect`` does not clip on the array bounds — partial-FOV
+    ``draw_rect`` does not clip on the array bounds -- partial-FOV
     rectangles get truncated by the slice operations, but a center
     that is far enough off-image that the rectangle is entirely
     out-of-bounds is silently a no-op.  A center close enough to an

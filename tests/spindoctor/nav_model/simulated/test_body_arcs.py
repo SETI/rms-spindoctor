@@ -468,9 +468,9 @@ def test_each_arc_carries_its_own_family_choices(
     assert feature.usable_types == frozenset({feature_type})
 
 
-def test_terminator_counts_any_light_as_lit() -> None:
-    """A disc pixel brighter than 0, however faintly, is lit for the terminator ridge."""
-    image = np.zeros((9, 9))
-    image[:, :4] = 0.01
-    ridge, _ = _terminator_ridge_mask(image, np.ones((9, 9), dtype=bool))
+def test_terminator_ridge_follows_the_lit_region() -> None:
+    """The terminator ridge is the lit pixels beside the interior unlit disc."""
+    lit = np.zeros((9, 9), dtype=bool)
+    lit[:, :4] = True
+    ridge = _terminator_ridge_mask(lit, np.ones((9, 9), dtype=bool))
     assert bool(ridge[4, 3])

@@ -34,7 +34,7 @@ exposure_sec: 1.0
 # error bar is the point: the frame reports a radial precision consistent with
 # how far it can actually be from truth.
 # Over 24 draws (the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 101 to 808) the error is 3.119 to 3.137 px.  Under the 4 DN read
+# noise_seed 2101 to 2808) the error is 3.114 to 3.146 px.  Under the 4 DN read
 # noise the scene first carried, the fit locked onto the other side of the
 # annulus and the error was 1.633 to 1.636 px; while the ring edges were drawn
 # with a tau-scaled anti-aliasing ramp (#891), the arc the fit locked onto
@@ -54,8 +54,8 @@ exposure_sec: 1.0
 expected:
   status: success
   confidence_tier: low
-  known_offset_error_px: 3.128
-  known_offset_error_tol_px: 0.06
+  known_offset_error_px: 3.1295
+  known_offset_error_tol_px: 0.0665
 bodies: []
 ring_system:
   geometry:

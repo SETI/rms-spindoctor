@@ -1,8 +1,8 @@
 {
-  "confidence": 0.7669726211713022,
+  "confidence": 0.7609860032390315,
   "confidence_rank": "medium",
-  "offset_du_px": -1.4921875000000002,
-  "offset_dv_px": 1.3828125000000004,
+  "offset_du_px": -1.4921874999999996,
+  "offset_dv_px": 1.4296875,
   "scene_name": "relief_psf_stray_light",
   "status": "success"
 }

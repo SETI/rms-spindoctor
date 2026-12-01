@@ -3720,10 +3720,9 @@ toward the sunlit limb whose size tracks the height of that edge above the solid
 radius -- the ``atmosphere`` catalog scenes measure that bias and pin the
 measured value. With Titan's haze the edge stands about 9 px above the 90 px
 radius of the low-phase ``titan_haze_limb`` scene. There the disc correlation
-lands 7.18 px off toward the sun, the limb DT fit 8.5 px off, and the blob
-centroid 2.0 px off. On 14 of its 16 distinct draws the ensemble returns a
-medium-tier success 7.04 to 7.43 px off against a sigma of 1.4 to 1.7 px, an
-error of 4.3 to 5.3 sigma, and the scene holds that error to a band.
+lands 7.1 px off toward the sun, the limb DT fit 8.5 px off, and the blob
+centroid 0.2 px off. On 20 of its 24 distinct draws the ensemble returns a
+medium-tier success 7.02 to 7.43 px off, an error of 3.8 to 4.9 sigma, and the scene holds that error to a band.
 
 The Titan scenes are exposed so that the haze's peak fills as much of the
 detector's range as it does on real frames at a similar phase, and they carry
