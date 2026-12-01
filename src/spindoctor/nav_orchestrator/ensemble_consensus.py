@@ -39,7 +39,7 @@ def corroborating_members(group: list[NavTechniqueResult]) -> list[NavTechniqueR
     its offset is conditionally dependent on whichever techniques seeded
     that prior (``prior_source_techniques``).  When any of those
     techniques sits in the same group, the pass-2 result's agreement
-    with the group corroborates nothing — it re-observed its own seed —
+    with the group corroborates nothing -- it re-observed its own seed --
     so it is dropped from every quorum, summed-confidence, and
     agreement-boost computation.  It still contributes its
     precision to the combined offset.
@@ -64,7 +64,7 @@ def result_param_vector(res: NavTechniqueResult) -> NDArrayFloatType:
 
     Two-DoF results emit ``(dv, du)``; 3-DoF results emit
     ``(dv, du, rotation_rad)``.  The vector length always matches the
-    covariance shape — a 3x3 covariance with ``rotation_rad=None`` would be
+    covariance shape -- a 3x3 covariance with ``rotation_rad=None`` would be
     inconsistent and raises here.
     """
     cov = np.asarray(res.covariance_px2, np.float64)

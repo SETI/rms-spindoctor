@@ -3,7 +3,7 @@
 Concrete subclasses self-register via ``__init_subclass__`` and the
 orchestrator iterates the registry.  Every concrete technique is safe to
 instantiate per-image without depending on prior runs;
-``__init_subclass__`` only records a class reference — no instances are
+``__init_subclass__`` only records a class reference -- no instances are
 constructed at import time.
 """
 
@@ -253,7 +253,7 @@ class NavTechnique(NavBase, ABC):
     #: body (matched by body name extracted from ``feature_id``).  The
     #: classic example is ``BodyTerminatorNav`` (fallback) being
     #: superseded by a non-spurious ``BodyLimbNav`` or
-    #: ``BodyDiscCorrelateNav`` result on the same body — limb / disc
+    #: ``BodyDiscCorrelateNav`` result on the same body -- limb / disc
     #: are geometric features whose failure modes are visibility-
     #: driven, while the terminator is a photometric feature that can
     #: mis-converge on textured surfaces with no per-technique signal
@@ -311,7 +311,7 @@ class NavTechnique(NavBase, ABC):
     def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
         """Return whether this technique can run on the supplied features.
 
-        ``is_feasible`` reads feature metadata only — never pixels.  It is
+        ``is_feasible`` reads feature metadata only -- never pixels.  It is
         called *before* ``navigate`` and short-circuits work that has no
         chance of producing a useful result.
 

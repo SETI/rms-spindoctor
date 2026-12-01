@@ -1,4 +1,4 @@
-"""``BodyTerminatorNav`` — translation fit from body terminator polylines.
+"""``BodyTerminatorNav`` -- translation fit from body terminator polylines.
 
 Mirrors :class:`BodyLimbNav` with three terminator-specific differences:
 
@@ -68,7 +68,7 @@ def _aggregate_terminator_features(
 
     The design dictates that every vertex of a given body shares
     ``1 / sigma_normal_per_vertex_px**2`` derived from the body's mean
-    sigma — that captures cross-body albedo variation while smoothing
+    sigma -- that captures cross-body albedo variation while smoothing
     out per-vertex sigma noise.  The ``polarity_normals`` are the
     geometric outward normal negated, identical to the limb pipeline,
     because the terminator's image gradient also points from the dark
@@ -225,9 +225,9 @@ class BodyTerminatorNav(NavTechnique):
                 types.  Polylines with fewer than the configured
                 ``min_arc_vertices`` vertices are dropped before fitting.
             context: Per-image NavContext.  Must carry
-                ``image_edge_dt_ext`` and ``image_gradient_vu_ext`` —
+                ``image_edge_dt_ext`` and ``image_gradient_vu_ext`` --
                 both populated by the orchestrator's ``_make_context``
-                — plus ``fit_camera_rotation`` and ``max_rotation_deg``.
+                -- plus ``fit_camera_rotation`` and ``max_rotation_deg``.
 
         Returns:
             A :class:`NavTechniqueResult` with the recovered offset,

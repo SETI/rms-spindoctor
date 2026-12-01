@@ -1,4 +1,4 @@
-"""NavContext — per-image global state shared across extractors and techniques.
+"""NavContext -- per-image global state shared across extractors and techniques.
 
 Created once per navigation by the orchestrator.  Every member is computed
 without knowing where any feature lives in the image: global statistics,

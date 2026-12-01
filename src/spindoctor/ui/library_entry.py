@@ -32,7 +32,7 @@ __all__ = [
 ]
 
 
-# Mission-string mapping — keys are class names of the supported obs subclasses.
+# Mission-string mapping -- keys are class names of the supported obs subclasses.
 # Mission codes match the dataset names in
 # :mod:`spindoctor.dataset` (``coiss`` / ``vgiss`` / ``gossi`` / ``nhlorri``)
 # upper-cased, so a sidecar's ``mission`` is unambiguous against a CLI
@@ -205,8 +205,8 @@ def build_sidecar_yaml(
 
     When ``constraint_normal_angle_deg`` is set (the operator navigated
     with the constrained-drag mode on a rank-1 scene), the ground truth
-    carries a ``constraint`` block — ``offset_along_normal_px`` computed
-    from the saved 2-D offset so the two stay consistent by construction —
+    carries a ``constraint`` block -- ``offset_along_normal_px`` computed
+    from the saved 2-D offset so the two stay consistent by construction --
     and ``expected`` pins ``status_reason: rank_1_only``.
     """
     op_name = operator or os.environ.get('USER') or 'unknown'
