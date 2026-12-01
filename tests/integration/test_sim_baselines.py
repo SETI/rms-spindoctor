@@ -31,6 +31,7 @@ from tests.integration.sim_baseline import (
     discover_sim_baseline_paths,
     load_sim_baseline,
 )
+from tests.integration.sim_expected import is_threshold_adjacent
 from tests.integration.sim_scene_checks import has_own_module
 
 # Exact-match navigation reproduction is fragile under parallel load (the same
@@ -69,7 +70,10 @@ def test_scene_matches_baseline(baseline_path: Path) -> None:
     """Re-navigating each scene reproduces its recorded baseline within tolerance."""
     baseline = load_sim_baseline(baseline_path)
     scene = load_sim_scene(_SCENE_BY_NAME[baseline.scene_name])
-    assert baseline_mismatches(baseline, baseline_for_scene(scene)) == []
+    mismatches = baseline_mismatches(
+        baseline, baseline_for_scene(scene), threshold_adjacent=is_threshold_adjacent(scene)
+    )
+    assert mismatches == []
 
 
 def test_baseline_json_round_trips(tmp_path: Path) -> None:
@@ -175,3 +179,24 @@ def test_a_baseline_without_a_confidence_rank_is_refused(tmp_path: Path) -> None
     )
     with pytest.raises(KeyError, match='confidence_rank'):
         load_sim_baseline(path)
+
+
+def test_threshold_adjacent_ignores_status_rank_and_confidence() -> None:
+    """A threshold-adjacent scene may change status, rank, and confidence."""
+    actual = replace(_success_baseline(), confidence_rank='low', confidence=0.4)
+    assert baseline_mismatches(_success_baseline(), actual, threshold_adjacent=True) == []
+
+
+def test_threshold_adjacent_compares_offsets_of_a_success() -> None:
+    """A success whose offset moved past the tolerance is still reported."""
+    actual = replace(_success_baseline(), offset_dv_px=2.5 + 1.1 * OFFSET_TOLERANCE_PX)
+    assert [
+        line.split(':')[0]
+        for line in baseline_mismatches(_success_baseline(), actual, threshold_adjacent=True)
+    ] == ['offset_dv_px']
+
+
+def test_threshold_adjacent_skips_offsets_of_a_failure() -> None:
+    """A failed outcome has no offsets to compare."""
+    actual = replace(_success_baseline(), status='failed', offset_dv_px=None, offset_du_px=None)
+    assert baseline_mismatches(_success_baseline(), actual, threshold_adjacent=True) == []

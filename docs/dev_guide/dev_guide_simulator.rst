@@ -2348,8 +2348,8 @@ The expected-outcome block
 --------------------------
 
 A scene may carry a scene-level ``expected`` block declaring the outcome the
-navigator should produce: a required ``status`` (``success`` / ``failed`` /
-``conflicted``), an optional ``confidence_tier`` (one of the five navigation ranks;
+navigator should produce: a ``status`` (``success`` / ``failed`` /
+``conflicted``; required unless the block sets ``max_success_error_px``), an optional ``confidence_tier`` (one of the five navigation ranks;
 leave it out to assert the status only), an optional ``status_reason`` token, and an
 optional ``known_offset_error_px`` / ``known_offset_error_tol_px`` pair (the
 known-error check, below). It is
@@ -2362,6 +2362,19 @@ expected-outcome taxonomy (the same status / tier / reason cross-field rules: a
 independently -- a sim scene is not a sidecar. Its type is
 :class:`~spindoctor.sim.scene.truth.Expected`, which carries those rules, and the
 :doc:`dev_guide_simulator_scene_schema` page lists its keys.
+
+A scene whose measured quantity sits on a cutoff sets ``max_success_error_px`` in place
+of a status. A confidence just above the high tier's floor, or a fit that conflicts on some noise
+draws and succeeds on the rest, changes its status or tier whenever unrelated work
+moves the quantity, although the navigator's accuracy is unchanged. Such a
+scene holds the property that matters instead: a failed, conflicted, or lower-tier
+result passes, and a success must lie within ``max_success_error_px`` of the planted
+offset. The optional ``accurate_from_tier`` gives the lowest tier whose success is held
+to that limit, and a block that sets the limit cannot also set a status, a tier, a
+status reason, or the known-error check. The scene's regression baseline follows the
+same rule: its status, tier, and confidence are not compared, and its offsets are
+compared only when the fresh result is a success. Each marked scene's comment states the
+threshold it sits on, and a scene whose purpose is a specific outcome keeps its pin.
 
 The ``expected_fail`` scene class (``tests/integration/sim_scenes/expected_fail/``)
 is why the block exists. When a scene scatters every star off its catalog

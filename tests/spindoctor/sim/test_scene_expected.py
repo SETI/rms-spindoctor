@@ -112,3 +112,34 @@ def test_validate_sim_params_rejects_nonpositive_known_error() -> None:
     }
     with pytest.raises(SimSceneValidationError, match=r'known_offset_error_px'):
         validate_sim_params(params)
+
+
+def test_validate_sim_params_accepts_threshold_adjacent_block() -> None:
+    """A block with only a success error limit and a tier floor validates."""
+    params = _sim_params()
+    params['expected'] = {'max_success_error_px': 0.5, 'accurate_from_tier': 'medium'}
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_threshold_adjacent_with_status() -> None:
+    """A threshold-adjacent block accepts any status, so it cannot also pin one."""
+    params = _sim_params()
+    params['expected'] = {'status': 'success', 'max_success_error_px': 0.5}
+    with pytest.raises(SimSceneValidationError, match=r'cannot pin status'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_tier_floor_without_limit() -> None:
+    """A tier floor needs the error limit it qualifies."""
+    params = _sim_params()
+    params['expected'] = {'status': 'success', 'accurate_from_tier': 'high'}
+    with pytest.raises(SimSceneValidationError, match=r'max_success_error_px'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_expected_without_status_or_limit() -> None:
+    """A block that names neither a status nor a threshold limit fails validation."""
+    params = _sim_params()
+    params['expected'] = {'status_reason': 'no_feasible_techniques'}
+    with pytest.raises(SimSceneValidationError, match=r'expected.status'):
+        validate_sim_params(params)

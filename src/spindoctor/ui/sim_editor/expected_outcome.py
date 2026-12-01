@@ -99,10 +99,16 @@ class ExpectedOutcomeMixin(SimEditorBase):
         check, ``known_offset_error_px`` / ``known_offset_error_tol_px``)
         are preserved across an uncheck/recheck cycle rather than being
         rebuilt away: the removed block is remembered and its extra keys
-        are re-attached when the group is re-enabled.
+        are re-attached when the group is re-enabled.  A threshold-adjacent
+        block (``max_success_error_px``) is re-attached as it was, with no status.
         """
         if checked:
             block: dict[str, Any] = dict(self._removed_expected_extras)
+            if 'max_success_error_px' in block:
+                # A threshold-adjacent block accepts any status, so the panel adds none.
+                self.sim_params['expected'] = block
+                self._updater.request_update()
+                return
             block['status'] = self._expected_status_combo.currentText()
             self._set_tier(block, self._expected_tier_combo.currentText())
             reason = self._expected_reason_edit.text().strip()

@@ -30,6 +30,12 @@ runs on other machines show how far a scene's confidence moves.  The rank comes 
 thresholds on the confidence and on the offset's uncertainty, so a scene that sits near
 one of them can still change rank, and fail, after a change far smaller than either
 tolerance.
+
+A scene on a threshold (its ``expected`` block sets ``max_success_error_px``) flips its
+status, rank, and confidence whenever unrelated work moves a quantity across the
+threshold, so :func:`baseline_mismatches` leaves those three out for it and compares the
+offsets only when the fresh outcome is a success.  The ``expected`` block holds the
+scene to the property that matters, that a success is accurate.
 """
 
 from __future__ import annotations
@@ -104,7 +110,9 @@ class SimBaseline:
         )
 
 
-def baseline_mismatches(expected: SimBaseline, actual: SimBaseline) -> list[str]:
+def baseline_mismatches(
+    expected: SimBaseline, actual: SimBaseline, *, threshold_adjacent: bool = False
+) -> list[str]:
     """Describe every way a fresh outcome fails to match its baseline.
 
     The scene name, the status, and the confidence rank must be equal.  An offset
@@ -112,23 +120,31 @@ def baseline_mismatches(expected: SimBaseline, actual: SimBaseline) -> list[str]
     within :data:`OFFSET_TOLERANCE_PX` of the baseline's.  The confidence must lie
     within :data:`CONFIDENCE_TOLERANCE`.
 
+    For a ``threshold_adjacent`` scene the status, the confidence rank, and the
+    confidence are not compared, and the offsets are compared only when the fresh
+    outcome is a success and the baseline holds offsets.
+
     Parameters:
         expected: The committed baseline.
         actual: The outcome of a fresh render and navigation.
+        threshold_adjacent: True for a scene whose ``expected`` block marks it as sitting
+            on a threshold.
 
     Returns:
         One line per mismatch, giving the field and both values; empty when the
         outcome matches.
     """
-    problems = [
-        f'{name}: expected {want!r}, got {got!r}'
-        for name, want, got in (
-            ('scene_name', expected.scene_name, actual.scene_name),
+    fields = [('scene_name', expected.scene_name, actual.scene_name)]
+    if not threshold_adjacent:
+        fields += [
             ('status', expected.status, actual.status),
             ('confidence_rank', expected.confidence_rank, actual.confidence_rank),
-        )
-        if want != got
+        ]
+    problems = [
+        f'{name}: expected {want!r}, got {got!r}' for name, want, got in fields if want != got
     ]
+    if threshold_adjacent and (actual.status != 'success' or expected.offset_dv_px is None):
+        return problems
     for name, want_px, got_px in (
         ('offset_dv_px', expected.offset_dv_px, actual.offset_dv_px),
         ('offset_du_px', expected.offset_du_px, actual.offset_du_px),
@@ -140,7 +156,10 @@ def baseline_mismatches(expected: SimBaseline, actual: SimBaseline) -> list[str]
             problems.append(
                 f'{name}: expected {want_px!r} within {OFFSET_TOLERANCE_PX} px, got {got_px!r}'
             )
-    if abs(actual.confidence - expected.confidence) > CONFIDENCE_TOLERANCE:
+    if (
+        not threshold_adjacent
+        and abs(actual.confidence - expected.confidence) > CONFIDENCE_TOLERANCE
+    ):
         problems.append(
             f'confidence: expected {expected.confidence!r} within {CONFIDENCE_TOLERANCE}, '
             f'got {actual.confidence!r}'

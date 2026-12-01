@@ -248,13 +248,19 @@ class Expected:
         known_offset_error_px: The offset error the scene pins as a known hazard, in
             pixels.
         known_offset_error_tol_px: The tolerance on the pinned offset error, in pixels.
+        max_success_error_px: For a scene that sits on a threshold, the largest offset
+            error a success may have, in pixels.
+        accurate_from_tier: For such a scene, the lowest tier whose success must meet
+            ``max_success_error_px``.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
-    status: ExpectedStatus = required(
+    status: ExpectedStatus | None = optional(
         'test',
-        'The navigation status the scene expects.',
+        'The navigation status the scene expects. It is required unless the block is a '
+        'threshold-adjacent one, which sets ``max_success_error_px`` instead.',
+        when_absent='a threshold-adjacent block, which accepts any status',
     )
     status_reason: NavStatusReason | None = optional(
         'test',
@@ -281,14 +287,58 @@ class Expected:
         when_absent='no known-error check',
     )
 
+    max_success_error_px: Positive | None = optional(
+        'test',
+        'Marks a scene that sits on a threshold, where unrelated changes move the '
+        'outcome between a success, a conflict, and a failure. The scene holds the '
+        'property that the navigator is never confidently wrong: a failed, conflicted, '
+        'or lower-tier result passes, and a success at or above ``accurate_from_tier`` '
+        'must have an offset error of at most this many pixels. It excludes ``status``, '
+        '``status_reason``, ``confidence_tier``, and the known-error check.',
+        when_absent='the scene pins its outcome',
+    )
+    accurate_from_tier: Literal['high', 'medium', 'low'] | None = optional(
+        'test',
+        'The lowest tier whose success must meet ``max_success_error_px``, which needs it.',
+        when_absent='every success must meet it',
+    )
+
     def __post_init__(self) -> None:
-        """Refuse a tier that disagrees with the status, and half of a known-error check.
+        """Refuse a tier that disagrees with the status, and half of a check.
 
         Raises:
             RuleError: If a ``failed`` or ``conflicted`` status or tier lacks its
-                partner, or the known-error check lacks its error, its tolerance, or a
-                ``success`` status.
+                partner, the known-error check lacks its error, its tolerance, or a
+                ``success`` status, or the block mixes a threshold-adjacent check with
+                a pinned outcome or lacks both.
         """
+        limit = self.max_success_error_px
+        if self.accurate_from_tier is not None and limit is None:
+            raise RuleError(
+                'required with accurate_from_tier',
+                at=('max_success_error_px',),
+                reads=('max_success_error_px', 'accurate_from_tier'),
+            )
+        if limit is None and self.status is None:
+            raise RuleError(
+                'required unless max_success_error_px marks a threshold-adjacent scene',
+                at=('status',),
+                reads=('status', 'max_success_error_px'),
+            )
+        if limit is not None:
+            for key in (
+                'status',
+                'status_reason',
+                'confidence_tier',
+                'known_offset_error_px',
+                'known_offset_error_tol_px',
+            ):
+                if getattr(self, key) is not None:
+                    raise RuleError(
+                        f'a threshold-adjacent block accepts any status, so it cannot pin {key}',
+                        at=(key,),
+                        reads=(key, 'max_success_error_px'),
+                    )
         tier = self.confidence_tier
         if tier is not None:
             for pinned in ('failed', 'conflicted'):
