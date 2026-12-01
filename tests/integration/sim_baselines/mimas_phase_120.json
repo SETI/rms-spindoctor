@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8144021383126282,
+  "confidence": 0.8148210160796372,
   "confidence_rank": "medium",
-  "offset_du_px": -0.007812499999999999,
-  "offset_dv_px": 0.007812499999999998,
+  "offset_du_px": -0.0078125,
+  "offset_dv_px": 0.015625000000000003,
   "scene_name": "mimas_phase_120",
   "status": "success"
 }

@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8086636918757723,
+  "confidence": 0.8090611265122782,
   "confidence_rank": "medium",
-  "offset_du_px": 0.07812499999999999,
-  "offset_dv_px": -0.2578125,
+  "offset_du_px": 0.07812500000000003,
+  "offset_dv_px": -0.25781250000000006,
   "scene_name": "clean_disc_readnoise_20",
   "status": "success"
 }

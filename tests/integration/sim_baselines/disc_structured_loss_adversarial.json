@@ -1,8 +1,8 @@
 {
-  "confidence": 0.814231963869627,
+  "confidence": 0.8138752719335262,
   "confidence_rank": "medium",
   "offset_du_px": -0.45312500000000006,
-  "offset_dv_px": 1.0859375000000002,
+  "offset_dv_px": 1.078125,
   "scene_name": "disc_structured_loss_adversarial",
   "status": "success"
 }
