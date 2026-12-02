@@ -163,7 +163,7 @@ def _assert_technique_matches_truth(
     name = scene['scene_name']
     matches = [t for t in result.per_technique if t.technique_name == technique]
     assert matches, f'{name}: {technique} produced no technique result'
-    assert not matches[0].spurious, f'{name}: {technique} is now flagged spurious'
+    assert not matches[0].spurious, f'{name}: {technique} is flagged spurious'
     assert_matches_truth(matches[0].offset_px, scene, technique)
 
 
@@ -211,7 +211,7 @@ def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: Ou
         name = f'{scene["scene_name"]} ({outlier.label})'
         matches = [t for t in result.per_technique if t.technique_name == technique]
         assert matches, f'{name}: {technique} produced no technique result'
-        assert not matches[0].spurious, f'{name}: {technique} is now flagged spurious'
+        assert not matches[0].spurious, f'{name}: {technique} is flagged spurious'
         offset = matches[0].offset_px
     assert_outlier_holds(offset, scene, technique, outlier)
 

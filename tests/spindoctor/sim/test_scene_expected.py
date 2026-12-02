@@ -219,7 +219,7 @@ def test_validate_sim_params_rejects_sigma_band_off_fused() -> None:
 
 
 def test_validate_sim_params_accepts_outlier_draws() -> None:
-    """A row may name outlier draws, each by one seed, beside its tolerance or band."""
+    """A row may list outlier draws, each by one seed, beside its tolerance or band."""
     params = _sim_params()
     params['expected'] = {
         'status': 'success',
@@ -281,14 +281,14 @@ def test_validate_sim_params_rejects_outliers_without_a_band() -> None:
             'fused': {'sigma_band': _BAND, 'outliers': [{'noise_seed': 2202, 'known_error': _BAND}]}
         },
     }
-    with pytest.raises(SimSceneValidationError, match=r'fused.*names outlier draws without'):
+    with pytest.raises(SimSceneValidationError, match=r'fused.*lists outlier draws without'):
         validate_sim_params(params)
 
 
 def _own_draw_outlier_params(
     outlier: dict[str, int], *, noise_seed: int | None = None
 ) -> dict[str, Any]:
-    """Return scene parameters (random_seed 7) whose fused row names outlier."""
+    """Return scene parameters (random_seed 7) whose fused row lists an outlier."""
     params = _sim_params()
     if noise_seed is not None:
         params['noise_seed'] = noise_seed
@@ -302,14 +302,14 @@ def _own_draw_outlier_params(
 
 
 def test_validate_sim_params_rejects_outlier_on_own_random_seed() -> None:
-    """An outlier naming the scene's own random_seed is refused."""
+    """An outlier on the scene's own random_seed is refused."""
     params = _own_draw_outlier_params({'random_seed': 7})
     with pytest.raises(SimSceneValidationError, match=r'random_seed 7 is the scene.s own draw'):
         validate_sim_params(params)
 
 
 def test_validate_sim_params_rejects_outlier_on_own_noise_seed() -> None:
-    """An outlier naming the scene's own noise_seed is refused."""
+    """An outlier on the scene's own noise_seed is refused."""
     params = _own_draw_outlier_params({'noise_seed': 2202}, noise_seed=2202)
     with pytest.raises(SimSceneValidationError, match=r'noise_seed 2202 is the scene.s own draw'):
         validate_sim_params(params)

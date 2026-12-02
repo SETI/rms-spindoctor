@@ -24,10 +24,9 @@ exposure_sec: 1.0
 # blob centroid weights it, and the predicted centroid is pulled toward the disc
 # center while the image's night side is black.  BodyBlobNav alone lands 20.80 to
 # 20.82 px off on every one of the 24 draws sim_truth describes.  That includes
-# noise_seed 2202, which landed 3.6 px off, unflagged, while the other draws stayed
-# under 1 px, before the template carried the pedestal (#1365).  The full ensemble
-# still navigates to the planted offset through the disc correlation, so only the
-# blob's own answer is held to a known-error band, below.
+# noise_seed 2202 (#1365).  The full ensemble still navigates to the planted offset
+# through the disc correlation, so only the blob's own answer is held to a known-error
+# band, below.
 bodies:
   - name: HYPERION
     shape_model: polyhedral_mesh

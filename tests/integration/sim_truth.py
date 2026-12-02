@@ -47,7 +47,7 @@ The two rules.
   :mod:`tests.integration.sim_expected` asserts it.
 
 A draw that lands far from all the others for a reason an issue explains would, measured
-with them, set the limit for every draw.  A row may therefore name such draws as
+with them, set the limit for every draw.  A row may therefore list such draws as
 outliers (:data:`OUTLIER_DRAWS`).  Its tolerance or band is then measured over the
 other draws, and each outlier draw is held to a band of its own, measured on that draw
 with the 0.05 px margin, and navigated by its own check, so a fix shows as a change.
@@ -253,7 +253,7 @@ class OutlierDraw:
         """Return ``scene`` with this draw's seed in place of the scene's own.
 
         The ``expected`` block is left out: it describes the scene's own draw, and the
-        scene schema refuses an outlier that names the draw's seeds.
+        scene schema refuses an outlier on the scene's own seeds.
         """
         rendered = {key: value for key, value in scene.items() if key != 'expected'}
         return {**rendered, self.seed_key: self.seed}
@@ -269,7 +269,7 @@ def load_outlier_draws(root: Path) -> dict[tuple[str, str], tuple[OutlierDraw, .
         root: The directory that holds the scene files.
 
     Returns:
-        The outlier draws of each row that names any.
+        The outlier draws of each row that lists any.
     """
     outliers: dict[tuple[str, str], tuple[OutlierDraw, ...]] = {}
     for path in iter_scene_paths(root):

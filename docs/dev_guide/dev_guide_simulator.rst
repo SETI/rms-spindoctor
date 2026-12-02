@@ -5271,7 +5271,7 @@ change alters rendered output:
   One draw can land far from all the others for a reason an issue explains.
   Measured with the rest, that draw would set the limit for every draw, and a
   later change that moved the typical error up to it would still pass. The
-  scene's file therefore names such a draw in the technique's ``outliers``
+  scene's file therefore lists such a draw in the technique's ``outliers``
   list, by the one seed that sets it, with a ``#`` comment giving the reason.
   The tolerance or band beside the list is measured over the other draws. The
   outlier draw is held to a band of its own, measured on that draw with the

@@ -301,13 +301,13 @@ class ExpectedOutlier:
     random_seed: Int | None = optional(
         'test',
         "The draw's ``random_seed``. Exactly one of ``random_seed`` and ``noise_seed`` "
-        'names the draw.',
+        'identifies the draw.',
         when_absent='the draw is named by ``noise_seed``',
     )
     noise_seed: NoiseSeed | None = optional(
         'test',
         "The draw's ``noise_seed``. Exactly one of ``random_seed`` and ``noise_seed`` "
-        'names the draw.',
+        'identifies the draw.',
         when_absent='the draw is named by ``random_seed``',
     )
     known_error: ExpectedBand = required(
@@ -467,14 +467,14 @@ class Expected:
                 partner, the known-error check lacks its error, its tolerance, or a
                 ``success`` status, a technique declares both a ``tolerance`` and a
                 ``known_error``, a ``sigma_band`` sits under a key other than
-                ``fused``, a technique names outlier draws without a ``tolerance`` or a
+                ``fused``, a technique lists outlier draws without a ``tolerance`` or a
                 ``known_error``, or the block mixes a threshold-adjacent check with a
                 pinned outcome or lacks both.
         """
         for technique, entry in (self.techniques or {}).items():
             if entry.outliers and entry.tolerance is None and entry.known_error is None:
                 raise RuleError(
-                    f'technique {technique!r} names outlier draws without a tolerance or '
+                    f'technique {technique!r} lists outlier draws without a tolerance or '
                     'known_error measured over the other draws',
                     at=('techniques', technique, 'outliers'),
                     reads=('techniques',),
@@ -696,7 +696,7 @@ class Scene(IdealizedScene):
         against the band its outliers are left out of, so it cannot be one of them.
 
         Raises:
-            RuleError: If the scene is in another format version, an outlier draw names
+            RuleError: If the scene is in another format version, an outlier draw uses
                 the scene's own ``random_seed`` or the seed its detector noise uses, or
                 ``spk_error`` is set and a body or the ring system has no ``range_km``.
         """
@@ -722,8 +722,8 @@ class Scene(IdealizedScene):
         """Refuse an outlier draw that renders the same frame as the scene's own draw.
 
         Raises:
-            RuleError: If an outlier names the scene's ``random_seed``, or names as its
-                ``noise_seed`` the seed the scene's detector noise uses.
+            RuleError: If an outlier's ``random_seed`` is the scene's, or its ``noise_seed``
+                is the seed the scene's detector noise uses.
         """
         if self.expected is None:
             return
