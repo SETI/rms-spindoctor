@@ -220,6 +220,8 @@ def test_render_settings_detector_line_follows_the_vidicon_chain() -> None:
     assert 'pixel read noise' in detector
     assert 'shot noise' not in detector
     assert 'read noise 0 e' not in detector
+    assert 'full scale' in detector
+    assert 'full well' not in detector
 
 
 def _rough_body_obs(lumpiness: float) -> ObsSim:

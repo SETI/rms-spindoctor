@@ -746,7 +746,7 @@ binning, oversampling, PSF, distortion, detector parameters, the active detector
 telemetry artifact modes with their configurations, and the seeds. Each caller reports
 those lines as it already reports anything: the observation writes them at debug level
 in a section of its own, under the ``obs`` logging key, and the scene editor shows them
-in its window.
+in the tooltip of its units label.
 
 The scene editor asks the same function what a scene will do, such as the ADC ceiling
 of the frame it shows.

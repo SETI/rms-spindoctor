@@ -147,13 +147,15 @@ def _detector_line(det: DetectorParams) -> str:
             f'pixel read noise {det.vidicon.get("read_noise_pixel_dn", 0.0):g} DN'
         )
         shot = ''
+        well = f'full scale {det.full_well_dn:g} DN'
     else:
         noise = f'read noise {det.read_noise_e:g} e'
+        well = f'full well {det.full_well_e:g} e'
         shot = f'shot noise {"on" if det.poisson else "off"}, '
     return (
         f'Detector: exposure {det.exposure_sec:g} s, gain {det.gain_e_per_dn:g} e/DN, '
         f'{noise}, bias {det.bias_dn:g} DN, '
-        f'saturation {det.saturation_dn:g} DN, full well {det.full_well_e:g} e, '
+        f'saturation {det.saturation_dn:g} DN, {well}, '
         f'dark current {det.dark_current_e_per_sec:g} e/s, '
         f'cosmic rays {det.cosmic_ray_events_per_pixel_per_sec:g} /px/s, '
         f'{shot}quantization {det.quantization}, missing data {det.missing_data_rate:g}'
