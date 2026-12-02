@@ -35,10 +35,11 @@ except (ImportError, OSError) as exc:
 from tests.spindoctor.sim.scenes import settings_for
 
 from spindoctor.sim.scene.boundary import TOP_LEVEL_KEYS
-from spindoctor.sim.scene.declare import typed_blocks
+from spindoctor.sim.scene.declare import scene_key, typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
-from spindoctor.sim.scene.truth_ring import RingSystem
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor.scene_panel import EntryList, FieldRow
 
 # A v2 scene exercising the full current key inventory: every top-level key,
 # and every per-object idealized and truth key across two bodies (one per
@@ -656,46 +657,78 @@ def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
     paths: set[str] = set()
     hints = get_type_hints(cls, include_extras=True)
     for item in dataclasses.fields(cls):
-        path = f'{prefix}.{item.name}' if prefix else item.name
+        path = f'{prefix}.{scene_key(item)}' if prefix else scene_key(item)
         paths.add(path)
         for record in typed_blocks(hints[item.name]).records:
             paths |= _type_key_paths(record, path)
     return paths
 
 
-def _set_every_key(controls: Any) -> None:
-    """Add an entry to each entry list of ``controls``, then check every unset row that
-    the operator can check, at any depth."""
-    for entries in controls.lists.values():
-        entries.add_button.click()
-        for entry in entries.entry_controls:
-            _set_every_key(entry)
-    for nested in controls.nested.values():
-        _set_every_key(nested)
-    for row in controls.rows.values():
-        if not row.is_set() and row.set_check.isEnabled():
+#: The scene keys without an editor control, each with the reason; the developer guide
+#: lists the same keys.  A key listed here covers every key under it.
+_KEYS_WITHOUT_CONTROLS = {
+    # Overrides of the camera's published values, set in YAML only.
+    'instrument_config': 'set in YAML only',
+    # Key paths declared equal on purpose in the scene and in instrument_config, which
+    # is set in YAML only.
+    'published_equals_truth': 'set in YAML only',
+    # Each navigation technique's expected result, keyed by technique name.
+    'expected.techniques': 'set in YAML only',
+    # Written by the save: the scene file's format version and its file name.
+    'schema_version': 'written by the save',
+    'scene_name': 'written by the save',
+}
+
+
+def _set_every_key(panel: Any) -> None:
+    """Give each empty entry list of a panel an entry, then set every key of its rows.
+
+    A row is set even while it is grayed out: a key is grayed only while the scene's
+    camera or its other keys leave it unused, and its control writes it all the same.
+    """
+    while empty := [
+        entries for entries in panel.widget.findChildren(EntryList) if not entries.entry_controls
+    ]:
+        for entries in empty:
+            entries.add_button.click()
+    for row in panel.widget.findChildren(FieldRow):
+        if not row.is_set():
             row.set_check.setChecked(True)
 
 
-def test_gui_authored_ring_system_reaches_every_schema_key(model: Any) -> None:
-    """Every ring_system key is authorable through the ring panels' controls.
+def test_every_scene_key_is_reachable_from_the_editor(model: Any) -> None:
+    """Every key of the scene's field table is written by one of the editor's controls,
+    except the keys listed without controls.
 
-    Three features, a ringlet, a wave train, and a ramp, take every radial shape key
-    between them.  Every row of their panels and of the ring system's page is checked,
-    with an entry added to each entry list.
+    The scene has a body, a ring feature, and a star.  Every artifact mode and camera
+    default group is turned on, and every row of every panel is set, with an entry added
+    to each entry list.  A mode whose fixed count replaces its expected events keeps one
+    of the two, so the other is set afterward and both writes count.  A key added to the
+    field table without a control makes the test fail.
     """
-    model.sim_params['size_v'] = 128
-    model.sim_params['size_u'] = 128
-    for _ in range(3):
-        model._add_ring_tab()
-    for index, kind in ((1, 'wave'), (2, 'ramp')):
-        kind_row = model._ring_panels[index].rows()['kind']
-        kind_row.editor.setCurrentText(kind)
-    for panel in model._ring_panels:
-        for _, controls in panel.groups:
-            _set_every_key(controls)
-    _set_every_key(model._ring_system_panel.controls)
-
-    authored = _key_paths(model.sim_params['ring_system'])
-    missing = _type_key_paths(RingSystem) - authored
-    assert not missing, f'ring_system keys not reachable from the editor: {sorted(missing)}'
+    model._apply_params_dict(
+        {'instrument': 'coiss_nac', 'size_v': 128, 'size_u': 128, 'random_seed': 1}
+    )
+    model._add_body_tab()
+    model._add_ring_tab()
+    model._add_star_tab()
+    artifacts = model._artifacts_panel
+    for check in artifacts.default_group_checks.values():
+        check.setChecked(True)
+    artifacts.adversarial.set_check.setChecked(True)
+    for mode in artifacts.modes.values():
+        mode.group.setChecked(True)
+    for panel in model._all_panels():
+        _set_every_key(panel)
+    authored = _key_paths(model.sim_params)
+    for mode in artifacts.modes.values():
+        mode.controls.rows[mode.mode.activation].set_check.setChecked(True)
+    authored |= _key_paths(model.sim_params)
+    declared = _type_key_paths(Scene)
+    exempt = {
+        path
+        for path in declared
+        if any(path == key or path.startswith(f'{key}.') for key in _KEYS_WITHOUT_CONTROLS)
+    }
+    missing = declared - authored - exempt
+    assert not missing, f'scene keys not reachable from the editor: {sorted(missing)}'
