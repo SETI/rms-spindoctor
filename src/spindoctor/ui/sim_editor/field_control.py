@@ -322,7 +322,7 @@ def number_text(value: float, decimals: int) -> str:
         The text.
     """
     if value != 0.0 and abs(value) < _SCIENTIFIC_BELOW:
-        # The mantissa keeps every digit the control holds, so the text reads back as
+        # The mantissa keeps every digit held by the control, so the text reads back as
         # the same value.
         power = int(f'{value:e}'.split('e')[1])
         mantissa, exponent = f'{value:.{max(0, decimals + power)}e}'.split('e')
