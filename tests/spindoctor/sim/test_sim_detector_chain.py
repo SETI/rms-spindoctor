@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import frame_scene, settings_for, typed_scene, zero_bias
 
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.render.detector import chain
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import SimFrame
@@ -36,6 +37,22 @@ def _disc(instrument: str, *, size: int = 64, **extra: Any) -> dict[str, Any]:
     )
     scene.update(extra)
     return scene
+
+
+@pytest.mark.parametrize(
+    ('model', 'points'), [('ccd', chain._CCD_POINTS), ('vidicon', chain._VIDICON_POINTS)]
+)
+def test_each_chain_applies_the_modes_its_model_offers(
+    model: str, points: dict[str, dict[str, Any]]
+) -> None:
+    """A detector chain has an applier for exactly the modes listed for it by the registry."""
+    applied = {name for appliers in points.values() for name in appliers}
+    offered = {
+        name
+        for name, mode in ARTIFACT_MODES.items()
+        if mode.stage == 'detector' and model in mode.detector_models
+    }
+    assert applied == offered
 
 
 def test_calibrated_disc_round_trips_to_if_unity() -> None:

@@ -171,8 +171,9 @@ relative to ``sim/render/``):
        ``detector_maps.py`` holds the maps that stay the same for a detector in
        every scene (see :ref:`sim-detector-stage`).
    * - ``telemetry/stage.py``
-     - Transmission loss; carries the per-pixel missing-data markers and
-       drives the structured loss modes in their fixed physical order.
+     - Transmission loss: applies every telemetry mode in one loop, in slot
+       order, through its applier in the stage's applier table, then the
+       per-pixel missing-data markers.
    * - ``telemetry/loss.py``
      - The structured telemetry-loss appliers (missing / partial /
        alternating lines, missing blocks, garble, dead pixels, commanded
@@ -240,7 +241,7 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        marker, and the extended-FOV margin (see
        :ref:`Instruments <sim-instruments>`).
    * - ``artifact_modes/``
-     - The artifact-mode registry: each mode's stage, parameters, and
+     - The artifact-mode registry: each mode's stage, slot, parameters, and
        implementation status, read by the scene's ``artifacts`` type, both stages,
        and the scene editor (see :ref:`sim-artifact-framework`).  ``params.py``
        says how a mode and its parameters are declared and lists the detector
@@ -1910,7 +1911,7 @@ one at a time. The modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the ``ARTIFACT_MODES`` registry
 is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode`
 fixes the mode's name, its rendering stage (``telemetry`` or ``detector``), its
-parameters, its activation key with that key's meaning for the mode, and a sentence
+slot (its position in that stage's application order), its parameters, its activation key with that key's meaning for the mode, and a sentence
 saying what it plants. Each :class:`~spindoctor.sim.artifact_modes.params.ModeParam`
 gives a parameter's type as a schema annotation, such as ``NonNeg``, ``Unit``, or
 ``Literal['drop', 'keep']`` (see :doc:`dev_guide_schema`), its default, and what it
@@ -2000,7 +2001,7 @@ Telemetry-stage modes
 ---------------------
 
 Applied at the detector grid after readout, in the physical order of
-transmission (see :data:`~spindoctor.sim.artifact_modes.STRUCTURED_LOSS_ORDER`).
+transmission (see :data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`).
 Loss modes write the instrument's missing-data marker, its ``noise.marker_value``:
 0 on every shipped instrument. Garble and spikes write *wrong*
 values instead. In the Availability column, ``vgiss_*`` stands for the four Voyager
@@ -2095,16 +2096,19 @@ entries.
      - vgiss_*
      - ``probability``
 
-The telemetry sub-stage order is fixed: lossy compression runs first (a codec
-compresses, then packets drop), then the structured loss loop, then the
-archive-processing scars on the already-loss-bearing frame: the marks a ground
+The telemetry stage applies its modes in one loop, in the order of their slots
+(:data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`). Every telemetry
+applier takes the frame, the mode's resolved configuration, the mode's own random
+stream, and the stage's shared context
+(:class:`~spindoctor.sim.render.telemetry.loss.TelemetryContext`), and the stage
+finds each mode's applier in
+:data:`~spindoctor.sim.render.telemetry.stage.TELEMETRY_APPLIERS`. The commanded
+``truth_window`` holds the first slot: it sets the context's protected rectangle,
+which compression and the block and line losses leave clean. Lossy compression comes
+next (a codec compresses, then packets drop), then the structured losses, then the
+archive-processing scars, applied after the losses: the marks a ground
 pipeline leaves when it removes reseau marks and resamples the frame onto a
-corrected geometry (see :doc:`instruments/voyager_iss`)
-(:data:`~spindoctor.sim.artifact_modes.TELEMETRY_PRE_LOSS_ORDER`,
-``STRUCTURED_LOSS_ORDER``,
-:data:`~spindoctor.sim.artifact_modes.TELEMETRY_POST_LOSS_ORDER`). The
-commanded ``truth_window`` is resolved before the loop and passed to
-``missing_blocks`` as a protected rectangle.
+corrected geometry (see :doc:`instruments/voyager_iss`).
 
 Two loss modes draw the forms that a camera's real frames show. One computes its
 loss from the frame's content, and the other draws it from distributions measured on
@@ -2174,9 +2178,16 @@ Detector-stage modes
 
 Applied inside the detector electron chain, each at the physically right point (the
 readout dark with the dark current, banding in electrons pre-DN, fixed-pattern
-PRNU multiplicative pre-Poisson, serial tail as a post-gain DN undershoot). The
-:data:`~spindoctor.sim.artifact_modes.DETECTOR_MODE_ORDER` fixes only
-which mode's truth record is written first.
+PRNU multiplicative pre-Poisson, serial tail as a post-gain DN undershoot). Each
+chain lists its points, such as the collected light, the charge before shot noise,
+and the digitized DN, with the appliers of the modes that act at each. At each point
+the chain applies its active modes in slot order
+(:data:`~spindoctor.sim.artifact_modes.DETECTOR_MODE_ORDER`), each through its
+applier, which takes the plane, the mode's resolved configuration, the mode's own
+random stream, and the chain's shared context
+(:class:`~spindoctor.sim.render.detector.chain.DetectorContext`). A mode whose
+effect is a setting of a later step, such as ``bloom``'s length for the full-well
+cap, writes it to the context.
 
 Each mode renders only in the chains that have a stage for it, which its
 registry entry lists as
