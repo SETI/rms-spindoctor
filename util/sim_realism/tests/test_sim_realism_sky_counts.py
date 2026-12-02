@@ -104,3 +104,29 @@ def test_the_prediction_counts_only_the_part_of_the_field_left_visible() -> None
         result.visible_deg2 * 10.0 ** (a + b * result.depth_mag)
     )
     assert math.isfinite(result.ratio)
+
+
+def test_a_peak_found_by_two_stars_counts_for_the_brighter_one() -> None:
+    """Faint stars that find brighter neighbors' peaks count as undetected."""
+    vmags = list(np.arange(9.0, 15.01, 0.1))
+    stars: list[dict[str, Any]] = [
+        {'vmag': m, 'detected': m < 12.0, 'occluded': False, 'peak_v': m, 'peak_u': 0.0}
+        for m in vmags
+    ]
+    # Five faint stars each find a bright star's peak.
+    stars += [
+        {'vmag': 14.5, 'detected': True, 'occluded': False, 'peak_v': peak, 'peak_u': 0.0}
+        for peak in vmags[:5]
+    ]
+    record = {
+        'frame': {'image_id': 'X'},
+        'budget_reached': False,
+        'stars': stars,
+        'galactic_latitude': 30.0,
+        'shape': [110, 110],
+        'edge_px': 5,
+        'pixel_area_deg2': 1.0e-4,
+    }
+    result = compare_frame(record, law=_LAW)
+    assert result is not None
+    assert result.depth_mag == pytest.approx(12.0, abs=0.1)
