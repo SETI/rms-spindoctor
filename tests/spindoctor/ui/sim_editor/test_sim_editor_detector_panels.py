@@ -415,6 +415,14 @@ def test_the_contour_step_is_grayed_out_without_its_quantization(model: Any) -> 
     assert (row.set_check.isEnabled(), 'contour_8bit' in row.label.toolTip()) == (False, True)
 
 
+def test_the_exposure_is_grayed_out_while_a_filter_is_set(model: Any) -> None:
+    """A filter derives the reference exposure, so the exposure row cannot be checked."""
+    model._apply_params_dict({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
+    model._detector_panel.show_effective(model.sim_params)
+    row = model._detector_panel.controls.rows['exposure_ref_sec']
+    assert (row.set_check.isEnabled(), 'filter' in row.label.toolTip()) == (False, True)
+
+
 def test_the_filter_is_grayed_out_on_a_camera_without_filters(model: Any) -> None:
     """A camera that catalogs no filters grays the filter row out."""
     model._apply_params_dict({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})

@@ -356,7 +356,7 @@ def number_text(value: float, decimals: int) -> str:
         The text.
     """
     if value != 0.0 and abs(value) < _SCIENTIFIC_BELOW:
-        # The mantissa keeps every digit the control holds, so the text reads back as
+        # The mantissa keeps every digit held by the control, so the text reads back as
         # the same value.
         power = int(f'{value:e}'.split('e')[1])
         mantissa, exponent = f'{value:.{max(0, decimals + power)}e}'.split('e')
@@ -632,6 +632,11 @@ class FieldRow(QWidget):
             value = self._unset_value
             if isinstance(self.editor, QComboBox) and value not in self._choices:
                 value = self._choices[0] if self._choices else None
+            if value is None:
+                self.set_check.blockSignals(True)
+                self.set_check.setChecked(False)
+                self.set_check.blockSignals(False)
+                return
             self._loaded = value
             self._show(value)
         else:
