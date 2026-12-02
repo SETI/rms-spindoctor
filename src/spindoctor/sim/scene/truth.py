@@ -242,7 +242,7 @@ class SkyCounts:
         "A flat diffuse-sky floor per detector pixel, in the detector's own units: "
         'electrons on a CCD, and DN on a vidicon, which has no electron domain.',
         default=SKY_COUNTS_DEFAULTS['diffuse_e_per_px'],
-        label='Diffuse sky (e/px)',
+        label='Diffuse sky per pixel',
     )
 
 
