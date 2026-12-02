@@ -341,7 +341,7 @@ missing disc area would be a coherent mismatch the robust machinery absorbs into
 rather than discounting. A pixel they cover only in part keeps the target's light: the image
 holds the target's share of that pixel, and the composite template gives it that share once
 the nearer body is painted over it (see :ref:`body-disc-composite`). When the nearer body
-emits no disc feature, such a pixel keeps the target's whole light.
+does not emit a disc feature, such a pixel keeps the target's whole light.
 
 The disc feature also carries its coverage: the share of each template pixel's samples that
 land inside the target's own outline, 1 inside the disc, a fraction on the limb, and 0 off the
@@ -699,7 +699,7 @@ Call path traced through
    limb / terminator / body / lit masks via discrete neighbor shifts.
 4. A predicted brightness image is built from the Lambert cosine when ``use_lambert`` is true
    and the body is at least partly lit. With ``use_lambert`` false the silhouette is rendered
-   as a flat disc holding each pixel's covered share; a body with no lit pixel is rendered as
+   as a flat disc holding each pixel's covered share; a body that has no lit pixel is rendered as
    a binary mask with a small offset so empty body pixels remain non-zero. When ``use_albedo`` is
    true and the body has a ``geometric_albedo`` entry, the brightness image is multiplied by
    the albedo.
