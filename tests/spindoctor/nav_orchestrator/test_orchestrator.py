@@ -1903,8 +1903,8 @@ def _navigate_fixed(
 ) -> NavResult:
     """Navigate a rolled fake frame with one pass-1 technique per fixed result.
 
-    Each result's ``technique_name`` names a technique registered for the call that
-    reports that result.  The frame fits a roll, and its boresight is pixel
+    For each result, a technique of its ``technique_name`` is registered for the call
+    and reports it.  The frame fits a roll, and its boresight is pixel
     ``(9.5, 9.5)`` of the extended frame, pixel centric.
     """
 
