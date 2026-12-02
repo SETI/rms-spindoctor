@@ -99,6 +99,7 @@ __all__ = [
     'AGREEMENT_MEDIAN_FACTOR',
     'DEPTH_WIDTH_MAG',
     'FIT_MAX_V',
+    'FIT_MIN_LATITUDE_BINS',
     'FIT_MIN_V',
     'LATITUDE_BIN_EDGES_DEG',
     'MAG_BIN_EDGES',
@@ -132,6 +133,10 @@ LATITUDE_BIN_EDGES_DEG: tuple[float, ...] = (0, 5, 10, 15, 20, 25, 30, 40, 50, 6
 
 #: A pooled cell with fewer stars than this is left out of the fit.
 FIT_MIN_STARS = 5
+
+#: The fewest latitude bins with patches that the fit accepts.  Each bin measures one
+#: ``a`` and one ``b``, and the law has five constants.
+FIT_MIN_LATITUDE_BINS = 4
 
 #: The width of the logistic that gives a real frame's depth, in magnitudes.
 DEPTH_WIDTH_MAG = 0.3
@@ -228,8 +233,16 @@ def fit_latitude_law(
 
     Returns:
         The fitted law and the RMS residual of log10 of the density.
+
+    Raises:
+        ValueError: If the patches fill fewer than :data:`FIT_MIN_LATITUDE_BINS` latitude
+            bins, too few to separate the law's five constants.
     """
     pools = pooled_cumulative(patches, fit_mags)
+    if len(pools) < FIT_MIN_LATITUDE_BINS:
+        raise ValueError(
+            f'the patches fill {len(pools)} latitude bins; the fit needs {FIT_MIN_LATITUDE_BINS}'
+        )
     mags = np.array(fit_mags)
 
     def residuals(p: FloatArray) -> FloatArray:

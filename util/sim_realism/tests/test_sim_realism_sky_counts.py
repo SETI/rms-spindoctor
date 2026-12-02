@@ -61,6 +61,13 @@ def test_the_fit_recovers_the_law_its_counts_follow() -> None:
     assert np.allclose(fitted, expected, atol=2e-3)
 
 
+def test_the_fit_refuses_patches_from_too_few_latitude_bins() -> None:
+    """Patches from one latitude cannot separate the law's constants."""
+    fit_mags = [m for m in MAG_BIN_EDGES if FIT_MIN_V <= m <= FIT_MAX_V]
+    with pytest.raises(ValueError, match='the patches fill 1 latitude bins'):
+        fit_latitude_law([_patch(30.0)], fit_mags)
+
+
 def test_a_frame_that_detects_every_star_has_no_depth() -> None:
     """A frame whose stars are all detected cannot place its depth."""
     assert frame_depth_mag([10.0, 11.0, 12.0], [True, True, True]) is None
