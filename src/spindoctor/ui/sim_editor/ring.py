@@ -1,0 +1,433 @@
+"""The editor's panels for the ring system: one per feature, and one for the system.
+
+A ring feature's tab holds a :class:`RingFeaturePanel`, which edits one entry of the
+scene's ``ring_system.features`` list.  Its controls are generated from the typed feature
+(:class:`~spindoctor.sim.scene.truth_ring.RingFeature` and the kind's own member) and
+split over sub-panels:
+
+- Feature: the kind, the name, the optical depth, the navigability, the photometry, and
+  the radial shape keys of every kind.
+- Orbit: the catalog orbit, with its normal modes and its edge wave.
+- Errors: the error planted in the orbit, and the uncertainty declared for it.
+
+A radial shape key that the feature's kind does not take is grayed out, with the kinds
+that take it in its tooltip.  A key set by the feature stays set when its kind changes,
+and validation's refusal shows in the panel until the operator clears it, so a kind that
+requires a key left out of the scene shows the refusal until the operator sets it.
+
+The first feature's tab also holds a page for the system's own keys, a
+:class:`RingSystemPanel`: the projection geometry, the range, the scale, the phase
+angle, the azimuthal structure, and the moonlets.  A scene with ``spk_error`` needs the
+system's range, and the refusal shows on that page until the operator sets it.
+
+An unset row shows the value used by the renderer: the feature's positional name, the
+side filled by its kind, and the frame center for the system's center.  A name that
+another feature holds is put back when the operator finishes typing it.  Some keys
+are bounded by others, as validation requires: the eccentric amplitude stays below the
+semimajor axis, the planted orbit error keeps the drawn orbit's semimajor axis
+positive and its eccentric amplitude below it, and a spoke's inner radius stays below
+its outer radius.
+"""
+
+import copy
+import dataclasses
+import re
+import typing
+from collections.abc import Callable, Collection, Mapping
+from typing import Any
+
+from PyQt6.QtWidgets import QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
+
+from spindoctor.schema import SchemaError, parse
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
+from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE_KEYS
+from spindoctor.sim.scene.truth_ring import RingFeature, RingFeatureEntry, RingSystem
+from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.ui.sim_editor.scene_panel import (
+    BlockControls,
+    BlockPanel,
+    FieldRow,
+    limit_row,
+    scrolled,
+)
+
+__all__ = [
+    'RING_FEATURE_SUB_PANELS',
+    'RingFeaturePanel',
+    'RingSystemPanel',
+    'ring_feature_effective_values',
+    'ring_feature_unavailable',
+    'ring_system_effective_values',
+    'scene_ring_features',
+]
+
+#: Each sub-panel's title and the feature keys whose controls it holds.
+RING_FEATURE_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ('Feature', ('kind', 'name', 'tau', 'navigable', 'albedo', 'phase_g', *RING_SHAPE_KEYS)),
+    ('Orbit', ('orbit',)),
+    ('Errors', ('orbit_error', 'declared_orbit_sigma')),
+)
+
+# The keys of every feature, whatever its kind.
+_COMMON_KEYS = frozenset(item.name for item in dataclasses.fields(RingFeature))
+# The keys of the ring system that its own panel edits: every key but the features.
+_SYSTEM_KEYS = tuple(
+    item.name for item in dataclasses.fields(RingSystem) if item.name != 'features'
+)
+
+
+def _shape_blocks() -> tuple[tuple[type, tuple[str, ...]], ...]:
+    """Each radial shape key's typed block: the first kind's member that takes the key.
+
+    Returns:
+        The members, each with the shape keys that it is the first to take.
+    """
+    blocks: list[tuple[type, tuple[str, ...]]] = []
+    covered: set[str] = set()
+    for member in typing.get_args(typing.get_args(RingFeatureEntry)[0]):
+        kind = typing.get_args(typing.get_type_hints(member)['kind'])[0]
+        keys = tuple(key for key in RING_KIND_SHAPE_KEYS[kind] if key not in covered)
+        covered.update(keys)
+        if keys:
+            blocks.append((member, keys))
+    return tuple(blocks)
+
+
+def scene_ring_features(scene: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The scene's ``ring_system.features`` list, or an empty list when it has none.
+
+    Parameters:
+        scene: The scene being edited.
+
+    Returns:
+        The scene's own list, so an edit of an entry edits the scene.
+    """
+    ring_system = scene.get('ring_system')
+    if not isinstance(ring_system, dict):
+        return []
+    features = ring_system.get('features')
+    return features if isinstance(features, list) else []
+
+
+def ring_feature_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:
+    """The renderer's value of each key of one ring feature that it can say.
+
+    Parameters:
+        scene: A scene mapping.
+        index: The feature's position in the scene's ``ring_system.features`` list.
+
+    Returns:
+        The values by key; empty when validation refuses the scene.
+    """
+    try:
+        typed = parse_scene(scene)
+    except SimSceneValidationError:
+        return {}
+    features = typed.ring_system.features if typed.ring_system is not None else None
+    if features is None or index >= len(features):
+        return {}
+    feature = features[index]
+    values: dict[str, Any] = {'name': feature.name_at(index)}
+    if feature.kind in RING_SIDE_DEFAULTS:
+        values['side'] = RING_SIDE_DEFAULTS[feature.kind]
+    return values
+
+
+def ring_feature_unavailable(feature: Mapping[str, Any]) -> dict[str, str]:
+    """Why a ring feature does not take each radial shape key, given its kind.
+
+    Parameters:
+        feature: One entry of a scene's ``ring_system.features`` list, which validation
+            may refuse.
+
+    Returns:
+        The reasons, keyed by the shape key; empty when the kind is not a known kind.
+    """
+    kind = feature.get('kind')
+    if kind not in RING_KIND_SHAPE_KEYS:
+        return {}
+    reasons: dict[str, str] = {}
+    for key in RING_SHAPE_KEYS:
+        if key in RING_KIND_SHAPE_KEYS[kind]:
+            continue
+        kinds = ', '.join(name for name, keys in RING_KIND_SHAPE_KEYS.items() if key in keys)
+        reasons[key] = f'The {kind} kind does not take this key. Kinds that take it: {kinds}.'
+    return reasons
+
+
+def ring_system_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
+    """The renderer's value of each key of the ring system that it can say.
+
+    The values follow from the frame size alone, so a scene that validation refuses
+    for another reason still shows them.
+
+    Parameters:
+        scene: A scene mapping.
+
+    Returns:
+        The values by key, with the geometry's values under ``geometry``.
+    """
+    return {'geometry': {'center_v': scene['size_v'] / 2.0, 'center_u': scene['size_u'] / 2.0}}
+
+
+def _step(row: FieldRow) -> float:
+    """The step of a number row, which a strict bound keeps between two values."""
+    return float(typing.cast(Any, row.editor).singleStep())
+
+
+def _shown(row: FieldRow) -> float:
+    """The value shown by a number row: the scene's value, or the renderer's when unset."""
+    return float(typing.cast(Any, row.editor).value())
+
+
+class RingFeaturePanel:
+    """The editor's controls for one entry of the scene's ``ring_system.features`` list.
+
+    Parameters:
+        index: The feature's position in the scene's ``ring_system.features`` list.
+        scene: Returns the scene being edited.
+        on_edit: Called with the panel after each edit of its controls.
+        on_delete: Called with the panel when the operator deletes the feature.
+        on_message: Called with a sentence for the status bar.
+    """
+
+    def __init__(
+        self,
+        index: int,
+        *,
+        scene: Callable[[], dict[str, Any]],
+        on_edit: Callable[['RingFeaturePanel'], None],
+        on_delete: Callable[['RingFeaturePanel'], None],
+        on_message: Callable[[str], None],
+    ) -> None:
+        """Build the sub-panels, the refusal line, and the delete button."""
+        self.index = index
+        self._scene = scene
+        self._on_edit = on_edit
+        self._on_message = on_message
+        self._widget = QWidget()
+        layout = QVBoxLayout(self._widget)
+        #: The sub-panels, one page each.  The window adds the ring system's page to the
+        #: first feature's panel.
+        self.pages = QTabWidget()
+        #: Each group of generated controls with the feature keys that it edits.
+        self.groups: list[tuple[tuple[str, ...], BlockControls]] = []
+        for title, keys in RING_FEATURE_SUB_PANELS:
+            page = QWidget()
+            page_layout = QVBoxLayout(page)
+            common = tuple(key for key in keys if key in _COMMON_KEYS)
+            self._add_group(page_layout, RingFeature, common)
+            for member, shape_keys in _shape_blocks():
+                owned = tuple(key for key in shape_keys if key in keys)
+                if owned:
+                    self._add_group(page_layout, member, owned)
+            page_layout.addStretch(1)
+            self.pages.addTab(scrolled(page), title)
+        layout.addWidget(self.pages, stretch=1)
+        #: The lines of a refusal that concern the feature, hidden while there are none.
+        self.refusal = QLabel()
+        self.refusal.setWordWrap(True)
+        self.refusal.setStyleSheet('color: #c62828;')
+        self.refusal.hide()
+        layout.addWidget(self.refusal)
+        #: Deletes the feature from the scene.
+        self.delete_button = QPushButton('Delete ring feature')
+        self.delete_button.clicked.connect(lambda: on_delete(self))
+        layout.addWidget(self.delete_button)
+        self._owned = {key for keys, _ in self.groups for key in keys}
+        # The loaded feature's keys that lack a control, kept as loaded.
+        self._unowned: dict[str, Any] = {}
+        for row in self.rows().values():
+            row.before_set = self._refresh
+
+    def _add_group(self, layout: QVBoxLayout, block: type, keys: tuple[str, ...]) -> None:
+        """Add the generated controls of ``keys`` of a typed block to a page."""
+        controls = BlockControls(block, keys=keys)
+        controls.edited.connect(self._on_edited)
+        self.groups.append((keys, controls))
+        layout.addWidget(controls)
+
+    @property
+    def widget(self) -> QWidget:
+        """The panel's page, which the feature's tab shows."""
+        return self._widget
+
+    def rows(self) -> dict[str, FieldRow]:
+        """Every row of every sub-panel, keyed by its dotted path within the feature."""
+        rows: dict[str, FieldRow] = {}
+        for _, controls in self.groups:
+            rows.update(controls.all_rows())
+        return rows
+
+    def _feature(self, scene: Mapping[str, Any]) -> Mapping[str, Any]:
+        """The panel's entry of a scene's features; empty when the scene has none."""
+        features = scene_ring_features(scene)
+        feature = features[self.index] if self.index < len(features) else None
+        return feature if isinstance(feature, Mapping) else {}
+
+    def _load_feature(self, feature: Mapping[str, Any]) -> None:
+        """Show a feature's values in the controls."""
+        for keys, controls in self.groups:
+            controls.load({key: feature[key] for key in keys if key in feature})
+        self._unowned = {key: value for key, value in feature.items() if key not in self._owned}
+        self._show_unused()
+
+    def load(self, scene: Mapping[str, Any]) -> None:
+        """Show the scene's feature in the controls."""
+        self._load_feature(self._feature(scene))
+
+    def block(self) -> dict[str, Any]:
+        """The feature described by the controls, with each loaded key that lacks a control."""
+        feature = dict(self._unowned)
+        for _, controls in self.groups:
+            feature.update(controls.block())
+        return feature
+
+    def save(self, scene: dict[str, Any]) -> None:
+        """Write the feature into the scene's ``ring_system.features`` list."""
+        scene_ring_features(scene)[self.index] = self.block()
+
+    def show_effective(self, scene: Mapping[str, Any]) -> None:
+        """Show the renderer's value of each unset key."""
+        self._show_values(ring_feature_effective_values(scene, self.index))
+
+    def _show_values(self, values: Mapping[str, Any]) -> None:
+        """Show the renderer's values in the unset rows."""
+        for _, controls in self.groups:
+            controls.show_unset(values)
+        self._show_unused()
+
+    def show_refusal(self, error: SimSceneValidationError | None) -> None:
+        """Show each line of a refusal that refers to the feature."""
+        lines: list[str] = []
+        if error is not None:
+            pattern = rf'\bring_system\.features\[{self.index}\]'
+            for line in str(error).splitlines():
+                _, _, rest = line.partition(': ')
+                if re.search(pattern, rest):
+                    lines.append(rest)
+        self.refusal.setText('\n'.join(lines))
+        self.refusal.setVisible(bool(lines))
+
+    def _refresh(self) -> None:
+        """Show the renderer's values for the scene as it stands, if validation accepts it."""
+        values = ring_feature_effective_values(self._scene(), self.index)
+        if values:
+            self._show_values(values)
+
+    def _show_unused(self) -> None:
+        """Gray out each shape key that the feature's kind does not take, and bound the
+        orbit's keys by each other."""
+        reasons = ring_feature_unavailable(self.block())
+        for keys, controls in self.groups:
+            controls.show_unavailable({key: reasons[key] for key in keys if key in reasons})
+        self._tie_orbit()
+
+    def _tie_orbit(self) -> None:
+        """Keep the drawn orbit closed, with a positive semimajor axis, as validation
+        requires."""
+        rows = self.rows()
+        a_row, ae_row = rows['orbit.a_px'], rows['orbit.ae_px']
+        a, ae = _shown(a_row), _shown(ae_row)
+        limit_row(ae_row, high=a - _step(ae_row))
+        limit_row(a_row, low=ae + _step(a_row) if ae_row.is_set() else None)
+        delta_a_row, delta_ae_row = rows['orbit_error.delta_a_px'], rows['orbit_error.delta_ae_px']
+        ae = ae if ae_row.is_set() else 0.0
+        delta_a = _shown(delta_a_row) if delta_a_row.is_set() else 0.0
+        delta_ae = _shown(delta_ae_row) if delta_ae_row.is_set() else 0.0
+        # The drawn eccentric amplitude is clamped at zero, and the drawn semimajor axis
+        # must exceed it.
+        drawn_ae = max(0.0, ae + delta_ae)
+        limit_row(delta_a_row, low=drawn_ae - a + _step(delta_a_row))
+        limit_row(delta_ae_row, high=a + delta_a - ae - _step(delta_ae_row))
+
+    def _duplicate_name(self, feature: dict[str, Any]) -> str | None:
+        """Why ``feature`` would share a name with another feature, or None when it would
+        not.
+
+        The ring system is checked as it is; a system that validation refuses for another
+        reason leaves the names unchecked, and the refusal says why.
+        """
+        ring_system = copy.deepcopy(self._scene().get('ring_system'))
+        if not isinstance(ring_system, dict) or not isinstance(ring_system.get('features'), list):
+            return None
+        ring_system['features'][self.index] = feature
+        try:
+            parse(RingSystem, ring_system, source='ring_system')
+        except SchemaError as error:
+            text = str(error)
+            return text if 'effective name' in text else None
+        return None
+
+    def _on_edited(self) -> None:
+        """Pass an edit on, putting back a name that another feature holds."""
+        old = self._feature(self._scene())
+        feature = self.block()
+        if feature.get('name') != old.get('name'):
+            reason = self._duplicate_name(feature)
+            if reason is not None:
+                self._load_feature(old)
+                self._on_message(f'Name put back: {reason}')
+                return
+        self._show_unused()
+        self._on_edit(self)
+
+
+class RingSystemPanel(BlockPanel):
+    """The editor's controls for the ring system's own keys, every key but the features.
+
+    Parameters:
+        scene: Returns the scene being edited.
+        on_edit: Called with the panel after each edit of its controls.
+    """
+
+    def __init__(
+        self,
+        *,
+        scene: Callable[[], dict[str, Any]],
+        on_edit: Callable[[BlockPanel], None],
+    ) -> None:
+        """Build the panel's group and its generated controls."""
+        super().__init__(
+            'ring_system',
+            RingSystem,
+            effective=ring_system_effective_values,
+            scene=scene,
+            on_edit=on_edit,
+            title='Ring system',
+        )
+        self.controls.edited.connect(self._tie_spokes)
+
+    def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
+        """A row or group for every key of the ring system but its features."""
+        return BlockControls(block, keys=_SYSTEM_KEYS)
+
+    def _concerns(self, path: str) -> bool:
+        """Whether a refused key path lies in the ring system outside its features."""
+        if path.startswith('ring_system.features'):
+            return False
+        return path == self.key or path.startswith(f'{self.key}.')
+
+    def load(self, scene: Mapping[str, Any]) -> None:
+        """Show the scene's ring system in the controls."""
+        ring_system = scene.get(self.key)
+        ring_system = ring_system if isinstance(ring_system, Mapping) else {}
+        self.controls.load({key: value for key, value in ring_system.items() if key != 'features'})
+        self.controls.show_unset(ring_system_effective_values(scene))
+        self._tie_spokes()
+
+    def save(self, scene: dict[str, Any]) -> None:
+        """Write the ring system's keys into the scene, keeping its features."""
+        ring_system = self.controls.block()
+        features = scene_ring_features(scene)
+        if features or isinstance(scene.get(self.key, {}).get('features'), list):
+            ring_system['features'] = features
+        scene[self.key] = ring_system
+
+    def _tie_spokes(self) -> None:
+        """Keep the spokes' inner radius below their outer radius, as validation requires."""
+        rows = self.controls.all_rows()
+        inner, outer = rows['azimuthal.spokes.r_inner_px'], rows['azimuthal.spokes.r_outer_px']
+        limit_row(inner, high=_shown(outer) - _step(inner))
+        limit_row(outer, low=_shown(inner) + _step(outer))

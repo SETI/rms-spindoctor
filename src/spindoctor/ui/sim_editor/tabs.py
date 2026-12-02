@@ -14,6 +14,19 @@ from PyQt6.QtWidgets import QMessageBox, QWidget
 from spindoctor.sim.scene.fields import default_body_name, default_body_range_km, scene_value
 from spindoctor.ui.sim_editor.base import SimEditorBase
 from spindoctor.ui.sim_editor.body import BodyPanel
+from spindoctor.ui.sim_editor.ring import RingFeaturePanel, RingSystemPanel, scene_ring_features
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, scrolled
+from spindoctor.ui.sim_editor.star import StarPanel, default_star_name
+
+
+def _ring_title(features: list[dict[str, Any]], index: int) -> str:
+    """A ring feature's tab title: its name, or the positional name the renderer gives it."""
+    return str(scene_value(features[index], 'name', f'RING-FEATURE-{index + 1}'))
+
+
+def _star_title(stars: list[dict[str, Any]], index: int) -> str:
+    """A star's tab title: its name, or the positional name the renderer gives it."""
+    return str(scene_value(stars[index], 'name', default_star_name(index)))
 
 
 class TabsMixin(SimEditorBase):
@@ -163,7 +176,7 @@ class TabsMixin(SimEditorBase):
             existing_names.add(str(scene_value(body, 'name', default_body_name(body_idx))).lower())
         for star in self.sim_params.get('stars', []):
             existing_names.add(str(scene_value(star, 'name', '')).lower())
-        for feature in self._ring_features():
+        for feature in scene_ring_features(self.sim_params):
             existing_names.add(str(scene_value(feature, 'name', '')).lower())
 
         # Try the base name first
@@ -218,16 +231,8 @@ class TabsMixin(SimEditorBase):
         """Append a ring_system feature (creating the block) and select its tab."""
         ring_system = self.sim_params.get('ring_system')
         if ring_system is None:
-            ring_system = {
-                'geometry': {
-                    'center_v': self.sim_params['size_v'] / 2.0,
-                    'center_u': self.sim_params['size_u'] / 2.0,
-                    'opening_deg_obs': 90.0,
-                    'opening_deg_sun': 90.0,
-                    'node_deg': 0.0,
-                },
-                'features': [],
-            }
+            # A new ring system sets only the opening angles, which it requires.
+            ring_system = {'geometry': {'opening_deg_obs': 90.0, 'opening_deg_sun': 90.0}}
             self.sim_params['ring_system'] = ring_system
         features = ring_system.get('features')
         if features is None:
@@ -236,18 +241,14 @@ class TabsMixin(SimEditorBase):
         if params is None:
             default_name = f'Ring{len(features) + 1}'
             unique_name = self._find_unique_name(default_name)
+            # A new feature sets its name and the keys that a ringlet requires; every
+            # other key is left out.
             p = {
                 'name': unique_name,
                 'kind': 'ringlet',
                 'tau': 1.0,
                 'width_px': 20.0,
-                'navigable': True,
-                'orbit': {
-                    'a_px': 100.0,
-                    'ae_px': 0.0,
-                    'long_peri_deg': 0.0,
-                    'rate_peri_deg_per_day': 0.0,
-                },
+                'orbit': {'a_px': 100.0},
             }
         else:
             p = params
@@ -266,16 +267,8 @@ class TabsMixin(SimEditorBase):
         if params is None:
             default_name = f'Star{len(self.sim_params["stars"]) + 1}'
             unique_name = self._find_unique_name(default_name)
-            p = {
-                'name': unique_name,
-                # The frame center, stated the way the star record builder
-                # states the default it stands in for an omitted position.
-                'v': self.sim_params['size_v'] / 2.0,
-                'u': self.sim_params['size_u'] / 2.0,
-                'vmag': 3.0,
-                'spectral_class': 'G2',
-                'psf_size': [11, 11],
-            }
+            # A new star sets only its name; every other key is left out.
+            p = {'name': unique_name}
         else:
             p = params
         idx = len(self.sim_params['stars'])
@@ -344,7 +337,7 @@ class TabsMixin(SimEditorBase):
             if 0 <= data_index < len(self.sim_params['bodies']):
                 del self.sim_params['bodies'][data_index]
         elif kind == 'ring':
-            features = self._ring_features()
+            features = scene_ring_features(self.sim_params)
             ring_system = self.sim_params.get('ring_system', {})
             # The system-level azimuthal / moonlets widgets live on the first
             # feature's tab, so deleting the last feature would strand those
@@ -418,20 +411,14 @@ class TabsMixin(SimEditorBase):
                             )
                             target_tab_name = body_name
                     elif widget_kind == 'ring' and widget_data_index is not None:
-                        features = self._ring_features()
+                        features = scene_ring_features(self.sim_params)
                         if 0 <= widget_data_index < len(features):
-                            ring_name = scene_value(
-                                features[widget_data_index], 'name', f'Ring{widget_data_index + 1}'
-                            )
-                            target_tab_name = ring_name
+                            target_tab_name = _ring_title(features, widget_data_index)
                     elif widget_kind == 'star' and widget_data_index is not None:
                         if 0 <= widget_data_index < len(self.sim_params['stars']):
-                            star_name = scene_value(
-                                self.sim_params['stars'][widget_data_index],
-                                'name',
-                                f'Star{widget_data_index + 1}',
+                            target_tab_name = _star_title(
+                                self.sim_params['stars'], widget_data_index
                             )
-                            target_tab_name = star_name
                     else:
                         raise AssertionError(f'Unknown kind: {widget_kind}')
 
@@ -469,24 +456,31 @@ class TabsMixin(SimEditorBase):
             self._tabs.addTab(tab, tab_name)
 
         # Add ring-feature tabs (in feature-list order: the first feature's
-        # tab carries the shared system-level controls, so it stays first)
-        ring_features = self._ring_features()
-        for i in range(len(ring_features)):
-            tab = self._build_ring_tab(i)
-            tab_name = str(scene_value(ring_features[i], 'name', f'Ring{i + 1}'))
-            self._tabs.addTab(tab, tab_name)
+        # tab carries the ring system's page, so it stays first)
+        for ring_panel in self._ring_panels:
+            ring_panel.widget.deleteLater()
+        for star_panel in self._star_panels:
+            star_panel.widget.deleteLater()
+        ring_features = scene_ring_features(self.sim_params)
+        self._ring_panels = [self._build_ring_panel(i) for i in range(len(ring_features))]
+        self._ring_system_panel = None
+        if self._ring_panels:
+            self._ring_system_panel = RingSystemPanel(
+                scene=lambda: self.sim_params, on_edit=self._on_ring_system_panel_edited
+            )
+            self._ring_system_panel.load(self.sim_params)
+            self._ring_panels[0].pages.addTab(
+                scrolled(self._ring_system_panel.widget), 'Ring system'
+            )
+        for i, panel in enumerate(self._ring_panels):
+            self._tabs.addTab(panel.widget, _ring_title(ring_features, i))
 
         # Add star tabs (sorted by name)
-        star_indices = list(range(len(self.sim_params['stars'])))
-        star_indices.sort(
-            key=lambda i: str(
-                scene_value(self.sim_params['stars'][i], 'name', f'Star{i + 1}')
-            ).lower()
-        )
+        stars = self.sim_params['stars']
+        self._star_panels = [self._build_star_panel(i) for i in range(len(stars))]
+        star_indices = sorted(range(len(stars)), key=lambda i: _star_title(stars, i).lower())
         for i in star_indices:
-            tab = self._build_star_tab(i)
-            tab_name = str(scene_value(self.sim_params['stars'][i], 'name', f'Star{i + 1}'))
-            self._tabs.addTab(tab, tab_name)
+            self._tabs.addTab(self._star_panels[i].widget, _star_title(stars, i))
 
         # Add "+" tab last
         if plus_widget is not None:
@@ -602,4 +596,72 @@ class TabsMixin(SimEditorBase):
                 tab_idx, str(scene_value(body, 'name', default_body_name(panel.index)))
             )
         self._validate_ranges()
+        self._updater.request_update()
+
+    def _show_status(self, text: str) -> None:
+        """Show a sentence in the status bar."""
+        status_bar = self.statusBar()
+        if status_bar is not None:
+            status_bar.showMessage(text, 8000)
+
+    def _build_ring_panel(self, idx: int) -> RingFeaturePanel:
+        """Build and load the panel of the ring feature at ``idx``, tagged for the tab
+        lookups."""
+        panel = RingFeaturePanel(
+            idx,
+            scene=lambda: self.sim_params,
+            on_edit=self._on_ring_panel_edited,
+            on_delete=lambda edited: self._delete_tab_by_index('ring', edited.index),
+            on_message=self._show_status,
+        )
+        panel.load(self.sim_params)
+        panel.widget.setProperty('kind', 'ring')
+        panel.widget.setProperty('data_index', idx)
+        return panel
+
+    def _on_ring_panel_edited(self, panel: RingFeaturePanel) -> None:
+        """Write an edited ring feature into the scene, retitle its tab, and redraw.
+
+        Parameters:
+            panel: The panel whose controls the operator edited.
+        """
+        panel.save(self.sim_params)
+        tab_idx = self._find_tab_by_properties('ring', panel.index)
+        if tab_idx is not None:
+            features = scene_ring_features(self.sim_params)
+            self._tabs.setTabText(tab_idx, _ring_title(features, panel.index))
+        self._updater.request_update()
+
+    def _on_ring_system_panel_edited(self, panel: BlockPanel) -> None:
+        """Write the edited ring system's keys into the scene and redraw.
+
+        Parameters:
+            panel: The ring system's panel.
+        """
+        panel.save(self.sim_params)
+        self._updater.request_update()
+
+    def _build_star_panel(self, idx: int) -> StarPanel:
+        """Build and load the panel of the star at ``idx``, tagged for the tab lookups."""
+        panel = StarPanel(
+            idx,
+            scene=lambda: self.sim_params,
+            on_edit=self._on_star_panel_edited,
+            on_delete=lambda edited: self._delete_tab_by_index('star', edited.index),
+        )
+        panel.load(self.sim_params)
+        panel.widget.setProperty('kind', 'star')
+        panel.widget.setProperty('data_index', idx)
+        return panel
+
+    def _on_star_panel_edited(self, panel: StarPanel) -> None:
+        """Write an edited star into the scene, retitle its tab, and redraw.
+
+        Parameters:
+            panel: The panel whose controls the operator edited.
+        """
+        panel.save(self.sim_params)
+        tab_idx = self._find_tab_by_properties('star', panel.index)
+        if tab_idx is not None:
+            self._tabs.setTabText(tab_idx, _star_title(self.sim_params['stars'], panel.index))
         self._updater.request_update()
