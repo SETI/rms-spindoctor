@@ -512,12 +512,14 @@ class IdealizedScene:
         "The frame's height, in pixels, at least 10.  A smaller frame is refused because the "
         'margin the lens distortion needs grows steeply as the frame shrinks.',
         editor=EditorHint(minimum=MIN_FRAME_SIZE_PX, maximum=9999),
+        label='Height (px)',
     )
     size_u: FrameSide = required(
         'idealized',
         "The frame's width, in pixels, at least 10.  A smaller frame is refused because the "
         'margin the lens distortion needs grows steeply as the frame shrinks.',
         editor=EditorHint(minimum=MIN_FRAME_SIZE_PX, maximum=9999),
+        label='Width (px)',
     )
     exposure_sec: Positive | None = optional(
         'idealized',
@@ -535,6 +537,7 @@ class IdealizedScene:
         'idealized',
         'The observation midtime the frame reports, as its label would.',
         when_absent='no midtime',
+        label='Midtime (UTC)',
     )
     closest_planet: Str | None = optional(
         'idealized',
@@ -547,12 +550,14 @@ class IdealizedScene:
         '``ring_epoch``.',
         default=0.0,
         editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
+        label='Time (TDB s)',
     )
     ring_epoch: Float | None = optional(
         'idealized',
         'The epoch of the ring orbits, in TDB seconds: catalog knowledge both sides read.',
         default=0.0,
         editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
+        label='Ring epoch (TDB s)',
     )
     fit_camera_rotation: Bool | None = optional(
         'idealized',

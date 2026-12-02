@@ -29,7 +29,12 @@ from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.artifacts_tab import artifact_mode_reasons
 
 # A small coiss_nac frame, 100 lines by 140 samples.
-_COISS_NAC: dict[str, Any] = {'instrument': 'coiss_nac', 'size_v': 100, 'size_u': 140}
+_COISS_NAC: dict[str, Any] = {
+    'instrument': 'coiss_nac',
+    'size_v': 100,
+    'size_u': 140,
+    'random_seed': 1,
+}
 # An artifacts block that sets both switches, a keyword key, a list, and a fixed count,
 # its keys in an order that the panel does not use itself.
 _FULL_ARTIFACTS: dict[str, Any] = {
@@ -41,7 +46,7 @@ _FULL_ARTIFACTS: dict[str, Any] = {
     'alternating_lines': {'probability': 1.0, 'period': 2},
 }
 # A small frame on the generic camera, which offers every mode and reads out with a CCD.
-_GENERIC: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140}
+_GENERIC: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
 # The value given to each activation key, so that the mode renders in every frame.
 _ACTIVE: dict[str, float] = {
     'expected_events': 2.0,
@@ -252,7 +257,7 @@ def test_a_decreasing_table_shows_the_refusal_in_the_panel(model: Any) -> None:
 
 def test_a_mode_the_camera_lacks_shows_the_refusal(model: Any) -> None:
     """A loaded mode that the camera does not offer is refused, and the panel says so."""
-    _load(model, {'instrument': 'vgiss_1_nac', 'size_v': 100, 'size_u': 100})
+    _load(model, {'instrument': 'vgiss_1_nac', 'size_v': 100, 'size_u': 100, 'random_seed': 1})
     _enable(model, 'hot_pixels')
     with pytest.raises(SimSceneValidationError) as refusal:
         validate_scene(model.sim_params)
@@ -289,7 +294,7 @@ def test_an_unset_window_shows_the_centered_window(model: Any) -> None:
 
 def test_camera_bias_shows_under_its_detector_artifacts(model: Any) -> None:
     """nhlorri's bias structure shows the camera's values under its detector artifacts."""
-    scene = {'instrument': 'nhlorri', 'size_v': 100, 'size_u': 100}
+    scene = {'instrument': 'nhlorri', 'size_v': 100, 'size_u': 100, 'random_seed': 1}
     _load(model, {**scene, 'artifacts': {'instrument_defaults': ['detector_artifacts']}})
     _effective(model)
     shown = [
@@ -318,7 +323,7 @@ def _active_scene(instrument: str, groups: list[str]) -> dict[str, Any]:
     Under the camera's detector artifacts, a mode listed by the camera is left as an
     empty map, so the camera's activation key turns it on.
     """
-    scene: dict[str, Any] = {'instrument': instrument, 'size_v': 64, 'size_u': 64}
+    scene: dict[str, Any] = {'instrument': instrument, 'size_v': 64, 'size_u': 64, 'random_seed': 1}
     if groups:
         scene['artifacts'] = {'instrument_defaults': groups}
     usable = [name for name in ARTIFACT_MODES if name not in artifact_mode_reasons(scene)]
@@ -384,14 +389,14 @@ def test_a_set_mode_stays_enabled_when_the_camera_changes(model: Any) -> None:
     """A set mode that the new camera lacks stays enabled, so it can be turned off."""
     _load(model, _COISS_NAC)
     _enable(model, 'hot_pixels')
-    model._on_instrument('vgiss_1_nac')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('vgiss_1_nac')
     assert model._artifacts_panel.modes['hot_pixels'].group.isEnabled() is True
 
 
 def test_a_camera_change_grays_an_unset_mode_at_once(model: Any) -> None:
     """Choosing a camera that lacks a mode grays it out before the redraw."""
     _load(model, _COISS_NAC)
-    model._on_instrument('vgiss_1_nac')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('vgiss_1_nac')
     assert model._artifacts_panel.modes['hot_pixels'].group.isEnabled() is False
 
 
@@ -407,7 +412,7 @@ def test_camera_detector_artifacts_are_grayed_for_a_chain_without_their_modes(
 ) -> None:
     """The detector-artifacts group is grayed out when it would turn on a mode that the
     scene's detector chain does not render."""
-    _load(model, {'instrument': 'nhlorri', 'detector': {'detector_model': 'vidicon'}})
+    _load(model, {**_COISS_NAC, 'instrument': 'nhlorri', 'detector': {'detector_model': 'vidicon'}})
     check = model._artifacts_panel.default_group_checks['detector_artifacts']
     assert check.isEnabled() is False
 

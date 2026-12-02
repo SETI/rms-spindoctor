@@ -162,13 +162,15 @@ def test_adding_a_ring_to_a_ring_system_without_features(qapp: QApplication) -> 
 
 
 def test_an_absent_expected_tier_shows_none(qapp: QApplication) -> None:
-    """An expected block that leaves out the tier shows the (none) choice."""
+    """An expected block that leaves out the tier leaves its row unset."""
     model = _loaded({**_FRAME_300_BY_400, 'expected': {'status': 'success'}})
-    assert model._expected_tier_combo.currentText() == '(none)'
+    row = model._expected_panel.controls.all_rows()['confidence_tier']
+    assert row.is_set() is False
 
 
 def test_size_controls_stop_at_the_minimum_frame_size(qapp: QApplication) -> None:
-    """The editor's size spins cannot go below the smallest frame a scene may state."""
+    """The editor's size rows cannot go below the smallest frame a scene may state."""
     model: Any = CreateSimulatedImageModel()
-    assert model._size_v_spin.minimum() == MIN_FRAME_SIZE_PX
-    assert model._size_u_spin.minimum() == MIN_FRAME_SIZE_PX
+    rows = model._general_panel.controls.all_rows()
+    assert rows['size_v'].editor.minimum() == MIN_FRAME_SIZE_PX
+    assert rows['size_u'].editor.minimum() == MIN_FRAME_SIZE_PX

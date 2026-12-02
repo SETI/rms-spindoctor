@@ -50,11 +50,11 @@ from spindoctor.sim.scene.fields import default_body_name, scene_value
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import parse_scene, validate_scene
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
-from spindoctor.ui.sim_editor.base import SimEditorBase
 from spindoctor.ui.sim_editor.frame_status import frame_units_name, has_planted_offset
 from spindoctor.ui.sim_editor.full_render import FullRender, render_full_frame
 from spindoctor.ui.sim_editor.ring import scene_ring_features
 from spindoctor.ui.sim_editor.star import star_position
+from spindoctor.ui.sim_editor.tabs import TabsMixin
 
 # The status bar's words for the image on screen.
 PREVIEW_TEXT = 'Fast preview'
@@ -108,7 +108,7 @@ def _dn_to_display_uint8(image: Any) -> Any:
     return np.clip(arr * scale, 0.0, 255.0).astype(np.uint8)
 
 
-class RenderDisplayMixin(SimEditorBase):
+class RenderDisplayMixin(TabsMixin):
     """Builds the preview panel and owns rendering, display, and selection."""
 
     def _build_psf_preview(self, gen_layout: QFormLayout) -> None:

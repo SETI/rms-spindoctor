@@ -334,7 +334,7 @@ def test_full_inventory_round_trip_preserves_other_blocks(
     model._load_scene()
 
     # Edit exactly one field through the editor's data model (drives _on_random_seed).
-    model._random_seed_spin.setValue(2024)
+    model._general_panel.controls.all_rows()['random_seed'].editor.setValue(2024)
     assert model.sim_params['random_seed'] == 2024
 
     out = tmp_path / 'edited.yaml'
@@ -363,7 +363,7 @@ def test_full_inventory_edit_is_the_only_change(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    model._random_seed_spin.setValue(2024)
+    model._general_panel.controls.all_rows()['random_seed'].editor.setValue(2024)
 
     out = tmp_path / 'edited.yaml'
     monkeypatch.setattr(
@@ -585,7 +585,7 @@ def test_scene_without_sky_counts_does_not_gain_it(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    assert model._sky_counts_check.isChecked() is False
+    assert 'sky_counts' not in model._sky_counts_panel.controls.block()
     assert 'sky_counts' not in model.sim_params
 
     out = tmp_path / 'no_sky_resaved.yaml'
@@ -608,9 +608,9 @@ def test_load_scene_with_sky_counts_checks_group(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    assert model._sky_counts_check.isChecked() is True
-    assert model._sky_density_spin.value() == 8.0
-    assert model._sky_diffuse_spin.value() == 2.5
+    rows = model._sky_counts_panel.controls.all_rows()
+    assert rows['density_factor'].value() == 8.0
+    assert rows['diffuse_e_per_px'].value() == 2.5
 
 
 def test_load_full_scene_syncs_star_asymmetry_controls(
@@ -624,11 +624,8 @@ def test_load_full_scene_syncs_star_asymmetry_controls(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    assert model._star_scatter_check.isChecked() is True
-    assert model._star_scatter_spin.value() == 0.4
-    assert model._expected_group.isChecked() is True
-    assert model._expected_status_combo.currentText() == 'success'
-    assert model._expected_tier_combo.currentText() == 'high'
+    assert model._general_panel.controls.all_rows()['star_catalog_scatter_px'].value() == 0.4
+    assert model._expected_panel.controls.block() == model.sim_params['expected']
 
 
 def _key_paths(value: Any, prefix: str = '') -> set[str]:

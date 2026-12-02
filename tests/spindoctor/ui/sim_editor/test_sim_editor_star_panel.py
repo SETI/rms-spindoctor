@@ -22,7 +22,7 @@ from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 
 # A frame 100 lines by 140 samples.
-_FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140}
+_FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
 # A star that sets a key of every block the panel edits.
 _FULL_STAR: dict[str, Any] = {
     'name': 'Vega',

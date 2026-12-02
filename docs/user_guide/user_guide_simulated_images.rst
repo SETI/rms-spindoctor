@@ -322,6 +322,18 @@ radial bump, and its center when it is a linear ramp. The render sampling group 
 the full render's oversampling factor; the fast preview is always drawn without
 oversampling.
 
+The General tab works the same way. Its frame group has a row for each setting of the
+whole frame: the camera, the frame size, the exposure, the planted pointing offset and
+roll, the seeds, the star catalog scatter, the camera-rotation fit, the midtime, the
+closest planet, and the two times used by the rings. A scene must set the camera, the
+frame size, and the random seed, so their check boxes stay checked. While the noise seed
+is unchecked, its row shows the random seed, which the detector noise then follows. The
+background sky group and the expected outcome group work the same way. The expected
+outcome is read only by the tests, and its group shows the reason when the status and
+the confidence tier disagree. A new scene sets only the camera, the frame size, and the
+random seed. Loading a scene file keeps the scene as it is: a setting left out of the
+file stays out until you check its row.
+
 The General tab's spacecraft ephemeris error group plants an error in the spacecraft's
 position, which moves each body and the ring system by parallax. Its displacement rows
 are grayed out until the reference range is set, because the displacement is zero

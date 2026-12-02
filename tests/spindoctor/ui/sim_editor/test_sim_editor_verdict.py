@@ -52,8 +52,15 @@ from spindoctor.ui.sim_editor.frame_status import frame_units_summary
 
 
 @pytest.fixture
-def model(qapp: QApplication) -> Any:
-    """A freshly constructed simulated-image editor model on its default scene."""
+def model(qapp: QApplication, request: pytest.FixtureRequest) -> Any:
+    """A freshly constructed simulated-image editor model on its default scene.
+
+    Its verdict is the test's ``gated`` stand-in when the test takes one.
+    """
+    if 'gated' in request.fixturenames:
+        return CreateSimulatedImageModel(
+            full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=request.getfixturevalue('gated')
+        )
     return CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC)
 
 
@@ -110,11 +117,9 @@ def _no_error_dialog(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def gated(monkeypatch: pytest.MonkeyPatch) -> _GatedSummary:
-    """Replace the worker's render with a gated stand-in."""
-    stand_in = _GatedSummary()
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', stand_in)
-    return stand_in
+def gated() -> _GatedSummary:
+    """A gated stand-in for the verdict's worker render."""
+    return _GatedSummary()
 
 
 def _edit_offset(model: Any, offset_u: float) -> None:
@@ -272,12 +277,10 @@ def test_the_label_is_written_only_on_the_ui_thread(
     assert {thread.name for thread in writers} == {threading.current_thread().name}
 
 
-def test_a_failed_verdict_render_reaches_the_label(
-    model: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_failed_verdict_render_reaches_the_label(qapp: QApplication) -> None:
     """An exception in the worker's render is reported on the status label."""
     failing = _GatedSummary(error=RuntimeError('verdict boom'))
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', failing)
+    model = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=failing)
     _edit_offset(model, 5.0)
     failing.release(0)
     _wait_for_verdict(model)
@@ -285,11 +288,11 @@ def test_a_failed_verdict_render_reaches_the_label(
 
 
 def test_a_failed_verdict_render_prints_its_traceback(
-    model: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    qapp: QApplication, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """An exception in the worker's render is printed to standard error with its traceback."""
     failing = _GatedSummary(error=RuntimeError('verdict boom'))
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', failing)
+    model = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=failing)
     _edit_offset(model, 5.0)
     failing.release(0)
     _wait_for_verdict(model)
@@ -299,12 +302,10 @@ def test_a_failed_verdict_render_prints_its_traceback(
     assert 'RuntimeError: verdict boom' in err
 
 
-def test_a_base_exception_in_the_worker_reaches_the_label(
-    model: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_base_exception_in_the_worker_reaches_the_label(qapp: QApplication) -> None:
     """An exception outside Exception still reports, so the label never goes blank."""
     failing = _GatedSummary(error=SystemExit('worker exit'))
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', failing)
+    model = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=failing)
     _edit_offset(model, 5.0)
     failing.release(0)
     _wait_for_verdict(model)
@@ -609,8 +610,7 @@ def slow(sim_params):
     for _ in range(40):
         a = scipy.fft.ifft2(scipy.fft.fft2(a)).real
     return real(sim_params)
-verdict.navigated_frame_summary = slow
-window = CreateSimulatedImageModel()
+window = CreateSimulatedImageModel(verdict_work=slow)
 window.show()
 window.sim_params['offset_u'] = 3.0
 window._update_image()

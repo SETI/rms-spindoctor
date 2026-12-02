@@ -5445,17 +5445,24 @@ live preview. Launch it with:
    sd_create_simulated_image
 
 The editor is the :mod:`spindoctor.ui.sim_editor` package: a single
-``QMainWindow`` (``CreateSimulatedImageModel``). Its controls are moving from one
-mixin per schema block to scene panels, one per scene block. A panel owns its
-controls, loads them from the scene, writes its block back, shows, for each key left
-out of the scene, the value used by the renderer, asked of ``resolve_render_settings``,
-and shows the lines of a refusal about its block. The window holds the panels in
-a list and talks to each only through the ``ScenePanel`` protocol. After each panel
-edit, and after a camera change, it asks the artifacts panel to gray out the modes that
+``QMainWindow`` (``CreateSimulatedImageModel``) composed of scene panels, one per
+scene block. A panel owns its controls, loads them from the scene, writes its block
+back, shows, for each key left out of the scene, the value used by the renderer, asked
+of ``resolve_render_settings``, and shows the lines of a refusal about its block. The
+window holds the panels in a list and talks to each only through the ``ScenePanel``
+protocol. After each panel edit it asks the artifacts panel to gray out the modes that
 the scene cannot use, since the camera, the detector model, and the quantization decide
-them. The ``detector``, ``noise``, ``optics``, ``spk_error``, and ``artifacts``
-blocks, the ``oversample`` key, each body, each ring feature, the ring system, and each
-star are panels; the other blocks are still mixins:
+them. Every block is a panel: the scalar keys at the top level, ``spk_error``,
+``sky_counts``, ``expected``, ``detector``, ``noise``, ``optics``, ``oversample``,
+``artifacts``, each body, each ring feature, the ring system, and each star. Loading a
+scene keeps it as it is, and each panel loads its own keys from it, since the editor
+writes only the keys set by the operator. A new scene sets only the keys that a scene
+requires: ``instrument``, ``size_v``, ``size_u``, and ``random_seed``.
+
+Beside the panels, the window takes three mixins, each building on the one before it:
+``TabsMixin`` (the object tabs), ``RenderDisplayMixin`` (the picture), and
+``SceneIoMixin`` (the scene files). ``base.py`` declares the widgets and the data model
+that they share.
 
 .. list-table::
    :widths: 30 70
@@ -5464,8 +5471,8 @@ star are panels; the other blocks are still mixins:
    * - Module
      - Controls / role
    * - ``main_window.py``
-     - Assembles the mixins and the scene panels; owns the cross-cutting
-       scaffolding (data model, render scheduling, window layout).
+     - Composes the scene panels and the three mixins; owns the new scene, the window
+       layout, the render scheduling, and the pan and zoom.
    * - ``field_control.py``
      - How one scalar key is edited, read from its field: the control's kind, range,
        decimals, step, label, and tooltip come from the field's type, validators,
@@ -5538,10 +5545,16 @@ star are panels; the other blocks are still mixins:
        (``PSF_KERNEL_KEYS``) are grayed out. The stray light's direction is grayed
        out for the radial model, and its center for the linear model.
    * - ``global_fields.py``
-     - The General tab's global scene fields, and the ``spk_error`` panel below them.
-       The displacement keys are grayed out while the reference range is left out,
-       since the displacement scales with it. The panel also shows the refusal of a
-       body's or the ring system's range, which ``spk_error`` makes required.
+     - The General tab's panels, every key generated from the field table: a
+       ``TopLevelPanel`` of the scalar keys at the top level of the scene (``GENERAL_KEYS``,
+       with the cameras of the instrument catalog and the planets as choices), the
+       ``spk_error`` panel, the ``sky_counts`` panel, and the test-only ``expected``
+       panel. An unset noise seed shows the random seed, which the detector noise then
+       follows. The ``spk_error`` displacement keys are grayed out while the reference
+       range is left out, since the displacement scales with it, and the panel also shows
+       the refusal of a body's or the ring system's range, which ``spk_error`` makes
+       required. The ``expected`` panel shows the validator's refusal of a status and
+       tier that disagree.
    * - ``artifacts_tab.py``
      - The ``artifacts`` panel and the Artifacts tab's layout: the
        ``instrument_defaults`` groups and the ``adversarial`` flag, the ``detector``
@@ -5568,14 +5581,6 @@ star are panels; the other blocks are still mixins:
        fixed ``count`` of ``dead_pixels`` or ``dead_columns`` unsets
        ``expected_events``, and the reverse. A mode turned on by the camera's detector
        artifacts says so in its title.
-   * - ``background_stars.py``
-     - Background-sky ``sky_counts`` controls (density factor, count-law a and
-       b, diffuse floor) behind a whole-block enable checkbox under absent-key
-       discipline, plus the scene-level ``star_catalog_scatter_px`` control
-       under the same discipline.
-   * - ``expected_outcome.py``
-     - The test-only ``expected`` block: a checkable Expected-outcome group on
-       the General tab (status, confidence tier, status reason).
    * - ``body.py``
      - A body tab's panel, ``BodyPanel``, which edits one entry of ``bodies``. Its
        rows are generated from ``Body`` and split over the sub-panels listed in
@@ -5628,9 +5633,13 @@ star are panels; the other blocks are still mixins:
        star's catalog position for the preview's marks and for a drag. An added star
        sets only its name.
    * - ``tabs.py``
-     - Object-tab lifecycle (the ``+`` tab, ordering, rebuild).
+     - ``TabsMixin``: the object tabs. The ``+`` tab offers a new body, ring feature, or
+       star. A change to the scene's objects rebuilds every object tab from the scene,
+       bodies nearest first, ring features in list order, and stars by name, and deletes
+       each replaced panel (``deleteLater``), so the number of live widgets stays at the
+       number shown; a test counts them across rebuilds.
    * - ``scene_io.py``
-     - Load / Save Scene (YAML) via :mod:`spindoctor.sim.scene`.
+     - ``SceneIoMixin``: Load / Save Scene (YAML) via :mod:`spindoctor.sim.scene`.
    * - ``render_display.py``
      - The picture (fast preview, then full render), its stretch, zoom, and
        saturation overlay, PNG export, and the status bar's units-and-verdict line
@@ -5647,7 +5656,7 @@ star are panels; the other blocks are still mixins:
    * - ``worker.py``
      - ``LatestRequestRunner``, the worker-thread runner both background renders use.
    * - ``widgets.py`` / ``base.py``
-     - Shared widget helpers and the mixin-facing protocol.
+     - Shared widget helpers, and the widgets and data model shared by the mixins.
 
 The editor and the renderer read the same scene. The renderer draws the preview, and
 the editor's controls show the author what the scene holds. Each control shows the
@@ -5655,8 +5664,7 @@ value the renderer draws with:
 
 * **Unset keys.** Leaving a key out means "use the default". An unset row shows, grayed
   out, the value used by the renderer. A panel asks the renderer for a value that the
-  renderer derives, and otherwise shows the default declared by the scene types. The
-  background-sky controls use :data:`~spindoctor.sim.scene.truth.SKY_COUNTS_DEFAULTS`.
+  renderer derives, and otherwise shows the default declared by the scene types.
 * **Values outside a control's range.** A control shows the nearest end of its range.
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum.
 * **Bodies whose name, center, semi-axis c, or range is unset.** An unset name shows
@@ -5684,13 +5692,9 @@ value the renderer draws with:
   panel's displacement rows are grayed out while the range is left out.
 
 The GUI exposes the full scene parameter surface, so any scene that can be
-written by hand in YAML can also be built in the GUI. Two exceptions are
-carried through unedited rather than widget-exposed: the nested
-``instrument_config`` override mapping, and the hand-authored
-known-error check (``known_offset_error_px`` / ``known_offset_error_tol_px``) in
-the expected block. The expected-outcome panel keeps both keys across its enable
-toggle but offers no controls for either; they are baseline-measured values,
-authored in YAML. Scenes
+written by hand in YAML can also be built in the GUI. The nested
+``instrument_config`` override mapping is carried through unedited, without
+controls. Scenes
 round-trip through the **Load / Save Scene (YAML)** buttons, so a scene rendered
 in the GUI can be saved as a catalog artifact and a catalog scene can be loaded
 back to edit; ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py``
@@ -5710,6 +5714,9 @@ full renders, each a ``LatestRequestRunner`` from ``worker.py`` on its own worke
 thread. ``FullRenderRunner`` in ``full_render.py`` renders the offset-free picture.
 ``VerdictRunner`` in ``verdict.py`` renders the frame the navigator reads (see
 :ref:`Instruments <sim-instruments>`), and only for a scene with a planted offset.
+Each runner takes the function that its worker calls, and the window passes it on from
+its ``full_render_work`` and ``verdict_work`` arguments, so a test gives the window a
+stand-in render.
 
 - **Requests.** A request takes the next generation number and an independent deep
   copy of ``sim_params``. At most one render per runner runs. A request made while

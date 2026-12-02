@@ -8,6 +8,7 @@ and saved product uses.  It runs on a worker thread, as a
 preview when it finishes, provided the scene has not changed in the meantime.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -65,32 +66,22 @@ def render_full_frame(sim_params: dict[str, Any]) -> FullRender:
     return FullRender(image=image, meta=meta, units_summary=frame_units_summary(image, inst_config))
 
 
-def _render(sim_params: dict[str, Any]) -> FullRender:
-    """Call :func:`render_full_frame` for the worker.
-
-    The runner holds this wrapper rather than the function itself, so a test can
-    replace :func:`render_full_frame` in this module and the worker calls the
-    replacement.
-
-    Parameters:
-        sim_params: The worker's copy of the scene.
-
-    Returns:
-        The full render.
-    """
-    return render_full_frame(sim_params)
-
-
 class FullRenderRunner(LatestRequestRunner):
     """Runs the full render on a worker thread, latest request wins.
 
     ``ready`` carries the request's scene and its :class:`FullRender`.
     """
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        parent: QObject | None = None,
+        *,
+        work: Callable[[dict[str, Any]], FullRender] = render_full_frame,
+    ) -> None:
         """Create an idle runner.
 
         Parameters:
             parent: The owning Qt object (the editor window).
+            work: The function that renders the worker's copy of the scene.
         """
-        super().__init__(parent, work=_render, description='Full render')
+        super().__init__(parent, work=work, description='Full render')
