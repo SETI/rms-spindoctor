@@ -36,3 +36,8 @@ artifacts:
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
+expected:
+  status: success
+  techniques:
+    RingEdgeNav:
+      tolerance: {error_px: 0.030, worst_px: 0.032, spread_px: 0.002, margin_px: 0.05}

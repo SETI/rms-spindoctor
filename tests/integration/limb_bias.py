@@ -175,7 +175,10 @@ def _navigate(sim_params: dict[str, Any], only_techniques: str) -> Any:
     """Navigate an in-memory sim scene, returning the fused ``NavResult``."""
     obs = ObsSim.from_file('sim://limb_bias', sim_params=sim_params)
     orchestrator = NavOrchestrator(
-        build_models_for_obs(obs), only_models='*', only_techniques=only_techniques
+        build_models_for_obs(obs),
+        config=obs.config,
+        only_models='*',
+        only_techniques=only_techniques,
     )
     return orchestrator.navigate(obs)
 

@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import frame_scene, ring_system_block
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.geometry import RingEdgePolyline
 from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
@@ -78,7 +79,7 @@ def _obs(scene: dict[str, Any]) -> ObsSim:
 
 
 def _nav_features(obs: ObsSim) -> list[NavFeature]:
-    models = NavModelRingsSimulated.instances_for_obs(obs)
+    models = NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert len(models) == 1
     models[0].create_model()
     return models[0].to_features(cast(NavContext, None))
@@ -209,7 +210,7 @@ def test_non_navigable_feature_builds_no_model() -> None:
     """A rendered confounder feature produces no navigator-side model."""
     obs = _obs(_scene({**_ringlet(), 'navigable': False}))
     assert float(np.asarray(obs.data).max()) > 0.0
-    assert NavModelRingsSimulated.instances_for_obs(obs) == []
+    assert NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG) == []
 
 
 def test_edge_kind_predicts_a_single_boundary() -> None:

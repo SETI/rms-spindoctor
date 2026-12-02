@@ -188,7 +188,10 @@ def _primary_technique(result: Any) -> str | None:
 def _navigate_params(sim_params: dict[str, Any], only_techniques: str) -> Any:
     obs = ObsSim.from_file('/tmp/sweep.json', sim_params=sim_params)
     orchestrator = NavOrchestrator(
-        build_models_for_obs(obs), only_models='*', only_techniques=only_techniques
+        build_models_for_obs(obs),
+        config=obs.config,
+        only_models='*',
+        only_techniques=only_techniques,
     )
     return orchestrator.navigate(obs)
 

@@ -9,9 +9,12 @@ from types import SimpleNamespace
 from typing import cast
 
 import pytest
+from tests.packaged_sections import NavConfigWith
 
-from spindoctor.config import Config
-from spindoctor.nav_model import NavModel, build_models_for_obs
+from spindoctor.config import DEFAULT_CONFIG, Config
+from spindoctor.nav_model import NavModel, build_models_for_obs, nav_model_body
+from spindoctor.nav_model.body_shape import load_body_shape
+from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
 from spindoctor.obs import ObsSnapshotInst
 
@@ -40,7 +43,9 @@ def _classes_asked(monkeypatch: pytest.MonkeyPatch, model_source: str) -> list[s
     shipped = {cls.__name__ for cls in registry if cls.__module__.startswith('spindoctor.')}
     for cls in registry:
         monkeypatch.setattr(cls, 'instances_for_obs', classmethod(_record))
-    build_models_for_obs(cast(ObsSnapshotInst, SimpleNamespace(model_source=model_source)))
+    build_models_for_obs(
+        cast(ObsSnapshotInst, SimpleNamespace(model_source=model_source, config=DEFAULT_CONFIG))
+    )
     return [name for name in asked if name in shipped]
 
 
@@ -81,3 +86,30 @@ def test_concrete_model_must_set_its_own_inputs() -> None:
             pass
 
     assert NavModel._registry == registry_before
+
+
+def test_models_take_the_observation_configuration(
+    monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
+) -> None:
+    """A body-shape entry in the observation's configuration reaches ``load_body_shape``."""
+    config = nav_config_with({'sky': {'body_shape': {'ZZTESTBODY': {'crater_scale_km': 123.0}}}})
+    obs = cast(ObsSnapshotInst, SimpleNamespace(model_source='spice', config=config))
+    for cls in NavModel._registry:
+        if cls is not NavModelBody and cls.inputs == 'spice':
+            monkeypatch.setattr(
+                cls, 'instances_for_obs', classmethod(lambda cls, obs, *, config=None: [])
+            )
+    monkeypatch.setattr(
+        nav_model_body,
+        'bodies_in_extfov',
+        lambda obs, *, config=None: [('ZZTESTBODY', {'range': 1.0})],
+    )
+    models = build_models_for_obs(obs)
+    assert len(models) == 1
+    assert load_body_shape('ZZTESTBODY', config=models[0].config).crater_scale_km == 123.0
+    default_obs = cast(
+        ObsSnapshotInst, SimpleNamespace(model_source='spice', config=DEFAULT_CONFIG)
+    )
+    default_models = build_models_for_obs(default_obs)
+    assert default_models[0].config is DEFAULT_CONFIG
+    assert load_body_shape('ZZTESTBODY', config=default_models[0].config).crater_scale_km != 123.0

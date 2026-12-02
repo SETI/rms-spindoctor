@@ -53,9 +53,7 @@ class NavModelStarsSimulated(NavModelStars):
     inputs = 'scene_view'
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return one star model for a simulated obs whose scene has stars.
 
         A scene that has no stars gets no star model, so the orchestrator never
@@ -63,8 +61,7 @@ class NavModelStarsSimulated(NavModelStars):
 
         Parameters:
             obs: Observation snapshot.
-            config: Configuration passed to the constructed instance.  None
-                uses ``DEFAULT_CONFIG``.
+            config: Configuration passed to the constructed instance.
 
         Returns:
             ``[NavModelStarsSimulated('stars', obs)]`` when the scene has at

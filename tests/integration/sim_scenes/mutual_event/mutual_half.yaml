@@ -23,7 +23,7 @@ exposure_sec: 1.0
 # off, and 0.012 px with a template drawn by coverage.  The fused result stays a
 # medium-tier success rather than degrading to conflicted.
 # Known error: over the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 101 to 808 the fused error runs 0.342 to 0.348 px (spread
+# noise_seed 2101 to 2808 the fused error runs 0.342 to 0.348 px (spread
 # 0.006 px).  Each end of the band sits a margin of max(0.05 px, a fifth of
 # the spread) = 0.05 px outside, giving [0.291, 0.399] px.
 bodies:
@@ -57,3 +57,6 @@ expected:
   confidence_tier: medium
   known_offset_error_px: 0.345
   known_offset_error_tol_px: 0.054
+  techniques:
+    BodyBlobNav:
+      known_error: {smallest: 10.195, largest: 12.293, margin: 0.4196, low: 9.775, high: 12.713}

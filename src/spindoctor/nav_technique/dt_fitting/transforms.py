@@ -90,7 +90,7 @@ def _compute_residuals_and_jacobian(
 
     Bilinear DT samples are differentiable almost everywhere, so a
     central-difference Jacobian with a small step gives a good local
-    linearisation.  The step is fixed at 0.25 pixels — large enough to
+    linearisation.  The step is fixed at 0.25 pixels -- large enough to
     cross several DT bilinear cells (the DT grows by 1 every full
     pixel), small enough to remain within the bilinear interpolant's
     local quadratic regime.

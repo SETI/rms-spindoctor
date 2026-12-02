@@ -131,9 +131,7 @@ class NavModelRingsSimulated(NavModelRingsBase):
         self._bbox_extfov_vu: tuple[int, int, int, int] = (0, 0, 0, 0)
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Build one simulated ring model per navigable ring_system feature.
 
         Reads the navigator view (``obs.nav_params['ring_system']``),
@@ -141,8 +139,7 @@ class NavModelRingsSimulated(NavModelRingsBase):
 
         Parameters:
             obs: Observation snapshot.
-            config: Configuration passed to the constructed instances.  None
-                uses ``DEFAULT_CONFIG``.
+            config: Configuration passed to the constructed instances.
 
         Returns:
             One ``NavModelRingsSimulated`` per navigable feature.

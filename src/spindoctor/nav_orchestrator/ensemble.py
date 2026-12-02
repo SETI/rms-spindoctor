@@ -1,4 +1,4 @@
-"""Ensemble — reconcile per-technique results into a single NavResult.
+"""Ensemble -- reconcile per-technique results into a single NavResult.
 
 The ensemble is the single point in the pipeline where multiple per-technique
 estimates become one offset.  The steps are:
@@ -427,8 +427,8 @@ class _CombinedEstimate:
             matching the input parameter dimensionality.
         is_rank_deficient: True when the *translation block* of the
             combined covariance has an unobservable direction (a null or
-            sentinel axis).  An unobservable rotation alone — every
-            contributing technique reporting the rotation sentinel — does
+            sentinel axis).  An unobservable rotation alone -- every
+            contributing technique reporting the rotation sentinel -- does
             not make the translation fix rank-deficient.
     """
 
@@ -462,7 +462,7 @@ def _combine_precision_weighted(
     Parameters:
         group: Non-empty list of agreeing results.  Every member must
             share the same parameter dimensionality (all 2-DoF or all
-            3-DoF — :func:`_agreement_groups` already enforces this).
+            3-DoF -- :func:`_agreement_groups` already enforces this).
         rcond: rcond for ``pinvh``.
         max_allowed_rotation_deg: Small-angle bound; each 3-DoF input's
             ``rotation_rad`` magnitude must stay strictly below this many
@@ -614,7 +614,7 @@ def _combine_confidence(
     significant_threshold = 0.1 * max(weights)
     # The agreement boost reflects independent corroboration, so a
     # prior-descendant whose seeding technique is in the group does not
-    # count toward it (issue #222) — its agreement re-observes its own seed.  Its
+    # count toward it (issue #222) -- its agreement re-observes its own seed.  Its
     # precision still participates in the weighted average.
     corroborating = set(corroborating_members(group))
     n_significant = sum(
@@ -709,7 +709,7 @@ def ensemble(
             orchestrator's ``_collect_annotations`` pass.
 
     Returns:
-        A single NavResult — ok / conflicted / failed.
+        A single NavResult -- ok / conflicted / failed.
     """
     md = model_metadata if model_metadata is not None else {}
     ann = annotations if annotations is not None else Annotations()
@@ -828,7 +828,7 @@ def ensemble(
             apply_disagreement_penalty=apply_disagreement_penalty,
         )
     except ValueError:
-        # Total weight zero — offset unobservable in every contributing
+        # Total weight zero -- offset unobservable in every contributing
         # input.
         IMAGE_LOGGER.info(
             'Combined precision-weighted offset is unobservable: every input '

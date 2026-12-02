@@ -39,7 +39,7 @@ def tukey_biweight_weights(
 
     so residuals beyond ``c`` are dropped completely.  Callers are
     responsible for scaling residuals to the desired robust scale before
-    invoking — typically dividing by an estimate of the residual standard
+    invoking -- typically dividing by an estimate of the residual standard
     deviation so that ``c = 4.685`` corresponds to the conventional 95 %
     asymptotic efficiency under Gaussian errors.
 

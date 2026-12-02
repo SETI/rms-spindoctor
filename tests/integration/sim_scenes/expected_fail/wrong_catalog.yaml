@@ -18,7 +18,7 @@ exposure_sec: 1.0
 # which redraw the catalog scatter as well as the noise, the scene fails as
 # expected on 15.  On seed 1111 StarUniqueMatchNav matches a coincidental star
 # and the frame is a medium-tier success 11.3 px wrong (#862).  With the scatter
-# held and only the noise redrawn (noise_seed 101 to 808), it fails as expected
+# held and only the noise redrawn (noise_seed 2101 to 2808), it fails as expected
 # on all 9 draws.
 optics:
   psf:

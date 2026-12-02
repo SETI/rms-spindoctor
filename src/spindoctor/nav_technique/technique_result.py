@@ -1,4 +1,4 @@
-"""NavTechniqueResult — the per-technique output consumed by the ensemble."""
+"""NavTechniqueResult -- the per-technique output consumed by the ensemble."""
 
 import math
 from dataclasses import dataclass

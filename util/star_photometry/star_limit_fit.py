@@ -51,6 +51,12 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
    the encircled-energy radii, and the narrowest star
    (:mod:`util.star_photometry.star_psf_summary`).
 
+A star flagged ``core_cleaned`` (the archive's cleaning, mainly its despike step, changed a
+pixel of its core, see
+:func:`util.star_photometry.voyager_iss_star_limits.cleaned_cores`) is left out of steps 1,
+2, and 6: its core is short of light, so it reads faint and its fitted PSF wide.
+It stays in steps 3 and 4, which describe the stars as the navigator meets them.
+
 A frame whose catalog query stopped at the measurement's star budget (``budget_reached``,
 see :mod:`util.star_photometry.frame_measure`) is left out of steps 2 to 4: it lists too
 few stars for its blend flags and sky annuli to see every neighbor.  A frame centered
@@ -230,6 +236,24 @@ def _clean(star: dict[str, Any]) -> bool:
     )
 
 
+def _core_intact(star: dict[str, Any]) -> bool:
+    """Return whether a star's core holds its own light in the photometric image.
+
+    A measurement program whose archive's cleaning replaced pixels of a star's core
+    (mainly Voyager's despike step) flags the star ``core_cleaned``.  Its light there is short and
+    its shape is not the camera's, so it is left out of the aperture correction, the zero point, and
+    the PSF summary, and kept in the detection limit, which describes the stars as the
+    navigator meets them.
+
+    Parameters:
+        star: A star record.
+
+    Returns:
+        False when the star is flagged.
+    """
+    return not star.get('core_cleaned', False)
+
+
 @dataclass
 class FitResult:
     """Everything fitted for one camera.
@@ -386,7 +410,7 @@ def _apcorr(rows: list[dict[str, Any]]) -> dict[str, float]:
     """
     ratios: dict[str, list[float]] = defaultdict(list)
     for row in rows:
-        if not _clean(row) or row['flux'] <= 0.0:
+        if not (_clean(row) and _core_intact(row)) or row['flux'] <= 0.0:
             continue
         if row['flux_big'] / max(row['flux_big_sigma'], 1e-9) < APCORR_MIN_FLUX_SNR:
             continue
@@ -466,6 +490,7 @@ def fit_camera(
         and not r['budget_reached']
         and abs(r['galactic_latitude']) >= zero_point_min_galactic_latitude
         and _clean(r)
+        and _core_intact(r)
         and r['detected']
         and r['flux_big'] > 0.0
         and r['flux_big_sigma'] > 0.0

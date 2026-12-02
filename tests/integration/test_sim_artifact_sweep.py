@@ -31,7 +31,9 @@ _SCENE_IDS = [p.stem for p in _SCENE_PATHS]
 
 def _navigate(scene: dict[str, Any]) -> Any:
     obs = ObsSim.from_file('/tmp/artifact_sweep.yaml', sim_params=scene)
-    orchestrator = NavOrchestrator(build_models_for_obs(obs), only_models='*', only_techniques='*')
+    orchestrator = NavOrchestrator(
+        build_models_for_obs(obs), config=obs.config, only_models='*', only_techniques='*'
+    )
     return orchestrator.navigate(obs)
 
 

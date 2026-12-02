@@ -1,11 +1,11 @@
-"""``StarFieldFromCatalogNav`` — multi-star RANSAC pattern matcher.
+"""``StarFieldFromCatalogNav`` -- multi-star RANSAC pattern matcher.
 
 The technique is the long-pole prior-free star fit: it makes no assumption
 about which detection corresponds to which catalog star, and recovers a
 2-D translation purely from the *geometry* of bright sources in the image
 matched against the predicted catalog field.
 
-Algorithm — four sub-pieces:
+Algorithm -- four sub-pieces:
 
 1. **Source detection.**  The image is matched-filtered against a
    small Gaussian PSF kernel; pixels that are local maxima above
@@ -29,8 +29,8 @@ Algorithm — four sub-pieces:
 3. **RANSAC.**  Each (detection-triplet, catalog-triplet) candidate is
    scored by counting detection-to-catalog inliers under the
    translation it implies.  Candidates are iterated in deterministic
-   order — sorted first by hash distance ascending, then by sorted
-   ``(idx_A, idx_B, idx_C)`` ascending — so the matcher's choice of
+   order -- sorted first by hash distance ascending, then by sorted
+   ``(idx_A, idx_B, idx_C)`` ascending -- so the matcher's choice of
    winner is fully reproducible (Cardinal Principle 3, Part 3
    §"Determinism in RANSAC").
 4. **Verification.**  With the best transform's inlier set, the
@@ -561,7 +561,7 @@ def _triplet_hash(
     d_bc = math.hypot(bc_v, bc_u)
     if d_ab <= 0.0 or d_ac <= 0.0:
         return None
-    # Collinear-but-distinct triplets produce ``theta = 0`` or ``pi`` —
+    # Collinear-but-distinct triplets produce ``theta = 0`` or ``pi`` --
     # a hash that can match any other 0-or-pi hash regardless of scale,
     # which is a false-match trap for the RANSAC matcher.  Reject when
     # the 2-D cross product magnitude (``d_ab * d_ac * |sin(theta)|``)
@@ -670,7 +670,7 @@ def _hash_distance_sq(
 
     ``ratio_weight`` scales the two ratio components and
     ``angle_weight`` scales the angle component.  Both default to 1.0
-    in the YAML — radians and dimensionless ratios end up roughly
+    in the YAML -- radians and dimensionless ratios end up roughly
     comparable in magnitude over the typical triplet shapes.
     """
     dr1 = h1[0] - h2[0]
@@ -813,7 +813,7 @@ class StarFieldFromCatalogNav(NavTechnique):
 
     Class attributes:
         accepts_feature_types: ``frozenset({STAR})``.
-        requires_prior: ``False`` — runs in pass 1.
+        requires_prior: ``False`` -- runs in pass 1.
     """
 
     name = 'StarFieldFromCatalogNav'
@@ -846,7 +846,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         """Report feasibility based on the predictable-star cohort.
 
         Reads only feature metadata; never any pixels.  Feasible when
-        at least three usable STAR features are in the input set —
+        at least three usable STAR features are in the input set --
         below that the matcher cannot form a single triplet.
         """
         usable = usable_stars(features)
@@ -1321,7 +1321,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         Each detection triplet is matched against every catalog triplet
         whose hash-distance falls within ``hash_match_tolerance``.  The
         candidate list is sorted by ``(hash_dist_sq, sorted
-        detection-source indices ascending, catalog-triplet index)`` —
+        detection-source indices ascending, catalog-triplet index)`` --
         per plans/archive/AUTONAV_PLAN_2026-06-19.md §33 the sorted-ascending detection tuple
         ``(min, mid, max)`` is the canonical tie-breaker, not the
         geometric apex-first ``(a, b, c)`` order, because the
@@ -1673,7 +1673,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         distances0 = np.hypot(residuals0[:, 0], residuals0[:, 1])
         scale = float(np.median(distances0)) if distances0.size > 0 else 0.0
         if scale <= 0.0:
-            # Perfect fit — no scatter — biweight weights are unity by
+            # Perfect fit -- no scatter -- biweight weights are unity by
             # construction (every residual is zero).
             return offset0, weights0, residuals0
         scaled = distances0 / scale
@@ -1699,7 +1699,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         weights total zero.
 
         Returns:
-            ``(SimilarityFit, weights)`` — the converged fit plus the
+            ``(SimilarityFit, weights)`` -- the converged fit plus the
             per-correspondence weights used in the final iteration.
         """
         n = det_inliers.shape[0]
@@ -1784,13 +1784,13 @@ class StarFieldFromCatalogNav(NavTechnique):
 
             var_axis = max(sum_i w_i r_axis_i**2 / max(N - 3, 1), 1.0)
 
-        floored at 1 px**2 — the same positive-definite floor the
-        translation block applies — so a noise-free fit cannot report
+        floored at 1 px**2 -- the same positive-definite floor the
+        translation block applies -- so a noise-free fit cannot report
         a degenerate rotation variance.  This is exact for anisotropic
         residuals (``var_v != var_u``); in the isotropic limit it
         reduces to the classic lever-arm form
         ``chi2_nu_residual / sum_i w_i * |cat_i - cc|**2``.
-        Cross-terms are zero — with the rotation taken about the
+        Cross-terms are zero -- with the rotation taken about the
         weighted catalog centroid the translation and rotation
         parameters of a Procrustes fit are uncorrelated.  Whenever the
         catalog spread is too small to constrain rotation (numerically

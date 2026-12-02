@@ -4,20 +4,20 @@ The star NavModel no longer gates on this DN-based SNR: STAR features are
 selected purely by magnitude against ``obs.star_max_usable_vmag()`` (see
 ``spindoctor.nav_model.stars.nav_model_stars``), which carries no dependence on
 any DN-to-image-unit scale.  This module is retained for its reusable
-photometry helpers — ``psf_sigma_px`` (imported by ``detection`` and
+photometry helpers -- ``psf_sigma_px`` (imported by ``detection`` and
 ``nav_model_body``), ``psf_aperture_pixels``, ``integrated_signal_dn``,
 ``star_camera_mag`` (the magnitude a star limit is compared with), and the
-``SCLASS_TO_B_MINUS_V`` re-export — and the ``predicted_snr``
+``SCLASS_TO_B_MINUS_V`` re-export -- and the ``predicted_snr``
 formula is kept as a raw-DN diagnostic, not used by the navigator's star
 gate.
 
 The (diagnostic) ``predicted_snr`` estimate of how detectable a star is
 at its predicted pixel position uses three inputs:
 
-- ``obs.star_psf()`` — the per-camera-per-filter PSF.
-- ``NavContext.image_noise_sigma`` — robust MAD-based noise estimate over
+- ``obs.star_psf()`` -- the per-camera-per-filter PSF.
+- ``NavContext.image_noise_sigma`` -- robust MAD-based noise estimate over
   the sensor area in the image's native units.
-- ``star.dn`` — the integrated DN expected for the star in the
+- ``star.dn`` -- the integrated DN expected for the star in the
   instrument's bandpass, computed from its camera magnitude
   (:func:`star_camera_mag`) via the ``2.512 ** -(mag - 4)`` flux-to-DN scaling.  ``star.dn`` is the
   total signal across the PSF support; the per-pixel signal is that

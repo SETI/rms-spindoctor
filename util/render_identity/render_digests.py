@@ -48,6 +48,11 @@ ROOT = Path.cwd()
 sys.path.insert(0, str(ROOT / 'src'))
 sys.path.insert(0, str(ROOT))
 
+# The tests package pins NumPy's SIMD code path, which takes effect only when it is
+# imported before NumPy, so the digests match the renders the test suite compares.
+import tests  # noqa: E402, F401
+
+# isort: split
 import numpy as np  # noqa: E402
 from tests.integration.sim_sweep import (  # noqa: E402
     build_sweep_params,

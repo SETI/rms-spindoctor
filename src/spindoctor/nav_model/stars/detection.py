@@ -1,6 +1,6 @@
 """DAOPHOT-style star detection helpers.
 
-The orchestrator never calls this module — predicted-from-catalog star
+The orchestrator never calls this module -- predicted-from-catalog star
 features are emitted by ``NavModelStars.to_features`` directly.  The
 detector exists so a downstream technique (``StarRefineNav`` etc.) can
 sweep the image for centroidable stars when the catalog match is

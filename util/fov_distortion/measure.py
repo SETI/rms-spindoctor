@@ -33,7 +33,6 @@ from util.fov_distortion.decompose import FrameDecomposition, decompose_frame
 
 from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.config.sections import SkyGroup
-from spindoctor.nav_model.nav_model import build_models_for_obs
 from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
 from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
 from spindoctor.obs import inst_name_to_obs_class
@@ -292,11 +291,10 @@ def measure_frame(
 
     # The models take a Config and read many of its sections, so the view is cast to
     # one; it answers every attribute through the wrapped Config.
-    models = build_models_for_obs(
-        obs, config=cast(Config, _StarCapConfig(config, max_stars=params.max_stars))
-    )
+    capped = cast(Config, _StarCapConfig(config, max_stars=params.max_stars))
+    models = NavModelStars.instances_for_obs(obs, config=capped)
     star_models = [m for m in models if isinstance(m, NavModelStars)]
-    result = NavOrchestrator(models, only_models='stars').navigate(obs)
+    result = NavOrchestrator(models, config=capped, only_models='stars').navigate(obs)
     if result.offset_px is None:
         return FrameMeasurement(
             image_name=image_name,
