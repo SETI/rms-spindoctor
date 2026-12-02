@@ -43,6 +43,7 @@ from spindoctor.sim.instruments.navigator_link import (
 )
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.boundary import PLANTED_POINTING_KEYS
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_body_name, scene_value
 from spindoctor.sim.scene.validate import validate_scene
@@ -229,7 +230,10 @@ class RenderDisplayMixin(SimEditorBase):
         self._showing_full_render = full_render
         self._full_render_failed = False
         # The status line's tooltip lists what this image's render resolved.
-        settings = resolve_render_settings(scene, preview=not full_render)
+        # Both images are offset-free renders, so the settings resolve from the scene
+        # without its planted pointing, as the driver does for them.
+        unshifted = {**scene, **dict.fromkeys(PLANTED_POINTING_KEYS, 0.0)}
+        settings = resolve_render_settings(unshifted, preview=not full_render)
         self._units_label.setToolTip('\n'.join(settings.log_lines()))
         self._set_image_kind(FULL_RENDER_TEXT if full_render else PREVIEW_TEXT)
         self._display_image()

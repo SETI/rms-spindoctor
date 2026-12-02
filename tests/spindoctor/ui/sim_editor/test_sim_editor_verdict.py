@@ -43,6 +43,7 @@ from tests.spindoctor.ui.sim_editor.sim_editor_waits import (
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor import verdict as verdict_module
 from spindoctor.ui.sim_editor import worker as worker_module
@@ -601,3 +602,13 @@ def test_exiting_the_editor_mid_render_exits_cleanly() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stderr[-2000:]
+
+
+def test_units_label_tooltip_leaves_out_the_planted_roll(model: Any) -> None:
+    """The tooltip's frame margin comes from the offset-free render the editor displays."""
+    _set_offscreen_body_scene(model)
+    model.sim_params['offset_rotation_deg'] = 45.0
+    model.sim_params['optics'] = {'smear': [{'dv_px': 20.0, 'du_px': 0.0, 'object_class': 'all'}]}
+    model._update_image()
+    expected = resolve_render_settings({**model.sim_params, 'offset_rotation_deg': 0.0})
+    assert f'frame margin {expected.margin_px} px' in model._units_label.toolTip()
