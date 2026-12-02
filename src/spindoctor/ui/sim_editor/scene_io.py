@@ -185,7 +185,7 @@ class SceneIoMixin(SimEditorBase):
             panel.load(self.sim_params)
         # The Optics-tab controls (PSF, smear, distortion, ghosts, stray
         # light, oversample, spk_error) and the Artifacts-tab controls
-        # (instrument defaults, detector override) sync from their own blocks.
+        # (instrument defaults, mode rows) sync from their own blocks.
         self._sync_optics_from_params()
         self._sync_artifacts_from_params()
         # Update background-sky (sky_counts) controls.  Absent-key discipline:

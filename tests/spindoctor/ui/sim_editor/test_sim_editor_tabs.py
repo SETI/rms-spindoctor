@@ -375,54 +375,6 @@ def test_loaded_group_list_checks_its_groups(model: Any) -> None:
     assert checked == ['cosmic_rays']
 
 
-def test_detector_group_toggles_key(model: Any) -> None:
-    """The detector group inserts an empty block and removes it when disabled.
-
-    The block starts empty (per-key discipline): unedited keys stay absent so
-    the instrument's detector defaults keep applying.
-    """
-    model._detector_group.setChecked(True)
-    assert model.sim_params['detector'] == {}
-    model._detector_group.setChecked(False)
-    assert 'detector' not in model.sim_params
-
-
-def test_detector_edit_writes_only_the_edited_key(model: Any) -> None:
-    """A single spin edit writes its own key and nothing else."""
-    model._instrument_combo.setCurrentText('coiss_nac')
-    model._detector_group.setChecked(True)
-    model._detector_gain_state_spin.setValue(3)
-    assert model.sim_params['detector'] == {'gain_state': 3}
-
-
-def test_detector_binning_is_authorable(model: Any) -> None:
-    """The binning choice writes the detector.binning key."""
-    model._instrument_combo.setCurrentText('coiss_nac')
-    model._detector_group.setChecked(True)
-    model._detector_binning_combo.setCurrentText('2')
-    assert model.sim_params['detector'] == {'binning': 2}
-
-
-@pytest.mark.parametrize(
-    ('instrument', 'choices'),
-    [('coiss_nac', ['1', '2', '4']), ('nhlorri', ['1', '4']), ('vgiss_1_nac', ['1'])],
-)
-def test_detector_binning_offers_the_instruments_cataloged_modes(
-    model: Any, instrument: str, choices: list[str]
-) -> None:
-    """The binning choices follow the instrument, so an uncataloged mode can't be picked."""
-    model._instrument_combo.setCurrentText(instrument)
-    combo = model._detector_binning_combo
-    assert [combo.itemText(i) for i in range(combo.count())] == choices
-
-
-def test_the_gain_state_spin_spans_the_instruments_cataloged_states(model: Any) -> None:
-    """The spin's range follows the instrument, so a camera with one state offers only it."""
-    model._instrument_combo.setCurrentText('coiss_wac')
-    spin = model._detector_gain_state_spin
-    assert (spin.minimum(), spin.maximum()) == (2, 2)
-
-
 def test_a_camera_added_as_an_entry_is_in_the_instrument_list(
     qapp: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -438,120 +390,6 @@ def test_a_scene_naming_an_alias_selects_the_camera_it_names(model: Any) -> None
     model._apply_params_dict({'instrument': 'coiss_nac'})
     model._apply_params_dict({'instrument': 'sim'})
     assert model._instrument_combo.currentText() == 'generic'
-
-
-@pytest.fixture
-def mode_gain_camera(qapp: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """An editor over a catalog whose fictional camera's 2x2 mode defaults to gain state 2.
-
-    The camera's native default gain state is 1.
-    """
-    text = FICTIONAL_CAMERA.replace(
-        '2: {read_noise_e: 4.0}', '2: {read_noise_e: 4.0, default_gain_state: 2}'
-    )
-    assert text != FICTIONAL_CAMERA
-    directory = catalog_dir_with(tmp_path, {f'{FICTIONAL_CAMERA_NAME}.yaml': text})
-    monkeypatch.setattr(instrument_catalog, 'INSTRUMENT_CONFIG_DIR', directory)
-    return CreateSimulatedImageModel()
-
-
-def test_a_loaded_binned_scene_shows_its_modes_default_gain(mode_gain_camera: Any) -> None:
-    """A scene that sets a binning but no gain state shows that readout mode's default."""
-    mode_gain_camera._apply_params_dict(
-        {'instrument': FICTIONAL_CAMERA_NAME, 'detector': {'binning': 2}}
-    )
-    assert mode_gain_camera._detector_gain_state_spin.value() == 2
-
-
-def test_choosing_a_binning_shows_its_modes_default_gain(mode_gain_camera: Any) -> None:
-    """Choosing a binning refreshes an unedited gain state to that readout mode's default."""
-    mode_gain_camera._instrument_combo.setCurrentText(FICTIONAL_CAMERA_NAME)
-    mode_gain_camera._detector_group.setChecked(True)
-    mode_gain_camera._detector_binning_combo.setCurrentText('2')
-    assert mode_gain_camera._detector_gain_state_spin.value() == 2
-
-
-def test_choosing_a_binning_writes_only_the_binning(mode_gain_camera: Any) -> None:
-    """Refreshing the displayed defaults after a binning choice writes no other key."""
-    mode_gain_camera._instrument_combo.setCurrentText(FICTIONAL_CAMERA_NAME)
-    mode_gain_camera._detector_group.setChecked(True)
-    mode_gain_camera._detector_binning_combo.setCurrentText('2')
-    assert mode_gain_camera.sim_params['detector'] == {'binning': 2}
-
-
-def test_reenabling_the_detector_group_shows_the_detector_defaults(model: Any) -> None:
-    """Turning the group off and on again resets each widget to what the renderer reads."""
-    model._instrument_combo.setCurrentText('coiss_nac')
-    model._detector_group.setChecked(True)
-    model._detector_binning_combo.setCurrentText('2')
-    model._detector_group.setChecked(False)
-    model._detector_group.setChecked(True)
-    assert model._detector_binning_combo.currentText() == '1'
-    assert model.sim_params['detector'] == {}
-
-
-def test_detector_quantization_is_authorable(model: Any) -> None:
-    """The quantization combo writes the detector.quantization key."""
-    model._detector_group.setChecked(True)
-    model._detector_quantization_combo.setCurrentText('sqrt_lut')
-    assert model.sim_params['detector'] == {'quantization': 'sqrt_lut'}
-
-
-def test_the_contour_step_spin_writes_and_removes_the_key(model: Any) -> None:
-    """A positive contour step writes the key, and the default value removes it."""
-    model._detector_group.setChecked(True)
-    model._detector_contour_step_spin.setValue(16)
-    written = dict(model.sim_params['detector'])
-    model._detector_contour_step_spin.setValue(0)
-    assert written == {'contour_step': 16}
-    assert model.sim_params['detector'] == {}
-
-
-def test_loading_a_scene_shows_its_contour_step(model: Any) -> None:
-    """A loaded scene's detector.contour_step shows in the contour-step spin."""
-    detector = {'quantization': 'contour_8bit', 'contour_step': 16}
-    model._apply_params_dict({'instrument': 'gossi', 'detector': detector})
-    assert model._detector_contour_step_spin.value() == 16
-
-
-def test_choosing_a_downlink_table_writes_the_key(model: Any) -> None:
-    """The downlink-table combo writes the detector.downlink_table key."""
-    model._instrument_combo.setCurrentText('coiss_nac')
-    model._detector_group.setChecked(True)
-    model._detector_downlink_combo.setCurrentText('table_12_to_8')
-    assert model.sim_params['detector'] == {'downlink_table': 'table_12_to_8'}
-
-
-def test_choosing_the_camera_default_table_removes_the_key(model: Any) -> None:
-    """After a switch to exact, choosing the camera default removes the unused table."""
-    model._apply_params_dict(
-        {
-            'instrument': 'coiss_nac',
-            'detector': {'quantization': 'sqrt_lut', 'downlink_table': 'table_12_to_8'},
-        }
-    )
-    model._detector_quantization_combo.setCurrentText('exact')
-    model._detector_downlink_combo.setCurrentIndex(0)
-    assert model.sim_params['detector'] == {'quantization': 'exact'}
-
-
-def test_a_loaded_scene_selects_its_downlink_table(model: Any) -> None:
-    """Loading a scene that sets a table shows that table in the combo."""
-    model._apply_params_dict(
-        {'instrument': 'coiss_nac', 'detector': {'downlink_table': 'table_12_to_8'}}
-    )
-    assert model._detector_downlink_combo.currentText() == 'table_12_to_8'
-
-
-def test_choosing_the_camera_default_drops_an_unlisted_table(model: Any) -> None:
-    """Once the camera default replaces a table the camera doesn't list, it isn't offered."""
-    model._apply_params_dict(
-        {'instrument': 'coiss_nac', 'detector': {'downlink_table': 'table_12_to_8'}}
-    )
-    model._instrument_combo.setCurrentText('vgiss_1_nac')
-    model._detector_downlink_combo.setCurrentIndex(0)
-    combo = model._detector_downlink_combo
-    assert [combo.itemText(i) for i in range(combo.count())] == ['camera default']
 
 
 # ---- Registry-driven artifact-mode rows ----
@@ -687,9 +525,10 @@ def test_a_disabled_chain_row_says_the_chain_does_not_render_it(model: Any) -> N
 
 
 def _select_detector_model(model: Any, detector_model: str) -> None:
-    """Turn the detector override on and choose a detector model in its combo."""
-    model._detector_group.setChecked(True)
-    model._detector_model_combo.setCurrentText(detector_model)
+    """Set the scene's detector model in the detector panel."""
+    row = model._detector_panel.controls.rows['detector_model']
+    row.set_check.setChecked(True)
+    row.editor.setCurrentText(detector_model)
 
 
 def test_a_vidicon_detector_model_disables_a_ccd_only_row(model: Any) -> None:
@@ -701,7 +540,7 @@ def test_a_vidicon_detector_model_disables_a_ccd_only_row(model: Any) -> None:
 def test_switching_the_detector_model_back_reenables_the_row(model: Any) -> None:
     """Choosing the CCD model again re-enables the CCD-only row the vidicon disabled."""
     _select_detector_model(model, 'vidicon')
-    model._detector_model_combo.setCurrentText('ccd')
+    _select_detector_model(model, 'ccd')
     assert model._mode_rows['bloom'].group.isEnabled() is True
 
 

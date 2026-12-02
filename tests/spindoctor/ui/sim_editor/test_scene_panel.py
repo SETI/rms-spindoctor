@@ -15,13 +15,21 @@ from pydantic import AfterValidator
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtWidgets import QApplication, QDoubleSpinBox, QSpinBox
+    from PyQt6.QtGui import QValidator
+    from PyQt6.QtWidgets import QApplication, QComboBox, QDoubleSpinBox, QSpinBox
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
-from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldControl, field_control
+from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
+from spindoctor.ui.sim_editor.scene_panel import (
+    BlockControls,
+    FieldControl,
+    NumberBox,
+    field_control,
+    number_text,
+)
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
 _Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996, low_open=True))]
@@ -48,6 +56,9 @@ class _Block:
     ulp_below_one: _OneUlpBelowOne | None = optional('truth', 'One ulp under one.', default=0.5)
     count: NonNegInt | None = optional(
         'truth', 'A count.', default=3, editor=EditorHint(minimum=2.0, maximum=9.0)
+    )
+    rate: Float | None = optional(
+        'truth', 'A stepped rate.', default=0.5, editor=EditorHint(0.0, 1.0, step=0.05)
     )
     mode: Literal['a', 'b'] | None = optional('truth', 'A mode.', default='b')
     flag: Bool | None = optional('truth', 'A flag.', default=True)
@@ -122,7 +133,7 @@ def test_the_tooltip_says_what_an_unset_key_gets() -> None:
     """A control's tooltip gives the key's meaning and its value when unset."""
     control = _control('scale')
     assert control is not None
-    assert control.tooltip == "A scale.\n\nWhen unset: the camera's value."
+    assert control.tooltip == "scale: A scale.\n\nWhen unset: the camera's value."
 
 
 @pytest.fixture
@@ -149,14 +160,14 @@ def _spin(controls: BlockControls, key: str) -> QDoubleSpinBox:
 
 
 def test_an_unset_row_shows_its_default(controls: BlockControls) -> None:
-    """A row the scene leaves out shows the declared default, disabled."""
+    """A row left out of the scene shows the declared default, disabled."""
     spin = _spin(controls, 'fraction')
     shown = (controls.rows['fraction'].is_set(), spin.isEnabled(), spin.value())
     assert shown == (False, False, 0.5)
 
 
 def test_an_unset_row_shows_the_renderers_value(controls: BlockControls) -> None:
-    """A row the scene leaves out shows the value the renderer reports for it."""
+    """A row left out of the scene shows the value reported for it by the renderer."""
     controls.show_unset({'scale': 2.5})
     assert _spin(controls, 'scale').value() == 2.5
 
@@ -191,3 +202,85 @@ def test_a_loaded_block_round_trips(controls: BlockControls) -> None:
     block: dict[str, Any] = {'mode': 'a', 'flag': False, 'count': 7, 'inner': {'depth': 4.0}}
     controls.load(block)
     assert controls.block() == block
+
+
+def _label(block: type, name: str) -> str:
+    """The generated control's label for one field of a scene block."""
+    hints = typing.get_type_hints(block, include_extras=True)
+    item = next(item for item in dataclasses.fields(block) if item.name == name)
+    control = field_control(item, hints[name])
+    assert control is not None
+    return control.label
+
+
+@pytest.mark.parametrize(
+    ('block', 'name', 'label'),
+    [
+        (Noise, 'read_noise_dn', 'Read noise (DN)'),
+        (Noise, 'dark_current_e_per_sec', 'Dark current (e-/s)'),
+        (DetectorOverride, 'missing_data_rate', 'Missing data rate'),
+        (Noise, 'cosmic_ray_events_per_pixel_per_sec', 'Cosmic rays (events/px/s)'),
+    ],
+)
+def test_a_label_reads_the_key_in_words_with_its_unit(block: type, name: str, label: str) -> None:
+    """A key's label is its name in words and its unit, or the label that it declares."""
+    assert _label(block, name) == label
+
+
+def test_a_row_label_keeps_the_key_in_its_tooltip(controls: BlockControls) -> None:
+    """A row's label reads in words, and its tooltip names the scene key."""
+    label = controls.rows['fraction'].label
+    assert (label.text(), label.toolTip().startswith('fraction: ')) == ('Fraction:', True)
+
+
+def test_a_step_sets_a_numbers_decimals() -> None:
+    """A number whose hint declares a step of 0.05 holds two decimal places."""
+    control = _control('rate')
+    assert control is not None
+    assert control.decimals == 2
+
+
+@pytest.mark.parametrize(
+    ('value', 'decimals', 'text'),
+    [(6.0, 4, '6'), (0.4, 2, '0.4'), (1000.0, 4, '1000'), (0.0, 4, '0'), (2.0e-5, 5, '2e-5')],
+)
+def test_a_number_reads_without_trailing_zeros(value: float, decimals: int, text: str) -> None:
+    """A number drops its trailing zeros, and a tiny one reads in scientific notation."""
+    assert number_text(value, decimals) == text
+
+
+def test_a_number_box_accepts_scientific_notation(qapp: QApplication) -> None:
+    """A number typed as a mantissa and a power of ten is accepted and read back."""
+    box = NumberBox()
+    box.setDecimals(6)
+    box.setRange(0.0, 1.0)
+    state = box.validate('2e-5', 0)[0]
+    assert (state, box.valueFromText('2e-5')) == (QValidator.State.Acceptable, 2.0e-5)
+
+
+def test_a_key_the_camera_does_not_use_is_grayed_out(controls: BlockControls) -> None:
+    """An unset row whose key is unused is grayed out, and its tooltip says why."""
+    controls.show_unavailable({'fraction': 'The camera ignores it.'})
+    row = controls.rows['fraction']
+    state = (row.set_check.isEnabled(), row.label.isEnabled())
+    assert (state, row.label.toolTip().startswith('The camera ignores it.')) == (
+        (False, False),
+        True,
+    )
+
+
+def test_a_choice_key_lists_the_choices_it_is_given(qapp: QApplication) -> None:
+    """A key whose values come from the camera lists the choices given to it by the panel."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    combo = typing.cast(QComboBox, controls.rows['count'].editor)
+    assert [combo.itemText(i) for i in range(combo.count())] == ['2', '4']
+
+
+def test_a_loaded_value_outside_the_choices_is_listed(qapp: QApplication) -> None:
+    """A loaded value outside the choices is listed, so the row shows the scene's value."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.load({'count': 7})
+    combo = typing.cast(QComboBox, controls.rows['count'].editor)
+    assert combo.currentText() == '7'

@@ -103,6 +103,7 @@ class SimEditorBase(QMainWindow):
 
     # ---- Scene panels: each owns one block's controls ----
     _scene_panels: list[ScenePanel]
+    _detector_panel: BlockPanel
     _noise_panel: BlockPanel
 
     # ---- Optics tab: stray-light panel ----
@@ -146,15 +147,6 @@ class SimEditorBase(QMainWindow):
     _artifacts_tab: QWidget
     _default_group_checks: dict[str, QCheckBox]
     _adversarial_check: QCheckBox
-    _detector_group: QGroupBox
-    _detector_gain_state_spin: QSpinBox
-    _detector_binning_combo: QComboBox
-    _detector_model_combo: QComboBox
-    _detector_value_spins: dict[str, QDoubleSpinBox]
-    _detector_full_well_spin: QDoubleSpinBox
-    _detector_exposure_ref_spin: QDoubleSpinBox
-    _detector_quantization_combo: QComboBox
-    _detector_contour_step_spin: QSpinBox
     _mode_rows: dict[str, Any]
 
     # ---- General tab: PSF preview ----
@@ -303,10 +295,6 @@ class SimEditorBase(QMainWindow):
 
     def _sync_artifacts_from_params(self) -> None:
         """Sync the Artifacts-tab widgets from sim_params (ArtifactsTabMixin)."""
-        raise NotImplementedError
-
-    def _refresh_detector_defaults(self) -> None:
-        """Refresh the displayed detector defaults (ArtifactsTabMixin)."""
         raise NotImplementedError
 
     def _refresh_artifact_mode_availability(self) -> None:

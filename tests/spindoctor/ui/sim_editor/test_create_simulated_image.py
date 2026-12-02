@@ -179,44 +179,6 @@ def test_a_blank_scene_renders_as_its_saved_file(model: Any, tmp_path: Path) -> 
     assert np.array_equal(edited, from_file)
 
 
-@pytest.mark.parametrize(
-    ('key', 'value'),
-    [
-        ('bias_dn', 18.0),
-        ('saturation_dn', 2047.0),
-        ('signal_full_scale_frac', 0.6),
-        ('missing_data_rate', 0.1),
-    ],
-)
-def test_detector_value_spin_updates_the_detector_block(model: Any, key: str, value: float) -> None:
-    """A detector value's spin writes its own key, and only that key."""
-    model._detector_group.setChecked(True)
-    model._detector_value_spins[key].setValue(value)
-    assert model.sim_params['detector'] == {key: value}
-
-
-def test_detector_full_well_spin_writes_and_removes_its_key(model: Any) -> None:
-    """The full-well spin writes full_well_dn, and removes it at 'camera default'."""
-    model._detector_group.setChecked(True)
-    model._detector_full_well_spin.setValue(3000.0)
-    written = dict(model.sim_params['detector'])
-    model._detector_full_well_spin.setValue(0.0)
-    assert (written, model.sim_params['detector']) == ({'full_well_dn': 3000.0}, {})
-
-
-def test_detector_value_spins_show_the_cameras_values(model: Any) -> None:
-    """An unset detector value shows the camera's own value, read from its entry."""
-    model._instrument_combo.setCurrentText('nhlorri')
-    model._detector_group.setChecked(True)
-    shown = {key: spin.value() for key, spin in model._detector_value_spins.items()}
-    assert shown == {
-        'bias_dn': 545.0,
-        'saturation_dn': 4095.0,
-        'signal_full_scale_frac': 0.5,
-        'missing_data_rate': 0.0,
-    }
-
-
 def test_stray_light_defaults_off(model: Any) -> None:
     """A fresh model has no stray-light amplitude set (off)."""
     assert model._stray_amplitude_spin.value() == 0.0
