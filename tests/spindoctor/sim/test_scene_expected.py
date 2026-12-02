@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -280,4 +282,41 @@ def test_validate_sim_params_rejects_outliers_without_a_band() -> None:
         },
     }
     with pytest.raises(SimSceneValidationError, match=r'fused.*names outlier draws without'):
+        validate_sim_params(params)
+
+
+def _own_draw_outlier_params(
+    outlier: dict[str, int], *, noise_seed: int | None = None
+) -> dict[str, Any]:
+    """Return scene parameters (random_seed 7) whose fused row names outlier."""
+    params = _sim_params()
+    if noise_seed is not None:
+        params['noise_seed'] = noise_seed
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {'tolerance': _TOLERANCE, 'outliers': [{**outlier, 'known_error': _BAND}]}
+        },
+    }
+    return params
+
+
+def test_validate_sim_params_rejects_outlier_on_own_random_seed() -> None:
+    """An outlier naming the scene's own random_seed is refused."""
+    params = _own_draw_outlier_params({'random_seed': 7})
+    with pytest.raises(SimSceneValidationError, match=r'random_seed 7 is the scene.s own draw'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outlier_on_own_noise_seed() -> None:
+    """An outlier naming the scene's own noise_seed is refused."""
+    params = _own_draw_outlier_params({'noise_seed': 2202}, noise_seed=2202)
+    with pytest.raises(SimSceneValidationError, match=r'noise_seed 2202 is the scene.s own draw'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outlier_noise_seed_on_own_random_seed() -> None:
+    """Without a noise_seed the noise follows random_seed, so that noise_seed is refused."""
+    params = _own_draw_outlier_params({'noise_seed': 7})
+    with pytest.raises(SimSceneValidationError, match=r'noise_seed 7 is the scene.s own draw'):
         validate_sim_params(params)

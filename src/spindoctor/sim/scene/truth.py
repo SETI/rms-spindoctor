@@ -688,17 +688,20 @@ class Scene(IdealizedScene):
     )
 
     def __post_init__(self) -> None:
-        """Refuse another format version, and an object without a range under spk_error.
+        """Refuse another format version, a missing range, and an outlier on the own draw.
 
         The parallax a planted ``spk_error`` gives an object scales as
         ``reference_range_km / range_km``, so every body and the ring system need a
-        ``range_km`` when the scene sets ``spk_error``.
+        ``range_km`` when the scene sets ``spk_error``.  The scene's own draw is checked
+        against the band its outliers are left out of, so it cannot be one of them.
 
         Raises:
-            RuleError: If the scene is in another format version, or ``spk_error`` is set
-                and a body or the ring system has no ``range_km``.
+            RuleError: If the scene is in another format version, an outlier draw names
+                the scene's own ``random_seed`` or the seed its detector noise uses, or
+                ``spk_error`` is set and a body or the ring system has no ``range_km``.
         """
         super().__post_init__()
+        self._refuse_own_draw_as_outlier()
         if self.spk_error is None:
             return
         for index, body in enumerate(self.bodies or ()):
@@ -714,3 +717,25 @@ class Scene(IdealizedScene):
                 at=('ring_system', 'range_km'),
                 reads=('spk_error', ('ring_system', 'range_km')),
             )
+
+    def _refuse_own_draw_as_outlier(self) -> None:
+        """Refuse an outlier draw that renders the same frame as the scene's own draw.
+
+        Raises:
+            RuleError: If an outlier names the scene's ``random_seed``, or names as its
+                ``noise_seed`` the seed the scene's detector noise uses.
+        """
+        if self.expected is None:
+            return
+        own_noise = self.random_seed if self.noise_seed is None else self.noise_seed
+        for technique, entry in (self.expected.techniques or {}).items():
+            for index, outlier in enumerate(entry.outliers or ()):
+                for key, own in (('random_seed', self.random_seed), ('noise_seed', own_noise)):
+                    if getattr(outlier, key) == own:
+                        at = ('expected', 'techniques', technique, 'outliers', index, key)
+                        raise RuleError(
+                            f"outlier {key} {own} is the scene's own draw, which the band "
+                            'beside the outliers checks',
+                            at=at,
+                            reads=(at, 'random_seed', 'noise_seed'),
+                        )
