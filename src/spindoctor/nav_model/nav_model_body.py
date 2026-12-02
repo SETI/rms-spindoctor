@@ -1076,7 +1076,9 @@ class NavModelBody(NavModelBodyBase):
                 local_model = local_model + 0.05
                 local_model[body_mask_invalid] = 0.0
             else:
-                local_model = body_mask_valid.astype(np.float64)
+                # A flat disc, averaged over each pixel like the Lambert law
+                # above, so a limb pixel holds the share of it the body covers.
+                local_model = coverage_local.copy()
             if body_config.use_albedo and body_name in body_config.geometric_albedo:
                 albedo = body_config.geometric_albedo[body_name]
                 local_model = local_model * albedo

@@ -450,7 +450,8 @@ returns 18 keys, which matches the 18 bullets here.
 - ``use_lambert`` — bool, default ``true`` (dimensionless). When true the predicted
   brightness image is the per-pixel Lambert cosine of the incidence angle plus a small floor
   (so dark-but-visible silhouette pixels stay distinguishable from background); when false,
-  the silhouette is rendered as a flat binary mask. Consumed by
+  the silhouette is rendered as a flat disc, each pixel holding the share of it the body
+  covers. Consumed by
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
 - ``use_albedo`` — bool, default ``false`` (dimensionless). When true and the body has an
   entry in ``geometric_albedo``, the rendered brightness is multiplied by that albedo.
@@ -697,8 +698,9 @@ Call path traced through
    into a whole-box array, then downsamples the mask to extfov resolution and derives the
    limb / terminator / body / lit masks via discrete neighbor shifts.
 4. A predicted brightness image is built from the Lambert cosine when ``use_lambert`` is true
-   and the body is at least partly lit; otherwise the silhouette is rendered as a binary
-   mask with a small offset so empty body pixels remain non-zero. When ``use_albedo`` is
+   and the body is at least partly lit. With ``use_lambert`` false the silhouette is rendered
+   as a flat disc holding each pixel's covered share; a body with no lit pixel is rendered as
+   a binary mask with a small offset so empty body pixels remain non-zero. When ``use_albedo`` is
    true and the body has a ``geometric_albedo`` entry, the brightness image is multiplied by
    the albedo.
 5. Discrete masks are walked by the private polyline-sampler helper to produce per-vertex
