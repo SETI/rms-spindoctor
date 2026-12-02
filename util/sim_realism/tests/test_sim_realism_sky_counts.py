@@ -64,7 +64,7 @@ def test_the_fit_recovers_the_law_its_counts_follow() -> None:
 def test_the_fit_refuses_patches_from_too_few_latitude_bins() -> None:
     """Patches from one latitude cannot separate the law's constants."""
     fit_mags = [m for m in MAG_BIN_EDGES if FIT_MIN_V <= m <= FIT_MAX_V]
-    with pytest.raises(ValueError, match='at least 4 latitude bins, and these fill 1'):
+    with pytest.raises(ValueError, match='counts in at least 4 latitude bins, and these fill 1'):
         fit_latitude_law([_patch(30.0)], fit_mags)
 
 

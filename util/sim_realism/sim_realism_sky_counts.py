@@ -235,14 +235,17 @@ def fit_latitude_law(
         The fitted law and the RMS residual of log10 of the density.
 
     Raises:
-        ValueError: If the patches fill fewer than :data:`FIT_MIN_LATITUDE_BINS` latitude
-            bins, too few to separate the law's five constants.
+        ValueError: If fewer than :data:`FIT_MIN_LATITUDE_BINS` latitude bins hold a
+            fitted cell with at least :data:`FIT_MIN_STARS` stars, too few to separate the
+            law's five constants.
     """
     pools = pooled_cumulative(patches, fit_mags)
-    if len(pools) < FIT_MIN_LATITUDE_BINS:
+    # A bin counts only when the fit keeps at least one of its cells.
+    filled = sum(1 for _, cum, _ in pools if cum.max() >= FIT_MIN_STARS)
+    if filled < FIT_MIN_LATITUDE_BINS:
         raise ValueError(
-            f'the fit needs patches in at least {FIT_MIN_LATITUDE_BINS} latitude bins, '
-            f'and these fill {len(pools)}'
+            f'the fit needs counts in at least {FIT_MIN_LATITUDE_BINS} latitude bins, '
+            f'and these fill {filled}'
         )
     mags = np.array(fit_mags)
 
