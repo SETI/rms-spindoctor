@@ -15,16 +15,16 @@ from pydantic import AfterValidator
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtWidgets import QApplication, QDoubleSpinBox
+    from PyQt6.QtWidgets import QApplication, QDoubleSpinBox, QSpinBox
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
-from spindoctor.sim.scene.declare import EditorHint, FloatWithin, optional
+from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
 from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldControl, field_control
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
-_Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996))]
+_Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996, low_open=True))]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -48,7 +48,9 @@ class _Block:
     mode: Literal['a', 'b'] | None = optional('truth', 'A mode.', default='b')
     flag: Bool | None = optional('truth', 'A flag.', default=True)
     spans: tuple[Float, ...] | None = optional('truth', 'Some spans.', default='none')
+    label: NonEmptyStr | None = optional('truth', 'A label.', when_absent='none')
     inner: _Inner | None = optional('truth', 'A nested block.', when_absent='none')
+    entries: list[_Inner] = required('truth', 'Some entries.')
 
 
 def _control(name: str) -> FieldControl | None:
@@ -115,9 +117,16 @@ def controls(qapp: QApplication) -> BlockControls:
     return BlockControls(_Block)
 
 
-def test_a_list_field_is_listed_as_an_exception(controls: BlockControls) -> None:
-    """The block's list field is named among the keys with no generated control."""
-    assert controls.exceptions == ('spans',)
+def test_unhandled_fields_are_listed_as_exceptions(controls: BlockControls) -> None:
+    """The list fields and the checked string are the keys without a generated control."""
+    assert controls.exceptions == ('spans', 'label', 'entries')
+
+
+def test_a_loaded_key_without_a_control_survives_an_edit(controls: BlockControls) -> None:
+    """A loaded key no generated control edits stays in the block after an edit."""
+    controls.load({'spans': [1.0], 'count': 7})
+    typing.cast(QSpinBox, controls.rows['count'].editor).setValue(8)
+    assert controls.block() == {'spans': [1.0], 'count': 8}
 
 
 def _spin(controls: BlockControls, key: str) -> QDoubleSpinBox:
@@ -138,11 +147,11 @@ def test_an_unset_row_shows_the_renderers_value(controls: BlockControls) -> None
     assert _spin(controls, 'scale').value() == 2.5
 
 
-def test_checking_a_row_writes_the_value_shown(controls: BlockControls) -> None:
-    """Checking an unset row writes the value it was showing."""
-    controls.show_unset({'scale': 2.5})
+def test_checking_a_row_writes_the_renderers_value_exactly(controls: BlockControls) -> None:
+    """Checking an unset row writes the renderer's value, finer than the control shows."""
+    controls.show_unset({'scale': 2.123456789})
     controls.rows['scale'].set_check.setChecked(True)
-    assert controls.block() == {'scale': 2.5}
+    assert controls.block() == {'scale': 2.123456789}
 
 
 def test_a_nested_block_appears_only_while_set(controls: BlockControls) -> None:

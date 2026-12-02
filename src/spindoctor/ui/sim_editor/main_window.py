@@ -243,7 +243,7 @@ class CreateSimulatedImageModel(
         self._build_expected_panel(gen_layout)
 
         # The scene panels, each owning one block's controls.
-        self._noise_panel = build_noise_panel(self._on_panel_edited)
+        self._noise_panel = build_noise_panel(lambda: self.sim_params, self._on_panel_edited)
         self._scene_panels = [self._noise_panel]
 
         # Add General tab first, then the fixed Optics and Artifacts tabs.

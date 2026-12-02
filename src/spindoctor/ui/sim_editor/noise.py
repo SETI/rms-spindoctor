@@ -60,10 +60,13 @@ def noise_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     return _noise_values(detector)
 
 
-def build_noise_panel(on_edit: Callable[[BlockPanel], None]) -> BlockPanel:
+def build_noise_panel(
+    scene: Callable[[], dict[str, Any]], on_edit: Callable[[BlockPanel], None]
+) -> BlockPanel:
     """Build the ``noise`` block's panel.
 
     Parameters:
+        scene: Returns the scene being edited.
         on_edit: Called with the panel after each edit of its controls.
 
     Returns:
@@ -73,6 +76,7 @@ def build_noise_panel(on_edit: Callable[[BlockPanel], None]) -> BlockPanel:
         'noise',
         Noise,
         effective=noise_effective_values,
+        scene=scene,
         on_edit=on_edit,
         title='Detector noise',
     )

@@ -53,6 +53,8 @@ from spindoctor.sim.scene.declare import (
     IntWithin,
     declaration_of,
 )
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.validate import validate_scene
 
 __all__ = [
     'BlockControls',
@@ -74,8 +76,6 @@ _UNLIMITED_FLOAT = 1.0e9
 # The limit of a whole-number control on a side its field leaves unlimited: the
 # largest value a Qt spin box holds.
 _UNLIMITED_INT = 2**31 - 1
-# How far, in control steps, a limit may sit from a step and still count as on it.
-_ALIGNED = 1e-6
 
 
 @dataclass(frozen=True)
@@ -194,30 +194,53 @@ class FieldControl:
         return self.minimum
 
 
+def _inside(value: float, bound: float, *, open_bound: bool, above: bool) -> bool:
+    """Whether ``value`` lies on the allowed side of ``bound``.
+
+    A value within float rounding of a closed bound counts as on it.
+
+    Parameters:
+        value: The candidate value.
+        bound: The bound.
+        open_bound: Whether the bound itself is outside the range.
+        above: Whether the allowed side is above the bound (a lower bound).
+    """
+    on_bound = math.isclose(value, bound, rel_tol=1e-12, abs_tol=1e-300)
+    if on_bound:
+        return not open_bound
+    return value > bound if above else value < bound
+
+
 def _number_limits(
-    bounds: _Bounds, hint: EditorHint | None, *, unit: float, unlimited: float
+    bounds: _Bounds, hint: EditorHint | None, *, steps: int, unlimited: float
 ) -> tuple[float, float]:
     """A number control's minimum and maximum: the field's range, narrowed by its hint.
+
+    A spin box rounds its limits to the step it shows, so each limit is the first or last
+    value on that grid that lies inside the range, honoring an open bound.
 
     Parameters:
         bounds: The range the field's validators allow.
         hint: The field's editor hint, if it declares one.
-        unit: The smallest step the control shows, which moves an open bound inside.
+        steps: How many of the control's smallest steps make one unit.
         unlimited: The limit used on a side neither the range nor the hint limits.
 
     Returns:
         The minimum and the maximum.
     """
-    low = -unlimited if bounds.low is None else bounds.low + (unit if bounds.low_open else 0.0)
-    high = unlimited if bounds.high is None else bounds.high - (unit if bounds.high_open else 0.0)
     if hint is not None:
-        low = max(low, hint.minimum)
-        high = min(high, hint.maximum)
-    # A spin box rounds its limits to the step it shows, so each limit moves inward to
-    # the nearest value the control holds; the tolerance keeps a limit already on a step.
-    steps = round(1.0 / unit)
-    low = math.ceil(low * steps - _ALIGNED) / steps
-    high = math.floor(high * steps + _ALIGNED) / steps
+        bounds = bounds.narrowed(_Bounds(hint.minimum, hint.maximum))
+    low, high = -unlimited, unlimited
+    if bounds.low is not None:
+        index = round(bounds.low * steps)
+        if not _inside(index / steps, bounds.low, open_bound=bounds.low_open, above=True):
+            index += 1
+        low = index / steps
+    if bounds.high is not None:
+        index = round(bounds.high * steps)
+        if not _inside(index / steps, bounds.high, open_bound=bounds.high_open, above=False):
+            index -= 1
+        high = index / steps
     return low, high
 
 
@@ -248,16 +271,20 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
     if base is bool:
         return FieldControl(item.name, 'bool', declared)
     if base is str:
+        # A string with its own check, such as a non-empty one, needs a hand-written
+        # control that can refuse what the check refuses.
+        if any(isinstance(extra, AfterValidator) for extra in extras):
+            return None
         return FieldControl(item.name, 'text', declared)
     hint = declared.editor
     bounds = _bounds_of(extras)
     if base is int:
-        low, high = _number_limits(bounds, hint, unit=1.0, unlimited=_UNLIMITED_INT)
+        low, high = _number_limits(bounds, hint, steps=1, unlimited=_UNLIMITED_INT)
         step = None if hint is None else hint.step
         return FieldControl(item.name, 'int', declared, minimum=low, maximum=high, step=step)
     if base is float:
         decimals = _DEFAULT_DECIMALS if hint is None or hint.decimals is None else hint.decimals
-        low, high = _number_limits(bounds, hint, unit=10.0**-decimals, unlimited=_UNLIMITED_FLOAT)
+        low, high = _number_limits(bounds, hint, steps=10**decimals, unlimited=_UNLIMITED_FLOAT)
         step = None if hint is None else hint.step
         return FieldControl(
             item.name,
@@ -273,6 +300,8 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
 
 def _nested_block(annotation: Any) -> type | None:
     """The typed block an optional field holds, or None for any other field."""
+    if typing.get_origin(annotation) not in (typing.Union, types.UnionType):
+        return None
     members = [member for member in typing.get_args(annotation) if member is not type(None)]
     if len(members) == 1 and dataclasses.is_dataclass(members[0]):
         return typing.cast(type, members[0])
@@ -310,6 +339,9 @@ class FieldRow(QWidget):
         self._unset_value: Any = control.fallback
         # The value the scene loaded for the key, until the operator edits the row.
         self._loaded: Any = None
+        #: Called as the operator checks the box, before the row takes the renderer's
+        #: value, so the owning panel can bring that value up to date.
+        self.before_set: Callable[[], None] | None = None
         self.load(None)
         self.set_check.toggled.connect(self._on_set_toggled)
 
@@ -413,11 +445,20 @@ class FieldRow(QWidget):
             self._show(self._unset_value)
 
     def _on_set_toggled(self, checked: bool) -> None:
-        """Set the key to the value shown, or leave it out of the scene."""
+        """Set the key to the renderer's value, or leave it out of the scene.
+
+        Checking the box first asks :attr:`before_set` to bring the renderer's value up
+        to date, then writes that value exactly, however finely the control rounds it,
+        until the operator edits the row.
+        """
         self.editor.setEnabled(checked)
-        self._loaded = None
-        if not checked:
-            self._show(self._unset_value)
+        if checked:
+            if self.before_set is not None:
+                self.before_set()
+            self._loaded = self._unset_value
+        else:
+            self._loaded = None
+        self._show(self._unset_value)
         self.edited.emit()
 
     def _on_value_edited(self, *_args: Any) -> None:
@@ -466,9 +507,13 @@ class BlockControls(QWidget):
             form.addRow(group)
         #: The keys of the block that no generated control edits.
         self.exceptions: tuple[str, ...] = tuple(exceptions)
+        # The loaded block's keys that no generated control edits, kept as loaded.
+        self._unowned: dict[str, Any] = {}
 
     def load(self, block: Mapping[str, Any] | None) -> None:
         """Show a scene block's values, every key it leaves out unset.
+
+        A key no generated control edits is kept as loaded, so a save carries it.
 
         Parameters:
             block: The scene's block, or None when the scene leaves it out.
@@ -479,10 +524,14 @@ class BlockControls(QWidget):
         for key, controls in self.nested.items():
             inner = values.get(key)
             controls.load(inner if isinstance(inner, Mapping) else None)
+        owned = self.rows.keys() | self.nested.keys()
+        self._unowned = {key: value for key, value in values.items() if key not in owned}
 
     def block(self) -> dict[str, Any]:
-        """The block the controls describe: each set key, and each nonempty nested block."""
-        block = {key: row.value() for key, row in self.rows.items() if row.is_set()}
+        """The block the controls describe: each set key, each nonempty nested block, and
+        each loaded key no generated control edits."""
+        block = dict(self._unowned)
+        block.update({key: row.value() for key, row in self.rows.items() if row.is_set()})
         for key, controls in self.nested.items():
             inner = controls.block()
             if inner:
@@ -547,6 +596,8 @@ class BlockPanel:
         block: The block's typed dataclass.
         effective: Returns, for a scene validation accepts, the renderer's value of
             each key of the block it can say.
+        scene: Returns the scene being edited, read when the operator checks a row so
+            the row takes the renderer's value for the scene as it is now.
         on_edit: Called with the panel after each edit of its controls.
         title: The panel's group title; the key when None.
     """
@@ -557,16 +608,33 @@ class BlockPanel:
         block: type,
         *,
         effective: Callable[[Mapping[str, Any]], Mapping[str, Any]],
+        scene: Callable[[], dict[str, Any]],
         on_edit: Callable[['BlockPanel'], None],
         title: str | None = None,
     ) -> None:
         """Build the panel's group and its generated controls."""
         self.key = key
         self._effective = effective
+        self._scene = scene
         self._group = QGroupBox(title or key)
         self.controls = BlockControls(block)
         QVBoxLayout(self._group).addWidget(self.controls)
         self.controls.edited.connect(lambda: on_edit(self))
+        for row in self.controls.all_rows().values():
+            row.before_set = self._refresh
+
+    def _refresh(self) -> None:
+        """Show the renderer's values for the scene as it is now, if validation accepts it.
+
+        An edit elsewhere, such as turning on the camera's noise, changes those values
+        before the debounced redraw would show them.
+        """
+        scene = self._scene()
+        try:
+            validate_scene(scene)
+        except SimSceneValidationError:
+            return
+        self.show_effective(scene)
 
     @property
     def widget(self) -> QWidget:

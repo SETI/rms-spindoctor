@@ -143,14 +143,28 @@ def test_an_unset_key_shows_the_cameras_value(model: Any) -> None:
     assert (expected > 0.0, shown) == (True, pytest.approx(expected, abs=1e-4))
 
 
-@pytest.mark.parametrize('path', _NOISE_PATHS)
+def test_checking_a_row_takes_the_value_of_the_scene_as_it_is_now(model: Any) -> None:
+    """A row checked before the redraw takes the value the current scene gives it."""
+    model.sim_params.update(
+        {'instrument': 'coiss_nac', 'artifacts': {'instrument_defaults': ['noise']}}
+    )
+    expected = noise_effective_values(model.sim_params)['read_noise_dn']
+    model._noise_panel.controls.rows['read_noise_dn'].set_check.setChecked(True)
+    assert model.sim_params['noise'] == {'read_noise_dn': expected}
+
+
+@pytest.mark.parametrize('path', [path for path in _NOISE_PATHS if path != 'poisson'])
 @pytest.mark.parametrize('end', ['minimum', 'maximum'])
 def test_a_control_at_either_end_of_its_range_validates(model: Any, path: str, end: str) -> None:
-    """A noise control set to its smallest or largest value gives a valid scene."""
+    """A noise number set to its smallest or largest value is written and validates."""
     row = model._noise_panel.controls.all_rows()[path]
     row.set_check.setChecked(True)
-    if hasattr(row.editor, 'minimum'):
-        row.editor.setValue(getattr(row.editor, end)())
+    limit = getattr(row.editor, end)()
+    row.editor.setValue(limit)
+    written: Any = model.sim_params['noise']
+    for key in path.split('.'):
+        written = written[key]
+    assert written == limit
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
