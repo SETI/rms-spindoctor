@@ -122,6 +122,8 @@ class FieldRow(QWidget):
         )
         # The values offered by a choice control, in the order that it lists them.
         self._choices: list[Any] = list(control.choices)
+        # The same values without a loaded value that the control lists only to show it.
+        self._offered: list[Any] = list(control.choices)
         self.editor = self._build_editor()
         layout.addWidget(self.set_check)
         layout.addWidget(self.editor, stretch=1)
@@ -296,6 +298,7 @@ class FieldRow(QWidget):
             return
         shown = self.value() if self.is_set() else self._unset_value
         self._choices = list(choices)
+        self._offered = list(choices)
         editor.blockSignals(True)
         editor.clear()
         editor.addItems([str(choice) for choice in self._choices])
@@ -329,8 +332,8 @@ class FieldRow(QWidget):
             value = self._unset_value
             if self.control.kind == 'flag':
                 value = True
-            elif isinstance(self.editor, QComboBox) and value not in self._choices:
-                value = self._choices[0] if self._choices else None
+            elif isinstance(self.editor, QComboBox) and value not in self._offered:
+                value = self._offered[0] if self._offered else None
             self._loaded = value
             self._show(value)
         else:

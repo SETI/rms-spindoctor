@@ -332,6 +332,18 @@ def test_an_unset_value_outside_the_choices_is_not_offered(qapp: QApplication) -
     assert controls.block() == {'count': 2}
 
 
+def test_a_cleared_loaded_value_is_not_offered_again(qapp: QApplication) -> None:
+    """A loaded value outside the choices is not written after its row is cleared and checked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.load({'count': 7})
+    row = controls.rows['count']
+    row.set_check.setChecked(False)
+    controls.show_unset({'count': 7})
+    row.set_check.setChecked(True)
+    assert controls.block() == {'count': 2}
+
+
 def test_a_set_key_the_camera_does_not_use_locks_its_value(controls: BlockControls) -> None:
     """A set row whose key is unused keeps its check box but refuses value edits."""
     controls.load({'fraction': 0.25})
