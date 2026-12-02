@@ -296,3 +296,13 @@ def test_a_nav_override_passes_attributes_the_body_does_not_carry() -> None:
     )
     obs = ObsSim.from_file('/tmp/override_body.json', sim_params=scene)
     assert load_body_shape('RHEA', config=obs.config).crater_scale_km == 7.0
+
+
+def test_render_settings_detector_line_scales_the_ccd_well_by_binning() -> None:
+    """A binned CCD frame pixel holds binning squared native wells, and the line says so."""
+    scene = frame_scene(instrument='coiss_nac', seed=11, artifacts={'instrument_defaults': True})
+    native = settings_for(scene).detector
+    scene['detector'] = {**scene.get('detector', {}), 'binning': 2}
+    binned = settings_for(scene)
+    detector = next(line for line in binned.log_lines() if line.startswith('Detector:'))
+    assert f'full well {native.full_well_e * 4:g} e' in detector

@@ -131,6 +131,7 @@ class RenderSettings:
 def _detector_line(det: DetectorParams) -> str:
     """Format the detector parameters the render's chain applies on one line.
 
+    The CCD chain's full well is that of a frame pixel, ``binning**2`` native wells.
     The CCD chain works in electrons and applies a read noise in electrons and
     shot noise.  The vidicon chain works in DN and applies per-line and per-pixel read
     noise in DN, with neither of those.
@@ -150,7 +151,7 @@ def _detector_line(det: DetectorParams) -> str:
         well = f'full scale {det.full_well_dn:g} DN'
     else:
         noise = f'read noise {det.read_noise_e:g} e'
-        well = f'full well {det.full_well_e:g} e'
+        well = f'full well {det.full_well_e * det.binning**2:g} e'
         shot = f'shot noise {"on" if det.poisson else "off"}, '
     return (
         f'Detector: exposure {det.exposure_sec:g} s, gain {det.gain_e_per_dn:g} e/DN, '
