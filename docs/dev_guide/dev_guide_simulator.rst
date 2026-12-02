@@ -1011,7 +1011,9 @@ the saturation overlay, and the hit test read the scene behind the picture. A
 right-click leaves the selection empty while that scene differs from the edited one,
 since an object's index in the picture can belong to a different object in the edited
 scene. When a later edit makes the scene valid again, the preview renders as usual. A
-preview that fails on a valid scene opens an error dialog, and so does a validator
+rule checked only by the render, such as two bodies that overlap without both
+carrying ``range_km``, refuses the scene the same way, through the status bar. Any other
+failure of the preview on a valid scene opens an error dialog, and so does a validator
 that fails with an error other than a refusal.
 
 Once a scene passes validation, the editor draws its fast preview (see
@@ -5444,9 +5446,13 @@ live preview. Launch it with:
    sd_create_simulated_image
 
 The editor is the :mod:`spindoctor.ui.sim_editor` package: a single
-``QMainWindow`` (``CreateSimulatedImageModel``) composed from one mixin per
-schema block, so each block's controls -- and any control group a later
-realism addition needs -- live in their own module:
+``QMainWindow`` (``CreateSimulatedImageModel``). Its controls are moving from one
+mixin per schema block to scene panels, one per scene block. A panel owns its
+controls, loads them from the scene, writes its block back, and shows, for each key
+the scene leaves out, the value the renderer will use, asked of
+``resolve_render_settings``. The window holds the panels in a list and talks to each
+only through the ``ScenePanel`` protocol. The ``noise`` block is a panel; the other
+blocks are still mixins:
 
 .. list-table::
    :widths: 30 70
@@ -5455,17 +5461,24 @@ realism addition needs -- live in their own module:
    * - Module
      - Controls / role
    * - ``main_window.py``
-     - Assembles the mixins; owns the cross-cutting scaffolding (data model,
-       render scheduling, window layout).
-   * - ``global_fields.py``
-     - Image size, planted offset and camera roll, exposure, seed, instrument
-       selector, camera-rotation-fit override, midtime, closest planet.
+     - Assembles the mixins and the scene panels; owns the cross-cutting
+       scaffolding (data model, render scheduling, window layout).
+   * - ``scene_panel.py``
+     - The ``ScenePanel`` protocol and the controls generated from the typed scene's
+       field table. Each scalar field gets a row: a check box that says whether the
+       scene sets the key, and a control whose kind, range, decimals, and tooltip come
+       from the field's type, validators, editor hint, description, and default. A
+       field that holds a typed block gets a nested group whose block the scene carries
+       only while one of its keys is set. A field no generated control edits, such as a
+       list of mappings, is listed as an exception for its panel to handle.
    * - ``noise.py``
-     - Poisson, read noise, and the cosmic-ray rate (events per pixel per second), on
-       the General tab. The validator
-       accepts every control everywhere, but on the vidicon detector the Poisson and
-       read-noise controls change nothing (its DN-domain read noise comes from
-       ``noise.vidicon``). The cosmic-ray control works everywhere.
+     - The ``noise`` panel, in the Artifacts tab: every ``noise`` key and the
+       ``noise.vidicon`` sub-block, generated from the field table. An unset key shows
+       the renderer's value, which follows the camera's noise and cosmic-ray groups of
+       ``instrument_defaults``. A new scene omits the ``noise`` block and renders the
+       same as a scene file that leaves the block out. The validator accepts every
+       key on every chain, though the vidicon chain reads only ``noise.vidicon`` and
+       the cosmic-ray rate.
    * - ``optics_tab.py``
      - The Optics tab: PSF, motion smear, distortion, ghosts, the stray-light
        panel, oversample, and the spacecraft-ephemeris error group. Each

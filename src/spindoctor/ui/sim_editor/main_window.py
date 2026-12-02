@@ -41,12 +41,13 @@ from spindoctor.ui.sim_editor.body_tab import BodyTabMixin
 from spindoctor.ui.sim_editor.expected_outcome import ExpectedOutcomeMixin
 from spindoctor.ui.sim_editor.full_render import FullRenderRunner
 from spindoctor.ui.sim_editor.global_fields import NEW_SCENE_RANDOM_SEED, GlobalFieldsMixin
-from spindoctor.ui.sim_editor.noise import NoiseMixin
+from spindoctor.ui.sim_editor.noise import build_noise_panel
 from spindoctor.ui.sim_editor.optics_tab import OpticsTabMixin
 from spindoctor.ui.sim_editor.render_display import RenderDisplayMixin
 from spindoctor.ui.sim_editor.ring_advanced import RingAdvancedMixin
 from spindoctor.ui.sim_editor.ring_tab import RingTabMixin
 from spindoctor.ui.sim_editor.scene_io import SceneIoMixin
+from spindoctor.ui.sim_editor.scene_panel import ScenePanel
 from spindoctor.ui.sim_editor.star_tab import StarTabMixin
 from spindoctor.ui.sim_editor.stray_light import StrayLightMixin
 from spindoctor.ui.sim_editor.tabs import TabsMixin
@@ -62,7 +63,6 @@ MAX_FULL_RENDER_DELAY_SEC = (2**31 - 1) / 1000.0
 
 class CreateSimulatedImageModel(
     GlobalFieldsMixin,
-    NoiseMixin,
     StrayLightMixin,
     OpticsTabMixin,
     ArtifactsTabMixin,
@@ -107,11 +107,6 @@ class CreateSimulatedImageModel(
             'closest_planet': 'SATURN',
             'time': 0.0,
             'ring_epoch': 0.0,
-            'noise': {
-                'poisson': True,
-                'read_noise_dn': 4.0,
-                'cosmic_ray_events_per_pixel_per_sec': 0.0,
-            },
             'stars': [],
             'bodies': [],
         }
@@ -243,10 +238,13 @@ class CreateSimulatedImageModel(
         self._general_tab = QWidget()
         gen_layout = QFormLayout(self._general_tab)
         self._build_global_fields(gen_layout)
-        self._build_noise_panel(gen_layout)
         self._build_psf_preview(gen_layout)
         self._build_background_stars_panel(gen_layout)
         self._build_expected_panel(gen_layout)
+
+        # The scene panels, each owning one block's controls.
+        self._noise_panel = build_noise_panel(lambda: self.sim_params, self._on_panel_edited)
+        self._scene_panels = [self._noise_panel]
 
         # Add General tab first, then the fixed Optics and Artifacts tabs.
         self._tabs.addTab(self._general_tab, 'General')
@@ -313,6 +311,15 @@ class CreateSimulatedImageModel(
         )
 
     # ---- Event handlers: pan/zoom ----
+    def _on_panel_edited(self, panel: ScenePanel) -> None:
+        """Write an edited panel's block into the scene and redraw.
+
+        Parameters:
+            panel: The panel whose controls the operator edited.
+        """
+        panel.save(self.sim_params)
+        self._updater.request_update()
+
     def _on_press(self, event: QMouseEvent) -> None:
         """Start a left-button pan or right-button object selection."""
         if event.button() == Qt.MouseButton.LeftButton:

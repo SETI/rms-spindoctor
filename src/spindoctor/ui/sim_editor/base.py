@@ -36,6 +36,7 @@ from PyQt6.QtWidgets import (
 from spindoctor.ui.common import ZoomPanController
 from spindoctor.ui.sim_editor.body_mesh_keys import MeshKeyStash
 from spindoctor.ui.sim_editor.full_render import FullRenderRunner
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ScenePanel
 from spindoctor.ui.sim_editor.verdict import VerdictRunner
 from spindoctor.ui.sim_editor.widgets import ImageLabel, ParameterUpdater
 
@@ -100,10 +101,9 @@ class SimEditorBase(QMainWindow):
     _time_spin: QDoubleSpinBox
     _epoch_spin: QDoubleSpinBox
 
-    # ---- General tab: noise panel ----
-    _poisson_check: QCheckBox
-    _read_noise_spin: QDoubleSpinBox
-    _cosmic_ray_spin: QDoubleSpinBox
+    # ---- Scene panels: each owns one block's controls ----
+    _scene_panels: list[ScenePanel]
+    _noise_panel: BlockPanel
 
     # ---- Optics tab: stray-light panel ----
     _stray_amplitude_spin: QDoubleSpinBox
@@ -255,14 +255,6 @@ class SimEditorBase(QMainWindow):
         self, star: dict[str, Any], *, scene: dict[str, Any] | None = None
     ) -> tuple[float, float]:
         """A star's catalog ``(v, u)`` position (implemented in StarTabMixin)."""
-        raise NotImplementedError
-
-    def _noise_value(self, key: str, default: Any) -> Any:
-        """Read from the noise block (implemented in NoiseMixin)."""
-        raise NotImplementedError
-
-    def _sync_noise_from_params(self) -> None:
-        """Set the detector-noise controls from the noise block (NoiseMixin)."""
         raise NotImplementedError
 
     def _stray_value(self, key: str, default: Any) -> Any:
