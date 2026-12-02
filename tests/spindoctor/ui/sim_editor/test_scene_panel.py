@@ -339,6 +339,7 @@ def test_an_unset_default_outside_the_choices_is_not_listed(qapp: QApplication) 
     controls.set_choices({'count': (2, 4)})
     controls.show_unset({'count': 3})
     editor = controls.rows['count'].editor
+    assert isinstance(editor, QComboBox)
     assert [editor.itemText(index) for index in range(editor.count())] == ['2', '4']
 
 
