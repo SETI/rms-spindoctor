@@ -2,7 +2,8 @@
 
 Wraps :func:`spindoctor.sim.scene.io.save_sim_scene` and
 :func:`spindoctor.sim.scene.io.load_sim_scene` behind file dialogs.  A loaded scene
-becomes the edited scene as it is, and each panel loads its own keys from it.
+becomes the edited scene as it is, and each panel loads its own keys from it.  A scene
+refused by validation is not saved, and the error dialog gives the reason.
 """
 
 from pathlib import Path
@@ -11,18 +12,18 @@ from typing import Any
 from PyQt6.QtWidgets import QFileDialog, QMessageBox
 
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
-from spindoctor.sim.scene.truth_echo import stale_truth_declarations
 from spindoctor.ui.sim_editor.render_display import RenderDisplayMixin
-
-# How long the status bar shows the dropped-declaration notice, in milliseconds.
-_STALE_DECLARATION_MESSAGE_MS = 10000
 
 
 class SceneIoMixin(RenderDisplayMixin):
     """Save / load scenes and apply a loaded scene dict to the editor."""
 
     def _save_scene(self) -> None:
-        """Prompt for a path and write the current scene as YAML."""
+        """Prompt for a path and write the current scene as YAML.
+
+        Every value set by the operator is written as it is.  When validation refuses
+        the scene, the file is not written and an error dialog gives the reason.
+        """
         filename, _ = QFileDialog.getSaveFileName(
             self,
             'Save Scene',
@@ -32,37 +33,9 @@ class SceneIoMixin(RenderDisplayMixin):
         if not filename:
             return
         try:
-            self._drop_stale_truth_declarations()
             save_sim_scene(self.sim_params, Path(filename))
         except Exception as e:
             QMessageBox.critical(self, 'Error', f'Failed to save scene:\n{e!s}')
-
-    def _drop_stale_truth_declarations(self) -> None:
-        """Remove the ``published_equals_truth`` paths an edit has made differ.
-
-        Listing a path says its truth and published values are equal on purpose.
-        An edit such as a read-noise change ends that, and the editor doesn't have a
-        control for the list, so the stale paths are removed and the status bar
-        names them.  The key goes when the list empties.  Removing a path changes the
-        scene, so it asks for an update: the full render and the verdict are shown only
-        for the scene being edited.
-        """
-        stale = stale_truth_declarations(self.sim_params)
-        if len(stale) == 0:
-            return
-        kept = [path for path in self.sim_params['published_equals_truth'] if path not in stale]
-        if kept:
-            self.sim_params['published_equals_truth'] = kept
-        else:
-            del self.sim_params['published_equals_truth']
-        self._updater.request_update()
-        status_bar = self.statusBar()
-        if status_bar is not None:
-            status_bar.showMessage(
-                f'Removed {", ".join(stale)} from published_equals_truth: an edit made '
-                f'the published value differ from the planted one.',
-                _STALE_DECLARATION_MESSAGE_MS,
-            )
 
     def _load_scene(self) -> None:
         """Prompt for a path and load a scene YAML into the editor."""

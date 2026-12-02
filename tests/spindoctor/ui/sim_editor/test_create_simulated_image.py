@@ -28,7 +28,7 @@ except (ImportError, OSError) as exc:
         allow_module_level=True,
     )
 
-from tests.spindoctor.ui.sim_editor.sim_editor_waits import process_until, render_fully
+from tests.spindoctor.ui.sim_editor.sim_editor_waits import render_fully
 
 # The driver is an importable module under the ``spindoctor.cli`` package.
 ncsi = importlib.import_module('spindoctor.cli.sd_create_simulated_image')
@@ -343,53 +343,38 @@ def _declare_then_edit_read_noise(model: Any) -> None:
     ]
 
 
-def test_save_scene_removes_a_declaration_an_edit_made_stale(
+def test_save_scene_keeps_a_declaration_an_edit_made_stale(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """A declared path whose values an edit separated leaves the saved list; the rest stay."""
-    from spindoctor.sim.scene.io import load_sim_scene
-
+    """A save keeps every declared path in the edited scene, even one an edit made stale."""
     _declare_then_edit_read_noise(model)
     out = tmp_path / 'stale.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    _no_critical(monkeypatch)
+    monkeypatch.setattr(QMessageBox, 'critical', staticmethod(lambda *a, **k: None))
     model._save_scene()
-    assert load_sim_scene(out)['published_equals_truth'] == ['detector.saturation_dn']
+    assert model.sim_params['published_equals_truth'] == [
+        'detector.saturation_dn',
+        'noise.read_noise_dn',
+    ]
 
 
-def test_save_scene_names_the_removed_declaration_in_the_status_bar(
+def test_save_scene_with_a_stale_declaration_shows_the_refusal(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """The status bar names each declared path the save removed."""
+    """The save of a scene with a stale declaration shows the validator's refusal."""
     _declare_then_edit_read_noise(model)
     out = tmp_path / 'stale.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    _no_critical(monkeypatch)
-    model._save_scene()
-    assert model.statusBar().currentMessage() == (
-        'Removed noise.read_noise_dn from published_equals_truth: an edit made the '
-        'published value differ from the planted one.'
-    )
-
-
-def test_save_scene_that_removes_a_declaration_redraws_the_picture(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Removing a stale declaration changes the scene, so the picture is drawn again."""
-    _declare_then_edit_read_noise(model)
-    model._update_image()
-    out = tmp_path / 'stale.yaml'
+    shown: list[str] = []
     monkeypatch.setattr(
-        QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
+        QMessageBox, 'critical', staticmethod(lambda *a, **k: shown.append(str(a[2])))
     )
-    _no_critical(monkeypatch)
     model._save_scene()
-    process_until(lambda: model._displayed_params == model.sim_params)
-    assert model._displayed_params['published_equals_truth'] == ['detector.saturation_dn']
+    assert "published_equals_truth lists ['noise.read_noise_dn']" in ''.join(shown)
 
 
 def test_load_scene_populates_model(

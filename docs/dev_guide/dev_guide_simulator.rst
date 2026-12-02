@@ -5742,10 +5742,9 @@ stand-in render.
   failure carries no scene, so only the cancel keeps an outdated failure off the
   status bar.
 - **Every scene change redraws.** Because both checks compare scenes, every change
-  to ``sim_params`` must request an update, even one that changes no pixel, such as
-  the midtime or a save that drops a stale ``published_equals_truth`` path. A change
-  that skips the update leaves the picture's scene behind the edited one, so the full
-  render and the verdict are never shown.
+  to ``sim_params`` must request an update, even one that leaves every pixel as it
+  was, such as the midtime. A change that skips the update leaves the picture's scene
+  behind the edited one, so the full render and the verdict are never shown.
 - **What uses the full render.** A saved PNG, the units-and-verdict line, and the
   saturation overlay. Saving while the preview is on screen renders the full image
   of the scene behind the picture on the UI thread first. If that scene is still the
