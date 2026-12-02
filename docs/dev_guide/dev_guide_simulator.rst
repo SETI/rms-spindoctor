@@ -710,8 +710,8 @@ from the typed scene, so it needs no default of its own for a key the scene leav
 :func:`~spindoctor.sim.scene.declare.declared_value` returns the value the key's
 declaration gives. The radiance stage (its stars, bodies, and rings) and the optics
 stage read the typed scene this way, and the detector stage takes the missing-data
-marker from it. The rest of the detector stage and the telemetry stage still read scene
-mappings and move to the typed scene one stage at a time.
+marker from it. The rest of the detector stage and the telemetry stage read scene
+mappings; each moves to the typed scene in turn.
 
 **Render settings.** Several settings of a render depend on more than one scene key,
 on the camera's catalog entry, and on the groups of camera defaults the

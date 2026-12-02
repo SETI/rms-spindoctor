@@ -405,7 +405,7 @@ def render_stars(
     Parameters:
         point_plane: The (oversampled) point-source plane, deposited into in
             place (electrons for a CCD, DN for the vidicon).
-        stars_params: The typed scene stars, already scaled to the render grid.
+        stars_params: The typed scene stars, scaled to the render grid by the caller.
         shift_v: V shift (oversampled units) applied to every star after the roll.
             The radiance stage passes the planted offset turned by the roll, R d (see
             :func:`~spindoctor.sim.render.roll.boresight_shift`), so the roll turns

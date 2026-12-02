@@ -139,10 +139,10 @@ def star_record_from_params(
     """Build one catalog star record from a scene star mapping.
 
     The scene's ``v`` / ``u`` (and the defaults standing in for them) are
-    already the pixel corner coordinate :class:`~spindoctor.support.types.MutableStar`
+    the pixel corner coordinate :class:`~spindoctor.support.types.MutableStar`
     declares, on whatever grid the caller's scene values describe, so they
     are copied through unchanged.  ``move_v`` / ``move_u`` are displacements
-    and so need no conversion either.
+    and are copied through unchanged too.
 
     Parameters:
         star_params: One scene ``stars`` entry (idealized keys only are read).

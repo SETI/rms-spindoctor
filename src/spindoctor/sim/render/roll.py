@@ -100,7 +100,7 @@ def _turned_offset_block(block: _OffsetBlock | None, *, roll_deg: float) -> _Off
         roll_deg: The roll in degrees.
 
     Returns:
-        A copy with ``dv_px`` and ``du_px`` turned, or None when there is no block.
+        A copy with ``dv_px`` and ``du_px`` turned, or None when the block is None.
     """
     if block is None:
         return None
