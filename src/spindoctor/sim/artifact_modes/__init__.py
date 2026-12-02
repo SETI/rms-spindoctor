@@ -124,7 +124,7 @@ def _stage_order(stage: str) -> tuple[str, ...]:
     return tuple(mode.name for mode in modes)
 
 
-# The order each stage applies its modes in: the stage's modes sorted by their slots.
+# The order in which each stage applies its modes: the stage's modes sorted by their slots.
 # The telemetry stage resolves the commanded truth window first, then compresses the
 # transmitted signal (a lossy codec compresses, then packets drop), then applies the
 # structured losses (frame-level commanded shapes, the lossless compressor's cuts, line

@@ -347,7 +347,7 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
         amplitude_e=dp.full_well_dn,
         rng=_stream_rng(dp, 'cosmic_rays'),
     )
-    # The charge the beam reads is the exposure, the residual image, and the hits
+    # The charge read by the beam is the exposure, the residual image, and the hits
     # together, and the target holds at most its full scale of it.  The readout noise
     # rides on the saturated charge.
     dn = np.minimum(dn + hits, dp.full_well_dn)

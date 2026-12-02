@@ -45,7 +45,7 @@ def _disc(instrument: str, *, size: int = 64, **extra: Any) -> dict[str, Any]:
 def test_each_chain_applies_the_modes_its_model_offers(
     model: str, points: dict[str, dict[str, Any]]
 ) -> None:
-    """A detector chain has an applier for exactly the modes the registry lists for it."""
+    """A detector chain has an applier for exactly the modes listed for it by the registry."""
     applied = {name for appliers in points.values() for name in appliers}
     offered = {
         name
