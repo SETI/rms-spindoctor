@@ -614,7 +614,6 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     model._load_scene()
     # The unset rows show the vgiss camera's values.
     panel = model._detector_panel
-    panel.show_effective(model.sim_params)
     assert panel.controls.rows['detector_model'].editor.currentText() == 'vidicon'
     panel.controls.rows['exposure_ref_sec'].editor.setValue(3.0)
 

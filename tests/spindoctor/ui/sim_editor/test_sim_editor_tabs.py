@@ -540,6 +540,7 @@ def test_a_vidicon_detector_model_disables_a_ccd_only_row(model: Any) -> None:
 def test_switching_the_detector_model_back_reenables_the_row(model: Any) -> None:
     """Choosing the CCD model again re-enables the CCD-only row the vidicon disabled."""
     _select_detector_model(model, 'vidicon')
+    assert model._mode_rows['bloom'].group.isEnabled() is False
     _select_detector_model(model, 'ccd')
     assert model._mode_rows['bloom'].group.isEnabled() is True
 
