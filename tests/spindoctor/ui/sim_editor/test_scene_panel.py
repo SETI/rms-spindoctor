@@ -298,12 +298,14 @@ class _Narrow:
 
 
 def test_a_range_narrower_than_a_step_is_an_exception(qapp: QApplication) -> None:
-    """A number whose range holds no value at four decimals gets no generated control."""
+    """A number whose range is too narrow to hold a four-decimal value is declined a
+    generated control.
+    """
     assert BlockControls(_Narrow).exceptions == ('tiny',)
 
 
 def test_a_tiny_number_keeps_every_digit_its_control_holds() -> None:
-    """A tiny value in scientific notation keeps the digits its control holds."""
+    """A tiny value in scientific notation keeps the digits held by its control."""
     assert number_text(0.000123456, 9) == '1.23456e-4'
 
 
@@ -323,13 +325,21 @@ def test_checking_a_choice_row_outside_its_choices_takes_the_first(qapp: QApplic
     assert controls.block() == {'count': 2}
 
 
-def test_an_unset_value_outside_the_choices_is_not_offered(qapp: QApplication) -> None:
-    """A renderer's value outside the choices is not written when the row is checked."""
+def test_checking_a_choice_row_skips_a_displayed_default(qapp: QApplication) -> None:
+    """A default shown for an unset row is not offered, so checking takes the first choice."""
     controls = BlockControls(_Block, choice_keys=('count',))
     controls.set_choices({'count': (2, 4)})
-    controls.show_unset({'count': 7})
+    controls.show_unset({'count': 3})
     controls.rows['count'].set_check.setChecked(True)
     assert controls.block() == {'count': 2}
+
+
+def test_checking_a_choice_row_without_choices_leaves_it_unchecked(qapp: QApplication) -> None:
+    """A choice row with nothing to offer cannot be checked, so it cannot write a key."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': ()})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.rows['count'].set_check.isChecked() is False
 
 
 def test_a_set_key_the_camera_does_not_use_locks_its_value(controls: BlockControls) -> None:
