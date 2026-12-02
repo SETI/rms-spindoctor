@@ -23,7 +23,6 @@ field declares one, so no control produces a value that validation refuses.
 """
 
 import dataclasses
-import math
 import types
 import typing
 from collections.abc import Callable, Mapping
@@ -197,9 +196,8 @@ class FieldControl:
 def _inside(value: float, bound: float, *, open_bound: bool, above: bool) -> bool:
     """Whether ``value`` lies on the allowed side of ``bound``.
 
-    A value within a few units in the last place of a closed bound counts as on it, so a
-    bound that a grid value reaches only through rounding stays valid, while a value
-    outside the bound by more than that is refused.
+    A grid value is the correctly rounded quotient of two integers, so it equals a bound
+    written with the same digits and the comparison is exact.
 
     Parameters:
         value: The candidate value.
@@ -207,8 +205,7 @@ def _inside(value: float, bound: float, *, open_bound: bool, above: bool) -> boo
         open_bound: Whether the bound itself is outside the range.
         above: Whether the allowed side is above the bound (a lower bound).
     """
-    on_bound = math.isclose(value, bound, rel_tol=1e-15, abs_tol=1e-300)
-    if on_bound:
+    if value == bound:
         return not open_bound
     return value > bound if above else value < bound
 
