@@ -208,7 +208,7 @@ def test_a_cleared_crater_radius_shows_the_default(model: Any) -> None:
 
 
 def test_a_mesh_body_cannot_add_a_disc_storm(model: Any) -> None:
-    """The mesh shape does not use the disc texture, so its storm list takes no new entry."""
+    """The mesh shape ignores the disc texture, so the Add button of its storm list is disabled."""
     panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'shape_model': 'polyhedral_mesh'})
     storms = panel.groups['Textures'].nested['disc_texture'].lists['storms']
     assert storms.add_button.isEnabled() is False
