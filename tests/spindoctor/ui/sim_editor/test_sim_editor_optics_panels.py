@@ -145,11 +145,11 @@ def test_an_unset_distortion_key_shows_the_cameras_residual(model: Any) -> None:
     """With the camera's optics turned on, an unset k1 holds the camera's residual."""
     model._apply_params_dict({**_COISS_NAC, 'artifacts': {'instrument_defaults': True}})
     model._optics_panel.show_effective(model.sim_params)
+    expected = resolve_render_settings(parse_scene(_COISS_NAC | model.sim_params)).distortion
+    assert expected is not None
     row = model._optics_panel.controls.all_rows()['distortion.k1']
     row.set_check.setChecked(True)
-    distortion = resolve_render_settings(parse_scene(_COISS_NAC | model.sim_params)).distortion
-    assert distortion is not None
-    assert model.sim_params['optics']['distortion']['k1'] == distortion.k1
+    assert model.sim_params['optics']['distortion']['k1'] == expected.k1
 
 
 def test_an_unset_center_shows_the_frame_center(model: Any) -> None:
