@@ -300,11 +300,13 @@ def _inject_sim_params(
     import copy as _copy
 
     from spindoctor.sim.instruments.navigator_link import navigator_matched_psf
-    from spindoctor.sim.scene.validate import validate_sim_params
+    from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
     params = _copy.deepcopy(dict(sim_params))
-    base = navigator_matched_psf(params)
-    base_sigma = float(base['sigma_v'])
+    base = navigator_matched_psf(parse_scene(params))
+    # The navigator-matched block states both sigmas.
+    assert base.sigma_v is not None
+    base_sigma = float(base.sigma_v)
     factor = float(injection['factor'])
     if kind == 'psf_broaden':
         sigma_v = sigma_u = base_sigma * factor

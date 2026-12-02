@@ -709,10 +709,10 @@ planted sky noise measured on real frames.
 with :func:`~spindoctor.sim.scene.validate.parse_scene`. A stage reads its scene keys
 from the typed scene, so it needs no default of its own for a key the scene leaves out:
 :func:`~spindoctor.sim.scene.declare.declared_value` returns the value the key's
-declaration gives. The radiance stage (its stars, bodies, and rings) and the optics
-stage read the typed scene this way, and the detector stage takes the missing-data
-marker from it. The rest of the detector stage and the telemetry stage read scene
-mappings; each moves to the typed scene in turn.
+declaration gives. Every stage reads the typed scene this way. The detector and
+telemetry stages take most of their values from the render settings described below,
+which are resolved from the typed scene. The settings hold each active artifact mode as
+a mapping that carries every key of the mode, filled in from the artifact catalog.
 
 **Render settings.** Several settings of a render depend on more than one scene key,
 on the camera's catalog entry, and on the groups of camera defaults the
