@@ -47,6 +47,7 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.sim.artifact_modes import residual_image_offset_px, transient_amplitude_e
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.banding import add_banding
 from spindoctor.sim.render.detector.bias import add_bias_structure
@@ -482,8 +483,7 @@ def _apply_radiation_transients(
     dwell = float(cfg.get('readout_dwell_sec', 0.0))
     exposure = max(dp.integration_sec, 0.0)
     expected = rate * environment * (exposure + dwell)
-    amplitude = cfg.get('amplitude_e')
-    amplitude_e = float(amplitude) if amplitude is not None else dp.full_well_e
+    amplitude_e = transient_amplitude_e(cfg, dp.full_well_e)
     rng = _stream_rng(dp, 'radiation_transients')
     n_events = int(rng.poisson(expected)) if expected > 0.0 else 0
     deposit_morphological_events(
@@ -534,7 +534,7 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     # own charge the target capped at full scale too.
     if 'residual_image' in modes:
         cfg = modes['residual_image']
-        offset = cfg.get('offset_px') or [5, 5]
+        offset = residual_image_offset_px(cfg)
         records['residual_image'] = add_residual_image(
             dn,
             amplitude=float(cfg.get('amplitude') or 0.0),

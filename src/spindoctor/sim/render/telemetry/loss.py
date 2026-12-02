@@ -38,6 +38,11 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.sim.artifact_modes import (
+    cutout_window_rect,
+    downlink_gap_size_table,
+    truncated_frame_lines,
+)
 from spindoctor.sim.artifact_modes.params import PERCENTILE_POINTS
 from spindoctor.sim.render.detector.chain import keep_off_marker
 from spindoctor.sim.render.detector.params import CalibrationMap, ColumnIndex
@@ -421,15 +426,7 @@ def apply_truncated_frame(
     if not mode_activated(rng, probability):
         return {'active': False}
     size_v = signal.shape[0]
-    lines_param = cfg.get('lines')
-    fraction = cfg.get('fraction')
-    if lines_param is not None:
-        m = int(lines_param)
-    elif fraction is not None:
-        m = round(float(fraction) * size_v)
-    else:
-        return {'active': False}
-    m = min(max(m, 0), size_v)
+    m = min(max(truncated_frame_lines(cfg, size_v), 0), size_v)
     if m == 0:
         return {'active': False}
     from_edge = str(cfg['from'])
@@ -671,9 +668,7 @@ def apply_downlink_gaps(
         return {'active': False, 'groups': []}
     size_v, size_u = signal.shape
     count = _group_count(rng, float(cfg['mean_groups']), float(cfg['dispersion']))
-    size_table = cfg['size_percentiles']
-    if binning > 1 and cfg['summed_size_percentiles'] is not None:
-        size_table = cfg['summed_size_percentiles']
+    size_table = downlink_gap_size_table(cfg, binning)
     rows = loci.rows if adversarial and loci.has_rows else None
     layout = _group_layout(rng, count, size_table, cfg, size_v, rows)
     step = int(cfg['step_samples'])
@@ -896,12 +891,7 @@ def apply_cutout_window(
     if not mode_activated(rng, probability):
         return {'active': False}
     size_v, size_u = signal.shape
-    rect = cfg.get('rect')
-    if rect is not None:
-        v0, v1, u0, u1 = (int(x) for x in rect)
-    else:
-        v0, v1 = size_v // 4, 3 * size_v // 4
-        u0, u1 = size_u // 4, 3 * size_u // 4
+    v0, v1, u0, u1 = cutout_window_rect(cfg, (size_v, size_u))
     v0 = max(0, min(v0, size_v))
     v1 = max(v0, min(v1, size_v))
     u0 = max(0, min(u0, size_u))

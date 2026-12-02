@@ -40,7 +40,13 @@ from spindoctor.schema import (
     RuleError,
     Unit,
 )
-from spindoctor.sim.scene.declare import DECLARATION, FieldDeclaration, FloatWithin
+from spindoctor.sim.scene.declare import (
+    DECLARATION,
+    SCENE_KEY,
+    EditorHint,
+    FieldDeclaration,
+    FloatWithin,
+)
 
 __all__ = [
     'ACTIVATION_KEYS',
@@ -87,6 +93,8 @@ class ModeParam:
             mode, and each mode states it as its ``activation_semantics``.
         absent: What a map that leaves the key out gets, in words, for a key whose
             default is None or a list.  A key with any other default leaves it None.
+        editor: The scene editor's control for the key, for a number whose control needs
+            more decimal places than the editor's default; None for the default control.
     """
 
     name: str
@@ -95,6 +103,7 @@ class ModeParam:
     _: KW_ONLY
     description: str = ''
     absent: str | None = None
+    editor: EditorHint | None = None
 
     @property
     def choices(self) -> tuple[Any, ...] | None:
@@ -267,7 +276,11 @@ _ACTIVATION_PARAMS: dict[str, ModeParam] = {
     EXPECTED_EVENTS: ModeParam(EXPECTED_EVENTS, NonNeg, 0.0),
     EXPECTED_EVENTS_PER_SEC: ModeParam(EXPECTED_EVENTS_PER_SEC, NonNeg, 0.0),
     PROBABILITY: ModeParam(PROBABILITY, Unit, 0.0),
-    PIXEL_FRACTION: ModeParam(PIXEL_FRACTION, Unit, 0.0),
+    # A hot-pixel fraction is a small density, such as 1.6e-5 on the calibrated Cassini
+    # cameras, so its control holds eight decimal places.
+    PIXEL_FRACTION: ModeParam(
+        PIXEL_FRACTION, Unit, 0.0, editor=EditorHint(0.0, 1.0, decimals=8, step=1.0e-5)
+    ),
 }
 
 # The fixed-count alternative to ``expected_events`` on the dead-pixel and
@@ -344,10 +357,6 @@ class ArtifactMode:
         return COUNT_PARAM.name if COUNT_PARAM.name in self.param_map else None
 
 
-# The field metadata key that holds a parameter's key in a mode's map.
-_MAP_KEY = 'key'
-
-
 def _value_text(value: float | str | bool) -> str:
     """A default value as a scene file writes it."""
     if isinstance(value, bool):
@@ -379,13 +388,21 @@ def _declaration(mode: ArtifactMode, param: ModeParam) -> FieldDeclaration:
         if mode.stage == 'detector':
             absent = "0, or the camera's value if the detector_artifacts group turns it on"
         return FieldDeclaration(
-            'truth', f'{semantics[0].upper()}{semantics[1:]}.', when_absent=absent
+            'truth',
+            f'{semantics[0].upper()}{semantics[1:]}.',
+            when_absent=absent,
+            editor=param.editor,
         )
     if param.name == mode.count_alternative:
-        return FieldDeclaration('truth', param.description, when_absent=param.absent)
+        return FieldDeclaration(
+            'truth', param.description, when_absent=param.absent, editor=param.editor
+        )
     fallback = param.absent if param.absent is not None else _value_text(param.default)
     return FieldDeclaration(
-        'truth', param.description, when_absent=f"the camera's value, else {fallback}"
+        'truth',
+        param.description,
+        when_absent=f"the camera's value, else {fallback}",
+        editor=param.editor,
     )
 
 
@@ -434,7 +451,7 @@ def _build_params_type(mode: ArtifactMode) -> type[Any]:
         if keyword.iskeyword(param.name):
             attribute = f'{param.name}_'
             annotation = Annotated[annotation, Field(alias=param.name)]
-        metadata = {_MAP_KEY: param.name, DECLARATION: _declaration(mode, param)}
+        metadata = {SCENE_KEY: param.name, DECLARATION: _declaration(mode, param)}
         fields.append((attribute, annotation, dataclasses.field(default=None, metadata=metadata)))
     namespace: dict[str, Any] = {
         '__pydantic_config__': SCHEMA_CONFIG,
@@ -464,7 +481,7 @@ def mode_scene_map(values: object) -> dict[str, Any]:
     for item in dataclasses.fields(values):
         value = getattr(values, item.name)
         if value is not None:
-            scene_map[item.metadata[_MAP_KEY]] = copy.copy(value)
+            scene_map[item.metadata[SCENE_KEY]] = copy.copy(value)
     return scene_map
 
 

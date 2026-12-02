@@ -46,6 +46,7 @@ from spindoctor.sim.artifact_modes import (
     STRUCTURED_LOSS_ORDER,
     TELEMETRY_POST_LOSS_ORDER,
     TELEMETRY_PRE_LOSS_ORDER,
+    truth_window_origin,
 )
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.params import calibration_map
@@ -196,12 +197,7 @@ def _resolve_truth_window(
         return None
     size_v, size_u = shape
     size = int(cfg['size'])
-    position = cfg.get('position')
-    if position is not None:
-        v0, u0 = int(position[0]), int(position[1])
-    else:
-        v0 = (size_v - size) // 2
-        u0 = (size_u - size) // 2
+    v0, u0 = truth_window_origin(cfg, shape)
     v0 = max(0, min(v0, size_v))
     u0 = max(0, min(u0, size_u))
     v1 = min(size_v, v0 + size)
