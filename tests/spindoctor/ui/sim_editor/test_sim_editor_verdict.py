@@ -608,7 +608,12 @@ def test_units_label_tooltip_leaves_out_the_planted_roll(model: Any) -> None:
     """The tooltip's frame margin comes from the offset-free render the editor displays."""
     _set_offscreen_body_scene(model)
     model.sim_params['offset_rotation_deg'] = 45.0
-    model.sim_params['optics'] = {'smear': [{'dv_px': 20.0, 'du_px': 0.0, 'object_class': 'all'}]}
+    model.sim_params['optics'] = {
+        'smear': [{'dv_px': 20.0, 'du_px': 0.0, 'object_class': 'all'}],
+        'distortion': {'k1': 0.02, 'k2': 0.0},
+    }
     model._update_image()
-    expected = resolve_render_settings({**model.sim_params, 'offset_rotation_deg': 0.0})
+    unrolled = {**model.sim_params, 'offset_rotation_deg': 0.0}
+    expected = resolve_render_settings(unrolled, preview=True)
+    assert expected.margin_px != resolve_render_settings(unrolled).margin_px
     assert f'frame margin {expected.margin_px} px' in model._units_label.toolTip()

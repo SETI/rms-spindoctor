@@ -203,3 +203,19 @@ def test_render_settings_log_lines_list_each_resolved_item() -> None:
         'Seeds: random_seed 11',
     ):
         assert expected in text
+
+
+def test_render_settings_detector_line_follows_the_vidicon_chain() -> None:
+    """A vidicon render reports its DN read noise, with no electron noise or shot noise."""
+    scene = frame_scene(
+        instrument='vgiss_1_nac',
+        seed=11,
+        artifacts={'instrument_defaults': ['noise']},
+    )
+    detector = next(
+        line for line in resolve_render_settings(scene).log_lines() if line.startswith('Detector:')
+    )
+    assert 'line read noise' in detector
+    assert 'pixel read noise' in detector
+    assert 'shot noise' not in detector
+    assert 'read noise 0 e' not in detector

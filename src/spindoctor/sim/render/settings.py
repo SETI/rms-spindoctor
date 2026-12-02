@@ -114,13 +114,7 @@ class RenderSettings:
             + (', fast preview' if self.preview else ''),
             f'PSF: {_format_block(self.psf)}, truncation {self.psf_truncation_px} px',
             f'Distortion: {_format_block(self.distortion)}',
-            f'Detector: exposure {det.exposure_sec:g} s, gain {det.gain_e_per_dn:g} e/DN, '
-            f'read noise {det.read_noise_e:g} e, bias {det.bias_dn:g} DN, '
-            f'saturation {det.saturation_dn:g} DN, full well {det.full_well_e:g} e, '
-            f'dark current {det.dark_current_e_per_sec:g} e/s, '
-            f'cosmic rays {det.cosmic_ray_events_per_pixel_per_sec:g} /px/s, '
-            f'shot noise {"on" if det.poisson else "off"}, '
-            f'quantization {det.quantization}, missing data {det.missing_data_rate:g}',
+            _detector_line(det),
         ]
         for name, cfg in sorted(det.detector_modes.items()):
             lines.append(f'Detector mode {name}: {_format_block(cfg)}')
@@ -128,6 +122,38 @@ class RenderSettings:
             lines.append(f'Telemetry mode {name}: {_format_block(cfg)}')
         lines.append(f'Seeds: random_seed {det.random_seed}, noise_seed {det.noise_seed}')
         return lines
+
+
+def _detector_line(det: DetectorParams) -> str:
+    """Format the detector parameters the render's chain applies on one line.
+
+    The CCD chain works in electrons and applies a read noise in electrons and
+    shot noise.  The vidicon chain works in DN and applies per-line and per-pixel read
+    noise in DN, with neither of those.
+
+    Parameters:
+        det: The resolved detector parameters.
+
+    Returns:
+        The line, without a trailing newline.
+    """
+    if det.detector_model == 'vidicon':
+        noise = (
+            f'line read noise {det.vidicon.get("read_noise_line_dn", 0.0):g} DN, '
+            f'pixel read noise {det.vidicon.get("read_noise_pixel_dn", 0.0):g} DN'
+        )
+        shot = ''
+    else:
+        noise = f'read noise {det.read_noise_e:g} e'
+        shot = f'shot noise {"on" if det.poisson else "off"}, '
+    return (
+        f'Detector: exposure {det.exposure_sec:g} s, gain {det.gain_e_per_dn:g} e/DN, '
+        f'{noise}, bias {det.bias_dn:g} DN, '
+        f'saturation {det.saturation_dn:g} DN, full well {det.full_well_e:g} e, '
+        f'dark current {det.dark_current_e_per_sec:g} e/s, '
+        f'cosmic rays {det.cosmic_ray_events_per_pixel_per_sec:g} /px/s, '
+        f'{shot}quantization {det.quantization}, missing data {det.missing_data_rate:g}'
+    )
 
 
 def _format_block(block: Mapping[str, Any] | None) -> str:
