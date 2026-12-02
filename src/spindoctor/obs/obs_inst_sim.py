@@ -82,7 +82,7 @@ class ObsSim(ObsSnapshotInst):
     ) -> 'ObsSim':
         """Creates an ObsSim from a YAML scene file, leaving the scene's truth behind.
 
-        This is the loader the navigator uses.  It renders the frame as
+        This is the loader used by the navigator.  It renders the frame as
         :meth:`from_file_with_truth` does and drops the truth record, so the
         navigator cannot reach it.
 
@@ -215,7 +215,7 @@ class ObsSim(ObsSnapshotInst):
         # truth key stripped and per-body nav_override overlaid (the
         # navigator sees the geometry it believes, never the true values
         # underneath).  See spindoctor.sim.scene.boundary.build_nav_params.
-        # It is the only part of the scene the observation keeps.
+        # It is the only part of the scene kept by the observation.
         new_obs.nav_params = build_nav_params(sim_params)
 
         # The full scene and the renderer's records go back beside the
