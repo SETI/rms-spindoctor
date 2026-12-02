@@ -291,17 +291,23 @@ def _mark_visual_overlaps(
     # Sort by V (vertical pixel) so the inner loop can early-out once
     # consecutive entries are far enough apart in V to clear the overlap.
     stars.sort(key=lambda s: s.v, reverse=False)
+    # The v gap of a pair depends on both PSF sizes, so a later star can have a larger gap
+    # than the pair that is being tested.  The scan stops only when even the largest PSF
+    # among the remaining stars could not reach, which ``tail_max_v[j]`` holds.
+    tail_max_v = [0] * (n + 1)
+    for k in range(n - 1, -1, -1):
+        tail_max_v[k] = max(stars[k].psf_size[0], tail_max_v[k + 1])
     for i in range(n):
         for j in range(i + 1, n):
             si = stars[i]
             sj = stars[j]
+            dv = sj.v - si.v
+            if dv >= (si.psf_size[0] + tail_max_v[j]) / 2:
+                # Stars are sorted by v ascending, so every later star only moves
+                # further away, and none of them has a PSF large enough to close it.
+                break
             v_gap = (si.psf_size[0] + sj.psf_size[0]) / 2
             u_gap = (si.psf_size[1] + sj.psf_size[1]) / 2
-            dv = sj.v - si.v
-            if dv >= v_gap:
-                # Stars are sorted by v ascending -- once the v-gap is exceeded
-                # for this pair, every later sj only moves further away.
-                break
             if abs(dv) < v_gap and abs(si.u - sj.u) < u_gap:
                 delta_mag = star_camera_mag(sj, color_term) - star_camera_mag(si, color_term)
                 if abs(delta_mag) < overlap_vmag:

@@ -206,6 +206,16 @@ def test_mark_visual_overlaps_skips_separated_stars() -> None:
     assert s2.conflicts == ''
 
 
+def test_mark_visual_overlaps_reaches_a_later_star_with_a_larger_psf() -> None:
+    """A star past a smaller-PSF neighbor in v is still compared when its own PSF reaches."""
+    a = _FakeStar(u=10.0, v=10.0, psf_size=(5, 5))
+    b = _FakeStar(u=30.0, v=14.0, psf_size=(3, 3))
+    c = _FakeStar(u=10.0, v=15.0, psf_size=(11, 11))
+    _mark_visual_overlaps(_as_stars([a, b, c]), overlap_vmag=2.0, color_term=0.0)
+    assert a.conflicts == 'STAR'
+    assert c.conflicts == 'STAR'
+
+
 def test_reduce_catalogs_keeps_ucac4_star_whose_v_is_in_the_next_bin(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:
