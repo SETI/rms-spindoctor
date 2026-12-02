@@ -66,8 +66,8 @@ def model(qapp: QApplication) -> Any:
 
 def _loaded(model: Any, ring_system: dict[str, Any], **scene: Any) -> Any:
     """Load a scene with ``ring_system`` and return the first feature's panel."""
-    model._apply_params_dict({**_FRAME, **scene, 'ring_system': copy.deepcopy(ring_system)})
-    return model._ring_panels[0]
+    model.apply_scene({**_FRAME, **scene, 'ring_system': copy.deepcopy(ring_system)})
+    return model.object_tabs.ring_panels[0]
 
 
 def _set(row: Any, value: Any) -> None:
@@ -86,14 +86,14 @@ def test_the_sub_panels_hold_every_feature_key_once(model: Any) -> None:
 def test_the_ring_panels_have_no_exceptions(model: Any) -> None:
     """Every key of a feature and of the ring system has a generated control."""
     panel = _loaded(model, _FULL_RING_SYSTEM)
-    controls = [group for _, group in panel.groups] + [model._ring_system_panel.controls]
+    controls = [group for _, group in panel.groups] + [model.object_tabs.ring_system_panel.controls]
     assert [key for group in controls for key in group.exceptions] == []
 
 
 def test_a_loaded_ring_system_saves_unchanged(model: Any) -> None:
     """Loading a ring system and saving every ring panel writes it back as loaded."""
     _loaded(model, _FULL_RING_SYSTEM)
-    for panel in [*model._ring_panels, model._ring_system_panel]:
+    for panel in [*model.object_tabs.ring_panels, model.object_tabs.ring_system_panel]:
         panel.save(model.sim_params)
     assert model.sim_params['ring_system'] == _FULL_RING_SYSTEM
 
@@ -103,15 +103,15 @@ def test_the_ring_system_page_is_on_the_first_feature_only(model: Any) -> None:
     _loaded(model, _FULL_RING_SYSTEM)
     titles = [
         [panel.pages.tabText(page) for page in range(panel.pages.count())]
-        for panel in model._ring_panels
+        for panel in model.object_tabs.ring_panels
     ]
     assert titles == [['Feature', 'Orbit', 'Errors', 'Ring system'], ['Feature', 'Orbit', 'Errors']]
 
 
 def test_an_added_ring_sets_only_its_required_keys(model: Any) -> None:
     """A ring added with the add button sets its name and the keys that a ringlet needs."""
-    model._apply_params_dict(dict(_FRAME))
-    model._add_ring_tab()
+    model.apply_scene(dict(_FRAME))
+    model.object_tabs.add_ring()
     assert model.sim_params['ring_system'] == {
         'geometry': {'opening_deg_obs': 90.0, 'opening_deg_sun': 90.0},
         'features': [
@@ -128,8 +128,8 @@ def test_an_added_ring_sets_only_its_required_keys(model: Any) -> None:
 
 def test_an_added_ring_validates(model: Any) -> None:
     """A ring added with the add button gives a scene that validation accepts."""
-    model._apply_params_dict(dict(_FRAME))
-    model._add_ring_tab()
+    model.apply_scene(dict(_FRAME))
+    model.object_tabs.add_ring()
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
@@ -144,8 +144,8 @@ def test_an_unset_feature_row_shows_the_renderers_value(
     unnamed = copy.deepcopy(_FULL_RING_SYSTEM)
     del unnamed['features'][1]['name']
     _loaded(model, unnamed)
-    model._update_image()
-    row = model._ring_panels[index].rows()[path]
+    model.display.update_image()
+    row = model.object_tabs.ring_panels[index].rows()[path]
     assert row._shown_value() == expected
 
 
@@ -154,14 +154,14 @@ def test_an_unset_center_shows_the_frame_center(model: Any) -> None:
     refused = copy.deepcopy(_FULL_RING_SYSTEM)
     refused['features'][1]['width_px'] = 3.0
     _loaded(model, refused)
-    row = model._ring_system_panel.controls.all_rows()['geometry.center_u']
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_u']
     assert row.editor.value() == pytest.approx(70.0)
 
 
 def test_a_shape_key_the_kind_does_not_take_is_grayed_out(model: Any) -> None:
     """An edge feature's width row is grayed out, with the kinds that take it."""
     _loaded(model, _FULL_RING_SYSTEM)
-    row = model._ring_panels[1].rows()['width_px']
+    row = model.object_tabs.ring_panels[1].rows()['width_px']
     assert row.unavailable == (
         'The edge kind does not take this key. Kinds that take it: ringlet, gap, ramp.'
     )
@@ -171,7 +171,7 @@ def test_a_kind_switch_keeps_a_set_shape_key(model: Any) -> None:
     """Switching a ramp to an edge keeps its width set, and the refusal shows it."""
     panel = _loaded(model, _FULL_RING_SYSTEM)
     panel.rows()['kind'].editor.setCurrentText('edge')
-    model._update_image()
+    model.display.update_image()
     assert 'width_px' in panel.refusal.text()
 
 
@@ -185,7 +185,7 @@ def test_a_set_key_the_kind_does_not_take_can_be_cleared(model: Any) -> None:
 def test_a_kind_switch_writes_only_the_kind(model: Any) -> None:
     """Switching a kind leaves the new kind's required keys for the operator to set."""
     _loaded(model, _FULL_RING_SYSTEM)
-    model._ring_panels[1].rows()['kind'].editor.setCurrentText('wave')
+    model.object_tabs.ring_panels[1].rows()['kind'].editor.setCurrentText('wave')
     assert 'wavelength_px' not in model.sim_params['ring_system']['features'][1]
 
 
@@ -223,7 +223,7 @@ def test_the_orbit_error_keeps_the_eccentric_amplitude_below_the_axis(model: Any
 def test_the_spoke_radii_cannot_cross(model: Any) -> None:
     """The spokes' inner radius stops below their outer radius."""
     _loaded(model, _FULL_RING_SYSTEM)
-    row = model._ring_system_panel.controls.all_rows()['azimuthal.spokes.r_inner_px']
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['azimuthal.spokes.r_inner_px']
     row.editor.setValue(row.editor.maximum())
     validate_sim_params(copy.deepcopy(model.sim_params))
 
@@ -239,22 +239,22 @@ def _rename(panel: Any, text: str) -> None:
 def test_a_duplicate_ring_name_is_put_back(model: Any) -> None:
     """A finished rename to another feature's name, in any case, leaves the name as it was."""
     _loaded(model, _FULL_RING_SYSTEM)
-    _rename(model._ring_panels[1], 'inner')
+    _rename(model.object_tabs.ring_panels[1], 'inner')
     assert model.sim_params['ring_system']['features'][1]['name'] == 'Outer'
 
 
 def test_a_put_back_ring_name_says_why(model: Any) -> None:
     """Putting a ring name back says so in the status bar."""
     _loaded(model, _FULL_RING_SYSTEM)
-    _rename(model._ring_panels[1], 'Inner')
+    _rename(model.object_tabs.ring_panels[1], 'Inner')
     assert 'Name put back' in model.statusBar().currentMessage()
 
 
 def test_a_ring_rename_retitles_the_tab(model: Any) -> None:
     """A finished rename shows the new name on the feature's tab."""
     _loaded(model, _FULL_RING_SYSTEM)
-    _rename(model._ring_panels[1], 'Encke')
-    assert model._tabs.tabText(model._find_tab_by_properties('ring', 1)) == 'Encke'
+    _rename(model.object_tabs.ring_panels[1], 'Encke')
+    assert model.object_tabs.tab_widget.tabText(model.object_tabs.tab_index('ring', 1)) == 'Encke'
 
 
 def test_spk_error_shows_a_missing_ring_range_on_the_system_page(model: Any) -> None:
@@ -262,14 +262,14 @@ def test_spk_error_shows_a_missing_ring_range_on_the_system_page(model: Any) -> 
     no_range = copy.deepcopy(_FULL_RING_SYSTEM)
     del no_range['range_km']
     _loaded(model, no_range, spk_error={'dv_px': 1.0})
-    model._update_image()
-    assert 'range_km' in model._ring_system_panel.refusal.text()
+    model.display.update_image()
+    assert 'range_km' in model.object_tabs.ring_system_panel.refusal.text()
 
 
 def test_spk_error_leaves_a_missing_ring_range_unset(model: Any) -> None:
     """Turning on the ephemeris error leaves the ring system's range for the operator."""
-    model._apply_params_dict(dict(_FRAME))
-    model._add_ring_tab()
+    model.apply_scene(dict(_FRAME))
+    model.object_tabs.add_ring()
     model._spk_error_panel.controls.rows['dv_px'].set_check.setChecked(True)
     assert 'range_km' not in model.sim_params['ring_system']
 
@@ -277,18 +277,18 @@ def test_spk_error_leaves_a_missing_ring_range_unset(model: Any) -> None:
 def test_deleting_the_last_feature_is_refused_while_moonlets_exist(model: Any) -> None:
     """The last feature's tab, which holds the ring system's page, stays while the system
     has moonlets."""
-    model._apply_params_dict(dict(_FRAME))
-    model._add_ring_tab()
-    model._ring_system_panel.controls.lists['moonlets'].add_button.click()
-    model._ring_panels[0].delete_button.click()
+    model.apply_scene(dict(_FRAME))
+    model.object_tabs.add_ring()
+    model.object_tabs.ring_system_panel.controls.lists['moonlets'].add_button.click()
+    model.object_tabs.ring_panels[0].delete_button.click()
     assert len(model.sim_params['ring_system']['features']) == 1
 
 
 def test_a_drag_shows_the_moved_center(model: Any) -> None:
     """Dragging a ring moves the system's center, and its page shows the new center."""
     _loaded(model, _FULL_RING_SYSTEM)
-    model._selected_model_key = ('ring', 0)
-    model._last_drag_img_vu = (10.0, 10.0)
-    model._move_selected_by(13.0, 10.0)
-    row = model._ring_system_panel.controls.all_rows()['geometry.center_v']
+    model.display.selected_model_key = ('ring', 0)
+    model.display.last_drag_img_vu = (10.0, 10.0)
+    model.display.move_selected_by(13.0, 10.0)
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_v']
     assert row.editor.value() == pytest.approx(43.0)

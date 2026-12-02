@@ -62,8 +62,8 @@ def model(qapp: QApplication) -> Any:
 
 def _loaded(model: Any, *bodies: dict[str, Any]) -> Any:
     """Load a scene with ``bodies`` and return the first body's panel."""
-    model._apply_params_dict({**_FRAME, 'bodies': [copy.deepcopy(body) for body in bodies]})
-    return model._body_panels[0]
+    model.apply_scene({**_FRAME, 'bodies': [copy.deepcopy(body) for body in bodies]})
+    return model.object_tabs.body_panels[0]
 
 
 def _set(row: Any, value: Any) -> None:
@@ -119,13 +119,13 @@ def test_the_semi_axes_cannot_be_removed(model: Any) -> None:
 
 def test_an_added_body_sets_only_its_name_range_and_semi_axes(model: Any) -> None:
     """A body added from the editor leaves every other key out."""
-    model._add_body_tab()
+    model.object_tabs.add_body()
     assert sorted(model.sim_params['bodies'][0]) == ['name', 'range_km', 'semi_a_px', 'semi_b_px']
 
 
 def test_an_added_body_validates(model: Any) -> None:
     """A body added from the editor gives a scene that validation accepts."""
-    model._add_body_tab()
+    model.object_tabs.add_body()
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
@@ -218,14 +218,14 @@ def _rename(panel: Any, text: str) -> None:
 def test_a_duplicate_name_is_put_back(model: Any) -> None:
     """A finished rename to another body's name, in any case, leaves the name as it was."""
     _loaded(model, {**_FULL_BODY, 'name': 'Body1'}, {**_FULL_BODY, 'name': 'Body2', 'range_km': 4})
-    _rename(model._body_panels[1], 'body1')
+    _rename(model.object_tabs.body_panels[1], 'body1')
     assert model.sim_params['bodies'][1]['name'] == 'Body2'
 
 
 def test_a_put_back_name_says_why(model: Any) -> None:
     """Putting a name back says so in the status bar."""
     _loaded(model, {**_FULL_BODY, 'name': 'Body1'}, {**_FULL_BODY, 'name': 'Body2', 'range_km': 4})
-    _rename(model._body_panels[1], 'Body1')
+    _rename(model.object_tabs.body_panels[1], 'Body1')
     assert 'Name put back' in model.statusBar().currentMessage()
 
 
@@ -233,19 +233,21 @@ def test_a_rename_retitles_the_tab(model: Any) -> None:
     """A finished rename shows the new name on the body's tab."""
     panel = _loaded(model, _FULL_BODY)
     _rename(panel, 'Enceladus')
-    assert model._tabs.tabText(model._find_tab_by_properties('body', 0)) == 'Enceladus'
+    assert (
+        model.object_tabs.tab_widget.tabText(model.object_tabs.tab_index('body', 0)) == 'Enceladus'
+    )
 
 
 def test_spk_error_shows_a_missing_range_in_the_body_panel(model: Any) -> None:
     """With an ephemeris error, a body without a range shows the refusal in its panel."""
-    model._apply_params_dict(
+    model.apply_scene(
         {
             **_FRAME,
             'spk_error': {'dv_px': 1.0},
             'bodies': [{'semi_a_px': 20.0, 'semi_b_px': 15.0}],
         }
     )
-    assert 'range_km' in model._body_panels[0].refusal.text()
+    assert 'range_km' in model.object_tabs.body_panels[0].refusal.text()
 
 
 def test_every_body_number_at_either_end_validates(model: Any) -> None:

@@ -64,7 +64,7 @@ def model(qapp: QApplication) -> Any:
 
 def _load(model: Any, scene: dict[str, Any]) -> None:
     """Load a scene into the editor."""
-    model._apply_params_dict(copy.deepcopy(scene))
+    model.apply_scene(copy.deepcopy(scene))
 
 
 def _effective(model: Any) -> None:

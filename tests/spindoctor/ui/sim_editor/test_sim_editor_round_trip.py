@@ -332,7 +332,7 @@ def test_full_inventory_round_trip_preserves_other_blocks(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
 
     # Edit exactly one field through the editor's data model (drives _on_random_seed).
     model._general_panel.controls.all_rows()['random_seed'].editor.setValue(2024)
@@ -342,7 +342,7 @@ def test_full_inventory_round_trip_preserves_other_blocks(
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     resaved = load_sim_scene(out)
 
     # The edited field changed; nothing else did.
@@ -363,14 +363,14 @@ def test_full_inventory_edit_is_the_only_change(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
     model._general_panel.controls.all_rows()['random_seed'].editor.setValue(2024)
 
     out = tmp_path / 'edited.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     resaved = load_sim_scene(out)
 
     assert resaved['bodies'] == original['bodies']
@@ -385,25 +385,25 @@ def test_gui_authored_scene_save_load_idempotent(
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
-    model._add_body_tab()
-    model._add_ring_tab()
-    model._add_star_tab()
+    model.object_tabs.add_body()
+    model.object_tabs.add_ring()
+    model.object_tabs.add_star()
 
     file1 = tmp_path / 'gui1.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(file1), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     loaded1 = load_sim_scene(file1)
 
     # Feed the loaded scene back through the editor and re-save.
-    model._apply_params_dict(loaded1)
+    model.apply_scene(loaded1)
     file2 = tmp_path / 'gui2.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(file2), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     loaded2 = load_sim_scene(file2)
 
     assert _comparable(loaded1) == _comparable(loaded2)
@@ -416,14 +416,14 @@ def test_gui_added_star_scene_saves_without_error(
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
-    model._add_star_tab()
+    model.object_tabs.add_star()
 
     out = tmp_path / 'star.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     loaded = load_sim_scene(out)
     assert loaded['stars'][0] == {'name': 'Star1'}
 
@@ -438,8 +438,8 @@ def test_ring_spk_error_scene_authors_and_validates(
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
-    model._add_ring_tab()
-    range_km = model._ring_system_panel.controls.rows['range_km']
+    model.object_tabs.add_ring()
+    range_km = model.object_tabs.ring_system_panel.controls.rows['range_km']
     range_km.set_check.setChecked(True)
     range_km.editor.setValue(2.0e6)
     assert model.sim_params['ring_system']['range_km'] == 2.0e6
@@ -452,7 +452,7 @@ def test_ring_spk_error_scene_authors_and_validates(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     loaded = load_sim_scene(out)
     assert loaded['ring_system']['range_km'] == 2.0e6
     assert loaded['spk_error']['reference_range_km'] == 1000.0
@@ -475,7 +475,7 @@ def test_partial_detector_scene_edit_preserves_authored_keys(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
     row = model._detector_panel.controls.rows['gain_state']
     row.set_check.setChecked(True)
     row.editor.setCurrentText('3')
@@ -484,7 +484,7 @@ def test_partial_detector_scene_edit_preserves_authored_keys(
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     resaved = load_sim_scene(out)
     assert resaved['detector'] == {'quantization': 'sqrt_lut', 'gain_state': 3}
 
@@ -506,7 +506,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
     # The unset rows show the vgiss camera's values.
     panel = model._detector_panel
     panel.show_effective(model.sim_params)
@@ -517,7 +517,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     resaved = load_sim_scene(out)
     assert resaved['detector'] == {'exposure_ref_sec': 3.0}
 
@@ -534,7 +534,7 @@ def test_load_full_scene_syncs_mode_panels(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
     panel = model._artifacts_panel
     assert panel.adversarial.is_set() is True
     assert panel.modes['missing_lines'].is_set() is True
@@ -563,7 +563,7 @@ def test_gui_authored_mode_scene_validates(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     loaded = load_sim_scene(out)
     assert loaded['artifacts']['missing_lines'] == {'expected_events': 2.0}
     assert loaded['artifacts']['adversarial'] is True
@@ -585,7 +585,7 @@ def test_scene_without_sky_counts_does_not_gain_it(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
     assert 'sky_counts' not in model._sky_counts_panel.controls.block()
     assert 'sky_counts' not in model.sim_params
 
@@ -593,7 +593,7 @@ def test_scene_without_sky_counts_does_not_gain_it(
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     resaved = load_sim_scene(out)
     assert 'sky_counts' not in resaved
 
@@ -608,7 +608,7 @@ def test_load_scene_with_sky_counts_checks_group(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
     rows = model._sky_counts_panel.controls.all_rows()
     assert rows['density_factor'].value() == 8.0
     assert rows['diffuse_e_per_px'].value() == 2.5
@@ -624,7 +624,7 @@ def test_load_full_scene_syncs_star_asymmetry_controls(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
     assert model._general_panel.controls.all_rows()['star_catalog_scatter_px'].value() == 0.4
     assert model._expected_panel.controls.block() == model.sim_params['expected']
 
@@ -706,12 +706,12 @@ def test_every_scene_key_is_reachable_from_the_editor(model: Any) -> None:
     of the two, so the other is set afterward and both writes count.  A key added to the
     field table without a control makes the test fail.
     """
-    model._apply_params_dict(
+    model.apply_scene(
         {'instrument': 'coiss_nac', 'size_v': 128, 'size_u': 128, 'random_seed': 1}
     )
-    model._add_body_tab()
-    model._add_ring_tab()
-    model._add_star_tab()
+    model.object_tabs.add_body()
+    model.object_tabs.add_ring()
+    model.object_tabs.add_star()
     artifacts = model._artifacts_panel
     for check in artifacts.default_group_checks.values():
         check.setChecked(True)
