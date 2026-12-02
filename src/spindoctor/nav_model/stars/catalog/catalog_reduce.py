@@ -169,6 +169,14 @@ def search_catalogs(
             # reference even where the merge later drops individual entries as
             # duplicates; the bright-end correction reads from them below.
             photometry_reference += next_per_catalog
+            # A reference outside the camera's range is a reference only: left in the
+            # merge it would shadow an in-range duplicate of the same star from a later
+            # catalog and then be cut, taking the star out of the list altogether.
+            next_per_catalog = [
+                star
+                for star in next_per_catalog
+                if mag_min_cap <= star_camera_mag(star, color_term) <= mag_max_cap
+            ]
 
         kept = _merge_catalogs(
             kept,

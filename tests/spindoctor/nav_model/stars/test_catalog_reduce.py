@@ -626,6 +626,33 @@ def test_reduce_catalogs_corrects_against_a_reference_brighter_than_the_camera_r
     assert out == []
 
 
+def test_reduce_catalogs_keeps_an_in_range_star_whose_twin_is_out_of_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A star in range in one catalog is not lost to its out-of-range twin in an earlier one.
+
+    With a color term of -0.5 the Tycho-2 record, whose color is faked from its spectral
+    class, has a camera magnitude below 0, and the YBSC record of the same star, at color
+    0, has 0.3.  Tycho-2 comes first in the merge, so a reference left in it would shadow
+    the YBSC record and then be cut, leaving no star.
+    """
+    obs = FakeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(10, 10),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_min_vmag=0.0,
+        star_max_vmag=9.0,
+        color_term=-0.5,
+    )
+    install_fake_catalogs(
+        monkeypatch,
+        tycho2=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=0.2)],
+        ybsc=[make_star(unique_number=2, ra=0.10, dec=0.0, vmag=0.3, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
+    assert [star.catalog_name for star in out] == ['ybsc']
+
+
 def test_reduce_catalogs_keeps_a_saturated_ucac4_star_inside_the_range(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:
