@@ -201,7 +201,8 @@ def truncated_frame_lines(cfg: Mapping[str, Any], size_v: int) -> int:
 
 
 def truth_window_origin(cfg: Mapping[str, Any], shape: tuple[int, int]) -> tuple[int, int]:
-    """The first row and column of ``truth_window``: its ``position``, else centered.
+    """The first row and column of ``truth_window``, kept inside the frame: its ``position``,
+    else centered.
 
     Parameters:
         cfg: The mode's resolved configuration.
@@ -209,9 +210,11 @@ def truth_window_origin(cfg: Mapping[str, Any], shape: tuple[int, int]) -> tuple
     """
     position = cfg.get('position')
     if position is not None:
-        return int(position[0]), int(position[1])
-    size = int(cfg['size'])
-    return (shape[0] - size) // 2, (shape[1] - size) // 2
+        v0, u0 = int(position[0]), int(position[1])
+    else:
+        size = int(cfg['size'])
+        v0, u0 = (shape[0] - size) // 2, (shape[1] - size) // 2
+    return max(0, min(v0, shape[0])), max(0, min(u0, shape[1]))
 
 
 def cutout_window_rect(cfg: Mapping[str, Any], shape: tuple[int, int]) -> tuple[int, ...]:

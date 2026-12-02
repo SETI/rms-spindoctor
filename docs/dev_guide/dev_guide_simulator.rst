@@ -5447,9 +5447,9 @@ live preview. Launch it with:
 The editor is the :mod:`spindoctor.ui.sim_editor` package: a single
 ``QMainWindow`` (``CreateSimulatedImageModel``). Its controls are moving from one
 mixin per schema block to scene panels, one per scene block. A panel owns its
-controls, loads them from the scene, writes its block back, shows, for each key left
-out of the scene, the value used by the renderer, asked of ``resolve_render_settings``,
-and shows the lines of a refusal about its block. The window holds the panels in
+controls, loads them from the scene, and writes its block back. For each key left out
+of the scene, it shows the value that ``resolve_render_settings`` gives the renderer.
+It also shows the lines of any refusal about its block. The window holds the panels in
 a list and talks to each only through the ``ScenePanel`` protocol. After each panel
 edit, and after a camera change, it asks the artifacts panel to gray out the modes that
 the scene cannot use, since the camera, the detector model, and the quantization decide
@@ -5679,6 +5679,11 @@ value the renderer draws with:
   that turns it on, is absent, because the renderer then draws none of it. An empty
   ring azimuthal sub-block also starts turned off. While a group is off, its controls
   show the values written by the editor when the group is turned on.
+* **Groups whose default is 0.** The renderer's defaults for the opposition surge's
+  amplitude and the pose scatter's sigma are 0, so a group turned on at its default
+  would leave the image unchanged. If the scene leaves one of these blocks out,
+  turning its group on writes a visible starting value instead (0.3 and 1 degree), so
+  the author sees an effect.
 * **The spacecraft-ephemeris reference range.** The renderer reads a missing reference
   range as 0, which the validator refuses as a written value, so the ``spk_error``
   panel's displacement rows are grayed out while the range is left out.

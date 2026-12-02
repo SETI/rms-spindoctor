@@ -24,6 +24,7 @@ scrolls up and down only, and its groups stretch to the tab's width.
 """
 
 import dataclasses
+import functools
 import typing
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -185,6 +186,8 @@ def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
     except (ValueError, TypeError, KeyError):
         return {}
     quantization = block.get('quantization') or defaults.quantization
+    if not isinstance(quantization, str):
+        return {}
     reasons: dict[str, str] = {}
     for name, mode in ARTIFACT_MODES.items():
         if not mode_available(name, instrument):
@@ -282,7 +285,7 @@ class ArtifactsPanel:
             for mode in ARTIFACT_MODES.values():
                 if mode.stage != stage:
                     continue
-                panel = ModePanel(mode, on_edit=lambda: on_edit(self))
+                panel = ModePanel(mode, on_edit=functools.partial(self._on_mode_edit, mode.name))
                 for row in panel.controls.all_rows().values():
                     row.before_set = self._refresh
                 stage_layout.addWidget(panel.group)
@@ -297,6 +300,11 @@ class ArtifactsPanel:
     def widget(self) -> QWidget:
         """The mode groups and the refusal line, which the tab places below the noise panel."""
         return self._widget
+
+    def _on_mode_edit(self, name: str) -> None:
+        """Drop the malformed value loaded for a mode that the operator edits."""
+        self._unowned.pop(name, None)
+        self._on_edit(self)
 
     def _groups_on(self) -> frozenset[str]:
         """The groups of camera defaults whose check boxes are checked."""
