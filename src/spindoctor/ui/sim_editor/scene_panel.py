@@ -334,6 +334,11 @@ class FieldRow(QWidget):
                 value = True
             elif isinstance(self.editor, QComboBox) and value not in self._offered:
                 value = self._offered[0] if self._offered else None
+            if value is None:
+                self.set_check.blockSignals(True)
+                self.set_check.setChecked(False)
+                self.set_check.blockSignals(False)
+                return
             self._loaded = value
             self._show(value)
         else:
