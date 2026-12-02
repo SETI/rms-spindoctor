@@ -751,7 +751,7 @@ class BlockPanel:
 
     def _concerns(self, path: str) -> bool:
         """Whether a refused key path lies inside the panel's block."""
-        return path.startswith(f'{self.key}.')
+        return path == self.key or path.startswith(f'{self.key}.')
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it is now, if validation accepts it.

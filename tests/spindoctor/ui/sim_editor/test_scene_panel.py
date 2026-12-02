@@ -22,6 +22,7 @@ except (ImportError, OSError) as exc:
 
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
 from spindoctor.ui.sim_editor.field_control import (
     FieldControl,
@@ -29,7 +30,7 @@ from spindoctor.ui.sim_editor.field_control import (
     field_control,
     number_text,
 )
-from spindoctor.ui.sim_editor.scene_panel import BlockControls, TopLevelPanel
+from spindoctor.ui.sim_editor.scene_panel import BlockControls, BlockPanel, TopLevelPanel
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
 _Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996, low_open=True))]
@@ -445,3 +446,16 @@ def test_a_top_level_panel_writes_only_its_keys(qapp: QApplication) -> None:
     panel.controls.rows['oversample'].set_check.setChecked(False)
     panel.save(scene)
     assert scene == {'size_v': 64}
+
+
+def test_a_block_panel_shows_a_refusal_naming_the_block_itself(qapp: QApplication) -> None:
+    """A refusal whose key path is the block's own key appears in the block's panel."""
+    panel = BlockPanel(
+        'detector',
+        DetectorOverride,
+        effective=lambda _scene: {},
+        scene=lambda: {},
+        on_edit=lambda _panel: None,
+    )
+    panel.show_refusal(SimSceneValidationError('scene: detector: invalid detector block'))
+    assert panel.refusal.text() == 'detector: invalid detector block'
