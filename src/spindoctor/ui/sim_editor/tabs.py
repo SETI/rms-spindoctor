@@ -270,16 +270,11 @@ class TabsMixin(SimEditorBase):
             order: The scene-list indices of the objects of that kind, in tab order.
         """
         bar = self._tabs.tabBar()
-        first = next(
-            (
-                i
-                for i in range(FIXED_TAB_COUNT, self._tabs.count())
-                if self._tabs.widget(i).property('kind') == kind
-            ),
-            None,
-        )
-        if first is None:
+        found = [self._find_tab_by_properties(kind, data_index) for data_index in order]
+        tab_indices = [tab_idx for tab_idx in found if tab_idx is not None]
+        if bar is None or not tab_indices:
             return
+        first = min(tab_indices)
         for offset, data_index in enumerate(order):
             current = self._find_tab_by_properties(kind, data_index)
             if current is not None and current != first + offset:
