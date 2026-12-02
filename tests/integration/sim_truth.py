@@ -250,8 +250,13 @@ class OutlierDraw:
         return f'{self.seed_key}={self.seed}'
 
     def draw(self, scene: dict[str, Any]) -> dict[str, Any]:
-        """Return ``scene`` with this draw's seed in place of the scene's own."""
-        return {**scene, self.seed_key: self.seed}
+        """Return ``scene`` with this draw's seed in place of the scene's own.
+
+        The ``expected`` block is left out: it describes the scene's own draw, and the
+        scene schema refuses an outlier that names the draw's seeds.
+        """
+        rendered = {key: value for key, value in scene.items() if key != 'expected'}
+        return {**rendered, self.seed_key: self.seed}
 
 
 def load_outlier_draws(root: Path) -> dict[tuple[str, str], tuple[OutlierDraw, ...]]:
