@@ -437,8 +437,19 @@ def compare_frame(
     if not stars or record['budget_reached']:
         return None
     clear = [s for s in stars if not s['occluded']]
-    measured = [s for s in clear if 'detected' in s and s['vmag'] is not None]
-    depth = frame_depth_mag([s['vmag'] for s in measured], [s['detected'] for s in measured])
+    measured = sorted(
+        (s for s in clear if 'detected' in s and s['vmag'] is not None), key=lambda s: s['vmag']
+    )
+    # Two blended catalog stars can both find one peak.  The peak goes to the brighter
+    # star, and the fainter one counts as undetected, in the depth fit and in the count.
+    claimed: set[tuple[float, float]] = set()
+    detected = []
+    for s in measured:
+        peak = (s.get('peak_v'), s.get('peak_u'))
+        detected.append(bool(s['detected']) and peak not in claimed)
+        if detected[-1]:
+            claimed.add(peak)
+    depth = frame_depth_mag([s['vmag'] for s in measured], detected)
     if depth is None:
         return None
     edge = int(record['edge_px'])
@@ -451,8 +462,7 @@ def compare_frame(
         glat_deg=float(record['galactic_latitude']),
         depth_mag=depth,
         visible_deg2=visible,
-        # Two blended catalog stars can both claim one peak, which counts once.
-        detected=len({(s['peak_v'], s['peak_u']) for s in measured if s['detected']}),
+        detected=len(claimed),
         predicted=visible * 10.0 ** (a + b * depth),
     )
 
