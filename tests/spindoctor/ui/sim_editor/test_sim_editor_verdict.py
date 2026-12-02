@@ -43,6 +43,8 @@ from tests.spindoctor.ui.sim_editor.sim_editor_waits import (
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor import verdict as verdict_module
 from spindoctor.ui.sim_editor import worker as worker_module
@@ -165,6 +167,22 @@ def test_units_label_reads_the_navigated_frame(model: Any) -> None:
     _set_offscreen_body_scene(model)
     render_fully(model)
     assert '(peak below 0.0001: the navigator classifies it blank)' in model._units_label.text()
+
+
+def test_units_label_tooltip_lists_the_render_settings(model: Any) -> None:
+    """After the full render, the label's tooltip lists what the render resolved."""
+    _set_offscreen_body_scene(model)
+    render_fully(model)
+    assert 'Seeds: random_seed' in model._units_label.toolTip()
+
+
+def test_units_label_tooltip_describes_the_preview_on_screen(model: Any) -> None:
+    """A preview replacing the full render replaces the tooltip with its own settings."""
+    _set_offscreen_body_scene(model)
+    render_fully(model)
+    model.sim_params['random_seed'] = 8
+    model._update_image()
+    assert 'Seeds: random_seed 8' in model._units_label.toolTip()
 
 
 def test_a_stale_verdict_never_reaches_the_label(model: Any, gated: _GatedSummary) -> None:
@@ -614,3 +632,18 @@ def test_exiting_the_editor_mid_render_exits_cleanly() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stderr[-2000:]
+
+
+def test_units_label_tooltip_leaves_out_the_planted_roll(model: Any) -> None:
+    """The tooltip's frame margin comes from the offset-free render the editor displays."""
+    _set_offscreen_body_scene(model)
+    model.sim_params['offset_rotation_deg'] = 45.0
+    model.sim_params['optics'] = {
+        'smear': [{'dv_px': 20.0, 'du_px': 0.0, 'object_class': 'all'}],
+        'distortion': {'k1': 0.02, 'k2': 0.0},
+    }
+    model._update_image()
+    unrolled = {**model.sim_params, 'offset_rotation_deg': 0.0}
+    expected = resolve_render_settings(parse_scene(unrolled), preview=True)
+    assert expected.margin_px != resolve_render_settings(parse_scene(unrolled)).margin_px
+    assert f'frame margin {expected.margin_px} px' in model._units_label.toolTip()

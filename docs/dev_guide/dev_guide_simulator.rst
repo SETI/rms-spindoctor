@@ -740,6 +740,15 @@ and ``detector_artifacts`` groups to the detector parameters (see
 - the resolved configuration of each telemetry artifact mode the scene sets and its
   camera offers.
 
+The settings record formats itself as lines
+(:meth:`~spindoctor.sim.render.settings.RenderSettings.log_lines`): the instrument entry,
+binning, oversampling, PSF, distortion, detector parameters, the active detector and
+telemetry artifact modes with their configurations, and the seeds. The callers report
+those lines: the observation writes them at debug level in a section of its own, under
+the ``obs`` logging key, and the scene editor shows them in the tooltip of its units
+label. Logging stays with the callers because the render runs both inside navigation
+and outside it, in the editor, the generators, and the tests.
+
 The scene editor asks the same function what a scene will do, such as the ADC ceiling
 of the frame it shows.
 
@@ -5299,6 +5308,16 @@ change alters rendered output:
     answer where that answer is far off but not flagged spurious. On
     ``planted_rank1_ring_flat`` a band holds the error across the straight
     ring edge, the only direction that scene can measure.
+
+  One draw can land far from all the others for a reason explained by an issue.
+  Measured with the rest, that draw would set the limit for every draw, and a
+  later change that moved the typical error up to it would still pass. The
+  scene's file therefore lists such a draw in the technique's ``outliers``
+  list, by the one seed that sets it, with a ``#`` comment giving the reason.
+  The tolerance or band beside the list is measured over the other draws. The
+  outlier draw is held to a band of its own, measured on that draw with the
+  0.05 px margin, and the truth checks navigate it too, so a fix that brings it
+  back to the rest shows as a change.
 
   The default suite runs the algorithmic invariants and the technique-pinned
   regression tests, which read their limits from the scene files through
