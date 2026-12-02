@@ -797,7 +797,8 @@ gradients win when only the edge carries distinctive information.
 Bright light that the rendered picture does not contain can pull the answer toward it when
 it lies close beside a body's edge. A farther body almost hidden behind a nearer one does
 this, and so do rings or a planet behind a moon and the light spilling around an
-overexposed body. The technique measures that pull on every image. It repeats its last
+overexposed body. The technique measures how sensitive the answer is to that light on every image, which
+is not a bound on the actual pull. It repeats its last
 step with the light more than
 ``navigation.techniques.body_disc_correlate.tuning.outside_light_margin_px`` (2 pixels by
 default) outside the bodies replaced by the level of the surrounding sky, and widens the

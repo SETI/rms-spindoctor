@@ -675,8 +675,8 @@ class BodyDiscCorrelateNav(NavTechnique):
             else:
                 final_img, final_mask = template_img, template_mask
             # Light the template leaves out pulls the refinement; how far the answer
-            # moved without that light is a lower bound on the pull, taken as one
-            # sigma in each axis (#1050).  A pass without a peak reports a shift of zero.
+            # moves when that light is replaced is a sensitivity measurement, not a
+            # bound on the pull, and is added as one sigma in each axis (#1050).  A pass without a peak reports a shift of zero.
             outside_light_shift = float(ncc_result.get('outside_light_shift_px', 0.0))
             covariance_2x2 = covariance_2x2 + np.diag(
                 [outside_light_shift**2, outside_light_shift**2]
