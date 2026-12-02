@@ -1,11 +1,11 @@
 """The information boundary: no truth key is reachable through nav_params.
 
 This is the independence guarantee of the simulator-realism program: the
-navigator-side models consume only ``obs.nav_params``, and this test builds a
-scene exercising EVERY entry of the schema's ``TRUTH_KEYS`` inventory and
-asserts none is reachable through the navigator view.  The test iterates the
-frozenset itself, so a truth key added to the schema without a filter/test
-extension fails here, not silently.
+navigator-side models consume only ``obs.nav_params``, a view typed by the idealized
+scene types, and this test builds a scene exercising EVERY entry of the schema's
+``TRUTH_KEYS`` inventory and asserts none is reachable through the navigator view.
+The test iterates the frozenset itself, so a truth key added to the schema without a
+filter or test extension fails here.
 """
 
 import dataclasses
@@ -26,8 +26,10 @@ from spindoctor.sim.scene.boundary import (
     TRUTH_KEYS,
     build_nav_params,
 )
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
+from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit, RingFeatureOrbitSigma
 from spindoctor.sim.scene.truth_atmosphere import ATMOSPHERE_KEYS
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
 # One concrete exercising value per truth key.  The completeness check below
 # fails if TRUTH_KEYS gains an entry with no sample here, so a later phase
@@ -283,15 +285,52 @@ def _truth_exercising_scene() -> dict[str, Any]:
     return validate_sim_params(scene, source='boundary_probe')
 
 
+def _nav(scene: dict[str, Any]) -> NavigatorScene:
+    """The navigator view of a scene mapping.
+
+    Parameters:
+        scene: The scene mapping.
+
+    Returns:
+        The view built from the scene's typed form.
+    """
+    return build_nav_params(parse_scene(scene, source='boundary_probe'))
+
+
+def _addressed_values(view: NavigatorScene, truth_key: str) -> tuple[list[object], str]:
+    """The typed objects a dotted truth key addresses in a navigator view.
+
+    ``<block>.<key>`` addresses every entry of an object block,
+    ``ring_system.<key>`` addresses the ring system itself, and
+    ``ring_system.features.<key>`` addresses every feature.
+
+    Parameters:
+        view: The navigator view.
+        truth_key: A dotted TRUTH_KEYS entry.
+
+    Returns:
+        ``(objects, leaf_key)``: the objects to probe and the attribute to probe
+        them for.
+    """
+    ring_system = view.ring_system
+    if truth_key.startswith('ring_system.features.'):
+        features = () if ring_system is None else ring_system.features or ()
+        return list(features), truth_key.rsplit('.', 1)[1]
+    if truth_key.startswith('ring_system.'):
+        return [ring_system], truth_key.split('.', 1)[1]
+    block, leaf = truth_key.split('.', 1)
+    return list(getattr(view, block) or ()), leaf
+
+
 def _addressed_objects(view: dict[str, Any], truth_key: str) -> tuple[list[dict[str, Any]], str]:
-    """The object mappings a dotted truth key addresses in a scene-shaped view.
+    """The object mappings a dotted truth key addresses in a scene mapping.
 
     ``<block>.<key>`` addresses every entry of an object-block list;
     ``ring_system.<key>`` addresses the ring_system mapping itself; and
     ``ring_system.features.<key>`` addresses every feature entry.
 
     Parameters:
-        view: A full scene or a filtered ``nav_params`` mapping.
+        view: A full scene mapping.
         truth_key: A dotted TRUTH_KEYS entry.
 
     Returns:
@@ -316,13 +355,13 @@ def test_every_truth_key_has_an_exercising_sample() -> None:
 @pytest.mark.parametrize('truth_key', sorted(TRUTH_KEYS))
 def test_truth_key_unreachable_through_nav_params(truth_key: str) -> None:
     """No TRUTH_KEYS entry is reachable through the navigator view."""
-    nav = build_nav_params(_truth_exercising_scene())
+    nav = _nav(_truth_exercising_scene())
     if '.' in truth_key:
-        objects, leaf = _addressed_objects(nav, truth_key)
+        objects, leaf = _addressed_values(nav, truth_key)
         for obj in objects:
-            assert leaf not in obj
+            assert not hasattr(obj, leaf)
     else:
-        assert truth_key not in nav
+        assert not hasattr(nav, truth_key)
 
 
 def test_atmosphere_sample_covers_every_key() -> None:
@@ -344,8 +383,8 @@ def test_a_named_haze_model_is_unreachable_through_nav_params() -> None:
     for body in scene['bodies']:
         if 'atmosphere' in body:
             body['atmosphere'] = dict(_NAMED_HAZE_SAMPLE)
-    nav = build_nav_params(scene)
-    assert [body for body in nav['bodies'] if 'atmosphere' in body] == []
+    nav = _nav(scene)
+    assert [body for body in nav.bodies or () if hasattr(body, 'atmosphere')] == []
 
 
 @pytest.mark.parametrize('key', sorted(ATMOSPHERE_KEYS))
@@ -356,9 +395,9 @@ def test_atmosphere_key_unreachable_through_nav_params(key: str) -> None:
     but some other channel republished a key at body level; this asserts the
     per-key absence directly.
     """
-    nav = build_nav_params(_truth_exercising_scene())
-    for body in nav['bodies']:
-        assert key not in body
+    nav = _nav(_truth_exercising_scene())
+    for body in nav.bodies or ():
+        assert not hasattr(body, key)
 
 
 def test_probe_scene_actually_carries_every_truth_key() -> None:
@@ -374,21 +413,22 @@ def test_probe_scene_actually_carries_every_truth_key() -> None:
 
 def test_nav_override_is_overlaid_not_exposed() -> None:
     """The navigator sees the believed value; the true value never crosses."""
-    nav = build_nav_params(_truth_exercising_scene())
-    body = nav['bodies'][0]
-    assert body['mesh_lumpiness'] == 0.0
-    assert 'nav_override' not in body
+    nav = _nav(_truth_exercising_scene())
+    body = (nav.bodies or ())[0]
+    assert body.mesh_lumpiness == 0.0
+    assert not hasattr(body, 'nav_override')
 
 
 def test_idealized_keys_survive_the_filter() -> None:
     """Catalog geometry and epochs the navigator may know pass through."""
-    nav = build_nav_params(_truth_exercising_scene())
-    assert nav['ring_epoch'] == 50.0
-    assert nav['time'] == 100.0
-    assert nav['bodies'][0]['range_km'] == 500000.0
-    star = nav['stars'][0]
-    assert star['vmag'] == 4.0
-    assert nav['ring_system']['features'][0]['orbit']['a_px'] == 4.0
+    nav = _nav(_truth_exercising_scene())
+    assert nav.ring_epoch == 50.0
+    assert nav.time == 100.0
+    assert (nav.bodies or ())[0].range_km == 500000.0
+    star = (nav.stars or ())[0]
+    assert star.vmag == 4.0
+    assert nav.ring_system is not None
+    assert (nav.ring_system.features or ())[0].orbit.a_px == 4.0
 
 
 def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
@@ -400,29 +440,24 @@ def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
     declared orbit uncertainty) and none of its truth (the parametrized
     boundary test covers albedo / phase_g / orbit_error explicitly).
     """
-    nav = build_nav_params(_truth_exercising_scene())
-    ring_system = nav['ring_system']
-    assert ring_system['geometry']['opening_deg_obs'] == 30.0
-    assert ring_system['geometry']['node_deg'] == 25.0
-    assert ring_system['range_km'] == 300000.0
-    assert ring_system['km_per_pixel'] == 500.0
-    assert ring_system['phase_deg'] == 40.0
-    features = ring_system['features']
+    ring_system = _nav(_truth_exercising_scene()).ring_system
+    assert ring_system is not None
+    assert ring_system.geometry.opening_deg_obs == 30.0
+    assert ring_system.geometry.node_deg == 25.0
+    assert ring_system.range_km == 300000.0
+    assert ring_system.km_per_pixel == 500.0
+    assert ring_system.phase_deg == 40.0
+    features = ring_system.features or ()
     assert len(features) == 1
-    assert features[0]['name'] == 'F1'
-    assert features[0]['kind'] == 'ringlet'
-    assert features[0]['orbit'] == {
-        'a_px': 4.0,
-        'ae_px': 0.0,
-        'long_peri_deg': 0.0,
-        'rate_peri_deg_per_day': 0.0,
-    }
-    assert features[0]['declared_orbit_sigma'] == {
-        'sigma_a_px': 0.5,
-        'sigma_ae_px': 0.25,
-        'sigma_long_peri_deg': 2.0,
-    }
-    assert features[0]['navigable'] is True
+    assert features[0].name == 'F1'
+    assert features[0].kind == 'ringlet'
+    assert features[0].orbit == RingFeatureOrbit(
+        a_px=4.0, ae_px=0.0, long_peri_deg=0.0, rate_peri_deg_per_day=0.0
+    )
+    assert features[0].declared_orbit_sigma == RingFeatureOrbitSigma(
+        sigma_a_px=0.5, sigma_ae_px=0.25, sigma_long_peri_deg=2.0
+    )
+    assert features[0].navigable is True
 
 
 def test_non_navigable_ring_feature_is_dropped_but_still_renders() -> None:
@@ -448,9 +483,9 @@ def test_non_navigable_ring_feature_is_dropped_but_still_renders() -> None:
     ]
     validate_sim_params(with_confounder, source='boundary_probe')
 
-    nav_without = build_nav_params(scene)
-    nav_with = build_nav_params(with_confounder)
-    assert nav_with['ring_system'] == nav_without['ring_system']
+    nav_without = _nav(scene)
+    nav_with = _nav(with_confounder)
+    assert nav_with.ring_system == nav_without.ring_system
 
     img_without, _meta0 = render_scene(scene)
     img_with, _meta1 = render_scene(with_confounder)
@@ -462,11 +497,11 @@ def test_obs_sim_exposes_only_the_navigator_view() -> None:
     obs = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=_truth_exercising_scene())
     for truth_key in TRUTH_KEYS:
         if '.' in truth_key:
-            objects, leaf = _addressed_objects(obs.nav_params, truth_key)
+            objects, leaf = _addressed_values(obs.nav_params, truth_key)
             for obj in objects:
-                assert leaf not in obj
+                assert not hasattr(obj, leaf)
         else:
-            assert truth_key not in obs.nav_params
+            assert not hasattr(obs.nav_params, truth_key)
     # The star-list replumb: the renderer's output star records no longer
     # cross to the navigator side under any name.
     assert not hasattr(obs, 'sim_star_list')
@@ -546,6 +581,29 @@ def test_no_mapping_reachable_from_the_navigator_holds_a_truth_key() -> None:
     assert leaks == []
 
 
+def test_every_typed_object_reachable_from_the_navigator_is_idealized() -> None:
+    """No object reachable from the observation or its models has a truth-bearing type.
+
+    The truth-bearing scene types live in the ``truth`` modules of the scene package, so
+    an object of one of them reachable from the navigator would carry truth fields.
+    """
+    _scene, roots = _navigator_side()
+    truth_typed = sorted(
+        {
+            type(item).__qualname__
+            for item in _reachable(roots)
+            if type(item).__module__.startswith('spindoctor.sim.scene.truth')
+        }
+    )
+    assert truth_typed == []
+
+
+def test_the_observation_carries_the_typed_view() -> None:
+    """The observation's navigator view is the idealized view type."""
+    _scene, roots = _navigator_side()
+    assert isinstance(getattr(roots[0], 'nav_params', None), NavigatorScene)
+
+
 def test_star_limit_is_independent_of_scene_noise() -> None:
     """The star detection limit derives from published config, not scene noise.
 
@@ -598,33 +656,31 @@ def test_the_readout_binning_crosses_the_boundary() -> None:
     """A binned scene's ``nav_params`` states its binning, which a real label states."""
     scene = _truth_exercising_scene()
     scene['detector'] = {**scene['detector'], 'binning': 2}
-    nav = build_nav_params(validate_sim_params(scene, source='boundary_probe'))
-    assert nav['binning'] == 2
+    assert _nav(scene).binning == 2
 
 
 def test_the_binning_and_gain_state_are_the_only_detector_values_that_cross() -> None:
-    """Every top-level key of ``nav_params`` is idealized except the echoed binning and gain."""
+    """Every field of ``nav_params`` is an idealized key except the echoed binning and gain."""
     scene = _truth_exercising_scene()
     scene['detector'] = {**scene['detector'], 'binning': 2}
-    nav = build_nav_params(validate_sim_params(scene, source='boundary_probe'))
-    assert set(nav) - TOP_LEVEL_IDEALIZED_KEYS == {'binning', 'gain_state'}
+    fields = {item.name for item in dataclasses.fields(_nav(scene))}
+    assert fields - TOP_LEVEL_IDEALIZED_KEYS == {'binning', 'gain_state'}
 
 
 def test_an_unbinned_scene_states_binning_one() -> None:
     """A scene that sets no binning is read out unbinned, and ``nav_params`` says so."""
-    nav = build_nav_params(_star_only_scene(1.0))
-    assert nav['binning'] == 1
+    assert _nav(_star_only_scene(1.0)).binning == 1
 
 
 def test_the_stated_gain_state_crosses_the_boundary() -> None:
     """A scene's stated gain state is in ``nav_params``, as a real label states it."""
     scene = frame_scene(detector={'gain_state': 1})
-    assert build_nav_params(scene)['gain_state'] == 1
+    assert _nav(scene).gain_state == 1
 
 
 def test_a_scene_without_a_gain_state_states_none() -> None:
     """A scene that sets no gain state leaves the camera's default, and says so."""
-    assert build_nav_params(frame_scene())['gain_state'] is None
+    assert _nav(frame_scene()).gain_state is None
 
 
 def _nac_frame(gain_state: int | None, binning: int) -> ObsSim:
@@ -691,9 +747,9 @@ def test_test_only_keys_are_stripped_from_nav_params() -> None:
     """
     scene = _truth_exercising_scene()
     scene['expected'] = {'status': 'failed', 'confidence_tier': 'failed'}
-    nav = build_nav_params(validate_sim_params(scene, source='boundary_probe'))
+    nav = _nav(scene)
     for key in TOP_LEVEL_TEST_ONLY_KEYS:
-        assert key not in nav
+        assert not hasattr(nav, key)
 
 
 def test_non_navigable_star_is_dropped_but_still_a_catalog_star_for_others() -> None:
@@ -708,16 +764,12 @@ def test_non_navigable_star_is_dropped_but_still_a_catalog_star_for_others() -> 
         star_entry(40.0, 40.0, 4.0, name='KNOWN', navigable=True),
         star_entry(60.0, 60.0, 4.2, name='CONFOUNDER', navigable=False),
     ]
-    nav = build_nav_params(validate_sim_params(scene, source='boundary_probe'))
-    names = {star['name'] for star in nav['stars']}
+    names = {star.name for star in _nav(scene).stars or ()}
     assert names == {'KNOWN'}
 
 
-def test_nav_params_values_are_isolated_copies() -> None:
-    """Mutating the navigator view cannot reach back into the scene."""
-    scene = _truth_exercising_scene()
-    nav = build_nav_params(scene)
-    nav['bodies'][0]['semi_a_px'] = 999.0
-    nav['ring_system']['features'][0]['orbit']['a_px'] = 999.0
-    assert scene['bodies'][0]['semi_a_px'] == 15.0
-    assert scene['ring_system']['features'][0]['orbit']['a_px'] == 4.0
+def test_the_navigator_view_cannot_be_changed() -> None:
+    """The navigator view is frozen, so navigator code cannot change the scene through it."""
+    body: IdealizedBody = (_nav(_truth_exercising_scene()).bodies or ())[0]
+    with pytest.raises(dataclasses.FrozenInstanceError, match='semi_a_px'):
+        body.semi_a_px = 999.0  # type: ignore[misc]

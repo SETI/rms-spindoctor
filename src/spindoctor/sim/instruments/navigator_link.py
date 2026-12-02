@@ -53,6 +53,7 @@ from spindoctor.config.sections_camera import CameraBlock, ExtfovMargin
 from spindoctor.schema import Issue, SchemaError, parse
 from spindoctor.sim.instruments.catalog import InstrumentCatalog, load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
+from spindoctor.sim.scene.idealized import NavigatorScene
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, overlay_camera_block
 from spindoctor.support.image_class import missing_data_marker
 
@@ -222,7 +223,7 @@ _GAIN_MATCH_FRACTION = 0.10
 
 
 def navigator_readout_state(
-    nav_params: Mapping[str, Any],
+    nav_params: NavigatorScene,
     block: CameraBlock,
 ) -> tuple[str, str | None]:
     """Return a frame's readout mode and gain state as the navigator's tables spell them.
@@ -240,10 +241,10 @@ def navigator_readout_state(
         and the key of the block's gain state nearest the frame's gain, or None when no
         listed state is within 10% of it.
     """
-    binning = int(nav_params['binning'])
+    binning = nav_params.binning
     mode = 'FULL' if binning == 1 else f'SUM{binning}'
-    defaults = resolve_detector_defaults(nav_params.get('instrument'), binning)
-    state = nav_params.get('gain_state')
+    defaults = resolve_detector_defaults(nav_params.instrument, binning)
+    state = nav_params.gain_state
     if state is None:
         state = defaults.default_gain_state or 0
     table = defaults.gain_e_per_dn_by_state

@@ -79,6 +79,7 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.schema import parse
 from spindoctor.sim.render.rings.clutter import (
     azimuthal_intensity_factor,
     moonlet_disc_coverage,
@@ -105,11 +106,11 @@ from spindoctor.sim.render.rings.profiles import (
     feature_tau,
 )
 from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, scene_value
-from spindoctor.sim.scene.idealized_ring import DEFAULT_RING_KM_PER_PIXEL
+from spindoctor.sim.scene.idealized_ring import DEFAULT_RING_KM_PER_PIXEL, RingFeatureOrbit
 from spindoctor.sim.shared.ring import (
     RingOrbit,
     ring_los_depth,
-    ring_orbit_from_mapping,
+    ring_orbit,
     ring_plane_from_sky,
     ring_radial_scale,
 )
@@ -253,9 +254,12 @@ def render_ring_system(
         # ring-plane longitude, so every orbital angle lives in the
         # ring-plane frame (the node angle entered only the sky projection
         # above).
-        orbit = _orbit_with_error(
-            ring_orbit_from_mapping(feature.get('orbit') or {}), feature.get('orbit_error')
-        ).scaled(float(os))
+        # The feature's orbit block is typed here, as the navigator's is; the rest of
+        # the feature stays a mapping until the render reads the typed scene (#1027).
+        catalog_orbit = ring_orbit(
+            parse(RingFeatureOrbit, feature['orbit'], source='ring_system.features.orbit')
+        )
+        orbit = _orbit_with_error(catalog_orbit, feature.get('orbit_error')).scaled(float(os))
         lo, hi = _feature_radial_bounds(feature, orbit, os=os, margin=footprint_margin)
         placed.append(PlacedFeature(feature=feature, orbit=orbit, lo=lo, hi=hi))
         slices = _annulus_bbox_slices(

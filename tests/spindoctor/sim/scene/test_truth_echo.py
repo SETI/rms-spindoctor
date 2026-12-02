@@ -17,7 +17,7 @@ from tests.spindoctor.sim.scenes import frame_scene
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_echo import SimSceneTruthEchoWarning, truth_echoes
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
 
 def _scene(**extra: Any) -> dict[str, Any]:
@@ -152,4 +152,4 @@ def test_the_declaration_stays_behind_the_boundary() -> None:
         instrument_config={'noise': {'read_noise_dn': 4.0}},
         published_equals_truth=['noise.read_noise_dn'],
     )
-    assert 'published_equals_truth' not in build_nav_params(scene)
+    assert not hasattr(build_nav_params(parse_scene(scene)), 'published_equals_truth')

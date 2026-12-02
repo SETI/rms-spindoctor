@@ -38,7 +38,7 @@ from spindoctor.sim.scene.fields import (
     default_limb_roughness_rms,
     scene_value,
 )
-from spindoctor.sim.scene.idealized import DEFAULT_SHAPE_MODEL
+from spindoctor.sim.scene.idealized import DEFAULT_SHAPE_MODEL, IdealizedBody
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_ANTI_ALIASING,
     DEFAULT_CRATER_MAX_RADIUS,
@@ -48,13 +48,43 @@ from spindoctor.sim.scene.truth_body import (
     MAX_LIMB_ROUGHNESS_RMS,
     Body,
 )
-from spindoctor.sim.shared.mesh import mesh_spec_from_params
+from spindoctor.sim.shared.mesh import MeshBodySpec
 from spindoctor.ui.sim_editor.base import SimEditorBase
 from spindoctor.ui.sim_editor.body_mesh_keys import (
     STASH_MESSAGE_MS,
     refused_keys,
     stash_message,
 )
+
+# The keys of a body that set its mesh shape and pose.
+_MESH_SPEC_KEYS = (
+    'mesh_lumpiness',
+    'mesh_n_lat',
+    'mesh_n_lon',
+    'mesh_seed',
+    'mesh_detail_octaves',
+    'pose_euler_deg',
+)
+
+
+def _mesh_spec(body: dict[str, Any]) -> MeshBodySpec:
+    """The mesh shape and pose of a body being edited, each key it leaves out at its default.
+
+    The editor holds each body as a mapping, so its mesh keys are copied onto an
+    :class:`~spindoctor.sim.scene.idealized.IdealizedBody`, whose ``mesh_spec`` holds the
+    defaults.
+
+    Parameters:
+        body: The body's mapping, as the editor holds it.
+
+    Returns:
+        The body's mesh spec.
+    """
+    values = {key: body[key] for key in _MESH_SPEC_KEYS if key in body}
+    if 'pose_euler_deg' in values:
+        values['pose_euler_deg'] = tuple(float(angle) for angle in values['pose_euler_deg'])
+    return IdealizedBody(**values).mesh_spec()
+
 
 # Tooltip for the center spin boxes, which write the scene value directly.
 _CENTER_TOOLTIP = (
@@ -87,7 +117,7 @@ class BodyTabMixin(SimEditorBase):
         p = self._mesh_key_stash.view(self.sim_params['bodies'][idx])
         # Every control shows the value the renderer draws with: the body's own, or
         # the default the scene types declare for a key the body leaves out.
-        mesh = mesh_spec_from_params(p)
+        mesh = _mesh_spec(p)
         shape_model = str(scene_value(p, 'shape_model', DEFAULT_SHAPE_MODEL))
         w = QWidget()
         w.setProperty('kind', 'body')
@@ -633,7 +663,7 @@ class BodyTabMixin(SimEditorBase):
         """
         if 0 <= idx < len(self.sim_params['bodies']):
             body = self.sim_params['bodies'][idx]
-            mesh = mesh_spec_from_params(self._mesh_key_stash.view(body))
+            mesh = _mesh_spec(self._mesh_key_stash.view(body))
             override = self._body_override(idx)
             pose = [float(a) for a in scene_value(override, 'pose_euler_deg', mesh.pose_euler_deg)]
             pose[axis] = float(value)
@@ -657,7 +687,7 @@ class BodyTabMixin(SimEditorBase):
             return
         body = self.sim_params['bodies'][idx]
         view = self._mesh_key_stash.view(body)
-        mesh = mesh_spec_from_params(view)
+        mesh = _mesh_spec(view)
         raw_override = body.get('nav_override')
         override = raw_override if isinstance(raw_override, dict) else {}
         if override.get('shape_model') is None:

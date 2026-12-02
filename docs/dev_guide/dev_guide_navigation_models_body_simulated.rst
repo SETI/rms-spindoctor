@@ -121,8 +121,9 @@ Configuration
 =============
 
 The simulated body model consumes no YAML configuration of its own; every parameter comes
-in via the per-body entry of the observation's navigator view
-(``obs.nav_params['bodies']``, see :doc:`dev_guide_simulator`). Expected keys:
+in via one body of the observation's navigator view (``obs.nav_params.bodies``, see
+:doc:`dev_guide_simulator`), an :class:`~spindoctor.sim.scene.idealized.IdealizedBody`.
+Its fields:
 
 - ``name`` — body label used in metadata and the summary PNG.
 - ``center_v``, ``center_u`` — the body center, in pixel-corner coordinates (see
@@ -130,7 +131,10 @@ in via the per-body entry of the observation's navigator view
 - ``range_km`` — subject distance in km (defaults to ``+inf``).
 - ``semi_a_px``, ``semi_b_px``, ``semi_c_px`` — the three semi-axes of the ellipsoid in
   pixels, each half its width along that axis. ``semi_c_px`` defaults to
-  ``min(semi_a_px, semi_b_px)``.
+  ``min(semi_a_px, semi_b_px)``
+  (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.semi_axes_px`), and an unset
+  center is the frame center
+  (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.center_vu`).
 - ``rotation_z`` — rotation about the line of sight (degrees).
 - ``sub_observer_lat_deg`` — latitude of the point on the body directly below the
   observer (degrees). Positive tips the north pole, the end of semi-axis a on +v
@@ -140,16 +144,16 @@ in via the per-body entry of the observation's navigator view
   degrees).
 - ``shape_model`` — ``ellipsoid`` (default) or ``polyhedral_mesh`` for an irregular body;
   a mesh reads ``mesh_lumpiness``, ``mesh_seed``, and ``pose_euler_deg`` (see
-  :func:`~spindoctor.sim.shared.mesh.mesh_spec_from_params`).
+  :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`).
 - ``km_per_pixel`` — optional physical scale at the limb; when absent the
   phase-irregularity factor collapses to the regular-body case.
-- ``nav_override`` — optional scene mapping overlaid onto the body's idealized view by
-  the information-boundary filter before this model sees it, separating the render
-  geometry from the navigation geometry
-  (see *Render geometry vs navigation geometry* below).
 
-Crater and anti-aliasing keys never reach this model (the boundary filter strips them,
-so the template is a smooth, fully anti-aliased body). The predicted silhouette diameter
+A scene's ``nav_override`` for the body is overlaid onto these fields by the
+information-boundary filter before this model sees it, separating the render geometry
+from the navigation geometry (see *Render geometry vs navigation geometry* below).
+
+Crater and anti-aliasing keys are truth, so the body's type has no field for them, and
+the template is a smooth, fully anti-aliased body. The predicted silhouette diameter
 gates the blob (at least 5 px) and limb (at least 100 px) emission; the diameter floor on
 the limb keeps the LM-refined fit off marginally-resolved bodies, where it would inject
 cross-process jitter into the fused offset.
@@ -167,7 +171,7 @@ renderer drew, so the navigator knows the truth (the agreeing case).
 An optional ``nav_override`` mapping breaks that tie. The renderer ignores it and
 always draws the true geometry; the boundary filter
 (:func:`~spindoctor.sim.scene.boundary.build_nav_params`) overlays ``nav_override`` onto the
-body's idealized view and drops the key, so the predicted body is built from what the
+body's idealized fields, so the predicted body is built from what the
 navigator *believes* without the true values underneath. A key that ``nav_override``
 leaves out keeps the body's own idealized value. This is the channel that lets the
 navigation geometry diverge from the render geometry, which the irregular-body scenarios

@@ -59,9 +59,10 @@ each:
 
 - **scene**: the full scene mapping a render reads, with every idealized, truth, and
   test-only key; a scene file holds one.
-- **navigator view**: the filtered copy of the scene the navigator side reads,
-  ``obs.nav_params``, built by :func:`~spindoctor.sim.scene.boundary.build_nav_params`
-  (see :ref:`sim-information-boundary`).
+- **navigator view**: the part of the scene the navigator side reads,
+  ``obs.nav_params``, a :class:`~spindoctor.sim.scene.idealized.NavigatorScene` built by
+  :func:`~spindoctor.sim.scene.boundary.build_nav_params` (see
+  :ref:`sim-information-boundary`).
 - **instrument entry**: one simulated camera's entry in the instrument catalog,
   read from a file under ``sim/instruments/configs/`` (see :ref:`sim-instrument-files`).
 - **navigator block**: the navigator's configuration block that an instrument entry
@@ -312,25 +313,33 @@ navigator view alongside the truth keys.
 The boundary's enforcement has two distinct strengths, and it matters which
 applies where. The *channel* is structural:
 
-- :class:`~spindoctor.obs.obs_inst_sim.ObsSim` exposes the navigator-side
-  models a filtered copy of the scene, the **navigator view** ``obs.nav_params``, built by
-  :func:`spindoctor.sim.scene.boundary.build_nav_params`: every truth key is stripped
-  (the filter is default-deny -- an unclassified or unknown key stays behind),
-  a body's ``nav_override`` mapping is overlaid onto its idealized view and
-  then dropped (the navigator sees what it *believes*, never the true values
-  underneath), and all values are deep copies. A key that ``nav_override`` leaves
-  out keeps the body's own idealized value.
+- :class:`~spindoctor.obs.obs_inst_sim.ObsSim` gives the navigator-side models the
+  **navigator view** ``obs.nav_params``, a
+  :class:`~spindoctor.sim.scene.idealized.NavigatorScene` built from the typed scene by
+  :func:`spindoctor.sim.scene.boundary.build_nav_params`. The view is made of the
+  idealized types alone: each body is an
+  :class:`~spindoctor.sim.scene.idealized.IdealizedBody`, each star an
+  :class:`~spindoctor.sim.scene.idealized.IdealizedStar`, and the ring system an
+  :class:`~spindoctor.sim.scene.idealized_ring.IdealizedRingSystem`, so a field crosses
+  only when its type is idealized, and a truth field is not a name the navigator can
+  reach. Mypy checks every read. A body's ``nav_override`` is overlaid onto its
+  idealized fields (the navigator sees what it *believes*, never the true values
+  underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
+  The view's types are frozen, and its top-level values are deep copies.
   Two values inside the truth-side ``detector`` block are published: the readout
-  binning, which the view carries as a top-level ``binning`` key (1 when the
-  scene sets none), and the gain state, as a top-level ``gain_state`` key (None
-  when the scene sets none, which leaves the camera's default state). A real
+  binning, which the view carries as its ``binning`` field (1 when the scene sets
+  none), and the gain state, as its ``gain_state`` field (None when the scene sets
+  none, which leaves the camera's default state). A real
   frame's label states its readout mode and gain state, so a real pipeline always
   knows them. A simulated frame reads its saturation level and its unreliable edge
   columns from the navigator's camera block for that readout mode and gain state, as
   a real frame does. The gain state is matched to a listed state by its electrons
   per DN, within 10%. No other ``detector`` key crosses.
   Nothing reachable *through the navigator view* carries truth.
-- The navigator-side models read **only** ``obs.nav_params``. None of the
+- The navigator-side models read **only** ``obs.nav_params``, and they take only the
+  idealized types. The defaults that both sides apply, such as a body center at the
+  frame center and semi-axis c at the smaller of a and b, are methods of those types.
+  None of the
   renderer's output -- rendered star records, body masks, z-order maps, all
   accumulated on the frame's ``truth`` metadata -- ever crosses.
 - Navigator-side quantities that depend on the detector are derived from the
@@ -388,7 +397,8 @@ Three tests keep it that way:
   truth key the way navigation loads it, builds its models with the production
   factory, and walks every object reachable from the observation and the models. It
   fails on an attribute named ``sim_params``, ``sim_offset_v``, or ``sim_offset_u``,
-  on the full scene itself, and on any mapping that holds a top-level truth key.
+  on the full scene itself, on any mapping that holds a top-level truth key, and on any
+  object whose type is one of the truth-bearing scene types.
 - The static guard test (``tests/spindoctor/sim/test_boundary_static_guard.py``) walks
   the AST of every module under ``nav_model/``, ``nav_technique/``, and
   ``nav_orchestrator/``. It fails on a call of the truth loader and on any use of a
@@ -411,7 +421,7 @@ duration or filters that a spacecraft instrument's document records.
 Sharing code is fine; sharing information is not
 ------------------------------------------------
 
-Both sides deliberately call the same geometry helpers --
+Both sides deliberately call the same geometry helpers and the same idealized types --
 :mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
 :mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`, and
 :mod:`spindoctor.sim.shared.stars`.
@@ -427,12 +437,13 @@ shading path uses. The rings and the haze, both on the image side, also take the
 Henyey-Greenstein phase function from that module, so a scattering asymmetry ``g``
 means the same thing in both. The discipline the shared helpers follow: they never
 read the scene and never accept a truth key. Most take explicit geometry
-arguments; the two record parsers
-(:func:`spindoctor.sim.shared.stars.star_record_from_params` and
-:func:`spindoctor.sim.shared.mesh.mesh_spec_from_params`) parse per-object
-mappings restricted to idealized keys, and on the navigator side they only
-ever receive entries that have already passed the boundary filter. Either
-way, truth cannot be smuggled across.
+arguments. The star record builder (:func:`spindoctor.sim.shared.stars.star_record`)
+takes an :class:`~spindoctor.sim.scene.idealized.IdealizedStar` and the orbit builder
+(:func:`spindoctor.sim.shared.ring.ring_orbit`) takes a feature's typed ``orbit``
+block. A body's mesh shape comes from
+:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`. Each side passes its
+own objects: the navigator the idealized ones from its view, and the renderer the
+truth-bearing ones, which extend them. Either way, only idealized fields are read.
 
 An ellipsoid body shows how far the sharing goes. The navigator's predicted-body
 renderer and the image-side ellipsoid renderer both place the body on a pixel grid with
@@ -449,10 +460,15 @@ own limb.
 
 The shared helpers live in :mod:`spindoctor.sim.shared`. A module under
 ``nav_model/``, ``nav_technique/``, or ``nav_orchestrator/`` may import that package
-and :mod:`spindoctor.sim.scene.fields`, the field helpers every scene reader shares,
-and nothing else from the simulator or the scene editor. A module of ``sim/shared/``
-follows the same rule. The simulated observation, which renders the image and builds
-the navigator view, is the one navigator-side module that may import the renderer.
+and the idealized scene types (:mod:`spindoctor.sim.scene.idealized`,
+:mod:`spindoctor.sim.scene.idealized_ring`, and
+:mod:`spindoctor.sim.scene.idealized_camera`); every other module of the simulator
+and of the scene editor is refused. A module of ``sim/shared/`` may also import
+:mod:`spindoctor.sim.scene.fields`, the field helpers every scene reader shares.
+A test imports the idealized types in a fresh process and checks that the renderer's
+modules and the modules of the truth-bearing types stay unloaded. The simulated
+observation, which renders the image and builds the navigator view, is the one
+navigator-side module that may import the renderer.
 The static guard checks these rules by package.
 
 One gap remains: a bug in a shared helper that makes rendered features
@@ -4757,9 +4773,10 @@ an orbit's ``ae_px`` stays below its ``a_px``, a feature's ``orbit_error`` keeps
 drawn orbit closed, and the spokes' outer radius exceeds their inner one.
 
 **Unset keys.** An optional key that the block leaves out takes the default its
-declaration gives. The renderer, the orbit parser the navigator-side model shares
-(``ring_orbit_from_mapping``), and the sim editor read it through ``scene_value``
-in :mod:`spindoctor.sim.scene.fields`. Each default other than zero is a constant that
+declaration gives. The renderer and the sim editor read it through ``scene_value``
+in :mod:`spindoctor.sim.scene.fields`. The orbit builder shared with the navigator-side
+model (:func:`~spindoctor.sim.shared.ring.ring_orbit`) reads the typed ``orbit``
+block, and the navigator-side model reads its feature's typed fields. Each default other than zero is a constant that
 the declaration and the renderer share, such as
 :data:`~spindoctor.sim.scene.truth_ring.DEFAULT_RING_ALBEDO` or an edge's side from
 ``RING_SIDE_DEFAULTS``.

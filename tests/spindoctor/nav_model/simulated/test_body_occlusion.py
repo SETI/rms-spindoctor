@@ -6,6 +6,7 @@ terminator vertices and the disc template's pixels; a farther one, or one withou
 range, hides nothing.
 """
 
+import dataclasses
 import math
 from typing import Any
 
@@ -23,6 +24,7 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature import NavFeature
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.support.types import NDArrayFloatType
 
 # ---------------------------------------------------------------------------
@@ -64,9 +66,14 @@ def test_limb_reliability_matches_shared_formula() -> None:
     assert limb.reliability == pytest.approx(expected)
 
 
-def _near_sibling(**overrides: Any) -> dict[str, Any]:
+def _scene_entry(body: IdealizedBody) -> dict[str, Any]:
+    """The scene's ``bodies`` entry for a typed body: its keys that are set."""
+    return {k: v for k, v in dataclasses.asdict(body).items() if v is not None}
+
+
+def _near_sibling(**overrides: Any) -> IdealizedBody:
     """A nearer sibling sphere overlapping the large_body silhouette."""
-    params = {
+    params: dict[str, Any] = {
         'name': 'DIONE',
         'center_v': LIMB_SIZE / 2.0,
         'center_u': LIMB_SIZE / 2.0 + 55.0,
@@ -78,7 +85,7 @@ def _near_sibling(**overrides: Any) -> dict[str, Any]:
         'range_km': 500000.0,
     }
     params.update(overrides)
-    return params
+    return IdealizedBody(**params)
 
 
 def test_occluded_limb_fraction_drops() -> None:
@@ -127,7 +134,7 @@ def test_sibling_without_range_does_not_occlude() -> None:
     """
     body = large_body(range_km=700000.0)
     sibling = _near_sibling()
-    del sibling['range_km']
+    sibling = dataclasses.replace(sibling, range_km=None)
     unknown = limb_feature(limb_obs(), body, sibling_bodies=[sibling])
     alone = limb_feature(limb_obs(), body)
     assert unknown is not None
@@ -151,7 +158,7 @@ def test_occluded_terminator_fraction_drops() -> None:
     """Sibling occlusion also reduces the terminator's visible-arc fraction."""
     body = large_body(phase_angle=90.0, range_km=700000.0)
     obs = limb_obs()
-    model_alone = NavModelBodySimulated('body', obs, body['name'], body)
+    model_alone = NavModelBodySimulated('body', obs, body.name_at(0), body)
     model_alone.create_model()
     alone = next(
         f
@@ -159,7 +166,7 @@ def test_occluded_terminator_fraction_drops() -> None:
         if f.feature_type.name == 'TERMINATOR_ARC'
     )
     model_occ = NavModelBodySimulated(
-        'body', obs, body['name'], body, sibling_bodies=[_near_sibling()]
+        'body', obs, body.name_at(0), body, sibling_bodies=[_near_sibling()]
     )
     model_occ.create_model()
     occluded = next(
@@ -176,16 +183,16 @@ def test_occluded_terminator_fraction_drops() -> None:
 
 def _disc_feature(
     obs: ObsSim,
-    body_params: dict[str, Any],
+    body_params: IdealizedBody,
     *,
-    sibling_bodies: list[dict[str, Any]] | None = None,
+    sibling_bodies: list[IdealizedBody] | None = None,
 ) -> NavFeature:
     """Build the simulated body model and return its emitted BODY_DISC feature.
 
     Parameters:
         obs: Simulated observation the model renders against.
-        body_params: Idealized parameter dict for the navigated body.
-        sibling_bodies: Idealized parameter dicts of the other bodies sharing
+        body_params: The idealized navigated body.
+        sibling_bodies: The idealized other bodies sharing
             the scene, wired in as occlusion candidates; None for the
             single-body case.
 
@@ -193,7 +200,7 @@ def _disc_feature(
         The single BODY_DISC feature the model emits for this body.
     """
     model = NavModelBodySimulated(
-        'body', obs, body_params['name'], body_params, sibling_bodies=sibling_bodies
+        'body', obs, body_params.name_at(0), body_params, sibling_bodies=sibling_bodies
     )
     model.create_model()
     return next(
@@ -307,7 +314,7 @@ def test_instances_for_obs_wires_siblings() -> None:
             'size_u': LIMB_SIZE,
             'instrument': 'coiss_nac',
             'random_seed': 1,
-            'bodies': [far, near],
+            'bodies': [_scene_entry(far), _scene_entry(near)],
         },
     )
     models = NavModelBodySimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
@@ -315,7 +322,7 @@ def test_instances_for_obs_wires_siblings() -> None:
     for model in models:
         assert isinstance(model, NavModelBodySimulated)
         assert len(model._sibling_bodies) == 1
-        assert model._sibling_bodies[0]['name'] != model._nav_body['name']
+        assert model._sibling_bodies[0].name != model._nav_body.name
 
 
 def test_occluder_mask_covers_the_margin() -> None:
@@ -323,8 +330,8 @@ def test_occluder_mask_covers_the_margin() -> None:
     obs = limb_obs()
     body = large_body(center_u=LIMB_SIZE / 2.0 - 40.0, range_km=1.0e6)
     sibling = _near_sibling(center_u=0.5, center_v=LIMB_SIZE / 2.0, semi_a_px=20.0)
-    sibling.update(semi_b_px=20.0, semi_c_px=20.0)
-    model = NavModelBodySimulated('body', obs, body['name'], body, sibling_bodies=[sibling])
+    sibling = dataclasses.replace(sibling, semi_b_px=20.0, semi_c_px=20.0)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sibling_bodies=[sibling])
     model.create_model()
     mask = model._occluder_mask
     assert mask is not None

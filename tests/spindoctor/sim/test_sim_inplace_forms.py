@@ -17,12 +17,13 @@ Python type, dtype, shape, and bytes.
 """
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import numpy as np
 import pytest
 
+from spindoctor.schema import parse
 from spindoctor.sim.render.bodies.ellipsoid_grid import cubic_upsample
 from spindoctor.sim.render.bodies.photometry import (
     _lommel_seeliger,
@@ -33,6 +34,7 @@ from spindoctor.sim.render.bodies.placement import BodyCoverage, UncoveredFracti
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import FeatureBoundaries, feature_tau
 from spindoctor.sim.render.rings.render import _GRID_STRIP_ROWS, _ring_plane_grid
+from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
     project_ellipsoid,
@@ -45,12 +47,17 @@ from spindoctor.sim.shared.ring import (
     compute_edge_radii_array,
     compute_edge_wave_dr,
     compute_orbit_radii,
-    ring_orbit_from_mapping,
+    ring_orbit,
     ring_plane_from_sky,
     ring_radial_scale,
 )
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
+
+
+def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
+    """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
 
 
 def _decimal(low: float, high: float, shape: tuple[int, ...], *, seed: int) -> np.ndarray:
@@ -108,7 +115,7 @@ def _plain_edge_radii(angles: Any) -> Any:
 
 def _orbit() -> RingOrbit:
     """An orbit with two m-modes and an edge wave."""
-    return ring_orbit_from_mapping(
+    return _ring_orbit(
         {
             'a_px': 300.3,
             'ae_px': 3.7,

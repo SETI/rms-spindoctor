@@ -1,11 +1,13 @@
 """How ring pixels are sorted for integration, and that batching changes no value."""
 
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import ring_system_block
 
+from spindoctor.schema import parse
 from spindoctor.sim.render.rings import footprint as footprint_module
 from spindoctor.sim.render.rings.footprint import (
     CURVED_CELLS,
@@ -15,7 +17,13 @@ from spindoctor.sim.render.rings.footprint import (
     split_sloped_pixels,
 )
 from spindoctor.sim.render.rings.render import render_ring_system
-from spindoctor.sim.shared.ring import ring_orbit_from_mapping
+from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
+from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
+
+
+def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
+    """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
 
 
 def _orbit(a_px: float) -> dict[str, float]:
@@ -94,7 +102,7 @@ def _wave_cells(wavelength_px: float, tau: float) -> int:
         'density_wave_damping_px': 1000.0,
         'orbit': _orbit(10.0),
     }
-    orbit = ring_orbit_from_mapping(_orbit(10.0))
+    orbit = _ring_orbit(_orbit(10.0))
     placed = [PlacedFeature(feature=feature, orbit=orbit, lo=0.0, hi=1.0e6)]
     slopes = SlopeMap.empty((1, 1))
     slopes.mask[0, 0] = True
@@ -135,7 +143,7 @@ def test_a_footprint_holding_a_wave_launch_takes_the_most_cells() -> None:
         'density_wave_damping_px': 10000.0,
         'orbit': _orbit(10.0),
     }
-    orbit = ring_orbit_from_mapping(_orbit(10.0))
+    orbit = _ring_orbit(_orbit(10.0))
     placed = [PlacedFeature(feature=feature, orbit=orbit, lo=0.0, hi=1.0e9)]
     slopes = SlopeMap.empty((1, 2))
     slopes.mask[0, :] = True

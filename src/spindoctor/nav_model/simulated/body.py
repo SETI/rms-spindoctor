@@ -12,6 +12,7 @@ match the SPICE-backed ``NavModelBody``.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from typing import TYPE_CHECKING, Any
 
@@ -35,12 +36,12 @@ from spindoctor.nav_model.simulated.body_arcs import (
 from spindoctor.nav_model.simulated.predicted_body import (
     PredictedBody,
     predicted_canvas_px,
-    predicted_center_vu,
     predicted_reach_px,
     predicted_silhouette,
     render_predicted_body,
 )
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX, containing_pixel
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.time import now_dt
@@ -138,30 +139,13 @@ class NavModelBodySimulated(NavModelBodyBase):
         obs: Observation containing image geometry (used for output shapes
             and extfov margins).
         body_name: Logical body name used in metadata and labels.
-        nav_body: One body's entry in the navigator view, from the
-            ``obs.nav_params['bodies']`` list, which carries no
-            truth keys.  Expected keys:
-
-            - ``name``
-            - ``center_v``, ``center_u`` (pixel coordinates of the center)
-            - ``range_km`` (km; subject distance, defaults to inf)
-            - ``semi_a_px``, ``semi_b_px``, ``semi_c_px`` (pixels; the
-              ellipsoid's semi-axes)
-            - ``rotation_z`` (deg; rotation about the line of sight)
-            - ``sub_observer_lat_deg`` (deg; latitude of the sub-observer point,
-              positive when the north pole, along semi-axis a, tips toward the
-              observer)
-            - ``illumination_angle`` (deg)
-            - ``phase_angle`` (deg)
-
-            Built by ``instances_for_obs``, the entry has no crater or
-            anti-aliasing keys, since they are truth.  A direct caller may
-            pass them; they are ignored, and anti-aliasing is always maximal
-            here.
+        nav_body: One body of the navigator view, from ``obs.nav_params.bodies``.  Its
+            type holds only idealized fields: the center, range (the subject
+            distance, infinite when unset), semi-axes, pose, and lighting.
+            Anti-aliasing is always maximal here.
         config: Optional ``Config`` override.
-        sibling_bodies: Idealized parameter dicts of the OTHER bodies in the
-            same scene (from the same filtered ``nav_params['bodies']`` list
-            this body came from).  A sibling with an explicitly nearer
+        sibling_bodies: The OTHER bodies of the same navigator view (from the same
+            ``nav_params.bodies`` this body came from).  A sibling with an explicitly nearer
             ``range_km`` occludes this body's predicted limb / terminator
             arcs: occluded vertices are dropped from the emitted polylines
             and the visible-arc fractions report the loss, mirroring how the
@@ -175,16 +159,16 @@ class NavModelBodySimulated(NavModelBodyBase):
         name: str,
         obs: ObsSnapshotInst,
         body_name: str,
-        nav_body: dict[str, Any],
+        nav_body: IdealizedBody,
         *,
         config: Config | None = None,
-        sibling_bodies: list[dict[str, Any]] | None = None,
+        sibling_bodies: list[IdealizedBody] | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
         self.apply_limb_emission_gates: bool = True
         self._body_name = body_name.upper()
-        self._nav_body: dict[str, Any] = dict(nav_body)
-        self._sibling_bodies: list[dict[str, Any]] = [dict(s) for s in sibling_bodies or []]
+        self._nav_body = nav_body
+        self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
         self._model_img: NDArrayFloatType | None = None
         self._body_mask: NDArrayBoolType | None = None
         self._occluder_mask: NDArrayBoolType | None = None
@@ -235,21 +219,21 @@ class NavModelBodySimulated(NavModelBodyBase):
             scene.
         """
         nav_params = getattr(obs, 'nav_params', None)
-        if not isinstance(nav_params, dict):
+        if not isinstance(nav_params, NavigatorScene):
             return []
-        bodies = [bp for bp in nav_params.get('bodies', []) if isinstance(bp, dict)]
+        bodies = nav_params.bodies or ()
         out: list[NavModel] = []
-        for index, body_params in enumerate(bodies):
-            body_name = str(body_params.get('name', 'SIM-BODY'))
+        for index, body in enumerate(bodies):
+            body_name = 'SIM-BODY' if body.name is None else body.name
             if body_name.upper() == TITAN_BODY_NAME:
                 continue
-            siblings = [dict(bp) for j, bp in enumerate(bodies) if j != index]
+            siblings = [other for j, other in enumerate(bodies) if j != index]
             out.append(
                 cls(
                     f'body_sim:{body_name}',
                     obs,
                     body_name,
-                    dict(body_params),
+                    body,
                     config=config,
                     sibling_bodies=siblings,
                 )
@@ -278,7 +262,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         *,
         size: tuple[int, int] | None = None,
         center: tuple[float, float] | None = None,
-        params: dict[str, Any] | None = None,
+        params: IdealizedBody | None = None,
     ) -> PredictedBody:
         """Render a body's data-coordinate image and silhouette at the given phase angle.
 
@@ -299,8 +283,8 @@ class NavModelBodySimulated(NavModelBodyBase):
                 puts a body that states no center at the center of the
                 observation's data shape whatever canvas is given.  Every
                 caller that passes a canvas passes its center too.
-            params: Optional body-parameter dict to render instead of this
-                model's own ``nav_body``.  The overflow fraction renders a
+            params: Optional body to render instead of this model's own
+                ``nav_body``.  The overflow fraction renders a
                 downscaled copy of the body through this.
 
         Returns:
@@ -312,7 +296,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             p,
             phase_angle_rad,
             shape_vu=data_shape_vu if size is None else size,
-            center_vu=predicted_center_vu(p, data_shape_vu) if center is None else center,
+            center_vu=p.center_vu(data_shape_vu) if center is None else center,
         )
 
     def _render(self) -> None:
@@ -322,8 +306,9 @@ class NavModelBodySimulated(NavModelBodyBase):
         data_size_u = int(self.obs.data_shape_u)
         ext_margin_v = int(self.obs.extfov_margin_v)
         ext_margin_u = int(self.obs.extfov_margin_u)
-        phase_angle_rad = float(np.radians(p.get('phase_angle', 0.0)))
-        center_v, center_u = predicted_center_vu(p, (data_size_v, data_size_u))
+        phase_angle_deg = float(0.0 if p.phase_angle is None else p.phase_angle)
+        phase_angle_rad = float(np.radians(phase_angle_deg))
+        center_v, center_u = p.center_vu((data_size_v, data_size_u))
         prediction = self._render_prediction(phase_angle_rad)
         sim_img = prediction.image
         body_mask = prediction.silhouette
@@ -349,7 +334,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             center_v - PIXEL_CENTER_TO_CORNER_PX + ext_margin_v,
             center_u - PIXEL_CENTER_TO_CORNER_PX + ext_margin_u,
         )
-        self._subject_range_km = float(p.get('range_km', float('inf')))
+        self._subject_range_km = float('inf') if p.range_km is None else float(p.range_km)
         self._occluder_mask = self._compute_occluder_mask()
         # Predicted disc diameter: the longer pixel extent of the rendered
         # silhouette.  Drives the BODY_BLOB emission gate and covariance.
@@ -375,8 +360,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         # real angular scale, so km/pixel is only known when the scene states
         # it explicitly; absent that it stays 0, which makes the shared
         # phase-irregularity factor collapse to 0 (the regular-body case).
-        self._km_per_pixel_at_limb = float(p.get('km_per_pixel', 0.0))
-        phase_angle_deg = float(p.get('phase_angle', 0.0))
+        self._km_per_pixel_at_limb = 0.0 if p.km_per_pixel is None else float(p.km_per_pixel)
         self._metadata['phase_angle_deg'] = phase_angle_deg
         self._metadata['predicted_diameter_px'] = float(self._predicted_diameter_px)
         self._arc_inputs = BodyArcInputs(
@@ -448,10 +432,12 @@ class NavModelBodySimulated(NavModelBodyBase):
             total = float(np.count_nonzero(full.silhouette))
         else:
             small = math.ceil(canvas / factor)
-            scaled = dict(p)
-            for axis in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
-                if axis in scaled:
-                    scaled[axis] = float(scaled[axis]) / factor
+            scaled = dataclasses.replace(
+                p,
+                semi_a_px=None if p.semi_a_px is None else float(p.semi_a_px) / factor,
+                semi_b_px=None if p.semi_b_px is None else float(p.semi_b_px) / factor,
+                semi_c_px=None if p.semi_c_px is None else float(p.semi_c_px) / factor,
+            )
             small_render = self._render_prediction(
                 phase_angle_rad,
                 size=(small, small),
@@ -575,11 +561,11 @@ class NavModelBodySimulated(NavModelBodyBase):
         # Occlusion requires a known depth order: without the subject's own
         # explicit range there is nothing to compare against, so no sibling is
         # treated as nearer and the template is left whole rather than erased.
-        if 'range_km' not in self._nav_body:
+        own_range = self._nav_body.range_km
+        if own_range is None:
             return None
-        own_range = float(self._nav_body['range_km'])
         occluders = [
-            s for s in self._sibling_bodies if 'range_km' in s and float(s['range_km']) < own_range
+            s for s in self._sibling_bodies if s.range_km is not None and s.range_km < own_range
         ]
         if not occluders:
             return None

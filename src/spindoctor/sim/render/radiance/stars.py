@@ -30,6 +30,7 @@ integration time.
 """
 
 import copy
+import dataclasses
 import json
 import math
 from functools import lru_cache
@@ -38,8 +39,9 @@ from typing import Any
 import numpy as np
 
 from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.idealized import IdealizedStar
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.sim.shared.stars import star_record_from_params
+from spindoctor.sim.shared.stars import star_record
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayFloatType
@@ -107,6 +109,30 @@ def faint_sky_cutoff_mag(
     if flux_ref <= 0.0 or noise <= 0.0:
         return 0.0
     return 2.5 * float(np.log10(flux_ref / noise))
+
+
+# The keys of a star entry that a real pipeline could know.
+_IDEALIZED_STAR_KEYS: tuple[str, ...] = tuple(
+    item.name for item in dataclasses.fields(IdealizedStar)
+)
+
+
+def _catalog_entry(star_params: dict[str, Any]) -> IdealizedStar:
+    """The idealized part of one star entry, as the shared record builder takes it.
+
+    The entry has been scaled to the render grid, so its PSF window can be larger than a
+    scene may state, and it is not checked again.  Its idealized keys are copied across
+    unchanged; the stars stay mappings here until the render reads the typed scene.
+
+    Parameters:
+        star_params: One star entry, scaled to the render grid.
+
+    Returns:
+        The entry's idealized fields.
+    """
+    return IdealizedStar(
+        **{key: star_params[key] for key in _IDEALIZED_STAR_KEYS if key in star_params}
+    )
 
 
 def _deposit_point_mass(
@@ -246,8 +272,8 @@ def _render_stars_cached(
         # model, so both sides' catalog defaults match.  It reads only idealized
         # keys, so the record carries the catalog (v, u) and vmag -- never the
         # planted error that displaces the rendered star below.
-        star = star_record_from_params(
-            star_params, index=i, default_v=size_v / 2, default_u=size_u / 2
+        star = star_record(
+            _catalog_entry(star_params), index=i, default_v=size_v / 2, default_u=size_u / 2
         )
         sim_star_list.append(star)
 

@@ -1,11 +1,13 @@
 """The ring features' sharp radial profiles and the pixel-footprint cells."""
 
 import math
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 import pytest
 
+from spindoctor.schema import parse
 from spindoctor.sim.render.rings.profiles import (
     FeatureBoundaries,
     FootprintCells,
@@ -15,7 +17,13 @@ from spindoctor.sim.render.rings.profiles import (
     feature_tau,
     footprint_cells,
 )
-from spindoctor.sim.shared.ring import ring_orbit_from_mapping
+from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
+from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
+
+
+def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
+    """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
 
 
 def _feature(kind: str, **keys: Any) -> dict[str, Any]:
@@ -27,7 +35,7 @@ def _feature(kind: str, **keys: Any) -> dict[str, Any]:
 
 def _bounds(feature: dict[str, Any], count: int, lam: float = 0.0) -> FeatureBoundaries:
     """The feature's radii at ``count`` longitudes of ``lam`` radians."""
-    orbit = ring_orbit_from_mapping(feature['orbit'])
+    orbit = _ring_orbit(feature['orbit'])
     return feature_boundaries(feature, orbit, np.full(count, lam), os=1, epoch=0.0, time=0.0)
 
 

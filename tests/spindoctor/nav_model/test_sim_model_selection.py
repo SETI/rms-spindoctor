@@ -19,10 +19,11 @@ from spindoctor.nav_model.simulated.titan import (
 )
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
 
 
 class _FakeObs:
-    """Minimal stand-in that carries only a ``nav_params`` mapping.
+    """Minimal stand-in that carries only a ``nav_params`` navigator view.
 
     Because nothing is rendered, a selection rule can be exercised on a body
     the renderer could not draw (a body that states no size renders as a
@@ -30,13 +31,20 @@ class _FakeObs:
     test ran).
     """
 
-    def __init__(self, nav_params: dict[str, Any]) -> None:
+    def __init__(self, nav_params: NavigatorScene) -> None:
         self.nav_params = nav_params
 
 
-def _fake_obs(nav_params: dict[str, Any]) -> ObsSnapshotInst:
-    """Return a ``_FakeObs`` typed as the observation the selection rules take."""
-    return cast(ObsSnapshotInst, _FakeObs(nav_params))
+def _fake_obs(bodies: list[dict[str, Any]]) -> ObsSnapshotInst:
+    """Return a ``_FakeObs`` of the given bodies typed as the observation the rules take."""
+    view = NavigatorScene(
+        instrument='coiss_nac',
+        size_v=96,
+        size_u=96,
+        binning=1,
+        bodies=tuple(IdealizedBody(**body) for body in bodies),
+    )
+    return cast(ObsSnapshotInst, _FakeObs(view))
 
 
 def _sim_obs(bodies: list[dict[str, Any]]) -> ObsSim:
@@ -142,7 +150,7 @@ def test_sim_titan_without_axes_builds_no_model() -> None:
     """A simulated Titan with no stated size yields no model."""
     body = _titan_body()
     del body['semi_b_px']
-    obs = _fake_obs({'bodies': [body]})
+    obs = _fake_obs([body])
     assert NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG) == []
 
 
@@ -152,7 +160,7 @@ def test_sim_titan_with_every_required_param_builds_one_model() -> None:
     The companion to the two omission tests: without this, deleting a
     required key from the tuple would silently stop being tested.
     """
-    obs = _fake_obs({'bodies': [_titan_body()]})
+    obs = _fake_obs([_titan_body()])
     instances = NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert len(instances) == 1
 
@@ -162,7 +170,7 @@ def test_required_sim_param_is_load_bearing(key: str) -> None:
     """Omitting any single required parameter suppresses the model."""
     body = _titan_body()
     del body[key]
-    obs = _fake_obs({'bodies': [body]})
+    obs = _fake_obs([body])
     assert NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG) == []
 
 
