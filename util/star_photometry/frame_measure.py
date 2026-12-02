@@ -28,7 +28,7 @@ For each star the record holds what the limit and PSF fits need:
   photometry and the larger for the aperture correction;
 * the exclusion flags (saturated, blended, behind a body or ring, near an edge, smeared);
 * whether a body or ring hides the star (``occluded``), which the conflict cannot always
-  show: a star that already carries a conflict, such as an overlap, keeps it;
+  show: a star with a conflict, such as an overlap, keeps it;
 * for stars bright enough, a pixel-integrated Gaussian fit and encircled-energy radii.
 
 :func:`run_frames` runs a frame list in a process pool, appending one JSON line per frame, and
@@ -361,8 +361,8 @@ def measure_frame(
         & (tu >= params.edge_px)
         & (tu < nav.shape[1] - params.edge_px)
     )[0]
-    # A star that already carries a conflict (such as STAR, for an overlap) keeps it, so
-    # whether a body or ring hides the star is also kept on its own.
+    # A star with a conflict (such as STAR, for an overlap) keeps it, so whether a body or
+    # ring hides the star is also kept on its own.
     hidden = {int(k) for k in inside if occluded(float(pv[k]), float(pu[k]))}
     for k in hidden:
         if not stars[k].conflicts:
