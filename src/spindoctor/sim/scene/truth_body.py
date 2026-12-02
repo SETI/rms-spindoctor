@@ -475,11 +475,13 @@ class Body(IdealizedBody):
         "Semi-axis a, in pixels: half the body's extent along v before ``rotation_z`` "
         "turns it. The body's pole lies along it.",
         editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        label='Semi-axis a (px)',
     )
     semi_b_px: Positive = required(
         'idealized',
         "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
         editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        label='Semi-axis b (px)',
     )
     crater_fill: NonNeg | None = optional(
         'truth',
@@ -507,6 +509,7 @@ class Body(IdealizedBody):
         'above 1, where the distribution can be normalized.',
         default=DEFAULT_CRATER_POWER_LAW_EXPONENT,
         editor=EditorHint(minimum=1.1, maximum=5.0, decimals=2, step=0.05),
+        label='Crater power-law exponent',
     )
     crater_relief_scale: Float | None = optional(
         'truth',
@@ -521,6 +524,7 @@ class Body(IdealizedBody):
         "navigator's template is always drawn at full anti-aliasing.",
         default=DEFAULT_ANTI_ALIASING,
         editor=EditorHint(minimum=0.0, maximum=1.0, decimals=3, step=0.01),
+        label='Anti-aliasing',
     )
     limb_relief_rms: LimbReliefRms | None = optional(
         'truth',
@@ -530,6 +534,7 @@ class Body(IdealizedBody):
         'its cast shadows, and a mesh in its vertices. Zero turns the relief off.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=MAX_LIMB_RELIEF_RMS, decimals=4, step=0.005),
+        label='Limb relief RMS (of radius)',
     )
     limb_relief_corr_deg: LimbReliefCorrDeg | None = optional(
         'truth',
@@ -537,6 +542,7 @@ class Body(IdealizedBody):
         'The cost of drawing the relief grows as the inverse cube of it.',
         default=DEFAULT_LIMB_RELIEF_CORR_DEG,
         editor=EditorHint(minimum=MIN_LIMB_RELIEF_CORR_DEG, maximum=180.0, decimals=1, step=1.0),
+        label='Limb relief correlation (deg)',
     )
     limb_roughness_rms: LimbRoughnessRms | None = optional(
         'truth',
@@ -550,6 +556,7 @@ class Body(IdealizedBody):
             'or 0 for a body with none'
         ),
         editor=EditorHint(minimum=0.0, maximum=MAX_LIMB_ROUGHNESS_RMS, decimals=5, step=0.0005),
+        label='Limb roughness RMS (of radius)',
     )
     photometric_law: PhotometricLaw | None = optional(
         'truth',
@@ -562,6 +569,7 @@ class Body(IdealizedBody):
         'The Minnaert exponent, which only the ``minnaert`` law reads.',
         default=DEFAULT_MINNAERT_K,
         editor=EditorHint(minimum=0.001, maximum=2.0, decimals=3, step=0.05),
+        label='Minnaert k',
     )
     normal_albedo: Positive | None = optional(
         'truth',
@@ -570,6 +578,7 @@ class Body(IdealizedBody):
         "navigator's template is always shaded at unit brightness.",
         default=DEFAULT_NORMAL_ALBEDO,
         editor=EditorHint(minimum=0.001, maximum=2.0, decimals=3, step=0.01),
+        label='Normal albedo',
     )
     opposition_surge: BodyOppositionSurge | None = optional(
         'truth',
@@ -613,6 +622,7 @@ class Body(IdealizedBody):
         'keys only. The renderer ignores it and draws the true geometry, and each key it '
         "leaves out keeps the body's value.",
         when_absent="the body's own values",
+        label="Navigator's override",
     )
 
     def __post_init__(self) -> None:

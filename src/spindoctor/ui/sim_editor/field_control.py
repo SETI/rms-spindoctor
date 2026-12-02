@@ -275,6 +275,24 @@ def _list_length(extras: tuple[Any, ...]) -> int | None:
     return None
 
 
+def _fixed_items(base: Any, extras: tuple[Any, ...]) -> tuple[Any, int] | None:
+    """The item type and count of a list or tuple that holds a fixed number of items of
+    one type, or None for any other type.
+
+    Parameters:
+        base: The field's type, without its ``Annotated`` extras.
+        extras: The type's ``Annotated`` extras.
+    """
+    if typing.get_origin(base) is list:
+        length = _list_length(extras)
+        return None if length is None else (typing.get_args(base)[0], length)
+    if typing.get_origin(base) is tuple:
+        args = typing.get_args(base)
+        if args and Ellipsis not in args and all(arg == args[0] for arg in args):
+            return args[0], len(args)
+    return None
+
+
 def _number_control(
     base: Any, extras: tuple[Any, ...], hint: EditorHint | None
 ) -> tuple[ControlKind, float, float, int, float | None] | None:
@@ -351,9 +369,10 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
         if any(isinstance(extra, AfterValidator) for extra in extras):
             return None
         return FieldControl(key, 'text', declared, label)
-    length = _list_length(extras)
-    if typing.get_origin(base) is list and length is not None:
-        item_base, item_extras = _split_annotated(typing.get_args(base)[0])
+    items = _fixed_items(base, extras)
+    if items is not None:
+        item_type, length = items
+        item_base, item_extras = _split_annotated(item_type)
         number = _number_control(item_base, item_extras, declared.editor)
         if number is None:
             return None
