@@ -565,7 +565,20 @@ class RingEdgeNav(NavTechnique):
                 rotation_rad = None
                 sigma_rotation_rad = None
             covariance = np.asarray(covariance, np.float64)
+            # Rank deficiency is a property of the fit, so it is judged before the
+            # angle's uncertainty is carried into the shift.
             is_rank_1 = _is_rank_1(covariance) or every_straight
+            offset_px = (float(dv_final), float(du_final))
+            if rotation_rad is not None:
+                # The offset about the boresight is a shift of the model before the
+                # turn, so the model's own normals below describe its axes.
+                offset_px, covariance = self._offset_about_boresight(
+                    offset_px,
+                    covariance,
+                    rotation_rad=rotation_rad,
+                    pivot_vu=pivot_vu,
+                    context=context,
+                )
             if is_rank_1:
                 # Enforce the rank-1 contract on the reported covariance.
                 # On an all-straight scene the along-edge (tangent) offset
@@ -688,7 +701,7 @@ class RingEdgeNav(NavTechnique):
             return NavTechniqueResult(
                 technique_name=self.name,
                 feature_ids=tuple(feature_ids),
-                offset_px=(float(dv_final), float(du_final)),
+                offset_px=offset_px,
                 covariance_px2=covariance,
                 confidence=float(confidence),
                 spurious=bool(spurious),

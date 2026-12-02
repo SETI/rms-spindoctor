@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable
+from typing import cast
 
 import numpy as np
 import pytest
@@ -63,6 +64,7 @@ from spindoctor.nav_orchestrator.image_derivatives import (
 )
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_orchestrator.provenance import Provenance
+from spindoctor.nav_technique.dt_fitting import LMRefineResult
 from spindoctor.nav_technique.nav_technique import NavTechnique
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 
@@ -117,18 +119,118 @@ class FakeObs:
 
     The technique implementations read ``obs.extfov_margin_vu`` (via the
     shared :func:`spindoctor.nav_technique.nav_technique.search_window_for_obs`
-    helper) and ``obs.inst_config``; the rest of the obs surface is irrelevant
-    once a fully-populated ``NavContext`` is supplied directly.
+    helper), ``obs.boresight_vu`` when they fit a rotation, and
+    ``obs.inst_config``; the rest of the obs surface is irrelevant once a
+    fully-populated ``NavContext`` is supplied directly.
 
     Parameters:
         extfov_margin_vu: ``(margin_v, margin_u)`` extfov margin tuple
             returned to callers; defaults to ``(32, 32)``.
         inst_config: The camera's block.
+        boresight_vu: The boresight ``(v, u)`` in the nominal frame, pixel corner.
     """
 
-    def __init__(self, extfov_margin_vu: tuple[int, int], inst_config: CameraBlock) -> None:
+    def __init__(
+        self,
+        extfov_margin_vu: tuple[int, int],
+        inst_config: CameraBlock,
+        boresight_vu: tuple[float, float],
+    ) -> None:
         self.extfov_margin_vu = extfov_margin_vu
         self.inst_config = inst_config
+        self.boresight_vu = boresight_vu
+
+
+def boresight_ext_vu(
+    boresight_vu: tuple[float, float], margin_vu: tuple[int, int] = (32, 32)
+) -> tuple[float, float]:
+    """Return a nominal-frame, pixel-corner boresight in the extended frame, pixel centric."""
+    return (boresight_vu[0] - 0.5 + margin_vu[0], boresight_vu[1] - 0.5 + margin_vu[1])
+
+
+def rolled_found_vu(
+    predicted_vu: tuple[float, float],
+    *,
+    boresight_vu: tuple[float, float],
+    roll_rad: float,
+    offset_vu: tuple[float, float],
+) -> tuple[float, float]:
+    """Return where a point predicted at ``x`` is found: ``B + R (x - B + d)``.
+
+    Every position is in the extended frame, pixel centric.
+    """
+    cos_t, sin_t = np.cos(roll_rad), np.sin(roll_rad)
+    dv = predicted_vu[0] - boresight_vu[0] + offset_vu[0]
+    du = predicted_vu[1] - boresight_vu[1] + offset_vu[1]
+    return (
+        float(boresight_vu[0] + cos_t * dv - sin_t * du),
+        float(boresight_vu[1] + sin_t * dv + cos_t * du),
+    )
+
+
+def rolled_predicted_vu(
+    found_vu: tuple[float, float],
+    *,
+    boresight_vu: tuple[float, float],
+    roll_rad: float,
+    offset_vu: tuple[float, float],
+) -> tuple[float, float]:
+    """Return the prediction of a point found at ``p``: ``B + R^T (p - B) - d``.
+
+    The inverse of :func:`rolled_found_vu`; every position is in the extended frame,
+    pixel centric.
+    """
+    cos_t, sin_t = np.cos(roll_rad), np.sin(roll_rad)
+    dv = found_vu[0] - boresight_vu[0]
+    du = found_vu[1] - boresight_vu[1]
+    return (
+        float(boresight_vu[0] + cos_t * dv + sin_t * du - offset_vu[0]),
+        float(boresight_vu[1] - sin_t * dv + cos_t * du - offset_vu[1]),
+    )
+
+
+def rolled_lm_refine(
+    *,
+    boresight_vu: tuple[float, float],
+    roll_rad: float,
+    offset_vu: tuple[float, float],
+) -> Callable[..., LMRefineResult]:
+    """Return a stand-in for ``lm_subpixel_refine`` that reports a planted roll.
+
+    The stand-in reads the pivot the technique hands the fit and reports the motion
+    ``x -> B + R (x - B + d)`` as the fit would: the turn about that pivot, then the
+    shift ``s``, which is where the motion takes the pivot itself, less the pivot.
+
+    Parameters:
+        boresight_vu: The boresight ``B``, extended frame, pixel centric.
+        roll_rad: The planted roll in radians.
+        offset_vu: The planted offset ``d`` about the boresight.
+
+    Returns:
+        A function taking ``lm_subpixel_refine``'s keyword arguments.
+    """
+
+    def refine(**kwargs: object) -> LMRefineResult:
+        pivot = cast(tuple[float, float], kwargs['pivot_vu'])
+        n_vertices = int(np.asarray(kwargs['vertices_vu']).shape[0])
+        found = rolled_found_vu(
+            pivot, boresight_vu=boresight_vu, roll_rad=roll_rad, offset_vu=offset_vu
+        )
+        return LMRefineResult(
+            offset_vu=(found[0] - pivot[0], found[1] - pivot[1]),
+            rotation_rad=roll_rad,
+            covariance=np.diag([0.04, 0.04, 1.0e-6]).astype(np.float64),
+            residuals_px=np.zeros(n_vertices, dtype=np.float64),
+            weights=np.ones(n_vertices, dtype=np.float64),
+            rms_px=0.1,
+            raw_rms_px=0.1,
+            iterations=5,
+            converged=True,
+            inlier_count=n_vertices,
+            degenerate=False,
+        )
+
+    return refine
 
 
 # ---------------------------------------------------------------------------
@@ -371,6 +473,7 @@ def _make_nav_context(
     technique_names: tuple[str, ...] = (),
     fit_camera_rotation: bool = False,
     max_rotation_deg: float = 5.0,
+    boresight_vu: tuple[float, float] | None = None,
 ) -> NavContext:
     """Build a fully-populated ``NavContext`` from ``image``.
 
@@ -381,7 +484,14 @@ def _make_nav_context(
     the techniques' ``image_edge_dt_ext`` / ``image_gradient_vu_ext`` reads
     behave exactly as they would under the orchestrator.  Pass
     ``fit_camera_rotation=True`` to exercise techniques' 3-DoF code path.
+    ``boresight_vu`` is in the nominal frame, pixel corner; without it the
+    boresight is the middle of the sensor.
     """
+    if boresight_vu is None:
+        boresight_vu = (
+            (image.shape[0] - 2 * extfov_margin_vu[0]) / 2.0,
+            (image.shape[1] - 2 * extfov_margin_vu[1]) / 2.0,
+        )
     sensor_mask = np.ones(image.shape, dtype=bool)
     saturation_mask = np.zeros(image.shape, dtype=bool)
     cosmic_ray_mask = np.zeros(image.shape, dtype=bool)
@@ -405,7 +515,9 @@ def _make_nav_context(
     gradient_vu = compute_image_gradient_vu(image, sigma_px=DEFAULT_IMAGE_GRADIENT_SIGMA_PX)
     return NavContext(
         # The Cassini NAC's block, without its bound on a lone star's peak.
-        obs=FakeObs(extfov_margin_vu, raw_camera(star_max_peak_per_predicted_snr=None)),
+        obs=FakeObs(
+            extfov_margin_vu, raw_camera(star_max_peak_per_predicted_snr=None), boresight_vu
+        ),
         image_ext=image,
         sensor_mask_ext=sensor_mask,
         image_noise_sigma=1.0,

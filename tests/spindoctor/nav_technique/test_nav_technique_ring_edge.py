@@ -12,9 +12,12 @@ from tests.spindoctor.nav_technique.conftest import (
     HorizontalStepImageFactory,
     NavContextFactory,
     NavFeatureFactory,
+    boresight_ext_vu,
+    rolled_lm_refine,
 )
 
 from spindoctor.nav_orchestrator.nav_context import NavContext
+from spindoctor.nav_technique import nav_technique_ring_edge
 from spindoctor.nav_technique.diagnostics import RingEdgeDiagnostics
 from spindoctor.nav_technique.dt_fitting import CoarseSearchResult
 from spindoctor.nav_technique.nav_technique_ring_edge import (
@@ -851,6 +854,40 @@ def test_ring_edge_nav_3dof_emits_3x3_covariance(
     # up to 3 sigma of the reported rotation uncertainty as the
     # tolerance so tighter sigma estimates also tighten the test.
     assert np.isclose(result.rotation_rad, 0.0, atol=3.0 * result.sigma_rotation_rad)
+
+
+def test_ring_edge_nav_reports_a_rolled_offset_about_the_boresight(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_ring_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A roll fitted about the edge's centroid is reported about the boresight.
+
+    The centroid is 62 px from the boresight, so a 2 deg roll reported about the
+    centroid would miss by about 2 px.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 32.0)
+    vertices, outward = circle_polyline((100.0, 100.0), 32.0, 120)
+    feature = make_ring_feature(
+        'outer', vertices=vertices, outward_normals=outward, is_straight_line=False
+    )
+    boresight = (20.0, 30.0)
+    monkeypatch.setattr(
+        nav_technique_ring_edge,
+        'lm_subpixel_refine',
+        rolled_lm_refine(
+            boresight_vu=boresight_ext_vu(boresight),
+            roll_rad=float(np.deg2rad(2.0)),
+            offset_vu=(1.2, -0.7),
+        ),
+    )
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=boresight
+    )
+    result = RingEdgeNav().navigate([feature], context)
+    assert result.offset_px == pytest.approx((1.2, -0.7), abs=1e-9)
 
 
 def test_ring_edge_nav_3dof_flat_edge_remains_rank_deficient(

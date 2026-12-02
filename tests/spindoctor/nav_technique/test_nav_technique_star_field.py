@@ -16,6 +16,8 @@ from tests.spindoctor.nav_technique.conftest import (
     NavFeatureFactory,
     RetuneFactory,
     SaturatedStarFieldFactory,
+    boresight_ext_vu,
+    rolled_predicted_vu,
 )
 
 from spindoctor.feature.feature import NavFeature
@@ -933,43 +935,8 @@ def test_psf_refine_noop_when_obs_lacks_star_psf(
 # 3-DoF (Procrustes / similarity-transform) tests.
 # ---------------------------------------------------------------------------
 
-
-def _rotate_about(
-    points: list[tuple[float, float]],
-    pivot: tuple[float, float],
-    theta_rad: float,
-) -> list[tuple[float, float]]:
-    """Rotate ``points`` about ``pivot`` by ``theta_rad``.
-
-    Parameters:
-        points: Sequence of ``(v, u)`` pixel coordinates to rotate.
-        pivot: ``(v, u)`` pivot in the same coordinate frame as
-            ``points``.  The rotation is applied about this point with
-            no translation.
-        theta_rad: Rotation angle in radians, counter-clockwise in the
-            image-frame ``(v, u)`` axes (``v`` increasing downward,
-            ``u`` increasing rightward) — i.e. the standard rotation
-            matrix ``[[cos, -sin], [sin, cos]]`` applied to the
-            ``(v, u)`` offset from the pivot.
-
-    Returns:
-        New list of ``(v, u)`` tuples, one per input point, in the
-        same order as ``points``.
-    """
-    cos_t = math.cos(theta_rad)
-    sin_t = math.sin(theta_rad)
-    pv, pu = pivot
-    rotated: list[tuple[float, float]] = []
-    for v, u in points:
-        rv = v - pv
-        ru = u - pu
-        rotated.append(
-            (
-                pv + cos_t * rv - sin_t * ru,
-                pu + sin_t * rv + cos_t * ru,
-            )
-        )
-    return rotated
+_ROLLED_FIELD_BORESIGHT_VU = (100.0, 170.0)
+"""The boresight of the rolled star field, nominal frame, pixel corner, off the middle."""
 
 
 def _rotated_star_field_fixture(
@@ -981,10 +948,10 @@ def _rotated_star_field_fixture(
 ) -> tuple[np.ndarray, list[NavFeature]]:
     """Build an image + catalog features for a planted rotation + translation.
 
-    The detection-frame star centers are rotated back into the catalog frame
-    about the (shifted) field centroid, so the technique should report
-    ``(planted_offset, planted_theta)`` as the similarity transform that maps
-    catalog to detection.
+    Each star predicted at ``x`` is drawn at ``B + R (x - B + d)``, with ``B`` the
+    boresight :data:`_ROLLED_FIELD_BORESIGHT_VU`, so the technique should report
+    ``(planted_offset, planted_theta)``.  The catalog centroid is about 220 px from
+    pixel ``(0, 0)``, so converting from the wrong pivot misses by several pixels.
 
     Parameters:
         draw: Gaussian-star renderer fixture.
@@ -1005,15 +972,15 @@ def _rotated_star_field_fixture(
         (260.0, 250.0),
     ]
     image = _star_field_image(centers, draw=draw, shape=(320, 320))
-    pivot = (
-        sum(c[0] for c in centers) / len(centers),
-        sum(c[1] for c in centers) / len(centers),
-    )
-    catalog_centers = _rotate_about(
-        [(c[0] - planted_offset[0], c[1] - planted_offset[1]) for c in centers],
-        pivot=(pivot[0] - planted_offset[0], pivot[1] - planted_offset[1]),
-        theta_rad=-planted_theta,
-    )
+    catalog_centers = [
+        rolled_predicted_vu(
+            center,
+            boresight_vu=boresight_ext_vu(_ROLLED_FIELD_BORESIGHT_VU),
+            roll_rad=planted_theta,
+            offset_vu=planted_offset,
+        )
+        for center in centers
+    ]
     snrs = [40.0 - 0.5 * i for i in range(len(catalog_centers))]
     features: list[NavFeature] = [
         make_feature(
@@ -1048,10 +1015,16 @@ def test_star_field_3dof_recovers_planted_rotation(
     # before the Procrustes refit absorbs it.
     retune(StarFieldFromCatalogNav, inlier_tolerance_px=4.0)
     technique = StarFieldFromCatalogNav()
-    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    context = make_nav_context(
+        image,
+        fit_camera_rotation=True,
+        max_rotation_deg=5.0,
+        boresight_vu=_ROLLED_FIELD_BORESIGHT_VU,
+    )
     result = technique.navigate(features, context)
     assert result.spurious is False
     assert result.covariance_px2.shape == (3, 3)
+    assert result.offset_px == pytest.approx((1.5, -2.0), abs=0.1)
     assert result.rotation_rad is not None
     assert result.rotation_rad == pytest.approx(planted_theta, abs=math.radians(0.2))
     assert result.sigma_rotation_rad is not None

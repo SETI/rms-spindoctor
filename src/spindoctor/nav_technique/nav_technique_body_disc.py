@@ -42,12 +42,12 @@ from spindoctor.nav_technique.nav_technique import (
     ROTATION_UNOBSERVABLE_VARIANCE,
     NavTechnique,
     add_size_scaled_model_error,
+    embed_rotation_unobservable,
     log_confidence_breakdown,
     search_window_for_obs,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import BodyDiscTuning
-from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.correlate import (
     OutsideLightProbe,
     gradient_magnitude,
@@ -437,66 +437,6 @@ def _composite_pivot_vu(features: list[NavFeature]) -> tuple[float, float]:
     return float(cv), float(cu)
 
 
-def _fov_center_extfov_vu(extfov_shape_vu: tuple[int, int]) -> tuple[float, float]:
-    """Return the field-of-view center in extfov pixel centric coordinates.
-
-    The extfov margin is the same on both sides of the sensor, so the sensor's center
-    is the center of the extfov array.  In pixel corner coordinates it is half the
-    shape, which is ``(size_v / 2, size_u / 2)`` for the sensor, and it is the pivot the
-    simulator rolls a frame about.
-
-    Parameters:
-        extfov_shape_vu: The extfov array shape ``(v, u)``.
-
-    Returns:
-        The center ``(v, u)`` in pixel centric coordinates.
-    """
-    return (
-        float(extfov_shape_vu[0]) / 2.0 - PIXEL_CENTER_TO_CORNER_PX,
-        float(extfov_shape_vu[1]) / 2.0 - PIXEL_CENTER_TO_CORNER_PX,
-    )
-
-
-def _offset_about_fov_center(
-    offset_vu: tuple[float, float],
-    covariance_vu: NDArrayFloatType,
-    *,
-    theta_rad: float,
-    pivot_vu: tuple[float, float],
-    fov_center_vu: tuple[float, float],
-) -> tuple[tuple[float, float], NDArrayFloatType]:
-    """Convert a shift fitted about the body pivot to the field-of-view center convention.
-
-    The search turns the template by ``R`` about the pivot ``P`` and then shifts it by
-    ``s``, so a template pixel ``x`` lands at ``R (x - P) + P + s``.  The reported offset
-    ``d`` is the shift that comes first, with the turn about the field-of-view center
-    ``C`` after it: ``x`` lands at ``C + R (x - C + d)``.  Equating the two gives
-    ``d = R^T (s - (R - I) (P - C))``.  Only the offset is converted: the angle is the
-    same for every pivot, and its variance is the unobservable sentinel, so the
-    covariance is only turned by ``R^T``.
-
-    Parameters:
-        offset_vu: The shift ``(dv, du)`` about ``pivot_vu``.
-        covariance_vu: The 2 x 2 covariance of that shift.
-        theta_rad: The fitted rotation in radians, from ``+v`` toward ``+u``.
-        pivot_vu: The pivot ``P`` the search turned about.
-        fov_center_vu: The field-of-view center ``C``, in the same coordinates.
-
-    Returns:
-        The offset about the field-of-view center and its covariance.
-    """
-    cos_t = math.cos(theta_rad)
-    sin_t = math.sin(theta_rad)
-    rot = np.array([[cos_t, -sin_t], [sin_t, cos_t]], np.float64)
-    lever = np.asarray(pivot_vu, np.float64) - np.asarray(fov_center_vu, np.float64)
-    shift = np.asarray(offset_vu, np.float64) - (rot - np.eye(2)) @ lever
-    converted = rot.T @ shift
-    return (
-        (float(converted[0]), float(converted[1])),
-        np.asarray(rot.T @ covariance_vu @ rot, np.float64),
-    )
-
-
 class BodyDiscCorrelateNav(NavTechnique):
     """Body-disc full-disc NCC translation fit (multi-body, Z-buffer paint).
 
@@ -661,14 +601,16 @@ class BodyDiscCorrelateNav(NavTechnique):
             )
             if fit_rotation:
                 # The search turns about the body center to keep the body inside the
-                # window; the reported offset is about the field-of-view center.
-                (dv, du), covariance_2x2 = _offset_about_fov_center(
+                # window; the reported offset is about the boresight.  The search's
+                # angle has no measured variance, so only the shift block turns.
+                (dv, du), turned_covariance = self._offset_about_boresight(
                     (dv, du),
-                    covariance_2x2,
-                    theta_rad=best_theta_rad,
+                    embed_rotation_unobservable(covariance_2x2),
+                    rotation_rad=best_theta_rad,
                     pivot_vu=pivot,
-                    fov_center_vu=_fov_center_extfov_vu(extfov_shape),
+                    context=context,
                 )
+                covariance_2x2 = turned_covariance[:2, :2]
                 final_img, final_mask = _rotate_template(
                     template_img, template_mask, pivot_vu=pivot, theta_rad=best_theta_rad
                 )

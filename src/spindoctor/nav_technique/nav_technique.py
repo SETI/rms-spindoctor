@@ -34,13 +34,16 @@ __all__ = [
     'NavTechnique',
     'add_model_error_floor',
     'add_size_scaled_model_error',
+    'boresight_extfov_vu',
     'embed_rotation_unobservable',
     'filter_technique_names',
     'log_confidence_breakdown',
+    'offset_about_boresight',
     'reported_position_vu',
     'rotation_pivot_distance_px',
     'rotation_unobservable_sigma_rad',
     'search_window_for_obs',
+    'shift_about_pivot',
     'technique_tier',
 ]
 
@@ -137,6 +140,122 @@ def reported_position_vu(
     return (
         position_vu[0] + PIXEL_CENTER_TO_CORNER_PX - margin_vu[0],
         position_vu[1] + PIXEL_CENTER_TO_CORNER_PX - margin_vu[1],
+    )
+
+
+def boresight_extfov_vu(context: NavContext) -> tuple[float, float]:
+    """Return the boresight in the frame a technique works in.
+
+    The boresight is the observation's ``boresight_vu``, the image position of the
+    camera's optical axis, which is stated in the nominal frame, pixel corner.  A
+    technique works in the extended frame, pixel centric, so this adds the margin and
+    takes off half a pixel.
+
+    Parameters:
+        context: Per-image NavContext.
+
+    Returns:
+        The boresight ``(v, u)`` in the extended frame, pixel centric.
+    """
+    boresight = context.obs.boresight_vu  # type: ignore[attr-defined]
+    margin_v, margin_u = search_window_for_obs(context)
+    return (
+        float(boresight[0]) - PIXEL_CENTER_TO_CORNER_PX + margin_v,
+        float(boresight[1]) - PIXEL_CENTER_TO_CORNER_PX + margin_u,
+    )
+
+
+def _rotation_matrix(rotation_rad: float) -> NDArrayFloatType:
+    """Return the ``(v, u)`` rotation matrix for an angle from ``+v`` toward ``+u``."""
+    cos_t = math.cos(rotation_rad)
+    sin_t = math.sin(rotation_rad)
+    return np.array([[cos_t, -sin_t], [sin_t, cos_t]], np.float64)
+
+
+def shift_about_pivot(
+    shift_vu: tuple[float, float],
+    rotation_rad: float,
+    *,
+    from_pivot_vu: tuple[float, float],
+    to_pivot_vu: tuple[float, float],
+) -> tuple[float, float]:
+    """Restate a turn-then-shift motion about a different pivot.
+
+    A motion that turns a point ``x`` by ``R`` about ``P`` and then shifts it by ``s``
+    takes it to ``R (x - P) + P + s``.  The same motion turns about ``Q`` and then
+    shifts by ``s + (I - R) (P - Q)``.  The angle is the same for every pivot; only the
+    shift depends on it.
+
+    Parameters:
+        shift_vu: The shift ``s`` that follows the turn about ``from_pivot_vu``.
+        rotation_rad: The angle of ``R`` in radians, from ``+v`` toward ``+u``.
+        from_pivot_vu: The pivot ``P`` that ``shift_vu`` is stated about.
+        to_pivot_vu: The pivot ``Q`` to state the shift about.
+
+    Returns:
+        The shift that follows the same turn about ``to_pivot_vu``.
+    """
+    rotation = _rotation_matrix(rotation_rad)
+    lever = np.asarray(from_pivot_vu, np.float64) - np.asarray(to_pivot_vu, np.float64)
+    shift = np.asarray(shift_vu, np.float64) + (np.eye(2) - rotation) @ lever
+    return (float(shift[0]), float(shift[1]))
+
+
+def offset_about_boresight(
+    shift_vu: tuple[float, float],
+    covariance: NDArrayFloatType,
+    *,
+    rotation_rad: float,
+    pivot_vu: tuple[float, float],
+    boresight_vu: tuple[float, float],
+) -> tuple[tuple[float, float], NDArrayFloatType]:
+    """Convert a rotation fit's shift about its own pivot to the boresight convention.
+
+    A fit that turns by ``R`` about its pivot ``P`` and then shifts by ``s`` places a
+    point predicted at ``x`` at ``R (x - P) + P + s``.  The reported offset ``d`` is the
+    shift that comes first, with the turn about the boresight ``B`` after it, so ``x`` is
+    found at ``B + R (x - B + d)``.  Equating the two gives
+    ``d = R^T (s - (R - I) L)`` with ``L = P - B``, which is ``R^T`` applied to the shift
+    :func:`shift_about_pivot` states about ``B``.  With no rotation, ``d = s`` whatever
+    the pivot.
+
+    The covariance of ``(s_v, s_u, theta)`` about ``P`` is carried through the same
+    relation's Jacobian.  When the angle's variance is the unobservable sentinel
+    (:data:`ROTATION_UNOBSERVABLE_VARIANCE` or more), the angle has no measured
+    uncertainty to carry, so the shift block is only turned by ``R^T`` and the angle's
+    entries are kept.
+
+    Parameters:
+        shift_vu: The shift ``s`` the fit found after its turn about ``pivot_vu``.
+        covariance: The ``(3, 3)`` covariance of ``(s_v, s_u, theta)``.
+        rotation_rad: The fitted angle in radians, from ``+v`` toward ``+u``.
+        pivot_vu: The pivot ``P`` the fit turned about.
+        boresight_vu: The boresight ``B``, in the same frame as ``pivot_vu``.
+
+    Returns:
+        The offset ``d`` about the boresight and its ``(3, 3)`` covariance.
+
+    Raises:
+        ValueError: if ``covariance`` is not ``(3, 3)``.
+    """
+    cov = np.asarray(covariance, np.float64)
+    if cov.shape != (3, 3):
+        raise ValueError(f'covariance must be a (3, 3) array; got shape {cov.shape}')
+    rotation = _rotation_matrix(rotation_rad)
+    lever = np.asarray(pivot_vu, np.float64) - np.asarray(boresight_vu, np.float64)
+    shift = np.asarray(shift_vu, np.float64)
+    offset = rotation.T @ (shift - (rotation - np.eye(2)) @ lever)
+    jacobian = np.eye(3, dtype=np.float64)
+    jacobian[:2, :2] = rotation.T
+    if cov[2, 2] < ROTATION_UNOBSERVABLE_VARIANCE:
+        # d = R^T (s + L) - L, so the angle's column is dR^T/dtheta (s + L).
+        cos_t = math.cos(rotation_rad)
+        sin_t = math.sin(rotation_rad)
+        d_rotation_t = np.array([[-sin_t, cos_t], [-cos_t, -sin_t]], np.float64)
+        jacobian[:2, 2] = d_rotation_t @ (shift + lever)
+    return (
+        (float(offset[0]), float(offset[1])),
+        cast(NDArrayFloatType, jacobian @ cov @ jacobian.T),
     )
 
 
@@ -384,6 +503,50 @@ class NavTechnique(NavBase, ABC):
             sigma_rotation_rad=(rotation_unobservable_sigma_rad() if fit_rotation else None),
             source_bodies=source_bodies,
         )
+
+    def _offset_about_boresight(
+        self,
+        shift_vu: tuple[float, float],
+        covariance: NDArrayFloatType,
+        *,
+        rotation_rad: float,
+        pivot_vu: tuple[float, float],
+        context: NavContext,
+    ) -> tuple[tuple[float, float], NDArrayFloatType]:
+        """Convert a rotation fit's shift to the boresight convention and log the result.
+
+        Runs :func:`offset_about_boresight` with the context's boresight, in the
+        extended frame, pixel centric.
+
+        Parameters:
+            shift_vu: The shift the fit found after its turn about ``pivot_vu``.
+            covariance: The ``(3, 3)`` covariance of the shift and the angle.
+            rotation_rad: The fitted angle in radians, from ``+v`` toward ``+u``.
+            pivot_vu: The pivot the fit turned about, extended frame, pixel centric.
+            context: Per-image NavContext.
+
+        Returns:
+            The offset about the boresight and its ``(3, 3)`` covariance.
+        """
+        boresight = boresight_extfov_vu(context)
+        offset, converted = offset_about_boresight(
+            shift_vu,
+            covariance,
+            rotation_rad=rotation_rad,
+            pivot_vu=pivot_vu,
+            boresight_vu=boresight,
+        )
+        self.logger.info(
+            'Offset about the boresight (%.4f, %.4f) px: the fit turned about '
+            '(%.2f, %.2f) and shifted (%.4f, %.4f) px',
+            offset[0],
+            offset[1],
+            pivot_vu[0],
+            pivot_vu[1],
+            shift_vu[0],
+            shift_vu[1],
+        )
+        return offset, converted
 
 
 def add_model_error_floor(covariance: NDArrayFloatType, floor_px: float) -> NDArrayFloatType:

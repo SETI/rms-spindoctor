@@ -527,10 +527,19 @@ class BodyTerminatorNav(NavTechnique):
             )
             # Model-error floor (#210); rationale on add_model_error_floor.
             covariance = add_model_error_floor(covariance, self.tuning.model_error_floor_px)
+            offset_px = (float(dv_final), float(du_final))
+            if rotation_rad is not None:
+                offset_px, covariance = self._offset_about_boresight(
+                    offset_px,
+                    covariance,
+                    rotation_rad=rotation_rad,
+                    pivot_vu=pivot_vu,
+                    context=context,
+                )
             return NavTechniqueResult(
                 technique_name=self.name,
                 feature_ids=tuple(feature_ids),
-                offset_px=(float(dv_final), float(du_final)),
+                offset_px=offset_px,
                 covariance_px2=covariance,
                 confidence=float(confidence),
                 spurious=bool(spurious),

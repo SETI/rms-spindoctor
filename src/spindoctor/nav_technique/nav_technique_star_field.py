@@ -83,6 +83,7 @@ from spindoctor.nav_technique.nav_technique import (
     embed_rotation_unobservable,
     log_confidence_breakdown,
     search_window_for_obs,
+    shift_about_pivot,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import StarFieldTuning
@@ -1195,11 +1196,13 @@ class StarFieldFromCatalogNav(NavTechnique):
         if self.tuning.psf_refine_enabled:
             det_inliers = self._psf_refine_positions(det_inliers, context)
         fit_rotation = bool(context.fit_camera_rotation)
+        catalog_centroid_vu = (0.0, 0.0)
         if fit_rotation:
             sim_fit, weights = self._similarity_refit(det_inliers, cat_inliers)
             offset_vu = sim_fit.translation_vu
             residuals = sim_fit.residuals_vu
             rotation_rad: float | None = float(sim_fit.rotation_rad)
+            catalog_centroid_vu = sim_fit.pivot_vu
         else:
             offset_vu, weights, residuals = self._tukey_refit(det_inliers, cat_inliers)
             rotation_rad = None
@@ -1230,6 +1233,22 @@ class StarFieldFromCatalogNav(NavTechnique):
                 'reporting rotation as unobservable',
                 math.degrees(rotation_rad if rotation_rad is not None else 0.0),
                 self.tuning.rotation_separability_floor_deg,
+            )
+        if rotation_rad is not None:
+            # The fit's translation turns about pixel (0, 0) and its covariance is about
+            # the weighted catalog centroid, where the shift and the angle are
+            # uncorrelated, so the translation is restated there before it is converted.
+            offset_vu, cov = self._offset_about_boresight(
+                shift_about_pivot(
+                    offset_vu,
+                    rotation_rad,
+                    from_pivot_vu=(0.0, 0.0),
+                    to_pivot_vu=catalog_centroid_vu,
+                ),
+                cov,
+                rotation_rad=rotation_rad,
+                pivot_vu=catalog_centroid_vu,
+                context=context,
             )
         diagnostics = StarFieldDiagnostics(
             n_inliers=n_inliers,

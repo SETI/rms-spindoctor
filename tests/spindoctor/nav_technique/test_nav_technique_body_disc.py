@@ -11,7 +11,12 @@ from scipy.ndimage import affine_transform
 from tests.spindoctor.conftest import OVERRIDDEN_UPSAMPLE_FACTOR
 from tests.spindoctor.nav_technique.conftest import (
     DiscImageFactory,
+    DrawGaussianStarFactory,
     NavContextFactory,
+    NavFeatureFactory,
+    RetuneFactory,
+    boresight_ext_vu,
+    rolled_predicted_vu,
 )
 
 import spindoctor.nav_technique.nav_technique_body_disc as disc_module
@@ -26,6 +31,7 @@ from spindoctor.nav_technique.nav_technique import ROTATION_UNOBSERVABLE_VARIANC
 from spindoctor.nav_technique.nav_technique_body_disc import (
     BodyDiscCorrelateNav,
 )
+from spindoctor.nav_technique.nav_technique_star_field import StarFieldFromCatalogNav
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.support.correlate import navigate_with_pyramid_kpeaks
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
@@ -683,29 +689,34 @@ def test_rotation_search_reports_the_planted_shift() -> None:
     assert ncc_result['offset'] == pytest.approx((2.4, -3.3), abs=0.15)
 
 
-def _rolled_ellipse_navigation(
+_ROLLED_EXT_SHAPE = (664, 664)
+"""The extended frame of the rolled-ellipse scenes: a 600 px sensor and a 32 px margin."""
+
+
+def _rolled_ellipse_scene(
     *,
     stamp_center_vu: tuple[int, int],
     roll_deg: float,
     planted_offset_vu: tuple[float, float],
-    make_nav_context: NavContextFactory,
-) -> NavTechniqueResult:
-    """Navigate an elongated body in a frame rolled about the field-of-view center.
+    boresight_vu: tuple[float, float],
+) -> tuple[NDArrayFloatType, NavFeature]:
+    """Draw an elongated body in a frame rolled about the boresight.
 
-    The frame is the simulator's: a body predicted at ``x`` from the center is drawn at
-    ``C + R (x + d)``, ``R`` being the roll and ``d`` the planted offset.
+    The frame is the simulator's: a body predicted at ``x`` is drawn at
+    ``B + R (x - B + d)``, ``B`` being the boresight, ``R`` the roll, and ``d`` the
+    planted offset.
 
     Parameters:
         stamp_center_vu: The predicted body center, which is also the middle of its stamp.
-        roll_deg: The planted roll about the field-of-view center, in degrees.
+        roll_deg: The planted roll about the boresight, in degrees.
         planted_offset_vu: The planted offset ``d`` in pixels.
-        make_nav_context: The context factory.
+        boresight_vu: The boresight in the nominal frame, pixel corner.
 
     Returns:
-        The technique's result with rotation fitting on.
+        The frame and the body's feature.
     """
-    ext_shape = (664, 664)
-    center = ((ext_shape[0] - 1) / 2.0, (ext_shape[1] - 1) / 2.0)
+    ext_shape = _ROLLED_EXT_SHAPE
+    pivot = boresight_ext_vu(boresight_vu)
     stamp, stamp_mask = _elongated_template((61, 165))
     v_min = stamp_center_vu[0] - 30
     u_min = stamp_center_vu[1] - 82
@@ -718,7 +729,7 @@ def _rolled_ellipse_navigation(
     )
     turned_offset = rotation @ np.asarray(planted_offset_vu)
     matrix, offset = disc_module._inverse_pose_affine(
-        center, roll_rad, (float(turned_offset[0]), float(turned_offset[1]))
+        pivot, roll_rad, (float(turned_offset[0]), float(turned_offset[1]))
     )
     image = affine_transform(template, matrix, offset, order=3)
     feature = dataclasses.replace(
@@ -736,23 +747,119 @@ def _rolled_ellipse_navigation(
         template_img=stamp,
         template_mask=stamp_mask,
     )
+    return image, feature
+
+
+def _rolled_ellipse_navigation(
+    *,
+    stamp_center_vu: tuple[int, int],
+    roll_deg: float,
+    planted_offset_vu: tuple[float, float],
+    make_nav_context: NavContextFactory,
+    boresight_vu: tuple[float, float] = (300.0, 300.0),
+) -> NavTechniqueResult:
+    """Navigate the body of :func:`_rolled_ellipse_scene` with rotation fitting on.
+
+    Parameters:
+        stamp_center_vu: The predicted body center, which is also the middle of its stamp.
+        roll_deg: The planted roll about the boresight, in degrees.
+        planted_offset_vu: The planted offset ``d`` in pixels.
+        make_nav_context: The context factory.
+        boresight_vu: The boresight in the nominal frame, pixel corner; the middle of
+            the sensor unless given.
+
+    Returns:
+        The technique's result with rotation fitting on.
+    """
+    image, feature = _rolled_ellipse_scene(
+        stamp_center_vu=stamp_center_vu,
+        roll_deg=roll_deg,
+        planted_offset_vu=planted_offset_vu,
+        boresight_vu=boresight_vu,
+    )
     context = make_nav_context(
-        image, extfov_margin_vu=(32, 32), fit_camera_rotation=True, max_rotation_deg=5.0
+        image,
+        extfov_margin_vu=(32, 32),
+        fit_camera_rotation=True,
+        max_rotation_deg=5.0,
+        boresight_vu=boresight_vu,
     )
     return BodyDiscCorrelateNav().navigate([feature], context)
 
 
-def test_rotation_offset_of_an_off_center_body_is_about_the_fov_center(
+def test_rotation_offset_of_an_off_center_body_is_about_the_boresight(
     make_nav_context: NavContextFactory,
 ) -> None:
-    """A body 300 px from the center, rolled 2 deg about it, reports the planted offset."""
+    """A body 300 px from the middle, rolled 2 deg about an off-center boresight, reports d.
+
+    The boresight is 180 px from the middle of the sensor, so a roll reported about
+    the middle would miss by about 6 px.
+    """
     result = _rolled_ellipse_navigation(
         stamp_center_vu=(633, 351),
         roll_deg=2.0,
         planted_offset_vu=(3.0, -2.0),
         make_nav_context=make_nav_context,
+        boresight_vu=(120.0, 300.0),
     )
     assert result.offset_px == pytest.approx((3.0, -2.0), abs=0.2)
+
+
+def test_star_field_and_disc_report_one_offset_for_one_rolled_frame(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
+) -> None:
+    """Two techniques that fit about different pivots report the same offset.
+
+    The disc turns about the body's center and the star field about pixel ``(0, 0)``;
+    both report about the boresight.  Without that conversion they would disagree by
+    about 12 px.
+    """
+    boresight = (200.0, 380.0)
+    roll_rad = float(np.deg2rad(1.5))
+    planted = (3.0, -2.0)
+    image, body = _rolled_ellipse_scene(
+        stamp_center_vu=(450, 200),
+        roll_deg=1.5,
+        planted_offset_vu=planted,
+        boresight_vu=boresight,
+    )
+    found = [
+        (80.0, 470.0),
+        (120.0, 600.0),
+        (170.0, 520.0),
+        (210.0, 630.0),
+        (250.0, 470.0),
+        (290.0, 560.0),
+        (140.0, 545.0),
+        (60.0, 590.0),
+    ]
+    stars = []
+    for index, center in enumerate(found):
+        draw_gaussian_star(image, center, peak_dn=200.0, sigma=1.2)
+        predicted = rolled_predicted_vu(
+            center, boresight_vu=boresight_ext_vu(boresight), roll_rad=roll_rad, offset_vu=planted
+        )
+        stars.append(
+            make_star_feature(
+                f'star:UCAC4:{index}', predicted_vu=predicted, predicted_snr=40.0 - index
+            )
+        )
+    # A 1.5 deg roll moves the cluster's outer stars a few pixels from a triplet's
+    # pure-translation fit; the Procrustes refit absorbs it once they are inliers.
+    retune(StarFieldFromCatalogNav, inlier_tolerance_px=4.0)
+    context = make_nav_context(
+        image,
+        extfov_margin_vu=(32, 32),
+        fit_camera_rotation=True,
+        max_rotation_deg=5.0,
+        boresight_vu=boresight,
+    )
+    disc = BodyDiscCorrelateNav().navigate([body], context)
+    star_field = StarFieldFromCatalogNav().navigate(stars, context)
+    assert star_field.offset_px == pytest.approx(disc.offset_px, abs=0.3)
 
 
 def test_rotation_angle_of_an_off_center_body_is_the_planted_roll(

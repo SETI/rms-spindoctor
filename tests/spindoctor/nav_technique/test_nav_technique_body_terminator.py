@@ -12,6 +12,8 @@ from tests.spindoctor.nav_technique.conftest import (
     DiscImageFactory,
     NavContextFactory,
     NavFeatureFactory,
+    boresight_ext_vu,
+    rolled_lm_refine,
 )
 
 from spindoctor.feature.feature import NavFeature, NavReliabilityBreakdown
@@ -476,6 +478,40 @@ def test_body_terminator_nav_3dof_emits_3x3_covariance(
     assert result.sigma_rotation_rad is not None
     # No rotation planted; convergence stays well inside the 5 degree cap.
     assert abs(result.rotation_rad) < np.deg2rad(5.0)
+
+
+def test_body_terminator_nav_reports_a_rolled_offset_about_the_boresight(
+    disc_image: DiscImageFactory,
+    arc_polyline: ArcPolylineFactory,
+    make_terminator_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A roll fitted about the terminator's centroid is reported about the boresight.
+
+    The centroid is about 60 px from the boresight, so a 2 deg roll reported about
+    the centroid would miss by about 2 px.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = arc_polyline(
+        (100.0, 100.0), 30.0, 80, _TERMINATOR_ANGLE_START, _TERMINATOR_ANGLE_END
+    )
+    feature = make_terminator_feature('moonA', vertices=vertices, outward_normals=outward)
+    boresight = (20.0, 30.0)
+    monkeypatch.setattr(
+        nav_technique_body_terminator,
+        'lm_subpixel_refine',
+        rolled_lm_refine(
+            boresight_vu=boresight_ext_vu(boresight),
+            roll_rad=float(np.deg2rad(2.0)),
+            offset_vu=(1.2, -0.7),
+        ),
+    )
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=boresight
+    )
+    result = BodyTerminatorNav().navigate([feature], context)
+    assert result.offset_px == pytest.approx((1.2, -0.7), abs=1e-9)
 
 
 def test_body_terminator_nav_marks_spurious_on_competing_basin(

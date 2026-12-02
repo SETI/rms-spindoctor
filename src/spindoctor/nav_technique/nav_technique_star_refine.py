@@ -59,6 +59,7 @@ from spindoctor.nav_technique.nav_technique import (
     log_confidence_breakdown,
     rotation_unobservable_sigma_rad,
     search_window_for_obs,
+    shift_about_pivot,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import StarRefineTuning
@@ -352,7 +353,7 @@ class StarRefineNav(NavTechnique):
             offset_v_total = delta_v + prior_v
             offset_u_total = delta_u + prior_u
             if fit_rotation and len(inliers) >= 2:
-                rotation_rad, sigma_rotation_rad, cov, offset_v_total, offset_u_total = (
+                rotation_rad, sigma_rotation_rad, cov, translation_vu, centroid_vu = (
                     self._fit_rotation_3dof(
                         inliers=inliers,
                         residuals_v=per_star_residuals_v,
@@ -362,6 +363,21 @@ class StarRefineNav(NavTechnique):
                         prior_u=prior_u,
                         cov_2x2=cov_2x2,
                     )
+                )
+                # The fit's translation turns about pixel (0, 0) and its covariance
+                # is about the weighted catalog centroid, so the translation is
+                # restated there before it is converted.
+                (offset_v_total, offset_u_total), cov = self._offset_about_boresight(
+                    shift_about_pivot(
+                        translation_vu,
+                        rotation_rad,
+                        from_pivot_vu=(0.0, 0.0),
+                        to_pivot_vu=centroid_vu,
+                    ),
+                    cov,
+                    rotation_rad=rotation_rad,
+                    pivot_vu=centroid_vu,
+                    context=context,
                 )
                 # The Procrustes refit can pull the absolute offset
                 # outside the search window even when the
@@ -654,20 +670,19 @@ class StarRefineNav(NavTechnique):
         prior_v: float,
         prior_u: float,
         cov_2x2: NDArrayFloatType,
-    ) -> tuple[float, float, NDArrayFloatType, float, float]:
+    ) -> tuple[float, float, NDArrayFloatType, tuple[float, float], tuple[float, float]]:
         """Run a Procrustes / similarity refit on the inlier set.
 
         Reconstructs the per-star detection and shifted-prediction
         positions from the residuals + the original catalog predictions,
         then runs :func:`similarity_transform_fit` to extract the rotation
-        and translation.  The returned ``offset_v_total`` /
-        ``offset_u_total`` is the absolute (not delta) offset that the
-        caller should report on the result, consistent with the legacy
-        contract.
+        and translation.  The returned translation is the absolute (not
+        delta) one, with the turn about pixel ``(0, 0)``.  The covariance
+        is about the weighted catalog centroid, which is returned with it.
 
         Returns:
             ``(rotation_rad, sigma_rotation_rad, covariance_3x3,
-            offset_v_total, offset_u_total)``.
+            translation_vu, catalog_centroid_vu)``.
         """
         cat_pts = np.asarray(
             [list(star.geometry.predicted_vu) for star in inliers],  # type: ignore[union-attr, misc]
@@ -678,8 +693,6 @@ class StarRefineNav(NavTechnique):
         # Run Procrustes with the inverse-trace weights derived from the
         # per-star CRLB (matching the translation-only path's weighting).
         sim_fit = similarity_transform_fit(det_pts, cat_pts, weights)
-        offset_v_total = float(sim_fit.translation_vu[0])
-        offset_u_total = float(sim_fit.translation_vu[1])
         # Rotation sigma from the inlier residual scatter against the
         # weighted catalog spread (isotropic pooled lever-arm form;
         # ``StarFieldFromCatalogNav._build_covariance_3dof`` uses the
@@ -708,8 +721,8 @@ class StarRefineNav(NavTechnique):
             float(sim_fit.rotation_rad),
             sigma_rotation_rad,
             cov,
-            offset_v_total,
-            offset_u_total,
+            (float(sim_fit.translation_vu[0]), float(sim_fit.translation_vu[1])),
+            sim_fit.pivot_vu,
         )
 
     def _build_covariance(

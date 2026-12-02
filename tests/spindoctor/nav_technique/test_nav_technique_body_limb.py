@@ -10,10 +10,13 @@ from tests.spindoctor.nav_technique.conftest import (
     DiscImageFactory,
     NavContextFactory,
     NavFeatureFactory,
+    boresight_ext_vu,
+    rolled_lm_refine,
 )
 
 from spindoctor.feature.feature import NavFeature
 from spindoctor.nav_orchestrator.nav_context import NavContext
+from spindoctor.nav_technique import nav_technique_body_limb
 from spindoctor.nav_technique.diagnostics import BodyLimbDiagnostics
 from spindoctor.nav_technique.nav_technique_body_limb import BodyLimbNav
 
@@ -418,6 +421,38 @@ def test_body_limb_nav_3dof_at_edge_when_rotation_saturates(
     result = technique.navigate([feature], context)
     assert result.at_edge is True
     assert result.rotation_rad == pytest.approx(forged_rotation_rad)
+
+
+def test_body_limb_nav_reports_a_rolled_offset_about_the_boresight(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A roll fitted about the limb's centroid is reported about the boresight.
+
+    The centroid is 62 px from the boresight, so a 2 deg roll reported about the
+    centroid would miss by about 2 px.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = circle_polyline((100.0, 100.0), 30.0, 120)
+    feature = make_limb_feature('moon', vertices=vertices, outward_normals=outward)
+    boresight = (20.0, 30.0)
+    monkeypatch.setattr(
+        nav_technique_body_limb,
+        'lm_subpixel_refine',
+        rolled_lm_refine(
+            boresight_vu=boresight_ext_vu(boresight),
+            roll_rad=float(np.deg2rad(2.0)),
+            offset_vu=(1.2, -0.7),
+        ),
+    )
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=boresight
+    )
+    result = BodyLimbNav().navigate([feature], context)
+    assert result.offset_px == pytest.approx((1.2, -0.7), abs=1e-9)
 
 
 def test_body_limb_nav_marks_spurious_when_lm_walks_far_from_coarse_seed(

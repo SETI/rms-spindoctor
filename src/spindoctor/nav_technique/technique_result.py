@@ -24,6 +24,9 @@ class NavTechniqueResult:
             a ``list`` is accepted and converted in ``__post_init__``.
         offset_px: ``(dv, du)`` translational offset.  Convention: predicted
             position ``(v, u)`` means actual position is ``(v + dv, u + du)``.
+            With a fitted rotation the offset comes first and the turn about
+            the boresight ``B`` after it: a point predicted at ``x`` is found at
+            ``B + R (x - B + d)``, whatever pivot the technique fitted about.
         covariance_px2: 2x2 (or 3x3 with rotation) covariance matrix in
             pixel^2 (or pixel^2 / radian^2) units.
         confidence: Self-assessed [0, 1] calibrated confidence score.
