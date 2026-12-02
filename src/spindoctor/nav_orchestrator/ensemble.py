@@ -455,7 +455,7 @@ def _combine_precision_weighted(
     plain Euclidean coordinate (which would wrap incorrectly near
     ``+-pi``); instead it is combined on the circle as the precision-weighted
     circular mean ``atan2(sum_i w_i sin theta_i, sum_i w_i cos theta_i)``,
-    with ``w_i`` the rotation-component information ``pinvh(Sigma_i)[2, 2]``.
+    with ``w_i`` the marginal angle information ``1 / Sigma_i[2, 2]``.
     The translation components and the full combined covariance are produced
     exactly as before by the information-form merge.
 
@@ -511,20 +511,16 @@ def _combine_precision_weighted(
                     f'{res.technique_name}: rotation {math.degrees(theta):.3f} deg '
                     f'violates small-angle bound +-{max_allowed_rotation_deg:.3f} deg'
                 )
-            # Rotation weight: the scalar rotation-information element
-            # ``info[2, 2]`` only.  The circular mean needs one scalar weight
-            # per angle, so the rotation-translation cross-information
-            # ``info[:2, 2]`` (which the information-form translation merge
-            # below does retain) cannot enter this average.  Dropping it
-            # approximates each input's rotation as independent of its
-            # translation, i.e. it uses the conditional rotation information
-            # instead of the marginal ``1 / Sigma[2, 2]``; under the
-            # small-angle clamp enforced above the rotations differ by at
-            # most a few degrees, so the reweighting error this introduces
-            # in the combined angle is far below the reported rotation
-            # sigma.  The combined covariance itself is exact: it comes from
-            # the full information-form merge, cross-terms included.
-            w_theta = float(info[2, 2])
+            # Rotation weight: the marginal angle information ``1 / Sigma[2, 2]``,
+            # the inverse of the angle variance the technique reports.  The
+            # conditional information ``info[2, 2]`` would also count how well
+            # the angle is known once the shift is fixed, and an offset stated
+            # about the boresight correlates its shift with its angle through
+            # the lever arm from the technique's own pivot to the boresight.  A
+            # feature far from the boresight would then outweigh one near it at
+            # the same angle sigma.  The combined covariance itself is exact: it
+            # comes from the full information-form merge, cross-terms included.
+            w_theta = 1.0 / float(cov[2, 2])
             rot_w_sin += w_theta * math.sin(theta)
             rot_w_cos += w_theta * math.cos(theta)
         if info_sum is None:

@@ -207,8 +207,13 @@ Each member's information matrix is the pseudo-inverse of its covariance;
 summing information and re-inverting yields both the fused offset and the
 fused covariance, cross terms included. A 3-DoF group's rotation angle is
 combined on the circle (precision-weighted circular mean) rather than as a
-plain coordinate; the fused covariance itself still comes from the full
-information-form merge. The combine assumes its members are independent
+plain coordinate. Each angle is weighted by the inverse of the angle variance
+its technique reports, the covariance's angle diagonal. The shift-angle cross
+terms stay out of the weights: an offset stated about the boresight correlates
+its shift with its angle through the lever arm from the technique's own pivot,
+and counting that would let a feature far from the boresight outweigh one near
+it that knows the angle just as well. The fused covariance itself still comes
+from the full information-form merge. The combine assumes its members are independent
 estimators; the resolution step that drops or collapses correlated members
 before the merge (so shared error sources are not double counted, which
 would over-tighten the fused covariance) is specified in

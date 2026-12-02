@@ -251,6 +251,15 @@ information-form merge, and the rank-deficiency check all extend
 naturally to 3-D — see
 :doc:`dev_guide_orchestrator` for the underlying math.
 
+The fused angle is a circular mean of the members' angles, each weighted by the
+inverse of the angle variance its technique reports. Once a result is stated about
+the boresight, its shift and its angle are correlated through the lever arm from the
+technique's own pivot to the boresight, so the angle's information conditional on the
+shift grows with that lever arm. Weighting by it would favor a feature far from the
+boresight over one near it that measured the angle just as well. The fused covariance
+still comes from the full information-form merge, cross terms included (see
+:doc:`dev_guide_uncertainty`).
+
 JSON output
 ===========
 
