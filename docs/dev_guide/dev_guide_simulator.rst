@@ -391,9 +391,10 @@ Three tests keep it that way:
   on the full scene itself, and on any mapping that holds a top-level truth key.
 - The static guard test (``tests/spindoctor/sim/test_boundary_static_guard.py``) walks
   the AST of every module under ``nav_model/``, ``nav_technique/``, and
-  ``nav_orchestrator/``. It fails on a call of the truth loader and on any of the
-  denied truth attribute names, and it holds those modules to the
-  import rule described below.
+  ``nav_orchestrator/``. It fails on a call of the truth loader and on any use of a
+  ``sim_`` truth attribute name whose value the truth record holds, such as
+  ``sim_params`` or ``sim_inventory``, and it holds those modules to the import rule
+  described below.
 - The same file scans :mod:`spindoctor.obs.obs_inst_sim` and fails if it stores a
   ``sim_`` attribute at all.
 
