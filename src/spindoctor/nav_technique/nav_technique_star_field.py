@@ -1108,7 +1108,7 @@ class StarFieldFromCatalogNav(NavTechnique):
                 ),
                 fit_rotation=bool(context.fit_camera_rotation),
             )
-        # The cohort can hold no valid triplet (all collinear) while the brightest
+        # The cohort can lack a valid triplet (all collinear) while the brightest
         # detections do; the wide-offset fallback below then still has its sources.
         best: tuple[int, list[tuple[int, int]], tuple[float, float]] | None = None
         n_triplets_evaluated = 0

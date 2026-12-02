@@ -610,7 +610,7 @@ def test_wide_offset_fallback_runs_when_the_cohort_has_no_triplet(
     Parameters:
         make_nav_context: Builds a populated NavContext around an image.
         make_star_feature: Builds a STAR feature.
-        monkeypatch: Replaces the fallback with a recorder that finds no lock.
+        monkeypatch: Replaces the fallback with a recorder that never finds a lock.
     """
     calls: list[int] = []
 
