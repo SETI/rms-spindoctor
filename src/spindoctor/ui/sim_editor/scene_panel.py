@@ -197,7 +197,9 @@ class FieldControl:
 def _inside(value: float, bound: float, *, open_bound: bool, above: bool) -> bool:
     """Whether ``value`` lies on the allowed side of ``bound``.
 
-    A value within float rounding of a closed bound counts as on it.
+    A value within a few units in the last place of a closed bound counts as on it, so a
+    bound that a grid value reaches only through rounding stays valid, while a value
+    outside the bound by more than that is refused.
 
     Parameters:
         value: The candidate value.
@@ -205,7 +207,7 @@ def _inside(value: float, bound: float, *, open_bound: bool, above: bool) -> boo
         open_bound: Whether the bound itself is outside the range.
         above: Whether the allowed side is above the bound (a lower bound).
     """
-    on_bound = math.isclose(value, bound, rel_tol=1e-12, abs_tol=1e-300)
+    on_bound = math.isclose(value, bound, rel_tol=1e-15, abs_tol=1e-300)
     if on_bound:
         return not open_bound
     return value > bound if above else value < bound

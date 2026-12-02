@@ -25,6 +25,7 @@ from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldControl, fi
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
 _Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996, low_open=True))]
+_JustBelowOne = Annotated[Float, AfterValidator(FloatWithin(0.0, 0.9999999999999))]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -42,6 +43,7 @@ class _Block:
     fraction: Unit | None = optional('truth', 'A fraction.', default=0.5)
     tilt: _Tilt | None = optional('truth', 'A tilt.', default=0.0)
     fine: _Fine | None = optional('truth', 'A fine value.', default=0.5)
+    below_one: _JustBelowOne | None = optional('truth', 'Just under one.', default=0.5)
     count: NonNegInt | None = optional(
         'truth', 'A count.', default=3, editor=EditorHint(minimum=2.0, maximum=9.0)
     )
@@ -85,6 +87,11 @@ def test_a_declared_range_bounds_the_control() -> None:
 def test_limits_finer_than_the_control_move_inward() -> None:
     """Limits between the control's steps move inward to the nearest step."""
     assert _limits('fine') == ('float', 1e-4, 0.9999)
+
+
+def test_a_bound_just_below_a_grid_value_excludes_it() -> None:
+    """A closed bound just under a grid value leaves that value out of the range."""
+    assert _limits('below_one') == ('float', 0.0, 0.9999)
 
 
 def test_an_editor_hint_narrows_the_range() -> None:

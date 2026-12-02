@@ -3,8 +3,9 @@
 Every key of the block, its ``vidicon`` sub-block included, gets a control generated
 from the field table (see :mod:`spindoctor.ui.sim_editor.scene_panel`).  A key the
 scene leaves out shows the value the renderer will use for it, which is off or zero
-unless ``artifacts.instrument_defaults`` turns on the camera's own value, and stays
-out of the saved scene.
+(except ``cosmic_ray_amplitude_e``, which is the full well) unless
+``artifacts.instrument_defaults`` turns on the camera's own value, and stays out of the
+saved scene.
 
 Some keys change nothing on some detector chains: the vidicon chain reads only the
 ``vidicon`` sub-block and the cosmic-ray rate, and the CCD chain never reads the
