@@ -174,6 +174,15 @@ def test_units_label_tooltip_lists_the_render_settings(model: Any) -> None:
     assert 'Seeds: random_seed' in model._units_label.toolTip()
 
 
+def test_units_label_tooltip_describes_the_preview_on_screen(model: Any) -> None:
+    """A preview replacing the full render replaces the tooltip with its own settings."""
+    _set_offscreen_body_scene(model)
+    render_fully(model)
+    model.sim_params['random_seed'] = 8
+    model._update_image()
+    assert 'Seeds: random_seed 8' in model._units_label.toolTip()
+
+
 def test_a_stale_verdict_never_reaches_the_label(model: Any, gated: _GatedSummary) -> None:
     """A render that finishes after a newer edit leaves the label pending."""
     _edit_offset(model, 5.0)

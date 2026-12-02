@@ -228,6 +228,9 @@ class RenderDisplayMixin(SimEditorBase):
         self._displayed_params = scene
         self._showing_full_render = full_render
         self._full_render_failed = False
+        # The status line's tooltip lists what this image's render resolved.
+        settings = resolve_render_settings(scene, preview=not full_render)
+        self._units_label.setToolTip('\n'.join(settings.log_lines()))
         self._set_image_kind(FULL_RENDER_TEXT if full_render else PREVIEW_TEXT)
         self._display_image()
 
@@ -284,8 +287,6 @@ class RenderDisplayMixin(SimEditorBase):
             self._set_image_kind(PREVIEW_TEXT)
             return
         self._show_picture(result.image, result.meta, scene, full_render=True)
-        # The status line's tooltip lists what the render resolved.
-        self._units_label.setToolTip('\n'.join(resolve_render_settings(scene).log_lines()))
         if not has_planted_offset(scene):
             self._units_label.setText(result.units_summary)
 
