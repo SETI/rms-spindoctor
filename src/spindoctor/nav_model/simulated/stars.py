@@ -22,8 +22,8 @@ from typing import TYPE_CHECKING
 from spindoctor.nav_model.nav_model import NavModel
 from spindoctor.nav_model.stars.nav_model_stars import (
     NavModelStars,
-    _star_short_info,
-    _star_summary,
+    star_short_info,
+    star_summary,
 )
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.sim.shared.stars import star_record_from_params
@@ -100,10 +100,10 @@ class NavModelStarsSimulated(NavModelStars):
             self._stars = stars
             self._smear_vu = (0.0, 0.0)
             self._metadata['star_count'] = len(stars)
-            self._metadata['stars'] = [_star_summary(star) for star in stars]
+            self._metadata['stars'] = [star_summary(star) for star in stars]
             self._logger.info('Using %d simulated star(s) from the scene catalog', len(stars))
             for star in stars:
-                self._logger.info('  %s', _star_short_info(star))
+                self._logger.info('  %s', star_short_info(star))
             end_time = now_dt()
             self._metadata['end_time'] = end_time.isoformat()
             self._metadata['elapsed_time_sec'] = (end_time - start_time).total_seconds()

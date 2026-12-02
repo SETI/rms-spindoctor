@@ -60,6 +60,8 @@ from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 __all__ = [
     'SCLASS_TO_B_MINUS_V',
     'NavModelStars',
+    'star_short_info',
+    'star_summary',
 ]
 
 # Effective-SNR constants for the magnitude-margin reliability shape.
@@ -154,7 +156,7 @@ class NavModelStars(NavModel):
             self._smear_vu = compute_smear_vector_px(self.obs)
             mark_body_and_ring_conflicts(self.obs, self._config, self._stars)
             self._metadata['star_count'] = len(self._stars)
-            self._metadata['stars'] = [_star_summary(star) for star in self._stars]
+            self._metadata['stars'] = [star_summary(star) for star in self._stars]
             body_conflicts = sum(1 for s in self._stars if (s.conflicts or '').startswith('BODY'))
             ring_conflicts = sum(1 for s in self._stars if (s.conflicts or '').startswith('RING'))
             smear_len = math.hypot(self._smear_vu[0], self._smear_vu[1])
@@ -173,7 +175,7 @@ class NavModelStars(NavModel):
             )
             self._logger.info('Final star list (total %d):', len(self._stars))
             for star in self._stars:
-                self._logger.info('  %s', _star_short_info(star))
+                self._logger.info('  %s', star_short_info(star))
             end_time = now_dt()
             self._metadata['end_time'] = end_time.isoformat()
             self._metadata['elapsed_time_sec'] = (end_time - start_time).total_seconds()
@@ -584,7 +586,7 @@ def _star_feature_id(star: MutableStar) -> str:
     return f'star:{cat}:{uid}'
 
 
-def _star_short_info(star: MutableStar) -> str:
+def star_short_info(star: MutableStar) -> str:
     """Return a one-line text summary of a star, suitable for INFO logging.
 
     The line keeps the shape operators grep for.  ``U`` and ``V`` are the
@@ -608,7 +610,7 @@ def _star_short_info(star: MutableStar) -> str:
     )
 
 
-def _star_summary(star: MutableStar) -> dict[str, Any]:
+def star_summary(star: MutableStar) -> dict[str, Any]:
     """Return a compact JSON-friendly summary of a star (for metadata).
 
     ``u`` and ``v`` are the star's position in pixel-corner coordinates in the
