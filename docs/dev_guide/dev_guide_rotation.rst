@@ -130,7 +130,8 @@ its shift at,
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`:
 the weighted mean of the blobs' predicted centers, the centroid of the annulus
 template's painted pixels, Titan's predicted center, or the star's predicted position.
-When a consensus technique of a successful pass 1 measured an angle, the orchestrator
+When a successful pass 1 combined an angle whose 1-sigma uncertainty is smaller than the
+camera's ``max_rotation_deg``, the orchestrator
 converts every such result with the pass-1 angle
 (:func:`~spindoctor.nav_technique.nav_technique.convert_abstained_shift`) before the
 final ensemble. The result keeps its own angle, ``0.0``, and its sentinel; only its

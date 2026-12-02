@@ -1860,22 +1860,17 @@ def _pass1_result(name: str, rotation_variance: float) -> NavTechniqueResult:
     )
 
 
-def test_agreed_rotation_comes_from_a_solver_that_measured_one() -> None:
-    """A consensus technique with a measured angle makes the pass-1 angle agreed."""
-    ensemble_result = SimpleNamespace(
-        status='success', rotation_rad=0.02, consensus_techniques=['A']
-    )
-    results = [_pass1_result('A', 1.0e-6)]
-    assert _agreed_rotation_rad(cast(NavResult, ensemble_result), results) == pytest.approx(0.02)
+def test_agreed_rotation_is_the_measured_pass1_angle() -> None:
+    """A combined angle known to well inside the limit is the agreed one."""
+    ensemble_result = SimpleNamespace(status='success', rotation_rad=0.02, sigma_rotation_rad=1e-3)
+    assert _agreed_rotation_rad(cast(NavResult, ensemble_result), 5.0) == pytest.approx(0.02)
 
 
-def test_agreed_rotation_needs_a_measured_angle() -> None:
-    """Angles that only carry the unobservable sentinel do not make one agreed."""
-    ensemble_result = SimpleNamespace(
-        status='success', rotation_rad=0.0, consensus_techniques=['A']
-    )
-    results = [_pass1_result('A', ROTATION_UNOBSERVABLE_VARIANCE)]
-    assert _agreed_rotation_rad(cast(NavResult, ensemble_result), results) is None
+def test_agreed_rotation_needs_an_uncertainty_inside_the_limit() -> None:
+    """An angle combined only from unobservable ones is not agreed."""
+    sigma = float(np.sqrt(ROTATION_UNOBSERVABLE_VARIANCE / 2.0))
+    ensemble_result = SimpleNamespace(status='success', rotation_rad=0.0, sigma_rotation_rad=sigma)
+    assert _agreed_rotation_rad(cast(NavResult, ensemble_result), 5.0) is None
 
 
 def test_orchestrator_converts_an_abstained_shift_with_the_agreed_roll() -> None:

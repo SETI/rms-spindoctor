@@ -688,8 +688,10 @@ Call path traced through
 6. Refit on the (refined) inlier correspondences: with ``fit_camera_rotation`` false a
    Tukey-biweight-reweighted mean translation (an unweighted pass seeds the residual scale,
    then one biweight-reweighted pass); with it true, the same two-pass Tukey reweighting
-   drives a Procrustes / Kabsch fit via ``similarity_transform_fit``. The translation is
-   the reported offset.
+   drives a Procrustes / Kabsch fit via ``similarity_transform_fit``. Without rotation the
+   translation is the reported offset. With rotation the translation is restated about
+   the weighted catalog centroid, the search-window test reads it there, and it is
+   converted to the boresight before it is reported (see :doc:`dev_guide_rotation`).
 7. Result-shape branches on
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`:
 

@@ -58,7 +58,6 @@ from spindoctor.nav_orchestrator.provenance import (
 )
 from spindoctor.nav_orchestrator.status_reason_info import STATUS_REASON_INFO_TEMPLATE
 from spindoctor.nav_technique.nav_technique import (
-    ROTATION_UNOBSERVABLE_VARIANCE,
     NavTechnique,
     boresight_extfov_vu,
     convert_abstained_shift,
@@ -245,33 +244,31 @@ def _feature_source_bodies(feature: NavFeature) -> frozenset[str]:
     return frozenset({feature.body_name}) if feature.body_name else frozenset()
 
 
-def _agreed_rotation_rad(
-    pass1_ensemble: NavResult, pass1_results: list[NavTechniqueResult]
-) -> float | None:
-    """Return the roll pass 1 agreed on, or ``None`` when no solver measured one.
+def _agreed_rotation_rad(pass1_ensemble: NavResult, max_rotation_deg: float) -> float | None:
+    """Return the roll pass 1 agreed on, or ``None`` when it measured none.
 
-    The angle is the pass-1 ensemble's.  It counts as agreed only when pass 1
-    succeeded and one of its consensus techniques measured an angle, that is,
-    reported a rotation variance below the unobservable sentinel; techniques that
-    report angle ``0.0`` with the sentinel do not make one.
+    The angle is the pass-1 ensemble's, combined from the results it actually used.
+    It counts as agreed only when pass 1 succeeded and the combined angle's 1-sigma
+    uncertainty is smaller than the camera's ``max_rotation_deg``.  Results that
+    report angle ``0.0`` with the unobservable sentinel combine to an uncertainty
+    far larger than any allowed roll, so they do not make an angle agreed.
 
     Parameters:
         pass1_ensemble: The pass-1 ensemble result.
-        pass1_results: The pass-1 technique results.
+        max_rotation_deg: The camera's ``max_rotation_deg``.
 
     Returns:
         The agreed angle in radians, or ``None``.
     """
-    if pass1_ensemble.status != 'success' or pass1_ensemble.rotation_rad is None:
+    if (
+        pass1_ensemble.status != 'success'
+        or pass1_ensemble.rotation_rad is None
+        or pass1_ensemble.sigma_rotation_rad is None
+    ):
         return None
-    consensus = set(pass1_ensemble.consensus_techniques)
-    measured = any(
-        r.technique_name in consensus
-        and r.covariance_px2.shape == (3, 3)
-        and r.covariance_px2[2, 2] < ROTATION_UNOBSERVABLE_VARIANCE
-        for r in pass1_results
-    )
-    return pass1_ensemble.rotation_rad if measured else None
+    if pass1_ensemble.sigma_rotation_rad >= math.radians(max_rotation_deg):
+        return None
+    return pass1_ensemble.rotation_rad
 
 
 def _bodies_with_non_spurious_primary(
@@ -724,7 +721,7 @@ class NavOrchestrator(NavBase):
                 ', '.join(sorted(prior_sources)),
             )
         all_results = pass1_results + pass2_results
-        agreed_rotation_rad = _agreed_rotation_rad(pass1_ensemble, pass1_results)
+        agreed_rotation_rad = _agreed_rotation_rad(pass1_ensemble, context.max_rotation_deg)
         if agreed_rotation_rad is not None:
             # A technique that cannot measure a roll measured its shift at its own
             # feature; convert it with the angle the solvers agreed on, so that it
