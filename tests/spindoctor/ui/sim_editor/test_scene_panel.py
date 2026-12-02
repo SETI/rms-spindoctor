@@ -299,3 +299,32 @@ class _Narrow:
 def test_a_range_narrower_than_a_step_is_an_exception(qapp: QApplication) -> None:
     """A number whose range holds no value at four decimals gets no generated control."""
     assert BlockControls(_Narrow).exceptions == ('tiny',)
+
+
+def test_a_tiny_number_keeps_every_digit_its_control_holds() -> None:
+    """A tiny value in scientific notation keeps the digits its control holds."""
+    assert number_text(0.000123456, 9) == '1.23456e-4'
+
+
+def test_a_nested_choice_key_lists_its_choices(qapp: QApplication) -> None:
+    """A choice key inside a nested block gets a list of choices too."""
+    controls = BlockControls(_Block, choice_keys=('inner.depth',))
+    controls.set_choices({'inner.depth': (1.0, 2.0)})
+    combo = controls.all_rows()['inner.depth'].editor
+    assert isinstance(combo, QComboBox)
+
+
+def test_checking_a_choice_row_outside_its_choices_takes_the_first(qapp: QApplication) -> None:
+    """A row whose default is not among its choices takes the first choice when checked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.block() == {'count': 2}
+
+
+def test_a_set_key_the_camera_does_not_use_locks_its_value(controls: BlockControls) -> None:
+    """A set row whose key is unused keeps its check box but refuses value edits."""
+    controls.load({'fraction': 0.25})
+    controls.show_unavailable({'fraction': 'The camera ignores it.'})
+    row = controls.rows['fraction']
+    assert (row.set_check.isEnabled(), row.editor.isEnabled()) == (True, False)

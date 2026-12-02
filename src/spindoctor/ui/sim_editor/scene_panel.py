@@ -356,8 +356,12 @@ def number_text(value: float, decimals: int) -> str:
         The text.
     """
     if value != 0.0 and abs(value) < _SCIENTIFIC_BELOW:
-        mantissa, exponent = f'{value:.3e}'.split('e')
-        mantissa = mantissa.rstrip('0').rstrip('.')
+        # The mantissa keeps every digit the control holds, so the text reads back as
+        # the same value.
+        power = int(f'{value:e}'.split('e')[1])
+        mantissa, exponent = f'{value:.{max(0, decimals + power)}e}'.split('e')
+        if '.' in mantissa:
+            mantissa = mantissa.rstrip('0').rstrip('.')
         return f'{mantissa}e{int(exponent)}'
     text = f'{value:.{decimals}f}'
     if '.' in text:
@@ -544,13 +548,13 @@ class FieldRow(QWidget):
     def _refresh_state(self) -> None:
         """Enable the parts of the row that apply, and say in the tooltips why not.
 
-        The value control is enabled while the key is set.  A key the camera does not
-        use is grayed out, but its check box stays enabled while the scene sets it, so
-        the operator can remove it.
+        The value control is enabled while the key is set and the camera uses it.  A
+        key the camera does not use is grayed out, but its check box stays enabled while
+        the scene sets it, so the operator can remove it.
         """
         available = self._unavailable is None
         self.set_check.setEnabled(available or self.is_set())
-        self.editor.setEnabled(self.is_set())
+        self.editor.setEnabled(available and self.is_set())
         self.label.setEnabled(available)
         note = '' if available else f'{self._unavailable}\n\n'
         self.label.setToolTip(note + self.control.tooltip)
@@ -619,15 +623,15 @@ class FieldRow(QWidget):
 
         Checking the box first asks :attr:`before_set` to bring the renderer's value up
         to date, then writes that value exactly, however finely the control rounds it,
-        until the operator edits the row.  A choice key without a renderer's value, such
-        as a filter, takes its first choice.
+        until the operator edits the row.  A choice key whose renderer's value is not
+        among its choices, such as an unset filter, takes its first choice.
         """
         if checked:
             if self.before_set is not None:
                 self.before_set()
             value = self._unset_value
-            if value is None and self._choices:
-                value = self._choices[0]
+            if isinstance(self.editor, QComboBox) and value not in self._choices:
+                value = self._choices[0] if self._choices else None
             self._loaded = value
             self._show(value)
         else:
@@ -648,8 +652,8 @@ class BlockControls(QWidget):
 
     Parameters:
         block: The typed block's dataclass.
-        choice_keys: The keys whose values come from the scene's camera, each edited by
-            a list of choices that the owning panel fills.
+        choice_keys: The key paths whose values come from the scene's camera, each
+            edited by a list of choices that the owning panel fills.
     """
 
     #: Emitted when the operator edits any key of the block.
@@ -681,7 +685,13 @@ class BlockControls(QWidget):
             if inner is None:
                 exceptions.append(item.name)
                 continue
-            controls = BlockControls(inner)
+            prefix = f'{item.name}.'
+            controls = BlockControls(
+                inner,
+                choice_keys=[
+                    key.removeprefix(prefix) for key in choice_keys if key.startswith(prefix)
+                ],
+            )
             controls.edited.connect(self.edited)
             self.nested[item.name] = controls
             group = QGroupBox(editor_label(item))
