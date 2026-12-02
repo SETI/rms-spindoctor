@@ -31,6 +31,7 @@ from spindoctor.sim.artifact_modes import (
     TELEMETRY_POST_LOSS_ORDER,
     TELEMETRY_PRE_LOSS_ORDER,
 )
+from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.navigator_link import navigator_matched_psf
 from spindoctor.sim.instruments.resolvers import (
     mode_available,
@@ -56,6 +57,8 @@ class RenderSettings:
     """The resolved settings of one render.
 
     Parameters:
+        instrument: The emulated camera's catalog name, with an alias or an unset
+            instrument resolved (``generic`` for the generic entry).
         oversample: The radiance grid's oversampling factor (see
             :func:`resolve_render_settings`).
         margin_px: How many detector pixels the planes extend past the frame on each
@@ -74,6 +77,7 @@ class RenderSettings:
             scene sets and its camera offers, keyed by mode name.
     """
 
+    instrument: str
     oversample: int
     margin_px: int
     preview: bool
@@ -90,6 +94,47 @@ class RenderSettings:
             return 0.0
         sigma_v = float(self.psf['sigma_v'])
         return max(sigma_v, float(scene_value(self.psf, 'sigma_u', sigma_v)))
+
+    def log_lines(self) -> list[str]:
+        """Format the settings as lines for a log, a window, or a terminal.
+
+        The lines list the resolved instrument entry, readout binning, oversampling,
+        PSF, distortion, detector parameters, the active detector and telemetry artifact
+        modes with their configurations, and the seeds.
+
+        Returns:
+            One line per item, none ending in a newline.
+        """
+        det = self.detector
+        lines = [
+            f'Instrument: {self.instrument} (detector {det.detector_id}, '
+            f'{det.detector_model}, {det.data_units})',
+            f'Binning: {det.binning}',
+            f'Oversampling: {self.oversample}, frame margin {self.margin_px} px'
+            + (', fast preview' if self.preview else ''),
+            f'PSF: {_format_block(self.psf)}, truncation {self.psf_truncation_px} px',
+            f'Distortion: {_format_block(self.distortion)}',
+            f'Detector: exposure {det.exposure_sec:g} s, gain {det.gain_e_per_dn:g} e/DN, '
+            f'read noise {det.read_noise_e:g} e, bias {det.bias_dn:g} DN, '
+            f'saturation {det.saturation_dn:g} DN, full well {det.full_well_e:g} e, '
+            f'dark current {det.dark_current_e_per_sec:g} e/s, '
+            f'cosmic rays {det.cosmic_ray_events_per_pixel_per_sec:g} /px/s, '
+            f'shot noise {"on" if det.poisson else "off"}, '
+            f'quantization {det.quantization}, missing data {det.missing_data_rate:g}',
+        ]
+        for name, cfg in sorted(det.detector_modes.items()):
+            lines.append(f'Detector mode {name}: {_format_block(cfg)}')
+        for name, cfg in sorted(self.telemetry_modes.items()):
+            lines.append(f'Telemetry mode {name}: {_format_block(cfg)}')
+        lines.append(f'Seeds: random_seed {det.random_seed}, noise_seed {det.noise_seed}')
+        return lines
+
+
+def _format_block(block: Mapping[str, Any] | None) -> str:
+    """Format one resolved configuration block on a line, ``none`` for an absent one."""
+    if block is None:
+        return 'none'
+    return ', '.join(f'{key}={block[key]}' for key in sorted(block)) or 'default'
 
 
 def resolve_render_settings(params: Mapping[str, Any], *, preview: bool = False) -> RenderSettings:
@@ -132,6 +177,7 @@ def resolve_render_settings(params: Mapping[str, Any], *, preview: bool = False)
         oversample = _PSF_OVERSAMPLE if psf is not None else 1
     psf_truncation_px = resolve_psf_truncation_px(instrument)
     return RenderSettings(
+        instrument=load_instrument_catalog().canonical_name(instrument),
         oversample=oversample,
         margin_px=optics_margin_px(
             params,

@@ -167,6 +167,13 @@ def test_units_label_reads_the_navigated_frame(model: Any) -> None:
     assert '(peak below 0.0001: the navigator classifies it blank)' in model._units_label.text()
 
 
+def test_units_label_tooltip_lists_the_render_settings(model: Any) -> None:
+    """After the full render, the label's tooltip lists what the render resolved."""
+    _set_offscreen_body_scene(model)
+    render_fully(model)
+    assert 'Seeds: random_seed' in model._units_label.toolTip()
+
+
 def test_a_stale_verdict_never_reaches_the_label(model: Any, gated: _GatedSummary) -> None:
     """A render that finishes after a newer edit leaves the label pending."""
     _edit_offset(model, 5.0)

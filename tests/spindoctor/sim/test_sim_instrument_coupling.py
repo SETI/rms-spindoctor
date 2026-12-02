@@ -22,6 +22,7 @@ from spindoctor.sim.instruments.navigator_link import (
 )
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults_native
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, InstrumentConfigNoise
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 
@@ -181,3 +182,24 @@ def test_extfov_margin_fallback_covers_uncatalogued_size() -> None:
     """A size the instrument table lacks resolves through the generic table."""
     margin = resolve_extfov_margin({512: (10, 10)}, {64: (4, 4), 512: (10, 10)}, 64)
     assert margin == (4, 4)
+
+
+def test_render_settings_log_lines_list_each_resolved_item() -> None:
+    """The settings' lines name the instrument, binning, oversampling, PSF, modes, and seeds."""
+    scene = frame_scene(
+        instrument='coiss_nac',
+        seed=11,
+        artifacts={'instrument_defaults': True},
+        optics={'psf': {'sigma_v': 1.5}},
+    )
+    text = '\n'.join(resolve_render_settings(scene).log_lines())
+    for expected in (
+        'Instrument: coiss_nac',
+        'Binning: 1',
+        'Oversampling: 4',
+        'sigma_v=1.5',
+        'Distortion:',
+        'Detector:',
+        'Seeds: random_seed 11',
+    ):
+        assert expected in text
