@@ -693,11 +693,11 @@ class Scene(IdealizedScene):
         The parallax a planted ``spk_error`` gives an object scales as
         ``reference_range_km / range_km``, so every body and the ring system need a
         ``range_km`` when the scene sets ``spk_error``.  The scene's own draw is checked
-        against the band its outliers are left out of, so it cannot be one of them.
+        against the band that leaves its outliers out, so it cannot be one of them.
 
         Raises:
             RuleError: If the scene is in another format version, an outlier draw uses
-                the scene's own ``random_seed`` or the seed its detector noise uses, or
+                the scene's own ``random_seed`` or the seed used by its detector noise, or
                 ``spk_error`` is set and a body or the ring system has no ``range_km``.
         """
         super().__post_init__()
@@ -734,8 +734,8 @@ class Scene(IdealizedScene):
                     if getattr(outlier, key) == own:
                         at = ('expected', 'techniques', technique, 'outliers', index, key)
                         raise RuleError(
-                            f"outlier {key} {own} is the scene's own draw, which the band "
-                            'beside the outliers checks',
+                            f"outlier {key} {own} is the scene's own draw, which is "
+                            'checked by the band beside the outliers',
                             at=at,
                             reads=(at, 'random_seed', 'noise_seed'),
                         )

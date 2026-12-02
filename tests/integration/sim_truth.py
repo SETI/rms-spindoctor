@@ -236,7 +236,7 @@ class OutlierDraw:
     """One measured draw left out of its row's band and held to a band of its own.
 
     Parameters:
-        seed_key: The seed the draw replaces, ``'random_seed'`` or ``'noise_seed'``.
+        seed_key: The seed replaced by the draw, ``'random_seed'`` or ``'noise_seed'``.
         seed: The seed's value.
         band: The band around the draw's error, in pixels.
     """
@@ -263,7 +263,7 @@ class OutlierDraw:
 def load_outlier_draws(root: Path) -> dict[tuple[str, str], tuple[OutlierDraw, ...]]:
     """Gather the named outlier draws from the scenes under ``root``.
 
-    A technique entry's ``outliers`` lists the measured draws its ``tolerance`` or
+    A technique entry's ``outliers`` lists the measured draws that its ``tolerance`` or
     ``known_error`` leaves out.  The table is keyed like :data:`TRUTH_TOLERANCES`.
 
     Parameters:
