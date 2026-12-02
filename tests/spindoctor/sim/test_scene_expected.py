@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -213,4 +215,108 @@ def test_validate_sim_params_rejects_sigma_band_off_fused() -> None:
         'techniques': {'BodyBlobNav': {'sigma_band': _BAND}},
     }
     with pytest.raises(SimSceneValidationError, match=r'BodyBlobNav.*fused entry alone'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_accepts_outlier_draws() -> None:
+    """A row may list outlier draws, each by one seed, beside its tolerance or band."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {
+                'tolerance': _TOLERANCE,
+                'outliers': [{'noise_seed': 2202, 'known_error': _BAND}],
+            },
+            'BodyBlobNav': {
+                'known_error': _BAND,
+                'outliers': [{'random_seed': 505, 'known_error': _BAND}],
+            },
+        },
+    }
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_outlier_named_by_both_seeds() -> None:
+    """An outlier draw named by both random_seed and noise_seed is refused."""
+    params = _sim_params()
+    outlier = {'random_seed': 505, 'noise_seed': 2202, 'known_error': _BAND}
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': _TOLERANCE, 'outliers': [outlier]}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'exactly one of random_seed and noise_seed'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outlier_named_by_no_seed() -> None:
+    """An outlier draw named by neither seed is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': _TOLERANCE, 'outliers': [{'known_error': _BAND}]}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'exactly one of random_seed and noise_seed'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_null_outlier_seed() -> None:
+    """A null seed on an outlier draw is refused rather than read as absent."""
+    params = _sim_params()
+    outlier = {'random_seed': None, 'noise_seed': 2202, 'known_error': _BAND}
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': _TOLERANCE, 'outliers': [outlier]}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'random_seed'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outliers_without_a_band() -> None:
+    """Outlier draws without a tolerance or known-error band beside them are refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {'sigma_band': _BAND, 'outliers': [{'noise_seed': 2202, 'known_error': _BAND}]}
+        },
+    }
+    with pytest.raises(SimSceneValidationError, match=r'fused.*lists outlier draws without'):
+        validate_sim_params(params)
+
+
+def _own_draw_outlier_params(
+    outlier: dict[str, int], *, noise_seed: int | None = None
+) -> dict[str, Any]:
+    """Return scene parameters (random_seed 7) whose fused row lists an outlier."""
+    params = _sim_params()
+    if noise_seed is not None:
+        params['noise_seed'] = noise_seed
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {'tolerance': _TOLERANCE, 'outliers': [{**outlier, 'known_error': _BAND}]}
+        },
+    }
+    return params
+
+
+def test_validate_sim_params_rejects_outlier_on_own_random_seed() -> None:
+    """An outlier on the scene's own random_seed is refused."""
+    params = _own_draw_outlier_params({'random_seed': 7})
+    with pytest.raises(SimSceneValidationError, match=r'random_seed 7 is the scene.s own draw'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outlier_on_own_noise_seed() -> None:
+    """An outlier on the scene's own noise_seed is refused."""
+    params = _own_draw_outlier_params({'noise_seed': 2202}, noise_seed=2202)
+    with pytest.raises(SimSceneValidationError, match=r'noise_seed 2202 is the scene.s own draw'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outlier_noise_seed_on_own_random_seed() -> None:
+    """Without a noise_seed the noise follows random_seed, so that noise_seed is refused."""
+    params = _own_draw_outlier_params({'noise_seed': 7})
+    with pytest.raises(SimSceneValidationError, match=r'noise_seed 7 is the scene.s own draw'):
         validate_sim_params(params)

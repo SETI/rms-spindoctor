@@ -964,6 +964,13 @@ where they differ).
   and with a blank limit of 0 let a frame with no pixel read pass as clean.
   The saturated share now counts read pixels only, and a frame with no pixel
   read is blank.
+- **#1146** (this PR's work: `rf_nav_1146_star_field_raw_hits`) — on raw
+  star fields `StarFieldFromCatalogNav` matched only its 30 brightest
+  detections, and cosmic-ray hits and hot pixels, as wide as a star, filled
+  them. With more detections than `max_sources`, those agreeing with the
+  catalog at one offset beyond chance now enter first. Overlaps #764, whose
+  fix in the frozen #766 sets aside peaks sharper than a star; #764 stays
+  with that stack.
 - **#836 / #994** — the star model sometimes emits one catalog star twice
   under one feature ID (#836, 23 of 1986 F ring and spokes frames). #994 is
   a likely cause: the catalog reduction queries magnitude bins whose ends
@@ -1024,6 +1031,21 @@ where they differ).
     and its raw-versus-gradient choice flips, under a 1e-8 s time change;
     find the comparison sitting on a tie. Its `ncc_peak` field holds the
     PSR, which the name does not say.
+  - **#1044** (this PR's work: `rf_nav_1044_disc_auto_mode`) — in auto mode
+    a pass that found no peak (quality -inf, offset (0, 0), not at the edge)
+    beat a pass whose peak sat at the search window's edge, so the
+    correlation reported no peak although one mode had found one. Finding a
+    peak is now the first tier of the choice.
+  - **#1050** (this PR's work: `rf_nav_1044_disc_auto_mode`) — bright
+    structure the disc template leaves out (a far body's crescent, rings,
+    saturation spill) pulls the disc refinement. Masking it out of the
+    refinement made the answers worse on real and simulated frames, so the
+    final pass now measures the pull instead: it refines the winner again with
+    the light beyond 2 px of the template replaced by the sky level, and adds
+    the move in quadrature to the disc's sigma (`outside_light_shift_px`).
+    The answer itself is unchanged. The haze-crescent locks
+    (`titan_crescent_horns`, 10.2 px) are whole-pixel locks the probe cannot
+    reach.
 - **#824** — a `calibrated_if` camera block that omits `noise.marker_value`
   defaults to NaN, but every real calibrated product the navigator reads
   (Cassini CALIB, Voyager GEOMED) marks missing pixels with 0; comments

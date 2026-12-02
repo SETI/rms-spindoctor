@@ -27,6 +27,8 @@ from typing import Any
 import numpy as np
 import pytest
 
+from spindoctor.config import IMAGE_LOGGER
+from spindoctor.config.logging_config import LogLevels, set_log_levels
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.io import save_sim_scene
@@ -67,6 +69,19 @@ def test_body_mask_shape_matches_the_render() -> None:
     assert mask.dtype == np.bool_
     assert mask.shape == np.asarray(obs.data).shape
     assert mask.any()
+
+
+def test_navigation_logs_the_render_settings_at_debug_level(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The observation writes the resolved render settings once, under the obs key."""
+    set_log_levels(LogLevels(image='DEBUG', modules={'obs': 'DEBUG'}))
+    with IMAGE_LOGGER.open('IMAGE', level='DEBUG'):
+        ObsSim.from_file('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
+    out = capsys.readouterr().out
+    assert out.count('SIMULATED RENDER SETTINGS') >= 1
+    assert out.count('Instrument: coiss_nac') == 1
+    assert out.count('Seeds: random_seed 7') == 1
 
 
 def test_invalid_in_memory_scene_is_refused() -> None:

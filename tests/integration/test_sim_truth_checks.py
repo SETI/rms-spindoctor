@@ -32,11 +32,14 @@ from tests.integration.sim_expected import navigate_scene
 from tests.integration.sim_scene_checks import (
     SCENES_ROOT,
     assert_fused_within_tolerance,
+    assert_outlier_draw_holds,
     assert_technique_in_band,
     assert_within_sigma_multiple,
     fused_tolerance_paths,
     has_known_error,
     has_own_module,
+    outlier_draw_cases,
+    outlier_draw_ids,
     success_paths,
     technique_band_keys,
 )
@@ -45,6 +48,7 @@ from tests.integration.sim_truth import (
     KNOWN_ERRORS,
     SIGMA_BANDS,
     TRUTH_TOLERANCES,
+    OutlierDraw,
     validation_scene_paths,
 )
 
@@ -68,6 +72,7 @@ _FUSED_CHECK_PATHS = fused_tolerance_paths(_NAVIGATED_PATHS)
 _FUSED_CHECK_IDS = [p.stem for p in _FUSED_CHECK_PATHS]
 _TECHNIQUE_BAND_KEYS = technique_band_keys(_NAVIGATED_PATHS)
 _TECHNIQUE_BAND_IDS = [f'{name}-{technique}' for name, technique in _TECHNIQUE_BAND_KEYS]
+_OUTLIER_CASES = outlier_draw_cases(_NAVIGATED_PATHS)
 
 
 @functools.cache
@@ -128,6 +133,20 @@ def test_known_technique_error_stays_in_its_band(name: str, technique: str) -> N
     """Each known wrong answer of one technique stays unflagged and inside its band."""
     scene = load_sim_scene(_SCENE_BY_NAME[name])
     assert_technique_in_band(scene, _navigated(name), technique)
+
+
+@pytest.mark.parametrize(
+    ('name', 'technique', 'outlier'), _OUTLIER_CASES, ids=outlier_draw_ids(_OUTLIER_CASES)
+)
+def test_named_outlier_draw_keeps_its_recorded_error(
+    name: str, technique: str, outlier: OutlierDraw
+) -> None:
+    """Each named outlier draw stays inside the band recorded for that draw.
+
+    The draw's row was measured over the other draws, so this check is what notices a
+    change on the draw itself, such as a fix that brings it back to the rest.
+    """
+    assert_outlier_draw_holds(load_sim_scene(_SCENE_BY_NAME[name]), technique, outlier)
 
 
 @pytest.mark.parametrize('path', _SIGMA_CHECK_PATHS, ids=_SIGMA_CHECK_IDS)

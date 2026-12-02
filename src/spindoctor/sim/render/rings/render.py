@@ -73,9 +73,7 @@ changes rendering cost with feature count, never the rendered values.
 """
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Any
 
 import numpy as np
 
@@ -104,12 +102,23 @@ from spindoctor.sim.render.rings.profiles import (
     feature_sloped_band,
     feature_tau,
 )
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, scene_value
-from spindoctor.sim.scene.idealized_ring import DEFAULT_RING_KM_PER_PIXEL
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
+from spindoctor.sim.scene.truth_ring import (
+    RingFeatureEdge,
+    RingFeatureEntry,
+    RingFeatureGap,
+    RingFeatureOrbitError,
+    RingFeatureRamp,
+    RingFeatureRinglet,
+    RingFeatureWave,
+    RingSystem,
+)
 from spindoctor.sim.shared.ring import (
+    RingEdgeWave,
     RingOrbit,
+    RingOrbitMode,
     ring_los_depth,
-    ring_orbit_from_mapping,
     ring_plane_from_sky,
     ring_radial_scale,
 )
@@ -118,6 +127,7 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayI
 
 __all__ = [
     'RingSystemMaps',
+    'orbit_from_typed',
     'render_ring_system',
 ]
 
@@ -146,7 +156,7 @@ class RingSystemMaps:
 
 def render_ring_system(
     shape: tuple[int, int],
-    ring_system: Mapping[str, Any],
+    ring_system: RingSystem,
     *,
     center_v: float,
     center_u: float,
@@ -166,7 +176,7 @@ def render_ring_system(
 
     Parameters:
         shape: The (oversampled) render-grid shape ``(V*os, U*os)``.
-        ring_system: The validated scene ``ring_system`` mapping.
+        ring_system: The scene's typed ``ring_system`` block.
         center_v: Ring-system center v on the render grid (offset applied).
         center_u: Ring-system center u on the render grid (offset applied).
         node_deg: Sky position angle of the ascending node, in degrees
@@ -184,15 +194,11 @@ def render_ring_system(
 
     Returns:
         The rendered :class:`RingSystemMaps`.
-
-    Raises:
-        ValueError: If a feature's kind is not a renderable profile (the
-            validator rejects these; this guards direct callers).
     """
     size_u = shape[1]
-    geometry = ring_system.get('geometry') or {}
-    b_obs = float(scene_value(geometry, 'opening_deg_obs', 0.0))
-    b_sun = float(scene_value(geometry, 'opening_deg_sun', 0.0))
+    geometry = ring_system.geometry
+    b_obs = float(geometry.opening_deg_obs)
+    b_sun = float(geometry.opening_deg_sun)
     zero_maps = RingSystemMaps(
         intensity=np.zeros(shape, dtype=np.float64),
         transmission=np.ones(shape, dtype=np.float64),
@@ -202,8 +208,8 @@ def render_ring_system(
     # An exactly edge-on ring plane (either angle) renders nothing.
     if b_obs == 0.0 or b_sun == 0.0:
         return zero_maps
-    features = ring_system.get('features') or []
-    moonlets = ring_system.get('moonlets') or []
+    features = ring_system.features or ()
+    moonlets = list(ring_system.moonlets or ())
     if not features and not moonlets:
         return zero_maps
 
@@ -211,9 +217,9 @@ def render_ring_system(
     mu = abs(math.sin(math.radians(b_obs)))
     mu0 = abs(math.sin(math.radians(b_sun)))
     lit = (b_obs > 0.0) == (b_sun > 0.0)
-    phase_angle = math.radians(float(scene_value(ring_system, 'phase_deg', 0.0)))
+    phase_angle = math.radians(float(declared_value(ring_system, 'phase_deg')))
 
-    range_km = ring_system.get('range_km')
+    range_km = ring_system.range_km
     r, lam, radial_scale, y = _ring_plane_grid(
         shape,
         center_v=center_v,
@@ -253,9 +259,9 @@ def render_ring_system(
         # ring-plane longitude, so every orbital angle lives in the
         # ring-plane frame (the node angle entered only the sky projection
         # above).
-        orbit = _orbit_with_error(
-            ring_orbit_from_mapping(feature.get('orbit') or {}), feature.get('orbit_error')
-        ).scaled(float(os))
+        orbit = _orbit_with_error(orbit_from_typed(feature.orbit), feature.orbit_error).scaled(
+            float(os)
+        )
         lo, hi = _feature_radial_bounds(feature, orbit, os=os, margin=footprint_margin)
         placed.append(PlacedFeature(feature=feature, orbit=orbit, lo=lo, hi=hi))
         slices = _annulus_bbox_slices(
@@ -333,8 +339,8 @@ def render_ring_system(
     # factor is exactly 1.0, and multiplying by it is the identity, so the
     # bounding changes cost, never values.
     for moonlet in moonlets:
-        propeller = moonlet.get('propeller')
-        if not propeller:
+        propeller = moonlet.propeller
+        if propeller is None:
             continue
         a_m, reach = propeller_radial_reach(moonlet, propeller, os=os)
         slices = _annulus_bbox_slices(
@@ -409,8 +415,8 @@ def render_ring_system(
     # Azimuthal structure (modulation, planet-shadow wedge, seeded spokes)
     # is albedo/illumination structure: it scales the emitted intensity and
     # leaves the optical depth -- and so the transmission -- untouched.
-    azimuthal = ring_system.get('azimuthal')
-    if azimuthal:
+    azimuthal = ring_system.azimuthal
+    if azimuthal is not None:
         intensity *= azimuthal_intensity_factor(
             azimuthal, r=r, lam=lam, os=os, spokes_seed=spokes_seed
         )
@@ -436,7 +442,7 @@ def render_ring_system(
         if disc is None:
             continue
         (sub_v, sub_u), coverage = disc
-        amplitude = float(scene_value(moonlet, 'amplitude', 0.0))
+        amplitude = float(moonlet.amplitude)
         intensity[sub_v, sub_u] = intensity[sub_v, sub_u] * (1.0 - coverage) + amplitude * coverage
         transmission[sub_v, sub_u] = transmission[sub_v, sub_u] * (1.0 - coverage)
         mask[sub_v, sub_u] |= coverage > 0.0
@@ -446,7 +452,7 @@ def render_ring_system(
         assert y is not None
         # dlos is positive toward the observer on the render grid; divide by
         # the oversampling to return to detector pixels before the km scale.
-        km_per_pixel = float(scene_value(ring_system, 'km_per_pixel', DEFAULT_RING_KM_PER_PIXEL))
+        km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
         dlos_km = ring_los_depth(y, opening_deg_obs=b_obs) / float(os) * km_per_pixel
         depth_km = float(range_km) - dlos_km
 
@@ -568,7 +574,45 @@ def _concat_float(parts: list[NDArrayFloatType]) -> NDArrayFloatType:
     return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float64)
 
 
-def _orbit_with_error(orbit: RingOrbit, error: Mapping[str, Any] | None) -> RingOrbit:
+def orbit_from_typed(orbit: RingFeatureOrbit) -> RingOrbit:
+    """The typed catalog orbit as the renderer's orbit model.
+
+    Parameters:
+        orbit: A feature's typed catalog orbit.
+
+    Returns:
+        The orbit, its radial fields in ring-plane pixels.
+    """
+    modes = tuple(
+        RingOrbitMode(
+            m=int(mode.m),
+            amp=float(declared_value(mode, 'amp_px')),
+            peri=float(declared_value(mode, 'peri_deg')),
+        )
+        for mode in orbit.modes or ()
+    )
+    wave = orbit.edge_wave
+    edge_wave = (
+        None
+        if wave is None
+        else RingEdgeWave(
+            amp=float(declared_value(wave, 'amp_px')),
+            wavelength=float(wave.wavelength_px),
+            damp=math.radians(float(wave.edge_wave_damping_deg)),
+            lam0=float(declared_value(wave, 'lam0_deg')),
+        )
+    )
+    return RingOrbit(
+        a=float(orbit.a_px),
+        ae=float(declared_value(orbit, 'ae_px')),
+        long_peri=float(declared_value(orbit, 'long_peri_deg')),
+        rate_peri=float(declared_value(orbit, 'rate_peri_deg_per_day')),
+        modes=modes,
+        edge_wave=edge_wave,
+    )
+
+
+def _orbit_with_error(orbit: RingOrbit, error: RingFeatureOrbitError | None) -> RingOrbit:
     """The catalog orbit with the planted per-feature ephemeris error applied.
 
     ``orbit_error`` is a truth key: the render side displaces the drawn
@@ -581,18 +625,18 @@ def _orbit_with_error(orbit: RingOrbit, error: Mapping[str, Any] | None) -> Ring
 
     Parameters:
         orbit: The parsed catalog orbit, in detector pixels.
-        error: The feature's ``orbit_error`` mapping, or None.
+        error: The feature's planted orbit error, or None.
 
     Returns:
         The orbit actually rendered.
     """
-    if not error:
+    if error is None:
         return orbit
     return replace(
         orbit,
-        a=orbit.a + float(scene_value(error, 'delta_a_px', 0.0)),
-        ae=max(0.0, orbit.ae + float(scene_value(error, 'delta_ae_px', 0.0))),
-        long_peri=orbit.long_peri + float(scene_value(error, 'delta_long_peri_deg', 0.0)),
+        a=orbit.a + float(declared_value(error, 'delta_a_px')),
+        ae=max(0.0, orbit.ae + float(declared_value(error, 'delta_ae_px'))),
+        long_peri=orbit.long_peri + float(declared_value(error, 'delta_long_peri_deg')),
     )
 
 
@@ -618,7 +662,7 @@ def _orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:
 
 
 def _feature_radial_bounds(
-    feature: Mapping[str, Any],
+    feature: RingFeatureEntry,
     orbit: RingOrbit,
     *,
     os: int,
@@ -636,7 +680,7 @@ def _feature_radial_bounds(
     underflowed envelope), so restricting evaluation to the band is exact.
 
     Parameters:
-        feature: The validated feature mapping.
+        feature: The ring feature, as the typed scene holds it.
         orbit: The feature's orbit, scaled to the render grid.
         os: The oversampling factor (scales the shape keys).
         margin: The pixel-footprint safety margin in render-grid radial units.
@@ -645,21 +689,16 @@ def _feature_radial_bounds(
         ``(lo, hi)`` in render-grid ring-plane units; ``hi`` is ``inf`` for
         an outward-unbounded edge and ``lo`` clips at zero.
     """
-    kind = str(feature.get('kind'))
     lo, hi = _orbit_radial_bounds(orbit)
-    if kind in ('ringlet', 'gap', 'ramp'):
-        hi += float(scene_value(feature, 'width_px', 0.0)) * os
-    elif kind == 'edge':
-        if str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['edge'])) == 'in':
+    if isinstance(feature, RingFeatureRinglet | RingFeatureGap | RingFeatureRamp):
+        hi += float(feature.width_px) * os
+    elif isinstance(feature, RingFeatureEdge):
+        if str(declared_value(feature, 'side')) == 'in':
             lo = -math.inf
         else:
             hi = math.inf
-    elif kind == 'wave':
-        hi += (
-            float(scene_value(feature, 'density_wave_damping_px', 0.0))
-            * os
-            * WAVE_UNDERFLOW_DAMPINGS
-        )
+    elif isinstance(feature, RingFeatureWave):
+        hi += float(feature.density_wave_damping_px) * os * WAVE_UNDERFLOW_DAMPINGS
     return max(lo - margin, 0.0), hi + margin
 
 

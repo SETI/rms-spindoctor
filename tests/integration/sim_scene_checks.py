@@ -48,11 +48,14 @@ from tests.integration.sim_expected import (
 from tests.integration.sim_truth import (
     FUSED,
     KNOWN_ERRORS,
+    OUTLIER_DRAWS,
     OWN_MODULE_CLASSES,
     SIGMA_BANDS,
     SIGMA_MULTIPLE,
     TRUTH_TOLERANCES,
+    OutlierDraw,
     assert_matches_truth,
+    assert_outlier_holds,
     error_in_sigmas,
 )
 
@@ -160,7 +163,7 @@ def _assert_technique_matches_truth(
     name = scene['scene_name']
     matches = [t for t in result.per_technique if t.technique_name == technique]
     assert matches, f'{name}: {technique} produced no technique result'
-    assert not matches[0].spurious, f'{name}: {technique} is now flagged spurious'
+    assert not matches[0].spurious, f'{name}: {technique} is flagged spurious'
     assert_matches_truth(matches[0].offset_px, scene, technique)
 
 
@@ -174,6 +177,43 @@ def assert_technique_within_tolerance(
 ) -> None:
     """Assert one technique's accurate answer stays unflagged and within its tolerance."""
     _assert_technique_matches_truth(scene, result, technique)
+
+
+def outlier_draw_cases(paths: list[Path]) -> list[tuple[str, str, OutlierDraw]]:
+    """Return each named outlier draw of the scenes among ``paths``, with its row's key."""
+    names = {p.stem for p in paths}
+    return [
+        (name, technique, draw)
+        for (name, technique), draws in sorted(OUTLIER_DRAWS.items())
+        if name in names
+        for draw in draws
+    ]
+
+
+def outlier_draw_ids(cases: list[tuple[str, str, OutlierDraw]]) -> list[str]:
+    """Return a test id for each case :func:`outlier_draw_cases` returns."""
+    return [f'{name}-{technique}-{draw.label}' for name, technique, draw in cases]
+
+
+def assert_outlier_draw_holds(scene: dict[str, Any], technique: str, outlier: OutlierDraw) -> None:
+    """Navigate one named outlier draw and assert its answer keeps the band recorded for it.
+
+    A single technique's answer must also stay unflagged, as on the scene's own draw.
+
+    Parameters:
+        scene: The validated scene mapping.
+        technique: :data:`~tests.integration.sim_truth.FUSED` or the technique name.
+        outlier: The named outlier draw.
+    """
+    result = navigate_scene(outlier.draw(scene))
+    offset = result.offset_px
+    if technique != FUSED:
+        name = f'{scene["scene_name"]} ({outlier.label})'
+        matches = [t for t in result.per_technique if t.technique_name == technique]
+        assert matches, f'{name}: {technique} produced no technique result'
+        assert not matches[0].spurious, f'{name}: {technique} is flagged spurious'
+        offset = matches[0].offset_px
+    assert_outlier_holds(offset, scene, technique, outlier)
 
 
 def assert_within_sigma_multiple(scene: dict[str, Any], result: NavResult) -> None:
@@ -264,6 +304,7 @@ def scene_class_tests(module_file: str) -> type[object]:
     sigma = success_paths(paths)
     bands = technique_band_keys(paths)
     technique_tolerances = technique_tolerance_keys(paths)
+    outliers = outlier_draw_cases(paths)
 
     @functools.cache
     def navigated(name: str) -> NavResult:
@@ -312,6 +353,17 @@ def scene_class_tests(module_file: str) -> type[object]:
                 """Each accurate answer of one technique stays unflagged and in its tolerance."""
                 scene = load_sim_scene(by_name[name])
                 assert_technique_within_tolerance(scene, navigated(name), technique)
+
+        if outliers:
+
+            @pytest.mark.parametrize(
+                ('name', 'technique', 'outlier'), outliers, ids=outlier_draw_ids(outliers)
+            )
+            def test_named_outlier_draw_keeps_its_recorded_error(
+                self, name: str, technique: str, outlier: OutlierDraw
+            ) -> None:
+                """Each named outlier draw stays inside the band recorded for that draw."""
+                assert_outlier_draw_holds(load_sim_scene(by_name[name]), technique, outlier)
 
         if sigma:
 

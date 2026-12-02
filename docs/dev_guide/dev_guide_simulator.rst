@@ -706,6 +706,15 @@ planted sky noise measured on real frames.
   inventory, z-order maps), describing the frame alone. None of it crosses the
   information boundary.
 
+**The typed scene on the frame.** The frame also carries the typed
+:class:`~spindoctor.sim.scene.truth.Scene` that the driver builds from the scene mapping
+with :func:`~spindoctor.sim.scene.validate.parse_scene`. A stage reads its scene keys
+from the typed scene, so it needs no default of its own for a key the scene leaves out:
+:func:`~spindoctor.sim.scene.declare.declared_value` returns the value the key's
+declaration gives. The optics stage and the detector stage read the typed scene this
+way, and the detector stage takes the missing-data marker from it. The other stages
+still read the scene mapping and move to the typed scene one stage at a time.
+
 **Render settings.** Several settings of a render depend on more than one scene key,
 on the camera's catalog entry, and on the groups of camera defaults the
 ``artifacts.instrument_defaults`` switch turns on.
@@ -733,6 +742,15 @@ and ``detector_artifacts`` groups to the detector parameters (see
   :ref:`sim-detector-stage`).
 - the resolved configuration of each telemetry artifact mode the scene sets and its
   camera offers.
+
+The settings record formats itself as lines
+(:meth:`~spindoctor.sim.render.settings.RenderSettings.log_lines`): the instrument entry,
+binning, oversampling, PSF, distortion, detector parameters, the active detector and
+telemetry artifact modes with their configurations, and the seeds. The callers report
+those lines: the observation writes them at debug level in a section of its own, under
+the ``obs`` logging key, and the scene editor shows them in the tooltip of its units
+label. Logging stays with the callers because the render runs both inside navigation
+and outside it, in the editor, the generators, and the tests.
 
 The scene editor asks the same function what a scene will do, such as the ADC ceiling
 of the frame it shows.
@@ -4687,6 +4705,27 @@ irregular-body scenarios use to render a lumpy mesh but predict its smooth
 override never moves the center, so the planted offset is still recoverable.
 See :doc:`dev_guide_navigation_models_body_simulated`.
 
+**Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
+``crater_scale_km``, ``albedo_variation``, and ``shape_class_hint``
+(:data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS`), give a scene body an entry in
+the navigator's body definitions, the ``sky.body_shape`` section. They are catalog facts,
+so they cross the boundary like any idealized key, and a ``nav_override`` may set them. The
+body needs a name, because the section is keyed by upper-case name; a scene that sets one
+on an unnamed body is refused by
+:func:`~spindoctor.sim.scene.rules_body.check_shape_attributes_named`. The scene's
+``shape_class_hint`` type repeats the navigator's, since the observation's import chain
+forbids importing it, and a test holds the two equal.
+:meth:`ObsSim.from_file <spindoctor.obs.obs_inst_sim.ObsSim.from_file>` builds the entry
+with :func:`~spindoctor.sim.instruments.navigator_link.scene_body_shape_config`: one more
+override layer on the configuration the observation holds, carrying only the keys the body
+sets plus ``ellipsoid_rms_residual_basis: estimate`` when it sets the residual. It never
+carries ``radii_km``, ``spice_orbital_residual_km``, or ``min_blob_diameter_px``, which a
+scene cannot set. The navigator builds its models from the observation's configuration, so
+``load_body_shape`` returns the passed values inside that run, and the default
+configuration never sees the body. The renderer ignores these keys; the roughness a frame
+shows comes from the mesh and relief keys. A key left out takes the next tier of the
+lookup, so a body that reuses a cataloged name overrides only the keys it sets.
+
 .. _sim-ring-system:
 
 The ring system
@@ -5270,6 +5309,16 @@ change alters rendered output:
     answer where that answer is far off but not flagged spurious. On
     ``planted_rank1_ring_flat`` a band holds the error across the straight
     ring edge, the only direction that scene can measure.
+
+  One draw can land far from all the others for a reason explained by an issue.
+  Measured with the rest, that draw would set the limit for every draw, and a
+  later change that moved the typical error up to it would still pass. The
+  scene's file therefore lists such a draw in the technique's ``outliers``
+  list, by the one seed that sets it, with a ``#`` comment giving the reason.
+  The tolerance or band beside the list is measured over the other draws. The
+  outlier draw is held to a band of its own, measured on that draw with the
+  0.05 px margin, and the truth checks navigate it too, so a fix that brings it
+  back to the rest shows as a change.
 
   The default suite runs the algorithmic invariants and the technique-pinned
   regression tests, which read their limits from the scene files through
