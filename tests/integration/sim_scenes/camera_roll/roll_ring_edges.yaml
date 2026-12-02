@@ -33,17 +33,22 @@ offset_u: 2.21
 offset_rotation_deg: -1.24
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
 # 2101 to 2808).  Known error: RingEdgeNav fits a roll of -0.28 deg against the planted
-# -1.24 deg, and its offset about the boresight lands 4.7 to 4.9 px off.  RingAnnulusNav
-# does not measure the roll; it is converted with that first-pass roll and lands
-# 5.1 to 5.4 px off.  With the roll left at 0 both recover the offset within 0.09 px, and a render
-# with the roll applied by hand to the ring's center and node matches this one pixel
-# for pixel.  The tier is medium on 23 draws and high on one, so the block leaves it
-# out.  Each band's margin is max(0.05 px, a fifth of its spread).
+# -1.24 deg (#1456), and its offset about the boresight lands 4.7 to 4.9 px off.
+# RingAnnulusNav does not measure the roll; it is converted with that first-pass roll and
+# lands 5.1 to 5.4 px off (#1456).  The fused error is 44.2 to 45.8 sigmas, because the
+# reported covariance does not cover that roll error; its sigma band has a margin of
+# max(0.1 sigma, a fifth of its spread).  With the roll left at 0 both techniques recover
+# the offset within 0.09 px, and a render with the roll applied by hand to the ring's
+# center and node matches this one pixel for pixel.  The tier is medium on 23 draws and
+# high on one, so the block leaves it out.  Each offset band's margin is max(0.05 px, a
+# fifth of its spread).
 expected:
   status: success
   known_offset_error_px: 4.8125
   known_offset_error_tol_px: 0.1685
   techniques:
+    fused:
+      sigma_band: {smallest: 44.170, largest: 45.847, margin: 0.3354, low: 43.835, high: 46.182}
     RingEdgeNav:
       known_error: {smallest: 4.695, largest: 4.931, margin: 0.05, low: 4.644, high: 4.981}
     RingAnnulusNav:

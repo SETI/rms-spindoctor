@@ -40,7 +40,7 @@ offset_rotation_deg: -1.37
 # 2101 to 2808).  The two-star path of StarUniqueMatchNav recovers the roll within
 # 0.009 deg and StarRefineNav within 0.005 deg; the converted blob lands within 0.141 px.
 # StarFieldFromCatalogNav is spurious on every draw: it counts a star as matched within
-# 2 px of where a shift alone puts it, and the roll moves the outer stars 2.4 px.  The
+# 2 px of where a shift alone puts it, and the roll moves the outer stars 2.4 px (#1455).  The
 # disc correlation on the 11 px moon stops at the end of its angle search and is spurious.
 expected:
   status: success
