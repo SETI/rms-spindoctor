@@ -363,10 +363,17 @@ def test_stars_in_extfov_handles_star_without_name_attribute(
     assert out[0].name == ''
 
 
-def test_stars_in_extfov_with_radec_movement_uses_movement_branch(
+def test_stars_in_extfov_with_radec_movement_sets_the_signed_movement(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:
-    """Passing ``radec_movement`` exercises the smear-aware bracket projection."""
+    """A ``radec_movement`` of (+0.001, +0.002) rad moves the star by the projected difference.
+
+    The projection gives ``u = 500 * ra`` and ``v = 50 - 400 * dec`` whatever the exposure
+    fraction, so the only movement a star can show is the one the query asks for: the
+    start is half the movement before the star and the end half after, which is
+    ``+1.0`` in u and ``-1.6`` in v.  A query that ignored the argument would read zero.
+    """
+    fake_obs.radec_to_uv = lambda ra, dec, _tfrac: (500.0 * ra, 50.0 - 400.0 * dec)
     install_fake_catalogs(
         monkeypatch,
         ucac4=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0)],
@@ -377,11 +384,10 @@ def test_stars_in_extfov_with_radec_movement_uses_movement_branch(
         catalog_name='ucac4',
         mag_min=0.0,
         mag_max=15.0,
-        radec_movement=(1e-5, 1e-5),
+        radec_movement=(0.001, 0.002),
     )
-    # The movement-aware branch projects start / end through tfrac
-    # offsets; the resulting movement vector is non-zero per ``FakeObs``.
-    assert len(out) == 1
+    assert out[0].move_u == pytest.approx(1.0)
+    assert out[0].move_v == pytest.approx(-1.6)
 
 
 def test_stars_in_extfov_returns_empty_when_every_star_drops_pre_projection(
