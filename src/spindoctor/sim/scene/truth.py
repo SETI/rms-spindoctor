@@ -111,11 +111,13 @@ class StarCompanion:
         'companion out of the render.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=200.0, decimals=3),
+        label='Separation (px)',
     )
     delta_mag: Float | None = optional(
         'truth',
         'How much fainter the companion is than the star as drawn, in magnitudes.',
         default=DEFAULT_COMPANION_DELTA_MAG,
+        label='Magnitude change (drawn)',
     )
     angle_deg: Float | None = optional(
         'truth',
@@ -141,12 +143,14 @@ class Star(IdealizedStar):
         'along v, in pixels, added to the scene-wide ``star_catalog_scatter_px`` draw.',
         default=0.0,
         editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=3),
+        label='Catalog error v (px)',
     )
     catalog_error_u: Float | None = optional(
         'truth',
         "The drawn star's offset from its catalog position along u, in pixels.",
         default=0.0,
         editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=3),
+        label='Catalog error u (px)',
     )
     companion: StarCompanion | None = optional(
         'truth',

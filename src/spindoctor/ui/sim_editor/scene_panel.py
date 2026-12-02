@@ -38,7 +38,7 @@ import typing
 from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Protocol
 
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -49,6 +49,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -67,11 +68,24 @@ __all__ = [
     'FieldRow',
     'ScenePanel',
     'TopLevelPanel',
+    'limit_row',
+    'scrolled',
 ]
 
 
+def scrolled(contents: QWidget) -> QScrollArea:
+    """A scroll area that shows ``contents`` at its width, scrolling only down."""
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    scroll.setWidget(contents)
+    return scroll
+
+
 def _nested_block(annotation: Any) -> type | None:
-    """The typed block an optional field holds, or None for any other field."""
+    """The typed block a field holds, required or optional, or None for any other field."""
+    if dataclasses.is_dataclass(annotation):
+        return typing.cast(type, annotation)
     if typing.get_origin(annotation) not in (typing.Union, types.UnionType):
         return None
     members = [member for member in typing.get_args(annotation) if member is not type(None)]
@@ -249,10 +263,10 @@ class FieldRow(QWidget):
         for a flag, whose check box alone sets it.  A key that the scene does not use is
         grayed out, but its check box stays enabled while the scene sets it, so the
         operator can remove it.  A required key's check box is disabled while the key is
-        set, so the operator cannot remove it.
+        set and the scene uses it, so the operator cannot remove it.
         """
         available = self._unavailable is None
-        required = self.control.declaration.required and self.is_set()
+        required = self.control.declaration.required and self.is_set() and available
         self.set_check.setEnabled((available or self.is_set()) and not required)
         self.editor.setEnabled(available and self.is_set() and self.control.kind != 'flag')
         self.label.setEnabled(available)
@@ -864,3 +878,24 @@ class TopLevelPanel(BlockPanel):
                 scene[key] = block[key]
             else:
                 scene.pop(key, None)
+
+
+def limit_row(row: FieldRow, *, low: float | None = None, high: float | None = None) -> None:
+    """Narrow a number row's limits to a bound set by another key, as a rule requires.
+
+    The limits keep the value shown by the row, so a value that the rule refuses stays
+    shown and validation reports it.  A bound of None restores the row's own limit.
+
+    Parameters:
+        row: A row whose value control holds a float.
+        low: The smallest value that the rule accepts, or None.
+        high: The largest value that the rule accepts, or None.
+    """
+    box = typing.cast(QDoubleSpinBox, row.editor)
+    value = box.value()
+    minimum = row.control.minimum if low is None else max(row.control.minimum, min(low, value))
+    maximum = row.control.maximum if high is None else min(row.control.maximum, max(high, value))
+    # Signals stay blocked: the new limits hold the value, so the box keeps it.
+    box.blockSignals(True)
+    box.setRange(minimum, maximum)
+    box.blockSignals(False)

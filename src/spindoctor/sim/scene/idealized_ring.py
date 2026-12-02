@@ -124,12 +124,14 @@ class RingSystemGeometry:
         "The ring system center's v, in pixels, as a pixel corner.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-1.0e6, maximum=1.0e6, decimals=1),
+        label='Center v (px, pixel corner)',
     )
     center_u: Float | None = optional(
         'idealized',
         "The ring system center's u, in pixels, as a pixel corner.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-1.0e6, maximum=1.0e6, decimals=1),
+        label='Center u (px, pixel corner)',
     )
     opening_deg_obs: OpeningAngle = required(
         'idealized',
@@ -137,6 +139,7 @@ class RingSystemGeometry:
         'Zero is edge-on and draws nothing; it has no default, since 90 would draw '
         'sky-plane circles.',
         editor=EditorHint(minimum=-89.9, maximum=90.0, decimals=1),
+        label='Opening angle to observer (deg)',
     )
     opening_deg_sun: OpeningAngle = required(
         'idealized',
@@ -144,6 +147,7 @@ class RingSystemGeometry:
         "opposite the observer's lights the far side, so moderate optical depths glow "
         'and high ones go dark.',
         editor=EditorHint(minimum=-89.9, maximum=90.0, decimals=1),
+        label='Opening angle to Sun (deg)',
     )
     node_deg: Float | None = optional(
         'idealized',
@@ -151,6 +155,7 @@ class RingSystemGeometry:
         'longitude is measured from it.',
         default=0.0,
         editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
+        label='Ascending node (deg)',
     )
 
 
@@ -170,6 +175,7 @@ class RingFeatureOrbitMode:
         'idealized',
         "The mode's azimuthal wavenumber, at least 2: mode 1 is the orbit's base ellipse.",
         editor=EditorHint(minimum=2, maximum=50),
+        label='Wavenumber m',
     )
     amp_px: NonNeg | None = optional(
         'idealized',
@@ -244,6 +250,7 @@ class RingFeatureOrbit:
         'idealized',
         ring_key_sentence(_ORBIT, 'a_px'),
         editor=EditorHint(minimum=0.1, maximum=1.0e6, decimals=1),
+        label='Semimajor axis (px)',
     )
     ae_px: NonNeg | None = optional(
         'idealized',
@@ -254,12 +261,14 @@ class RingFeatureOrbit:
         ),
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=1.0e5, decimals=2),
+        label='Eccentric amplitude ae (px)',
     )
     long_peri_deg: Float | None = optional(
         'idealized',
         ring_key_sentence(_ORBIT, 'long_peri_deg'),
         default=0.0,
         editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
+        label='Pericenter longitude (deg)',
     )
     rate_peri_deg_per_day: Float | None = optional(
         'idealized',
@@ -271,6 +280,7 @@ class RingFeatureOrbit:
         ),
         default=0.0,
         editor=EditorHint(minimum=-1000.0, maximum=1000.0, decimals=3),
+        label='Pericenter rate (deg/day)',
     )
     modes: tuple[RingFeatureOrbitMode, ...] | None = optional(
         'idealized',
@@ -316,16 +326,19 @@ class RingFeatureOrbitSigma:
         'idealized',
         'The 1-sigma uncertainty of the semimajor axis, in ring-plane pixels.',
         default=0.0,
+        label='Sigma a (px)',
     )
     sigma_ae_px: NonNeg | None = optional(
         'idealized',
         'The 1-sigma uncertainty of ``ae_px``, in ring-plane pixels.',
         default=0.0,
+        label='Sigma ae (px)',
     )
     sigma_long_peri_deg: NonNeg | None = optional(
         'idealized',
         'The 1-sigma uncertainty of the pericenter longitude, in degrees.',
         default=0.0,
+        label='Sigma pericenter longitude (deg)',
     )
 
 
@@ -371,6 +384,7 @@ class IdealizedRingFeature:
         "The feature's normal optical depth. A gap subtracts it from the features it "
         "crosses, and a wave's negative lobes subtract too; the sum is clipped at zero.",
         editor=EditorHint(minimum=0.0, maximum=100.0, decimals=3),
+        label='Optical depth tau',
     )
     orbit: RingFeatureOrbit = required(
         'idealized',
@@ -587,6 +601,7 @@ class IdealizedRingSystem:
         'line-of-sight depth into km.',
         default=DEFAULT_RING_KM_PER_PIXEL,
         editor=EditorHint(minimum=0.001, maximum=1.0e9, decimals=3),
+        label='Scale (km/px)',
     )
     phase_deg: PhaseAngle | None = optional(
         'idealized',
