@@ -163,6 +163,10 @@ class BodyDiscTuning(NCCCovarianceTuning):
             track the detector flags only at its ends.
         hit_growth_max_region_px: The largest bright region, in pixels, whose flags are
             grown; a larger region is a body, and its flags stay as they are.
+        outside_light_margin_px: The distance in pixels from the template beyond
+            which the outside-light probe replaces the image by the sky level.
+        outside_light_sky_band_px: The width in pixels of the band beyond that margin
+            whose median is the sky level.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -175,6 +179,8 @@ class BodyDiscTuning(NCCCovarianceTuning):
     hit_growth_floor_sigma: NonNeg
     hit_growth_fraction: Unit
     hit_growth_max_region_px: PositiveInt
+    outside_light_margin_px: NonNeg
+    outside_light_sky_band_px: Positive
 
 
 @dataclass(frozen=True)
