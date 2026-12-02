@@ -7,9 +7,9 @@ Overview
 
 :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` recovers a single
 translation by full-disc normalized cross-correlation against a composite template fused
-from every offered ``BODY_DISC`` feature. Per-body templates are Z-buffer painted into a single
-postage stamp (the closer body's pixels overwrite the farther body's), the result is run
-through the shared pyramid-NCC machinery in :mod:`spindoctor.support.correlate`, and the chosen
+from every offered ``BODY_DISC`` feature. Per-body templates are painted into a single
+postage stamp (where two bodies overlap, the closer body hides as much of each pixel as it
+covers), the result is run through the shared pyramid-NCC machinery in :mod:`spindoctor.support.correlate`, and the chosen
 peak is returned with a Cramer-Rao-lower-bound covariance derived from the local correlation
 curvature. Multi-body composites improve the peak's signal-to-noise as roughly
 :math:`\sqrt{N}` for ``N`` bodies and remove the "swap moon assignments" mode-failure that
@@ -26,15 +26,27 @@ The technique fits a per-image translation by maximizing the normalized cross-co
 between the composite template and the observed image. It supports an optional in-plane
 rotation parameter that runs an outer NCC pyramid over a rotation schedule.
 
+.. _body-disc-composite:
+
 Composite template construction
 -------------------------------
 
 When more than one body emits a ``BODY_DISC`` feature, the per-body templates are fused into a
-single composite by Z-buffer paint: at each pixel covered by more than one body's bounding
-box, the closer body's template value (and the closer body's mask True) overwrite the
-farther body's, so an in-front body occludes an in-behind body in the composite. The fused
-template carries one combined bounding box, one fused brightness image, and one fused mask;
-the orchestrator's
+single composite, painted from the farthest body to the closest. Each template pixel holds the
+body's light averaged over the pixel's area, and the feature's ``template_coverage`` gives the
+fraction :math:`c` of the pixel that lies inside the body's outline. Painting a body with
+template value :math:`t` over the composite :math:`T` built so far sets each of its pixels to
+
+.. math::
+
+   T \leftarrow t + (1 - c)\,T.
+
+A pixel the closer body covers whole holds only its light. A limb pixel it half covers holds
+its template plus half of the farther body's light, as the camera sees it. A pixel the closer
+body does not touch keeps the farther body's value. A feature without a coverage covers its
+masked pixels whole and overwrites them. The fused mask is the union of the per-body masks.
+The fused template carries one combined bounding box, one fused brightness image, and one
+fused mask; the
 :func:`~spindoctor.feature.composition.compose_template_features` helper does the work.
 
 Cost function
@@ -440,7 +452,7 @@ body size and resolution instead of pinning to a constant floor:
   probe" above). Light the template leaves out pulls the refinement, and this move is a
   sensitivity measurement of that pull, not a bound on it.
 
-The covariance still does not model the Z-buffer compositing bias when bodies are
+The covariance still does not model the compositing bias when bodies are
 near-occluding. When the chosen peak sits within the at-edge tolerance of any axis bound,
 or when the rotation parameter is at the configured fraction of its cap, the result is
 flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
@@ -553,7 +565,7 @@ Source files:
   :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` and the rotation
   / template-rotate / composite helpers.
 - ``src/spindoctor/feature/composition.py`` —
-  :func:`~spindoctor.feature.composition.compose_template_features`, the Z-buffer paint helper
+  :func:`~spindoctor.feature.composition.compose_template_features`, the paint helper
   that fuses per-body templates into a single composite.
 - ``src/spindoctor/support/correlate.py`` —
   :func:`~spindoctor.support.correlate.navigate_with_pyramid_kpeaks`, the shared pyramid-NCC entry
@@ -686,8 +698,8 @@ Examples
 ``multi_body`` (Cassini ISS NAC, image ``N1487595731_1``)
     Dione and Rhea both visible and overlapping at phase angle approximately 90 degrees.
     The body model emits two ``BODY_DISC`` features;
-    :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` Z-buffer paints
-    them into a composite (the closer body's pixels overwriting the farther body's) and the
+    :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` paints
+    them into a composite (the closer body covering the farther one) and the
     pyramid NCC converges to (6.76, -17.71) px against the operator-verified ground truth
     :math:`(\Delta v, \Delta u) = (7.03, -18.42)` px. The composite's joint geometric
     constraint sharpens the peak relative to a per-body solo correlation; the multi-body

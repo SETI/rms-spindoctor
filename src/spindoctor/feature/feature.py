@@ -118,6 +118,14 @@ class NavFeature:
             ``None`` for feature types whose geometry alone is sufficient.
         template_mask: Optional boolean mask matching ``template_img``;
             ``True`` where the template carries signal.
+        template_coverage: Optional fraction of each template pixel's area that
+            lies inside the subject's own outline, matching ``template_img`` and
+            read only where ``template_mask`` is set.  A template pixel holds the
+            subject's light averaged over the pixel's area, so a limb pixel the
+            subject half covers holds half its light and a coverage of 0.5; the
+            composer lets the other half of whatever lies behind show through.
+            ``None`` means the mask is the coverage: the subject covers every
+            masked pixel whole.
         position_cov_px: 2x2 image-plane covariance in pixels for scalar
             features (STAR, BODY_BLOB).  ``None`` for polyline-payload and
             template-payload features whose covariance is per-vertex or
@@ -152,6 +160,7 @@ class NavFeature:
     flags: NavFeatureFlags
     template_img: NDArrayFloatType | None = None
     template_mask: NDArrayBoolType | None = None
+    template_coverage: NDArrayFloatType | None = None
 
     def __post_init__(self) -> None:
         """Validate invariants and freeze numpy arrays.
@@ -219,15 +228,25 @@ class NavFeature:
                 f'template_img shape {self.template_img.shape} does not match '
                 f'template_mask shape {self.template_mask.shape}'
             )
+        if self.template_coverage is not None and (
+            self.template_img is None or self.template_coverage.shape != self.template_img.shape
+        ):
+            template_shape = None if self.template_img is None else self.template_img.shape
+            raise ValueError(
+                f'template_coverage shape {self.template_coverage.shape} must match '
+                f'a template of the same shape; got template shape {template_shape}'
+            )
         if self.template_img is not None:
             self.template_img.setflags(write=False)
         if self.template_mask is not None:
             self.template_mask.setflags(write=False)
+        if self.template_coverage is not None:
+            self.template_coverage.setflags(write=False)
 
     # Equality and hashing operate on feature_id only because the dataclass
     # carries unhashable numpy arrays (template_img, template_mask,
-    # position_cov_px); the auto-generated dataclass __eq__/__hash__ would
-    # break.  feature_id is required to be unique within a NavResult, so this
+    # template_coverage, position_cov_px); the auto-generated dataclass
+    # __eq__/__hash__ would break.  feature_id is required to be unique within a NavResult, so this
     # is well-defined.
     def __hash__(self) -> int:
         return hash(self.feature_id)

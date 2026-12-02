@@ -3,9 +3,11 @@
 Some downstream consumers (the manual-navigation dialog, the summary-PNG
 overlay) want a single 2-D representation of "what the predicted scene
 looks like" rather than a per-feature collection.  This module builds that
-composite by Z-buffer painting every feature that carries a
-``template_img`` / ``template_mask`` payload, ordered by subject range so
-nearer features paint over farther ones.
+composite by painting every feature that carries a ``template_img`` /
+``template_mask`` payload, ordered by subject range so nearer features paint
+over farther ones.  A feature that carries a ``template_coverage`` hides only
+that share of each pixel, so in a limb pixel it half covers, half of what lies
+behind still shows.
 
 :func:`compose_template_features` is the bitmap-only composer (limbs,
 terminators, ring edges are skipped; their geometry belongs to the
@@ -43,15 +45,19 @@ gets a visible 7x7 outline rather than collapsing to a single pixel.
 def compose_template_features(
     features: list[NavFeature], extfov_shape_vu: tuple[int, int]
 ) -> tuple[NDArrayFloatType, NDArrayBoolType]:
-    """Z-buffer paint template features into a single ext-FOV image+mask.
+    """Paint template features, farthest first, into a single ext-FOV image+mask.
 
-    Features are sorted by ``subject_range_km`` ascending (nearer features
-    last), so the closest body's pixels overwrite farther bodies' on
-    overlap.  Each feature's template is placed at its
-    ``geometry.bbox_extfov_vu`` location; pixels marked True in the
-    feature's ``template_mask`` carry the template's value into the
-    composite, and the composite mask becomes the OR of every painted
-    feature's mask.
+    Features are sorted by ``subject_range_km`` descending (nearer features
+    last), so the closest body paints over farther bodies on overlap.  Each
+    feature's template is placed at its ``geometry.bbox_extfov_vu`` location.
+    A feature without ``template_coverage`` covers its masked pixels whole:
+    each carries the template's value into the composite.  A feature with
+    one covers each masked pixel by its coverage ``c``, and since its
+    template already holds its light averaged over the pixel's area, the
+    pixel becomes the template plus ``1 - c`` of what was painted behind it.
+    The nearer body's limb pixels then keep the farther body's share of the
+    light instead of drawing a dark outline around the nearer body.  The
+    composite mask becomes the OR of every painted feature's mask.
 
     Features without a ``template_img`` or ``template_mask`` are skipped.
 
@@ -103,7 +109,12 @@ def compose_template_features(
         sub_mask = template_mask[t_v_lo:t_v_hi, t_u_lo:t_u_hi]
         target_image_slice = image[v_min:v_max, u_min:u_max]
         target_mask_slice = mask[v_min:v_max, u_min:u_max]
-        np.copyto(target_image_slice, sub_img, where=sub_mask)
+        if feature.template_coverage is None:
+            np.copyto(target_image_slice, sub_img, where=sub_mask)
+        else:
+            sub_coverage = feature.template_coverage[t_v_lo:t_v_hi, t_u_lo:t_u_hi]
+            target_image_slice *= 1.0 - np.where(sub_mask, sub_coverage, 0.0)
+            target_image_slice += np.where(sub_mask, sub_img, 0.0)
         np.logical_or(target_mask_slice, sub_mask, out=target_mask_slice)
     return image, mask
 
