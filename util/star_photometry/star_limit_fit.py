@@ -10,10 +10,10 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
 2. **Zero point.**  A star's DN is its large-aperture DN, which holds a smeared or
    elongated star's light where the small aperture would lose a varying part of it.  For
    every clean, unsaturated star detected at a large-aperture flux SNR of at least
-   ``FIT_MIN_FLUX_SNR``, ``2.5 log10(DN / texp) + V`` is a zero point.  A robust (Tukey biweight) fit of the
-   zero points on an intercept, a term per filter, and a term per gain state (each but the
-   reference) gives the reference rate (DN per second for a V = 0 star through the
-   reference filter in the reference gain state), the filter magnitude offsets, and the
+   ``FIT_MIN_FLUX_SNR``, ``2.5 log10(DN / texp) + V`` is a zero point.  A robust (Tukey
+   biweight) fit of the zero points on an intercept, a term per filter, and a term per gain
+   state (each but the reference) gives the reference rate (DN per second for a V = 0 star
+   through the reference filter in the reference gain state), the filter magnitude offsets, and the
    gain-state DN ratios (:mod:`util.star_photometry.star_zero_point`).  With
    ``--color-term`` it also gives the camera's color term ``c`` from the stars with a
    measured color: a star's camera magnitude is ``V + c (B - V)``, with the ``B - V`` the
