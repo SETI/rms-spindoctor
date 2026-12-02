@@ -107,14 +107,14 @@ def test_an_edited_value_is_written(model: Any) -> None:
 
 def test_a_loaded_vidicon_key_sets_its_row(model: Any) -> None:
     """Loading a noise.vidicon key checks its row and shows its value."""
-    model._apply_params_dict({**_COISS_NAC, 'noise': {'vidicon': {'read_noise_line_dn': 1.5}}})
+    model.apply_scene({**_COISS_NAC, 'noise': {'vidicon': {'read_noise_line_dn': 1.5}}})
     row = model._noise_panel.controls.all_rows()['vidicon.read_noise_line_dn']
     assert (row.is_set(), row.editor.value()) == (True, 1.5)
 
 
 def test_a_loaded_scene_leaves_its_absent_keys_unset(model: Any) -> None:
     """Loading a noise block leaves every row that it does not name unset."""
-    model._apply_params_dict({**_COISS_NAC, 'noise': {'poisson': False}})
+    model.apply_scene({**_COISS_NAC, 'noise': {'poisson': False}})
     set_rows = [
         path for path, row in model._noise_panel.controls.all_rows().items() if row.is_set()
     ]
@@ -137,7 +137,7 @@ def test_a_set_key_is_the_value_the_renderer_uses(key: str) -> None:
 
 def test_an_unset_key_shows_the_cameras_value(model: Any) -> None:
     """With the camera's noise defaults on, an unset read noise shows the camera's value."""
-    model._apply_params_dict({**_COISS_NAC, 'artifacts': {'instrument_defaults': ['noise']}})
+    model.apply_scene({**_COISS_NAC, 'artifacts': {'instrument_defaults': ['noise']}})
     expected = noise_effective_values(model.sim_params)['read_noise_dn']
     shown = model._noise_panel.controls.rows['read_noise_dn'].editor.value()
     assert (expected > 0.0, shown) == (True, pytest.approx(expected, abs=1e-4))
@@ -192,7 +192,7 @@ def test_a_noise_key_the_chain_ignores_is_grayed_out(
     model: Any, instrument: str, grayed: str
 ) -> None:
     """A noise key that the scene's detector chain ignores is grayed out, with the reason."""
-    model._apply_params_dict({**_COISS_NAC, 'instrument': instrument})
+    model.apply_scene({**_COISS_NAC, 'instrument': instrument})
     model._noise_panel.show_effective(model.sim_params)
     row = model._noise_panel.controls.all_rows()[grayed]
     assert (row.label.isEnabled(), 'ignores this key' in row.label.toolTip()) == (False, True)
@@ -200,7 +200,7 @@ def test_a_noise_key_the_chain_ignores_is_grayed_out(
 
 def test_a_noise_key_the_chain_reads_stays_enabled(model: Any) -> None:
     """The vidicon chain reads its own read noise, so that row stays enabled."""
-    model._apply_params_dict({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
+    model.apply_scene({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
     model._noise_panel.show_effective(model.sim_params)
     row = model._noise_panel.controls.all_rows()['vidicon.read_noise_line_dn']
     assert row.label.isEnabled()
@@ -208,16 +208,14 @@ def test_a_noise_key_the_chain_reads_stays_enabled(model: Any) -> None:
 
 def test_the_vidicon_group_is_grayed_out_on_a_ccd_camera(model: Any) -> None:
     """On a CCD camera the whole vidicon sub-block is grayed out."""
-    model._apply_params_dict({**_COISS_NAC, 'instrument': 'coiss_nac'})
+    model.apply_scene({**_COISS_NAC, 'instrument': 'coiss_nac'})
     model._noise_panel.show_effective(model.sim_params)
     assert not model._noise_panel.controls._groups['vidicon'].isEnabled()
 
 
 def test_a_set_key_the_chain_ignores_can_be_cleared(model: Any) -> None:
     """A grayed-out key set by the scene keeps its check box, so it can be removed."""
-    model._apply_params_dict(
-        {**_COISS_NAC, 'instrument': 'vgiss_2_nac', 'noise': {'poisson': True}}
-    )
+    model.apply_scene({**_COISS_NAC, 'instrument': 'vgiss_2_nac', 'noise': {'poisson': True}})
     model._noise_panel.show_effective(model.sim_params)
     assert model._noise_panel.controls.rows['poisson'].set_check.isEnabled()
 
@@ -261,7 +259,7 @@ def test_the_detector_panel_has_no_exceptions(model: Any) -> None:
 def test_a_loaded_detector_block_saves_unchanged(model: Any) -> None:
     """Loading a detector block and saving it writes the same block."""
     validate_sim_params(copy.deepcopy({**_COISS_NAC, 'detector': _DETECTOR_BLOCK}))
-    model._apply_params_dict({**_COISS_NAC, 'detector': dict(_DETECTOR_BLOCK)})
+    model.apply_scene({**_COISS_NAC, 'detector': dict(_DETECTOR_BLOCK)})
     scene: dict[str, Any] = {}
     model._detector_panel.save(scene)
     assert scene['detector'] == _DETECTOR_BLOCK
@@ -287,14 +285,14 @@ def test_a_camera_key_offers_the_cameras_choices(
     model: Any, instrument: str, key: str, choices: list[str]
 ) -> None:
     """The binning, gain state, and downlink table list the camera's own values."""
-    model._apply_params_dict({**_COISS_NAC, 'instrument': instrument})
+    model.apply_scene({**_COISS_NAC, 'instrument': instrument})
     combo = model._detector_panel.controls.rows[key].editor
     assert [combo.itemText(i) for i in range(combo.count())] == choices
 
 
 def test_the_filter_offers_the_cameras_filter_table(model: Any) -> None:
     """The filter lists each combination the camera catalogs."""
-    model._apply_params_dict({**_COISS_NAC, 'instrument': 'coiss_nac'})
+    model.apply_scene({**_COISS_NAC, 'instrument': 'coiss_nac'})
     combo = model._detector_panel.controls.rows['filter'].editor
     texts = [combo.itemText(i) for i in range(combo.count())]
     assert ('CL1+CL2' in texts, len(texts)) == (True, 26)
@@ -302,7 +300,7 @@ def test_the_filter_offers_the_cameras_filter_table(model: Any) -> None:
 
 def test_the_gain_states_follow_the_readout_mode(model: Any) -> None:
     """A binned readout mode offers that mode's gain states."""
-    model._apply_params_dict({**_COISS_NAC, 'detector': {'binning': 2}})
+    model.apply_scene({**_COISS_NAC, 'detector': {'binning': 2}})
     combo = model._detector_panel.controls.rows['gain_state'].editor
     expected = [str(state) for state in sorted(_gain_states_of('coiss_nac', 2))]
     assert [combo.itemText(i) for i in range(combo.count())] == expected
@@ -317,13 +315,13 @@ def _gain_states_of(instrument: str, binning: int) -> list[int]:
 
 def test_a_loaded_uncataloged_gain_state_is_shown(model: Any) -> None:
     """A gain state the camera does not catalog is listed, so the row shows the scene."""
-    model._apply_params_dict({**_COISS_NAC, 'detector': {'gain_state': 9}})
+    model.apply_scene({**_COISS_NAC, 'detector': {'gain_state': 9}})
     assert _shown(model, 'gain_state') == '9'
 
 
 def test_an_unset_detector_key_shows_the_cameras_value(model: Any) -> None:
     """An unset detector key shows the camera's own value, read from its entry."""
-    model._apply_params_dict({**_COISS_NAC, 'instrument': 'nhlorri'})
+    model.apply_scene({**_COISS_NAC, 'instrument': 'nhlorri'})
     model._detector_panel.show_effective(model.sim_params)
     shown = {key: _shown(model, key) for key in ('bias_dn', 'saturation_dn', 'gain_state')}
     assert shown == {'bias_dn': '545', 'saturation_dn': '4095', 'gain_state': '0'}
@@ -331,7 +329,7 @@ def test_an_unset_detector_key_shows_the_cameras_value(model: Any) -> None:
 
 def test_an_unset_filter_shows_the_absent_text(model: Any) -> None:
     """A filter left out of the scene shows what the scene gets without one."""
-    model._apply_params_dict(_COISS_NAC)
+    model.apply_scene(_COISS_NAC)
     model._detector_panel.show_effective(model.sim_params)
     combo = model._detector_panel.controls.rows['filter'].editor
     assert (combo.currentIndex(), combo.placeholderText()) == (
@@ -377,7 +375,7 @@ def _resolved_detector(scene: dict[str, Any]) -> dict[str, Any]:
 @pytest.mark.parametrize('key', _CHECKABLE_KEYS)
 def test_checking_a_detector_row_keeps_the_renderers_values(model: Any, key: str) -> None:
     """Checking a row writes the value used by the renderer, so the frame stays the same."""
-    model._apply_params_dict(_COISS_NAC)
+    model.apply_scene(_COISS_NAC)
     before = _resolved_detector(model.sim_params)
     model._detector_panel.controls.rows[key].set_check.setChecked(True)
     assert key in model.sim_params['detector']
@@ -405,7 +403,7 @@ def test_checking_a_detector_row_keeps_the_renderers_values(model: Any, key: str
 @pytest.mark.parametrize('end', ['minimum', 'maximum'])
 def test_a_detector_number_at_either_end_validates(model: Any, key: str, end: str) -> None:
     """A detector number set to its smallest or largest value is written and validates."""
-    model._apply_params_dict(_COISS_NAC)
+    model.apply_scene(_COISS_NAC)
     row = model._detector_panel.controls.rows[key]
     row.set_check.setChecked(True)
     limit = getattr(row.editor, end)()
@@ -416,7 +414,7 @@ def test_a_detector_number_at_either_end_validates(model: Any, key: str, end: st
 
 def test_the_contour_step_is_grayed_out_without_its_quantization(model: Any) -> None:
     """The contour step is grayed out while the frame quantizes some other way."""
-    model._apply_params_dict(_COISS_NAC)
+    model.apply_scene(_COISS_NAC)
     model._detector_panel.show_effective(model.sim_params)
     row = model._detector_panel.controls.rows['contour_step']
     assert (row.set_check.isEnabled(), 'contour_8bit' in row.label.toolTip()) == (False, True)
@@ -424,7 +422,7 @@ def test_the_contour_step_is_grayed_out_without_its_quantization(model: Any) -> 
 
 def test_the_exposure_is_grayed_out_while_a_filter_is_set(model: Any) -> None:
     """A filter derives the reference exposure, so the exposure row cannot be checked."""
-    model._apply_params_dict({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
+    model.apply_scene({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
     model._detector_panel.show_effective(model.sim_params)
     row = model._detector_panel.controls.rows['exposure_ref_sec']
     assert (row.set_check.isEnabled(), 'filter' in row.label.toolTip()) == (False, True)
@@ -432,16 +430,16 @@ def test_the_exposure_is_grayed_out_while_a_filter_is_set(model: Any) -> None:
 
 def test_the_filter_is_grayed_out_on_a_camera_without_filters(model: Any) -> None:
     """A camera that catalogs no filters grays the filter row out."""
-    model._apply_params_dict({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
+    model.apply_scene({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
     model._detector_panel.show_effective(model.sim_params)
     assert not model._detector_panel.controls.rows['filter'].set_check.isEnabled()
 
 
 def test_a_cross_field_refusal_shows_the_validators_message(model: Any) -> None:
     """Setting a filter and a reference exposure shows the rule's message in the panel."""
-    model._apply_params_dict({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
+    model.apply_scene({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
     model._detector_panel.controls.rows['exposure_ref_sec'].set_check.setChecked(True)
-    model._update_image()
+    model.display.update_image()
     assert model._detector_panel.refusal.text() == (
         'detector.filter: filter and exposure_ref_sec both set the signal scale; set one of them'
     )
@@ -449,10 +447,10 @@ def test_a_cross_field_refusal_shows_the_validators_message(model: Any) -> None:
 
 def test_an_accepted_scene_clears_the_refusal(model: Any) -> None:
     """Once validation accepts the scene again, the panel's refusal line is hidden."""
-    model._apply_params_dict({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
+    model.apply_scene({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
     row = model._detector_panel.controls.rows['exposure_ref_sec']
     row.set_check.setChecked(True)
-    model._update_image()
+    model.display.update_image()
     row.set_check.setChecked(False)
-    model._update_image()
+    model.display.update_image()
     assert model._detector_panel.refusal.isHidden()

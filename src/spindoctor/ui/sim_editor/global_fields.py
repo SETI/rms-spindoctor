@@ -3,13 +3,21 @@
 The scalar keys at the top level of the scene (image size, planted offset and roll,
 exposure, seeds, camera, timing, and the star catalog scatter), the background sky,
 the planted spacecraft-ephemeris error, and the test-only expected outcome.  Each panel
-is generated from the scene's field table.
+is generated from the scene's field table.  The tab also holds :class:`PsfPreview`, an
+inset of the camera's star PSF.
 """
 
 from collections.abc import Callable, Mapping
 from typing import Any
 
+import numpy as np
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QImage, QPixmap
+from PyQt6.QtWidgets import QGroupBox, QLabel, QVBoxLayout
+
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrument_names
+from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth import Expected, SkyCounts, SpkError
 from spindoctor.sim.scene.validate import parse_scene
@@ -196,3 +204,56 @@ def build_spk_error_panel(
         unavailable=spk_error_unused_keys,
         related_refusals=True,
     )
+
+
+class PsfPreview:
+    """A collapsible inset of the scene camera's star PSF, with its sigma and FWHM."""
+
+    def __init__(self, *, scene: Callable[[], dict[str, Any]]) -> None:
+        """Build the inset, collapsed.
+
+        Parameters:
+            scene: Returns the edited scene.
+        """
+        self._scene = scene
+        self.group = QGroupBox('PSF preview')
+        self.group.setCheckable(True)
+        self.group.setChecked(False)
+        psf_layout = QVBoxLayout(self.group)
+        self.image_label = QLabel()
+        self.image_label.setVisible(False)
+        self.info_label = QLabel()
+        self.info_label.setVisible(False)
+        psf_layout.addWidget(self.image_label)
+        psf_layout.addWidget(self.info_label)
+        self.group.toggled.connect(self._on_toggled)
+
+    def _on_toggled(self, checked: bool) -> None:
+        """Show or hide the inset, and draw it when expanded."""
+        self.image_label.setVisible(checked)
+        self.info_label.setVisible(checked)
+        if checked:
+            self.refresh()
+
+    def refresh(self) -> None:
+        """Draw the scene camera's star PSF into the inset, if it is expanded."""
+        if not self.group.isChecked():
+            return
+        inst_config = resolve_sim_inst_config(DEFAULT_CONFIG, self._scene().get('instrument'))
+        sigma = inst_config.star_psf_sigma
+        size = 25
+        coords = np.arange(size) - size // 2
+        vv, uu = np.meshgrid(coords.astype(float), coords.astype(float), indexing='ij')
+        patch = np.exp(-(vv**2 + uu**2) / (2.0 * sigma**2))
+        patch_uint8 = np.ascontiguousarray((patch * 255.0).astype(np.uint8))
+        qimage = QImage(
+            patch_uint8.tobytes(), size, size, size, QImage.Format.Format_Grayscale8
+        ).copy()
+        pixmap = QPixmap.fromImage(qimage).scaled(
+            96,
+            96,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.FastTransformation,
+        )
+        self.image_label.setPixmap(pixmap)
+        self.info_label.setText(f'sigma = {sigma:.2f} px    FWHM = {2.3548 * sigma:.2f} px')

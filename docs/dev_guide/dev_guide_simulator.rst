@@ -5460,10 +5460,13 @@ scene keeps it as it is, and each panel loads its own keys from it, since the ed
 writes only the keys set by the operator. A new scene sets only the keys that a scene
 requires: ``instrument``, ``size_v``, ``size_u``, and ``random_seed``.
 
-Beside the panels, the window takes three mixins, each building on the one before it:
-``TabsMixin`` (the object tabs), ``RenderDisplayMixin`` (the picture), and
-``SceneIoMixin`` (the scene files). ``base.py`` declares the widgets and the data model
-that they share.
+Beside the panels, the window holds four plain objects: ``ObjectTabs`` (the tab bar and
+the object tabs), ``RenderDisplay`` (the picture and its status-bar labels), ``PsfPreview``
+(the PSF inset on the General tab), and ``SceneFiles`` (the scene files). The window keeps
+the edited scene. Each object reads it through a callable, since loading a scene replaces
+it, and each reaches the others only through the callables passed to it by the window: a
+right click on the picture shows the object's tab through one, and a drag reloads the
+object's panel through another.
 
 .. list-table::
    :widths: 30 70
@@ -5472,8 +5475,8 @@ that they share.
    * - Module
      - Controls / role
    * - ``main_window.py``
-     - Composes the scene panels and the three mixins; owns the new scene, the window
-       layout, the render scheduling, and the pan and zoom.
+     - Composes the scene panels and the four objects; owns the edited scene, the new
+       scene, the window layout, the action buttons, and the visual-aid toggles.
    * - ``field_control.py``
      - How one scalar key is edited, read from its field: the control's kind, range,
        decimals, step, label, and tooltip come from the field's type, validators,
@@ -5555,7 +5558,8 @@ that they share.
        range is left out, since the displacement scales with it, and the panel also shows
        the refusal of a body's or the ring system's range, which ``spk_error`` makes
        required. The ``expected`` panel shows the validator's refusal of a status and
-       tier that disagree.
+       tier that disagree. ``PsfPreview`` is the collapsible inset of the camera's star
+       PSF, with its sigma and FWHM, drawn again when the camera changes.
    * - ``artifacts_tab.py``
      - The ``artifacts`` panel and the Artifacts tab's layout: the
        ``instrument_defaults`` groups and the ``adversarial`` flag, the ``detector``
@@ -5634,17 +5638,21 @@ that they share.
        star's catalog position for the preview's marks and for a drag. An added star
        sets only its name.
    * - ``tabs.py``
-     - ``TabsMixin``: the object tabs. The ``+`` tab offers a new body, ring feature, or
+     - ``ObjectTabs``: the tab bar, the object tabs, and the warning shown while two
+       bodies share a range. The ``+`` tab offers a new body, ring feature, or
        star. A change to the scene's objects rebuilds every object tab from the scene,
        bodies nearest first, ring features in list order, and stars by name, and deletes
        each replaced panel (``deleteLater``), so the number of live widgets stays at the
        number shown; a test counts them across rebuilds.
    * - ``scene_io.py``
-     - ``SceneIoMixin``: Load / Save Scene (YAML) via :mod:`spindoctor.sim.scene`.
+     - ``SceneFiles``: Load / Save Scene (YAML) via :mod:`spindoctor.sim.scene`. A
+       save writes each value set by the operator as it is; a scene refused by validation
+       is not written, and the error dialog gives the reason.
    * - ``render_display.py``
-     - The picture (fast preview, then full render), its stretch, zoom, and
-       saturation overlay, PNG export, and the status bar's units-and-verdict line
-       and its word for the image on screen.
+     - ``RenderDisplay``: the picture (fast preview, then full render), its stretch,
+       pan, zoom, and saturation overlay, the selection and drag of an object, PNG
+       export, the render scheduling, and the status bar's units-and-verdict line and
+       its word for the image on screen.
    * - ``full_render.py``
      - The full render of the picture, run on a worker thread once the editor is
        idle (see :ref:`sim-editor-verdict-thread`).
@@ -5656,8 +5664,8 @@ that they share.
        :ref:`sim-editor-verdict-thread`).
    * - ``worker.py``
      - ``LatestRequestRunner``, the worker-thread runner both background renders use.
-   * - ``widgets.py`` / ``base.py``
-     - Shared widget helpers, and the widgets and data model shared by the mixins.
+   * - ``widgets.py``
+     - Shared widget helpers.
 
 The editor and the renderer read the same scene. The renderer draws the preview, and
 the editor's controls show the author what the scene holds. Each control shows the

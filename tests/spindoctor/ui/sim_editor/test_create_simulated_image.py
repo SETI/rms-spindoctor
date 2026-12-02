@@ -1,6 +1,6 @@
 """GUI smoke tests for ``spindoctor.cli.sd_create_simulated_image``.
 
-These cover the ``_load_scene`` YAML-load path, specifically that a
+These cover the ``SceneFiles.load`` YAML-load path, specifically that a
 ``ring_system`` block round-trips into the data model, and that a missing
 ``closest_planet`` falls back to ``SATURN`` without raising
 (``QComboBox.findText(None)`` would otherwise raise ``TypeError``).
@@ -46,7 +46,7 @@ def _load_scene_with(
     tmp_path: Path,
     payload: dict[str, Any],
 ) -> None:
-    """Merge ``payload`` into a minimal valid scene, write it, and drive ``_load_scene``."""
+    """Merge ``payload`` into a minimal valid scene, write it, and drive ``SceneFiles.load``."""
     scene: dict[str, Any] = {
         'schema_version': 2,
         'scene_name': 'params',
@@ -66,13 +66,13 @@ def _load_scene_with(
         staticmethod(lambda *a, **k: (str(scene_path), 'YAML')),
     )
 
-    # ``_load_scene`` swallows exceptions into a critical dialog; surface any
+    # ``SceneFiles.load`` swallows exceptions into a critical dialog; surface any
     # such failure as a test error instead so a regression is visible.
     def _fail_on_critical(*args: Any, **kwargs: Any) -> None:
-        raise AssertionError(f'_load_scene raised an error dialog: {args!r}')
+        raise AssertionError(f'SceneFiles.load raised an error dialog: {args!r}')
 
     monkeypatch.setattr(QMessageBox, 'critical', staticmethod(_fail_on_critical))
-    model._load_scene()
+    model.scene_files.load()
 
 
 def test_load_ring_system_block_round_trips(
@@ -164,52 +164,52 @@ def test_a_blank_scene_renders_as_its_saved_file(model: Any, tmp_path: Path) -> 
 
 def test_saturation_overlay_defaults_off(model: Any) -> None:
     """The saturation overlay starts disabled."""
-    assert model._show_saturation_overlay is False
+    assert model.display.show_saturation_overlay is False
 
 
 def test_toggle_saturation_overlay_sets_flag(model: Any) -> None:
     """Checking the overlay box flips the display flag."""
     model._saturation_overlay_check.setChecked(True)
-    assert model._show_saturation_overlay is True
+    assert model.display.show_saturation_overlay is True
 
 
 def test_saturation_dn_for_raw_instrument(model: Any) -> None:
     """A raw-DN instrument reports its saturation DN."""
     model.sim_params['instrument'] = 'coiss_nac'
-    model._update_image()
-    assert model._current_saturation_dn() == 4095.0
+    model.display.update_image()
+    assert model.display.current_saturation_dn() == 4095.0
 
 
 def test_saturation_dn_follows_the_scene_detector_block(model: Any) -> None:
     """The overlay's level is the ceiling the frame is clipped at, the scene's own here."""
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['detector'] = {'saturation_dn': 2047.0}
-    model._update_image()
-    assert model._current_saturation_dn() == 2047.0
+    model.display.update_image()
+    assert model.display.current_saturation_dn() == 2047.0
 
 
 def test_saturation_dn_none_for_calibrated_instrument(model: Any) -> None:
     """A calibrated-IF instrument has no saturation DN."""
     model.sim_params['instrument'] = 'vgiss_1_nac'
-    model._update_image()
-    assert model._current_saturation_dn() is None
+    model.display.update_image()
+    assert model.display.current_saturation_dn() is None
 
 
 def test_saturation_overlay_updates_status(model: Any) -> None:
     """Enabling the overlay renders and reports a saturation fraction."""
     model.sim_params['instrument'] = 'coiss_nac'
-    model._update_image()
+    model.display.update_image()
     model._saturation_overlay_check.setChecked(True)
-    assert 'Saturated' in model._saturation_label.text()
+    assert 'Saturated' in model.display.saturation_label.text()
 
 
 def test_saturation_overlay_off_clears_status(model: Any) -> None:
     """Disabling the overlay clears the saturation status."""
     model.sim_params['instrument'] = 'coiss_nac'
-    model._update_image()
+    model.display.update_image()
     model._saturation_overlay_check.setChecked(True)
     model._saturation_overlay_check.setChecked(False)
-    assert model._saturation_label.text() == ''
+    assert model.display.saturation_label.text() == ''
 
 
 @pytest.mark.parametrize(('instrument', 'units'), [('coiss_nac', 'DN'), ('vgiss_1_nac', 'I/F')])
@@ -217,7 +217,7 @@ def test_units_label_names_the_rendered_units(model: Any, instrument: str, units
     """The status bar names the rendered frame's units after the full render."""
     model.sim_params['instrument'] = instrument
     render_fully(model)
-    assert model._units_label.text().split(' ')[0] == units
+    assert model.display.units_label.text().split(' ')[0] == units
 
 
 def _set_body_scene(
@@ -253,7 +253,7 @@ def test_units_label_leaves_the_vgiss_sky_out_of_the_marker_count(model: Any) ->
     """A vgiss frame's dark sky sits above the 0 marker, and the label stays quiet."""
     _set_body_scene(model, instrument='vgiss_1_nac', semi_px=43.0, center_u=64.0, offset_u=0.0)
     render_fully(model)
-    assert model._units_label.text() == 'I/F 0.01176 to 1.016'
+    assert model.display.units_label.text() == 'I/F 0.01176 to 1.016'
 
 
 def test_units_label_clears_after_a_failed_render(
@@ -261,7 +261,7 @@ def test_units_label_clears_after_a_failed_render(
 ) -> None:
     """A failed render leaves the label empty rather than describing the previous frame."""
     model.sim_params['instrument'] = 'coiss_nac'
-    model._update_image()
+    model.display.update_image()
 
     def _fail(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError('render failed')
@@ -269,32 +269,32 @@ def test_units_label_clears_after_a_failed_render(
     render_display = importlib.import_module('spindoctor.ui.sim_editor.render_display')
     monkeypatch.setattr(render_display, 'render_scene', _fail)
     monkeypatch.setattr(QMessageBox, 'critical', lambda *args, **kwargs: None)
-    model._update_image()
-    assert model._units_label.text() == ''
+    model.display.update_image()
+    assert model.display.units_label.text() == ''
 
 
 def test_psf_preview_collapsed_by_default(model: Any) -> None:
     """The PSF preview pane starts collapsed with its inset hidden."""
-    assert model._psf_group.isChecked() is False
-    assert model._psf_image_label.isVisibleTo(model._psf_group) is False
+    assert model.psf_preview.group.isChecked() is False
+    assert model.psf_preview.image_label.isVisibleTo(model.psf_preview.group) is False
 
 
 def test_psf_preview_expands_and_annotates(model: Any) -> None:
     """Expanding the pane shows the PSF inset and its sigma / FWHM."""
     model.sim_params['instrument'] = 'coiss_nac'
-    model._psf_group.setChecked(True)
-    assert model._psf_image_label.isVisibleTo(model._psf_group) is True
-    assert not model._psf_image_label.pixmap().isNull()
-    assert 'sigma' in model._psf_info_label.text()
+    model.psf_preview.group.setChecked(True)
+    assert model.psf_preview.image_label.isVisibleTo(model.psf_preview.group) is True
+    assert not model.psf_preview.image_label.pixmap().isNull()
+    assert 'sigma' in model.psf_preview.info_label.text()
 
 
 def test_psf_preview_tracks_instrument(model: Any) -> None:
     """Switching instruments updates the PSF sigma shown."""
-    model._psf_group.setChecked(True)
+    model.psf_preview.group.setChecked(True)
     model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('coiss_nac')
-    coiss_text = model._psf_info_label.text()
+    coiss_text = model.psf_preview.info_label.text()
     model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('gossi')
-    gossi_text = model._psf_info_label.text()
+    gossi_text = model.psf_preview.info_label.text()
     assert coiss_text != gossi_text
 
 
@@ -321,7 +321,7 @@ def test_save_scene_writes_valid_yaml(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     scene = load_sim_scene(out)
     assert scene['instrument'] == 'coiss_nac'
     assert scene['scene_name'] == 'myscene'
@@ -353,7 +353,7 @@ def test_save_scene_keeps_a_declaration_an_edit_made_stale(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     monkeypatch.setattr(QMessageBox, 'critical', staticmethod(lambda *a, **k: None))
-    model._save_scene()
+    model.scene_files.save()
     assert model.sim_params['published_equals_truth'] == [
         'detector.saturation_dn',
         'noise.read_noise_dn',
@@ -373,7 +373,7 @@ def test_save_scene_with_a_stale_declaration_shows_the_refusal(
     monkeypatch.setattr(
         QMessageBox, 'critical', staticmethod(lambda *a, **k: shown.append(str(a[2])))
     )
-    model._save_scene()
+    model.scene_files.save()
     assert "published_equals_truth lists ['noise.read_noise_dn']" in ''.join(shown)
 
 
@@ -390,7 +390,7 @@ def test_load_scene_populates_model(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(scene_yaml), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
     assert model.sim_params['instrument'] == 'gossi'
     assert model.sim_params['size_v'] == 96
 
@@ -413,9 +413,9 @@ def test_scene_round_trips_through_gui(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     model.sim_params['instrument'] = 'generic'
-    model._load_scene()
+    model.scene_files.load()
     assert model.sim_params['instrument'] == 'coiss_nac'
     assert model.sim_params['size_v'] == 100
     assert model.sim_params['bodies'][0]['name'] == 'B'
@@ -491,9 +491,9 @@ def test_full_parameter_round_trip(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
-    model._apply_params_dict({'size_v': 64, 'size_u': 64})  # wipe state
-    model._load_scene()
+    model.scene_files.save()
+    model.apply_scene({'size_v': 64, 'size_u': 64})  # wipe state
+    model.scene_files.load()
     p = model.sim_params
     assert p['offset_rotation_deg'] == 1.5
     assert p['exposure_sec'] == 2.5
@@ -567,7 +567,7 @@ def test_load_scene_file_opens_scene(
     yaml = YAML(typ='safe')
     with path.open('w') as handle:
         yaml.dump(scene, handle)
-    model.load_scene_file(path)
+    model.scene_files.load_file(path)
     assert model.sim_params['size_v'] == 96
     assert model.sim_params['offset_v'] == 1.5
     assert model.sim_params['bodies'][0]['name'] == 'RHEA'
@@ -584,7 +584,7 @@ def test_load_scene_file_reports_invalid_scene(
     path = tmp_path / 'broken.yaml'
     path.write_text('schema_version: 2\nscene_name: broken\n')
     before = dict(model.sim_params)
-    model.load_scene_file(path)
+    model.scene_files.load_file(path)
     assert len(calls) == 1
     assert 'Failed to load scene' in calls[0]
     assert model.sim_params['size_v'] == before['size_v']

@@ -1,4 +1,4 @@
-"""Render, display, PSF preview, selection, and image-save panel.
+"""The picture panel, :class:`RenderDisplay`: render, display, selection, and image save.
 
 The picture is drawn in two passes.  Each edit draws the simulator's fast preview
 on the UI thread, which takes a fraction of a second.  Once the editor has been idle
@@ -9,9 +9,9 @@ full render that is still running.  The status bar says which of the two images 
 on screen.
 
 Every render validates the scene first.  The panel stretches DN to a grayscale
-pixmap (with an optional saturation overlay and visual aids), applies the zoom
-scaling, hit-tests right-clicks to select and drag scene objects, renders the
-instrument PSF inset, and saves the full render to PNG.  The status bar gives the
+pixmap (with an optional saturation overlay and visual aids), pans and zooms it,
+hit-tests right-clicks to select and drag scene objects, and saves the full render to
+PNG.  The status bar gives the
 frame's units and range, the share of pixels at the missing-data marker, and the
 navigator's verdict when it would not call the frame clean, because the display
 stretch hides all of them: a ``vgiss`` frame in I/F looks the same as a
@@ -28,20 +28,27 @@ A preview that fails on a valid scene opens an error dialog.
 """
 
 import copy
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QCloseEvent, QColor, QImage, QPainter, QPen, QPixmap
-from PyQt6.QtWidgets import QFileDialog, QFormLayout, QGroupBox, QLabel, QMessageBox, QVBoxLayout
+from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
+from PyQt6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPen, QPixmap, QWheelEvent
+from PyQt6.QtWidgets import (
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_camera import CameraBlock
 from spindoctor.schema import parse
-from spindoctor.sim.instruments.navigator_link import (
-    resolve_sim_inst_config,
-    scene_camera_block,
-)
+from spindoctor.sim.instruments.navigator_link import scene_camera_block
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import PLANTED_POINTING_KEYS
@@ -50,12 +57,17 @@ from spindoctor.sim.scene.fields import default_body_name, scene_value
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import parse_scene, validate_scene
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
+from spindoctor.ui.common import ZoomPanController
 from spindoctor.ui.sim_editor.frame_status import frame_units_name, has_planted_offset
-from spindoctor.ui.sim_editor.full_render import FullRender, render_full_frame
+from spindoctor.ui.sim_editor.full_render import FullRender, FullRenderRunner, render_full_frame
 from spindoctor.ui.sim_editor.ring import scene_ring_features
+from spindoctor.ui.sim_editor.scene_panel import ScenePanel
 from spindoctor.ui.sim_editor.star import star_position
-from spindoctor.ui.sim_editor.tabs import TabsMixin
+from spindoctor.ui.sim_editor.verdict import VerdictRunner
+from spindoctor.ui.sim_editor.widgets import ImageLabel
 
+# The status line's words before the cursor is over the picture.
+NO_CURSOR_TEXT = 'V, U: --------, --------  Value: --'
 # The status bar's words for the image on screen.
 PREVIEW_TEXT = 'Fast preview'
 PREVIEW_FULL_RUNNING_TEXT = 'Fast preview (full render running)'
@@ -108,62 +120,142 @@ def _dn_to_display_uint8(image: Any) -> Any:
     return np.clip(arr * scale, 0.0, 255.0).astype(np.uint8)
 
 
-class RenderDisplayMixin(TabsMixin):
-    """Builds the preview panel and owns rendering, display, and selection."""
+class RenderDisplay:
+    """The picture panel: renders the scene, shows it, and selects and drags its objects.
 
-    def _build_psf_preview(self, gen_layout: QFormLayout) -> None:
-        """Add the collapsible PSF-preview inset to the General tab layout.
+    It owns the picture, its zoom and pan, the status-bar labels that describe it, the
+    full render and verdict runners, and the idle timer that starts them.
+    """
+
+    def __init__(
+        self,
+        parent: QWidget,
+        *,
+        scene: Callable[[], dict[str, Any]],
+        panels: Callable[[], list[ScenePanel]],
+        on_select: Callable[[str, int], None],
+        on_moved: Callable[[str, int], None],
+        full_render_delay_sec: float,
+        full_render_work: Callable[[dict[str, Any]], FullRender],
+        verdict_work: Callable[[dict[str, Any]], str],
+    ) -> None:
+        """Build the picture panel and its status-bar labels, without rendering.
 
         Parameters:
-            gen_layout: The General tab's form layout.
+            parent: The window, the owner of the runners and the timer, and the parent
+                of the dialogs.
+            scene: Returns the edited scene.
+            panels: Returns every scene panel, each of which shows the refusal lines
+                about its block and the renderer's value of each key left out.
+            on_select: Shows the tab of the object selected by a right click, given its
+                kind and list index.
+            on_moved: Called with the kind and list index of an object after a drag
+                moves it in the scene; the window then reloads its panel and redraws.
+            full_render_delay_sec: How long, in seconds, the editor waits after the last
+                edit before it starts the full render.
+            full_render_work: The function that the full render's worker thread calls
+                with its copy of the scene.
+            verdict_work: The function that the verdict's worker thread calls with its
+                copy of the scene.
         """
-        # PSF preview (B5): a collapsible inset of the selected instrument's
-        # star PSF, with its sigma / FWHM, updated when the instrument changes.
-        self._psf_group = QGroupBox('PSF preview')
-        self._psf_group.setCheckable(True)
-        self._psf_group.setChecked(False)
-        psf_layout = QVBoxLayout(self._psf_group)
-        self._psf_image_label = QLabel()
-        self._psf_image_label.setVisible(False)
-        self._psf_info_label = QLabel()
-        self._psf_info_label.setVisible(False)
-        psf_layout.addWidget(self._psf_image_label)
-        psf_layout.addWidget(self._psf_info_label)
-        self._psf_group.toggled.connect(self._on_psf_group_toggled)
-        gen_layout.addRow(self._psf_group)
+        self._parent = parent
+        self._scene = scene
+        self._panels = panels
+        self._on_select = on_select
+        self._on_moved = on_moved
 
-    def _on_psf_group_toggled(self, checked: bool) -> None:
-        """Show/hide the PSF inset and refresh it when expanded."""
-        self._psf_image_label.setVisible(checked)
-        self._psf_info_label.setVisible(checked)
-        if checked:
-            self._update_psf_preview()
+        # The picture on screen, and the renderer's metadata for it.
+        self.current_image: np.ndarray | None = None
+        self.last_meta: dict[str, Any] = {}
+        # The scene that produced current_image.  While the edited scene is refused,
+        # the overlays and the hit test read this copy, so they match the picture.
+        self.displayed_params: dict[str, Any] = {}
+        # Whether current_image is the full render, rather than the fast preview.
+        self._showing_full_render = False
+        # Whether the full render of the preview on screen has failed.
+        self._full_render_failed = False
+        self.base_pixmap: QPixmap | None = None
 
-    def _update_psf_preview(self) -> None:
-        """Render the selected instrument's star PSF into the preview inset."""
-        if not self._psf_group.isChecked():
-            return
-        inst_config = resolve_sim_inst_config(DEFAULT_CONFIG, self.sim_params.get('instrument'))
-        sigma = inst_config.star_psf_sigma
-        size = 25
-        coords = np.arange(size) - size // 2
-        vv, uu = np.meshgrid(coords.astype(float), coords.astype(float), indexing='ij')
-        patch = np.exp(-(vv**2 + uu**2) / (2.0 * sigma**2))
-        patch_uint8 = np.ascontiguousarray((patch * 255.0).astype(np.uint8))
-        qimage = QImage(
-            patch_uint8.tobytes(), size, size, size, QImage.Format.Format_Grayscale8
-        ).copy()
-        pixmap = QPixmap.fromImage(qimage).scaled(
-            96,
-            96,
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.FastTransformation,
+        # View state.
+        self.zoom_factor = 1.0
+        self._right_drag_active = False
+        # The kind ('body', 'ring', or 'star') and list index of the selected object.
+        self.selected_model_key: tuple[str, int] | None = None
+        self.last_drag_img_vu: tuple[float, float] | None = None
+        self.show_visual_aids = True
+        self.show_saturation_overlay = False
+        self._zoom_sharp = True
+
+        # The navigated frame's verdict renders off the UI thread (see verdict.py).
+        self.verdict_runner = VerdictRunner(parent, work=verdict_work)
+        self.verdict_runner.ready.connect(self._show_verdict)
+        self.verdict_runner.failed.connect(self._show_verdict_failure)
+        # Each edit draws the fast preview.  Once the editor has been idle for the
+        # delay, the full render runs off the UI thread (see full_render.py).
+        self.full_render_runner = FullRenderRunner(parent, work=full_render_work)
+        self.full_render_runner.ready.connect(self._show_full_render)
+        self.full_render_runner.failed.connect(self._show_full_render_failure)
+        self._idle_timer = QTimer(parent)
+        self._idle_timer.setSingleShot(True)
+        self._idle_timer.setInterval(round(full_render_delay_sec * 1000.0))
+        self._idle_timer.timeout.connect(self.start_full_renders)
+
+        # The status-bar labels, placed in the status bar by the window.
+        self.status_label = QLabel(NO_CURSOR_TEXT)
+        self.saturation_label = QLabel('')
+        self.units_label = QLabel('')
+        self.image_kind_label = QLabel('')
+        self.zoom_label = QLabel('Zoom: 1.00x')
+
+        # The picture, with the zoom buttons above it.
+        self.widget = QWidget()
+        layout = QVBoxLayout(self.widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        zoom_row = QHBoxLayout()
+        zoom_row.addStretch()
+        for text, handler in (
+            ('Zoom -', self._zoom_out),
+            ('Zoom +', self._zoom_in),
+            ('Reset View', self._reset_view),
+        ):
+            button = QPushButton(text)
+            button.clicked.connect(handler)
+            zoom_row.addWidget(button)
+        zoom_row.addStretch()
+        layout.addLayout(zoom_row)
+        self._scroll_area = QScrollArea()
+        self._scroll_area.setWidgetResizable(False)
+        self._scroll_area.setMinimumSize(700, 700)
+        self._scroll_area.setStyleSheet('background-color: #303000;')
+        self._scroll_area.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._image_label = ImageLabel(
+            parent,
+            self._on_press,
+            self._on_move,
+            self._on_release,
+            self._on_wheel,
         )
-        self._psf_image_label.setPixmap(pixmap)
-        self._psf_info_label.setText(f'sigma = {sigma:.2f} px    FWHM = {2.3548 * sigma:.2f} px')
+        self._image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._image_label.setStyleSheet('background-color: #800000;')
+        self._image_label.setMouseTracking(True)
+        self._scroll_area.setWidget(self._image_label)
+        layout.addWidget(self._scroll_area)
+        # Left-button pan and wheel zoom.
+        self._zoom_ctl = ZoomPanController(
+            label=self._image_label,
+            scroll_area=self._scroll_area,
+            get_zoom=lambda: self.zoom_factor,
+            set_zoom=self._set_zoom,
+            update_display=self._update_display,
+            set_zoom_label_text=self.zoom_label.setText,
+        )
+
+    def _set_zoom(self, zoom: float) -> None:
+        """Store the zoom factor set by the pan / zoom controller."""
+        self.zoom_factor = float(zoom)
 
     # ---- Rendering ----
-    def _update_image(self) -> None:
+    def update_image(self) -> None:
         """Draw the fast preview, refresh the display, and update the status bar.
 
         The scene is validated first, on the UI thread.  If validation refuses it,
@@ -171,7 +263,7 @@ class RenderDisplayMixin(TabsMixin):
         place of a verdict.  A valid scene renders its offset-free fast preview, which
         replaces the picture.  Any full render or verdict render still on its way is
         discarded, the status bar shows the units with ``verdict pending``, and the
-        idle timer restarts.  When it fires, :meth:`_start_full_renders` runs.  Each
+        idle timer restarts.  When it fires, :meth:`start_full_renders` runs.  Each
         scene panel then shows the renderer's value of every key left out of the scene.
 
         A rule checked only by the render, such as two overlapping bodies at one
@@ -181,24 +273,24 @@ class RenderDisplayMixin(TabsMixin):
         try:
             if self._report_refusal():
                 return
-            for panel in self._all_panels():
+            for panel in self._panels():
                 panel.show_refusal(None)
-                panel.show_effective(self.sim_params)
+                panel.show_effective(self._scene())
             # The check above stored this scene in the shared validation cache, so
             # the render's own validation finds it there.
-            img, meta = render_scene(self.sim_params, ignore_offset=True, preview=True)
-            self._full_render_runner.cancel()
-            self._verdict_runner.cancel()
-            self._show_picture(img, meta, copy.deepcopy(self.sim_params), full_render=False)
-            units = frame_units_name(self._inst_config(self.sim_params))
-            self._units_label.setText(f'{units}: verdict pending')
+            img, meta = render_scene(self._scene(), ignore_offset=True, preview=True)
+            self.full_render_runner.cancel()
+            self.verdict_runner.cancel()
+            self._show_picture(img, meta, copy.deepcopy(self._scene()), full_render=False)
+            units = frame_units_name(self._inst_config(self._scene()))
+            self.units_label.setText(f'{units}: verdict pending')
             self._idle_timer.start()
         except SimSceneValidationError as e:
             self._show_refusal(e)
         except Exception as e:
-            self._stop_full_renders()
-            self._units_label.setText('')
-            QMessageBox.critical(self, 'Error', f'Failed to preview the scene:\n{e!s}')
+            self.stop_full_renders()
+            self.units_label.setText('')
+            QMessageBox.critical(self._parent, 'Error', f'Failed to preview the scene:\n{e!s}')
 
     def _report_refusal(self) -> bool:
         """Validate the scene and, if validation refuses it, say why in the status bar.
@@ -212,7 +304,7 @@ class RenderDisplayMixin(TabsMixin):
             True if validation refused the scene, False if it passed.
         """
         try:
-            validate_scene(self.sim_params)
+            validate_scene(self._scene())
         except SimSceneValidationError as e:
             self._show_refusal(e)
             return True
@@ -227,9 +319,9 @@ class RenderDisplayMixin(TabsMixin):
             error: The refusal, from validation or from a rule checked only by the
                 render.
         """
-        self._stop_full_renders()
-        self._units_label.setText(f'scene would be refused: {error}')
-        for panel in self._all_panels():
+        self.stop_full_renders()
+        self.units_label.setText(f'scene would be refused: {error}')
+        for panel in self._panels():
             panel.show_refusal(error)
 
     def _show_picture(
@@ -248,9 +340,9 @@ class RenderDisplayMixin(TabsMixin):
             scene: The editor's own copy of the scene that produced the image.
             full_render: True for the full render, False for the fast preview.
         """
-        self._current_image = image
-        self._last_meta = meta
-        self._displayed_params = scene
+        self.current_image = image
+        self.last_meta = meta
+        self.displayed_params = scene
         self._showing_full_render = full_render
         self._full_render_failed = False
         # The status line's tooltip lists what this image's render resolved.
@@ -260,9 +352,9 @@ class RenderDisplayMixin(TabsMixin):
         settings = resolve_render_settings(
             parse(Scene, unshifted, source='sim_params'), preview=not full_render
         )
-        self._units_label.setToolTip('\n'.join(settings.log_lines()))
+        self.units_label.setToolTip('\n'.join(settings.log_lines()))
         self._set_image_kind(FULL_RENDER_TEXT if full_render else PREVIEW_TEXT)
-        self._display_image()
+        self.display_image()
 
     def _set_image_kind(self, text: str, *, detail: str = '') -> None:
         """Say in the status bar which image is on screen.
@@ -272,18 +364,18 @@ class RenderDisplayMixin(TabsMixin):
             detail: Longer text shown as the words' tooltip, such as the whole
                 message of a failed full render.  Empty for no tooltip.
         """
-        self._image_kind_label.setText(text)
-        self._image_kind_label.setToolTip(detail)
+        self.image_kind_label.setText(text)
+        self.image_kind_label.setToolTip(detail)
 
-    def _stop_full_renders(self) -> None:
+    def stop_full_renders(self) -> None:
         """Stop the idle timer and drop any full render or verdict render on its way."""
         self._idle_timer.stop()
-        self._full_render_runner.cancel()
-        self._verdict_runner.cancel()
-        if not self._showing_full_render and self._current_image is not None:
+        self.full_render_runner.cancel()
+        self.verdict_runner.cancel()
+        if not self._showing_full_render and self.current_image is not None:
             self._set_image_kind(PREVIEW_TEXT)
 
-    def _start_full_renders(self) -> None:
+    def start_full_renders(self) -> None:
         """Start the full render, and the verdict render if the scene plants an offset.
 
         The idle timer calls this once the editor has been idle for its delay.  If the
@@ -292,13 +384,13 @@ class RenderDisplayMixin(TabsMixin):
         scene is already on screen, because saving a PNG drew it, only the verdict
         render starts.
         """
-        if self._displayed_params != self.sim_params:
+        if self.displayed_params != self._scene():
             return
-        if has_planted_offset(self.sim_params):
-            self._verdict_runner.request(self.sim_params)
+        if has_planted_offset(self._scene()):
+            self.verdict_runner.request(self._scene())
         if self._showing_full_render:
             return
-        self._full_render_runner.request(self.sim_params)
+        self.full_render_runner.request(self._scene())
         self._set_image_kind(PREVIEW_FULL_RUNNING_TEXT)
 
     def _show_full_render(self, scene: dict[str, Any], result: FullRender) -> None:
@@ -311,14 +403,14 @@ class RenderDisplayMixin(TabsMixin):
             scene: The worker's copy of the scene it rendered.
             result: The full render.
         """
-        if scene != self.sim_params:
+        if scene != self._scene():
             # The scene changed after the render started.  The edit's own preview
             # is on its way, or already on screen.
             self._set_image_kind(PREVIEW_TEXT)
             return
         self._show_picture(result.image, result.meta, scene, full_render=True)
         if not has_planted_offset(scene):
-            self._units_label.setText(result.units_summary)
+            self.units_label.setText(result.units_summary)
 
     def _show_full_render_failure(self, error: str) -> None:
         """Report a failed full render in the status bar.
@@ -335,10 +427,10 @@ class RenderDisplayMixin(TabsMixin):
         self._set_image_kind(
             f'{PREVIEW_TEXT} (full render failed: {_short_error(error)})', detail=error
         )
-        if not has_planted_offset(self._displayed_params):
-            units = frame_units_name(self._inst_config(self._displayed_params))
-            self._units_label.setText(f'{units}: {NO_VERDICT_TEXT}')
-        self._display_image()
+        if not has_planted_offset(self.displayed_params):
+            units = frame_units_name(self._inst_config(self.displayed_params))
+            self.units_label.setText(f'{units}: {NO_VERDICT_TEXT}')
+        self.display_image()
 
     @staticmethod
     def _inst_config(scene: dict[str, Any]) -> CameraBlock:
@@ -359,8 +451,8 @@ class RenderDisplayMixin(TabsMixin):
             scene: The worker's copy of the scene it rendered.
             summary: The status text for that scene's navigated frame.
         """
-        if scene == self.sim_params:
-            self._units_label.setText(summary)
+        if scene == self._scene():
+            self.units_label.setText(summary)
 
     def _show_verdict_failure(self, error: str) -> None:
         """Report a failed navigated-frame render in the status bar.
@@ -371,29 +463,23 @@ class RenderDisplayMixin(TabsMixin):
         Parameters:
             error: ``'<ExceptionType>: <message>'`` from the failed render.
         """
-        self._units_label.setText(f'verdict render failed: {_short_error(error)}')
+        self.units_label.setText(f'verdict render failed: {_short_error(error)}')
 
-    def closeEvent(self, event: QCloseEvent | None) -> None:
-        """Drop any edit or render still on its way, then close the window.
+    def set_saturation_overlay(self, shown: bool) -> None:
+        """Show or hide the saturation overlay, redrawing the picture without a render.
 
         Parameters:
-            event: The close event.
+            shown: True to show the overlay.
         """
-        self._updater.cancel()
-        self._stop_full_renders()
-        super().closeEvent(event)
+        self.show_saturation_overlay = shown
+        self.display_image()
 
-    def _toggle_saturation_overlay(self, checked: bool) -> None:
-        """Toggle the saturation overlay and re-display (no re-render)."""
-        self._show_saturation_overlay = bool(checked)
-        self._display_image()
-
-    def _current_saturation_dn(self) -> float | None:
+    def current_saturation_dn(self) -> float | None:
         """The ADC ceiling the displayed frame was clipped at, or None if it is not in DN."""
-        dp = resolve_render_settings(parse_scene(self._displayed_params)).detector
+        dp = resolve_render_settings(parse_scene(self.displayed_params)).detector
         return dp.saturation_dn if dp.data_units == 'raw_dn' else None
 
-    def _display_image(self) -> None:
+    def display_image(self) -> None:
         """Compose the displayed pixmap from the current DN image and redraw.
 
         The marks for bodies, stars, and the ring center come from the scene that
@@ -402,16 +488,16 @@ class RenderDisplayMixin(TabsMixin):
         While the fast preview is on screen, the overlay's status says it is waiting
         for the full render, or that the full render failed.
         """
-        if self._current_image is None:
+        if self.current_image is None:
             return
-        shown = self._displayed_params
-        img_uint8 = _dn_to_display_uint8(self._current_image)
+        shown = self.displayed_params
+        img_uint8 = _dn_to_display_uint8(self.current_image)
         height, width = img_uint8.shape
-        saturation_dn = self._current_saturation_dn()
-        overlay = self._show_saturation_overlay and saturation_dn is not None
+        saturation_dn = self.current_saturation_dn()
+        overlay = self.show_saturation_overlay and saturation_dn is not None
         if overlay and self._showing_full_render:
             rgb = np.repeat(img_uint8[:, :, np.newaxis], 3, axis=2)
-            sat_mask = self._current_image >= saturation_dn
+            sat_mask = self.current_image >= saturation_dn
             rgb[sat_mask] = (255, 0, 0)
             rgb = np.ascontiguousarray(rgb, dtype=np.uint8)
             qimage = QImage(
@@ -421,7 +507,7 @@ class RenderDisplayMixin(TabsMixin):
                 3 * width,
                 QImage.Format.Format_RGB888,
             ).copy()
-            self._saturation_label.setText(f'Saturated: {float(sat_mask.mean()) * 100:.2f}%')
+            self.saturation_label.setText(f'Saturated: {float(sat_mask.mean()) * 100:.2f}%')
         else:
             img_uint8 = np.ascontiguousarray(img_uint8.copy())
             qimage = QImage(
@@ -432,17 +518,17 @@ class RenderDisplayMixin(TabsMixin):
                 QImage.Format.Format_Grayscale8,
             ).copy()
             if not overlay:
-                self._saturation_label.setText('')
+                self.saturation_label.setText('')
             elif self._full_render_failed:
-                self._saturation_label.setText(SATURATION_FAILED_TEXT)
+                self.saturation_label.setText(SATURATION_FAILED_TEXT)
             else:
-                self._saturation_label.setText(SATURATION_WAITING_TEXT)
+                self.saturation_label.setText(SATURATION_WAITING_TEXT)
         pixmap = QPixmap(width, height)
         pixmap.fill(QColor(0, 0, 0))
         painter = QPainter(pixmap)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.drawImage(0, 0, qimage)
-        if self._show_visual_aids:
+        if self.show_visual_aids:
             # A scene states every position as a pixel corner and a QPainter
             # coordinate is the same measure, so these marks take the scene value
             # itself: no conversion, and no rounding either, or the mark for a
@@ -472,7 +558,7 @@ class RenderDisplayMixin(TabsMixin):
                 center_v = float(scene_value(geometry, 'center_v', shown['size_v'] / 2.0))
                 painter.drawEllipse(QRectF(center_u - 4.0, center_v - 4.0, 8.0, 8.0))
         painter.end()
-        self._base_pixmap = pixmap
+        self.base_pixmap = pixmap
         self._update_display()
         self._image_label.repaint()
         viewport = self._scroll_area.viewport()
@@ -481,16 +567,16 @@ class RenderDisplayMixin(TabsMixin):
 
     def _update_display(self) -> None:
         """Rescale the base pixmap to the current zoom and show it."""
-        if self._base_pixmap is None:
+        if self.base_pixmap is None:
             return
-        scaled_width = int(self._base_pixmap.width() * self._zoom_factor)
-        scaled_height = int(self._base_pixmap.height() * self._zoom_factor)
+        scaled_width = int(self.base_pixmap.width() * self.zoom_factor)
+        scaled_height = int(self.base_pixmap.height() * self.zoom_factor)
         transform_mode = (
             Qt.TransformationMode.FastTransformation
             if self._zoom_sharp
             else Qt.TransformationMode.SmoothTransformation
         )
-        scaled_pixmap = self._base_pixmap.scaled(
+        scaled_pixmap = self.base_pixmap.scaled(
             scaled_width,
             scaled_height,
             Qt.AspectRatioMode.KeepAspectRatio,
@@ -500,7 +586,7 @@ class RenderDisplayMixin(TabsMixin):
         self._image_label.resize(scaled_width, scaled_height)
 
     # ---- Selection / drag-move ----
-    def _select_model_at(self, img_v: float, img_u: float) -> None:
+    def select_model_at(self, img_v: float, img_u: float) -> None:
         """Select the topmost model at the given image coordinates based on range ordering.
 
         Checks bodies and rings together, sorted by range (near to far), and selects
@@ -512,20 +598,20 @@ class RenderDisplayMixin(TabsMixin):
         """
         # The masks belong to the displayed picture, so the hit test reads the
         # scene that produced it.
-        shown = self._displayed_params
+        shown = self.displayed_params
         if not shown:
-            self._selected_model_key = None
+            self.selected_model_key = None
             return
         # While an edit leaves the scene refused, the picture shows an earlier scene.
         # Its objects can sit at other indices in the edited scene, which a drag
         # changes, so a click leaves the selection empty until the scene validates.
-        if shown != self.sim_params:
-            self._selected_model_key = None
+        if shown != self._scene():
+            self.selected_model_key = None
             return
         height = int(shown['size_v'])
         width = int(shown['size_u'])
         if not (0.0 <= img_v < height and 0.0 <= img_u < width):
-            self._selected_model_key = None
+            self.selected_model_key = None
             return
         # The mask pixel a click lands in is the one CONTAINING the pixel corner
         # position, which is its floor; rounding would credit the click to the
@@ -537,9 +623,9 @@ class RenderDisplayMixin(TabsMixin):
         objects: list[tuple[float, str, int, Any]] = []  # (range, kind, index, mask)
 
         # Add bodies
-        body_masks = self._last_meta.get('body_masks', [])
+        body_masks = self.last_meta.get('body_masks', [])
         bodies = shown.get('bodies', [])
-        inv = self._last_meta.get('inventory', {})
+        inv = self.last_meta.get('inventory', {})
         if body_masks and bodies:
             # body_masks is in the original order of bodies_params, so match by index
             for idx, body in enumerate(bodies):
@@ -552,9 +638,9 @@ class RenderDisplayMixin(TabsMixin):
         # without one has no depth relation to bodies, so it hit-tests as
         # farthest here.  A hit selects the first feature's tab (the one
         # carrying the shared system controls).
-        ring_masks = self._last_meta.get('ring_masks', [])
+        ring_masks = self.last_meta.get('ring_masks', [])
         ring_system = shown.get('ring_system')
-        if ring_masks and isinstance(ring_system, dict) and scene_ring_features(self.sim_params):
+        if ring_masks and isinstance(ring_system, dict) and scene_ring_features(self._scene()):
             range_val = float(ring_system.get('range_km') or float('inf'))
             objects.append((range_val, 'ring', 0, ring_masks[0]))
 
@@ -564,15 +650,13 @@ class RenderDisplayMixin(TabsMixin):
         # Check objects in order (near to far), select first match
         for _, kind, idx, mask in objects:
             if mask is not None and bool(mask[v_i, u_i]):
-                self._selected_model_key = (kind, idx)
-                tab_idx = self._find_tab_by_properties(kind, idx)
-                if tab_idx is not None:
-                    self._tabs.setCurrentIndex(tab_idx)
+                self.selected_model_key = (kind, idx)
+                self._on_select(kind, idx)
                 return
 
         # Stars: evaluate PSF contribution approx via Gaussian envelope
         # Stars are always behind bodies and rings
-        star_info = self._last_meta.get('star_info', [])
+        star_info = self.last_meta.get('star_info', [])
         if star_info:
             # A hit-test entry states the RENDERED position pixel centric, while
             # the cursor arrives pixel corner, so the cursor crosses to the
@@ -590,63 +674,45 @@ class RenderDisplayMixin(TabsMixin):
                 # PSF-free star (recorded sigma 0, a 1-px spike) still
                 # offers a clickable 1-px-radius target.
                 if r2 <= max(3.0 * sigma, 1.0) ** 2:
-                    self._selected_model_key = ('star', j)
-                    # Switch to star tab by finding it by properties
-                    tab_idx = self._find_tab_by_properties('star', j)
-                    if tab_idx is not None:
-                        self._tabs.setCurrentIndex(tab_idx)
+                    self.selected_model_key = ('star', j)
+                    self._on_select('star', j)
                     return
 
-        self._selected_model_key = None
+        self.selected_model_key = None
 
-    def _move_selected_by(self, img_v: float, img_u: float) -> None:
+    def move_selected_by(self, img_v: float, img_u: float) -> None:
         """Drag the currently selected object to follow the cursor."""
-        if self._last_drag_img_vu is None or self._selected_model_key is None:
-            self._last_drag_img_vu = (img_v, img_u)
+        if self.last_drag_img_vu is None or self.selected_model_key is None:
+            self.last_drag_img_vu = (img_v, img_u)
             return
-        prev_v, prev_u = self._last_drag_img_vu
+        prev_v, prev_u = self.last_drag_img_vu
         dv = img_v - prev_v
         du = img_u - prev_u
-        kind, idx = self._selected_model_key
-        if kind == 'body' and 0 <= idx < len(self.sim_params['bodies']):
-            self.sim_params['bodies'][idx]['center_v'] = float(
-                scene_value(
-                    self.sim_params['bodies'][idx], 'center_v', self.sim_params['size_v'] / 2.0
-                )
+        kind, idx = self.selected_model_key
+        if kind == 'body' and 0 <= idx < len(self._scene()['bodies']):
+            self._scene()['bodies'][idx]['center_v'] = float(
+                scene_value(self._scene()['bodies'][idx], 'center_v', self._scene()['size_v'] / 2.0)
                 + dv
             )
-            self.sim_params['bodies'][idx]['center_u'] = float(
-                scene_value(
-                    self.sim_params['bodies'][idx], 'center_u', self.sim_params['size_u'] / 2.0
-                )
+            self._scene()['bodies'][idx]['center_u'] = float(
+                scene_value(self._scene()['bodies'][idx], 'center_u', self._scene()['size_u'] / 2.0)
                 + du
             )
-            # Show the moved center in the body's panel.
-            if idx < len(self._body_panels):
-                self._body_panels[idx].load(self.sim_params)
-            self._updater.immediate_update()
-        elif kind == 'ring' and isinstance(self.sim_params.get('ring_system'), dict):
+        elif kind == 'ring' and isinstance(self._scene().get('ring_system'), dict):
             # Dragging any ring feature moves the whole system's shared center.
-            geometry = self.sim_params['ring_system'].setdefault('geometry', {})
-            center_v = scene_value(geometry, 'center_v', self.sim_params['size_v'] / 2.0)
-            center_u = scene_value(geometry, 'center_u', self.sim_params['size_u'] / 2.0)
+            geometry = self._scene()['ring_system'].setdefault('geometry', {})
+            center_v = scene_value(geometry, 'center_v', self._scene()['size_v'] / 2.0)
+            center_u = scene_value(geometry, 'center_u', self._scene()['size_u'] / 2.0)
             geometry['center_v'] = float(center_v) + dv
             geometry['center_u'] = float(center_u) + du
-            # Show the moved center in the ring system's panel.
-            if self._ring_system_panel is not None:
-                self._ring_system_panel.load(self.sim_params)
-            self._updater.immediate_update()
-        elif kind == 'star' and 0 <= idx < len(self.sim_params['stars']):
-            star_v, star_u = star_position(self.sim_params['stars'][idx], self.sim_params)
-            self.sim_params['stars'][idx]['v'] = star_v + dv
-            self.sim_params['stars'][idx]['u'] = star_u + du
-            # Show the moved position in the star's panel.
-            if idx < len(self._star_panels):
-                self._star_panels[idx].load(self.sim_params)
-            self._updater.immediate_update()
+        elif kind == 'star' and 0 <= idx < len(self._scene()['stars']):
+            star_v, star_u = star_position(self._scene()['stars'][idx], self._scene())
+            self._scene()['stars'][idx]['v'] = star_v + dv
+            self._scene()['stars'][idx]['u'] = star_u + du
         else:
             raise AssertionError(f'Unknown kind: {kind}')
-        self._last_drag_img_vu = (img_v, img_u)
+        self._on_moved(kind, idx)
+        self.last_drag_img_vu = (img_v, img_u)
 
     # ---- Save image ----
     def _full_render_image(self) -> Any:
@@ -662,15 +728,15 @@ class RenderDisplayMixin(TabsMixin):
             render of the same scene.
         """
         if self._showing_full_render:
-            return self._current_image
-        scene = copy.deepcopy(self._displayed_params)
+            return self.current_image
+        scene = copy.deepcopy(self.displayed_params)
         full = render_full_frame(scene)
-        if scene == self.sim_params:
-            self._full_render_runner.cancel()
+        if scene == self._scene():
+            self.full_render_runner.cancel()
             self._show_full_render(scene, full)
         return full.image
 
-    def _save_image(self) -> None:
+    def save_image(self) -> None:
         """Save the full render of the picture on screen to a PNG file.
 
         The PNG is the full render's stretched image, without the marks or the
@@ -678,11 +744,11 @@ class RenderDisplayMixin(TabsMixin):
         same scene is rendered now, on the UI thread, before the file is written, and
         shown (see :meth:`_full_render_image`).
         """
-        if self._current_image is None:
-            QMessageBox.warning(self, 'No Image', 'No image to save.')
+        if self.current_image is None:
+            QMessageBox.warning(self._parent, 'No Image', 'No image to save.')
             return
         filename, _ = QFileDialog.getSaveFileName(
-            self,
+            self._parent,
             'Save Image',
             'simulated_model.png',
             'PNG Images (*.png)',
@@ -694,4 +760,113 @@ class RenderDisplayMixin(TabsMixin):
                 img_uint8 = _dn_to_display_uint8(self._full_render_image())
                 Image.fromarray(img_uint8, mode='L').save(filename)
             except Exception as e:
-                QMessageBox.critical(self, 'Error', f'Failed to save image:\n{e!s}')
+                QMessageBox.critical(self._parent, 'Error', f'Failed to save image:\n{e!s}')
+
+    # ---- Pan / zoom / cursor ----
+    def _on_press(self, event: QMouseEvent) -> None:
+        """Start a left-button pan or right-button object selection."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._zoom_ctl.on_mouse_press(event)
+            self._image_label.setCursor(Qt.CursorShape.ClosedHandCursor)
+        elif event.button() == Qt.MouseButton.RightButton:
+            img_v, img_u = self.label_pos_to_image_vu(event.position())
+            self.select_model_at(img_v, img_u)
+            self._right_drag_active = True
+            self.last_drag_img_vu = (img_v, img_u)
+
+    def _on_move(self, event: QMouseEvent) -> None:
+        """Pan or drag the selected object and update the status bar."""
+        self._zoom_ctl.on_mouse_move(event)
+        self.update_status_bar(event.position())
+        if self._right_drag_active and self.selected_model_key is not None:
+            img_v, img_u = self.label_pos_to_image_vu(event.position())
+            self.move_selected_by(img_v, img_u)
+
+    def _on_release(self, event: QMouseEvent) -> None:
+        """End a left-button pan or right-button drag."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._zoom_ctl.on_mouse_release(event)
+        elif event.button() == Qt.MouseButton.RightButton:
+            self._right_drag_active = False
+            self.last_drag_img_vu = None
+
+    def _on_wheel(self, event: QWheelEvent) -> None:
+        """Zoom the picture on a wheel event."""
+        self._zoom_ctl.on_wheel(event)
+
+    def _zoom_in(self) -> None:
+        """Zoom in about the viewport center."""
+        if self.base_pixmap is not None:
+            self._zoom_ctl.zoom_in_center()
+
+    def _zoom_out(self) -> None:
+        """Zoom out about the viewport center."""
+        if self.base_pixmap is not None:
+            self._zoom_ctl.zoom_out_center()
+
+    def _reset_view(self) -> None:
+        """Reset the zoom to 1x and refresh the display."""
+        self.zoom_factor = 1.0
+        self.zoom_label.setText(f'Zoom: {self.zoom_factor:.2f}x')
+        self._update_display()
+
+    def label_pos_to_image_vu(self, label_pos: QPointF) -> tuple[float, float]:
+        """Convert a label position to an image (v, u) position.
+
+        A Qt event position is a continuous pixel corner coordinate, the same measure
+        used by a scene for every position, and the zoom divide keeps it continuous.
+        Taking the whole number first would quantize the result to multiples of
+        ``1 / zoom``, and at zoom 1 no cursor position could then give a pixel's
+        center at all.
+
+        Parameters:
+            label_pos: Cursor position in label coordinates.
+
+        Returns:
+            ``(v, u)`` in image pixel corner coordinates.
+        """
+        img_u = float(label_pos.x()) / self.zoom_factor
+        img_v = float(label_pos.y()) / self.zoom_factor
+        return img_v, img_u
+
+    def update_status_bar(self, label_pos: QPointF) -> None:
+        """Update the status bar with the cursor's (v, u) and pixel value.
+
+        The printed position is the continuous pixel corner one; the sampled pixel
+        is the one containing it, which is its floor.
+
+        Parameters:
+            label_pos: Cursor position in label coordinates.
+        """
+        self.zoom_label.setText(f'Zoom: {self.zoom_factor:.2f}x')
+        if self.current_image is None:
+            self.status_label.setText(NO_CURSOR_TEXT)
+            return
+        img_v, img_u = self.label_pos_to_image_vu(label_pos)
+        height, width = self.current_image.shape
+        if 0 <= img_v < height and 0 <= img_u < width:
+            val = self.current_image[int(img_v), int(img_u)]
+            self.status_label.setText(f'V, U: {img_v:8.2f}, {img_u:8.2f}  Value: {val:9.6f}')
+        else:
+            self.status_label.setText(NO_CURSOR_TEXT)
+
+    # ---- Visual toggles ----
+    def set_visual_aids(self, shown: bool) -> None:
+        """Show or hide the marks for the body, star, and ring centers.
+
+        Parameters:
+            shown: True to show the marks.
+        """
+        self.show_visual_aids = shown
+        if self.current_image is not None:
+            self.base_pixmap = None
+            self.display_image()
+
+    def set_zoom_sharp(self, sharp: bool) -> None:
+        """Choose nearest-neighbor (sharp) or smooth zoom scaling.
+
+        Parameters:
+            sharp: True for nearest-neighbor scaling.
+        """
+        self._zoom_sharp = sharp
+        self._update_display()

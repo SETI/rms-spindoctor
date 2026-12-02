@@ -5,24 +5,22 @@ The tab bar holds the General, Optics, and Artifacts tabs, then a tab for each b
 name), then the ``+`` tab, which adds an object.  Each object's tab is its panel.  When the
 scene's objects change, every object tab is rebuilt from the scene, and each replaced panel
 is deleted.
+
+:class:`ObjectTabs` owns the tab bar, the warning shown above it, and the panel of every
+object.  It reads the edited scene through a callable, since loading a scene replaces it.
 """
 
 import re
+from collections.abc import Callable, Sequence
 from typing import Any
 
-from PyQt6.QtWidgets import QMessageBox, QWidget
+from PyQt6.QtWidgets import QLabel, QMessageBox, QTabWidget, QWidget
 
 from spindoctor.sim.scene.fields import default_body_name, default_body_range_km, scene_value
-from spindoctor.ui.sim_editor.base import SimEditorBase
 from spindoctor.ui.sim_editor.body import BodyPanel
 from spindoctor.ui.sim_editor.ring import RingFeaturePanel, RingSystemPanel, scene_ring_features
-from spindoctor.ui.sim_editor.scene_panel import BlockPanel, scrolled
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ScenePanel, scrolled
 from spindoctor.ui.sim_editor.star import StarPanel, default_star_name
-
-# The tabs before the first object tab: General, Optics, and Artifacts.
-FIXED_TAB_COUNT = 3
-# How long the status bar shows a message from an object panel, in milliseconds.
-_STATUS_MESSAGE_MS = 8000
 
 
 def _body_title(bodies: list[dict[str, Any]], index: int) -> str:
@@ -40,8 +38,87 @@ def _star_title(stars: list[dict[str, Any]], index: int) -> str:
     return str(scene_value(stars[index], 'name', default_star_name(index)))
 
 
-class TabsMixin(SimEditorBase):
-    """Builds the object tabs, adds and deletes objects, and deletes replaced panels."""
+class ObjectTabs:
+    """The editor's tab bar: builds the object tabs, and adds and deletes objects."""
+
+    def __init__(
+        self,
+        parent: QWidget,
+        *,
+        scene: Callable[[], dict[str, Any]],
+        fixed_pages: Sequence[tuple[QWidget, str]],
+        request_update: Callable[[], None],
+        show_message: Callable[[str], None],
+    ) -> None:
+        """Build the tab bar with the fixed tabs and the ``+`` tab.
+
+        Parameters:
+            parent: The window, the parent of the dialog that offers a new object.
+            scene: Returns the edited scene.
+            fixed_pages: The page and title of each tab before the first object tab.
+            request_update: Asks for a redraw once the edits pause.
+            show_message: Shows a sentence in the status bar.
+        """
+        self._parent = parent
+        self._scene = scene
+        self._request_update = request_update
+        self._show_message = show_message
+        self._fixed_count = len(fixed_pages)
+        # The panel of each body, in the order of the scene's bodies list.
+        self.body_panels: list[BodyPanel] = []
+        # The panel of each ring feature, in the order of the scene's features list, and
+        # the ring system's panel, on the first feature's tab.
+        self.ring_panels: list[RingFeaturePanel] = []
+        self.ring_system_panel: RingSystemPanel | None = None
+        # The panel of each star, in the order of the scene's stars list.
+        self.star_panels: list[StarPanel] = []
+        # The tab shown before the ``+`` tab was chosen, shown again when it is.
+        self._last_valid_tab_index = 0
+        # The warning shown above the tabs while two bodies share a range.
+        self.warning_label = QLabel('')
+        self.warning_label.setStyleSheet('color: orange;')
+        self.tab_widget = QTabWidget()
+        self.tab_widget.setMovable(False)
+        for page, title in fixed_pages:
+            self.tab_widget.addTab(page, title)
+        # The "+" tab, always last, has an empty page: choosing it offers a new object.
+        self._add_tab_widget = QWidget()
+        self.tab_widget.addTab(self._add_tab_widget, '+')
+        self.tab_widget.currentChanged.connect(self._on_tab_changed)
+
+    def object_panels(self) -> list[ScenePanel]:
+        """The panel of each body, each ring feature, the ring system, and each star."""
+        system = [] if self.ring_system_panel is None else [self.ring_system_panel]
+        return [*self.body_panels, *self.ring_panels, *system, *self.star_panels]
+
+    def show_object(self, kind: str, data_index: int) -> None:
+        """Show an object's tab, if it has one.
+
+        Parameters:
+            kind: ``'body'``, ``'ring'``, or ``'star'``.
+            data_index: The object's index in the scene's list.
+        """
+        tab_idx = self.tab_index(kind, data_index)
+        if tab_idx is not None:
+            self.tab_widget.setCurrentIndex(tab_idx)
+
+    def reload_object(self, kind: str, data_index: int) -> None:
+        """Show an object's keys from the scene in its panel, after the object moved.
+
+        A ring feature's position is the ring system's center, so the ring system's
+        panel reloads for any ring feature.
+
+        Parameters:
+            kind: ``'body'``, ``'ring'``, or ``'star'``.
+            data_index: The object's index in the scene's list.
+        """
+        if kind == 'ring':
+            if self.ring_system_panel is not None:
+                self.ring_system_panel.load(self._scene())
+            return
+        panels: Sequence[ScenePanel] = self.body_panels if kind == 'body' else self.star_panels
+        if 0 <= data_index < len(panels):
+            panels[data_index].load(self._scene())
 
     def _scene_list(self, key: str) -> list[dict[str, Any]]:
         """The scene's list of bodies or stars, empty when the scene leaves the key out.
@@ -49,21 +126,21 @@ class TabsMixin(SimEditorBase):
         Parameters:
             key: ``'bodies'`` or ``'stars'``.
         """
-        items = self.sim_params.get(key)
+        items = self._scene().get(key)
         return items if isinstance(items, list) else []
 
     def _select_tab(self, index: int) -> None:
         """Show the tab at ``index`` without offering a new object."""
-        self._tabs.blockSignals(True)
-        self._tabs.setCurrentIndex(index)
-        self._tabs.blockSignals(False)
+        self.tab_widget.blockSignals(True)
+        self.tab_widget.setCurrentIndex(index)
+        self.tab_widget.blockSignals(False)
         self._last_valid_tab_index = index
 
     def _on_tab_changed(self, index: int) -> None:
         """Remember the tab shown, or, for the ``+`` tab, go back and offer a new object."""
-        if self._tabs.signalsBlocked() or index < 0:
+        if self.tab_widget.signalsBlocked() or index < 0:
             return
-        if self._tabs.widget(index) is not self._add_tab_widget:
+        if self.tab_widget.widget(index) is not self._add_tab_widget:
             self._last_valid_tab_index = index
             return
         self._select_tab(self._last_valid_tab_index)
@@ -71,7 +148,7 @@ class TabsMixin(SimEditorBase):
 
     def _add_tab_dialog(self) -> None:
         """Ask which kind of object to add, and add it."""
-        msg = QMessageBox(self)
+        msg = QMessageBox(self._parent)
         msg.setWindowTitle('Add object')
         msg.setText('Add what type of model?')
         body_btn = msg.addButton('Body', QMessageBox.ButtonRole.AcceptRole)
@@ -81,11 +158,11 @@ class TabsMixin(SimEditorBase):
         msg.exec()
         clicked = msg.clickedButton()
         if clicked == body_btn:
-            self._add_body_tab()
+            self.add_body()
         elif clicked == ring_btn:
-            self._add_ring_tab()
+            self.add_ring()
         elif clicked == star_btn:
-            self._add_star_tab()
+            self.add_star()
 
     def _find_unique_name(self, base_name: str) -> str:
         """A name, ignoring case, that differs from each body's, star's, and ring feature's.
@@ -96,7 +173,7 @@ class TabsMixin(SimEditorBase):
         """
         bodies = self._scene_list('bodies')
         taken = {_body_title(bodies, index).lower() for index in range(len(bodies))}
-        for item in [*self._scene_list('stars'), *scene_ring_features(self.sim_params)]:
+        for item in [*self._scene_list('stars'), *scene_ring_features(self._scene())]:
             taken.add(str(scene_value(item, 'name', '')).lower())
         if base_name.lower() not in taken:
             return base_name
@@ -107,13 +184,13 @@ class TabsMixin(SimEditorBase):
             number += 1
         return f'{prefix}{number}'
 
-    def _add_body_tab(self) -> None:
+    def add_body(self) -> None:
         """Add a body to the scene and show its tab.
 
         A new body sets its name, a range that orders it apart from the other bodies, and
         the required semi-axes; every other key is left out of the scene.
         """
-        bodies = self.sim_params.setdefault('bodies', [])
+        bodies = self._scene().setdefault('bodies', [])
         bodies.append(
             {
                 'name': self._find_unique_name(f'Body{len(bodies) + 1}'),
@@ -124,13 +201,13 @@ class TabsMixin(SimEditorBase):
         )
         self._show_objects(selected=('body', len(bodies) - 1))
 
-    def _add_ring_tab(self) -> None:
+    def add_ring(self) -> None:
         """Add a ring feature to the scene, with a ring system if it has none, and show it.
 
         A new ring system sets only the opening angles, which it requires.  A new feature
         sets its name and the keys required by a ringlet.
         """
-        ring_system = self.sim_params.setdefault(
+        ring_system = self._scene().setdefault(
             'ring_system', {'geometry': {'opening_deg_obs': 90.0, 'opening_deg_sun': 90.0}}
         )
         features = ring_system.setdefault('features', [])
@@ -145,9 +222,9 @@ class TabsMixin(SimEditorBase):
         )
         self._show_objects(selected=('ring', len(features) - 1))
 
-    def _add_star_tab(self) -> None:
+    def add_star(self) -> None:
         """Add a star to the scene and show its tab; the star sets only its name."""
-        stars = self.sim_params.setdefault('stars', [])
+        stars = self._scene().setdefault('stars', [])
         stars.append({'name': self._find_unique_name(f'Star{len(stars) + 1}')})
         self._show_objects(selected=('star', len(stars) - 1))
 
@@ -158,19 +235,18 @@ class TabsMixin(SimEditorBase):
             selected: The kind and list index of the object whose tab to show, or None
                 to keep the tab shown.
         """
-        self._rebuild_dynamic_tabs(selected=selected)
-        self._validate_ranges()
-        self._updater.request_update()
+        self.rebuild(selected=selected)
+        self._request_update()
 
-    def _find_tab_by_properties(self, kind: str, data_index: int) -> int | None:
+    def tab_index(self, kind: str, data_index: int) -> int | None:
         """The tab index of an object's panel, or None for an object without a tab.
 
         Parameters:
             kind: ``'body'``, ``'ring'``, or ``'star'``.
             data_index: The object's index in the scene's list.
         """
-        for tab_idx in range(FIXED_TAB_COUNT, self._tabs.count()):
-            widget = self._tabs.widget(tab_idx)
+        for tab_idx in range(self._fixed_count, self.tab_widget.count()):
+            widget = self.tab_widget.widget(tab_idx)
             if (
                 widget is not None
                 and widget.property('kind') == kind
@@ -179,7 +255,7 @@ class TabsMixin(SimEditorBase):
                 return tab_idx
         return None
 
-    def _delete_tab_by_index(self, kind: str, data_index: int) -> None:
+    def delete_object(self, kind: str, data_index: int) -> None:
         """Delete an object from the scene, and its tab.
 
         The ring system's azimuthal and moonlet blocks are edited on the first feature's
@@ -191,64 +267,70 @@ class TabsMixin(SimEditorBase):
             data_index: The object's index in the scene's list.
         """
         if kind == 'ring':
-            features = scene_ring_features(self.sim_params)
-            ring_system = self.sim_params.get('ring_system', {})
+            features = scene_ring_features(self._scene())
+            ring_system = self._scene().get('ring_system', {})
             if len(features) == 1 and (ring_system.get('azimuthal') or ring_system.get('moonlets')):
-                self._show_status(
+                self._show_message(
                     'Cannot delete the last ring feature while system-level '
                     'azimuthal / moonlets blocks exist; disable those blocks first.'
                 )
                 return
             del features[data_index]
             if not features:
-                self.sim_params.pop('ring_system', None)
+                self._scene().pop('ring_system', None)
         elif kind in ('body', 'star'):
             del self._scene_list('bodies' if kind == 'body' else 'stars')[data_index]
         else:
             raise AssertionError(f'Unknown kind: {kind}')
         self._show_objects()
 
-    def _rebuild_dynamic_tabs(self, *, selected: tuple[str, int] | None = None) -> None:
+    def rebuild(self, *, selected: tuple[str, int] | None = None) -> None:
         """Rebuild every object tab from the scene, deleting each replaced panel.
+
+        The warning above the tabs is then shown while two bodies share a range.
 
         Parameters:
             selected: The kind and list index of the object whose tab to show, or None
                 to show the tab with the kind and title of the tab shown before, or else
                 the General tab.
         """
-        current = self._tabs.currentWidget()
+        current = self.tab_widget.currentWidget()
         kept: tuple[Any, str] | None = None
         if selected is None and current is not None and current.property('kind') is not None:
-            kept = (current.property('kind'), self._tabs.tabText(self._tabs.currentIndex()))
-        self._tabs.blockSignals(True)
-        while self._tabs.count() > FIXED_TAB_COUNT + 1:
-            self._tabs.removeTab(FIXED_TAB_COUNT)
+            kept = (
+                current.property('kind'),
+                self.tab_widget.tabText(self.tab_widget.currentIndex()),
+            )
+        self.tab_widget.blockSignals(True)
+        while self.tab_widget.count() > self._fixed_count + 1:
+            self.tab_widget.removeTab(self._fixed_count)
         replaced = [
-            *(panel.widget for panel in self._body_panels),
-            *(panel.widget for panel in self._ring_panels),
-            *(panel.widget for panel in self._star_panels),
+            *(panel.widget for panel in self.body_panels),
+            *(panel.widget for panel in self.ring_panels),
+            *(panel.widget for panel in self.star_panels),
         ]
         for old_page in replaced:
             old_page.deleteLater()
         pages = [*self._build_body_tabs(), *self._build_ring_tabs(), *self._build_star_tabs()]
         index = 0
         for offset, (page, title) in enumerate(pages):
-            tab_idx = self._tabs.insertTab(FIXED_TAB_COUNT + offset, page, title)
+            tab_idx = self.tab_widget.insertTab(self._fixed_count + offset, page, title)
             kind = page.property('kind')
             if (kind, page.property('data_index')) == selected or (kind, title) == kept:
                 index = tab_idx
-        self._tabs.blockSignals(False)
+        self.tab_widget.blockSignals(False)
         self._select_tab(index)
+        self._validate_ranges()
 
     def _build_body_tabs(self) -> list[tuple[QWidget, str]]:
         """Build each body's panel, and return its page and title, nearest body first."""
         bodies = self._scene_list('bodies')
-        self._body_panels = [self._build_body_panel(i) for i in range(len(bodies))]
+        self.body_panels = [self._build_body_panel(i) for i in range(len(bodies))]
         order = sorted(
             range(len(bodies)),
             key=lambda i: (self._body_range_km(i), _body_title(bodies, i).lower()),
         )
-        return [(self._body_panels[i].widget, _body_title(bodies, i)) for i in order]
+        return [(self.body_panels[i].widget, _body_title(bodies, i)) for i in order]
 
     def _build_ring_tabs(self) -> list[tuple[QWidget, str]]:
         """Build the panels of the ring features and the ring system, and return the pages.
@@ -256,27 +338,25 @@ class TabsMixin(SimEditorBase):
         The ring system's page sits on the first feature's tab, so the features keep the
         order of the scene's list.
         """
-        features = scene_ring_features(self.sim_params)
-        self._ring_panels = [self._build_ring_panel(i) for i in range(len(features))]
-        self._ring_system_panel = None
-        if self._ring_panels:
-            self._ring_system_panel = RingSystemPanel(
-                scene=lambda: self.sim_params, on_edit=self._on_ring_system_panel_edited
+        features = scene_ring_features(self._scene())
+        self.ring_panels = [self._build_ring_panel(i) for i in range(len(features))]
+        self.ring_system_panel = None
+        if self.ring_panels:
+            self.ring_system_panel = RingSystemPanel(
+                scene=self._scene, on_edit=self._on_ring_system_panel_edited
             )
-            self._ring_system_panel.load(self.sim_params)
-            self._ring_panels[0].pages.addTab(
-                scrolled(self._ring_system_panel.widget), 'Ring system'
-            )
+            self.ring_system_panel.load(self._scene())
+            self.ring_panels[0].pages.addTab(scrolled(self.ring_system_panel.widget), 'Ring system')
         return [
-            (panel.widget, _ring_title(features, i)) for i, panel in enumerate(self._ring_panels)
+            (panel.widget, _ring_title(features, i)) for i, panel in enumerate(self.ring_panels)
         ]
 
     def _build_star_tabs(self) -> list[tuple[QWidget, str]]:
         """Build each star's panel, and return its page and title, by name."""
         stars = self._scene_list('stars')
-        self._star_panels = [self._build_star_panel(i) for i in range(len(stars))]
+        self.star_panels = [self._build_star_panel(i) for i in range(len(stars))]
         order = sorted(range(len(stars)), key=lambda i: _star_title(stars, i).lower())
-        return [(self._star_panels[i].widget, _star_title(stars, i)) for i in order]
+        return [(self.star_panels[i].widget, _star_title(stars, i)) for i in order]
 
     def _body_range_km(self, idx: int) -> float:
         """The range at which the renderer draws the body at ``idx``.
@@ -290,7 +370,7 @@ class TabsMixin(SimEditorBase):
         """The smallest whole range, from 1 km up, that differs from each body's and the
         ring system's."""
         taken = {self._body_range_km(idx) for idx in range(len(self._scene_list('bodies')))}
-        ring_system = self.sim_params.get('ring_system')
+        ring_system = self._scene().get('ring_system')
         if isinstance(ring_system, dict) and ring_system.get('range_km') is not None:
             taken.add(float(ring_system['range_km']))
         candidate = 1.0
@@ -302,24 +382,18 @@ class TabsMixin(SimEditorBase):
         """Show a warning above the tabs while two bodies share a range."""
         ranges = [self._body_range_km(idx) for idx in range(len(self._scene_list('bodies')))]
         duplicates = len(ranges) != len(set(ranges))
-        self._warning_label.setText('Warning: duplicate body ranges' if duplicates else '')
-
-    def _show_status(self, text: str) -> None:
-        """Show a sentence in the status bar."""
-        status_bar = self.statusBar()
-        if status_bar is not None:
-            status_bar.showMessage(text, _STATUS_MESSAGE_MS)
+        self.warning_label.setText('Warning: duplicate body ranges' if duplicates else '')
 
     def _build_body_panel(self, idx: int) -> BodyPanel:
         """Build and load the panel of the body at ``idx``, tagged for the tab lookups."""
         panel = BodyPanel(
             idx,
-            scene=lambda: self.sim_params,
+            scene=self._scene,
             on_edit=self._on_body_panel_edited,
-            on_delete=lambda edited: self._delete_tab_by_index('body', edited.index),
-            on_message=self._show_status,
+            on_delete=lambda edited: self.delete_object('body', edited.index),
+            on_message=self._show_message,
         )
-        panel.load(self.sim_params)
+        panel.load(self._scene())
         panel.widget.setProperty('kind', 'body')
         panel.widget.setProperty('data_index', idx)
         return panel
@@ -330,24 +404,26 @@ class TabsMixin(SimEditorBase):
         Parameters:
             panel: The panel whose controls the operator edited.
         """
-        panel.save(self.sim_params)
-        tab_idx = self._find_tab_by_properties('body', panel.index)
+        panel.save(self._scene())
+        tab_idx = self.tab_index('body', panel.index)
         if tab_idx is not None:
-            self._tabs.setTabText(tab_idx, _body_title(self._scene_list('bodies'), panel.index))
+            self.tab_widget.setTabText(
+                tab_idx, _body_title(self._scene_list('bodies'), panel.index)
+            )
         self._validate_ranges()
-        self._updater.request_update()
+        self._request_update()
 
     def _build_ring_panel(self, idx: int) -> RingFeaturePanel:
         """Build and load the panel of the ring feature at ``idx``, tagged for the tab
         lookups."""
         panel = RingFeaturePanel(
             idx,
-            scene=lambda: self.sim_params,
+            scene=self._scene,
             on_edit=self._on_ring_panel_edited,
-            on_delete=lambda edited: self._delete_tab_by_index('ring', edited.index),
-            on_message=self._show_status,
+            on_delete=lambda edited: self.delete_object('ring', edited.index),
+            on_message=self._show_message,
         )
-        panel.load(self.sim_params)
+        panel.load(self._scene())
         panel.widget.setProperty('kind', 'ring')
         panel.widget.setProperty('data_index', idx)
         return panel
@@ -358,12 +434,12 @@ class TabsMixin(SimEditorBase):
         Parameters:
             panel: The panel whose controls the operator edited.
         """
-        panel.save(self.sim_params)
-        tab_idx = self._find_tab_by_properties('ring', panel.index)
+        panel.save(self._scene())
+        tab_idx = self.tab_index('ring', panel.index)
         if tab_idx is not None:
-            features = scene_ring_features(self.sim_params)
-            self._tabs.setTabText(tab_idx, _ring_title(features, panel.index))
-        self._updater.request_update()
+            features = scene_ring_features(self._scene())
+            self.tab_widget.setTabText(tab_idx, _ring_title(features, panel.index))
+        self._request_update()
 
     def _on_ring_system_panel_edited(self, panel: BlockPanel) -> None:
         """Write the edited ring system's keys into the scene and redraw.
@@ -371,18 +447,18 @@ class TabsMixin(SimEditorBase):
         Parameters:
             panel: The ring system's panel.
         """
-        panel.save(self.sim_params)
-        self._updater.request_update()
+        panel.save(self._scene())
+        self._request_update()
 
     def _build_star_panel(self, idx: int) -> StarPanel:
         """Build and load the panel of the star at ``idx``, tagged for the tab lookups."""
         panel = StarPanel(
             idx,
-            scene=lambda: self.sim_params,
+            scene=self._scene,
             on_edit=self._on_star_panel_edited,
-            on_delete=lambda edited: self._delete_tab_by_index('star', edited.index),
+            on_delete=lambda edited: self.delete_object('star', edited.index),
         )
-        panel.load(self.sim_params)
+        panel.load(self._scene())
         panel.widget.setProperty('kind', 'star')
         panel.widget.setProperty('data_index', idx)
         return panel
@@ -393,8 +469,8 @@ class TabsMixin(SimEditorBase):
         Parameters:
             panel: The panel whose controls the operator edited.
         """
-        panel.save(self.sim_params)
-        tab_idx = self._find_tab_by_properties('star', panel.index)
+        panel.save(self._scene())
+        tab_idx = self.tab_index('star', panel.index)
         if tab_idx is not None:
-            self._tabs.setTabText(tab_idx, _star_title(self._scene_list('stars'), panel.index))
-        self._updater.request_update()
+            self.tab_widget.setTabText(tab_idx, _star_title(self._scene_list('stars'), panel.index))
+        self._request_update()
