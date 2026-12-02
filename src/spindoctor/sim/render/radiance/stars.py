@@ -719,7 +719,7 @@ def render_sky_counts(
         seed: The stage sub-seed for the sky realization.
         a: Cumulative-count law intercept ``log10 N(<m)`` at ``m = 0``.
         b: Cumulative-count law slope per magnitude.
-        density_factor: Multiplier on the counts (1 is mid galactic latitude).
+        density_factor: Multiplier on the counts (1 leaves them unscaled).
         pixel_scale_arcsec: Angular pixel scale (arcsec / detector pixel).
         faint_cutoff_mag: The faint magnitude the count integral is truncated at.
         zero_point: Flux a magnitude-0 star deposits per second.

@@ -16,6 +16,7 @@ scene's mapping, which stays the scene's saved form.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -46,6 +47,8 @@ __all__ = [
     'DEFAULT_COMPANION_DELTA_MAG',
     'NOISE_SEED_MAX',
     'SKY_COUNTS_DEFAULTS',
+    'SKY_COUNTS_LATITUDE_LAW',
+    'SKY_COUNTS_REFERENCE_LATITUDE_DEG',
     'Expected',
     'ExpectedBand',
     'ExpectedStatus',
@@ -55,9 +58,11 @@ __all__ = [
     'NoiseSeed',
     'Scene',
     'SkyCounts',
+    'SkyCountsLatitudeLaw',
     'SpkError',
     'Star',
     'StarCompanion',
+    'sky_counts_law',
 ]
 
 #: The largest ``noise_seed``: the scene editor's control stops at the 32-bit limit.
@@ -71,13 +76,79 @@ NoiseSeed = Annotated[Int, AfterValidator(IntWithin(0, NOISE_SEED_MAX))]
 #: How much fainter a companion is than its star when the scene leaves it out, in magnitudes.
 DEFAULT_COMPANION_DELTA_MAG = 0.0
 
-#: The value each ``sky_counts`` key takes when a scene leaves it out.  Together they
-#: give the count law at mid galactic latitude.  A density factor of 1 leaves the counts
-#: unscaled, and the diffuse floor is 0.
+
+@dataclass(frozen=True, kw_only=True)
+class SkyCountsLatitudeLaw:
+    """The background-sky count law's dependence on galactic latitude.
+
+    The cumulative count of stars brighter than Johnson V magnitude m, per square
+    degree, is ``10 ** (a + b * m)``.  Both ``a`` and ``b`` grow linearly with
+    ``g = log10(1 / sin(max(|latitude|, cap_deg)))``, which is 0 at the galactic poles
+    and largest within ``cap_deg`` of the galactic plane.
+
+    Parameters:
+        a_pole: The intercept ``a`` at the galactic poles.
+        a_per_dex: How much ``a`` grows per unit of ``g``.
+        b_pole: The slope ``b`` at the galactic poles.
+        b_per_dex: How much ``b`` grows per unit of ``g``.
+        cap_deg: The latitude, in degrees, within which the law stops changing.
+    """
+
+    a_pole: float
+    a_per_dex: float
+    b_pole: float
+    b_per_dex: float
+    cap_deg: float
+
+
+#: The count law fitted to UCAC4 star counts over V 10 to 16, the range where UCAC4 is
+#: complete, on 1500 random one-degree patches.  The fit's RMS residual is 0.04 dex.
+#: Brighter than V 10 the law overestimates the Tycho-2 counts, by a factor of 1.4 to 2.3
+#: at V 8.  On the 12 image-library Cassini ISS and LORRI star frames whose stars could
+#: be measured, the law's count to each frame's depth over the detected count has a
+#: median of 0.99, and 8 of the 12 lie within a factor of 2.  The criterion, fixed before
+#: the comparison, was a median within a factor of 1.5 and two thirds of the frames
+#: within a factor of 2.  The study is ``util/sim_realism/sim_realism_sky_counts.py``.
+SKY_COUNTS_LATITUDE_LAW = SkyCountsLatitudeLaw(
+    a_pole=-2.249,
+    a_per_dex=-0.769,
+    b_pole=0.2960,
+    b_per_dex=0.1461,
+    cap_deg=9.47,
+)
+
+#: The galactic latitude of the default count law, in degrees.  Half the sky lies
+#: farther than this from the galactic plane, and half nearer.
+SKY_COUNTS_REFERENCE_LATITUDE_DEG = 30.0
+
+
+def sky_counts_law(
+    galactic_latitude_deg: float, *, law: SkyCountsLatitudeLaw = SKY_COUNTS_LATITUDE_LAW
+) -> tuple[float, float]:
+    """Return the count law's ``a`` and ``b`` at a galactic latitude.
+
+    Parameters:
+        galactic_latitude_deg: The galactic latitude in degrees, either sign.
+        law: The latitude law.
+
+    Returns:
+        ``(a, b)``: the cumulative count of stars brighter than magnitude m is
+        ``10 ** (a + b * m)`` per square degree.
+    """
+    latitude = max(abs(galactic_latitude_deg), law.cap_deg)
+    g = -math.log10(math.sin(math.radians(latitude)))
+    return law.a_pole + law.a_per_dex * g, law.b_pole + law.b_per_dex * g
+
+
+_REFERENCE_A, _REFERENCE_B = sky_counts_law(SKY_COUNTS_REFERENCE_LATITUDE_DEG)
+
+#: The value each ``sky_counts`` key takes when a scene leaves it out.  ``a`` and ``b``
+#: give the count law at :data:`SKY_COUNTS_REFERENCE_LATITUDE_DEG`.  A density factor of 1
+#: leaves the counts unscaled, and the diffuse floor is 0.
 SKY_COUNTS_DEFAULTS: Mapping[str, float] = MappingProxyType(
     {
-        'a': -3.1,
-        'b': 0.34,
+        'a': _REFERENCE_A,
+        'b': _REFERENCE_B,
         'density_factor': 1.0,
         'diffuse_e_per_px': 0.0,
     }
