@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 
 import numpy as np
 import pytest
@@ -133,7 +134,7 @@ def test_pair_hypotheses_count_every_star_found_at_the_offset() -> None:
     """Three stars with a source each at (2, -3) back the pair; a stray source does not."""
     predictions = [(50.0, 50.0), (150.0, 50.0), (100.0, 150.0)]
     sources = [[(52.0, 47.0), (70.0, 70.0)], [(152.1, 47.0)], [(101.9, 147.0)]]
-    best = pair_hypotheses(predictions, sources, max_residual_px=1.2, fit_rotation=False)[0]
+    best = pair_hypotheses(predictions, sources, max_residual_px=1.2, max_rotation_rad=None)[0]
     assert best.support == 3
     assert best.solved.offset_vu == pytest.approx((2.0, -3.0), abs=0.1)
 
@@ -142,7 +143,7 @@ def test_pair_hypotheses_put_the_best_supported_pair_first() -> None:
     """A coincidence between two strongest sources ranks below a pair three stars back."""
     predictions = [(50.0, 50.0), (150.0, 50.0), (100.0, 150.0)]
     sources = [[(60.0, 65.0), (52.0, 47.0)], [(160.0, 65.0), (152.0, 47.0)], [(102.0, 147.0)]]
-    found = pair_hypotheses(predictions, sources, max_residual_px=1.2, fit_rotation=False)
+    found = pair_hypotheses(predictions, sources, max_residual_px=1.2, max_rotation_rad=None)
     assert found[0].solved.offset_vu == pytest.approx((2.0, -3.0))
     assert found[-1].support == 2
 
@@ -151,14 +152,104 @@ def test_pair_hypotheses_do_not_pair_one_source_with_itself() -> None:
     """A source in two stars' windows is not paired with itself."""
     predictions = [(50.0, 50.0), (50.5, 50.0)]
     sources = [[(52.0, 47.0)], [(52.0, 47.0)]]
-    assert pair_hypotheses(predictions, sources, max_residual_px=1.2, fit_rotation=False) == []
+    assert pair_hypotheses(predictions, sources, max_residual_px=1.2, max_rotation_rad=None) == []
 
 
 def test_pair_hypotheses_refuse_a_residual_over_the_tolerance() -> None:
     """Two stars whose offsets differ by 3 px have a residual of 1.5 px and do not pass."""
     predictions = [(50.0, 50.0), (150.0, 50.0)]
     sources = [[(52.0, 47.0)], [(155.0, 47.0)]]
-    assert pair_hypotheses(predictions, sources, max_residual_px=1.2, fit_rotation=False) == []
+    assert pair_hypotheses(predictions, sources, max_residual_px=1.2, max_rotation_rad=None) == []
+
+
+@pytest.mark.parametrize(('max_rotation_deg', 'n_pairs'), [(5.0, 0), (10.0, 1)])
+def test_pair_hypotheses_refuse_a_rotation_at_the_limit(
+    max_rotation_deg: float, n_pairs: int
+) -> None:
+    """Two stars 20 px apart turned 6 deg pass the residual, and the rotation limit decides.
+
+    A 6 deg turn about their midpoint moves the two stars 2.09 px against each other, a
+    residual of 1.05 px within the 1.2 px tolerance, so only ``max_rotation_rad`` refuses
+    the pair.
+
+    Parameters:
+        max_rotation_deg: The rotation limit, in degrees.
+        n_pairs: How many pairs should pass.
+    """
+    predictions = [(300.0, 300.0), (300.0, 320.0)]
+    theta = math.radians(6.0)
+    sources = [
+        [(300.0 + 2.0 + 10.0 * math.sin(theta), 310.0 - 3.0 - 10.0 * math.cos(theta))],
+        [(300.0 + 2.0 - 10.0 * math.sin(theta), 310.0 - 3.0 + 10.0 * math.cos(theta))],
+    ]
+    found = pair_hypotheses(
+        predictions,
+        sources,
+        max_residual_px=1.2,
+        max_rotation_rad=math.radians(max_rotation_deg),
+    )
+    assert len(found) == n_pairs
+
+
+# Where the searched stars of the turned-solution tests are predicted, 300 px or more from
+# pixel (0, 0).
+_FAR_PREDICTIONS = [(300.0, 300.0), (310.0, 315.0)]
+
+
+def _turned(rotation_deg: float, placed_vu: tuple[float, float]) -> TwoStarAssignment:
+    """Return a rotated solution that puts the first far prediction at ``placed_vu``."""
+    theta = math.radians(rotation_deg)
+    pv, pu = _FAR_PREDICTIONS[0]
+    offset = (
+        placed_vu[0] - (math.cos(theta) * pv - math.sin(theta) * pu),
+        placed_vu[1] - (math.sin(theta) * pv + math.cos(theta) * pu),
+    )
+    return TwoStarAssignment(offset_vu=offset, residual_px=0.1, rotation_rad=theta)
+
+
+@pytest.mark.parametrize(
+    ('other', 'agrees'),
+    [
+        (dataclasses.replace(_turned(2.0, (302.0, 297.0)), rotation_rad=0.0), False),
+        (_turned(1.25, (302.0, 297.0)), True),
+    ],
+    ids=['same_offset_other_rotation', 'other_offset_same_placement'],
+)
+def test_turned_solutions_agree_by_where_they_put_the_stars(
+    other: TwoStarAssignment, agrees: bool
+) -> None:
+    """Rotated solutions agree when they put the stars together, whatever their offsets.
+
+    The first solution turns 2 deg and puts the first far star at (302, 297).  One with
+    its offset and no turn puts the stars about 15 px away.  One turned 1.25 deg that puts
+    the first star at the same place has an offset 5.6 px from the first's, yet puts the
+    second star 0.24 px from where the first solution does.
+
+    Parameters:
+        other: The solution compared with the first.
+        agrees: Whether the two should agree.
+    """
+    first = _turned(2.0, (302.0, 297.0))
+    assert first.agrees_with(other, _FAR_PREDICTIONS, tolerance_px=2.4) is agrees
+
+
+def test_choose_pair_counts_a_rival_with_the_same_offset_and_another_rotation() -> None:
+    """A survivor that shares the chosen pair's offset but turns 2 deg more is a rival."""
+    turned = _turned(2.0, (302.0, 297.0))
+    straight = dataclasses.replace(turned, rotation_rad=0.0)
+    hypotheses = [
+        dataclasses.replace(_hyp(turned.offset_vu, 2), solved=solved)
+        for solved in (turned, straight)
+    ]
+    choice = choose_pair(
+        hypotheses,
+        refute=lambda h: None,
+        brightness=lambda h: 1.0,
+        predictions=_FAR_PREDICTIONS,
+        tolerance_px=2.4,
+        rival_factor=4.0,
+    )
+    assert choice.rivals == 1
 
 
 def test_star_like_source_skips_a_source_unlike_the_star(
@@ -474,6 +565,7 @@ def _choose(
         hypotheses,
         refute=lambda h: 'refuted' if h.solved.offset_vu in refuted else None,
         brightness=lambda h: lights[h.solved.offset_vu],
+        predictions=[(0.0, 0.0)],
         tolerance_px=2.4,
         rival_factor=4.0,
     )
