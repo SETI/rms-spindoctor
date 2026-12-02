@@ -116,8 +116,8 @@ navigation:
         # outside_light_sky_band_px wide beyond that margin.  How far the
         # answer moves is added in quadrature to the translation sigma: light
         # the template leaves out (a far body beside the limb, a ring,
-        # saturation spill) pulls the refinement, and the move is a lower bound
-        # on that pull (#1050).  On 43 real disc frames with star or operator
+        # saturation spill) pulls the refinement, and the move measures the
+        # answer's sensitivity to that light, not a bound on the pull (#1050).  On 43 real disc frames with star or operator
         # truth it was 0.016 to 0.11 px on 33 and 0.20 to 1.41 px on the other
         # 10 (a mutual event, Saturn with its rings, Saturn in scattered light,
         # and six answers already flagged spurious).
