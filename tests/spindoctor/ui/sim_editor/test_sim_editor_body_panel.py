@@ -190,6 +190,30 @@ def test_the_crater_radii_cannot_cross(model: Any) -> None:
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
+def test_loading_another_radius_pair_shows_both_radii(model: Any) -> None:
+    """A second load into the same panel shows its radii, not ones clipped by the first."""
+    base = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
+    panel = _loaded(model, {**base, 'crater_min_radius': 0.02, 'crater_max_radius': 0.04})
+    panel.load({'bodies': [{**base, 'crater_min_radius': 0.06, 'crater_max_radius': 0.08}]})
+    assert panel.rows()['crater_min_radius'].editor.value() == pytest.approx(0.06)
+
+
+def test_a_cleared_crater_radius_shows_the_default(model: Any) -> None:
+    """Clearing the smallest radius shows the renderer's default, not a clipped value."""
+    base = {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'crater_max_radius': 0.04}
+    panel = _loaded(model, {**base, 'crater_min_radius': 0.02})
+    panel.rows()['crater_min_radius'].set_check.setChecked(False)
+    model._updater.immediate_update()
+    assert panel.rows()['crater_min_radius'].editor.value() == pytest.approx(0.05)
+
+
+def test_a_mesh_body_cannot_add_a_disc_storm(model: Any) -> None:
+    """The mesh shape does not use the disc texture, so its storm list takes no new entry."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'shape_model': 'polyhedral_mesh'})
+    storms = panel.groups['Textures'].nested['disc_texture'].lists['storms']
+    assert storms.add_button.isEnabled() is False
+
+
 def test_an_added_transit_validates(model: Any) -> None:
     """A transit added with the add button has a shadow, which validation needs."""
     panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})

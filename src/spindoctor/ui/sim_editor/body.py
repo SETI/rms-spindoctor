@@ -290,6 +290,11 @@ class BodyPanel:
         self._owned = {key for _, keys in BODY_SUB_PANELS for key in keys}
         # The loaded body's keys that no control edits, kept as loaded.
         self._unowned: dict[str, Any] = {}
+        low_box, high_box = self._crater_boxes()
+        self._crater_ranges = (
+            (low_box.minimum(), low_box.maximum()),
+            (high_box.minimum(), high_box.maximum()),
+        )
         for row in self.rows().values():
             row.before_set = self._refresh
         transits = self.groups['Textures'].lists['transits']
@@ -315,6 +320,7 @@ class BodyPanel:
 
     def _load_body(self, body: Mapping[str, Any]) -> None:
         """Show a body's values in the controls."""
+        self._widen_crater_bounds()
         for (_, keys), controls in zip(BODY_SUB_PANELS, self.groups.values(), strict=True):
             controls.load({key: body[key] for key in keys if key in body})
         self._unowned = {key: value for key, value in body.items() if key not in self._owned}
@@ -341,6 +347,7 @@ class BodyPanel:
 
     def _show_values(self, values: Mapping[str, Any]) -> None:
         """Show the renderer's values in the unset rows."""
+        self._widen_crater_bounds()
         for controls in self.groups.values():
             controls.show_unset(values)
         self._show_unused()
@@ -374,17 +381,52 @@ class BodyPanel:
                     if path in reasons or path.split('.')[0] in reasons
                 }
             )
-            for key, entries in controls.lists.items():
-                reason = reasons.get(key)
-                entries.add_button.setEnabled(reason is None)
-                entries.add_button.setToolTip(reason or '')
+            self._gray_entry_lists(controls, '', reasons)
         self._tie_crater_bounds()
+
+    def _gray_entry_lists(
+        self, controls: BlockControls, prefix: str, reasons: Mapping[str, str]
+    ) -> None:
+        """Disable the Add button of each entry list, nested ones included, that is unused.
+
+        Parameters:
+            controls: The controls holding the lists.
+            prefix: The dotted path of ``controls`` within the body, empty at the top.
+            reasons: Why the body does not use each key, keyed by its path in the body.
+        """
+        for key, entries in controls.lists.items():
+            path = f'{prefix}{key}'
+            reason = reasons.get(path) or reasons.get(path.split('.')[0])
+            entries.add_button.setEnabled(reason is None)
+            entries.add_button.setToolTip(reason or '')
+        for key, nested in controls.nested.items():
+            self._gray_entry_lists(nested, f'{prefix}{key}.', reasons)
+
+    def _crater_boxes(self) -> tuple[QDoubleSpinBox, QDoubleSpinBox]:
+        """The spin boxes of the smallest and the largest crater radius."""
+        rows = self.groups['Surface'].rows
+        return (
+            typing.cast(QDoubleSpinBox, rows['crater_min_radius'].editor),
+            typing.cast(QDoubleSpinBox, rows['crater_max_radius'].editor),
+        )
+
+    def _widen_crater_bounds(self) -> None:
+        """Give both crater radius boxes their declared ranges back before a value is shown."""
+        for box, (minimum, maximum) in zip(self._crater_boxes(), self._crater_ranges, strict=True):
+            box.blockSignals(True)
+            box.setRange(minimum, maximum)
+            box.blockSignals(False)
 
     def _tie_crater_bounds(self) -> None:
         """Keep the smallest crater radius below the largest, as validation requires."""
-        rows = self.groups['Surface'].rows
-        low_box = typing.cast(QDoubleSpinBox, rows['crater_min_radius'].editor)
-        high_box = typing.cast(QDoubleSpinBox, rows['crater_max_radius'].editor)
+        low_box, high_box = self._crater_boxes()
+        self._widen_crater_bounds()
+        # An unset radius shows its default, which validation compares, however the old
+        # limits clipped it when the row was cleared.
+        for key in ('crater_min_radius', 'crater_max_radius'):
+            row = self.groups['Surface'].rows[key]
+            if not row.is_set():
+                row.show_unset(None)
         low, high = low_box.value(), high_box.value()
         if low >= high:
             return
