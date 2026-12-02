@@ -34,8 +34,8 @@ offset_rotation_deg: 1.43
 # fifth of its spread):
 # - BodyDiscCorrelateNav recovers the roll within 0.05 deg and lands 0.52 to 0.58 px
 #   off, the bias that the navigator's Lambert template shows on a body shaded with the
-#   lunar-Lambert law.
-# - BodyLimbNav fits a roll 0.32 deg short of the planted one, so its offset about the
+#   lunar-Lambert law (#1110).
+# - BodyLimbNav fits a roll 0.32 deg short of the planted one (#1457), so its offset about the
 #   boresight lands 1.1 to 1.6 px off.  The fused answer takes the limb's roll.
 # - BodyBlobNav is converted with that roll and lands 1.2 to 1.6 px off.
 # The fused answer lands 0.58 to 0.70 px off.

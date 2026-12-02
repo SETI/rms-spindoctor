@@ -50,11 +50,11 @@ offset_rotation_deg: 1.31
 # - BodyDiscCorrelateNav on JANUS fits a roll 0.13 deg past the planted one and lands
 #   0.73 to 0.79 px off.  It carries the fused answer alone.
 # - BodyBlobNav on JANUS lands 6.43 to 6.45 px off, the full motion of the roll at the
-#   moon: the first pass does not agree on a roll here, so its shift is not converted.  It is
-#   set aside behind the disc correlation.
+#   moon: the first pass does not agree on a roll here, so its shift is not converted
+#   (#1458).  It is set aside behind the disc correlation.
 # Two techniques are spurious on every draw.  BodyLimbNav fits a roll of 0.15 deg
-# against the planted 1.31 deg and lands 6.6 px off; with the roll left at 0 it lands
-# 1.4 px off and counts.  BodyTerminatorNav lands 27 to 89 px off, and does the same
+# against the planted 1.31 deg and lands 6.6 px off (#1456); with the roll left at 0 it lands
+# 1.4 px off and counts.  BodyTerminatorNav lands 27 to 89 px off (#223), and does the same
 # with the roll left at 0.
 expected:
   status: success
