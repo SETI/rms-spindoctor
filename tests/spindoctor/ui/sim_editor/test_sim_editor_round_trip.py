@@ -698,7 +698,11 @@ def test_gui_authored_ring_system_reaches_every_schema_key(model: Any) -> None:
         for _, controls in panel.groups:
             _set_every_key(controls)
     _set_every_key(model._ring_system_panel.controls)
+    for index in (1, 2):
+        model._ring_panels[index].rows()['width_px'].set_check.setChecked(False)
 
+    features = model.sim_params['ring_system']['features']
+    assert all('width_px' not in features[index] for index in (1, 2))
     authored = _key_paths(model.sim_params['ring_system'])
     missing = _type_key_paths(RingSystem) - authored
     assert not missing, f'ring_system keys not reachable from the editor: {sorted(missing)}'

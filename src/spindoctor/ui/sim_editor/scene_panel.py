@@ -357,6 +357,8 @@ class FieldRow(QWidget):
                 self.set_check.setChecked(False)
                 self.set_check.blockSignals(False)
                 return
+            if isinstance(self.editor, QSpinBox):
+                value = int(value)
             self._loaded = value
             self._show(value)
         else:

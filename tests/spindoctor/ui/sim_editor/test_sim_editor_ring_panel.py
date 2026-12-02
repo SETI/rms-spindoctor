@@ -243,6 +243,23 @@ def test_a_duplicate_ring_name_is_put_back(model: Any) -> None:
     assert model.sim_params['ring_system']['features'][1]['name'] == 'Outer'
 
 
+def test_a_duplicate_ring_name_is_put_back_while_the_scene_is_refused(model: Any) -> None:
+    """A duplicate name is put back even when another key of the feature is invalid."""
+    _loaded(model, _FULL_RING_SYSTEM)
+    model._ring_panels[1].rows()['kind'].editor.setCurrentText('wave')
+    _rename(model._ring_panels[1], 'inner')
+    assert model.sim_params['ring_system']['features'][1]['name'] == 'Outer'
+
+
+def test_checking_an_integer_row_writes_an_integer(model: Any) -> None:
+    """Checking an integer key takes the renderer's value as an integer."""
+    _loaded(model, _FULL_RING_SYSTEM)
+    row = model._ring_system_panel.controls.all_rows()['azimuthal.spokes.count']
+    row.set_check.setChecked(False)
+    row.set_check.setChecked(True)
+    assert isinstance(model.sim_params['ring_system']['azimuthal']['spokes']['count'], int)
+
+
 def test_a_put_back_ring_name_says_why(model: Any) -> None:
     """Putting a ring name back says so in the status bar."""
     _loaded(model, _FULL_RING_SYSTEM)

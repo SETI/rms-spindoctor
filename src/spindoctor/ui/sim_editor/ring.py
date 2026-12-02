@@ -29,7 +29,6 @@ positive and its eccentric amplitude below it, and a spoke's inner radius stays 
 its outer radius.
 """
 
-import copy
 import dataclasses
 import re
 import typing
@@ -38,7 +37,6 @@ from typing import Any
 
 from PyQt6.QtWidgets import QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
 
-from spindoctor.schema import SchemaError, parse
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
 from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE_KEYS
@@ -346,18 +344,29 @@ class RingFeaturePanel:
         """Why ``feature`` would share a name with another feature, or None when it would
         not.
 
-        The ring system is checked as it is; a system that validation refuses for another
-        reason leaves the names unchecked, and the refusal says why.
+        The names are compared as they stand, whether or not the rest of the scene is
+        valid. An unnamed feature takes its positional name, and names are compared
+        without regard to case.
         """
-        ring_system = copy.deepcopy(self._scene().get('ring_system'))
-        if not isinstance(ring_system, dict) or not isinstance(ring_system.get('features'), list):
+        ring_system = self._scene().get('ring_system')
+        features = ring_system.get('features') if isinstance(ring_system, dict) else None
+        if not isinstance(features, list):
             return None
-        ring_system['features'][self.index] = feature
-        try:
-            parse(RingSystem, ring_system, source='ring_system')
-        except SchemaError as error:
-            text = str(error)
-            return text if 'effective name' in text else None
+        names = [
+            str(entry.get('name') or f'RING-FEATURE-{position + 1}').upper()
+            for position, entry in enumerate(features)
+            if isinstance(entry, dict)
+        ]
+        if len(names) != len(features):
+            return None
+        names[self.index] = str(feature.get('name') or f'RING-FEATURE-{self.index + 1}').upper()
+        for position, name in enumerate(names):
+            if position != self.index and name == names[self.index]:
+                return (
+                    f'shares the effective name {name!r} with features[{position}] (names '
+                    f'are compared without regard to case, and an unnamed feature takes its '
+                    f'positional RING-FEATURE-<n> name); give each feature its own name'
+                )
         return None
 
     def _on_edited(self) -> None:
