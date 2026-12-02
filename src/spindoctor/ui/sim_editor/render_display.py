@@ -169,8 +169,8 @@ class RenderDisplayMixin(SimEditorBase):
         idle timer restarts.  When it fires, :meth:`_start_full_renders` runs.  Each
         scene panel then shows the renderer's value of every key the scene leaves out.
 
-        A rule only the render checks, such as two overlapping bodies at one range,
-        refuses the scene the same way validation does.  Any other failure, of the
+        A rule checked only by the render, such as two overlapping bodies at one
+        range, refuses the scene the same way validation does.  Any other failure, of the
         render or of the validator itself, opens an error dialog that reports it.
         """
         try:
@@ -216,7 +216,8 @@ class RenderDisplayMixin(SimEditorBase):
         """Say in the status bar why the scene is refused, keeping the last picture.
 
         Parameters:
-            error: The refusal, from validation or from a rule only the render checks.
+            error: The refusal, from validation or from a rule checked only by the
+                render.
         """
         self._stop_full_renders()
         self._units_label.setText(f'scene would be refused: {error}')

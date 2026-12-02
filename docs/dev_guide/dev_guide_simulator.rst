@@ -1002,8 +1002,8 @@ the saturation overlay, and the hit test read the scene behind the picture. A
 right-click leaves the selection empty while that scene differs from the edited one,
 since an object's index in the picture can belong to a different object in the edited
 scene. When a later edit makes the scene valid again, the preview renders as usual. A
-rule only the render checks, such as two bodies that overlap without both carrying
-``range_km``, refuses the scene the same way, through the status bar. Any other
+rule checked only by the render, such as two bodies that overlap without both
+carrying ``range_km``, refuses the scene the same way, through the status bar. Any other
 failure of the preview on a valid scene opens an error dialog, and so does a validator
 that fails with an error other than a refusal.
 
