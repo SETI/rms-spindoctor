@@ -186,6 +186,8 @@ def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
     except (ValueError, TypeError, KeyError):
         return {}
     quantization = block.get('quantization') or defaults.quantization
+    if not isinstance(quantization, str):
+        return {}
     reasons: dict[str, str] = {}
     for name, mode in ARTIFACT_MODES.items():
         if not mode_available(name, instrument):

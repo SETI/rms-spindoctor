@@ -521,7 +521,9 @@ class BlockControls(QWidget):
         """Gray out each nested group whose keys are all unused by the camera and unset."""
         for key, controls in self.nested.items():
             rows = controls.all_rows().values()
-            unused = all(row.unavailable is not None and not row.is_set() for row in rows)
+            unused = not controls.lists and all(
+                row.unavailable is not None and not row.is_set() for row in rows
+            )
             group = self._groups[key]
             group.setEnabled(not unused)
             reasons = sorted({row.unavailable for row in rows if row.unavailable is not None})

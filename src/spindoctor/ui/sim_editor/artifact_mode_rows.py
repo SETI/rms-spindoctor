@@ -120,7 +120,7 @@ class ModePanel:
         self.group.setEnabled(self._reason is None or self.is_set())
         title = self.mode.name
         if self._camera_default:
-            title += ' (on by the camera detector artifacts)'
+            title += ' (a camera detector artifacts default)'
         self.group.setTitle(title)
         tip = f'{self.mode.name}: {self.mode.summary}'
         tip += f'\n\n{self.mode.activation}: {self.mode.activation_semantics}.'
@@ -134,8 +134,13 @@ class ModePanel:
             tip = f'{self._reason}\n\n{tip}'
         self.group.setToolTip(tip)
 
-    def _on_toggled(self, _checked: bool) -> None:
-        """Set or remove the mode, then pass the edit on."""
+    def _on_toggled(self, checked: bool) -> None:
+        """Set or remove the mode, then pass the edit on.
+
+        Removing the mode clears its parameters, so setting it again starts from an empty map.
+        """
+        if not checked:
+            self.controls.load(None)
         self._refresh_state()
         self._on_edit()
 

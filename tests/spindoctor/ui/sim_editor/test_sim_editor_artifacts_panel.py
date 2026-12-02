@@ -260,6 +260,34 @@ def test_editing_a_mode_drops_its_malformed_loaded_value(model: Any) -> None:
     assert 'artifacts' not in scene
 
 
+def test_unchecking_a_mode_clears_its_parameters(model: Any) -> None:
+    """A mode that is unchecked and checked again starts from an empty map."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'missing_lines': {'expected_events': 3}}})
+    panel = model._artifacts_panel.modes['missing_lines']
+    panel.group.setChecked(False)
+    panel.group.setChecked(True)
+    assert panel.block() == {}
+
+
+def test_a_malformed_quantization_gives_no_availability_reasons(model: Any) -> None:
+    """A list in place of the quantization is left for scene validation to refuse."""
+    scene = {'instrument': 'generic', 'detector': {'quantization': ['8bit']}}
+    assert artifact_mode_reasons(scene) == {}
+
+
+def test_an_unset_truth_window_position_stays_in_the_frame(model: Any) -> None:
+    """A window larger than the frame shows the origin that the renderer clamps to."""
+    scene = {
+        'instrument': 'generic',
+        'size_v': 64,
+        'size_u': 64,
+        'artifacts': {'truth_window': {'size': 96}},
+    }
+    _load(model, scene)
+    _effective(model)
+    assert _row(model, 'truth_window', 'position').editor.value() == [0, 0]
+
+
 def test_a_mode_the_camera_lacks_shows_the_refusal(model: Any) -> None:
     """A loaded mode that the camera does not offer is refused, and the panel says so."""
     _load(model, {'instrument': 'vgiss_1_nac', 'size_v': 100, 'size_u': 100})
@@ -426,7 +454,7 @@ def test_a_camera_default_mode_says_so_in_its_title(model: Any) -> None:
     """A mode turned on by the camera's detector artifacts says so in its title."""
     _load(model, {**_COISS_NAC, 'artifacts': {'instrument_defaults': ['detector_artifacts']}})
     title = model._artifacts_panel.modes['hot_pixels'].group.title()
-    assert title == 'hot_pixels (on by the camera detector artifacts)'
+    assert title == 'hot_pixels (a camera detector artifacts default)'
 
 
 def test_unbinned_frames_gray_the_summed_gap_sizes(model: Any) -> None:
