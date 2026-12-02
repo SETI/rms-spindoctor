@@ -42,8 +42,11 @@ template value :math:`t` over the composite :math:`T` built so far sets each of 
    T \leftarrow t + (1 - c)\,T.
 
 A pixel the closer body covers whole holds only its light. A limb pixel it half covers holds
-its template plus half of the farther body's light, as the camera sees it. A pixel the closer
-body does not touch keeps the farther body's value. A feature without a coverage covers its
+its template plus half of the farther body's light. A pixel the closer body does not touch
+keeps the farther body's value. The rule treats the farther body's light as spread evenly over
+the pixel, which matches the camera wherever the farther body fills the pixel. Where both
+bodies' edges cross the same pixel, the coverages cannot say which parts of the pixel each body
+covers, so the blend there is an approximation. A feature without a coverage covers its
 masked pixels whole and overwrites them. The fused mask is the union of the per-body masks.
 The fused template carries one combined bounding box, one fused brightness image, and one
 fused mask; the

@@ -56,8 +56,12 @@ def compose_template_features(
     template already holds its light averaged over the pixel's area, the
     pixel becomes the template plus ``1 - c`` of what was painted behind it.
     The nearer body's limb pixels then keep the farther body's share of the
-    light instead of drawing a dark outline around the nearer body.  The
-    composite mask becomes the OR of every painted feature's mask.
+    light instead of drawing a dark outline around the nearer body.  The rule
+    treats what lies behind as spread evenly over the pixel, which holds
+    wherever the farther body fills the pixel; where both bodies' edges cross
+    one pixel, the coverages cannot say which parts each covers, and the
+    blend there is an approximation.  The composite mask becomes the OR of
+    every painted feature's mask.
 
     Features without a ``template_img`` or ``template_mask`` are skipped.
 
