@@ -199,7 +199,10 @@ self-consistent Johnson pair) and Tycho-2 supplying the rest. Only UCAC4 saturat
 whose catalog appears in
 :data:`~spindoctor.nav_model.stars.saturation.REFERENCE_CATALOGS` (``ybsc``, ``tycho2``)
 are the reference and are never correction candidates, so a reference is never corrected
-against itself.
+against itself. A reference whose listed magnitude is brighter than the saturation limit
+below is read whatever its camera magnitude, so a star too bright for the camera still
+corrects its saturated UCAC4 twin. The camera-range cut falls on the corrected list, which
+drops both.
 
 A candidate is a record whose aperture magnitude, ``catalog_vmag``, is brighter than
 :data:`~spindoctor.nav_model.stars.saturation.UCAC4_SATURATION_VMAG_LIMIT` (10.0). The limit

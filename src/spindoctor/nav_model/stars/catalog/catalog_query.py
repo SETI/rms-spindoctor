@@ -69,10 +69,11 @@ def _find_stars_in_one_catalog(
             :func:`~spindoctor.nav_model.stars.predicted_snr.star_camera_mag`).  A UCAC4
             star's camera magnitude starts from the Johnson V of
             :func:`~spindoctor.nav_model.stars.catalog.catalog_helpers.ucac4_johnson_photometry`,
-            not from its aperture magnitude.  A UCAC4
-            star whose aperture magnitude is brighter than
+            not from its aperture magnitude.  A star of any catalog whose listed
+            magnitude is brighter than
             :data:`~spindoctor.nav_model.stars.saturation.UCAC4_SATURATION_VMAG_LIMIT` is
-            kept whatever its camera magnitude, for the bright-end correction.
+            kept whatever its camera magnitude, for the bright-end correction: a UCAC4
+            star may need it, and a YBSC or Tycho-2 star may be the reference for one.
         catalog_mag_min, catalog_mag_max: Bounds, inclusive, on the magnitude the
             catalog lists, which the catalog query cuts on: Johnson V for Tycho-2 and
             YBSC, the aperture magnitude for UCAC4.
@@ -169,12 +170,11 @@ def _find_stars_in_one_catalog(
             star.johnson_mag_faked = True
         # The star is kept by its magnitude in the camera's band, which needs its color.
         # A UCAC4 star brighter than the saturation limit has a magnitude that may read
-        # too faint until the bright-end correction replaces it, so it is kept whatever
-        # its camera magnitude and ``reduce_catalogs`` judges it after the correction.
+        # too faint until the bright-end correction replaces it, and a YBSC or Tycho-2 star
+        # brighter than that limit may be the reference that does so.  Each is kept whatever
+        # its camera magnitude, and ``reduce_catalogs`` judges it after the correction.
         camera_mag = star_camera_mag(star, color_term)
-        saturation_candidate = (
-            catalog_name == 'ucac4' and cast(float, star.catalog_vmag) < UCAC4_SATURATION_VMAG_LIMIT
-        )
+        saturation_candidate = cast(float, star.catalog_vmag) < UCAC4_SATURATION_VMAG_LIMIT
         if not (mag_min <= camera_mag <= mag_max or saturation_candidate):
             continue
         star.catalog_name = catalog_name

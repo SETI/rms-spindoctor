@@ -579,6 +579,32 @@ def test_reduce_catalogs_drops_a_corrected_star_whose_new_window_spills_off_the_
     assert out == []
 
 
+def test_reduce_catalogs_corrects_against_a_reference_brighter_than_the_camera_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A YBSC reference too bright for the camera still corrects its UCAC4 twin, and both drop.
+
+    The camera takes V 0 to 9 with a color term of -0.5, so the YBSC star at V 0.5 and
+    B - V 1.5 has a camera magnitude of -0.25.  Its UCAC4 twin lists V 6.0, which is in
+    range, and would survive as a faint star if the reference never reached it.
+    """
+    obs = FakeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(10, 10),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_min_vmag=0.0,
+        star_max_vmag=9.0,
+        color_term=-0.5,
+    )
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=6.0)],
+        ybsc=[make_star(unique_number=2, ra=0.10, dec=0.0, vmag=0.5, b_v=1.5)],
+    )
+    out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
+    assert out == []
+
+
 def test_reduce_catalogs_keeps_a_saturated_ucac4_star_inside_the_range(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:
