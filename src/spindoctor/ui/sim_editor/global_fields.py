@@ -16,7 +16,7 @@ from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.support.status_reason import NavStatusReason
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel
 
-# The seed the editor gives a new scene.
+# The seed given by the editor to a new scene.
 NEW_SCENE_RANDOM_SEED = 42
 
 #: The top-level keys edited by the general panel, in the order of its rows.
