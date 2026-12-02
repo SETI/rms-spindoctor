@@ -68,7 +68,7 @@ _MESH_SPEC_KEYS = (
 
 
 def _mesh_spec(body: dict[str, Any]) -> MeshBodySpec:
-    """The mesh shape and pose of a body being edited, each key it leaves out at its default.
+    """The mesh shape and pose of a body being edited, with each key left out at its default.
 
     The editor holds each body as a mapping, so its mesh keys are copied onto an
     :class:`~spindoctor.sim.scene.idealized.IdealizedBody`, whose ``mesh_spec`` holds the

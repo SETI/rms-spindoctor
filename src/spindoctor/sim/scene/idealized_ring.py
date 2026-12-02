@@ -160,7 +160,7 @@ class RingSystemGeometry:
             frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
 
         Returns:
-            ``(center_v, center_u)``; an axis the block leaves out is half the frame's
+            ``(center_v, center_u)``; an axis left out of the block is half the frame's
             size on that axis.
         """
         return (

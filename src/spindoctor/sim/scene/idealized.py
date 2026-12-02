@@ -414,7 +414,7 @@ class IdealizedBody:
             frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
 
         Returns:
-            ``(center_v, center_u)``; an axis the entry leaves out is half the frame's
+            ``(center_v, center_u)``; an axis left out of the entry is half the frame's
             size on that axis.
         """
         return (
@@ -440,7 +440,7 @@ class IdealizedBody:
         return self.semi_a_px, self.semi_b_px, semi_c_px
 
     def mesh_spec(self) -> MeshBodySpec:
-        """The body's mesh shape and pose, each key it leaves out at its default.
+        """The body's mesh shape and pose, with each key left out of the entry at its default.
 
         Returns:
             The spec built from the ``mesh_*`` keys and ``pose_euler_deg``.
