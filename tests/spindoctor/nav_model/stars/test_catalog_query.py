@@ -8,6 +8,8 @@ FOV-projection edge culling are exercised without real catalog data or SPICE.
 
 from __future__ import annotations
 
+import copy
+from collections.abc import Iterator
 from typing import Any, cast
 
 import numpy as np
@@ -448,6 +450,27 @@ def test_stars_in_extfov_ybsc_skips_records_with_none_vmag(
         mag_max=15.0,
     )
     assert out == []
+
+
+def test_stars_in_extfov_ybsc_leaves_the_catalogs_own_record_unchanged(
+    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
+) -> None:
+    """A YBSC reader that yields its stored record is not written to by a query."""
+    stored = make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0, b_v=0.5)
+    before = copy.deepcopy(vars(stored))
+
+    class _SharedRecordCatalog:
+        def find_stars(self, **_: object) -> Iterator[Any]:
+            yield stored
+
+    monkeypatch.setattr(
+        'spindoctor.nav_model.stars.catalog.catalog_query.get_ybsc_catalog',
+        _SharedRecordCatalog,
+    )
+    stars_in_extfov(
+        cast(Any, fake_obs), DEFAULT_CONFIG, catalog_name='ybsc', mag_min=0.0, mag_max=15.0
+    )
+    assert vars(stored) == before
 
 
 def test_stars_in_extfov_ybsc_uses_vmag_for_johnson_mag_b_when_no_b_v(

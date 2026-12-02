@@ -97,43 +97,41 @@ def _find_stars_in_one_catalog(
         ):
             if record.vmag is None:
                 continue
-            star = cast('MutableStar', record)
-            set_ucac4_johnson_photometry(star, cast(UCAC4Star, record))
+            star = cast('MutableStar', copy.deepcopy(record))
+            set_ucac4_johnson_photometry(star, cast(UCAC4Star, star))
             raw.append(star)
     elif catalog_name == 'tycho2':
-        raw = cast(
-            list['MutableStar'],
-            list(
-                get_tycho2_catalog().find_stars(
-                    allow_double=True,
-                    ra_min=ra_min,
-                    ra_max=ra_max,
-                    dec_min=dec_min,
-                    dec_max=dec_max,
-                    vmag_min=catalog_mag_min,
-                    vmag_max=catalog_mag_max,
-                )
-            ),
-        )
+        raw = [
+            cast('MutableStar', copy.deepcopy(record))
+            for record in get_tycho2_catalog().find_stars(
+                allow_double=True,
+                ra_min=ra_min,
+                ra_max=ra_max,
+                dec_min=dec_min,
+                dec_max=dec_max,
+                vmag_min=catalog_mag_min,
+                vmag_max=catalog_mag_max,
+            )
+        ]
         for star in raw:
             star.catalog_vmag = star.vmag
             star.johnson_mag_v = None
             star.johnson_mag_b = None
     elif catalog_name == 'ybsc':
-        raw = cast(
-            list['MutableStar'],
-            list(
-                get_ybsc_catalog().find_stars(
-                    allow_double=True,
-                    ra_min=ra_min,
-                    ra_max=ra_max,
-                    dec_min=dec_min,
-                    dec_max=dec_max,
-                    vmag_min=catalog_mag_min,
-                    vmag_max=catalog_mag_max,
-                )
-            ),
-        )
+        # The YBSC reader yields its own stored records, so each is copied before any
+        # field is written to it.
+        raw = [
+            cast('MutableStar', copy.deepcopy(record))
+            for record in get_ybsc_catalog().find_stars(
+                allow_double=True,
+                ra_min=ra_min,
+                ra_max=ra_max,
+                dec_min=dec_min,
+                dec_max=dec_max,
+                vmag_min=catalog_mag_min,
+                vmag_max=catalog_mag_max,
+            )
+        ]
         for star in raw:
             star.catalog_vmag = star.vmag
             if star.vmag is None:
@@ -146,9 +144,9 @@ def _find_stars_in_one_catalog(
     else:
         raise ValueError(f'Invalid star catalog: {catalog_name!r}')
 
-    # Each star object is mutated heavily downstream; deep-copy now so a
-    # second navigation against the same catalog gets fresh records.
-    typed_raw: list[MutableStar] = [copy.deepcopy(s) for s in raw]
+    # Every record above is a copy, so the heavy mutation below never reaches the
+    # catalog's own records and a second navigation gets fresh ones.
+    typed_raw: list[MutableStar] = raw
     stars_config = config.sky.stars
     default_star_class = stars_config.default_star_class
     color_term = obs.star_color_term()
