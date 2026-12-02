@@ -207,7 +207,7 @@ def test_render_settings_log_lines_list_each_resolved_item() -> None:
 
 
 def test_render_settings_detector_line_follows_the_vidicon_chain() -> None:
-    """A vidicon render reports its DN read noise, with no electron noise or shot noise."""
+    """A vidicon render's detector line gives its line and pixel read noise in DN."""
     scene = frame_scene(
         instrument='vgiss_1_nac',
         seed=11,

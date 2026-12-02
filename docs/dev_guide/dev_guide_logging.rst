@@ -155,8 +155,9 @@ A class whose derived key would be wrong declares ``log_key`` instead, and a
 family that should share one key declares it once on their base;
 ``log_key`` is inherited, both at run time and in the set of keys the
 configuration will accept.
-Every observation is one such family: the base class declares ``obs``, the key its
-load section already uses, so an observation's own sections follow the ``obs`` level.
+Every observation is one such family: the observation base class declares ``obs``, the
+key of its load section, so all of an observation's log sections follow the ``obs``
+level.
 
 Adding a technique or model therefore adds a configuration key automatically.
 Adding a function-shaped component means adding its key to ``OTHER_LOG_KEYS``

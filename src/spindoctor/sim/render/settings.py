@@ -107,7 +107,7 @@ class RenderSettings:
         modes with their configurations, and the seeds.
 
         Returns:
-            One line per item, none ending in a newline.
+            One line per item, each without a trailing newline.
         """
         det = self.detector
         lines = [
@@ -132,9 +132,9 @@ def _detector_line(det: DetectorParams) -> str:
     """Format the detector parameters the render's chain applies on one line.
 
     The CCD chain's full well is that of a frame pixel, ``binning**2`` native wells.
-    The CCD chain works in electrons and applies a read noise in electrons and
-    shot noise.  The vidicon chain works in DN and applies per-line and per-pixel read
-    noise in DN, with neither of those.
+    The CCD chain works in electrons and applies a read noise in electrons plus shot
+    noise.  The vidicon chain works in DN and applies a per-line and a per-pixel read
+    noise in DN, so its line gives those two and a full scale in DN.
 
     Parameters:
         det: The resolved detector parameters.
@@ -164,10 +164,10 @@ def _detector_line(det: DetectorParams) -> str:
 
 
 def _format_block(block: Mapping[str, Any] | OpticsPsf | OpticsDistortion | None) -> str:
-    """Format one resolved configuration block on a line, ``none`` for an absent one.
+    """Format one resolved configuration block on a line.
 
-    A block that states no keys reads ``default``.  A typed block lists the keys it
-    sets.
+    An absent block reads ``none`` and an empty one ``default``; any other lists the
+    keys it sets.
     """
     if block is None:
         return 'none'

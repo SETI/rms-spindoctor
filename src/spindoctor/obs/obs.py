@@ -13,7 +13,7 @@ class Obs(ABC, NavBase):
     """
 
     log_key: ClassVar[str | None] = 'obs'
-    """Every observation's own log sections use the key its load section already uses."""
+    """Every observation's log sections use ``obs``, the key of its load section."""
 
     def __init__(self, *, config: Config | None = None, **kwargs: Any) -> None:
         """Initializes a new observation instance.

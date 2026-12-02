@@ -144,8 +144,8 @@ class ObsSim(ObsSnapshotInst):
         offset_v = float(sim_params.get('offset_v', 0.0))
         offset_u = float(sim_params.get('offset_u', 0.0))
 
-        # Settings are a pure function of the scene, so this reads back what the render
-        # resolved; the render itself logs nothing.
+        # Settings are a pure function of the scene, so resolving them again gives what
+        # the render used. The observation logs them because it holds the logger.
         render_lines = resolve_render_settings(parse(Scene, sim_params, source=label)).log_lines()
 
         # Build a basic Snapshot with a flat FOV and dummy geometry
