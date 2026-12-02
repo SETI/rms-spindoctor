@@ -39,7 +39,6 @@ Adversarial placement (``artifacts.adversarial``) biases each stochastic mode
 onto the navigation features; it is uniform otherwise.
 """
 
-from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
