@@ -143,7 +143,7 @@ def detector_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
 
     The well and the signal scale are the ones used by the frame, so writing either back
     renders the same frame: a CCD camera may state its well in electrons and its signal
-    scale apart from the well.  A filter left out of the scene has no value.
+    scale apart from the well.  The result leaves out a filter that the scene leaves out.
 
     Parameters:
         scene: A scene mapping.
@@ -191,6 +191,12 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
         reasons['downlink_table'] = 'The camera lists no downlink tables.'
     if not cataloged_filters(typed.instrument):
         reasons['filter'] = 'The camera catalogs no filters.'
+    scene_detector = typed.detector
+    if scene_detector is not None and scene_detector.filter is not None:
+        reasons['exposure_ref_sec'] = (
+            'The scene sets a filter, which derives the reference exposure; clear the filter '
+            'to set the exposure.'
+        )
     return reasons
 
 

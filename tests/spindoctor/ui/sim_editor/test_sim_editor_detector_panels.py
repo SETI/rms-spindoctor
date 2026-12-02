@@ -381,7 +381,14 @@ def test_checking_a_detector_row_keeps_the_renderers_values(model: Any, key: str
     before = _resolved_detector(model.sim_params)
     model._detector_panel.controls.rows[key].set_check.setChecked(True)
     assert key in model.sim_params['detector']
-    assert _resolved_detector(model.sim_params) == pytest.approx(before, rel=1e-12)
+    after = _resolved_detector(model.sim_params)
+    numbers = {name for name, value in before.items() if not isinstance(value, str)}
+    assert {name: after[name] for name in before if name not in numbers} == {
+        name: before[name] for name in before if name not in numbers
+    }
+    assert {name: after[name] for name in numbers} == pytest.approx(
+        {name: before[name] for name in numbers}, rel=1e-12
+    )
 
 
 @pytest.mark.parametrize(
@@ -413,6 +420,14 @@ def test_the_contour_step_is_grayed_out_without_its_quantization(model: Any) -> 
     model._detector_panel.show_effective(model.sim_params)
     row = model._detector_panel.controls.rows['contour_step']
     assert (row.set_check.isEnabled(), 'contour_8bit' in row.label.toolTip()) == (False, True)
+
+
+def test_the_exposure_is_grayed_out_while_a_filter_is_set(model: Any) -> None:
+    """A filter derives the reference exposure, so the exposure row cannot be checked."""
+    model._apply_params_dict({**_COISS_NAC, 'detector': {'filter': 'CL1+CL2'}})
+    model._detector_panel.show_effective(model.sim_params)
+    row = model._detector_panel.controls.rows['exposure_ref_sec']
+    assert (row.set_check.isEnabled(), 'filter' in row.label.toolTip()) == (False, True)
 
 
 def test_the_filter_is_grayed_out_on_a_camera_without_filters(model: Any) -> None:
