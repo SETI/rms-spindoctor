@@ -985,6 +985,23 @@ def test_expected_toggle_inserts_and_removes(model: Any) -> None:
     assert 'expected' not in model.sim_params
 
 
+def test_expected_toggle_keeps_a_threshold_adjacent_block_without_a_status(model: Any) -> None:
+    """Rechecking after an uncheck restores a threshold-adjacent block with no status added."""
+    model._removed_expected_extras = {'max_success_error_px': 0.5}
+    model._expected_group.setChecked(True)
+    assert model.sim_params['expected'] == {'max_success_error_px': 0.5}
+
+
+def test_outcome_controls_leave_a_threshold_adjacent_block_unpinned(model: Any) -> None:
+    """The status, tier, and reason controls add no key to a threshold-adjacent block."""
+    model._removed_expected_extras = {'max_success_error_px': 0.5}
+    model._expected_group.setChecked(True)
+    model._expected_status_combo.setCurrentText('failed')
+    model._expected_tier_combo.setCurrentText('high')
+    model._expected_reason_edit.setText('no_signal_in_image')
+    assert model.sim_params['expected'] == {'max_success_error_px': 0.5}
+
+
 def test_expected_tier_none_leaves_the_tier_out(model: Any) -> None:
     """The confidence-tier (none) choice removes the tier, so the block asserts the status."""
     model._expected_group.setChecked(True)

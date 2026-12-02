@@ -103,15 +103,16 @@ def sim_cuts(twin: np.ndarray, camera: str) -> tuple[dict[int, int], dict[str, A
         'random_seed': 1,
         'artifacts': {'compression_truncated_lines': {'probability': 1.0}},
     }
+    scene = parse_scene({**params, 'size_v': twin.shape[0], 'size_u': twin.shape[1]})
     frame = SimFrame(
         signal=twin.copy(),
         point_e=np.zeros_like(twin),
-        settings=resolve_render_settings(params),
-        scene=parse_scene({**params, 'size_v': twin.shape[0], 'size_u': twin.shape[1]}),
+        settings=resolve_render_settings(scene),
+        scene=scene,
         oversample=1,
         truth={},
     )
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     record: dict[str, Any] = frame.truth['artifacts']['compression_truncated_lines']
     cuts = {c['row']: c['lost_from'] for c in record['cuts'] if c['row'] % 2 == 1}
     return cuts, record

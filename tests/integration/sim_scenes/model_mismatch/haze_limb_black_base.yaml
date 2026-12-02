@@ -13,8 +13,8 @@ exposure_sec: 1.0
 # albedo factor 0 and radius 180 degrees, which covers the whole sphere; it is
 # centered on the sub-observer point, so the spot's edge, at the antipode, is never
 # in view.  The atmosphere_haze_albedo sweep walks the haze albedo on this scene.
-# The scene carries no expected block because its outcome depends on the noise draw:
-# over 24 draws it lands 0.30 to 0.33 px off, conflicted on 16 and a success on 8.
+# Its outcome depends on the noise draw: over 24 draws it lands 0.34 to 0.40 px off,
+# conflicted on 16 and a success on 8, so its expected block only limits a success.
 optics:
   psf:
     match_navigator: true
@@ -44,3 +44,9 @@ artifacts:
 offset_v: 0.0
 offset_u: 0.0
 offset_rotation_deg: 0.0
+# The haze's own edge is the only light, and the scene sits on the conflict threshold:
+# 8 of 24 draws are a low-tier success and 16 conflicted, all 0.34 to 0.40 px off.  The
+# scene is marked as sitting on that threshold, and a success must stay within 0.5 px
+# (#1418).
+expected:
+  max_success_error_px: 0.5

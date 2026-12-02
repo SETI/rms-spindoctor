@@ -80,8 +80,7 @@ def apply_telemetry(frame: SimFrame) -> None:
             ``truth['artifacts']`` map receives each applied mode's realized
             geometry.  Must be at the detector grid (``oversample == 1``).
             Each mode's resolved configuration and the resolved detector's ADC ceiling,
-            missing-data rate, and
-            calibration are the frame's settings
+            missing-data rate, and calibration are the frame's settings
             (:class:`~spindoctor.sim.render.settings.RenderSettings`).
     """
     if frame.oversample != 1:

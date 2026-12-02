@@ -794,6 +794,24 @@ whether to correlate raw brightness or brightness gradients, running both and ke
 more confident result. Raw brightness wins on a smooth shaded disc that fills the frame;
 gradients win when only the edge carries distinctive information.
 
+Bright light that the rendered picture does not contain can pull the answer toward it when
+it lies close beside a body's edge. A farther body almost hidden behind a nearer one does
+this, and so do rings or a planet behind a moon and the light spilling around an
+overexposed body. The technique measures how sensitive the answer is to that light on every image, which
+is not a bound on the actual pull. It repeats its last
+step with the light more than
+``navigation.techniques.body_disc_correlate.tuning.outside_light_margin_px`` (2 pixels by
+default) outside the bodies replaced by the level of the surrounding sky, and widens the
+reported uncertainty by the distance the answer moves, combined with the uncertainty it
+already had as the square root of the sum of squares. The answer itself stays as it was.
+When nothing lies beside the edge, the answer moves by a few hundredths of a pixel, and
+because the two combine as a square root of the sum of squares, the uncertainty grows by much
+less than that. For example, a move of 0.03 pixel raises an uncertainty of 1 pixel by about
+0.0005 pixel. The measurement shows how sensitive the answer is to the treatment of outside
+light. It does not bound the error: light inside the margin can still pull the answer when the
+measurement finds no movement, so the reported uncertainty does not cover every effect of
+outside light.
+
 Two more checks mark a result spurious. If the full-resolution correlation peaks
 clearly elsewhere than the answer the coarser scales led to, the two disagree, and neither
 is trusted. If the answer holds only because of a few cosmic-ray hits, so that measuring
