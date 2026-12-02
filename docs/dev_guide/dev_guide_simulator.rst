@@ -5268,7 +5268,7 @@ change alters rendered output:
     ``planted_rank1_ring_flat`` a band holds the error across the straight
     ring edge, the only direction that scene can measure.
 
-  One draw can land far from all the others for a reason an issue explains.
+  One draw can land far from all the others for a reason explained by an issue.
   Measured with the rest, that draw would set the limit for every draw, and a
   later change that moved the typical error up to it would still pass. The
   scene's file therefore lists such a draw in the technique's ``outliers``

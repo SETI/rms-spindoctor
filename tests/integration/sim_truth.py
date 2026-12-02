@@ -33,8 +33,9 @@ The two rules.
   jitter between machines; the proportional part covers seeds the measurement did not
   sample.  An entry in :data:`TRUTH_TOLERANCES` records the error on the committed seed,
   the largest error, the spread (largest minus smallest), and the margin.
-* **A known wrong answer** is wrong for a reason an issue explains, or by design, where
-  the scene plants an error the technique cannot see, such as a wrong body ephemeris.
+* **A known wrong answer** is wrong for a reason explained by an issue, or by design,
+  where the scene plants an error the technique cannot see, such as a wrong body
+  ephemeris.
   It is held to a band around its known error, so a fix, or a scene that loses its
   planted error, shows up as a deliberate change.  A known error is a
   bias, and its spread over the seeds is its noise, so the margin scales with the spread.
@@ -46,8 +47,8 @@ The two rules.
   ``known_offset_error_px`` and ``known_offset_error_tol_px``, and
   :mod:`tests.integration.sim_expected` asserts it.
 
-A draw that lands far from all the others for a reason an issue explains would, measured
-with them, set the limit for every draw.  A row may therefore list such draws as
+A draw that lands far from all the others for a reason explained by an issue would,
+measured with them, set the limit for every draw.  A row may therefore list such draws as
 outliers (:data:`OUTLIER_DRAWS`).  Its tolerance or band is then measured over the
 other draws, and each outlier draw is held to a band of its own, measured on that draw
 with the 0.05 px margin, and navigated by its own check, so a fix shows as a change.
