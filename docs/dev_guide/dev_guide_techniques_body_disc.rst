@@ -335,7 +335,8 @@ The search then works in three steps:
    scan step (1 degree at the packaged limit) of the shrunk surfaces' answer. The answer
    is not limited to any fixed set of angles.
 3. **Report.** The full pyramid runs once more at the refined angle, in the mode of the
-   first pyramid, and its answer is the one reported.
+   first pyramid. Its shift is converted from the body-centroid pivot to the boresight
+   (see :doc:`dev_guide_rotation`) and reported with that angle.
 
 The scan exists to find the right neighborhood. Its whole-pixel score is too coarse to
 rank nearby angles, because the peak's NCC rises and falls as the true peak crosses pixel

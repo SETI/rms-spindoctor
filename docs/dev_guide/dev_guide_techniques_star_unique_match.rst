@@ -441,8 +441,9 @@ the 704 pass; 1.2 rather than 1.0 admits the correct pair of library frame
 centroid 15 px wrong.
 
 For each pair the fit is a Procrustes / similarity-transform fit on the two
-correspondences that reports the recovered translation plus rotation. The rotation
-variance is derived analytically as
+correspondences that reports the recovered translation plus rotation. The translation
+turns about pixel ``(0, 0)`` and is converted to the boresight before it is reported (see
+:doc:`dev_guide_rotation`). The rotation variance is derived analytically as
 
 .. math::
 

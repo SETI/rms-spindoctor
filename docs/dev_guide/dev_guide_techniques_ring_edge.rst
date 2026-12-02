@@ -561,7 +561,9 @@ Call path traced through
    for the strongest alignment, and keep the overlap seed unless its edge-strength score
    falls below ``coarse_strength_keep_ratio`` of the strongest.
 4. Read :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` and set the
-   rotation pivot to the centroid of the concatenated vertices when rotation is fit.
+   rotation pivot to the centroid of the concatenated vertices when rotation is fit. The
+   offset the technique reports is converted from that pivot to the boresight (see
+   :doc:`dev_guide_rotation`).
 5. Call :func:`~spindoctor.nav_technique.dt_fitting.lm_subpixel_refine` and capture the converged
    :class:`~spindoctor.nav_technique.dt_fitting.LMRefineResult`.
 6. Detect the rank-1 condition: every consumed ``RING_EDGE`` flagged

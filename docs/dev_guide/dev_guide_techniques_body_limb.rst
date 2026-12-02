@@ -360,7 +360,8 @@ Call path traced through
    is fit, the rotation pivot is set to the
    centroid of the concatenated vertices and the pivot-to-image-center distance is computed
    via :func:`~spindoctor.nav_technique.nav_technique.rotation_pivot_distance_px` for the convergence
-   test.
+   test. The offset the technique reports is converted from that pivot to the boresight
+   (see :doc:`dev_guide_rotation`).
 5. Call :func:`~spindoctor.nav_technique.dt_fitting.lm_subpixel_refine` with the polyline,
    per-vertex sigmas, the edge DT, the gradient image, the integer seed, and the rotation
    options. The refiner returns a converged

@@ -55,6 +55,20 @@ Everything in this file uses the ``(v, u)`` pixel convention: ``v`` is the row
 ``[dv, du]`` with the meaning: if the SPICE-predicted position of a feature is
 ``(v, u)``, its actual position in the image is ``(v + dv, u + du)``.
 
+.. _rotation-about-the-boresight:
+
+A camera can also turn slightly about its line of sight, which turns the whole scene
+in the image. When rotation fitting is on for the camera, the navigation measures that
+turn too and records it as ``rotation_deg``. A positive angle turns from ``+v`` toward
+``+u``. The turn is about the **boresight**, the point in the image where the camera's
+optical axis lands. The camera's field-of-view model places that point, including any
+distortion the model describes, and it need not be the middle of the image.
+
+The offset then comes first and the turn after it. A feature predicted at ``x`` is
+found at ``B + R (x - B + offset)``, where ``B`` is the boresight and ``R`` turns by
+``rotation_deg``. Every technique states its offset this way, so the offsets of
+different techniques compare directly. With no rotation this is the rule above.
+
 The offset is a correction **relative to the SPICE kernels that were furnished when
 the image was navigated**. Those kernels are named in the same file, under
 ``provenance.spice_kernels``. Read against a different set of kernels the offset
@@ -408,8 +422,9 @@ marked conditional.
    * - ``rotation_deg``
      - number
      - *Conditional.* The fitted camera rotation in degrees, rounded to 3
-       decimals. Present only when rotation fitting ran and produced a
-       rotation; absent otherwise.
+       decimals, about the boresight (see :ref:`the offset convention <rotation-about-the-boresight>`).
+       Present only when rotation fitting ran and produced a rotation; absent
+       otherwise.
    * - ``sigma_rotation_deg``
      - number
      - *Conditional.* 1-sigma uncertainty of the fitted rotation in
@@ -708,7 +723,8 @@ Each element of ``per_technique`` records what one technique answered:
    * - ``rotation_deg``
      - number
      - *Conditional.* This technique's fitted camera rotation in degrees,
-       3 decimals; present only when the technique fitted one.
+       3 decimals, about the boresight; present only when the technique fitted
+       one.
    * - ``sigma_rotation_deg``
      - number
      - *Conditional.* Its 1-sigma rotation uncertainty; same presence

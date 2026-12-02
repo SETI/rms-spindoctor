@@ -130,8 +130,9 @@ extract a rotation about the catalog-side weighted centroid plus a translation. 
 similarity-transform fitter computes the weighted cross-covariance, decomposes it via SVD, and
 applies a determinant correction so that one cohort being a numerical mirror image of the other
 cannot produce a reflection masquerading as a rotation. The translation read off the
-similarity-transform output is the reported absolute offset for the rotation-fitting
-branch; the inverse-variance-weighted mean is used only when rotation fitting is
+similarity-transform output turns about pixel ``(0, 0)``. Converted to the boresight (see
+:doc:`dev_guide_rotation`), it is the reported absolute offset for the rotation-fitting
+branch. The inverse-variance-weighted mean is used only when rotation fitting is
 disabled or there are too few inliers to fit a rotation.
 
 The rotation variance is derived from the inlier residual scatter scaled by the catalog spread:

@@ -22,25 +22,41 @@ first is about the measurement: whether the residual is frame-varying
 rather than one common value a fixed frame-kernel correction would
 remove; what the per-frame fit costs, since it turns every technique's
 2x2 covariance into a 3x3 one; and whether the instrument's corrected
-pointing is wanted as a C-kernel, because a fitted rotation turns about
-a per-technique pivot the result does not record and therefore cannot be
-expressed as an attitude at all. An instrument with the flag on writes
+pointing is wanted as a C-kernel. The corrected C-matrix does not yet
+compose a shift with a twist, so an instrument with the flag on writes
 no corrected C-kernels.
 
-The pivot is the deeper of those. Rotation is fitted per technique, and
-each technique turns about its own center -- a vertex centroid for the
-DT techniques, a composite centroid for the disc, a weighted catalog
-centroid for the star fits. A rigid rotation by theta about pivot P and
-the same rotation about pivot Q differ by the pure translation
-``(I - R(theta))(P - Q)``, so two techniques describing one physical
-twist report *different translations*, which the ensemble then fuses as
-though they were comparable. For a fraction of a degree across a couple
-of hundred pixels of pivot separation that disagreement is of order a
-pixel. A fitted rotation is therefore not a well-defined quantity while
-the pivot varies, which is a stronger objection than the kernel one: it
-is wrong rather than merely unusable. Fitting every technique about the
-FOV center removes it and needs no pivot field recorded anywhere; that
-is the direction of the standing rotation design.
+The boresight convention
+------------------------
+
+Rotation is fitted per technique, and each fit turns about whatever center
+suits it. A rigid rotation by theta about pivot P and the same rotation
+about pivot Q differ by the pure translation ``(I - R(theta))(P - Q)``, so
+two techniques describing one physical twist find *different translations*.
+For a fraction of a degree across a couple of hundred pixels of pivot
+separation the difference is of order a pixel, the size of the offsets
+being measured.
+
+Every technique therefore reports its offset about one point, the
+**boresight**: the image position of the camera's optical axis.
+:attr:`~spindoctor.obs.obs_snapshot.ObsSnapshot.boresight_vu` defines it as
+``fov.uv_from_los(+Z)``, the position the field of view maps camera +Z to,
+so a field of view that models distortion places it with the distortion
+included. The offset comes first and the turn after it: a feature predicted
+at ``x`` is found at ``B + R (x - B + d)``. That is how the simulator plants
+a roll, so a simulated frame's planted offset is the offset a technique
+should report.
+
+Each technique keeps fitting about its own pivot and converts on the way
+out. A fit that turns about ``P`` and then shifts by ``s`` places ``x`` at
+``R (x - P) + P + s``. Equating that with the convention gives
+``d = R^T (s - (R - I)(P - B))``, which
+:func:`~spindoctor.nav_technique.nav_technique.offset_about_boresight`
+computes, carrying the covariance of ``(s, theta)`` through the same
+relation. An angle whose variance is the unobservable sentinel has no
+measured uncertainty to carry, so then only the shift block is turned by
+``R^T``. Because the convention is fixed, no result needs a pivot field, and
+the ensemble fuses offsets that mean the same thing.
 
 The measured per-instrument twist and its frame-to-frame scatter are in
 :doc:`/fov_distortion_report/fov_distortion_report`. What each
@@ -78,23 +94,30 @@ Each technique's covariance grows from 2x2 to 3x3; the
 ensemble's combined output carries an optional ``rotation_rad`` field
 that is populated only on 3-DoF runs.
 
-The rotation pivot is the natural geometric center for each technique:
+Each technique that fits a rotation turns about its own pivot and converts its offset
+to the boresight (see `The boresight convention`_) before it reports:
 
 * :class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav`,
   :class:`~spindoctor.nav_technique.nav_technique_body_terminator.BodyTerminatorNav`,
   :class:`~spindoctor.nav_technique.nav_technique_ring_edge.RingEdgeNav`: the
-  centroid of the polyline vertices.
-* :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`,
-  :class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav`:
-  the centroid of the predicted body / planet centers carried on the
-  template payloads (the 3-D NCC pyramid pre-rotates each level's
-  template about that pivot). ``BodyDiscCorrelateNav`` converts its offset to the
-  field-of-view center before it reports, which is the convention this chapter sets for
-  every technique.
-* :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`:
-  the centroid of the inlier matched-point set.
-* :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`
-  in 2-star mode: the centroid of the two predicted positions.
+  centroid of the polyline vertices, the pivot handed to the Levenberg-Marquardt fit.
+  ``RingEdgeNav`` converts before it projects a rank-deficient covariance, and judges
+  rank deficiency on the fit's own covariance.
+* :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`:
+  the centroid of the predicted body centers, which keeps the body inside the search
+  window as the template turns.
+* :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`,
+  :class:`~spindoctor.nav_technique.nav_technique_star_refine.StarRefineNav`, and
+  :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`
+  in 2-star mode: the Procrustes translation ``det_centroid - R @ cat_centroid``
+  turns about pixel ``(0, 0)`` of the extended frame. Its covariance is stated about
+  the weighted catalog centroid, where the shift and the angle are uncorrelated, so
+  the translation is first restated about that centroid with
+  :func:`~spindoctor.nav_technique.nav_technique.shift_about_pivot` and converted
+  from there.
+
+The techniques that never fit an angle report ``rotation_rad = 0.0`` with the
+unobservable sentinel. With no angle, an offset means the same about every pivot.
 
 Per-technique strategy
 ======================

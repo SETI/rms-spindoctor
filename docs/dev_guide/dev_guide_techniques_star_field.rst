@@ -342,9 +342,10 @@ at the conventional 4.685 breakdown constant produces the final offset. When
 :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` is on, the
 same two-pass Tukey reweighting drives a Procrustes / Kabsch similarity fit instead. In both
 branches the weights are Tukey biweight values seeded from the unweighted pass — never
-per-star inverse-trace covariance weights. The translation read off the fit is the reported
-offset; the rotation, when fitted, is the converged angle about the catalog-side weighted
-centroid.
+per-star inverse-trace covariance weights. Without rotation the translation read off the fit
+is the reported offset. With rotation the fit turns about pixel ``(0, 0)``, and its
+translation is converted to the boresight before it is reported (see
+:doc:`dev_guide_rotation`). The angle is the same about every pivot.
 
 Per-axis covariance
 -------------------
