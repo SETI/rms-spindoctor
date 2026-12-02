@@ -1,0 +1,56 @@
+schema_version: 2
+scene_name: roll_stars_blob
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 1.0
+# A planted roll fitted on stars, with a small moon whose technique does not measure the roll.
+# The seven stars sit within 100 px of the boresight and measure the roll.  The moon,
+# 11 px across, sits 320 px from the boresight, where the roll moves it by 7.6 px.
+# BodyBlobNav measures the moon's shift at its own center and reports angle 0, so the
+# navigator converts that shift with the roll agreed in the first pass.
+artifacts:
+  instrument_defaults: true
+fit_camera_rotation: true
+bodies:
+  - name: PALLENE
+    center_v: 290.0
+    center_u: 740.0
+    semi_a_px: 5.5
+    semi_b_px: 5.5
+    semi_c_px: 5.5
+    illumination_angle: 300.0
+    phase_angle: 40.0
+    normal_albedo: 0.6
+    range_km: 400000.0
+    km_per_pixel: 2.4
+stars:
+  - {name: S01, v: 452.3, u: 470.6, vmag: 8.71}
+  - {name: S02, v: 575.8, u: 455.1, vmag: 9.12}
+  - {name: S03, v: 530.4, u: 590.7, vmag: 9.37}
+  - {name: S04, v: 440.9, u: 560.2, vmag: 9.64}
+  - {name: S05, v: 598.6, u: 540.3, vmag: 9.95}
+  - {name: S06, v: 500.2, u: 420.8, vmag: 10.22}
+  - {name: S07, v: 482.7, u: 612.4, vmag: 10.48}
+offset_v: 1.21
+offset_u: -2.64
+offset_rotation_deg: -1.37
+# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
+# 2101 to 2808).  The two-star path of StarUniqueMatchNav recovers the roll within
+# 0.009 deg and StarRefineNav within 0.005 deg; the converted blob lands within 0.141 px.
+# StarFieldFromCatalogNav is spurious on every draw: it counts a star as matched within
+# 2 px of where a shift alone puts it, and the roll moves the outer stars 2.4 px.  The
+# disc correlation on the 11 px moon stops at the end of its angle search and is spurious.
+expected:
+  status: success
+  confidence_tier: medium
+  techniques:
+    fused:
+      tolerance: {error_px: 0.079, worst_px: 0.135, spread_px: 0.078, margin_px: 0.05}
+    BodyBlobNav:
+      tolerance: {error_px: 0.083, worst_px: 0.141, spread_px: 0.081, margin_px: 0.05}
+    StarUniqueMatchNav:
+      tolerance: {error_px: 0.003, worst_px: 0.019, spread_px: 0.018, margin_px: 0.05}
+    StarRefineNav:
+      tolerance: {error_px: 0.004, worst_px: 0.008, spread_px: 0.008, margin_px: 0.05}

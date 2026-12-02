@@ -2509,6 +2509,37 @@ results.
 ``test_sim_mixed_defects.py`` navigates each scene once per run and takes about a
 minute on one worker.
 
+.. _sim-camera-roll:
+
+Camera-roll scenes
+------------------
+
+A technique that fits a camera roll states its shift about the boresight, so two
+techniques that see the same roll report the same shift. The ``camera_roll`` scene
+class (``tests/integration/sim_scenes/camera_roll/``) checks that on full-size frames.
+Each scene plants a roll of 1.2 to 1.4 degrees, well inside the camera's limit, turns
+roll fitting on, and puts its content about 300 px or more from the boresight. At that
+distance a roll of 1.3 degrees moves a feature by about 7 px, so a shift stated about
+the wrong point misses by several pixels. Each scene feeds a different kind of
+technique:
+
+- ``roll_limb_terminator``: an elongated moon at 50 degrees phase, whose lit limb
+  feeds ``BodyLimbNav``, and a large moon at 130 degrees phase that runs off the
+  frame edge, so that only its terminator is offered and ``BodyTerminatorNav`` runs.
+- ``roll_ring_edges``: an inclined ringlet whose two edges are ellipses, so the edge
+  fit constrains both axes and the roll.
+- ``roll_disc``: an elongated moon at 30 degrees phase for ``BodyDiscCorrelateNav``.
+- ``roll_sparse_stars``: five stars in one corner of the frame, which drive the
+  two-star path of ``StarUniqueMatchNav`` and then ``StarRefineNav``.
+- ``roll_stars_blob``: seven stars near the boresight, which measure the roll, and a
+  small moon 320 px away, whose ``BodyBlobNav`` does not measure the roll. The navigator
+  converts the blob's shift with the roll that the first pass agreed on.
+
+Each technique's answer in the full run is checked against the planted offset: a
+tolerance where the technique recovers it, and a known-error band where it misses for a
+reason given in the scene's comments. ``test_sim_camera_roll.py`` navigates each scene
+once per run.
+
 .. _sim-floor:
 
 The self-consistency floor
@@ -4401,8 +4432,8 @@ The scene classes (for example ``algorithmic_invariants``,
 ``phase_sweep_regular_body``, ``phase_sweep_irregular_body``, ``range_sweep``,
 ``noise_sweep``, ``multi_body_geometry``, ``regression``, ``artifact_sweep``,
 ``star_confounder``, ``ring_system``, ``expected_fail``, ``full_frame_cameras``,
-``mixed_content``, ``dense_rings``, ``mixed_defects``) scope what each scene is
-testing and are enforced by the structural test. The scene README at
+``mixed_content``, ``dense_rings``, ``mixed_defects``, ``camera_roll``) scope what
+each scene is testing and are enforced by the structural test. The scene README at
 ``tests/integration/sim_scenes/README.txt`` documents the schema alongside the
 code.
 

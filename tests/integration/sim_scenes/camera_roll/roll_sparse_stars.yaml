@@ -1,0 +1,39 @@
+schema_version: 2
+scene_name: roll_sparse_stars
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 1.0
+# A planted roll on a sparse star field far from the boresight.  The five stars sit in
+# one corner, their centroid 350 px from the boresight, where the roll moves them by
+# about 7 px.  The pair search of StarUniqueMatchNav fits the roll from two stars, and
+# its first-pass answer gives StarRefineNav its prior.
+artifacts:
+  instrument_defaults: true
+fit_camera_rotation: true
+bodies: []
+stars:
+  - {name: S01, v: 700.3, u: 180.7, vmag: 8.62}
+  - {name: S02, v: 835.6, u: 230.2, vmag: 9.08}
+  - {name: S03, v: 760.9, u: 330.4, vmag: 9.41}
+  - {name: S04, v: 655.2, u: 300.8, vmag: 9.83}
+  - {name: S05, v: 880.4, u: 345.1, vmag: 10.17}
+offset_v: -2.29
+offset_u: -1.37
+offset_rotation_deg: 1.18
+# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
+# 2101 to 2808).  StarUniqueMatchNav recovers the offset within 0.217 px and the roll
+# within 0.038 deg on 23 draws; on the 24th it is spurious and the navigation fails, so
+# the scene holds a success to the accuracy limit instead of pinning the status.
+# StarRefineNav is spurious on every draw, because none of the stars falls inside its
+# windows: it moves the catalog stars by the prior offset alone, without the first-pass
+# roll, which leaves them about 7 px from where they are.  StarFieldFromCatalogNav is spurious on every
+# draw: it counts a star as matched within 2 px of where a shift alone puts it, and the
+# roll moves the stars at the ends of the group 2.7 px.  With the roll left at 0 all
+# three techniques recover the offset within 0.07 px.
+expected:
+  max_success_error_px: 0.27
+  techniques:
+    StarUniqueMatchNav:
+      tolerance: {error_px: 0.049, worst_px: 0.217, spread_px: 0.211, margin_px: 0.05}

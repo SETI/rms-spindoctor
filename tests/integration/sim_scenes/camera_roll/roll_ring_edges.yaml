@@ -1,0 +1,50 @@
+schema_version: 2
+scene_name: roll_ring_edges
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 1.0
+# A planted roll on an inclined ringlet far from the boresight.  The ringlet's center
+# sits 311 px from the boresight, where the roll moves it by 6.7 px.  Seen at 28 deg,
+# its two edges are ellipses whose normals point every way, so RingEdgeNav constrains
+# both axes and the roll (a rank-2 fit), and an ellipse turned about its own center is
+# a different curve, so the roll is observable.
+artifacts:
+  instrument_defaults: true
+fit_camera_rotation: true
+bodies: []
+ring_system:
+  geometry:
+    center_v: 290.0
+    center_u: 730.0
+    opening_deg_obs: 28.0
+    opening_deg_sun: 20.0
+    node_deg: 20.0
+  features:
+    - name: RINGLET
+      kind: ringlet
+      tau: 1.0
+      width_px: 12.0
+      navigable: true
+      orbit: {a_px: 130.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+offset_v: 1.73
+offset_u: 2.21
+offset_rotation_deg: -1.24
+# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
+# 2101 to 2808).  Known error: RingEdgeNav fits a roll of -0.28 deg against the planted
+# -1.24 deg, and its offset about the boresight lands 4.7 to 4.9 px off.  RingAnnulusNav
+# does not measure the roll; it is converted with that first-pass roll and lands
+# 5.1 to 5.4 px off.  With the roll left at 0 both recover the offset within 0.09 px, and a render
+# with the roll applied by hand to the ring's center and node matches this one pixel
+# for pixel.  The tier is medium on 23 draws and high on one, so the block leaves it
+# out.  Each band's margin is max(0.05 px, a fifth of its spread).
+expected:
+  status: success
+  known_offset_error_px: 4.8125
+  known_offset_error_tol_px: 0.1685
+  techniques:
+    RingEdgeNav:
+      known_error: {smallest: 4.695, largest: 4.931, margin: 0.05, low: 4.644, high: 4.981}
+    RingAnnulusNav:
+      known_error: {smallest: 5.058, largest: 5.356, margin: 0.0594, low: 4.999, high: 5.415}
