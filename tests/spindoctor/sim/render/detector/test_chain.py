@@ -11,7 +11,7 @@ from tests.spindoctor.sim.scenes import settings_for, typed_scene
 
 from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec
 from spindoctor.sim.render.detector import apply_detector
-from spindoctor.sim.render.detector.chain import NOISE_KEYS_READ
+from spindoctor.sim.render.detector.chain import EXPOSURE_REF_READERS, NOISE_KEYS_READ
 from spindoctor.sim.render.stages import SimFrame
 
 # coiss_nac catalog: nominal surface scale 55k e- per signal 1.0 over the 1 s
@@ -152,3 +152,13 @@ def test_a_chain_reads_exactly_its_declared_noise_keys(chain: str, path: str) ->
     )
     changed = _run_detector(0.3, size=64, instrument=camera, noise=_noise_with(path))
     assert (not np.array_equal(base, changed)) == (path in NOISE_KEYS_READ[chain])
+
+
+@pytest.mark.parametrize('chain', sorted(_CHAIN_CAMERAS))
+def test_a_chain_reads_the_reference_exposure_when_declared(chain: str) -> None:
+    """Changing detector.exposure_ref_sec changes the frame exactly when the chain is
+    declared to read it."""
+    camera = _CHAIN_CAMERAS[chain]
+    base = _run_detector(0.3, size=64, instrument=camera)
+    changed = _run_detector(0.3, size=64, instrument=camera, detector={'exposure_ref_sec': 0.37})
+    assert (not np.array_equal(base, changed)) == (chain in EXPOSURE_REF_READERS)
