@@ -5506,7 +5506,7 @@ other blocks are still mixins:
    * - ``artifacts_tab.py``
      - The Artifacts tab: the instrument-defaults switch, the ``detector`` and
        ``noise`` panels, and the artifact mode rows. With the instrument defaults on,
-       each mode's row shows the values the defaults give the mode.
+       each mode's row shows the values given to the mode by the defaults.
    * - ``stray_light.py``
      - Stray-light amplitude, direction, model, radial center (its panel is
        hosted in the Optics tab's stray-light group).
