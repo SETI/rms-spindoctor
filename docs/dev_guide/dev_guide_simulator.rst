@@ -5640,9 +5640,9 @@ value the renderer draws with:
   the values the editor writes when the group is turned on.
 * **Groups whose default is 0.** The renderer's defaults for the opposition surge's
   amplitude and the pose scatter's sigma are 0, so a group turned on at its default
-  would change nothing. If the scene leaves one of these blocks out, turning its group
-  on writes a visible starting value instead (0.3 and 1 degree), so the author sees an
-  effect.
+  would leave the image unchanged. If the scene leaves one of these blocks out,
+  turning its group on writes a visible starting value instead (0.3 and 1 degree), so
+  the author sees an effect.
 * **The spacecraft-ephemeris reference range.** The renderer reads a missing reference
   range as 0, which the validator refuses as a written value, so the ``spk_error``
   panel's displacement rows are grayed out while the range is left out.
