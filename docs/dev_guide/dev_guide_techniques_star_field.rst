@@ -261,7 +261,10 @@ over any candidate whose turn reaches it, as every other technique's fit does:
   fit within the inlier tolerance and its shift about the boresight lies inside the search
   window. Each seed then brings two anchor inliers, so a seed reaches :math:`k` inliers
   with probability :math:`P(\mathrm{Binom}(N_{\text{cat}} - 2,\, p) \ge k - 2)`, and the
-  expected number of chance locks multiplies that by the number of seeds kept.
+  expected number of chance locks multiplies that by the number of seeds kept. When only
+  one catalog star is trusted as an anchor, no pair can be formed, and the seeds are
+  shifts from that star as when the turn is not fitted. They still lock a field whose turn
+  moves its stars less than the inlier tolerance.
 
 With the turn not fitted, every stage works as the sections above describe.
 

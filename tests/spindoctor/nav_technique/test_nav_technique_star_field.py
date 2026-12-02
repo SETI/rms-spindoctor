@@ -1207,6 +1207,36 @@ def test_star_field_passes_over_a_turn_beyond_max_rotation(
     assert result.diagnostics.n_inliers < 6
 
 
+def test_star_field_seeds_shifts_from_a_single_trusted_anchor_under_turn_fitting(
+    draw_gaussian_star: DrawGaussianStarFactory,
+    make_star_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """With turn fitting on and one trusted catalog anchor, a sparse field still locks.
+
+    Four of five stars carry untrusted photometry, so no anchor pair can fix a turn; the
+    unturned field locks on shifts from the one trusted anchor.
+    """
+    image, features = _rotated_star_field_fixture(
+        draw=draw_gaussian_star,
+        make_feature=make_star_feature,
+        planted_offset=(1.5, -2.0),
+        planted_theta=0.0,
+        centers=_ROLLED_FIELD_CENTERS[:5],
+    )
+    features = features[:1] + [
+        replace(f, flags=replace(cast(StarFlags, f.flags), photometry_saturated=True))
+        for f in features[1:]
+    ]
+    context = make_nav_context(
+        image, fit_camera_rotation=True, boresight_vu=_ROLLED_FIELD_BORESIGHT_VU
+    )
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert isinstance(result.diagnostics, StarFieldDiagnostics)
+    assert result.diagnostics.wide_offset_lock is True
+    assert result.offset_px == pytest.approx((1.5, -2.0), abs=0.05)
+
+
 @pytest.mark.parametrize(
     ('max_rotation_deg', 'n_expected', 'takes_stars'), [(0.0, 0, False), (5.0, 5, True)]
 )

@@ -1599,7 +1599,9 @@ class StarFieldFromCatalogNav(NavTechnique):
         ``max_rotation_deg`` as well as the shift (:meth:`_turned_anchor_seeds`).
         Inliers and the residual RMS are then counted against the catalog moved by the
         seed's turn and shift, and the chance model credits each seed with its two
-        anchors.
+        anchors.  With a single trusted catalog anchor no pair can be formed, and the
+        seeds are shifts from that anchor as when no turn is fitted, which still lock a
+        field whose turn moves its stars less than the inlier tolerance.
 
         Parameters:
             det_points_arr: ``(N_det, 2)`` detection ``(v, u)`` positions.
@@ -1654,8 +1656,10 @@ class StarFieldFromCatalogNav(NavTechnique):
         ]
         margin_v, margin_u = search_window_for_obs(context)
         max_rotation_rad = self._max_rotation_rad(context)
+        # A turn needs two catalog anchors; with one, the seeds are shifts as without a turn.
+        turned_seeds = max_rotation_rad > 0.0 and len(anchor_cat) >= 2
         seeds: list[tuple[float, tuple[float, float]]] = []
-        if max_rotation_rad > 0.0:
+        if turned_seeds:
             seeds = self._turned_anchor_seeds(
                 det_points_arr,
                 cat_points_arr,
@@ -1720,7 +1724,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         expectation = _wide_offset_false_lock_expectation(
             n_inliers=n_best,
             n_seeds=n_unique_seeds,
-            n_anchor_inliers=2 if max_rotation_rad > 0.0 else 1,
+            n_anchor_inliers=2 if turned_seeds else 1,
             n_catalog=n_cat,
             n_detected=n_det,
             tolerance_px=self.tuning.inlier_tolerance_px,
