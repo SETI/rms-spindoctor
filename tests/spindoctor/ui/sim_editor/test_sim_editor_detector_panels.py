@@ -329,15 +329,30 @@ def test_an_unset_detector_key_shows_the_cameras_value(model: Any) -> None:
     assert shown == {'bias_dn': '545', 'saturation_dn': '4095', 'gain_state': '0'}
 
 
-def test_an_unset_filter_shows_the_absent_text(model: Any) -> None:
-    """A filter left out of the scene shows what the scene gets without one."""
+def test_an_unset_filter_is_blank(model: Any) -> None:
+    """A filter left out of the scene shows a blank, since the camera's signal scale is
+    not one of its filters."""
     model._apply_params_dict(_COISS_NAC)
     model._detector_panel.show_effective(model.sim_params)
     combo = model._detector_panel.controls.rows['filter'].editor
-    assert (combo.currentIndex(), combo.placeholderText()) == (
-        -1,
-        "the camera's nominal signal scale",
+    assert combo.currentText() == ''
+
+
+def test_the_reference_exposure_is_grayed_out_on_the_vidicon_chain(model: Any) -> None:
+    """The vidicon chain ignores detector.exposure_ref_sec, so its row is grayed out."""
+    model._apply_params_dict({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
+    model._detector_panel.show_effective(model.sim_params)
+    row = model._detector_panel.controls.rows['exposure_ref_sec']
+    assert row.unavailable == (
+        'This scene renders through the vidicon detector chain, which ignores this key.'
     )
+
+
+def test_the_reference_exposure_is_available_on_the_ccd_chain(model: Any) -> None:
+    """The CCD chain reads detector.exposure_ref_sec, so its row is available."""
+    model._apply_params_dict(_COISS_NAC)
+    model._detector_panel.show_effective(model.sim_params)
+    assert model._detector_panel.controls.rows['exposure_ref_sec'].unavailable is None
 
 
 # The detector keys whose row a coiss_nac scene can check without a cross-field rule

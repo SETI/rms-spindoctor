@@ -183,7 +183,8 @@ class FieldControl:
 
     @property
     def fallback(self) -> Any:
-        """The value an unset control shows when the renderer's value is unknown."""
+        """The value a row takes when the operator sets the key while the renderer's value
+        is unknown: the declared default, else the control's first or smallest value."""
         default = self.declaration.default
         if default is not None:
             return default
@@ -543,3 +544,8 @@ class ListBox(QWidget):
             else:
                 box.setValue(float(value))
             box.blockSignals(False)
+
+    def clear(self) -> None:
+        """Blank every item, for a list whose renderer's value is unknown."""
+        for box in self.items:
+            box.clear()
