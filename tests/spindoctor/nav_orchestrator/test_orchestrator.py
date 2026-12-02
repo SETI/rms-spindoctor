@@ -783,20 +783,22 @@ class _RaisingTechnique(NavTechnique):
 
 
 class _PassTwoTechnique(NavTechnique):
-    """Pass-2 (requires_prior=True) technique that captures the prior offset."""
+    """Pass-2 (requires_prior=True) technique that captures the prior offset and angle."""
 
     name = '_PassTwoTechnique'
     _abstract = True  # scoped to this module via _register_fakes
     accepts_feature_types = frozenset({NavFeatureType.STAR})
     requires_prior = True
     captured_prior: tuple[float, float] | None = None
+    captured_rotation: float | None = None
 
     def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
         return NavFeasibilityReport(feasible=True, reason='ok')
 
     def navigate(self, features: list[NavFeature], context: NavContext) -> NavTechniqueResult:
         type(self).captured_prior = context.prior_offset_px
-        return NavTechniqueResult(
+        type(self).captured_rotation = context.prior_rotation_rad
+        result = NavTechniqueResult(
             technique_name=self.name,
             feature_ids=tuple(f.feature_id for f in features),
             offset_px=(1.5, 2.5),
@@ -806,6 +808,14 @@ class _PassTwoTechnique(NavTechnique):
             at_edge=False,
             diagnostics=StarFieldDiagnostics(n_inliers=len(features)),
         )
+        if context.fit_camera_rotation:
+            # A frame that fits a roll takes 3-DoF results; this one measures no angle.
+            return replace(
+                result,
+                covariance_px2=np.diag([0.04, 0.04, ROTATION_UNOBSERVABLE_VARIANCE]),
+                rotation_rad=0.0,
+            )
+        return result
 
 
 class _InfeasibleTechnique(NavTechnique):
@@ -1026,6 +1036,17 @@ def test_orchestrator_pass2_receives_pass1_prior(fake_obs: _FakeObs) -> None:
     # The pass-2 technique captured the pass-1 ensemble's offset (which equals
     # the single _FakeStarTechnique offset of (1.5, 2.5)).
     assert _PassTwoTechnique.captured_prior == (1.5, 2.5)
+
+
+def test_orchestrator_pass2_has_no_angle_when_pass1_agreed_none(fake_obs: _FakeObs) -> None:
+    """Pass 2 sees ``prior_rotation_rad`` as ``None`` when pass 1 did not fit a roll."""
+    _PassTwoTechnique.captured_rotation = 1.0  # overwritten when pass 2 runs
+    orch = NavOrchestrator(
+        [_FakeStarModel(fake_obs, feature_count=3)],
+        only_techniques=['_FakeStarTechnique', '_PassTwoTechnique'],
+    )
+    orch.navigate(fake_obs)  # type: ignore[arg-type]
+    assert _PassTwoTechnique.captured_rotation is None
 
 
 def test_orchestrator_records_model_metadata(fake_obs: _FakeObs) -> None:
@@ -1926,3 +1947,36 @@ def test_orchestrator_converts_an_abstained_shift_with_the_agreed_roll() -> None
     expected = turn.T @ (np.array([1.0, 1.0]) - (turn - np.eye(2)) @ lever)
     abstained = next(r for r in result.per_technique if r.technique_name == '_RollAbstainer')
     assert abstained.offset_px == pytest.approx(tuple(expected))
+
+
+def test_orchestrator_pass2_receives_the_agreed_roll() -> None:
+    """Pass-2 techniques observe the roll pass 1 agreed on as ``prior_rotation_rad``."""
+    theta = 0.02
+
+    class _RollSolver(NavTechnique):
+        """Technique that measures a roll."""
+
+        name = '_RollSolver'
+        Tuning = object
+        accepts_feature_types = frozenset({NavFeatureType.STAR})
+
+        def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
+            return NavFeasibilityReport(feasible=True, reason='ok', consumed_feature_count=1)
+
+        def navigate(self, features: list[NavFeature], context: NavContext) -> NavTechniqueResult:
+            return replace(
+                _pass1_result('_RollSolver', 1.0e-6), feature_ids=('a',), rotation_rad=theta
+            )
+
+    obs = _FakeObs(inst_config=raw_camera(fit_camera_rotation=True))
+    obs.boresight_vu = (10.0, 10.0)  # type: ignore[attr-defined]
+    _PassTwoTechnique.captured_rotation = None
+    try:
+        orch = NavOrchestrator(
+            [_FakeStarModel(obs, feature_count=3)],
+            only_techniques=['_RollSolver', '_PassTwoTechnique'],
+        )
+        orch.navigate(obs)  # type: ignore[arg-type]
+    finally:
+        NavTechnique._registry.remove(_RollSolver)
+    assert _PassTwoTechnique.captured_rotation == pytest.approx(theta)

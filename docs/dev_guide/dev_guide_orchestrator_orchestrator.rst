@@ -78,7 +78,8 @@ Pipeline stages
    :class:`~spindoctor.nav_orchestrator.nav_result.NavResult` immediately.
 7. **Pass 2.**  Run every prior-required technique with the pass-2 context (a copy of the
    pass-1 context with the prior offset attached via
-   :meth:`~spindoctor.nav_orchestrator.nav_context.NavContext.with_prior`).
+   :meth:`~spindoctor.nav_orchestrator.nav_context.NavContext.with_prior`). When the
+   successful pass 1 combined a measured roll, the context carries that angle too.
 8. **Final ensemble.**  When a successful pass 1 combined a measured
    roll, first convert the shift of every result that could not measure one with the
    pass-1 angle (see :doc:`dev_guide_rotation`). Then reconcile the union of pass-1 and

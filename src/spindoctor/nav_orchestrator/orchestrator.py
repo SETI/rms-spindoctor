@@ -692,6 +692,7 @@ class NavOrchestrator(NavBase):
         # would lock pass-2 toward one arbitrary mode instead of letting pass-2
         # evidence break the tie.  ('failed' already returned above.)
         prior_sources: frozenset[str] = frozenset()
+        agreed_rotation_rad = _agreed_rotation_rad(pass1_ensemble, context.max_rotation_deg)
         if (
             pass1_ensemble.status == 'success'
             and pass1_ensemble.offset_px is not None
@@ -700,6 +701,7 @@ class NavOrchestrator(NavBase):
             pass2_context = context.with_prior(
                 offset_px=pass1_ensemble.offset_px,
                 covariance_px2=pass1_ensemble.covariance_px2,
+                rotation_rad=agreed_rotation_rad,
             )
             prior_sources = frozenset(pass1_ensemble.consensus_techniques)
         else:
@@ -721,7 +723,6 @@ class NavOrchestrator(NavBase):
                 ', '.join(sorted(prior_sources)),
             )
         all_results = pass1_results + pass2_results
-        agreed_rotation_rad = _agreed_rotation_rad(pass1_ensemble, context.max_rotation_deg)
         if agreed_rotation_rad is not None:
             # A technique that cannot measure a roll measured its shift at its own
             # feature; convert it with the angle the solvers agreed on, so that it

@@ -139,6 +139,14 @@ final ensemble. The result keeps its own angle, ``0.0``, and its sentinel; only 
 shift and the shift's covariance change. When no solver measured an angle, the result
 is used as it stands.
 
+The same angle also goes to pass 2, on the pass-2 context
+(:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.prior_rotation_rad`).
+``StarRefineNav`` looks for each star where pass 1 places it, at
+:math:`B + R (x - B + d)` with :math:`d` the prior offset, rather than at
+:math:`x + d`. Its refinement window is a few pixels across, and away from the boresight
+even a small roll moves a star out of it. With two or more stars it fits the angle
+again and reports the total angle.
+
 A fitted angle at or past the camera's ``max_rotation_deg`` is a failed fit. The
 orchestrator reports such a result as spurious, with zero confidence
 (:func:`~spindoctor.nav_technique.nav_technique.refuse_rotation_at_limit`), so it never
