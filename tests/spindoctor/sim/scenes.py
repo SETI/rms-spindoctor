@@ -14,11 +14,15 @@ import copy
 import dataclasses
 from typing import Any
 
+import numpy as np
+
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import instrument_default_modes
+from spindoctor.sim.render.feature_loci import FeatureLoci
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.settings import RenderSettings, resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame, new_sim_frame
+from spindoctor.sim.render.telemetry.loss import TelemetryContext
 from spindoctor.sim.scene.idealized import CURRENT_SCHEMA_VERSION
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet, RingSystem
@@ -161,6 +165,29 @@ def settings_for(scene: dict[str, Any], *, preview: bool = False) -> RenderSetti
         The resolved settings.
     """
     return resolve_render_settings(typed_scene({'instrument': 'generic', **scene}), preview=preview)
+
+
+def telemetry_context(**overrides: Any) -> TelemetryContext:
+    """The shared context of a telemetry applier that a test calls by itself.
+
+    Parameters:
+        **overrides: The fields the test sets.  The others are a raw 12-bit frame's: the
+            marker 0, the ceiling 4095, no calibration, no feature loci, uniform
+            placement, no binning, and no truth window.
+
+    Returns:
+        The context.
+    """
+    empty = np.empty(0, dtype=np.int64)
+    fields: dict[str, Any] = {
+        'marker_dn': 0.0,
+        'dn_ceiling': 4095.0,
+        'calibration': None,
+        'loci': FeatureLoci(rows=empty, pixel_v=empty, pixel_u=empty),
+        'adversarial': False,
+        'binning': 1,
+    }
+    return TelemetryContext(**{**fields, **overrides})
 
 
 def stage_frame(

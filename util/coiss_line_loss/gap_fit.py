@@ -46,7 +46,7 @@ from scipy.optimize import brentq
 
 from spindoctor.sim.instruments.resolvers import resolve_mode_with_catalog
 from spindoctor.sim.render.feature_loci import FeatureLoci
-from spindoctor.sim.render.telemetry.loss import apply_downlink_gaps
+from spindoctor.sim.render.telemetry.loss import TelemetryContext, apply_downlink_gaps
 
 _BINNING = {'FULL': 1, 'SUM2': 2, 'SUM4': 4}
 _NONE = np.zeros(0, dtype=np.int64)
@@ -252,11 +252,15 @@ def simulate(
         apply_downlink_gaps(
             signal,
             cfg,
-            marker_dn=0.0,
-            rng=np.random.default_rng(seed),
-            loci=_LOCI,
-            adversarial=False,
-            binning=_BINNING[frame['mode']],
+            np.random.default_rng(seed),
+            TelemetryContext(
+                marker_dn=0.0,
+                dn_ceiling=4095.0,
+                calibration=None,
+                loci=_LOCI,
+                adversarial=False,
+                binning=_BINNING[frame['mode']],
+            ),
         )
         item = measure_frame(signal)
         if item[1]:
