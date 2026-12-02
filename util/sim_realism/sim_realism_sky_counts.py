@@ -34,10 +34,10 @@ behind a body or a ring.  The frame's depth is the magnitude at which its detect
 probability reaches one half, from a logistic of fixed width (:data:`DEPTH_WIDTH_MAG`)
 fitted to its own catalog stars.  The visible part of the field is the fraction of its
 catalog stars that are clear of bodies and rings.  A frame whose pointing fix is not
-accepted is left out, and so are the Voyager frames, because the simulator's Voyager plate
-scale is under review.  The agreement criterion is fixed before the comparison
-(:data:`AGREEMENT_MEDIAN_FACTOR`, :data:`AGREEMENT_FRAME_FACTOR`,
-:data:`AGREEMENT_FRAME_SHARE`).
+accepted, or whose catalog query stopped at the star budget, is left out, and so are the
+Voyager frames, because the simulator's Voyager plate scale is under review.  The
+agreement criterion is fixed before the comparison (:data:`AGREEMENT_MEDIAN_FACTOR`,
+:data:`AGREEMENT_FRAME_FACTOR`, :data:`AGREEMENT_FRAME_SHARE`).
 
 Usage::
 
@@ -412,13 +412,14 @@ def compare_frame(
         law: The latitude law.
 
     Returns:
-        The comparison, or None when the frame's fix was not accepted or its depth is
-        undefined.
+        The comparison, or None when the frame's fix was not accepted, its catalog query
+        stopped at the star budget, or its depth is undefined.
     """
     stars = record.get('stars')
-    if not stars:
+    # A catalog query that stopped at the star budget lists too few stars for the counts.
+    if not stars or record['budget_reached']:
         return None
-    clear = [s for s in stars if s['conflict'] != 'BODY OR RING']
+    clear = [s for s in stars if not s['occluded']]
     measured = [s for s in clear if 'detected' in s and s['vmag'] is not None]
     depth = frame_depth_mag([s['vmag'] for s in measured], [s['detected'] for s in measured])
     if depth is None:

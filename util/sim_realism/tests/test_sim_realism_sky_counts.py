@@ -77,10 +77,11 @@ def test_the_prediction_counts_only_the_part_of_the_field_left_visible() -> None
     """A frame with half its catalog stars behind a body predicts for half its field."""
     vmags = list(np.arange(9.0, 15.01, 0.1))
     stars: list[dict[str, Any]] = [
-        {'vmag': m, 'detected': m < 12.0, 'conflict': ''} for m in vmags
-    ] + [{'vmag': m, 'conflict': 'BODY OR RING'} for m in vmags]
+        {'vmag': m, 'detected': m < 12.0, 'occluded': False} for m in vmags
+    ] + [{'vmag': m, 'occluded': True} for m in vmags]
     record = {
         'frame': {'image_id': 'X'},
+        'budget_reached': False,
         'stars': stars,
         'galactic_latitude': 30.0,
         'shape': [110, 110],
