@@ -295,6 +295,8 @@ A scene can define a body that no catalog knows, such as a made-up, very rough t
 body. The navigator keeps a table of what it knows about each cataloged body's shape,
 and a scene gives its own body an entry in that table by setting up to four keys on the
 body. The body needs a ``name``, because the table is looked up by name.
+The navigator looks the entry up under the body's own name, or under the name set in
+the body's ``nav_override`` when that changes it.
 
 ``ellipsoid_rms_residual_km``
    How far the body's limb strays from a smooth ellipsoid, in kilometers, as an RMS
