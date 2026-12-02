@@ -708,7 +708,8 @@ planted sky noise measured on real frames.
 with :func:`~spindoctor.sim.scene.validate.parse_scene`. A stage reads its scene keys
 from the typed scene, so it needs no default of its own for a key the scene leaves out:
 :func:`~spindoctor.sim.scene.declare.declared_value` returns the value the key's
-declaration gives. The optics stage reads the typed scene this way. The other stages
+declaration gives. The optics stage and the detector stage read the typed scene this
+way, and the detector stage takes the missing-data marker from it. The other stages
 still read the scene mapping and move to the typed scene one stage at a time.
 
 **Render settings.** Several settings of a render depend on more than one scene key,
