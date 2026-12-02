@@ -232,17 +232,15 @@ _GAIN_MATCH_FRACTION = 0.10
 
 
 def navigator_readout_state(
-    sim_params: Mapping[str, Any],
     nav_params: Mapping[str, Any],
     block: CameraBlock,
 ) -> tuple[str, str | None]:
     """Return a frame's readout mode and gain state as the navigator's tables spell them.
 
-    Only what a real label states is read: the binning and the gain state of
-    ``nav_params``, and the camera's own default gain state and gain table.
+    Only what a real label states is read: the instrument, the binning, and the gain
+    state of ``nav_params``, and the camera's own default gain state and gain table.
 
     Parameters:
-        sim_params: The scene mapping, for its instrument name.
         nav_params: The scene's navigator view.
         block: The scene's navigator block, whose ``saturation_by_state`` lists the gain
             states the navigator spells out.
@@ -254,7 +252,7 @@ def navigator_readout_state(
     """
     binning = int(nav_params['binning'])
     mode = 'FULL' if binning == 1 else f'SUM{binning}'
-    defaults = resolve_detector_defaults(sim_params.get('instrument'), binning)
+    defaults = resolve_detector_defaults(nav_params.get('instrument'), binning)
     state = nav_params.get('gain_state')
     if state is None:
         state = defaults.default_gain_state or 0
