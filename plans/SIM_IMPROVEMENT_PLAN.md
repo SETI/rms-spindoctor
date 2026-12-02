@@ -199,9 +199,9 @@ coverage of a body too large for the frame the seam fix shares.
 row not yet started was #842 with #646: no check compared where a simulated limb's brightness
 gradient peaks with a real limb, and the limb-bias harness measured a simulated ridge half a pixel
 from the deployed one. This phase's exit asks for that check, and the realism match now makes it.
-The rows still open are #1110, #1409, #1414, the speed targets of #1127 (now #1182), the two
-realism limb-comparison rows #1283 and #1284, and one row that affects no current scene (#1057);
-their order is not yet set. #1163, #1094, and #1115 are done.
+The rows still open are #1110, #1409, #1414, #1398, and the speed targets of #1127 (now #1182);
+their order is not yet set. The two realism limb-comparison rows #1283 and #1284 and the row that
+affects no current scene (#1057) are deferred. #1163, #1094, and #1115 are done.
 
 | Issue | Subject |
 |---|---|
@@ -462,7 +462,7 @@ model does not gain them.
 
 | Issue | Subject |
 |---|---|
-| #906 | **Done (PR #1168; closed by hand).** **Hot-pixel part done (PR #1168): raw Cassini hot pixels scale with exposure and follow the truncated power law of the 2008 dark frames, Galileo's are per-mode constants, and calibrated Cassini products carry their own residual population fitted to the cohort's stationary spikes; the bloom, anti-blooming, and LORRI parts remain.** Hot pixels ignore exposure; bloom discards charge; LORRI bloom contradiction |
+| #906 | **Done (PR #1168; closed by hand).** **Hot-pixel part done (PR #1168): raw Cassini hot pixels scale with exposure and follow the truncated power law of the 2008 dark frames, Galileo's are per-mode constants, and calibrated Cassini products carry their own residual population fitted to the cohort's stationary spikes; the bloom, anti-blooming, and LORRI parts have no successor issue: the operator closed #906 as fixed by #1168.** Hot pixels ignore exposure; bloom discards charge; LORRI bloom contradiction |
 | #977 | Simulated Cassini TABLE-downlink skies are about a third as noisy as real ones (NAC median ratio 0.37 against 0.88 at 12 bits) and lack the real skies' offset; split from #925 |
 | #979 | **Deferred (operator 2026-12-01).** Simulated Galileo SSI skies are about a quarter as noisy as real ones (0.22 DN against 0.96 DN on 8 frames each), measured with #903's quantized-noise fit; the Voyager comparison waits on modeling the GEOMED resampling in the twins |
 | #995 | **Deferred (operator 2026-12-01).** On a binned simulated frame the navigator's star blur, star box sizes, and per-pixel thresholds stay in unbinned pixels, and a `match_navigator` PSF is not divided by the binning. #993 (done) fixed only the faint-star limit, so none of these is covered yet. No committed scene or sweep sets binning; the realism twins do, with the catalog kernel |
