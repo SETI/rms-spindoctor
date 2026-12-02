@@ -454,7 +454,20 @@ def test_a_camera_default_mode_says_so_in_its_title(model: Any) -> None:
     """A mode turned on by the camera's detector artifacts says so in its title."""
     _load(model, {**_COISS_NAC, 'artifacts': {'instrument_defaults': ['detector_artifacts']}})
     title = model._artifacts_panel.modes['hot_pixels'].group.title()
-    assert title == 'hot_pixels (a camera detector artifacts default)'
+    assert title == 'Hot pixels (camera default)'
+
+
+def test_every_mode_has_a_label_without_underscores() -> None:
+    """Each registered mode has a label in words, which the editor shows as its title."""
+    bad = [name for name, mode in ARTIFACT_MODES.items() if not mode.label or '_' in mode.label]
+    assert bad == []
+
+
+def test_a_mode_group_title_is_its_label(model: Any) -> None:
+    """A mode's group is titled by the label, which a declared label overrides."""
+    titles = {n: p.group.title() for n, p in model._artifacts_panel.modes.items()}
+    assert titles['downlink_gaps'] == 'Downlink gaps'
+    assert titles['compression_dct'] == 'DCT compression'
 
 
 def test_unbinned_frames_gray_the_summed_gap_sizes(model: Any) -> None:

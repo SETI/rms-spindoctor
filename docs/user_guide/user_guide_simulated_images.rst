@@ -282,7 +282,8 @@ without it. The error needs a range for every body and for the ring system, and 
 group shows the reason when one is missing.
 
 The Artifacts tab also has a group for each defect (see the next section), under the
-telemetry and detector stages that draw them. A defect's check box says whether the
+telemetry and detector stages that draw them. Each group is titled with the defect's name in
+words, such as "Hot pixels", and its tooltip begins with the scene key. A defect's check box says whether the
 scene plants it. Checking the box adds the defect with all of its settings left out,
 and each setting then has a row that works like the detector group's. An unchecked row
 shows the value used by the simulator: the camera's own value, such as its hot-pixel

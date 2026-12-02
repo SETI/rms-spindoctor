@@ -47,7 +47,7 @@ class ModePanel:
         self.mode = mode
         self._on_edit = on_edit
         #: The mode's group; its check box says whether the scene sets the mode.
-        self.group = QGroupBox(mode.name)
+        self.group = QGroupBox(mode.label)
         self.group.setCheckable(True)
         self.group.setChecked(False)
         #: The generated rows of the mode's parameters.
@@ -118,9 +118,9 @@ class ModePanel:
     def _refresh_state(self) -> None:
         """Enable the group while the scene can use the mode or sets it, and say why not."""
         self.group.setEnabled(self._reason is None or self.is_set())
-        title = self.mode.name
+        title = self.mode.label
         if self._camera_default:
-            title += ' (a camera detector artifacts default)'
+            title += ' (camera default)'
         self.group.setTitle(title)
         tip = f'{self.mode.name}: {self.mode.summary}'
         tip += f'\n\n{self.mode.activation}: {self.mode.activation_semantics}.'

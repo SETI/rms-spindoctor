@@ -1909,7 +1909,7 @@ detector-electronics effect, an archive-processing scar) the operator opts into
 one at a time. The modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the ``ARTIFACT_MODES`` registry
 is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode`
-fixes the mode's name, its rendering stage (``telemetry`` or ``detector``), its
+fixes the mode's name, its label (the name in words that the sim editor shows as the group's title, derived from the name unless the entry declares one), its rendering stage (``telemetry`` or ``detector``), its
 parameters, its activation key with that key's meaning for the mode, and a sentence
 saying what it plants. Each :class:`~spindoctor.sim.artifact_modes.params.ModeParam`
 gives a parameter's type as a schema annotation, such as ``NonNeg``, ``Unit``, or

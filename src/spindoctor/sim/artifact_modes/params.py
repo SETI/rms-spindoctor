@@ -301,6 +301,9 @@ class ArtifactMode:
 
     Parameters:
         name: The registry key (also the ``artifacts`` block key).
+        label: The mode's name in words, shown by the sim editor in place of the key.
+            Left empty, it is derived from the name: the underscores become spaces and
+            the first letter is capitalized.
         stage: The rendering stage that applies it, ``telemetry`` or
             ``detector``.
         implemented: Whether the renderer implements it yet.  An unimplemented
@@ -336,10 +339,13 @@ class ArtifactMode:
     activation_semantics: str
     summary: str
     detector_models: frozenset[str] = _EVERY_MODEL
+    label: str = ''
     params_type: type[Any] = dataclasses.field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        """Build :attr:`params_type` from the parameters."""
+        """Derive :attr:`label` when it is empty and build :attr:`params_type`."""
+        if not self.label:
+            object.__setattr__(self, 'label', self.name.replace('_', ' ').capitalize())
         object.__setattr__(self, 'params_type', _build_params_type(self))
 
     @property
@@ -491,6 +497,7 @@ def telemetry_mode(
     summary: str,
     activation: str,
     activation_semantics: str,
+    label: str = '',
 ) -> ArtifactMode:
     """Build an implemented telemetry-stage mode led by its activation key.
 
@@ -500,6 +507,7 @@ def telemetry_mode(
         summary: What the mode plants in the frame.
         activation: The mode's activation key.
         activation_semantics: What the activation key means for the mode.
+        label: The mode's name in words, or empty to derive it from the name.
 
     Returns:
         The mode.
@@ -512,6 +520,7 @@ def telemetry_mode(
         activation=activation,
         activation_semantics=activation_semantics,
         summary=summary,
+        label=label,
     )
 
 
@@ -522,6 +531,7 @@ def detector_mode(
     activation: str,
     activation_semantics: str,
     detector_models: frozenset[str] = _EVERY_MODEL,
+    label: str = '',
 ) -> ArtifactMode:
     """Build an implemented detector-stage electronics mode led by its activation key.
 
@@ -532,6 +542,7 @@ def detector_mode(
         activation: The mode's activation key.
         activation_semantics: What the activation key means for the mode.
         detector_models: The detector models whose chain applies the mode.
+        label: The mode's name in words, or empty to derive it from the name.
 
     Returns:
         The mode.
@@ -545,4 +556,5 @@ def detector_mode(
         activation_semantics=activation_semantics,
         summary=summary,
         detector_models=detector_models,
+        label=label,
     )
