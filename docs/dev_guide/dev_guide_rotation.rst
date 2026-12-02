@@ -156,7 +156,11 @@ third Levenberg-Marquardt parameter. The shared
 the convergence test). The Jacobian against ``theta`` is computed by
 central differences on the rotated-vertex DT samples; the M-estimator
 information matrix at convergence is inverted via ``pinvh`` to produce
-the 3x3 covariance.
+the 3x3 covariance. The fit starts from a seed that carries an angle: each
+technique runs its integer search on the model turned to each angle of a grid
+within ``±max_rotation_deg``, one pixel of turn at the farthest vertex per
+step, and seeds the fit with the best angle and its shift (see the rotation
+seed in :doc:`dev_guide_techniques_dt_fitting`).
 
 Template-NCC techniques search rotation around the existing translation pyramid
 (:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`

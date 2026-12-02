@@ -91,7 +91,11 @@ the fit otherwise. Edges within ``coarse_sensor_margin_px`` of the sensor bounda
 out of both scores: the step from the image onto the zero-padded margin of the extended
 frame is usually the strongest edge present, and a ring edge running near the frame border
 would otherwise lock onto it. A fit is marked spurious when the plain match fraction at
-the chosen shift is below ``spurious_min_coarse_peak_fraction``.
+the chosen shift is below ``spurious_min_coarse_peak_fraction``. When rotation is fit, the
+whole choice is made at each angle of a grid within the rotation limit, with the model
+turned about its vertex centroid, and the seed with the highest match fraction, within its
+counting noise, supplies both the angle and the shift; see the rotation seed in
+:doc:`dev_guide_techniques_dt_fitting`.
 
 Keeping the overlap seed whenever it sits on comparably strong edges is deliberate. On a
 straight or nearly straight edge the strength score is almost flat along the edge, so its
