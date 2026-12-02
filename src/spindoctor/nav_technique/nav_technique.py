@@ -597,13 +597,16 @@ class NavTechnique(NavBase, ABC):
             pivot_vu=pivot_vu,
             boresight_vu=boresight,
         )
+        # The offsets are differences; the pivot is a position, stated as a person
+        # reads one.
+        reported_pivot = reported_position_vu(pivot_vu, search_window_for_obs(context))
         self.logger.info(
             'Offset about the boresight (%.4f, %.4f) px: the fit turned about '
             '(%.2f, %.2f) and shifted (%.4f, %.4f) px',
             offset[0],
             offset[1],
-            pivot_vu[0],
-            pivot_vu[1],
+            reported_pivot[0],
+            reported_pivot[1],
             shift_vu[0],
             shift_vu[1],
         )
