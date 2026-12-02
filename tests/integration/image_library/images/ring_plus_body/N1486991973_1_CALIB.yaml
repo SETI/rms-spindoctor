@@ -31,7 +31,7 @@ ground_truth:
     within tolerance (0.69 px in v and 0.77 px in u from truth).
 expected:
   status: success
-  confidence_tier: medium
+  confidence_tier: high
   primary_technique: StarFieldFromCatalogNav
   techniques_must_run:
   - BodyLimbNav
