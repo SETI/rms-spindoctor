@@ -344,7 +344,7 @@ def test_an_unset_default_outside_the_choices_is_not_listed(qapp: QApplication) 
 
 
 def test_checking_a_choice_row_without_choices_leaves_it_unchecked(qapp: QApplication) -> None:
-    """A choice row with nothing to offer cannot be checked, so it cannot write a key."""
+    """A choice row with an empty choice list cannot be checked, so it cannot write a key."""
     controls = BlockControls(_Block, choice_keys=('count',))
     controls.set_choices({'count': ()})
     controls.rows['count'].set_check.setChecked(True)
