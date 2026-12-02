@@ -348,7 +348,7 @@ def test_a_cleared_loaded_value_is_not_offered_again(qapp: QApplication) -> None
 
 
 def test_an_unset_default_outside_the_choices_is_not_listed(qapp: QApplication) -> None:
-    """The renderer's value for an unset choice row stays out of the choices it lists."""
+    """The renderer's value for an unset choice row stays out of the row's choices."""
     controls = BlockControls(_Block, choice_keys=('count',))
     controls.set_choices({'count': (2, 4)})
     controls.show_unset({'count': 3})
