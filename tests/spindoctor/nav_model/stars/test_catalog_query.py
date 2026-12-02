@@ -22,7 +22,6 @@ from spindoctor.nav_model.stars.catalog.catalog_query import (
     _find_stars_in_one_catalog,
     stars_in_extfov,
 )
-from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 
 
 @pytest.fixture
@@ -493,21 +492,43 @@ def test_stars_in_extfov_ybsc_uses_vmag_for_johnson_mag_b_when_no_b_v(
 
 
 @pytest.mark.parametrize(
-    ('overhang_px', 'expected_count'),
-    [(-0.3, 1), (0.3, 0)],
-    ids=['window-fits', 'window-spills'],
+    ('axis', 'side', 'offset', 'at_tfrac', 'expected_count'),
+    [
+        ('v', 'high', 0.8, None, 1),
+        ('v', 'high', 1.0, None, 0),
+        ('v', 'low', -0.4, None, 0),
+        ('v', 'low', 0.0, None, 1),
+        ('u', 'high', 1.0, None, 0),
+        ('v', 'high', 1.0, 0.0, 0),
+        ('v', 'high', 1.0, 1.0, 0),
+    ],
+    ids=[
+        'high-fits-in-outer-half-pixel',
+        'high-spills',
+        'low-spills',
+        'low-fits-in-outer-half-pixel',
+        'u-high-spills',
+        'start-spills',
+        'end-spills',
+    ],
 )
 def test_edge_gate_keeps_a_star_whose_psf_window_fits(
-    monkeypatch: pytest.MonkeyPatch, overhang_px: float, expected_count: int
+    monkeypatch: pytest.MonkeyPatch,
+    axis: str,
+    side: str,
+    offset: float,
+    at_tfrac: float | None,
+    expected_count: int,
 ) -> None:
-    """The extfov edge gate is decided where the PSF window lives: pixel-centric.
+    """The extfov edge gate follows the pixel the PSF window is drawn on.
 
-    A 100-row frame padded by 10 makes row 109 the last row an extfov array
-    has, and a 5x5 window reaches two rows either side of its star.  The star
-    is placed so that window ends just inside that last row, and then just
-    past it.  The record states the position in pixel corner coordinates, half
-    a pixel above the pixel centric one, so a gate comparing that uv against
-    the array's own bound would reject the star whose window fits.
+    A 100-row frame padded by 10 spans rows -10 through 109, and a 5x5 window reaches
+    two rows either side of the pixel that contains its star, which is the floor of the
+    star's pixel corner coordinate.  A star at V 107.8 is in pixel 107, its window ends on
+    row 109, and it fits though it is in the outer half pixel the bound would reject; at V
+    108.0 the window ends on row 110 and spills.  The low side reads the same from row -10,
+    and the start and end positions of the exposure are held to the same rule.  A case
+    with ``at_tfrac`` sets the position only at that point of the exposure.
     """
     obs = FakeObs(
         data=np.zeros((100, 100), dtype=np.float64),
@@ -516,11 +537,20 @@ def test_edge_gate_keeps_a_star_whose_psf_window_fits(
         star_min_vmag=0.0,
         star_max_vmag=15.0,
     )
-    psf_half_v = obs.star_psf_size(None)[0] // 2
-    # The far edge of the window overhangs the last extfov row by
-    # ``overhang_px``; the record states that position in pixel corner uv.
-    star_uv_v = obs.extfov_v_max - psf_half_v + overhang_px + PIXEL_CENTER_TO_CORNER_PX
-    obs.radec_to_uv = lambda _ra, _dec, _tfrac: (0.0, star_uv_v)
+    half = obs.star_psf_size(None)[0] // 2
+    # ``offset`` is measured from the edge pixel the window just reaches: the last row
+    # less the half-size on the high side, the first row plus it on the low side.
+    if side == 'low':
+        edge = (obs.extfov_v_min if axis == 'v' else obs.extfov_u_min) + half
+    else:
+        edge = (obs.extfov_v_max if axis == 'v' else obs.extfov_u_max) - half
+    bad = edge + offset
+
+    def project(_ra: float, _dec: float, tfrac: float) -> tuple[float, float]:
+        position = bad if at_tfrac is None or tfrac == at_tfrac else 50.0
+        return (position, 50.0) if axis == 'u' else (50.0, position)
+
+    obs.radec_to_uv = project
     install_fake_catalogs(
         monkeypatch,
         ucac4=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=5.0)],
