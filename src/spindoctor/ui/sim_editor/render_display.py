@@ -166,14 +166,18 @@ class RenderDisplayMixin(SimEditorBase):
         place of a verdict.  A valid scene renders its offset-free fast preview, which
         replaces the picture.  Any full render or verdict render still on its way is
         discarded, the status bar shows the units with ``verdict pending``, and the
-        idle timer restarts.  When it fires, :meth:`_start_full_renders` runs.
+        idle timer restarts.  When it fires, :meth:`_start_full_renders` runs.  Each
+        scene panel then shows the renderer's value of every key the scene leaves out.
 
-        Any other failure, of the render or of the validator itself, opens an error
-        dialog that reports it.
+        A rule only the render checks, such as two overlapping bodies at one range,
+        refuses the scene the same way validation does.  Any other failure, of the
+        render or of the validator itself, opens an error dialog that reports it.
         """
         try:
             if self._report_refusal():
                 return
+            for panel in self._scene_panels:
+                panel.show_effective(self.sim_params)
             # The check above stored this scene in the shared validation cache, so
             # the render's own validation finds it there.
             img, meta = render_scene(self.sim_params, ignore_offset=True, preview=True)
@@ -183,6 +187,8 @@ class RenderDisplayMixin(SimEditorBase):
             units = frame_units_name(self._inst_config(self.sim_params))
             self._units_label.setText(f'{units}: verdict pending')
             self._idle_timer.start()
+        except SimSceneValidationError as e:
+            self._show_refusal(e)
         except Exception as e:
             self._stop_full_renders()
             self._units_label.setText('')
@@ -202,10 +208,18 @@ class RenderDisplayMixin(SimEditorBase):
         try:
             validate_scene(self.sim_params)
         except SimSceneValidationError as e:
-            self._stop_full_renders()
-            self._units_label.setText(f'scene would be refused: {e}')
+            self._show_refusal(e)
             return True
         return False
+
+    def _show_refusal(self, error: SimSceneValidationError) -> None:
+        """Say in the status bar why the scene is refused, keeping the last picture.
+
+        Parameters:
+            error: The refusal, from validation or from a rule only the render checks.
+        """
+        self._stop_full_renders()
+        self._units_label.setText(f'scene would be refused: {error}')
 
     def _show_picture(
         self,

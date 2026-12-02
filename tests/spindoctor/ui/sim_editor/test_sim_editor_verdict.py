@@ -214,6 +214,7 @@ def test_rapid_edits_render_only_the_running_and_the_latest_scene(
 
 def test_the_worker_gets_its_own_copy_of_the_scene(model: Any, gated: _GatedSummary) -> None:
     """Edits to the editor's scene after the request, nested ones included, miss the worker."""
+    model.sim_params['noise'] = {'read_noise_dn': 4.0}
     _edit_offset(model, 5.0)
     model.sim_params['offset_u'] = 9.0
     model.sim_params['noise']['read_noise_dn'] = 77.0
@@ -222,11 +223,7 @@ def test_the_worker_gets_its_own_copy_of_the_scene(model: Any, gated: _GatedSumm
     _wait_for_verdict(model)
     worker_scene = gated.scenes[0]
     assert worker_scene['offset_u'] == 5.0
-    assert worker_scene['noise'] == {
-        'poisson': True,
-        'read_noise_dn': 4.0,
-        'cosmic_ray_events_per_pixel_per_sec': 0.0,
-    }
+    assert worker_scene['noise'] == {'read_noise_dn': 4.0}
 
 
 def test_the_render_runs_off_the_ui_thread(model: Any, gated: _GatedSummary) -> None:
@@ -420,6 +417,38 @@ def test_a_refusal_drops_the_running_verdict(model: Any, gated: _GatedSummary) -
     _wait_for_verdict(model)
     assert model._units_label.text() == (
         "scene would be refused: sim_params: unknown keys: ['unknown_probe_key']"
+    )
+
+
+def _two_overlapping_bodies(model: Any) -> None:
+    """Put two bodies on one center with no range, which only the render refuses."""
+    body = {
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 10.0,
+        'semi_b_px': 10.0,
+        'semi_c_px': 10.0,
+        'illumination_angle': 0.0,
+        'phase_angle': 0.0,
+    }
+    model.sim_params.update(
+        {
+            'size_v': 128,
+            'size_u': 128,
+            'bodies': [{**body, 'name': 'BODY1'}, {**body, 'name': 'BODY2'}],
+        }
+    )
+
+
+@pytest.mark.parametrize('redraws', [1, 2])
+def test_a_scene_the_render_refuses_shows_the_refusal(model: Any, redraws: int) -> None:
+    """Each redraw of a scene only the render refuses names the refusal, with no dialog."""
+    _two_overlapping_bodies(model)
+    for _ in range(redraws):
+        model._update_image()
+    assert model._units_label.text() == (
+        "scene would be refused: objects 'BODY2' and 'BODY1' overlap but do not both carry "
+        'an explicit range_km; set range_km on both to order them'
     )
 
 
