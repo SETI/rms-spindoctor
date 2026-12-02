@@ -30,7 +30,7 @@
   body entry, in :mod:`spindoctor.sim.scene.rules_body`, and the checks the validator
   and the loader share, in :mod:`spindoctor.sim.scene.rules_common`.
 
-The package's ``__init__`` has no import statements, so importing
+The package's ``__init__`` holds only this docstring, so importing
 :mod:`spindoctor.sim.scene.idealized`, the types of the navigator's view, leaves the
 validator, the truth-bearing types, and the instrument catalog unloaded (see
 :mod:`spindoctor.sim`).

@@ -24,5 +24,5 @@ idealized scene types (:mod:`spindoctor.sim.scene.idealized`,
 :mod:`spindoctor.sim.scene.idealized_ring`, and
 :mod:`spindoctor.sim.scene.idealized_camera`), the only simulator modules
 navigator-side code may import.  For the same reason, the ``__init__`` of each package
-on the way to those modules has no import statements.
+on the way to those modules holds only its docstring.
 """

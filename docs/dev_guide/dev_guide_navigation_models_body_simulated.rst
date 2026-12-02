@@ -152,7 +152,7 @@ A scene's ``nav_override`` for the body is overlaid onto these fields by the
 information-boundary filter before this model sees it, separating the render geometry
 from the navigation geometry (see *Render geometry vs navigation geometry* below).
 
-Crater and anti-aliasing keys are truth, so the body's type has no field for them, and
+Crater and anti-aliasing keys are truth, so the body's type leaves them out, and
 the template is a smooth, fully anti-aliased body. The predicted silhouette diameter
 gates the blob (at least 5 px) and limb (at least 100 px) emission; the diameter floor on
 the limb keeps the LM-refined fit off marginally-resolved bodies, where it would inject
