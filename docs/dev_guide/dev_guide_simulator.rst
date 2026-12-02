@@ -5482,7 +5482,9 @@ mixins:
        scene sets the key, and the control described by ``field_control.py``. A key
        that is written true or left out, which a panel marks as a flag, has the check
        box alone. A field that holds a typed block gets a nested group whose block the
-       scene carries only while one of its keys is set. A field that holds a list of
+       scene carries only while one of its keys is set, or while an empty block loaded from a
+       scene is unedited, since an empty block can override a camera default. A field that
+       holds a list of
        typed blocks gets an entry list: a group of rows per entry, a button that adds
        an entry with every key unset, and a button on each entry that removes it. The
        scene carries the list while it has an entry, and an empty list loaded from a

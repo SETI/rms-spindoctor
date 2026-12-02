@@ -383,6 +383,29 @@ def test_a_loaded_empty_list_is_kept(controls: BlockControls) -> None:
     assert controls.block() == {'items': []}
 
 
+def test_a_loaded_empty_nested_block_is_kept(controls: BlockControls) -> None:
+    """An empty nested block loaded from a scene stays in the block until it is edited."""
+    controls.load({'inner': {}})
+    assert controls.block() == {'inner': {}}
+
+
+def test_an_absent_nested_block_is_not_inserted(controls: BlockControls) -> None:
+    """A nested block left out of the scene stays out of the block."""
+    controls.load({})
+    assert controls.block() == {}
+
+
+def test_editing_a_loaded_empty_nested_block_drops_the_empty_block(
+    controls: BlockControls,
+) -> None:
+    """Setting and then clearing a key in a loaded empty block leaves the block out."""
+    controls.load({'inner': {}})
+    row = controls.nested['inner'].rows['depth']
+    row.set_check.setChecked(True)
+    row.set_check.setChecked(False)
+    assert controls.block() == {}
+
+
 def test_a_flag_is_written_true(qapp: QApplication) -> None:
     """Checking a flag's row writes true, whatever the row showed while unset."""
     controls = BlockControls(_Block, flag_keys=('flag',))
