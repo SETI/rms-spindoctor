@@ -109,7 +109,7 @@ _FULL_SCENE: dict[str, Any] = {
         'instrument_defaults': True,
         'adversarial': True,
         # One telemetry structured loss and two detector modes, all available on
-        # coiss_nac, so the round-trip exercises the generated mode rows, not only
+        # coiss_nac, so the round-trip exercises the generated mode panels, not only
         # the two switches.
         'missing_lines': {'expected_events': 2.0, 'contiguous_run': True},
         'banding': {'probability': 0.5, 'amplitude': 3.0},
@@ -526,7 +526,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     assert settings_for(resaved).detector.detector_model == 'vidicon'
 
 
-def test_load_full_scene_syncs_mode_rows(
+def test_load_full_scene_syncs_mode_panels(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
     """Loading the full-inventory scene checks its adversarial switch and modes."""
@@ -537,25 +537,28 @@ def test_load_full_scene_syncs_mode_rows(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    assert model._adversarial_check.isChecked() is True
-    assert model._mode_rows['missing_lines'].group.isChecked() is True
-    assert model._mode_rows['banding'].group.isChecked() is True
-    assert model._mode_rows['bloom'].group.isChecked() is True
-    expected_events = model._mode_rows['missing_lines']._scalar_widgets['expected_events'].value()
-    assert expected_events == 2.0
+    panel = model._artifacts_panel
+    assert panel.adversarial.is_set() is True
+    assert panel.modes['missing_lines'].is_set() is True
+    assert panel.modes['banding'].is_set() is True
+    assert panel.modes['bloom'].is_set() is True
+    assert panel.modes['missing_lines'].controls.rows['expected_events'].value() == 2.0
 
 
 def test_gui_authored_mode_scene_validates(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """A scene authored through the mode rows saves and reloads cleanly."""
+    """A scene authored through the mode panels saves and reloads cleanly."""
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
-    row = model._mode_rows['missing_lines']
-    row.group.setChecked(True)
-    row._scalar_widgets['expected_events'].setValue(2.0)
-    model._adversarial_check.setChecked(True)
+    panel = model._artifacts_panel
+    mode = panel.modes['missing_lines']
+    mode.group.setChecked(True)
+    row = mode.controls.rows['expected_events']
+    row.set_check.setChecked(True)
+    row.editor.setValue(2.0)
+    panel.adversarial.set_check.setChecked(True)
 
     out = tmp_path / 'modes.yaml'
     monkeypatch.setattr(

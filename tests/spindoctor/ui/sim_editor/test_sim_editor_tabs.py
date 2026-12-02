@@ -1,7 +1,7 @@
 """Per-tab widget-state tests for the ``sd_create_simulated_image`` editor.
 
 These exercise the editor's data model directly through its widgets, with no
-file I/O: every optics / detector / artifacts / star control follows the
+file I/O: every star, body, and ring control follows the
 absent-key discipline (an enable checkbox inserts its block; unchecked leaves
 the key absent), edits write only their own key, and GUI-added objects carry
 canonical value types.  The save / load / round-trip acceptance tests live in
@@ -13,7 +13,7 @@ Qt runs headless (offscreen platform).
 import math
 import os
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -33,37 +33,16 @@ from tests.spindoctor.sim.fictional_camera import (
     catalog_dir_with,
 )
 
-from spindoctor.schema import Str, Unit
-from spindoctor.sim.artifact_modes.params import ArtifactMode, ModeParam
 from spindoctor.sim.instruments import catalog as instrument_catalog
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.artifact_mode_rows import ModeRow
 
 
 @pytest.fixture
 def model(qapp: QApplication) -> Any:
     """A freshly constructed simulated-image editor model."""
     return CreateSimulatedImageModel()
-
-
-def test_a_mode_parameter_whose_type_has_no_widget_fails(qapp: QApplication) -> None:
-    """A mode row refuses a parameter type it has no widget for."""
-    mode = ArtifactMode(
-        name='labeled',
-        stage='telemetry',
-        implemented=True,
-        params=(
-            ModeParam('probability', Unit, 0.0),
-            ModeParam('label', Str, description='A label.', absent='none'),
-        ),
-        activation='probability',
-        activation_semantics='unused',
-        summary='A mode with a label.',
-    )
-    with pytest.raises(TypeError, match=r'labeled\.label: no editor widget for'):
-        ModeRow(mode, cast(Any, None))
 
 
 def test_gui_added_star_psf_size_is_list(model: Any) -> None:
@@ -242,41 +221,6 @@ def test_ring_opening_angle_spins_match_the_validator_range(model: Any) -> None:
         assert spin.maximum() == 90.0
 
 
-def test_one_default_group_writes_its_name(model: Any) -> None:
-    """Checking one group of camera defaults writes a list holding its name."""
-    model._default_group_checks['noise'].setChecked(True)
-    assert model.sim_params['artifacts'] == {'instrument_defaults': ['noise']}
-
-
-def test_default_groups_write_in_canonical_order(model: Any) -> None:
-    """Two groups checked in either order write the list in the canonical order."""
-    model._default_group_checks['noise'].setChecked(True)
-    model._default_group_checks['optics'].setChecked(True)
-    assert model.sim_params['artifacts'] == {'instrument_defaults': ['optics', 'noise']}
-
-
-def test_every_default_group_writes_true(model: Any) -> None:
-    """Checking every group of camera defaults writes true."""
-    for check in model._default_group_checks.values():
-        check.setChecked(True)
-    assert model.sim_params['artifacts'] == {'instrument_defaults': True}
-
-
-def test_last_default_group_unchecked_removes_the_key(model: Any) -> None:
-    """Unchecking the last group of camera defaults removes the switch and its block."""
-    model._default_group_checks['noise'].setChecked(True)
-    model._default_group_checks['noise'].setChecked(False)
-    assert 'artifacts' not in model.sim_params
-
-
-def test_loaded_group_list_checks_its_groups(model: Any) -> None:
-    """A scene that lists groups checks exactly those groups' boxes."""
-    model.sim_params['artifacts'] = {'instrument_defaults': ['cosmic_rays']}
-    model._sync_artifacts_from_params()
-    checked = [name for name, check in model._default_group_checks.items() if check.isChecked()]
-    assert checked == ['cosmic_rays']
-
-
 def test_a_camera_added_as_an_entry_is_in_the_instrument_list(
     qapp: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -294,296 +238,9 @@ def test_a_scene_naming_an_alias_selects_the_camera_it_names(model: Any) -> None
     assert model._instrument_combo.currentText() == 'generic'
 
 
-# ---- Registry-driven artifact-mode rows ----
-
-
-def test_every_registry_mode_has_a_row(model: Any) -> None:
-    """The tab generates one row per registered artifact mode."""
-    from spindoctor.sim.artifact_modes import ARTIFACT_MODES
-
-    assert set(model._mode_rows) == set(ARTIFACT_MODES)
-
-
-def test_adversarial_check_toggles_key(model: Any) -> None:
-    """The adversarial checkbox inserts and removes the artifacts.adversarial key."""
-    model._adversarial_check.setChecked(True)
-    assert model.sim_params['artifacts'] == {'adversarial': True}
-    model._adversarial_check.setChecked(False)
-    assert 'artifacts' not in model.sim_params
-
-
-def test_mode_enable_inserts_empty_map(model: Any) -> None:
-    """Enabling a mode row inserts an empty map (absent-key discipline)."""
-    model._mode_rows['missing_lines'].group.setChecked(True)
-    assert model.sim_params['artifacts'] == {'missing_lines': {}}
-
-
-def test_mode_param_edit_writes_only_edited_key(model: Any) -> None:
-    """Editing one mode parameter writes only that key into the mode map."""
-    row = model._mode_rows['missing_lines']
-    row.group.setChecked(True)
-    row._scalar_widgets['expected_events'].setValue(3.0)
-    assert model.sim_params['artifacts']['missing_lines'] == {'expected_events': 3.0}
-
-
-def test_mode_disable_removes_key_and_prunes_block(model: Any) -> None:
-    """Disabling the only enabled mode removes the artifacts block entirely."""
-    row = model._mode_rows['missing_lines']
-    row.group.setChecked(True)
-    row._scalar_widgets['expected_events'].setValue(3.0)
-    row.group.setChecked(False)
-    assert 'artifacts' not in model.sim_params
-
-
-def test_mode_enum_param_writes_native_choice(model: Any) -> None:
-    """An enum row writes the choice in its native type (an int period)."""
-    row = model._mode_rows['alternating_lines']
-    row.group.setChecked(True)
-    row._scalar_widgets['period'].setCurrentText('4')
-    assert model.sim_params['artifacts']['alternating_lines']['period'] == 4
-
-
-def test_mode_int_list_param_absent_until_set(model: Any) -> None:
-    """A rect/window list key stays absent until its enable box is checked."""
-    row = model._mode_rows['cutout_window']
-    row.group.setChecked(True)
-    assert 'rect' not in model.sim_params['artifacts']['cutout_window']
-    row._list_checks['rect'].setChecked(True)
-    for index, spin in enumerate(row._list_spins['rect']):
-        spin.setValue(10 + index)
-    assert model.sim_params['artifacts']['cutout_window']['rect'] == [10, 11, 12, 13]
-
-
-def test_switches_and_modes_coexist_in_block(model: Any) -> None:
-    """Instrument-defaults, adversarial, and a mode share one artifacts block."""
-    model._default_group_checks['noise'].setChecked(True)
-    model._adversarial_check.setChecked(True)
-    model._mode_rows['missing_lines'].group.setChecked(True)
-    assert model.sim_params['artifacts'] == {
-        'instrument_defaults': ['noise'],
-        'adversarial': True,
-        'missing_lines': {},
-    }
-
-
-def test_detector_artifacts_fill_a_default_modes_row(model: Any) -> None:
-    """The detector artifacts group shows the values it gives a mode's unset keys."""
-    model.sim_params['instrument'] = 'gossi'
-    model._refresh_artifact_mode_availability()
-    row = model._mode_rows['banding']
-    before = row._scalar_widgets['probability'].value()
-    model._default_group_checks['detector_artifacts'].setChecked(True)
-    assert before == 0.0
-    assert row._scalar_widgets['probability'].value() == 1.0
-    assert 'camera detector artifacts turn this mode on' in row.group.toolTip()
-
-
-def test_noise_group_leaves_a_default_modes_row_off(model: Any) -> None:
-    """The noise group alone gives a mode the camera turns on no activation."""
-    model.sim_params['instrument'] = 'gossi'
-    model._refresh_artifact_mode_availability()
-    model._default_group_checks['noise'].setChecked(True)
-    assert model._mode_rows['banding']._scalar_widgets['probability'].value() == 0.0
-
-
-def test_a_default_modes_tooltip_waits_for_the_instrument_defaults(model: Any) -> None:
-    """With the detector artifacts off, a mode's tooltip doesn't say they turn it on."""
-    model.sim_params['instrument'] = 'gossi'
-    model._refresh_artifact_mode_availability()
-    assert 'detector artifacts turn' not in model._mode_rows['banding'].group.toolTip()
-
-
-def test_mode_availability_disables_unavailable_row(model: Any) -> None:
-    """A mode unavailable on the instrument is disabled with the registry reason."""
-    model.sim_params['instrument'] = 'nhlorri'
-    model._refresh_artifact_mode_availability()
-    row = model._mode_rows['hot_pixels']
-    assert row.group.isEnabled() is False
-    assert 'LORRI' in row.group.toolTip()
-
-
-def test_mode_availability_enables_available_row(model: Any) -> None:
-    """An available mode is enabled and carries its activation key's semantics tooltip."""
-    model.sim_params['instrument'] = 'coiss_nac'
-    model._refresh_artifact_mode_availability()
-    row = model._mode_rows['hot_pixels']
-    assert row.group.isEnabled() is True
-    assert 'pixel_fraction' in row.group.toolTip()
-
-
-def test_generic_camera_disables_a_vidicon_only_row(model: Any) -> None:
-    """On the generic camera's CCD chain, a vidicon-only mode's row is disabled."""
-    model.sim_params['instrument'] = 'generic'
-    model._refresh_artifact_mode_availability()
-    assert model._mode_rows['beam_bend'].group.isEnabled() is False
-
-
-def test_a_disabled_chain_row_says_the_chain_does_not_render_it(model: Any) -> None:
-    """If the detector chain can't render a row's mode, the row's tooltip says so."""
-    model.sim_params['instrument'] = 'generic'
-    model._refresh_artifact_mode_availability()
-    tip = model._mode_rows['beam_bend'].group.toolTip()
-    assert 'the selected ccd detector chain does not render it' in tip
-
-
-def _select_detector_model(model: Any, detector_model: str) -> None:
-    """Set the scene's detector model in the detector panel."""
-    row = model._detector_panel.controls.rows['detector_model']
-    row.set_check.setChecked(True)
-    row.editor.setCurrentText(detector_model)
-
-
-def test_a_vidicon_detector_model_disables_a_ccd_only_row(model: Any) -> None:
-    """Choosing the vidicon detector model disables a CCD-only mode's row."""
-    _select_detector_model(model, 'vidicon')
-    assert model._mode_rows['bloom'].group.isEnabled() is False
-
-
-def test_switching_the_detector_model_back_reenables_the_row(model: Any) -> None:
-    """Choosing the CCD model again re-enables the CCD-only row the vidicon disabled."""
-    _select_detector_model(model, 'vidicon')
-    _select_detector_model(model, 'ccd')
-    assert model._mode_rows['bloom'].group.isEnabled() is True
-
-
-def test_a_turned_on_row_stays_enabled_when_its_mode_becomes_unavailable(model: Any) -> None:
-    """If the scene includes the mode, its row stays enabled so it can be turned off."""
-    row = model._mode_rows['bloom']
-    row.group.setChecked(True)
-    _select_detector_model(model, 'vidicon')
-    assert row.group.isEnabled() is True
-
-
-def test_turning_off_an_unavailable_row_disables_it(model: Any) -> None:
-    """Once its mode is turned off, an unavailable row is disabled like any other."""
-    row = model._mode_rows['bloom']
-    row.group.setChecked(True)
-    _select_detector_model(model, 'vidicon')
-    row.group.setChecked(False)
-    assert row.group.isEnabled() is False
-    assert 'bloom' not in model.sim_params.get('artifacts', {})
-
-
-def _dead_row(model: Any, mode_name: str = 'dead_pixels') -> Any:
-    """Enable a dead-pixel or dead-column row on Cassini NAC and return it."""
-    model.sim_params['instrument'] = 'coiss_nac'
-    model._refresh_artifact_mode_availability()
-    row = model._mode_rows[mode_name]
-    row.group.setChecked(True)
-    return row
-
-
 def _validate_editor_scene(model: Any) -> None:
     """Validate the editor's live scene as a file save would."""
     validate_sim_params(dict(model.sim_params, schema_version=2, scene_name='probe'))
-
-
-@pytest.mark.parametrize('mode_name', ['dead_pixels', 'dead_columns'])
-def test_setting_count_removes_expected_events(model: Any, mode_name: str) -> None:
-    """Setting the fixed count removes expected_events, so the map stays savable."""
-    row = _dead_row(model, mode_name)
-    row._scalar_widgets['expected_events'].setValue(5.0)
-    row._scalar_widgets['count'].setValue(10)
-    assert model.sim_params['artifacts'][mode_name] == {'count': 10}
-    _validate_editor_scene(model)
-
-
-@pytest.mark.parametrize('mode_name', ['dead_pixels', 'dead_columns'])
-def test_editing_expected_events_removes_count(model: Any, mode_name: str) -> None:
-    """Editing expected_events removes the count and clears its set box."""
-    row = _dead_row(model, mode_name)
-    row._scalar_widgets['count'].setValue(10)
-    row._scalar_widgets['expected_events'].setValue(3.0)
-    assert model.sim_params['artifacts'][mode_name] == {'expected_events': 3.0}
-    assert row._count_check.isChecked() is False
-    _validate_editor_scene(model)
-
-
-def test_count_of_zero_is_authorable(model: Any) -> None:
-    """Checking the count's set box at 0 writes an explicit count of 0."""
-    row = _dead_row(model)
-    row._count_check.setChecked(True)
-    assert model.sim_params['artifacts']['dead_pixels'] == {'count': 0}
-
-
-def test_unsetting_count_removes_the_key(model: Any) -> None:
-    """Clearing the count's set box removes the count key."""
-    row = _dead_row(model)
-    row._scalar_widgets['count'].setValue(4)
-    row._count_check.setChecked(False)
-    assert model.sim_params['artifacts']['dead_pixels'] == {}
-
-
-def test_loaded_count_checks_the_set_box(model: Any) -> None:
-    """A scene map carrying a count shows it with the set box checked."""
-    row = _dead_row(model)
-    model.sim_params['artifacts']['dead_pixels'] = {'count': 7}
-    row.sync()
-    assert (row._count_check.isChecked(), row._scalar_widgets['count'].value()) == (True, 7)
-
-
-def test_syncing_a_map_without_count_clears_the_set_box(model: Any) -> None:
-    """Syncing an expected_events map after a count map unchecks the count's set box."""
-    row = _dead_row(model)
-    model.sim_params['artifacts']['dead_pixels'] = {'count': 7}
-    row.sync()
-    model.sim_params['artifacts']['dead_pixels'] = {'expected_events': 3.0}
-    row.sync()
-    assert row._count_check.isChecked() is False
-
-
-def test_setting_count_resets_the_expected_events_display(model: Any) -> None:
-    """Setting the count shows expected_events at its default, since the key is gone."""
-    row = _dead_row(model)
-    row._scalar_widgets['expected_events'].setValue(5.0)
-    row._scalar_widgets['count'].setValue(10)
-    assert row._scalar_widgets['expected_events'].value() == 0.0
-
-
-def test_an_unset_mode_parameter_shows_the_cameras_shape_default(model: Any) -> None:
-    """An unset key shows the camera's shape default, as the renderer resolves it."""
-    model._apply_params_dict({'instrument': 'vgiss_1_nac', 'artifacts': {'edited_frame': {}}})
-    row = model._mode_rows['edited_frame']
-    assert row._scalar_widgets['band_width_px'].value() == 550
-
-
-def test_reenabling_a_mode_shows_its_empty_map(model: Any) -> None:
-    """Turning a mode off and on again shows the fresh map, with the count unset."""
-    row = _dead_row(model)
-    row._scalar_widgets['count'].setValue(10)
-    row.group.setChecked(False)
-    row.group.setChecked(True)
-    shown = (row._count_check.isChecked(), row._scalar_widgets['count'].value())
-    assert (model.sim_params['artifacts']['dead_pixels'], shown) == ({}, (False, 0))
-
-
-def test_pixel_fraction_spin_keeps_six_decimals(model: Any) -> None:
-    """A small hot-pixel fraction survives the spin without rounding to 4 decimals."""
-    model.sim_params['instrument'] = 'coiss_nac'
-    model._refresh_artifact_mode_availability()
-    row = model._mode_rows['hot_pixels']
-    row.group.setChecked(True)
-    row._scalar_widgets['pixel_fraction'].setValue(2.75e-4)
-    assert model.sim_params['artifacts']['hot_pixels']['pixel_fraction'] == pytest.approx(
-        2.75e-4, abs=1e-12
-    )
-
-
-def test_rate_mode_tooltip_says_per_second_of_exposure(model: Any) -> None:
-    """bright_dark_pairs' activation spin describes a rate per second of exposure."""
-    row = model._mode_rows['bright_dark_pairs']
-    tip = row._scalar_widgets['expected_events_per_sec'].toolTip()
-    assert 'per second of exposure' in tip
-
-
-def test_radiation_rate_spin_writes_the_per_second_key(model: Any) -> None:
-    """radiation_transients' activation spin writes expected_events_per_sec on a CCD."""
-    model.sim_params['instrument'] = 'coiss_nac'
-    model._refresh_artifact_mode_availability()
-    row = model._mode_rows['radiation_transients']
-    row.group.setChecked(True)
-    row._scalar_widgets['expected_events_per_sec'].setValue(4.0)
-    assert model.sim_params['artifacts']['radiation_transients'] == {'expected_events_per_sec': 4.0}
 
 
 # ---- Per-star information-asymmetry controls ----

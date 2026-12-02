@@ -1,0 +1,441 @@
+"""The sim editor's artifacts panel reaches every artifact-mode key, writes only what the
+operator sets, and shows the renderer's values.
+
+Qt runs headless (offscreen platform).
+"""
+
+import copy
+import math
+import os
+from typing import Any
+
+import pytest
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+
+try:
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QApplication
+except (ImportError, OSError) as exc:
+    pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
+
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES
+from spindoctor.sim.instruments.catalog import load_instrument_catalog
+from spindoctor.sim.instruments.resolvers import instrument_default_modes
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.validate import parse_scene, validate_scene
+from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor.artifacts_tab import artifact_mode_reasons
+
+# A small coiss_nac frame, 100 lines by 140 samples.
+_COISS_NAC: dict[str, Any] = {'instrument': 'coiss_nac', 'size_v': 100, 'size_u': 140}
+# An artifacts block that sets both switches, a keyword key, a list, and a fixed count,
+# its keys in an order that the panel does not use itself.
+_FULL_ARTIFACTS: dict[str, Any] = {
+    'truncated_frame': {'probability': 0.5, 'from': 'top', 'lines': 12},
+    'adversarial': True,
+    'cutout_window': {'probability': 1.0, 'rect': [10, 60, 20, 90]},
+    'instrument_defaults': ['noise', 'cosmic_rays'],
+    'dead_pixels': {'count': 0},
+    'alternating_lines': {'probability': 1.0, 'period': 2},
+}
+# A small frame on the generic camera, which offers every mode and reads out with a CCD.
+_GENERIC: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140}
+# The value given to each activation key, so that the mode renders in every frame.
+_ACTIVE: dict[str, float] = {
+    'expected_events': 2.0,
+    'expected_events_per_sec': 2.0,
+    'probability': 1.0,
+    'pixel_fraction': 1.0e-4,
+}
+
+
+@pytest.fixture
+def model(qapp: QApplication) -> Any:
+    """A freshly constructed simulated-image editor model."""
+    return CreateSimulatedImageModel()
+
+
+def _load(model: Any, scene: dict[str, Any]) -> None:
+    """Load a scene into the editor."""
+    model._apply_params_dict(copy.deepcopy(scene))
+
+
+def _effective(model: Any) -> None:
+    """Show the renderer's values for the editor's scene, as the redraw does."""
+    model._artifacts_panel.show_effective(model.sim_params)
+
+
+def _row(model: Any, mode: str, key: str) -> Any:
+    """The row of one mode parameter."""
+    return model._artifacts_panel.modes[mode].controls.rows[key]
+
+
+def _enable(model: Any, mode: str) -> Any:
+    """Check a mode's group and return its panel."""
+    panel = model._artifacts_panel.modes[mode]
+    panel.group.setChecked(True)
+    return panel
+
+
+# ---- Reach ----
+
+
+def test_every_registered_mode_has_a_panel(model: Any) -> None:
+    """The panel holds one mode panel per registered artifact mode."""
+    assert set(model._artifacts_panel.modes) == set(ARTIFACT_MODES)
+
+
+def test_every_mode_parameter_has_a_row(model: Any) -> None:
+    """Each mode panel generates a row for every parameter."""
+    missing = {
+        name: panel.controls.exceptions
+        for name, panel in model._artifacts_panel.modes.items()
+        if panel.controls.exceptions
+    }
+    assert missing == {}
+
+
+# ---- Load and save ----
+
+
+def test_a_loaded_block_saves_back_unchanged(model: Any) -> None:
+    """Saving a loaded artifacts block gives back the same block, in the same order."""
+    _load(model, {**_COISS_NAC, 'artifacts': _FULL_ARTIFACTS})
+    scene: dict[str, Any] = {}
+    model._artifacts_panel.save(scene)
+    assert list(scene['artifacts'].items()) == list(_FULL_ARTIFACTS.items())
+
+
+def test_a_loaded_false_switch_saves_back(model: Any) -> None:
+    """A loaded instrument_defaults of false is kept until the operator edits a group."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'instrument_defaults': False}})
+    scene: dict[str, Any] = {}
+    model._artifacts_panel.save(scene)
+    assert scene['artifacts'] == {'instrument_defaults': False}
+
+
+def test_a_blank_scene_leaves_the_block_out(model: Any) -> None:
+    """A scene without artifact keys saves without an artifacts block."""
+    _load(model, _COISS_NAC)
+    scene: dict[str, Any] = {'artifacts': {}}
+    model._artifacts_panel.save(scene)
+    assert 'artifacts' not in scene
+
+
+# ---- Switches ----
+
+
+def test_one_default_group_writes_its_name(model: Any) -> None:
+    """Checking one group of camera defaults writes a list holding its name."""
+    model._artifacts_panel.default_group_checks['noise'].setChecked(True)
+    assert model.sim_params['artifacts'] == {'instrument_defaults': ['noise']}
+
+
+def test_default_groups_write_in_canonical_order(model: Any) -> None:
+    """Groups checked out of order are written in the canonical order."""
+    checks = model._artifacts_panel.default_group_checks
+    checks['noise'].setChecked(True)
+    checks['optics'].setChecked(True)
+    assert model.sim_params['artifacts']['instrument_defaults'] == ['optics', 'noise']
+
+
+def test_every_default_group_writes_true(model: Any) -> None:
+    """Every group checked writes true."""
+    for check in model._artifacts_panel.default_group_checks.values():
+        check.setChecked(True)
+    assert model.sim_params['artifacts']['instrument_defaults'] is True
+
+
+def test_the_last_default_group_unchecked_removes_the_block(model: Any) -> None:
+    """Unchecking the only checked group leaves the block out of the scene."""
+    check = model._artifacts_panel.default_group_checks['noise']
+    check.setChecked(True)
+    check.setChecked(False)
+    assert 'artifacts' not in model.sim_params
+
+
+def test_the_adversarial_switch_writes_true(model: Any) -> None:
+    """Checking the adversarial switch writes true."""
+    model._artifacts_panel.adversarial.set_check.setChecked(True)
+    assert model.sim_params['artifacts'] == {'adversarial': True}
+
+
+# ---- Modes ----
+
+
+def test_enabling_a_mode_writes_an_empty_map(model: Any) -> None:
+    """Checking a mode's group writes an empty map for the mode."""
+    _enable(model, 'missing_lines')
+    assert model.sim_params['artifacts'] == {'missing_lines': {}}
+
+
+def test_disabling_a_mode_removes_the_block(model: Any) -> None:
+    """Unchecking the only enabled mode leaves the block out of the scene."""
+    _enable(model, 'missing_lines').group.setChecked(False)
+    assert 'artifacts' not in model.sim_params
+
+
+def test_setting_a_row_writes_only_its_key(model: Any) -> None:
+    """Setting one parameter row writes that key alone."""
+    _enable(model, 'missing_lines')
+    row = _row(model, 'missing_lines', 'expected_events')
+    row.set_check.setChecked(True)
+    row.editor.setValue(3.0)
+    assert model.sim_params['artifacts']['missing_lines'] == {'expected_events': 3.0}
+
+
+def test_a_keyword_key_is_written_under_its_name(model: Any) -> None:
+    """The from row of truncated_frame writes the key from."""
+    _enable(model, 'truncated_frame')
+    _row(model, 'truncated_frame', 'from').set_check.setChecked(True)
+    assert 'from' in model.sim_params['artifacts']['truncated_frame']
+
+
+def test_an_integer_choice_offers_its_values(model: Any) -> None:
+    """An integer parameter that takes one of a few values lists them."""
+    combo = _row(model, 'alternating_lines', 'period').editor
+    assert [combo.itemText(i) for i in range(combo.count())] == ['2', '4']
+
+
+def test_a_list_row_writes_its_values(model: Any) -> None:
+    """Setting a list row writes one value per item."""
+    _load(model, _COISS_NAC)
+    _enable(model, 'cutout_window')
+    row = _row(model, 'cutout_window', 'rect')
+    row.set_check.setChecked(True)
+    row.editor.items[0].setValue(7)
+    assert model.sim_params['artifacts']['cutout_window']['rect'] == [7, 75, 35, 105]
+
+
+@pytest.mark.parametrize('mode', ['dead_pixels', 'dead_columns'])
+def test_setting_the_count_unsets_expected_events(model: Any, mode: str) -> None:
+    """Setting the fixed count removes expected_events, which a map may not also set."""
+    _enable(model, mode)
+    _row(model, mode, 'expected_events').set_check.setChecked(True)
+    _row(model, mode, 'count').set_check.setChecked(True)
+    assert 'expected_events' not in model.sim_params['artifacts'][mode]
+
+
+def test_setting_expected_events_unsets_the_count(model: Any) -> None:
+    """Setting expected_events removes the fixed count."""
+    _enable(model, 'dead_pixels')
+    _row(model, 'dead_pixels', 'count').set_check.setChecked(True)
+    _row(model, 'dead_pixels', 'expected_events').set_check.setChecked(True)
+    assert 'count' not in model.sim_params['artifacts']['dead_pixels']
+
+
+def test_a_hot_pixel_fraction_keeps_its_digits(model: Any) -> None:
+    """The hot-pixel fraction control holds a density of a few per hundred thousand."""
+    row = _row(model, 'hot_pixels', 'pixel_fraction')
+    row.set_check.setChecked(True)
+    row.editor.setValue(1.6e-5)
+    assert row.editor.value() == pytest.approx(1.6e-5)
+
+
+# ---- Refusals ----
+
+
+def test_a_decreasing_table_shows_the_refusal_in_the_panel(model: Any) -> None:
+    """A percentile table whose values decrease is refused, and the panel says so."""
+    _load(model, _COISS_NAC)
+    _enable(model, 'downlink_gaps')
+    row = _row(model, 'downlink_gaps', 'gap_percentiles')
+    row.set_check.setChecked(True)
+    row.editor.items[0].setValue(50.0)
+    with pytest.raises(SimSceneValidationError) as refusal:
+        validate_scene(model.sim_params)
+    model._artifacts_panel.show_refusal(refusal.value)
+    assert 'gap_percentiles' in model._artifacts_panel.refusal.text()
+
+
+def test_a_mode_the_camera_lacks_shows_the_refusal(model: Any) -> None:
+    """A loaded mode that the camera does not offer is refused, and the panel says so."""
+    _load(model, {'instrument': 'vgiss_1_nac', 'size_v': 100, 'size_u': 100})
+    _enable(model, 'hot_pixels')
+    with pytest.raises(SimSceneValidationError) as refusal:
+        validate_scene(model.sim_params)
+    model._artifacts_panel.show_refusal(refusal.value)
+    assert 'hot_pixels' in model._artifacts_panel.refusal.text()
+
+
+# ---- The renderer's values ----
+
+
+def test_an_unset_line_count_shows_the_fraction_of_the_frame(model: Any) -> None:
+    """truncated_frame's unset lines show its 0.25 fraction of the frame's 100 rows."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'truncated_frame': {'probability': 1.0}}})
+    _effective(model)
+    assert _row(model, 'truncated_frame', 'lines').editor.value() == 25
+
+
+def test_an_unset_transient_charge_shows_the_full_well(model: Any) -> None:
+    """radiation_transients' unset amplitude shows the detector's full well on a camera
+    without a cataloged amplitude."""
+    _load(model, _GENERIC)
+    _effective(model)
+    detector = resolve_render_settings(parse_scene(model.sim_params), preview=True).detector
+    row = _row(model, 'radiation_transients', 'amplitude_e')
+    assert row.editor.value() == pytest.approx(detector.full_well_e)
+
+
+def test_an_unset_window_shows_the_centered_window(model: Any) -> None:
+    """cutout_window's unset rect shows the central half of the frame."""
+    _load(model, _COISS_NAC)
+    _effective(model)
+    assert _row(model, 'cutout_window', 'rect').editor.value() == [25, 75, 35, 105]
+
+
+def test_camera_bias_shows_under_its_detector_artifacts(model: Any) -> None:
+    """nhlorri's bias structure shows the camera's values under its detector artifacts."""
+    scene = {'instrument': 'nhlorri', 'size_v': 100, 'size_u': 100}
+    _load(model, {**scene, 'artifacts': {'instrument_defaults': ['detector_artifacts']}})
+    _effective(model)
+    shown = [
+        _row(model, 'bias_structure', key).editor.value()
+        for key in ('pedestal_sigma_dn', 'row_gradient_dn', 'col_gradient_dn')
+    ]
+    assert shown == [1.0, 0.5, 0.5]
+
+
+def test_showing_the_renderers_values_writes_nothing(model: Any) -> None:
+    """Showing the renderer's values leaves the scene as loaded."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'truncated_frame': {}}})
+    _effective(model)
+    assert model.sim_params['artifacts'] == {'truncated_frame': {}}
+
+
+def _renderer_configs(scene: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The renderer's resolved configuration of each mode that renders in the scene."""
+    settings = resolve_render_settings(parse_scene(scene), preview=True)
+    return {**settings.telemetry_modes, **settings.detector.detector_modes}
+
+
+def _active_scene(instrument: str, groups: list[str]) -> dict[str, Any]:
+    """A scene on ``instrument`` that turns on every mode that it can use.
+
+    Under the camera's detector artifacts, a mode listed by the camera is left as an
+    empty map, so the camera's activation key turns it on.
+    """
+    scene: dict[str, Any] = {'instrument': instrument, 'size_v': 64, 'size_u': 64}
+    if groups:
+        scene['artifacts'] = {'instrument_defaults': groups}
+    usable = [name for name in ARTIFACT_MODES if name not in artifact_mode_reasons(scene)]
+    artifacts = scene.setdefault('artifacts', {})
+    listed = instrument_default_modes(instrument) if groups else {}
+    for name in usable:
+        mode = ARTIFACT_MODES[name]
+        artifacts[name] = {} if name in listed else {mode.activation: _ACTIVE[mode.activation]}
+    return scene
+
+
+def _mismatches(model: Any, scene: dict[str, Any]) -> list[str]:
+    """Each unset row whose shown value differs from the renderer's resolved value."""
+    _load(model, scene)
+    _effective(model)
+    found: list[str] = []
+    for name, cfg in _renderer_configs(model.sim_params).items():
+        for key, row in model._artifacts_panel.modes[name].controls.rows.items():
+            value = cfg.get(key)
+            if row.is_set() or value is None:
+                continue
+            shown = row._unset_value
+            if isinstance(value, (list, tuple)):
+                same = all(math.isclose(a, b) for a, b in zip(shown, value, strict=True))
+            elif isinstance(value, float):
+                same = math.isclose(shown, value)
+            else:
+                same = shown == value
+            if not same:
+                found.append(f'{scene["instrument"]} {name}.{key}: {shown!r} != {value!r}')
+    return found
+
+
+@pytest.mark.parametrize('groups', [[], ['detector_artifacts']])
+def test_unset_rows_show_the_renderers_values_on_every_camera(
+    model: Any, groups: list[str]
+) -> None:
+    """On every camera, each unset row of a rendered mode shows the renderer's value."""
+    found: list[str] = []
+    for instrument in load_instrument_catalog().instrument_names():
+        found += _mismatches(model, _active_scene(instrument, groups))
+    assert found == []
+
+
+# ---- Availability ----
+
+
+def test_a_mode_the_chain_does_not_render_is_grayed(model: Any) -> None:
+    """A vidicon-only mode is grayed out on a CCD camera."""
+    _load(model, _GENERIC)
+    group = model._artifacts_panel.modes['beam_bend'].group
+    assert group.isEnabled() is False
+
+
+def test_a_grayed_mode_says_why(model: Any) -> None:
+    """A grayed mode's tooltip gives the detector chains that render it."""
+    _load(model, _GENERIC)
+    tip = model._artifacts_panel.modes['beam_bend'].group.toolTip()
+    assert tip.startswith('Only the vidicon detector chain renders this mode')
+
+
+def test_a_set_mode_stays_enabled_when_the_camera_changes(model: Any) -> None:
+    """A set mode that the new camera lacks stays enabled, so it can be turned off."""
+    _load(model, _COISS_NAC)
+    _enable(model, 'hot_pixels')
+    model._on_instrument('vgiss_1_nac')
+    assert model._artifacts_panel.modes['hot_pixels'].group.isEnabled() is True
+
+
+def test_a_camera_change_grays_an_unset_mode_at_once(model: Any) -> None:
+    """Choosing a camera that lacks a mode grays it out before the redraw."""
+    _load(model, _COISS_NAC)
+    model._on_instrument('vgiss_1_nac')
+    assert model._artifacts_panel.modes['hot_pixels'].group.isEnabled() is False
+
+
+def test_compression_cuts_are_grayed_on_an_eight_bit_frame(model: Any) -> None:
+    """compression_truncated_lines is grayed out on a frame quantized to 8-bit words."""
+    _load(model, {**_COISS_NAC, 'detector': {'quantization': '8bit'}})
+    group = model._artifacts_panel.modes['compression_truncated_lines'].group
+    assert group.isEnabled() is False
+
+
+def test_camera_detector_artifacts_are_grayed_for_a_chain_without_their_modes(
+    model: Any,
+) -> None:
+    """The detector-artifacts group is grayed out when it would turn on a mode that the
+    scene's detector chain does not render."""
+    _load(model, {'instrument': 'nhlorri', 'detector': {'detector_model': 'vidicon'}})
+    check = model._artifacts_panel.default_group_checks['detector_artifacts']
+    assert check.isEnabled() is False
+
+
+def test_a_camera_default_mode_says_so_in_its_title(model: Any) -> None:
+    """A mode turned on by the camera's detector artifacts says so in its title."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'instrument_defaults': ['detector_artifacts']}})
+    title = model._artifacts_panel.modes['hot_pixels'].group.title()
+    assert title == 'hot_pixels (on by the camera detector artifacts)'
+
+
+def test_unbinned_frames_gray_the_summed_gap_sizes(model: Any) -> None:
+    """An unbinned frame grays out the gap-size table read only by binned frames."""
+    _load(model, _COISS_NAC)
+    _effective(model)
+    row = _row(model, 'downlink_gaps', 'summed_size_percentiles')
+    assert row.unavailable is not None
+
+
+# ---- Layout ----
+
+
+def test_the_tab_scrolls_up_and_down_only(model: Any) -> None:
+    """The Artifacts tab scrolls up and down only."""
+    policy = model._artifacts_tab.horizontalScrollBarPolicy()
+    assert policy == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+
+
+def test_the_tab_fits_a_narrow_window(model: Any) -> None:
+    """The Artifacts tab's contents need less than 600 pixels of width."""
+    assert model._artifacts_tab.widget().minimumSizeHint().width() < 600

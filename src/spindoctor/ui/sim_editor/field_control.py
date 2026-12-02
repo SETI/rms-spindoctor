@@ -1,24 +1,28 @@
-"""The generated control of one scalar scene key: its kind, range, decimals, and label.
+"""The generated control of one scene key: its kind, range, decimals, and label.
 
 :func:`field_control` reads a field of a typed scene block (its type, range, declared
 default, description, label, and editor hint) and returns a :class:`FieldControl`
 saying how the editor edits the key.  A control's range is the field's own range,
 narrowed by the editor hint when the field declares one, so no control produces a
 value that validation refuses.  :class:`NumberBox` is the number control that shows a
-value with its trailing zeros dropped.
+value with its trailing zeros dropped, and :class:`ListBox` holds one number control per
+item of a list of a fixed number of numbers.
 """
 
 import dataclasses
 import re
 import types
 import typing
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal
 
+from annotated_types import Len
 from pydantic import AfterValidator
+from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtGui import QValidator
-from PyQt6.QtWidgets import QDoubleSpinBox
+from PyQt6.QtWidgets import QDoubleSpinBox, QGridLayout, QSpinBox, QWidget
 
 from spindoctor.schema import NonNeg, NonNegInt, Positive, PositiveInt, Unit
 from spindoctor.sim.scene.declare import (
@@ -28,20 +32,22 @@ from spindoctor.sim.scene.declare import (
     IntWithin,
     declaration_of,
     editor_label,
+    scene_key,
 )
 
 __all__ = [
     'ControlKind',
     'FieldControl',
+    'ListBox',
     'NumberBox',
     'field_control',
     'number_text',
 ]
 
 #: The kinds of generated control: a check box, a list of choices, a number, a whole
-#: number, a line of text, or a flag (a key written true or left out, set by its row's
-#: check box alone).
-ControlKind = Literal['bool', 'choice', 'flag', 'float', 'int', 'text']
+#: number, a fixed number of numbers, a line of text, or a flag (a key written true or
+#: left out, set by its row's check box alone).
+ControlKind = Literal['bool', 'choice', 'flag', 'float', 'int', 'list', 'text']
 
 # The decimal places of a number control unless its field's hint states its decimals
 # or a step.  A control shows a value with its trailing zeros dropped, so these set only the
@@ -52,6 +58,12 @@ _UNLIMITED_FLOAT = 1.0e9
 # The limit of a whole-number control on a side left unlimited by its field: the
 # largest value a Qt spin box holds.
 _UNLIMITED_INT = 2**31 - 1
+# The step of a number control whose range runs over at most one unit, such as a fraction.
+_FRACTION_STEP = 0.01
+# The most items of a list control in one row.
+_LIST_ITEMS_PER_ROW = 5
+# The narrowest width of each item of a list control, in pixels.
+_LIST_ITEM_MIN_WIDTH = 60
 # A nonzero value smaller than this is shown in scientific notation.
 _SCIENTIFIC_BELOW = 1.0e-3
 # The text a number control accepts while the operator types it: a decimal number,
@@ -138,6 +150,10 @@ class FieldControl:
         maximum: The largest value a number control offers.
         decimals: The decimal places of the finest value a ``float`` control holds.
         step: The step of a number control, or None for Qt's default.
+        length: The number of items of a list control, each a number control whose
+            kind, range, decimals, and step are given by item_kind and the fields
+            above; 0 for any other control.
+        item_kind: The kind of each item of a list control, float or int.
     """
 
     key: str
@@ -149,6 +165,8 @@ class FieldControl:
     maximum: float = 0.0
     decimals: int = _DEFAULT_DECIMALS
     step: float | None = None
+    length: int = 0
+    item_kind: ControlKind = 'float'
 
     @property
     def absent_text(self) -> str:
@@ -175,6 +193,8 @@ class FieldControl:
             return False
         if self.kind == 'text':
             return ''
+        if self.kind == 'list':
+            return [self.minimum] * self.length
         return self.minimum
 
 
@@ -228,66 +248,141 @@ def _number_limits(
     return low, high
 
 
+def _split_annotated(annotation: Any) -> tuple[Any, tuple[Any, ...]]:
+    """A type and the extras of its ``Annotated`` wrapper, empty when it has none."""
+    if typing.get_origin(annotation) is typing.Annotated:
+        return typing.get_args(annotation)[0], tuple(annotation.__metadata__)
+    return annotation, ()
+
+
+def _choice_values(extras: tuple[Any, ...]) -> tuple[Any, ...] | None:
+    """The values offered by a check that accepts one of a few values, such as the integer
+    choices of an artifact-mode parameter, or None when no check lists its values."""
+    for extra in extras:
+        if isinstance(extra, AfterValidator):
+            choices = getattr(extra.func, 'choices', None)
+            if isinstance(choices, tuple):
+                return choices
+    return None
+
+
+def _list_length(extras: tuple[Any, ...]) -> int | None:
+    """The number of items of a list that holds exactly that many, or None for any other."""
+    for extra in extras:
+        if isinstance(extra, Len) and extra.min_length == extra.max_length:
+            return int(extra.min_length)
+    return None
+
+
+def _number_control(
+    base: Any, extras: tuple[Any, ...], hint: EditorHint | None
+) -> tuple[ControlKind, float, float, int, float | None] | None:
+    """The kind, minimum, maximum, decimals, and step of a number control.
+
+    A control whose range runs over at most one unit, such as a fraction, steps by a
+    hundredth unless its hint states a step.
+
+    Parameters:
+        base: The number's type, ``int`` or ``float``.
+        extras: The number's ``Annotated`` extras.
+        hint: The field's editor hint, if it declares one.
+
+    Returns:
+        The control's settings, or None for a type other than a number and for a range
+        that does not hold a value at the control's precision, such as a range narrower
+        than its smallest step.
+    """
+    bounds = _bounds_of(extras)
+    step = None if hint is None else hint.step
+    if base is int:
+        low, high = _number_limits(bounds, hint, steps=1, unlimited=_UNLIMITED_INT)
+        return None if low > high else ('int', low, high, 0, step)
+    if base is not float:
+        return None
+    decimals = _decimals_of(hint)
+    low, high = _number_limits(bounds, hint, steps=10**decimals, unlimited=_UNLIMITED_FLOAT)
+    if low > high:
+        return None
+    if step is None and high - low <= 1.0:
+        step = _FRACTION_STEP
+    return 'float', low, high, decimals, step
+
+
 def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl | None:
-    """How the editor edits a scalar scene field, or None if a generated control cannot edit it.
+    """How the editor edits a scene field, or None if a generated control cannot edit it.
+
+    A field edited by a generated control holds one value, or a list of a fixed number of
+    numbers.
 
     Parameters:
         item: The field of a typed scene block.
         annotation: The field's resolved annotation, with its extras.
 
     Returns:
-        The control, or None for a field that holds a typed block, a list, a mapping, or
-        a union of types, and for a number whose range does not hold a value at the
-        control's precision, such as a range narrower than its smallest step.
+        The control, or None for a field that holds a typed block, a list of any other
+        kind, a mapping, or a union of types, and for a number whose range does not hold
+        a value at the control's precision, such as a range narrower than its smallest
+        step.
     """
     declared = declaration_of(item)
     label = editor_label(item)
-    base = annotation
+    key = scene_key(item)
+    # Extras may wrap the whole optional type, such as the alias of a field whose key
+    # differs from its name.
+    base, outer = _split_annotated(annotation)
     if typing.get_origin(base) in (typing.Union, types.UnionType):
         members = [member for member in typing.get_args(base) if member is not type(None)]
         if len(members) != 1:
             return None
         base = members[0]
-    extras: tuple[Any, ...] = ()
-    if typing.get_origin(base) is typing.Annotated:
-        extras = tuple(base.__metadata__)
-        base = typing.get_args(base)[0]
+    base, extras = _split_annotated(base)
+    extras = outer + extras
     if typing.get_origin(base) is Literal:
-        return FieldControl(item.name, 'choice', declared, label, choices=typing.get_args(base))
+        return FieldControl(key, 'choice', declared, label, choices=typing.get_args(base))
+    choices = _choice_values(extras)
+    if choices is not None:
+        return FieldControl(key, 'choice', declared, label, choices=choices)
     if base is bool:
-        return FieldControl(item.name, 'bool', declared, label)
+        return FieldControl(key, 'bool', declared, label)
     if base is str:
         # A string with its own check, such as a non-empty one, needs a hand-written
         # control that can refuse what the check refuses.
         if any(isinstance(extra, AfterValidator) for extra in extras):
             return None
-        return FieldControl(item.name, 'text', declared, label)
-    hint = declared.editor
-    bounds = _bounds_of(extras)
-    step = None if hint is None else hint.step
-    if base is int:
-        low, high = _number_limits(bounds, hint, steps=1, unlimited=_UNLIMITED_INT)
-        if low > high:
+        return FieldControl(key, 'text', declared, label)
+    length = _list_length(extras)
+    if typing.get_origin(base) is list and length is not None:
+        item_base, item_extras = _split_annotated(typing.get_args(base)[0])
+        number = _number_control(item_base, item_extras, declared.editor)
+        if number is None:
             return None
-        return FieldControl(item.name, 'int', declared, label, minimum=low, maximum=high, step=step)
-    if base is float:
-        decimals = _decimals_of(hint)
-        low, high = _number_limits(bounds, hint, steps=10**decimals, unlimited=_UNLIMITED_FLOAT)
-        # A range narrower than the smallest step does not hold a value that the control
-        # can show.
-        if low > high:
-            return None
+        item_kind, low, high, decimals, step = number
         return FieldControl(
-            item.name,
-            'float',
+            key,
+            'list',
             declared,
             label,
             minimum=low,
             maximum=high,
             decimals=decimals,
             step=step,
+            length=length,
+            item_kind=item_kind,
         )
-    return None
+    number = _number_control(base, extras, declared.editor)
+    if number is None:
+        return None
+    kind, low, high, decimals, step = number
+    return FieldControl(
+        key,
+        kind,
+        declared,
+        label,
+        minimum=low,
+        maximum=high,
+        decimals=decimals if kind == 'float' else _DEFAULT_DECIMALS,
+        step=step,
+    )
 
 
 def _decimals_of(hint: EditorHint | None) -> int:
@@ -369,3 +464,62 @@ class NumberBox(QDoubleSpinBox):
         if self.minimum() <= value <= self.maximum():
             return QValidator.State.Acceptable, text, pos
         return QValidator.State.Intermediate, text, pos
+
+
+class ListBox(QWidget):
+    """The control of a list of a fixed number of numbers: one number control per item.
+
+    The items sit in rows of at most :data:`_LIST_ITEMS_PER_ROW`, so a long table, such
+    as a percentile table of ten values, stays narrow.
+
+    Parameters:
+        control: The list's generated control, which gives its length and the kind,
+            range, decimals, and step of each item.
+    """
+
+    #: Emitted when the operator changes any item.
+    valueChanged = pyqtSignal()  # noqa: N815 (the Qt signal name of the number controls)
+
+    def __init__(self, control: FieldControl) -> None:
+        """Build one number control per item."""
+        super().__init__()
+        layout = QGridLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        #: The item controls, in list order.
+        self.items: list[QSpinBox | NumberBox] = []
+        for index in range(control.length):
+            box: QSpinBox | NumberBox
+            if control.item_kind == 'int':
+                box = QSpinBox()
+                box.setRange(int(control.minimum), int(control.maximum))
+            else:
+                box = NumberBox()
+                box.setDecimals(control.decimals)
+                box.setRange(control.minimum, control.maximum)
+                if control.step is not None:
+                    box.setSingleStep(control.step)
+            # A box sized for its largest value would make a table of five wider than
+            # the editor's tabs.
+            box.setMinimumWidth(_LIST_ITEM_MIN_WIDTH)
+            box.valueChanged.connect(self.valueChanged)
+            row, column = divmod(index, _LIST_ITEMS_PER_ROW)
+            layout.addWidget(box, row, column)
+            self.items.append(box)
+
+    def value(self) -> list[Any]:
+        """The values shown, in list order."""
+        return [box.value() for box in self.items]
+
+    def setValue(self, values: Sequence[Any]) -> None:
+        """Show ``values``, one per item.
+
+        Parameters:
+            values: The values, in list order.
+        """
+        for box, value in zip(self.items, values, strict=False):
+            box.blockSignals(True)
+            if isinstance(box, QSpinBox):
+                box.setValue(int(value))
+            else:
+                box.setValue(float(value))
+            box.blockSignals(False)
