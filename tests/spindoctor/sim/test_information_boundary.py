@@ -477,7 +477,7 @@ def _reachable(roots: list[object]) -> list[object]:
 
     The walk follows the values of mappings, the items of lists, tuples, and sets, and
     the instance attributes of SpinDoctor's own objects.  It does not enter oops,
-    numpy, or logger objects, which hold no scene mapping.
+    numpy, or logger objects, which do not hold the scene mapping.
 
     Parameters:
         roots: The objects to start from.
@@ -523,20 +523,20 @@ def test_the_production_factory_builds_models_for_the_probe_frame() -> None:
 
 @pytest.mark.parametrize('name', ['sim_params', 'sim_offset_v', 'sim_offset_u'])
 def test_no_navigator_object_has_a_truth_attribute(name: str) -> None:
-    """Neither the observation nor any model built from it has a truth attribute."""
+    """Neither the observation nor a model built from it has this truth attribute."""
     _scene, roots = _navigator_side()
     holders = [type(item).__name__ for item in _reachable(roots) if hasattr(item, name)]
     assert holders == []
 
 
 def test_the_full_scene_is_unreachable_from_the_navigator() -> None:
-    """Nothing reachable from the observation or its models is the full scene."""
+    """The full scene is not reachable from the observation or its models."""
     scene, roots = _navigator_side()
     assert all(item is not scene for item in _reachable(roots))
 
 
 def test_no_mapping_reachable_from_the_navigator_holds_a_truth_key() -> None:
-    """No mapping reachable from the observation or its models carries a truth key."""
+    """Every mapping reachable from the observation or its models is free of truth keys."""
     _scene, roots = _navigator_side()
     leaks = [
         sorted(TOP_LEVEL_TRUTH_KEYS & item.keys())

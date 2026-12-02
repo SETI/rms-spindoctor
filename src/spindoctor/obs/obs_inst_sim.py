@@ -4,8 +4,8 @@
 FOV and dummy geometry, so the standard navigation pipeline runs on it exactly
 as on a real frame.  The observation carries the rendered image and the navigator
 view of the scene, ``obs.nav_params`` (the information boundary -- see
-:func:`spindoctor.sim.scene.boundary.build_nav_params`), and nothing else of the
-scene: the full scene and the renderer's records are a separate :class:`SimTruth`,
+:func:`spindoctor.sim.scene.boundary.build_nav_params`), and only that of the
+scene.  The full scene and the renderer's records are a separate :class:`SimTruth`,
 which only :meth:`ObsSim.from_file_with_truth` returns.
 """
 
@@ -50,7 +50,7 @@ class SimTruth:
     """The rendered bodies' names, nearest first."""
 
     body_index_map: NDArrayAnyType | None
-    """Which body each pixel shows, or None when the scene has no bodies."""
+    """Which body each pixel shows, or None for a scene without bodies."""
 
     body_mask_map: dict[str, NDArrayBoolType]
     """Each rendered body's full-frame mask, keyed by body name."""
@@ -59,7 +59,7 @@ class SimTruth:
 class ObsSim(ObsSnapshotInst):
     """Observation backed by a description of simulated bodies and stars.
 
-    It carries the navigator view of its scene and nothing else of it; the scene's
+    It carries only the navigator view of its scene; the scene's
     truth is a separate :class:`SimTruth`.
     """
 
@@ -83,8 +83,8 @@ class ObsSim(ObsSnapshotInst):
         """Creates an ObsSim from a YAML scene file, leaving the scene's truth behind.
 
         This is the loader the navigator uses.  It renders the frame as
-        :meth:`from_file_with_truth` does and drops the truth record, so nothing the
-        navigator holds can reach it.
+        :meth:`from_file_with_truth` does and drops the truth record, so the
+        navigator cannot reach it.
 
         Parameters:
             path: Path or URL of the YAML scene file.

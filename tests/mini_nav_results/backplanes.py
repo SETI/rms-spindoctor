@@ -20,9 +20,9 @@ the order every array's byte offset in the file is stated against.
 The two stages read five things between them from the observation they are
 handed -- ``data``, ``config`` and ``is_simulated`` in the merge, and
 ``closest_planet`` and ``inventory()`` in the writer -- and the writer reads the
-last two only when it is handed no truth record.  A simulated frame's inventory
+last two only when it is not handed a truth record.  A simulated frame's inventory
 reaches the writer in its truth record, so an observation that reports itself
-simulated, handed over with a truth record, reaches no SPICE and no image.  That
+simulated, handed over with a truth record, does not reach SPICE or an image.  That
 is what stands in for a snapshot here.
 
 The planes are the ones the shipped configuration declares, and their values

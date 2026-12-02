@@ -172,9 +172,9 @@ def make_sim_truth(
     """Build the truth record of a simulated frame, as the backplane stage reads it.
 
     Parameters:
-        inventory: Per-body inventory dict; None for none.
-        body_mask_map: Body-name to full-frame boolean mask map; None for none.
-        body_order_near_to_far: Body names ordered near to far; None for none.
+        inventory: Per-body inventory dict; None omits it.
+        body_mask_map: Body-name to full-frame boolean mask map; None omits it.
+        body_order_near_to_far: Body names ordered near to far; None omits it.
         body_index_map: Full-frame per-pixel body index map, or None.
 
     Returns:

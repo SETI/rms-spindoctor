@@ -279,7 +279,7 @@ def _package_violations(
 
 
 def test_obs_sim_stores_no_sim_attribute() -> None:
-    """ObsSim assigns no ``sim_`` attribute to anything.
+    """ObsSim never assigns a ``sim_`` attribute.
 
     Parses ``obs_inst_sim.py`` and collects the attribute names it assigns with the
     ``sim_`` prefix.  The scene's truth goes in the truth record, so a truth attribute

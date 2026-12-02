@@ -354,7 +354,7 @@ def _run(
             HermeticObs.
         write_output_files: Forwarded to the driver.
         sim_truth: The truth record the simulated driver class returns beside ``obs``;
-            None runs the driver with a class that returns no truth.
+            None runs the driver with a class that returns None as the truth.
 
     Returns:
         The observation, the recorded from_file calls, the nav root, and the

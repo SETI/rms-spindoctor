@@ -369,15 +369,15 @@ applies where. The *channel* is structural:
   adds a truth key must extend it in the same change (the test iterates the
   frozenset, so an unextended sample table fails loudly).
 
-The *consumer* side is structural too. The observation carries the navigator view
-and nothing else of the scene. The full scene, planted offset included, and the
+The *consumer* side is structural too. The observation carries only the navigator
+view of the scene. The full scene, planted offset included, and the
 renderer's records (the per-body inventory, the body masks, the body index map, and
 the bodies' order from nearest to farthest) form a separate truth record,
 :class:`~spindoctor.obs.obs_inst_sim.SimTruth`, which only
 :meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file_with_truth` returns, beside the
 observation. :meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file`, the loader
 navigation uses, drops the record, so a navigator-side model, which holds only the
-observation as ``self.obs``, has no path to it. The backplane stage loads a simulated
+observation as ``self.obs``, cannot reach it. The backplane stage loads a simulated
 frame with the truth loader and hands the record to the body backplanes and to the
 writer. A test that needs the planted values asks for the record, or reads the scene
 it built.
@@ -391,11 +391,11 @@ Three tests keep it that way:
   on the full scene itself, and on any mapping that holds a top-level truth key.
 - The static guard test (``tests/spindoctor/sim/test_boundary_static_guard.py``) walks
   the AST of every module under ``nav_model/``, ``nav_technique/``, and
-  ``nav_orchestrator/``. It fails on a call of the truth loader and on any name of the
-  truth attributes the observation once carried, and it holds those modules to the
+  ``nav_orchestrator/``. It fails on a call of the truth loader and on any of the
+  denied truth attribute names, and it holds those modules to the
   import rule described below.
 - The same file scans :mod:`spindoctor.obs.obs_inst_sim` and fails if it stores a
-  ``sim_`` attribute again.
+  ``sim_`` attribute at all.
 
 What a simulated image's navigation document records about the observation
 stays on the idealized side too. Its ``instrument`` is ``sim`` and its
