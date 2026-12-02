@@ -323,6 +323,15 @@ def test_checking_a_choice_row_outside_its_choices_takes_the_first(qapp: QApplic
     assert controls.block() == {'count': 2}
 
 
+def test_an_unset_value_outside_the_choices_is_not_offered(qapp: QApplication) -> None:
+    """A renderer's value outside the choices is not written when the row is checked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.show_unset({'count': 7})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.block() == {'count': 2}
+
+
 def test_a_set_key_the_camera_does_not_use_locks_its_value(controls: BlockControls) -> None:
     """A set row whose key is unused keeps its check box but refuses value edits."""
     controls.load({'fraction': 0.25})

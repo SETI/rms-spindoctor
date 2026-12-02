@@ -207,8 +207,10 @@ class FieldRow(QWidget):
     def _show(self, value: Any) -> None:
         """Put ``value`` in the value control without emitting :attr:`edited`.
 
-        A choice control shows None as its placeholder, and lists a value outside its
-        choices, so the row shows what the scene says and validation reports it.
+        A choice control shows None as its placeholder.  It lists a value set by the
+        scene outside its choices, so the row shows what the scene says and validation
+        reports it, and shows the placeholder for an unset row whose renderer's value is
+        outside them, so checking the row takes a value that it offers.
         """
         editor = self.editor
         editor.blockSignals(True)
@@ -216,8 +218,11 @@ class FieldRow(QWidget):
             editor.setChecked(bool(value))
         elif isinstance(editor, QComboBox):
             if value is not None and value not in self._choices:
-                self._choices.append(value)
-                editor.addItem(str(value))
+                if self.is_set():
+                    self._choices.append(value)
+                    editor.addItem(str(value))
+                else:
+                    value = None
             editor.setCurrentIndex(-1 if value is None else self._choices.index(value))
         elif isinstance(editor, QLineEdit):
             editor.setText(str(value))
@@ -561,7 +566,7 @@ class EntryList(QWidget):
             entries: The scene's list, or None when it is left out of the scene.
         """
         while self._groups:
-            self._remove_at(0)
+            self._remove_at(len(self._groups) - 1, renumber=False)
         self._kept_empty = entries is not None
         for entry in entries or ():
             self._append(entry if isinstance(entry, Mapping) else None)
@@ -589,8 +594,13 @@ class EntryList(QWidget):
         self.remove_buttons.append(remove)
         group.setTitle(f'Entry {len(self._groups)}')
 
-    def _remove_at(self, index: int) -> None:
-        """Remove and delete the entry at ``index``, numbering the rest again."""
+    def _remove_at(self, index: int, *, renumber: bool = True) -> None:
+        """Remove and delete the entry at ``index``.
+
+        Parameters:
+            index: The entry's position in the list.
+            renumber: Whether to number the remaining entries again.
+        """
         group = self._groups.pop(index)
         self.entry_controls.pop(index)
         self.remove_buttons.pop(index)
@@ -598,8 +608,9 @@ class EntryList(QWidget):
         # Hidden at once: Qt deletes the group only when control returns to its event loop.
         group.hide()
         group.deleteLater()
-        for number, box in enumerate(self._groups, start=1):
-            box.setTitle(f'Entry {number}')
+        if renumber:
+            for number, box in enumerate(self._groups, start=1):
+                box.setTitle(f'Entry {number}')
 
     def _on_add(self) -> None:
         """Add an entry with every key unset."""

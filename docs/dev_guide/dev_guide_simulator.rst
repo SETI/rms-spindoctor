@@ -5484,16 +5484,17 @@ mixins:
        box alone. A field that holds a typed block gets a nested group whose block the
        scene carries only while one of its keys is set. A field that holds a list of
        typed blocks gets an entry list: a group of rows per entry, a button that adds
-       an entry with every key unset, and a button on each entry that removes it; the
-       scene carries the list while it has an entry. A field that no generated
-       control edits, such as a list of numbers, is listed as an exception for its
-       panel to handle. A panel may give some keys a list of choices read from the
-       scene's camera, and may name keys that the scene does not use, given its camera
-       or its other keys, each with a reason: such a row is grayed out, with the reason
-       in its tooltip, but keeps its check box while the scene sets the key. A panel
-       shows each refusal line about its block, and a panel that asks for it also
-       shows a line about another key whose reason refers to its block, such as a body's
-       range required by ``spk_error``. ``BlockPanel`` edits one top-level block, and
+       an entry with every key unset, and a button on each entry that removes it. The
+       scene carries the list while it has an entry, and an empty list loaded from a
+       scene stays in the saved scene until the list is edited; removing the last entry
+       leaves the key out. A field that no generated control edits, such as a list of
+       numbers, is listed as an exception for its panel to handle. A panel may give
+       some keys a list of choices read from the scene's camera, and may list keys that
+       the scene does not use, given its camera or its other keys, each with a reason:
+       such a row is grayed out, with the reason in its tooltip, but keeps its check
+       box while the scene sets the key. A panel shows each refusal line about its
+       block, and a panel that asks for it also shows a line about another key whose
+       reason refers to its block, such as a body's range required by ``spk_error``. ``BlockPanel`` edits one top-level block, and
        ``TopLevelPanel`` edits a few scalar keys at the top level of the scene.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
