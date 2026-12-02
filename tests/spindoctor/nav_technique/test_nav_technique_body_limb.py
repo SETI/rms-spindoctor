@@ -11,13 +11,18 @@ from tests.spindoctor.nav_technique.conftest import (
     NavContextFactory,
     NavFeatureFactory,
     boresight_ext_vu,
+    ellipse_polyline,
     rolled_lm_refine,
 )
 
 from spindoctor.feature.feature import NavFeature
 from spindoctor.nav_orchestrator.nav_context import NavContext
-from spindoctor.nav_technique import nav_technique_body_limb
+from spindoctor.nav_technique import dt_fitting, nav_technique_body_limb
 from spindoctor.nav_technique.diagnostics import BodyLimbDiagnostics
+from spindoctor.nav_technique.nav_technique import (
+    ROTATION_UNOBSERVABLE_VARIANCE,
+    outline_angle_variance_ratio,
+)
 from spindoctor.nav_technique.nav_technique_body_limb import BodyLimbNav
 
 # Tests pull these values from the technique's loaded YAML tuning so a
@@ -379,7 +384,6 @@ def test_body_limb_nav_3dof_emits_3x3_covariance(
 
 def test_body_limb_nav_3dof_at_edge_when_rotation_saturates(
     disc_image: DiscImageFactory,
-    circle_polyline: CirclePolylineFactory,
     make_limb_feature: NavFeatureFactory,
     make_nav_context: NavContextFactory,
     monkeypatch: pytest.MonkeyPatch,
@@ -389,7 +393,7 @@ def test_body_limb_nav_3dof_at_edge_when_rotation_saturates(
 
     shape = (200, 200)
     image = disc_image(shape, (100.0, 100.0), 30.0)
-    vertices, outward = circle_polyline((100.0, 100.0), 30.0, 120)
+    vertices, outward = ellipse_polyline((100.0, 100.0), 30.0, 45.0, 120)
     feature = make_limb_feature('moon', vertices=vertices, outward_normals=outward)
     technique = BodyLimbNav()
     max_rotation_deg = 5.0
@@ -425,7 +429,6 @@ def test_body_limb_nav_3dof_at_edge_when_rotation_saturates(
 
 def test_body_limb_nav_reports_a_rolled_offset_about_the_boresight(
     disc_image: DiscImageFactory,
-    circle_polyline: CirclePolylineFactory,
     make_limb_feature: NavFeatureFactory,
     make_nav_context: NavContextFactory,
     monkeypatch: pytest.MonkeyPatch,
@@ -436,7 +439,7 @@ def test_body_limb_nav_reports_a_rolled_offset_about_the_boresight(
     centroid would miss by about 2 px.
     """
     image = disc_image((200, 200), (100.0, 100.0), 30.0)
-    vertices, outward = circle_polyline((100.0, 100.0), 30.0, 120)
+    vertices, outward = ellipse_polyline((100.0, 100.0), 30.0, 45.0, 120)
     feature = make_limb_feature('moon', vertices=vertices, outward_normals=outward)
     boresight = (20.0, 30.0)
     monkeypatch.setattr(
@@ -453,6 +456,103 @@ def test_body_limb_nav_reports_a_rolled_offset_about_the_boresight(
     )
     result = BodyLimbNav().navigate([feature], context)
     assert result.offset_px == pytest.approx((1.2, -0.7), abs=1e-9)
+
+
+def _forged_fit(
+    n_vertices: int, *, rotation_rad: float, raw_rms_px: float, offset_vu: tuple[float, float]
+) -> dt_fitting.LMRefineResult:
+    """Return a converged rotation fit with unit weights and the given edge residual.
+
+    Parameters:
+        n_vertices: How many vertices the fit weighed.
+        rotation_rad: The fitted angle.
+        raw_rms_px: The fit's unweighted RMS edge residual.
+        offset_vu: The fitted shift about the pivot.
+
+    Returns:
+        The fit, whose angle variance is ``1e-6`` square radians.
+    """
+    return dt_fitting.LMRefineResult(
+        offset_vu=offset_vu,
+        rotation_rad=rotation_rad,
+        covariance=np.diag([0.04, 0.04, 1.0e-6]).astype(np.float64),
+        residuals_px=np.zeros(n_vertices, dtype=np.float64),
+        weights=np.ones(n_vertices, dtype=np.float64),
+        rms_px=raw_rms_px,
+        raw_rms_px=raw_rms_px,
+        iterations=5,
+        converged=True,
+        inlier_count=n_vertices,
+        degenerate=False,
+    )
+
+
+def test_body_limb_nav_leaves_out_the_angle_of_a_round_limb(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A round limb looks the same at every angle, so it reports the shift of its center."""
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = circle_polyline((99.0, 99.0), 30.0, 120)
+    feature = make_limb_feature('moon', vertices=vertices, outward_normals=outward)
+    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    result = BodyLimbNav().navigate([feature], context)
+    assert result.abstained_pivot_vu == pytest.approx(tuple(vertices.mean(axis=0)))
+    assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
+
+
+def test_body_limb_nav_angle_sigma_carries_the_edge_offset(
+    disc_image: DiscImageFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The angle variance is the fit's own plus the edge residual turned into an angle."""
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = ellipse_polyline((100.0, 100.0), 30.0, 45.0, 120)
+    feature = make_limb_feature('moon', vertices=vertices, outward_normals=outward)
+    monkeypatch.setattr(
+        nav_technique_body_limb,
+        'lm_subpixel_refine',
+        lambda **_kwargs: _forged_fit(120, rotation_rad=0.01, raw_rms_px=0.1, offset_vu=(0.0, 0.0)),
+    )
+    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    result = BodyLimbNav().navigate([feature], context)
+    ratio = outline_angle_variance_ratio(
+        vertices, outward, np.ones(120), tuple(vertices.mean(axis=0))
+    )
+    assert result.sigma_rotation_rad == pytest.approx(np.sqrt(1.0e-6 + ratio * 0.01))
+
+
+def test_body_limb_nav_left_out_angle_reports_the_pivot_shift(
+    disc_image: DiscImageFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An edge residual larger than any allowed turn's motion leaves the angle out.
+
+    The fit's shift is the motion of its pivot, 62 px from the boresight, and is
+    reported unconverted for the orchestrator to convert with the agreed angle.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = ellipse_polyline((100.0, 100.0), 30.0, 45.0, 120)
+    feature = make_limb_feature('moon', vertices=vertices, outward_normals=outward)
+    monkeypatch.setattr(
+        nav_technique_body_limb,
+        'lm_subpixel_refine',
+        lambda **_kwargs: _forged_fit(
+            120, rotation_rad=0.02, raw_rms_px=50.0, offset_vu=(1.2, -0.7)
+        ),
+    )
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=(20.0, 30.0)
+    )
+    result = BodyLimbNav().navigate([feature], context)
+    assert result.offset_px == pytest.approx((1.2, -0.7))
+    assert result.rotation_rad == 0.0
 
 
 def test_body_limb_nav_marks_spurious_when_lm_walks_far_from_coarse_seed(

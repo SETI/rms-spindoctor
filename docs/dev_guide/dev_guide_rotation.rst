@@ -122,15 +122,17 @@ to the boresight (see `The boresight convention`_) before it reports:
   from there.
 
 A technique that cannot measure a roll (``BodyBlobNav``, ``RingAnnulusNav``,
-``TitanHazeNav``, and the one-star paths of ``StarFieldFromCatalogNav``,
-``StarUniqueMatchNav``, and ``StarRefineNav``)
+``TitanHazeNav``, the one-star paths of ``StarFieldFromCatalogNav``,
+``StarUniqueMatchNav``, and ``StarRefineNav``, and ``BodyLimbNav`` when its angle's
+sigma reaches ``max_rotation_deg``)
 reports ``rotation_rad = 0.0`` with the unobservable sentinel. Its shift is how far its
 own feature moved, which under a roll is the offset about the boresight only when the
 feature is at the boresight. Each such result therefore records the point it measured
 its shift at,
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`:
 the weighted mean of the blobs' predicted centers, the centroid of the annulus
-template's painted pixels, Titan's predicted center, or the star's predicted position.
+template's painted pixels, Titan's predicted center, the star's predicted position, or
+the centroid of the limb's vertices.
 When a successful pass 1 combined an angle whose 1-sigma uncertainty is smaller than the
 camera's ``max_rotation_deg``, the orchestrator
 converts every such result with the pass-1 angle
@@ -156,7 +158,9 @@ third Levenberg-Marquardt parameter. The shared
 the convergence test). The Jacobian against ``theta`` is computed by
 central differences on the rotated-vertex DT samples; the M-estimator
 information matrix at convergence is inverted via ``pinvh`` to produce
-the 3x3 covariance.
+the 3x3 covariance. ``BodyLimbNav`` adds the coherent offset between its predicted limb
+and the image edge to the angle's variance, and leaves the angle out when the angle's
+sigma reaches ``max_rotation_deg`` (see :doc:`dev_guide_techniques_body_limb`).
 
 Template-NCC techniques search rotation around the existing translation pyramid
 (:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`
@@ -176,9 +180,12 @@ is the one that does; see :doc:`dev_guide_techniques_body_disc`):
 4. The full translation pyramid runs once more at the refined angle, in the mode from
    step 1, and its answer is reported with that rotation.
 
-The rotation diagonal of the 3x3 covariance carries the unobservable
-sentinel, because the NCC is not a likelihood and its curvature along the
-rotation axis has no calibrated relation to a variance.
+The angle's variance comes from the NCC's own curvature at the refined pose. One minus the
+NCC is half the squared distance between the image and the template, each scaled to unit
+length, so maximizing it is a least-squares fit, and its covariance is the residual
+variance per pixel times the inverse of the curvature. An angle whose curvature does not
+describe a maximum, or whose sigma reaches ``max_rotation_deg``, carries the unobservable
+sentinel.
 
 Star techniques fit a 2-D similarity transform (rotation + translation,
 no scale).

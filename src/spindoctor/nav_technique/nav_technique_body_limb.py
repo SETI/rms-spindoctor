@@ -24,6 +24,7 @@ from spindoctor.nav_technique.confidence import evaluate_sigmoid_combination
 from spindoctor.nav_technique.diagnostics import BodyLimbDiagnostics
 from spindoctor.nav_technique.dt_fit_gates import evaluate_dt_fit_gates
 from spindoctor.nav_technique.dt_fitting import (
+    LMRefineResult,
     coarse_polarity_search_scored,
     lm_subpixel_refine,
 )
@@ -31,8 +32,11 @@ from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
     NavTechnique,
     add_model_error_floor,
+    embed_rotation_unobservable,
     log_confidence_breakdown,
+    outline_angle_variance_ratio,
     rotation_pivot_distance_px,
+    rotation_unobservable_sigma_rad,
     search_window_for_obs,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
@@ -210,13 +214,20 @@ class BodyLimbNav(NavTechnique):
               :func:`~spindoctor.nav_technique.dt_fitting.lm_subpixel_refine`
               is logged at WARNING and truncated to the 2x2 translation
               block.
-            - ``True`` (VGISS / GOSSI): ``covariance_px2`` is the LM
-              M-estimator's ``(3, 3)`` translation + rotation
-              information matrix; ``rotation_rad`` is the converged
-              ``theta`` (radians) and ``sigma_rotation_rad`` is the
-              square root of the rotation diagonal.  An unexpected
-              covariance shape is treated as a programmer error and
-              raises ``RuntimeError``.
+            - ``True``, with an outline whose turns the fit can see:
+              ``covariance_px2`` is the inverse of the LM M-estimator's
+              ``(3, 3)`` translation + rotation information matrix, with the
+              model-error floor added to the shift and, turned into an
+              angle, to the rotation (:meth:`_angle_observability`);
+              ``rotation_rad`` is the converged ``theta`` (radians) and
+              ``sigma_rotation_rad`` is the square root of the rotation
+              diagonal.  An unexpected covariance shape is treated as a
+              programmer error and raises ``RuntimeError``.
+            - ``True``, with an outline that no allowed turn moves more than
+              its model error: the shift alone is fitted, ``rotation_rad`` is
+              ``0.0`` with the unobservable sentinel variance, and
+              ``abstained_pivot_vu`` holds the pivot the shift was measured
+              at.
         """
         with self.log_section(f'TECHNIQUE: {self.name}'):
             if context.image_edge_dt_ext is None or context.image_gradient_vu_ext is None:
@@ -303,7 +314,7 @@ class BodyLimbNav(NavTechnique):
             )
             covariance = result.covariance
             rotation_rad: float | None
-            sigma_rotation_rad: float | None
+            abstained_pivot_vu: tuple[float, float] | None = None
             if fit_rotation:
                 if covariance.shape != (3, 3):
                     raise RuntimeError(
@@ -311,7 +322,26 @@ class BodyLimbNav(NavTechnique):
                         f'got {covariance.shape}'
                     )
                 rotation_rad = float(result.rotation_rad)
-                sigma_rotation_rad = float(np.sqrt(max(float(covariance[2, 2]), 0.0)))
+                angle_variance = float(covariance[2, 2]) + self._angle_model_variance(
+                    vertices, polarity_normals, result, pivot_vu
+                )
+                if angle_variance < max_rotation_rad * max_rotation_rad:
+                    covariance = covariance.copy()
+                    covariance[2, 2] = angle_variance
+                else:
+                    # No turn the camera allows moves the outline more than the fit's
+                    # own edge offset, so the angle is left out.  The fit turned about
+                    # the pivot, so its shift is the pivot's own motion whatever the
+                    # angle; the orchestrator converts it with the agreed angle.
+                    self.logger.info(
+                        'Rotation %+.4f deg left out: its sigma reaches the %.2f deg limit',
+                        math.degrees(rotation_rad),
+                        math.degrees(max_rotation_rad),
+                    )
+                    covariance = covariance[:2, :2]
+                    rotation_rad = None
+                    abstained_pivot_vu = pivot_vu
+                    rotation_at_edge = False
             else:
                 if covariance.shape != (2, 2):
                     self.logger.warning(
@@ -321,7 +351,6 @@ class BodyLimbNav(NavTechnique):
                     )
                     covariance = covariance[:2, :2]
                 rotation_rad = None
-                sigma_rotation_rad = None
             # ``at_edge`` fires when the converged offset reaches or passes
             # the search-window boundary along either axis.  ``>=`` covers
             # both the "just inside the boundary within tolerance" case and
@@ -447,13 +476,21 @@ class BodyLimbNav(NavTechnique):
                 int(vertices.shape[0]),
                 float(confidence),
             )
-            if fit_rotation and sigma_rotation_rad is not None and rotation_rad is not None:
+            # Model-error floor (#210); rationale on add_model_error_floor.
+            covariance = add_model_error_floor(covariance, self.tuning.model_error_floor_px)
+            sigma_rotation_rad: float | None = None
+            if rotation_rad is not None:
+                sigma_rotation_rad = float(np.sqrt(max(float(covariance[2, 2]), 0.0)))
                 self.logger.info(
                     'Rotation = %+.4f deg (sigma %.4f deg)%s',
                     math.degrees(rotation_rad),
                     math.degrees(sigma_rotation_rad),
                     ', AT_EDGE' if rotation_at_edge else '',
                 )
+            elif abstained_pivot_vu is not None:
+                covariance = embed_rotation_unobservable(covariance)
+                rotation_rad = 0.0
+                sigma_rotation_rad = rotation_unobservable_sigma_rad()
             if spurious or at_edge:
                 self.logger.info('Diagnostic flags: spurious=%s, at_edge=%s', spurious, at_edge)
             self.logger.debug(
@@ -462,10 +499,8 @@ class BodyLimbNav(NavTechnique):
                 sigma_min_px,
                 visible_limb_arc_fraction,
             )
-            # Model-error floor (#210); rationale on add_model_error_floor.
-            covariance = add_model_error_floor(covariance, self.tuning.model_error_floor_px)
             offset_px = (float(dv_final), float(du_final))
-            if rotation_rad is not None:
+            if abstained_pivot_vu is None and rotation_rad is not None:
                 offset_px, covariance = self._offset_about_boresight(
                     offset_px,
                     covariance,
@@ -484,8 +519,48 @@ class BodyLimbNav(NavTechnique):
                 diagnostics=diagnostics,
                 rotation_rad=rotation_rad,
                 sigma_rotation_rad=sigma_rotation_rad,
+                abstained_pivot_vu=abstained_pivot_vu,
                 source_bodies=body_names_from_features(features),
             )
+
+    def _angle_model_variance(
+        self,
+        vertices: NDArrayFloatType,
+        normals: NDArrayFloatType,
+        result: LMRefineResult,
+        pivot_vu: tuple[float, float],
+    ) -> float:
+        """Return the angle variance the limb's edge offset adds to the fit's own.
+
+        The fit's covariance counts each vertex's misplacement as independent, but the
+        offset between the predicted limb and the image edge runs coherently along the
+        arc, so it does not average down over vertices.  The fit's unweighted RMS
+        edge residual measures that offset on this frame.  It is turned into an angle by
+        the outline's angle-to-shift variance ratio
+        (:func:`~spindoctor.nav_technique.nav_technique.outline_angle_variance_ratio`),
+        computed with the fit's final weights: the result is the variance of the turn
+        that moves the outline as far as a shift by the residual would.
+
+        Parameters:
+            vertices: ``(N, 2)`` predicted limb vertices.
+            normals: ``(N, 2)`` polarity normals.
+            result: The fit.
+            pivot_vu: The pivot the fit turned about.
+
+        Returns:
+            The variance in square radians, or ``inf`` when the outline does not fix the
+            angle or the fit accepted no vertex.
+        """
+        ratio = outline_angle_variance_ratio(vertices, normals, result.weights, pivot_vu)
+        edge_offset_px = float(result.raw_rms_px)
+        if not (math.isfinite(ratio) and math.isfinite(edge_offset_px)):
+            return math.inf
+        self.logger.debug(
+            'Angle per pixel of outline motion %.4f deg; edge offset %.4f px',
+            math.degrees(math.sqrt(ratio)),
+            edge_offset_px,
+        )
+        return ratio * edge_offset_px * edge_offset_px
 
 
 class _LimbConfidenceContext:

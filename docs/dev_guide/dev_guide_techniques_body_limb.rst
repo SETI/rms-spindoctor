@@ -377,13 +377,37 @@ Call path traced through
      ``None``.
    - **Rotation fit.**
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.covariance_px2` is the
-     (3, 3) translation + rotation information matrix.
+     inverse of the (3, 3) translation + rotation information matrix, with the edge-offset
+     term below added to the angle's variance.
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.rotation_rad` is the
      converged angle and
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.sigma_rotation_rad` is
      the square root of its diagonal. An unexpected covariance shape raises
      :exc:`RuntimeError` — a programmer error in the refiner contract is not silently
      absorbed.
+   - **Rotation fit, angle left out.** When the angle's sigma reaches
+     :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.max_rotation_deg`, the limb
+     reports ``rotation_rad = 0.0`` with the unobservable sentinel, its shift about the vertex
+     centroid unconverted, and that centroid as
+     :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`.
+     The orchestrator converts the shift with the angle the other techniques agree on (see
+     :doc:`dev_guide_rotation`). The fit turned about the centroid, so its shift is the
+     centroid's own motion whatever angle the fit reached.
+
+   **The angle's edge-offset term.** The information matrix counts each vertex's
+   misplacement as independent, so on its own it reports an angle sigma several times
+   smaller than the angle's real error. The offset between the predicted limb and the image
+   edge runs coherently along the arc and does not average down over vertices. The fit's
+   unweighted RMS edge residual, ``raw_rms_px``, measures that offset on each frame.
+   :func:`~spindoctor.nav_technique.nav_technique.outline_angle_variance_ratio` says how
+   much less precisely the outline, weighted as the fit weighted it, fixes a turn than a
+   shift. The residual squared times that ratio is the variance of the turn that moves the
+   outline as far as a shift by the residual would, and it is added to the angle's
+   variance. A circular limb looks the same at every angle about any pivot, so its ratio is
+   infinite and the angle is always left out. On an elongated body the ratio is finite: in
+   the simulator's planted-twist scene for an elongated moon 256 px from the boresight, the
+   fit's own angle sigma is 0.14 degrees against an error of 0.30 degrees, and the residual
+   of 0.32 px adds 0.44 degrees, so the angle reports a sigma of 0.46 degrees.
 
 7. Apply the at-edge tests against both the translation axis bounds and the rotation cap, and
    the spurious tests against the final RMS, the inlier count, and the inlier fraction.

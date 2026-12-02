@@ -5,6 +5,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from tests.spindoctor.nav_technique.conftest import ellipse_polyline
 
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
@@ -21,6 +22,7 @@ from spindoctor.nav_technique.nav_technique import (
     embed_rotation_unobservable,
     filter_technique_names,
     offset_about_boresight,
+    outline_angle_variance_ratio,
     refuse_rotation_at_limit,
     shift_about_pivot,
 )
@@ -315,3 +317,26 @@ def test_refuse_rotation_at_limit_keeps_an_angle_inside_the_limit() -> None:
     """An angle just inside max_rotation_deg is kept as reported."""
     result = _rolled_result(abstained_pivot_vu=None, rotation_rad=float(np.deg2rad(4.99)))
     assert refuse_rotation_at_limit(result, 5.0) is result
+
+
+def test_outline_angle_variance_ratio_is_infinite_for_a_circle() -> None:
+    """A circle turned about its center does not move, so it fixes no angle."""
+    vertices, normals = ellipse_polyline((100.0, 100.0), 30.0, 30.0, 120)
+    ratio = outline_angle_variance_ratio(vertices, normals, np.ones(120), (100.0, 100.0))
+    assert ratio == np.inf
+
+
+def test_outline_angle_variance_ratio_measures_an_ellipse() -> None:
+    """An ellipse's turn moves its outline, so the ratio is finite.
+
+    For a 40 by 20 px ellipse about its center, the turn's motion along the normal
+    and the shift's motions are uncorrelated by symmetry, so each variance is the
+    inverse of its own sum of squared motions.
+    """
+    vertices, normals = ellipse_polyline((100.0, 100.0), 40.0, 20.0, 360)
+    lever = vertices - 100.0
+    turn = normals[:, 1] * lever[:, 0] - normals[:, 0] * lever[:, 1]
+    shift_variance = 0.5 * (1.0 / np.sum(normals[:, 0] ** 2) + 1.0 / np.sum(normals[:, 1] ** 2))
+    expected = float(1.0 / np.sum(turn**2) / shift_variance)
+    ratio = outline_angle_variance_ratio(vertices, normals, np.ones(360), (100.0, 100.0))
+    assert ratio == pytest.approx(expected, rel=1e-9)
