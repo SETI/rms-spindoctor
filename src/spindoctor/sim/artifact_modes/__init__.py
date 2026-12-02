@@ -2,13 +2,14 @@
 
 The ``artifacts`` scene block is keyed, besides ``instrument_defaults`` and
 ``adversarial``, by the artifact-mode names in this registry.  Each mode is
-described once here -- its rendering stage (``telemetry`` or ``detector``), its
-parameter schema, and whether it is implemented yet -- and every consumer (the
-scene validator, the detector stage, the telemetry stage) reads that
-description rather than carrying its own copy.  Registering a mode is therefore
-the whole job of adding one: a detector-stage mode that is unimplemented today
-drops in by flipping its ``implemented`` flag and adding its rendering code, with
-no change to the validator or the block schema.  The detector models and the
+described once here -- its rendering stage (``telemetry`` or ``detector``), its slot
+in that stage's application order, its parameter schema, and whether it is
+implemented yet -- and every consumer (the scene validator, the detector stage, the
+telemetry stage) reads that description rather than carrying its own copy.  Each
+stage applies its active modes in one loop, in slot order, calling each mode's
+applier from the stage's applier table, so adding a mode is its registry entry and
+its applier, and the validator, the block schema, and the stage's loop stay as
+they are.  The detector models and the
 quantization modes that the scene, the instrument schema, and the sim editor accept
 are in :mod:`spindoctor.sim.artifact_modes.params`.
 
@@ -85,9 +86,7 @@ __all__ = [
     'ARTIFACT_MODES',
     'DETECTOR_MODE_ORDER',
     'MODE_KEYS',
-    'STRUCTURED_LOSS_ORDER',
-    'TELEMETRY_POST_LOSS_ORDER',
-    'TELEMETRY_PRE_LOSS_ORDER',
+    'TELEMETRY_MODE_ORDER',
 ]
 
 ARTIFACT_MODES: dict[str, ArtifactMode] = {
@@ -102,52 +101,36 @@ globals().update({mode.params_type.__name__: mode.params_type for mode in ARTIFA
 # keys.  The validator keys on this exact set.
 MODE_KEYS: frozenset[str] = frozenset(ARTIFACT_MODES)
 
-# The fixed order the telemetry stage applies its implemented loss modes in:
-# frame-level commanded shapes, then the lossless compressor's cuts (on board, on the
-# full frame), then line losses, then block losses and downlink gaps, then garble,
-# then per-pixel losses, then the row-0 header last.  ``truth_window`` is not here: it
-# is a protective carve-out resolved before the loop and passed to ``missing_blocks``,
-# not a signal-mutating loss.
-STRUCTURED_LOSS_ORDER: tuple[str, ...] = (
-    'cutout_window',
-    'edited_frame',
-    'truncated_frame',
-    'compression_truncated_lines',
-    'missing_lines',
-    'partial_lines',
-    'alternating_lines',
-    'missing_blocks',
-    'downlink_gaps',
-    'line_garble',
-    'dead_columns',
-    'pixel_spikes',
-    'dead_pixels',
-    'embedded_header',
-)
 
-# Telemetry-stage artifact modes that flank the structured loss loop.  Lossy DCT
-# compression runs first, on the transmitted signal before any loss (a lossy
-# codec compresses, then packets drop); the geometric-resample archive-processing
-# scars run last, on the loss-bearing frame (they emulate the archive processing
-# the pipeline consumes, after the raw losses are already present).
-TELEMETRY_PRE_LOSS_ORDER: tuple[str, ...] = ('compression_dct',)
-TELEMETRY_POST_LOSS_ORDER: tuple[str, ...] = ('reseau_scars', 'resample_texture')
+def _stage_order(stage: str) -> tuple[str, ...]:
+    """Return a stage's mode names in slot order, refusing a slot two modes share.
 
-# The detector-stage electronics modes, in the order the detector chain consults
-# them.  Placement inside the unit chain is per-mode (documented in the chain);
-# this order only fixes which mode's truth record is written first.
-DETECTOR_MODE_ORDER: tuple[str, ...] = (
-    'shutter_shading',
-    'fixed_pattern',
-    'residual_image',
-    'readout_dark',
-    'frame_transfer_smear',
-    'hot_pixels',
-    'bright_dark_pairs',
-    'radiation_transients',
-    'bloom',
-    'banding',
-    'serial_tail',
-    'bias_structure',
-    'beam_bend',
-)
+    Parameters:
+        stage: The rendering stage, ``telemetry`` or ``detector``.
+
+    Returns:
+        The names of the stage's modes, lowest slot first.
+
+    Raises:
+        ValueError: If two of the stage's modes declare the same slot.
+    """
+    modes = sorted(
+        (mode for mode in ARTIFACT_MODES.values() if mode.stage == stage),
+        key=lambda mode: mode.slot,
+    )
+    slots = [mode.slot for mode in modes]
+    if len(set(slots)) != len(slots):
+        raise ValueError(f'two {stage} artifact modes share a slot: {slots}')
+    return tuple(mode.name for mode in modes)
+
+
+# The order in which each stage applies its modes: the stage's modes sorted by their slots.
+# The telemetry stage resolves the commanded truth window first, then compresses the
+# transmitted signal (a lossy codec compresses, then packets drop), then applies the
+# structured losses (frame-level commanded shapes, the lossless compressor's cuts, line
+# losses, block losses and downlink gaps, garble, per-pixel losses, and the row-0
+# header), then the archive-processing scars on the loss-bearing frame.  The detector
+# stage applies each mode at its point in the detector chain (documented in the chain),
+# and this order orders the modes that share a point.
+TELEMETRY_MODE_ORDER: tuple[str, ...] = _stage_order('telemetry')
+DETECTOR_MODE_ORDER: tuple[str, ...] = _stage_order('detector')

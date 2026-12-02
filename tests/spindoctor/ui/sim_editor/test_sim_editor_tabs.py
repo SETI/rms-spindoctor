@@ -53,6 +53,7 @@ def test_a_mode_parameter_whose_type_has_no_widget_fails(qapp: QApplication) -> 
     mode = ArtifactMode(
         name='labeled',
         stage='telemetry',
+        slot=0,
         implemented=True,
         params=(
             ModeParam('probability', Unit, 0.0),

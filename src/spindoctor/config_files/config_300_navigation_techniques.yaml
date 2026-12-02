@@ -1148,11 +1148,26 @@ navigation:
       # conservative ceiling pending the real-anchored calibration.
       hard_cap: 0.95
       tuning:
-        # Maximum number of brightest detected sources / brightest
-        # catalog stars to feed the matcher.  Triplet count is M^3, so
-        # 30 keeps the candidate list bounded (~27K triplets per side).  A
-        # catalog star no offset puts on a read pixel is left out first.
+        # Maximum number of detected sources / brightest catalog stars to
+        # feed the matcher.  Triplet count is M^3, so 30 keeps the
+        # candidate list bounded (~27K triplets per side).  A catalog star
+        # no offset puts on a read pixel is left out first.  With more
+        # detections than this, those that agree with the catalog at one
+        # offset beyond chance come first and the brightest fill the rest
+        # (see agreement_false_lock_budget).
         max_sources: 30
+        # Cosmic-ray hits and hot pixels can outnumber and outshine a raw
+        # frame's stars, and a hit whose charge spreads over a star's width
+        # has a star's shape.  Each detection is paired with every catalog
+        # star whose search window holds it; a detection agrees with the
+        # catalog as far as other catalog stars pair with detections at its
+        # offset, within inlier_tolerance_px.  The floor is the fewest
+        # agreeing stars for which the expected number of chance pairings
+        # reaching it, under uniformly scattered detections, is at most this
+        # budget.  On the simulated raw NAC star field (#1146), 458 sources,
+        # the 17 detected stars agree 17-fold and no hit more than 2-fold,
+        # against a floor of 5; the brightest 30 sources held one star.
+        agreement_false_lock_budget: 0.01
         # Detection-threshold multiplier on image_noise_sigma.
         detection_sigma: 4.0
         # Gaussian PSF sigma (px) used for the matched-filter kernel.

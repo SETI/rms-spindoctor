@@ -171,8 +171,9 @@ relative to ``sim/render/``):
        ``detector_maps.py`` holds the maps that stay the same for a detector in
        every scene (see :ref:`sim-detector-stage`).
    * - ``telemetry/stage.py``
-     - Transmission loss; carries the per-pixel missing-data markers and
-       drives the structured loss modes in their fixed physical order.
+     - Transmission loss: applies every telemetry mode in one loop, in slot
+       order, through its applier in the stage's applier table, then the
+       per-pixel missing-data markers.
    * - ``telemetry/loss.py``
      - The structured telemetry-loss appliers (missing / partial /
        alternating lines, missing blocks, garble, dead pixels, commanded
@@ -240,7 +241,7 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        marker, and the extended-FOV margin (see
        :ref:`Instruments <sim-instruments>`).
    * - ``artifact_modes/``
-     - The artifact-mode registry: each mode's stage, parameters, and
+     - The artifact-mode registry: each mode's stage, slot, parameters, and
        implementation status, read by the scene's ``artifacts`` type, both stages,
        and the scene editor (see :ref:`sim-artifact-framework`).  ``params.py``
        says how a mode and its parameters are declared and lists the detector
@@ -741,6 +742,15 @@ and ``detector_artifacts`` groups to the detector parameters (see
 - the resolved configuration of each telemetry artifact mode the scene sets and its
   camera offers.
 
+The settings record formats itself as lines
+(:meth:`~spindoctor.sim.render.settings.RenderSettings.log_lines`): the instrument entry,
+binning, oversampling, PSF, distortion, detector parameters, the active detector and
+telemetry artifact modes with their configurations, and the seeds. The callers report
+those lines: the observation writes them at debug level in a section of its own, under
+the ``obs`` logging key, and the scene editor shows them in the tooltip of its units
+label. Logging stays with the callers because the render runs both inside navigation
+and outside it, in the editor, the generators, and the tests.
+
 The scene editor asks the same function what a scene will do, such as the ADC ceiling
 of the frame it shows.
 
@@ -1003,7 +1013,9 @@ the saturation overlay, and the hit test read the scene behind the picture. A
 right-click leaves the selection empty while that scene differs from the edited one,
 since an object's index in the picture can belong to a different object in the edited
 scene. When a later edit makes the scene valid again, the preview renders as usual. A
-preview that fails on a valid scene opens an error dialog, and so does a validator
+rule checked only by the render, such as two bodies that overlap without both
+carrying ``range_km``, refuses the scene the same way, through the status bar. Any other
+failure of the preview on a valid scene opens an error dialog, and so does a validator
 that fails with an error other than a refusal.
 
 Once a scene passes validation, the editor draws its fast preview (see
@@ -1900,7 +1912,7 @@ one at a time. The modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the ``ARTIFACT_MODES`` registry
 is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode`
 fixes the mode's name, its rendering stage (``telemetry`` or ``detector``), its
-parameters, its activation key with that key's meaning for the mode, and a sentence
+slot (its position in that stage's application order), its parameters, its activation key with that key's meaning for the mode, and a sentence
 saying what it plants. Each :class:`~spindoctor.sim.artifact_modes.params.ModeParam`
 gives a parameter's type as a schema annotation, such as ``NonNeg``, ``Unit``, or
 ``Literal['drop', 'keep']`` (see :doc:`dev_guide_schema`), its default, and what it
@@ -1990,7 +2002,7 @@ Telemetry-stage modes
 ---------------------
 
 Applied at the detector grid after readout, in the physical order of
-transmission (see :data:`~spindoctor.sim.artifact_modes.STRUCTURED_LOSS_ORDER`).
+transmission (see :data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`).
 Loss modes write the instrument's missing-data marker, its ``noise.marker_value``:
 0 on every shipped instrument. Garble and spikes write *wrong*
 values instead. In the Availability column, ``vgiss_*`` stands for the four Voyager
@@ -2085,16 +2097,19 @@ entries.
      - vgiss_*
      - ``probability``
 
-The telemetry sub-stage order is fixed: lossy compression runs first (a codec
-compresses, then packets drop), then the structured loss loop, then the
-archive-processing scars on the already-loss-bearing frame: the marks a ground
+The telemetry stage applies its modes in one loop, in the order of their slots
+(:data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`). Every telemetry
+applier takes the frame, the mode's resolved configuration, the mode's own random
+stream, and the stage's shared context
+(:class:`~spindoctor.sim.render.telemetry.loss.TelemetryContext`), and the stage
+finds each mode's applier in
+:data:`~spindoctor.sim.render.telemetry.stage.TELEMETRY_APPLIERS`. The commanded
+``truth_window`` holds the first slot: it sets the context's protected rectangle,
+which compression and the block and line losses leave clean. Lossy compression comes
+next (a codec compresses, then packets drop), then the structured losses, then the
+archive-processing scars, applied after the losses: the marks a ground
 pipeline leaves when it removes reseau marks and resamples the frame onto a
-corrected geometry (see :doc:`instruments/voyager_iss`)
-(:data:`~spindoctor.sim.artifact_modes.TELEMETRY_PRE_LOSS_ORDER`,
-``STRUCTURED_LOSS_ORDER``,
-:data:`~spindoctor.sim.artifact_modes.TELEMETRY_POST_LOSS_ORDER`). The
-commanded ``truth_window`` is resolved before the loop and passed to
-``missing_blocks`` as a protected rectangle.
+corrected geometry (see :doc:`instruments/voyager_iss`).
 
 Two loss modes draw the forms that a camera's real frames show. One computes its
 loss from the frame's content, and the other draws it from distributions measured on
@@ -2164,9 +2179,16 @@ Detector-stage modes
 
 Applied inside the detector electron chain, each at the physically right point (the
 readout dark with the dark current, banding in electrons pre-DN, fixed-pattern
-PRNU multiplicative pre-Poisson, serial tail as a post-gain DN undershoot). The
-:data:`~spindoctor.sim.artifact_modes.DETECTOR_MODE_ORDER` fixes only
-which mode's truth record is written first.
+PRNU multiplicative pre-Poisson, serial tail as a post-gain DN undershoot). Each
+chain lists its points, such as the collected light, the charge before shot noise,
+and the digitized DN, with the appliers of the modes that act at each. At each point
+the chain applies its active modes in slot order
+(:data:`~spindoctor.sim.artifact_modes.DETECTOR_MODE_ORDER`), each through its
+applier, which takes the plane, the mode's resolved configuration, the mode's own
+random stream, and the chain's shared context
+(:class:`~spindoctor.sim.render.detector.chain.DetectorContext`). A mode whose
+effect is a setting of a later step, such as ``bloom``'s length for the full-well
+cap, writes it to the context.
 
 Each mode renders only in the chains that have a stage for it, which its
 registry entry lists as
@@ -4693,6 +4715,27 @@ irregular-body scenarios use to render a lumpy mesh but predict its smooth
 override never moves the center, so the planted offset is still recoverable.
 See :doc:`dev_guide_navigation_models_body_simulated`.
 
+**Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
+``crater_scale_km``, ``albedo_variation``, and ``shape_class_hint``
+(:data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS`), give a scene body an entry in
+the navigator's body definitions, the ``sky.body_shape`` section. They are catalog facts,
+so they cross the boundary like any idealized key, and a ``nav_override`` may set them. The
+body needs a name, because the section is keyed by upper-case name; a scene that sets one
+on an unnamed body is refused by
+:func:`~spindoctor.sim.scene.rules_body.check_shape_attributes_named`. The scene's
+``shape_class_hint`` type repeats the navigator's, since the observation's import chain
+forbids importing it, and a test holds the two equal.
+:meth:`ObsSim.from_file <spindoctor.obs.obs_inst_sim.ObsSim.from_file>` builds the entry
+with :func:`~spindoctor.sim.instruments.navigator_link.scene_body_shape_config`: one more
+override layer on the configuration the observation holds, carrying only the keys the body
+sets plus ``ellipsoid_rms_residual_basis: estimate`` when it sets the residual. It never
+carries ``radii_km``, ``spice_orbital_residual_km``, or ``min_blob_diameter_px``, which a
+scene cannot set. The navigator builds its models from the observation's configuration, so
+``load_body_shape`` returns the passed values inside that run, and the default
+configuration never sees the body. The renderer ignores these keys; the roughness a frame
+shows comes from the mesh and relief keys. A key left out takes the next tier of the
+lookup, so a body that reuses a cataloged name overrides only the keys it sets.
+
 .. _sim-ring-system:
 
 The ring system
@@ -5277,6 +5320,16 @@ change alters rendered output:
     ``planted_rank1_ring_flat`` a band holds the error across the straight
     ring edge, the only direction that scene can measure.
 
+  One draw can land far from all the others for a reason explained by an issue.
+  Measured with the rest, that draw would set the limit for every draw, and a
+  later change that moved the typical error up to it would still pass. The
+  scene's file therefore lists such a draw in the technique's ``outliers``
+  list, by the one seed that sets it, with a ``#`` comment giving the reason.
+  The tolerance or band beside the list is measured over the other draws. The
+  outlier draw is held to a band of its own, measured on that draw with the
+  0.05 px margin, and the truth checks navigate it too, so a fix that brings it
+  back to the rest shows as a change.
+
   The default suite runs the algorithmic invariants and the technique-pinned
   regression tests, which read their limits from the scene files through
   ``sim_truth.py``, and the fused
@@ -5404,9 +5457,13 @@ live preview. Launch it with:
    sd_create_simulated_image
 
 The editor is the :mod:`spindoctor.ui.sim_editor` package: a single
-``QMainWindow`` (``CreateSimulatedImageModel``) composed from one mixin per
-schema block, so each block's controls -- and any control group a later
-realism addition needs -- live in their own module:
+``QMainWindow`` (``CreateSimulatedImageModel``). Its controls are moving from one
+mixin per schema block to scene panels, one per scene block. A panel owns its
+controls, loads them from the scene, writes its block back, and shows, for each key
+the scene leaves out, the value the renderer will use, asked of
+``resolve_render_settings``. The window holds the panels in a list and talks to each
+only through the ``ScenePanel`` protocol. The ``noise`` block is a panel; the other
+blocks are still mixins:
 
 .. list-table::
    :widths: 30 70
@@ -5415,17 +5472,24 @@ realism addition needs -- live in their own module:
    * - Module
      - Controls / role
    * - ``main_window.py``
-     - Assembles the mixins; owns the cross-cutting scaffolding (data model,
-       render scheduling, window layout).
-   * - ``global_fields.py``
-     - Image size, planted offset and camera roll, exposure, seed, instrument
-       selector, camera-rotation-fit override, midtime, closest planet.
+     - Assembles the mixins and the scene panels; owns the cross-cutting
+       scaffolding (data model, render scheduling, window layout).
+   * - ``scene_panel.py``
+     - The ``ScenePanel`` protocol and the controls generated from the typed scene's
+       field table. Each scalar field gets a row: a check box that says whether the
+       scene sets the key, and a control whose kind, range, decimals, and tooltip come
+       from the field's type, validators, editor hint, description, and default. A
+       field that holds a typed block gets a nested group whose block the scene carries
+       only while one of its keys is set. A field no generated control edits, such as a
+       list of mappings, is listed as an exception for its panel to handle.
    * - ``noise.py``
-     - Poisson, read noise, and the cosmic-ray rate (events per pixel per second), on
-       the General tab. The validator
-       accepts every control everywhere, but on the vidicon detector the Poisson and
-       read-noise controls change nothing (its DN-domain read noise comes from
-       ``noise.vidicon``). The cosmic-ray control works everywhere.
+     - The ``noise`` panel, in the Artifacts tab: every ``noise`` key and the
+       ``noise.vidicon`` sub-block, generated from the field table. An unset key shows
+       the renderer's value, which follows the camera's noise and cosmic-ray groups of
+       ``instrument_defaults``. A new scene omits the ``noise`` block and renders the
+       same as a scene file that leaves the block out. The validator accepts every
+       key on every chain, though the vidicon chain reads only ``noise.vidicon`` and
+       the cosmic-ray rate.
    * - ``optics_tab.py``
      - The Optics tab: PSF, motion smear, distortion, ghosts, the stray-light
        panel, oversample, and the spacecraft-ephemeris error group. Each

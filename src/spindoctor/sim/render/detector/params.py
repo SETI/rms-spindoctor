@@ -161,7 +161,8 @@ class DetectorParams:
             camera's hot pixels stay on its fixed map.
         detector_modes: The resolved config of every active detector-stage
             artifact mode (registry defaults filled from the catalog), keyed by
-            mode name; the chain applies each at its physical point and records it.
+            mode name, in slot order; the chain applies each at its physical point and
+            records it.
         extra_integration_sec: The time the detector collects light beyond the
             commanded exposure, from the instrument entry (zero when it states none,
             and for the vidicon chain, whose signal does not scale with the exposure).
@@ -394,7 +395,7 @@ def _mode_active(mode_name: str, cfg: Mapping[str, Any], random_seed: int) -> bo
     how much of the mode the frame shows, so the mode is active whenever it is positive.
     """
     activation = ARTIFACT_MODES[mode_name].activation
-    value = float(cfg.get(activation) or 0.0)
+    value = float(cfg[activation])
     if value <= 0.0:
         return False
     if activation != PROBABILITY:

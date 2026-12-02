@@ -40,7 +40,7 @@ ground_truth:
 
 expected:
   status: success                           # success | failed | conflicted
-  confidence_tier: medium                # high | medium | low | failed
-  primary_technique: StarRefineNav  # e.g. BodyLimbNav
+  confidence_tier: high                # high | medium | low | failed
+  primary_technique: StarFieldFromCatalogNav  # e.g. BodyLimbNav
   techniques_must_run: [BodyLimbNav]
   techniques_must_skip: []
