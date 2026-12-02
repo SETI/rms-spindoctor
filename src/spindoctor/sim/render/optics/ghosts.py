@@ -10,13 +10,13 @@ amplitude, and adds them back in.
 """
 
 import math
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Sequence
 
 from scipy import ndimage
 
 from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth_optics import OpticsGhost
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = ['apply_ghosts', 'ghost_reach_px']
@@ -25,7 +25,7 @@ __all__ = ['apply_ghosts', 'ghost_reach_px']
 _DEFOCUS_TRUNCATE_SIGMA = 4.0
 
 
-def ghost_reach_px(ghosts: Sequence[Mapping[str, Any]], *, oversample: int) -> int:
+def ghost_reach_px(ghosts: Sequence[OpticsGhost], *, oversample: int) -> int:
     """How far the scene's ghosts carry light, in render-grid pixels.
 
     A ghost moves light by its offset, rounded up to a whole pixel because the shift
@@ -41,11 +41,11 @@ def ghost_reach_px(ghosts: Sequence[Mapping[str, Any]], *, oversample: int) -> i
     """
     reach = 0
     for ghost in ghosts:
-        if float(scene_value(ghost, 'amplitude', 0.0)) == 0.0:
+        if float(declared_value(ghost, 'amplitude')) == 0.0:
             continue
-        dv = abs(float(scene_value(ghost, 'dv_px', 0.0))) * oversample
-        du = abs(float(scene_value(ghost, 'du_px', 0.0))) * oversample
-        sigma = float(scene_value(ghost, 'defocus_sigma', 0.0)) * oversample
+        dv = abs(float(declared_value(ghost, 'dv_px'))) * oversample
+        du = abs(float(declared_value(ghost, 'du_px'))) * oversample
+        sigma = float(declared_value(ghost, 'defocus_sigma')) * oversample
         blur = int(_DEFOCUS_TRUNCATE_SIGMA * sigma + 0.5) if sigma > 0.0 else 0
         reach = max(reach, math.ceil(max(dv, du)) + blur)
     return reach
@@ -53,7 +53,7 @@ def ghost_reach_px(ghosts: Sequence[Mapping[str, Any]], *, oversample: int) -> i
 
 def _add_ghosts_to_plane(
     plane: NDArrayFloatType,
-    ghosts: Sequence[Mapping[str, Any]],
+    ghosts: Sequence[OpticsGhost],
     oversample: int,
 ) -> None:
     """Add every ghost's displaced, defocused, scaled copy to one plane in place."""
@@ -61,12 +61,12 @@ def _add_ghosts_to_plane(
         return
     pre_ghost = plane.copy()
     for ghost in ghosts:
-        amplitude = float(scene_value(ghost, 'amplitude', 0.0))
+        amplitude = float(declared_value(ghost, 'amplitude'))
         if amplitude == 0.0:
             continue
-        dv = float(scene_value(ghost, 'dv_px', 0.0)) * oversample
-        du = float(scene_value(ghost, 'du_px', 0.0)) * oversample
-        defocus_sigma = float(scene_value(ghost, 'defocus_sigma', 0.0)) * oversample
+        dv = float(declared_value(ghost, 'dv_px')) * oversample
+        du = float(declared_value(ghost, 'du_px')) * oversample
+        defocus_sigma = float(declared_value(ghost, 'defocus_sigma')) * oversample
         copy = ndimage.shift(pre_ghost, (dv, du), order=1, mode='constant', cval=0.0)
         if defocus_sigma > 0.0:
             copy = ndimage.gaussian_filter(
@@ -78,7 +78,7 @@ def _add_ghosts_to_plane(
 def apply_ghosts(
     frame: SimFrame,
     *,
-    ghosts: Sequence[Mapping[str, Any]],
+    ghosts: Sequence[OpticsGhost],
     oversample: int,
 ) -> None:
     """Add displaced, defocused, scaled copies of the scene in place.

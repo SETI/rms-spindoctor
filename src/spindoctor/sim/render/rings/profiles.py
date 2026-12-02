@@ -41,13 +41,20 @@ radius at the pixel's longitude, ``r_o`` the orbit radius widened by ``width_px`
 """
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, scene_value
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth_ring import (
+    RingFeatureEdge,
+    RingFeatureEntry,
+    RingFeatureGap,
+    RingFeatureRamp,
+    RingFeatureRinglet,
+    RingFeatureWave,
+)
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.sim.shared.ring import RingOrbit, compute_orbit_radii
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
@@ -114,7 +121,7 @@ class FootprintCells:
 
 
 def feature_boundaries(
-    feature: Mapping[str, Any],
+    feature: RingFeatureEntry,
     orbit: RingOrbit,
     lam: NDArrayFloatType,
     *,
@@ -125,7 +132,7 @@ def feature_boundaries(
     """Return a feature's orbit radii at ring-plane longitudes ``lam``.
 
     Parameters:
-        feature: The validated feature mapping.
+        feature: The ring feature, as the typed scene holds it.
         orbit: The feature's orbit, scaled to the render grid.
         lam: Ring-plane longitudes from the ascending node, in radians.
         os: The oversampling factor, which scales ``width_px``.
@@ -135,11 +142,10 @@ def feature_boundaries(
     Returns:
         The radii, in render-grid ring-plane units.
     """
-    kind = str(feature.get('kind'))
     inner = compute_orbit_radii(lam, orbit, epoch=epoch, time=time)
     outer: NDArrayFloatType | None = None
-    if kind in ('ringlet', 'gap', 'ramp'):
-        width = float(scene_value(feature, 'width_px', 0.0)) * os
+    if isinstance(feature, RingFeatureRinglet | RingFeatureGap | RingFeatureRamp):
+        width = float(feature.width_px) * os
         outer = compute_orbit_radii(lam, orbit.widened(width), epoch=epoch, time=time)
     return FeatureBoundaries(inner=inner, outer=outer)
 
@@ -152,7 +158,7 @@ def _outer(bounds: FeatureBoundaries) -> NDArrayFloatType:
 
 
 def feature_tau(
-    feature: Mapping[str, Any],
+    feature: RingFeatureEntry,
     r: NDArrayFloatType,
     bounds: FeatureBoundaries,
     *,
@@ -164,38 +170,33 @@ def feature_tau(
     positive here and subtracted by the caller.
 
     Parameters:
-        feature: The validated feature mapping.
+        feature: The ring feature, as the typed scene holds it.
         r: Ring-plane radii in render-grid units, one for each entry of ``bounds``.
         bounds: The feature's orbit radii at the longitudes of ``r``.
         os: The oversampling factor, which scales the kind's shape keys.
 
     Returns:
         The optical depth at each radius.
-
-    Raises:
-        ValueError: If the feature's kind is not a renderable profile (the validator
-            rejects these; this guards direct callers).
     """
-    kind = str(feature.get('kind'))
-    tau = float(scene_value(feature, 'tau', 0.0))
+    tau = float(feature.tau)
     r_edge = bounds.inner
-    if kind in ('ringlet', 'gap'):
+    if isinstance(feature, RingFeatureRinglet | RingFeatureGap):
         inside = (r >= r_edge) & (r <= _outer(bounds))
         return cast(NDArrayFloatType, np.where(inside, tau, 0.0))
-    if kind == 'edge':
-        side = str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['edge']))
+    if isinstance(feature, RingFeatureEdge):
+        side = str(declared_value(feature, 'side'))
         inside = (r <= r_edge) if side == 'in' else (r >= r_edge)
         return cast(NDArrayFloatType, np.where(inside, tau, 0.0))
-    if kind == 'ramp':
-        width = float(scene_value(feature, 'width_px', 0.0)) * os
-        side = str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['ramp']))
+    if isinstance(feature, RingFeatureRamp):
+        width = float(feature.width_px) * os
+        side = str(declared_value(feature, 'side'))
         x = np.clip((r - r_edge) / width, 0.0, 1.0)
         if side == 'out':
             return cast(NDArrayFloatType, np.where(r <= _outer(bounds), tau * x, 0.0))
         return cast(NDArrayFloatType, np.where(r >= r_edge, tau * (1.0 - x), 0.0))
-    if kind == 'wave':
-        wavelength = float(scene_value(feature, 'wavelength_px', 0.0)) * os
-        damping = float(scene_value(feature, 'density_wave_damping_px', 0.0)) * os
+    if isinstance(feature, RingFeatureWave):
+        wavelength = float(feature.wavelength_px) * os
+        damping = float(feature.density_wave_damping_px) * os
         # Clipping x at zero makes the profile exactly zero inward of the launch
         # radius (sin(0) = 0) and keeps the envelope from growing without bound there.
         x = np.subtract(r, r_edge, out=result_array(r, r_edge))
@@ -213,20 +214,20 @@ def feature_tau(
         np.sin(x, out=x)
         envelope *= x
         return ufunc_result(envelope)
-    raise ValueError(f'ring feature kind {kind!r} is not renderable')
+    raise AssertionError('every ring feature kind is handled above')
 
 
 def _ramp_linear_end(
-    feature: Mapping[str, Any], bounds: FeatureBoundaries, *, os: int
+    feature: RingFeatureRamp, bounds: FeatureBoundaries, *, os: int
 ) -> NDArrayFloatType:
     """Return where a ramp's linear part ends: ``width_px`` outward of its orbit."""
-    width = float(scene_value(feature, 'width_px', 0.0)) * os
+    width = float(feature.width_px) * os
     end: NDArrayFloatType = bounds.inner + width
     return end
 
 
 def feature_breakpoint_radii(
-    feature: Mapping[str, Any], bounds: FeatureBoundaries, *, os: int
+    feature: RingFeatureEntry, bounds: FeatureBoundaries, *, os: int
 ) -> list[NDArrayFloatType]:
     """Return the radii where a feature's optical depth steps or bends.
 
@@ -236,7 +237,7 @@ def feature_breakpoint_radii(
     boundary or is cut short by it, and an inward ramp ignores it.
 
     Parameters:
-        feature: The validated feature mapping.
+        feature: The ring feature, as the typed scene holds it.
         bounds: The feature's orbit radii.
         os: The oversampling factor, which scales ``width_px``.
 
@@ -245,16 +246,15 @@ def feature_breakpoint_radii(
         radius, the end of the linear part, and (outward) the outer boundary of a ramp;
         the step of an edge; and none for a wave.
     """
-    kind = str(feature.get('kind'))
-    if kind in ('ringlet', 'gap'):
+    if isinstance(feature, RingFeatureRinglet | RingFeatureGap):
         return [bounds.inner, _outer(bounds)]
-    if kind == 'ramp':
-        side = str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['ramp']))
+    if isinstance(feature, RingFeatureRamp):
+        side = str(declared_value(feature, 'side'))
         linear_end = _ramp_linear_end(feature, bounds, os=os)
         if side == 'out':
             return [bounds.inner, linear_end, _outer(bounds)]
         return [bounds.inner, linear_end]
-    if kind == 'edge':
+    if isinstance(feature, RingFeatureEdge):
         return [bounds.inner]
     return []
 
@@ -277,12 +277,12 @@ class SlopedBand:
 
 
 def feature_sloped_band(
-    feature: Mapping[str, Any], bounds: FeatureBoundaries, *, os: int
+    feature: RingFeatureEntry, bounds: FeatureBoundaries, *, os: int
 ) -> SlopedBand | None:
     """Return the band in which a feature's optical depth changes with radius.
 
     Parameters:
-        feature: The validated feature mapping.
+        feature: The ring feature, as the typed scene holds it.
         bounds: The feature's orbit radii.
         os: The oversampling factor, which scales ``width_px``.
 
@@ -290,11 +290,11 @@ def feature_sloped_band(
         A ramp's band, or None for the other kinds.  A ringlet, gap, or edge is
         constant between its boundaries, and a wave is point sampled.
     """
-    if str(feature.get('kind')) != 'ramp':
+    if not isinstance(feature, RingFeatureRamp):
         return None
-    tau = float(scene_value(feature, 'tau', 0.0))
-    width = float(scene_value(feature, 'width_px', 0.0)) * os
-    side = str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['ramp']))
+    tau = float(feature.tau)
+    width = float(feature.width_px) * os
+    side = str(declared_value(feature, 'side'))
     linear_end = _ramp_linear_end(feature, bounds, os=os)
     if side == 'out':
         return SlopedBand(

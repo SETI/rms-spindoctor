@@ -14,10 +14,15 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, ring_system_block, star_entry
+from tests.spindoctor.sim.scenes import (
+    frame_scene,
+    render_ring_mapping,
+    ring_system_block,
+    star_entry,
+)
 
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
+from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.scene.validate import validate_sim_params
 
 _SIZE = 96
@@ -32,7 +37,7 @@ def _sheet(tau: float = 1.0) -> dict[str, Any]:
 def _render(system_extra: dict[str, Any], *, spokes_seed: int = 0) -> RingSystemMaps:
     system = ring_system_block(_CENTER, _CENTER, [_sheet()])
     system.update(system_extra)
-    return render_ring_system(
+    return render_ring_mapping(
         (_SIZE, _SIZE),
         system,
         center_v=_CENTER,

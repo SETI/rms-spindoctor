@@ -11,6 +11,7 @@ from tests.spindoctor.sim.scenes import (
     disc_scene,
     frame_scene,
     quiet_noise,
+    settings_for,
     star_entry,
     zero_bias,
 )
@@ -23,7 +24,6 @@ from spindoctor.sim.render.detector.shutter import (
     apply_shutter_shading,
 )
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 64
@@ -72,11 +72,7 @@ def _lit_frame(
         detector={'quantization': 'exact', **zero_bias()},
         artifacts=artifacts,
     )
-    sky = (
-        resolve_render_settings(scene).detector.calibrated_sky_if
-        if instrument == 'vgiss_1_nac'
-        else 0.0
-    )
+    sky = settings_for(scene).detector.calibrated_sky_if if instrument == 'vgiss_1_nac' else 0.0
     image, truth = render_scene(scene)
     return image - sky, truth
 
@@ -131,7 +127,7 @@ def test_frame_transfer_smear_disabled_at_zero_transfer() -> None:
 
 def test_lorri_instrument_defaults_injects_frame_transfer_smear() -> None:
     """LORRI turns frame_transfer_smear on under instrument_defaults (15.7)."""
-    dp = resolve_render_settings(
+    dp = settings_for(
         {
             'instrument': 'nhlorri',
             'random_seed': 1,
@@ -147,15 +143,13 @@ def test_lorri_instrument_defaults_injects_frame_transfer_smear() -> None:
 
 def test_lorri_floor_does_not_inject_frame_transfer_smear() -> None:
     """Without instrument_defaults LORRI carries no injected smear."""
-    dp = resolve_render_settings(
-        {'instrument': 'nhlorri', 'random_seed': 1, 'exposure_sec': 0.1}
-    ).detector
+    dp = settings_for({'instrument': 'nhlorri', 'random_seed': 1, 'exposure_sec': 0.1}).detector
     assert 'frame_transfer_smear' not in dp.detector_modes
 
 
 def test_generic_instrument_defaults_injects_no_frame_transfer_smear() -> None:
     """The injection is LORRI-only: a generic instrument_defaults scene gets none."""
-    dp = resolve_render_settings(
+    dp = settings_for(
         {
             'instrument': 'generic',
             'random_seed': 1,
@@ -270,7 +264,7 @@ def test_a_calibrated_cassini_frame_reads_the_same_if_at_a_short_exposure() -> N
 
     short, _ = render_scene(frame(0.01))
     long, _ = render_scene(frame(1.0))
-    calibration = calibration_map(resolve_render_settings(frame(0.01)).detector, size_u=1024)
+    calibration = calibration_map(settings_for(frame(0.01)).detector, size_u=1024)
     assert calibration is not None
     one_dn_if = 1.0 / float(np.min(calibration.dn_per_if))
     assert float(np.max(np.abs(short - long))) <= one_dn_if
@@ -310,7 +304,7 @@ def test_each_cassini_column_collects_light_for_the_exposure_less_its_own_offset
     short = _bright_disc_columns('coiss_nac', 0.02)
     long = _bright_disc_columns('coiss_nac', 0.5)
     scene = frame_scene(instrument='coiss_nac', size=1024, exposure_sec=0.02)
-    offset = resolve_render_settings(scene).detector.shutter_offset_sec(1024)
+    offset = settings_for(scene).detector.shutter_offset_sec(1024)
     assert offset is not None
     expected = (0.02 - offset[_DISC_COLUMNS]) / (0.5 - offset[_DISC_COLUMNS])
     assert float(np.max(np.abs(short / long / expected - 1.0))) < 1.0e-3

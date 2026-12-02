@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, settings_for, typed_scene
 
 from spindoctor.sim.instruments.resolvers import (
     instrument_default_modes,
@@ -22,7 +22,6 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.feature_loci import FeatureLoci
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry import loss
 from spindoctor.sim.render.telemetry.loss import (
@@ -75,7 +74,8 @@ def _gaps(
     frame = SimFrame(
         signal=np.full((size_v, size_u), _FILL, dtype=np.float64),
         point_e=np.zeros((size_v, size_u), dtype=np.float64),
-        settings=resolve_render_settings(scene),
+        settings=settings_for(scene),
+        scene=typed_scene(scene),
         oversample=1,
         truth={},
     )
@@ -169,7 +169,7 @@ def test_the_probability_decides_whether_the_frame_was_compressed() -> None:
 def test_a_calibrated_frame_is_cut_in_its_transmitted_dn() -> None:
     """The I/F frame of a calibrated camera loses the lines its DN frame loses."""
     params = frame_scene(instrument='coiss_calib_nac', size=96, seed=7, exposure_sec=2.5)
-    calibration = calibration_map(resolve_render_settings(params).detector, size_u=1024)
+    calibration = calibration_map(settings_for(params).detector, size_u=1024)
     assert calibration is not None
     dn = _noise(16, 1024, 300.0)
     cfg = {'probability': 1.0, **_RICE}
@@ -373,7 +373,8 @@ def test_a_summed_frame_draws_sizes_from_the_summed_table() -> None:
     frame = SimFrame(
         signal=np.full((512, 64), _FILL, dtype=np.float64),
         point_e=np.zeros((512, 64), dtype=np.float64),
-        settings=resolve_render_settings(params),
+        settings=settings_for(params),
+        scene=typed_scene(params),
         oversample=1,
         truth={},
     )
