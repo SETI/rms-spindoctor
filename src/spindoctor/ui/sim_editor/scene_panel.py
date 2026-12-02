@@ -233,10 +233,17 @@ class FieldRow(QWidget):
         """The value set by the scene, or None when the key is left out.
 
         A loaded value is kept exactly until the operator edits the row, so a value
-        finer than the control shows survives a save.
+        finer than the control shows survives a save.  In a list, only the items the
+        operator edited replace the loaded ones.
         """
         if not self.is_set():
             return None
+        if isinstance(self._loaded, list) and isinstance(self.editor, ListBox):
+            merged = list(self._loaded)
+            shown = self.editor.value()
+            for position in self.editor.edited:
+                merged[position] = shown[position]
+            return merged
         if self._loaded is not None:
             return self._loaded
         return self._shown_value()
@@ -286,6 +293,18 @@ class FieldRow(QWidget):
             editor.setValue(int(value))
         else:
             editor.setValue(float(value))
+        editor.blockSignals(False)
+
+    def _drop_unselected_extras(self) -> None:
+        """Remove a value the scene set outside the offers once another choice is picked."""
+        editor = self.editor
+        if not isinstance(editor, QComboBox):
+            return
+        editor.blockSignals(True)
+        for position in reversed(range(len(self._choices))):
+            if self._choices[position] not in self._offered and position != editor.currentIndex():
+                editor.removeItem(position)
+                del self._choices[position]
         editor.blockSignals(False)
 
     def _show_blank(self) -> None:
@@ -468,7 +487,14 @@ class FieldRow(QWidget):
     def _on_value_edited(self, *_args: Any) -> None:
         """Pass an edit of a set key on, which replaces the value loaded for it."""
         if self.is_set():
-            self._loaded = None
+            self._drop_unselected_extras()
+            keeps_items = (
+                isinstance(self._loaded, list)
+                and isinstance(self.editor, ListBox)
+                and len(self._loaded) == len(self.editor.items)
+            )
+            if not keeps_items:
+                self._loaded = None
             self.edited.emit()
 
 
@@ -995,6 +1021,7 @@ class TopLevelPanel(BlockPanel):
 
     def load(self, scene: Mapping[str, Any]) -> None:
         """Show the scene's values of the panel's keys."""
+        self._offer_choices(scene)
         self.controls.load({key: scene[key] for key in self.keys if key in scene})
 
     def save(self, scene: dict[str, Any]) -> None:

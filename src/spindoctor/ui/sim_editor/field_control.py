@@ -461,10 +461,19 @@ class NumberBox(QDoubleSpinBox):
         """The text for ``value``."""
         return number_text(value, self.decimals())
 
+    def _typed_text(self, text: str | None) -> str:
+        """The typed text with the locale's decimal point read as a point."""
+        text = text or ''
+        point = self.locale().decimalPoint()
+        return text if point == '.' else text.replace(point, '.')
+
     def valueFromText(self, text: str | None) -> float:
-        """The value ``text`` writes, or the minimum for text that is not a number."""
+        """The value ``text`` writes, rounded to the decimals shown.
+
+        Text that is not a number gives the minimum.
+        """
         try:
-            return float(text or '')
+            return round(float(self._typed_text(text)), self.decimals())
         except ValueError:
             return self.minimum()
 
@@ -476,13 +485,14 @@ class NumberBox(QDoubleSpinBox):
             pos: The cursor position.
         """
         text = text or ''
-        if not _NUMBER_TYPING.fullmatch(text):
+        typed = self._typed_text(text)
+        if not _NUMBER_TYPING.fullmatch(typed):
             return QValidator.State.Invalid, text, pos
         try:
-            value = float(text)
+            value = float(typed)
         except ValueError:
             return QValidator.State.Intermediate, text, pos
-        if self.minimum() <= value <= self.maximum():
+        if self.minimum() <= round(value, self.decimals()) <= self.maximum():
             return QValidator.State.Acceptable, text, pos
         return QValidator.State.Intermediate, text, pos
 
@@ -508,6 +518,8 @@ class ListBox(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         #: The item controls, in list order.
         self.items: list[QSpinBox | NumberBox] = []
+        #: The positions of the items the operator changed since the values were last set.
+        self.edited: set[int] = set()
         for index in range(control.length):
             box: QSpinBox | NumberBox
             if control.item_kind == 'int':
@@ -522,6 +534,7 @@ class ListBox(QWidget):
             # A box sized for its largest value would make a table of five wider than
             # the editor's tabs.
             box.setMinimumWidth(_LIST_ITEM_MIN_WIDTH)
+            box.valueChanged.connect(lambda _value, position=index: self.edited.add(position))
             box.valueChanged.connect(self.valueChanged)
             row, column = divmod(index, _LIST_ITEMS_PER_ROW)
             layout.addWidget(box, row, column)
@@ -544,8 +557,10 @@ class ListBox(QWidget):
             else:
                 box.setValue(float(value))
             box.blockSignals(False)
+        self.edited.clear()
 
     def clear(self) -> None:
         """Blank every item, for a list whose renderer's value is unknown."""
         for box in self.items:
             box.clear()
+        self.edited.clear()

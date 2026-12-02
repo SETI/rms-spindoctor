@@ -586,7 +586,7 @@ def test_scene_without_sky_counts_does_not_gain_it(
     )
     _no_critical(monkeypatch)
     model.scene_files.load()
-    assert 'sky_counts' not in model._sky_counts_panel.controls.block()
+    assert model._sky_counts_panel.controls.block() == {}
     assert 'sky_counts' not in model.sim_params
 
     out = tmp_path / 'no_sky_resaved.yaml'
@@ -696,9 +696,12 @@ def _set_every_key(panel: Any) -> None:
             row.set_check.setChecked(True)
 
 
-def test_every_scene_key_is_reachable_from_the_editor(model: Any) -> None:
+def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> None:
     """Every key of the scene's field table is written by one of the editor's controls,
     except the keys listed without controls.
+
+    This inventories the controls and their writers.  It sets each row directly, so it
+    does not show that a control is enabled for the operator in this scene.
 
     The scene has a body, a ring feature, and a star.  Every artifact mode and camera
     default group is turned on, and every row of every panel is set, with an entry added

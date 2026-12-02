@@ -207,6 +207,21 @@ def test_a_pose_edit_writes_three_angles(model: Any) -> None:
     assert model.sim_params['bodies'][0]['pose_euler_deg'] == [10.0, 20.0, 30.0]
 
 
+def test_editing_one_angle_keeps_the_others_as_loaded(model: Any) -> None:
+    """An angle finer than the control shows survives the edit of another angle."""
+    panel = _loaded(
+        model,
+        {
+            'semi_a_px': 20.0,
+            'semi_b_px': 15.0,
+            'shape_model': 'polyhedral_mesh',
+            'pose_euler_deg': [10.0, 35.04, 0.0],
+        },
+    )
+    panel.rows()['pose_euler_deg'].editor.items[0].setValue(12.0)
+    assert model.sim_params['bodies'][0]['pose_euler_deg'] == [12.0, 35.04, 0.0]
+
+
 def _rename(panel: Any, text: str) -> None:
     """Type a body name and finish the edit."""
     row = panel.rows()['name']

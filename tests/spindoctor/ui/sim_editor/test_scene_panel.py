@@ -321,6 +321,24 @@ def test_a_number_box_accepts_scientific_notation(qapp: QApplication) -> None:
     assert (state, box.valueFromText('2e-5')) == (QValidator.State.Acceptable, 2.0e-5)
 
 
+def test_a_number_box_rounds_a_typed_value_to_its_decimals(qapp: QApplication) -> None:
+    """A value typed with more digits than the box shows is stored as shown."""
+    box = NumberBox()
+    box.setDecimals(2)
+    box.setRange(0.0, 1.0)
+    assert box.valueFromText('0.12345') == 0.12
+
+
+def test_choosing_a_choice_removes_the_value_outside_the_offers(qapp: QApplication) -> None:
+    """A value outside the offers stays listed only while it is the one shown."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.load({'count': 7})
+    combo = typing.cast(QComboBox, controls.rows['count'].editor)
+    combo.setCurrentIndex(0)
+    assert [combo.itemText(index) for index in range(combo.count())] == ['2', '4']
+
+
 def test_a_key_the_camera_does_not_use_is_grayed_out(controls: BlockControls) -> None:
     """An unset row whose key is unused is grayed out, and its tooltip says why."""
     controls.show_unavailable({'fraction': 'The camera ignores it.'})

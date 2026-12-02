@@ -5737,7 +5737,7 @@ loaded scene carries through unedited:
 * ``schema_version`` and ``scene_name``, which the save writes from the file format's
   version and the file's name.
 
-``test_every_scene_key_is_reachable_from_the_editor`` in
+``test_every_scene_key_has_an_editor_control_that_writes_it`` in
 ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py`` sets every row of
 every panel, turns on every artifact mode, and adds an entry to each entry list, then
 checks that the keys written cover every key of the field table but these. It lists
