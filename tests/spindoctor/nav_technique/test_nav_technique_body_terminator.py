@@ -8,11 +8,14 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import (
+    ROLLED_ARC_BORESIGHT_VU,
+    ROLLED_ARC_OFFSET_VU,
     ArcPolylineFactory,
     DiscImageFactory,
     NavContextFactory,
     NavFeatureFactory,
     boresight_ext_vu,
+    rolled_ellipse_arc,
     rolled_lm_refine,
 )
 
@@ -512,6 +515,26 @@ def test_body_terminator_nav_reports_a_rolled_offset_about_the_boresight(
     )
     result = BodyTerminatorNav().navigate([feature], context)
     assert result.offset_px == pytest.approx((1.2, -0.7), abs=1e-9)
+
+
+def test_body_terminator_nav_seeds_a_rolled_frame_at_the_best_angle(
+    make_terminator_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A 4 deg roll that moves the angle-0 seed 15 px off is recovered within a pixel.
+
+    Seeded at angle 0, the fit is held near the wrong seed and lands about 13 px
+    off.  The terminator runs without the gradient-ridge polish, so its answer keeps
+    the integer edge map's half-pixel floor.
+    """
+    image, vertices, outward = rolled_ellipse_arc()
+    feature = make_terminator_feature('moonA', vertices=vertices, outward_normals=outward)
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=ROLLED_ARC_BORESIGHT_VU
+    )
+    result = BodyTerminatorNav().navigate([feature], context)
+    error_px = float(np.hypot(*np.subtract(result.offset_px, ROLLED_ARC_OFFSET_VU)))
+    assert error_px < 1.0
 
 
 def test_body_terminator_nav_marks_spurious_on_competing_basin(

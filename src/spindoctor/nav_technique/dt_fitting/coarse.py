@@ -6,7 +6,8 @@ classify each vertex by gradient polarity.
 """
 
 import math
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from typing import cast
 
 import numpy as np
@@ -14,6 +15,7 @@ import numpy as np
 from spindoctor.nav_technique.dt_fitting.constants import (
     DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
 )
+from spindoctor.nav_technique.dt_fitting.transforms import _rotate_directions, _rotate_vertices
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -23,9 +25,18 @@ __all__ = [
     'coarse_ncc_search',
     'coarse_ncc_search_scored',
     'coarse_polarity_search_scored',
+    'coarse_search_over_rotation',
     'edge_strength_score',
     'polarity_filter',
+    'rotation_seed_angles_rad',
 ]
+
+_COARSE_SHIFT_SPACING_PX = 1.0
+"""Spacing of the integer coarse search's shift grid, in pixels.
+
+The rotation seed's angle grid is sized against it; see
+:func:`rotation_seed_angles_rad`.
+"""
 
 
 def _validate_search_window(search_window_vu: tuple[int, int]) -> tuple[int, int]:
@@ -79,10 +90,14 @@ class CoarseSearchResult:
             eligible.  A low score means the coarse acquisition never had a
             lock: even at its best shift, most of the model found no
             detected edge underneath it.
+        rotation_rad: The model rotation, in radians about the search's pivot,
+            at which ``offset_vu`` was found.  ``0.0`` from every plain search;
+            :func:`coarse_search_over_rotation` sets it to the winning angle.
     """
 
     offset_vu: tuple[int, int]
     score: float
+    rotation_rad: float = 0.0
 
 
 def coarse_ncc_search(
@@ -662,6 +677,122 @@ def coarse_edge_strength_search_scored(
     counted = edge_mask if valid_mask is None else edge_mask & valid_mask
     match_fraction = float(counted[win_v[in_bounds], win_u[in_bounds]].mean())
     return CoarseSearchResult(offset_vu=(best_dv, best_du), score=match_fraction)
+
+
+def rotation_seed_angles_rad(
+    vertices_vu: NDArrayFloatType,
+    pivot_vu: tuple[float, float],
+    max_rotation_rad: float,
+) -> tuple[float, ...]:
+    """Return the model rotations the rotation-aware coarse search tries.
+
+    The integer search places the model on a grid of whole pixels, so its seed
+    already carries up to half a pixel of rounding.  Turning the model by an angle
+    ``a`` about the pivot moves a vertex at distance ``r`` from it by ``r * a``.
+    The angle step is therefore one pixel of turn at the farthest vertex, ``1 /
+    r_max`` radians: the grid angle nearest the true rotation is then within half
+    a step of it, which moves the farthest vertex by at most half a pixel and
+    every other vertex by less.  The angle grid adds no more error than the shift
+    grid already has.  A coarser step would let the angle grid, not the shift
+    grid, set the seed's error; a finer one would cost more searches for a seed
+    the shift grid still rounds to a pixel.
+
+    The grid spans ``[-max_rotation_rad, +max_rotation_rad]`` in ``2 n + 1``
+    equal steps, with ``n = ceil(max_rotation_rad * r_max / 1 px)``, so the step
+    is at most one pixel of turn and both limits are tried.  The angles come back
+    ordered by size, zero first and each negative angle before its positive
+    twin, which is the order the search breaks ties in.
+
+    Parameters:
+        vertices_vu: ``(N, 2)`` model vertex positions.
+        pivot_vu: ``(v, u)`` point the model turns about.
+        max_rotation_rad: Largest rotation the fit may report, in radians.
+
+    Returns:
+        The angles in radians, starting with ``0.0``.  Only ``(0.0,)`` when the
+        limit is zero or every vertex sits on the pivot.
+
+    Raises:
+        ValueError: if ``vertices_vu`` is not ``(N, 2)`` or ``max_rotation_rad``
+            is negative or not finite.
+    """
+    verts = np.asarray(vertices_vu, np.float64)
+    if verts.ndim != 2 or verts.shape[1] != 2:
+        raise ValueError(f'vertices_vu must have shape (N, 2); got {verts.shape}')
+    if not (math.isfinite(max_rotation_rad) and max_rotation_rad >= 0.0):
+        raise ValueError(f'max_rotation_rad must be finite and >= 0; got {max_rotation_rad!r}')
+    if verts.shape[0] == 0:
+        return (0.0,)
+    lever_arm_px = float(np.hypot(verts[:, 0] - pivot_vu[0], verts[:, 1] - pivot_vu[1]).max())
+    n_steps = math.ceil(max_rotation_rad * lever_arm_px / _COARSE_SHIFT_SPACING_PX)
+    angles = [0.0]
+    for k in range(1, n_steps + 1):
+        angle = max_rotation_rad * k / n_steps
+        angles.extend((-angle, angle))
+    return tuple(angles)
+
+
+def coarse_search_over_rotation(
+    vertices_vu: NDArrayFloatType,
+    normals_vu: NDArrayFloatType,
+    pivot_vu: tuple[float, float],
+    *,
+    max_rotation_rad: float,
+    search: Callable[[NDArrayFloatType, NDArrayFloatType], CoarseSearchResult],
+) -> CoarseSearchResult:
+    """Run a coarse search at each angle of the rotation grid and keep the best.
+
+    With rotation fitting on, a twisted frame moves the angle-0 coarse peak away
+    from the true shift, and the Levenberg-Marquardt trust region then holds the
+    fit near that wrong seed.  This search turns the model (vertices about
+    ``pivot_vu``, normals with them) to each angle of
+    :func:`rotation_seed_angles_rad`, runs ``search`` on the turned model, and
+    keeps the smallest angle whose score ties the best one.  The angle-0 search
+    receives the arrays unchanged, so its result is exactly the plain search's.
+
+    The scores are comparable across angles because each is a match fraction over
+    the same model vertices.  A match fraction ``s`` counted over the ``n``
+    distinct pixels the model covers carries a binomial counting noise of
+    ``sqrt(s (1 - s) / n)``: turning the model changes which pixels the rounding
+    hits, and that alone moves the score by about this much.  A score within one
+    such standard error of the best is therefore a tie.  On a model whose angle is
+    unobservable, such as a circle about its center, every angle ties and the
+    angle-0 seed is kept; on a frame with no rotation the angle-0 seed is kept
+    unless another angle beats it by more than the noise.
+
+    Parameters:
+        vertices_vu: ``(N, 2)`` model vertex positions.
+        normals_vu: ``(N, 2)`` model normals.
+        pivot_vu: ``(v, u)`` point the model turns about; the refinement must turn
+            the model about the same point.
+        max_rotation_rad: Largest rotation the fit may report, in radians.
+        search: The technique's own integer search, called with the turned
+            vertices and normals.
+
+    Returns:
+        The winning :class:`CoarseSearchResult`, with ``rotation_rad`` set to the
+        angle it was found at.
+    """
+    angles = rotation_seed_angles_rad(vertices_vu, pivot_vu, max_rotation_rad)
+    # The grid starts at angle 0, searched on the arrays as given.
+    results = [search(vertices_vu, normals_vu)]
+    if len(angles) == 1:
+        return results[0]
+    results.extend(
+        replace(
+            search(
+                _rotate_vertices(vertices_vu, pivot_vu, angle),
+                _rotate_directions(normals_vu, angle),
+            ),
+            rotation_rad=angle,
+        )
+        for angle in angles[1:]
+    )
+    best_score = max(result.score for result in results)
+    n_pixels = len(np.unique(np.rint(np.asarray(vertices_vu, np.float64)), axis=0))
+    tie_margin = math.sqrt(best_score * (1.0 - best_score) / n_pixels)
+    # The grid is ordered by angle size, so the first tie is the smallest angle.
+    return next(result for result in results if result.score >= best_score - tie_margin)
 
 
 def build_polyline_mask(
