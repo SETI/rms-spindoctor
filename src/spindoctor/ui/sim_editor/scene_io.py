@@ -183,10 +183,8 @@ class SceneIoMixin(SimEditorBase):
             self._closest_planet_combo.setCurrentText(closest_planet)
         for panel in self._scene_panels:
             panel.load(self.sim_params)
-        # The Optics-tab controls (PSF, smear, distortion, ghosts, stray
-        # light, oversample, spk_error) and the Artifacts-tab controls
-        # (instrument defaults, mode rows) sync from their own blocks.
-        self._sync_optics_from_params()
+        # The Artifacts-tab controls (instrument defaults, mode rows) sync from
+        # their own blocks.
         self._sync_artifacts_from_params()
         # Update background-sky (sky_counts) controls.  Absent-key discipline:
         # a scene without the block leaves the enable checkbox unchecked (and

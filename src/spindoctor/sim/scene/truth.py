@@ -182,12 +182,14 @@ class SpkError:
         'The displacement along v at the reference range, in pixels.',
         default=0.0,
         editor=EditorHint(minimum=-500.0, maximum=500.0, decimals=3, step=0.5),
+        label='Displacement v (px)',
     )
     du_px: Float | None = optional(
         'truth',
         'The displacement along u at the reference range, in pixels.',
         default=0.0,
         editor=EditorHint(minimum=-500.0, maximum=500.0, decimals=3, step=0.5),
+        label='Displacement u (px)',
     )
     reference_range_km: Positive | None = optional(
         'truth',
@@ -617,6 +619,7 @@ class Scene(IdealizedScene):
         "The render's oversampling factor.",
         when_absent='4 with an active PSF, else 1',
         editor=EditorHint(minimum=1, maximum=8),
+        label='Oversampling factor',
     )
     star_catalog_scatter_px: NonNeg | None = optional(
         'truth',

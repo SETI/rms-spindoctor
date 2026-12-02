@@ -155,15 +155,6 @@ def test_load_preserves_noise_block(
     assert model.sim_params['noise'] == noise
 
 
-def test_load_preserves_stray_light_block(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading a scene round-trips the catalog-only stray_light block."""
-    stray = {'amplitude': 0.3, 'model': 'radial'}
-    _load_scene_with(monkeypatch, model, tmp_path, {'optics': {'stray_light': stray}})
-    assert model.sim_params['optics']['stray_light'] == stray
-
-
 def test_default_has_no_dead_background_noise_key(model: Any) -> None:
     """The inert background_noise_intensity key is gone from the defaults."""
     assert 'background_noise_intensity' not in model.sim_params
@@ -177,44 +168,6 @@ def test_a_blank_scene_renders_as_its_saved_file(model: Any, tmp_path: Path) -> 
     edited, _ = render_scene(model.sim_params, ignore_offset=True, preview=True)
     from_file, _ = render_scene(loaded, ignore_offset=True, preview=True)
     assert np.array_equal(edited, from_file)
-
-
-def test_stray_light_defaults_off(model: Any) -> None:
-    """A fresh model has no stray-light amplitude set (off)."""
-    assert model._stray_amplitude_spin.value() == 0.0
-
-
-def test_stray_amplitude_updates_block(model: Any) -> None:
-    """The amplitude spin writes into the optics.stray_light block."""
-    model._stray_amplitude_spin.setValue(0.4)
-    assert model.sim_params['optics']['stray_light']['amplitude'] == 0.4
-
-
-def test_stray_direction_updates_block(model: Any) -> None:
-    """The direction spin writes direction_deg into the optics.stray_light block."""
-    model._stray_direction_spin.setValue(45.0)
-    assert model.sim_params['optics']['stray_light']['direction_deg'] == 45.0
-
-
-def test_stray_model_updates_block(model: Any) -> None:
-    """The model combo writes the optics.stray_light model."""
-    model._stray_model_combo.setCurrentText('radial')
-    assert model.sim_params['optics']['stray_light']['model'] == 'radial'
-
-
-def test_load_stray_light_syncs_widgets(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading an optics.stray_light block syncs the panel widgets."""
-    _load_scene_with(
-        monkeypatch,
-        model,
-        tmp_path,
-        {'optics': {'stray_light': {'amplitude': 0.25, 'direction_deg': 90.0, 'model': 'radial'}}},
-    )
-    assert model._stray_amplitude_spin.value() == 0.25
-    assert model._stray_direction_spin.value() == 90.0
-    assert model._stray_model_combo.currentText() == 'radial'
 
 
 def test_saturation_overlay_defaults_off(model: Any) -> None:
@@ -554,15 +507,6 @@ def test_midtime_handler_omits_when_blank(model: Any) -> None:
     assert model.sim_params['midtime_utc'] == '2010-01-01T00:00:00Z'
     model._on_midtime('   ')
     assert 'midtime_utc' not in model.sim_params
-
-
-def test_stray_center_writes_only_while_enabled(model: Any) -> None:
-    """A stray-light center spin writes its key only while the enable is on."""
-    model._on_stray_center_v(40.0)
-    assert 'center_v' not in model.sim_params.get('optics', {}).get('stray_light', {})
-    model._stray_center_check.setChecked(True)
-    model._on_stray_center_v(40.0)
-    assert model.sim_params['optics']['stray_light']['center_v'] == 40.0
 
 
 def test_noise_seed_handler_omits_at_minus_one(model: Any) -> None:

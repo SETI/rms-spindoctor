@@ -262,6 +262,25 @@ quantization does not read.
 If an edit breaks a rule that ties two settings together, such as a filter and a
 reference exposure set at once, the group shows the reason below its rows.
 
+The Optics tab works the same way. Its optics group has a row for each setting of the
+point-spread function, the residual distortion, and the stray light, and a list each
+for the motion smear and the ghost reflections. Add entry adds an entry whose settings
+are all left out, and Remove entry takes an entry out. An unchecked row shows the value
+used by the full render: the camera's point-spread function and distortion when the
+camera's optics are turned on, and the frame center for an optical center or a
+stray-light center. The row that matches the navigator's point-spread function has a
+check box alone, and while it is checked the rows of the explicit point-spread function
+are grayed out. The stray light's direction is grayed out when the stray light is a
+radial bump, and its center when it is a linear ramp. The render sampling group sets
+the full render's oversampling factor; the fast preview is always drawn without
+oversampling.
+
+The General tab's spacecraft ephemeris error group plants an error in the spacecraft's
+position, which moves each body and the ring system by parallax. Its displacement rows
+are grayed out until the reference range is set, because the displacement is zero
+without it. The error needs a range for every body and for the ring system, and the
+group shows the reason when one is missing.
+
 The random pixel loss (the missing-data rate, in the detector group) and the cosmic-ray
 rate (in the detector noise group) work on every camera. The detector group also sets
 the image's saturation level. On a camera that delivers raw counts the
