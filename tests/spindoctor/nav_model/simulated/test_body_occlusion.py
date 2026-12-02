@@ -337,3 +337,21 @@ def test_occluder_mask_covers_the_margin() -> None:
     assert mask is not None
     margin_u = int(obs.extfov_margin_u)
     assert bool(mask[:, :margin_u].any())
+
+
+def test_instances_for_obs_names_unnamed_bodies_by_position() -> None:
+    """Two unnamed bodies keep distinct positional names in the navigator view."""
+    unnamed = dataclasses.replace(large_body(range_km=700000.0), name=None)
+    near = dataclasses.replace(_near_sibling(), name=None)
+    obs = ObsSim.from_file(
+        '/tmp/unnamed_sim.json',
+        sim_params={
+            'size_v': LIMB_SIZE,
+            'size_u': LIMB_SIZE,
+            'instrument': 'coiss_nac',
+            'random_seed': 1,
+            'bodies': [_scene_entry(unnamed), _scene_entry(near)],
+        },
+    )
+    models = NavModelBodySimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    assert [m.name for m in models] == ['body_sim:SIM-BODY-1', 'body_sim:SIM-BODY-2']

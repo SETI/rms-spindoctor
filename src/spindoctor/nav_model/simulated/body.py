@@ -185,7 +185,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         """Build one simulated body model per body of a simulated obs.
 
         Reads the per-body entries of the navigator view
-        (``obs.nav_params['bodies']``) -- never the full scene, whose truth
+        (``obs.nav_params.bodies``) -- never the full scene, whose truth
         keys stay behind the information boundary.
 
         A scene body may carry a ``nav_override`` mapping: the renderer draws
@@ -224,7 +224,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         bodies = nav_params.bodies or ()
         out: list[NavModel] = []
         for index, body in enumerate(bodies):
-            body_name = 'SIM-BODY' if body.name is None else body.name
+            body_name = body.name_at(index)
             if body_name.upper() == TITAN_BODY_NAME:
                 continue
             siblings = [other for j, other in enumerate(bodies) if j != index]
