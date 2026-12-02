@@ -290,6 +290,23 @@ def test_a_return_press_on_a_loaded_value_keeps_its_digits(
     assert row.value() == 0.123456789
 
 
+def test_a_return_press_on_a_clamped_loaded_value_keeps_it(
+    qapp: QApplication, controls: BlockControls
+) -> None:
+    """Return without a change keeps a loaded value that the control clamps to its range."""
+    row = controls.rows['fraction']
+    editor = row.editor
+    assert isinstance(editor, QDoubleSpinBox)
+    editor.setDecimals(2)
+    editor.setMinimum(0.01)
+    row.load(0.00002)
+    qapp.sendEvent(
+        row.editor,
+        QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+    )
+    assert row.value() == 0.00002
+
+
 def test_a_key_the_camera_does_not_use_is_grayed_out(controls: BlockControls) -> None:
     """An unset row whose key is unused is grayed out, and its tooltip says why."""
     controls.show_unavailable({'fraction': 'The camera ignores it.'})
