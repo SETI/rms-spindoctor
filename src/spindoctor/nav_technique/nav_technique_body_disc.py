@@ -18,6 +18,7 @@ correlation.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
@@ -39,7 +40,6 @@ from spindoctor.nav_technique.confidence import evaluate_sigmoid_combination
 from spindoctor.nav_technique.diagnostics import BodyDiscDiagnostics
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
-    ROTATION_UNOBSERVABLE_VARIANCE,
     NavTechnique,
     add_size_scaled_model_error,
     embed_rotation_unobservable,
@@ -112,6 +112,10 @@ _ROTATION_REFINE_STEP_PX = 0.5
 # NCCs agree this closely.
 _ROTATION_REFINE_XATOL = 1e-3
 _ROTATION_REFINE_FATOL = 1e-8
+# The NCC's curvature at the refined pose is measured by central differences that move
+# the template this many pixels: the shift steps by it, and the angle steps by the turn
+# that moves the template's farthest compared pixel by it.
+_CURVATURE_STEP_PX = 0.25
 
 
 @dataclass(frozen=True)
@@ -349,7 +353,71 @@ def _refine_pose(
     """
     scale = surfaces.scale
     start_shift = (start.shift_vu[0] / scale, start.shift_vu[1] / scale)
-    matrix, offset = _inverse_pose_affine(surfaces.pivot_vu, start.theta_rad, start_shift)
+    objective = _pose_objective(surfaces, start)
+    if objective is None:
+        return start
+    x0 = np.array([math.degrees(start.theta_rad), start_shift[0], start_shift[1]])
+    low_deg, high_deg = bounds_deg
+    angle_step = step_deg if x0[0] <= (low_deg + high_deg) / 2.0 else -step_deg
+    steps = [angle_step, _ROTATION_REFINE_STEP_PX, _ROTATION_REFINE_STEP_PX]
+    simplex = np.vstack([x0, x0 + np.diag(steps)])
+    simplex[:, 0] = np.clip(simplex[:, 0], low_deg, high_deg)
+    fit = minimize(
+        objective.negative_ncc,
+        x0,
+        method='Nelder-Mead',
+        bounds=[
+            (low_deg, high_deg),
+            (-max_offset_vu[0] / scale, max_offset_vu[0] / scale),
+            (-max_offset_vu[1] / scale, max_offset_vu[1] / scale),
+        ],
+        options={
+            'initial_simplex': simplex,
+            'xatol': _ROTATION_REFINE_XATOL,
+            'fatol': _ROTATION_REFINE_FATOL,
+        },
+    )
+    return _RotationPose(
+        theta_rad=math.radians(float(fit.x[0])),
+        shift_vu=(float(fit.x[1]) * scale, float(fit.x[2]) * scale),
+        ncc=-float(fit.fun),
+    )
+
+
+@dataclass(frozen=True)
+class _PoseObjective:
+    """The NCC a refinement maximizes, over the image pixels fixed at one pose.
+
+    Parameters:
+        negative_ncc: The negated NCC of the image with the template at a pose given as
+            ``[angle in degrees, dv, du]``, the shift in pixels of the surfaces' scale.
+        pixel_count: How many image pixels are compared.
+        max_radius_px: The distance, in pixels of the surfaces' scale, from the pivot to
+            the farthest image pixel compared.
+    """
+
+    negative_ncc: Callable[[NDArrayFloatType], float]
+    pixel_count: int
+    max_radius_px: float
+
+
+def _pose_objective(surfaces: _RotationSurfaces, pose: _RotationPose) -> _PoseObjective | None:
+    """Build the NCC over the image pixels the template covers at ``pose``.
+
+    The image pixels compared are the template mask at ``pose``, where the image holds
+    data.  At each trial pose the template is resampled at those pixels by cubic spline,
+    with zero outside the template's array, so the NCC changes smoothly with the pose.
+
+    Parameters:
+        surfaces: The surfaces of one scale.
+        pose: The pose that fixes the pixels, its shift in full-resolution pixels.
+
+    Returns:
+        The objective, or ``None`` when fewer than three image pixels are compared.
+    """
+    scale = surfaces.scale
+    shift = (pose.shift_vu[0] / scale, pose.shift_vu[1] / scale)
+    matrix, offset = _inverse_pose_affine(surfaces.pivot_vu, pose.theta_rad, shift)
     region = affine_transform(
         surfaces.mask.astype(np.uint8), matrix, offset, order=0, mode='constant', cval=0
     ).astype(bool)
@@ -357,7 +425,7 @@ def _refine_pose(
         region &= surfaces.data_mask
     pixels_v, pixels_u = np.nonzero(region)
     if pixels_v.size < 3:
-        return start
+        return None
     image_values = surfaces.image[pixels_v, pixels_u]
     image_values = image_values - image_values.mean()
     image_norm = float(np.sqrt(np.dot(image_values, image_values)))
@@ -378,32 +446,85 @@ def _refine_pose(
             return 1.0
         return -float(np.dot(image_values, model_values)) / denominator
 
-    x0 = np.array([math.degrees(start.theta_rad), start_shift[0], start_shift[1]])
-    low_deg, high_deg = bounds_deg
-    angle_step = step_deg if x0[0] <= (low_deg + high_deg) / 2.0 else -step_deg
-    steps = [angle_step, _ROTATION_REFINE_STEP_PX, _ROTATION_REFINE_STEP_PX]
-    simplex = np.vstack([x0, x0 + np.diag(steps)])
-    simplex[:, 0] = np.clip(simplex[:, 0], low_deg, high_deg)
-    fit = minimize(
-        _negative_ncc,
-        x0,
-        method='Nelder-Mead',
-        bounds=[
-            (low_deg, high_deg),
-            (-max_offset_vu[0] / scale, max_offset_vu[0] / scale),
-            (-max_offset_vu[1] / scale, max_offset_vu[1] / scale),
+    max_radius_px = float(
+        np.max(np.hypot(pixels_v - surfaces.pivot_vu[0], pixels_u - surfaces.pivot_vu[1]))
+    )
+    return _PoseObjective(
+        negative_ncc=_negative_ncc, pixel_count=int(pixels_v.size), max_radius_px=max_radius_px
+    )
+
+
+def _rotation_sigma_from_curvature(
+    surfaces: _RotationSurfaces, pose: _RotationPose, max_rotation_rad: float
+) -> float | None:
+    """Return the angle's uncertainty from the NCC's own curvature at the refined pose.
+
+    The NCC compares the image and the template after scaling each to unit length, and
+    one minus it is half the squared distance between them.  Maximizing the NCC is
+    therefore a least-squares fit of the scaled template to the scaled image, and the
+    fit's covariance is the residual variance per pixel, ``2 (1 - NCC) / N`` over the
+    ``N`` pixels compared, times the inverse of the NCC's curvature in angle and shift.
+    The curvature is measured by central differences that move the template
+    ``_CURVATURE_STEP_PX``: the shift steps by it, and the angle steps by the turn that
+    moves the farthest compared pixel by it.  The angle's variance is the angle entry
+    of that covariance, so the shift's uncertainty is carried into it.  A template
+    whose appearance barely changes as it turns has a small curvature in angle and a
+    large uncertainty.
+
+    Parameters:
+        surfaces: The surfaces of the scale ``pose`` was refined at.
+        pose: The refined pose, its shift in full-resolution pixels.
+        max_rotation_rad: The camera's largest turn, in radians.
+
+    Returns:
+        The angle's 1-sigma uncertainty in radians, or ``None`` when the angle was not
+        measured: fewer than three pixels are compared, the curvature does not
+        describe a maximum in every direction, or the uncertainty reaches
+        ``max_rotation_rad``.
+    """
+    objective = _pose_objective(surfaces, pose)
+    if objective is None:
+        return None
+    scale = surfaces.scale
+    center = np.array(
+        [pose.theta_rad, pose.shift_vu[0] / scale, pose.shift_vu[1] / scale], np.float64
+    )
+    steps = np.array(
+        [
+            _CURVATURE_STEP_PX / scale / max(objective.max_radius_px, 1.0),
+            _CURVATURE_STEP_PX / scale,
+            _CURVATURE_STEP_PX / scale,
         ],
-        options={
-            'initial_simplex': simplex,
-            'xatol': _ROTATION_REFINE_XATOL,
-            'fatol': _ROTATION_REFINE_FATOL,
-        },
+        np.float64,
     )
-    return _RotationPose(
-        theta_rad=math.radians(float(fit.x[0])),
-        shift_vu=(float(fit.x[1]) * scale, float(fit.x[2]) * scale),
-        ncc=-float(fit.fun),
-    )
+
+    def _cost(delta: NDArrayFloatType) -> float:
+        params = center + delta
+        return objective.negative_ncc(
+            np.array([math.degrees(params[0]), params[1], params[2]], np.float64)
+        )
+
+    cost_center = _cost(np.zeros(3))
+    curvature = np.zeros((3, 3), np.float64)
+    basis = np.diag(steps)
+    for i in range(3):
+        curvature[i, i] = (_cost(basis[i]) - 2.0 * cost_center + _cost(-basis[i])) / (
+            steps[i] * steps[i]
+        )
+        for j in range(i + 1, 3):
+            curvature[i, j] = curvature[j, i] = (
+                _cost(basis[i] + basis[j])
+                - _cost(basis[i] - basis[j])
+                - _cost(-basis[i] + basis[j])
+                + _cost(-basis[i] - basis[j])
+            ) / (4.0 * steps[i] * steps[j])
+    if not bool(np.all(np.linalg.eigvalsh(curvature) > 0.0)):
+        return None
+    residual_variance = 2.0 * max(1.0 + cost_center, 0.0) / objective.pixel_count
+    sigma_rad = math.sqrt(residual_variance * float(np.linalg.inv(curvature)[0, 0]))
+    if sigma_rad >= max_rotation_rad:
+        return None
+    return sigma_rad
 
 
 def _composite_pivot_vu(features: list[NavFeature]) -> tuple[float, float]:
@@ -549,7 +670,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             pivot = (0.0, 0.0)
             if fit_rotation:
                 pivot = _composite_pivot_vu(eligible)
-                best_theta_rad, ncc_result, sigma_theta_rad = self._search_rotation(
+                best_theta_rad, ncc_result, search_sigma_theta_rad = self._search_rotation(
                     image=context.image_ext,
                     template_img=template_img,
                     template_mask=template_mask,
@@ -562,7 +683,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                 )
             else:
                 best_theta_rad = 0.0
-                sigma_theta_rad = None
+                search_sigma_theta_rad = None
                 ncc_result = navigate_with_pyramid_kpeaks(
                     image=context.image_ext,
                     model=template_img,
@@ -599,23 +720,6 @@ class BodyDiscCorrelateNav(NavTechnique):
                 size_frac=self.tuning.model_error_size_frac,
                 floor_px=self.tuning.model_error_floor_px,
             )
-            if fit_rotation:
-                # The search turns about the body center to keep the body inside the
-                # window; the reported offset is about the boresight.  The search's
-                # angle has no measured variance, so only the shift block turns.
-                (dv, du), turned_covariance = self._offset_about_boresight(
-                    (dv, du),
-                    embed_rotation_unobservable(covariance_2x2),
-                    rotation_rad=best_theta_rad,
-                    pivot_vu=pivot,
-                    context=context,
-                )
-                covariance_2x2 = turned_covariance[:2, :2]
-                final_img, final_mask = _rotate_template(
-                    template_img, template_mask, pivot_vu=pivot, theta_rad=best_theta_rad
-                )
-            else:
-                final_img, final_mask = template_img, template_mask
             # Light the template leaves out pulls the refinement; how far the answer
             # moves when that light is replaced is a sensitivity measurement, not a
             # bound on the pull, and is added as one sigma in each axis (#1050).
@@ -624,6 +728,30 @@ class BodyDiscCorrelateNav(NavTechnique):
             covariance_2x2 = covariance_2x2 + np.diag(
                 [outside_light_shift**2, outside_light_shift**2]
             )
+            covariance_3x3: NDArrayFloatType | None = None
+            sigma_theta_rad: float | None = None
+            if fit_rotation:
+                # An angle the search did not measure carries the sentinel, and then
+                # only the shift block turns.
+                sigma_theta_rad = search_sigma_theta_rad
+                about_pivot = embed_rotation_unobservable(covariance_2x2)
+                if sigma_theta_rad is not None:
+                    about_pivot[2, 2] = sigma_theta_rad * sigma_theta_rad
+                # The search turns about the body center to keep the body inside the
+                # window; the reported offset is about the boresight.
+                (dv, du), covariance_3x3 = self._offset_about_boresight(
+                    (dv, du),
+                    about_pivot,
+                    rotation_rad=best_theta_rad,
+                    pivot_vu=pivot,
+                    context=context,
+                )
+                covariance_2x2 = covariance_3x3[:2, :2]
+                final_img, final_mask = _rotate_template(
+                    template_img, template_mask, pivot_vu=pivot, theta_rad=best_theta_rad
+                )
+            else:
+                final_img, final_mask = template_img, template_mask
             peak_holds = self._peak_holds_without_hits(
                 context,
                 final_img,
@@ -660,21 +788,14 @@ class BodyDiscCorrelateNav(NavTechnique):
             rotation_rad: float | None
             sigma_rotation_rad: float | None
             rotation_at_edge = False
-            if fit_rotation:
+            if covariance_3x3 is not None:
                 max_rotation_rad = math.radians(context.max_rotation_deg)
                 rotation_at_edge = (
                     abs(best_theta_rad) >= self.tuning.rotation_at_edge_fraction * max_rotation_rad
                 )
-                cov = np.zeros((3, 3), dtype=np.float64)
-                cov[:2, :2] = covariance_2x2
-                cov[2, 2] = float(
-                    sigma_theta_rad * sigma_theta_rad
-                    if sigma_theta_rad is not None
-                    else ROTATION_UNOBSERVABLE_VARIANCE
-                )
-                covariance = cov
+                covariance = covariance_3x3
                 rotation_rad = float(best_theta_rad)
-                sigma_rotation_rad = float(np.sqrt(max(float(cov[2, 2]), 0.0)))
+                sigma_rotation_rad = float(np.sqrt(max(float(covariance_3x3[2, 2]), 0.0)))
             else:
                 covariance = covariance_2x2
                 rotation_rad = None
@@ -889,6 +1010,9 @@ class BodyDiscCorrelateNav(NavTechnique):
         4. The full NCC pyramid runs at the refined angle in the mode of step 1, and its
            result is the one returned.
 
+        The angle's uncertainty comes from the NCC's curvature at the last refined pose
+        (:func:`_rotation_sigma_from_curvature`).
+
         Parameters:
             image: Source ext-FOV image.
             template_img: Composite body-disc template (pre-rotation).
@@ -904,9 +1028,8 @@ class BodyDiscCorrelateNav(NavTechnique):
             ``(best_theta_rad, best_ncc_result, sigma_theta_rad)``: the refined
             rotation, the full pyramid's result at it (see
             :func:`~spindoctor.support.correlate.navigate_with_pyramid_kpeaks`), and
-            the rotation uncertainty, which is always ``None`` (see
-            :meth:`_rotation_sigma_from_quality`), so the rotation slot of the 3x3
-            covariance carries the unobservable sentinel.
+            the rotation uncertainty in radians, or ``None`` when the angle was not
+            measured.
         """
         pyramid_inputs: dict[str, Any] = {
             'image': image,
@@ -975,18 +1098,19 @@ class BodyDiscCorrelateNav(NavTechnique):
                 pose.shift_vu[0],
                 pose.shift_vu[1],
             )
+        sigma_theta_rad = _rotation_sigma_from_curvature(
+            surfaces_at[_ROTATION_REFINE_SCALES[-1]], pose, max_rotation_rad
+        )
         del surfaces_at  # the shrunk and gradient surfaces are not needed past here
-        sigma_theta_rad = self._rotation_sigma_from_quality()
         ncc_result = self._ncc_at_rotation(
             theta_rad=pose.theta_rad, use_gradient=use_gradient, **pyramid_inputs
         )
-        sigma_str = f'{math.degrees(sigma_theta_rad):.4f}' if sigma_theta_rad is not None else 'inf'
         self.logger.info(
             'Rotation search winner: %+.4f deg, NCC %.5f, quality %.3f, sigma_theta %s deg',
             math.degrees(pose.theta_rad),
             pose.ncc,
             float(ncc_result['quality']),
-            sigma_str,
+            f'{math.degrees(sigma_theta_rad):.4f}' if sigma_theta_rad is not None else 'inf',
         )
         return pose.theta_rad, ncc_result, sigma_theta_rad
 
@@ -1048,29 +1172,6 @@ class BodyDiscCorrelateNav(NavTechnique):
             localization_uncertainty_scale=self.tuning.localization_uncertainty_scale,
             logger=self.logger,
         )
-
-    @staticmethod
-    def _rotation_sigma_from_quality() -> float | None:
-        """Report disc rotation uncertainty as unobservable (always ``None``).
-
-        NAV-010.  The rotation search maximizes a normalized cross-correlation, which
-        is not a log-likelihood: how sharply it falls off around the best angle depends
-        on the body's brightness pattern and the image's noise in ways that have no
-        calibrated relationship to an angular variance, so its curvature does not
-        carry Fisher information about rotation.  Until a calibrated mapping exists, disc
-        rotation uncertainty is reported as unobservable.
-
-        Returning ``None`` routes the caller to the
-        :data:`~spindoctor.nav_technique.nav_technique.ROTATION_UNOBSERVABLE_VARIANCE`
-        sentinel in the 3x3 covariance's rotation slot (the ensemble's
-        ``pinvh`` combine already maps that huge variance to a near-zero
-        rotation information contribution), so the disc technique
-        contributes a translation estimate while abstaining on rotation.
-
-        Returns:
-            Always ``None``.
-        """
-        return None
 
 
 class _DiscConfidenceContext:

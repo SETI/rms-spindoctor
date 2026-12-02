@@ -314,13 +314,7 @@ def test_body_disc_3dof_emits_3x3_covariance(
 ) -> None:
     """A planted offset under fit_camera_rotation produces a 3x3 covariance.
 
-    NAV-010: the disc technique reports rotation as *unobservable* -- the
-    NCC peak quality is a PSR/PMR separation ratio, not a log-likelihood,
-    so its curvature carries no calibrated angular variance.  The
-    rotation slot of the 3x3 covariance therefore carries the
-    unobservable sentinel and ``sigma_rotation_rad`` is its square root.
-    The translation block and rotation *estimate* are still produced by
-    the rotation search.
+    The translation block and the rotation estimate come from the rotation search.
     """
     shape = (120, 120)
     image_center = (60.0, 60.0)
@@ -345,15 +339,29 @@ def test_body_disc_3dof_emits_3x3_covariance(
     assert result.rotation_rad is not None
     # No rotation planted.
     assert abs(result.rotation_rad) <= np.deg2rad(0.5)
-    # Rotation is reported unobservable: the rotation-variance slot carries
-    # the finite unobservable sentinel.
-    assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
     assert result.sigma_rotation_rad is not None
-    assert result.sigma_rotation_rad == pytest.approx(np.sqrt(ROTATION_UNOBSERVABLE_VARIANCE))
     # Wider abs tolerance than the 2-DoF case: the pyramid runs at the
     # refined rotation, which on a circular disc is free to wander.
     assert result.offset_px[0] == pytest.approx(1.0, abs=1.5)
     assert result.offset_px[1] == pytest.approx(-1.0, abs=1.5)
+
+
+def test_body_disc_unmeasured_angle_carries_the_sentinel(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An angle the curvature does not measure is reported with the unobservable sentinel."""
+    monkeypatch.setattr(disc_module, '_rotation_sigma_from_curvature', lambda *_args: None)
+    image = disc_image((120, 120), (60.0, 60.0), 15.0)
+    feature = _make_disc_feature(
+        'moonA', extfov_shape=(120, 120), image_center_vu=(60.0, 60.0), radius=15.0
+    )
+    context = make_nav_context(
+        image, extfov_margin_vu=(8, 8), fit_camera_rotation=True, max_rotation_deg=5.0
+    )
+    result = BodyDiscCorrelateNav().navigate([feature], context)
+    assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
 
 
 def _navigate_with_cov_terms(
@@ -687,6 +695,64 @@ def test_rotation_search_reports_the_planted_shift() -> None:
         consistency_tol=5.0,
     )
     assert ncc_result['offset'] == pytest.approx((2.4, -3.3), abs=0.15)
+
+
+def _angle_sigma_on_rolled_frame(noise_dn: float) -> float | None:
+    """Return the rotation search's angle sigma on the rolled frame with added noise.
+
+    Parameters:
+        noise_dn: The standard deviation of the Gaussian noise added to the frame.
+
+    Returns:
+        The search's angle sigma in radians, or ``None``.
+    """
+    frame, template, mask, pivot = _rolled_frame(1.37, (2.4, -3.3))
+    frame = frame + np.random.default_rng(5).normal(0.0, noise_dn, frame.shape)
+    _, _, sigma_rad = BodyDiscCorrelateNav()._search_rotation(
+        image=frame,
+        template_img=template,
+        template_mask=mask,
+        pivot_vu=pivot,
+        max_offset_vu=(10, 10),
+        data_mask=None,
+        upsample_factor=16,
+        max_rotation_deg=5.0,
+        consistency_tol=5.0,
+    )
+    return sigma_rad
+
+
+def test_rotation_search_measures_the_angle_of_an_elongated_template() -> None:
+    """An elongated template changes as it turns, so its angle has a sigma."""
+    assert _angle_sigma_on_rolled_frame(2.0) is not None
+
+
+def test_rotation_sigma_grows_with_the_image_noise() -> None:
+    """The angle's sigma follows the fit's residual, so more noise gives a larger one."""
+    quiet = _angle_sigma_on_rolled_frame(1.0)
+    noisy = _angle_sigma_on_rolled_frame(4.0)
+    assert quiet is not None
+    assert noisy is not None
+    assert noisy > 1.5 * quiet
+
+
+def test_rotation_sigma_from_curvature_refuses_a_sigma_at_the_limit() -> None:
+    """An angle whose sigma reaches the largest allowed turn was not measured."""
+    frame, template, mask, pivot = _rolled_frame(1.37, (2.4, -3.3))
+    frame = frame + np.random.default_rng(5).normal(0.0, 2.0, frame.shape)
+    surfaces = disc_module._rotation_surfaces(
+        image=frame,
+        template_img=template,
+        template_mask=mask,
+        data_mask=None,
+        pivot_vu=pivot,
+        use_gradient=False,
+        scale=1,
+    )
+    pose = disc_module._RotationPose(
+        theta_rad=float(np.deg2rad(1.37)), shift_vu=(2.4, -3.3), ncc=0.0
+    )
+    assert disc_module._rotation_sigma_from_curvature(surfaces, pose, 1.0e-9) is None
 
 
 _ROLLED_EXT_SHAPE = (664, 664)

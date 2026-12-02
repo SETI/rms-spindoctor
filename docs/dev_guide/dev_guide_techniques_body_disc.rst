@@ -361,13 +361,25 @@ hundred evaluations of the NCC at full resolution, each a sum over the template 
 
 The technique returns the (dv, du, theta) triple from that final pyramid, with a 3x3
 covariance. The translation block of that covariance is the matched-filter
-covariance (plus model-error terms) from the chosen rotation. The technique reports its
-rotation as unobservable. The NCC is not a log-likelihood, so how sharply it falls off
-around the best angle has no calibrated relation to an angular variance, and the rotation
-diagonal holds the
-:data:`~spindoctor.nav_technique.nav_technique.ROTATION_UNOBSERVABLE_VARIANCE` sentinel. The
-ensemble's ``pinvh`` combine maps that to a near-zero rotation contribution, so the disc
-technique constrains translation while abstaining on rotation.
+covariance (plus model-error terms) from the chosen rotation. The angle's variance comes
+from the NCC's own curvature at the last full-resolution pose of the refinement. The NCC
+compares the image and the template after scaling each to unit length, and one minus it
+is half the squared distance between them, so maximizing it is a least-squares fit of
+the scaled template to the scaled image. The fit's covariance in angle and shift is the
+residual variance per pixel, ``2 (1 - NCC) / N`` over the ``N`` pixels compared, times
+the inverse of the NCC's curvature, which is measured by central differences that move
+the template a quarter pixel. The angle's entry of that covariance is the reported
+variance. The model-error terms of the shift are left out of it: they stand for errors
+that move the whole template, and those do not turn it. When the curvature does not
+describe a maximum in every direction, or the angle's sigma reaches
+``max_rotation_deg``, the angle was not measured and the rotation diagonal holds the
+:data:`~spindoctor.nav_technique.nav_technique.ROTATION_UNOBSERVABLE_VARIANCE` sentinel,
+which the ensemble's ``pinvh`` combine maps to a near-zero rotation contribution.
+
+The residual counts every pixel as independent, which the camera's blur and the
+template's model error are not, so this sigma is a lower bound. In the simulator's
+planted-twist scenes it is 0.020 degrees where the angle is 0.033 degrees off, and 0.005
+degrees where it is 0.135 degrees off.
 
 The search turns the template about the body-centroid pivot :math:`P`, which keeps the body
 inside the search window. The shift the technique reports with a rotation is about the
@@ -383,8 +395,10 @@ Equating the two gives
    d = R^{T} \left( s - (R - I)(P - B) \right)
 
 where :math:`R^{T}` is the inverse rotation. The rotation angle is the same for every
-pivot, and its variance is the unobservable sentinel, so the covariance of the shift is
-only turned by :math:`R^{T}`. A body on the boresight has :math:`P = B`, and the reported
+pivot. The covariance of :math:`(s, \theta)` is carried through the Jacobian of this
+relation, so the angle's uncertainty times the lever arm :math:`P - B` widens the shift's
+covariance; with the unobservable sentinel the covariance of the shift is only turned by
+:math:`R^{T}`. A body on the boresight has :math:`P = B`, and the reported
 offset is the search's shift turned back by the angle.
 
 Restrictions and assumptions
@@ -641,10 +655,9 @@ Call path traced through
      winning rotation's correlation curvature. The technique adds the model-error terms
      to that covariance, takes theta from the search, and returns the (dv, du, theta)
      triple with a 3x3 covariance whose translation block is the adjusted 2x2
-     covariance. The rotation diagonal is always the rotation-unobservable sentinel,
-     because the NCC is not a log-likelihood and there is no calibrated way to turn its
-     curvature into a variance. The disc technique contributes a translation estimate
-     while abstaining on rotation (the theory section above discusses why).
+     covariance and whose rotation diagonal is the variance from the NCC's curvature,
+     or the rotation-unobservable sentinel when the curvature does not measure the
+     angle (the theory section above discusses both).
 
 5. Apply the at-edge tests against the search-window axis bounds and the rotation cap, and
    the spurious tests using the pyramid wrapper's ``spurious`` and ``consistency``
