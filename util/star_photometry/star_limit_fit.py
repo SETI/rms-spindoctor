@@ -10,8 +10,7 @@ Reads the JSON-lines records the per-instrument measurement programs of this pac
 2. **Zero point.**  A star's DN is its large-aperture DN, which holds a smeared or
    elongated star's light where the small aperture would lose a varying part of it.  For
    every clean, unsaturated star detected at a large-aperture flux SNR of at least
-   ``FIT_MIN_FLUX_SNR`` (UCAC4 stars brighter than ``UCAC4_MIN_VMAG_FOR_FIT`` aside),
-   ``2.5 log10(DN / texp) + V`` is a zero point.  A robust (Tukey biweight) fit of the
+   ``FIT_MIN_FLUX_SNR``, ``2.5 log10(DN / texp) + V`` is a zero point.  A robust (Tukey biweight) fit of the
    zero points on an intercept, a term per filter, and a term per gain state (each but the
    reference) gives the reference rate (DN per second for a V = 0 star through the
    reference filter in the reference gain state), the filter magnitude offsets, and the
@@ -112,11 +111,6 @@ FloatArray = NDArray[np.float64]
 
 #: Smallest flux SNR of a star used in the zero-point fit.
 FIT_MIN_FLUX_SNR = 10.0
-
-#: UCAC4 stars brighter than this are left out of the zero-point fit: the catalog's
-#: magnitudes there read too faint (by 0.5-0.9 mag at V 8-9 on all three cameras measured),
-#: past the reach of the catalog reduction's bright-end correction.
-UCAC4_MIN_VMAG_FOR_FIT = 9.5
 
 #: Smallest flux SNR of a star used for the aperture correction.
 APCORR_MIN_FLUX_SNR = 30.0
@@ -495,7 +489,6 @@ def fit_camera(
         and r['flux_big'] > 0.0
         and r['flux_big_sigma'] > 0.0
         and r['flux_big'] / r['flux_big_sigma'] >= FIT_MIN_FLUX_SNR
-        and not (r['catalog'] == 'ucac4' and r['vmag'] < UCAC4_MIN_VMAG_FOR_FIT)
     ]
     result.n_fit_frames = len({r['image_id'] for r in fit_rows})
     result.n_zp_stars = len(fit_rows)
