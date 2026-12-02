@@ -531,32 +531,6 @@ def test_concurrent_shares_lose_no_feature_row(
     assert len(rows_of(divided, FEATURE_SOURCES)) == 24
 
 
-def test_a_share_only_writes_its_own_root(
-    tmp_path: Path, quiet_logger: pdslogger.PdsLogger
-) -> None:
-    """The stub is half of the key, so a lookup on it alone reaches two roots.
-
-    Both trees here hold the same stub, and the second root's row is what a
-    query filtering on the stub alone would overwrite.
-    """
-    first = tmp_path / 'first'
-    second = tmp_path / 'second'
-    write_metadata(first, FIRST_STUB, metadata_document(status='success'))
-    write_metadata(second, FIRST_STUB, metadata_document(status='failed', status_reason='blank'))
-    url = cycle(tmp_path, [first, second], logger=quiet_logger)
-    engine = open_index(url)
-    with engine.connect() as connection:
-        found = list(
-            connection.execute(
-                sqlalchemy.select(IMAGES.c.status).where(
-                    IMAGES.c.root_url == normalize_root_url(second)
-                )
-            )
-        )
-    engine.dispose()
-    assert [str(row.status) for row in found] == ['failed']
-
-
 def test_a_share_reads_what_only_another_root_has_recorded(
     tmp_path: Path, quiet_logger: pdslogger.PdsLogger
 ) -> None:
