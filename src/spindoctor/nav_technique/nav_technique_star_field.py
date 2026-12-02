@@ -1045,6 +1045,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             )
             n_all_sources = len(detected)
             brightest = detected[: self.tuning.max_sources]
+            max_rotation_rad = self._max_rotation_rad(context)
             detected, n_agreeing = _matcher_cohort(
                 detected,
                 np.asarray([predicted_vu(f) for f in ranked_catalog], np.float64),
@@ -1053,8 +1054,9 @@ class StarFieldFromCatalogNav(NavTechnique):
                 max_sources=self.tuning.max_sources,
                 false_lock_budget=self.tuning.agreement_false_lock_budget,
                 smear_px=smear_px,
-                max_rotation_rad=self._max_rotation_rad(context),
-                pivot_vu=boresight_extfov_vu(context),
+                max_rotation_rad=max_rotation_rad,
+                # Without a turn the pivot is unused; the boresight is read only when needed.
+                pivot_vu=boresight_extfov_vu(context) if max_rotation_rad > 0.0 else (0.0, 0.0),
             )
             n_detected_sources = len(detected)
             self.logger.info(
