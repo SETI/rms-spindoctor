@@ -728,6 +728,8 @@ and ``detector_artifacts`` groups to the detector parameters (see
   measured residual.
 - the resolved detector parameters, among them the active detector artifact modes (see
   :ref:`sim-detector-stage`).
+- the resolved configuration of each telemetry artifact mode the scene sets and its
+  camera offers.
 
 The render itself writes no log. The record formats itself as lines
 (:meth:`~spindoctor.sim.render.settings.RenderSettings.log_lines`): the instrument entry,
@@ -736,8 +738,6 @@ telemetry artifact modes with their configurations, and the seeds. Each caller r
 those lines as it already reports anything: the observation writes them at debug level
 in a section of its own, under the ``obs`` logging key, and the scene editor shows them
 in its window.
-- the resolved configuration of each telemetry artifact mode the scene sets and its
-  camera offers.
 
 The scene editor asks the same function what a scene will do, such as the ADC ceiling
 of the frame it shows.
