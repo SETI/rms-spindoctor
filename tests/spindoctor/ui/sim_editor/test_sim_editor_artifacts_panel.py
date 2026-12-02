@@ -493,6 +493,32 @@ def test_a_mode_group_title_is_its_label(model: Any) -> None:
     assert titles['compression_dct'] == 'DCT compression'
 
 
+def test_a_null_artifacts_block_shows_the_refusal_in_the_panel(model: Any) -> None:
+    """The refusal of a null artifacts block shows in the panel."""
+    _load(model, _COISS_NAC)
+    error = SimSceneValidationError(
+        'scene.yaml: artifacts is null; leave the key out to take its default'
+    )
+    model._artifacts_panel.show_refusal(error)
+    assert 'artifacts is null' in model._artifacts_panel.refusal.text()
+
+
+def test_a_refused_binned_scene_ungrays_the_summed_gap_sizes(model: Any) -> None:
+    """The key grayed for an unbinned frame is available again when a refused scene is binned."""
+    _load(model, _COISS_NAC)
+    _effective(model)
+    _load(model, {**_COISS_NAC, 'detector': {'binning': 2}})
+    model._artifacts_panel.show_refusal(SimSceneValidationError('scene.yaml: size_v is bad'))
+    row = _row(model, 'downlink_gaps', 'summed_size_percentiles')
+    assert row.unavailable is None
+
+
+def test_an_unset_mode_has_disabled_parameters(model: Any) -> None:
+    """The parameters of a mode that the scene does not set accept no edits."""
+    _load(model, _COISS_NAC)
+    assert model._artifacts_panel.modes['hot_pixels'].controls.isEnabled() is False
+
+
 def test_unbinned_frames_gray_the_summed_gap_sizes(model: Any) -> None:
     """An unbinned frame grays out the gap-size table read only by binned frames."""
     _load(model, _COISS_NAC)

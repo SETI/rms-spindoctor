@@ -426,10 +426,11 @@ class ArtifactsPanel:
         """
         lines: list[str] = []
         if error is not None:
-            self.show_availability(self._scene())
+            scene = self._scene()
+            self.show_availability(scene, keys=_unused_mode_keys(scene))
             for line in str(error).splitlines():
                 _, _, rest = line.partition(': ')
-                if 'artifacts.' in rest or 'artifact mode' in rest:
+                if rest.startswith('artifacts ') or 'artifacts.' in rest or 'artifact mode' in rest:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))

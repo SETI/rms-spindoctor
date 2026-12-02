@@ -218,8 +218,12 @@ def truth_window_origin(cfg: Mapping[str, Any], shape: tuple[int, int]) -> tuple
 
 
 def cutout_window_rect(cfg: Mapping[str, Any], shape: tuple[int, int]) -> tuple[int, ...]:
-    """The first and last rows and columns that ``cutout_window`` keeps: its ``rect``, else
-    the central half of the frame on each axis.
+    """The rectangle that ``cutout_window`` keeps: its ``rect``, else the central half of
+    the frame on each axis.
+
+    The result is ``(row_start, row_stop, col_start, col_stop)``.  Each start is
+    inclusive and each stop is exclusive, so a 100-row frame's default rows are
+    ``25, 75``, and the window keeps rows 25 through 74.
 
     Parameters:
         cfg: The mode's resolved configuration.
