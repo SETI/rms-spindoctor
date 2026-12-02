@@ -284,3 +284,18 @@ def test_a_loaded_value_outside_the_choices_is_listed(qapp: QApplication) -> Non
     controls.load({'count': 7})
     combo = typing.cast(QComboBox, controls.rows['count'].editor)
     assert combo.currentText() == '7'
+
+
+_Tiny = Annotated[Float, AfterValidator(FloatWithin(0.00001, 0.00002))]
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Narrow:
+    """A block whose one number has a range narrower than a control's smallest step."""
+
+    tiny: _Tiny | None = optional('truth', 'A tiny value.', default=0.000015)
+
+
+def test_a_range_narrower_than_a_step_is_an_exception(qapp: QApplication) -> None:
+    """A number whose range holds no value at four decimals gets no generated control."""
+    assert BlockControls(_Narrow).exceptions == ('tiny',)
