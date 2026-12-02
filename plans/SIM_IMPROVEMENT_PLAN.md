@@ -199,9 +199,9 @@ coverage of a body too large for the frame the seam fix shares.
 row not yet started was #842 with #646: no check compared where a simulated limb's brightness
 gradient peaks with a real limb, and the limb-bias harness measured a simulated ridge half a pixel
 from the deployed one. This phase's exit asks for that check, and the realism match now makes it.
-The rows still open are #1110, the speed targets of #1127 (now #1182), the two realism
-limb-comparison rows #1283 and #1284, and one row that affects no current scene (#1057); their
-order is not yet set. #1163, #1094, and #1115 are done.
+The rows still open are #1110, #1409, #1414, the speed targets of #1127 (now #1182), the two
+realism limb-comparison rows #1283 and #1284, and one row that affects no current scene (#1057);
+their order is not yet set. #1163, #1094, and #1115 are done.
 
 | Issue | Subject |
 |---|---|
