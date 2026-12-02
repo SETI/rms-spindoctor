@@ -351,6 +351,7 @@ class StarRefineNav(NavTechnique):
             sigma_rotation_rad: float | None = None
             cov: NDArrayFloatType
             rotation_pivot_vu: tuple[float, float] | None = None
+            abstained_pivot_vu: tuple[float, float] | None = None
             offset_v_total = delta_v + prior_v
             offset_u_total = delta_u + prior_u
             if fit_rotation and len(inliers) >= 2:
@@ -400,6 +401,7 @@ class StarRefineNav(NavTechnique):
                 # sentinel.  Translation block stays as derived from the
                 # CRLB floor.
                 cov = embed_rotation_unobservable(cov_2x2)
+                abstained_pivot_vu = inliers[0].geometry.predicted_vu  # type: ignore[union-attr]
                 rotation_rad = 0.0
                 sigma_rotation_rad = rotation_unobservable_sigma_rad()
             else:
@@ -438,6 +440,7 @@ class StarRefineNav(NavTechnique):
                 diagnostics=diagnostics,
                 rotation_rad=rotation_rad,
                 sigma_rotation_rad=sigma_rotation_rad,
+                abstained_pivot_vu=abstained_pivot_vu,
             )
 
     def _collect_residuals(

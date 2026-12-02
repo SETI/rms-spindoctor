@@ -499,9 +499,9 @@ def _combine_precision_weighted(
         mu = result_param_vector(res)
         if cov.shape[0] == 3:
             theta = float(mu[2])
-            # Small-angle assumption: every contributing technique clamps its
-            # rotation fit to +-max_rotation_deg, so a result arriving outside
-            # that bound is an upstream programming error, not data the
+            # Small-angle assumption: the orchestrator reports any result whose
+            # angle reaches the camera's max_rotation_deg as spurious, so a result
+            # arriving outside this bound is an upstream programming error, not data the
             # circular-mean combine should silently absorb.  Raised as
             # NavContractError (not a bare assert) so the check survives
             # python -O and is never swallowed as an ordinary technique

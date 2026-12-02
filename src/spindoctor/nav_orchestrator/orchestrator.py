@@ -19,6 +19,7 @@ models or techniques run for debugging (``only_models='body:MIMAS'``,
 from __future__ import annotations
 
 import dataclasses
+import math
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
@@ -57,8 +58,12 @@ from spindoctor.nav_orchestrator.provenance import (
 )
 from spindoctor.nav_orchestrator.status_reason_info import STATUS_REASON_INFO_TEMPLATE
 from spindoctor.nav_technique.nav_technique import (
+    ROTATION_UNOBSERVABLE_VARIANCE,
     NavTechnique,
+    boresight_extfov_vu,
+    convert_abstained_shift,
     filter_technique_names,
+    refuse_rotation_at_limit,
     technique_tier,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
@@ -238,6 +243,35 @@ def _feature_source_bodies(feature: NavFeature) -> frozenset[str]:
     features have no body and yield an empty set.
     """
     return frozenset({feature.body_name}) if feature.body_name else frozenset()
+
+
+def _agreed_rotation_rad(
+    pass1_ensemble: NavResult, pass1_results: list[NavTechniqueResult]
+) -> float | None:
+    """Return the roll pass 1 agreed on, or ``None`` when no solver measured one.
+
+    The angle is the pass-1 ensemble's.  It counts as agreed only when pass 1
+    succeeded and one of its consensus techniques measured an angle, that is,
+    reported a rotation variance below the unobservable sentinel; techniques that
+    report angle ``0.0`` with the sentinel do not make one.
+
+    Parameters:
+        pass1_ensemble: The pass-1 ensemble result.
+        pass1_results: The pass-1 technique results.
+
+    Returns:
+        The agreed angle in radians, or ``None``.
+    """
+    if pass1_ensemble.status != 'success' or pass1_ensemble.rotation_rad is None:
+        return None
+    consensus = set(pass1_ensemble.consensus_techniques)
+    measured = any(
+        r.technique_name in consensus
+        and r.covariance_px2.shape == (3, 3)
+        and r.covariance_px2[2, 2] < ROTATION_UNOBSERVABLE_VARIANCE
+        for r in pass1_results
+    )
+    return pass1_ensemble.rotation_rad if measured else None
 
 
 def _bodies_with_non_spurious_primary(
@@ -689,9 +723,24 @@ class NavOrchestrator(NavBase):
                 len(pass2_results),
                 ', '.join(sorted(prior_sources)),
             )
+        all_results = pass1_results + pass2_results
+        agreed_rotation_rad = _agreed_rotation_rad(pass1_ensemble, pass1_results)
+        if agreed_rotation_rad is not None:
+            # A technique that cannot measure a roll measured its shift at its own
+            # feature; convert it with the angle the solvers agreed on, so that it
+            # states the same offset about the boresight as they do.
+            boresight = boresight_extfov_vu(context)
+            all_results = [
+                convert_abstained_shift(r, agreed_rotation_rad, boresight) for r in all_results
+            ]
+            self._logger.info(
+                'Converted the shifts of techniques that did not fit a roll with the '
+                'pass-1 angle %.4f deg',
+                math.degrees(agreed_rotation_rad),
+            )
         # Final ensemble over the union of both passes' results.
         final = ensemble(
-            pass1_results + pass2_results,
+            all_results,
             feature_inventory=feature_inventory,
             image_classifier=image_classifier,
             provenance=provenance,
@@ -1185,7 +1234,7 @@ class NavOrchestrator(NavBase):
             )
             subset = [f for f in available_features if f.feature_type in cls.accepts_feature_types]
             try:
-                results.append(technique.navigate(subset, context))
+                result = technique.navigate(subset, context)
             except NavContractError:
                 self._logger.exception(
                     'CONTRACT VIOLATION in NavTechnique %s.navigate; re-raising',
@@ -1200,6 +1249,16 @@ class NavOrchestrator(NavBase):
                     component,
                 )
                 raise NavInternalError(component, exc) from exc
+            refused = refuse_rotation_at_limit(result, context.max_rotation_deg)
+            if refused is not result:
+                self._logger.info(
+                    '%s fitted a roll of %.3f deg, at or past the %.3f deg limit; '
+                    'reporting it as spurious',
+                    cls.name,
+                    math.degrees(result.rotation_rad or 0.0),
+                    context.max_rotation_deg,
+                )
+            results.append(refused)
         return results
 
     def _make_context(

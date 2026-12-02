@@ -929,6 +929,7 @@ class StarUniqueMatchNav(NavTechnique):
             diagnostics=diagnostics,
             rotation_rad=0.0 if fit_rotation else None,
             sigma_rotation_rad=(rotation_unobservable_sigma_rad() if fit_rotation else None),
+            abstained_pivot_vu=predicted_vu(star) if fit_rotation else None,
         )
 
     @staticmethod

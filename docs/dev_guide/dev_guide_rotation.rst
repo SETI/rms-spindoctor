@@ -121,8 +121,27 @@ to the boresight (see `The boresight convention`_) before it reports:
   :func:`~spindoctor.nav_technique.nav_technique.shift_about_pivot` and converted
   from there.
 
-The techniques that never fit an angle report ``rotation_rad = 0.0`` with the
-unobservable sentinel. With no angle, an offset means the same about every pivot.
+A technique that cannot measure a roll (``BodyBlobNav``, ``RingAnnulusNav``,
+``TitanHazeNav``, and the one-star paths of ``StarUniqueMatchNav`` and ``StarRefineNav``)
+reports ``rotation_rad = 0.0`` with the unobservable sentinel. Its shift is how far its
+own feature moved, which under a roll is the offset about the boresight only when the
+feature is at the boresight. Each such result therefore records the point it measured
+its shift at,
+:attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`:
+the weighted mean of the blobs' predicted centers, the centroid of the annulus
+template's painted pixels, Titan's predicted center, or the star's predicted position.
+When a consensus technique of a successful pass 1 measured an angle, the orchestrator
+converts every such result with the pass-1 angle
+(:func:`~spindoctor.nav_technique.nav_technique.convert_abstained_shift`) before the
+final ensemble. The result keeps its own angle, ``0.0``, and its sentinel; only its
+shift and the shift's covariance change. When no solver measured an angle, the result
+is used as it stands.
+
+A fitted angle at or past the camera's ``max_rotation_deg`` is a failed fit. The
+orchestrator reports such a result as spurious, with zero confidence
+(:func:`~spindoctor.nav_technique.nav_technique.refuse_rotation_at_limit`), so it never
+reaches the ensemble, whose small-angle check then guards only against a defect in the
+code.
 
 Per-technique strategy
 ======================

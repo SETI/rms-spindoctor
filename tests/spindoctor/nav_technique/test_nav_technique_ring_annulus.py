@@ -170,6 +170,25 @@ def test_ring_annulus_recovers_planted_offset_single_annulus(
     assert result.diagnostics.annulus_count == 1
 
 
+def test_ring_annulus_reports_its_template_centroid_when_rotation_is_fitted(
+    make_nav_context: NavContextFactory,
+) -> None:
+    """Without an angle of its own, the shift is stated at the template's centroid."""
+    shape = (180, 180)
+    image = _render_annulus_image(shape, (90.0, 90.0), 14.0, 28.0)
+    feature = _make_annulus_feature(
+        'SATURN',
+        extfov_shape=shape,
+        image_center_vu=(90.0, 90.0),
+        inner_radius=14.0,
+        outer_radius=28.0,
+        planted_offset_vu=(2.0, -3.0),
+    )
+    context = make_nav_context(image, extfov_margin_vu=(16, 16), fit_camera_rotation=True)
+    result = RingAnnulusNav().navigate([feature], context)
+    assert result.abstained_pivot_vu == pytest.approx((88.0, 93.0), abs=0.05)
+
+
 def test_ring_annulus_multi_planet_z_buffer_paint(
     make_nav_context: NavContextFactory,
 ) -> None:

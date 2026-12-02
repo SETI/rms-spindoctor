@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import replace
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -28,11 +29,12 @@ from spindoctor.feature.geometry import (
 )
 from spindoctor.nav_model import NavModel
 from spindoctor.nav_orchestrator.nav_context import NavContext
-from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
+from spindoctor.nav_orchestrator.nav_result import NavResult
+from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator, _agreed_rotation_rad
 from spindoctor.nav_orchestrator.provenance import Provenance
 from spindoctor.nav_technique.diagnostics import StarFieldDiagnostics
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
-from spindoctor.nav_technique.nav_technique import NavTechnique
+from spindoctor.nav_technique.nav_technique import ROTATION_UNOBSERVABLE_VARIANCE, NavTechnique
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.support.cmatrix import PointingSolution
 from spindoctor.support.exceptions import NavContractError, NavPointingError
@@ -932,13 +934,13 @@ def test_a_contract_violation_is_not_reclassified_as_an_internal_error(
     assert result.internal_error is None
 
 
-def test_orchestrator_ensemble_contract_violation_yields_failed_result(
+def test_orchestrator_refuses_a_roll_past_the_limit_before_the_ensemble(
     fake_obs: _FakeObs, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An over-bound rotation reaching the ensemble fails with contract_violation."""
+    """A roll past max_rotation_deg is reported spurious, so it never reaches the ensemble."""
 
     class _OverRotatedTechnique(NavTechnique):
-        """Technique whose 3-DoF rotation violates the ensemble small-angle bound."""
+        """Technique whose 3-DoF rotation is past the camera's rotation limit."""
 
         name = '_OverRotatedTechnique'
         Tuning = object
@@ -971,10 +973,8 @@ def test_orchestrator_ensemble_contract_violation_yields_failed_result(
     finally:
         NavTechnique._registry.remove(_OverRotatedTechnique)
     captured = capsys.readouterr()
-    assert result.status == 'failed'
-    assert result.status_reason == NavStatusReason.CONTRACT_VIOLATION
-    assert 'CONTRACT VIOLATION' in captured.out
-    assert 'violates small-angle bound' in captured.out
+    assert result.status_reason == NavStatusReason.ALL_TECHNIQUES_SPURIOUS
+    assert 'at or past the 5.000 deg limit; reporting it as spurious' in captured.out
 
 
 def test_orchestrator_technique_contract_error_not_swallowed_as_no_result(
@@ -1843,3 +1843,91 @@ def test_orchestrator_does_not_warn_for_a_simulated_image(
     # negative assertion cannot pass vacuously on an empty capture.
     assert 'ORCHESTRATION' in out
     assert 'No SPICE camera frame is mapped' not in out
+
+
+def _pass1_result(name: str, rotation_variance: float) -> NavTechniqueResult:
+    """Return a pass-1 result with the given angle variance."""
+    return NavTechniqueResult(
+        technique_name=name,
+        feature_ids=(),
+        offset_px=(1.0, 1.0),
+        covariance_px2=np.diag([0.1, 0.1, rotation_variance]),
+        confidence=0.9,
+        spurious=False,
+        at_edge=False,
+        diagnostics=StarFieldDiagnostics(),
+        rotation_rad=0.02,
+    )
+
+
+def test_agreed_rotation_comes_from_a_solver_that_measured_one() -> None:
+    """A consensus technique with a measured angle makes the pass-1 angle agreed."""
+    ensemble_result = SimpleNamespace(
+        status='success', rotation_rad=0.02, consensus_techniques=['A']
+    )
+    results = [_pass1_result('A', 1.0e-6)]
+    assert _agreed_rotation_rad(cast(NavResult, ensemble_result), results) == pytest.approx(0.02)
+
+
+def test_agreed_rotation_needs_a_measured_angle() -> None:
+    """Angles that only carry the unobservable sentinel do not make one agreed."""
+    ensemble_result = SimpleNamespace(
+        status='success', rotation_rad=0.0, consensus_techniques=['A']
+    )
+    results = [_pass1_result('A', ROTATION_UNOBSERVABLE_VARIANCE)]
+    assert _agreed_rotation_rad(cast(NavResult, ensemble_result), results) is None
+
+
+def test_orchestrator_converts_an_abstained_shift_with_the_agreed_roll() -> None:
+    """A shift measured at its own feature is restated about the boresight with the roll."""
+    theta = 0.02
+
+    class _RollSolver(NavTechnique):
+        """Technique that measures a roll."""
+
+        name = '_RollSolver'
+        Tuning = object
+        accepts_feature_types = frozenset({NavFeatureType.STAR})
+
+        def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
+            return NavFeasibilityReport(feasible=True, reason='ok', consumed_feature_count=1)
+
+        def navigate(self, features: list[NavFeature], context: NavContext) -> NavTechniqueResult:
+            return replace(
+                _pass1_result('_RollSolver', 1.0e-6), feature_ids=('a',), rotation_rad=theta
+            )
+
+    class _RollAbstainer(NavTechnique):
+        """Technique that cannot measure a roll."""
+
+        name = '_RollAbstainer'
+        Tuning = object
+        accepts_feature_types = frozenset({NavFeatureType.STAR})
+
+        def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
+            return NavFeasibilityReport(feasible=True, reason='ok', consumed_feature_count=1)
+
+        def navigate(self, features: list[NavFeature], context: NavContext) -> NavTechniqueResult:
+            return replace(
+                _pass1_result('_RollAbstainer', ROTATION_UNOBSERVABLE_VARIANCE),
+                feature_ids=('b',),
+                rotation_rad=0.0,
+                abstained_pivot_vu=(59.5, 9.5),
+            )
+
+    obs = _FakeObs(inst_config=raw_camera(fit_camera_rotation=True))
+    obs.boresight_vu = (10.0, 10.0)  # type: ignore[attr-defined]
+    try:
+        orch = NavOrchestrator(
+            [_FakeStarModel(obs, feature_count=3)],
+            only_techniques=['_RollSolver', '_RollAbstainer'],
+        )
+        result = orch.navigate(obs)  # type: ignore[arg-type]
+    finally:
+        NavTechnique._registry.remove(_RollSolver)
+        NavTechnique._registry.remove(_RollAbstainer)
+    lever = np.array([50.0, 0.0])
+    turn = np.array([[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]])
+    expected = turn.T @ (np.array([1.0, 1.0]) - (turn - np.eye(2)) @ lever)
+    abstained = next(r for r in result.per_technique if r.technique_name == '_RollAbstainer')
+    assert abstained.offset_px == pytest.approx(tuple(expected))

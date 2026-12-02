@@ -281,6 +281,7 @@ def test_rotation_fitting_instrument_gets_a_rank_deficient_covariance(
     )
     result = TitanHazeNav().navigate([feature], context)
     assert result.covariance_px2.shape == (3, 3)
+    assert result.abstained_pivot_vu == pytest.approx(CENTER_VU)
 
 
 # ---------------------------------------------------------------------------

@@ -318,6 +318,7 @@ def test_star_unique_match_one_star_3dof_rotation_unobservable(
     assert result.covariance_px2.shape == (3, 3)
     assert result.rotation_rad == 0.0
     assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
+    assert result.abstained_pivot_vu == pytest.approx((99.0, 101.0))
 
 
 def test_star_unique_match_one_star_flags_ambiguous_detection(

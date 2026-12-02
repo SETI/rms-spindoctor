@@ -304,6 +304,7 @@ def test_star_refine_3dof_single_inlier_unobservable(
     assert result.covariance_px2.shape == (3, 3)
     assert result.rotation_rad == 0.0
     assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
+    assert result.abstained_pivot_vu == pytest.approx(pred)
 
 
 def test_star_refine_measures_a_star_past_a_brighter_spike_in_its_window(

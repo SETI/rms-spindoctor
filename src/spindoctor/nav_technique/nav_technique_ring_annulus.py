@@ -50,7 +50,7 @@ from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import NCCCovarianceTuning
 from spindoctor.support.correlate import navigate_with_pyramid_kpeaks, peak_to_runner_up_ratio
 from spindoctor.support.correlate_subpixel import SubpixelRefinement
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.nav_orchestrator.nav_context import NavContext
@@ -372,7 +372,16 @@ class RingAnnulusNav(NavTechnique):
                 diagnostics=diagnostics,
                 rotation_rad=0.0 if fit_rotation else None,
                 sigma_rotation_rad=(rotation_unobservable_sigma_rad() if fit_rotation else None),
+                # The correlation shift is where the template's painted pixels
+                # moved, so under a roll it is the shift at their centroid.
+                abstained_pivot_vu=_mask_centroid_vu(template_mask) if fit_rotation else None,
             )
+
+
+def _mask_centroid_vu(mask: NDArrayBoolType) -> tuple[float, float]:
+    """Return the centroid ``(v, u)`` of a mask's set pixels, pixel centric."""
+    vs, us = np.nonzero(mask)
+    return (float(vs.mean()), float(us.mean()))
 
 
 class _AnnulusConfidenceContext:

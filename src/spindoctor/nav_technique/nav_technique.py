@@ -9,6 +9,7 @@ constructed at import time.
 
 from __future__ import annotations
 
+import dataclasses
 import fnmatch
 import math
 from abc import ABC, abstractmethod
@@ -35,10 +36,12 @@ __all__ = [
     'add_model_error_floor',
     'add_size_scaled_model_error',
     'boresight_extfov_vu',
+    'convert_abstained_shift',
     'embed_rotation_unobservable',
     'filter_technique_names',
     'log_confidence_breakdown',
     'offset_about_boresight',
+    'refuse_rotation_at_limit',
     'reported_position_vu',
     'rotation_pivot_distance_px',
     'rotation_unobservable_sigma_rad',
@@ -257,6 +260,64 @@ def offset_about_boresight(
         (float(offset[0]), float(offset[1])),
         cast(NDArrayFloatType, jacobian @ cov @ jacobian.T),
     )
+
+
+def convert_abstained_shift(
+    result: NavTechniqueResult,
+    rotation_rad: float,
+    boresight_vu: tuple[float, float],
+) -> NavTechniqueResult:
+    """Convert a result that did not fit an angle to the boresight convention.
+
+    A technique that cannot measure a roll measures how far its own feature moved, at
+    its ``abstained_pivot_vu``.  Under a roll by ``R`` that point moves by the shift
+    ``s`` the technique reports, and the feature turns about it, so the result is the
+    turn-then-shift motion about that pivot and :func:`offset_about_boresight` converts
+    it with the angle the solvers agreed on.  The result keeps its own angle, ``0.0``,
+    and its unobservable rotation variance; only the shift and its covariance change.
+    A result whose ``abstained_pivot_vu`` is ``None`` comes back unchanged.
+
+    Parameters:
+        result: A technique result.
+        rotation_rad: The angle pass 1 agreed on, in radians.
+        boresight_vu: The boresight, extended frame, pixel centric.
+
+    Returns:
+        The converted result, or ``result`` itself.
+    """
+    if result.abstained_pivot_vu is None:
+        return result
+    offset, covariance = offset_about_boresight(
+        result.offset_px,
+        result.covariance_px2,
+        rotation_rad=rotation_rad,
+        pivot_vu=result.abstained_pivot_vu,
+        boresight_vu=boresight_vu,
+    )
+    return dataclasses.replace(result, offset_px=offset, covariance_px2=covariance)
+
+
+def refuse_rotation_at_limit(
+    result: NavTechniqueResult, max_rotation_deg: float
+) -> NavTechniqueResult:
+    """Report a result whose fitted angle reached the camera's limit as spurious.
+
+    A fit that ends at ``max_rotation_deg`` or beyond did not find a roll inside the
+    range the camera allows, so its result is a failed fit: ``spurious`` with zero
+    confidence.  The ensemble drops spurious results, so such an angle never reaches
+    the combine.
+
+    Parameters:
+        result: A technique result.
+        max_rotation_deg: The camera's ``max_rotation_deg``.
+
+    Returns:
+        The result marked spurious, or ``result`` itself when it has no angle or its
+        angle is inside the limit.
+    """
+    if result.rotation_rad is None or abs(result.rotation_rad) < math.radians(max_rotation_deg):
+        return result
+    return dataclasses.replace(result, spurious=True, confidence=0.0)
 
 
 def rotation_pivot_distance_px(

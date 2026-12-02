@@ -68,7 +68,8 @@ Pipeline stages
    surviving feature set and whose ``is_feasible`` reports feasible. Primary-tier
    techniques run first; fallback-tier techniques then run, skipping any technique whose
    source body already has a non-spurious primary result, so a fallback runs only when
-   the primary fails on that body.
+   the primary fails on that body. A result whose fitted angle is at or past the camera's
+   ``max_rotation_deg`` is reported as spurious here (see :doc:`dev_guide_rotation`).
 6. **Pass-1 ensemble.**  Reconcile the pass-1 results via
    :func:`~spindoctor.nav_orchestrator.ensemble.ensemble`. A ``'success'`` ensemble's
    offset and covariance become the pass-2 prior; a ``'conflicted'`` ensemble installs no
@@ -78,8 +79,10 @@ Pipeline stages
 7. **Pass 2.**  Run every prior-required technique with the pass-2 context (a copy of the
    pass-1 context with the prior offset attached via
    :meth:`~spindoctor.nav_orchestrator.nav_context.NavContext.with_prior`).
-8. **Final ensemble.**  Reconcile the union of pass-1 and pass-2 results into the final
-   :class:`~spindoctor.nav_orchestrator.nav_result.NavResult`.
+8. **Final ensemble.**  When a consensus technique of a successful pass 1 measured a
+   roll, first convert the shift of every result that could not measure one with the
+   pass-1 angle (see :doc:`dev_guide_rotation`). Then reconcile the union of pass-1 and
+   pass-2 results into the final :class:`~spindoctor.nav_orchestrator.nav_result.NavResult`.
 
 Exception-sandbox discipline
 ----------------------------

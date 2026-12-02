@@ -17,9 +17,11 @@ from spindoctor.nav_technique.nav_technique import (
     add_model_error_floor,
     add_size_scaled_model_error,
     boresight_extfov_vu,
+    convert_abstained_shift,
     embed_rotation_unobservable,
     filter_technique_names,
     offset_about_boresight,
+    refuse_rotation_at_limit,
     shift_about_pivot,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
@@ -259,3 +261,57 @@ def test_boresight_extfov_vu_states_the_boresight_in_the_working_frame() -> None
         obs=SimpleNamespace(boresight_vu=(80.0, 120.0), extfov_margin_vu=(10, 20))
     )
     assert boresight_extfov_vu(cast(NavContext, context)) == pytest.approx((89.5, 139.5))
+
+
+def _rolled_result(
+    *, abstained_pivot_vu: tuple[float, float] | None, rotation_rad: float
+) -> NavTechniqueResult:
+    """Return a 3-DoF result with offset (2, -1) px and an unobservable angle."""
+    return NavTechniqueResult(
+        technique_name='Probe',
+        feature_ids=(),
+        offset_px=(2.0, -1.0),
+        covariance_px2=embed_rotation_unobservable(np.eye(2)),
+        confidence=0.8,
+        spurious=False,
+        at_edge=False,
+        diagnostics=BodyLimbDiagnostics(),
+        rotation_rad=rotation_rad,
+        abstained_pivot_vu=abstained_pivot_vu,
+    )
+
+
+def test_convert_abstained_shift_restates_the_shift_about_the_boresight() -> None:
+    """A shift measured at its feature becomes the offset about the boresight."""
+    theta = float(np.deg2rad(2.0))
+    result = _rolled_result(abstained_pivot_vu=(300.0, 100.0), rotation_rad=0.0)
+    converted = convert_abstained_shift(result, theta, (100.0, 100.0))
+    pivot = np.array([300.0, 100.0])
+    boresight = np.array([100.0, 100.0])
+    by_feature = pivot + np.array([2.0, -1.0])
+    by_convention = boresight + _turn(theta) @ (pivot - boresight + np.asarray(converted.offset_px))
+    assert by_convention == pytest.approx(by_feature)
+
+
+def test_convert_abstained_shift_leaves_a_solver_result_alone() -> None:
+    """A result that fitted its own angle is already about the boresight."""
+    result = _rolled_result(abstained_pivot_vu=None, rotation_rad=0.01)
+    assert convert_abstained_shift(result, 0.03, (100.0, 100.0)) is result
+
+
+def test_refuse_rotation_at_limit_marks_an_angle_at_the_limit_spurious() -> None:
+    """An angle at max_rotation_deg is a failed fit."""
+    result = _rolled_result(abstained_pivot_vu=None, rotation_rad=float(np.deg2rad(5.0)))
+    assert refuse_rotation_at_limit(result, 5.0).spurious is True
+
+
+def test_refuse_rotation_at_limit_zeroes_the_confidence() -> None:
+    """A refused result has zero confidence."""
+    result = _rolled_result(abstained_pivot_vu=None, rotation_rad=float(np.deg2rad(-6.0)))
+    assert refuse_rotation_at_limit(result, 5.0).confidence == 0.0
+
+
+def test_refuse_rotation_at_limit_keeps_an_angle_inside_the_limit() -> None:
+    """An angle just inside max_rotation_deg is kept as reported."""
+    result = _rolled_result(abstained_pivot_vu=None, rotation_rad=float(np.deg2rad(4.99)))
+    assert refuse_rotation_at_limit(result, 5.0) is result
