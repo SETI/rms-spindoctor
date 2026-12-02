@@ -399,7 +399,7 @@ class FrameComparison:
         glat_deg: The galactic latitude of its center.
         depth_mag: Its depth (see :func:`frame_depth_mag`).
         visible_deg2: The part of its field of view not behind a body or ring.
-        detected: Catalog stars detected.
+        detected: Distinct peaks detected at the frame's catalog stars.
         predicted: Stars brighter than the depth in the visible field, as predicted by the law.
     """
 
@@ -448,7 +448,8 @@ def compare_frame(
         glat_deg=float(record['galactic_latitude']),
         depth_mag=depth,
         visible_deg2=visible,
-        detected=sum(1 for s in measured if s['detected']),
+        # Two blended catalog stars can both claim one peak, which counts once.
+        detected=len({(s['peak_v'], s['peak_u']) for s in measured if s['detected']}),
         predicted=visible * 10.0 ** (a + b * depth),
     )
 
