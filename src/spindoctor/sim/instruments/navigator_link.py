@@ -329,5 +329,6 @@ def scene_body_shape_config(config: Config, nav_params: Mapping[str, Any]) -> Co
         entries[str(body['name']).upper()] = entry
     if not entries:
         return config
+    # This per-run layer should move to Config.with_layer when that exists (#1426).
     layer = Layer({'sky': {'body_shape': entries}}, 'scene body-shape attributes')
     return Config(overrides=(*config._overrides, layer))
