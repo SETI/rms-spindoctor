@@ -29,6 +29,7 @@ from spindoctor.sim.render.bodies.relief import synthesize_relief_field
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
 from spindoctor.support.types import NDArrayFloatType
@@ -76,7 +77,7 @@ def _render_body(extra: dict[str, Any]) -> NDArrayFloatType:
     """The zero-test body, plus ``extra`` keys, drawn by the render path at oversample 1."""
     img = np.zeros((128, 128))
     spec = parse_body({**_ZERO_BODY, **extra})
-    render_single_body(img, spec, 0.0, shift_u=0.0, body_streams_seed=7)
+    render_single_body(img, spec, 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape))
     return img
 
 
@@ -123,7 +124,7 @@ def _small_body(diameter: float, oversample: int, *, relief: float) -> NDArrayFl
         semi_c_px=semi,
         illumination_angle=_SMALL_ILLUMINATION,
         phase_angle=math.radians(90.0),
-        oversample=oversample,
+        grid=RenderGrid((_SMALL_SIZE, _SMALL_SIZE), oversample),
         limb_relief_rms=relief,
         relief_seed=3,
         photometric_law='lambert',
@@ -251,7 +252,7 @@ def _relief_body(case: dict[str, Any]) -> NDArrayFloatType:
         semi_c_px=case['radius'] * scale,
         illumination_angle=math.radians(case['sun']),
         phase_angle=math.radians(case['phase']),
-        oversample=oversample,
+        grid=RenderGrid((case['size'], case['size']), oversample),
         anti_aliasing=anti_aliasing,
         limb_relief_rms=case['rms'],
         limb_relief_corr_deg=case['corr'],
@@ -345,7 +346,7 @@ def test_albedo_spot_edge_is_sharp_on_the_working_grid() -> None:
         semi_c_px=24.0 * oversample,
         illumination_angle=0.6,
         phase_angle=0.4,
-        oversample=oversample,
+        grid=RenderGrid((size, size), oversample),
     )
     spotted = dataclasses.replace(
         smooth, albedo_texture=AlbedoTextureSpec(rms=0.0, spots=((20.0, 80.0, 25.0, 0.5),))
@@ -379,7 +380,7 @@ def test_relief_body_smaller_than_a_pixel_renders_its_light(
         semi_b_px=0.2 * oversample,
         semi_c_px=0.2 * oversample,
         phase_angle=0.3,
-        oversample=oversample,
+        grid=RenderGrid((16, 16), oversample),
         limb_relief_rms=0.02,
         relief_seed=4,
     )
@@ -406,7 +407,13 @@ def test_exact_limb_sample_renders_as_the_predicted_body() -> None:
     the sunward one dark, and so must the renderer.
     """
     spec = EllipsoidBodySpec(
-        2.0, 2.0, 2.0, phase_angle=math.pi / 2.0, anti_aliasing=0.75, photometric_law='lambert'
+        2.0,
+        2.0,
+        2.0,
+        phase_angle=math.pi / 2.0,
+        anti_aliasing=0.75,
+        photometric_law='lambert',
+        grid=RenderGrid((9, 9)),
     )
     rendered = create_ellipsoid_body((9, 9), (4.5, 4.5), spec)
     projection = project_ellipsoid(
@@ -458,6 +465,13 @@ def test_cratered_body_renders_on_a_one_pixel_axis(
         center: The body center (v, u).
     """
     spec = EllipsoidBodySpec(
-        2.0, 2.0, 2.0, crater_fill=0.25, anti_aliasing=1.0, crater_seed=3, phase_angle=0.3
+        2.0,
+        2.0,
+        2.0,
+        crater_fill=0.25,
+        anti_aliasing=1.0,
+        crater_seed=3,
+        phase_angle=0.3,
+        grid=RenderGrid(size),
     )
     assert float(create_ellipsoid_body(size, center, spec).sum()) > 0.0

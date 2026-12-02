@@ -79,14 +79,13 @@ from spindoctor.sim.render.radiance.stars import (
 )
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.roll import boresight_shift, roll_body
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value, set_mapping
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, value_or
-from spindoctor.sim.scene.truth import Scene, Star
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.sim.shared.stars import DEFAULT_PSF_SIZE
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
@@ -191,15 +190,11 @@ def compose_scene_radiance(frame: SimFrame) -> None:
     size_v, size_u = img.shape
     margin = frame.margin
     frame_box = frame.frame_box
-    frame_size_v, frame_size_u = frame.frame_shape
-    # The signal plane is the oversampled grid (V*os, U*os).  Every pixel-space
-    # quantity below (offsets, centers, radii, PSF sigmas, anti-aliasing widths)
-    # is scaled by ``os`` so the radiance renders at the oversampled resolution;
-    # the box downsample after optics returns it to the detector grid.  At
-    # ``os == 1`` every scale factor is an exact multiply-by-one, so a scene
-    # with no PSF (which renders at ``os == 1`` unless it sets ``oversample``)
-    # renders identically to a detector-grid render.
-    os = int(frame.oversample)
+    # The planes are on the frame's render grid.  Every scene length below (offsets,
+    # centers, radii, PSF sigmas, anti-aliasing widths) converts to render pixels
+    # through the grid, and the box downsample after optics returns the image to the
+    # detector grid.  On a grid with factor 1 every conversion is the identity.
+    grid = frame.grid
     random_seed = int(scene.random_seed)
     # Sub-effect stream names follow the established 'scene_radiance/<effect>'
     # convention and are frozen once committed scenes draw from them: renaming
@@ -213,9 +208,9 @@ def compose_scene_radiance(frame: SimFrame) -> None:
     body_streams_seed = derive_effect_seed(random_seed, 'scene_radiance/craters')
     catalog_scatter_seed = derive_effect_seed(random_seed, 'scene_radiance/catalog_scatter')
     ring_spokes_seed = derive_effect_seed(random_seed, 'scene_radiance/ring_system/spokes')
-    # Scene-level per-star position-scatter sigma (detector pixels), scaled to
-    # the oversampled render grid alongside the other star pixel quantities.
-    catalog_scatter_px = float(declared_value(scene, 'star_catalog_scatter_px')) * os
+    # Scene-level per-star position-scatter sigma (detector pixels); the star
+    # renderer converts it to the render grid with the other star lengths.
+    catalog_scatter_px = float(declared_value(scene, 'star_catalog_scatter_px'))
 
     # Camera roll about the boresight (the frame center after the planted offset),
     # suppressed in GUI preview mode alongside the offset.  Every star (sky stars
@@ -223,14 +218,13 @@ def compose_scene_radiance(frame: SimFrame) -> None:
     # by this one shift, the offset turned by the roll, so none can take another
     # order (#1157).
     offset_rotation_deg = float(declared_value(scene, 'offset_rotation_deg'))
-    planted = (
-        float(declared_value(scene, 'offset_v')) * os,
-        float(declared_value(scene, 'offset_u')) * os,
+    planted = grid.to_render_point(
+        float(declared_value(scene, 'offset_v')), float(declared_value(scene, 'offset_u'))
     )
     shift_v, shift_u = boresight_shift(*planted, roll_deg=offset_rotation_deg)
 
     # A planted spacecraft-ephemeris error displaces bodies and rings by
-    # parallax (1/range), computed at full precision on the oversampled grid.
+    # parallax (1/range), computed at full precision on the render grid.
     spk_error = scene.spk_error
 
     # Stars are point sources deposited into the point-source plane; the scene
@@ -243,7 +237,6 @@ def compose_scene_radiance(frame: SimFrame) -> None:
     # scene as PSF-matched in the truth metadata, hiding a real
     # render-vs-navigate mismatch from any floor-integrity check that reads it.
     psf_sigma = frame.settings.psf_sigma
-    rendered_sigma = psf_sigma * os
 
     # The photometric zero point and its unit domain (electrons for a CCD, DN for
     # the vidicon) drive the flux each star deposits into the point-source plane.
@@ -255,16 +248,11 @@ def compose_scene_radiance(frame: SimFrame) -> None:
     instrument_name = scene.instrument
     filter_name = _scene_filter(scene)
 
-    # Star positions and smear vectors are pixel-space, so they scale with the
-    # oversampling factor for rendering; at os == 1 the copy is numerically
-    # identical to the scene's stars.
-    stars_params_scaled = [_scale_star_params(sp, os) for sp in stars_params]
-
     _render_sky(
         point_e,
         scene,
         psf_sigma=psf_sigma,
-        os=os,
+        grid=grid,
         seed=background_stars_seed,
         margin=margin,
         shift=(shift_v, shift_u),
@@ -272,14 +260,14 @@ def compose_scene_radiance(frame: SimFrame) -> None:
 
     point_e, sim_star_list, star_info = render_stars(
         point_e,
-        stars_params_scaled,
+        stars_params,
         shift_v,
         shift_u=shift_u,
         zero_point=zero_point,
         exposure_sec=integration_sec,
-        rendered_sigma=rendered_sigma,
+        psf_sigma=psf_sigma,
+        grid=grid,
         rotation_deg=offset_rotation_deg,
-        oversample=os,
         catalog_scatter_px=catalog_scatter_px,
         catalog_scatter_seed=catalog_scatter_seed,
         margin=margin,
@@ -288,14 +276,14 @@ def compose_scene_radiance(frame: SimFrame) -> None:
 
     # The camera roll and the planted spacecraft-ephemeris parallax are both
     # detector-space displacements; geometry is built in detector coordinates
-    # about the detector center, then multiplied by ``os`` for the oversampled
-    # render.  The parallax of an object at physical range R km is the planted
-    # image-plane error scaled by reference_range_km / R (near objects move
-    # more than far ones); stars carry no such shift.
+    # about the detector center, then converted to the render grid.  The parallax
+    # of an object at physical range R km is the planted image-plane error scaled by
+    # reference_range_km / R (near objects move more than far ones); stars carry no
+    # such shift.
     roll_cos = float(np.cos(np.radians(offset_rotation_deg)))
     roll_sin = float(np.sin(np.radians(offset_rotation_deg)))
-    det_center_v = (frame_size_v / os) / 2.0
-    det_center_u = (frame_size_u / os) / 2.0
+    det_center_v = grid.detector_shape[0] / 2.0
+    det_center_u = grid.detector_shape[1] / 2.0
     spk_dv = 0.0 if spk_error is None else float(declared_value(spk_error, 'dv_px'))
     spk_du = 0.0 if spk_error is None else float(declared_value(spk_error, 'du_px'))
     spk_ref_range = (
@@ -312,7 +300,7 @@ def compose_scene_radiance(frame: SimFrame) -> None:
         return spk_dv * factor, spk_du * factor
 
     # Process bodies: parse each into its typed body, assign default ranges, apply
-    # parallax and the camera roll, and scale centers and axes to the oversampled grid.  A roll
+    # parallax and the camera roll, and convert centers and axes to the render grid.  A roll
     # rotates each body's center about the frame center (the renderer's shift
     # then makes it a turn about the boresight) and turns the body about its own
     # center by the same angle (its orientation, the direction its
@@ -349,18 +337,19 @@ def compose_scene_radiance(frame: SimFrame) -> None:
             cu = det_center_u + roll_sin * rv + roll_cos * ru
         # The recorded center is where the body is drawn: its stated center turned
         # about the frame center, then moved by the planted offset turned by the roll.
-        truth_params['center_v'] = cv * os + shift_v
-        truth_params['center_u'] = cu * os + shift_u
+        render_cv, render_cu = grid.to_render_point(cv, cu)
+        truth_params['center_v'] = render_cv + shift_v
+        truth_params['center_u'] = render_cu + shift_u
         for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
             axis_val = getattr(body, axis_key, None)
             if axis_val is not None:
-                truth_params[axis_key] = float(axis_val) * os
+                truth_params[axis_key] = grid.to_render(float(axis_val))
         render_body = scaled_body(
             body,
-            center_v=cv * os,
-            center_u=cu * os,
+            center_v=render_cv,
+            center_u=render_cu,
             range_km=range_km,
-            oversample=os,
+            grid=grid,
             preview=frame.settings.preview,
         )
         bodies_with_ranges.append((render_body, truth_params))
@@ -432,7 +421,7 @@ def compose_scene_radiance(frame: SimFrame) -> None:
             spk_shift=_spk_shift,
             time=time,
             epoch=epoch,
-            os=os,
+            grid=grid,
             spokes_seed=ring_spokes_seed,
         )
     # Per-pixel observer distance of the nearest body touching each pixel, for
@@ -482,7 +471,7 @@ def compose_scene_radiance(frame: SimFrame) -> None:
             shift_u=shift_u,
             body_streams_seed=body_streams_seed,
             body_index=orig_idx,
-            oversample=os,
+            grid=grid,
             margin=margin,
             roll_deg=offset_rotation_deg,
         )
@@ -580,7 +569,7 @@ def compose_scene_radiance(frame: SimFrame) -> None:
             stars_layer,
             scene,
             psf_sigma=psf_sigma,
-            os=os,
+            grid=grid,
             seed=background_stars_seed,
             margin=margin,
             shift=(shift_v, shift_u),
@@ -591,14 +580,14 @@ def compose_scene_radiance(frame: SimFrame) -> None:
         # silently undoes the corresponding effect for smeared-star scenes.
         render_stars(
             stars_layer,
-            stars_params_scaled,
+            stars_params,
             shift_v,
             shift_u=shift_u,
             zero_point=zero_point,
             exposure_sec=integration_sec,
-            rendered_sigma=rendered_sigma,
+            psf_sigma=psf_sigma,
+            grid=grid,
             rotation_deg=offset_rotation_deg,
-            oversample=os,
             catalog_scatter_px=catalog_scatter_px,
             catalog_scatter_seed=catalog_scatter_seed,
             margin=margin,
@@ -618,7 +607,7 @@ def compose_scene_radiance(frame: SimFrame) -> None:
             shift_v=shift_v,
             shift_u=shift_u,
             body_streams_seed=body_streams_seed,
-            os=os,
+            grid=grid,
             margin=margin,
             roll_deg=offset_rotation_deg,
         )
@@ -689,7 +678,7 @@ def _bodies_and_rings_layers(
     shift_v: float,
     shift_u: float,
     body_streams_seed: int,
-    os: int,
+    grid: RenderGrid,
     margin: int,
     roll_deg: float,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
@@ -710,7 +699,7 @@ def _bodies_and_rings_layers(
         shift_v: The planted offset v turned by the roll, on the render grid.
         shift_u: The planted offset u turned by the roll, on the render grid.
         body_streams_seed: The scene's seed for every body's random streams.
-        os: The oversampling factor.
+        grid: The render grid of the layers.
         margin: How many pixels the layers extend past the frame on each side.
         roll_deg: The planted roll the bodies were turned by, in degrees.
 
@@ -736,7 +725,7 @@ def _bodies_and_rings_layers(
             shift_u=shift_u,
             body_streams_seed=body_streams_seed,
             body_index=orig_idx,
-            oversample=os,
+            grid=grid,
             margin=margin,
             roll_deg=roll_deg,
         )
@@ -761,7 +750,7 @@ def _resolve_ring_system_maps(
     spk_shift: Callable[[float], tuple[float, float]],
     time: float,
     epoch: float,
-    os: int,
+    grid: RenderGrid,
     spokes_seed: int,
 ) -> RingSystemMaps:
     """Place the ring system on the sky and render its per-pixel maps.
@@ -774,17 +763,17 @@ def _resolve_ring_system_maps(
 
     Parameters:
         ring_system: The scene's typed ``ring_system`` block.
-        shape: The oversampled render-grid shape.
+        shape: The render-grid shape of the planes.
         det_center_v: Detector-frame center v (the roll pivot and default
             ring center), in detector pixels.
         det_center_u: Detector-frame center u, in detector pixels.
-        shift_v: The planted offset v turned by the roll, on the oversampled grid.
-        shift_u: The planted offset u turned by the roll, on the oversampled grid.
+        shift_v: The planted offset v turned by the roll, on the render grid.
+        shift_u: The planted offset u turned by the roll, on the render grid.
         roll_deg: Planted camera-roll angle in degrees.
         spk_shift: The scene's parallax function (detector pixels per range).
         time: Scene time in TDB seconds.
         epoch: Ring epoch in TDB seconds.
-        os: The oversampling factor.
+        grid: The render grid of the planes.
         spokes_seed: The spoke field's realization sub-seed.
 
     Returns:
@@ -807,15 +796,16 @@ def _resolve_ring_system_maps(
         center_v = det_center_v + roll_cos * rel_v - roll_sin * rel_u
         center_u = det_center_u + roll_sin * rel_v + roll_cos * rel_u
         node_deg += roll_deg
+    render_center_v, render_center_u = grid.to_render_point(center_v, center_u)
     return render_ring_system(
         shape,
         ring_system,
-        center_v=center_v * os + shift_v,
-        center_u=center_u * os + shift_u,
+        center_v=render_center_v + shift_v,
+        center_u=render_center_u + shift_u,
         node_deg=node_deg,
         time=time,
         epoch=epoch,
-        oversample=os,
+        grid=grid,
         spokes_seed=spokes_seed,
     )
 
@@ -912,7 +902,7 @@ def _render_sky(
     scene: Scene,
     *,
     psf_sigma: float,
-    os: int,
+    grid: RenderGrid,
     seed: int,
     margin: int,
     shift: tuple[float, float],
@@ -926,10 +916,10 @@ def _render_sky(
     shift then moves it, as for every other object.
 
     Parameters:
-        plane: The oversampled point-source plane to deposit into.
+        plane: The render grid's point-source plane to deposit into.
         scene: The typed scene.
         psf_sigma: The render's PSF sigma in detector pixels.
-        os: The oversampling factor.
+        grid: The render grid of ``plane``.
         seed: The sky realization sub-seed.
         margin: How many pixels the plane extends past the frame on each side.
         shift: The planted offset turned by the roll, ``(v, u)`` on the render grid
@@ -955,7 +945,7 @@ def _render_sky(
         zero_point=zero_point,
         exposure_sec=integration_sec,
         diffuse_flux_per_px=float(declared_value(sky, 'diffuse_e_per_px')),
-        oversample=os,
+        grid=grid,
         rotation_deg=float(declared_value(scene, 'offset_rotation_deg')),
         margin=margin,
         shift_v=shift[0],
@@ -1023,39 +1013,3 @@ def _optics_needs_layers(scene: Scene) -> bool:
     if scene.optics is None:
         return False
     return any(declared_value(entry, 'object_class') != 'all' for entry in scene.optics.smear or ())
-
-
-def _scale_star_params(star: Star, os: int) -> Star:
-    """Scale a star's pixel-space fields to the oversampled render grid.
-
-    Catalog position, per-star PSF width, smear vector, PSF fitting-window size
-    (the record builder's default is materialized so it scales like an explicit
-    entry), the planted catalog-error displacement, and the companion separation
-    are all pixel-space, so they scale with the oversampling factor.  The
-    position scales by the same plain multiply as the rest because a scene
-    states it as a pixel corner -- measured from the grid's own corner
-    -- and uv 0 is the corner on either grid.  At ``os == 1`` every scaled value
-    equals its input value.
-
-    Parameters:
-        star: One typed scene star entry.
-        os: The oversampling factor.
-
-    Returns:
-        A scaled copy of the star entry.
-    """
-    changes: dict[str, Any] = {}
-    for key in ('v', 'u', 'move_v', 'move_u', 'catalog_error_v', 'catalog_error_u'):
-        value = getattr(star, key)
-        if value is not None:
-            changes[key] = float(value) * os
-    # The record builder's default window is materialized here so a defaulted
-    # entry scales exactly like an explicit one: the downsample stage divides
-    # every record's psf_size by os, which would otherwise shrink a defaulted
-    # window to (11 // os, 11 // os) detector pixels.
-    psf_size = star.psf_size if star.psf_size is not None else DEFAULT_PSF_SIZE
-    changes['psf_size'] = (int(psf_size[0]) * os, int(psf_size[1]) * os)
-    companion = star.companion
-    if companion is not None and companion.sep_px is not None:
-        changes['companion'] = dataclasses.replace(companion, sep_px=float(companion.sep_px) * os)
-    return dataclasses.replace(star, **changes)

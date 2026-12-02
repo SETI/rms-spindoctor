@@ -9,7 +9,8 @@ opposition surge (:mod:`spindoctor.sim.render.bodies.photometry`), craters
 (:mod:`spindoctor.sim.render.bodies.texture`).
 
 **Working grid and detector grid.**  The body is drawn on its *working grid*: the
-oversampled grid, or at oversample 1 the anti-aliasing supersample grid.  The
+render grid when it is finer than the detector, or otherwise the anti-aliasing
+supersample grid.  The
 silhouette, the smooth ellipsoid's surface normals, and the photometric law are
 all evaluated there, so a body is shaded where its outline is drawn.  This matters
 most near the limb, where the normal turns as the square root of the distance from
@@ -92,6 +93,7 @@ from spindoctor.sim.render.bodies.texture import (
     apply_transits,
     surface_texture_factor,
 )
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
@@ -113,9 +115,10 @@ __all__ = [
 class EllipsoidBodySpec:
     """Everything the ellipsoid renderer needs beyond size and center.
 
-    All pixel quantities are in units of the incoming render grid (the
-    oversampled grid when ``oversample`` > 1).  The three semi-axes may be given
-    by position; every other field is keyword-only.
+    All pixel quantities are in units of the render grid ``grid``, except the
+    surface texture and transit lengths, which are in detector pixels (see
+    :func:`~spindoctor.sim.render.bodies.render.render_single_body`).  The three
+    semi-axes may be given by position; every other field is keyword-only.
 
     Parameters:
         semi_a_px: Semi-axis a of the ellipsoid in pixels.
@@ -132,19 +135,20 @@ class EllipsoidBodySpec:
         crater_max_radius: Maximum crater radius as a fraction of ``semi_a_px``.
         crater_power_law_exponent: Crater radius power-law exponent.
         crater_relief_scale: Crater depth scale factor.
-        anti_aliasing: Anti-aliasing amount in [0, 1]; only consumed at
-            ``oversample`` 1, where it supersamples the body by up to 4 (an
-            oversampled scene already resolves the limb on its own grid).
+        anti_aliasing: Anti-aliasing amount in [0, 1]; only consumed when the
+            render grid is the detector grid, where it supersamples the body by up
+            to 4 (a finer render grid resolves the limb on its own).
         crater_seed: Seed for crater placement, of which the low 31 bits are used.
             None suits only a body that places no crater.
         crater_turn: The planted roll the body was turned by, in radians.  The
             craters are laid out for the body turned back by this angle and then
             turned with it, so a rolled body carries the unrolled body's craters.
-        oversample: The incoming grid's oversampling factor.  The body is drawn
-            and shaded on its working grid: the incoming grid, or its
-            anti-aliasing supersample at oversample 1.  Relief and craters are
-            laid out on the detector grid ``size / oversample`` (see
-            :func:`render_ellipsoid_body`).
+        grid: The render grid the frame is on.  The body is drawn and shaded on
+            its working grid: the render grid, or its anti-aliasing supersample
+            when the render grid is the detector grid.  Relief and craters are
+            laid out on the detector grid, the frame converted through ``grid``
+            (see :func:`render_ellipsoid_body`).  Only the grid's conversions
+            are read; the frame's size is the one passed with the spec.
         limb_relief_rms: Commanded limb-slice relief RMS (h/R; 0 = off).
         limb_relief_corr_deg: Relief correlation length, degrees of arc.
         relief_seed: Seed of the relief-field realization.
@@ -176,7 +180,7 @@ class EllipsoidBodySpec:
     anti_aliasing: float = 0.0
     crater_seed: int | None = None
     crater_turn: float = 0.0
-    oversample: int = 1
+    grid: RenderGrid
     limb_relief_rms: float = 0.0
     limb_relief_corr_deg: float = 15.0
     relief_seed: int = 0
@@ -237,8 +241,8 @@ def create_ellipsoid_body(
         :func:`render_ellipsoid_body`.
 
     Raises:
-        ValueError: If the frame size is not divisible by the oversample, or if the
-            spec places a crater but has no crater seed.
+        ValueError: If the frame does not span a whole number of detector pixels, or
+            if the spec places a crater but lacks a crater seed.
     """
     return render_ellipsoid_body(size, center, spec).intensity
 
@@ -270,13 +274,14 @@ def render_ellipsoid_body(
         The :class:`EllipsoidBodyRender` on the ``size`` grid.
 
     Raises:
-        ValueError: If the frame size is not divisible by the oversample, or if the
-            spec places a crater but has no crater seed.
+        ValueError: If the frame does not span a whole number of detector pixels, or
+            if the spec places a crater but lacks a crater seed.
     """
     size_v, size_u = size
-    os_in = max(1, int(spec.oversample))
-    if size_v % os_in or size_u % os_in:
-        raise ValueError(f'frame size {size} is not divisible by oversample {os_in}')
+    # The grid factor is the size of a detector pixel's block of render pixels.
+    block = spec.grid.factor
+    if size_v % block or size_u % block:
+        raise ValueError(f'frame size {size} is not divisible by the grid factor {block}')
 
     field: ReliefField | None = None
     if spec.limb_relief_rms > 0.0:
@@ -286,18 +291,18 @@ def render_ellipsoid_body(
         if field.h_max <= field.h_min:
             field = None
 
-    # At oversample 1 the anti-aliasing knob supersamples the body; an oversampled
-    # scene already resolves the limb, so its work grid IS the render grid.
-    anti_aliasing = spec.anti_aliasing if os_in == 1 else 0.0
+    # On the detector grid the anti-aliasing knob supersamples the body; a finer
+    # render grid resolves the limb, so its work grid IS the render grid.
+    anti_aliasing = spec.anti_aliasing if block == 1 else 0.0
     aa_scale = supersampling_scale(anti_aliasing)
-    up_factor = os_in * aa_scale
+    up_factor = block * aa_scale
     # The detector grid is where craters are drawn and where surface detail is laid
     # out.  It comes first: when the detail is laid out there, only the rectangle the
     # body covers is projected onto the working grid, since every pixel outside it
     # is 0.
     work_grid: EllipsoidProjection | None = None
     if up_factor > 1:
-        detector_grid = _detector_projection(size, center, spec, os_in=os_in)
+        detector_grid = _detector_projection(size, center, spec)
     else:
         work_grid = detector_grid = _project_box(size, center, spec, anti_aliasing=anti_aliasing)
     craters = _crater_layout(detector_grid, spec, crater_plane)
@@ -358,25 +363,25 @@ def render_ellipsoid_body(
 
 
 def _detector_projection(
-    size: tuple[int, int], center: tuple[float, float], spec: EllipsoidBodySpec, *, os_in: int
+    size: tuple[int, int], center: tuple[float, float], spec: EllipsoidBodySpec
 ) -> EllipsoidProjection:
-    """Project the body onto the detector grid of an incoming grid oversampled by ``os_in``.
+    """Project the body onto the detector grid of a frame on the spec's render grid.
 
     Parameters:
-        size: Frame dimensions (rows, columns) on the incoming grid.
-        center: Body center (v, u) in incoming-grid pixels.
-        spec: The body spec.
-        os_in: The incoming grid's oversampling factor.
+        size: Frame dimensions (rows, columns) on the render grid.
+        center: Body center (v, u) in render-grid pixels.
+        spec: The body spec, whose grid converts the frame to the detector.
 
     Returns:
         The detector-grid projection.
     """
+    grid = spec.grid
     return project_ellipsoid(
-        (size[0] // os_in, size[1] // os_in),
-        (center[0] / os_in, center[1] / os_in),
-        spec.semi_a_px / os_in,
-        semi_b_px=spec.semi_b_px / os_in,
-        semi_c_px=spec.semi_c_px / os_in,
+        (grid.to_detector_count(size[0]), grid.to_detector_count(size[1])),
+        (grid.to_detector(center[0]), grid.to_detector(center[1])),
+        grid.to_detector(spec.semi_a_px),
+        semi_b_px=grid.to_detector(spec.semi_b_px),
+        semi_c_px=grid.to_detector(spec.semi_c_px),
         rotation_z=spec.rotation_z,
         sub_observer_lat=spec.sub_observer_lat,
     )

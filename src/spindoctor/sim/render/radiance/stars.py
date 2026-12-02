@@ -12,8 +12,9 @@ The flux is normalized (not peak = f(vmag)): a star of magnitude ``vmag`` at
 the PSF then dictates the peak.  The zero point is in electrons per second for a
 CCD (the mass lands in the electron plane, added before Poisson) and in DN per
 second for the Voyager vidicon (which has no electron domain).  The deposit
-weight carries a factor ``oversample**2`` so the box-mean downsample conserves
-the per-star detector-grid sum exactly.
+weight carries the number of render pixels in one detector pixel (see
+:class:`~spindoctor.sim.render.stages.RenderGrid`), so the box-mean downsample
+conserves the per-star detector-grid sum exactly.
 
 The background sky field draws its star counts from a cumulative star-count law
 ``log10 N(<m) = a + b*m`` per square degree, scaled by the frame's field of
@@ -37,6 +38,7 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth import Star
 from spindoctor.sim.seeds import derive_effect_seed
@@ -74,7 +76,7 @@ def total_flux_for_vmag(vmag: float, *, zero_point: float, exposure_sec: float) 
         exposure_sec: The scene exposure in seconds.
 
     Returns:
-        The total flux to deposit as a point mass (before the ``os**2`` weight).
+        The total flux to deposit as a point mass, per detector pixel of area.
     """
     return float(float(zero_point) * 10.0 ** (-0.4 * float(vmag)) * float(exposure_sec))
 
@@ -130,7 +132,7 @@ def _deposit_point_mass(
     apply).
 
     Parameters:
-        img: The (oversampled) point-source plane, modified in place.
+        img: The render grid's point-source plane, modified in place.
         v: Centroid v coordinate on the grid of ``img``.
         u: Centroid u coordinate on the grid of ``img``.
         total: Total flux to deposit.
@@ -166,26 +168,27 @@ def _deposit_point_mass(
 
 @lru_cache(maxsize=1)
 def _render_stars_cached(
-    size_v: int,
-    size_u: int,
     stars_params: tuple[Star, ...],
     *,
     shift_v: float,
     shift_u: float,
     zero_point: float,
     exposure_sec: float,
-    rendered_sigma: float,
+    psf_sigma: float,
     rotation_deg: float,
-    oversample: int,
+    grid: RenderGrid,
     catalog_scatter_px: float,
     catalog_scatter_seed: int,
     margin: int,
 ) -> tuple[Any, ...]:
     """Internal cached function to compute star deposition.
 
-    ``size_v`` and ``size_u`` are the frame's; the plane extends ``margin`` pixels
-    past it on each side, and every position below is a frame position.
+    The plane is the frame on ``grid`` and extends ``margin`` pixels past it on each
+    side, and every position below is a frame position.  The scene's stars are in
+    detector pixels, and the placement converts them to the render grid; the records
+    and the hit-test entries are returned in detector pixels.
     """
+    size_v, size_u = grid.shape
     img = np.zeros((size_v + 2 * margin, size_u + 2 * margin), dtype=np.float64)
     sim_star_list: list[MutableStar] = []
     star_info: list[dict[str, Any]] = []
@@ -213,9 +216,9 @@ def _render_stars_cached(
         return cos_t * dv - sin_t * du, sin_t * dv + cos_t * du
 
     # A star's catalog position arrives in pixel corner coordinates and is placed
-    # below in pixel centric ones; on this oversampled grid the half pixel
-    # between the two is scaled by ``os`` alongside every other pixel quantity.
-    half_px = PIXEL_CENTER_TO_CORNER_PX * oversample
+    # below in pixel centric ones; the half detector pixel between the two converts
+    # to the render grid alongside every other length.
+    half_px = grid.to_render(PIXEL_CENTER_TO_CORNER_PX)
     # The pivot is the frame's center, ``size / 2`` in pixel corner coordinates,
     # written here pixel centric -- the same point the body and ring paths turn
     # their geometry about.  Pivoting on ``size / 2`` read pixel centric instead
@@ -224,54 +227,61 @@ def _render_stars_cached(
     # disagreed with (#642).
     roll_center_v = size_v / 2.0 - half_px
     roll_center_u = size_u / 2.0 - half_px
-    # A point mass deposited at a detector coordinate scaled by ``os`` lands its
-    # box-downsample centroid half a subsample low; the (os - 1) / 2 shift maps
-    # it back so the deposited star centroids exactly at its catalog position.
-    grid_shift = (oversample - 1) / 2.0
+    # A pixel centric detector coordinate times the factor falls (factor - 1) / 2
+    # render pixels short of the center of its detector pixel's block.  This shift,
+    # the block center of detector pixel 0, moves the deposit there, so the deposited
+    # star centroids exactly at its catalog position.
+    grid_shift = grid.to_render_centric(0.0)
     # The hit-test half-window records the rendered star extent (a few sigma of
-    # the scene PSF), in oversampled units; the downsample divides it back to
-    # detector units.  The floor is one DETECTOR pixel (``oversample``
-    # subsamples), matching the editor's one-pixel click-target floor: a
-    # narrow-PSF star would otherwise record a sub-pixel window after the
-    # downsample's divide and offer no whole-pixel hit target.
-    psf_half = max(oversample, int(np.round(3.0 * rendered_sigma)))
+    # the scene PSF).  The floor is one detector pixel, matching the editor's
+    # one-pixel click-target floor: a narrow-PSF star would otherwise record a
+    # sub-pixel window and offer no whole-pixel hit target.
+    rendered_sigma = grid.to_render(psf_sigma)
+    psf_half = max(grid.to_render_count(1), int(np.round(3.0 * rendered_sigma)))
     # A scene-level catalog-scatter sigma draws a per-star position error from a
     # seeded stream (byte-stable across processes), added to any explicit
     # per-star catalog_error.  The stream is consumed in star order so a scene's
     # scatter realization is reproducible; scenes with no scatter draw nothing.
-    scatter_rng = np.random.default_rng(catalog_scatter_seed) if catalog_scatter_px > 0.0 else None
+    scatter_px = grid.to_render(catalog_scatter_px)
+    scatter_rng = np.random.default_rng(catalog_scatter_seed) if scatter_px > 0.0 else None
+    detector_v, detector_u = grid.detector_shape
 
     for i, star_params in enumerate(stars_params):
         # The record is built by the builder shared with the navigator-side star
         # model, so both sides' catalog defaults match.  It reads only idealized
         # keys, so the record carries the catalog (v, u) and vmag -- never the
         # planted error that displaces the rendered star below.
-        star = star_record(star_params, index=i, default_v=size_v / 2, default_u=size_u / 2)
+        star = star_record(
+            star_params, index=i, default_v=detector_v / 2, default_u=detector_u / 2
+        )
         sim_star_list.append(star)
 
-        # The record states the catalog position in pixel corner coordinates on
-        # this oversampled grid, so it is the scene's detector position times
-        # ``os``.  The placement below -- the roll center, the planted offset,
-        # the catalog error, the hit-test entries -- is pixel centric on that
-        # grid, and ``corner * os - PIXEL_CENTER_TO_CORNER_PX * os`` is
-        # ``(corner - PIXEL_CENTER_TO_CORNER_PX) * os``, which is that position.
-        # ``grid_shift`` below lands it on the oversampled grid itself.
-        rel_v = star.v - half_px - roll_center_v
-        rel_u = star.u - half_px - roll_center_u
+        # The record states the catalog position in detector pixel corner
+        # coordinates, which convert to the render grid by the grid's multiply.  The
+        # placement below -- the roll center, the planted offset, the catalog error,
+        # the hit-test entries -- is pixel centric there, and
+        # ``corner * factor - PIXEL_CENTER_TO_CORNER_PX * factor`` is
+        # ``(corner - PIXEL_CENTER_TO_CORNER_PX) * factor``, which is that position.
+        # ``grid_shift`` below lands it on the render grid itself.
+        star_v, star_u = grid.to_render_point(star.v, star.u)
+        rel_v = star_v - half_px - roll_center_v
+        rel_u = star_u - half_px - roll_center_u
         rot_v = cos_t * rel_v - sin_t * rel_u
         rot_u = sin_t * rel_v + cos_t * rel_u
         # The planted per-star catalog error (explicit plus the seeded scene
         # scatter draw) displaces the RENDERED star off the catalog position the
         # navigator predicts from; it is unrecoverable astrometric residual.
-        err_v = float(declared_value(star_params, 'catalog_error_v'))
-        err_u = float(declared_value(star_params, 'catalog_error_u'))
+        err_v, err_u = grid.to_render_point(
+            float(declared_value(star_params, 'catalog_error_v')),
+            float(declared_value(star_params, 'catalog_error_u')),
+        )
         if scatter_rng is not None:
-            err_v += float(scatter_rng.normal(0.0, catalog_scatter_px))
-            err_u += float(scatter_rng.normal(0.0, catalog_scatter_px))
+            err_v += float(scatter_rng.normal(0.0, scatter_px))
+            err_u += float(scatter_rng.normal(0.0, scatter_px))
         err_v, err_u = turn(err_v, err_u)
         star_offset_v = roll_center_v + rot_v + shift_v + err_v
         star_offset_u = roll_center_u + rot_u + shift_u + err_u
-        move_v, move_u = turn(star.move_v, star.move_u)
+        move_v, move_u = turn(*grid.to_render_point(star.move_v, star.move_u))
 
         # A variable star renders at a brightness delta_mag off its catalog vmag
         # (positive = fainter); the catalog vmag stays what the navigator sees.
@@ -284,7 +294,7 @@ def _render_stars_cached(
             img,
             star_offset_v + grid_shift,
             star_offset_u + grid_shift,
-            total=total * oversample**2,
+            total=total * grid.block_size,
             move_v=move_v,
             move_u=move_u,
             margin=margin,
@@ -299,7 +309,7 @@ def _render_stars_cached(
         companion = star_params.companion
         has_companion = companion is not None and float(declared_value(companion, 'sep_px')) > 0.0
         if companion is not None and has_companion:
-            sep = float(declared_value(companion, 'sep_px'))
+            sep = grid.to_render(float(declared_value(companion, 'sep_px')))
             angle = np.radians(float(declared_value(companion, 'angle_deg')))
             comp_dmag = float(declared_value(companion, 'delta_mag'))
             comp_total = total_flux_for_vmag(
@@ -312,7 +322,7 @@ def _render_stars_cached(
                 img,
                 star_offset_v + grid_shift + comp_dv,
                 star_offset_u + grid_shift + comp_du,
-                total=comp_total * oversample**2,
+                total=comp_total * grid.block_size,
                 move_v=move_v,
                 move_u=move_u,
                 margin=margin,
@@ -320,20 +330,19 @@ def _render_stars_cached(
 
         # Truth metadata: the rendered-vs-catalog delta (position error and
         # magnitude offset), whether a companion was planted, and the realized
-        # navigable flag.  The position keys are oversampled-grid pixels; the
-        # downsample stage divides them back to detector pixels alongside
-        # center_v/center_u.  These stay on the image side of the boundary.
+        # navigable flag.  The pixel-space keys convert back to detector pixels
+        # through the grid.  These stay on the image side of the boundary.
         star_info.append(
             {
                 'name': star.name,
-                'center_v': star_offset_v,
-                'center_u': star_offset_u,
-                'sigma': rendered_sigma,
-                'psf_half_v': psf_half,
-                'psf_half_u': psf_half,
+                'center_v': grid.to_detector(star_offset_v),
+                'center_u': grid.to_detector(star_offset_u),
+                'sigma': grid.to_detector(rendered_sigma),
+                'psf_half_v': grid.to_detector(psf_half),
+                'psf_half_u': grid.to_detector(psf_half),
                 'total_flux': total,
-                'catalog_error_v': err_v,
-                'catalog_error_u': err_u,
+                'catalog_error_v': grid.to_detector(err_v),
+                'catalog_error_u': grid.to_detector(err_u),
                 'delta_mag': delta_mag,
                 'has_companion': has_companion,
                 'navigable': bool(declared_value(star_params, 'navigable')),
@@ -351,9 +360,9 @@ def render_stars(
     shift_u: float,
     zero_point: float,
     exposure_sec: float,
-    rendered_sigma: float,
+    psf_sigma: float,
+    grid: RenderGrid,
     rotation_deg: float = 0.0,
-    oversample: int = 1,
     catalog_scatter_px: float = 0.0,
     catalog_scatter_seed: int = 0,
     margin: int = 0,
@@ -361,36 +370,37 @@ def render_stars(
     """Deposit catalog stars into the point-source plane. Returns (plane, list, info).
 
     Each star's total flux (``zero_point * 10**(-0.4 * vmag) * exposure_sec``) is
-    deposited as a sub-pixel point mass carrying the ``oversample**2`` weight, so
-    the box-mean downsample conserves the per-star sum and the whole-scene optics
+    deposited as a sub-pixel point mass weighted by the grid's render pixels per
+    detector pixel, so the box-mean downsample conserves the per-star sum and the
+    whole-scene optics
     PSF is the star's only convolution.  A star may render off its catalog
     position (a per-star ``catalog_error_*`` plus the seeded scene scatter), at a
     variable brightness (``delta_mag``), and with an unresolved ``companion`` --
     all image-side truth the navigator is not told (see the star truth keys).
 
     Parameters:
-        point_plane: The (oversampled) point-source plane, deposited into in
+        point_plane: The render grid's point-source plane, deposited into in
             place (electrons for a CCD, DN for the vidicon).
-        stars_params: The typed scene stars, scaled to the render grid by the caller.
-        shift_v: V shift (oversampled units) applied to every star after the roll.
+        stars_params: The typed scene stars, in detector pixels.
+        shift_v: V shift (render pixels) applied to every star after the roll.
             The radiance stage passes the planted offset turned by the roll, R d (see
             :func:`~spindoctor.sim.render.roll.boresight_shift`), so the roll turns
             the stars about the boresight.
-        shift_u: U shift (oversampled units) applied to every star after the roll, the
+        shift_u: U shift (render pixels) applied to every star after the roll, the
             u component of the same R d.
         zero_point: Flux a magnitude-0 star deposits per second.
         exposure_sec: The scene exposure in seconds.
-        rendered_sigma: The scene PSF core sigma the stars render at (oversampled
-            units), recorded in the hit-test metadata.
+        psf_sigma: The scene PSF core sigma the stars render at (detector pixels),
+            recorded in the hit-test metadata.
+        grid: The render grid of ``point_plane``.
         rotation_deg: Camera-roll angle (degrees) applied before the shift,
             modeling a pointing rotation the star techniques recover.  It turns
             the stars about the frame's center, ``(size_v / 2, size_u / 2)`` in
             pixel corner coordinates, which is the point the body and ring
             geometry turns about.  A star's smear track, its companion's offset,
             and its catalog error turn by the same angle.
-        oversample: The render-grid oversampling factor.
-        catalog_scatter_px: Scene-level per-star position-scatter sigma
-            (oversampled units); 0 disables it.
+        catalog_scatter_px: Scene-level per-star position-scatter sigma (detector
+            pixels); 0 disables it.
         catalog_scatter_seed: Seed for the per-star scatter stream.
         margin: How many pixels the plane extends past the frame on each side.  A
             star there deposits its light into the plane like one in the frame.  The
@@ -401,29 +411,25 @@ def render_stars(
         # Adding an all-zero deposit would leave the plane as it is, but would write
         # every pixel of two frame-sized planes.
         return point_plane, [], []
-    size_v = point_plane.shape[0] - 2 * margin
-    size_u = point_plane.shape[1] - 2 * margin
     cached_img, cached_star_list, cached_star_info = _render_stars_cached(
-        size_v,
-        size_u,
         tuple(stars_params),
         shift_v=shift_v,
         shift_u=shift_u,
         zero_point=zero_point,
         exposure_sec=exposure_sec,
-        rendered_sigma=rendered_sigma,
+        psf_sigma=psf_sigma,
         rotation_deg=rotation_deg,
-        oversample=oversample,
+        grid=grid,
         catalog_scatter_px=catalog_scatter_px,
         catalog_scatter_seed=catalog_scatter_seed,
         margin=margin,
     )
-    # Point deposits are added (never clipped) on the oversampled grid; the optics
+    # Point deposits are added (never clipped) on the render grid; the optics
     # PSF spreads them and the detector conversion clips after the downsample.
     point_plane += cached_img
-    # The caller (and the downsample stage) rescale the hit-test entries and the
-    # star records in place, so hand out fresh copies rather than the cached
-    # objects.
+    # The truth the caller receives is its own to change, so hand out fresh copies
+    # rather than the cached objects.
+
     return (
         point_plane,
         [copy.copy(star) for star in cached_star_list],
@@ -433,8 +439,6 @@ def render_stars(
 
 @lru_cache(maxsize=1)
 def _render_sky_counts_cached(
-    size_v: int,
-    size_u: int,
     *,
     seed: int,
     a: float,
@@ -444,7 +448,7 @@ def _render_sky_counts_cached(
     faint_cutoff_mag: float,
     zero_point: float,
     exposure_sec: float,
-    oversample: int,
+    grid: RenderGrid,
     rotation_deg: float,
     margin: int,
     shift_v: float,
@@ -452,9 +456,10 @@ def _render_sky_counts_cached(
 ) -> NDArrayFloatType:
     """Internal cached function to compute the background-sky star field.
 
-    ``size_v`` and ``size_u`` are the frame's, and ``fov_deg2`` is its field of view;
-    the plane extends ``margin`` pixels past the frame on each side.
+    The plane is the frame on ``grid``, whose field of view is ``fov_deg2``, and
+    extends ``margin`` pixels past the frame on each side.
     """
+    size_v, size_u = grid.shape
     plane = np.zeros((size_v + 2 * margin, size_u + 2 * margin), dtype=np.float64)
     # Cumulative count per square degree down to the faint cutoff, scaled to the
     # frame's field of view and the local-density multiplier.
@@ -489,17 +494,17 @@ def _render_sky_counts_cached(
         (mags, vs, us),
         (size_v, size_u),
         seed=seed,
-        star_density=n_expected / ((size_v / oversample) * (size_u / oversample)),
+        star_density=n_expected / (grid.to_detector(size_v) * grid.to_detector(size_u)),
         b=b,
         faint_cutoff_mag=faint_cutoff_mag,
         rotation_deg=rotation_deg,
-        oversample=oversample,
+        grid=grid,
         margin=margin,
         shift=(shift_v, shift_u),
     )
     for mag, v, u in zip(mags.tolist(), vs.tolist(), us.tolist(), strict=True):
         total = total_flux_for_vmag(float(mag), zero_point=zero_point, exposure_sec=exposure_sec)
-        _deposit_point_mass(plane, v, u, total=total * oversample**2, margin=margin)
+        _deposit_point_mass(plane, v, u, total=total * grid.block_size, margin=margin)
     return plane
 
 
@@ -553,7 +558,7 @@ def _sky_beyond_the_frame(
     b: float,
     faint_cutoff_mag: float,
     rotation_deg: float,
-    oversample: int,
+    grid: RenderGrid,
     margin: int,
     shift: tuple[float, float],
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
@@ -590,7 +595,7 @@ def _sky_beyond_the_frame(
         b: Cumulative-count law slope per magnitude.
         faint_cutoff_mag: The faint magnitude the count integral is truncated at.
         rotation_deg: The roll in degrees, from ``+v`` toward ``+u``.
-        oversample: The render-grid oversampling factor.
+        grid: The render grid of the plane.
         margin: How many render-grid pixels the plane extends past the frame.
         shift: The ``(v, u)`` shift applied to every star after the roll, on the
             render grid.
@@ -600,7 +605,7 @@ def _sky_beyond_the_frame(
         frame's first pixel, of the stars in the plane.
     """
     size_v, size_u = size
-    tile = _SKY_TILE_DETECTOR_PX * oversample
+    tile = grid.to_render_count(_SKY_TILE_DETECTOR_PX)
     n_tile = star_density * _SKY_TILE_DETECTOR_PX**2
     plane_v = size_v + 2 * margin
     plane_u = size_u + 2 * margin
@@ -686,7 +691,7 @@ def render_sky_counts(
     zero_point: float,
     exposure_sec: float,
     diffuse_flux_per_px: float,
-    oversample: int,
+    grid: RenderGrid,
     rotation_deg: float = 0.0,
     margin: int = 0,
     shift_v: float = 0.0,
@@ -710,7 +715,7 @@ def render_sky_counts(
     every star beyond it are the same whatever the margin's width.
 
     Parameters:
-        point_plane: The (oversampled) point-source plane, modified in place.
+        point_plane: The render grid's point-source plane, modified in place.
         seed: The stage sub-seed for the sky realization.
         a: Cumulative-count law intercept ``log10 N(<m)`` at ``m = 0``.
         b: Cumulative-count law slope per magnitude.
@@ -721,7 +726,7 @@ def render_sky_counts(
         exposure_sec: The scene exposure in seconds.
         diffuse_flux_per_px: A flat diffuse-sky pedestal per detector pixel (0
             disables it).
-        oversample: The render-grid oversampling factor.
+        grid: The render grid of ``point_plane``.
         rotation_deg: Camera-roll angle in degrees, from ``+v`` toward ``+u``.
         margin: How many pixels the plane extends past the frame on each side.
         shift_v: V shift (render-grid units) applied to every star after the roll.
@@ -731,15 +736,10 @@ def render_sky_counts(
         shift_u: U shift (render-grid units) applied to every star after the roll,
             the u component of the same R d.
     """
-    size_v = point_plane.shape[0] - 2 * margin
-    size_u = point_plane.shape[1] - 2 * margin
-    det_v = size_v / oversample
-    det_u = size_u / oversample
+    det_v, det_u = grid.detector_shape
     deg_per_px = float(pixel_scale_arcsec) / 3600.0
     fov_deg2 = det_v * det_u * deg_per_px**2
     plane = _render_sky_counts_cached(
-        size_v,
-        size_u,
         seed=seed,
         a=float(a),
         b=float(b),
@@ -748,7 +748,7 @@ def render_sky_counts(
         faint_cutoff_mag=float(faint_cutoff_mag),
         zero_point=float(zero_point),
         exposure_sec=float(exposure_sec),
-        oversample=int(oversample),
+        grid=grid,
         rotation_deg=float(rotation_deg),
         margin=int(margin),
         shift_v=float(shift_v),

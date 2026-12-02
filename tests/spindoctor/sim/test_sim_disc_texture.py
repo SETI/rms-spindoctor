@@ -15,6 +15,7 @@ import pytest
 
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
 from spindoctor.sim.render.bodies.texture import DiscTextureSpec, TransitSpec
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 200
@@ -48,6 +49,7 @@ def _spec(
         surge_amplitude=1.0,
         disc_texture=disc_texture,
         transits=transits,
+        grid=RenderGrid((_SIZE, _SIZE)),
     )
 
 

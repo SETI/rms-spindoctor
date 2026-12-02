@@ -144,7 +144,6 @@ def _warp_fixed_point(distortion: dict[str, Any]) -> float:
     apply_distortion(
         frame,
         random_seed=_scene({})['random_seed'],
-        oversample=_OVERSAMPLE,
         distortion=OpticsDistortion(**distortion),
     )
 

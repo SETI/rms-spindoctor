@@ -23,6 +23,7 @@ from spindoctor.sim.render.bodies.relief import (
     synthesize_relief_field,
 )
 from spindoctor.sim.render.bodies.relief_sight import visible_surface_directions
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.shared.ellipsoid import EllipsoidProjection
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -261,7 +262,7 @@ def _relief_spec(**extra: Any) -> EllipsoidBodySpec:
         'limb_relief_rms': 0.05,
         'limb_relief_corr_deg': 8.0,
         'relief_seed': 3,
-        'oversample': 4,
+        'grid': RenderGrid((156, 156), 4),
     }
     values.update(extra)
     return EllipsoidBodySpec(**values)
@@ -269,7 +270,7 @@ def _relief_spec(**extra: Any) -> EllipsoidBodySpec:
 
 def _render(spec: EllipsoidBodySpec) -> NDArrayFloatType:
     """The body on a frame 2.6 radii across, its center off the pixel grid."""
-    size = int(2.6 * spec.semi_a_px / spec.oversample) * spec.oversample
+    size = int(2.6 * spec.grid.to_detector(spec.semi_a_px)) * spec.grid.factor
     return create_ellipsoid_body((size, size), (size / 2.0 + 0.3, size / 2.0 - 0.7), spec)
 
 
@@ -278,7 +279,7 @@ def _render(spec: EllipsoidBodySpec) -> NDArrayFloatType:
     [
         {},
         {'limb_relief_corr_deg': 3.0},
-        {'oversample': 1, 'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0},
+        {'grid': RenderGrid((156, 156)), 'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0},
     ],
     ids=['detector-grid-tilt', 'whole-working-grid', 'oversample-1'],
 )

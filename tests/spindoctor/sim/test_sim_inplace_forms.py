@@ -35,6 +35,7 @@ from spindoctor.sim.render.bodies.placement import BodyCoverage, UncoveredFracti
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import FeatureBoundaries, feature_tau
 from spindoctor.sim.render.rings.render import _GRID_STRIP_ROWS, _ring_plane_grid
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
@@ -305,7 +306,9 @@ def test_density_wave_is_its_plain_expression() -> None:
     """The density wave's profile has the plain expression's bits."""
     r = _decimal(100.0, 900.0, (2000,), seed=5)
     r_edge = np.full_like(r, 120.3)
-    result = feature_tau(_WAVE_FEATURE, r, FeatureBoundaries(inner=r_edge, outer=None), os=3)
+    result = feature_tau(
+        _WAVE_FEATURE, r, FeatureBoundaries(inner=r_edge, outer=None), grid=RenderGrid((64, 64), 3)
+    )
     _assert_identical(result, _plain_wave(r, r_edge, os=3))
 
 
@@ -557,7 +560,10 @@ def _float32_radial_scale(project: Callable[..., Any], scale: Callable[..., Any]
         ),
         pytest.param(
             lambda: _loose_feature_tau(
-                _WAVE_FEATURE, 150.7, _LooseFeatureBoundaries(inner=120.3, outer=None), os=3
+                _WAVE_FEATURE,
+                150.7,
+                _LooseFeatureBoundaries(inner=120.3, outer=None),
+                grid=RenderGrid((64, 64), 3),
             ),
             lambda: _plain_wave(150.7, 120.3, os=3),
             id='density_wave_scalar',

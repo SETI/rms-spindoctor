@@ -11,6 +11,7 @@ import pytest
 from scipy.special import erfc
 
 from spindoctor.sim.render.bodies import render as body_render
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.validate import parse_body
 from spindoctor.support.types import NDArrayFloatType
@@ -42,7 +43,9 @@ def _middle_row(
     if roughness_rms is not None:
         params['limb_roughness_rms'] = roughness_rms
     img = np.zeros((128, int(2 * radius_px + 56)))
-    body_render.render_single_body(img, parse_body(params), 0.0, shift_u=0.0, body_streams_seed=7)
+    body_render.render_single_body(
+        img, parse_body(params), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
+    )
     row: NDArrayFloatType = img[64]
     return row
 
@@ -134,7 +137,7 @@ def _render_body() -> None:
         shift_u=0.0,
         body_streams_seed=7,
         body_index=3,
-        oversample=2,
+        grid=RenderGrid((img.shape[0] // 2, img.shape[1] // 2), 2),
     )
 
 

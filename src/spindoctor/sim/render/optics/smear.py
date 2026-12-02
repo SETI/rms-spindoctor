@@ -27,7 +27,7 @@ import numpy as np
 from scipy.signal import fftconvolve
 
 from spindoctor.sim.render.roll import turn_vector
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_optics import OpticsSmear
 from spindoctor.support.stable_math import stable_hypot
@@ -92,7 +92,7 @@ def _kernel_radius(dv_px: float, du_px: float) -> int:
     return int(np.ceil(max(abs(dv_px), abs(du_px)) / 2.0)) + 1
 
 
-def smear_reach_px(smear: Sequence[OpticsSmear], *, oversample: int, roll_deg: float = 0.0) -> int:
+def smear_reach_px(smear: Sequence[OpticsSmear], *, grid: RenderGrid, roll_deg: float = 0.0) -> int:
     """How far the scene's smear spreads light, in render-grid pixels.
 
     A drift track runs half the drift to each side of the center, and the bilinear
@@ -104,7 +104,7 @@ def smear_reach_px(smear: Sequence[OpticsSmear], *, oversample: int, roll_deg: f
 
     Parameters:
         smear: The scene's ``optics.smear`` entries of per-class motion.
-        oversample: The render-grid oversampling factor.
+        grid: The render grid, to which the detector-pixel drift converts.
         roll_deg: The planted camera roll in degrees, from ``+v`` toward ``+u``.
 
     Returns:
@@ -115,8 +115,8 @@ def smear_reach_px(smear: Sequence[OpticsSmear], *, oversample: int, roll_deg: f
     reach = 0
     for dv, du in vectors:
         # The same negligible-drift test smear_kernel applies.
-        if float(stable_hypot(dv * oversample, du * oversample)) >= 1e-9:
-            half = max(abs(dv), abs(du)) * oversample / 2.0
+        if float(stable_hypot(grid.to_render(dv), grid.to_render(du))) >= 1e-9:
+            half = grid.to_render(max(abs(dv), abs(du))) / 2.0
             reach = max(reach, math.ceil(half))
     return reach
 
@@ -164,26 +164,25 @@ def apply_smear(
     frame: SimFrame,
     *,
     smear: Sequence[OpticsSmear],
-    oversample: int,
     roll_deg: float = 0.0,
 ) -> None:
     """Apply whole-scene or differential motion smear in place.
 
     The drift is the scene's motion across the detector, so a planted camera roll
-    turns every motion vector with the rest of the scene.
+    turns every motion vector with the rest of the scene.  The motion vectors are in
+    detector pixels and convert to the frame's render grid.
 
     Parameters:
         frame: The frame whose signal (and, for whole-scene smear, point-source)
             plane is smeared in place.
         smear: The scene's ``optics.smear`` entries of per-class motion.
-        oversample: The render-grid oversampling factor (motion vectors are in
-            detector pixels and scale to the render grid).
         roll_deg: The planted camera roll in degrees, from ``+v`` toward ``+u``.
     """
+    grid = frame.grid
     (all_dv, all_du), per_class = _turned_smear(smear, roll_deg)
 
     if not per_class:
-        kernel = smear_kernel(all_dv * oversample, all_du * oversample)
+        kernel = smear_kernel(grid.to_render(all_dv), grid.to_render(all_du))
         if kernel is None:
             return
         _convolve_in_place(frame.signal, kernel)
@@ -195,7 +194,7 @@ def apply_smear(
     if layers is None:
         # No per-class layers were captured; fall back to the whole-scene
         # vector so the smear still contributes rather than silently vanishing.
-        kernel = smear_kernel(all_dv * oversample, all_du * oversample)
+        kernel = smear_kernel(grid.to_render(all_dv), grid.to_render(all_du))
         if kernel is not None:
             _convolve_in_place(frame.signal, kernel)
             if float(np.count_nonzero(frame.point_e)) > 0.0:
@@ -208,7 +207,7 @@ def apply_smear(
     for object_class in _SIGNAL_LAYER_CLASSES:
         layer = np.asarray(layers[object_class], dtype=np.float64).copy()
         pdv, pdu = per_class.get(object_class, (0.0, 0.0))
-        kernel = smear_kernel((all_dv + pdv) * oversample, (all_du + pdu) * oversample)
+        kernel = smear_kernel(grid.to_render(all_dv + pdv), grid.to_render(all_du + pdu))
         if kernel is not None:
             layer = fftconvolve(layer, kernel, mode='same')
         signal_result += layer
@@ -220,7 +219,7 @@ def apply_smear(
 
     star_layer = np.asarray(layers[_POINT_LAYER_CLASS], dtype=np.float64).copy()
     sdv, sdu = per_class.get(_POINT_LAYER_CLASS, (0.0, 0.0))
-    kernel = smear_kernel((all_dv + sdv) * oversample, (all_du + sdu) * oversample)
+    kernel = smear_kernel(grid.to_render(all_dv + sdv), grid.to_render(all_du + sdu))
     if kernel is not None:
         star_layer = fftconvolve(star_layer, kernel, mode='same')
     frame.point_e[:] = star_layer

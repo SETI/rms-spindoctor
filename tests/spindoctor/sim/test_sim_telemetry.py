@@ -33,7 +33,7 @@ from spindoctor.sim.render.detector.params import (
 )
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.feature_loci import FeatureLoci, choose_pixels, extract_feature_loci
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.loss import apply_line_garble, apply_pixel_spikes
 from spindoctor.sim.render.telemetry.stage import TELEMETRY_APPLIERS, apply_telemetry
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -55,7 +55,7 @@ def _frame(
         point_e=np.zeros((size, size), dtype=np.float64),
         settings=settings_for({'instrument': 'generic', 'random_seed': 7}),
         scene=typed_scene({'instrument': 'generic', 'random_seed': 7}),
-        oversample=1,
+        grid=RenderGrid((size, size)),
         truth=truth or {},
     )
 

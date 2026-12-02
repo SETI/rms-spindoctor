@@ -16,6 +16,7 @@ from tests.spindoctor.sim.scenes import disc_body
 from spindoctor.nav_model.simulated.predicted_body import render_predicted_body
 from spindoctor.sim.render.bodies import haze_geometry
 from spindoctor.sim.render.bodies.render import render_single_body
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
@@ -52,7 +53,9 @@ def _render(**keys: Any) -> tuple[NDArrayFloatType, dict[str, Any]]:
         **keys,
     )
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    _mask, info = render_single_body(img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7)
+    _mask, info = render_single_body(
+        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
+    )
     return img, info
 
 
@@ -124,7 +127,12 @@ def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> N
     )
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     image_mask, _info = render_single_body(
-        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7
+        img,
+        parse_body(body),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(img.shape),
     )
     predicted = render_predicted_body(
         parse_body(body),
@@ -336,5 +344,7 @@ def _render_lit(**keys: Any) -> NDArrayFloatType:
     """
     body = {**disc_body(_CENTER, _CENTER, _RADIUS), **keys}
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    render_single_body(img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7)
+    render_single_body(
+        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
+    )
     return img

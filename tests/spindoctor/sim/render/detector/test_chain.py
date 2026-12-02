@@ -12,7 +12,7 @@ from tests.spindoctor.sim.scenes import settings_for, typed_scene
 from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec
 from spindoctor.sim.render.detector import apply_detector
 from spindoctor.sim.render.detector.chain import NOISE_KEYS_READ
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 
 # coiss_nac catalog: nominal surface scale 55k e- per signal 1.0 over the 1 s
 # reference exposure, gain state 2 = 30 e-/DN, bias 20 DN.
@@ -39,6 +39,7 @@ def _run_detector(
         point_e=np.zeros((size, size), dtype=np.float64),
         settings=settings_for(params),
         scene=typed_scene(params),
+        grid=RenderGrid((size, size)),
     )
     apply_detector(frame)
     return frame.signal

@@ -31,7 +31,7 @@ from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ell
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec, DiscTextureSpec, TransitSpec
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.pipeline import STAGES
-from spindoctor.sim.render.stages import downsample_to_detector
+from spindoctor.sim.render.stages import RenderGrid, downsample_to_detector
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
@@ -95,7 +95,7 @@ def _centroid(image: np.ndarray) -> tuple[float, float]:
 
 def test_render_oversample_defaults_to_one_without_a_psf() -> None:
     """A scene with no PSF renders on the detector grid."""
-    assert settings_for({'random_seed': 1, 'size_v': 16, 'size_u': 16}).oversample == 1
+    assert settings_for({'random_seed': 1, 'size_v': 16, 'size_u': 16}).grid.factor == 1
 
 
 def test_render_oversample_is_four_with_a_psf() -> None:
@@ -106,7 +106,7 @@ def test_render_oversample_is_four_with_a_psf() -> None:
         'size_u': 16,
         'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}},
     }
-    assert settings_for(scene).oversample == 4
+    assert settings_for(scene).grid.factor == 4
 
 
 def test_render_oversample_is_four_for_instrument_defaults_with_a_kernel() -> None:
@@ -118,7 +118,7 @@ def test_render_oversample_is_four_for_instrument_defaults_with_a_kernel() -> No
         'instrument': 'coiss_nac',
         'artifacts': {'instrument_defaults': True},
     }
-    assert settings_for(scene).oversample == 4
+    assert settings_for(scene).grid.factor == 4
 
 
 def test_render_oversample_is_one_for_instrument_defaults_without_a_kernel() -> None:
@@ -130,7 +130,7 @@ def test_render_oversample_is_one_for_instrument_defaults_without_a_kernel() -> 
         'instrument': 'generic',
         'artifacts': {'instrument_defaults': True},
     }
-    assert settings_for(scene).oversample == 1
+    assert settings_for(scene).grid.factor == 1
 
 
 def _nac_with_default_groups(groups: list[str]) -> dict[str, Any]:
@@ -157,13 +157,13 @@ def test_the_optics_group_applies_the_cataloged_residual() -> None:
 
 def test_the_noise_group_leaves_the_optics_off() -> None:
     """A group list without optics renders with no PSF and on the detector grid."""
-    assert settings_for(_nac_with_default_groups(['noise'])).oversample == 1
+    assert settings_for(_nac_with_default_groups(['noise'])).grid.factor == 1
 
 
 def test_render_oversample_explicit_key_wins() -> None:
     """An explicit oversample key overrides the PSF-active default."""
     scene = {'random_seed': 1, 'oversample': 2, 'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}}}
-    assert settings_for(scene).oversample == 2
+    assert settings_for(scene).grid.factor == 2
 
 
 def test_no_optics_render_is_deterministic() -> None:
@@ -214,7 +214,7 @@ def test_oversampled_smooth_body_matches_the_navigator_model() -> None:
             semi_c_px=48.0,
             illumination_angle=0.7,
             phase_angle=0.9,
-            oversample=4,
+            grid=RenderGrid((40, 40), 4),
             photometric_law='lambert',
         ),
     )
@@ -240,6 +240,7 @@ def test_anti_aliased_smooth_body_matches_the_navigator_model() -> None:
             illumination_angle=0.7,
             phase_angle=0.9,
             anti_aliasing=1.0,
+            grid=RenderGrid(size),
             photometric_law='lambert',
         ),
     )
@@ -319,7 +320,7 @@ def test_inert_surface_setting_keeps_the_smooth_shading(setting: str) -> None:
         semi_c_px=48.0,
         illumination_angle=0.7,
         phase_angle=0.9,
-        oversample=4,
+        grid=RenderGrid((40, 40), 4),
     )
     inert = dataclasses.replace(smooth, **_INERT_SURFACES[setting])
     size = (160, 160)
@@ -352,7 +353,7 @@ def test_active_surface_setting_changes_the_shading(setting: str) -> None:
         semi_c_px=48.0,
         illumination_angle=0.7,
         phase_angle=0.9,
-        oversample=4,
+        grid=RenderGrid((40, 40), 4),
     )
     active = dataclasses.replace(smooth, **_ACTIVE_SURFACES[setting])
     size = (160, 160)

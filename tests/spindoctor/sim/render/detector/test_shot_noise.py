@@ -22,7 +22,7 @@ from spindoctor.sim.render.detector.shot_noise import (
     poisson_inverse_cdf,
     sample_poisson,
 )
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 
 # The coiss_nac floor converts a signal of 1.0 to its 55,000 e- nominal surface scale.
 _NAC_ELECTRONS_PER_SIGNAL = 55.0e3
@@ -249,6 +249,7 @@ def _detector_dn(signal: np.ndarray) -> np.ndarray:
         point_e=np.zeros_like(signal),
         settings=settings_for(params),
         scene=typed_scene(params),
+        grid=RenderGrid(signal.shape),
     )
     apply_detector(frame)
     return frame.signal

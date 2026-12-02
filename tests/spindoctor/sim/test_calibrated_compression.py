@@ -23,7 +23,7 @@ from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.artifacts import apply_compression_dct
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
 
@@ -141,7 +141,7 @@ def test_the_telemetry_stage_calibrates_each_column_by_its_own_open_time() -> No
         point_e=np.zeros((16, 1024), dtype=np.float64),
         settings=settings_for(params),
         scene=typed_scene(params),
-        oversample=1,
+        grid=RenderGrid(calibration.to_if(dn).shape),
         truth={},
     )
     apply_telemetry(frame)

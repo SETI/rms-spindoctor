@@ -92,15 +92,15 @@ def apply_telemetry(frame: SimFrame) -> None:
     Parameters:
         frame: The frame whose signal plane is modified in place; its
             ``truth['artifacts']`` map receives each applied mode's realized
-            geometry.  Must be at the detector grid (``oversample == 1``).
+            geometry.  Must be on the detector grid (a grid factor of 1).
             Each mode's resolved configuration and the resolved detector's ADC ceiling,
             missing-data rate, and calibration are the frame's settings
             (:class:`~spindoctor.sim.render.settings.RenderSettings`).
     """
-    if frame.oversample != 1:
+    if frame.grid.factor != 1:
         raise AssertionError(
             'telemetry runs at the detector grid; downsample must precede it '
-            f'(oversample={frame.oversample})'
+            f'(grid factor {frame.grid.factor})'
         )
     scene = frame.scene
     dp = frame.settings.detector

@@ -37,6 +37,7 @@ from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.optics.psf import psf_kernel
 from spindoctor.sim.render.radiance.compose import _nominal_read_noise, sky_star_faint_cutoff_mag
 from spindoctor.sim.render.radiance.stars import faint_sky_cutoff_mag, render_sky_counts
+from spindoctor.sim.render.stages import RenderGrid
 
 # Explicit zeroing of every stochastic detector knob, so the star-profile
 # measurements below see only the deterministic signal chain.
@@ -212,7 +213,7 @@ def test_instrument_defaults_star_reproduces_the_catalog_kernel() -> None:
         k.r0,
         k.n,
         truncation_px=resolve_psf_truncation_px('coiss_nac'),
-        oversample=os,
+        grid=RenderGrid((64, 64), os),
     )
     grid = np.zeros((64 * os, 64 * os), dtype=np.float64)
     pos = 32.0 * os + (os - 1) / 2.0
@@ -289,7 +290,7 @@ def test_sky_counts_scale_with_density_factor() -> None:
             zero_point=1.0e7,
             exposure_sec=1.0,
             diffuse_flux_per_px=0.0,
-            oversample=1,
+            grid=RenderGrid((512, 512)),
         )
         return int((plane > 0).sum())
 
@@ -315,7 +316,7 @@ def test_sky_counts_are_deterministic() -> None:
             zero_point=1.0e7,
             exposure_sec=1.0,
             diffuse_flux_per_px=0.0,
-            oversample=1,
+            grid=RenderGrid((128, 128)),
         )
         return plane
 
@@ -345,7 +346,7 @@ def test_sky_field_reaches_both_edges_of_the_frame_alike() -> None:
         zero_point=1.0e4,
         exposure_sec=1.0,
         diffuse_flux_per_px=0.0,
-        oversample=1,
+        grid=RenderGrid((32, 32)),
     )
     assert abs(float(plane[0].sum() / plane[-1].sum()) - 1.0) < 0.1
     assert abs(float(plane[:, 0].sum() / plane[:, -1].sum()) - 1.0) < 0.1
@@ -457,7 +458,7 @@ def test_sky_diffuse_floor_adds_a_flat_pedestal() -> None:
         zero_point=1.0e4,
         exposure_sec=1.0,
         diffuse_flux_per_px=7.0,
-        oversample=1,
+        grid=RenderGrid((16, 16)),
     )
     assert np.allclose(plane, 7.0)
 
