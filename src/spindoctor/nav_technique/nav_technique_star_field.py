@@ -1235,20 +1235,14 @@ class StarFieldFromCatalogNav(NavTechnique):
                 self.tuning.rotation_separability_floor_deg,
             )
         if rotation_rad is not None:
-            # The fit's translation turns about pixel (0, 0) and its covariance is about
-            # the weighted catalog centroid, where the shift and the angle are
-            # uncorrelated, so the translation is restated there before it is converted.
-            offset_vu, cov = self._offset_about_boresight(
-                shift_about_pivot(
-                    offset_vu,
-                    rotation_rad,
-                    from_pivot_vu=(0.0, 0.0),
-                    to_pivot_vu=catalog_centroid_vu,
-                ),
-                cov,
-                rotation_rad=rotation_rad,
-                pivot_vu=catalog_centroid_vu,
-                context=context,
+            # The fit's translation turns about pixel (0, 0).  About the weighted
+            # catalog centroid it is how far the stars moved, which the search window
+            # bounds, and it is where the covariance is stated, so it is restated there.
+            offset_vu = shift_about_pivot(
+                offset_vu,
+                rotation_rad,
+                from_pivot_vu=(0.0, 0.0),
+                to_pivot_vu=catalog_centroid_vu,
             )
         diagnostics = StarFieldDiagnostics(
             n_inliers=n_inliers,
@@ -1317,6 +1311,14 @@ class StarFieldFromCatalogNav(NavTechnique):
             )
         else:
             sigma_rotation_rad = None
+        if rotation_rad is not None:
+            offset_vu, cov = self._offset_about_boresight(
+                offset_vu,
+                cov,
+                rotation_rad=rotation_rad,
+                pivot_vu=catalog_centroid_vu,
+                context=context,
+            )
         return NavTechniqueResult(
             technique_name=self.name,
             feature_ids=consumed_ids,

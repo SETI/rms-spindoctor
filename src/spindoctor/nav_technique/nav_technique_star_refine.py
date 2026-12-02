@@ -350,6 +350,7 @@ class StarRefineNav(NavTechnique):
             rotation_rad: float | None = None
             sigma_rotation_rad: float | None = None
             cov: NDArrayFloatType
+            rotation_pivot_vu: tuple[float, float] | None = None
             offset_v_total = delta_v + prior_v
             offset_u_total = delta_u + prior_u
             if fit_rotation and len(inliers) >= 2:
@@ -364,26 +365,20 @@ class StarRefineNav(NavTechnique):
                         cov_2x2=cov_2x2,
                     )
                 )
-                # The fit's translation turns about pixel (0, 0) and its covariance
-                # is about the weighted catalog centroid, so the translation is
-                # restated there before it is converted.
-                (offset_v_total, offset_u_total), cov = self._offset_about_boresight(
-                    shift_about_pivot(
-                        translation_vu,
-                        rotation_rad,
-                        from_pivot_vu=(0.0, 0.0),
-                        to_pivot_vu=centroid_vu,
-                    ),
-                    cov,
-                    rotation_rad=rotation_rad,
-                    pivot_vu=centroid_vu,
-                    context=context,
+                # The fit's translation turns about pixel (0, 0).  About the weighted
+                # catalog centroid it is how far the stars moved, which the search
+                # window bounds, and it is where the covariance is stated.
+                rotation_pivot_vu = centroid_vu
+                offset_v_total, offset_u_total = shift_about_pivot(
+                    translation_vu,
+                    rotation_rad,
+                    from_pivot_vu=(0.0, 0.0),
+                    to_pivot_vu=centroid_vu,
                 )
                 # The Procrustes refit can pull the absolute offset
                 # outside the search window even when the
                 # delta-based ``at_edge`` was False; recompute against
-                # the updated absolute offset so the flag reflects
-                # what the technique actually reports.
+                # the refit's offset.
                 at_edge = (
                     abs(offset_v_total) >= margin_v - self.tuning.at_edge_tolerance_px
                     or abs(offset_u_total) >= margin_u - self.tuning.at_edge_tolerance_px
@@ -424,6 +419,14 @@ class StarRefineNav(NavTechnique):
             )
             # Model-error floor (#210); rationale on add_model_error_floor.
             cov = add_model_error_floor(cov, self.tuning.model_error_floor_px)
+            if rotation_pivot_vu is not None and rotation_rad is not None:
+                (offset_v_total, offset_u_total), cov = self._offset_about_boresight(
+                    (offset_v_total, offset_u_total),
+                    cov,
+                    rotation_rad=rotation_rad,
+                    pivot_vu=rotation_pivot_vu,
+                    context=context,
+                )
             return NavTechniqueResult(
                 technique_name=self.name,
                 feature_ids=tuple(f.feature_id for f in inliers),

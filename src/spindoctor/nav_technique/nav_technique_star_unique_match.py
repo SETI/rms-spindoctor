@@ -637,24 +637,18 @@ class StarUniqueMatchNav(NavTechnique):
         )
         # Model-error floor (#210); rationale on add_model_error_floor.
         cov = add_model_error_floor(cov, self.tuning.model_error_floor_px)
+        pred_a = predicted_vu(chosen[0])
+        pred_b = predicted_vu(chosen[1])
+        midpoint = (0.5 * (pred_a[0] + pred_b[0]), 0.5 * (pred_a[1] + pred_b[1]))
         if rotation_rad is not None:
-            # The pair's translation turns about pixel (0, 0) and its covariance is
-            # about the midpoint of the two predictions, so the translation is restated
-            # there before it is converted.
-            pred_a = predicted_vu(chosen[0])
-            pred_b = predicted_vu(chosen[1])
-            midpoint = (0.5 * (pred_a[0] + pred_b[0]), 0.5 * (pred_a[1] + pred_b[1]))
-            (offset_v, offset_u), cov = self._offset_about_boresight(
-                shift_about_pivot(
-                    solved.offset_vu,
-                    rotation_rad,
-                    from_pivot_vu=(0.0, 0.0),
-                    to_pivot_vu=midpoint,
-                ),
-                cov,
-                rotation_rad=rotation_rad,
-                pivot_vu=midpoint,
-                context=context,
+            # The pair's translation turns about pixel (0, 0).  About the midpoint of
+            # the two predictions it is how far the stars moved, which the search
+            # window bounds, and it is where the covariance is stated.
+            offset_v, offset_u = shift_about_pivot(
+                solved.offset_vu,
+                rotation_rad,
+                from_pivot_vu=(0.0, 0.0),
+                to_pivot_vu=midpoint,
             )
         # Brightness-margin diagnostic: magnitude difference to the
         # next-brightest *unmatched* predictable star.  When only two
@@ -707,6 +701,14 @@ class StarUniqueMatchNav(NavTechnique):
                 math.degrees(rotation_rad if rotation_rad is not None else 0.0),
                 math.degrees(sigma_rotation_rad),
                 ', AT_EDGE' if rotation_at_edge else '',
+            )
+        if rotation_rad is not None:
+            (offset_v, offset_u), cov = self._offset_about_boresight(
+                (offset_v, offset_u),
+                cov,
+                rotation_rad=rotation_rad,
+                pivot_vu=midpoint,
+                context=context,
             )
         return NavTechniqueResult(
             technique_name=self.name,

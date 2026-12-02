@@ -58,6 +58,11 @@ measured uncertainty to carry, so then only the shift block is turned by
 ``R^T``. Because the convention is fixed, no result needs a pivot field, and
 the ensemble fuses offsets that mean the same thing.
 
+The search-window test that sets ``at_edge`` reads the shift about the fit's
+own pivot, which is how far the matched features moved, and the conversion
+comes after it. Under a large roll, an offset about a distant boresight can
+exceed the search margin while the features themselves moved only a little.
+
 The measured per-instrument twist and its frame-to-frame scatter are in
 :doc:`/fov_distortion_report/fov_distortion_report`. What each
 instrument's flag is actually set to, and why, is stated in its chapter
