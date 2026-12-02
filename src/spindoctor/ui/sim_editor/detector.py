@@ -191,7 +191,8 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
         reasons['downlink_table'] = 'The camera lists no downlink tables.'
     if not cataloged_filters(typed.instrument):
         reasons['filter'] = 'The camera catalogs no filters.'
-    if detector.filter is not None:
+    scene_detector = typed.detector
+    if scene_detector is not None and scene_detector.filter is not None:
         reasons['exposure_ref_sec'] = (
             'The scene sets a filter, which derives the reference exposure; clear the filter '
             'to set the exposure.'

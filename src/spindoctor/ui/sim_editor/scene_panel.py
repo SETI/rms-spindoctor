@@ -272,7 +272,7 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
 
     Returns:
         The control, or None for a field that holds a typed block, a list, a mapping, or
-        a union of types, and for a number whose range holds no value at the control's
+        a union of types, and for a number whose range is too narrow for the control's
         precision, such as a range narrower than its smallest step.
     """
     declared = declaration_of(item)
@@ -308,7 +308,7 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
     if base is float:
         decimals = _decimals_of(hint)
         low, high = _number_limits(bounds, hint, steps=10**decimals, unlimited=_UNLIMITED_FLOAT)
-        # A range narrower than the smallest step holds no value the control can show.
+        # A range narrower than the smallest step leaves the control unable to show any value.
         if low > high:
             return None
         return FieldControl(

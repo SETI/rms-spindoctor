@@ -325,7 +325,7 @@ def test_checking_a_choice_row_outside_its_choices_takes_the_first(qapp: QApplic
 
 
 def test_checking_a_choice_row_without_choices_leaves_it_unchecked(qapp: QApplication) -> None:
-    """A choice row with nothing to offer cannot be checked, so it writes no key."""
+    """A choice row with nothing to offer cannot be checked, so it cannot write a key."""
     controls = BlockControls(_Block, choice_keys=('count',))
     controls.set_choices({'count': ()})
     controls.rows['count'].set_check.setChecked(True)
