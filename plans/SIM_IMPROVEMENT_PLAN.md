@@ -561,14 +561,15 @@ integration tier; idealized scenes and every existing baseline are unchanged.
 | Issue | Subject |
 |---|---|
 | #903, hold-out and transfer parts | In-sample tuning, no hold-out, no transfer check (the censored noise comparison for Galileo and Voyager is done with the regression part) |
-| #153, real-versus-simulated diagnostics part | **Part 2 stays (operator, 2026-12-02).** Per-technique comparison of simulated and real diagnostics, run beside the transfer check |
+| #153, real-versus-simulated diagnostics part | **Part 2 stays (operator, 2026-12-02), beside #903.** Per-technique comparison of simulated and real diagnostics, run beside the transfer check |
 
 The transfer check plants matched offsets on real frames and on their twins and compares simulated
 error with real error per library class. A class passes only when both comparisons, with bands set
 before the comparison, agree: the two error distributions, and the paired results frame by frame,
 so that a twin fails where its real frame fails and its error tracks the real frame's. Matching
 distributions alone never pass a class. Tuning uses frames held out from the comparison. #153's
-bootstrap and calibration-validation parts follow the rest of #230, the navigator's work, in Track R.
+sweep check (its Part 3) follows #1361, the navigator's real-frame refit of the confidence alphas and
+model-error floors (which absorbed #230), in Track R.
 
 **Exit:** a per-class table of simulated against real error, with the classes that pass named.
 Those classes are eligible for retirement in Phase 7.
@@ -655,8 +656,9 @@ Code-structure critique items not taken, with the reason for each:
 |---|---|
 | #153, bootstrap and calibration-validation parts | **Part 1 dropped (operator, 2026-12-02): the navigator refits its confidence alphas and floors on real frames (#1361), and the simulator never tunes them, so there is no simulated starting guess.** Parts 2 and 3 stay; Part 3, the sweep check of the fitted formulas, follows #1361 |
 
-The navigator's #230 (real-anchored confidence recalibration) comes first and is tracked in the
-navigator's plan; #153's parts follow the transfer check (Phase 6).
+The navigator's #1361 (the real-frame refit of confidence alphas and model-error floors, which
+absorbed #230) comes first and is tracked in the navigator's plan; #153's Part 2 runs beside #903
+and its Part 3 follows #1361 and the transfer check (Phase 6).
 
 ## Out of scope
 
@@ -675,7 +677,7 @@ Phase 2b and Phase 3b -> Phase 4a, 4b -> Phase 5 -> Phase 6 -> Phase 7
 Phase 4a, 4b -> Phase 4c-4f (parallel with Phase 5)
 Phase 3b runs alongside Phases 2b and 3; Phase 4 waits for both Phase 3b and Phase 2b.
 Phase 1 (#876, done) -> Phase 4d-4f, Phase 5
-Track R: the navigator's #230, then #153's parts, after Phase 6
+Track R: the navigator's #1361 (which absorbed #230), then #153's Part 3, after Phase 6
 Phase 8: alongside, finished last
 ```
 
