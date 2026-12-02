@@ -120,8 +120,9 @@ class _Unknown(enum.Enum):
 
 
 #: Marks, among a panel's renderer values, a key or nested block whose renderer's value
-#: the editor cannot know, such as a PSF key while the render applies no PSF.  A key
-#: with no renderer value and no declared default is unknown as well.
+#: the editor cannot know, such as a PSF key while the render does not apply a PSF.  A key
+#: whose panel cannot say its renderer's value, and which lacks a declared default, is
+#: unknown as well.
 UNKNOWN: typing.Final = _Unknown.UNKNOWN
 
 # The tooltip line of an unset row whose renderer's value the editor cannot know, by the
@@ -617,7 +618,7 @@ class BlockControls(QWidget):
                 default, or a blank for a key without one.  :data:`UNKNOWN` in place of
                 the mapping blanks every row.
         """
-        known: Mapping[str, Any] = {} if values is UNKNOWN else typing.cast(Mapping[str, Any], values)
+        known: Mapping[str, Any] = {} if values is UNKNOWN else values
         for key, row in self.rows.items():
             row.show_unset(UNKNOWN if values is UNKNOWN else known.get(key))
         for key, controls in self.nested.items():

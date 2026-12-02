@@ -121,7 +121,12 @@ Each body has a tab of its own, with a page for each part of the body: Shape, Me
 Surface, Textures, Atmosphere, and Navigator. Each setting has a checkbox that says
 whether the scene sets it. While the box is clear, the setting is left out of the scene,
 and its control shows, grayed out, the value used by the simulator. Checking the box
-writes that value, and clearing it removes the setting again. A body's two semi-axes are
+writes that value, and clearing it removes the setting again. When the editor cannot
+tell which value the simulator will use, such as a body's kilometers per pixel or a
+haze's second asymmetry term, the control is blank while the box is clear, and its
+tooltip says that the simulator works the value out. This holds in every tab. Checking
+the box of a blank row writes the setting's default, or else the control's smallest
+value. A body's two semi-axes are
 always set. A new body sets its name, its range, and its semi-axes, and leaves every
 other setting out.
 
@@ -303,7 +308,8 @@ The gain state, binning, downlink table, and filter rows list the camera's own c
 its gain states in the chosen readout mode, its readout modes, its downlink tables, and
 its filters. A row whose setting the scene's camera does not use is grayed out, and its
 tooltip says why. A noise setting that the camera's detector ignores is grayed out, such
-as shot noise on a vidicon camera. The same holds for a filter or downlink table on a
+as shot noise on a vidicon camera, and so is the reference exposure on a vidicon camera,
+whose signal does not scale with the exposure. The same holds for a filter or downlink table on a
 camera that has none, and for a downlink table or contour step that the scene's
 quantization does not read.
 If an edit breaks a rule that ties two settings together, such as a filter and a
@@ -332,7 +338,10 @@ background sky group and the expected outcome group work the same way. The expec
 outcome is read only by the tests, and its group shows the reason when the status and
 the confidence tier disagree. A new scene sets only the camera, the frame size, and the
 random seed. Loading a scene file keeps the scene as it is: a setting left out of the
-file stays out until you check its row.
+file stays out until you check its row. A few settings are set in the scene file only:
+the overrides of the camera's published values, the list of values that a scene
+declares equal to them on purpose, and each navigation technique's expected result. A
+loaded scene keeps them as written.
 
 The General tab's spacecraft ephemeris error group plants an error in the spacecraft's
 position, which moves each body and the ring system by parallax. Its displacement rows

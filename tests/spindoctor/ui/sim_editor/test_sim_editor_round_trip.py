@@ -706,9 +706,7 @@ def test_every_scene_key_is_reachable_from_the_editor(model: Any) -> None:
     of the two, so the other is set afterward and both writes count.  A key added to the
     field table without a control makes the test fail.
     """
-    model.apply_scene(
-        {'instrument': 'coiss_nac', 'size_v': 128, 'size_u': 128, 'random_seed': 1}
-    )
+    model.apply_scene({'instrument': 'coiss_nac', 'size_v': 128, 'size_u': 128, 'random_seed': 1})
     model.object_tabs.add_body()
     model.object_tabs.add_ring()
     model.object_tabs.add_star()

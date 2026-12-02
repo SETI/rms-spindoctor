@@ -193,8 +193,10 @@ def test_a_blank_rows_tooltip_says_the_renderer_works_the_value_out(
 ) -> None:
     """The tooltip of a blank row says that the renderer works the value out."""
     controls.show_unset({})
-    assert _spin(controls, 'scale').toolTip().startswith(
-        'The renderer works this value out from the rest of the scene'
+    assert (
+        _spin(controls, 'scale')
+        .toolTip()
+        .startswith('The renderer works this value out from the rest of the scene')
     )
 
 
@@ -212,7 +214,7 @@ def test_an_unknown_marker_blanks_a_nested_block(controls: BlockControls) -> Non
 
 
 def test_an_unknown_choice_row_is_blank(controls: BlockControls) -> None:
-    """A choice row marked unknown shows no choice."""
+    """A choice row marked unknown shows a blank."""
     controls.show_unset({'mode': UNKNOWN})
     assert typing.cast(QComboBox, controls.rows['mode'].editor).currentText() == ''
 

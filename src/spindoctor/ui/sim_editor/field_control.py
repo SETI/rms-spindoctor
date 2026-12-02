@@ -183,7 +183,7 @@ class FieldControl:
 
     @property
     def fallback(self) -> Any:
-        """The value a row takes when the operator sets the key while the renderer's value
+        """The value written for a row when the operator sets the key while the renderer's value
         is unknown: the declared default, else the control's first or smallest value."""
         default = self.declaration.default
         if default is not None:

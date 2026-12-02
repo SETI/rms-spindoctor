@@ -59,7 +59,7 @@ def optics_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
 
     The PSF and the distortion are the ones applied by the render: the scene's own,
     the navigator-matched PSF, or the camera's.  The PSF keys are
-    :data:`~spindoctor.ui.sim_editor.scene_panel.UNKNOWN` while the render applies no PSF,
+    :data:`~spindoctor.ui.sim_editor.scene_panel.UNKNOWN` while the render does not apply a PSF,
     and an unset center is the frame center, in pixel-corner coordinates.
 
     Parameters:

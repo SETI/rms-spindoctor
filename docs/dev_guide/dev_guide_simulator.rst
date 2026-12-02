@@ -37,8 +37,15 @@ The simulator has three equally valid entry points (the "three peers"):
 - the **GUI** ``sd_create_simulated_image`` (the ``spindoctor.ui.sim_editor``
   package), an interactive editor for the same parameters.
 
-Every parameter is reachable from all three; adding a physical effect means
-adding it to the renderer, the scene schema, and a GUI control together. All three
+The Python API and the YAML catalog reach every scene key. The editor has a control
+for every key except the few listed under :ref:`keys without controls
+<sim-editor-keys-without-controls>`, and a
+test sets every one of its controls and checks that the keys written cover the scene's
+field table, so a key added to the field table without a control fails it. A key that
+the scene's camera or its other keys leave unused keeps its control, grayed out. Adding
+a physical effect means adding it to the renderer and to the scene's field table, which
+generates the editor's control for a scalar key; a key of any other type gets a control
+written by hand or a place on that list. All three
 hold a scene to the same rules: every render validates its scene first, whether
 the scene came from a file, a Python dict, or the editor. The editor's fast preview
 and its full render are both such renders. The navigator side -- how a simulated
@@ -5534,7 +5541,10 @@ object's panel through another.
        that catalogs none. A noise key is grayed out when the scene's chain ignores it:
        each chain declares the keys that it reads in ``NOISE_KEYS_READ``, beside the
        chains, and a renderer test checks that changing each key changes a frame
-       exactly when its chain declares it. A new scene omits both blocks and renders
+       exactly when its chain declares it. The reference exposure is grayed out the
+       same way on a chain that ignores it: ``EXPOSURE_REF_READERS``, beside
+       ``NOISE_KEYS_READ``, lists the chains that read it, and a renderer test checks
+       it the same way. A new scene omits both blocks and renders
        the same as a scene file that leaves them out.
    * - ``optics.py``
      - The ``optics`` panel and the ``oversample`` panel, in the Optics tab, every key
@@ -5674,6 +5684,14 @@ value the renderer draws with:
 * **Unset keys.** Leaving a key out means "use the default". An unset row shows, grayed
   out, the value used by the renderer. A panel asks the renderer for a value that the
   renderer derives, and otherwise shows the default declared by the scene types.
+* **Values the editor cannot know.** A row is blank while its key is unset when the
+  panel cannot say the renderer's value and the scene types declare no default, or
+  when the panel marks the key ``UNKNOWN`` (``scene_panel.py``), as the optics panel
+  does for the PSF keys while the render does not apply a PSF. The row's tooltip says that the
+  renderer works the value out; for an ``expected`` key, it says that the test of the
+  navigated frame does. Examples are a body's ``km_per_pixel``, a haze's ``g2`` and
+  ``detached_px``, and the ``spk_error`` reference range. Checking a blank row writes the
+  declared default, or else the control's first or smallest value.
 * **Values outside a control's range.** A control shows the nearest end of its range.
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum.
 * **Bodies whose name, center, semi-axis c, or range is unset.** An unset name shows
@@ -5705,16 +5723,29 @@ value the renderer draws with:
   range as 0, which the validator refuses as a written value, so the ``spk_error``
   panel's displacement rows are grayed out while the range is left out.
 
-The GUI exposes the full scene parameter surface, so any scene that can be
-written by hand in YAML can also be built in the GUI. The nested
-``instrument_config`` override mapping is carried through unedited, without
-controls. Scenes
-round-trip through the **Load / Save Scene (YAML)** buttons, so a scene rendered
-in the GUI can be saved as a catalog artifact and a catalog scene can be loaded
-back to edit; ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py``
-asserts the round-trip is loss-free over the full key inventory. The GUI is one
-peer, not the sole control surface; the YAML and the Python API are equally
-authoritative.
+.. _sim-editor-keys-without-controls:
+
+Every key of the scene's field table has an editor control except these, which a
+loaded scene carries through unedited:
+
+* ``instrument_config``, the overrides of the camera's published values, set in YAML
+  only;
+* ``published_equals_truth``, the key paths that a scene declares equal on purpose in
+  its own keys and in ``instrument_config``, set in YAML only;
+* ``expected.techniques``, each navigation technique's expected result keyed by the
+  technique's name, set in YAML only; and
+* ``schema_version`` and ``scene_name``, which the save writes from the file format's
+  version and the file's name.
+
+``test_every_scene_key_is_reachable_from_the_editor`` in
+``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py`` sets every row of
+every panel, turns on every artifact mode, and adds an entry to each entry list, then
+checks that the keys written cover every key of the field table but these. It lists
+the same keys, each with its reason. Scenes round-trip through the **Load / Save Scene
+(YAML)** buttons, so a scene rendered in the GUI can be saved as a catalog artifact and
+a catalog scene can be loaded back to edit, and the same test file checks that the
+round trip keeps every key. The YAML catalog and the Python API are as authoritative
+as the GUI.
 
 .. _sim-editor-verdict-thread:
 
