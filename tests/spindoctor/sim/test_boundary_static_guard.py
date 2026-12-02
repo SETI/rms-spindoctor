@@ -1,20 +1,21 @@
 """Static guard: navigator-side code never references a truth attribute name.
 
-The information boundary's filtered channel (``obs.nav_params``) is structural,
-but the full scene truth still rides the observation object as plain
-attributes (``obs.sim_params``, the planted ``sim_offset_v`` / ``sim_offset_u``,
-and the renderer's output records) -- one attribute access away from any
-navigator-side model's ``self.obs``.  This module is the mechanical consumer
-guard: it walks the AST of every module under ``spindoctor.nav_model``,
-``spindoctor.nav_technique``, and ``spindoctor.nav_orchestrator`` and fails if
-any of them references a truth-bearing attribute name, either as an attribute
-access (``obs.sim_params``) or as a bare string literal (``getattr(obs,
+The information boundary is structural on both sides: the observation carries only
+the filtered navigator view (``obs.nav_params``), and the full scene and the
+renderer's records are a separate ``SimTruth`` that only
+``ObsSim.from_file_with_truth`` returns, never stored on the observation
+(``tests/spindoctor/sim/test_information_boundary.py`` walks the observation and its
+models to prove it).  This module is the mechanical guard that keeps it so: it walks
+the AST of every module under ``spindoctor.nav_model``,
+``spindoctor.nav_technique``, and ``spindoctor.nav_orchestrator`` and fails if any of
+them references a denied name, either as an attribute access
+(``ObsSim.from_file_with_truth``) or as a bare string literal (``getattr(obs,
 'sim_params')``, ``vars(obs)['sim_params']``).
 
-The deny-list is every ``sim_``-prefixed attribute ``ObsSim.from_file`` stores
-on the snapshot, plus the historical ``sim_star_list`` name so it cannot
-return; a completeness test parses ``obs_inst_sim.py`` so a new truth
-attribute added there without a deny-list extension fails here, not silently.
+The deny-list is the truth loader's name and every ``sim_``-prefixed attribute the
+observation once carried, the historical ``sim_star_list`` among them, so none can
+return; a test parses ``obs_inst_sim.py`` so a ``sim_`` attribute stored there again
+fails here, not silently.
 
 A second scan covers the ``atmosphere`` block's key names.  That block is a
 single atomic entry of the schema's truth inventory, so the structural
@@ -63,12 +64,14 @@ import pytest
 import spindoctor
 from spindoctor.sim.scene.truth_atmosphere import ATMOSPHERE_KEYS, HAZE_STRUCTURE_KEYS
 
-# Truth-bearing attribute names stored on the simulated observation by
-# ObsSim.from_file (src/spindoctor/obs/obs_inst_sim.py), plus the historical
-# sim_star_list attribute (removed from the observation; denied so a future
-# change cannot quietly reintroduce a consumer).
+# The loader that returns a simulated frame's truth record
+# (src/spindoctor/obs/obs_inst_sim.py), and the truth-bearing attributes the
+# simulated observation once carried (sim_star_list first, the rest until #310
+# moved them into the truth record), denied so a future change cannot quietly
+# reintroduce a consumer.
 TRUTH_ATTRIBUTE_DENYLIST: frozenset[str] = frozenset(
     {
+        'from_file_with_truth',
         'sim_params',
         'sim_offset_v',
         'sim_offset_u',
@@ -275,26 +278,29 @@ def _package_violations(
     return violations
 
 
-def test_denylist_covers_every_obs_sim_truth_attribute() -> None:
-    """Every sim_* attribute ObsSim stores on the snapshot is on the deny-list.
+def test_obs_sim_stores_no_sim_attribute() -> None:
+    """ObsSim assigns no ``sim_`` attribute to anything.
 
-    Parses ``obs_inst_sim.py`` and collects the attribute names assigned onto
-    the snapshot with the ``sim_`` prefix, so adding a truth attribute there
-    without extending the deny-list fails here.
+    Parses ``obs_inst_sim.py`` and collects the attribute names it assigns with the
+    ``sim_`` prefix.  The scene's truth goes in the truth record, so a truth attribute
+    stored on the observation again fails here.
     """
     source = (_PACKAGE_ROOT / 'obs' / 'obs_inst_sim.py').read_text(encoding='utf-8')
     stored: set[str] = set()
     for node in ast.walk(ast.parse(source)):
-        if not isinstance(node, ast.Assign):
-            continue
-        for target in node.targets:
+        targets = (
+            node.targets
+            if isinstance(node, ast.Assign)
+            else [node.target]
+            if isinstance(node, ast.AnnAssign)
+            else []
+        )
+        for target in targets:
             if isinstance(target, ast.Attribute) and target.attr.startswith('sim_'):
                 stored.add(target.attr)
-    assert stored
-    missing = stored - TRUTH_ATTRIBUTE_DENYLIST
-    assert not missing, (
-        f'ObsSim stores truth attribute(s) {sorted(missing)} not covered by the '
-        f'static guard deny-list; extend TRUTH_ATTRIBUTE_DENYLIST in the same change'
+    assert not stored, (
+        f"ObsSim stores attribute(s) {sorted(stored)}; a simulated frame's truth "
+        f'belongs in its SimTruth record, never on the observation'
     )
 
 
@@ -448,6 +454,14 @@ def test_guard_flags_an_attribute_access() -> None:
     """The scanner detects a direct truth-attribute access."""
     references = _truth_references('def f(obs):\n    return obs.sim_params\n', filename='probe.py')
     assert references == [('probe.py', 2, 'sim_params')]
+
+
+def test_guard_flags_a_call_of_the_truth_loader() -> None:
+    """The scanner detects a navigator-side call that would load a frame's truth."""
+    references = _truth_references(
+        'def f(obs):\n    return ObsSim.from_file_with_truth(obs.abspath)\n', filename='probe.py'
+    )
+    assert references == [('probe.py', 2, 'from_file_with_truth')]
 
 
 def test_guard_flags_a_string_literal_evasion() -> None:

@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from tests.spindoctor.sim.scenes import frame_scene, star_entry
 
+from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
 from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
@@ -469,6 +470,80 @@ def test_obs_sim_exposes_only_the_navigator_view() -> None:
     # The star-list replumb: the renderer's output star records no longer
     # cross to the navigator side under any name.
     assert not hasattr(obs, 'sim_star_list')
+
+
+def _reachable(roots: list[object]) -> list[object]:
+    """Every object reachable from ``roots``.
+
+    The walk follows the values of mappings, the items of lists, tuples, and sets, and
+    the instance attributes of SpinDoctor's own objects.  It does not enter oops,
+    numpy, or logger objects, which hold no scene mapping.
+
+    Parameters:
+        roots: The objects to start from.
+
+    Returns:
+        Each reachable object once, the roots among them.
+    """
+    seen: set[int] = set()
+    found: list[object] = []
+    pending = list(roots)
+    while pending:
+        item = pending.pop()
+        if id(item) in seen:
+            continue
+        seen.add(id(item))
+        found.append(item)
+        if isinstance(item, dict):
+            pending.extend(item.values())
+        elif isinstance(item, list | tuple | set | frozenset):
+            pending.extend(item)
+        elif type(item).__module__.startswith('spindoctor') and hasattr(item, '__dict__'):
+            pending.extend(vars(item).values())
+    return found
+
+
+def _navigator_side() -> tuple[dict[str, Any], list[object]]:
+    """A truth-exercising frame loaded the way navigation loads it, and its models.
+
+    Returns:
+        The full scene, and the observation followed by every model the production
+        factory builds for it.
+    """
+    scene = _truth_exercising_scene()
+    obs = ObsSim.from_file('/tmp/boundary_probe.yaml', sim_params=scene)
+    return scene, [obs, *build_models_for_obs(obs)]
+
+
+def test_the_production_factory_builds_models_for_the_probe_frame() -> None:
+    """The probe frame gets models, so the walks below cover more than the observation."""
+    _scene, roots = _navigator_side()
+    assert len(roots) > 1
+
+
+@pytest.mark.parametrize('name', ['sim_params', 'sim_offset_v', 'sim_offset_u'])
+def test_no_navigator_object_has_a_truth_attribute(name: str) -> None:
+    """Neither the observation nor any model built from it has a truth attribute."""
+    _scene, roots = _navigator_side()
+    holders = [type(item).__name__ for item in _reachable(roots) if hasattr(item, name)]
+    assert holders == []
+
+
+def test_the_full_scene_is_unreachable_from_the_navigator() -> None:
+    """Nothing reachable from the observation or its models is the full scene."""
+    scene, roots = _navigator_side()
+    assert all(item is not scene for item in _reachable(roots))
+
+
+def test_no_mapping_reachable_from_the_navigator_holds_a_truth_key() -> None:
+    """No mapping reachable from the observation or its models carries a truth key."""
+    _scene, roots = _navigator_side()
+    leaks = [
+        sorted(TOP_LEVEL_TRUTH_KEYS & item.keys())
+        for item in _reachable(roots)
+        if isinstance(item, dict) and TOP_LEVEL_TRUTH_KEYS & item.keys()
+    ]
+    assert leaks == []
 
 
 def test_star_limit_is_independent_of_scene_noise() -> None:

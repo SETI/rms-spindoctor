@@ -369,24 +369,33 @@ applies where. The *channel* is structural:
   adds a truth key must extend it in the same change (the test iterates the
   frozenset, so an unextended sample table fails loudly).
 
-The *consumer* side of the guarantee is enforced by tests and review, not by
-structure. The full scene -- planted offset included -- still rides the same
-observation object every navigator-side model holds as ``self.obs``:
-:class:`~spindoctor.obs.obs_inst_sim.ObsSim` stores it in truth-side
-attributes (``sim_params``, ``sim_offset_v`` / ``sim_offset_u``, ``sim_time``,
-and the renderer output records ``sim_body_models``, ``sim_inventory``,
-``sim_body_order_near_to_far``, ``sim_body_index_map``,
-``sim_body_mask_map``), each one attribute access away. What stands between
-navigator-side code and those attributes is that the navigator view is the
-only channel current navigator-side code reads, held there by three guards:
-the information-boundary test suite above, the static guard test
-(``tests/spindoctor/sim/test_boundary_static_guard.py``, which walks the AST
-of every module under ``nav_model/``, ``nav_technique/``, and
-``nav_orchestrator/`` and fails on any reference to a truth attribute name,
-and which also holds those modules to the import rule described below),
-and code review. The guarantee is mechanical for the channel and
-mechanical-plus-review for the consumers; the assessment behind this
-phrasing is recorded in ``critiques/archive/SIM_REALISM_CRITIQUE_2026-07-18.md``.
+The *consumer* side is structural too. The observation carries the navigator view
+and nothing else of the scene. The full scene, planted offset included, and the
+renderer's records (the per-body inventory, the body masks, the body index map, and
+the bodies' order from nearest to farthest) form a separate truth record,
+:class:`~spindoctor.obs.obs_inst_sim.SimTruth`, which only
+:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file_with_truth` returns, beside the
+observation. :meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file`, the loader
+navigation uses, drops the record, so a navigator-side model, which holds only the
+observation as ``self.obs``, has no path to it. The backplane stage loads a simulated
+frame with the truth loader and hands the record to the body backplanes and to the
+writer. A test that needs the planted values asks for the record, or reads the scene
+it built.
+
+Three tests keep it that way:
+
+- ``tests/spindoctor/sim/test_information_boundary.py`` loads a frame that uses every
+  truth key the way navigation loads it, builds its models with the production
+  factory, and walks every object reachable from the observation and the models. It
+  fails on an attribute named ``sim_params``, ``sim_offset_v``, or ``sim_offset_u``,
+  on the full scene itself, and on any mapping that holds a top-level truth key.
+- The static guard test (``tests/spindoctor/sim/test_boundary_static_guard.py``) walks
+  the AST of every module under ``nav_model/``, ``nav_technique/``, and
+  ``nav_orchestrator/``. It fails on a call of the truth loader and on any name of the
+  truth attributes the observation once carried, and it holds those modules to the
+  import rule described below.
+- The same file scans :mod:`spindoctor.obs.obs_inst_sim` and fails if it stores a
+  ``sim_`` attribute again.
 
 What a simulated image's navigation document records about the observation
 stays on the idealized side too. Its ``instrument`` is ``sim`` and its
@@ -586,13 +595,6 @@ What it cannot do
   through the sidecar re-ratchet and a pre-stated transfer criterion (the
   proposed transfer watch in ``util/calibration/CAMPAIGN_20260718.md``), not
   through more simulation.
-- **Guarantee the boundary against future consumers structurally.** The
-  filtered channel is structural, but consumer discipline is enforced by the
-  boundary suite, the static guard test, and review
-  (:ref:`sim-information-boundary`); the full truth still rides the
-  observation object. The assessment of what that enforcement level does and
-  does not guarantee is recorded in
-  ``critiques/archive/SIM_REALISM_CRITIQUE_2026-07-18.md``.
 
 The realism figures behind the accuracy axis live in the simulator report's
 realism section (:doc:`/simulator_report/simulator_report`); the calibration
