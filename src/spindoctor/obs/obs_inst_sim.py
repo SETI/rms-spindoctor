@@ -19,6 +19,7 @@ from oops.observation import Snapshot
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
+from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import (
     navigator_readout_state,
     resolve_extfov_margin,
@@ -26,8 +27,10 @@ from spindoctor.sim.instruments.navigator_link import (
     scene_camera_block,
 )
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.io import load_sim_scene
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 
@@ -141,6 +144,10 @@ class ObsSim(ObsSnapshotInst):
         offset_v = float(sim_params.get('offset_v', 0.0))
         offset_u = float(sim_params.get('offset_u', 0.0))
 
+        # Settings are a pure function of the scene, so resolving them again gives what
+        # the render used. The observation logs them because it holds the logger.
+        render_lines = resolve_render_settings(parse(Scene, sim_params, source=label)).log_lines()
+
         # Build a basic Snapshot with a flat FOV and dummy geometry
         fov = oops.fov.FlatFOV((1.0, 1.0), (size_u, size_v))
         snapshot = Snapshot(
@@ -214,6 +221,10 @@ class ObsSim(ObsSnapshotInst):
         new_obs.sim_body_order_near_to_far = meta.get('order_near_to_far', [])
         new_obs.sim_body_index_map = meta.get('body_index_map')
         new_obs.sim_body_mask_map = meta.get('body_mask_map', {})
+
+        with new_obs.log_section('SIMULATED RENDER SETTINGS'):
+            for line in render_lines:
+                new_obs.logger.debug(line)
 
         return new_obs
 
