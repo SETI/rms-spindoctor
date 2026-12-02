@@ -48,6 +48,7 @@ __all__ = [
     'SKY_COUNTS_DEFAULTS',
     'Expected',
     'ExpectedBand',
+    'ExpectedOutlier',
     'ExpectedStatus',
     'ExpectedTechnique',
     'ExpectedTier',
@@ -282,6 +283,53 @@ class ExpectedBand:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ExpectedOutlier:
+    """One measured draw whose error lies far from the others, held to a band of its own.
+
+    The draw is the scene with one seed replaced: ``random_seed`` for a draw that
+    redraws the scene's random content, or ``noise_seed`` for a draw of the detector
+    noise alone.
+
+    Parameters:
+        random_seed: The draw's ``random_seed``.
+        noise_seed: The draw's ``noise_seed``.
+        known_error: The band around the draw's error, in pixels.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    random_seed: Int | None = optional(
+        'test',
+        "The draw's ``random_seed``. Exactly one of ``random_seed`` and ``noise_seed`` "
+        'names the draw.',
+        when_absent='the draw is named by ``noise_seed``',
+    )
+    noise_seed: NoiseSeed | None = optional(
+        'test',
+        "The draw's ``noise_seed``. Exactly one of ``random_seed`` and ``noise_seed`` "
+        'names the draw.',
+        when_absent='the draw is named by ``random_seed``',
+    )
+    known_error: ExpectedBand = required(
+        'test',
+        "The band, in pixels, around the draw's error, with the measurement it came from.",
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a draw named by both seeds or by neither.
+
+        Raises:
+            RuleError: If both ``random_seed`` and ``noise_seed`` are set, or neither is.
+        """
+        if (self.random_seed is None) == (self.noise_seed is None):
+            raise RuleError(
+                'an outlier draw is named by exactly one of random_seed and noise_seed',
+                at=('random_seed',),
+                reads=('random_seed', 'noise_seed'),
+            )
+
+
+@dataclass(frozen=True, kw_only=True)
 class ExpectedTechnique:
     """The bands that check one technique's answer, or the fused answer.
 
@@ -290,6 +338,8 @@ class ExpectedTechnique:
         known_error: The band around a known wrong answer's error.
         sigma_band: The band on the fused error in sigmas, for a scene above the limit
             for a known reason.
+        outliers: The measured draws left out of ``tolerance`` or ``known_error``, each
+            held to a band of its own.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -312,6 +362,14 @@ class ExpectedTechnique:
         'covariance, for a scene that sits above the usual limit for a known reason. It '
         'applies to the ``fused`` entry.',
         when_absent='the usual limit',
+    )
+    outliers: tuple[ExpectedOutlier, ...] | None = optional(
+        'test',
+        'The measured draws whose error lies far from the rest for a known reason. The '
+        '``tolerance`` or ``known_error`` beside them is measured over the other draws, '
+        'and each outlier draw is held to its own band, so a fix shows as a change. It '
+        'needs a ``tolerance`` or a ``known_error``.',
+        when_absent='every measured draw sets the band',
     )
 
 
@@ -409,10 +467,18 @@ class Expected:
                 partner, the known-error check lacks its error, its tolerance, or a
                 ``success`` status, a technique declares both a ``tolerance`` and a
                 ``known_error``, a ``sigma_band`` sits under a key other than
-                ``fused``, or the block mixes a threshold-adjacent check with a pinned
-                outcome or lacks both.
+                ``fused``, a technique names outlier draws without a ``tolerance`` or a
+                ``known_error``, or the block mixes a threshold-adjacent check with a
+                pinned outcome or lacks both.
         """
         for technique, entry in (self.techniques or {}).items():
+            if entry.outliers and entry.tolerance is None and entry.known_error is None:
+                raise RuleError(
+                    f'technique {technique!r} names outlier draws without a tolerance or '
+                    'known_error measured over the other draws',
+                    at=('techniques', technique, 'outliers'),
+                    reads=('techniques',),
+                )
             if entry.tolerance is not None and entry.known_error is not None:
                 raise RuleError(
                     f'technique {technique!r} declares both tolerance and known_error '

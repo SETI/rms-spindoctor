@@ -214,3 +214,70 @@ def test_validate_sim_params_rejects_sigma_band_off_fused() -> None:
     }
     with pytest.raises(SimSceneValidationError, match=r'BodyBlobNav.*fused entry alone'):
         validate_sim_params(params)
+
+
+def test_validate_sim_params_accepts_outlier_draws() -> None:
+    """A row may name outlier draws, each by one seed, beside its tolerance or band."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {
+                'tolerance': _TOLERANCE,
+                'outliers': [{'noise_seed': 2202, 'known_error': _BAND}],
+            },
+            'BodyBlobNav': {
+                'known_error': _BAND,
+                'outliers': [{'random_seed': 505, 'known_error': _BAND}],
+            },
+        },
+    }
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_outlier_named_by_both_seeds() -> None:
+    """An outlier draw named by both random_seed and noise_seed is refused."""
+    params = _sim_params()
+    outlier = {'random_seed': 505, 'noise_seed': 2202, 'known_error': _BAND}
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': _TOLERANCE, 'outliers': [outlier]}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'exactly one of random_seed and noise_seed'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outlier_named_by_no_seed() -> None:
+    """An outlier draw named by neither seed is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': _TOLERANCE, 'outliers': [{'known_error': _BAND}]}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'exactly one of random_seed and noise_seed'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_null_outlier_seed() -> None:
+    """A null seed on an outlier draw is refused rather than read as absent."""
+    params = _sim_params()
+    outlier = {'random_seed': None, 'noise_seed': 2202, 'known_error': _BAND}
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': _TOLERANCE, 'outliers': [outlier]}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'random_seed'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outliers_without_a_band() -> None:
+    """Outlier draws without a tolerance or known-error band beside them are refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {'sigma_band': _BAND, 'outliers': [{'noise_seed': 2202, 'known_error': _BAND}]}
+        },
+    }
+    with pytest.raises(SimSceneValidationError, match=r'fused.*names outlier draws without'):
+        validate_sim_params(params)
