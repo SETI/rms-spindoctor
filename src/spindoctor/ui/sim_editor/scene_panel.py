@@ -534,6 +534,8 @@ class FieldRow(QWidget):
         if isinstance(editor, QCheckBox):
             editor.setChecked(bool(value))
         elif isinstance(editor, QComboBox):
+            if value is not None and value not in self._choices and not self.is_set():
+                value = None
             if value is not None and value not in self._choices:
                 self._choices.append(value)
                 editor.addItem(str(value))

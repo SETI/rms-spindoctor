@@ -333,6 +333,15 @@ def test_checking_a_choice_row_skips_a_displayed_default(qapp: QApplication) -> 
     assert controls.block() == {'count': 2}
 
 
+def test_an_unset_default_outside_the_choices_is_not_listed(qapp: QApplication) -> None:
+    """The renderer's value for an unset choice row stays out of the choices it lists."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.show_unset({'count': 3})
+    editor = controls.rows['count'].editor
+    assert [editor.itemText(index) for index in range(editor.count())] == ['2', '4']
+
+
 def test_checking_a_choice_row_without_choices_leaves_it_unchecked(qapp: QApplication) -> None:
     """A choice row with nothing to offer cannot be checked, so it cannot write a key."""
     controls = BlockControls(_Block, choice_keys=('count',))

@@ -89,6 +89,7 @@ def _block_paths(block: type, prefix: str = '') -> list[str]:
 
 # Every key path of the noise block.
 _NOISE_PATHS = tuple(_block_paths(Noise))
+_CALIBRATION_RESIDUALS = ('calibration_column_residual_e', 'calibration_pixel_residual_e')
 
 
 def _resolved(scene: Mapping[str, Any]) -> tuple[Scene, DetectorParams] | None:
@@ -135,7 +136,12 @@ def noise_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
     chain = resolved[1].detector_model
     read = NOISE_KEYS_READ[chain]
     reason = f'This scene renders through the {chain} detector chain, which ignores this key.'
-    return {path: reason for path in _NOISE_PATHS if path not in read}
+    reasons = {path: reason for path in _NOISE_PATHS if path not in read}
+    if resolved[1].data_units == 'raw_dn':
+        raw_reason = 'The renderer applies this residual only to a calibrated frame.'
+        for path in _CALIBRATION_RESIDUALS:
+            reasons.setdefault(path, raw_reason)
+    return reasons
 
 
 def detector_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
