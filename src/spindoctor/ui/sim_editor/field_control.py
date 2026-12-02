@@ -257,7 +257,8 @@ def _split_annotated(annotation: Any) -> tuple[Any, tuple[Any, ...]]:
 
 def _choice_values(extras: tuple[Any, ...]) -> tuple[Any, ...] | None:
     """The values offered by a check that accepts one of a few values, such as the integer
-    choices of an artifact-mode parameter, or None when no check lists its values."""
+    choices of an artifact-mode parameter, or None when the extras do not hold such a
+    check."""
     for extra in extras:
         if isinstance(extra, AfterValidator):
             choices = getattr(extra.func, 'choices', None)

@@ -6,10 +6,11 @@ switch, the ``adversarial`` switch, and one
 artifact-mode registry, grouped by the stage that renders it.  ``instrument_defaults``
 has one check box per group of the emulated camera's cataloged defaults (optics, noise,
 cosmic rays, and detector artifacts): every group checked writes ``true``, some write the
-list of their names, and none leaves the key out.  ``adversarial`` places each enabled
-mode's events on the navigation features.  The panel writes only what the operator
-sets: an unchecked switch or mode leaves its key out of the scene, an enabled mode
-starts as an empty map, and each parameter key appears once its row is set.
+list of their names, and with every group unchecked the key is left out.
+``adversarial`` places each enabled mode's events on the navigation features.  The panel
+writes only what the operator sets: an unchecked switch or mode leaves its key out of the
+scene, an enabled mode starts as an empty map, and each parameter key appears once its
+row is set.
 
 Each unset parameter shows the value used by the renderer for it
 (:func:`artifacts_effective_values`).  A mode that the scene cannot use, given its camera,
@@ -165,8 +166,8 @@ def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
 
     A mode cannot be used when the scene's camera does not offer it, when the scene's
     detector chain does not render it, or, for ``compression_truncated_lines``, when the
-    scene quantizes to 8-bit words.  The scene need not pass validation; a scene whose
-    camera or readout mode is not cataloged gets no reasons.
+    scene quantizes to 8-bit words.  The scene need not pass validation, and a scene whose
+    camera or readout mode is not cataloged gives an empty mapping.
 
     Parameters:
         scene: A scene mapping.
@@ -211,8 +212,8 @@ def _camera_modes(scene: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _instrument_default_value(value: Any) -> frozenset[str]:
-    """The groups named by a loaded ``instrument_defaults`` value; none for a value of
-    another type, which validation reports."""
+    """The groups named by a loaded ``instrument_defaults`` value, or an empty set for a
+    value of another type, which validation reports."""
     if value is None or isinstance(value, bool):
         return instrument_default_groups(value)
     if isinstance(value, (list, tuple)) and all(isinstance(name, str) for name in value):

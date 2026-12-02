@@ -299,7 +299,7 @@ def test_camera_bias_shows_under_its_detector_artifacts(model: Any) -> None:
     assert shown == [1.0, 0.5, 0.5]
 
 
-def test_showing_the_renderers_values_writes_nothing(model: Any) -> None:
+def test_showing_the_renderers_values_keeps_the_scene(model: Any) -> None:
     """Showing the renderer's values leaves the scene as loaded."""
     _load(model, {**_COISS_NAC, 'artifacts': {'truncated_frame': {}}})
     _effective(model)
