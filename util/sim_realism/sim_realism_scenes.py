@@ -28,6 +28,7 @@ import zlib
 from typing import Any
 
 from spindoctor.sim.instruments.resolvers import binning_for_frame_size
+from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.validate import validate_sim_params
 
 __all__ = [
@@ -353,6 +354,7 @@ def matched_scene(
     phase_angle_deg: float = 45.0,
     normal_albedo: float | None = None,
     illumination_deg: float = 0.0,
+    body_name: str | None = None,
     filter_name: str | None = None,
     gain_state: int | None = None,
     quantization: str | None = None,
@@ -380,6 +382,9 @@ def matched_scene(
             leaves the body white.
         illumination_deg: The in-image direction the real body's light comes from, for
             the limb classes and ring_plus_body, as a scene's ``illumination_angle``.
+        body_name: The real body's name.  A body with a published limb fit
+            (:func:`~spindoctor.sim.scene.fields.default_limb_roughness_rms`) gives the
+            matched body that roughness; None, or another body, leaves the limb sharp.
         filter_name: The real frame's filter combination.  It sets the sim's
             DN-to-I/F scale and dims every star by the filter's throughput.  None
             keeps the camera's nominal scale and the clear filter.
@@ -431,6 +436,9 @@ def matched_scene(
         )
     else:
         scene = sky_scene(image_id, instrument, exposure_sec, size_vu)
+    roughness = default_limb_roughness_rms(body_name)
+    if roughness > 0.0 and scene['bodies']:
+        scene['bodies'][0]['limb_roughness_rms'] = roughness
     if filter_name is not None:
         scene.setdefault('detector', {})['filter'] = filter_name
     if gain_state is not None:

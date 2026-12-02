@@ -43,6 +43,7 @@ from tests.shims.backplane import RingEdgeBackplane, edge_meshgrid
 import spindoctor.nav_model.nav_model_rings as nav_model_rings_module
 import spindoctor.nav_model.ring_visibility as ring_visibility_module
 from spindoctor.annotation import Annotations
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.geometry import RingAnnulusGeometry, RingEdgePolyline
@@ -851,20 +852,20 @@ def test_min_res_at_radius_none_for_nonfinite_resolution(
 def test_instances_for_obs_returns_model_for_cataloged_planet() -> None:
     """A planet with a bundled ring catalog gets exactly one model."""
     obs = _make_obs(_ramp_ring())
-    instances = NavModelRings.instances_for_obs(cast(Any, obs))
+    instances = NavModelRings.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG)
     assert [inst.name for inst in instances] == ['rings:SATURN']
 
 
 def test_instances_for_obs_requires_closest_planet() -> None:
     """No closest planet means no ring model."""
     obs = types.SimpleNamespace(closest_planet=None)
-    assert NavModelRings.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelRings.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_requires_extfov_surface() -> None:
     """An obs without the extfov / backplane surface gets no ring model."""
     obs = types.SimpleNamespace(closest_planet='SATURN')
-    assert NavModelRings.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelRings.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_requires_cataloged_planet() -> None:
@@ -875,7 +876,7 @@ def test_instances_for_obs_requires_cataloged_planet() -> None:
         closest_planet='PLUTO',
         ext_bp=_RingBackplane(per_ring={}),
     )
-    assert NavModelRings.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelRings.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 # ---------------------------------------------------------------------------

@@ -94,3 +94,15 @@ expected:
   # fused error over the seeds, measured as sim_truth.py describes.
   known_offset_error_px: 0.4855
   known_offset_error_tol_px: 0.0545
+  techniques:
+    # coiss_nac_stars_moon_lost_lines has no BodyBlobNav band.  Its committed seed loses
+    # line groups across the disc, and the blob drops a body whose lost lines would move
+    # its centroid by more than 1% of the radius, so it answers spurious there (#1207).
+    # Measured on all 24 draws.  On nhlorri_moon_raw the frame-transfer smear pulls the
+    # blob 6.0 to 6.34 px off; without the smear it lands 0.16 to 0.19 px off (#975).  The
+    # simulated smear is a step at each column's centroid, where the real smear builds
+    # up across the disc (#920), so part of the pull may be the simulator's.  Two draws,
+    # noise_seed 808 and random_seed 606, land 6.0 px off; every other draw lies within
+    # 6.31 to 6.34 px.
+    BodyBlobNav:
+      known_error: {smallest: 6.007, largest: 6.331, margin: 0.0649, low: 5.942, high: 6.397}

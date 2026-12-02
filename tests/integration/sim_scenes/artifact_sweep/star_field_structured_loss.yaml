@@ -39,3 +39,14 @@ artifacts:
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
+expected:
+  status: success
+  techniques:
+    # artifact_sweep.  The scene seed also places the lost lines, so the 16 seeds would
+    # render 16 different losses.  These rows keep the lost lines where the committed
+    # seed puts them and vary only the noise draw.  The telemetry stages derive their own
+    # sub-seeds from the scene seed, and the measurement fixed those at the committed
+    # value.  disc_structured_loss and its adversarial twin carry a known error in their
+    # expected blocks instead (#1110).
+    fused:
+      tolerance: {error_px: 0.000, worst_px: 0.001, spread_px: 0.001, margin_px: 0.05}

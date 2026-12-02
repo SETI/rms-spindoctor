@@ -17,6 +17,7 @@ import numpy as np
 from filecache import FCPath
 from tests.packaged_sections import raw_camera
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.dataset.dataset import ImageFile, ImageFiles
 from spindoctor.nav_orchestrator.image_classifier_result import NavImageClassifierResult
 from spindoctor.nav_orchestrator.nav_result import NavResult
@@ -46,6 +47,7 @@ class _BlankSnapshot:
     """An observation whose image holds no data, publishing the made-up host's facts."""
 
     model_source = 'spice'
+    config = DEFAULT_CONFIG
 
     def __init__(self) -> None:
         """Build the snapshot around an all-zero image, which carries no data."""

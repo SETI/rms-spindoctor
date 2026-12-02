@@ -73,3 +73,31 @@ stars:
 offset_v: -11.63
 offset_u: 21.27
 offset_rotation_deg: 0.0115
+# The confidence is 0.849 to 0.940: 21 of 24 draws are high and 3 medium, with the same
+# 0.09 to 0.14 px error.  The scene is marked as sitting on the high tier's 0.85 floor,
+# and a success must stay within the fused truth tolerance, 0.143 + 0.05 px (#1418).
+expected:
+  max_success_error_px: 0.193
+  techniques:
+    fused:
+      tolerance: {error_px: 0.098, worst_px: 0.143, spread_px: 0.052, margin_px: 0.05}
+    # mixed_content, one technique read from the fused run.  StarRefineNav starts from
+    # the body's pass-1 answer, which carries the planted 1.81 px error, and still lands
+    # within 0.05 px of the truth, with the same answer on the committed draw as with the
+    # planted error removed.  This row holds the star side of the scene: a refinement that
+    # followed its start would land near 1.8 px off and fail here, while the fused
+    # tolerance alone would pass one that followed it part way.
+    StarRefineNav:
+      tolerance: {error_px: 0.024, worst_px: 0.063, spread_px: 0.047, margin_px: 0.05}
+    # These two are wrong by design.  The scene plants a spacecraft-ephemeris error
+    # (spk_error) that moves the body 1.81 px from where the pointing puts it, and the
+    # body techniques answer the pointing plus that error.  Through the real frame's
+    # P60+GRN the disc saturates, and the Lambert template pulls toward the Sun on the
+    # lunar-Lambert body (#1110); both add their own error.  Without the planted error
+    # the disc correlation lands 2.44 px off on the committed draw, outside its band,
+    # and the limb fit flags its answer, so the scene still fails if the planted error
+    # stops reaching the body techniques.
+    BodyDiscCorrelateNav:
+      known_error: {smallest: 3.039, largest: 3.039, margin: 0.05, low: 2.988, high: 3.089}
+    BodyLimbNav:
+      known_error: {smallest: 3.077, largest: 3.089, margin: 0.05, low: 3.027, high: 3.140}

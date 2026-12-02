@@ -459,7 +459,9 @@ navigate in-process and need no holdings.
    * - ``python -m util.sim_reports.limb_bias_runner``
      - The limb-navigation bias tables under ``util/calibration/limb_bias/``.
    * - ``python -m tests.integration.update_sim_baselines``
-     - Regenerates the simulator regression baselines under ``sim_baselines/``.
+     - Regenerates the simulator regression baselines under ``sim_baselines/``. It
+       rewrites only the scenes that moved beyond the comparison tolerances, and
+       prints each with the reason; ``--force`` rewrites every file.
    * - ``python -m tests.integration.update_baselines``
      - Regenerates the real-image regression baselines (needs holdings).
    * - ``python -m tests.mini_nav_results results_tree
@@ -518,7 +520,17 @@ check that sits near its threshold. So the test package pins NumPy to the
 x86-64-v2 baseline: before NumPy is first imported, ``tests/__init__.py`` sets
 ``NPY_DISABLE_CPU_FEATURES`` to every dispatch group above it.
 ``tests/integration/test_simd_pin.py`` fails if the pin didn't take effect. The
-pin covers ``pytest`` and the ``python -m tests.integration...`` tools alike.
+pin covers ``pytest`` and the ``python -m tests.integration...`` tools alike, and
+the programs under ``util/sim_reports`` and ``util/sim_realism``, whose packages
+import ``tests`` first.
+
+NumPy reads the variable only when it is first imported. A script that imports
+NumPy, or ``spindoctor``, before ``tests`` would run unpinned, and about a third
+of the simulator baselines would then come out different in their last digits.
+Such a scene looks as if its result depends on what ran before it, though a
+pinned run gives the same values alone, in catalog order, and in reverse order.
+So importing ``tests`` after NumPy, with the variable unset, raises an error. Make
+``import tests`` the first import of such a script.
 
 The pin doesn't reach two other libraries that NumPy calls. OpenBLAS, which runs
 ``@``, picks its kernel by CPU, and the C library's ``hypot``, which runs
@@ -570,7 +582,10 @@ renders, and review the sheets, the galleries, and the baseline diff:
    python -m tests.integration.update_sim_baselines
 
 When a change moves a baseline, regenerate it in that change and say in the
-commit message why it moved. A baseline left stale fails CI and gets blamed on
+commit message why it moved. The updater leaves a scene alone when it moved only
+within the comparison tolerances, so the diff holds the scenes that really
+changed. Pass ``--force`` for a deliberate refresh of every file, such as after a
+NumPy release. A baseline left stale fails CI and gets blamed on
 whatever change is in flight when somebody notices.
 
 Run the updaters against the checkout's own source. ``pytest`` puts ``src`` on

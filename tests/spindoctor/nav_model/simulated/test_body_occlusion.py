@@ -19,6 +19,7 @@ from tests.spindoctor.nav_model.simulated.body_fixtures import (
     limb_obs,
 )
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature import NavFeature
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
@@ -309,7 +310,7 @@ def test_instances_for_obs_wires_siblings() -> None:
             'bodies': [far, near],
         },
     )
-    models = NavModelBodySimulated.instances_for_obs(obs)
+    models = NavModelBodySimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert len(models) == 2
     for model in models:
         assert isinstance(model, NavModelBodySimulated)

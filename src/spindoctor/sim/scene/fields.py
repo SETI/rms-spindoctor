@@ -6,9 +6,11 @@ means: :func:`scene_value` reads an optional key or its default, :func:`value_or
 does the same for a field of a typed block,
 :func:`scene_binning` reads the readout binning (:data:`DEFAULT_BINNING` when a
 scene sets none), :func:`scene_gain_state` reads the stated gain state, and
-:func:`default_body_name` and :func:`default_body_range_km` give the name and range
-a body takes when its entry leaves them out.  The tables here say which side an edge
-or ramp fills by default (:data:`RING_SIDE_DEFAULTS`), which body keys only one
+:func:`default_body_name`, :func:`default_body_range_km`, and
+:func:`default_limb_roughness_rms` give the name, range, and limb roughness a body
+takes when its entry leaves them out.  The roughness comes from the navigator's
+body-shape table, for a body with a published limb fit.  The tables here say which side
+an edge or ramp fills by default (:data:`RING_SIDE_DEFAULTS`), which body keys only one
 shape model consumes (:data:`MESH_UNSUPPORTED_KEYS`,
 :data:`ELLIPSOID_UNSUPPORTED_KEYS`) with the sentences that refuse them, and what
 each ring-plane length and angle key holds (:data:`RING_KEY_DESCRIPTIONS`).
@@ -20,14 +22,22 @@ it; :mod:`spindoctor.sim` explains the rule.
 from collections.abc import Iterable, Mapping
 from typing import Any, TypeVar
 
+from spindoctor.config import DEFAULT_CONFIG, Config
+
 T = TypeVar('T')
 
 #: The readout binning of a scene that leaves ``detector.binning`` out: the native
 #: readout, one native pixel per frame pixel.
 DEFAULT_BINNING = 1
 
+# The largest limb-roughness RMS (a fraction of the body radius) a scene may
+# command.  The roughness is terrain too fine to resolve along the limb, so it
+# belongs well below the resolved relief's range: the Saturnian moons' limbs
+# measure 0.0009 to 0.0026 of their radii.
+MAX_LIMB_ROUGHNESS_RMS = 0.01
+
 # Body keys the polyhedral-mesh render path does not consume: the ellipsoid
-# renderer's crater carving, photometric laws, and
+# renderer's crater carving, photometric laws, limb roughness, and
 # surface texture, the ellipsoid-frame atmosphere halo (whose geometry is
 # built from rotation_z / sub_observer_lat_deg around the ellipse, which a mesh's
 # arbitrary Euler pose and lumpy limb do not follow), and the ellipsoid's
@@ -50,6 +60,7 @@ MESH_UNSUPPORTED_KEYS: tuple[str, ...] = (
     'crater_max_radius',
     'crater_power_law_exponent',
     'crater_relief_scale',
+    'limb_roughness_rms',
     'sub_observer_lat_deg',
 )
 
@@ -183,6 +194,42 @@ def default_body_range_km(index: int) -> float:
         ``index + 1``, such as 1.0 for the first entry.
     """
     return float(index + 1)
+
+
+def default_limb_roughness_rms(name: str | None, config: Config | None = None) -> float:
+    """The limb roughness an ellipsoid body takes when its entry leaves the key out.
+
+    A body named after an entry of the navigator's body-shape table, compared without
+    regard to case, takes that entry's ``ellipsoid_rms_residual_km`` divided by the mean
+    of its ``radii_km``, when the entry's residual basis is ``limb_fit`` and its shape
+    class is not irregular (an irregular body is drawn as a mesh, which refuses the key).
+    A residual over :data:`MAX_LIMB_ROUGHNESS_RMS` is capped there, the most the scene
+    key accepts.  Any other body is smooth: the table's other bases (an IAU table column
+    and a stated estimate) are not measured limb fits.  The table's entry is read as it
+    stands, never the navigator's built-in fallbacks.  The renderer and the scene editor
+    both read the default here.
+
+    Parameters:
+        name: The body's ``name`` key, or None when the entry leaves it out.
+        config: The navigator configuration to read; defaults to ``DEFAULT_CONFIG``.
+
+    Returns:
+        The roughness as a fraction of the mean radius, or 0.0.
+    """
+    if name is None:
+        return 0.0
+    table = (DEFAULT_CONFIG if config is None else config).sky.body_shape
+    entry = table.get(name.upper())
+    if (
+        entry is None
+        or entry.ellipsoid_rms_residual_basis != 'limb_fit'
+        or entry.ellipsoid_rms_residual_km is None
+        or entry.radii_km is None
+        or entry.shape_class_hint in ('irregular', 'highly_irregular')
+    ):
+        return 0.0
+    rough = float(entry.ellipsoid_rms_residual_km) / (sum(entry.radii_km) / 3.0)
+    return min(rough, MAX_LIMB_ROUGHNESS_RMS)
 
 
 def scene_binning(params: Mapping[str, Any]) -> int:

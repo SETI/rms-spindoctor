@@ -22,6 +22,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import TitanHazeGeometry
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
@@ -105,7 +106,7 @@ def _model_for(obs: ObsSim) -> Any:
     Returns:
         The one simulated haze model the observation yields.
     """
-    instances = NavModelTitanSimulated.instances_for_obs(obs)
+    instances = NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert len(instances) == 1
     return instances[0]
 
@@ -426,7 +427,7 @@ def _body_model_silhouette(obs: ObsSim) -> NDArrayBoolType:
     Returns:
         The body model's predicted silhouette of that body.
     """
-    instances = NavModelBodySimulated.instances_for_obs(obs)
+    instances = NavModelBodySimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert len(instances) == 1
     model = instances[0]
     assert isinstance(model, NavModelBodySimulated)

@@ -43,6 +43,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_calibrated_sky_if,
     resolve_native_frame_size_px,
 )
+from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.validate import validate_sim_params
 
 _ALL_CLASSES = (
@@ -89,6 +90,31 @@ def test_matched_scenes_validate_per_instrument(instrument: str) -> None:
             stars=_STARS,
         )
         validate_sim_params(scene)
+
+
+def test_a_measured_moon_gets_its_limb_roughness() -> None:
+    """A matched Enceladus limb takes Enceladus's published roughness."""
+    scene = matched_scene(
+        'N1', 'body_full_fov', 'coiss_calib_nac', 0.1, size_vu=(1024, 1024), body_name='ENCELADUS'
+    )
+    assert scene['bodies'][0]['limb_roughness_rms'] == default_limb_roughness_rms('ENCELADUS')
+
+
+def test_an_irregular_moon_keeps_a_sharp_limb_and_a_valid_scene() -> None:
+    """Phoebe is an irregular body, drawn as a mesh, so its matched scene leaves the key out."""
+    scene = matched_scene(
+        'N1', 'body_full_fov', 'coiss_calib_nac', 0.1, size_vu=(1024, 1024), body_name='PHOEBE'
+    )
+    validate_sim_params(scene)
+    assert 'limb_roughness_rms' not in scene['bodies'][0]
+
+
+def test_an_unmeasured_moon_keeps_a_sharp_limb() -> None:
+    """A matched body without a measured roughness leaves the key out."""
+    scene = matched_scene(
+        'N1', 'body_full_fov', 'coiss_calib_nac', 0.1, size_vu=(1024, 1024), body_name='HYPERION'
+    )
+    assert 'limb_roughness_rms' not in scene['bodies'][0]
 
 
 def test_a_binned_cohort_frame_renders_through_its_readout_mode() -> None:

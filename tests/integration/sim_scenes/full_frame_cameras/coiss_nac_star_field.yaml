@@ -65,3 +65,11 @@ offset_rotation_deg: 0.0115
 # to 0.26 px off at medium confidence on 21 of the 24 distinct draws, within 0.7 of its reported sigmas.  On random
 # seed 909 and noise_seed 2505 and 2606 the single-star technique also returns spurious,
 # the refinement has no start, and the frame fails.
+# The star field sits on the navigability threshold: 21 of 24 draws succeed at medium
+# tier and 3 fail.  The scene is marked as sitting on that threshold, and a success must
+# stay within the fused truth tolerance, 0.263 + 0.06 px (#1418).
+expected:
+  max_success_error_px: 0.323
+  techniques:
+    fused:
+      tolerance: {error_px: 0.022, worst_px: 0.263, spread_px: 0.255, margin_px: 0.06}

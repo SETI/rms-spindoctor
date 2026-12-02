@@ -21,6 +21,7 @@ from tests.packaged_sections import raw_camera
 from tests.spindoctor.nav_technique.conftest import NavFeatureFactory
 
 from spindoctor.annotation import Annotations
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.composition import compose_dialog_overlay
 from spindoctor.feature.feature import NavFeature, NavReliabilityBreakdown
 from spindoctor.feature.feature_type import NavFeatureType
@@ -45,6 +46,7 @@ class _FakeObsForRunManual:
         self._sensor_mask = np.ones(self.data.shape, bool)
         self.midtime = 0.0
         self.inst_config = raw_camera()
+        self.config = DEFAULT_CONFIG
 
     def saturation_level(self) -> float | None:
         """Return the camera block's saturation level, as an observation of one level does."""

@@ -56,3 +56,6 @@ expected:
   confidence_tier: medium
   known_offset_error_px: 0.3245
   known_offset_error_tol_px: 0.0515
+  techniques:
+    BodyBlobNav:
+      known_error: {smallest: 3.110, largest: 3.339, margin: 0.05, low: 3.060, high: 3.390}

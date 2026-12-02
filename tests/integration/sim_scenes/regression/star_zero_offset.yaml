@@ -37,3 +37,10 @@ artifacts:
 offset_v: 0.23
 offset_u: -0.17
 offset_rotation_deg: 0.0
+expected:
+  status: success
+  techniques:
+    fused:
+      tolerance: {error_px: 0.001, worst_px: 0.001, spread_px: 0.001, margin_px: 0.05}
+    StarFieldFromCatalogNav:
+      tolerance: {error_px: 0.001, worst_px: 0.001, spread_px: 0.001, margin_px: 0.05}

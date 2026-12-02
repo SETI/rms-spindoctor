@@ -26,6 +26,7 @@ from PIL import Image
 from tests.packaged_sections import raw_camera
 
 from spindoctor.annotation import Annotation, Annotations
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.dataset.dataset import ImageFile, ImageFiles
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.nav_orchestrator.image_classifier_result import NavImageClassifierResult
@@ -48,6 +49,7 @@ class _FakeSnapshot:
     """Minimal stand-in for ObsSnapshotInst used by the driver tests."""
 
     model_source = 'spice'
+    config = DEFAULT_CONFIG
 
     def __init__(
         self,

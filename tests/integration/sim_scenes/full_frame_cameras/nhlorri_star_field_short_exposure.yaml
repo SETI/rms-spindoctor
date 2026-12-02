@@ -39,3 +39,8 @@ stars:
 offset_v: -17.83
 offset_u: -26.29
 offset_rotation_deg: 0.1912
+expected:
+  status: success
+  techniques:
+    fused:
+      tolerance: {error_px: 0.409, worst_px: 0.428, spread_px: 0.023, margin_px: 0.09}

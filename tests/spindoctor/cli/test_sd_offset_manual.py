@@ -17,6 +17,7 @@ import pytest
 from filecache import FCPath
 
 from spindoctor.cli import sd_offset
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.logging_config import LogLevels, LogSinks, RunLogging
 from spindoctor.dataset.dataset import ImageFile, ImageFiles
 from spindoctor.nav_orchestrator.image_classifier_result import NavImageClassifierResult
@@ -27,6 +28,8 @@ from spindoctor.support.status_reason import NavStatusReason
 
 class _Snapshot:
     """An observation of one small image whose host publishes an exposure time."""
+
+    config = DEFAULT_CONFIG
 
     def __init__(self) -> None:
         """Build the snapshot around a small ramp image."""
@@ -85,12 +88,11 @@ class _OneImageDataset:
         yield ImageFiles(image_files=[self._image_file])
 
 
-def _accepted(obs: Any, *, config: Any) -> NavResult:
+def _accepted(obs: Any) -> NavResult:
     """Stand in for the dialog: the operator accepts an offset.
 
     Parameters:
         obs: The loaded observation; unread.
-        config: The configuration the pass hands the dialog; unread.
 
     Returns:
         A successful result carrying the accepted offset.
