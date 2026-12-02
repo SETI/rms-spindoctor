@@ -324,6 +324,15 @@ def test_checking_a_choice_row_outside_its_choices_takes_the_first(qapp: QApplic
     assert controls.block() == {'count': 2}
 
 
+def test_checking_a_choice_row_skips_a_displayed_default(qapp: QApplication) -> None:
+    """A default shown for an unset row is not offered, so checking takes the first choice."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.show_unset({'count': 3})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.block() == {'count': 2}
+
+
 def test_checking_a_choice_row_without_choices_leaves_it_unchecked(qapp: QApplication) -> None:
     """A choice row with nothing to offer cannot be checked, so it cannot write a key."""
     controls = BlockControls(_Block, choice_keys=('count',))
