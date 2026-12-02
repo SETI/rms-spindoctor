@@ -381,7 +381,14 @@ def test_checking_a_detector_row_keeps_the_renderers_values(model: Any, key: str
     before = _resolved_detector(model.sim_params)
     model._detector_panel.controls.rows[key].set_check.setChecked(True)
     assert key in model.sim_params['detector']
-    assert _resolved_detector(model.sim_params) == pytest.approx(before, rel=1e-12)
+    after = _resolved_detector(model.sim_params)
+    numbers = {name for name, value in before.items() if not isinstance(value, str)}
+    assert {name: after[name] for name in before if name not in numbers} == {
+        name: before[name] for name in before if name not in numbers
+    }
+    assert {name: after[name] for name in numbers} == pytest.approx(
+        {name: before[name] for name in numbers}, rel=1e-12
+    )
 
 
 @pytest.mark.parametrize(
