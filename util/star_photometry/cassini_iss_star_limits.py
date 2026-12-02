@@ -46,6 +46,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from filecache import FCPath
 from numpy.typing import NDArray
 from util.star_photometry.frame_measure import (
     FrameInput,
@@ -106,7 +107,7 @@ SATURATION_DN = 4000.0
 DEEP_MAX_STARS = 100_000
 
 #: The inverse lookup table of the calibration volume.
-LUT_PATH = Path('volumes/COISS_0xxx/COISS_0011/calib/lut/lut.tab')
+LUT_PATH = 'volumes/COISS_0xxx/COISS_0011/calib/lut/lut.tab'
 
 #: The index columns read, by name; the label gives each one's bytes.
 _COLUMNS = (
@@ -270,11 +271,11 @@ def _exposure_octave(texp: float) -> int:
     return math.floor(math.log2(texp))
 
 
-def cassini_frames(holdings: Path, per_group: int, per_group_filter: int) -> list[FrameInput]:
+def cassini_frames(holdings: FCPath, per_group: int, per_group_filter: int) -> list[FrameInput]:
     """Return a stratified sample of Cassini ISS star-field frames from the PDS3 index.
 
     Parameters:
-        holdings: The PDS3 holdings root (``$PDS3_HOLDINGS_DIR``).
+        holdings: The PDS3 holdings root (``$PDS3_HOLDINGS_DIR``), a local directory or a URL.
         per_group: The most frames through the reference filter pair kept per camera, gain
             state, readout mode, and exposure octave.
         per_group_filter: The most frames through any other filter pair kept per camera,
@@ -372,10 +373,10 @@ FILTER_WHEELS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 
 #: The calibration volume's directory, which holds the efficiency and correction tables.
-CALIB_DIR = Path('volumes/COISS_0xxx/COISS_0011/calib')
+CALIB_DIR = 'volumes/COISS_0xxx/COISS_0011/calib'
 
 
-def _data_rows(path: Path) -> FloatArray:
+def _data_rows(path: FCPath) -> FloatArray:
     """Return the numeric rows after a calibration table's ``\\begindata`` line.
 
     Parameters:
@@ -390,7 +391,7 @@ def _data_rows(path: Path) -> FloatArray:
     )
 
 
-def _correction_factors(path: Path) -> dict[tuple[str, str, str], float]:
+def _correction_factors(path: FCPath) -> dict[tuple[str, str, str], float]:
     """Return the absolute correction factor of each camera and filter pair.
 
     Parameters:
@@ -408,7 +409,7 @@ def _correction_factors(path: Path) -> dict[tuple[str, str, str], float]:
     return out
 
 
-def systrans_filter_offsets(calib_dir: Path, camera: str) -> dict[str, float]:
+def systrans_filter_offsets(calib_dir: FCPath, camera: str) -> dict[str, float]:
     """Return each filter pair's magnitude offset for a solar-type star, from the calibration.
 
     The calibration software (CISSCAL) predicts a pair's signal from a solar spectrum as
@@ -436,7 +437,7 @@ def systrans_filter_offsets(calib_dir: Path, camera: str) -> dict[str, float]:
     factors = _correction_factors(calib_dir / 'correction' / 'correctionfactors_qecorr.tab')
     systrans = calib_dir / 'efficiency' / 'systrans'
 
-    def signal_of(path: Path) -> float:
+    def signal_of(path: FCPath) -> float:
         rows = _data_rows(path)
         return float(np.sum(rows[:, 2] * np.interp(rows[:, 0], qe[:, 0], qe[:, 1])))
 
@@ -460,7 +461,7 @@ def systrans_filter_offsets(calib_dir: Path, camera: str) -> dict[str, float]:
     return {pair: -2.5 * math.log10(value / reference) for pair, value in signal.items()}
 
 
-def read_lut(path: Path) -> FloatArray:
+def read_lut(path: FCPath) -> FloatArray:
     """Return the inverse lookup table of table-encoded images: 12-bit DN per 8-bit DN.
 
     Parameters:
@@ -531,7 +532,7 @@ def measure(frame: FrameInput) -> dict[str, Any]:
     obs = ObsCassiniISS.from_file(frame.path, config=config)
     raw = VicarImage.from_file(frame.extra['raw_path'])
     assert isinstance(raw, VicarImage)  # A tuple only when extraneous='include'.
-    lut = read_lut(Path(os.environ['PDS3_HOLDINGS_DIR']) / LUT_PATH)
+    lut = read_lut(FCPath(os.environ['PDS3_HOLDINGS_DIR']) / LUT_PATH)
     data = raw.data_2d
     if data is None:
         raise ValueError(f'{frame.extra["raw_path"]} has no image data')
@@ -561,7 +562,7 @@ def main() -> None:
     parser.add_argument('--list', action='store_true', help='Print the sample and stop')
     args = parser.parse_args()
     frames = cassini_frames(
-        Path(os.environ['PDS3_HOLDINGS_DIR']), args.per_group, args.per_group_filter
+        FCPath(os.environ['PDS3_HOLDINGS_DIR']), args.per_group, args.per_group_filter
     )
     if args.only:
         frames = [f for f in frames if f.image_id in set(args.only)]
