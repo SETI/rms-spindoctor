@@ -30,7 +30,9 @@ Catalog reduction
 Multiple catalogs are merged into a single deduplicated star list, processed in priority
 order (most-precise first). When two stars from different catalogs match within a
 configurable angular tolerance and visual-magnitude tolerance, the higher-priority catalog's
-entry survives. Pairs of stars whose magnitudes are too close together to disambiguate
+entry survives. Each catalog is read in magnitude bins whose edges a catalog reader may
+include from both sides, so a star on an edge is kept once, by its catalog identifier.
+Pairs of stars whose magnitudes are too close together to disambiguate
 visually are dropped from both catalogs (the autonomous match would be unable to attribute a
 detection to one or the other).
 

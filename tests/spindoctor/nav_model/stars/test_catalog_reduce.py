@@ -248,6 +248,18 @@ def test_reduce_catalogs_gives_a_ucac4_star_on_a_bin_edge_to_one_bin(
     assert len(out) == 1
 
 
+def test_reduce_catalogs_lists_a_tycho2_star_on_a_bin_edge_once(
+    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
+) -> None:
+    """A Tycho-2 star at V 8.0, the edge of two bins that both include it, is kept once."""
+    install_fake_catalogs(
+        monkeypatch,
+        tycho2=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=8.0)],
+    )
+    out = reduce_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
+    assert len(out) == 1
+
+
 def test_reduce_catalogs_reaches_past_the_last_grid_bin(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:

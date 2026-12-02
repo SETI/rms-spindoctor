@@ -115,6 +115,7 @@ def search_catalogs(
         next_per_catalog: list[MutableStar] = []
         margin = catalog_query_margin(catalog_name, color_term)
         first_bin = True
+        seen_numbers: set[int | None] = set()
         for mag_min, mag_max in itertools.pairwise(CATALOG_MAGNITUDE_BINS):
             if mag_min > mag_max_cap:
                 break
@@ -141,7 +142,13 @@ def search_catalogs(
                 catalog_window=(low, high),
                 radec_movement=radec_movement,
             )
-            next_per_catalog.extend(chunk)
+            # A star on a bin edge comes back from both bins when the catalog reader
+            # includes both ends of a bin, so a star the catalog has already given is
+            # skipped by its identifier, whatever the reader does at an edge.
+            for star in chunk:
+                if star.unique_number not in seen_numbers:
+                    seen_numbers.add(star.unique_number)
+                    next_per_catalog.append(star)
             first_bin = False
             # A bright UCAC4 star kept past the usable range for the correction does not
             # count against the budget, since the correction may yet drop it.
