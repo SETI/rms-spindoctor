@@ -72,6 +72,7 @@ def _plane(
         plane,
         seed=7,
         grid=RenderGrid((_SIZE, _SIZE)),
+        psf_sigma=0.0,
         margin=margin,
         shift_v=shift[0],
         shift_u=shift[1],
@@ -128,7 +129,7 @@ def test_stars_beyond_an_empty_frame_light_its_edge() -> None:
     plane = np.zeros((8, 8), dtype=np.float64)
     # On an 8-pixel frame, seed 34 draws no star inside the frame and one star less than
     # a pixel outside it.
-    render_sky_counts(plane, seed=34, grid=RenderGrid((8, 8)), margin=0, **_SKY)
+    render_sky_counts(plane, seed=34, grid=RenderGrid((8, 8)), psf_sigma=0.0, margin=0, **_SKY)
     assert float(plane.sum()) > 0.0
 
 

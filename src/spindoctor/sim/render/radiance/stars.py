@@ -34,7 +34,7 @@ import copy
 import math
 from collections.abc import Sequence
 from functools import lru_cache
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -121,31 +121,36 @@ def _deposit_point_mass(
     move_v: float = 0.0,
     move_u: float = 0.0,
     margin: int = 0,
+    block: int = 1,
 ) -> None:
     """Bilinearly deposit a point source's total flux at a sub-pixel position.
 
     The splat conserves the total and places the deposited centroid exactly at
-    ``(v, u)``, which it reads pixel centric because it writes into the array:
-    a whole number falls on a pixel's center.  A non-zero motion vector
-    distributes the mass evenly along the
+    ``(v, u)``, which it reads pixel centric on the grid of its cells: a whole number
+    falls on a cell's center.  A cell is one pixel of ``img``, or with ``block`` above 1
+    a square of ``block`` by ``block`` pixels whose share is spread evenly over them.
+    A non-zero motion vector distributes the mass evenly along the
     centered drift track (a per-star smear the whole-scene optics stage does not
     apply).
 
     Parameters:
         img: The render grid's point-source plane, modified in place.
-        v: Centroid v coordinate on the grid of ``img``.
-        u: Centroid u coordinate on the grid of ``img``.
+        v: Centroid v coordinate on the grid of cells.
+        u: Centroid u coordinate on the grid of cells.
         total: Total flux to deposit.
-        move_v: Total drift along v over the exposure, in grid pixels.
-        move_u: Total drift along u over the exposure, in grid pixels.
-        margin: How many pixels ``img`` extends past the frame on each side; ``v`` and
-            ``u`` are frame coordinates.  The margin moves only the pixel each share
-            lands on, so a deposit's weights do not depend on it.
+        move_v: Total drift along v over the exposure, in cells.
+        move_u: Total drift along u over the exposure, in cells.
+        margin: How many pixels ``img`` extends past the frame on each side, a whole
+            number of cells; ``v`` and ``u`` are frame coordinates.  The margin moves
+            only the pixel each share lands on, so a deposit's weights do not depend
+            on it.
+        block: How many pixels of ``img`` a cell spans along each axis.
     """
     track = float(stable_hypot(move_v, move_u))
     n_samples = 1 if track < 1e-9 else max(2, int(np.ceil(track)) + 1)
     offsets = [0.0] if n_samples == 1 else list(np.linspace(-0.5, 0.5, n_samples))
     weight = total / n_samples
+    share = weight / (block * block)
     size_v, size_u = img.shape
     for t in offsets:
         pos_v = v + t * move_v
@@ -160,10 +165,78 @@ def _deposit_point_mass(
             (0, 1, (1.0 - fv) * fu),
             (1, 1, fv * fu),
         ):
-            vv = v0 + dv + margin
-            uu = u0 + du + margin
-            if 0 <= vv < size_v and 0 <= uu < size_u:
-                img[vv, uu] += weight * frac
+            vv = (v0 + dv) * block + margin
+            uu = (u0 + du) * block + margin
+            if not (0 <= vv < size_v and 0 <= uu < size_u):
+                continue
+            if block == 1:
+                img[vv, uu] += share * frac
+            else:
+                img[vv : vv + block, uu : uu + block] += share * frac
+
+
+class _PointDeposit(Protocol):
+    """A point-mass deposit at a pixel centric render-grid position."""
+
+    def __call__(
+        self,
+        img: NDArrayFloatType,
+        v: float,
+        u: float,
+        *,
+        total: float,
+        move_v: float = 0.0,
+        move_u: float = 0.0,
+        margin: int = 0,
+    ) -> None: ...
+
+
+def _point_deposit(grid: RenderGrid, psf_sigma: float) -> _PointDeposit:
+    """The deposit for point sources on a render grid, given the scene's PSF.
+
+    A PSF blurs the render grid before the downsample, so a point mass is deposited
+    bilinearly on the render grid itself.  Without a PSF a star is its bilinear
+    deposit, and on a grid finer than the detector that deposit would reach the
+    downsample unblurred: most of it would land in the one detector
+    pixel holding the star, and its centroid would be pulled toward that pixel's
+    center.  So without a PSF a point mass is deposited bilinearly on the detector
+    grid, each detector pixel's share spread evenly over its block of render pixels,
+    and the downsample returns the deposit made by a detector-grid render.
+
+    Parameters:
+        grid: The render grid of the plane.
+        psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
+
+    Returns:
+        A deposit taking a pixel centric render-grid position, a flux carrying the
+        grid's block weight, a drift in render pixels, and a margin in render pixels.
+    """
+    if psf_sigma > 0.0 or grid.factor == 1:
+        return _deposit_point_mass
+
+    def deposit_on_detector(
+        img: NDArrayFloatType,
+        v: float,
+        u: float,
+        *,
+        total: float,
+        move_v: float = 0.0,
+        move_u: float = 0.0,
+        margin: int = 0,
+    ) -> None:
+        """Deposit on the detector grid, spreading each pixel's share over its block."""
+        _deposit_point_mass(
+            img,
+            grid.to_detector_centric(v),
+            grid.to_detector_centric(u),
+            total=total,
+            move_v=grid.to_detector(move_v),
+            move_u=grid.to_detector(move_u),
+            margin=margin,
+            block=grid.factor,
+        )
+
+    return deposit_on_detector
 
 
 @lru_cache(maxsize=1)
@@ -238,6 +311,7 @@ def _render_stars_cached(
     # sub-pixel window and offer no whole-pixel hit target.
     rendered_sigma = grid.to_render(psf_sigma)
     psf_half = max(grid.to_render_count(1), int(np.round(3.0 * rendered_sigma)))
+    deposit = _point_deposit(grid, psf_sigma)
     # A scene-level catalog-scatter sigma draws a per-star position error from a
     # seeded stream (byte-stable across processes), added to any explicit
     # per-star catalog_error.  The stream is consumed in star order so a scene's
@@ -251,9 +325,7 @@ def _render_stars_cached(
         # model, so both sides' catalog defaults match.  It reads only idealized
         # keys, so the record carries the catalog (v, u) and vmag -- never the
         # planted error that displaces the rendered star below.
-        star = star_record(
-            star_params, index=i, default_v=detector_v / 2, default_u=detector_u / 2
-        )
+        star = star_record(star_params, index=i, default_v=detector_v / 2, default_u=detector_u / 2)
         sim_star_list.append(star)
 
         # The record states the catalog position in detector pixel corner
@@ -290,7 +362,7 @@ def _render_stars_cached(
         total = total_flux_for_vmag(
             float(vmag) + delta_mag, zero_point=zero_point, exposure_sec=exposure_sec
         )
-        _deposit_point_mass(
+        deposit(
             img,
             star_offset_v + grid_shift,
             star_offset_u + grid_shift,
@@ -318,7 +390,7 @@ def _render_stars_cached(
                 exposure_sec=exposure_sec,
             )
             comp_dv, comp_du = turn(sep * float(np.cos(angle)), sep * float(np.sin(angle)))
-            _deposit_point_mass(
+            deposit(
                 img,
                 star_offset_v + grid_shift + comp_dv,
                 star_offset_u + grid_shift + comp_du,
@@ -449,6 +521,7 @@ def _render_sky_counts_cached(
     zero_point: float,
     exposure_sec: float,
     grid: RenderGrid,
+    psf_sigma: float,
     rotation_deg: float,
     margin: int,
     shift_v: float,
@@ -502,9 +575,10 @@ def _render_sky_counts_cached(
         margin=margin,
         shift=(shift_v, shift_u),
     )
+    deposit = _point_deposit(grid, psf_sigma)
     for mag, v, u in zip(mags.tolist(), vs.tolist(), us.tolist(), strict=True):
         total = total_flux_for_vmag(float(mag), zero_point=zero_point, exposure_sec=exposure_sec)
-        _deposit_point_mass(plane, v, u, total=total * grid.block_size, margin=margin)
+        deposit(plane, v, u, total=total * grid.block_size, margin=margin)
     return plane
 
 
@@ -692,6 +766,7 @@ def render_sky_counts(
     exposure_sec: float,
     diffuse_flux_per_px: float,
     grid: RenderGrid,
+    psf_sigma: float,
     rotation_deg: float = 0.0,
     margin: int = 0,
     shift_v: float = 0.0,
@@ -727,6 +802,7 @@ def render_sky_counts(
         diffuse_flux_per_px: A flat diffuse-sky pedestal per detector pixel (0
             disables it).
         grid: The render grid of ``point_plane``.
+        psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
         rotation_deg: Camera-roll angle in degrees, from ``+v`` toward ``+u``.
         margin: How many pixels the plane extends past the frame on each side.
         shift_v: V shift (render-grid units) applied to every star after the roll.
@@ -749,6 +825,7 @@ def render_sky_counts(
         zero_point=float(zero_point),
         exposure_sec=float(exposure_sec),
         grid=grid,
+        psf_sigma=float(psf_sigma),
         rotation_deg=float(rotation_deg),
         margin=int(margin),
         shift_v=float(shift_v),

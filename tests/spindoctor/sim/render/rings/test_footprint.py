@@ -32,6 +32,7 @@ def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
     """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
     return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
 
+
 # The render grid of the footprint tests, which measure lengths in detector pixels.
 _GRID = RenderGrid((1, 1))
 

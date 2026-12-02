@@ -37,6 +37,7 @@ def _fill_star_caches() -> None:
         exposure_sec=1.0,
         diffuse_flux_per_px=0.0,
         grid=RenderGrid((32, 32)),
+        psf_sigma=0.0,
     )
 
 

@@ -174,6 +174,19 @@ class RenderGrid:
         """
         return position * self.factor + (self.factor - 1) / 2.0
 
+    def to_detector_centric(self, position: float) -> float:
+        """Convert a pixel centric render coordinate to a pixel centric detector coordinate.
+
+        The inverse of :meth:`to_render_centric`.
+
+        Parameters:
+            position: A pixel centric coordinate in render pixels.
+
+        Returns:
+            The same point as a pixel centric coordinate in detector pixels.
+        """
+        return (position - (self.factor - 1) / 2.0) / self.factor
+
     def to_detector(self, length: _Length) -> _Length:
         """Convert a render-pixel length, or corner-coordinate position, to the detector.
 

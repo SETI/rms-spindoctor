@@ -47,6 +47,7 @@ def _sky_plane(margin: int, *, rotation_deg: float = 0.0) -> np.ndarray:
         plane,
         seed=7,
         grid=RenderGrid((_SIZE, _SIZE)),
+        psf_sigma=0.0,
         rotation_deg=rotation_deg,
         margin=margin,
         **sky,
