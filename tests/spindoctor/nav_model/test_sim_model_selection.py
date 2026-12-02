@@ -36,7 +36,7 @@ class _FakeObs:
 
 
 def _fake_obs(bodies: list[dict[str, Any]]) -> ObsSnapshotInst:
-    """Return a ``_FakeObs`` of the given bodies typed as the observation taken by the rules."""
+    """Return a ``_FakeObs`` of the given bodies, typed as the rules' observation."""
     view = NavigatorScene(
         instrument='coiss_nac',
         size_v=96,
