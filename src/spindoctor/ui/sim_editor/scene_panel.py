@@ -525,11 +525,15 @@ class BlockControls(QWidget):
             row.show_unavailable(reasons.get(path))
         self._enable_groups()
 
+    def _has_lists(self) -> bool:
+        """Whether the block or any nested block has an entry list."""
+        return bool(self.lists) or any(nested._has_lists() for nested in self.nested.values())
+
     def _enable_groups(self) -> None:
         """Gray out each nested group whose keys are all unused by the camera and unset."""
         for key, controls in self.nested.items():
             rows = controls.all_rows().values()
-            unused = not controls.lists and all(
+            unused = not controls._has_lists() and all(
                 row.unavailable is not None and not row.is_set() for row in rows
             )
             group = self._groups[key]

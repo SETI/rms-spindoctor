@@ -209,6 +209,16 @@ def test_a_list_row_writes_its_values(model: Any) -> None:
     assert model.sim_params['artifacts']['cutout_window']['rect'] == [7, 75, 35, 105]
 
 
+def test_editing_one_list_item_keeps_the_others_exact(model: Any) -> None:
+    """An item that is not edited keeps the value it was shown from, finer than the control."""
+    box = _row(model, 'downlink_gaps', 'size_percentiles').editor
+    decimals = box.items[0].decimals()
+    exact = [1.0 + 0.1 ** (decimals + 3)] + [2.0] * (len(box.items) - 1)
+    box.setValue(exact)
+    box.items[-1].setValue(3.0)
+    assert box.value()[0] == exact[0]
+
+
 @pytest.mark.parametrize('mode', ['dead_pixels', 'dead_columns'])
 def test_setting_the_count_unsets_expected_events(model: Any, mode: str) -> None:
     """Setting the fixed count removes expected_events, which a map may not also set."""
@@ -378,12 +388,17 @@ def _mismatches(model: Any, scene: dict[str, Any]) -> list[str]:
             value = cfg.get(key)
             if row.is_set() or value is None:
                 continue
-            shown = row._unset_value
+            tol = 0.5 * 10 ** -(row.control.decimals or 0) + 1e-12
             if isinstance(value, (list, tuple)):
-                same = all(math.isclose(a, b) for a, b in zip(shown, value, strict=True))
+                shown = [box.value() for box in row.editor.items]
+                same = all(
+                    math.isclose(a, b, abs_tol=tol) for a, b in zip(shown, value, strict=True)
+                )
             elif isinstance(value, float):
-                same = math.isclose(shown, value)
+                shown = row._shown_value()
+                same = math.isclose(shown, value, abs_tol=tol)
             else:
+                shown = row._shown_value()
                 same = shown == value
             if not same:
                 found.append(f'{scene["instrument"]} {name}.{key}: {shown!r} != {value!r}')
