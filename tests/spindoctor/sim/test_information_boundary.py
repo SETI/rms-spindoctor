@@ -558,7 +558,7 @@ def test_the_production_factory_builds_models_for_the_probe_frame() -> None:
 
 @pytest.mark.parametrize('name', ['sim_params', 'sim_offset_v', 'sim_offset_u'])
 def test_no_navigator_object_has_a_truth_attribute(name: str) -> None:
-    """Neither the observation nor a model built from it has this truth attribute."""
+    """The observation and every model built from it lack this truth attribute."""
     _scene, roots = _navigator_side()
     holders = [type(item).__name__ for item in _reachable(roots) if hasattr(item, name)]
     assert holders == []
