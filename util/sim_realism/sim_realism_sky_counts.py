@@ -69,6 +69,7 @@ import numpy as np
 import scipy.optimize
 from astropy import units
 from astropy.coordinates import SkyCoord
+from filecache import FCPath
 from numpy.typing import NDArray
 from starcat import UCAC4Star, UCAC4StarCatalog
 from tests.integration.sidecar import load_sidecar
@@ -444,7 +445,8 @@ def library_frames() -> list[FrameInput]:
         One frame per sidecar of :data:`LIBRARY_STAR_CLASSES`, with the mission in
         ``extra``; the readout mode and the exposure are filled in by the measurement.
     """
-    holdings = Path(os.environ['PDS3_HOLDINGS_DIR'])
+    # FCPath keeps a remote holdings root (an https URL) intact.
+    holdings = FCPath(os.environ['PDS3_HOLDINGS_DIR'])
     frames = []
     for cls in LIBRARY_STAR_CLASSES:
         for path in sorted((LIBRARY_DIR / cls).glob('*.yaml')):
@@ -454,7 +456,7 @@ def library_frames() -> list[FrameInput]:
             frames.append(
                 FrameInput(
                     image_id=sidecar.image_id,
-                    path=str(holdings / sidecar.image_url.removeprefix('pds3://')),
+                    path=(holdings / sidecar.image_url.removeprefix('pds3://')).as_posix(),
                     camera=sidecar.camera,
                     filter_name=sidecar.filter_combo,
                     gain_state='',
