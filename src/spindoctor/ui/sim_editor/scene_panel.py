@@ -68,7 +68,7 @@ __all__ = [
 #: number, or a line of text.
 ControlKind = Literal['bool', 'choice', 'float', 'int', 'text']
 
-# The decimal places of a number control whose field declares no editor hint.
+# The decimal places of a number control whose field omits an editor hint.
 _DEFAULT_DECIMALS = 4
 # The limit of a number control on a side its field leaves unlimited.
 _UNLIMITED_FLOAT = 1.0e9
@@ -222,7 +222,7 @@ def _number_limits(
         bounds: The range the field's validators allow.
         hint: The field's editor hint, if it declares one.
         steps: How many of the control's smallest steps make one unit.
-        unlimited: The limit used on a side neither the range nor the hint limits.
+        unlimited: The limit used on a side that the range and the hint both leave open.
 
     Returns:
         The minimum and the maximum.
@@ -244,7 +244,7 @@ def _number_limits(
 
 
 def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl | None:
-    """How the editor edits a scalar scene field, or None if no generated control can.
+    """How the editor edits a scalar scene field, or None if a generated control cannot edit it.
 
     Parameters:
         item: The field of a typed scene block.
@@ -646,7 +646,7 @@ class BlockPanel:
         self.controls.load(block if isinstance(block, Mapping) else None)
 
     def save(self, scene: dict[str, Any]) -> None:
-        """Write the block into the scene, or remove it when no key is set."""
+        """Write the block into the scene, or remove it when every key is unset."""
         block = self.controls.block()
         if block:
             scene[self.key] = block

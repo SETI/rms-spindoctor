@@ -5456,7 +5456,7 @@ blocks are still mixins:
      - The ``noise`` panel, in the Artifacts tab: every ``noise`` key and the
        ``noise.vidicon`` sub-block, generated from the field table. An unset key shows
        the renderer's value, which follows the camera's noise and cosmic-ray groups of
-       ``instrument_defaults``. A new scene has no ``noise`` block and renders the
+       ``instrument_defaults``. A new scene omits the ``noise`` block and renders the
        same as a scene file that leaves the block out. The validator accepts every
        key on every chain, though the vidicon chain reads only ``noise.vidicon`` and
        the cosmic-ray rate.

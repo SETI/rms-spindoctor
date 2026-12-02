@@ -234,7 +234,7 @@ change.
 Before each redraw the editor checks the scene by the same rules it uses to load a
 scene file. An edit can leave the scene unfinished for a moment, such as when two
 bodies share a name while you retype one, or when a value is out of range. A few rules
-are checked only while the scene is drawn, such as two bodies that overlap with no
+are checked only while the scene is drawn, such as two bodies that overlap without a
 range to say which is in front. If the scene would be refused, the last valid picture
 stays on screen. The status bar shows the reason in place of a verdict, whether or not
 the scene plants an offset. Until then you cannot drag an object on the picture,

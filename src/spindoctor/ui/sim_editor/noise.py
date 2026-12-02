@@ -7,7 +7,7 @@ scene leaves out shows the value the renderer will use for it, which is off or z
 ``artifacts.instrument_defaults`` turns on the camera's own value, and stays out of the
 saved scene.
 
-Some keys change nothing on some detector chains: the vidicon chain reads only the
+Some detector chains ignore some keys: the vidicon chain reads only the
 ``vidicon`` sub-block and the cosmic-ray rate, and the CCD chain never reads the
 ``vidicon`` sub-block.  Validation accepts each key on each chain, so every control
 stays enabled.

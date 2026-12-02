@@ -421,7 +421,7 @@ def test_a_refusal_drops_the_running_verdict(model: Any, gated: _GatedSummary) -
 
 
 def _two_overlapping_bodies(model: Any) -> None:
-    """Put two bodies on one center with no range, which only the render refuses."""
+    """Put two bodies on one center without a range, which only the render refuses."""
     body = {
         'center_v': 64.0,
         'center_u': 64.0,
@@ -442,7 +442,7 @@ def _two_overlapping_bodies(model: Any) -> None:
 
 @pytest.mark.parametrize('redraws', [1, 2])
 def test_a_scene_the_render_refuses_shows_the_refusal(model: Any, redraws: int) -> None:
-    """Each redraw of a scene only the render refuses shows the refusal, with no dialog."""
+    """Each redraw of a scene only the render refuses shows the refusal without opening a dialog."""
     _two_overlapping_bodies(model)
     for _ in range(redraws):
         model._update_image()
