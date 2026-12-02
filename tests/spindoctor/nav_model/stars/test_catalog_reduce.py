@@ -634,7 +634,7 @@ def test_reduce_catalogs_keeps_an_in_range_star_whose_twin_is_out_of_range(
     With a color term of -0.5 the Tycho-2 record, whose color is faked from its spectral
     class, has a camera magnitude below 0, and the YBSC record of the same star, at color
     0, has 0.3.  Tycho-2 comes first in the merge, so a reference left in it would shadow
-    the YBSC record and then be cut, leaving no star.
+    the YBSC record and then be cut, so the star would be gone.
     """
     obs = FakeObs(
         data=np.zeros((100, 100), dtype=np.float64),
