@@ -286,6 +286,7 @@ def test_an_unset_truth_window_position_stays_in_the_frame(model: Any) -> None:
         'instrument': 'generic',
         'size_v': 64,
         'size_u': 64,
+        'random_seed': 1,
         'artifacts': {'truth_window': {'size': 96}},
     }
     _load(model, scene)
