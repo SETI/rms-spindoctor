@@ -4693,6 +4693,27 @@ irregular-body scenarios use to render a lumpy mesh but predict its smooth
 override never moves the center, so the planted offset is still recoverable.
 See :doc:`dev_guide_navigation_models_body_simulated`.
 
+**Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
+``crater_scale_km``, ``albedo_variation``, and ``shape_class_hint``
+(:data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS`), give a scene body an entry in
+the navigator's body definitions, the ``sky.body_shape`` section. They are catalog facts,
+so they cross the boundary like any idealized key, and a ``nav_override`` may set them. The
+body needs a name, because the section is keyed by upper-case name; a scene that sets one
+on an unnamed body is refused by
+:func:`~spindoctor.sim.scene.rules_body.check_shape_attributes_named`. The scene's
+``shape_class_hint`` type repeats the navigator's, since the observation's import chain
+forbids importing it, and a test holds the two equal.
+:meth:`ObsSim.from_file <spindoctor.obs.obs_inst_sim.ObsSim.from_file>` builds the entry
+with :func:`~spindoctor.sim.instruments.navigator_link.scene_body_shape_config`: one more
+override layer on the configuration the observation holds, carrying only the keys the body
+sets plus ``ellipsoid_rms_residual_basis: estimate`` when it sets the residual. It never
+carries ``radii_km``, ``spice_orbital_residual_km``, or ``min_blob_diameter_px``, which a
+scene cannot set. The navigator builds its models from the observation's configuration, so
+``load_body_shape`` returns the passed values inside that run, and the default
+configuration never sees the body. The renderer ignores these keys; the roughness a frame
+shows comes from the mesh and relief keys. A key left out takes the next tier of the
+lookup, so a body that reuses a cataloged name overrides only the keys it sets.
+
 .. _sim-ring-system:
 
 The ring system
