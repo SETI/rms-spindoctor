@@ -70,9 +70,7 @@ def mesh_unsupported_message(keys: Iterable[str]) -> str:
 
     The scene validator raises it, prefixed with the scene source and the body's
     label, when a ``polyhedral_mesh`` body gives keys from
-    :data:`MESH_UNSUPPORTED_KEYS` a value; the sim editor shows it as the
-    tooltip of each control it disables on a mesh body, and of every control
-    inside one, so the two say the same thing.
+    :data:`MESH_UNSUPPORTED_KEYS` a value.
 
     Parameters:
         keys: The refused keys to name; the sentence lists them sorted.

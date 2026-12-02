@@ -3428,17 +3428,16 @@ instead. The mesh renderer
 would silently ignore these keys, and a scene that asks for an effect must render
 it or fail loudly. The list is ``MESH_UNSUPPORTED_KEYS`` in
 :mod:`spindoctor.sim.scene.fields`, and ``mesh_unsupported_message`` there
-builds the refusal. The sim editor reads both: on a mesh body it disables every
-control that writes one of these keys, and it shows the refusal as the tooltip
-of that control and of every control and label inside it, so hovering any of
-them explains why it is disabled (see :ref:`sim-gui`).
+builds the refusal. The sim editor reads the list: on a mesh body it grays out
+each of these keys, with the reason in its tooltip, and a key that the body sets
+stays set, with the refusal shown in the body's panel (see :ref:`sim-gui`).
 
 The reverse rule holds too. The validator rejects the three
 mesh-only appearance keys, ``shading``, ``mesh_detail_octaves``, and
 ``pose_scatter``, on an ellipsoid body, including a body that doesn't state a
 ``shape_model``. The ellipsoid renderer would silently ignore them. That list is
 ``ELLIPSOID_UNSUPPORTED_KEYS`` beside ``MESH_UNSUPPORTED_KEYS``. The editor
-keeps their controls in one group, which it disables on an ellipsoid body.
+grays them out on an ellipsoid body, with the mesh's shape and pose keys.
 
 Silhouette ``anti_aliasing`` is consumed at oversample 1 only, on both render
 paths (an oversampled scene already resolves the limb on its own grid).
@@ -5571,15 +5570,27 @@ blocks and the ``oversample`` key are panels; the other blocks are still mixins:
    * - ``expected_outcome.py``
      - The test-only ``expected`` block: a checkable Expected-outcome group on
        the General tab (status, confidence tier, status reason).
-   * - ``body_tab.py`` / ``body_appearance.py`` / ``ring_tab.py`` /
-       ``ring_advanced.py`` / ``star_tab.py``
-     - The per-object tabs. The body tab carries geometry, shape model and mesh
-       controls, crater controls, and the navigation-override group
-       (``body_tab.py``); the truth-side appearance groups -- limb relief,
-       photometric law and opposition surge, albedo texture and its spots, disc
-       texture and its storms, transits, and the mesh-only shading / detail /
-       pose-scatter extras (enabled only for a mesh body) -- live in
-       ``body_appearance.py``, each under absent-key discipline. Ring tabs (one
+   * - ``body.py``
+     - A body tab's panel, ``BodyPanel``, which edits one entry of ``bodies``. Its
+       rows are generated from ``Body`` and split over the sub-panels listed in
+       ``BODY_SUB_PANELS``: Shape, Mesh, Surface, Textures, Atmosphere, and Navigator.
+       Spots, storms, transits, and clouds are entry lists, and a transit added with
+       the add button starts with a shadow of the default radius, since a transit needs
+       a moon or a shadow. An unset row shows the value used by the renderer
+       (``body_effective_values``): the name given by the entry's position, the frame
+       center, the smaller of semi-axes a and b, the range given by the position, the
+       named body's published limb roughness, and, under ``nav_override``, the body's
+       own value of each idealized key. ``body_unavailable`` grays out a key that the
+       body does not use: a key or block drawn only for the other shape model, the
+       Minnaert exponent under another law, the haze column under a named
+       ``haze_model``, and the body-shape keys of an unnamed body. A set key stays set
+       when the shape model changes, and the panel shows validation's refusal. The
+       smallest crater radius stays below the largest. A finished rename that would
+       give two bodies one name, on either side of the boundary, is put back with a
+       status-bar message, using the validator's own name check. The semi-axes are
+       required, so their check boxes stay checked.
+   * - ``ring_tab.py`` / ``ring_advanced.py`` / ``star_tab.py``
+     - The ring and star tabs. Ring tabs (one
        per ``ring_system`` feature) carry the feature's kind and kind-specific
        shape keys, navigability, optical depth, mode-1 catalog orbit, and
        photometric truth scalars, with the shared projection geometry, phase
@@ -5612,66 +5623,37 @@ blocks and the ``oversample`` key are panels; the other blocks are still mixins:
      - ``LatestRequestRunner``, the worker-thread runner both background renders use.
    * - ``widgets.py`` / ``base.py``
      - Shared widget helpers and the mixin-facing protocol.
-   * - ``body_mesh_keys.py``
-     - The editor's side of the mesh rule (see :ref:`sim-mesh-appearance`).
-       Switching a body to ``polyhedral_mesh`` disables every control that
-       writes a key in ``MESH_UNSUPPORTED_KEYS``, with the validator's refusal
-       as the tooltip of that control and of every control and label inside
-       it. It also moves the keys the body carried out of the scene into a
-       stash held for the session, so a mesh body the editor holds or saves
-       never carries a refused key, and the status bar lists the keys moved.
-       Switching the body back to an ellipsoid restores the stashed keys, the
-       controls, and their own tooltips. The same switch moves the body's
-       mesh-only keys (``ELLIPSOID_UNSUPPORTED_KEYS``) into the stash, and
-       switching back to a mesh restores them. A saved scene file doesn't
-       carry the stashed keys. Load Scene clears the stash, and deleting a
-       body drops its entry.
 
 The editor and the renderer read the same scene. The renderer draws the preview, and
 the editor's controls show the author what the scene holds. Each control shows the
 value the renderer draws with:
 
-* **Unset keys.** Leaving a key out means "use the default", and the control shows
-  the renderer's default. The tabs take every
-  default from the renderer. They read each optional key through
-  :func:`~spindoctor.sim.scene.fields.scene_value` with the renderer's default: the
-  body tab and its appearance groups take the defaults the scene types declare
-  (:mod:`spindoctor.sim.scene.truth_body`), and the background-sky controls use
-  :data:`~spindoctor.sim.scene.truth.SKY_COUNTS_DEFAULTS`.
+* **Unset keys.** Leaving a key out means "use the default". An unset row shows, grayed
+  out, the value used by the renderer. A panel asks the renderer for a value that the
+  renderer derives, and otherwise shows the default declared by the scene types. The
+  background-sky controls use :data:`~spindoctor.sim.scene.truth.SKY_COUNTS_DEFAULTS`.
 * **Values outside a control's range.** A control shows the nearest end of its range.
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum.
-* **Bodies whose name, center, or range is unset.** A body whose name is unset shows
-  the name the renderer gives it, from
-  :func:`~spindoctor.sim.scene.fields.default_body_name` (``SIM-BODY-1`` for the first
-  body). A body whose center is unset shows the frame center. A body whose range is
-  unset shows the range the renderer gives it, from
-  :func:`~spindoctor.sim.scene.fields.default_body_range_km` (1 km for the first body),
-  and its range control stays disabled. The renderer refuses to draw two overlapping
-  bodies unless both set a range, so checking **Set range (km)** writes the range the
-  control shows, and the author can make the default explicit without changing it.
-  Clearing the box removes the range. The editor counts an unset range at its default
-  when it picks a range for an added body and when it warns that two bodies share a
-  range.
+* **Bodies whose name, center, semi-axis c, or range is unset.** An unset name shows
+  the name given by :func:`~spindoctor.sim.scene.fields.default_body_name`
+  (``SIM-BODY-1`` for the first body), an unset center the frame center, an unset
+  ``semi_c_px`` the smaller of ``semi_a_px`` and ``semi_b_px``, and an unset range the
+  range given by :func:`~spindoctor.sim.scene.fields.default_body_range_km` (1 km for
+  the first body). Each follows the keys it derives from at the next redraw. The
+  renderer refuses to draw two overlapping bodies unless both set a range, so checking
+  the range's box writes the range shown, and the author can make the default explicit
+  without changing it. The editor counts an unset range at its default when it picks a
+  range for an added body and when it warns that two bodies share a range. An added
+  body sets its name, a range apart from the other objects, and the two required
+  semi-axes, and leaves every other key out.
 * **The navigation override.** The renderer ignores a body's ``nav_override``, and for
-  an override key that is absent the navigator uses the body's own value.
-  Turning the group on writes an empty override, so the navigator predicts the body
-  with its own shape model, mesh lumpiness, and pose until the author edits one of the
-  group's controls. An edit writes only that control's key, so a key the author has not
-  edited stays unset. While a key is unset, its control shows the body's own value and
-  updates when the author edits that value. Turning the group off removes the override.
-* **Values derived from other keys.** An unset ``semi_c_px`` is drawn as the smaller of
-  ``semi_a_px`` and ``semi_b_px``, and an unset center is the frame center. Their
-  controls update when the author edits a semi-axis or changes the frame size. Neither key is
-  written to the scene until the author edits its own control.
-* **On/off groups.** A group starts turned off when its block, or the key that turns it
-  on, is absent, because the renderer then draws none of it. An empty ring
-  azimuthal sub-block also starts turned off. While a group is off, its controls show
-  the values the editor writes when the group is turned on.
-* **Groups whose default is 0.** The renderer's defaults for the opposition surge's
-  amplitude and the pose scatter's sigma are 0, so a group turned on at its default
-  would change nothing. If the scene leaves one of these blocks out, turning its group
-  on writes a visible starting value instead (0.3 and 1 degree), so the author sees an
-  effect.
+  an override key left out of the scene, the navigator uses the body's own value. Each
+  unset override row on the Navigator page shows that value, and the scene carries the
+  override while one of its keys is set.
+* **On/off groups.** A hand-written group starts turned off when its block, or the key
+  that turns it on, is absent, because the renderer then draws none of it. An empty
+  ring azimuthal sub-block also starts turned off. While a group is off, its controls
+  show the values written by the editor when the group is turned on.
 * **The spacecraft-ephemeris reference range.** The renderer reads a missing reference
   range as 0, which the validator refuses as a written value, so the ``spk_error``
   panel's displacement rows are grayed out while the range is left out.

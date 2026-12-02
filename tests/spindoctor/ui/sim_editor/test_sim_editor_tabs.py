@@ -20,7 +20,7 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtWidgets import QApplication, QWidget
+    from PyQt6.QtWidgets import QApplication
 except (ImportError, OSError) as exc:
     pytest.skip(
         f'PyQt6/QtWidgets not available: {exc}',
@@ -34,7 +34,6 @@ from tests.spindoctor.sim.fictional_camera import (
 )
 
 from spindoctor.sim.instruments import catalog as instrument_catalog
-from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 
@@ -438,338 +437,11 @@ def _body(model: Any) -> Any:
     return model.sim_params['bodies'][0]
 
 
-def test_body_relief_toggle_inserts_and_removes(model: Any) -> None:
-    """The limb-relief group inserts both keys and removes them when disabled."""
-    tab = _body_tab(model)
-    tab.relief_group.setChecked(True)
-    assert 'limb_relief_rms' in _body(model)
-    assert 'limb_relief_corr_deg' in _body(model)
-    tab.relief_group.setChecked(False)
-    assert 'limb_relief_rms' not in _body(model)
-
-
-def test_body_relief_value_edit_writes_key(model: Any) -> None:
-    """A relief-RMS spin edit writes its own key once enabled."""
-    tab = _body_tab(model)
-    tab.relief_group.setChecked(True)
-    tab.relief_rms_spin.setValue(0.03)
-    assert _body(model)['limb_relief_rms'] == 0.03
-
-
-def test_body_photometry_toggle_inserts_and_removes(model: Any) -> None:
-    """The photometric-law group inserts and removes photometric_law."""
-    tab = _body_tab(model)
-    tab.photometry_group.setChecked(True)
-    assert 'photometric_law' in _body(model)
-    tab.photometry_group.setChecked(False)
-    assert 'photometric_law' not in _body(model)
-
-
-def test_body_minnaert_law_gates_k_key(model: Any) -> None:
-    """Choosing minnaert inserts minnaert_k; a non-minnaert law drops it."""
-    tab = _body_tab(model)
-    tab.photometry_group.setChecked(True)
-    tab.photometry_law_combo.setCurrentText('minnaert')
-    assert 'minnaert_k' in _body(model)
-    tab.photometry_law_combo.setCurrentText('lambert')
-    assert 'minnaert_k' not in _body(model)
-
-
-def test_body_minnaert_k_spin_disabled_off_minnaert(model: Any) -> None:
-    """The Minnaert exponent spin is enabled only under the minnaert law."""
-    tab = _body_tab(model)
-    tab.photometry_group.setChecked(True)
-    tab.photometry_law_combo.setCurrentText('lommel_seeliger')
-    assert tab.minnaert_k_spin.isEnabled() is False
-
-
-def test_body_surge_toggle_inserts_and_removes(model: Any) -> None:
-    """The opposition-surge group inserts the map with both keys and removes it."""
-    tab = _body_tab(model)
-    tab.surge_group.setChecked(True)
-    assert set(_body(model)['opposition_surge']) == {'amplitude', 'width_deg'}
-    tab.surge_group.setChecked(False)
-    assert 'opposition_surge' not in _body(model)
-
-
-def test_body_atmosphere_toggle_inserts_and_removes(model: Any) -> None:
-    """The atmosphere group inserts the five core keys and removes the map."""
-    tab = _body_tab(model)
-    tab.atmosphere_group.setChecked(True)
-    assert set(_body(model)['atmosphere']) == {
-        'scale_height_px',
-        'tau_ref',
-        'ref_altitude_px',
-        'g',
-        'albedo',
-    }
-    tab.atmosphere_group.setChecked(False)
-    assert 'atmosphere' not in _body(model)
-
-
-def test_body_atmosphere_value_edit_writes_key(model: Any) -> None:
-    """A tau-ref spin edit writes its own key once the group is enabled."""
-    tab = _body_tab(model)
-    tab.atmosphere_group.setChecked(True)
-    tab.atmosphere_tau_ref_spin.setValue(2.5)
-    assert _body(model)['atmosphere']['tau_ref'] == 2.5
-
-
-def test_body_atmosphere_scale_height_spin_writes_key(model: Any) -> None:
-    """A scale-height spin edit writes its own key once the group is enabled."""
-    tab = _body_tab(model)
-    tab.atmosphere_group.setChecked(True)
-    tab.atmosphere_scale_height_spin.setValue(9.0)
-    assert _body(model)['atmosphere']['scale_height_px'] == 9.0
-
-
-def test_body_atmosphere_g_spin_writes_key(model: Any) -> None:
-    """An asymmetry spin edit writes the g key once the group is enabled."""
-    tab = _body_tab(model)
-    tab.atmosphere_group.setChecked(True)
-    tab.atmosphere_g_spin.setValue(0.55)
-    assert _body(model)['atmosphere']['g'] == 0.55
-
-
-def test_body_atmosphere_albedo_spin_writes_key(model: Any) -> None:
-    """A haze-albedo spin edit writes the albedo key once the group is enabled."""
-    tab = _body_tab(model)
-    tab.atmosphere_group.setChecked(True)
-    tab.atmosphere_albedo_spin.setValue(0.25)
-    assert _body(model)['atmosphere']['albedo'] == 0.25
-
-
-def test_body_atmosphere_albedo_spin_starts_at_the_default(model: Any) -> None:
-    """A body without a haze albedo shows the renderer's default in the spin."""
-    assert _body_tab(model).atmosphere_albedo_spin.value() == DEFAULT_HAZE_ALBEDO
-
-
-def test_body_atmosphere_albedo_spin_shows_the_stated_albedo(model: Any) -> None:
-    """A loaded albedo shows as stated."""
-    widget = QWidget()
-    body = {'atmosphere': {'scale_height_px': 8.0, 'tau_ref': 1.0, 'albedo': 0.95}}
-    model._build_atmosphere_group(widget, 0, body)
-    assert widget.atmosphere_albedo_spin.value() == 0.95  # type: ignore[attr-defined]
-
-
-def test_body_atmosphere_toggle_keeps_a_loaded_map_exactly(model: Any) -> None:
-    """Turning the group off and on restores unrounded values and keys without spins."""
-    _body_tab(model)
-    atmosphere = {
-        'scale_height_px': 8.0,
-        'tau_ref': 1.23456,
-        'ref_altitude_px': 0.0,
-        'g': 0.0,
-        'albedo': 0.0004,
-        'axis_tilt_deg': 5.0,
-    }
-    model._add_body_tab({**_body(model), 'name': 'Hazy', 'atmosphere': dict(atmosphere)})
-    tab = model._tabs.widget(model._find_tab_by_properties('body', 1))
-    tab.atmosphere_group.setChecked(False)
-    tab.atmosphere_group.setChecked(True)
-    assert model.sim_params['bodies'][1]['atmosphere'] == atmosphere
-
-
-def test_body_atmosphere_toggle_keeps_a_value_qt_rounds_up_on_a_tie(model: Any) -> None:
-    """A loaded 0.125 shows as 0.13 and still survives a toggle unrounded."""
-    _body_tab(model)
-    atmosphere = {'scale_height_px': 0.125, 'tau_ref': 1.0}
-    model._add_body_tab({**_body(model), 'name': 'Hazy', 'atmosphere': dict(atmosphere)})
-    tab = model._tabs.widget(model._find_tab_by_properties('body', 1))
-    tab.atmosphere_group.setChecked(False)
-    tab.atmosphere_group.setChecked(True)
-    assert model.sim_params['bodies'][1]['atmosphere']['scale_height_px'] == 0.125
-
-
-def test_body_atmosphere_an_edited_absent_key_takes_the_spin_value(model: Any) -> None:
-    """An absent key edited while the group is off takes the spin's value when turned on."""
-    _body_tab(model)
-    atmosphere = {'scale_height_px': 8.0, 'tau_ref': 1.0}
-    model._add_body_tab({**_body(model), 'name': 'Hazy', 'atmosphere': dict(atmosphere)})
-    tab = model._tabs.widget(model._find_tab_by_properties('body', 1))
-    tab.atmosphere_group.setChecked(False)
-    tab.atmosphere_albedo_spin.setValue(0.25)
-    tab.atmosphere_group.setChecked(True)
-    assert model.sim_params['bodies'][1]['atmosphere']['albedo'] == 0.25
-
-
-def test_body_atmosphere_ref_altitude_spin_writes_key(model: Any) -> None:
-    """A reference-altitude spin edit writes its own key once enabled."""
-    tab = _body_tab(model)
-    tab.atmosphere_group.setChecked(True)
-    tab.atmosphere_ref_altitude_spin.setValue(3.0)
-    assert _body(model)['atmosphere']['ref_altitude_px'] == 3.0
-
-
-def test_body_atmosphere_shell_gates_detached_key(model: Any) -> None:
-    """The shell checkbox inserts detached_px; unchecking it drops the key."""
-    tab = _body_tab(model)
-    tab.atmosphere_group.setChecked(True)
-    tab.atmosphere_shell_check.setChecked(True)
-    assert 'detached_px' in _body(model)['atmosphere']
-    tab.atmosphere_shell_check.setChecked(False)
-    assert 'detached_px' not in _body(model)['atmosphere']
-
-
-def test_body_atmosphere_detached_spin_disabled_without_shell(model: Any) -> None:
-    """The detached-altitude spin is enabled only when the shell is on."""
-    tab = _body_tab(model)
-    tab.atmosphere_group.setChecked(True)
-    assert tab.atmosphere_detached_spin.isEnabled() is False
-
-
 def _named_haze_tab(model: Any) -> Any:
     """Add a second body whose atmosphere takes Titan's haze by name; return its tab."""
     _body_tab(model)
     model._add_body_tab({**_body(model), 'name': 'Titan', 'atmosphere': {'haze_model': 'titan'}})
     return model._tabs.widget(model._find_tab_by_properties('body', 1))
-
-
-def test_body_atmosphere_named_model_disables_the_column_controls(model: Any) -> None:
-    """A named haze model disables every control that would set a column key or a shell."""
-    tab = _named_haze_tab(model)
-    controls = [
-        tab.atmosphere_scale_height_spin,
-        tab.atmosphere_tau_ref_spin,
-        tab.atmosphere_ref_altitude_spin,
-        tab.atmosphere_g_spin,
-        tab.atmosphere_albedo_spin,
-        tab.atmosphere_shell_check,
-        tab.atmosphere_detached_spin,
-    ]
-    assert [control.isEnabled() for control in controls] == [False] * len(controls)
-
-
-def test_body_atmosphere_named_model_ignores_a_spin_edit(model: Any) -> None:
-    """A spin edit leaves a named-model block without a column key."""
-    tab = _named_haze_tab(model)
-    tab.atmosphere_albedo_spin.setValue(0.25)
-    assert model.sim_params['bodies'][1]['atmosphere'] == {'haze_model': 'titan'}
-
-
-def test_body_atmosphere_named_model_ignores_the_shell_check(model: Any) -> None:
-    """Checking the shell leaves a named-model block without a detached shell."""
-    tab = _named_haze_tab(model)
-    tab.atmosphere_shell_check.setChecked(True)
-    assert model.sim_params['bodies'][1]['atmosphere'] == {'haze_model': 'titan'}
-
-
-def test_body_atmosphere_named_model_keeps_the_detached_spin_off(model: Any) -> None:
-    """Checking the shell leaves a named-model block's detached-altitude spin disabled."""
-    tab = _named_haze_tab(model)
-    tab.atmosphere_shell_check.setChecked(True)
-    assert tab.atmosphere_detached_spin.isEnabled() is False
-
-
-def test_body_atmosphere_named_model_survives_a_toggle(model: Any) -> None:
-    """Turning the group off and on restores a named-model block as it was."""
-    tab = _named_haze_tab(model)
-    tab.atmosphere_group.setChecked(False)
-    tab.atmosphere_group.setChecked(True)
-    assert model.sim_params['bodies'][1]['atmosphere'] == {'haze_model': 'titan'}
-
-
-def test_body_albedo_toggle_inserts_and_removes(model: Any) -> None:
-    """The albedo-texture group inserts the map with a spots list and removes it."""
-    tab = _body_tab(model)
-    tab.albedo_group.setChecked(True)
-    assert set(_body(model)['albedo_texture']) == {'rms', 'corr_px', 'spots'}
-    assert _body(model)['albedo_texture']['spots'] == []
-    tab.albedo_group.setChecked(False)
-    assert 'albedo_texture' not in _body(model)
-
-
-def test_body_albedo_add_and_remove_spot(model: Any) -> None:
-    """Adding a spot appends a schema entry; removing it empties the list."""
-    tab = _body_tab(model)
-    tab.albedo_group.setChecked(True)
-    model._on_body_add_spot(0)
-    spots = _body(model)['albedo_texture']['spots']
-    assert set(spots[0]) == {'lat_deg', 'lon_deg', 'radius_deg', 'albedo_factor'}
-    model._remove_spot_row(0, tab.spot_rows[0])
-    assert _body(model)['albedo_texture']['spots'] == []
-
-
-def test_body_disc_toggle_inserts_and_removes(model: Any) -> None:
-    """The disc-texture group inserts the band map with a storms list and removes it."""
-    tab = _body_tab(model)
-    tab.disc_group.setChecked(True)
-    assert set(_body(model)['disc_texture']) == {
-        'band_amplitude',
-        'band_wavenumber',
-        'band_phase_deg',
-        'storms',
-    }
-    tab.disc_group.setChecked(False)
-    assert 'disc_texture' not in _body(model)
-
-
-def test_body_disc_add_storm_appends_entry(model: Any) -> None:
-    """Adding a storm appends a schema entry to the storms list."""
-    tab = _body_tab(model)
-    tab.disc_group.setChecked(True)
-    model._on_body_add_storm(0)
-    storms = _body(model)['disc_texture']['storms']
-    assert set(storms[0]) == {'lat_deg', 'lon_deg', 'radius_deg', 'albedo_factor'}
-
-
-def test_body_transits_toggle_and_add(model: Any) -> None:
-    """Enabling transits inserts an empty list; adding one seeds a moon disc."""
-    tab = _body_tab(model)
-    tab.transits_group.setChecked(True)
-    assert _body(model)['transits'] == []
-    model._on_body_add_transit(0)
-    assert 'moon' in _body(model)['transits'][0]
-
-
-def test_body_transit_shadow_sub_group_writes_shadow(model: Any) -> None:
-    """Checking a transit's shadow sub-group adds a shadow map to the entry."""
-    tab = _body_tab(model)
-    tab.transits_group.setChecked(True)
-    model._on_body_add_transit(0)
-    tab.transit_rows[0].shadow_group.setChecked(True)
-    assert 'shadow' in _body(model)['transits'][0]
-    assert set(_body(model)['transits'][0]['shadow']) == {
-        'dv_px',
-        'du_px',
-        'radius_px',
-        'darkness',
-    }
-
-
-def test_body_shading_combo_absent_for_flat(model: Any) -> None:
-    """Gouraud writes the shading key; flat drops it (absent means flat)."""
-    tab = _body_tab(model)
-    tab.shading_combo.setCurrentText('gouraud')
-    assert _body(model)['shading'] == 'gouraud'
-    tab.shading_combo.setCurrentText('flat')
-    assert 'shading' not in _body(model)
-
-
-def test_body_mesh_octaves_zero_leaves_key_absent(model: Any) -> None:
-    """A positive octave count writes the key; zero drops it (absent means 0)."""
-    tab = _body_tab(model)
-    tab.mesh_octaves_spin.setValue(3)
-    assert _body(model)['mesh_detail_octaves'] == 3
-    tab.mesh_octaves_spin.setValue(0)
-    assert 'mesh_detail_octaves' not in _body(model)
-
-
-def test_body_pose_scatter_toggle_inserts_and_removes(model: Any) -> None:
-    """The pose-scatter group inserts the sigma map and removes it."""
-    tab = _body_tab(model)
-    tab.pose_scatter_group.setChecked(True)
-    assert set(_body(model)['pose_scatter']) == {'sigma_deg'}
-    tab.pose_scatter_group.setChecked(False)
-    assert 'pose_scatter' not in _body(model)
-
-
-def test_body_mesh_extras_gated_by_shape(model: Any) -> None:
-    """The mesh-extras group is disabled for an ellipsoid, enabled for a mesh."""
-    tab = _body_tab(model)
-    assert tab.mesh_extras_group.isEnabled() is False
-    model._on_body_shape_model(0, 'polyhedral_mesh')
-    assert tab.mesh_extras_group.isEnabled() is True
 
 
 # ---- Ring advanced groups (orbit perturbations, planted errors, truth clutter) ----
@@ -1006,27 +678,11 @@ def test_ring_advanced_groups_only_on_first_feature_tab(model: Any) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_gui_added_body_defaults_to_the_frame_center(model: Any) -> None:
-    """A new body starts at the frame center in pixel corner coordinates."""
-    model._add_body_tab()
-    body = model.sim_params['bodies'][0]
-    assert body['center_v'] == model.sim_params['size_v'] / 2.0
-
-
 def test_gui_added_star_defaults_to_the_frame_center(model: Any) -> None:
     """A new star starts at the frame center in pixel corner coordinates."""
     model._add_star_tab()
     star = model.sim_params['stars'][0]
     assert star['v'] == model.sim_params['size_v'] / 2.0
-
-
-def test_gui_added_body_and_ring_system_are_concentric(model: Any) -> None:
-    """A fresh scene's body and ring system share one center."""
-    model._add_body_tab()
-    model._add_ring_tab()
-    body = model.sim_params['bodies'][0]
-    geometry = model.sim_params['ring_system']['geometry']
-    assert body['center_v'] == geometry['center_v']
 
 
 def test_gui_added_star_and_ring_system_are_concentric(model: Any) -> None:

@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import QMessageBox, QWidget
 
 from spindoctor.sim.scene.fields import default_body_name, default_body_range_km, scene_value
 from spindoctor.ui.sim_editor.base import SimEditorBase
+from spindoctor.ui.sim_editor.body import BodyPanel
 
 
 class TabsMixin(SimEditorBase):
@@ -192,32 +193,13 @@ class TabsMixin(SimEditorBase):
         if params is None:
             default_name = f'Body{len(self.sim_params["bodies"]) + 1}'
             unique_name = self._find_unique_name(default_name)
+            # A new body sets its name, a range that orders it apart from the other
+            # objects, and the required semi-axes; every other key is left out.
             p = {
                 'name': unique_name,
-                # The frame center in the pixel corner coordinates a scene
-                # states every position in -- the same point the ring system
-                # defaults to and the same one the star record builder stands in
-                # for an omitted star position, so a fresh scene is concentric.
-                'center_v': self.sim_params['size_v'] / 2.0,
-                'center_u': self.sim_params['size_u'] / 2.0,
                 'range_km': self._find_unique_range(),
-                'shape_model': 'ellipsoid',
                 'semi_a_px': 50.0,
                 'semi_b_px': 40.0,
-                'semi_c_px': 40.0,
-                'mesh_lumpiness': 0.3,
-                'mesh_seed': 0,
-                'pose_euler_deg': [0.0, 0.0, 0.0],
-                'rotation_z': 0.0,
-                'sub_observer_lat_deg': 0.0,
-                'illumination_angle': 0.0,
-                'phase_angle': 0.0,
-                'crater_fill': 0.0,
-                'crater_min_radius': 0.05,
-                'crater_max_radius': 0.25,
-                'crater_power_law_exponent': 3.0,
-                'crater_relief_scale': 0.6,
-                'anti_aliasing': 0.5,
             }
         else:
             p = params
@@ -404,9 +386,8 @@ class TabsMixin(SimEditorBase):
     def _rebuild_dynamic_tabs(self) -> None:
         """Rebuild all object tabs from the data model in sorted order.
 
-        Mesh-key stash entries of bodies no longer in the scene are dropped first.
+        Each replaced body panel is deleted.
         """
-        self._mesh_key_stash.prune(self.sim_params['bodies'])
         # Save General and "+" tab widgets
         general_widget = None
         plus_widget = None
@@ -479,8 +460,11 @@ class TabsMixin(SimEditorBase):
                 str(scene_value(bodies[i], 'name', default_body_name(i))).lower(),
             )
         )
+        for page in [panel.widget for panel in self._body_panels]:
+            page.deleteLater()
+        self._body_panels = [self._build_body_panel(i) for i in range(len(bodies))]
         for i in body_indices:
-            tab = self._build_body_tab(i)
+            tab = self._body_panels[i].widget
             tab_name = str(scene_value(bodies[i], 'name', default_body_name(i)))
             self._tabs.addTab(tab, tab_name)
 
@@ -578,3 +562,44 @@ class TabsMixin(SimEditorBase):
         ranges = [self._body_range_km(idx) for idx in range(len(self.sim_params['bodies']))]
         duplicates = len(ranges) != len(set(ranges))
         self._warning_label.setText('Warning: duplicate body ranges' if duplicates else '')
+
+    def _build_body_panel(self, idx: int) -> BodyPanel:
+        """Build and load the panel of the body at ``idx``, tagged for the tab lookups."""
+
+        def scene() -> dict[str, Any]:
+            """The scene being edited."""
+            return self.sim_params
+
+        def show_message(text: str) -> None:
+            """Show a sentence in the status bar."""
+            status_bar = self.statusBar()
+            if status_bar is not None:
+                status_bar.showMessage(text, 8000)
+
+        panel = BodyPanel(
+            idx,
+            scene=scene,
+            on_edit=self._on_body_panel_edited,
+            on_delete=lambda edited: self._delete_tab_by_index('body', edited.index),
+            on_message=show_message,
+        )
+        panel.load(self.sim_params)
+        panel.widget.setProperty('kind', 'body')
+        panel.widget.setProperty('data_index', idx)
+        return panel
+
+    def _on_body_panel_edited(self, panel: BodyPanel) -> None:
+        """Write an edited body into the scene, retitle its tab, and redraw.
+
+        Parameters:
+            panel: The panel whose controls the operator edited.
+        """
+        panel.save(self.sim_params)
+        tab_idx = self._find_tab_by_properties('body', panel.index)
+        if tab_idx is not None:
+            body = self.sim_params['bodies'][panel.index]
+            self._tabs.setTabText(
+                tab_idx, str(scene_value(body, 'name', default_body_name(panel.index)))
+            )
+        self._validate_ranges()
+        self._updater.request_update()
