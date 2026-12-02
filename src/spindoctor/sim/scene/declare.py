@@ -320,7 +320,7 @@ def set_values(block: object) -> dict[str, Any]:
 def set_mapping(block: object) -> dict[str, Any]:
     """A typed scene block as the plain mapping its scene entry would be written as.
 
-    Every field the scene sets appears, and every nested block and tuple is turned into a
+    Every field set by the scene appears, and every nested block and tuple is turned into a
     mapping and a list, so the result can be recorded in the render truth and read back
     from JSON.
 
