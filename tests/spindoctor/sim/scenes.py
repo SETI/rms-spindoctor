@@ -171,9 +171,9 @@ def telemetry_context(**overrides: Any) -> TelemetryContext:
     """The shared context of a telemetry applier that a test calls by itself.
 
     Parameters:
-        **overrides: The fields the test sets.  The others are a raw 12-bit frame's: the
-            marker 0, the ceiling 4095, calibration unset, empty feature loci, uniform
-            placement, unit binning, and an unset truth window.
+        **overrides: The fields set by the test.  The others are a raw 12-bit frame's:
+            the marker 0, the ceiling 4095, calibration unset, empty feature loci,
+            uniform placement, unit binning, and an unset truth window.
 
     Returns:
         The context.
