@@ -11,6 +11,7 @@ import numpy as np
 
 from spindoctor.nav_model.stars.catalog.catalog_helpers import (
     CATALOG_MAGNITUDE_BINS,
+    REFERENCE_QUERY_BRIGHT_LIMIT_MAG,
     UCAC4_HALF_MILLIMAG,
     catalog_query_margin,
 )
@@ -133,6 +134,10 @@ def search_catalogs(
             # interior bin stops half a millimagnitude short of its upper edge and
             # a star on the edge belongs to the next bin alone.
             low = mag_min_cap - margin if first_bin else mag_min
+            if first_bin and catalog_name in _PHOTOMETRY_REFERENCE_CATALOGS:
+                # A reference brighter than the usable range corrects its saturated
+                # twin, so the reference query reads on to the brightest stars.
+                low = min(low, REFERENCE_QUERY_BRIGHT_LIMIT_MAG)
             high = mag_max_cap + margin if last_bin else mag_max
             if catalog_name == 'ucac4' and not last_bin:
                 high -= UCAC4_HALF_MILLIMAG

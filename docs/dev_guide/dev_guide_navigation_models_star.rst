@@ -202,8 +202,9 @@ whose catalog appears in
 are the reference and are never correction candidates, so a reference is never corrected
 against itself. A reference whose listed magnitude is brighter than the saturation limit
 below is read whatever its camera magnitude, so a star too bright for the camera still
-corrects its saturated UCAC4 twin. The camera-range cut falls on the corrected list, which
-drops both.
+corrects its saturated UCAC4 twin. The reference queries reach past the bright end of the
+camera's range to the brightest stars, so no reference is missed for being too bright. The
+camera-range cut falls on the corrected list, which drops both.
 
 A candidate is a record whose aperture magnitude, ``catalog_vmag``, is brighter than
 :data:`~spindoctor.nav_model.stars.saturation.UCAC4_SATURATION_VMAG_LIMIT` (10.0). The limit

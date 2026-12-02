@@ -626,6 +626,30 @@ def test_reduce_catalogs_corrects_against_a_reference_brighter_than_the_camera_r
     assert out == []
 
 
+def test_reduce_catalogs_reads_a_reference_brighter_than_the_query_bound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A reference below the first query bound still corrects its twin, and both drop.
+
+    The camera takes V 6 to 9 with no color term, so the first YBSC query would start at 6.
+    The YBSC star at V 5.09 is brighter than that, and its UCAC4 twin lists V 7.6, in range.
+    """
+    obs = FakeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(10, 10),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_min_vmag=6.0,
+        star_max_vmag=9.0,
+    )
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=7.6)],
+        ybsc=[make_star(unique_number=2, ra=0.10, dec=0.0, vmag=5.09, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
+    assert out == []
+
+
 def test_reduce_catalogs_keeps_an_in_range_star_whose_twin_is_out_of_range(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
