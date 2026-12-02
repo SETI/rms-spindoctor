@@ -15,9 +15,11 @@ stays enabled.
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from spindoctor.sim.render.detector.params import DetectorParamError, DetectorParams
+from spindoctor.sim.render.detector.params import DetectorParams
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import Noise
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel
 
 __all__ = ['build_noise_panel', 'noise_effective_values']
@@ -47,17 +49,17 @@ def noise_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     """The value the renderer uses for each key of a scene's ``noise`` block.
 
     Parameters:
-        scene: A scene mapping that validation accepts.
+        scene: A scene mapping.
 
     Returns:
-        Each key's value, with a mapping for the ``vidicon`` sub-block; empty when the
-        scene selects a detector configuration its camera does not catalog.
+        Each key's value, with a mapping for the ``vidicon`` sub-block; empty when
+        validation refuses the scene.
     """
     try:
-        detector = resolve_render_settings(scene, preview=True).detector
-    except DetectorParamError:
+        typed = parse_scene(scene)
+    except SimSceneValidationError:
         return {}
-    return _noise_values(detector)
+    return _noise_values(resolve_render_settings(typed, preview=True).detector)
 
 
 def build_noise_panel(
