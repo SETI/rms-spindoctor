@@ -13,7 +13,7 @@ from spindoctor.nav_model.stars.catalog.catalog_helpers import (
     UCAC4_HALF_MILLIMAG,
     catalog_query_margin,
 )
-from spindoctor.nav_model.stars.catalog.catalog_query import stars_in_extfov
+from spindoctor.nav_model.stars.catalog.catalog_query import psf_window_fits_extfov, stars_in_extfov
 from spindoctor.nav_model.stars.predicted_snr import star_camera_mag
 from spindoctor.nav_model.stars.saturation import (
     REFERENCE_CATALOGS as _PHOTOMETRY_REFERENCE_CATALOGS,
@@ -24,6 +24,8 @@ from spindoctor.nav_model.stars.saturation import (
 )
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from starcat import Star
+
     from spindoctor.config import Config
     from spindoctor.obs import ObsSnapshotInst
     from spindoctor.support.types import MutableStar
@@ -196,6 +198,7 @@ def search_catalogs(
             color_term=color_term,
             saturation_limit=UCAC4_SATURATION_VMAG_LIMIT,
         )
+        kept = _refit_corrected_windows(obs, kept)
     # The bright UCAC4 stars kept past the usable range for the correction are judged
     # now, on their corrected camera magnitudes, like every other star.  A star flagged
     # saturated that the correction leaves outside the range is dropped too.
@@ -207,6 +210,43 @@ def search_catalogs(
 
     kept.sort(key=lambda s: s.dn, reverse=True)
     return CatalogSearch(kept[:max_stars], budget_reached or len(kept) > max_stars)
+
+
+def _refit_corrected_windows(obs: ObsSnapshotInst, stars: list[MutableStar]) -> list[MutableStar]:
+    """Give each star corrected by a reference the PSF window of its corrected magnitude.
+
+    The query chose a UCAC4 star's window from the magnitude UCAC4 lists, which a
+    saturated star reads too faint.  Once a reference has replaced that magnitude the
+    window follows it, and a star whose larger window no longer fits the extended frame
+    is dropped, as the query's edge cut would have dropped it.  The start and end
+    positions of the exposure are not kept on the record, so they are taken as the
+    star's position less and plus half its movement.
+
+    Parameters:
+        obs: Observation snapshot, which supplies the PSF size and the extended frame.
+        stars: The star list after the photometry correction.
+
+    Returns:
+        The stars whose corrected window fits, in their original order.
+    """
+    fitted: list[MutableStar] = []
+    for star in stars:
+        if star.photometry_corrected:
+            # The catalog's records are starcat stars, whatever protocol they are handled by.
+            psf_size = obs.star_psf_size(cast('Star', star))
+            if psf_size != star.psf_size:
+                star.psf_size = psf_size
+                half_u = star.move_u / 2.0
+                half_v = star.move_v / 2.0
+                positions = (
+                    (star.u, star.v),
+                    (star.u - half_u, star.v - half_v),
+                    (star.u + half_u, star.v + half_v),
+                )
+                if not psf_window_fits_extfov(obs, psf_size, positions):
+                    continue
+        fitted.append(star)
+    return fitted
 
 
 def _merge_catalogs(

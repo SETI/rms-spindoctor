@@ -526,6 +526,59 @@ def test_reduce_catalogs_corrects_sole_source_ucac4_in_place(
     assert out[0].vmag == pytest.approx(5.09)
 
 
+class _SizedByMagnitudeObs(FakeObs):
+    """An observation whose PSF window is 9x9 for a star brighter than V 6 and 5x5 otherwise."""
+
+    def star_psf_size(self, star: Any) -> tuple[int, int]:
+        """Return the window of a star by its current magnitude."""
+        return (9, 9) if star.vmag < 6.0 else (5, 5)
+
+
+def _sized_obs(*, v_position: float | None = None) -> FakeObs:
+    """Build a size-by-magnitude observation; a star at RA 0.1 or less sits at ``v_position``."""
+    obs = _SizedByMagnitudeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(10, 10),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_min_vmag=0.0,
+        star_max_vmag=15.0,
+    )
+    if v_position is not None:
+        obs.radec_to_uv = lambda ra, _dec, _tfrac: (50.0, v_position if ra < 0.1 + 5e-7 else 50.0)
+    return obs
+
+
+def test_reduce_catalogs_gives_a_corrected_star_the_window_of_its_corrected_magnitude(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A UCAC4 star listed at V 7.6 and corrected to V 5.09 takes the window of V 5.09."""
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=7.6)],
+        ybsc=[make_star(unique_number=2, ra=0.10, dec=0.0, vmag=5.09, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, _sized_obs()), DEFAULT_CONFIG)
+    assert out[0].psf_size == (9, 9)
+
+
+def test_reduce_catalogs_drops_a_corrected_star_whose_new_window_spills_off_the_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A corrected star whose larger window leaves the extended frame is dropped.
+
+    Row 109 is the last row, so a star at V 107.5 fits the 5x5 window of its listed
+    magnitude and spills with the 9x9 window of its corrected one.  The reference sits a
+    little east, where it fits.
+    """
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=7.6)],
+        ybsc=[make_star(unique_number=2, ra=0.10 + 1e-6, dec=0.0, vmag=5.09, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, _sized_obs(v_position=107.5)), DEFAULT_CONFIG)
+    assert out == []
+
+
 def test_reduce_catalogs_keeps_a_saturated_ucac4_star_inside_the_range(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:

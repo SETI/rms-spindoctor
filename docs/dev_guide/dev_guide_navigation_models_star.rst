@@ -228,6 +228,12 @@ Theta-2 Tau :math:`3.39` vs :math:`3.40`, Theta-1 Tau :math:`3.84` vs :math:`3.8
 UCAC4 reads the same stars near :math:`V \approx 6.7`, so extending the reference to Tycho-2
 leaves the accurate bright end untouched while filling in the stars YBSC cannot reach.
 
+A corrected star also takes the PSF window of its corrected magnitude. The query chose the
+window from the magnitude UCAC4 lists, which a saturated star reads too faint, so the
+corrected star usually needs a larger one. When the window changes, the reduction tests it
+against the extended frame as the query's edge cut does, and drops a star whose larger
+window spills off it. The overlap marking then reads the corrected windows.
+
 Correcting a saturated magnitude then exposes a duplicate the merge missed. The merge only
 deduplicates two catalogs' records of one physical star when their magnitudes agree, so a
 star that UCAC4 saturated by more than the duplicate-magnitude tolerance survived alongside
