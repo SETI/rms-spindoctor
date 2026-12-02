@@ -29,8 +29,8 @@ ground_truth:
     Five individually centroided stars (V 9.19 to 12.97) average (0.31, -8.48) with scatter 0.25 px in v and 0.16 px in u. The V 12.42 source (UCAC4 32116946) is 69 sigma but centroids at (1.06, -7.76), so it is probably not a single star and is left out.
 expected:
   status: success
-  confidence_tier: medium
-  primary_technique: StarRefineNav
+  confidence_tier: high
+  primary_technique: StarFieldFromCatalogNav
   techniques_must_run:
   - StarUniqueMatchNav
   techniques_must_skip: []

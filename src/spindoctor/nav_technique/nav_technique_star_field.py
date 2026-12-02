@@ -51,6 +51,8 @@ from typing import TYPE_CHECKING, ClassVar, Protocol, runtime_checkable
 import numpy as np
 from scipy.ndimage import maximum_filter
 from scipy.optimize import linear_sum_assignment
+from scipy.spatial import cKDTree
+from scipy.stats import poisson
 
 from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
@@ -298,14 +300,13 @@ def _detect_image_sources(
     sigma_px: float,
     detection_sigma: float,
     centroid_box_half_px: int,
-    max_sources: int,
     isolation_inner_px: int,
     isolation_outer_px: int,
     isolation_max_ratio: float,
     saturated_mask: NDArrayBoolType | None,
     missing_mask: NDArrayBoolType,
 ) -> list[_DetectedSource]:
-    """Detect bright isolated point sources in ``image`` and return the brightest set.
+    """Detect isolated point sources in ``image``, brightest first.
 
     Four-stage pipeline:
 
@@ -333,9 +334,7 @@ def _detect_image_sources(
        moment.
 
     Detections are ranked by ``(peak_dn descending, v ascending,
-    u ascending)`` and the first ``max_sources`` are returned -- the
-    triplet matcher is M^3 in the input count, so 30 is the typical
-    cap (Part 3 §"Determinism in RANSAC").
+    u ascending)``; :func:`_matcher_cohort` chooses those the matcher takes.
 
     Parameters:
         image: 2-D float input.
@@ -345,7 +344,6 @@ def _detect_image_sources(
             ``image_noise_sigma``.
         centroid_box_half_px: Half-width of the centroid box (and of
             the local-max window).
-        max_sources: Maximum number of detections to return.
         isolation_inner_px: Inner radius of the isolation annulus (px).
         isolation_outer_px: Outer radius of the isolation annulus (px).
         isolation_max_ratio: Largest allowed ratio of the annulus maximum's
@@ -408,7 +406,120 @@ def _detect_image_sources(
         cu = float(np.sum(us[None, :] * weights) / total)
         out.append(_DetectedSource(v=cv, u=cu, peak_dn=float(response[v_i, u_i])))
     out.sort(key=lambda s: (-s.peak_dn, s.v, s.u))
-    return out[:max_sources]
+    return out
+
+
+def _chance_agreement_floor(
+    n_pairs: int, *, window_area_px2: float, tolerance_px: float, false_lock_budget: float
+) -> int:
+    """Return the fewest agreeing catalog stars that chance does not give a source.
+
+    A pair is a detection inside a catalog star's search window, and its offset is the
+    detection's position less the star's prediction.  Under the null that the detections
+    fall uniformly over the frame, the pairs' offsets fall uniformly over the window, so
+    the other offsets within ``tolerance_px`` of one pair's offset number
+    ``Poisson(lam)`` with ``lam = (n_pairs - 1) * pi * tolerance_px**2 /
+    window_area_px2``.  The floor is the smallest ``k`` of at least 2 for which the
+    expected number of pairs with ``k - 1`` or more such neighbors,
+    ``n_pairs * P(Poisson(lam) >= k - 1)``, is no more than ``false_lock_budget``.
+    Counting pairs rather than distinct catalog stars makes the floor conservative.
+
+    Parameters:
+        n_pairs: The number of (detection, catalog star) pairs within the search window.
+        window_area_px2: The area in square pixels of the window of offsets.
+        tolerance_px: The radius in pixels within which two offsets agree.
+        false_lock_budget: The largest expected number of pairs reaching the floor by
+            chance.
+
+    Returns:
+        The floor, at least 2.
+    """
+    lam = max(n_pairs - 1, 0) * math.pi * tolerance_px * tolerance_px / window_area_px2
+    k = 2
+    while n_pairs * float(poisson.sf(k - 2, lam)) > false_lock_budget:
+        k += 1
+    return k
+
+
+def _matcher_cohort(
+    detected: list[_DetectedSource],
+    cat_points: NDArrayFloatType,
+    *,
+    margin_vu: tuple[int, int],
+    tolerance_px: float,
+    max_sources: int,
+    false_lock_budget: float,
+    smear_px: float,
+) -> tuple[list[_DetectedSource], int]:
+    """Return the detections the matcher takes and how many of them agree beyond chance.
+
+    A raw frame's cosmic rays and hot pixels can outnumber and outshine its stars, and a
+    hit whose charge spreads over a star's width has a star's shape, so the brightest
+    ``max_sources`` detections may not include a single star.  What a hit cannot share is
+    the stars' agreement with the catalog.  Each detection is paired with every catalog
+    star in whose search window it lies, at the offset that would put the star on it; a
+    detection's agreement is the largest number of distinct catalog stars paired within
+    ``tolerance_px`` of one of its offsets, itself included.  At the true offset every
+    detected catalog star agrees with every other, while a hit agrees only by chance.
+
+    A detection whose agreement reaches :func:`_chance_agreement_floor` is taken first,
+    most agreeing first and then brightest; the remaining places go to the brightest
+    other detections.  With ``max_sources`` or fewer detections, or none agreeing beyond
+    chance, the cohort is the brightest ``max_sources``.  Agreement is a pure-translation
+    test with the tolerance of the matcher's inlier test, so it holds only for stars that
+    are points at that tolerance.  A star smeared longer than the tolerance's diameter
+    breaks into several detections along its trail, each agreeing at its own offset, and
+    the matcher would then fit one end of the trails; with that smear the cohort is the
+    brightest ``max_sources`` as well.
+
+    Parameters:
+        detected: Every detection, brightest first, as :func:`_detect_image_sources`
+            returns them.
+        cat_points: ``(N_cat, 2)`` predicted ``(v, u)`` positions of the catalog stars the
+            matcher takes.
+        margin_vu: The ``(margin_v, margin_u)`` search window in pixels.
+        tolerance_px: The radius in pixels within which two offsets agree.
+        max_sources: The most detections the matcher takes.
+        false_lock_budget: The largest expected number of pairs whose agreement reaches
+            the floor by chance.
+        smear_px: The stars' expected smear length in pixels.
+
+    Returns:
+        A tuple of the cohort, brightest first, and the number of its detections that
+        agree beyond chance.
+    """
+    if len(detected) <= max_sources or smear_px > 2.0 * tolerance_px:
+        return detected[:max_sources], 0
+    det_points = np.asarray([(s.v, s.u) for s in detected], np.float64)
+    margin = np.asarray(margin_vu, np.float64)
+    pair_det: list[int] = []
+    pair_cat: list[int] = []
+    pair_offsets: list[NDArrayFloatType] = []
+    for j, cat_point in enumerate(cat_points):
+        offsets = det_points - cat_point[None, :]
+        inside = np.flatnonzero(np.all(np.abs(offsets) <= margin[None, :], axis=1))
+        pair_det.extend(int(i) for i in inside)
+        pair_cat.extend([j] * len(inside))
+        pair_offsets.append(offsets[inside])
+    agreement = np.zeros(len(detected), np.int64)
+    if pair_det:
+        offsets_arr = np.concatenate(pair_offsets)
+        for k, near in enumerate(cKDTree(offsets_arr).query_ball_point(offsets_arr, tolerance_px)):
+            n_agree = len({pair_cat[m] for m in near})
+            agreement[pair_det[k]] = max(agreement[pair_det[k]], n_agree)
+    floor = _chance_agreement_floor(
+        len(pair_det),
+        window_area_px2=float((2 * margin_vu[0] + 1) * (2 * margin_vu[1] + 1)),
+        tolerance_px=tolerance_px,
+        false_lock_budget=false_lock_budget,
+    )
+    agreeing = sorted(
+        (i for i in range(len(detected)) if agreement[i] >= floor),
+        key=lambda i: (-int(agreement[i]), i),
+    )[:max_sources]
+    others = [i for i in range(len(detected)) if agreement[i] < floor]
+    chosen = sorted(agreeing + others[: max_sources - len(agreeing)])
+    return [detected[i] for i in chosen], len(agreeing)
 
 
 def _triplet_hash(
@@ -800,10 +911,11 @@ class StarFieldFromCatalogNav(NavTechnique):
             image_ext = np.asarray(context.image_ext, np.float64)
             noise_sigma = float(max(context.image_noise_sigma, 1e-9))
             # Every star of one frame smears alike; the median serves them all.
+            smear_px = float(np.median([smear_length_px(f) for f in usable]))
             isolation_inner_px, isolation_outer_px = isolation_radii(
                 self.tuning.source_isolation_inner_px,
                 self.tuning.source_isolation_outer_px,
-                float(np.median([smear_length_px(f) for f in usable])),
+                smear_px,
             )
             detected = _detect_image_sources(
                 image_ext,
@@ -811,16 +923,29 @@ class StarFieldFromCatalogNav(NavTechnique):
                 sigma_px=self.tuning.psf_sigma_px,
                 detection_sigma=self.tuning.detection_sigma,
                 centroid_box_half_px=self.tuning.centroid_box_half_px,
-                max_sources=self.tuning.max_sources,
                 isolation_inner_px=isolation_inner_px,
                 isolation_outer_px=isolation_outer_px,
                 isolation_max_ratio=self.tuning.source_isolation_max_ratio,
                 saturated_mask=np.asarray(context.saturation_mask_ext, bool),
                 missing_mask=np.asarray(context.missing_data_mask_ext, bool),
             )
+            n_all_sources = len(detected)
+            brightest = detected[: self.tuning.max_sources]
+            detected, n_agreeing = _matcher_cohort(
+                detected,
+                np.asarray([predicted_vu(f) for f in ranked_catalog], np.float64),
+                margin_vu=margin_vu,
+                tolerance_px=self.tuning.inlier_tolerance_px,
+                max_sources=self.tuning.max_sources,
+                false_lock_budget=self.tuning.agreement_false_lock_budget,
+                smear_px=smear_px,
+            )
             n_detected_sources = len(detected)
             self.logger.info(
-                'Detected %d source(s); using up to %d catalog stars',
+                'Detected %d source(s), %d chosen for agreement with the catalog beyond chance; '
+                'matching %d of them against up to %d catalog stars',
+                n_all_sources,
+                n_agreeing,
                 n_detected_sources,
                 n_catalog_predicted,
             )
@@ -840,6 +965,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             return self._match_and_fit(
                 features=features,
                 detected=detected,
+                brightest=brightest,
                 ranked_catalog=ranked_catalog,
                 context=context,
                 n_detected_sources=n_detected_sources,
@@ -949,12 +1075,18 @@ class StarFieldFromCatalogNav(NavTechnique):
         *,
         features: list[NavFeature],
         detected: list[_DetectedSource],
+        brightest: list[_DetectedSource],
         ranked_catalog: list[NavFeature],
         context: NavContext,
         n_detected_sources: int,
         n_catalog_predicted: int,
     ) -> NavTechniqueResult:
-        """RANSAC + Tukey-biweight verification on the prepared cohorts."""
+        """RANSAC + Tukey-biweight verification on the prepared cohorts.
+
+        ``detected`` is the triplet matcher's cohort and ``brightest`` the brightest
+        ``max_sources`` detections, which the wide-offset fallbacks take; the two are the
+        same list unless agreement with the catalog chose part of the cohort.
+        """
         det_points = [(s.v, s.u) for s in detected]
         det_points_arr = np.asarray(det_points, np.float64)
         det_brightness_rank = list(range(n_detected_sources))  # already sorted
@@ -963,7 +1095,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         cat_brightness_rank = list(range(n_catalog_predicted))  # already sorted by SNR
         det_triplets = _enumerate_triplets(det_points, det_brightness_rank)
         cat_triplets = _enumerate_triplets(cat_points, cat_brightness_rank)
-        if not det_triplets or not cat_triplets:
+        if not cat_triplets:
             return self._fail(
                 features=features,
                 reason='no_valid_triplets_after_canonicalisation',
@@ -976,20 +1108,25 @@ class StarFieldFromCatalogNav(NavTechnique):
                 ),
                 fit_rotation=bool(context.fit_camera_rotation),
             )
-        candidates = self._enumerate_candidates(det_triplets, cat_triplets)
-        n_triplets_evaluated = len(candidates)
-        self.logger.debug(
-            '%d detection triplet(s) and %d catalog triplet(s) -> %d hash-distance candidates',
-            len(det_triplets),
-            len(cat_triplets),
-            n_triplets_evaluated,
-        )
-        best = self._score_candidates(
-            candidates=candidates,
-            cat_triplets=cat_triplets,
-            det_points_arr=det_points_arr,
-            cat_points_arr=cat_points_arr,
-        )
+        # The cohort can lack a valid triplet (all collinear) while the brightest
+        # detections do; the wide-offset fallback below then still has its sources.
+        best: tuple[int, list[tuple[int, int]], tuple[float, float]] | None = None
+        n_triplets_evaluated = 0
+        if det_triplets:
+            candidates = self._enumerate_candidates(det_triplets, cat_triplets)
+            n_triplets_evaluated = len(candidates)
+            self.logger.debug(
+                '%d detection triplet(s) and %d catalog triplet(s) -> %d hash-distance candidates',
+                len(det_triplets),
+                len(cat_triplets),
+                n_triplets_evaluated,
+            )
+            best = self._score_candidates(
+                candidates=candidates,
+                cat_triplets=cat_triplets,
+                det_points_arr=det_points_arr,
+                cat_points_arr=cat_points_arr,
+            )
         wide_offset_lock = False
         one_star_lock = False
         wide_offset_expectation = 0.0
@@ -1001,8 +1138,11 @@ class StarFieldFromCatalogNav(NavTechnique):
             # matcher, which seeds a translation from a handful of trusted
             # bright-anchor pairings and accepts a lower inlier count only
             # when the chance-alignment significance clears the false-lock
-            # budget.
-            det_dn = np.asarray([s.peak_dn for s in detected], np.float64)
+            # budget.  Its chance model counts on a few seeds among sources chosen
+            # by brightness alone, so it takes the brightest detections even when
+            # agreement with the catalog chose the triplet matcher's.
+            det_points_arr = np.asarray([(s.v, s.u) for s in brightest], np.float64)
+            det_dn = np.asarray([s.peak_dn for s in brightest], np.float64)
             image_shape = np.asarray(context.image_ext).shape
             image_area = float(image_shape[0] * image_shape[1])
             wide = self._wide_offset_asterism_match(

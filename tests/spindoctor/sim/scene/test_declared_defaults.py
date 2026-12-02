@@ -24,8 +24,9 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
 
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.scene.declare import declaration_of, typed_blocks
+from spindoctor.sim.scene.declare import declaration_of, declared_value, typed_blocks
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_optics import OpticsSmear, OpticsStrayLight
 from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.support.types import NDArrayFloatType
 
@@ -461,3 +462,24 @@ def test_a_left_out_cloud_center_renders_at_the_body_center() -> None:
     )
     path: Path = ('bodies', 0, 'atmosphere', 'cloud_blobs', 0, 'center_vu')
     _left_out_matches(base, path, [0.0, 0.0], other=[5.0, 4.0])
+
+
+def test_declared_value_returns_a_key_the_scene_sets() -> None:
+    """A key the block sets reads as itself."""
+    assert declared_value(OpticsSmear(dv_px=3.0), 'dv_px') == 3.0
+
+
+def test_declared_value_returns_the_default_of_a_key_left_out() -> None:
+    """A key the block leaves out reads as the default its declaration gives."""
+    assert declared_value(OpticsSmear(), 'object_class') == 'all'
+
+
+def test_declared_value_leaves_a_key_without_one_default_unset() -> None:
+    """A key declared with a meaning but no one default stays None."""
+    assert declared_value(OpticsStrayLight(), 'center_v') is None
+
+
+def test_declared_value_refuses_a_class() -> None:
+    """The reader takes a block, not the block's class."""
+    with pytest.raises(TypeError, match='not a typed scene block'):
+        declared_value(OpticsSmear, 'dv_px')

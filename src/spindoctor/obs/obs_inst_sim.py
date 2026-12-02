@@ -19,15 +19,18 @@ from oops.observation import Snapshot
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
+from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import (
     navigator_readout_state,
     resolve_extfov_margin,
+    scene_body_shape_config,
     scene_camera_block,
 )
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.io import load_sim_scene
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 
@@ -143,7 +146,7 @@ class ObsSim(ObsSnapshotInst):
 
         # Settings are a pure function of the scene, so this reads back what the render
         # resolved; the render itself logs nothing.
-        render_lines = resolve_render_settings(sim_params).log_lines()
+        render_lines = resolve_render_settings(parse(Scene, sim_params, source=label)).log_lines()
 
         # Build a basic Snapshot with a flat FOV and dummy geometry
         fov = oops.fov.FlatFOV((1.0, 1.0), (size_u, size_v))
@@ -177,6 +180,18 @@ class ObsSim(ObsSnapshotInst):
                 inst_config, fit_camera_rotation=bool(fit_rotation_override)
             )
 
+        # The information boundary: nav_params is sim_params with every
+        # truth key stripped and per-body nav_override overlaid (the
+        # navigator sees the geometry it believes, never the true values
+        # underneath).  See spindoctor.sim.scene.boundary.build_nav_params.
+        nav_params = build_nav_params(sim_params)
+
+        # A body that carries body-shape attributes gets an entry in the navigator's
+        # body definitions for this run, so the navigator reads it as it would a
+        # cataloged body's.  The observation holds that configuration, and the models
+        # are built from it.
+        config = scene_body_shape_config(config, nav_params)
+
         new_obs = ObsSim(
             snapshot,
             config=config,
@@ -198,11 +213,7 @@ class ObsSim(ObsSnapshotInst):
         new_obs.sim_offset_u = offset_u
         new_obs.sim_time = float(sim_params.get('time', 0.0))
 
-        # The information boundary: nav_params is sim_params with every
-        # truth key stripped and per-body nav_override overlaid (the
-        # navigator sees the geometry it believes, never the true values
-        # underneath).  See spindoctor.sim.scene.boundary.build_nav_params.
-        new_obs.nav_params = build_nav_params(sim_params)
+        new_obs.nav_params = nav_params
 
         # Renderer output metadata (truth side; never read by NavModels).
         new_obs.sim_body_models = meta.get('bodies', {})

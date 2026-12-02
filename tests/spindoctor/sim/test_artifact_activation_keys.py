@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene
+from tests.spindoctor.sim.scenes import frame_scene, settings_for, typed_scene
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.artifact_modes.params import (
@@ -26,7 +26,6 @@ from spindoctor.sim.artifact_modes.params import (
     PROBABILITY,
 )
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -180,7 +179,8 @@ def _render_dead(mode_name: str, config: dict[str, Any]) -> tuple[NDArrayFloatTy
     frame = SimFrame(
         signal=np.full((64, 64), 50.0, dtype=np.float64),
         point_e=np.zeros((64, 64), dtype=np.float64),
-        settings=resolve_render_settings(params),
+        settings=settings_for(params),
+        scene=typed_scene(params),
         oversample=1,
         truth={},
     )
@@ -254,7 +254,7 @@ def test_detector_rate_mode_is_active_at_any_positive_rate(mode_name: str) -> No
     The mechanic draws the event count, so even a tiny expected count must not
     pass through a per-frame probability draw (which would almost always fail).
     """
-    dp = resolve_render_settings(
+    dp = settings_for(
         _scene({mode_name: {EXPECTED_EVENTS_PER_SEC: 1.0e-9}}, instrument='coiss_nac')
     ).detector
     assert mode_name in dp.detector_modes
@@ -262,23 +262,19 @@ def test_detector_rate_mode_is_active_at_any_positive_rate(mode_name: str) -> No
 
 def test_detector_probability_mode_is_inactive_at_zero() -> None:
     """A detector probability mode at probability 0 is a no-op."""
-    dp = resolve_render_settings(
-        _scene({'banding': {'probability': 0.0}}, instrument='coiss_nac')
-    ).detector
+    dp = settings_for(_scene({'banding': {'probability': 0.0}}, instrument='coiss_nac')).detector
     assert 'banding' not in dp.detector_modes
 
 
 def test_detector_probability_mode_is_active_at_one() -> None:
     """A detector probability mode at probability 1 always activates."""
-    dp = resolve_render_settings(
-        _scene({'banding': {'probability': 1.0}}, instrument='coiss_nac')
-    ).detector
+    dp = settings_for(_scene({'banding': {'probability': 1.0}}, instrument='coiss_nac')).detector
     assert 'banding' in dp.detector_modes
 
 
 def test_hot_pixels_are_active_at_any_positive_fraction() -> None:
     """A pixel fraction is a density, so it activates the mode without a probability draw."""
-    dp = resolve_render_settings(
+    dp = settings_for(
         _scene({'hot_pixels': {'pixel_fraction': 1.0e-9}}, instrument='coiss_nac')
     ).detector
     assert dp.detector_modes['hot_pixels']['pixel_fraction'] == 1.0e-9
@@ -286,7 +282,7 @@ def test_hot_pixels_are_active_at_any_positive_fraction() -> None:
 
 def test_hot_pixels_are_inactive_at_zero() -> None:
     """A pixel fraction of 0 turns the mode off."""
-    dp = resolve_render_settings(
+    dp = settings_for(
         _scene({'hot_pixels': {'pixel_fraction': 0.0}}, instrument='coiss_nac')
     ).detector
     assert 'hot_pixels' not in dp.detector_modes

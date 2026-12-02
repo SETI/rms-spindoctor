@@ -44,6 +44,7 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor import verdict as verdict_module
 from spindoctor.ui.sim_editor import worker as worker_module
@@ -614,6 +615,6 @@ def test_units_label_tooltip_leaves_out_the_planted_roll(model: Any) -> None:
     }
     model._update_image()
     unrolled = {**model.sim_params, 'offset_rotation_deg': 0.0}
-    expected = resolve_render_settings(unrolled, preview=True)
-    assert expected.margin_px != resolve_render_settings(unrolled).margin_px
+    expected = resolve_render_settings(parse_scene(unrolled), preview=True)
+    assert expected.margin_px != resolve_render_settings(parse_scene(unrolled)).margin_px
     assert f'frame margin {expected.margin_px} px' in model._units_label.toolTip()

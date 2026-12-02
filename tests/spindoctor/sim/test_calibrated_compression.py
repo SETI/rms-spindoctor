@@ -11,13 +11,12 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, settings_for, typed_scene
 
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry.artifacts import apply_compression_dct
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
@@ -96,7 +95,7 @@ def test_the_codec_compresses_a_calibrated_frame_in_its_transmitted_dn() -> None
     """
     params = _disc('coiss_calib_nac', exposure_sec=2.5)
     params['artifacts'] = {'instrument_defaults': True}
-    calibration = calibration_map(resolve_render_settings(params).detector, size_u=32)
+    calibration = calibration_map(settings_for(params).detector, size_u=32)
     assert calibration is not None
     dn = np.random.default_rng(3).uniform(15.0, 400.0, size=(32, 32))
     cfg = {'probability': 1.0, 'scale_factor': 8.0, 'block': 8}
@@ -122,7 +121,7 @@ def test_the_telemetry_stage_calibrates_each_column_by_its_own_open_time() -> No
         exposure_sec=0.05,
         artifacts={'compression_dct': {'probability': 1.0, 'scale_factor': 8.0, 'block': 8}},
     )
-    calibration = calibration_map(resolve_render_settings(params).detector, size_u=1024)
+    calibration = calibration_map(settings_for(params).detector, size_u=1024)
     assert calibration is not None
     dn = np.random.default_rng(3).uniform(15.0, 400.0, size=(16, 1024))
     from_dn = dn.copy()
@@ -131,7 +130,8 @@ def test_the_telemetry_stage_calibrates_each_column_by_its_own_open_time() -> No
     frame = SimFrame(
         signal=calibration.to_if(dn),
         point_e=np.zeros((16, 1024), dtype=np.float64),
-        settings=resolve_render_settings(params),
+        settings=settings_for(params),
+        scene=typed_scene(params),
         oversample=1,
         truth={},
     )
