@@ -5307,6 +5307,16 @@ change alters rendered output:
     ``planted_rank1_ring_flat`` a band holds the error across the straight
     ring edge, the only direction that scene can measure.
 
+  One draw can land far from all the others for a reason explained by an issue.
+  Measured with the rest, that draw would set the limit for every draw, and a
+  later change that moved the typical error up to it would still pass. The
+  scene's file therefore lists such a draw in the technique's ``outliers``
+  list, by the one seed that sets it, with a ``#`` comment giving the reason.
+  The tolerance or band beside the list is measured over the other draws. The
+  outlier draw is held to a band of its own, measured on that draw with the
+  0.05 px margin, and the truth checks navigate it too, so a fix that brings it
+  back to the rest shows as a change.
+
   The default suite runs the algorithmic invariants and the technique-pinned
   regression tests, which read their limits from the scene files through
   ``sim_truth.py``, and the fused
