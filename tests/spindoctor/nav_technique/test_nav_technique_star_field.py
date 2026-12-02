@@ -140,9 +140,11 @@ def test_matcher_cohort_is_the_brightest_without_agreement_beyond_chance() -> No
     assert n_agreeing == 0
 
 
-@pytest.mark.parametrize(('smear_px', 'n_expected'), [(4.0, 5), (4.5, 0)])
+@pytest.mark.parametrize(
+    ('smear_px', 'n_expected', 'takes_stars'), [(4.0, 5, True), (4.5, 0, False)]
+)
 def test_matcher_cohort_takes_agreement_only_for_point_stars(
-    smear_px: float, n_expected: int
+    smear_px: float, n_expected: int, takes_stars: bool
 ) -> None:
     """Agreement chooses the cohort only while the smear stays within the tolerance's diameter.
 
@@ -154,13 +156,14 @@ def test_matcher_cohort_takes_agreement_only_for_point_stars(
     Parameters:
         smear_px: The stars' expected smear length in pixels.
         n_expected: The number of agreeing detections the cohort should report.
+        takes_stars: Whether the cohort is the five agreeing detections (else the hits).
     """
     cat = np.asarray(
         [[100.0, 100.0], [200.0, 150.0], [150.0, 300.0], [300.0, 300.0], [50.0, 250.0]]
     )
     hits = [_DetectedSource(v=900.0 + 9.0 * i, u=900.0, peak_dn=500.0 - i) for i in range(5)]
     stars = [_DetectedSource(v=v + 5.0, u=u + 5.0, peak_dn=50.0) for v, u in cat]
-    _cohort, n_agreeing = _matcher_cohort(
+    cohort, n_agreeing = _matcher_cohort(
         hits + stars,
         cat,
         margin_vu=(20, 20),
@@ -170,6 +173,7 @@ def test_matcher_cohort_takes_agreement_only_for_point_stars(
         smear_px=smear_px,
     )
     assert n_agreeing == n_expected
+    assert cohort == (stars if takes_stars else hits)
 
 
 def test_chance_agreement_floor_matches_the_poisson_tail() -> None:
@@ -591,6 +595,50 @@ def test_wide_offset_fallback_takes_the_brightest_detections(
         features, make_nav_context(image, extfov_margin_vu=(60, 60))
     )
     assert result.spurious is True
+
+
+def test_wide_offset_fallback_runs_when_the_cohort_has_no_triplet(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cohort with no valid triplet still reaches the fallback on the brightest sources.
+
+    The cohort is four collinear detections, so it has no triplet, while the catalog and
+    the brightest detections do.
+
+    Parameters:
+        make_nav_context: Builds a populated NavContext around an image.
+        make_star_feature: Builds a STAR feature.
+        monkeypatch: Replaces the fallback with a recorder that finds no lock.
+    """
+    calls: list[int] = []
+
+    def fake_wide(self: StarFieldFromCatalogNav, **kwargs: object) -> None:
+        calls.append(len(cast(np.ndarray, kwargs['det_points_arr'])))
+
+    monkeypatch.setattr(StarFieldFromCatalogNav, '_wide_offset_asterism_match', fake_wide)
+    technique = StarFieldFromCatalogNav()
+    features = _make_star_field_features(
+        [(80.0, 90.0), (300.0, 120.0), (150.0, 310.0), (320.0, 300.0)],
+        make_feature=make_star_feature,
+        offset=(0.0, 0.0),
+    )
+    line = [_DetectedSource(v=50.0 + 20.0 * i, u=50.0, peak_dn=10.0) for i in range(4)]
+    spread = [
+        _DetectedSource(v=v, u=u, peak_dn=100.0)
+        for v, u in [(80.0, 90.0), (300.0, 120.0), (150.0, 310.0)]
+    ]
+    technique._match_and_fit(
+        features=features,
+        detected=line,
+        brightest=spread,
+        ranked_catalog=features,
+        context=make_nav_context(np.zeros((400, 400), dtype=np.float64)),
+        n_detected_sources=len(line),
+        n_catalog_predicted=len(features),
+    )
+    assert calls == [3]
 
 
 def test_star_field_centers_saturated_stars(

@@ -942,7 +942,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             )
             n_detected_sources = len(detected)
             self.logger.info(
-                'Detected %d source(s), %d agreeing with the catalog beyond chance; '
+                'Detected %d source(s), %d chosen for agreement with the catalog beyond chance; '
                 'matching %d of them against up to %d catalog stars',
                 n_all_sources,
                 n_agreeing,
@@ -1095,7 +1095,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         cat_brightness_rank = list(range(n_catalog_predicted))  # already sorted by SNR
         det_triplets = _enumerate_triplets(det_points, det_brightness_rank)
         cat_triplets = _enumerate_triplets(cat_points, cat_brightness_rank)
-        if not det_triplets or not cat_triplets:
+        if not cat_triplets:
             return self._fail(
                 features=features,
                 reason='no_valid_triplets_after_canonicalisation',
@@ -1108,20 +1108,25 @@ class StarFieldFromCatalogNav(NavTechnique):
                 ),
                 fit_rotation=bool(context.fit_camera_rotation),
             )
-        candidates = self._enumerate_candidates(det_triplets, cat_triplets)
-        n_triplets_evaluated = len(candidates)
-        self.logger.debug(
-            '%d detection triplet(s) and %d catalog triplet(s) -> %d hash-distance candidates',
-            len(det_triplets),
-            len(cat_triplets),
-            n_triplets_evaluated,
-        )
-        best = self._score_candidates(
-            candidates=candidates,
-            cat_triplets=cat_triplets,
-            det_points_arr=det_points_arr,
-            cat_points_arr=cat_points_arr,
-        )
+        # The cohort can hold no valid triplet (all collinear) while the brightest
+        # detections do; the wide-offset fallback below then still has its sources.
+        best: tuple[int, list[tuple[int, int]], tuple[float, float]] | None = None
+        n_triplets_evaluated = 0
+        if det_triplets:
+            candidates = self._enumerate_candidates(det_triplets, cat_triplets)
+            n_triplets_evaluated = len(candidates)
+            self.logger.debug(
+                '%d detection triplet(s) and %d catalog triplet(s) -> %d hash-distance candidates',
+                len(det_triplets),
+                len(cat_triplets),
+                n_triplets_evaluated,
+            )
+            best = self._score_candidates(
+                candidates=candidates,
+                cat_triplets=cat_triplets,
+                det_points_arr=det_points_arr,
+                cat_points_arr=cat_points_arr,
+            )
         wide_offset_lock = False
         one_star_lock = False
         wide_offset_expectation = 0.0
