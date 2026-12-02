@@ -12,7 +12,14 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, quiet_noise, star_entry, zero_bias
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    quiet_noise,
+    settings_for,
+    star_entry,
+    zero_bias,
+)
 
 from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
@@ -21,12 +28,8 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_filter_throughput,
     resolve_shutter_offset_sec,
 )
-from spindoctor.sim.render.detector.params import (
-    DetectorParamError,
-    calibration_map,
-)
+from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -116,7 +119,7 @@ def test_the_star_scale_is_the_throughput_over_the_clear_throughput(
 
 def test_an_unnamed_filter_keeps_the_catalog_reference_exposure() -> None:
     """A scene without a filter resolves the scale it always had."""
-    assert resolve_render_settings(_scene('coiss_nac')).detector.exposure_ref_sec == 1.0
+    assert settings_for(_scene('coiss_nac')).detector.exposure_ref_sec == 1.0
 
 
 @pytest.mark.parametrize(
@@ -132,7 +135,7 @@ def test_a_filter_sets_the_calibrated_divisor_from_its_throughput(
     instrument: str, filter_name: str, binning: int
 ) -> None:
     """DN per I/F is throughput / gain x open-shutter time x the binned pixel count."""
-    dp = resolve_render_settings(
+    dp = settings_for(
         _scene(instrument, detector={'filter': filter_name, 'binning': binning})
     ).detector
     cal = calibration_map(dp, size_u=64)
@@ -142,26 +145,6 @@ def test_a_filter_sets_the_calibrated_divisor_from_its_throughput(
     assert offset is not None
     expected = throughput / dp.gain_e_per_dn * (0.01 - offset) * binning**2
     assert cal.dn_per_if == pytest.approx(expected)
-
-
-def test_a_filter_and_a_reference_exposure_are_refused_together_at_render() -> None:
-    """Both keys set the signal scale, so the resolver refuses the pair."""
-    scene = _scene('coiss_nac', detector={'filter': 'CL1+CL2', 'exposure_ref_sec': 1.0})
-    with pytest.raises(DetectorParamError, match='set one of them'):
-        resolve_render_settings(scene)
-
-
-def test_a_filter_with_the_vidicon_model_is_refused_at_render() -> None:
-    """The vidicon DN path has no reference exposure for a filter to set."""
-    scene = _scene('coiss_nac', detector={'filter': 'CL1+CL2', 'detector_model': 'vidicon'})
-    with pytest.raises(DetectorParamError, match='vidicon DN path'):
-        resolve_render_settings(scene)
-
-
-def test_an_uncataloged_filter_is_refused_at_render() -> None:
-    """The resolver refuses a filter the camera does not catalog."""
-    with pytest.raises(DetectorParamError, match="'gossi' has no filter table"):
-        resolve_render_settings(_scene('gossi', detector={'filter': 'GRN'}))
 
 
 # ---- Validation ----

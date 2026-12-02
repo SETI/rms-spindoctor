@@ -42,6 +42,7 @@ from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry.lossless import block_bits
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
+from spindoctor.sim.scene.validate import parse_scene
 
 FRAMES = Path(__file__).resolve().parent / 'lossless_frames.txt'
 TWIN_FRAMES = (
@@ -102,10 +103,12 @@ def sim_cuts(twin: np.ndarray, camera: str) -> tuple[dict[int, int], dict[str, A
         'random_seed': 1,
         'artifacts': {'compression_truncated_lines': {'probability': 1.0}},
     }
+    scene = parse_scene({**params, 'size_v': twin.shape[0], 'size_u': twin.shape[1]})
     frame = SimFrame(
         signal=twin.copy(),
         point_e=np.zeros_like(twin),
-        settings=resolve_render_settings(params),
+        settings=resolve_render_settings(scene),
+        scene=scene,
         oversample=1,
         truth={},
     )

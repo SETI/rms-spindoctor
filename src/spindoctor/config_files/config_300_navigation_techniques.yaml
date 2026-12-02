@@ -110,6 +110,19 @@ navigation:
         # band-limited -- coarse pyramid levels keep sharp surfaces for
         # integer-peak selection.  0.0 disables it.
         refine_lowpass_sigma_px: 1.0
+        # Outside-light probe.  The final pass refines its winning peak once
+        # more with every pixel farther than outside_light_margin_px from the
+        # shifted template replaced by the sky level, the median of the band
+        # outside_light_sky_band_px wide beyond that margin.  How far the
+        # answer moves is added in quadrature to the translation sigma: light
+        # the template leaves out (a far body beside the limb, a ring,
+        # saturation spill) pulls the refinement, and the move measures the
+        # answer's sensitivity to that light, not a bound on the pull (#1050).  On 43 real disc frames with star or operator
+        # truth it was 0.016 to 0.11 px on 33 and 0.20 to 1.41 px on the other
+        # 10 (a mutual event, Saturn with its rings, Saturn in scattered light,
+        # and six answers already flagged spurious).
+        outside_light_margin_px: 2.0
+        outside_light_sky_band_px: 5.0
         # The smallest fraction of the winning peak's correlation that must remain
         # when the pixels flagged as cosmic-ray hits are left out.  On dark frames
         # a template laid across one or two hits made a peak that passed the quality
@@ -1135,11 +1148,26 @@ navigation:
       # conservative ceiling pending the real-anchored calibration.
       hard_cap: 0.95
       tuning:
-        # Maximum number of brightest detected sources / brightest
-        # catalog stars to feed the matcher.  Triplet count is M^3, so
-        # 30 keeps the candidate list bounded (~27K triplets per side).  A
-        # catalog star no offset puts on a read pixel is left out first.
+        # Maximum number of detected sources / brightest catalog stars to
+        # feed the matcher.  Triplet count is M^3, so 30 keeps the
+        # candidate list bounded (~27K triplets per side).  A catalog star
+        # no offset puts on a read pixel is left out first.  With more
+        # detections than this, those that agree with the catalog at one
+        # offset beyond chance come first and the brightest fill the rest
+        # (see agreement_false_lock_budget).
         max_sources: 30
+        # Cosmic-ray hits and hot pixels can outnumber and outshine a raw
+        # frame's stars, and a hit whose charge spreads over a star's width
+        # has a star's shape.  Each detection is paired with every catalog
+        # star whose search window holds it; a detection agrees with the
+        # catalog as far as other catalog stars pair with detections at its
+        # offset, within inlier_tolerance_px.  The floor is the fewest
+        # agreeing stars for which the expected number of chance pairings
+        # reaching it, under uniformly scattered detections, is at most this
+        # budget.  On the simulated raw NAC star field (#1146), 458 sources,
+        # the 17 detected stars agree 17-fold and no hit more than 2-fold,
+        # against a floor of 5; the brightest 30 sources held one star.
+        agreement_false_lock_budget: 0.01
         # Detection-threshold multiplier on image_noise_sigma.
         detection_sigma: 4.0
         # Gaussian PSF sigma (px) used for the matched-filter kernel.

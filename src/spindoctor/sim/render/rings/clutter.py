@@ -7,14 +7,17 @@ disc at the ring's depth, drawn with its coverage on the render grid.
 """
 
 import math
-from collections.abc import Mapping
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 
 from spindoctor.sim.render.rings.profiles import FOOTPRINT_HALF_WIDTH_PX
-from spindoctor.sim.scene.fields import scene_value
-from spindoctor.sim.scene.truth_ring import DEFAULT_MODULATION_M, DEFAULT_MOONLET_RADIUS_PX
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth_ring import (
+    RingAzimuthal,
+    RingMoonlet,
+    RingMoonletPropeller,
+)
 from spindoctor.sim.shared.ring import compute_antialiasing_shade, ring_sky_from_plane
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
@@ -34,7 +37,7 @@ _GAUSSIAN_UNDERFLOW_SIGMAS: float = 40.0
 
 
 def propeller_radial_reach(
-    moonlet: Mapping[str, Any], propeller: Mapping[str, Any], *, os: int
+    moonlet: RingMoonlet, propeller: RingMoonletPropeller, *, os: int
 ) -> tuple[float, float]:
     """Return a propeller's center radius and how far its lobes reach from it.
 
@@ -42,15 +45,15 @@ def propeller_radial_reach(
     is exactly 1.0 there.
 
     Parameters:
-        moonlet: The moonlet mapping (placement).
-        propeller: The moonlet's ``propeller`` mapping.
+        moonlet: The moonlet (placement).
+        propeller: The moonlet's propeller.
         os: The oversampling factor.
 
     Returns:
         ``(center, reach)`` in render-grid ring-plane units.
     """
-    center = float(scene_value(moonlet, 'a_px', 0.0)) * os
-    width = float(scene_value(propeller, 'width_px', 0.0)) * os
+    center = float(moonlet.a_px) * os
+    width = float(propeller.width_px) * os
     return center, width * (1.0 + _GAUSSIAN_UNDERFLOW_SIGMAS)
 
 
@@ -60,7 +63,7 @@ def _wrap_dlam(lam: NDArrayFloatType, center_rad: float) -> NDArrayFloatType:
 
 
 def azimuthal_intensity_factor(
-    azimuthal: Mapping[str, Any],
+    azimuthal: RingAzimuthal,
     *,
     r: NDArrayFloatType,
     lam: NDArrayFloatType,
@@ -85,7 +88,7 @@ def azimuthal_intensity_factor(
     black but never drive the emission negative.
 
     Parameters:
-        azimuthal: The validated ``ring_system.azimuthal`` mapping.
+        azimuthal: The ring system's azimuthal structure.
         r: Per-pixel ring-plane radii on the render grid.
         lam: Per-pixel ring-plane longitudes (radians).
         os: The oversampling factor (scales the spoke radial band).
@@ -95,27 +98,27 @@ def azimuthal_intensity_factor(
         The per-pixel intensity factor (non-negative).
     """
     factor = np.ones_like(r)
-    modulation = azimuthal.get('modulation')
-    if modulation:
-        amplitude = float(scene_value(modulation, 'amplitude', 0.0))
-        m = int(scene_value(modulation, 'm', DEFAULT_MODULATION_M))
-        phase = math.radians(float(scene_value(modulation, 'brightness_peak_longitude_deg', 0.0)))
+    modulation = azimuthal.modulation
+    if modulation is not None:
+        amplitude = float(modulation.amplitude)
+        m = int(declared_value(modulation, 'm'))
+        phase = math.radians(float(declared_value(modulation, 'brightness_peak_longitude_deg')))
         factor = factor * (1.0 + amplitude * np.cos(m * (lam - phase)))
-    shadow = azimuthal.get('shadow')
-    if shadow:
-        start = math.radians(float(scene_value(shadow, 'start_deg', 0.0)))
-        extent = math.radians(float(scene_value(shadow, 'extent_deg', 0.0)))
-        darkness = float(scene_value(shadow, 'darkness', 0.0))
+    shadow = azimuthal.shadow
+    if shadow is not None:
+        start = math.radians(float(declared_value(shadow, 'start_deg')))
+        extent = math.radians(float(shadow.extent_deg))
+        darkness = float(shadow.darkness)
         in_wedge = np.mod(lam - start, 2.0 * math.pi) < extent
         factor = factor * np.where(in_wedge, 1.0 - darkness, 1.0)
-    spokes = azimuthal.get('spokes')
-    if spokes:
+    spokes = azimuthal.spokes
+    if spokes is not None:
         rng = np.random.default_rng(spokes_seed)
-        count = int(scene_value(spokes, 'count', 0))
-        r_inner = float(scene_value(spokes, 'r_inner_px', 0.0)) * os
-        r_outer = float(scene_value(spokes, 'r_outer_px', 0.0)) * os
-        contrast = float(scene_value(spokes, 'contrast', 0.0))
-        width_deg = float(scene_value(spokes, 'width_deg', 0.0))
+        count = int(spokes.count)
+        r_inner = float(spokes.r_inner_px) * os
+        r_outer = float(spokes.r_outer_px) * os
+        contrast = float(spokes.contrast)
+        width_deg = float(spokes.width_deg)
         band = np.clip((r - r_inner) / max(r_outer - r_inner, 1e-12), 0.0, 1.0)
         radial_env = np.sin(math.pi * band) ** 2
         radial_env[(r < r_inner) | (r > r_outer)] = 0.0
@@ -133,8 +136,8 @@ def azimuthal_intensity_factor(
 
 
 def propeller_tau_factor(
-    moonlet: Mapping[str, Any],
-    propeller: Mapping[str, Any],
+    moonlet: RingMoonlet,
+    propeller: RingMoonletPropeller,
     *,
     r: NDArrayFloatType,
     lam: NDArrayFloatType,
@@ -151,8 +154,8 @@ def propeller_tau_factor(
     values pile density up.  The factor clips at zero.
 
     Parameters:
-        moonlet: The moonlet mapping (placement).
-        propeller: The moonlet's ``propeller`` mapping.
+        moonlet: The moonlet (placement).
+        propeller: The moonlet's propeller.
         r: Per-pixel ring-plane radii on the render grid.
         lam: Per-pixel ring-plane longitudes (radians).
         os: The oversampling factor.
@@ -160,11 +163,11 @@ def propeller_tau_factor(
     Returns:
         The per-pixel multiplicative tau factor (non-negative).
     """
-    a_m = float(scene_value(moonlet, 'a_px', 0.0)) * os
-    lam_m = math.radians(float(scene_value(moonlet, 'lam_deg', 0.0)))
-    length = math.radians(float(scene_value(propeller, 'length_deg', 0.0)))
-    width = float(scene_value(propeller, 'width_px', 0.0)) * os
-    contrast = float(scene_value(propeller, 'contrast', 0.0))
+    a_m = float(moonlet.a_px) * os
+    lam_m = math.radians(float(moonlet.lam_deg))
+    length = math.radians(float(propeller.length_deg))
+    width = float(propeller.width_px) * os
+    contrast = float(propeller.contrast)
     sigma_lam = length / 4.0
     disturbance = np.zeros_like(r)
     for radial_sign, azimuthal_sign in ((1.0, 1.0), (-1.0, -1.0)):
@@ -175,7 +178,7 @@ def propeller_tau_factor(
 
 
 def moonlet_disc_coverage(
-    moonlet: Mapping[str, Any],
+    moonlet: RingMoonlet,
     shape: tuple[int, int],
     *,
     center_v: float,
@@ -199,7 +202,7 @@ def moonlet_disc_coverage(
     restriction, not an approximation.
 
     Parameters:
-        moonlet: The moonlet mapping.
+        moonlet: The moonlet.
         shape: The render-grid shape ``(V, U)``.
         center_v: Ring-system center v on the render grid.
         center_u: Ring-system center u on the render grid.
@@ -212,9 +215,9 @@ def moonlet_disc_coverage(
         coverage in [0, 1], or None when the box misses the grid entirely.
     """
     size_v, size_u = shape
-    a_m = float(scene_value(moonlet, 'a_px', 0.0)) * os
-    lam_m = math.radians(float(scene_value(moonlet, 'lam_deg', 0.0)))
-    radius = float(scene_value(moonlet, 'radius_px', DEFAULT_MOONLET_RADIUS_PX)) * os
+    a_m = float(moonlet.a_px) * os
+    lam_m = math.radians(float(moonlet.lam_deg))
+    radius = float(declared_value(moonlet, 'radius_px')) * os
     dv, du = ring_sky_from_plane(
         np.asarray([a_m]), np.asarray([lam_m]), opening_deg_obs=b_obs, node_deg=node_deg
     )

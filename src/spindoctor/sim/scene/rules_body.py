@@ -22,6 +22,7 @@ from spindoctor.sim.instruments.passbands import (
     solar_weighted_passband,
 )
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_body import Body
 
@@ -32,6 +33,7 @@ __all__ = [
     'TITAN_HAZE_SPAN_NM',
     'check_body_names_unique',
     'check_model_atmosphere_filters',
+    'check_shape_attributes_named',
     'methane_band_fraction',
     'uncovered_fraction',
 ]
@@ -95,6 +97,34 @@ def check_body_names_unique(bodies: tuple[Body, ...], *, source: str) -> None:
                     f'unique name'
                 )
             seen[effective] = index
+
+
+def check_shape_attributes_named(bodies: tuple[Body, ...], *, source: str) -> None:
+    """Refuse a body that sets body-shape attributes but has no name to key them by.
+
+    The navigator's body definitions are keyed by the body's name, so the attributes of a
+    body whose navigator-side name is its position's default would reach no body.  The
+    navigator-side values are the body's own with its ``nav_override`` laid over them.
+
+    Parameters:
+        bodies: The scene's bodies.
+        source: The label that begins the error message.
+
+    Raises:
+        SimSceneValidationError: If a body sets any of :data:`BODY_SHAPE_KEYS` and neither
+            it nor its ``nav_override`` sets a ``name``.
+    """
+    for index, body in enumerate(bodies):
+        override = body.nav_override
+        named = body.name is not None or (override is not None and override.name is not None)
+        for key in BODY_SHAPE_KEYS:
+            own = getattr(body, key)
+            overridden = None if override is None else getattr(override, key)
+            if (own is not None or overridden is not None) and not named:
+                raise SimSceneValidationError(
+                    f'{source}: bodies[{index}].{key}: the navigator keys body-shape '
+                    f'attributes by the body name, so give the body a name'
+                )
 
 
 def uncovered_fraction(passband: Passband) -> float:

@@ -72,6 +72,7 @@ from spindoctor.support.types import NDArrayFloatType
 # named for the type checker alone.
 if TYPE_CHECKING:
     from spindoctor.sim.render.settings import RenderSettings
+    from spindoctor.sim.scene.truth import Scene
 
 __all__ = ['SimFrame', 'Stage', 'crop_to_frame', 'downsample_to_detector', 'new_sim_frame']
 
@@ -90,6 +91,7 @@ class SimFrame:
             conversion.  Electrons for a CCD, DN for the vidicon (see the module
             docstring); zeroed on a scene with no stars.
         settings: What the render does, resolved once before the first stage runs.
+        scene: The typed scene being rendered, which the stages read.
         oversample: The planes' current oversampling factor ``os >= 1``: the settings'
             factor until the downsample stage returns the planes to the detector grid
             ``(V, U)`` and sets it to 1.
@@ -108,6 +110,7 @@ class SimFrame:
     signal: NDArrayFloatType
     point_e: NDArrayFloatType
     settings: RenderSettings
+    scene: Scene
     oversample: int = 1
     truth: dict[str, Any] = field(default_factory=dict)
     margin: int = 0
@@ -143,7 +146,7 @@ class Stage(Protocol):
     def __call__(self, frame: SimFrame, *, params: Mapping[str, Any]) -> None: ...
 
 
-def new_sim_frame(size_v: int, size_u: int, *, settings: RenderSettings) -> SimFrame:
+def new_sim_frame(size_v: int, size_u: int, *, settings: RenderSettings, scene: Scene) -> SimFrame:
     """Allocate a zeroed :class:`SimFrame` for a ``(size_v, size_u)`` detector.
 
     The planes are on the settings' oversampled grid and extend past the frame by the
@@ -153,6 +156,7 @@ def new_sim_frame(size_v: int, size_u: int, *, settings: RenderSettings) -> SimF
         size_v: Detector-grid height in pixels.
         size_u: Detector-grid width in pixels.
         settings: The render's settings.
+        scene: The typed scene being rendered.
 
     Returns:
         A frame with zeroed ``signal`` and ``point_e`` planes.
@@ -164,6 +168,7 @@ def new_sim_frame(size_v: int, size_u: int, *, settings: RenderSettings) -> SimF
         signal=np.zeros(shape, dtype=np.float64),
         point_e=np.zeros(shape, dtype=np.float64),
         settings=settings,
+        scene=scene,
         oversample=oversample,
         margin=margin,
     )

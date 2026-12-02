@@ -168,7 +168,8 @@
           "consistency_px": 2.85,
           "consistency_ratio": 0.94,
           "used_gradient": true,
-          "body_count": 1
+          "body_count": 1,
+          "outside_light_shift_px": 0.0
         }
       },
       {

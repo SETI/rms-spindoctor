@@ -24,7 +24,7 @@ ground_truth:
 expected:
   status: success
   confidence_tier: high
-  primary_technique: StarRefineNav
+  primary_technique: StarFieldFromCatalogNav
   techniques_must_run:
   - StarFieldFromCatalogNav
   techniques_must_skip: []

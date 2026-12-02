@@ -37,8 +37,10 @@ __all__ = [
     'NonEmptyStr',
     'TypedBlocks',
     'declaration_of',
+    'declared_value',
     'optional',
     'required',
+    'set_values',
     'typed_blocks',
     'union_tag',
 ]
@@ -262,6 +264,56 @@ def optional(
     if declared.required:
         raise TypeError('an optional scene field gives default or when_absent')
     return dataclasses.field(default=None, metadata={DECLARATION: declared})
+
+
+def declared_value(block: object, name: str) -> Any:
+    """A field of a typed scene block, or the default the field declares when it is unset.
+
+    A scene that leaves an optional key out has None in the typed block, and the key's
+    declaration says what the render does then.  A key whose declaration gives no one
+    default (``when_absent``) stays None.
+
+    Parameters:
+        block: A typed scene block, such as an optics smear entry.
+        name: The field's name.
+
+    Returns:
+        The field's value, else its declared default.
+
+    Raises:
+        TypeError: If the block is not a dataclass instance or has no such field.
+    """
+    if not dataclasses.is_dataclass(block) or isinstance(block, type):
+        raise TypeError(f'{type(block).__name__} is not a typed scene block')
+    for item in dataclasses.fields(block):
+        if item.name == name:
+            value = getattr(block, name)
+            return value if value is not None else declaration_of(item).default
+    raise TypeError(f'{type(block).__name__} has no field {name!r}')
+
+
+def set_values(block: object) -> dict[str, Any]:
+    """The fields of a typed scene block that the scene sets, keyed by name.
+
+    A key the scene leaves out holds None in the typed block and is left out here, so
+    the result answers ``name in values`` the way the scene mapping did.
+
+    Parameters:
+        block: A typed scene block.
+
+    Returns:
+        Each field whose value is not None, with its value (nested blocks stay typed).
+
+    Raises:
+        TypeError: If the block is not a dataclass instance.
+    """
+    if not dataclasses.is_dataclass(block) or isinstance(block, type):
+        raise TypeError(f'{type(block).__name__} is not a typed scene block')
+    return {
+        item.name: getattr(block, item.name)
+        for item in dataclasses.fields(block)
+        if getattr(block, item.name) is not None
+    }
 
 
 def declaration_of(item: dataclasses.Field[Any]) -> FieldDeclaration:

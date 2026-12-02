@@ -22,6 +22,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import typed_ring_feature
 
 from spindoctor.sim.render.bodies.ellipsoid_grid import cubic_upsample
 from spindoctor.sim.render.bodies.photometry import (
@@ -149,6 +150,7 @@ _WAVE: dict[str, Any] = {
     'wavelength_px': 12.3,
     'density_wave_damping_px': 30.7,
 }
+_WAVE_FEATURE = typed_ring_feature({**_WAVE, 'orbit': {'a_px': 1.0}})
 
 
 def _plain_wave(r: Any, r_edge: Any, *, os: int) -> Any:
@@ -296,7 +298,7 @@ def test_density_wave_is_its_plain_expression() -> None:
     """The density wave's profile has the plain expression's bits."""
     r = _decimal(100.0, 900.0, (2000,), seed=5)
     r_edge = np.full_like(r, 120.3)
-    result = feature_tau(_WAVE, r, FeatureBoundaries(inner=r_edge, outer=None), os=3)
+    result = feature_tau(_WAVE_FEATURE, r, FeatureBoundaries(inner=r_edge, outer=None), os=3)
     _assert_identical(result, _plain_wave(r, r_edge, os=3))
 
 
@@ -548,7 +550,7 @@ def _float32_radial_scale(project: Callable[..., Any], scale: Callable[..., Any]
         ),
         pytest.param(
             lambda: _loose_feature_tau(
-                _WAVE, 150.7, _LooseFeatureBoundaries(inner=120.3, outer=None), os=3
+                _WAVE_FEATURE, 150.7, _LooseFeatureBoundaries(inner=120.3, outer=None), os=3
             ),
             lambda: _plain_wave(150.7, 120.3, os=3),
             id='density_wave_scalar',

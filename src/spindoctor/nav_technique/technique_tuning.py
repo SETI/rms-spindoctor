@@ -163,6 +163,10 @@ class BodyDiscTuning(NCCCovarianceTuning):
             track the detector flags only at its ends.
         hit_growth_max_region_px: The largest bright region, in pixels, whose flags are
             grown; a larger region is a body, and its flags stay as they are.
+        outside_light_margin_px: The distance in pixels from the template beyond
+            which the outside-light probe replaces the image by the sky level.
+        outside_light_sky_band_px: The width in pixels of the band beyond that margin
+            whose median is the sky level.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -175,6 +179,8 @@ class BodyDiscTuning(NCCCovarianceTuning):
     hit_growth_floor_sigma: NonNeg
     hit_growth_fraction: Unit
     hit_growth_max_region_px: PositiveInt
+    outside_light_margin_px: NonNeg
+    outside_light_sky_band_px: Positive
 
 
 @dataclass(frozen=True)
@@ -375,8 +381,11 @@ class StarFieldTuning(StarTuning):
     """The tuning keys of ``StarFieldFromCatalogNav``, beyond those all star techniques share.
 
     Parameters:
-        max_sources: The number of brightest detected sources, and of brightest catalog
-            stars, fed to the matcher; at least 3, one triplet per side.
+        max_sources: The number of detected sources, and of brightest catalog stars, fed
+            to the matcher; at least 3, one triplet per side.
+        agreement_false_lock_budget: The largest expected number of chance pairings of a
+            detection with a catalog star that agree with the catalog as well as a source
+            the matcher takes ahead of brighter ones.
         source_isolation_inner_px: The inner radius in pixels of the annulus the
             source-isolation test examines.
         source_isolation_outer_px: The outer radius in pixels of that annulus.
@@ -431,6 +440,7 @@ class StarFieldTuning(StarTuning):
     __pydantic_config__ = SCHEMA_CONFIG
 
     max_sources: _AtLeastThree
+    agreement_false_lock_budget: Positive
     source_isolation_inner_px: NonNegInt
     source_isolation_outer_px: PositiveInt
     source_isolation_max_ratio: NonNeg

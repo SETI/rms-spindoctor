@@ -21,6 +21,7 @@ from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
     quiet_noise,
+    settings_for,
     stage_frame,
     star_entry,
     zero_bias,
@@ -30,7 +31,6 @@ from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ell
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec, DiscTextureSpec, TransitSpec
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.pipeline import STAGES
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import downsample_to_detector
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -95,50 +95,50 @@ def _centroid(image: np.ndarray) -> tuple[float, float]:
 
 def test_render_oversample_defaults_to_one_without_a_psf() -> None:
     """A scene with no PSF renders on the detector grid."""
-    assert resolve_render_settings({'random_seed': 1, 'size_v': 8, 'size_u': 8}).oversample == 1
+    assert settings_for({'random_seed': 1, 'size_v': 16, 'size_u': 16}).oversample == 1
 
 
 def test_render_oversample_is_four_with_a_psf() -> None:
     """An explicit PSF block turns on 4x oversampling by default."""
     scene = {
         'random_seed': 1,
-        'size_v': 8,
-        'size_u': 8,
+        'size_v': 16,
+        'size_u': 16,
         'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}},
     }
-    assert resolve_render_settings(scene).oversample == 4
+    assert settings_for(scene).oversample == 4
 
 
 def test_render_oversample_is_four_for_instrument_defaults_with_a_kernel() -> None:
     """instrument_defaults on a camera whose catalog states a PSF kernel oversamples."""
     scene = {
         'random_seed': 1,
-        'size_v': 8,
-        'size_u': 8,
+        'size_v': 16,
+        'size_u': 16,
         'instrument': 'coiss_nac',
         'artifacts': {'instrument_defaults': True},
     }
-    assert resolve_render_settings(scene).oversample == 4
+    assert settings_for(scene).oversample == 4
 
 
 def test_render_oversample_is_one_for_instrument_defaults_without_a_kernel() -> None:
     """instrument_defaults on the generic camera, which states no kernel, does not."""
     scene = {
         'random_seed': 1,
-        'size_v': 8,
-        'size_u': 8,
+        'size_v': 16,
+        'size_u': 16,
         'instrument': 'generic',
         'artifacts': {'instrument_defaults': True},
     }
-    assert resolve_render_settings(scene).oversample == 1
+    assert settings_for(scene).oversample == 1
 
 
 def _nac_with_default_groups(groups: list[str]) -> dict[str, Any]:
     """A small coiss_nac scene whose instrument_defaults lists ``groups``."""
     return {
         'random_seed': 1,
-        'size_v': 8,
-        'size_u': 8,
+        'size_v': 16,
+        'size_u': 16,
         'instrument': 'coiss_nac',
         'artifacts': {'instrument_defaults': groups},
     }
@@ -146,24 +146,24 @@ def _nac_with_default_groups(groups: list[str]) -> dict[str, Any]:
 
 def test_the_optics_group_applies_the_cataloged_kernel() -> None:
     """The optics group alone gives the camera's PSF kernel."""
-    assert resolve_render_settings(_nac_with_default_groups(['optics'])).psf is not None
+    assert settings_for(_nac_with_default_groups(['optics'])).psf is not None
 
 
 def test_the_optics_group_applies_the_cataloged_residual() -> None:
     """The optics group alone gives the camera's distortion residual."""
-    settings = resolve_render_settings(_nac_with_default_groups(['optics']))
+    settings = settings_for(_nac_with_default_groups(['optics']))
     assert settings.distortion is not None
 
 
 def test_the_noise_group_leaves_the_optics_off() -> None:
     """A group list without optics renders with no PSF and on the detector grid."""
-    assert resolve_render_settings(_nac_with_default_groups(['noise'])).oversample == 1
+    assert settings_for(_nac_with_default_groups(['noise'])).oversample == 1
 
 
 def test_render_oversample_explicit_key_wins() -> None:
     """An explicit oversample key overrides the PSF-active default."""
     scene = {'random_seed': 1, 'oversample': 2, 'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}}}
-    assert resolve_render_settings(scene).oversample == 2
+    assert settings_for(scene).oversample == 2
 
 
 def test_no_optics_render_is_deterministic() -> None:

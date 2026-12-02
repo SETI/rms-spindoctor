@@ -10,10 +10,12 @@ import dataclasses
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene
+from tests.spindoctor.sim.scenes import body_scene, frame_scene
 
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.nav_model.body_shape import load_body_shape
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.navigator_link import (
@@ -181,3 +183,77 @@ def test_extfov_margin_fallback_covers_uncatalogued_size() -> None:
     """A size the instrument table lacks resolves through the generic table."""
     margin = resolve_extfov_margin({512: (10, 10)}, {64: (4, 4), 512: (10, 10)}, 64)
     assert margin == (4, 4)
+
+
+def _rough_body_obs(lumpiness: float) -> ObsSim:
+    """An observation of a made-up body that carries the four body-shape attributes."""
+    body = {
+        'name': 'ROUGHY',
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': lumpiness,
+        'mesh_n_lat': 24,
+        'mesh_n_lon': 48,
+        'ellipsoid_rms_residual_km': 12.0,
+        'crater_scale_km': 3.0,
+        'albedo_variation': 0.4,
+        'shape_class_hint': 'highly_irregular',
+    }
+    scene = body_scene(radius=40.0, size=128, body=body)
+    return ObsSim.from_file('/tmp/rough_body.json', sim_params=scene)
+
+
+def _limb_spread(obs: ObsSim) -> float:
+    """The spread of the body's limb radius around its mean, as a fraction of the mean."""
+    mask = obs.data > 0.5 * obs.data.max()
+    v, u = np.nonzero(mask)
+    dv, du = v - v.mean(), u - u.mean()
+    bins = np.digitize(np.arctan2(dv, du), np.linspace(-np.pi, np.pi, 37))
+    radius = np.hypot(dv, du)
+    limb = np.array([radius[bins == k].max() for k in range(1, 37) if np.any(bins == k)])
+    return float(limb.std() / limb.mean())
+
+
+def test_a_made_up_rough_body_renders_its_roughness() -> None:
+    """The body that carries a large residual is drawn with a ragged limb."""
+    assert _limb_spread(_rough_body_obs(0.5)) > 0.05
+
+
+def test_the_navigator_reads_a_scene_bodys_passed_attributes() -> None:
+    """The shape lookup inside the run returns the values the scene passed."""
+    obs = _rough_body_obs(0.5)
+    shape = load_body_shape('ROUGHY', config=obs.config)
+    assert shape.ellipsoid_rms_residual_km == 12.0
+    assert shape.crater_scale_km == 3.0
+    assert shape.albedo_variation == 0.4
+    assert shape.shape_class_hint == 'highly_irregular'
+
+
+def test_the_passed_entry_marks_the_residual_as_an_estimate() -> None:
+    """The entry the scene adds says its residual is an estimate."""
+    entry = _rough_body_obs(0.5).config.sky.body_shape['ROUGHY']
+    assert entry.ellipsoid_rms_residual_basis == 'estimate'
+
+
+def test_the_passed_entry_leaves_out_what_the_scene_never_passes() -> None:
+    """The entry never carries the radii, the ephemeris residual, or the blob diameter."""
+    entry = _rough_body_obs(0.5).config.sky.body_shape['ROUGHY']
+    assert entry.radii_km is None
+    assert entry.spice_orbital_residual_km is None
+    assert entry.min_blob_diameter_px is None
+
+
+def test_the_attributes_stay_in_their_run() -> None:
+    """The default configuration does not learn the body, and a run without it is unchanged."""
+    _rough_body_obs(0.5)
+    assert 'ROUGHY' not in DEFAULT_CONFIG.sky.body_shape
+    plain = ObsSim.from_file('/tmp/plain.json', sim_params=body_scene(size=64))
+    assert plain.config is DEFAULT_CONFIG
+
+
+def test_a_nav_override_passes_attributes_the_body_does_not_carry() -> None:
+    """The navigator reads an override's value in place of the body's own."""
+    scene = body_scene(
+        size=64, body={'crater_scale_km': 1.0, 'nav_override': {'crater_scale_km': 7.0}}
+    )
+    obs = ObsSim.from_file('/tmp/override_body.json', sim_params=scene)
+    assert load_body_shape('RHEA', config=obs.config).crater_scale_km == 7.0

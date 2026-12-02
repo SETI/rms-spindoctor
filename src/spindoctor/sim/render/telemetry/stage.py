@@ -57,6 +57,7 @@ from spindoctor.sim.render.telemetry.artifacts import (
     apply_reseau_scars,
 )
 from spindoctor.sim.render.telemetry.loss import LOSS_APPLIERS
+from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.seeds import derive_effect_seed
 
 __all__ = ['apply_telemetry']
@@ -78,25 +79,27 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
         frame: The frame whose signal plane is modified in place; its
             ``truth['artifacts']`` map receives each applied mode's realized
             geometry.  Must be at the detector grid (``oversample == 1``).
-        params: The full scene mapping; reads the ``artifacts`` block's
-            ``adversarial`` switch.  Each mode's resolved configuration and the
-            resolved detector's ADC ceiling, missing-data rate, and calibration are the
-            frame's settings (:class:`~spindoctor.sim.render.settings.RenderSettings`).
+        params: Unused; the stage reads the frame's typed scene.  Each mode's resolved
+            configuration and the resolved detector's ADC ceiling, missing-data rate, and
+            calibration are the frame's settings
+            (:class:`~spindoctor.sim.render.settings.RenderSettings`).
     """
     if frame.oversample != 1:
         raise AssertionError(
             'telemetry runs at the detector grid; downsample must precede it '
             f'(oversample={frame.oversample})'
         )
-    artifacts = params.get('artifacts') or {}
+    scene = frame.scene
     dp = frame.settings.detector
     modes = frame.settings.telemetry_modes
-    marker_dn = navigator_marker(params)
+    marker_dn = navigator_marker(scene)
     # The loss appliers bound the wrong values they write (garble fills, pixel spikes)
     # by the ADC ceiling, so an 8-bit camera never carries an impossible DN.
     dn_ceiling = dp.saturation_dn
-    random_seed = int(params['random_seed'])
-    adversarial = bool(artifacts.get('adversarial', False))
+    random_seed = scene.random_seed
+    adversarial = scene.artifacts is not None and bool(
+        declared_value(scene.artifacts, 'adversarial')
+    )
     loci = extract_feature_loci(frame.truth, frame.signal.shape) if adversarial else _EMPTY_LOCI
 
     records: dict[str, Any] = {}
