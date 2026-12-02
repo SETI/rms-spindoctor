@@ -1,13 +1,11 @@
 """The ring features' sharp radial profiles and the pixel-footprint cells."""
 
 import math
-from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
-import pytest
+from tests.spindoctor.sim.scenes import typed_ring_feature
 
-from spindoctor.schema import parse
 from spindoctor.sim.render.rings.profiles import (
     FeatureBoundaries,
     FootprintCells,
@@ -17,29 +15,24 @@ from spindoctor.sim.render.rings.profiles import (
     feature_tau,
     footprint_cells,
 )
-from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
-from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
+from spindoctor.sim.render.rings.render import orbit_from_typed
+from spindoctor.sim.scene.truth_ring import RingFeatureEntry
 
 
-def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
-    """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
-    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
-
-
-def _feature(kind: str, **keys: Any) -> dict[str, Any]:
+def _feature(kind: str, **keys: Any) -> RingFeatureEntry:
     """A feature of ``kind`` with tau 2 at orbit radius 10 px, plus ``keys``."""
     feature: dict[str, Any] = {'kind': kind, 'tau': 2.0, 'orbit': {'a_px': 10.0}}
     feature.update(keys)
-    return feature
+    return typed_ring_feature(feature)
 
 
-def _bounds(feature: dict[str, Any], count: int, lam: float = 0.0) -> FeatureBoundaries:
+def _bounds(feature: RingFeatureEntry, count: int, lam: float = 0.0) -> FeatureBoundaries:
     """The feature's radii at ``count`` longitudes of ``lam`` radians."""
-    orbit = _ring_orbit(feature['orbit'])
+    orbit = orbit_from_typed(feature.orbit)
     return feature_boundaries(feature, orbit, np.full(count, lam), os=1, epoch=0.0, time=0.0)
 
 
-def _eccentric_ramp(side: str) -> dict[str, Any]:
+def _eccentric_ramp(side: str) -> RingFeatureEntry:
     """A 4 px ramp on an orbit with ``a`` 10 px and ``ae`` 5 px.
 
     A quarter turn from pericenter its orbit radius is 7.5 px, its linear part ends at
@@ -164,10 +157,3 @@ def test_constant_kinds_have_no_sloped_band() -> None:
     """A ringlet's optical depth is constant between its edges."""
     feature = _feature('ringlet', width_px=4.0)
     assert feature_sloped_band(feature, _bounds(feature, 1), os=1) is None
-
-
-def test_unknown_kind_is_not_renderable() -> None:
-    """A kind outside the profile set raises with the kind in the message."""
-    feature = _feature('spiral')
-    with pytest.raises(ValueError, match="kind 'spiral' is not renderable"):
-        feature_tau(feature, np.array([10.0]), _bounds(feature, 1), os=1)

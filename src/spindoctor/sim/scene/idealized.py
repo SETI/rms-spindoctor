@@ -66,6 +66,7 @@ from spindoctor.schema import (
     PositiveInt,
     RuleError,
     Str,
+    Unit,
 )
 from spindoctor.sim.scene.declare import (
     EditorHint,
@@ -87,6 +88,7 @@ from spindoctor.sim.shared.mesh import (
 from spindoctor.sim.shared.stars import DEFAULT_CATALOG_NAME, DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
 
 __all__ = [
+    'BODY_SHAPE_KEYS',
     'CURRENT_SCHEMA_VERSION',
     'DEFAULT_EXPOSURE_SEC',
     'DEFAULT_SHAPE_MODEL',
@@ -97,6 +99,7 @@ __all__ = [
     'IdealizedScene',
     'IdealizedStar',
     'NavigatorScene',
+    'ShapeClass',
     'ShapeModel',
 ]
 
@@ -116,6 +119,18 @@ FrameSide = Annotated[Int, AfterValidator(IntWithin(MIN_FRAME_SIZE_PX))]
 
 #: The two body shapes: a triaxial ellipsoid, or an irregular polyhedral mesh.
 ShapeModel = Literal['ellipsoid', 'polyhedral_mesh']
+
+# The navigator's own type is in spindoctor.config.sections_models, which this module
+# cannot import without a cycle through the observation; a test holds the two equal.
+ShapeClass = Literal['regular', 'irregular', 'highly_irregular', 'unknown']
+
+BODY_SHAPE_KEYS: tuple[str, ...] = (
+    'ellipsoid_rms_residual_km',
+    'crater_scale_km',
+    'albedo_variation',
+    'shape_class_hint',
+)
+"""The body keys that become an entry of the navigator's body definitions for the run."""
 #: The shape of a body that leaves ``shape_model`` out.
 DEFAULT_SHAPE_MODEL: ShapeModel = 'ellipsoid'
 #: The fewest latitude bands a mesh can have.
@@ -259,6 +274,11 @@ class IdealizedBody:
         mesh_seed: The seed of a mesh body's shape.
         mesh_detail_octaves: The higher-degree relief bands of a mesh body.
         pose_euler_deg: A mesh body's orientation, in degrees.
+        ellipsoid_rms_residual_km: The RMS deviation of the body's limb from its
+            best-fit ellipsoid, in km, as the navigator's body definitions state it.
+        crater_scale_km: The characteristic limb relief from craters and topography, in km.
+        albedo_variation: The fractional brightness variation across the disc.
+        shape_class_hint: The body's coarse shape class.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -386,6 +406,35 @@ class IdealizedBody:
         "A mesh body's orientation, as intrinsic X, Y, and Z Euler angles in degrees.",
         when_absent='``[0, 0, 0]``',
         editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
+    )
+    ellipsoid_rms_residual_km: NonNeg | None = optional(
+        'idealized',
+        "The RMS deviation of the body's limb from its best-fit ellipsoid, in km, as the "
+        "navigator's body definitions state it for a cataloged body. A scene sets it to "
+        'give a body of its own the navigator-side roughness the catalog gives a real '
+        'body; the body needs a ``name``.',
+        when_absent="the body definitions' value for the name, or the navigator's default",
+        editor=EditorHint(minimum=0.0, maximum=10000.0, decimals=2),
+    )
+    crater_scale_km: NonNeg | None = optional(
+        'idealized',
+        'The characteristic limb relief from craters and topography, in km, beyond the '
+        'ellipsoid residual. The body needs a ``name``.',
+        when_absent="the body definitions' value for the name, or the navigator's default",
+        editor=EditorHint(minimum=0.0, maximum=10000.0, decimals=2),
+    )
+    albedo_variation: Unit | None = optional(
+        'idealized',
+        'The fractional brightness variation across the disc, from 0 to 1. The body needs '
+        'a ``name``.',
+        when_absent="the body definitions' value for the name, or the navigator's default",
+        editor=EditorHint(minimum=0.0, maximum=1.0, decimals=2, step=0.05),
+    )
+    shape_class_hint: ShapeClass | None = optional(
+        'idealized',
+        "The body's coarse shape class: ``regular``, ``irregular``, ``highly_irregular``, "
+        'or ``unknown``. The body needs a ``name``.',
+        when_absent="the body definitions' value for the name, or the navigator's default",
     )
 
     def name_at(self, index: int) -> str:

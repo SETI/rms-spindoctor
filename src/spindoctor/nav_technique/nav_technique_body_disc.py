@@ -49,6 +49,7 @@ from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import BodyDiscTuning
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.correlate import (
+    OutsideLightProbe,
     gradient_magnitude,
     navigate_with_pyramid_kpeaks,
     ncc_at_shift,
@@ -634,6 +635,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                     prior_overruled_is_spurious=True,
                     refine_lowpass_sigma_px=self.tuning.refine_lowpass_sigma_px,
                     final_refinement=_FINAL_REFINEMENT,
+                    outside_light=self._outside_light_probe(),
                     localization_uncertainty_scale=self.tuning.localization_uncertainty_scale,
                     logger=self.logger,
                 )
@@ -672,6 +674,14 @@ class BodyDiscCorrelateNav(NavTechnique):
                 )
             else:
                 final_img, final_mask = template_img, template_mask
+            # Light the template leaves out pulls the refinement; how far the answer
+            # moves when that light is replaced is a sensitivity measurement, not a
+            # bound on the pull, and is added as one sigma in each axis (#1050).
+            # A pass without a peak reports a shift of zero.
+            outside_light_shift = float(ncc_result.get('outside_light_shift_px', 0.0))
+            covariance_2x2 = covariance_2x2 + np.diag(
+                [outside_light_shift**2, outside_light_shift**2]
+            )
             peak_holds = self._peak_holds_without_hits(
                 context,
                 final_img,
@@ -702,6 +712,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                 consistency_ratio=consistency / consistency_tol,
                 used_gradient=used_gradient,
                 body_count=len(eligible),
+                outside_light_shift_px=outside_light_shift,
             )
             covariance: NDArrayFloatType
             rotation_rad: float | None
@@ -862,6 +873,13 @@ class BodyDiscCorrelateNav(NavTechnique):
             features
         )
         return max(self.tuning.consistency_max_px, scaled_px)
+
+    def _outside_light_probe(self) -> OutsideLightProbe:
+        """Return the outside-light probe the final correlation pass runs."""
+        return OutsideLightProbe(
+            margin_px=self.tuning.outside_light_margin_px,
+            sky_band_px=self.tuning.outside_light_sky_band_px,
+        )
 
     @staticmethod
     def _max_body_extent_px(features: list[NavFeature]) -> float:
@@ -1084,6 +1102,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             prior_overruled_is_spurious=True,
             refine_lowpass_sigma_px=self.tuning.refine_lowpass_sigma_px,
             final_refinement=_FINAL_REFINEMENT,
+            outside_light=self._outside_light_probe(),
             localization_uncertainty_scale=self.tuning.localization_uncertainty_scale,
             logger=self.logger,
         )

@@ -6,10 +6,10 @@ A flat field lets the statistical properties of each term be asserted in DN.
 from typing import Any
 
 import numpy as np
+from tests.spindoctor.sim.scenes import settings_for, typed_scene
 
 from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec
 from spindoctor.sim.render.detector import apply_detector
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 
 # coiss_nac catalog: nominal surface scale 55k e- per signal 1.0 over the 1 s
@@ -35,7 +35,8 @@ def _run_detector(
     frame = SimFrame(
         signal=np.full((size, size), signal_value, dtype=np.float64),
         point_e=np.zeros((size, size), dtype=np.float64),
-        settings=resolve_render_settings(params),
+        settings=settings_for(params),
+        scene=typed_scene(params),
     )
     apply_detector(frame, params=params)
     return frame.signal
@@ -97,11 +98,11 @@ def test_detector_differs_for_different_seed() -> None:
 
 def test_resolved_gain_selects_the_state_2_value() -> None:
     """The default coiss_nac gain state resolves to the state-2 catalog value."""
-    dp = resolve_render_settings({'instrument': 'coiss_nac', 'random_seed': 1}).detector
+    dp = settings_for({'instrument': 'coiss_nac', 'random_seed': 1}).detector
     assert dp.gain_e_per_dn == _NAC_GAIN
 
 
 def test_read_noise_absent_is_zero_on_the_floor() -> None:
     """With no noise block the resolved read noise is zero."""
-    dp = resolve_render_settings({'instrument': 'coiss_nac', 'random_seed': 1}).detector
+    dp = settings_for({'instrument': 'coiss_nac', 'random_seed': 1}).detector
     assert dp.read_noise_e == 0.0

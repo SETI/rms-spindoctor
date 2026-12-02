@@ -19,6 +19,7 @@ from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
     ring_system_block,
+    settings_for,
     stage_frame,
     star_entry,
 )
@@ -26,7 +27,6 @@ from tests.spindoctor.sim.scenes import (
 from spindoctor.sim.instruments.resolvers import resolve_psf_truncation_px
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.pipeline import STAGES
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import SimFrame
 
 # The Cassini narrow-angle camera's catalog kernel, in detector pixels.
@@ -52,7 +52,7 @@ def _focal_plane(scene: dict[str, Any], *, margin: bool = True, extra_px: int = 
         The frame on the detector grid, before the detector stage.
     """
     clear_render_caches()
-    settings = resolve_render_settings(scene)
+    settings = settings_for(scene)
     margin_px = settings.margin_px if margin else 0
     frame = stage_frame(scene, oversample=settings.oversample, margin_px=margin_px + extra_px)
     for stage in STAGES[:3]:
@@ -108,13 +108,13 @@ def _largest_relative_difference(plane: np.ndarray, reference: np.ndarray) -> fl
 
 def test_margin_is_zero_when_no_optics_move_light() -> None:
     """A scene without smear, distortion, a PSF, or ghosts renders with no margin."""
-    assert resolve_render_settings(frame_scene()).margin_px == 0
+    assert settings_for(frame_scene()).margin_px == 0
 
 
 def test_margin_covers_the_psf_half_width() -> None:
     """A PSF-only scene's margin is the kernel's half-width in detector pixels."""
     scene = frame_scene(optics={'psf': _NAC_PSF})
-    assert resolve_render_settings(scene).margin_px == resolve_psf_truncation_px('coiss_nac')
+    assert settings_for(scene).margin_px == resolve_psf_truncation_px('coiss_nac')
 
 
 def test_uniform_field_stays_uniform_to_the_edge_under_the_psf() -> None:
@@ -185,7 +185,7 @@ def test_margin_leaves_the_frame_interior_unchanged() -> None:
         stars=[star_entry(60.3, 58.7, 6.0)],
         ring_system=ring_system_block(56.0, 56.0, [_ringlet(8.0)], range_km=2.0e6),
     )
-    reach = resolve_render_settings(scene).margin_px
+    reach = settings_for(scene).margin_px
     interior = (slice(reach, -reach), slice(reach, -reach))
     with_margin = _focal_plane(scene)
     without_margin = _focal_plane(scene, margin=False)
@@ -205,7 +205,7 @@ def test_margin_leaves_out_the_distortion_in_the_preview() -> None:
     """The editor's fast preview skips the distortion, so its margin is the PSF's alone."""
     distortion = {'k1': 0.01, 'k2': 0.0, 'nonradial_rms_px': 0.0}
     scene = frame_scene(optics={'psf': _NAC_PSF, 'distortion': distortion})
-    margin = resolve_render_settings(scene, preview=True).margin_px
+    margin = settings_for(scene, preview=True).margin_px
     assert margin == resolve_psf_truncation_px('coiss_nac')
 
 

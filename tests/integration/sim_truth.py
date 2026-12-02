@@ -33,8 +33,9 @@ The two rules.
   jitter between machines; the proportional part covers seeds the measurement did not
   sample.  An entry in :data:`TRUTH_TOLERANCES` records the error on the committed seed,
   the largest error, the spread (largest minus smallest), and the margin.
-* **A known wrong answer** is wrong for a reason an issue explains, or by design, where
-  the scene plants an error the technique cannot see, such as a wrong body ephemeris.
+* **A known wrong answer** is wrong for a reason explained by an issue, or by design,
+  where the scene plants an error the technique cannot see, such as a wrong body
+  ephemeris.
   It is held to a band around its known error, so a fix, or a scene that loses its
   planted error, shows up as a deliberate change.  A known error is a
   bias, and its spread over the seeds is its noise, so the margin scales with the spread.
@@ -45,6 +46,12 @@ The two rules.
   ``algorithmic_invariants`` lives in the scene's ``expected`` block, as
   ``known_offset_error_px`` and ``known_offset_error_tol_px``, and
   :mod:`tests.integration.sim_expected` asserts it.
+
+A draw that lands far from all the others for a reason explained by an issue would,
+measured with them, set the limit for every draw.  A row may therefore list such draws as
+outliers (:data:`OUTLIER_DRAWS`).  Its tolerance or band is then measured over the
+other draws, and each outlier draw is held to a band of its own, measured on that draw
+with the 0.05 px margin, and navigated by its own check, so a fix shows as a change.
 
 The fused answer is also checked against the sigma it reports: the error measured in
 units of the reported covariance must not exceed :data:`SIGMA_MULTIPLE`.  For a round
@@ -224,6 +231,66 @@ def load_truth_tables(
     return tolerances, known, sigma, rank1
 
 
+@dataclass(frozen=True)
+class OutlierDraw:
+    """One measured draw left out of its row's band and held to a band of its own.
+
+    Parameters:
+        seed_key: The seed replaced by the draw, ``'random_seed'`` or ``'noise_seed'``.
+        seed: The seed's value.
+        band: The band around the draw's error, in pixels.
+    """
+
+    seed_key: str
+    seed: int
+    band: KnownErrorBand
+
+    @property
+    def label(self) -> str:
+        """The draw's name in a test id or message, such as ``noise_seed=2202``."""
+        return f'{self.seed_key}={self.seed}'
+
+    def draw(self, scene: dict[str, Any]) -> dict[str, Any]:
+        """Return ``scene`` with this draw's seed in place of the scene's own.
+
+        The ``expected`` block is left out: it describes the scene's own draw, and the
+        scene schema refuses an outlier on the scene's own seeds.
+        """
+        rendered = {key: value for key, value in scene.items() if key != 'expected'}
+        return {**rendered, self.seed_key: self.seed}
+
+
+def load_outlier_draws(root: Path) -> dict[tuple[str, str], tuple[OutlierDraw, ...]]:
+    """Gather the named outlier draws from the scenes under ``root``.
+
+    A technique entry's ``outliers`` lists the measured draws that its ``tolerance`` or
+    ``known_error`` leaves out.  The table is keyed like :data:`TRUTH_TOLERANCES`.
+
+    Parameters:
+        root: The directory that holds the scene files.
+
+    Returns:
+        The outlier draws of each row that lists any.
+    """
+    outliers: dict[tuple[str, str], tuple[OutlierDraw, ...]] = {}
+    for path in iter_scene_paths(root):
+        scene = load_sim_scene(path)
+        expected = scene.get('expected') or {}
+        for technique, entry in (expected.get('techniques') or {}).items():
+            draws = tuple(
+                OutlierDraw(
+                    seed_key='random_seed' if 'random_seed' in raw else 'noise_seed',
+                    seed=raw.get('random_seed', raw.get('noise_seed')),
+                    band=_band(raw['known_error']),
+                )
+                for raw in entry.get('outliers') or ()
+            )
+            if draws:
+                key = (scene['scene_name'], FUSED if technique == 'fused' else technique)
+                outliers[key] = draws
+    return outliers
+
+
 # Columns of a ``tolerance``: the error on the committed seed, the worst error over the
 # seeds, the spread over the seeds, and the margin, all in pixels; the tolerance is worst
 # plus margin.  Columns of a ``known_error``: the smallest and largest error over the
@@ -242,6 +309,12 @@ TRUTH_TOLERANCES, KNOWN_ERRORS, SIGMA_BANDS, _RANK1_BANDS = load_truth_tables(
     Path(__file__).parent / 'sim_scenes'
 )
 RANK1_NORMAL_ERROR: KnownErrorBand = _RANK1_BANDS['planted_rank1_ring_flat']
+# OUTLIER_DRAWS holds each row's named outlier draws.  The row's tolerance or band was
+# measured over the other draws; each outlier draw has a band of its own, with the columns
+# of a ``known_error`` measured on that one draw.
+OUTLIER_DRAWS: dict[tuple[str, str], tuple[OutlierDraw, ...]] = load_outlier_draws(
+    Path(__file__).parent / 'sim_scenes'
+)
 
 # The planted roll is recovered within 0.00054 deg over the seeds, rounded up to 0.001
 # deg here; the margin is the larger of 0.01 deg and a fifth of the worst error.
@@ -293,6 +366,34 @@ def assert_matches_truth(
         f'{name} ({technique}): offset error {error:.3f} px exceeds the tolerance '
         f'{tolerance.tolerance_px:.3f} px (worst measured {tolerance.worst_px:.3f} px '
         f'plus margin {tolerance.margin_px:.2f} px)'
+    )
+
+
+def assert_outlier_holds(
+    offset_px: tuple[float, float] | None,
+    scene: dict[str, Any],
+    technique: str,
+    outlier: OutlierDraw,
+) -> None:
+    """Assert an outlier draw's offset stays inside the band recorded for that draw.
+
+    Parameters:
+        offset_px: The ``(dv, du)`` navigated on the outlier draw, or None when
+            navigation gave no offset.
+        scene: The validated scene mapping, which holds the planted offset.
+        technique: :data:`FUSED` or the technique name the offset came from.
+        outlier: The named outlier draw.
+
+    Raises:
+        AssertionError: When the offset is missing or outside the draw's band.
+    """
+    name = f'{scene["scene_name"]} ({technique}, {outlier.label})'
+    assert offset_px is not None, f'{name}: navigation gave no offset'
+    error = offset_error_px(offset_px, scene)
+    band = outlier.band
+    assert band.contains(error), (
+        f'{name}: offset error {error:.3f} px left the band recorded for this outlier draw '
+        f'[{band.low}, {band.high}] px (measured {band.smallest} px)'
     )
 
 

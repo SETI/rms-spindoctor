@@ -28,7 +28,11 @@ from spindoctor.schema import SchemaError, parse
 from spindoctor.schema.errors import describe_value
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import scene_binning
-from spindoctor.sim.scene.rules_body import check_body_names_unique, check_model_atmosphere_filters
+from spindoctor.sim.scene.rules_body import (
+    check_body_names_unique,
+    check_model_atmosphere_filters,
+    check_shape_attributes_named,
+)
 from spindoctor.sim.scene.rules_common import _refuse_nulls
 from spindoctor.sim.scene.rules_detector import check_scene_camera
 from spindoctor.sim.scene.rules_instrument_config import check_instrument_config
@@ -151,6 +155,7 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
         source=source,
     )
     check_body_names_unique(scene.bodies or (), source=source)
+    check_shape_attributes_named(scene.bodies or (), source=source)
     check_model_atmosphere_filters(scene, source=source)
     check_truth_echo(raw, source=source)
     return scene

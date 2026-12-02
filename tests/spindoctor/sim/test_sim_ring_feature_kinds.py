@@ -15,10 +15,9 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import ring_system_block
+from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block
 
 from spindoctor.schema import parse
-from spindoctor.sim.render.rings.render import render_ring_system
 from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.shared.ring import (
     RingEdgeWave,
@@ -226,7 +225,7 @@ def _system(features: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
 
 def _tau_map(features: list[dict[str, Any]], **extra: Any) -> NDArrayFloatType:
     """Render face-on and recover the composed tau map from the transmission."""
-    maps = render_ring_system(
+    maps = render_ring_mapping(
         (_SIZE, _SIZE),
         _system(features, **extra),
         center_v=_CENTER,
@@ -452,7 +451,7 @@ def test_m_mode_peri_lives_in_the_ring_plane_frame() -> None:
         'width_px': width,
         'orbit': {'a_px': a, 'modes': [{'m': 2, 'amp_px': amp, 'peri_deg': peri}]},
     }
-    maps = render_ring_system(
+    maps = render_ring_mapping(
         (_SIZE, _SIZE),
         ring_system_block(
             _CENTER,

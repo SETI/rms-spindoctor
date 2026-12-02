@@ -17,6 +17,8 @@ here:
 - :func:`resolve_sim_inst_config` and :func:`scene_camera_block`: the navigator block
   itself, a :class:`~spindoctor.config.sections_camera.CameraBlock`.  The simulated
   observation hands it to the navigator, which reads it as it reads a real camera's.
+- :func:`scene_body_shape_config`: the configuration with the body-shape attributes a
+  scene gives its bodies laid over the navigator's body definitions for the run.
 
 An instrument entry points at its navigator block by section and detector (its
 ``navigator`` key; see :mod:`spindoctor.sim.instruments.catalog`).  A value of ``None``
@@ -50,11 +52,13 @@ from typing import Any
 
 from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.config.sections_camera import CameraBlock, ExtfovMargin
-from spindoctor.schema import Issue, SchemaError, parse
+from spindoctor.schema import Issue, Layer, SchemaError, parse
 from spindoctor.sim.instruments.catalog import InstrumentCatalog, load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
-from spindoctor.sim.scene.idealized import NavigatorScene
+from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS, NavigatorScene
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, overlay_camera_block
+from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_optics import OpticsPsf
 from spindoctor.support.image_class import missing_data_marker
 
 __all__ = [
@@ -63,6 +67,7 @@ __all__ = [
     'navigator_readout_state',
     'resolve_extfov_margin',
     'resolve_sim_inst_config',
+    'scene_body_shape_config',
     'scene_camera_block',
 ]
 
@@ -178,7 +183,7 @@ def _check_units_agree(
     raise SchemaError([Issue(catalog.sources[name], 'data_units', message)])
 
 
-def navigator_matched_psf(sim_params: Mapping[str, Any]) -> dict[str, float]:
+def navigator_matched_psf(scene: Scene) -> OpticsPsf:
     """Return the navigator-matched whole-scene PSF block for a scene's instrument.
 
     The self-consistency floor sets the image-side PSF equal to the navigator's
@@ -190,30 +195,34 @@ def navigator_matched_psf(sim_params: Mapping[str, Any]) -> dict[str, float]:
     the kernel.
 
     Parameters:
-        sim_params: The scene mapping.
+        scene: The typed scene.
 
     Returns:
-        A concrete PSF parameter mapping (``sigma_v``, ``sigma_u``, ``w``,
-        ``r0``, ``n``) equal to the navigator's Gaussian.
+        A concrete PSF block (``sigma_v``, ``sigma_u``, ``w``, ``r0``, ``n``) equal to
+        the navigator's Gaussian.
     """
-    sigma = scene_camera_block(DEFAULT_CONFIG, sim_params).star_psf_sigma
-    return {'sigma_v': sigma, 'sigma_u': sigma, 'w': 0.0, 'r0': 2.0, 'n': 3.0}
+    sigma = resolve_sim_inst_config(
+        DEFAULT_CONFIG, scene.instrument, scene.instrument_config
+    ).star_psf_sigma
+    return OpticsPsf(sigma_v=sigma, sigma_u=sigma, w=0.0, r0=2.0, n=3.0)
 
 
-def navigator_marker(sim_params: Mapping[str, Any]) -> float:
+def navigator_marker(scene: Scene) -> float:
     """Return the missing-data marker the navigator applies to a scene's frame.
 
     A lost pixel carries this value, and the calibration inverse keeps every delivered
     pixel of a calibrated frame off it.
 
     Parameters:
-        sim_params: The scene mapping.
+        scene: The typed scene.
 
     Returns:
         The marker, possibly NaN (see
         :func:`~spindoctor.support.image_class.missing_data_marker`).
     """
-    return missing_data_marker(scene_camera_block(DEFAULT_CONFIG, sim_params))
+    return missing_data_marker(
+        resolve_sim_inst_config(DEFAULT_CONFIG, scene.instrument, scene.instrument_config)
+    )
 
 
 #: How far, as a fraction, a simulated camera's electrons per DN may sit from a navigator
@@ -292,3 +301,40 @@ def resolve_extfov_margin(
             f'(fallback sizes: {sorted(fallback)})'
         )
     return fallback[size_v]
+
+
+def scene_body_shape_config(config: Config, nav_params: NavigatorScene) -> Config:
+    """The configuration with a scene's body-shape attributes in its body definitions.
+
+    Each body of the navigator's view that sets any of
+    :data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS` gets an entry in the
+    ``sky.body_shape`` section under its upper-case name, laid over the configuration as
+    one more override layer.  The entry carries only those keys, and an
+    ``ellipsoid_rms_residual_km`` is marked as an estimate.  The navigator reads it as it
+    reads a cataloged body's entry, and a key it leaves out takes the next tier of the
+    lookup.  The entry never holds the body's radii, its ephemeris residual, or its
+    smallest blob, which the navigator takes from SPICE and its own tables.
+
+    Parameters:
+        config: The active configuration.
+        nav_params: The navigator's view of the scene.
+
+    Returns:
+        ``config`` when no body sets an attribute, otherwise a new configuration made of
+        ``config``'s overrides and the layer.
+    """
+    entries: dict[str, dict[str, Any]] = {}
+    for body in nav_params.bodies or []:
+        entry = {
+            key: getattr(body, key) for key in BODY_SHAPE_KEYS if getattr(body, key) is not None
+        }
+        if not entry:
+            continue
+        if 'ellipsoid_rms_residual_km' in entry:
+            entry['ellipsoid_rms_residual_basis'] = 'estimate'
+        entries[str(body.name).upper()] = entry
+    if not entries:
+        return config
+    # This per-run layer should move to Config.with_layer when that exists (#1426).
+    layer = Layer({'sky': {'body_shape': entries}}, 'scene body-shape attributes')
+    return Config(overrides=(*config._overrides, layer))

@@ -686,4 +686,4 @@ def apply_detector(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
     else:
         _apply_ccd(frame, dp, rng)
     if dp.data_units != 'raw_dn':
-        _apply_calibration_inverse(frame, dp, marker=navigator_marker(params))
+        _apply_calibration_inverse(frame, dp, marker=navigator_marker(frame.scene))

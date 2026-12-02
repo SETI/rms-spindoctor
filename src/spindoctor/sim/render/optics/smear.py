@@ -21,16 +21,15 @@ the time-averaged radiance.
 """
 
 import math
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Sequence
 
 import numpy as np
 from scipy.signal import fftconvolve
 
 from spindoctor.sim.render.roll import turn_vector
 from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.fields import scene_value
-from spindoctor.sim.scene.truth_optics import DEFAULT_SMEAR_OBJECT_CLASS
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth_optics import OpticsSmear
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
@@ -93,9 +92,7 @@ def _kernel_radius(dv_px: float, du_px: float) -> int:
     return int(np.ceil(max(abs(dv_px), abs(du_px)) / 2.0)) + 1
 
 
-def smear_reach_px(
-    smear: Sequence[Mapping[str, Any]], *, oversample: int, roll_deg: float = 0.0
-) -> int:
+def smear_reach_px(smear: Sequence[OpticsSmear], *, oversample: int, roll_deg: float = 0.0) -> int:
     """How far the scene's smear spreads light, in render-grid pixels.
 
     A drift track runs half the drift to each side of the center, and the bilinear
@@ -106,7 +103,7 @@ def smear_reach_px(
     by the roll as :func:`apply_smear` turns it.
 
     Parameters:
-        smear: The scene ``optics.smear`` list of per-class motion entries.
+        smear: The scene's ``optics.smear`` entries of per-class motion.
         oversample: The render-grid oversampling factor.
         roll_deg: The planted camera roll in degrees, from ``+v`` toward ``+u``.
 
@@ -125,16 +122,16 @@ def smear_reach_px(
 
 
 def _parse_smear(
-    smear: Sequence[Mapping[str, Any]],
+    smear: Sequence[OpticsSmear],
 ) -> tuple[tuple[float, float], dict[str, tuple[float, float]]]:
     """Split the smear list into a whole-scene vector and per-class vectors."""
     all_dv = 0.0
     all_du = 0.0
     per_class: dict[str, tuple[float, float]] = {}
     for entry in smear:
-        dv = float(scene_value(entry, 'dv_px', 0.0))
-        du = float(scene_value(entry, 'du_px', 0.0))
-        object_class = str(entry.get('object_class', DEFAULT_SMEAR_OBJECT_CLASS))
+        dv = float(declared_value(entry, 'dv_px'))
+        du = float(declared_value(entry, 'du_px'))
+        object_class = str(declared_value(entry, 'object_class'))
         if object_class == 'all':
             all_dv += dv
             all_du += du
@@ -145,7 +142,7 @@ def _parse_smear(
 
 
 def _turned_smear(
-    smear: Sequence[Mapping[str, Any]], roll_deg: float
+    smear: Sequence[OpticsSmear], roll_deg: float
 ) -> tuple[tuple[float, float], dict[str, tuple[float, float]]]:
     """The whole-scene and per-class smear vectors, turned by the planted roll."""
     (all_dv, all_du), per_class = _parse_smear(smear)
@@ -166,7 +163,7 @@ def _convolve_in_place(plane: NDArrayFloatType, kernel: NDArrayFloatType) -> Non
 def apply_smear(
     frame: SimFrame,
     *,
-    smear: Sequence[Mapping[str, Any]],
+    smear: Sequence[OpticsSmear],
     oversample: int,
     roll_deg: float = 0.0,
 ) -> None:
@@ -178,7 +175,7 @@ def apply_smear(
     Parameters:
         frame: The frame whose signal (and, for whole-scene smear, point-source)
             plane is smeared in place.
-        smear: The scene ``optics.smear`` list of per-class motion entries.
+        smear: The scene's ``optics.smear`` entries of per-class motion.
         oversample: The render-grid oversampling factor (motion vectors are in
             detector pixels and scale to the render grid).
         roll_deg: The planted camera roll in degrees, from ``+v`` toward ``+u``.

@@ -32,6 +32,7 @@ from spindoctor.support.correlate import (
     nms_topk,
     peak_to_runner_up_ratio,
     psr_metric,
+    replace_outside_light,
     sensor_gradient_magnitude,
 )
 from spindoctor.support.image import normalize_array, pad_top_left
@@ -1480,6 +1481,79 @@ class TestNanQualityRanking:
         """A NaN runner-up with no finite one after it gives the lone-peak ratio."""
         ratio = peak_to_runner_up_ratio([(8.0, 0.0, 0.0), (float('nan'), 1.0, 1.0)])
         assert ratio == 1.0
+
+
+def test_auto_mode_prefers_an_edge_peak_to_no_peak(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An empty raw pass loses to a gradient peak at the window edge."""
+    auto_pyramid = correlate_module.navigate_with_pyramid_kpeaks
+
+    def _mode_result(*_args: Any, use_gradient: bool, **_kwargs: Any) -> dict[str, Any]:
+        if use_gradient:
+            return {'quality': 9.0, 'spurious': True, 'at_edge': True}
+        return {'quality': -np.inf, 'spurious': True, 'at_edge': False}
+
+    monkeypatch.setattr(correlate_module, 'navigate_with_pyramid_kpeaks', _mode_result)
+    model = np.zeros((8, 8))
+    result = auto_pyramid(model, model, np.ones((8, 8), dtype=bool), use_gradient='auto')
+    assert result['quality'] == 9.0
+
+
+def _replaced_row() -> NDArrayFloatType:
+    """Replace the light beyond 2 px of a one-pixel footprint shifted to column 10.
+
+    The image is ``10 * column`` along a 1 x 30 row, the mask marks column 7, and the
+    shift is 3 columns, so the footprint is column 10.  The sky band is the 3 px
+    beyond the margin on each side: columns 5 to 7 and 13 to 15.
+
+    Returns:
+        The replaced row.
+    """
+    image = 10.0 * np.arange(30, dtype=np.float64)[np.newaxis, :]
+    mask = np.zeros((1, 30), dtype=bool)
+    mask[0, 7] = True
+    replaced = replace_outside_light(
+        image, mask, (0, 3), data_mask=None, margin_px=2.0, sky_band_px=3.0
+    )
+    row: NDArrayFloatType = replaced[0]
+    return row
+
+
+def test_replace_outside_light_keeps_the_pixels_within_the_margin() -> None:
+    """Columns 8 to 12, within 2 px of the footprint, keep their values."""
+    assert list(_replaced_row()[8:13]) == [80.0, 90.0, 100.0, 110.0, 120.0]
+
+
+def test_replace_outside_light_fills_the_rest_with_the_band_median() -> None:
+    """Every other column takes the median of columns 5 to 7 and 13 to 15."""
+    row = _replaced_row()
+    assert set(np.concatenate([row[:8], row[13:]])) == {100.0}
+
+
+def test_replace_outside_light_counts_footprint_beyond_the_image_edge() -> None:
+    """A footprint pixel past the image edge still keeps the pixels within the margin."""
+    image = np.full((10, 10), 5.0)
+    image[9, 9] = 500.0
+    mask = np.zeros((10, 20), dtype=bool)
+    mask[0, 8] = True
+    mask[9, 10] = True
+    replaced = replace_outside_light(
+        image, mask, (0, 0), data_mask=None, margin_px=2.0, sky_band_px=3.0
+    )
+    assert replaced[9, 9] == 500.0
+
+
+def test_replace_outside_light_leaves_the_unsensed_pixels_alone() -> None:
+    """Pixels outside the data mask keep their padding values, not the sky level."""
+    image = np.full((1, 30), 10.0)
+    image[0, 20:] = 0.0
+    data_mask = np.ones((1, 30), dtype=bool)
+    data_mask[0, 20:] = False
+    mask = np.zeros((1, 30), dtype=bool)
+    mask[0, 5] = True
+    replaced = replace_outside_light(
+        image, mask, (0, 0), data_mask=data_mask, margin_px=2.0, sky_band_px=3.0
+    )
+    assert list(replaced[0, 20:]) == [0.0] * 10
 
 
 # =========================================================================

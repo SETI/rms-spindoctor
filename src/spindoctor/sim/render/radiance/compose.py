@@ -43,6 +43,7 @@ The ring-screen machinery and the depth-ambiguity checks behind every stacking
 decision live in the sibling :mod:`spindoctor.sim.render.radiance.compositing`.
 """
 
+import dataclasses
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -79,10 +80,17 @@ from spindoctor.sim.render.radiance.stars import (
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.roll import boresight_shift, roll_body_params
 from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.fields import default_body_range_km, scene_binning, scene_value
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.fields import (
+    default_body_range_km,
+    scene_binning,
+    scene_value,
+    value_or,
+)
 from spindoctor.sim.scene.truth import SKY_COUNTS_DEFAULTS
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_optics import DEFAULT_SMEAR_OBJECT_CLASS
+from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.sim.shared.stars import DEFAULT_PSF_SIZE
 from spindoctor.support.stable_math import stable_hypot
@@ -380,15 +388,15 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     # a halo that reaches another body, another halo, or the ring system
     # without explicit ranges on both sides is the same silent guess.
     painted_items: list[tuple[str, NDArrayBoolType, bool]] = []
-    ring_system_params = params.get('ring_system')
-    has_ring_system = isinstance(ring_system_params, Mapping)
+    ring_system = frame.scene.ring_system
+    has_ring_system = ring_system is not None
     # The ring system is rendered before the bodies so that its pixels can go
     # into the stack at their own depth, between the bodies.
     ring_maps: RingSystemMaps | None = None
     if has_ring_system:
-        assert isinstance(ring_system_params, Mapping)
+        assert ring_system is not None
         ring_maps = _resolve_ring_system_maps(
-            ring_system_params,
+            ring_system,
             (size_v, size_u),
             det_center_v=det_center_v,
             det_center_u=det_center_u,
@@ -504,13 +512,13 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     # the nearest body touching each pixel.
     ring_apply: NDArrayBoolType | None = None
     if ring_maps is not None:
-        assert isinstance(ring_system_params, Mapping)
+        assert ring_system is not None
         assert ring_pending is not None
         check_ring_system_ambiguity(
             painted_items,
             halo_check_items,
             ring_maps.mask[frame_box],
-            ring_explicit=ring_system_params.get('range_km') is not None,
+            ring_explicit=ring_system.range_km is not None,
         )
         if ring_pending.any():
             ring_op = ring_screen_op(ring_maps, ring_pending)
@@ -600,14 +608,23 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     # each feature's identity and navigability, for the recovery harnesses.
     ring_feature_truth: list[dict[str, Any]] = []
     if has_ring_system:
-        assert isinstance(ring_system_params, Mapping)
-        for feature in ring_system_params.get('features') or []:
+        assert ring_system is not None
+        for feature in ring_system.features or ():
+            error = feature.orbit_error
             ring_feature_truth.append(
                 {
-                    'name': feature.get('name'),
-                    'kind': feature.get('kind'),
-                    'navigable': bool(feature.get('navigable', False)),
-                    'orbit_error': dict(feature.get('orbit_error') or {}),
+                    'name': feature.name,
+                    'kind': feature.kind,
+                    'navigable': bool(declared_value(feature, 'navigable')),
+                    'orbit_error': (
+                        {}
+                        if error is None
+                        else {
+                            item.name: getattr(error, item.name)
+                            for item in dataclasses.fields(error)
+                            if getattr(error, item.name) is not None
+                        }
+                    ),
                 }
             )
 
@@ -708,7 +725,7 @@ def _bodies_and_rings_layers(
 
 
 def _resolve_ring_system_maps(
-    ring_system: Mapping[str, Any],
+    ring_system: RingSystem,
     shape: tuple[int, int],
     *,
     det_center_v: float,
@@ -731,7 +748,7 @@ def _resolve_ring_system_maps(
     the roll translates it, which makes the roll a turn about the boresight.
 
     Parameters:
-        ring_system: The validated scene ``ring_system`` mapping.
+        ring_system: The scene's typed ``ring_system`` block.
         shape: The oversampled render-grid shape.
         det_center_v: Detector-frame center v (the roll pivot and default
             ring center), in detector pixels.
@@ -748,11 +765,11 @@ def _resolve_ring_system_maps(
     Returns:
         The rendered :class:`RingSystemMaps`.
     """
-    geometry = ring_system.get('geometry') or {}
-    center_v = float(scene_value(geometry, 'center_v', det_center_v))
-    center_u = float(scene_value(geometry, 'center_u', det_center_u))
-    node_deg = float(scene_value(geometry, 'node_deg', 0.0))
-    range_km = ring_system.get('range_km')
+    geometry = ring_system.geometry
+    center_v = float(value_or(geometry.center_v, det_center_v))
+    center_u = float(value_or(geometry.center_u, det_center_u))
+    node_deg = float(declared_value(geometry, 'node_deg'))
+    range_km = ring_system.range_km
     if range_km is not None:
         parallax_v, parallax_u = spk_shift(float(range_km))
         center_v += parallax_v

@@ -31,6 +31,8 @@ from spindoctor.sim.artifact_modes import (
     TELEMETRY_POST_LOSS_ORDER,
     TELEMETRY_PRE_LOSS_ORDER,
 )
+from spindoctor.sim.artifact_modes.params import mode_scene_map
+from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.navigator_link import navigator_matched_psf
 from spindoctor.sim.instruments.resolvers import (
     mode_available,
@@ -42,8 +44,11 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.render.detector.params import DetectorParams, resolve_detector_params
 from spindoctor.sim.render.optics.psf import binned_psf_kernel
 from spindoctor.sim.render.optics.stage import optics_margin_px
-from spindoctor.sim.scene.fields import scene_binning, scene_value
-from spindoctor.sim.scene.truth_artifacts import instrument_default_groups
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
+from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
+from spindoctor.sim.scene.truth_optics import OpticsDistortion, OpticsPsf
 
 __all__ = ['RenderSettings', 'resolve_render_settings']
 
@@ -56,6 +61,8 @@ class RenderSettings:
     """The resolved settings of one render.
 
     Parameters:
+        instrument: The emulated camera's catalog name, with an alias or an unset
+            instrument resolved (``generic`` for the generic entry).
         oversample: The radiance grid's oversampling factor (see
             :func:`resolve_render_settings`).
         margin_px: How many detector pixels the planes extend past the frame on each
@@ -74,12 +81,13 @@ class RenderSettings:
             scene sets and its camera offers, keyed by mode name.
     """
 
+    instrument: str
     oversample: int
     margin_px: int
     preview: bool
-    psf: Mapping[str, Any] | None
+    psf: OpticsPsf | None
     psf_truncation_px: int
-    distortion: Mapping[str, Any] | None
+    distortion: OpticsDistortion | None
     detector: DetectorParams
     telemetry_modes: Mapping[str, dict[str, Any]]
 
@@ -88,11 +96,90 @@ class RenderSettings:
         """The PSF core's sigma along its wider axis in detector pixels, 0 for no PSF."""
         if self.psf is None:
             return 0.0
-        sigma_v = float(self.psf['sigma_v'])
-        return max(sigma_v, float(scene_value(self.psf, 'sigma_u', sigma_v)))
+        sigma_v = float(declared_value(self.psf, 'sigma_v'))
+        return max(sigma_v, float(value_or(self.psf.sigma_u, sigma_v)))
+
+    def log_lines(self) -> list[str]:
+        """Format the settings as lines for a log, a window, or a terminal.
+
+        The lines list the resolved instrument entry, readout binning, oversampling,
+        PSF, distortion, detector parameters, the active detector and telemetry artifact
+        modes with their configurations, and the seeds.
+
+        Returns:
+            One line per item, each without a trailing newline.
+        """
+        det = self.detector
+        lines = [
+            f'Instrument: {self.instrument} (detector {det.detector_id}, '
+            f'{det.detector_model}, {det.data_units})',
+            f'Binning: {det.binning}',
+            f'Oversampling: {self.oversample}, frame margin {self.margin_px} px'
+            + (', fast preview' if self.preview else ''),
+            f'PSF: {_format_block(self.psf)}, truncation {self.psf_truncation_px} px',
+            f'Distortion: {_format_block(self.distortion)}',
+            _detector_line(det),
+        ]
+        for name, cfg in sorted(det.detector_modes.items()):
+            lines.append(f'Detector mode {name}: {_format_block(cfg)}')
+        for name, cfg in sorted(self.telemetry_modes.items()):
+            lines.append(f'Telemetry mode {name}: {_format_block(cfg)}')
+        lines.append(f'Seeds: random_seed {det.random_seed}, noise_seed {det.noise_seed}')
+        return lines
 
 
-def resolve_render_settings(params: Mapping[str, Any], *, preview: bool = False) -> RenderSettings:
+def _detector_line(det: DetectorParams) -> str:
+    """Format the detector parameters the render's chain applies on one line.
+
+    The CCD chain's full well is that of a frame pixel, ``binning**2`` native wells.
+    The CCD chain works in electrons and applies a read noise in electrons plus shot
+    noise.  The vidicon chain works in DN and applies a per-line and a per-pixel read
+    noise in DN, so its line gives those two and a full scale in DN.
+
+    Parameters:
+        det: The resolved detector parameters.
+
+    Returns:
+        The line, without a trailing newline.
+    """
+    if det.detector_model == 'vidicon':
+        noise = (
+            f'line read noise {det.vidicon.get("read_noise_line_dn", 0.0):g} DN, '
+            f'pixel read noise {det.vidicon.get("read_noise_pixel_dn", 0.0):g} DN'
+        )
+        shot = ''
+        well = f'full scale {det.full_well_dn:g} DN'
+    else:
+        noise = f'read noise {det.read_noise_e:g} e'
+        well = f'full well {det.full_well_e * det.binning**2:g} e'
+        shot = f'shot noise {"on" if det.poisson else "off"}, '
+    return (
+        f'Detector: exposure {det.exposure_sec:g} s, gain {det.gain_e_per_dn:g} e/DN, '
+        f'{noise}, bias {det.bias_dn:g} DN, '
+        f'saturation {det.saturation_dn:g} DN, {well}, '
+        f'dark current {det.dark_current_e_per_sec:g} e/s, '
+        f'cosmic rays {det.cosmic_ray_events_per_pixel_per_sec:g} /px/s, '
+        f'{shot}quantization {det.quantization}, missing data {det.missing_data_rate:g}'
+    )
+
+
+def _format_block(block: Mapping[str, Any] | OpticsPsf | OpticsDistortion | None) -> str:
+    """Format one resolved configuration block on a line.
+
+    An absent block reads ``none`` and an empty one ``default``; any other lists the
+    keys it sets.
+    """
+    if block is None:
+        return 'none'
+    values = (
+        {k: v for k, v in dataclasses.asdict(block).items() if v is not None}
+        if dataclasses.is_dataclass(block)
+        else block
+    )
+    return ', '.join(f'{key}={values[key]}' for key in sorted(values)) or 'default'
+
+
+def resolve_render_settings(scene: Scene, *, preview: bool = False) -> RenderSettings:
     """Resolve what a render of a scene will do.
 
     The PSF is an explicit ``optics.psf`` block, else the camera's cataloged kernel
@@ -107,34 +194,35 @@ def resolve_render_settings(params: Mapping[str, Any], *, preview: bool = False)
     renders on the detector grid.
 
     Parameters:
-        params: The full, validated scene mapping.
+        scene: The typed scene, which carries the validator's checks of the camera's
+            catalog.
         preview: Whether the render is the scene editor's fast preview.
 
     Returns:
         The render's settings.
-
-    Raises:
-        ~spindoctor.sim.render.detector.params.DetectorParamError: If the scene
-            selects a detector configuration its camera does not catalog.
     """
-    artifacts = params.get('artifacts') or {}
-    groups = instrument_default_groups(artifacts.get('instrument_defaults'))
+    artifacts = scene.artifacts
+    groups = instrument_default_groups(
+        declared_value(artifacts, 'instrument_defaults') if artifacts is not None else None
+    )
     optics_defaults = 'optics' in groups
-    instrument = params.get('instrument')
-    psf = _resolve_psf(params, optics_defaults=optics_defaults)
-    distortion = None if preview else _resolve_distortion(params, optics_defaults=optics_defaults)
-    explicit = params.get('oversample')
+    psf = _resolve_psf(scene, optics_defaults=optics_defaults)
+    distortion = None if preview else _resolve_distortion(scene, optics_defaults=optics_defaults)
     if preview:
         oversample = 1
-    elif explicit is not None:
-        oversample = max(1, int(explicit))
+    elif scene.oversample is not None:
+        oversample = max(1, int(scene.oversample))
     else:
         oversample = _PSF_OVERSAMPLE if psf is not None else 1
-    psf_truncation_px = resolve_psf_truncation_px(instrument)
+    psf_truncation_px = resolve_psf_truncation_px(scene.instrument)
     return RenderSettings(
+        instrument=load_instrument_catalog().canonical_name(scene.instrument),
         oversample=oversample,
         margin_px=optics_margin_px(
-            params,
+            scene.optics,
+            roll_deg=float(declared_value(scene, 'offset_rotation_deg')),
+            random_seed=scene.random_seed,
+            frame_size=(scene.size_v, scene.size_u),
             psf_truncation_px=psf_truncation_px if psf is not None else None,
             distortion=distortion,
             oversample=oversample,
@@ -143,12 +231,12 @@ def resolve_render_settings(params: Mapping[str, Any], *, preview: bool = False)
         psf=psf,
         psf_truncation_px=psf_truncation_px,
         distortion=distortion,
-        detector=resolve_detector_params(params, default_groups=groups),
-        telemetry_modes=_resolve_telemetry_modes(artifacts, instrument),
+        detector=resolve_detector_params(scene, default_groups=groups),
+        telemetry_modes=_resolve_telemetry_modes(scene),
     )
 
 
-def _resolve_psf(params: Mapping[str, Any], *, optics_defaults: bool) -> dict[str, Any] | None:
+def _resolve_psf(scene: Scene, *, optics_defaults: bool) -> OpticsPsf | None:
     """The PSF block to apply: an explicit ``optics.psf``, else the catalog kernel.
 
     An explicit block wins; the authored navigator-matched form
@@ -158,29 +246,32 @@ def _resolve_psf(params: Mapping[str, Any], *, optics_defaults: bool) -> dict[st
     binned frame's pixels.  Absent both, there is no PSF.
 
     Parameters:
-        params: The full scene mapping.
+        scene: The typed scene.
         optics_defaults: Whether the scene turns on the camera's ``optics`` group.
 
     Returns:
-        The resolved PSF parameter mapping, or None when no PSF is active.
+        The resolved PSF block, or None when no PSF is active.
     """
-    optics = params.get('optics') or {}
-    explicit = optics.get('psf')
-    if isinstance(explicit, dict):
-        if explicit.get('match_navigator'):
-            return navigator_matched_psf(params)
-        return explicit
+    explicit = scene.optics.psf if scene.optics is not None else None
+    if explicit is not None:
+        return navigator_matched_psf(scene) if explicit.match_navigator else explicit
     if optics_defaults:
-        kernel = resolve_psf_kernel(params.get('instrument'))
+        kernel = resolve_psf_kernel(scene.instrument)
         if kernel is not None:
             # The catalog kernel is native; a binned frame's pixels are larger.
-            return binned_psf_kernel(dataclasses.asdict(kernel), scene_binning(params))
+            binning = value_or(scene.detector.binning if scene.detector else None, DEFAULT_BINNING)
+            binned = binned_psf_kernel(dataclasses.asdict(kernel), binning)
+            return OpticsPsf(
+                sigma_v=binned['sigma_v'],
+                sigma_u=binned['sigma_u'],
+                w=binned['w'],
+                r0=binned['r0'],
+                n=binned['n'],
+            )
     return None
 
 
-def _resolve_distortion(
-    params: Mapping[str, Any], *, optics_defaults: bool
-) -> dict[str, Any] | None:
+def _resolve_distortion(scene: Scene, *, optics_defaults: bool) -> OpticsDistortion | None:
     """The distortion block to apply: an explicit ``optics.distortion``, else the residual.
 
     An explicit block wins; otherwise the ``optics`` group supplies the catalog's
@@ -188,46 +279,42 @@ def _resolve_distortion(
     non-radial wander RMS from the star-field distortion analysis.
 
     Parameters:
-        params: The full scene mapping.
+        scene: The typed scene.
         optics_defaults: Whether the scene turns on the camera's ``optics`` group.
 
     Returns:
-        The resolved distortion parameter mapping, or None when no distortion is
-        active.
+        The resolved distortion block, or None when no distortion is active.
     """
-    optics = params.get('optics') or {}
-    explicit = optics.get('distortion')
-    if isinstance(explicit, dict):
+    explicit = scene.optics.distortion if scene.optics is not None else None
+    if explicit is not None:
         return explicit
     if not optics_defaults:
         return None
-    instrument = params.get('instrument')
-    if instrument is None:
-        return None
-    residual = resolve_distortion_residual(instrument)
+    residual = resolve_distortion_residual(scene.instrument)
     if residual is None:
         return None
+    binning = value_or(scene.detector.binning if scene.detector else None, DEFAULT_BINNING)
     # k1 and k2 act on the radius normalized to the frame, so a full binned
     # frame keeps them; the non-radial wander is in native pixels.
-    return {
-        'k1': residual.k1,
-        'k2': residual.k2,
-        'nonradial_rms_px': residual.nonradial_rms_px / scene_binning(params),
-    }
+    return OpticsDistortion(
+        k1=residual.k1,
+        k2=residual.k2,
+        nonradial_rms_px=residual.nonradial_rms_px / binning,
+    )
 
 
-def _resolve_telemetry_modes(
-    artifacts: Mapping[str, Any], instrument: str | None
-) -> dict[str, dict[str, Any]]:
+def _resolve_telemetry_modes(scene: Scene) -> dict[str, dict[str, Any]]:
     """Resolve each telemetry artifact mode the scene sets and its camera offers.
 
     Parameters:
-        artifacts: The scene's ``artifacts`` block.
-        instrument: The sim instrument name, for the catalog lookup.
+        scene: The typed scene.
 
     Returns:
         Each mode's resolved configuration, keyed by mode name.
     """
+    if scene.artifacts is None:
+        return {}
+    sets = artifacts_mode_maps(scene.artifacts)
     modes: dict[str, dict[str, Any]] = {}
     for name in (
         'truth_window',
@@ -235,7 +322,8 @@ def _resolve_telemetry_modes(
         *STRUCTURED_LOSS_ORDER,
         *TELEMETRY_POST_LOSS_ORDER,
     ):
-        raw = artifacts.get(name)
-        if raw is not None and mode_available(name, instrument):
-            modes[name] = resolve_mode_with_catalog(name, raw, instrument)
+        if name in sets and mode_available(name, scene.instrument):
+            modes[name] = resolve_mode_with_catalog(
+                name, mode_scene_map(sets[name]), scene.instrument
+            )
     return modes
