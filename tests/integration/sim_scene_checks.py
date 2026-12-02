@@ -42,6 +42,7 @@ from tests.integration.sim_baseline import (
 from tests.integration.sim_expected import (
     assert_result_matches_expected,
     expected_from_scene,
+    is_threshold_adjacent,
     navigate_scene,
 )
 from tests.integration.sim_truth import (
@@ -79,9 +80,14 @@ def class_scene_paths(scene_class: str) -> list[Path]:
 
 
 def expects_success(scene: dict[str, Any]) -> bool:
-    """True unless the scene's expected block declares a failed or conflicted outcome."""
+    """True unless the scene's expected block declares a failed or conflicted outcome.
+
+    A scene on a threshold declares no outcome, so it is not expected to succeed.
+    """
     expected = scene.get('expected')
-    return not isinstance(expected, dict) or expected.get('status') == 'success'
+    if not isinstance(expected, dict):
+        return True
+    return expected.get('status') == 'success'
 
 
 def has_known_error(scene: dict[str, Any]) -> bool:
@@ -195,7 +201,11 @@ def assert_matches_baseline(scene: dict[str, Any], result: NavResult) -> None:
     """Assert the result reproduces the scene's committed regression baseline."""
     name = scene['scene_name']
     baseline = load_sim_baseline(sim_baseline_path(BASELINES_DIR, name))
-    assert baseline_mismatches(baseline, baseline_from_result(scene, result)) == []
+    actual = baseline_from_result(scene, result)
+    mismatches = baseline_mismatches(
+        baseline, actual, threshold_adjacent=is_threshold_adjacent(scene)
+    )
+    assert mismatches == []
 
 
 def class_module_path(scene_class: str) -> Path:

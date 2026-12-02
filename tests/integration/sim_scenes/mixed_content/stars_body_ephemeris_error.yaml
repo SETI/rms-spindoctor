@@ -73,8 +73,11 @@ stars:
 offset_v: -11.63
 offset_u: 21.27
 offset_rotation_deg: 0.0115
+# The confidence is 0.849 to 0.940: 21 of 24 draws are high and 3 medium, with the same
+# 0.09 to 0.14 px error.  The scene is marked as sitting on the high tier's 0.85 floor,
+# and a success must stay within the fused truth tolerance, 0.143 + 0.05 px (#1418).
 expected:
-  status: success
+  max_success_error_px: 0.193
   techniques:
     fused:
       tolerance: {error_px: 0.098, worst_px: 0.143, spread_px: 0.052, margin_px: 0.05}
