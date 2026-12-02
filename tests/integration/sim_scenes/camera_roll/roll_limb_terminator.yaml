@@ -1,0 +1,68 @@
+schema_version: 2
+scene_name: roll_limb_terminator
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 1.0
+# A planted roll on two moons far from the boresight, for the edge fits.  JANUS, at 50
+# deg phase with its center 304 px from the boresight, offers a lit limb to
+# BodyLimbNav; its outline is an ellipse with axes in the ratio 0.75, so the limb
+# measures the roll.  TETHYS, at 130 deg phase, runs off the left edge of the frame:
+# more than 30% of its outline lies outside, so it offers only its terminator, not a
+# disc or a blob, and BodyTerminatorNav runs on it.  The terminator reaches 168 px into
+# the frame, about 390 px from the boresight.  The simulated body model offers a limb
+# only up to 60 deg phase, and BodyTerminatorNav runs only on a body that no other
+# technique has navigated, so one moon cannot feed both techniques.
+artifacts:
+  instrument_defaults: true
+fit_camera_rotation: true
+bodies:
+  - name: JANUS
+    center_v: 300.0
+    center_u: 730.0
+    semi_a_px: 109.0
+    semi_b_px: 145.0
+    semi_c_px: 132.1
+    rotation_z: 25.0
+    illumination_angle: 235.0
+    phase_angle: 50.0
+    normal_albedo: 0.71
+    range_km: 117000.0
+    km_per_pixel: 0.7
+  - name: TETHYS
+    center_v: 700.0
+    center_u: 40.0
+    semi_a_px: 198.6
+    semi_b_px: 203.2
+    semi_c_px: 199.4
+    illumination_angle: 90.0
+    phase_angle: 130.0
+    normal_albedo: 1.23
+    range_km: 440000.0
+    km_per_pixel: 2.65
+offset_v: 2.37
+offset_u: -1.84
+offset_rotation_deg: 1.31
+# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
+# 2101 to 2808).  Known errors, each held to a band with a margin of max(0.05 px, a
+# fifth of its spread):
+# - BodyDiscCorrelateNav on JANUS fits a roll 0.13 deg past the planted one and lands
+#   0.73 to 0.79 px off.  It carries the fused answer alone.
+# - BodyBlobNav on JANUS lands 6.43 to 6.45 px off, the full motion of the roll at the
+#   moon: the first pass does not agree on a roll here, so its shift is not converted.  It is
+#   set aside behind the disc correlation.
+# Two techniques are spurious on every draw.  BodyLimbNav fits a roll of 0.15 deg
+# against the planted 1.31 deg and lands 6.6 px off; with the roll left at 0 it lands
+# 1.4 px off and counts.  BodyTerminatorNav lands 27 to 89 px off, and does the same
+# with the roll left at 0.
+expected:
+  status: success
+  confidence_tier: medium
+  known_offset_error_px: 0.762
+  known_offset_error_tol_px: 0.081
+  techniques:
+    BodyDiscCorrelateNav:
+      known_error: {smallest: 0.731, largest: 0.792, margin: 0.05, low: 0.681, high: 0.843}
+    BodyBlobNav:
+      known_error: {smallest: 6.433, largest: 6.450, margin: 0.05, low: 6.383, high: 6.501}
