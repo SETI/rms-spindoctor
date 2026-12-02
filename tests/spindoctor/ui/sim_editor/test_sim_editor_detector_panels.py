@@ -208,6 +208,22 @@ def test_a_noise_key_the_chain_reads_stays_enabled(model: Any) -> None:
     assert row.label.isEnabled()
 
 
+def test_the_calibration_residuals_are_grayed_out_on_a_raw_frame(model: Any) -> None:
+    """A raw-DN frame never reads the calibration residuals, so their rows are grayed out."""
+    model._apply_params_dict({'instrument': 'coiss_nac'})
+    model._noise_panel.show_effective(model.sim_params)
+    row = model._noise_panel.controls.all_rows()['calibration_pixel_residual_e']
+    assert row.label.isEnabled() is False
+
+
+def test_the_calibration_residuals_stay_enabled_on_a_calibrated_frame(model: Any) -> None:
+    """A calibrated frame reads the calibration residuals, so their rows stay enabled."""
+    model._apply_params_dict({'instrument': 'vgiss_2_nac'})
+    model._noise_panel.show_effective(model.sim_params)
+    row = model._noise_panel.controls.all_rows()['calibration_pixel_residual_e']
+    assert row.label.isEnabled()
+
+
 def test_the_vidicon_group_is_grayed_out_on_a_ccd_camera(model: Any) -> None:
     """On a CCD camera the whole vidicon sub-block is grayed out."""
     model._apply_params_dict({'instrument': 'coiss_nac'})

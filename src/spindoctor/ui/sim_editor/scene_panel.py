@@ -225,6 +225,8 @@ class FieldRow(QWidget):
         if isinstance(editor, QCheckBox):
             editor.setChecked(bool(value))
         elif isinstance(editor, QComboBox):
+            if value is not None and value not in self._choices and not self.is_set():
+                value = None
             if value is not None and value not in self._choices:
                 if self.is_set():
                     self._choices.append(value)
@@ -447,6 +449,10 @@ class BlockControls(QWidget):
         self._unowned: dict[str, Any] = {}
         # Why the scene's camera does not use each key path, as last shown.
         self._unavailable: dict[str, str] = {}
+        # Whether the scene carries the block while it has no key, as a loaded empty block
+        # does until the operator edits it.
+        self._kept_empty = False
+        self.edited.connect(self._forget_kept_empty)
 
     def load(self, block: Mapping[str, Any] | None) -> None:
         """Show a scene block's values, every key left out of it unset.
@@ -457,6 +463,7 @@ class BlockControls(QWidget):
             block: The scene's block, or None when it is left out of the scene.
         """
         values: Mapping[str, Any] = block or {}
+        self._kept_empty = block is not None and not block
         for key, row in self.rows.items():
             row.load(values.get(key))
         for key, controls in self.nested.items():
@@ -471,8 +478,8 @@ class BlockControls(QWidget):
         self._enable_groups()
 
     def block(self) -> dict[str, Any]:
-        """The block the controls describe: each set key, each nonempty nested block, each
-        entry list, and each loaded key that no generated control edits."""
+        """The block the controls describe: each set key, each nested block that is nonempty or
+        was loaded empty, each entry list, and each loaded key that no generated control edits."""
         block = dict(self._unowned)
         for key, row in self.rows.items():
             value = row.value()
@@ -480,13 +487,17 @@ class BlockControls(QWidget):
                 block[key] = value
         for key, controls in self.nested.items():
             inner = controls.block()
-            if inner:
+            if inner or controls._kept_empty:
                 block[key] = inner
         for key, entries in self.lists.items():
             listed = entries.entries()
             if listed is not None:
                 block[key] = listed
         return block
+
+    def _forget_kept_empty(self) -> None:
+        """Stop carrying a loaded empty block once the operator edits it."""
+        self._kept_empty = False
 
     def show_unset(self, values: Mapping[str, Any]) -> None:
         """Show the renderer's value in each unset row.
@@ -759,7 +770,7 @@ class BlockPanel:
 
     def _concerns(self, path: str) -> bool:
         """Whether a refused key path lies inside the panel's block."""
-        return path.startswith(f'{self.key}.')
+        return path == self.key or path.startswith(f'{self.key}.')
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it is now, if validation accepts it.
