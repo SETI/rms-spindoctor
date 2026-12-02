@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
@@ -269,7 +270,9 @@ def _merge_catalogs(
         earlier: Stars from a higher-precedence catalog (already
             reduced).  Modified in place to upgrade names.
         later: Stars from a lower-precedence catalog.
-        duplicate_radec: Threshold in radians for matching RA and DEC.
+        duplicate_radec: Threshold in radians for matching RA and DEC.  The RA difference
+            is the shortest one around the circle, so a pair across RA zero matches, and
+            it is scaled by the cosine of the declination into an angle on the sky.
         duplicate_vmag: Threshold in V-magnitude for matching brightness.
 
     Returns:
@@ -288,7 +291,11 @@ def _merge_catalogs(
                 break
             if (
                 abs(prev.dec_pm - star.dec_pm) < duplicate_radec
-                and abs(prev.ra_pm - star.ra_pm) < duplicate_radec
+                and abs(
+                    ((prev.ra_pm - star.ra_pm + math.pi) % (2.0 * math.pi) - math.pi)
+                    * math.cos(star.dec_pm)
+                )
+                < duplicate_radec
                 and abs(cast(float, prev.vmag) - cast(float, star.vmag)) < duplicate_vmag
             ):
                 if (not prev.name) and star.name:

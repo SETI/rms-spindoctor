@@ -108,6 +108,27 @@ def test_merge_catalogs_drops_exact_duplicates() -> None:
     assert merged[0].pretty_name == 'AAA'
 
 
+def test_merge_catalogs_matches_a_pair_across_ra_zero() -> None:
+    """Two stars 2 arcseconds apart on either side of RA 0 are one star."""
+    earlier = _as_stars([_FakeStar(ra_pm=math.radians(359 + 59 / 60 + 59 / 3600), vmag=8.0)])
+    later = _as_stars([_FakeStar(ra_pm=math.radians(1 / 3600), vmag=8.0)])
+    merged = _merge_catalogs(
+        earlier, later, duplicate_radec=math.radians(5 / 3600), duplicate_vmag=0.1
+    )
+    assert len(merged) == 1
+
+
+def test_merge_catalogs_scales_the_ra_difference_by_cos_dec() -> None:
+    """At DEC 80 degrees an 8 arcsecond RA difference is under 5 arcseconds on the sky."""
+    dec = math.radians(80.0)
+    earlier = _as_stars([_FakeStar(ra_pm=1.0, dec_pm=dec, vmag=8.0)])
+    later = _as_stars([_FakeStar(ra_pm=1.0 + math.radians(8 / 3600), dec_pm=dec, vmag=8.0)])
+    merged = _merge_catalogs(
+        earlier, later, duplicate_radec=math.radians(5 / 3600), duplicate_vmag=0.1
+    )
+    assert len(merged) == 1
+
+
 def test_merge_catalogs_keeps_distant_star() -> None:
     """A star far enough away in DEC is appended even when other fields match."""
     earlier = _as_stars([_FakeStar(ra_pm=0.0, dec_pm=0.0, vmag=5.0)])
