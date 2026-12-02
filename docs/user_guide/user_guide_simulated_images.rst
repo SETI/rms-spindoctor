@@ -321,6 +321,49 @@ defect or its detector can't produce it, the defect's entry is disabled, and its
 says why. If the scene already includes that defect, its entry stays enabled so that you
 can turn it off. The editor won't save the scene until you do.
 
+A body of your own
+==================
+
+A scene can define a body that no catalog knows, such as a made-up, very rough test
+body. The navigator keeps a table of what it knows about each cataloged body's shape,
+and a scene gives its own body an entry in that table by setting up to four keys on the
+body. The body needs a ``name``, because the table is looked up by name.
+The navigator looks the entry up under the body's own name, or under the name set in
+the body's ``nav_override`` when that changes it.
+
+``ellipsoid_rms_residual_km``
+   How far the body's limb strays from a smooth ellipsoid, in kilometers, as an RMS
+   value. A larger value makes the navigator trust the limb less.
+
+``crater_scale_km``
+   The size of the craters and other relief on the limb, in kilometers.
+
+``albedo_variation``
+   How much the brightness varies across the disc, as a fraction from 0 to 1.
+
+``shape_class_hint``
+   The body's coarse shape: ``regular``, ``irregular``, ``highly_irregular``, or
+   ``unknown``.
+
+A key you leave out takes the navigator's usual value for that body. The keys change what
+the navigator believes about the body, and the drawn body stays as the rest of the scene
+describes it, so give the body the roughness you want to see with the mesh keys. The
+entry holds for that one run and nothing else. A body's ``nav_override`` can set these
+keys too, to give the navigator values that differ from the body's own.
+
+.. code-block:: yaml
+
+   bodies:
+     - name: ROUGHY
+       shape_model: polyhedral_mesh
+       mesh_lumpiness: 0.5
+       semi_a_px: 40
+       semi_b_px: 40
+       ellipsoid_rms_residual_km: 12.0
+       crater_scale_km: 3.0
+       albedo_variation: 0.4
+       shape_class_hint: highly_irregular
+
 Rings in a scene
 ================
 

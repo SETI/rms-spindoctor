@@ -10,10 +10,10 @@ from typing import Any
 import numpy as np
 import pytest
 from scipy import ndimage
+from tests.spindoctor.sim.scenes import settings_for
 
 from spindoctor.sim.render.detector.chain import _apply_radiation_transients
 from spindoctor.sim.render.detector.transients import add_cosmic_rays, deposit_morphological_events
-from spindoctor.sim.render.settings import resolve_render_settings
 
 _SIZE = 64
 
@@ -53,7 +53,7 @@ def _radiation_expected(
     exposure_sec: float, rate: float, environment_factor: float, readout_dwell_sec: float
 ) -> float:
     """The radiation_transients stage's expected hit count for one frame."""
-    dp = resolve_render_settings({'instrument': 'coiss_nac', 'random_seed': 5}).detector
+    dp = settings_for({'instrument': 'coiss_nac', 'random_seed': 5}).detector
     dp = dataclasses.replace(dp, exposure_sec=exposure_sec)
     cfg: dict[str, Any] = {
         'expected_events_per_sec': rate,

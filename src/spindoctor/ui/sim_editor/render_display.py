@@ -45,7 +45,7 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_body_name, scene_value
-from spindoctor.sim.scene.validate import validate_scene
+from spindoctor.sim.scene.validate import parse_scene, validate_scene
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.ui.sim_editor.base import SimEditorBase
 from spindoctor.ui.sim_editor.frame_status import frame_units_name, has_planted_offset
@@ -371,7 +371,7 @@ class RenderDisplayMixin(SimEditorBase):
 
     def _current_saturation_dn(self) -> float | None:
         """The ADC ceiling the displayed frame was clipped at, or None if it is not in DN."""
-        dp = resolve_render_settings(self._displayed_params).detector
+        dp = resolve_render_settings(parse_scene(self._displayed_params)).detector
         return dp.saturation_dn if dp.data_units == 'raw_dn' else None
 
     def _display_image(self) -> None:

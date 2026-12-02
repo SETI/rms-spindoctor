@@ -20,12 +20,16 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, ring_system_block
+from tests.spindoctor.sim.scenes import (
+    frame_scene,
+    render_ring_mapping,
+    ring_system_block,
+    typed_moonlet,
+)
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.clutter import moonlet_disc_coverage, propeller_tau_factor
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
-from spindoctor.sim.render.rings.render import render_ring_system
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.shared.ring import (
@@ -112,7 +116,7 @@ def _placed_system(
 def _detector_intensity(system: dict[str, Any], *, os: int = 1) -> NDArrayFloatType:
     """Render the system at ``os`` and box-average it onto the detector grid."""
     geometry = system['geometry']
-    maps = render_ring_system(
+    maps = render_ring_mapping(
         (_SIZE * os, _SIZE * os),
         system,
         center_v=float(geometry['center_v']) * os,
@@ -217,7 +221,7 @@ def _half_covered_maps() -> tuple[float, float, float, float]:
     """The intensity and transmission of a half-covered and a fully covered pixel."""
     system, authored = _placed_system([_edge(2.0)], phase=0.5)
     geometry = system['geometry']
-    maps = render_ring_system(
+    maps = render_ring_mapping(
         (_SIZE, _SIZE),
         system,
         center_v=float(geometry['center_v']),
@@ -268,7 +272,7 @@ def test_rendered_scene_edge_lands_on_its_radius_at_oversample_4() -> None:
 
 def test_moonlet_rim_is_blurred_only_once_at_oversample_4() -> None:
     """A render-grid pixel 1.5 grid pixels inside a moonlet's rim is fully covered."""
-    moonlet = {'a_px': 20.0, 'lam_deg': 0.0, 'radius_px': 3.0, 'amplitude': 1.0}
+    moonlet = typed_moonlet({'a_px': 20.0, 'lam_deg': 0.0, 'radius_px': 3.0, 'amplitude': 1.0})
     os = 4
     disc = moonlet_disc_coverage(
         moonlet,
@@ -347,8 +351,10 @@ def _reference(system: dict[str, Any], columns: list[int], axis: str = 'u') -> N
         for feature in system['features']:
             tau += _authored_tau(feature, r, lam)
         np.clip(tau, 0.0, None, out=tau)
-        for moonlet in system.get('moonlets', []):
-            tau = tau * propeller_tau_factor(moonlet, moonlet['propeller'], r=r, lam=lam, os=1)
+        for moonlet_map in system.get('moonlets', []):
+            moonlet = typed_moonlet(moonlet_map)
+            assert moonlet.propeller is not None
+            tau = tau * propeller_tau_factor(moonlet, moonlet.propeller, r=r, lam=lam, os=1)
         lit = (b_obs > 0.0) == (b_sun > 0.0)
         result[index] = float(np.mean(ap * ring_reflection_factor(tau, mu, mu0, lit=lit)))
     return result
@@ -357,7 +363,7 @@ def _reference(system: dict[str, Any], columns: list[int], axis: str = 'u') -> N
 def _rendered_maps(system: dict[str, Any], *, os: int = 1) -> tuple[Any, Any]:
     """The middle row's intensity and the full render's maps."""
     geometry = system['geometry']
-    maps = render_ring_system(
+    maps = render_ring_mapping(
         (_SIZE * os, _SIZE * os),
         system,
         center_v=float(geometry['center_v']) * os,

@@ -12,12 +12,11 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, zero_bias
+from tests.spindoctor.sim.scenes import frame_scene, settings_for, zero_bias
 
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults_native
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -45,7 +44,7 @@ def _residual_only(column_e: float, pixel_e: float) -> dict[str, Any]:
 def _electrons(scene: dict[str, Any]) -> np.ndarray:
     """Render ``scene`` and convert its calibrated I/F back to electrons."""
     img, _ = render_scene(scene)
-    dp = resolve_render_settings(scene).detector
+    dp = settings_for(scene).detector
     cal = calibration_map(dp, size_u=img.shape[1])
     assert cal is not None
     return np.asarray(img - cal.sky_if) * cal.dn_per_if * dp.gain_e_per_dn

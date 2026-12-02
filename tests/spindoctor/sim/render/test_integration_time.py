@@ -15,11 +15,11 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.spindoctor.sim.fictional_camera import catalog_dir_with, keyed
+from tests.spindoctor.sim.scenes import settings_for
 
 from spindoctor.sim.instruments import catalog as instrument_catalog
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import sky_star_faint_cutoff_mag
-from spindoctor.sim.render.settings import resolve_render_settings
 
 # Binary fractions, so the commanded exposure plus the extra time is exact.
 _EXPOSURE_SEC = 0.0625
@@ -100,12 +100,8 @@ def test_the_sky_stars_stop_where_the_integration_time_puts_them() -> None:
     """The faint cutoff of the background sky follows the integration time."""
     slow_scene = _scene(_CAMERA, _EXPOSURE_SEC, sky_counts={})
     summed_scene = _scene('generic', _EXPOSURE_SEC + _EXTRA_SEC, sky_counts={})
-    slow = sky_star_faint_cutoff_mag(
-        slow_scene, psf_sigma=resolve_render_settings(slow_scene).psf_sigma
-    )
-    summed = sky_star_faint_cutoff_mag(
-        summed_scene, psf_sigma=resolve_render_settings(summed_scene).psf_sigma
-    )
+    slow = sky_star_faint_cutoff_mag(slow_scene, psf_sigma=settings_for(slow_scene).psf_sigma)
+    summed = sky_star_faint_cutoff_mag(summed_scene, psf_sigma=settings_for(summed_scene).psf_sigma)
     assert slow == summed
 
 

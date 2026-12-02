@@ -4,7 +4,12 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import ring_system_block
+from tests.spindoctor.sim.scenes import (
+    ring_system_block,
+    typed_moonlet,
+    typed_ring_feature,
+    typed_ring_system,
+)
 
 from spindoctor.sim.render.rings import footprint as footprint_module
 from spindoctor.sim.render.rings.footprint import (
@@ -15,6 +20,7 @@ from spindoctor.sim.render.rings.footprint import (
     split_sloped_pixels,
 )
 from spindoctor.sim.render.rings.render import render_ring_system
+from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.sim.shared.ring import ring_orbit_from_mapping
 
 
@@ -33,11 +39,14 @@ def test_propeller_lobe_inside_a_footprint_curves_the_pixel() -> None:
     slopes = SlopeMap.empty((1, 1))
     slopes.mask[0, 0] = True
     grid = RingGrid(r=np.array([[100.45]]), lam=np.array([[0.0]]), radial_scale=np.array([[1.0]]))
-    moonlet = {
-        'a_px': 100.0,
-        'lam_deg': 0.0,
-        'propeller': {'length_deg': 10.0, 'width_px': 0.01, 'contrast': -0.5},
-    }
+    moonlet = typed_moonlet(
+        {
+            'a_px': 100.0,
+            'lam_deg': 0.0,
+            'amplitude': 0.0,
+            'propeller': {'length_deg': 10.0, 'width_px': 0.01, 'contrast': -0.5},
+        }
+    )
     split = split_sloped_pixels(
         slopes,
         np.zeros(0, dtype=np.int64),
@@ -50,7 +59,7 @@ def test_propeller_lobe_inside_a_footprint_curves_the_pixel() -> None:
     assert split.curved_pixels.tolist() == [0]
 
 
-def _busy_system() -> dict[str, Any]:
+def _busy_system() -> RingSystem:
     """Narrow ringlets, a ramp, and a propeller over the ramp, inclined and rotated."""
     features: list[dict[str, Any]] = [
         {'kind': 'ringlet', 'tau': 1.0, 'width_px': 0.7, 'orbit': _orbit(12.0 + 2.5 * i)}
@@ -71,7 +80,7 @@ def _busy_system() -> dict[str, Any]:
             'propeller': {'length_deg': 20.0, 'width_px': 1.0, 'contrast': 2.0},
         }
     ]
-    return system
+    return typed_ring_system(system)
 
 
 def test_cell_batches_change_no_pixel(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -87,13 +96,15 @@ def test_cell_batches_change_no_pixel(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _wave_cells(wavelength_px: float, tau: float) -> int:
     """The cells per segment a wave of this wavelength and tau gets over one sloped pixel."""
-    feature = {
-        'kind': 'wave',
-        'tau': tau,
-        'wavelength_px': wavelength_px,
-        'density_wave_damping_px': 1000.0,
-        'orbit': _orbit(10.0),
-    }
+    feature = typed_ring_feature(
+        {
+            'kind': 'wave',
+            'tau': tau,
+            'wavelength_px': wavelength_px,
+            'density_wave_damping_px': 1000.0,
+            'orbit': _orbit(10.0),
+        }
+    )
     orbit = ring_orbit_from_mapping(_orbit(10.0))
     placed = [PlacedFeature(feature=feature, orbit=orbit, lo=0.0, hi=1.0e6)]
     slopes = SlopeMap.empty((1, 1))
@@ -128,13 +139,15 @@ def test_a_wave_between_those_takes_some_cells() -> None:
 
 def test_a_footprint_holding_a_wave_launch_takes_the_most_cells() -> None:
     """A faint, long wave still takes every cell where its launch falls in the pixel."""
-    feature = {
-        'kind': 'wave',
-        'tau': 1.0,
-        'wavelength_px': 1000.0,
-        'density_wave_damping_px': 10000.0,
-        'orbit': _orbit(10.0),
-    }
+    feature = typed_ring_feature(
+        {
+            'kind': 'wave',
+            'tau': 1.0,
+            'wavelength_px': 1000.0,
+            'density_wave_damping_px': 10000.0,
+            'orbit': _orbit(10.0),
+        }
+    )
     orbit = ring_orbit_from_mapping(_orbit(10.0))
     placed = [PlacedFeature(feature=feature, orbit=orbit, lo=0.0, hi=1.0e9)]
     slopes = SlopeMap.empty((1, 2))
