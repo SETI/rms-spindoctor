@@ -38,10 +38,10 @@ from spindoctor.ui.sim_editor.body_appearance import BodyAppearanceMixin
 from spindoctor.ui.sim_editor.body_atmosphere import BodyAtmosphereMixin
 from spindoctor.ui.sim_editor.body_mesh_keys import MeshKeyStash
 from spindoctor.ui.sim_editor.body_tab import BodyTabMixin
+from spindoctor.ui.sim_editor.detector import build_detector_panel, build_noise_panel
 from spindoctor.ui.sim_editor.expected_outcome import ExpectedOutcomeMixin
 from spindoctor.ui.sim_editor.full_render import FullRenderRunner
 from spindoctor.ui.sim_editor.global_fields import NEW_SCENE_RANDOM_SEED, GlobalFieldsMixin
-from spindoctor.ui.sim_editor.noise import build_noise_panel
 from spindoctor.ui.sim_editor.optics_tab import OpticsTabMixin
 from spindoctor.ui.sim_editor.render_display import RenderDisplayMixin
 from spindoctor.ui.sim_editor.ring_advanced import RingAdvancedMixin
@@ -243,8 +243,9 @@ class CreateSimulatedImageModel(
         self._build_expected_panel(gen_layout)
 
         # The scene panels, each owning one block's controls.
+        self._detector_panel = build_detector_panel(lambda: self.sim_params, self._on_panel_edited)
         self._noise_panel = build_noise_panel(lambda: self.sim_params, self._on_panel_edited)
-        self._scene_panels = [self._noise_panel]
+        self._scene_panels = [self._detector_panel, self._noise_panel]
 
         # Add General tab first, then the fixed Optics and Artifacts tabs.
         self._tabs.addTab(self._general_tab, 'General')
@@ -318,6 +319,8 @@ class CreateSimulatedImageModel(
             panel: The panel whose controls the operator edited.
         """
         panel.save(self.sim_params)
+        # The detector model and binning decide which artifact modes the scene can use.
+        self._refresh_artifact_mode_availability()
         self._updater.request_update()
 
     def _on_press(self, event: QMouseEvent) -> None:

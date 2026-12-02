@@ -5462,11 +5462,13 @@ live preview. Launch it with:
 The editor is the :mod:`spindoctor.ui.sim_editor` package: a single
 ``QMainWindow`` (``CreateSimulatedImageModel``). Its controls are moving from one
 mixin per schema block to scene panels, one per scene block. A panel owns its
-controls, loads them from the scene, writes its block back, and shows, for each key
-the scene leaves out, the value the renderer will use, asked of
-``resolve_render_settings``. The window holds the panels in a list and talks to each
-only through the ``ScenePanel`` protocol. The ``noise`` block is a panel; the other
-blocks are still mixins:
+controls, loads them from the scene, and writes its block back. For each key left out
+of the scene, it shows the value that ``resolve_render_settings`` gives the renderer.
+It also shows the lines of any refusal about its block. The window holds the panels in
+a list and talks to each only through the ``ScenePanel`` protocol, and after each panel
+edit it refreshes the artifact mode rows, since the detector model and binning decide
+which modes a scene can use. The ``detector`` and ``noise`` blocks are panels; the
+other blocks are still mixins:
 
 .. list-table::
    :widths: 30 70
@@ -5482,30 +5484,43 @@ blocks are still mixins:
        field table. Each scalar field gets a row: a check box that says whether the
        scene sets the key, and a control whose kind, range, decimals, and tooltip come
        from the field's type, validators, editor hint, description, and default. A
-       field that holds a typed block gets a nested group whose block the scene carries
-       only while one of its keys is set. A field no generated control edits, such as a
-       list of mappings, is listed as an exception for its panel to handle.
-   * - ``noise.py``
-     - The ``noise`` panel, in the Artifacts tab: every ``noise`` key and the
-       ``noise.vidicon`` sub-block, generated from the field table. An unset key shows
-       the renderer's value, which follows the camera's noise and cosmic-ray groups of
-       ``instrument_defaults``. A new scene omits the ``noise`` block and renders the
-       same as a scene file that leaves the block out. The validator accepts every
-       key on every chain, though the vidicon chain reads only ``noise.vidicon`` and
-       the cosmic-ray rate.
+       row's label is the field's declared ``label``, else its name in words with
+       the unit its name ends in (``read_noise_dn`` reads "Read noise (DN)";
+       ``editor_label`` in ``spindoctor.sim.scene.declare``), and its tooltip
+       starts with the key. A number holds as many decimals as its hint's
+       ``decimals`` or ``step`` give, else four, and shows its value without
+       trailing zeros, in scientific notation below 0.001. A field that holds a typed
+       block gets a nested group whose block the scene carries only while one of its
+       keys is set. A field no generated control edits, such as a list of mappings,
+       is listed as an exception for its panel to handle. A panel may give some keys
+       a list of choices read from the scene's camera. A panel may also give a reason
+       for each key the camera does not use: such a row is grayed out, with the reason in
+       its tooltip, but keeps its check box while the scene sets the key.
+   * - ``detector.py``
+     - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
+       generated from the field table. An unset key shows the renderer's value: for
+       ``detector``, the camera's value in the scene's readout mode, with the well
+       and the signal scale stated as the frame uses them, so checking either row
+       renders the same frame; for ``noise``, the value that follows the camera's
+       noise and cosmic-ray groups of ``instrument_defaults``. The binning, gain
+       state, downlink table, and filter list the camera's readout modes, the gain
+       states of the selected mode (``Detector.gain_table``), its downlink tables,
+       and its filters. A downlink table or contour step is grayed out while the
+       frame's quantization does not read it (``QUANTIZATION_READERS``, which the
+       validator's rule reads too), and so is a filter or downlink table on a camera
+       that catalogs none. A noise key is grayed out when the scene's chain ignores it:
+       each chain declares the keys that it reads in ``NOISE_KEYS_READ``, beside the
+       chains, and a renderer test checks that changing each key changes a frame
+       exactly when its chain declares it. A new scene omits both blocks and renders
+       the same as a scene file that leaves them out.
    * - ``optics_tab.py``
      - The Optics tab: PSF, motion smear, distortion, ghosts, the stray-light
        panel, oversample, and the spacecraft-ephemeris error group. Each
        optical sub-block is a checkable group under absent-key discipline.
    * - ``artifacts_tab.py``
-     - The Artifacts tab: the instrument-defaults switch and the detector
-       override (every ``detector`` key but the filter) under per-key discipline --
-       an edit writes only its own key, so unedited keys keep tracking the
-       instrument catalog. The downlink table's first choice, ``camera default``, the
-       full well's lowest value, ``camera default``,
-       and the contour step's lowest value, ``default``, each remove their key. With
-       the instrument defaults on, each mode's row shows the values the defaults
-       give the mode.
+     - The Artifacts tab: the instrument-defaults switch, the ``detector`` and
+       ``noise`` panels, and the artifact mode rows. With the instrument defaults on,
+       each mode's row shows the values given to the mode by the defaults.
    * - ``stray_light.py``
      - Stray-light amplitude, direction, model, radial center (its panel is
        hosted in the Optics tab's stray-light group).
