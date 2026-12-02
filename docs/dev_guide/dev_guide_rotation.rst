@@ -122,7 +122,8 @@ to the boresight (see `The boresight convention`_) before it reports:
   from there.
 
 A technique that cannot measure a roll (``BodyBlobNav``, ``RingAnnulusNav``,
-``TitanHazeNav``, and the one-star paths of ``StarUniqueMatchNav`` and ``StarRefineNav``)
+``TitanHazeNav``, and the one-star paths of ``StarFieldFromCatalogNav``,
+``StarUniqueMatchNav``, and ``StarRefineNav``)
 reports ``rotation_rad = 0.0`` with the unobservable sentinel. Its shift is how far its
 own feature moved, which under a roll is the offset about the boresight only when the
 feature is at the boresight. Each such result therefore records the point it measured

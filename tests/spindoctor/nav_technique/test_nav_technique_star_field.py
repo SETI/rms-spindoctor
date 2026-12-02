@@ -1678,6 +1678,22 @@ def test_one_star_wide_offset_lock_recovers_offset(
     assert result.offset_px[1] == pytest.approx(planted[1], abs=0.5)
 
 
+def test_one_star_wide_offset_lock_states_its_shift_at_the_star_when_rotation_is_fitted(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
+) -> None:
+    """A one-star lock cannot measure a roll, so it records the star as its pivot."""
+    image, features = _one_star_wide_field(
+        make_star_feature, draw_gaussian_star, offset=(60.0, 80.0)
+    )
+    retune(StarFieldFromCatalogNav, wide_offset_one_star_enabled=True)
+    context = make_nav_context(image, extfov_margin_vu=(150, 150), fit_camera_rotation=True)
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert result.abstained_pivot_vu == pytest.approx((40.0, 50.0))
+
+
 def test_one_star_wide_offset_lock_confidence_capped_low(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,

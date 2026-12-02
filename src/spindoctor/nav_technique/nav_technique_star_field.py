@@ -1330,6 +1330,8 @@ class StarFieldFromCatalogNav(NavTechnique):
             diagnostics=diagnostics,
             rotation_rad=rotation_rad,
             sigma_rotation_rad=sigma_rotation_rad,
+            # A one-star lock cannot measure a roll; its shift is the star's.
+            abstained_pivot_vu=catalog_centroid_vu if fit_rotation and one_star_lock else None,
         )
 
     def _enumerate_candidates(
