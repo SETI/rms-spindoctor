@@ -441,6 +441,14 @@ def test_a_set_mode_stays_enabled_when_the_camera_changes(model: Any) -> None:
     assert model._artifacts_panel.modes['hot_pixels'].group.isEnabled() is True
 
 
+def test_a_set_mode_that_the_camera_lacks_has_disabled_parameters(model: Any) -> None:
+    """A set mode that the new camera lacks keeps its check box but not its parameters."""
+    _load(model, _COISS_NAC)
+    _enable(model, 'hot_pixels')
+    model._on_instrument('vgiss_1_nac')
+    assert model._artifacts_panel.modes['hot_pixels'].controls.isEnabled() is False
+
+
 def test_a_camera_change_grays_an_unset_mode_at_once(model: Any) -> None:
     """Choosing a camera that lacks a mode grays it out before the redraw."""
     _load(model, _COISS_NAC)

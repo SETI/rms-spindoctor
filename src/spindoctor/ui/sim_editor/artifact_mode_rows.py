@@ -116,8 +116,13 @@ class ModePanel:
         self._refresh_state()
 
     def _refresh_state(self) -> None:
-        """Enable the group while the scene can use the mode or sets it, and say why not."""
+        """Enable the group while the scene can use the mode or sets it, and say why not.
+
+        The parameter controls stay disabled while the scene cannot use the mode, even
+        when a set mode keeps the group enabled so that it can be removed.
+        """
         self.group.setEnabled(self._reason is None or self.is_set())
+        self.controls.setEnabled(self._reason is None)
         title = self.mode.label
         if self._camera_default:
             title += ' (camera default)'
