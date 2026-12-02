@@ -250,6 +250,16 @@ def test_a_decreasing_table_shows_the_refusal_in_the_panel(model: Any) -> None:
     assert 'gap_percentiles' in model._artifacts_panel.refusal.text()
 
 
+def test_editing_a_mode_drops_its_malformed_loaded_value(model: Any) -> None:
+    """Checking and then unchecking a mode that loaded as a number leaves the mode out."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'hot_pixels': 5}})
+    panel = _enable(model, 'hot_pixels')
+    panel.group.setChecked(False)
+    scene: dict[str, Any] = {}
+    model._artifacts_panel.save(scene)
+    assert 'artifacts' not in scene
+
+
 def test_a_mode_the_camera_lacks_shows_the_refusal(model: Any) -> None:
     """A loaded mode that the camera does not offer is refused, and the panel says so."""
     _load(model, {'instrument': 'vgiss_1_nac', 'size_v': 100, 'size_u': 100})
