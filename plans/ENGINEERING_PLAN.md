@@ -964,6 +964,13 @@ where they differ).
   and with a blank limit of 0 let a frame with no pixel read pass as clean.
   The saturated share now counts read pixels only, and a frame with no pixel
   read is blank.
+- **#1146** (this PR's work: `rf_nav_1146_star_field_raw_hits`) — on raw
+  star fields `StarFieldFromCatalogNav` matched only its 30 brightest
+  detections, and cosmic-ray hits and hot pixels, as wide as a star, filled
+  them. With more detections than `max_sources`, those agreeing with the
+  catalog at one offset beyond chance now enter first. Overlaps #764, whose
+  fix in the frozen #766 sets aside peaks sharper than a star; #764 stays
+  with that stack.
 - **#836 / #994** — the star model sometimes emits one catalog star twice
   under one feature ID (#836, 23 of 1986 F ring and spokes frames). #994 is
   a likely cause: the catalog reduction queries magnitude bins whose ends

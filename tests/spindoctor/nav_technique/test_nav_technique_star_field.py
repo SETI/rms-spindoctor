@@ -26,9 +26,12 @@ from spindoctor.nav_technique.nav_technique_star_field import (
     StarFieldFromCatalogNav,
     _binomial_upper_tail,
     _canonical_triplet_order,
+    _chance_agreement_floor,
     _detect_image_sources,
+    _DetectedSource,
     _enumerate_triplets,
     _hash_distance_sq,
+    _matcher_cohort,
     _optimal_inlier_assignment,
     _solve_translation,
     _star_photometry_saturated,
@@ -107,7 +110,6 @@ def test_detect_image_sources_finds_planted_stars(
         sigma_px=1.2,
         detection_sigma=4.0,
         centroid_box_half_px=3,
-        max_sources=30,
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
@@ -122,33 +124,71 @@ def test_detect_image_sources_finds_planted_stars(
         assert got[1] == pytest.approx(want[1], abs=0.01)
 
 
-def test_detect_image_sources_caps_at_max_sources(
-    draw_gaussian_star: DrawGaussianStarFactory,
-) -> None:
-    """``max_sources`` keeps the brightest peaks first."""
-    image = _star_field_image(
-        [(50.0, 50.0), (100.0, 100.0), (150.0, 150.0), (200.0, 200.0)],
-        draw=draw_gaussian_star,
-        peak_dn=200.0,
-    )
-    # Plant a fainter fifth peak — it must rank below the four brighter
-    # ones and get dropped when max_sources=4.
-    draw_gaussian_star(image, (250.0, 250.0), peak_dn=80.0, sigma=1.2)
-    detected = _detect_image_sources(
-        image,
-        image_noise_sigma=1.0,
-        sigma_px=1.2,
-        detection_sigma=4.0,
-        centroid_box_half_px=3,
+def test_matcher_cohort_is_the_brightest_without_agreement_beyond_chance() -> None:
+    """With no detection agreeing with the catalog beyond chance, the brightest are taken."""
+    detected = [_DetectedSource(v=40.0 * i, u=7.0 * i, peak_dn=100.0 - i) for i in range(6)]
+    cohort, n_agreeing = _matcher_cohort(
+        detected,
+        np.asarray([[500.0, 500.0], [600.0, 300.0], [700.0, 100.0]]),
+        margin_vu=(20, 20),
+        tolerance_px=2.0,
         max_sources=4,
-        isolation_inner_px=4,
-        isolation_outer_px=6,
-        isolation_max_ratio=0.5,
-        saturated_mask=None,
-        missing_mask=np.zeros(image.shape, dtype=bool),
+        false_lock_budget=0.01,
+        smear_px=0.0,
     )
-    assert len(detected) == 4
-    assert all(s.peak_dn >= detected[-1].peak_dn for s in detected)
+    assert cohort == detected[:4]
+    assert n_agreeing == 0
+
+
+@pytest.mark.parametrize(
+    ('smear_px', 'n_expected', 'takes_stars'), [(4.0, 5, True), (4.5, 0, False)]
+)
+def test_matcher_cohort_takes_agreement_only_for_point_stars(
+    smear_px: float, n_expected: int, takes_stars: bool
+) -> None:
+    """Agreement chooses the cohort only while the smear stays within the tolerance's diameter.
+
+    Five faint detections sit on five catalog stars at one offset and five brighter hits
+    lie outside every search window.  Smeared to 4 px, twice the 2 px tolerance, the stars
+    still count as points and the five agreeing detections are taken; smeared further, a
+    star's detections would agree along its trail, so the brightest are taken instead.
+
+    Parameters:
+        smear_px: The stars' expected smear length in pixels.
+        n_expected: The number of agreeing detections the cohort should report.
+        takes_stars: Whether the cohort is the five agreeing detections (else the hits).
+    """
+    cat = np.asarray(
+        [[100.0, 100.0], [200.0, 150.0], [150.0, 300.0], [300.0, 300.0], [50.0, 250.0]]
+    )
+    hits = [_DetectedSource(v=900.0 + 9.0 * i, u=900.0, peak_dn=500.0 - i) for i in range(5)]
+    stars = [_DetectedSource(v=v + 5.0, u=u + 5.0, peak_dn=50.0) for v, u in cat]
+    cohort, n_agreeing = _matcher_cohort(
+        hits + stars,
+        cat,
+        margin_vu=(20, 20),
+        tolerance_px=2.0,
+        max_sources=5,
+        false_lock_budget=0.01,
+        smear_px=smear_px,
+    )
+    assert n_agreeing == n_expected
+    assert cohort == (stars if takes_stars else hits)
+
+
+def test_chance_agreement_floor_matches_the_poisson_tail() -> None:
+    """The floor is the first count whose chance tail fits the budget.
+
+    With 101 pairs over a window that puts 0.1 other pairs within the tolerance of each,
+    101 pairs times ``P(Poisson(0.1) >= 3)`` is 0.0156, over the 0.01 budget, and times
+    ``P(Poisson(0.1) >= 4)`` is 0.0004, so five agreeing stars (four besides one's own)
+    is the floor.
+    """
+    window_area = 100 * math.pi * 2.0**2 / 0.1
+    floor = _chance_agreement_floor(
+        101, window_area_px2=window_area, tolerance_px=2.0, false_lock_budget=0.01
+    )
+    assert floor == 5
 
 
 def test_detect_image_sources_returns_empty_when_blank() -> None:
@@ -160,7 +200,6 @@ def test_detect_image_sources_returns_empty_when_blank() -> None:
         sigma_px=1.2,
         detection_sigma=4.0,
         centroid_box_half_px=3,
-        max_sources=30,
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
@@ -191,7 +230,6 @@ def test_detect_image_sources_ranks_a_star_above_a_brighter_ridge(
         sigma_px=1.2,
         detection_sigma=4.0,
         centroid_box_half_px=3,
-        max_sources=30,
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
@@ -476,6 +514,131 @@ def test_star_field_recovers_planted_offset(
     assert result.offset_px[1] == pytest.approx(planted[1], abs=0.5)
     assert isinstance(result.diagnostics, StarFieldDiagnostics)
     assert result.diagnostics.n_inliers >= 6
+
+
+def test_star_field_matches_stars_outshone_by_hits_of_their_width(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Stars fainter than more hits than the matcher takes are still matched.
+
+    Forty hits as wide as a star and five times as bright stand for a raw frame's
+    cosmic rays, whose charge spreads over a star's width, so neither shape nor
+    brightness tells them from the stars.  Only the stars agree with the catalog
+    at one offset.
+
+    Parameters:
+        make_nav_context: Builds a populated NavContext around an image.
+        make_star_feature: Builds a STAR feature.
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    centers = [
+        (60.0, 80.0),
+        (110.0, 130.0),
+        (180.0, 90.0),
+        (220.0, 200.0),
+        (90.0, 240.0),
+        (250.0, 70.0),
+        (320.0, 300.0),
+        (300.0, 160.0),
+    ]
+    image = _star_field_image(centers, draw=draw_gaussian_star, shape=(400, 400), peak_dn=60.0)
+    rng = np.random.default_rng(1146)
+    taken = list(centers)
+    while len(taken) < len(centers) + 40:
+        hit = (float(rng.integers(10, 390)), float(rng.integers(10, 390)))
+        if all(math.hypot(hit[0] - v, hit[1] - u) > 12.0 for v, u in taken):
+            taken.append(hit)
+            draw_gaussian_star(image, hit, peak_dn=300.0, sigma=1.2)
+    planted = (6.0, -4.0)
+    features = _make_star_field_features(centers, make_feature=make_star_feature, offset=planted)
+    result = StarFieldFromCatalogNav().navigate(
+        features, make_nav_context(image, extfov_margin_vu=(32, 32))
+    )
+    assert result.spurious is False
+    assert result.offset_px[0] == pytest.approx(planted[0], abs=0.1)
+    assert result.offset_px[1] == pytest.approx(planted[1], abs=0.1)
+
+
+def test_wide_offset_fallback_takes_the_brightest_detections(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """The wide-offset fallback ignores the sources agreement put in the triplet cohort.
+
+    Four stars agree with the catalog, too few for the triplet matcher, and only the
+    brightest is among the 30 brightest sources.  The fallback's chance model holds for
+    sources chosen by brightness alone, so it finds one inlier among those and refuses.
+
+    Parameters:
+        make_nav_context: Builds a populated NavContext around an image.
+        make_star_feature: Builds a STAR feature.
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    centers = [(80.0, 90.0), (300.0, 120.0), (150.0, 310.0), (320.0, 300.0)]
+    image = np.zeros((400, 400), dtype=np.float64)
+    for i, center in enumerate(centers):
+        draw_gaussian_star(image, center, peak_dn=400.0 if i == 0 else 60.0, sigma=1.2)
+    rng = np.random.default_rng(764)
+    taken = list(centers)
+    while len(taken) < len(centers) + 40:
+        hit = (float(rng.integers(10, 390)), float(rng.integers(10, 390)))
+        if all(math.hypot(hit[0] - v, hit[1] - u) > 12.0 for v, u in taken):
+            taken.append(hit)
+            draw_gaussian_star(image, hit, peak_dn=200.0, sigma=1.2)
+    features = _make_star_field_features(
+        centers, make_feature=make_star_feature, offset=(20.0, -30.0)
+    )
+    result = StarFieldFromCatalogNav().navigate(
+        features, make_nav_context(image, extfov_margin_vu=(60, 60))
+    )
+    assert result.spurious is True
+
+
+def test_wide_offset_fallback_runs_when_the_cohort_has_no_triplet(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cohort with no valid triplet still reaches the fallback on the brightest sources.
+
+    The cohort is four collinear detections, so it has no triplet, while the catalog and
+    the brightest detections do.
+
+    Parameters:
+        make_nav_context: Builds a populated NavContext around an image.
+        make_star_feature: Builds a STAR feature.
+        monkeypatch: Replaces the fallback with a recorder that never finds a lock.
+    """
+    calls: list[int] = []
+
+    def fake_wide(self: StarFieldFromCatalogNav, **kwargs: object) -> None:
+        calls.append(len(cast(np.ndarray, kwargs['det_points_arr'])))
+
+    monkeypatch.setattr(StarFieldFromCatalogNav, '_wide_offset_asterism_match', fake_wide)
+    technique = StarFieldFromCatalogNav()
+    features = _make_star_field_features(
+        [(80.0, 90.0), (300.0, 120.0), (150.0, 310.0), (320.0, 300.0)],
+        make_feature=make_star_feature,
+        offset=(0.0, 0.0),
+    )
+    line = [_DetectedSource(v=50.0 + 20.0 * i, u=50.0, peak_dn=10.0) for i in range(4)]
+    spread = [
+        _DetectedSource(v=v, u=u, peak_dn=100.0)
+        for v, u in [(80.0, 90.0), (300.0, 120.0), (150.0, 310.0)]
+    ]
+    technique._match_and_fit(
+        features=features,
+        detected=line,
+        brightest=spread,
+        ranked_catalog=features,
+        context=make_nav_context(np.zeros((400, 400), dtype=np.float64)),
+        n_detected_sources=len(line),
+        n_catalog_predicted=len(features),
+    )
+    assert calls == [3]
 
 
 def test_star_field_centers_saturated_stars(
@@ -1650,7 +1813,6 @@ def test_detect_image_sources_leaves_a_missing_pixel_out_of_the_saturated_fit(
         sigma_px=1.2,
         detection_sigma=4.0,
         centroid_box_half_px=3,
-        max_sources=30,
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,

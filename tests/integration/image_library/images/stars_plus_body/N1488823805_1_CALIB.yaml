@@ -30,7 +30,7 @@ ground_truth:
 
 expected:
   status: success
-  confidence_tier: medium
+  confidence_tier: high
   primary_technique: StarRefineNav
   techniques_must_run:
   - BodyLimbNav
