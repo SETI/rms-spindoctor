@@ -241,7 +241,8 @@ def fit_latitude_law(
     pools = pooled_cumulative(patches, fit_mags)
     if len(pools) < FIT_MIN_LATITUDE_BINS:
         raise ValueError(
-            f'the patches fill {len(pools)} latitude bins; the fit needs {FIT_MIN_LATITUDE_BINS}'
+            f'the fit needs patches in at least {FIT_MIN_LATITUDE_BINS} latitude bins, '
+            f'and these fill {len(pools)}'
         )
     mags = np.array(fit_mags)
 
