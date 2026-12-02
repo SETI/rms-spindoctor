@@ -6,7 +6,9 @@ The orchestrator turns one observation into one ``NavResult``:
 2. Iterate registered ``NavModel`` instances and gather features and
    annotations from each.
 3. Apply the ``FeatureReliabilityGate`` to drop bad-data features.
-4. Run every feasible prior-free technique on the surviving features.
+4. Run every feasible prior-free technique on the surviving features.  When the
+   techniques that fit a roll agree on an angle, restate the shift of every one that
+   could not about the boresight with it.
 5. Combine pass-1 results via the ``ensemble`` function to derive a prior.
 6. Run prior-required techniques against the derived prior.
 7. Combine the union of pass-1 and pass-2 results via ``ensemble``.
@@ -244,31 +246,45 @@ def _feature_source_bodies(feature: NavFeature) -> frozenset[str]:
     return frozenset({feature.body_name}) if feature.body_name else frozenset()
 
 
-def _agreed_rotation_rad(pass1_ensemble: NavResult, max_rotation_deg: float) -> float | None:
-    """Return the roll pass 1 agreed on, or ``None`` when it measured none.
+def _agreed_rotation_rad(
+    pass1_results: list[NavTechniqueResult], max_rotation_deg: float
+) -> float | None:
+    """Return the roll the pass-1 solvers agree on, or ``None`` when they measured none.
 
-    The angle is the pass-1 ensemble's, combined from the results it actually used.
-    It counts as agreed only when pass 1 succeeded and the combined angle's 1-sigma
-    uncertainty is smaller than the camera's ``max_rotation_deg``.  Results that
-    report angle ``0.0`` with the unobservable sentinel combine to an uncertainty
-    far larger than any allowed roll, so they do not make an angle agreed.
+    A solver is a result that is not spurious and fitted an angle: it reports
+    ``rotation_rad`` with a ``(3, 3)`` covariance and has no ``abstained_pivot_vu``.
+    The solvers' angles combine as an inverse-variance weighted mean, each weighted by
+    the inverse of its angle variance, the covariance's ``[2, 2]`` entry.  The combined
+    angle counts as agreed only when its 1-sigma uncertainty, the inverse square root
+    of the summed weights, is smaller than the camera's ``max_rotation_deg``.  A result
+    that reports angle ``0.0`` with the unobservable sentinel carries almost no weight,
+    so on its own it does not make an angle agreed.
 
     Parameters:
-        pass1_ensemble: The pass-1 ensemble result.
+        pass1_results: The pass-1 technique results.
         max_rotation_deg: The camera's ``max_rotation_deg``.
 
     Returns:
         The agreed angle in radians, or ``None``.
     """
-    if (
-        pass1_ensemble.status != 'success'
-        or pass1_ensemble.rotation_rad is None
-        or pass1_ensemble.sigma_rotation_rad is None
-    ):
+    total_weight = 0.0
+    weighted_sum = 0.0
+    for result in pass1_results:
+        if (
+            result.spurious
+            or result.rotation_rad is None
+            or result.abstained_pivot_vu is not None
+            or result.covariance_px2.shape != (3, 3)
+        ):
+            continue
+        weight = 1.0 / float(result.covariance_px2[2, 2])
+        total_weight += weight
+        weighted_sum += weight * result.rotation_rad
+    if total_weight == 0.0:
         return None
-    if pass1_ensemble.sigma_rotation_rad >= math.radians(max_rotation_deg):
+    if 1.0 / math.sqrt(total_weight) >= math.radians(max_rotation_deg):
         return None
-    return pass1_ensemble.rotation_rad
+    return weighted_sum / total_weight
 
 
 def _bodies_with_non_spurious_primary(
@@ -667,6 +683,14 @@ class NavOrchestrator(NavBase):
                 model_metadata=model_metadata,
                 annotations=annotations,
             )
+        # A technique that cannot measure a roll measured its shift at its own feature.
+        # Convert it with the angle the solvers agree on before pass 1 compares the
+        # shifts, so that every result states its offset about the boresight.
+        agreed_rotation_rad = _agreed_rotation_rad(pass1_results, context.max_rotation_deg)
+        if agreed_rotation_rad is not None:
+            pass1_results = self._convert_abstained_shifts(
+                pass1_results, agreed_rotation_rad, context, pass_name='Pass 1'
+            )
         pass1_ensemble = ensemble(
             pass1_results,
             feature_inventory=feature_inventory,
@@ -692,7 +716,6 @@ class NavOrchestrator(NavBase):
         # would lock pass-2 toward one arbitrary mode instead of letting pass-2
         # evidence break the tie.  ('failed' already returned above.)
         prior_sources: frozenset[str] = frozenset()
-        agreed_rotation_rad = _agreed_rotation_rad(pass1_ensemble, context.max_rotation_deg)
         if (
             pass1_ensemble.status == 'success'
             and pass1_ensemble.offset_px is not None
@@ -722,20 +745,12 @@ class NavOrchestrator(NavBase):
                 len(pass2_results),
                 ', '.join(sorted(prior_sources)),
             )
-        all_results = pass1_results + pass2_results
-        if agreed_rotation_rad is not None:
-            # A technique that cannot measure a roll measured its shift at its own
-            # feature; convert it with the angle the solvers agreed on, so that it
-            # states the same offset about the boresight as they do.
-            boresight = boresight_extfov_vu(context)
-            all_results = [
-                convert_abstained_shift(r, agreed_rotation_rad, boresight) for r in all_results
-            ]
-            self._logger.info(
-                'Converted the shifts of techniques that did not fit a roll with the '
-                'pass-1 angle %.4f deg',
-                math.degrees(agreed_rotation_rad),
+        if agreed_rotation_rad is not None and pass2_results:
+            # A pass-2 result that could not fit a roll is converted with the same angle.
+            pass2_results = self._convert_abstained_shifts(
+                pass2_results, agreed_rotation_rad, context, pass_name='Pass 2'
             )
+        all_results = pass1_results + pass2_results
         # Final ensemble over the union of both passes' results.
         final = ensemble(
             all_results,
@@ -749,6 +764,38 @@ class NavOrchestrator(NavBase):
         self._log_final_result(final)
         self._log_status_reason(final.status_reason)
         return final
+
+    def _convert_abstained_shifts(
+        self,
+        results: list[NavTechniqueResult],
+        rotation_rad: float,
+        context: NavContext,
+        *,
+        pass_name: str,
+    ) -> list[NavTechniqueResult]:
+        """Convert every result that could not fit a roll with the agreed angle.
+
+        Each such result is restated about the boresight with
+        :func:`~spindoctor.nav_technique.nav_technique.convert_abstained_shift`; the
+        others come back unchanged.
+
+        Parameters:
+            results: Technique results from one pass.
+            rotation_rad: The angle the pass-1 solvers agree on, in radians.
+            context: Per-image NavContext.
+            pass_name: The pass the results come from, for the log line.
+
+        Returns:
+            The results, in their order, with the abstainers converted.
+        """
+        boresight = boresight_extfov_vu(context)
+        self._logger.info(
+            '%s: converting the shifts of techniques that did not fit a roll with the '
+            'agreed angle %.4f deg',
+            pass_name,
+            math.degrees(rotation_rad),
+        )
+        return [convert_abstained_shift(r, rotation_rad, boresight) for r in results]
 
     def _log_classifier_verdict(self, classifier: NavImageClassifierResult) -> None:
         """Emit the per-image image-quality classifier verdict at INFO."""

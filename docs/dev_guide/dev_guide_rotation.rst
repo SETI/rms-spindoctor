@@ -131,15 +131,21 @@ its shift at,
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`:
 the weighted mean of the blobs' predicted centers, the centroid of the annulus
 template's painted pixels, Titan's predicted center, or the star's predicted position.
-When a successful pass 1 combined an angle whose 1-sigma uncertainty is smaller than the
-camera's ``max_rotation_deg``, the orchestrator
-converts every such result with the pass-1 angle
-(:func:`~spindoctor.nav_technique.nav_technique.convert_abstained_shift`) before the
-final ensemble. The result keeps its own angle, ``0.0``, and its sentinel; only its
-shift and the shift's covariance change. When no solver measured an angle, the result
-is used as it stands.
+As soon as pass 1 has run, the orchestrator combines the angles of the techniques that
+fitted one, the solvers, each weighted by the inverse of its angle variance. When the
+combined angle's 1-sigma uncertainty is smaller than the camera's ``max_rotation_deg``,
+that angle is the agreed one, and the orchestrator converts every pass-1 result that
+could not measure a roll with it
+(:func:`~spindoctor.nav_technique.nav_technique.convert_abstained_shift`). This happens
+before the pass-1 ensemble checks which results agree. Unconverted, a shift measured
+500 px from the boresight differs from the offset by about 9 px under a 1 degree roll,
+and the ensemble would report a conflict that is not there. A converted result keeps
+its own angle, ``0.0``, and its sentinel; only its shift and the shift's covariance
+change. A pass-2 result that could not measure a roll is converted with the same angle
+before the final ensemble. When no solver measured an angle, every result is used as it
+stands.
 
-The same angle also goes to pass 2, on the pass-2 context
+The agreed angle also goes to pass 2, on the pass-2 context
 (:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.prior_rotation_rad`).
 ``StarRefineNav`` looks for each star where pass 1 places it, at
 :math:`B + R (x - B + d)` with :math:`d` the prior offset, rather than at
