@@ -195,7 +195,7 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _camera_choices(choices: Callable[[str | None], Sequence[Any]]) -> ChoiceSource:
-    """A choice source that reads the scene's camera, offering nothing for an unknown one.
+    """A choice source that reads the scene's camera, offering an empty list for an unknown one.
 
     Parameters:
         choices: Returns the choices of a camera, by its instrument name.

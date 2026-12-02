@@ -5431,7 +5431,7 @@ The editor is the :mod:`spindoctor.ui.sim_editor` package: a single
 mixin per schema block to scene panels, one per scene block. A panel owns its
 controls, loads them from the scene, writes its block back, shows, for each key left
 out of the scene, the value used by the renderer, asked of ``resolve_render_settings``,
-and shows the lines of a refusal that name its block. The window holds the panels in
+and shows the lines of a refusal about its block. The window holds the panels in
 a list and talks to each only through the ``ScenePanel`` protocol, and after each panel
 edit it refreshes the artifact mode rows, since the detector model and binning decide
 which modes a scene can use. The ``detector`` and ``noise`` blocks are panels; the

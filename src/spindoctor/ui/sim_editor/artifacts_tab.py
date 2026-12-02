@@ -17,7 +17,7 @@ unchecked switch or mode leaves its key absent, an enabled mode starts as an
 empty map, and every parameter key appears only once its widget is edited, so keys
 the operator never touched track the instrument's detector defaults.  If the scene's
 instrument doesn't offer a mode, or the scene's detector chain can't render it, the
-mode's row is disabled, and its tooltip says why.  If the scene already includes such
+mode's row is disabled, and its tooltip says why.  If the scene includes such
 a mode, its row stays enabled until the author turns the mode off.  The rows refresh
 when the instrument or the ``detector`` block changes.
 """

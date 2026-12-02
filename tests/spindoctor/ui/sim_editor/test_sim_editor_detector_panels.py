@@ -376,7 +376,7 @@ def _resolved_detector(scene: dict[str, Any]) -> dict[str, Any]:
 
 @pytest.mark.parametrize('key', _CHECKABLE_KEYS)
 def test_checking_a_detector_row_keeps_the_renderers_values(model: Any, key: str) -> None:
-    """Checking a row writes the value the renderer already uses, so the frame keeps them."""
+    """Checking a row writes the value used by the renderer, so the frame stays the same."""
     model._apply_params_dict(_COISS_NAC)
     before = _resolved_detector(model.sim_params)
     model._detector_panel.controls.rows[key].set_check.setChecked(True)

@@ -78,8 +78,8 @@ __all__ = [
 #: number, or a line of text.
 ControlKind = Literal['bool', 'choice', 'float', 'int', 'text']
 
-# The decimal places of a number control whose field declares neither decimals nor a
-# step.  A control shows a value with its trailing zeros dropped, so these set only the
+# The decimal places of a number control unless its field's hint states its decimals
+# or a step.  A control shows a value with its trailing zeros dropped, so these set only the
 # finest value it holds.
 _DEFAULT_DECIMALS = 4
 # The limit of a number control on a side left unlimited by its field.
@@ -915,7 +915,7 @@ class BlockPanel:
             self.controls.show_unavailable(self._unavailable(scene))
 
     def show_refusal(self, error: SimSceneValidationError | None) -> None:
-        """Show each line of a refusal that names a key of the block.
+        """Show each line of a refusal about a key of the block.
 
         A validation line reads ``<source>: <block>.<key>: <reason>``; the panel shows
         the part after the source.  Choice keys follow the scene's camera even while the

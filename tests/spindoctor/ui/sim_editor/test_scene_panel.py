@@ -228,7 +228,7 @@ def test_a_label_reads_the_key_in_words_with_its_unit(block: type, name: str, la
 
 
 def test_a_row_label_keeps_the_key_in_its_tooltip(controls: BlockControls) -> None:
-    """A row's label reads in words, and its tooltip names the scene key."""
+    """A row's label reads in words, and its tooltip starts with the scene key."""
     label = controls.rows['fraction'].label
     assert (label.text(), label.toolTip().startswith('fraction: ')) == ('Fraction:', True)
 

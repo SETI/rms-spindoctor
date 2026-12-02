@@ -216,7 +216,7 @@ class RenderDisplayMixin(SimEditorBase):
     def _show_refusal(self, error: SimSceneValidationError) -> None:
         """Say in the status bar why the scene is refused, keeping the last picture.
 
-        Each scene panel also shows the lines of the refusal that name its block.
+        Each scene panel also shows the lines of the refusal about its block.
 
         Parameters:
             error: The refusal, from validation or from a rule checked only by the
