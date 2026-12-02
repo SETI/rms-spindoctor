@@ -277,6 +277,19 @@ def test_a_return_press_after_focus_loss_keeps_the_typed_digits(qapp: QApplicati
     assert box.value() == 0.123456
 
 
+def test_a_return_press_on_a_loaded_value_keeps_its_digits(
+    qapp: QApplication, controls: BlockControls
+) -> None:
+    """Return without a change leaves the loaded value as the scene gave it."""
+    row = controls.rows['fraction']
+    row.load(0.123456789)
+    qapp.sendEvent(
+        row.editor,
+        QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+    )
+    assert row.value() == 0.123456789
+
+
 def test_a_key_the_camera_does_not_use_is_grayed_out(controls: BlockControls) -> None:
     """An unset row whose key is unused is grayed out, and its tooltip says why."""
     controls.show_unavailable({'fraction': 'The camera ignores it.'})

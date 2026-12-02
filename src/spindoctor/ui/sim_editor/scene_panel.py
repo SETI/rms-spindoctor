@@ -657,9 +657,19 @@ class FieldRow(QWidget):
 
     def _on_value_edited(self, *_args: Any) -> None:
         """Pass an edit of a set key on, which replaces the value loaded for it."""
-        if self.is_set():
-            self._loaded = None
-            self.edited.emit()
+        if not self.is_set():
+            return
+        editor = self.editor
+        if (
+            isinstance(editor, QDoubleSpinBox)
+            and isinstance(self._loaded, float | int)
+            and editor.value() == round(float(self._loaded), editor.decimals())
+        ):
+            # Return pressed without a change re-emits the value, which must not
+            # replace the loaded digits that the control rounds.
+            return
+        self._loaded = None
+        self.edited.emit()
 
 
 class BlockControls(QWidget):
