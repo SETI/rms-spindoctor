@@ -8,8 +8,8 @@ implemented yet -- and every consumer (the scene validator, the detector stage, 
 telemetry stage) reads that description rather than carrying its own copy.  Each
 stage applies its active modes in one loop, in slot order, calling each mode's
 applier from the stage's applier table, so adding a mode is its registry entry and
-its applier, with no change to the validator, the block schema, or the stage's
-loop.  The detector models and the
+its applier, and the validator, the block schema, and the stage's loop stay as
+they are.  The detector models and the
 quantization modes that the scene, the instrument schema, and the sim editor accept
 are in :mod:`spindoctor.sim.artifact_modes.params`.
 

@@ -303,7 +303,7 @@ def _readout_dark_profile(size_v: int, cfg: Mapping[str, Any], binning: int) -> 
 
 
 def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator) -> None:
-    """Run the vidicon DN chain: no electron conversion, DN-domain noise.
+    """Run the vidicon DN chain: the signal stays in DN, with DN-domain noise.
 
     The vidicon is not photon-noise dominated, so its signal maps straight to
     the 8-bit DN full scale and the noise is applied in DN: a line-correlated
@@ -327,10 +327,10 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     records: dict[str, Any] = {}
     signal_dn = np.maximum(frame.signal, 0.0) * dp.signal_full_scale_frac * dp.full_well_dn
     size_v, size_u = signal_dn.shape
-    # Point sources on the vidicon are already DN (the vidicon has no electron
-    # domain): add them onto the converted signal before the DN-domain noise, so
+    # Point sources on the vidicon are in DN (the vidicon works in DN throughout):
+    # add them onto the converted signal before the DN-domain noise, so
     # the read noise and the bands ride on the star cores as they do on the
-    # extended signal.  The optics PSF has already shaped them.  The shutter shades
+    # extended signal.  The optics PSF shapes them first.  The shutter shades
     # the exposure, and the photoconductive target stores at most its full-scale
     # charge, so the exposure saturates there after the shading.
     dn: NDArrayFloatType = signal_dn + frame.point_e
@@ -624,8 +624,8 @@ def _beam_bend(
 
 # Where each detector artifact mode acts in each chain: the chain's points, in chain
 # order, and at each point the appliers of the modes that act there, keyed by registry
-# name.  At each point the chain applies the active modes in slot order.  A mode a chain
-# has no applier for never renders on it, and fixed_pattern acts at two points of the
+# name.  At each point the chain applies the active modes in slot order.  A mode that lacks an
+# applier in a chain never renders on it, and fixed_pattern acts at two points of the
 # CCD chain: its response on the light and its additive pattern on the DN.
 _CCD_POINTS: dict[str, dict[str, DetectorApplier]] = {
     'light': {'shutter_shading': _shutter_shading, 'fixed_pattern': _fixed_pattern_response},

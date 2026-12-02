@@ -16,7 +16,7 @@ draws from its own seeded generator.
 Order within the telemetry stage is physical: compression runs before the
 structured loss (a lossy codec compresses, then packets drop), and the
 geometric-correction scars run after it (they emulate archive processing applied
-to the already-loss-bearing raw frame).
+after the losses).
 """
 
 from __future__ import annotations

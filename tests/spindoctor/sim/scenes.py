@@ -172,8 +172,8 @@ def telemetry_context(**overrides: Any) -> TelemetryContext:
 
     Parameters:
         **overrides: The fields the test sets.  The others are a raw 12-bit frame's: the
-            marker 0, the ceiling 4095, no calibration, no feature loci, uniform
-            placement, no binning, and no truth window.
+            marker 0, the ceiling 4095, calibration unset, empty feature loci, uniform
+            placement, unit binning, and an unset truth window.
 
     Returns:
         The context.

@@ -17,7 +17,7 @@ of transmission:
 3. Structured data loss: commanded frame shapes, then the lossless compressor's cuts,
    then line losses, then block losses and downlink gaps, then garble, then per-pixel
    losses, then the row-0 header.
-4. Archive-processing scars, applied to the already-loss-bearing frame.  A ground
+4. Archive-processing scars, applied after the losses.  A ground
    pipeline leaves them in its product when it removes reseau marks and resamples
    the frame onto a corrected geometry: ``reseau_scars`` (reseau-removal smudges
    on the lattice) then ``resample_texture`` (the resample warp, blank border, and

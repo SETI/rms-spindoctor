@@ -2095,7 +2095,7 @@ finds each mode's applier in
 ``truth_window`` holds the first slot: it sets the context's protected rectangle,
 which compression and the block and line losses leave clean. Lossy compression comes
 next (a codec compresses, then packets drop), then the structured losses, then the
-archive-processing scars on the already-loss-bearing frame: the marks a ground
+archive-processing scars, applied after the losses: the marks a ground
 pipeline leaves when it removes reseau marks and resamples the frame onto a
 corrected geometry (see :doc:`instruments/voyager_iss`).
 
@@ -2168,8 +2168,8 @@ Detector-stage modes
 Applied inside the detector electron chain, each at the physically right point (the
 readout dark with the dark current, banding in electrons pre-DN, fixed-pattern
 PRNU multiplicative pre-Poisson, serial tail as a post-gain DN undershoot). Each
-chain names its points, such as the collected light, the charge before shot noise,
-and the digitized DN, and the appliers of the modes that act at each. At each point
+chain lists its points, such as the collected light, the charge before shot noise,
+and the digitized DN, with the appliers of the modes that act at each. At each point
 the chain applies its active modes in slot order
 (:data:`~spindoctor.sim.artifact_modes.DETECTOR_MODE_ORDER`), each through its
 applier, which takes the plane, the mode's resolved configuration, the mode's own
