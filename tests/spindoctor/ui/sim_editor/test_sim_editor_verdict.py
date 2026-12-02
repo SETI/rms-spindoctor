@@ -442,7 +442,7 @@ def _two_overlapping_bodies(model: Any) -> None:
 
 @pytest.mark.parametrize('redraws', [1, 2])
 def test_a_scene_the_render_refuses_shows_the_refusal(model: Any, redraws: int) -> None:
-    """Each redraw of a scene only the render refuses names the refusal, with no dialog."""
+    """Each redraw of a scene only the render refuses shows the refusal, with no dialog."""
     _two_overlapping_bodies(model)
     for _ in range(redraws):
         model._update_image()

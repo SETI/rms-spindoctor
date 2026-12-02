@@ -24,6 +24,7 @@ from spindoctor.sim.scene.declare import EditorHint, FloatWithin, optional
 from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldControl, field_control
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
+_Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996))]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -40,6 +41,7 @@ class _Block:
     scale: Positive | None = optional('truth', 'A scale.', when_absent="the camera's value")
     fraction: Unit | None = optional('truth', 'A fraction.', default=0.5)
     tilt: _Tilt | None = optional('truth', 'A tilt.', default=0.0)
+    fine: _Fine | None = optional('truth', 'A fine value.', default=0.5)
     count: NonNegInt | None = optional(
         'truth', 'A count.', default=3, editor=EditorHint(minimum=2.0, maximum=9.0)
     )
@@ -75,7 +77,12 @@ def test_a_closed_range_is_the_controls_range() -> None:
 
 def test_a_declared_range_bounds_the_control() -> None:
     """A FloatWithin range bounds the control, an open end one step inside."""
-    assert _limits('tilt') == ('float', -90.0 + 1e-4, 90.0)
+    assert _limits('tilt') == ('float', -89.9999, 90.0)
+
+
+def test_limits_finer_than_the_control_move_inward() -> None:
+    """Limits between the control's steps move inward to the nearest step."""
+    assert _limits('fine') == ('float', 1e-4, 0.9999)
 
 
 def test_an_editor_hint_narrows_the_range() -> None:
@@ -91,7 +98,7 @@ def test_a_literal_is_a_choice() -> None:
 
 
 def test_a_list_field_has_no_generated_control() -> None:
-    """A field holding a list gets no generated control."""
+    """A field holding a list is not given a generated control."""
     assert _control('spans') is None
 
 
@@ -145,6 +152,15 @@ def test_a_nested_block_appears_only_while_set(controls: BlockControls) -> None:
     written = controls.block()
     row.set_check.setChecked(False)
     assert (written, controls.block()) == ({'inner': {'depth': 1.0}}, {})
+
+
+def test_a_loaded_value_finer_than_its_control_survives_an_edit(
+    controls: BlockControls,
+) -> None:
+    """Editing one row keeps another row's loaded value exactly, finer than its control."""
+    controls.load({'fraction': 0.123456, 'tilt': 1.0})
+    _spin(controls, 'tilt').setValue(2.0)
+    assert controls.block() == {'fraction': 0.123456, 'tilt': 2.0}
 
 
 def test_a_loaded_block_round_trips(controls: BlockControls) -> None:

@@ -23,6 +23,7 @@ field declares one, so no control produces a value that validation refuses.
 """
 
 import dataclasses
+import math
 import types
 import typing
 from collections.abc import Callable, Mapping
@@ -73,6 +74,8 @@ _UNLIMITED_FLOAT = 1.0e9
 # The limit of a whole-number control on a side its field leaves unlimited: the
 # largest value a Qt spin box holds.
 _UNLIMITED_INT = 2**31 - 1
+# How far, in control steps, a limit may sit from a step and still count as on it.
+_ALIGNED = 1e-6
 
 
 @dataclass(frozen=True)
@@ -210,6 +213,11 @@ def _number_limits(
     if hint is not None:
         low = max(low, hint.minimum)
         high = min(high, hint.maximum)
+    # A spin box rounds its limits to the step it shows, so each limit moves inward to
+    # the nearest value the control holds; the tolerance keeps a limit already on a step.
+    steps = round(1.0 / unit)
+    low = math.ceil(low * steps - _ALIGNED) / steps
+    high = math.floor(high * steps + _ALIGNED) / steps
     return low, high
 
 
@@ -300,6 +308,8 @@ class FieldRow(QWidget):
         layout.addWidget(self.set_check)
         layout.addWidget(self.editor, stretch=1)
         self._unset_value: Any = control.fallback
+        # The value the scene loaded for the key, until the operator edits the row.
+        self._loaded: Any = None
         self.load(None)
         self.set_check.toggled.connect(self._on_set_toggled)
 
@@ -337,9 +347,15 @@ class FieldRow(QWidget):
         return self.set_check.isChecked()
 
     def value(self) -> Any:
-        """The value the scene sets, or None when it leaves the key out."""
+        """The value the scene sets, or None when it leaves the key out.
+
+        A loaded value is kept exactly until the operator edits the row, so a value
+        finer than the control shows survives a save.
+        """
         if not self.is_set():
             return None
+        if self._loaded is not None:
+            return self._loaded
         return self._shown_value()
 
     def _shown_value(self) -> Any:
@@ -382,6 +398,7 @@ class FieldRow(QWidget):
         self.set_check.setChecked(value is not None)
         self.set_check.blockSignals(False)
         self.editor.setEnabled(value is not None)
+        self._loaded = value
         self._show(self._unset_value if value is None else value)
 
     def show_unset(self, value: Any) -> None:
@@ -398,13 +415,15 @@ class FieldRow(QWidget):
     def _on_set_toggled(self, checked: bool) -> None:
         """Set the key to the value shown, or leave it out of the scene."""
         self.editor.setEnabled(checked)
+        self._loaded = None
         if not checked:
             self._show(self._unset_value)
         self.edited.emit()
 
     def _on_value_edited(self, *_args: Any) -> None:
-        """Pass an edit of a set key on."""
+        """Pass an edit of a set key on, which replaces the value loaded for it."""
         if self.is_set():
+            self._loaded = None
             self.edited.emit()
 
 
