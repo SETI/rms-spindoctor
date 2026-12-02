@@ -416,10 +416,13 @@ def test_a_refused_scene_shows_the_reason_in_the_body_panel(model: Any) -> None:
 def test_fixing_a_refused_scene_renders_the_new_picture(model: Any) -> None:
     """Once an edit makes a refused scene valid again, the preview draws it."""
     panel = _body_panel(model)
+    initial = model._current_image.copy()
     _set_haze_asymmetry(model, panel, True)
+    _move_body(model, panel)
     _set_haze_asymmetry(model, panel, False)
     expected, _ = render_scene(model.sim_params, ignore_offset=True, preview=True)
     assert np.array_equal(model._current_image, expected)
+    assert not np.array_equal(model._current_image, initial)
 
 
 def test_a_refused_scene_with_an_offset_does_not_start_a_verdict(
