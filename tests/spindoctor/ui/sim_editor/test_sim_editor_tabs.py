@@ -153,6 +153,32 @@ def test_rebuilding_the_object_tabs_keeps_the_widget_count(model: Any) -> None:
     assert _live_widgets(model) == before
 
 
+def test_a_range_edit_moves_the_body_tab_to_its_place(model: Any) -> None:
+    """Changing a body's range reorders the body tabs nearest first."""
+    model._add_body_tab()
+    model._add_body_tab()
+    model.sim_params['bodies'][0].update(name='A', range_km=1.0)
+    model.sim_params['bodies'][1].update(name='B', range_km=2.0)
+    model._rebuild_dynamic_tabs()
+    model.sim_params['bodies'][0]['range_km'] = 3.0
+    model._reorder_kind_tabs('body', model._body_order())
+    first = model._tabs.widget(model._find_tab_by_properties('body', 1))
+    assert model._tabs.indexOf(first) == 3
+
+
+def test_a_rename_moves_the_star_tab_to_its_place(model: Any) -> None:
+    """Renaming a star reorders the star tabs by name."""
+    model._add_star_tab()
+    model._add_star_tab()
+    model.sim_params['stars'][0]['name'] = 'A'
+    model.sim_params['stars'][1]['name'] = 'B'
+    model._rebuild_dynamic_tabs()
+    model.sim_params['stars'][0]['name'] = 'Z'
+    model._reorder_kind_tabs('star', model._star_order())
+    last = model._tabs.widget(model._find_tab_by_properties('star', 0))
+    assert model._tabs.indexOf(last) == model._tabs.count() - 2
+
+
 def test_deleting_an_object_deletes_its_panel(model: Any) -> None:
     """Deleting a star leaves the live widgets of a scene that never had it."""
     model._add_body_tab()

@@ -244,11 +244,46 @@ class TabsMixin(SimEditorBase):
         """Build each body's panel, and return its page and title, nearest body first."""
         bodies = self._scene_list('bodies')
         self._body_panels = [self._build_body_panel(i) for i in range(len(bodies))]
-        order = sorted(
+        return [(self._body_panels[i].widget, _body_title(bodies, i)) for i in self._body_order()]
+
+    def _body_order(self) -> list[int]:
+        """The indices of the bodies, nearest first, then by name."""
+        bodies = self._scene_list('bodies')
+        return sorted(
             range(len(bodies)),
             key=lambda i: (self._body_range_km(i), _body_title(bodies, i).lower()),
         )
-        return [(self._body_panels[i].widget, _body_title(bodies, i)) for i in order]
+
+    def _star_order(self) -> list[int]:
+        """The indices of the stars, by name."""
+        stars = self._scene_list('stars')
+        return sorted(range(len(stars)), key=lambda i: _star_title(stars, i).lower())
+
+    def _reorder_kind_tabs(self, kind: str, order: list[int]) -> None:
+        """Move the tabs of one kind of object into the given order.
+
+        The tabs move without being rebuilt, so the selected tab and the control being
+        edited stay as they are.
+
+        Parameters:
+            kind: ``'body'`` or ``'star'``.
+            order: The scene-list indices of the objects of that kind, in tab order.
+        """
+        bar = self._tabs.tabBar()
+        first = next(
+            (
+                i
+                for i in range(FIXED_TAB_COUNT, self._tabs.count())
+                if self._tabs.widget(i).property('kind') == kind
+            ),
+            None,
+        )
+        if first is None:
+            return
+        for offset, data_index in enumerate(order):
+            current = self._find_tab_by_properties(kind, data_index)
+            if current is not None and current != first + offset:
+                bar.moveTab(current, first + offset)
 
     def _build_ring_tabs(self) -> list[tuple[QWidget, str]]:
         """Build the panels of the ring features and the ring system, and return the pages.
@@ -275,8 +310,7 @@ class TabsMixin(SimEditorBase):
         """Build each star's panel, and return its page and title, by name."""
         stars = self._scene_list('stars')
         self._star_panels = [self._build_star_panel(i) for i in range(len(stars))]
-        order = sorted(range(len(stars)), key=lambda i: _star_title(stars, i).lower())
-        return [(self._star_panels[i].widget, _star_title(stars, i)) for i in order]
+        return [(self._star_panels[i].widget, _star_title(stars, i)) for i in self._star_order()]
 
     def _body_range_km(self, idx: int) -> float:
         """The range at which the renderer draws the body at ``idx``.
@@ -334,6 +368,7 @@ class TabsMixin(SimEditorBase):
         tab_idx = self._find_tab_by_properties('body', panel.index)
         if tab_idx is not None:
             self._tabs.setTabText(tab_idx, _body_title(self._scene_list('bodies'), panel.index))
+        self._reorder_kind_tabs('body', self._body_order())
         self._validate_ranges()
         self._updater.request_update()
 
@@ -397,4 +432,5 @@ class TabsMixin(SimEditorBase):
         tab_idx = self._find_tab_by_properties('star', panel.index)
         if tab_idx is not None:
             self._tabs.setTabText(tab_idx, _star_title(self._scene_list('stars'), panel.index))
+        self._reorder_kind_tabs('star', self._star_order())
         self._updater.request_update()
