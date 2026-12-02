@@ -56,6 +56,7 @@ __all__ = [
     'canonical_filter',
     'cataloged_binnings',
     'cataloged_filters',
+    'default_downlink_table_name',
     'downlink_table_names',
     'filter_star_flux_scale',
     'instrument_default_modes',
@@ -288,6 +289,22 @@ def downlink_table_names(instrument: str | None) -> tuple[str, ...]:
     return () if tables is None else tuple(sorted(tables.tables))
 
 
+def default_downlink_table_name(instrument: str | None) -> str | None:
+    """The table the ``sqrt_lut`` quantization decodes through when a scene picks none.
+
+    Parameters:
+        instrument: The sim instrument name, an alias, or ``None``.
+
+    Returns:
+        The default table's name; None for an instrument that lists no tables.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    tables = instrument_entry(instrument).downlink_tables
+    return None if tables is None else tables.default
+
+
 def resolve_downlink_table(instrument: str | None, name: str | None) -> DownlinkTable | None:
     """The downlink table the ``sqrt_lut`` quantization decodes a frame through.
 
@@ -309,7 +326,7 @@ def resolve_downlink_table(instrument: str | None, name: str | None) -> Downlink
         if name is None:
             return None
         raise ValueError(f'sim instrument {instrument!r} lists no downlink tables; got {name!r}')
-    chosen = tables.default if name is None else name
+    chosen = default_downlink_table_name(instrument) if name is None else name
     if chosen not in tables.tables:
         raise ValueError(
             f'downlink table {chosen!r} is not listed for sim instrument {instrument!r}; '

@@ -104,6 +104,8 @@ class DetectorParams:
             ``detector.filter`` derives it from the filter's throughput.
         exposure_sec: The scene exposure, as commanded.  The calibration divides by it;
             whatever the frame collects follows :attr:`integration_sec`.
+        gain_state: The selected gain state: the scene's, else the readout mode's
+            default, else 0 for a camera that catalogs no gain table.
         gain_e_per_dn: Resolved gain (electrons per DN) for the selected state.
         read_noise_e: Read-noise sigma in electrons (CCD path).
         bias_dn: Additive DN bias pedestal.
@@ -181,6 +183,7 @@ class DetectorParams:
     signal_full_scale_e: float
     exposure_ref_sec: float
     exposure_sec: float
+    gain_state: int
     gain_e_per_dn: float
     read_noise_e: float
     bias_dn: float
@@ -366,8 +369,8 @@ def _default_or_zero(
     return 0.0
 
 
-def _resolve_gain(detector_defaults: Detector, detector_block: DetectorOverride) -> float:
-    """Select ``gain_e_per_dn`` from the detector defaults' table by the scene gain state.
+def _resolve_gain_state(detector_defaults: Detector, detector_block: DetectorOverride) -> int:
+    """Select the gain state: the scene's, else the readout mode's default, else 0.
 
     Parameters:
         detector_defaults: The instrument's detector defaults in the scene's readout
@@ -376,13 +379,9 @@ def _resolve_gain(detector_defaults: Detector, detector_block: DetectorOverride)
         detector_block: The scene ``detector`` block (may set ``gain_state``).
 
     Returns:
-        The electrons-per-DN gain for the selected state, which the scene validator
-        has checked the camera catalogs.
+        The state, which the scene validator has checked the camera catalogs.
     """
-    # A vidicon states no gain table: its chain is in DN, at unit gain.
-    table = detector_defaults.gain_e_per_dn_by_state or {0: 1.0}
-    state = value_or(detector_block.gain_state, detector_defaults.default_gain_state or 0)
-    return float(table[int(state)])
+    return int(value_or(detector_block.gain_state, detector_defaults.default_gain_state or 0))
 
 
 def _mode_active(mode_name: str, cfg: Mapping[str, Any], random_seed: int) -> bool:
@@ -561,6 +560,7 @@ class _SignalChain(TypedDict):
     bias_dn: float
     saturation_dn: float
     full_well_dn: float
+    gain_state: int
     gain_e_per_dn: float
     full_well_e: float
     signal_full_scale_e: float
@@ -609,7 +609,7 @@ def _resolve_signal_chain(
     Returns:
         The :class:`DetectorParams` fields ``detector_model``, ``exposure_ref_sec``,
         ``quantization``, ``signal_full_scale_frac``, ``bias_dn``, ``saturation_dn``,
-        ``full_well_dn``, ``gain_e_per_dn``, ``full_well_e``, and
+        ``full_well_dn``, ``gain_state``, ``gain_e_per_dn``, ``full_well_e``, and
         ``signal_full_scale_e``, keyed by name.
     """
     detector_model = str(value_or(detector_block.detector_model, detector_defaults.detector_model))
@@ -620,7 +620,8 @@ def _resolve_signal_chain(
         value_or(detector_block.signal_full_scale_frac, detector_defaults.signal_full_scale_frac)
     )
     full_well_dn = float(value_or(detector_block.full_well_dn, detector_defaults.full_well_dn))
-    gain_e_per_dn = _resolve_gain(detector_defaults, detector_block)
+    gain_state = _resolve_gain_state(detector_defaults, detector_block)
+    gain_e_per_dn = float(detector_defaults.gain_table[gain_state])
     # A scene's well is in DN on both chains.  Without one, the CCD chain takes the
     # entry's well in electrons, if it states one.
     full_well_e = detector_defaults.full_well_e
@@ -648,6 +649,7 @@ def _resolve_signal_chain(
             value_or(detector_block.saturation_dn, detector_defaults.saturation_dn)
         ),
         'full_well_dn': full_well_dn,
+        'gain_state': gain_state,
         'gain_e_per_dn': gain_e_per_dn,
         'full_well_e': full_well_e,
         'signal_full_scale_e': signal_full_scale_e,

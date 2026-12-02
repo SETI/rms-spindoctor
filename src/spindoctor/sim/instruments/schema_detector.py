@@ -352,6 +352,15 @@ class Detector:
                 reads=('default_gain_state', ('gain_e_per_dn_by_state', state)),
             )
 
+    @property
+    def gain_table(self) -> dict[int, float]:
+        """The gain of each state offered by the chain, in electrons per DN.
+
+        A camera without a gain table, such as a vidicon, whose chain is in DN, offers
+        the one state 0 at unit gain.
+        """
+        return dict(self.gain_e_per_dn_by_state or {0: 1.0})
+
     def with_readout_mode(self, mode: ReadoutMode) -> Detector:
         """The detector's values in one readout mode.
 
