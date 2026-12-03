@@ -23,7 +23,7 @@ from tests.spindoctor.sim.scenes import (
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector import chain
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
 from spindoctor.sim.seeds import derive_effect_seed
 
@@ -167,6 +167,7 @@ def _flat_frame(value: float, params: dict[str, Any]) -> SimFrame:
         point_e=np.zeros((48, 48), dtype=np.float64),
         settings=settings_for(params),
         scene=typed_scene(params),
+        grid=RenderGrid((48, 48)),
     )
 
 

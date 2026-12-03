@@ -50,6 +50,7 @@ from spindoctor.sim.render.bodies.texture import (
 from spindoctor.sim.render.bodies.titan_haze import (
     resolve_model_atmosphere,
 )
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_ANTI_ALIASING,
@@ -124,17 +125,17 @@ def scaled_body(
     center_v: float,
     center_u: float,
     range_km: float,
-    oversample: int,
+    grid: RenderGrid,
     preview: bool,
 ) -> Body:
-    """The body as the renderer draws it: placed, ranged, and scaled to the render grid.
+    """The body as the renderer draws it: placed, ranged, and on the render grid.
 
     Parameters:
         body: The body from :func:`resolve_scene_body`.
         center_v: The center row on the render grid.
         center_u: The center column on the render grid.
         range_km: The body's range, explicit or positional.
-        oversample: The oversampling factor, which scales the semi-axes.
+        grid: The render grid, to which the semi-axes are converted.
         preview: Whether this is the editor's fast preview.  It draws each limb without
             supersampling, which at the default setting (a grid 4 times finer in each
             direction) costs most of a preview's time.
@@ -147,9 +148,9 @@ def scaled_body(
         body,
         center_v=center_v,
         center_u=center_u,
-        semi_a_px=semi_a_px * oversample,
-        semi_b_px=semi_b_px * oversample,
-        semi_c_px=semi_c_px * oversample,
+        semi_a_px=grid.to_render(semi_a_px),
+        semi_b_px=grid.to_render(semi_b_px),
+        semi_c_px=grid.to_render(semi_c_px),
         range_km=range_km,
         anti_aliasing=0.0 if preview else value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING),
     )
@@ -227,7 +228,7 @@ def _draw_ellipsoid(
     """
     if roughness_rms <= 0.0:
         return render_ellipsoid_body(shape, center, spec, crater_plane=crater_plane)
-    radius_px = max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px) / max(1, spec.oversample)
+    radius_px = spec.grid.to_detector(max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px))
     heights, weights = roughness_nodes(roughness_rms * radius_px)
     intensity = np.zeros(shape)
     silhouette = np.zeros(shape)
@@ -301,7 +302,7 @@ def render_single_body(
     shift_u: float,
     body_streams_seed: int,
     body_index: int = 0,
-    oversample: int = 1,
+    grid: RenderGrid,
     margin: int = 0,
     roll_deg: float = 0.0,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
@@ -314,10 +315,11 @@ def render_single_body(
     Parameters:
         img: Image array to composite over in place.
         body: The body, parsed by :func:`~spindoctor.sim.scene.validate.parse_body`.
-            Its centers and axes must already be scaled to the render grid.  Its
-            atmosphere's pixel lengths are scaled here, by ``oversample``.  Its
-            surface texture and transit lengths stay in detector pixels, the grid
-            the ellipsoid renderer lays surface detail out on.  A key it leaves out
+            Its centers and axes must be on the render grid.  Its
+            atmosphere's pixel lengths are converted here, through ``grid``.  Its
+            surface texture and transit lengths stay in detector pixels, the unit of
+            the detector grid on which the ellipsoid renderer lays out relief and
+            craters.  A key the body omits
             takes its declared default, and a body without a name takes the name
             ``body_index`` gives it.
         shift_v: The v component of the planted offset turned by the roll (R d), on the
@@ -331,9 +333,9 @@ def render_single_body(
             still get independent surfaces.
         body_index: Stable index of this body in the scene's body list, mixed
             into the body's identity seed alongside the body name.
-        oversample: The render grid's oversampling factor.  An ellipsoid is shaded
-            on its working grid, the oversampled grid or, at factor 1, its
-            anti-aliasing supersample grid (see
+        grid: The render grid the image is on.  An ellipsoid is shaded on its
+            working grid, the render grid or, when the render grid is the detector
+            grid, its anti-aliasing supersample grid (see
             :class:`~spindoctor.sim.render.bodies.ellipsoid.EllipsoidBodySpec`).
         margin: How many pixels the image extends past the frame on each side.  The
             body is painted across the margin as well as the frame; its center, its
@@ -371,15 +373,15 @@ def render_single_body(
             semi_c_px=semi_c_px,
             illumination_angle=float(np.radians(value_or(body.illumination_angle, 0.0))),
             phase_angle=float(np.radians(value_or(body.phase_angle, 0.0))),
-            # Silhouette anti-aliasing is consumed only at oversample 1,
-            # matching the ellipsoid renderer: an oversampled scene already
-            # resolves the limb on its own grid, and supersampling the mesh
+            # Silhouette anti-aliasing is consumed only on the detector grid,
+            # matching the ellipsoid renderer: a finer render grid
+            # resolves the limb on its own, and supersampling the mesh
             # rasterizer on top of it would multiply the render cost for no
             # rendered difference worth having.
             anti_aliasing=(
-                value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if oversample == 1 else 0.0
+                value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if grid.factor == 1 else 0.0
             ),
-            oversample=oversample,
+            grid=grid,
             body_streams_seed=body_streams_seed,
             body_index=body_index,
             margin=margin,
@@ -392,7 +394,7 @@ def render_single_body(
         center_u=center_u,
         body_streams_seed=body_streams_seed,
         body_index=body_index,
-        oversample=oversample,
+        grid=grid,
         margin=margin,
         roll_deg=roll_deg,
     )
@@ -406,7 +408,7 @@ def _render_single_ellipsoid_body(
     center_u: float,
     body_streams_seed: int,
     body_index: int,
-    oversample: int,
+    grid: RenderGrid,
     margin: int,
     roll_deg: float,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
@@ -417,12 +419,12 @@ def _render_single_ellipsoid_body(
 
     Parameters:
         img: Image array to modify in-place.
-        body: The body, scaled to the render grid.
+        body: The body, on the render grid.
         center_v: Body center V in the image (offset already applied).
         center_u: Body center U in the image (offset already applied).
         body_streams_seed: The scene's seed for every body's random streams.
         body_index: The body's position in the scene's body list.
-        oversample: The render grid's oversampling factor.
+        grid: The render grid the image is on.
         margin: How many pixels the image extends past the frame on each side.
         roll_deg: The planted roll the body was turned by, in degrees.
 
@@ -433,7 +435,7 @@ def _render_single_ellipsoid_body(
     size_u = img.shape[1] - 2 * margin
     body_name = body.name_at(body_index).upper()
     seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
-    atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, oversample=int(oversample))
+    atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
     reach_v, reach_u = _ellipsoid_reach(body, atmosphere_spec, relief_seed=seeds.relief_seed)
     canvas = body_canvas(
         (size_v, size_u),
@@ -441,7 +443,7 @@ def _render_single_ellipsoid_body(
         center_u=center_u,
         reach_v=reach_v,
         reach_u=reach_u,
-        oversample=oversample,
+        grid=grid,
         frame_margin=margin,
     )
     half_extent_v, half_extent_u = _projected_half_extents(body)
@@ -457,7 +459,7 @@ def _render_single_ellipsoid_body(
         )
     # The silhouette comes back separately from the radiance: a transit umbra or a
     # zero-albedo spot renders black but still belongs to the body.
-    ellipsoid_spec = _ellipsoid_spec(body, seeds, oversample=oversample, roll_deg=roll_deg)
+    ellipsoid_spec = _ellipsoid_spec(body, seeds, grid=grid, roll_deg=roll_deg)
     crater_fill = value_or(body.crater_fill, 0.0)
     crater_canvas = canvas
     if roll_deg != 0.0 and crater_fill > 0.0:
@@ -474,10 +476,10 @@ def _render_single_ellipsoid_body(
             center_u=center_u,
             reach_v=unrolled_reach[0],
             reach_u=unrolled_reach[1],
-            oversample=oversample,
+            grid=grid,
         )
     crater_plane = _crater_plane(
-        canvas, crater_canvas, crater_fill=crater_fill, roll_deg=roll_deg, oversample=oversample
+        canvas, crater_canvas, crater_fill=crater_fill, roll_deg=roll_deg, grid=grid
     )
     roughness_rms = body.limb_roughness()
     ellipsoid_render = (
@@ -511,7 +513,7 @@ def _crater_plane(
     *,
     crater_fill: float,
     roll_deg: float,
-    oversample: int,
+    grid: RenderGrid,
 ) -> CraterPlane | None:
     """The detector grid a body's craters are laid out on, when it is not the canvas.
 
@@ -526,7 +528,7 @@ def _crater_plane(
             ``canvas``, or the unrolled body's canvas for a rolled body.
         crater_fill: The body's crater fill.
         roll_deg: The planted roll the body was turned by, in degrees.
-        oversample: The render grid's oversampling factor.
+        grid: The render grid the canvases are on.
 
     Returns:
         The crater plane in detector pixels, or None for an unrolled body drawn on the
@@ -538,10 +540,15 @@ def _crater_plane(
     # The plane of a body drawn on the frame is the frame.
     rows = crater_canvas.plane_rows
     cols = crater_canvas.plane_cols
-    step = max(1, int(oversample))
     return CraterPlane(
-        shape=((rows.stop - rows.start) // step, (cols.stop - cols.start) // step),
-        origin=((canvas.rows.start - rows.start) // step, (canvas.cols.start - cols.start) // step),
+        shape=(
+            grid.to_detector_count(rows.stop - rows.start),
+            grid.to_detector_count(cols.stop - cols.start),
+        ),
+        origin=(
+            grid.to_detector_count(canvas.rows.start - rows.start),
+            grid.to_detector_count(canvas.cols.start - cols.start),
+        ),
     )
 
 
@@ -654,7 +661,7 @@ def _surface_seeds(body: Body, *, body_streams_seed: int, body_index: int) -> _S
 
 
 def _ellipsoid_spec(
-    body: Body, seeds: _SurfaceSeeds, *, oversample: int, roll_deg: float
+    body: Body, seeds: _SurfaceSeeds, *, grid: RenderGrid, roll_deg: float
 ) -> EllipsoidBodySpec:
     """The ellipsoid renderer's spec for one body: its angles in radians, its seeds set.
 
@@ -663,7 +670,7 @@ def _ellipsoid_spec(
     Parameters:
         body: The body.
         seeds: The body's surface seeds.
-        oversample: The render grid's oversampling factor.
+        grid: The render grid the body is drawn on.
         roll_deg: The planted roll the body was turned by, in degrees.
 
     Returns:
@@ -689,7 +696,7 @@ def _ellipsoid_spec(
         anti_aliasing=value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING),
         crater_seed=seeds.crater_seed,
         crater_turn=float(np.radians(roll_deg)),
-        oversample=int(oversample),
+        grid=grid,
         limb_relief_rms=value_or(body.limb_relief_rms, 0.0),
         limb_relief_corr_deg=value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG),
         relief_seed=seeds.relief_seed,

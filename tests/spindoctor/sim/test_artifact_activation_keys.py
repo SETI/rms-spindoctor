@@ -26,7 +26,7 @@ from spindoctor.sim.artifact_modes.params import (
     PROBABILITY,
 )
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -181,7 +181,7 @@ def _render_dead(mode_name: str, config: dict[str, Any]) -> tuple[NDArrayFloatTy
         point_e=np.zeros((64, 64), dtype=np.float64),
         settings=settings_for(params),
         scene=typed_scene(params),
-        oversample=1,
+        grid=RenderGrid((64, 64)),
         truth={},
     )
     validate_sim_params(_scene({mode_name: config}, instrument='coiss_nac'))

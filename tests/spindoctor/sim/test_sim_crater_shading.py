@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
+from spindoctor.sim.render.stages import RenderGrid
 
 _SIZE = (101, 101)
 _CENTER = (50.5, 50.5)
@@ -41,6 +42,7 @@ def _render(*, rotation_z: float, sub_observer_lat: float, crater_fill: float) -
             # the guarded shading-frame defect displaced the centroid by ~9 px, so
             # the margin is wide.
             crater_seed=52,
+            grid=RenderGrid(_SIZE),
         ),
     )
 

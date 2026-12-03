@@ -22,6 +22,7 @@ from spindoctor.sim.render.rings.footprint import (
     split_sloped_pixels,
 )
 from spindoctor.sim.render.rings.render import render_ring_system
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
@@ -31,6 +32,10 @@ from spindoctor.sim.shared.ring_layout import ring_feature_layout
 def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
     """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
     return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
+
+
+# The render grid of the footprint tests, which measure lengths in detector pixels.
+_GRID = RenderGrid((1, 1))
 
 
 def _orbit(a_px: float) -> dict[str, float]:
@@ -63,7 +68,7 @@ def test_propeller_lobe_inside_a_footprint_curves_the_pixel() -> None:
         [moonlet],
         grid=grid,
         unclipped_tau=np.zeros((1, 1)),
-        os=1,
+        render_grid=_GRID,
     )
     assert split.curved_pixels.tolist() == [0]
 
@@ -95,9 +100,13 @@ def _busy_system() -> RingSystem:
 def test_cell_batches_change_no_pixel(monkeypatch: pytest.MonkeyPatch) -> None:
     """Integrating the cut and curved pixels one pixel's cells at a time is bit-identical."""
     system = _busy_system()
-    whole = render_ring_system((64, 64), system, center_v=32.0, center_u=32.0, node_deg=25.0)
+    whole = render_ring_system(
+        (64, 64), system, center_v=32.0, center_u=32.0, node_deg=25.0, grid=RenderGrid((64, 64))
+    )
     monkeypatch.setattr(footprint_module, '_CELL_BATCH', 1)
-    batched = render_ring_system((64, 64), system, center_v=32.0, center_u=32.0, node_deg=25.0)
+    batched = render_ring_system(
+        (64, 64), system, center_v=32.0, center_u=32.0, node_deg=25.0, grid=RenderGrid((64, 64))
+    )
     np.testing.assert_array_equal(batched.intensity, whole.intensity)
     np.testing.assert_array_equal(batched.transmission, whole.transmission)
     np.testing.assert_array_equal(batched.mask, whole.mask)
@@ -127,7 +136,7 @@ def _wave_cells(wavelength_px: float, tau: float) -> int:
         [],
         grid=grid,
         unclipped_tau=np.zeros((1, 1)),
-        os=1,
+        render_grid=_GRID,
     )
     return int(split.curved_cells[0])
 
@@ -173,7 +182,7 @@ def test_a_footprint_holding_a_wave_launch_takes_the_most_cells() -> None:
         [],
         grid=grid,
         unclipped_tau=np.zeros((1, 2)),
-        os=1,
+        render_grid=_GRID,
     )
     assert split.curved_cells[0] == CURVED_CELLS
     assert split.curved_cells[1] == 1

@@ -706,10 +706,10 @@ planted sky noise measured on real frames.
 
 ``SimFrame`` carries the mutable image state between stages:
 
-- ``signal`` -- the ``(V*os, U*os)`` float64 image. It holds normalized
+- ``signal`` -- the float64 image on the render grid. It holds normalized
   intensive scene units through the radiance and optics stages, where 1 is a
   white disc lit face-on. A limb-brightened law, a bright albedo spot, or a haze
-  can carry it above 1, and so can a point-mass star deposit on the oversampled
+  can carry it above 1, and so can a point-mass star deposit on a fine render
   grid before the PSF spreads it. The detector stage converts it to electrons
   through the exposure and digitizes it to DN in place (the electron unit
   chain).
@@ -719,8 +719,9 @@ planted sky noise measured on real frames.
   Stars deposit in signal units, so this plane stays zeroed.
 - ``settings`` -- what the render does, resolved once before the first stage runs
   (see *Render settings* below). Every stage reads its settings from here.
-- ``oversample`` -- the planes' current oversampling factor: the settings' factor until
-  the downsample stage returns the planes to the detector grid and sets it to 1.
+- ``grid`` -- the render grid the planes are on (see *The render grid* below): the
+  settings' grid until the downsample stage returns the planes to the detector grid and
+  replaces it with the detector grid, whose factor is 1.
 - ``margin`` -- how many render-grid pixels the planes extend past the frame on
   each side (see :ref:`sim-frame-margin`). The downsample stage cuts the frame out
   and sets it to 0.
@@ -738,6 +739,20 @@ telemetry stages take most of their values from the render settings described be
 which are resolved from the typed scene. The settings hold each active artifact mode as
 a mapping that carries every key of the mode, filled in from the artifact catalog.
 
+**The render grid.** A scene states every length and position in detector pixels. A
+render with a factor above 1 draws its radiance on a grid that many times finer along
+each axis, and the downsample stage averages each block of render pixels back into one
+detector pixel. The grid is a :class:`~spindoctor.sim.render.stages.RenderGrid`, which
+holds the frame's detector size and the factor and converts between the two grids. The
+radiance and optics stages convert each scene length to render pixels through the grid
+as they read it, and the star renderer and the downsample stage convert the pixel-space
+truth back through the grid's inverse, so no renderer reads the factor to scale a
+length. Positions are pixel corner coordinates on both grids, measured from each grid's
+own corner, so a position converts by the same multiply as a length. Relief and craters
+are laid out on the detector grid, where the body renderer reads the factor only as the
+size of the block it samples. Surface texture and transits are shaded together with
+the relief and craters, so their lengths stay in detector pixels too.
+
 **Render settings.** Several settings of a render depend on more than one scene key,
 on the camera's catalog entry, and on the groups of camera defaults the
 ``artifacts.instrument_defaults`` switch turns on.
@@ -749,7 +764,8 @@ on: it decides the ``optics`` group itself and hands the ``noise``, ``cosmic_ray
 and ``detector_artifacts`` groups to the detector parameters (see
 :ref:`sim-artifacts-catalog` for the members of each group). The record holds:
 
-- the oversampling factor. A scene's ``oversample`` key sets it directly. Without that
+- the render grid, with its oversampling factor. A scene's ``oversample`` key sets the
+  factor directly. Without that
   key, a scene with a PSF renders the radiance on a 4x oversampled grid, and the box
   downsample returns it to the detector grid; otherwise the factor is 1. The generic
   camera's catalog entry has no kernel, so a generic scene with the ``optics``
@@ -5049,9 +5065,14 @@ signal is ``zero_point * 10**(-0.4 * vmag) * exposure_sec`` (the per-instrument
 photometric zero point, in electrons for a CCD or DN for the vidicon; it refers
 to the camera's clear filter, and a scene ``detector.filter`` scales it by that
 filter's throughput over the clear throughput), deposited as a sub-pixel-positioned
-point mass in ``frame.point_e``. Its centroid is exact at oversample 1 and after the
-downsample of a scene the PSF blurs; a scene that asks for oversampling with no PSF
-pulls each star toward its pixel center in the downsample. The whole-scene optics PSF
+point mass in ``frame.point_e``. A scene blurred by a PSF deposits each star
+bilinearly on the render grid, and the PSF blurs the deposit before the downsample. A
+scene without a PSF deposits it bilinearly on the detector grid and spreads each
+detector pixel's share evenly over that pixel's block of render pixels, so the
+downsample returns the deposit of a detector-grid render; a bilinear deposit on the
+finer grid would reach the downsample unblurred and pull each star toward its pixel
+center. Without a PSF a star's centroid is therefore that of the detector-grid
+bilinear deposit, at every oversampling factor. The whole-scene optics PSF
 is the *only* convolution a star receives, so the rendered star profile is the scene
 kernel and its peak follows from the PSF. Pre-spreading a star would convolve it twice
 and widen it by sqrt(2). Sky stars follow the same rule, and the star hit-test

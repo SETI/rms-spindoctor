@@ -76,6 +76,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_atmosphere import (
     DEFAULT_NS_FALLOFF_RATIO,
@@ -180,7 +181,7 @@ class HazeStructure:
     """The symmetry-breaking structure of one body's haze.
 
     All pixel quantities are on the render grid the haze is composited on
-    (the oversampled grid when the scene oversamples), matching the body's
+    (the render grid), matching the body's
     already-scaled semi-axes.
 
     Parameters:
@@ -253,39 +254,39 @@ class HazeStructure:
         return max(_MIN_SCALE_FACTOR, hemispheric * sector)
 
 
-def _blob_from_block(blob: BodyCloudBlob, *, os_factor: int) -> CloudBlob:
-    """Build one :class:`CloudBlob` from a scene ``cloud_blobs`` entry."""
+def _blob_from_block(blob: BodyCloudBlob, *, grid: RenderGrid) -> CloudBlob:
+    """Build one :class:`CloudBlob` on the render grid from a scene ``cloud_blobs`` entry."""
     center = value_or(blob.center_vu, (0.0, 0.0))
+    center_v, center_u = grid.to_render_point(center[0], center[1])
     return CloudBlob(
-        center_v=center[0] * os_factor,
-        center_u=center[1] * os_factor,
-        sigma_px=max(blob.sigma_px * os_factor, _MIN_BLOB_SIGMA_PX),
+        center_v=center_v,
+        center_u=center_u,
+        sigma_px=max(grid.to_render(blob.sigma_px), _MIN_BLOB_SIGMA_PX),
         amplitude=blob.amplitude,
     )
 
 
 def haze_structure_from_block(
-    atmosphere: BodyAtmosphere, *, oversample: int
+    atmosphere: BodyAtmosphere, *, grid: RenderGrid
 ) -> HazeStructure | None:
     """Build a :class:`HazeStructure` from a body's ``atmosphere`` block.
 
     Returns None when the block leaves out every key of
     :data:`~spindoctor.sim.scene.truth_atmosphere.HAZE_STRUCTURE_KEYS`, so a plain haze
     renders as an unstructured haze.  A key that the block leaves out takes its
-    default.  Pixel lengths are scaled to the render grid by ``oversample`` exactly as
-    the body's axes are; the amplitudes, ratios, and angles are dimensionless and are
+    default.  Pixel lengths are converted to the render grid through ``grid``, as the
+    body's axes are; the amplitudes, ratios, and angles are dimensionless and are
     not.
 
     Parameters:
         atmosphere: One body's ``atmosphere`` block.
-        oversample: The render grid's oversampling factor.
+        grid: The render grid the structure is drawn on.
 
     Returns:
-        The scaled structure, or None when the block sets none of the structure keys.
+        The structure on the render grid, or None when the block sets none of the structure keys.
     """
     if all(getattr(atmosphere, key) is None for key in HAZE_STRUCTURE_KEYS):
         return None
-    os_factor = max(1, int(oversample))
     blobs = atmosphere.cloud_blobs or ()
     return HazeStructure(
         interior_ramp_amplitude=value_or(atmosphere.interior_ramp_amplitude, 0.0),
@@ -293,7 +294,7 @@ def haze_structure_from_block(
         ns_falloff_ratio=value_or(atmosphere.ns_falloff_ratio, DEFAULT_NS_FALLOFF_RATIO),
         axis_tilt_deg=value_or(atmosphere.axis_tilt_deg, 0.0),
         sector_sharpness_gradient=value_or(atmosphere.sector_sharpness_gradient, 0.0),
-        cloud_blobs=tuple(_blob_from_block(blob, os_factor=os_factor) for blob in blobs),
+        cloud_blobs=tuple(_blob_from_block(blob, grid=grid) for blob in blobs),
     )
 
 

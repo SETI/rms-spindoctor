@@ -38,6 +38,7 @@ from spindoctor.sim.render.bodies.placement import (
     finish_unseen_body,
 )
 from spindoctor.sim.render.bodies.relief import ReliefField, synthesize_relief_field
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_LIMB_RELIEF_CORR_DEG,
@@ -174,7 +175,7 @@ def render_single_mesh_body(
     phase_angle: float,
     anti_aliasing: float,
     body_streams_seed: int,
-    oversample: int = 1,
+    grid: RenderGrid,
     body_index: int = 0,
     margin: int = 0,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
@@ -201,8 +202,8 @@ def render_single_mesh_body(
         body_streams_seed: The scene's seed for every body's random streams; this
             body's relief and pose-scatter streams derive from it, mixed with the
             body's index and name.
-        oversample: The render grid's oversampling factor, to which the canvas edges
-            are aligned.
+        grid: The render grid the image is on, to whose detector pixel boundaries
+            the canvas edges are aligned.
         body_index: Stable index of this body in the scene's body list.
         margin: How many pixels the image extends past the frame on each side.
 
@@ -237,7 +238,7 @@ def render_single_mesh_body(
         center_u=center_u,
         reach_v=reach,
         reach_u=reach,
-        oversample=oversample,
+        grid=grid,
         frame_margin=margin,
     )
     if canvas.is_empty:
