@@ -28,8 +28,8 @@ from spindoctor.config import Config
 from spindoctor.feature.geometry import StarGeometry
 from spindoctor.nav_model.stars.nav_model_stars import (
     NavModelStars,
-    _star_short_info,
-    _star_summary,
+    star_short_info,
+    star_summary,
 )
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_technique._star_helpers import local_centroid
@@ -250,7 +250,7 @@ def _logged_position(line: str, axis: str) -> float:
     """Return the number the star log line gives for one axis.
 
     Parameters:
-        line: The line ``_star_short_info`` produced.
+        line: The line ``star_short_info`` produced.
         axis: ``'U'`` or ``'V'``, the field label to read.
 
     Returns:
@@ -274,7 +274,7 @@ def test_a_recorded_star_position_is_the_one_the_scene_states() -> None:
     """
     entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
     star = star_record(IdealizedStar(**entry), index=0, default_v=0.0, default_u=0.0)
-    summary = _star_summary(star)
+    summary = star_summary(star)
     assert summary['v'] == pytest.approx(_SCENE_STAR_V, abs=1e-9)
     assert summary['u'] == pytest.approx(_SCENE_STAR_U, abs=1e-9)
 
@@ -288,9 +288,17 @@ def test_the_star_log_line_carries_the_recorded_position() -> None:
     """
     entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
     star = star_record(IdealizedStar(**entry), index=0, default_v=0.0, default_u=0.0)
-    line = _star_short_info(star)
+    line = star_short_info(star)
     assert _logged_position(line, 'V') == pytest.approx(_SCENE_STAR_V, abs=5e-4)
     assert _logged_position(line, 'U') == pytest.approx(_SCENE_STAR_U, abs=5e-4)
+
+
+def test_the_star_log_line_reads_a_star_with_no_spectral_class() -> None:
+    """A star whose spectral class is missing or empty logs the fallback class."""
+    entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
+    star = star_record(IdealizedStar(**entry), index=0, default_v=0.0, default_u=0.0)
+    star.spectral_class = ''
+    assert 'SCLASS  XX' in star_short_info(star)
 
 
 def test_a_scene_star_predicts_where_the_renderer_draws_it() -> None:

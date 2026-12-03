@@ -650,6 +650,33 @@ def test_reduce_catalogs_reads_a_reference_brighter_than_the_query_bound(
     assert out == []
 
 
+def test_reduce_catalogs_reads_a_reference_whose_window_spills_off_the_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A reference past the frame edge still corrects its twin, and both drop.
+
+    The camera takes V 6 to 9, so the YBSC star at V 5.09 is a reference only.  Row 109 is
+    the last row, and a star at V 107.5 has a 9x9 window at V 5.09 that spills and a 5x5
+    window at V 7.6 that fits.  The reference is never drawn, so the edge cut leaves it,
+    and the UCAC4 twin takes its magnitude, falls out of the range, and drops.
+    """
+    obs = _SizedByMagnitudeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(10, 10),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_min_vmag=6.0,
+        star_max_vmag=9.0,
+    )
+    obs.radec_to_uv = lambda _ra, _dec, _tfrac: (50.0, 107.5)
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=7.6)],
+        ybsc=[make_star(unique_number=2, ra=0.10, dec=0.0, vmag=5.09, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
+    assert out == []
+
+
 def test_reduce_catalogs_keeps_an_in_range_star_whose_twin_is_out_of_range(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

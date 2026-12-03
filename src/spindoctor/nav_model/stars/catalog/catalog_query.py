@@ -24,6 +24,7 @@ from spindoctor.nav_model.stars.catalog.catalog_helpers import (
 )
 from spindoctor.nav_model.stars.predicted_snr import SCLASS_TO_B_MINUS_V, star_camera_mag
 from spindoctor.nav_model.stars.saturation import (
+    REFERENCE_CATALOGS,
     UCAC4_SATURATION_VMAG_LIMIT,
 )
 from spindoctor.support.flux import clean_sclass
@@ -155,6 +156,7 @@ def _find_stars_in_one_catalog(
     color_term = obs.star_color_term()
 
     fixed: list[MutableStar] = []
+    reference_only: list[bool] = []
     for star in typed_raw:
         if star.ra is None or star.dec is None or star.vmag is None:
             continue
@@ -175,7 +177,8 @@ def _find_stars_in_one_catalog(
         # its camera magnitude, and ``reduce_catalogs`` judges it after the correction.
         camera_mag = star_camera_mag(star, color_term)
         saturation_candidate = cast(float, star.catalog_vmag) < UCAC4_SATURATION_VMAG_LIMIT
-        if not (mag_min <= camera_mag <= mag_max or saturation_candidate):
+        in_range = mag_min <= camera_mag <= mag_max
+        if not (in_range or saturation_candidate):
             continue
         star.catalog_name = catalog_name
         star.pretty_name = str(star.unique_number)
@@ -199,11 +202,15 @@ def _find_stars_in_one_catalog(
         # DN value.
         star.dn = float(2.512 ** -(camera_mag - 4.0))
         fixed.append(star)
+        # A YBSC or Tycho-2 star outside the camera's range is never drawn, so it is a
+        # reference only, and a reference needs only its position.
+        reference_only.append(catalog_name in REFERENCE_CATALOGS and not in_range)
 
     return _project_stars_to_fov(
         obs=obs,
         config=config,
         stars=fixed,
+        reference_only=reference_only,
         radec_movement=radec_movement,
     )
 
@@ -250,6 +257,7 @@ def _project_stars_to_fov(
     obs: ObsSnapshotInst,
     config: Config,
     stars: list[MutableStar],
+    reference_only: list[bool],
     radec_movement: tuple[float, float] | None,
 ) -> list[MutableStar]:
     """Project stars into pixel corner coordinates and drop edge-clipped entries.
@@ -261,12 +269,16 @@ def _project_stars_to_fov(
     a pixel above the index of the pixel the star lands on.  Stars whose PSF
     support would spill off the extfov are excluded; so are stars whose
     smear motion would push them off the extfov mid-exposure.  The test is
-    :func:`psf_window_fits_extfov`, applied to the start, middle, and end positions.
+    :func:`psf_window_fits_extfov`, applied to the start, middle, and end positions.  A
+    star that serves only as a photometric reference is never drawn, so neither cut
+    applies to it.
 
     Parameters:
         obs: Observation snapshot (provides FOV math + extfov bounds).
         config: Project ``Config`` (drives ``proper_motion`` toggle).
         stars: Stars after catalog-specific reduction.
+        reference_only: One flag per star, true for a star that is a photometric
+            reference only and so is exempt from the edge cut.
         radec_movement: Optional half-exposure ``(dra, ddec)`` shift to
             evaluate edge-margin against.
 
@@ -321,10 +333,13 @@ def _project_stars_to_fov(
         v_start_arr,
         u_end_arr,
         v_end_arr,
+        reference_only,
         strict=True,
     )
-    for star, (ra_pm, dec_pm), u, v, u_s, v_s, u_e, v_e in iter_args:
-        if not psf_window_fits_extfov(obs, star.psf_size, ((u, v), (u_s, v_s), (u_e, v_e))):
+    for star, (ra_pm, dec_pm), u, v, u_s, v_s, u_e, v_e, is_reference in iter_args:
+        if not is_reference and not psf_window_fits_extfov(
+            obs, star.psf_size, ((u, v), (u_s, v_s), (u_e, v_e))
+        ):
             continue
         # Straight from ``uv_from_ra_and_dec``: the record's declared
         # values are pixel-corner coordinates, so nothing is converted here.
@@ -372,7 +387,9 @@ def stars_in_extfov(
         radec_movement: Optional half-exposure ``(dra, ddec)`` shift.
 
     Returns:
-        Stars that fit inside the extfov with PSF support included.
+        Stars inside the extfov.  Each star fits its PSF window inside the extfov, except
+        a YBSC or Tycho-2 star outside the camera magnitude range: it is never drawn, so
+        it is returned whatever its window does at the frame's edge.
     """
     ra_min, ra_max, dec_min, dec_max = obs.ra_dec_limits_ext()
     if catalog_window is None:
