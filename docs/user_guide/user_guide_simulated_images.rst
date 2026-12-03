@@ -192,7 +192,9 @@ If the scene does not set a feature's name, the editor shows the name given to i
 simulator, such as ``RING-FEATURE-1`` for the first feature. An edge or a ramp shows the
 side that it fills by default, and the ring system's center shows the center of the
 frame. The orbit's modes and the moonlets are lists, with a button that adds an entry
-and a button on each entry that removes it. The eccentricity term always stays below
+and a button on each entry that removes it. A group for an optional block, such as the
+brightness modulation or the edge wave, has a Remove block button that leaves the whole
+block out of the scene. The eccentricity term always stays below
 the semimajor axis. A planted orbit error always leaves the drawn orbit with a positive
 semimajor axis and an eccentricity term below it. The spokes' inner radius always stays
 below their outer radius. A feature's name is checked against

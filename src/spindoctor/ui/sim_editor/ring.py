@@ -340,17 +340,20 @@ class RingFeaturePanel:
         rows = self.rows()
         a_row, ae_row = rows['orbit.a_px'], rows['orbit.ae_px']
         a, ae = _shown(a_row), _shown(ae_row)
-        limit_row(ae_row, high=a - _step(ae_row))
-        limit_row(a_row, low=ae + _step(a_row) if ae_row.is_set() else None)
         delta_a_row, delta_ae_row = rows['orbit_error.delta_a_px'], rows['orbit_error.delta_ae_px']
-        ae = ae if ae_row.is_set() else 0.0
+        ae_set = ae if ae_row.is_set() else 0.0
         delta_a = _shown(delta_a_row) if delta_a_row.is_set() else 0.0
         delta_ae = _shown(delta_ae_row) if delta_ae_row.is_set() else 0.0
         # The drawn eccentric amplitude is clamped at zero, and the drawn semimajor axis
         # must exceed it.
-        drawn_ae = max(0.0, ae + delta_ae)
+        drawn_ae = max(0.0, ae_set + delta_ae)
+        limit_row(ae_row, high=min(a - _step(ae_row), a + delta_a - delta_ae - _step(ae_row)))
+        low_a = drawn_ae - delta_a + _step(a_row)
+        if ae_row.is_set():
+            low_a = max(low_a, ae + _step(a_row))
+        limit_row(a_row, low=low_a)
         limit_row(delta_a_row, low=drawn_ae - a + _step(delta_a_row))
-        limit_row(delta_ae_row, high=a + delta_a - ae - _step(delta_ae_row))
+        limit_row(delta_ae_row, high=a + delta_a - ae_set - _step(delta_ae_row))
 
     def _duplicate_name(self, feature: dict[str, Any]) -> str | None:
         """Why ``feature`` would share a name with another feature, or None when it would

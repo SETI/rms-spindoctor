@@ -14,7 +14,7 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PyQt6.QtWidgets import QApplication, QPushButton
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
@@ -251,6 +251,39 @@ def test_loaded_spoke_radii_are_not_clipped_by_the_previous_scene(model: Any) ->
     model._ring_system_panel.load({**_FRAME, 'ring_system': narrow})
     row = model._ring_system_panel.controls.all_rows()['azimuthal.spokes.r_outer_px']
     assert row.editor.value() == 9.0
+
+
+def test_the_semimajor_axis_limit_includes_the_planted_error(model: Any) -> None:
+    """The smallest semimajor axis offered keeps the drawn axis positive."""
+    ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
+    ring_system['features'][0]['orbit'] = {'a_px': 100.0}
+    ring_system['features'][0]['orbit_error'] = {'delta_a_px': -50.0}
+    panel = _loaded(model, ring_system)
+    row = panel.rows()['orbit.a_px']
+    row.editor.setValue(row.editor.minimum())
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_the_eccentric_amplitude_limit_includes_the_planted_error(model: Any) -> None:
+    """The largest eccentric amplitude offered keeps the drawn orbit closed."""
+    ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
+    ring_system['features'][0]['orbit'] = {'a_px': 30.0, 'ae_px': 2.0}
+    ring_system['features'][0]['orbit_error'] = {'delta_a_px': -10.0, 'delta_ae_px': 3.0}
+    panel = _loaded(model, ring_system)
+    row = panel.rows()['orbit.ae_px']
+    row.editor.setValue(row.editor.maximum())
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_an_optional_nested_ring_block_can_be_removed(model: Any) -> None:
+    """A button leaves an optional block out of the scene though its required rows are set."""
+    ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
+    ring_system['azimuthal']['modulation'] = {'amplitude': 0.2}
+    _loaded(model, ring_system)
+    azimuthal = model._ring_system_panel.controls.nested['azimuthal']
+    modulation = azimuthal.nested['modulation']
+    modulation.parentWidget().findChild(QPushButton).click()
+    assert 'modulation' not in model.sim_params['ring_system']['azimuthal']
 
 
 def _rename(panel: Any, text: str) -> None:

@@ -475,7 +475,15 @@ class BlockControls(QWidget):
             controls.edited.connect(self.edited)
             self.nested[key] = controls
             self._group_tips[key] = tip
-            QVBoxLayout(group).addWidget(controls)
+            group_layout = QVBoxLayout(group)
+            group_layout.addWidget(controls)
+            if not dataclasses.is_dataclass(hints[item.name]):
+                # A required key of an optional block cannot be unchecked while set, so a
+                # button leaves the whole block out of the scene.
+                remove = QPushButton('Remove block')
+                remove.setToolTip(f'Leave {key} out of the scene, clearing every key in it.')
+                remove.clicked.connect(lambda _checked=False, c=controls: self._remove_block(c))
+                group_layout.addWidget(remove)
             self._groups[key] = group
             form.addRow(group)
         #: The keys of the block that no generated control edits.
@@ -529,6 +537,11 @@ class BlockControls(QWidget):
             if listed is not None:
                 block[key] = listed
         return block
+
+    def _remove_block(self, controls: 'BlockControls') -> None:
+        """Leave a nested block out of the scene, clearing every key in it."""
+        controls.load(None)
+        self.edited.emit()
 
     def _forget_kept_empty(self) -> None:
         """Stop carrying a loaded empty block once the operator edits it."""
