@@ -554,9 +554,7 @@ def twin_ceiling_if(scene: Mapping[str, Any]) -> float | NDArrayFloatType:
     readout_dark = dp.detector_modes.get('readout_dark') or {}
     if dp.detector_model == 'vidicon':
         well_dn = dp.full_well_dn
-        read_dn = math.hypot(
-            dp.vidicon.get('read_noise_line_dn', 0.0), dp.vidicon.get('read_noise_pixel_dn', 0.0)
-        )
+        read_dn = math.hypot(dp.vidicon_read_noise_line_dn, dp.vidicon_read_noise_pixel_dn)
         dark_dn = 0.0
     else:
         well_dn = dp.full_well_e * b**2 / dp.gain_e_per_dn

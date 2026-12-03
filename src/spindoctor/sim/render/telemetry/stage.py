@@ -3,8 +3,8 @@
 The telemetry stage runs at the detector grid (after the box downsample), so
 its loss geometry is not coupled to the oversampling factor: a missing line is
 one detector line, and a missing block aligns to the detector-row compression
-grid.  It applies the modes its settings hold in one loop, in the registry's slot
-order (:data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`), calling each
+grid.  It applies the modes held in its settings in one loop, in the registry's
+slot order (:data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`), calling each
 mode's applier from :data:`TELEMETRY_APPLIERS`.  The slots follow the physical order
 of transmission:
 
@@ -39,11 +39,11 @@ Adversarial placement (``artifacts.adversarial``) biases each stochastic mode
 onto the navigation features; it is uniform otherwise.
 """
 
-from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 
+from spindoctor.sim.artifact_modes import truth_window_origin
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.feature_loci import FeatureLoci, extract_feature_loci
@@ -84,7 +84,7 @@ _EMPTY_LOCI = FeatureLoci(
 )
 
 
-def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
+def apply_telemetry(frame: SimFrame) -> None:
     """Telemetry stage: apply structured data loss and missing-data markers.
 
     Runs after the detector stage, so loss overwrites readout values the way a
@@ -93,16 +93,15 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
     Parameters:
         frame: The frame whose signal plane is modified in place; its
             ``truth['artifacts']`` map receives each applied mode's realized
-            geometry.  Must be at the detector grid (``oversample == 1``).
-        params: Unused; the stage reads the frame's typed scene.  Each mode's resolved
-            configuration and the resolved detector's ADC ceiling, missing-data rate, and
-            calibration are the frame's settings
+            geometry.  Must be on the detector grid (a grid factor of 1).
+            Each mode's resolved configuration and the resolved detector's ADC ceiling,
+            missing-data rate, and calibration are the frame's settings
             (:class:`~spindoctor.sim.render.settings.RenderSettings`).
     """
-    if frame.oversample != 1:
+    if frame.grid.factor != 1:
         raise AssertionError(
             'telemetry runs at the detector grid; downsample must precede it '
-            f'(oversample={frame.oversample})'
+            f'(grid factor {frame.grid.factor})'
         )
     scene = frame.scene
     dp = frame.settings.detector
@@ -169,12 +168,7 @@ def _apply_truth_window(
         return {'active': False}
     size_v, size_u = signal.shape
     size = int(cfg['size'])
-    position = cfg['position']
-    if position is not None:
-        v0, u0 = int(position[0]), int(position[1])
-    else:
-        v0 = (size_v - size) // 2
-        u0 = (size_u - size) // 2
+    v0, u0 = truth_window_origin(cfg, signal.shape)
     v0 = max(0, min(v0, size_v))
     u0 = max(0, min(u0, size_u))
     v1 = min(size_v, v0 + size)
@@ -207,7 +201,7 @@ def _apply_missing_data_markers(
 
 
 # Each telemetry mode's applier, keyed by registry name.  The stage calls the applier of
-# every mode its settings hold, in the registry's slot order.
+# every mode held in its settings, in the registry's slot order.
 TELEMETRY_APPLIERS: dict[str, TelemetryApplier] = {
     'truth_window': _apply_truth_window,
     'compression_dct': apply_compression_dct,

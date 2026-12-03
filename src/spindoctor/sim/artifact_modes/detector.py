@@ -388,6 +388,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
             absent='no pairs',
         ),
+        label='Bright and dark pairs',
         slot=5,
         summary=(
             'Vertical pairs of neighboring pixels, one raised and the one '
@@ -423,6 +424,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
             absent='no transfer smear',
         ),
+        label='Frame-transfer smear',
         slot=3,
         summary=(
             'A column pedestal from light collected while the image shifts, '

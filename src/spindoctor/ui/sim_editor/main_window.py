@@ -31,25 +31,24 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.ui.common import ZoomPanController
-from spindoctor.ui.sim_editor.artifacts_tab import ArtifactsTabMixin
+from spindoctor.ui.sim_editor.artifacts_tab import ArtifactsPanel, build_artifacts_tab
 from spindoctor.ui.sim_editor.background_stars import BackgroundStarsMixin
 from spindoctor.ui.sim_editor.base import SimEditorBase
-from spindoctor.ui.sim_editor.body_appearance import BodyAppearanceMixin
-from spindoctor.ui.sim_editor.body_atmosphere import BodyAtmosphereMixin
-from spindoctor.ui.sim_editor.body_mesh_keys import MeshKeyStash
-from spindoctor.ui.sim_editor.body_tab import BodyTabMixin
+from spindoctor.ui.sim_editor.body import BodyPanel
 from spindoctor.ui.sim_editor.detector import build_detector_panel, build_noise_panel
 from spindoctor.ui.sim_editor.expected_outcome import ExpectedOutcomeMixin
 from spindoctor.ui.sim_editor.full_render import FullRenderRunner
-from spindoctor.ui.sim_editor.global_fields import NEW_SCENE_RANDOM_SEED, GlobalFieldsMixin
-from spindoctor.ui.sim_editor.optics_tab import OpticsTabMixin
+from spindoctor.ui.sim_editor.global_fields import (
+    NEW_SCENE_RANDOM_SEED,
+    GlobalFieldsMixin,
+    build_spk_error_panel,
+)
+from spindoctor.ui.sim_editor.optics import build_optics_panel, build_oversample_panel
 from spindoctor.ui.sim_editor.render_display import RenderDisplayMixin
-from spindoctor.ui.sim_editor.ring_advanced import RingAdvancedMixin
-from spindoctor.ui.sim_editor.ring_tab import RingTabMixin
+from spindoctor.ui.sim_editor.ring import RingFeaturePanel, RingSystemPanel
 from spindoctor.ui.sim_editor.scene_io import SceneIoMixin
 from spindoctor.ui.sim_editor.scene_panel import ScenePanel
-from spindoctor.ui.sim_editor.star_tab import StarTabMixin
-from spindoctor.ui.sim_editor.stray_light import StrayLightMixin
+from spindoctor.ui.sim_editor.star import StarPanel
 from spindoctor.ui.sim_editor.tabs import TabsMixin
 from spindoctor.ui.sim_editor.verdict import VerdictRunner
 from spindoctor.ui.sim_editor.widgets import ImageLabel, ParameterUpdater
@@ -63,17 +62,8 @@ MAX_FULL_RENDER_DELAY_SEC = (2**31 - 1) / 1000.0
 
 class CreateSimulatedImageModel(
     GlobalFieldsMixin,
-    StrayLightMixin,
-    OpticsTabMixin,
-    ArtifactsTabMixin,
     BackgroundStarsMixin,
     ExpectedOutcomeMixin,
-    BodyAppearanceMixin,
-    BodyAtmosphereMixin,
-    BodyTabMixin,
-    RingAdvancedMixin,
-    RingTabMixin,
-    StarTabMixin,
     TabsMixin,
     RenderDisplayMixin,
     SceneIoMixin,
@@ -123,8 +113,14 @@ class CreateSimulatedImageModel(
         # Whether the full render of the preview on screen has failed.
         self._full_render_failed = False
         self._base_pixmap = None
-        # Ellipsoid-only body keys held while their body is a polyhedral mesh.
-        self._mesh_key_stash = MeshKeyStash()
+        # The panel of each body, in the order of the scene's bodies list.
+        self._body_panels: list[BodyPanel] = []
+        # The panel of each ring feature, in the order of the scene's features list, and
+        # the ring system's panel, on the first feature's tab.
+        self._ring_panels: list[RingFeaturePanel] = []
+        self._ring_system_panel: RingSystemPanel | None = None
+        # The panel of each star, in the order of the scene's stars list.
+        self._star_panels: list[StarPanel] = []
 
         # View state
         self._zoom_factor = 1.0
@@ -234,23 +230,56 @@ class CreateSimulatedImageModel(
         self._tabs.currentChanged.connect(self._on_tab_changed)
         right.addWidget(self._tabs, stretch=1)
 
+        # The scene panels, each owning one block's controls.
+        def scene() -> dict[str, Any]:
+            """The scene being edited."""
+            return self.sim_params
+
+        self._detector_panel = build_detector_panel(scene, self._on_panel_edited)
+        self._noise_panel = build_noise_panel(scene, self._on_panel_edited)
+        self._optics_panel = build_optics_panel(scene, self._on_panel_edited)
+        self._oversample_panel = build_oversample_panel(scene, self._on_panel_edited)
+        self._spk_error_panel = build_spk_error_panel(scene, self._on_panel_edited)
+        self._artifacts_panel = ArtifactsPanel(scene=scene, on_edit=self._on_panel_edited)
+        self._scene_panels = [
+            self._detector_panel,
+            self._noise_panel,
+            self._artifacts_panel,
+            self._optics_panel,
+            self._oversample_panel,
+            self._spk_error_panel,
+        ]
+
         # General tab (always first): each schema block contributes its rows.
         self._general_tab = QWidget()
         gen_layout = QFormLayout(self._general_tab)
         self._build_global_fields(gen_layout)
+        gen_layout.addRow(self._spk_error_panel.widget)
         self._build_psf_preview(gen_layout)
         self._build_background_stars_panel(gen_layout)
         self._build_expected_panel(gen_layout)
 
-        # The scene panels, each owning one block's controls.
-        self._detector_panel = build_detector_panel(lambda: self.sim_params, self._on_panel_edited)
-        self._noise_panel = build_noise_panel(lambda: self.sim_params, self._on_panel_edited)
-        self._scene_panels = [self._detector_panel, self._noise_panel]
+        # The Optics tab: the optics block and the render's oversampling.
+        optics_content = QWidget()
+        optics_layout = QVBoxLayout(optics_content)
+        optics_layout.addWidget(self._optics_panel.widget)
+        optics_layout.addWidget(self._oversample_panel.widget)
+        optics_layout.addStretch()
+        self._optics_tab = QScrollArea()
+        self._optics_tab.setWidgetResizable(True)
+        self._optics_tab.setWidget(optics_content)
 
-        # Add General tab first, then the fixed Optics and Artifacts tabs.
-        self._tabs.addTab(self._general_tab, 'General')
-        self._tabs.addTab(self._build_optics_tab(), 'Optics')
-        self._tabs.addTab(self._build_artifacts_tab(), 'Artifacts')
+        # Add General tab first, then the fixed Optics and Artifacts tabs.  The General
+        # tab scrolls, so its rows keep their height on a short window.
+        general_scroll = QScrollArea()
+        general_scroll.setWidgetResizable(True)
+        general_scroll.setWidget(self._general_tab)
+        self._tabs.addTab(general_scroll, 'General')
+        self._tabs.addTab(self._optics_tab, 'Optics')
+        self._artifacts_tab = build_artifacts_tab(
+            self._artifacts_panel, self._detector_panel, self._noise_panel
+        )
+        self._tabs.addTab(self._artifacts_tab, 'Artifacts')
 
         # Add "+" tab for adding new objects (fake tab - just header, no content, always last)
         self._add_tab_widget = QWidget()
@@ -320,7 +349,7 @@ class CreateSimulatedImageModel(
         """
         panel.save(self.sim_params)
         # The detector model and binning decide which artifact modes the scene can use.
-        self._refresh_artifact_mode_availability()
+        self._artifacts_panel.show_availability(self.sim_params)
         self._updater.request_update()
 
     def _on_press(self, event: QMouseEvent) -> None:

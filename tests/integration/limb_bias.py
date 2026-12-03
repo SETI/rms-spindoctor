@@ -41,6 +41,7 @@ from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
 
 __all__ = [
@@ -268,6 +269,7 @@ def renderer_centroid_offset(
             illumination_angle=0.0,
             phase_angle=0.0,
             anti_aliasing=1.0,
+            grid=RenderGrid((size_px, size_px)),
         ),
     )
     total = float(img.sum())
@@ -319,6 +321,7 @@ def ridge_inset_phase_zero(
             phase_angle=0.0,
             anti_aliasing=1.0,
             photometric_law=photometric_law,
+            grid=RenderGrid((size_px, size_px)),
         ),
     )
     row = img[round(center - 0.5)].astype(np.float64)

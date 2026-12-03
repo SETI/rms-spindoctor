@@ -40,11 +40,11 @@ from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
 from spindoctor.sim.scene.truth_detector import QUANTIZATION_READERS, DetectorOverride
 
-__all__ = ['check_scene_camera']
+__all__ = ['EIGHT_BIT_QUANTIZATIONS', 'check_scene_camera']
 
-# The quantization modes that downlink 8-bit words.  The lossless compressor's pair
-# budget was measured on 12-bit frames only, so compression truncation refuses these.
-_EIGHT_BIT_QUANTIZATIONS: frozenset[str] = frozenset({'8bit', 'ls8b', 'sqrt_lut', 'contour_8bit'})
+#: The quantization modes that downlink 8-bit words.  The lossless compressor's pair
+#: budget was measured on 12-bit frames only, so compression truncation refuses these.
+EIGHT_BIT_QUANTIZATIONS: frozenset[str] = frozenset({'8bit', 'ls8b', 'sqrt_lut', 'contour_8bit'})
 
 
 def check_scene_camera(scene: Scene, *, source: str) -> None:
@@ -129,7 +129,7 @@ def _check_artifacts(
                     f'detector_model override'
                 )
     quantization = detector.quantization or defaults.quantization
-    if 'compression_truncated_lines' in modes and quantization in _EIGHT_BIT_QUANTIZATIONS:
+    if 'compression_truncated_lines' in modes and quantization in EIGHT_BIT_QUANTIZATIONS:
         # The compressor's budget of one uncompressed line per pair was measured on 12-bit
         # frames, packed in 16-bit words; no measurement gives an 8-bit frame's budget.
         raise SimSceneValidationError(

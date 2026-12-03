@@ -21,7 +21,7 @@ from spindoctor.sim.instruments.resolvers import instrument_default_modes
 from spindoctor.sim.render.feature_loci import FeatureLoci
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.settings import RenderSettings, resolve_render_settings
-from spindoctor.sim.render.stages import SimFrame, new_sim_frame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
 from spindoctor.sim.render.telemetry.loss import TelemetryContext
 from spindoctor.sim.scene.idealized import CURRENT_SCHEMA_VERSION
 from spindoctor.sim.scene.truth import Scene
@@ -117,11 +117,13 @@ def render_ring_mapping(
     Parameters:
         shape: The render-grid shape.
         ring_system: The block, which needs a ``geometry``.
-        **kwargs: The keywords of :func:`render_ring_system`.
+        **kwargs: The keywords of :func:`render_ring_system`; the grid is a
+            detector grid of ``shape`` unless the test passes one.
 
     Returns:
         The rendered maps.
     """
+    kwargs.setdefault('grid', RenderGrid(shape))
     return render_ring_system(shape, typed_ring_system(ring_system), **kwargs)
 
 
@@ -215,9 +217,11 @@ def stage_frame(
     size_v, size_u = shape if shape is not None else (int(scene['size_v']), int(scene['size_u']))
     typed = typed_scene({'instrument': 'generic', **scene})
     settings = dataclasses.replace(
-        resolve_render_settings(typed), oversample=oversample, margin_px=margin_px
+        resolve_render_settings(typed),
+        grid=RenderGrid((size_v, size_u), oversample),
+        margin_px=margin_px,
     )
-    return new_sim_frame(size_v, size_u, settings=settings, scene=typed)
+    return new_sim_frame(settings=settings, scene=typed)
 
 
 def frame_scene(

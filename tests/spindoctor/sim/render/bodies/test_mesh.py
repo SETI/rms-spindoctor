@@ -6,6 +6,7 @@ Each body's drawing is cached at the reference center until the cache is cleared
 import numpy as np
 
 from spindoctor.sim.render.bodies import mesh as body_mesh
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
 
 
@@ -32,6 +33,7 @@ def _render_mesh_body() -> None:
         anti_aliasing=0.0,
         body_streams_seed=7,
         body_index=3,
+        grid=RenderGrid((64, 64)),
     )
 
 

@@ -41,6 +41,7 @@ import numpy as np
 
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.translate import nonzero_box, shifted_box, translate_box
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -225,7 +226,7 @@ def body_canvas(
     center_u: float,
     reach_v: float,
     reach_u: float,
-    oversample: int,
+    grid: RenderGrid,
     frame_margin: int = 0,
 ) -> BodyCanvas:
     """The canvas a body is drawn on before it is translated into the frame.
@@ -247,7 +248,8 @@ def body_canvas(
         reach_v: How far the body, its relief, and its halo reach from its center
             along v, in render-grid pixels.
         reach_u: How far they reach along u.
-        oversample: The render grid's oversampling factor.
+        grid: The render grid the frame is on; every canvas edge lies on one of its
+            detector pixel boundaries.
         frame_margin: How many render-grid pixels the image the body is painted into
             extends past the frame on each side.
 
@@ -271,8 +273,10 @@ def body_canvas(
             on_frame=True,
             frame_margin=frame_margin,
         )
-    step = max(1, int(oversample))
-    margin = _CANVAS_MARGIN_DETECTOR_PX * step
+    # The grid factor is the size of a detector pixel's block of render pixels, the
+    # alignment of every canvas edge.
+    step = grid.factor
+    margin = grid.to_render_count(_CANVAS_MARGIN_DETECTOR_PX)
     body_rows = _aligned(
         math.floor(ref_v - reach_v) - margin, math.ceil(ref_v + reach_v) + margin, step
     )

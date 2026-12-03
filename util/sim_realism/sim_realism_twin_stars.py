@@ -100,15 +100,17 @@ def twin_faint_cutoff_vmag(instrument: str, exposure_sec: float, size_vu: tuple[
     # The scene keys that set the cutoff, as the twin's scene states them, with no
     # filter.  The resolver also reads the frame size and the seed; the cutoff does
     # not depend on the seed, so any fixed one serves.
-    clear_scene = {
-        'instrument': instrument,
-        'size_v': int(size_vu[0]),
-        'size_u': int(size_vu[1]),
-        'random_seed': 0,
-        'exposure_sec': float(exposure_sec),
-        'artifacts': {'instrument_defaults': True},
-        'detector': {'binning': binning_for_frame_size(instrument, size_vu)},
-    }
+    clear_scene = parse_scene(
+        {
+            'instrument': instrument,
+            'size_v': int(size_vu[0]),
+            'size_u': int(size_vu[1]),
+            'random_seed': 0,
+            'exposure_sec': float(exposure_sec),
+            'artifacts': {'instrument_defaults': True},
+            'detector': {'binning': binning_for_frame_size(instrument, size_vu)},
+        }
+    )
     return sky_star_faint_cutoff_mag(
         clear_scene, psf_sigma=resolve_render_settings(parse_scene(clear_scene)).psf_sigma
     )

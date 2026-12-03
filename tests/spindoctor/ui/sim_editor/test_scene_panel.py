@@ -22,15 +22,18 @@ except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
+from spindoctor.sim.artifact_modes.params import int_list
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
-from spindoctor.ui.sim_editor.scene_panel import (
-    BlockControls,
+from spindoctor.ui.sim_editor.field_control import (
     FieldControl,
+    ListBox,
     NumberBox,
     field_control,
     number_text,
 )
+from spindoctor.ui.sim_editor.scene_panel import BlockControls, BlockPanel, TopLevelPanel
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
 _Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996, low_open=True))]
@@ -66,6 +69,7 @@ class _Block:
     spans: tuple[Float, ...] | None = optional('truth', 'Some spans.', default='none')
     label: NonEmptyStr | None = optional('truth', 'A label.', when_absent='none')
     inner: _Inner | None = optional('truth', 'A nested block.', when_absent='none')
+    items: tuple[_Inner, ...] | None = optional('truth', 'A list of blocks.', when_absent='none')
     entries: list[_Inner] = required('truth', 'Some entries.')
 
 
@@ -382,6 +386,18 @@ def test_checking_a_choice_row_skips_a_displayed_default(qapp: QApplication) -> 
     assert controls.block() == {'count': 2}
 
 
+def test_a_cleared_loaded_value_is_not_offered_again(qapp: QApplication) -> None:
+    """A loaded value outside the choices is not written after its row is cleared and checked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.load({'count': 7})
+    row = controls.rows['count']
+    row.set_check.setChecked(False)
+    controls.show_unset({'count': 7})
+    row.set_check.setChecked(True)
+    assert controls.block() == {'count': 2}
+
+
 def test_an_unset_default_outside_the_choices_is_not_listed(qapp: QApplication) -> None:
     """The renderer's value for an unset choice row stays out of the row's choices."""
     controls = BlockControls(_Block, choice_keys=('count',))
@@ -406,3 +422,121 @@ def test_a_set_key_the_camera_does_not_use_locks_its_value(controls: BlockContro
     controls.show_unavailable({'fraction': 'The camera ignores it.'})
     row = controls.rows['fraction']
     assert (row.set_check.isEnabled(), row.editor.isEnabled()) == (True, False)
+
+
+def test_a_list_of_blocks_gets_an_entry_list(controls: BlockControls) -> None:
+    """A field holding a list of typed blocks is edited by an entry list."""
+    assert list(controls.lists) == ['items']
+
+
+def test_an_added_entry_has_every_key_unset(controls: BlockControls) -> None:
+    """Adding an entry writes a list with one empty entry."""
+    controls.lists['items'].add_button.click()
+    assert controls.block() == {'items': [{}]}
+
+
+def test_an_entry_edit_is_written(controls: BlockControls) -> None:
+    """A key set in an entry is written into that entry."""
+    controls.load({'items': [{}, {'depth': 2.0}]})
+    row = controls.lists['items'].entry_controls[0].rows['depth']
+    row.set_check.setChecked(True)
+    typing.cast(QDoubleSpinBox, row.editor).setValue(3.5)
+    assert controls.block() == {'items': [{'depth': 3.5}, {'depth': 2.0}]}
+
+
+def test_removing_the_last_entry_leaves_the_list_out(controls: BlockControls) -> None:
+    """Removing the only entry removes the list from the block."""
+    controls.load({'items': [{'depth': 2.0}]})
+    controls.lists['items'].remove_buttons[0].click()
+    assert controls.block() == {}
+
+
+def test_a_loaded_empty_list_is_kept(controls: BlockControls) -> None:
+    """An empty list loaded from a scene stays in the block until the list is edited."""
+    controls.load({'items': []})
+    assert controls.block() == {'items': []}
+
+
+def test_a_loaded_empty_nested_block_is_kept(controls: BlockControls) -> None:
+    """An empty nested block loaded from a scene stays in the block until it is edited."""
+    controls.load({'inner': {}})
+    assert controls.block() == {'inner': {}}
+
+
+def test_an_absent_nested_block_is_not_inserted(controls: BlockControls) -> None:
+    """A nested block left out of the scene stays out of the block."""
+    controls.load({})
+    assert controls.block() == {}
+
+
+def test_editing_a_loaded_empty_nested_block_drops_the_empty_block(
+    controls: BlockControls,
+) -> None:
+    """Setting and then clearing a key in a loaded empty block leaves the block out."""
+    controls.load({'inner': {}})
+    row = controls.nested['inner'].rows['depth']
+    row.set_check.setChecked(True)
+    row.set_check.setChecked(False)
+    assert controls.block() == {}
+
+
+def test_a_flag_is_written_true(qapp: QApplication) -> None:
+    """Checking a flag's row writes true, whatever the row showed while unset."""
+    controls = BlockControls(_Block, flag_keys=('flag',))
+    controls.show_unset({'flag': False})
+    controls.rows['flag'].set_check.setChecked(True)
+    assert controls.block() == {'flag': True}
+
+
+def test_a_set_flag_has_no_value_to_edit(qapp: QApplication) -> None:
+    """A set flag's value control stays disabled: its check box alone sets it."""
+    controls = BlockControls(_Block, flag_keys=('flag',))
+    controls.load({'flag': True})
+    assert not controls.rows['flag'].editor.isEnabled()
+
+
+def test_a_top_level_panel_writes_only_its_keys(qapp: QApplication) -> None:
+    """A top-level panel removes its unset key and leaves the scene's other keys alone."""
+    scene: dict[str, Any] = {'oversample': 2, 'size_v': 64}
+    panel = TopLevelPanel(
+        ('oversample',),
+        effective=lambda _scene: {},
+        scene=lambda: scene,
+        on_edit=lambda _panel: None,
+        title='Sampling',
+    )
+    panel.load(scene)
+    panel.controls.rows['oversample'].set_check.setChecked(False)
+    panel.save(scene)
+    assert scene == {'size_v': 64}
+
+
+def test_a_block_panel_shows_a_refusal_naming_the_block_itself(qapp: QApplication) -> None:
+    """A refusal whose key path is the block's own key appears in the block's panel."""
+    panel = BlockPanel(
+        'detector',
+        DetectorOverride,
+        effective=lambda _scene: {},
+        scene=lambda: {},
+        on_edit=lambda _panel: None,
+    )
+    panel.show_refusal(SimSceneValidationError('scene: detector: invalid detector block'))
+    assert panel.refusal.text() == 'detector: invalid detector block'
+
+
+def test_an_integer_list_item_follows_the_declared_step(qapp: QApplication) -> None:
+    """An integer list whose hint gives a step moves by that step."""
+
+    @dataclass
+    class _Steps:
+        pair: int_list(2) | None = optional(  # type: ignore[valid-type]
+            'truth', 'A pair.', when_absent='none', editor=EditorHint(0.0, 100.0, step=5.0)
+        )
+
+    item = next(iter(dataclasses.fields(_Steps)))
+    control = field_control(item, typing.get_type_hints(_Steps, include_extras=True)['pair'])
+    assert control is not None
+    box = ListBox(control)
+    box.items[0].setValue(10)
+    box.items[0].stepUp()
+    assert box.items[0].value() == 15

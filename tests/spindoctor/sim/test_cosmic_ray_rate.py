@@ -23,7 +23,7 @@ from spindoctor.sim.instruments.catalog import load_instrument_catalog, sim_inst
 from spindoctor.sim.render.detector import apply_detector, chain
 from spindoctor.sim.render.detector.transients import add_cosmic_rays
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.seeds import derive_effect_seed
 
@@ -71,8 +71,9 @@ def _detector_dn(scene: dict[str, Any]) -> np.ndarray:
         point_e=np.zeros(shape, dtype=np.float64),
         settings=settings_for(scene),
         scene=typed_scene(scene),
+        grid=RenderGrid(shape),
     )
-    apply_detector(frame, params=scene)
+    apply_detector(frame)
     return frame.signal.copy()
 
 
@@ -226,6 +227,7 @@ def _vgiss_dn(noise: dict[str, Any], **extra: Any) -> np.ndarray:
         point_e=np.zeros((64, 64), dtype=np.float64),
         settings=settings_for(scene),
         scene=typed_scene(scene),
+        grid=RenderGrid((64, 64)),
     )
     rng = np.random.default_rng(derive_effect_seed(int(scene['random_seed']), 'detector'))
     chain._apply_vidicon(frame, frame.settings.detector, rng)

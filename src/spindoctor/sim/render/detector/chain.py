@@ -48,6 +48,7 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.sim.artifact_modes import residual_image_offset_px, transient_amplitude_e
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.banding import add_banding
 from spindoctor.sim.render.detector.bias import add_bias_structure
@@ -389,9 +390,8 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     # together, and the target holds at most its full scale of it.  The readout noise
     # rides on the saturated charge.
     dn = np.minimum(dn + hits, dp.full_well_dn)
-    vidicon = dp.vidicon
-    line_sigma = float(vidicon.get('read_noise_line_dn', 0.0))
-    pixel_sigma = float(vidicon.get('read_noise_pixel_dn', 0.0))
+    line_sigma = dp.vidicon_read_noise_line_dn
+    pixel_sigma = dp.vidicon_read_noise_pixel_dn
     if line_sigma > 0.0:
         dn = dn + rng.normal(0.0, line_sigma, size=(size_v,))[:, None]
     if pixel_sigma > 0.0:
@@ -565,8 +565,7 @@ def _radiation_transients(
     dwell = float(cfg['readout_dwell_sec'])
     exposure = max(ctx.dp.integration_sec, 0.0)
     expected = rate * environment * (exposure + dwell)
-    amplitude = cfg['amplitude_e']
-    amplitude_e = float(amplitude) if amplitude is not None else ctx.dp.full_well_e
+    amplitude_e = transient_amplitude_e(cfg, ctx.dp.full_well_e)
     n_events = int(rng.poisson(expected)) if expected > 0.0 else 0
     deposit_morphological_events(
         plane,
@@ -639,7 +638,7 @@ def _residual_image(
     plane: NDArrayFloatType, cfg: dict[str, Any], rng: np.random.Generator, ctx: DetectorContext
 ) -> dict[str, Any]:
     """Apply the residual_image mode: the erase cycle's ghost of the prior frame."""
-    offset = cfg['offset_px'] or [5, 5]
+    offset = residual_image_offset_px(cfg)
     return add_residual_image(
         plane,
         amplitude=float(cfg['amplitude']),
@@ -795,7 +794,7 @@ def _apply_calibration_inverse(frame: SimFrame, dp: DetectorParams, *, marker: f
     frame.signal[:] = calibrated
 
 
-def apply_detector(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
+def apply_detector(frame: SimFrame) -> None:
     """Detector stage: convert the composed signal to detector counts in place.
 
     All signal is composed before this stage runs, so the shot term sees the
@@ -814,8 +813,7 @@ def apply_detector(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
 
     Parameters:
         frame: The frame whose signal plane is converted in place.
-        params: The full scene mapping, for the navigator's missing-data marker.  The
-            detector parameters are the frame's settings'
+            The detector parameters are the frame's settings'
             (:attr:`~spindoctor.sim.render.settings.RenderSettings.detector`).
     """
     dp = frame.settings.detector

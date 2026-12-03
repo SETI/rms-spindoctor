@@ -564,7 +564,7 @@ def _ramp_signal(roll_deg: float) -> NDArrayFloatType:
     )
     params['offset_rotation_deg'] = roll_deg
     frame = stage_frame(params)
-    apply_optics(frame, params=params)
+    apply_optics(frame)
     return frame.signal
 
 

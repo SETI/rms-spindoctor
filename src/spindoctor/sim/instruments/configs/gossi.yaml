@@ -13,6 +13,12 @@ gossi:
 
   navigator:
     section: galileo_ssi
+    # The navigator's star photometry spells a readout mode as FULL or SUMMED, from the
+    # label's telemetry format, and a gain state as the label's GAIN_MODE_ID: gain
+    # state 0 is 400K, 1 is 100K, 2 is 40K, and 3 is 10K.
+    star_photometry_states:
+      1: {mode: FULL, gain_states: &ssi_gains {0: 400K, 1: 100K, 2: 40K, 3: 10K}}
+      2: {mode: SUMMED, gain_states: *ssi_gains}
 
   # A full frame binned by b is this size over b, which is how the realism match
   # tells a cohort frame's readout mode from its shape.

@@ -146,6 +146,7 @@ from spindoctor.sim.render.bodies.haze_scattering import (
     tangent_reflectance,
     twilight_weight,
 )
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
 from spindoctor.sim.shared.ellipsoid import (
@@ -252,7 +253,7 @@ class AtmosphereSpec:
     """The exponential haze layer of one atmospheric body.
 
     All pixel quantities are in units of the render grid the haze is
-    composited on (the oversampled grid when the scene oversamples), matching
+    composited on (the render grid), matching
     the body's already-scaled semi-axes.
 
     The detached shell's tau bump peaks at a fixed multiple of ``tau_ref``,
@@ -300,23 +301,23 @@ class AtmosphereSpec:
 
 
 def atmosphere_spec_from_block(
-    atmosphere: BodyAtmosphere | None, *, oversample: int
+    atmosphere: BodyAtmosphere | None, *, grid: RenderGrid
 ) -> AtmosphereSpec | None:
     """Build an :class:`AtmosphereSpec` from a body's ``atmosphere`` block.
 
     Returns None when the body carries no atmosphere, so a body without the
     block never enters the haze path.  Pixel lengths are scaled to the render
-    grid by ``oversample`` exactly as the body's axes are.  An optional key that
+    grid through ``grid``, as the body's axes are.  An optional key that
     the block leaves out takes its default.  A block that sets a haze model is
     resolved into the column's keys first (see
     :func:`~spindoctor.sim.render.bodies.titan_haze.resolve_model_atmosphere`).
 
     Parameters:
         atmosphere: One body's ``atmosphere`` block, or None.
-        oversample: The render grid's oversampling factor.
+        grid: The render grid the haze is drawn on.
 
     Returns:
-        The scaled spec, or None when the body has no atmosphere.
+        The spec on the render grid, or None for a body without an atmosphere.
 
     Raises:
         ValueError: If the block sets a haze model, whose column keys are not
@@ -326,18 +327,17 @@ def atmosphere_spec_from_block(
         return None
     if atmosphere.scale_height_px is None or atmosphere.tau_ref is None:
         raise ValueError('a named haze is resolved into its column before it is drawn')
-    os_factor = max(1, int(oversample))
     detached = atmosphere.detached_px
     return AtmosphereSpec(
-        scale_height_px=atmosphere.scale_height_px * os_factor,
+        scale_height_px=grid.to_render(atmosphere.scale_height_px),
         tau_ref=atmosphere.tau_ref,
-        ref_altitude_px=value_or(atmosphere.ref_altitude_px, 0.0) * os_factor,
+        ref_altitude_px=grid.to_render(value_or(atmosphere.ref_altitude_px, 0.0)),
         g=value_or(atmosphere.g, 0.0),
         g2=value_or(atmosphere.g2, 0.0),
         g2_fraction=value_or(atmosphere.g2_fraction, 0.0),
-        detached_px=(detached * os_factor if detached is not None else None),
+        detached_px=(grid.to_render(detached) if detached is not None else None),
         albedo=value_or(atmosphere.albedo, DEFAULT_HAZE_ALBEDO),
-        structure=haze_structure_from_block(atmosphere, oversample=os_factor),
+        structure=haze_structure_from_block(atmosphere, grid=grid),
     )
 
 

@@ -54,9 +54,9 @@ def _focal_plane(scene: dict[str, Any], *, margin: bool = True, extra_px: int = 
     clear_render_caches()
     settings = settings_for(scene)
     margin_px = settings.margin_px if margin else 0
-    frame = stage_frame(scene, oversample=settings.oversample, margin_px=margin_px + extra_px)
+    frame = stage_frame(scene, oversample=settings.grid.factor, margin_px=margin_px + extra_px)
     for stage in STAGES[:3]:
-        stage(frame, params=scene)
+        stage(frame)
     return frame
 
 

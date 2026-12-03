@@ -28,6 +28,7 @@ from spindoctor.schema.errors import RangeError
 __all__ = [
     'BOUNDARIES',
     'DECLARATION',
+    'SCENE_KEY',
     'Asymmetry',
     'Boundary',
     'EditorHint',
@@ -41,6 +42,8 @@ __all__ = [
     'editor_label',
     'optional',
     'required',
+    'scene_key',
+    'set_mapping',
     'set_values',
     'typed_blocks',
     'union_tag',
@@ -56,6 +59,10 @@ BOUNDARIES: tuple[str, ...] = get_args(Boundary)
 
 #: The metadata key a scene field's declaration is stored under.
 DECLARATION = 'scene'
+
+#: The metadata key that holds a field's key in a scene mapping, for a field whose name
+#: differs from that key, such as an artifact-mode parameter whose key is a Python keyword.
+SCENE_KEY = 'key'
 
 
 def _non_empty(value: str) -> str:
@@ -336,6 +343,41 @@ def set_values(block: object) -> dict[str, Any]:
     }
 
 
+def set_mapping(block: object) -> dict[str, Any]:
+    """A typed scene block as the plain mapping its scene entry would be written as.
+
+    Every field set by the scene appears, and every nested block and tuple is turned into a
+    mapping and a list, so the result can be recorded in the render truth and read back
+    from JSON.
+
+    Parameters:
+        block: A typed scene block.
+
+    Returns:
+        The set fields, keyed by name, with nested blocks as mappings.
+
+    Raises:
+        TypeError: If the block is not a dataclass instance.
+    """
+    return {name: _plain(value) for name, value in set_values(block).items()}
+
+
+def _plain(value: Any) -> Any:
+    """A field value with its nested typed blocks and tuples made plain.
+
+    Parameters:
+        value: A typed block field's value.
+
+    Returns:
+        The value as a mapping, a list, or itself.
+    """
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return set_mapping(value)
+    if isinstance(value, tuple | list):
+        return [_plain(item) for item in value]
+    return value
+
+
 def declaration_of(item: dataclasses.Field[Any]) -> FieldDeclaration:
     """The declaration a scene field carries.
 
@@ -370,6 +412,19 @@ _UNIT_ENDINGS: tuple[tuple[str, str], ...] = (
 )
 
 
+def scene_key(item: dataclasses.Field[Any]) -> str:
+    """The key that a scene mapping writes a field under.
+
+    Parameters:
+        item: A field of a typed scene block.
+
+    Returns:
+        The key held in the field's metadata under :data:`SCENE_KEY`, else the field's
+        name.
+    """
+    return str(item.metadata.get(SCENE_KEY, item.name))
+
+
 def editor_label(item: dataclasses.Field[Any]) -> str:
     """The scene editor's label for a field, with its unit.
 
@@ -386,7 +441,7 @@ def editor_label(item: dataclasses.Field[Any]) -> str:
     declared = declaration_of(item)
     if declared.label is not None:
         return declared.label
-    name, unit = item.name, None
+    name, unit = scene_key(item), None
     for ending, symbol in _UNIT_ENDINGS:
         if name.endswith(ending) and len(name) > len(ending):
             name, unit = name.removesuffix(ending), symbol
