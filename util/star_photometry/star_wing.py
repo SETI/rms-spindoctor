@@ -28,6 +28,7 @@ from util.star_photometry.star_field import (
     OUTLIER_RING_PX,
     OUTLIER_SIGMA,
     QUANTIZATION_VARIANCE_DN2,
+    KernelStarFit,
     StarCutout,
     clipped_mean,
     encircled_energy_radii,
@@ -221,7 +222,7 @@ def _replace_outliers(
     *,
     sky_var: float,
     gain_e_per_dn: float,
-) -> tuple[FloatArray, int]:
+) -> tuple[FloatArray, NDArray[np.bool_]]:
     """Return a star with its hits, hot pixels, and fainter neighbors replaced.
 
     A pixel more than :data:`REFERENCE_RADIUS_PX` from the center is an outlier when it lies
@@ -241,7 +242,8 @@ def _replace_outliers(
         gain_e_per_dn: Electrons per DN, which sets the shot noise of the star's light.
 
     Returns:
-        ``(image, n_replaced)``, a copy with the outliers replaced and their count.
+        ``(image, replaced)``, a copy with the outliers replaced and the mask of the pixels
+        replaced.
     """
     gv, gu = np.indices(image.shape, dtype=np.float64)
     radius = np.hypot(gv - center_v, gu - center_u)
@@ -258,7 +260,7 @@ def _replace_outliers(
     far = radius > REFERENCE_RADIUS_PX
     off = np.abs(image - level) > OUTLIER_SIGMA * noise
     outliers = scipy.ndimage.binary_dilation(far & off) & far
-    return np.where(outliers, level, image), int(np.count_nonzero(outliers))
+    return np.where(outliers, level, image), outliers
 
 
 def model_curves(
@@ -296,7 +298,8 @@ def star_profile(
     """Measure one star's encircled light and wing at its own fitted center.
 
     The hits, hot pixels, and fainter neighbors in its wing are replaced first (see
-    :func:`_replace_outliers`).
+    :func:`_replace_outliers`), and the center is fitted again on the cleaned star, so a hit
+    inside the center-fit cutout does not pull it.
 
     Parameters:
         cutout: The raw cutout, ``2 * HALF_PX + 1`` pixels square and centered on the
@@ -315,31 +318,46 @@ def star_profile(
     sky, sky_var, n_sky = _sky(cutout, fix_v, fix_u)
     image = cutout - sky
     lo, hi = HALF_PX - CENTER_HALF_PX, HALF_PX + CENTER_HALF_PX + 1
-    sub = image[lo:hi, lo:hi]
-    fit = fit_kernel_star(
-        StarCutout(
-            image=sub,
-            valid=np.ones(sub.shape, dtype=bool),
-            v=fix_v - lo,
-            u=fix_u - lo,
-            sky_var=sky_var,
-            gain_e_per_dn=gain_e_per_dn,
-        ),
-        kernel,
-        truncation_px=truncation_px,
-    )
+
+    def center_fit(valid: NDArray[np.bool_]) -> KernelStarFit:
+        """Return the kernel fit of the center-fit cutout, over its valid pixels."""
+        return fit_kernel_star(
+            StarCutout(
+                image=image[lo:hi, lo:hi],
+                valid=valid[lo:hi, lo:hi],
+                v=fix_v - lo,
+                u=fix_u - lo,
+                sky_var=sky_var,
+                gain_e_per_dn=gain_e_per_dn,
+            ),
+            kernel,
+            truncation_px=truncation_px,
+        )
+
+    def clean(fit: KernelStarFit) -> tuple[float, float, FloatArray, NDArray[np.bool_]]:
+        """Return a fit's center and the star with the outliers about that center replaced."""
+        cv, cu = fit.center_v + lo, fit.center_u + lo
+        model = fit.flux * kernel_star_image(
+            kernel, image.shape[0], cv, cu, truncation_px=truncation_px
+        )
+        cleaned, replaced = _replace_outliers(
+            image, model, cv, cu, sky_var=sky_var, gain_e_per_dn=gain_e_per_dn
+        )
+        return cv, cu, cleaned, replaced
+
+    fit = center_fit(np.ones(image.shape, dtype=bool))
     if not fit.converged:
         return None
-    cv, cu = fit.center_v + lo, fit.center_u + lo
-    model = fit.flux * kernel_star_image(
-        kernel, image.shape[0], cv, cu, truncation_px=truncation_px
-    )
-    image, n_replaced = _replace_outliers(
-        image, model, cv, cu, sky_var=sky_var, gain_e_per_dn=gain_e_per_dn
-    )
-    pixel_var = sky_var + np.clip(image, 0.0, None) / gain_e_per_dn
+    cv, cu, cleaned, replaced = clean(fit)
+    # A hit inside the center-fit cutout pulls the first center; the second is fitted without
+    # the first pass's outliers, and the outliers are found again about it.
+    refit = center_fit(~replaced)
+    if refit.converged:
+        cv, cu, cleaned, replaced = clean(refit)
+    n_replaced = int(np.count_nonzero(replaced))
+    pixel_var = sky_var + np.clip(cleaned, 0.0, None) / gain_e_per_dn
     ee, ee_var, rings, rings_var = _curves(
-        image, cv, cu, pixel_var=pixel_var, sky_mean_var=sky_var / max(n_sky, 1)
+        cleaned, cv, cu, pixel_var=pixel_var, sky_mean_var=sky_var / max(n_sky, 1)
     )
     ee50, ee80 = encircled_energy_radii(
         cutout, cv, cu, r_max=REALISM_R_MAX_PX, n_bins=REALISM_N_BINS

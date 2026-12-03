@@ -42,18 +42,23 @@ def _star(v: float, u: float) -> dict[str, Any]:
 
 
 def _profile(
-    dv: float, du: float, *, fix_dv: float = 0.0, hit: tuple[int, int] | None = None
+    dv: float,
+    du: float,
+    *,
+    fix_dv: float = 0.0,
+    hit: tuple[int, int] | None = None,
+    amplitude: float = 500.0,
 ) -> StarProfile:
     """Measure a noise-free star at 500 + (dv, du), recorded ``fix_dv`` off its center.
 
-    ``hit`` is a cutout pixel raised by 500 DN.
+    ``hit`` is a cutout pixel raised by ``amplitude`` DN.
     """
     true_v, true_u = 500.0 + dv, 500.0 + du
     star = _star(true_v + fix_dv, true_u)
     # The cutout is centered on the recorded place's nearest pixel, as the program cuts it.
     cutout = _cutout(true_v - round(star['v']) + HALF_PX, true_u - round(star['u']) + HALF_PX)
     if hit is not None:
-        cutout[hit] += 500.0
+        cutout[hit] += amplitude
     profile = star_profile(
         cutout, star, image_id='N1', gain_e_per_dn=GAIN, kernel=KERNEL, truncation_px=TRUNCATION_PX
     )
@@ -88,6 +93,14 @@ def test_wing_slope_of_a_power_law() -> None:
     """Rings falling as the cube of the radius give a wing index of 3."""
     _, slope = wing_level_and_slope(RING_RADII_PX**-3.0)
     assert slope == pytest.approx(3.0, abs=1e-9)
+
+
+def test_a_hit_inside_the_center_fit_cutout_does_not_pull_the_center() -> None:
+    """A 3000 DN hit 6 px from the star, inside the center fit's cutout, leaves its center."""
+    clean = _profile(0.3, -0.2)
+    hit = _profile(0.3, -0.2, hit=(HALF_PX + 6, HALF_PX + 1), amplitude=3000.0)
+    assert hit.center_v == pytest.approx(clean.center_v, abs=0.01)
+    assert hit.center_u == pytest.approx(clean.center_u, abs=0.01)
 
 
 def test_a_hit_in_the_wing_is_replaced() -> None:
@@ -125,7 +138,7 @@ def test_a_pixel_on_the_reference_radius_is_not_replaced() -> None:
     model = kernel_star_image(KERNEL, SIZE, float(HALF_PX), float(HALF_PX), truncation_px=16)
     image = 1.0e5 * model
     image[HALF_PX, HALF_PX + 4] += 1.0e4
-    _, n_replaced = _replace_outliers(
+    _, replaced = _replace_outliers(
         image, 1.0e5 * model, float(HALF_PX), float(HALF_PX), sky_var=1.0, gain_e_per_dn=GAIN
     )
-    assert n_replaced == 0
+    assert not replaced.any()

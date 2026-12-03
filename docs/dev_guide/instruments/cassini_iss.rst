@@ -901,11 +901,12 @@ match's estimator, against the cohort's 0.91 and 1.79 on other frames. Moving th
 kernel's centers by a Gaussian error of 0.5 pixels on each axis raises its 80% radius
 by 0.21 pixels; an error of 1.0 pixel, the image library's usual stated offset
 uncertainty, raises it by 0.61 pixels. The cohort's 80% radius lies 0.23 pixels above
-that of these stars, about what a 0.5 pixel error adds. The two medians come from
-different frames, so 0.23 pixels is an estimate of the largest registration error in
-the cohort's radius, and it was not measured on the same stars. The measured wing is
-free of registration error, because each star is measured about its own center. It is
-stronger than the tuned kernel's wing, which is too weak beyond 4 pixels.
+that of these stars, about what a 0.5 pixel error adds. That is the observed difference
+between two samples measured on different frames. It also reflects every other way the
+samples differ, so it does not bound or estimate the cohort's registration error. The
+measured wing is free of registration error, because each star is measured about its own
+center. It is stronger than the tuned kernel's wing, which is too weak beyond 4
+pixels.
 
 ``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, r0: 3.0, n: 4.0}``,
 from the cohort's two wide angle star frames and nine usable cutouts. Treat it
