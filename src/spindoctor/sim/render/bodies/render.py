@@ -319,7 +319,7 @@ def render_single_body(
             atmosphere's pixel lengths are converted here, through ``grid``.  Its
             surface texture and transit lengths stay in detector pixels, the unit of
             the detector grid on which the ellipsoid renderer lays out relief and
-            craters.  A key it leaves out
+            craters.  A key the body omits
             takes its declared default, and a body without a name takes the name
             ``body_index`` gives it.
         shift_v: The v component of the planted offset turned by the roll (R d), on the

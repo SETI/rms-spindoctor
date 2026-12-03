@@ -308,7 +308,7 @@ def _render_stars_cached(
     # The hit-test half-window records the rendered star extent (a few sigma of
     # the scene PSF).  The floor is one detector pixel, matching the editor's
     # one-pixel click-target floor: a narrow-PSF star would otherwise record a
-    # sub-pixel window and offer no whole-pixel hit target.
+    # sub-pixel window and leave the editor without a whole-pixel hit target.
     rendered_sigma = grid.to_render(psf_sigma)
     psf_half = max(grid.to_render_count(1), int(np.round(3.0 * rendered_sigma)))
     deposit = _point_deposit(grid, psf_sigma)
