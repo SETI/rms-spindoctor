@@ -16,7 +16,8 @@ smeared by less than :data:`MAX_SMEAR_PX`, whose brightest pixel stays under
 :data:`MAX_PEAK_FRACTION` of saturation, whose catalog neighbors within :data:`ISOLATION_PX`
 are all at least :data:`ISOLATION_DMAG` magnitudes fainter than the star, whose neighbors
 within :data:`OUTER_ISOLATION_PX` are all at least :data:`OUTER_ISOLATION_DMAG` magnitudes
-fainter, at least ``HALF_PX`` from the frame's edges, and whose cutout holds no missing pixel
+fainter, at least ``EDGE_MARGIN_PX`` from the frame's edges (so that every catalog star
+within ``OUTER_ISOLATION_PX`` of it is in the record), and whose cutout holds no missing pixel
 (one that reads exactly zero, where the product's rows are unread).  ``frames.csv`` lists
 every frame with the reason it was left out, or an empty reason when it was used;
 ``stars.csv`` lists every star on an accepted frame that was used or measured at an SNR of 30
@@ -66,6 +67,7 @@ from filecache import FCPath
 from numpy.typing import NDArray
 from util.star_photometry.cassini_iss_star_zero_points import (
     CLEAR,
+    PARAMS,
     _clean,
     _frame_stars,
     _usable_frame,
@@ -146,6 +148,28 @@ OUTER_ISOLATION_PX = SKY_OUTER_PX
 #: stands out of its ring and is replaced with the hits.
 OUTER_ISOLATION_DMAG = 1.0
 
+#: The border (pixels) inside which the frame measurement records no star, and the margin
+#: from the frame's edges that a star needs so that every catalog star within
+#: :data:`OUTER_ISOLATION_PX` of it lies in the record and the isolation check sees it.
+RECORD_BORDER_PX = PARAMS['NAC', 1].edge_px
+EDGE_MARGIN_PX = max(HALF_PX, RECORD_BORDER_PX + int(OUTER_ISOLATION_PX))
+
+#: The columns of ``frames.csv`` and ``stars.csv``, which an empty selection keeps.
+FRAME_FIELDS = ('image_id', 'gain', 'texp', 'n_used', 'reason')
+STAR_FIELDS = (
+    'image_id',
+    'index',
+    'vmag',
+    'v',
+    'u',
+    'snr_8px',
+    'smear_px',
+    'reason',
+    'center_v',
+    'center_u',
+    'n_replaced',
+)
+
 #: The fewest bootstrap resamples whose scatter is taken as an uncertainty.
 MIN_BOOTSTRAP = 20
 
@@ -225,7 +249,7 @@ def _star_reason(star: dict[str, Any], neighbors: Sequence[dict[str, Any]], size
     if star['raw_max'] - star['raw_sky'] >= MAX_PEAK_FRACTION * star['_saturation_dn']:
         return 'near_saturation'
     v, u = float(star['v']), float(star['u'])
-    if min(v, u, size - 1 - v, size - 1 - u) < HALF_PX:
+    if min(v, u, size - 1 - v, size - 1 - u) < EDGE_MARGIN_PX:
         return 'near_edge'
     outer = ''
     for other in neighbors:
@@ -681,12 +705,23 @@ def _plot(path: Path, stack: Stack, models: dict[str, dict[str, Any]]) -> None:
     plt.close(fig)
 
 
-def _write_csv(path: Path, rows: Sequence[dict[str, Any]]) -> None:
-    """Write rows to CSV, the first row's keys as the header."""
+def _write_csv(path: Path, rows: Sequence[dict[str, Any]], *, fields: Sequence[str]) -> None:
+    """Write rows to CSV under a header of ``fields``, which an empty table keeps."""
     with path.open('w', newline='') as fh:
-        writer = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator='\n')
+        writer = csv.DictWriter(fh, fieldnames=list(fields), lineterminator='\n')
         writer.writeheader()
         writer.writerows(rows)
+
+
+def _finite_or_none(value: Any) -> Any:
+    """Return a summary with every non-finite float replaced by None, for strict JSON."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {k: _finite_or_none(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_finite_or_none(v) for v in value]
+    return value
 
 
 def _main_fit(args: argparse.Namespace) -> None:
@@ -706,16 +741,18 @@ def _main_fit(args: argparse.Namespace) -> None:
     out: Path = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
     profiles, frame_rows, star_rows = measure_profiles(records, workers=args.workers)
-    if not profiles:
-        raise ValueError('no star qualifies for the wing measurement')
     used = {(p.image_id, p.index): p for p in profiles}
     for row in star_rows:
         p = used.get((row['image_id'], int(row['index'])))
         row['center_v'] = '' if p is None else round(p.center_v - p.fix_v, 3)
         row['center_u'] = '' if p is None else round(p.center_u - p.fix_u, 3)
         row['n_replaced'] = '' if p is None else p.n_replaced
-    _write_csv(out / 'frames.csv', frame_rows)
-    _write_csv(out / 'stars.csv', star_rows)
+    _write_csv(out / 'frames.csv', frame_rows, fields=FRAME_FIELDS)
+    _write_csv(out / 'stars.csv', star_rows, fields=STAR_FIELDS)
+    if not profiles:
+        raise ValueError(
+            'no star qualifies for the wing measurement; see the tables in ' + str(out)
+        )
     stack, w_ee, w_rings = stack_profiles(profiles, n_boot=args.bootstrap)
     current, truncation = sim_kernel()
     fitted, errors, _ = fit_kernel_to_stack(
@@ -749,7 +786,9 @@ def _main_fit(args: argparse.Namespace) -> None:
         'kernels': models,
         'fitted_kernel_errors': errors,
     }
-    (out / 'summary.json').write_text(json.dumps(summary, indent=1) + '\n')
+    (out / 'summary.json').write_text(
+        json.dumps(_finite_or_none(summary), indent=1, allow_nan=False) + '\n'
+    )
     _plot(out / 'wing.png', stack, models)
     print(json.dumps({k: v for k, v in summary.items() if k != 'kernels'}, indent=1))
     for label, report in models.items():

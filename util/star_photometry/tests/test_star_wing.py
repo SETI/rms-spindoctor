@@ -10,6 +10,8 @@ from util.star_photometry.star_field import kernel_star_image
 from util.star_photometry.star_wing import (
     HALF_PX,
     RING_RADII_PX,
+    SKY_INNER_PX,
+    SKY_OUTER_PX,
     StarProfile,
     _sky,
     model_curves,
@@ -101,7 +103,9 @@ def test_sky_clip_ignores_contamination_that_inflates_the_std() -> None:
     image = np.full((size, size), 100.0)
     image[::2, :] = 101.0
     gv, gu = np.indices(image.shape, dtype=np.float64)
-    annulus = np.argwhere(np.hypot(gv - HALF_PX, gu - HALF_PX) >= 40.0)
+    radius = np.hypot(gv - HALF_PX, gu - HALF_PX)
+    annulus = np.argwhere((radius >= SKY_INNER_PX) & (radius < SKY_OUTER_PX))
+    assert len(annulus) > 2000
     image[tuple(annulus[0])] = 4000.0
     image[tuple(annulus[-1])] = 250.0
     _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX))

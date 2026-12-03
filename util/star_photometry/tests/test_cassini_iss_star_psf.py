@@ -7,11 +7,13 @@ from typing import Any
 import numpy as np
 import pytest
 from util.star_photometry.cassini_iss_star_psf import (
+    EDGE_MARGIN_PX,
     ISOLATION_DMAG,
     ISOLATION_PX,
     MIN_BOOTSTRAP,
     OUTER_ISOLATION_DMAG,
     OUTER_ISOLATION_PX,
+    _finite_or_none,
     _star_reason,
     fit_kernel_to_stack,
     has_missing_pixel,
@@ -63,7 +65,7 @@ def _profile(dv: float, du: float) -> StarProfile:
         ({'_snr2r': 50.0}, 'low_snr'),
         ({'smear_px': 0.6}, 'smear_over_limit'),
         ({'raw_max': 3000.0}, 'near_saturation'),
-        ({'v': HALF_PX - 1.0}, 'near_edge'),
+        ({'v': EDGE_MARGIN_PX - 1.0}, 'near_edge'),
         ({'blended': True}, 'blended'),
     ],
 )
@@ -110,6 +112,18 @@ def test_a_cutout_with_unread_rows_has_a_missing_pixel() -> None:
     assert not has_missing_pixel(cutout)
     cutout[-5:, :] = 0.0
     assert has_missing_pixel(cutout)
+
+
+def test_an_undefined_diagnostic_serializes_as_null() -> None:
+    """A NaN inside a summary becomes None, and a finite value is kept."""
+    summary = _finite_or_none({'slope': float('nan'), 'level': [1.5, float('inf')]})
+    assert summary == {'slope': None, 'level': [1.5, None]}
+
+
+def test_a_star_within_the_unrecorded_border_of_the_isolation_circle_is_left_out() -> None:
+    """A star closer to an edge than the border plus the outer isolation reads near_edge."""
+    star = _star(500.0, float(EDGE_MARGIN_PX) - 0.5)
+    assert _star_reason(star, [star], 1024) == 'near_edge'
 
 
 def test_registration_error_widens_kernel_stars() -> None:
