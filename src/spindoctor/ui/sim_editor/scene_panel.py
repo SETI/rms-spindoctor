@@ -340,11 +340,26 @@ class FieldRow(QWidget):
         self._refresh_state()
         self.edited.emit()
 
+    @staticmethod
+    def _loaded_display(editor: QDoubleSpinBox, value: float) -> float:
+        """The value that ``editor`` shows after it loads ``value``."""
+        return min(max(round(value, editor.decimals()), editor.minimum()), editor.maximum())
+
     def _on_value_edited(self, *_args: Any) -> None:
         """Pass an edit of a set key on, which replaces the value loaded for it."""
-        if self.is_set():
-            self._loaded = None
-            self.edited.emit()
+        if not self.is_set():
+            return
+        editor = self.editor
+        if (
+            isinstance(editor, QDoubleSpinBox)
+            and isinstance(self._loaded, float | int)
+            and editor.value() == self._loaded_display(editor, float(self._loaded))
+        ):
+            # Return pressed without a change re-emits the value, which must not
+            # replace the loaded digits that the control rounds or clamps.
+            return
+        self._loaded = None
+        self.edited.emit()
 
 
 def _inner_paths(paths: Collection[str], key: str) -> list[str]:

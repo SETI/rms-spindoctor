@@ -15,7 +15,8 @@ from pydantic import AfterValidator
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtGui import QValidator
+    from PyQt6.QtCore import QEvent, Qt
+    from PyQt6.QtGui import QFocusEvent, QKeyEvent, QValidator
     from PyQt6.QtWidgets import QApplication, QComboBox, QDoubleSpinBox, QSpinBox
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
@@ -258,6 +259,54 @@ def test_a_number_box_accepts_scientific_notation(qapp: QApplication) -> None:
     box.setRange(0.0, 1.0)
     state = box.validate('2e-5', 0)[0]
     assert (state, box.valueFromText('2e-5')) == (QValidator.State.Acceptable, 2.0e-5)
+
+
+def test_a_return_press_after_focus_loss_keeps_the_typed_digits(qapp: QApplication) -> None:
+    """Return on a rounded display keeps the typed value instead of the displayed one."""
+    box = NumberBox()
+    box.setDecimals(4)
+    box.setRange(0.0, 1.0)
+    box.show()
+    edit = box.lineEdit()
+    assert edit is not None
+    edit.setFocus()
+    edit.setText('0.123456')
+    qapp.sendEvent(box, QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.TabFocusReason))
+    assert box.text() == '0.1235'
+    qapp.sendEvent(
+        box, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+    )
+    assert box.value() == 0.123456
+
+
+def test_a_return_press_on_a_loaded_value_keeps_its_digits(
+    qapp: QApplication, controls: BlockControls
+) -> None:
+    """Return without a change leaves the loaded value as the scene gave it."""
+    row = controls.rows['fraction']
+    row.load(0.123456789)
+    qapp.sendEvent(
+        row.editor,
+        QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+    )
+    assert row.value() == 0.123456789
+
+
+def test_a_return_press_on_a_clamped_loaded_value_keeps_it(
+    qapp: QApplication, controls: BlockControls
+) -> None:
+    """Return without a change keeps a loaded value that the control clamps to its range."""
+    row = controls.rows['fraction']
+    editor = row.editor
+    assert isinstance(editor, QDoubleSpinBox)
+    editor.setDecimals(2)
+    editor.setMinimum(0.01)
+    row.load(0.00002)
+    qapp.sendEvent(
+        row.editor,
+        QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+    )
+    assert row.value() == 0.00002
 
 
 def test_a_key_the_camera_does_not_use_is_grayed_out(controls: BlockControls) -> None:
