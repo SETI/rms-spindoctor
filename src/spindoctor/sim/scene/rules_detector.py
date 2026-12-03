@@ -38,7 +38,7 @@ from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
-from spindoctor.sim.scene.truth_detector import DetectorOverride
+from spindoctor.sim.scene.truth_detector import QUANTIZATION_READERS, DetectorOverride
 
 __all__ = ['check_scene_camera']
 
@@ -178,7 +178,7 @@ def _check_gain_state(
     """
     if detector.gain_state is None:
         return
-    table = defaults.gain_e_per_dn_by_state or {0: 1.0}
+    table = defaults.gain_table
     if detector.gain_state not in table:
         raise SimSceneValidationError(
             f'{source}: detector.gain_state {detector.gain_state} is not cataloged for '
@@ -197,11 +197,8 @@ def _check_quantization_keys_used(
     holds.
     """
     quantization = detector.quantization or defaults.quantization
-    keyed = (
-        ('downlink_table', detector.downlink_table, 'sqrt_lut'),
-        ('contour_step', detector.contour_step, 'contour_8bit'),
-    )
-    for key, value, reader in keyed:
+    for key, reader in QUANTIZATION_READERS.items():
+        value = getattr(detector, key)
         if value is not None and quantization != reader:
             raise SimSceneValidationError(
                 f'{source}: detector.{key} {value!r} has no effect: only the {reader} '

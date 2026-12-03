@@ -43,6 +43,8 @@ from tests.spindoctor.ui.sim_editor.sim_editor_waits import (
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor import verdict as verdict_module
 from spindoctor.ui.sim_editor import worker as worker_module
@@ -167,6 +169,22 @@ def test_units_label_reads_the_navigated_frame(model: Any) -> None:
     assert '(peak below 0.0001: the navigator classifies it blank)' in model._units_label.text()
 
 
+def test_units_label_tooltip_lists_the_render_settings(model: Any) -> None:
+    """After the full render, the label's tooltip lists what the render resolved."""
+    _set_offscreen_body_scene(model)
+    render_fully(model)
+    assert 'Seeds: random_seed' in model._units_label.toolTip()
+
+
+def test_units_label_tooltip_describes_the_preview_on_screen(model: Any) -> None:
+    """A preview replacing the full render replaces the tooltip with its own settings."""
+    _set_offscreen_body_scene(model)
+    render_fully(model)
+    model.sim_params['random_seed'] = 8
+    model._update_image()
+    assert 'Seeds: random_seed 8' in model._units_label.toolTip()
+
+
 def test_a_stale_verdict_never_reaches_the_label(model: Any, gated: _GatedSummary) -> None:
     """A render that finishes after a newer edit leaves the label pending."""
     _edit_offset(model, 5.0)
@@ -214,6 +232,7 @@ def test_rapid_edits_render_only_the_running_and_the_latest_scene(
 
 def test_the_worker_gets_its_own_copy_of_the_scene(model: Any, gated: _GatedSummary) -> None:
     """Edits to the editor's scene after the request, nested ones included, miss the worker."""
+    model.sim_params['noise'] = {'read_noise_dn': 4.0}
     _edit_offset(model, 5.0)
     model.sim_params['offset_u'] = 9.0
     model.sim_params['noise']['read_noise_dn'] = 77.0
@@ -222,11 +241,7 @@ def test_the_worker_gets_its_own_copy_of_the_scene(model: Any, gated: _GatedSumm
     _wait_for_verdict(model)
     worker_scene = gated.scenes[0]
     assert worker_scene['offset_u'] == 5.0
-    assert worker_scene['noise'] == {
-        'poisson': True,
-        'read_noise_dn': 4.0,
-        'cosmic_ray_events_per_pixel_per_sec': 0.0,
-    }
+    assert worker_scene['noise'] == {'read_noise_dn': 4.0}
 
 
 def test_the_render_runs_off_the_ui_thread(model: Any, gated: _GatedSummary) -> None:
@@ -423,6 +438,38 @@ def test_a_refusal_drops_the_running_verdict(model: Any, gated: _GatedSummary) -
     )
 
 
+def _two_overlapping_bodies(model: Any) -> None:
+    """Put two bodies on one center without a range, a scene refused only by the render."""
+    body = {
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 10.0,
+        'semi_b_px': 10.0,
+        'semi_c_px': 10.0,
+        'illumination_angle': 0.0,
+        'phase_angle': 0.0,
+    }
+    model.sim_params.update(
+        {
+            'size_v': 128,
+            'size_u': 128,
+            'bodies': [{**body, 'name': 'BODY1'}, {**body, 'name': 'BODY2'}],
+        }
+    )
+
+
+@pytest.mark.parametrize('redraws', [1, 2])
+def test_a_scene_the_render_refuses_shows_the_refusal(model: Any, redraws: int) -> None:
+    """Each redraw of a scene refused only by the render shows the refusal in the status bar."""
+    _two_overlapping_bodies(model)
+    for _ in range(redraws):
+        model._update_image()
+    assert model._units_label.text() == (
+        "scene would be refused: objects 'BODY2' and 'BODY1' overlap but do not both carry "
+        'an explicit range_km; set range_km on both to order them'
+    )
+
+
 def test_a_preview_that_fails_on_a_valid_scene_opens_the_error_dialog(
     model: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -455,6 +502,23 @@ def test_a_validator_failure_opens_the_error_dialog(
     )
     model._update_image()
     assert dialogs == ['Failed to preview the scene:\nvalidator broke']
+
+
+def test_a_validator_failure_clears_the_panels_refusals(
+    model: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure other than a refusal clears the refusal lines an earlier edit left."""
+    seen: list[Any] = []
+
+    def _fail_validation(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError('validator broke')
+
+    monkeypatch.setattr('spindoctor.ui.sim_editor.render_display.validate_scene', _fail_validation)
+    monkeypatch.setattr(QMessageBox, 'critical', staticmethod(lambda *args: None))
+    for panel in model._scene_panels:
+        monkeypatch.setattr(panel, 'show_refusal', seen.append)
+    model._update_image()
+    assert seen == [None] * len(model._scene_panels)
 
 
 def test_clearing_the_offset_drops_the_running_verdict(model: Any, gated: _GatedSummary) -> None:
@@ -585,3 +649,18 @@ def test_exiting_the_editor_mid_render_exits_cleanly() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stderr[-2000:]
+
+
+def test_units_label_tooltip_leaves_out_the_planted_roll(model: Any) -> None:
+    """The tooltip's frame margin comes from the offset-free render the editor displays."""
+    _set_offscreen_body_scene(model)
+    model.sim_params['offset_rotation_deg'] = 45.0
+    model.sim_params['optics'] = {
+        'smear': [{'dv_px': 20.0, 'du_px': 0.0, 'object_class': 'all'}],
+        'distortion': {'k1': 0.02, 'k2': 0.0},
+    }
+    model._update_image()
+    unrolled = {**model.sim_params, 'offset_rotation_deg': 0.0}
+    expected = resolve_render_settings(parse_scene(unrolled), preview=True)
+    assert expected.margin_px != resolve_render_settings(parse_scene(unrolled)).margin_px
+    assert f'frame margin {expected.margin_px} px' in model._units_label.toolTip()

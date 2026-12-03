@@ -565,6 +565,19 @@ bright ring or a limb does not, because the ring continues through that surround
 at nearly the same brightness. On a frame crossed by a ring, every one of the brightest
 local peaks lies on the ring, so without this test the stars never reach the matcher.
 
+The matcher takes at most
+``navigation.techniques.star_field_from_catalog.tuning.max_sources`` (30) of the sources.
+On a raw frame, cosmic-ray hits and hot pixels can be brighter and more numerous than the
+stars, and a hit spread over a few pixels looks just like a star. So when there are more
+sources than that, the matcher first takes those that line up with the catalog: for each
+source it counts how many catalog stars would also land on a source if the pointing error
+were the one that puts a catalog star on it. A star lines up with the other stars that
+were detected, while a hit lines up with a few at most, by chance. Sources that line up
+with more stars than chance allows come first, and the brightest other sources fill the
+remaining places. Stars smeared into trails longer than twice
+``navigation.techniques.star_field_from_catalog.tuning.inlier_tolerance_px`` are not
+points, so on such frames the matcher takes the brightest sources instead.
+
 Recognition works on triangles. For every set of three detected sources, the technique
 computes a description of the triangle, using only ratios of side lengths and one
 angle. Such a description is unchanged by shifting, rotating, or uniformly scaling the

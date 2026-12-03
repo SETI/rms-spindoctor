@@ -11,8 +11,12 @@ import os
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from ruamel.yaml import YAML
+
+from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
@@ -165,76 +169,14 @@ def test_default_has_no_dead_background_noise_key(model: Any) -> None:
     assert 'background_noise_intensity' not in model.sim_params
 
 
-def test_default_noise_block_present(model: Any) -> None:
-    """A fresh model carries a detector-noise block with Poisson on."""
-    assert model.sim_params['noise']['poisson'] is True
-
-
-def test_poisson_toggle_updates_noise(model: Any) -> None:
-    """Unchecking Poisson writes through to the noise block."""
-    model._poisson_check.setChecked(False)
-    assert model.sim_params['noise']['poisson'] is False
-
-
-def test_read_noise_spin_updates_noise(model: Any) -> None:
-    """The read-noise spin writes read_noise_dn into the noise block."""
-    model._read_noise_spin.setValue(12.5)
-    assert model.sim_params['noise']['read_noise_dn'] == 12.5
-
-
-def test_cosmic_ray_spin_updates_noise(model: Any) -> None:
-    """The cosmic-ray spin writes cosmic_ray_events_per_pixel_per_sec into the noise block."""
-    model._cosmic_ray_spin.setValue(0.002)
-    assert model.sim_params['noise']['cosmic_ray_events_per_pixel_per_sec'] == 0.002
-
-
-@pytest.mark.parametrize(
-    ('key', 'value'),
-    [
-        ('bias_dn', 18.0),
-        ('saturation_dn', 2047.0),
-        ('signal_full_scale_frac', 0.6),
-        ('missing_data_rate', 0.1),
-    ],
-)
-def test_detector_value_spin_updates_the_detector_block(model: Any, key: str, value: float) -> None:
-    """A detector value's spin writes its own key, and only that key."""
-    model._detector_group.setChecked(True)
-    model._detector_value_spins[key].setValue(value)
-    assert model.sim_params['detector'] == {key: value}
-
-
-def test_detector_full_well_spin_writes_and_removes_its_key(model: Any) -> None:
-    """The full-well spin writes full_well_dn, and removes it at 'camera default'."""
-    model._detector_group.setChecked(True)
-    model._detector_full_well_spin.setValue(3000.0)
-    written = dict(model.sim_params['detector'])
-    model._detector_full_well_spin.setValue(0.0)
-    assert (written, model.sim_params['detector']) == ({'full_well_dn': 3000.0}, {})
-
-
-def test_detector_value_spins_show_the_cameras_values(model: Any) -> None:
-    """An unset detector value shows the camera's own value, read from its entry."""
-    model._instrument_combo.setCurrentText('nhlorri')
-    model._detector_group.setChecked(True)
-    shown = {key: spin.value() for key, spin in model._detector_value_spins.items()}
-    assert shown == {
-        'bias_dn': 545.0,
-        'saturation_dn': 4095.0,
-        'signal_full_scale_frac': 0.5,
-        'missing_data_rate': 0.0,
-    }
-
-
-def test_load_noise_block_syncs_widgets(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading a noise block syncs the panel widgets."""
-    _load_scene_with(
-        monkeypatch, model, tmp_path, {'noise': {'poisson': False, 'read_noise_dn': 9.0}}
-    )
-    assert model._poisson_check.isChecked() is False
-    assert model._read_noise_spin.value() == 9.0
+def test_a_blank_scene_renders_as_its_saved_file(model: Any, tmp_path: Path) -> None:
+    """A new editor scene, saved and loaded back, renders the same preview."""
+    path = tmp_path / 'blank.yaml'
+    save_sim_scene(model.sim_params, path)
+    loaded = load_sim_scene(path)
+    edited, _ = render_scene(model.sim_params, ignore_offset=True, preview=True)
+    from_file, _ = render_scene(loaded, ignore_offset=True, preview=True)
+    assert np.array_equal(edited, from_file)
 
 
 def test_stray_light_defaults_off(model: Any) -> None:

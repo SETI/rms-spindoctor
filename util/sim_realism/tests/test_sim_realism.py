@@ -35,6 +35,7 @@ from util.sim_realism.sim_realism_support import (
     add_sky_samples,
 )
 from util.sim_realism.sim_realism_twin_stars import (
+    twin_faint_cutoff_vmag,
     twin_star_entries,
 )
 
@@ -139,6 +140,13 @@ class _FakeStar:
 def _entries(stars: list[_FakeStar], offset_vu: tuple[float, float] = (0.0, 0.0)) -> list[Any]:
     """The twin entries of ``stars`` in a 1024-pixel frame with a V 15.5 cutoff."""
     return twin_star_entries(stars, offset_vu=offset_vu, size_vu=_NAC_FULL, faint_cutoff_vmag=15.5)
+
+
+def test_the_twin_faint_cutoff_is_a_finite_magnitude_for_a_nac_frame() -> None:
+    """The cutoff resolves a typed scene end to end for a full NAC frame."""
+    cutoff = twin_faint_cutoff_vmag('coiss_nac', 1.0, _NAC_FULL)
+    assert np.isfinite(cutoff)
+    assert cutoff > 5.0
 
 
 def test_a_twin_star_sits_at_its_prediction_moved_by_the_verified_offset() -> None:

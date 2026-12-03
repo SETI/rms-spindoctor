@@ -17,6 +17,8 @@ here:
 - :func:`resolve_sim_inst_config` and :func:`scene_camera_block`: the navigator block
   itself, a :class:`~spindoctor.config.sections_camera.CameraBlock`.  The simulated
   observation hands it to the navigator, which reads it as it reads a real camera's.
+- :func:`scene_body_shape_config`: the configuration with the body-shape attributes a
+  scene gives its bodies laid over the navigator's body definitions for the run.
 
 An instrument entry points at its navigator block by section and detector (its
 ``navigator`` key; see :mod:`spindoctor.sim.instruments.catalog`).  A value of ``None``
@@ -50,9 +52,10 @@ from typing import Any
 
 from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.config.sections_camera import CameraBlock, ExtfovMargin
-from spindoctor.schema import Issue, SchemaError, parse
+from spindoctor.schema import Issue, Layer, SchemaError, parse
 from spindoctor.sim.instruments.catalog import InstrumentCatalog, load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
+from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, overlay_camera_block
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_optics import OpticsPsf
@@ -64,6 +67,7 @@ __all__ = [
     'navigator_readout_state',
     'resolve_extfov_margin',
     'resolve_sim_inst_config',
+    'scene_body_shape_config',
     'scene_camera_block',
 ]
 
@@ -228,17 +232,15 @@ _GAIN_MATCH_FRACTION = 0.10
 
 
 def navigator_readout_state(
-    sim_params: Mapping[str, Any],
     nav_params: Mapping[str, Any],
     block: CameraBlock,
 ) -> tuple[str, str | None]:
     """Return a frame's readout mode and gain state as the navigator's tables spell them.
 
-    Only what a real label states is read: the binning and the gain state of
-    ``nav_params``, and the camera's own default gain state and gain table.
+    Only what a real label states is read: the instrument, the binning, and the gain
+    state of ``nav_params``, and the camera's own default gain state and gain table.
 
     Parameters:
-        sim_params: The scene mapping, for its instrument name.
         nav_params: The scene's navigator view.
         block: The scene's navigator block, whose ``saturation_by_state`` lists the gain
             states the navigator spells out.
@@ -250,7 +252,7 @@ def navigator_readout_state(
     """
     binning = int(nav_params['binning'])
     mode = 'FULL' if binning == 1 else f'SUM{binning}'
-    defaults = resolve_detector_defaults(sim_params.get('instrument'), binning)
+    defaults = resolve_detector_defaults(nav_params.get('instrument'), binning)
     state = nav_params.get('gain_state')
     if state is None:
         state = defaults.default_gain_state or 0
@@ -299,3 +301,38 @@ def resolve_extfov_margin(
             f'(fallback sizes: {sorted(fallback)})'
         )
     return fallback[size_v]
+
+
+def scene_body_shape_config(config: Config, nav_params: Mapping[str, Any]) -> Config:
+    """The configuration with a scene's body-shape attributes in its body definitions.
+
+    Each body of the navigator's view that sets any of
+    :data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS` gets an entry in the
+    ``sky.body_shape`` section under its upper-case name, laid over the configuration as
+    one more override layer.  The entry carries only those keys, and an
+    ``ellipsoid_rms_residual_km`` is marked as an estimate.  The navigator reads it as it
+    reads a cataloged body's entry, and a key it leaves out takes the next tier of the
+    lookup.  The entry never holds the body's radii, its ephemeris residual, or its
+    smallest blob, which the navigator takes from SPICE and its own tables.
+
+    Parameters:
+        config: The active configuration.
+        nav_params: The navigator's view of the scene.
+
+    Returns:
+        ``config`` when no body sets an attribute, otherwise a new configuration made of
+        ``config``'s overrides and the layer.
+    """
+    entries: dict[str, dict[str, Any]] = {}
+    for body in nav_params.get('bodies') or []:
+        entry = {key: body[key] for key in BODY_SHAPE_KEYS if key in body}
+        if not entry:
+            continue
+        if 'ellipsoid_rms_residual_km' in entry:
+            entry['ellipsoid_rms_residual_basis'] = 'estimate'
+        entries[str(body['name']).upper()] = entry
+    if not entries:
+        return config
+    # This per-run layer should move to Config.with_layer when that exists (#1426).
+    layer = Layer({'sky': {'body_shape': entries}}, 'scene body-shape attributes')
+    return Config(overrides=(*config._overrides, layer))

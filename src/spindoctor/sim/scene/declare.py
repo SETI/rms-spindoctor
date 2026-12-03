@@ -38,6 +38,7 @@ __all__ = [
     'TypedBlocks',
     'declaration_of',
     'declared_value',
+    'editor_label',
     'optional',
     'required',
     'set_mapping',
@@ -189,6 +190,8 @@ class FieldDeclaration:
             something else, such as the camera's own value.
         editor: The scene editor's numeric control for the key, or None for a key the
             editor sets some other way.
+        label: The scene editor's label for the key, with its unit, or None for the
+            label :func:`editor_label` derives from the key's name.
     """
 
     boundary: Boundary
@@ -196,6 +199,7 @@ class FieldDeclaration:
     default: float | str | bool | None = None
     when_absent: str | None = None
     editor: EditorHint | None = None
+    label: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse an unknown boundary class, an empty description, or two defaults.
@@ -218,18 +222,26 @@ class FieldDeclaration:
         return self.default is None and self.when_absent is None
 
 
-def required(boundary: Boundary, description: str, *, editor: EditorHint | None = None) -> Any:
+def required(
+    boundary: Boundary,
+    description: str,
+    *,
+    editor: EditorHint | None = None,
+    label: str | None = None,
+) -> Any:
     """Declare a key every scene sets.
 
     Parameters:
         boundary: The key's boundary class.
         description: What the key means.
         editor: The editor's control for the key, if it has a numeric one.
+        label: The editor's label for the key, when the one derived from its name
+            reads poorly.
 
     Returns:
         The dataclass field.
     """
-    declared = FieldDeclaration(boundary, description, editor=editor)
+    declared = FieldDeclaration(boundary, description, editor=editor, label=label)
     return dataclasses.field(metadata={DECLARATION: declared})
 
 
@@ -240,6 +252,7 @@ def optional(
     default: float | str | bool | None = None,
     when_absent: str | None = None,
     editor: EditorHint | None = None,
+    label: str | None = None,
 ) -> Any:
     """Declare a key a scene may leave out.
 
@@ -252,6 +265,8 @@ def optional(
         when_absent: What leaving the key out means, for a key with no one default
             value, such as ``"the camera's value"``.
         editor: The editor's control for the key, if it has a numeric one.
+        label: The editor's label for the key, when the one derived from its name
+            reads poorly.
 
     Returns:
         The dataclass field, whose default is None.
@@ -260,7 +275,12 @@ def optional(
         TypeError: If both or neither of ``default`` and ``when_absent`` are given.
     """
     declared = FieldDeclaration(
-        boundary, description, default=default, when_absent=when_absent, editor=editor
+        boundary,
+        description,
+        default=default,
+        when_absent=when_absent,
+        editor=editor,
+        label=label,
     )
     if declared.required:
         raise TypeError('an optional scene field gives default or when_absent')
@@ -369,6 +389,47 @@ def declaration_of(item: dataclasses.Field[Any]) -> FieldDeclaration:
     if not isinstance(declared, FieldDeclaration):
         raise TypeError(f'{item.name}: a scene field is declared with required() or optional()')
     return declared
+
+
+# The unit each key-name ending stands for, longest ending first, from which
+# editor_label derives a label's unit.
+_UNIT_ENDINGS: tuple[tuple[str, str], ...] = (
+    ('_e_per_sec', 'e-/s'),
+    ('_arcsec', 'arcsec'),
+    ('_per_sec', '/s'),
+    ('_deg', 'deg'),
+    ('_sec', 's'),
+    ('_dn', 'DN'),
+    ('_km', 'km'),
+    ('_px', 'px'),
+    ('_e', 'e-'),
+)
+
+
+def editor_label(item: dataclasses.Field[Any]) -> str:
+    """The scene editor's label for a field, with its unit.
+
+    A field that declares a label gets it.  Otherwise the label is the field's name in
+    words, its unit ending written as the unit in parentheses: ``read_noise_dn`` reads
+    ``Read noise (DN)``.
+
+    Parameters:
+        item: A field of a typed scene block.
+
+    Returns:
+        The label, without a trailing colon.
+    """
+    declared = declaration_of(item)
+    if declared.label is not None:
+        return declared.label
+    name, unit = item.name, None
+    for ending, symbol in _UNIT_ENDINGS:
+        if name.endswith(ending) and len(name) > len(ending):
+            name, unit = name.removesuffix(ending), symbol
+            break
+    words = name.replace('_', ' ')
+    words = words[:1].upper() + words[1:]
+    return words if unit is None else f'{words} ({unit})'
 
 
 @dataclass(frozen=True)

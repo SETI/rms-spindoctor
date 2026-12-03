@@ -36,6 +36,7 @@ from PyQt6.QtWidgets import (
 from spindoctor.ui.common import ZoomPanController
 from spindoctor.ui.sim_editor.body_mesh_keys import MeshKeyStash
 from spindoctor.ui.sim_editor.full_render import FullRenderRunner
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ScenePanel
 from spindoctor.ui.sim_editor.verdict import VerdictRunner
 from spindoctor.ui.sim_editor.widgets import ImageLabel, ParameterUpdater
 
@@ -100,10 +101,10 @@ class SimEditorBase(QMainWindow):
     _time_spin: QDoubleSpinBox
     _epoch_spin: QDoubleSpinBox
 
-    # ---- General tab: noise panel ----
-    _poisson_check: QCheckBox
-    _read_noise_spin: QDoubleSpinBox
-    _cosmic_ray_spin: QDoubleSpinBox
+    # ---- Scene panels: each owns one block's controls ----
+    _scene_panels: list[ScenePanel]
+    _detector_panel: BlockPanel
+    _noise_panel: BlockPanel
 
     # ---- Optics tab: stray-light panel ----
     _stray_amplitude_spin: QDoubleSpinBox
@@ -146,15 +147,6 @@ class SimEditorBase(QMainWindow):
     _artifacts_tab: QWidget
     _default_group_checks: dict[str, QCheckBox]
     _adversarial_check: QCheckBox
-    _detector_group: QGroupBox
-    _detector_gain_state_spin: QSpinBox
-    _detector_binning_combo: QComboBox
-    _detector_model_combo: QComboBox
-    _detector_value_spins: dict[str, QDoubleSpinBox]
-    _detector_full_well_spin: QDoubleSpinBox
-    _detector_exposure_ref_spin: QDoubleSpinBox
-    _detector_quantization_combo: QComboBox
-    _detector_contour_step_spin: QSpinBox
     _mode_rows: dict[str, Any]
 
     # ---- General tab: PSF preview ----
@@ -257,14 +249,6 @@ class SimEditorBase(QMainWindow):
         """A star's catalog ``(v, u)`` position (implemented in StarTabMixin)."""
         raise NotImplementedError
 
-    def _noise_value(self, key: str, default: Any) -> Any:
-        """Read from the noise block (implemented in NoiseMixin)."""
-        raise NotImplementedError
-
-    def _sync_noise_from_params(self) -> None:
-        """Set the detector-noise controls from the noise block (NoiseMixin)."""
-        raise NotImplementedError
-
     def _stray_value(self, key: str, default: Any) -> Any:
         """Read from the stray_light block (implemented in StrayLightMixin)."""
         raise NotImplementedError
@@ -311,10 +295,6 @@ class SimEditorBase(QMainWindow):
 
     def _sync_artifacts_from_params(self) -> None:
         """Sync the Artifacts-tab widgets from sim_params (ArtifactsTabMixin)."""
-        raise NotImplementedError
-
-    def _refresh_detector_defaults(self) -> None:
-        """Refresh the displayed detector defaults (ArtifactsTabMixin)."""
         raise NotImplementedError
 
     def _refresh_artifact_mode_availability(self) -> None:

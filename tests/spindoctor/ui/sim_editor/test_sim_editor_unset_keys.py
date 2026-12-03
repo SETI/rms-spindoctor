@@ -29,7 +29,6 @@ except (ImportError, OSError) as exc:
         allow_module_level=True,
     )
 
-from tests.spindoctor.sim.scenes import settings_for
 
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
@@ -536,17 +535,6 @@ def test_an_absent_expected_tier_shows_none(qapp: QApplication) -> None:
     assert model._expected_tier_combo.currentText() == '(none)'
 
 
-def test_the_noise_panel_shows_the_defaults_for_absent_keys(qapp: QApplication) -> None:
-    """A scene whose noise block leaves out every key shows each control's default."""
-    model = _loaded({'instrument': 'coiss_nac', 'noise': {}})
-    shown = (
-        model._poisson_check.isChecked(),
-        model._read_noise_spin.value(),
-        model._cosmic_ray_spin.value(),
-    )
-    assert shown == (True, 4.0, 0.0)
-
-
 def _atmosphere_widget(model: Any) -> Any:
     """Build the atmosphere group for a body whose atmosphere sets only the required keys."""
     widget = QWidget()
@@ -574,18 +562,6 @@ def test_size_controls_stop_at_the_minimum_frame_size(qapp: QApplication) -> Non
     model: Any = CreateSimulatedImageModel()
     assert model._size_v_spin.minimum() == MIN_FRAME_SIZE_PX
     assert model._size_u_spin.minimum() == MIN_FRAME_SIZE_PX
-
-
-def test_a_written_signal_fraction_keeps_the_camera_signal_scale(qapp: QApplication) -> None:
-    """The signal-fraction spin shows the ratio the frame uses, so writing it changes nothing."""
-    model: Any = CreateSimulatedImageModel()
-    model._instrument_combo.setCurrentText('coiss_nac')
-    model._detector_group.setChecked(True)
-    untouched = settings_for(model.sim_params).detector
-    spin = model._detector_value_spins['signal_full_scale_frac']
-    model._on_detector_value('signal_full_scale_frac', spin.value())
-    written = settings_for(model.sim_params).detector
-    assert written.signal_full_scale_e == pytest.approx(untouched.signal_full_scale_e, rel=1e-6)
 
 
 def test_renaming_a_body_shows_its_default_limb_roughness(qapp: QApplication) -> None:

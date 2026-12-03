@@ -546,9 +546,8 @@ def twin_ceiling_if(scene: Mapping[str, Any]) -> float | NDArrayFloatType:
     Returns:
         The level in I/F (one per column under a shutter offset), or infinity in DN.
     """
-    typed_scene = parse_scene(scene)
-    dp = resolve_render_settings(typed_scene).detector
-    calibration = calibration_map(dp, size_u=typed_scene.size_u)
+    dp = resolve_render_settings(parse_scene(scene)).detector
+    calibration = calibration_map(dp, size_u=int(scene['size_u']))
     if calibration is None:
         return math.inf
     b = dp.binning

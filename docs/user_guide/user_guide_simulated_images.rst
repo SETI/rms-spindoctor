@@ -233,16 +233,38 @@ change.
 
 Before each redraw the editor checks the scene by the same rules it uses to load a
 scene file. An edit can leave the scene unfinished for a moment, such as when two
-bodies share a name while you retype one, or when a value is out of range. If the scene
-would be refused, the last valid picture stays on screen. The status bar shows the
-reason in place of a verdict, whether or not the scene plants an offset. Until then
-you cannot drag an object on the picture, because it shows the earlier scene;
-the object's tab still edits it. Once an edit makes the scene valid again, the preview
-redraws as usual.
+bodies share a name while you retype one, or when a value is out of range. A few rules
+are checked only while the scene is drawn, such as two bodies that overlap without a
+range to say which is in front. If the scene would be refused, the last valid picture
+stays on screen. The status bar shows the reason in place of a verdict, whether or not
+the scene plants an offset. Until then you cannot drag an object on the picture,
+because it shows the earlier scene; the object's tab still edits it. Once an edit
+makes the scene valid again, the preview redraws as usual.
 
-The random pixel loss (the missing-data rate, in the Artifacts tab's detector override)
-and the cosmic-ray rate (on the General tab) work on every camera. The detector override
-also sets the image's saturation level. On a camera that delivers raw counts the
+The Artifacts tab's detector group and detector noise group have a row for each
+detector and noise setting. Each row's label gives the setting in words with its unit,
+and its tooltip gives the name the scene file uses. A row's check box says whether the
+scene sets the value. While the box is unchecked, the setting is left out of the scene,
+and the row shows, grayed, the value used by the simulator, such as the camera's own
+gain state, or its read noise when the camera's noise is turned on. Checking the box
+puts that value in the scene, and unchecking it takes the setting out again. A new
+scene leaves every detector and noise setting out, as a scene file without those
+sections does. Numbers drop their trailing zeros, and a very small rate reads in
+scientific notation, such as ``2e-5``, which you can also type.
+
+The gain state, binning, downlink table, and filter rows list the camera's own choices:
+its gain states in the chosen readout mode, its readout modes, its downlink tables, and
+its filters. A row whose setting the scene's camera does not use is grayed out, and its
+tooltip says why. A noise setting that the camera's detector ignores is grayed out, such
+as shot noise on a vidicon camera. The same holds for a filter or downlink table on a
+camera that has none, and for a downlink table or contour step that the scene's
+quantization does not read.
+If an edit breaks a rule that ties two settings together, such as a filter and a
+reference exposure set at once, the group shows the reason below its rows.
+
+The random pixel loss (the missing-data rate, in the detector group) and the cosmic-ray
+rate (in the detector noise group) work on every camera. The detector group also sets
+the image's saturation level. On a camera that delivers raw counts the
 navigator keeps using the camera's own level, so a scene can show how navigation copes
 with a detector that saturates early. A calibrated frame has no saturation level for the
 navigator to use.
@@ -311,6 +333,49 @@ group would turn on one of its camera's defects that the scene's chosen
 defect or its detector can't produce it, the defect's entry is disabled, and its tooltip
 says why. If the scene already includes that defect, its entry stays enabled so that you
 can turn it off. The editor won't save the scene until you do.
+
+A body of your own
+==================
+
+A scene can define a body that no catalog knows, such as a made-up, very rough test
+body. The navigator keeps a table of what it knows about each cataloged body's shape,
+and a scene gives its own body an entry in that table by setting up to four keys on the
+body. The body needs a ``name``, because the table is looked up by name.
+The navigator looks the entry up under the body's own name, or under the name set in
+the body's ``nav_override`` when that changes it.
+
+``ellipsoid_rms_residual_km``
+   How far the body's limb strays from a smooth ellipsoid, in kilometers, as an RMS
+   value. A larger value makes the navigator trust the limb less.
+
+``crater_scale_km``
+   The size of the craters and other relief on the limb, in kilometers.
+
+``albedo_variation``
+   How much the brightness varies across the disc, as a fraction from 0 to 1.
+
+``shape_class_hint``
+   The body's coarse shape: ``regular``, ``irregular``, ``highly_irregular``, or
+   ``unknown``.
+
+A key you leave out takes the navigator's usual value for that body. The keys change what
+the navigator believes about the body, and the drawn body stays as the rest of the scene
+describes it, so give the body the roughness you want to see with the mesh keys. The
+entry holds for that one run and nothing else. A body's ``nav_override`` can set these
+keys too, to give the navigator values that differ from the body's own.
+
+.. code-block:: yaml
+
+   bodies:
+     - name: ROUGHY
+       shape_model: polyhedral_mesh
+       mesh_lumpiness: 0.5
+       semi_a_px: 40
+       semi_b_px: 40
+       ellipsoid_rms_residual_km: 12.0
+       crater_scale_km: 3.0
+       albedo_variation: 0.4
+       shape_class_hint: highly_irregular
 
 Rings in a scene
 ================

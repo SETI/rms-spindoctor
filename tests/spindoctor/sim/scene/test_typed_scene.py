@@ -16,6 +16,7 @@ import pytest
 from pydantic.fields import FieldInfo
 from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry
 
+from spindoctor.config.sections_models import ShapeClass as NavigatorShapeClass
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
 from spindoctor.sim.instruments.schema_detector import Detector, VidiconChain
@@ -23,7 +24,7 @@ from spindoctor.sim.render.roll import roll_body
 from spindoctor.sim.scene import boundary
 from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional, typed_blocks
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS, IdealizedBody, ShapeClass
 from spindoctor.sim.scene.reference import scene_reference
 from spindoctor.sim.scene.truth import Scene, Star
 from spindoctor.sim.scene.truth_atmosphere import HAZE_STRUCTURE_KEYS
@@ -411,6 +412,9 @@ def test_a_gain_state_the_selected_mode_lacks_is_refused(
         ('mesh_detail_octaves', 9, 'an integer from 0 to 8'),
         ('crater_fill', -0.1, 'a non-negative number'),
         ('anti_aliasing', 1.5, 'a number in [0, 1]'),
+        ('ellipsoid_rms_residual_km', -1.0, 'a non-negative number'),
+        ('crater_scale_km', -1.0, 'a non-negative number'),
+        ('albedo_variation', 1.5, 'a number in [0, 1]'),
     ],
 )
 def test_a_body_key_outside_its_range_is_refused(key: str, value: float, expected: str) -> None:
@@ -667,4 +671,49 @@ def test_instrument_defaults_refuses_null() -> None:
         SimSceneValidationError,
         match=r'probe: artifacts\.instrument_defaults is null; leave the key out',
     ):
+        parse_scene(scene, source='probe')
+
+
+def test_the_scene_shape_class_matches_the_navigators() -> None:
+    """The scene's shape classes are the navigator's, so a scene can name any of them."""
+    assert get_args(ShapeClass) == get_args(NavigatorShapeClass)
+
+
+@pytest.mark.parametrize('key', ['radii_km', 'spice_orbital_residual_km', 'min_blob_diameter_px'])
+def test_a_body_definition_key_the_scene_never_passes_is_refused(key: str) -> None:
+    """A key of the navigator's body definitions that a scene may not set is unknown."""
+    scene = body_scene(body={key: 5.0})
+    message = f'bodies[0]: unknown keys: [{key!r}]'
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+        parse_scene(scene, source='probe')
+
+
+def test_an_unknown_shape_class_hint_is_refused() -> None:
+    """A shape class outside the four the navigator knows is refused."""
+    scene = body_scene(body={'shape_class_hint': 'lumpy'})
+    with pytest.raises(SimSceneValidationError, match=r'bodies\[0\]\.shape_class_hint'):
+        parse_scene(scene, source='probe')
+
+
+@pytest.mark.parametrize('key', BODY_SHAPE_KEYS)
+def test_a_null_body_shape_attribute_is_refused(key: str) -> None:
+    """A null body-shape attribute is refused, with the key to remove."""
+    scene = body_scene(body={key: None})
+    with pytest.raises(SimSceneValidationError, match=re.escape(f'bodies[0].{key} is null')):
+        parse_scene(scene, source='probe')
+
+
+def test_body_shape_attributes_on_an_unnamed_body_are_refused() -> None:
+    """The navigator keys the attributes by name, so an unnamed body may not carry them."""
+    scene = body_scene(body={'crater_scale_km': 2.0})
+    del scene['bodies'][0]['name']
+    with pytest.raises(SimSceneValidationError, match=r'bodies\[0\]\.crater_scale_km.*a name'):
+        parse_scene(scene, source='probe')
+
+
+def test_body_shape_attributes_in_a_nav_override_need_a_name_too() -> None:
+    """An override's attributes are refused when neither the body nor the override has a name."""
+    scene = body_scene(body={'nav_override': {'albedo_variation': 0.3}})
+    del scene['bodies'][0]['name']
+    with pytest.raises(SimSceneValidationError, match=r'bodies\[0\]\.albedo_variation.*a name'):
         parse_scene(scene, source='probe')

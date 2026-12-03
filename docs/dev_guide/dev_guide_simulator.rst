@@ -370,24 +370,34 @@ applies where. The *channel* is structural:
   adds a truth key must extend it in the same change (the test iterates the
   frozenset, so an unextended sample table fails loudly).
 
-The *consumer* side of the guarantee is enforced by tests and review, not by
-structure. The full scene -- planted offset included -- still rides the same
-observation object every navigator-side model holds as ``self.obs``:
-:class:`~spindoctor.obs.obs_inst_sim.ObsSim` stores it in truth-side
-attributes (``sim_params``, ``sim_offset_v`` / ``sim_offset_u``, ``sim_time``,
-and the renderer output records ``sim_body_models``, ``sim_inventory``,
-``sim_body_order_near_to_far``, ``sim_body_index_map``,
-``sim_body_mask_map``), each one attribute access away. What stands between
-navigator-side code and those attributes is that the navigator view is the
-only channel current navigator-side code reads, held there by three guards:
-the information-boundary test suite above, the static guard test
-(``tests/spindoctor/sim/test_boundary_static_guard.py``, which walks the AST
-of every module under ``nav_model/``, ``nav_technique/``, and
-``nav_orchestrator/`` and fails on any reference to a truth attribute name,
-and which also holds those modules to the import rule described below),
-and code review. The guarantee is mechanical for the channel and
-mechanical-plus-review for the consumers; the assessment behind this
-phrasing is recorded in ``critiques/archive/SIM_REALISM_CRITIQUE_2026-07-18.md``.
+The *consumer* side is structural too. The observation carries only the navigator
+view of the scene. The full scene, planted offset included, and the
+renderer's records (the per-body inventory, the body masks, the body index map, and
+the bodies' order from nearest to farthest) form a separate truth record,
+:class:`~spindoctor.obs.obs_inst_sim.SimTruth`, which only
+:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file_with_truth` returns, beside the
+observation. :meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file`, the loader
+navigation uses, drops the record, so a navigator-side model, which holds only the
+observation as ``self.obs``, cannot reach it. The backplane stage loads a simulated
+frame with the truth loader and hands the record to the body backplanes and to the
+writer. A test that needs the planted values asks for the record, or reads the scene
+it built.
+
+Three tests keep it that way:
+
+- ``tests/spindoctor/sim/test_information_boundary.py`` loads a frame that uses every
+  truth key the way navigation loads it, builds its models with the production
+  factory, and walks every object reachable from the observation and the models. It
+  fails on an attribute named ``sim_params``, ``sim_offset_v``, or ``sim_offset_u``,
+  on the full scene itself, and on any mapping that holds a top-level truth key.
+- The static guard test (``tests/spindoctor/sim/test_boundary_static_guard.py``) walks
+  the AST of every module under ``nav_model/``, ``nav_technique/``, and
+  ``nav_orchestrator/``. It fails on a call of the truth loader and on any use of a
+  ``sim_`` truth attribute name whose value the truth record holds, such as
+  ``sim_params`` or ``sim_inventory``, and it holds those modules to the import rule
+  described below.
+- The same file scans :mod:`spindoctor.obs.obs_inst_sim` and fails if it stores a
+  ``sim_`` attribute at all.
 
 What a simulated image's navigation document records about the observation
 stays on the idealized side too. Its ``instrument`` is ``sim`` and its
@@ -587,13 +597,6 @@ What it cannot do
   through the sidecar re-ratchet and a pre-stated transfer criterion (the
   proposed transfer watch in ``util/calibration/CAMPAIGN_20260718.md``), not
   through more simulation.
-- **Guarantee the boundary against future consumers structurally.** The
-  filtered channel is structural, but consumer discipline is enforced by the
-  boundary suite, the static guard test, and review
-  (:ref:`sim-information-boundary`); the full truth still rides the
-  observation object. The assessment of what that enforcement level does and
-  does not guarantee is recorded in
-  ``critiques/archive/SIM_REALISM_CRITIQUE_2026-07-18.md``.
 
 The realism figures behind the accuracy axis live in the simulator report's
 realism section (:doc:`/simulator_report/simulator_report`); the calibration
@@ -741,6 +744,15 @@ and ``detector_artifacts`` groups to the detector parameters (see
   :ref:`sim-detector-stage`).
 - the resolved configuration of each telemetry artifact mode the scene sets and its
   camera offers.
+
+The settings record formats itself as lines
+(:meth:`~spindoctor.sim.render.settings.RenderSettings.log_lines`): the instrument entry,
+binning, oversampling, PSF, distortion, detector parameters, the active detector and
+telemetry artifact modes with their configurations, and the seeds. The callers report
+those lines: the observation writes them at debug level in a section of its own, under
+the ``obs`` logging key, and the scene editor shows them in the tooltip of its units
+label. Logging stays with the callers because the render runs both inside navigation
+and outside it, in the editor, the generators, and the tests.
 
 The scene editor asks the same function what a scene will do, such as the ADC ceiling
 of the frame it shows.
@@ -1004,7 +1016,9 @@ the saturation overlay, and the hit test read the scene behind the picture. A
 right-click leaves the selection empty while that scene differs from the edited one,
 since an object's index in the picture can belong to a different object in the edited
 scene. When a later edit makes the scene valid again, the preview renders as usual. A
-preview that fails on a valid scene opens an error dialog, and so does a validator
+rule checked only by the render, such as two bodies that overlap without both
+carrying ``range_km``, refuses the scene the same way, through the status bar. Any other
+failure of the preview on a valid scene opens an error dialog, and so does a validator
 that fails with an error other than a refusal.
 
 Once a scene passes validation, the editor draws its fast preview (see
@@ -4704,6 +4718,27 @@ irregular-body scenarios use to render a lumpy mesh but predict its smooth
 override never moves the center, so the planted offset is still recoverable.
 See :doc:`dev_guide_navigation_models_body_simulated`.
 
+**Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
+``crater_scale_km``, ``albedo_variation``, and ``shape_class_hint``
+(:data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS`), give a scene body an entry in
+the navigator's body definitions, the ``sky.body_shape`` section. They are catalog facts,
+so they cross the boundary like any idealized key, and a ``nav_override`` may set them. The
+body needs a name, because the section is keyed by upper-case name; a scene that sets one
+on an unnamed body is refused by
+:func:`~spindoctor.sim.scene.rules_body.check_shape_attributes_named`. The scene's
+``shape_class_hint`` type repeats the navigator's, since the observation's import chain
+forbids importing it, and a test holds the two equal.
+:meth:`ObsSim.from_file <spindoctor.obs.obs_inst_sim.ObsSim.from_file>` builds the entry
+with :func:`~spindoctor.sim.instruments.navigator_link.scene_body_shape_config`: one more
+override layer on the configuration the observation holds, carrying only the keys the body
+sets plus ``ellipsoid_rms_residual_basis: estimate`` when it sets the residual. It never
+carries ``radii_km``, ``spice_orbital_residual_km``, or ``min_blob_diameter_px``, which a
+scene cannot set. The navigator builds its models from the observation's configuration, so
+``load_body_shape`` returns the passed values inside that run, and the default
+configuration never sees the body. The renderer ignores these keys; the roughness a frame
+shows comes from the mesh and relief keys. A key left out takes the next tier of the
+lookup, so a body that reuses a cataloged name overrides only the keys it sets.
+
 .. _sim-ring-system:
 
 The ring system
@@ -5288,6 +5323,16 @@ change alters rendered output:
     ``planted_rank1_ring_flat`` a band holds the error across the straight
     ring edge, the only direction that scene can measure.
 
+  One draw can land far from all the others for a reason explained by an issue.
+  Measured with the rest, that draw would set the limit for every draw, and a
+  later change that moved the typical error up to it would still pass. The
+  scene's file therefore lists such a draw in the technique's ``outliers``
+  list, by the one seed that sets it, with a ``#`` comment giving the reason.
+  The tolerance or band beside the list is measured over the other draws. The
+  outlier draw is held to a band of its own, measured on that draw with the
+  0.05 px margin, and the truth checks navigate it too, so a fix that brings it
+  back to the rest shows as a change.
+
   The default suite runs the algorithmic invariants and the technique-pinned
   regression tests, which read their limits from the scene files through
   ``sim_truth.py``, and the fused
@@ -5415,9 +5460,15 @@ live preview. Launch it with:
    sd_create_simulated_image
 
 The editor is the :mod:`spindoctor.ui.sim_editor` package: a single
-``QMainWindow`` (``CreateSimulatedImageModel``) composed from one mixin per
-schema block, so each block's controls -- and any control group a later
-realism addition needs -- live in their own module:
+``QMainWindow`` (``CreateSimulatedImageModel``). Its controls are moving from one
+mixin per schema block to scene panels, one per scene block. A panel owns its
+controls, loads them from the scene, and writes its block back. For each key left out
+of the scene, it shows the value that ``resolve_render_settings`` gives the renderer.
+It also shows the lines of any refusal about its block. The window holds the panels in
+a list and talks to each only through the ``ScenePanel`` protocol, and after each panel
+edit it refreshes the artifact mode rows, since the detector model and binning decide
+which modes a scene can use. The ``detector`` and ``noise`` blocks are panels; the
+other blocks are still mixins:
 
 .. list-table::
    :widths: 30 70
@@ -5426,30 +5477,50 @@ realism addition needs -- live in their own module:
    * - Module
      - Controls / role
    * - ``main_window.py``
-     - Assembles the mixins; owns the cross-cutting scaffolding (data model,
-       render scheduling, window layout).
-   * - ``global_fields.py``
-     - Image size, planted offset and camera roll, exposure, seed, instrument
-       selector, camera-rotation-fit override, midtime, closest planet.
-   * - ``noise.py``
-     - Poisson, read noise, and the cosmic-ray rate (events per pixel per second), on
-       the General tab. The validator
-       accepts every control everywhere, but on the vidicon detector the Poisson and
-       read-noise controls change nothing (its DN-domain read noise comes from
-       ``noise.vidicon``). The cosmic-ray control works everywhere.
+     - Assembles the mixins and the scene panels; owns the cross-cutting
+       scaffolding (data model, render scheduling, window layout).
+   * - ``scene_panel.py``
+     - The ``ScenePanel`` protocol and the controls generated from the typed scene's
+       field table. Each scalar field gets a row: a check box that says whether the
+       scene sets the key, and a control whose kind, range, decimals, and tooltip come
+       from the field's type, validators, editor hint, description, and default. A
+       row's label is the field's declared ``label``, else its name in words with
+       the unit its name ends in (``read_noise_dn`` reads "Read noise (DN)";
+       ``editor_label`` in ``spindoctor.sim.scene.declare``), and its tooltip
+       starts with the key. A number holds as many decimals as its hint's
+       ``decimals`` or ``step`` give, else four, and shows its value without
+       trailing zeros, in scientific notation below 0.001. A field that holds a typed
+       block gets a nested group whose block the scene carries only while one of its
+       keys is set. A field no generated control edits, such as a list of mappings,
+       is listed as an exception for its panel to handle. A panel may give some keys
+       a list of choices read from the scene's camera. A panel may also give a reason
+       for each key the camera does not use: such a row is grayed out, with the reason in
+       its tooltip, but keeps its check box while the scene sets the key.
+   * - ``detector.py``
+     - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
+       generated from the field table. An unset key shows the renderer's value: for
+       ``detector``, the camera's value in the scene's readout mode, with the well
+       and the signal scale stated as the frame uses them, so checking either row
+       renders the same frame; for ``noise``, the value that follows the camera's
+       noise and cosmic-ray groups of ``instrument_defaults``. The binning, gain
+       state, downlink table, and filter list the camera's readout modes, the gain
+       states of the selected mode (``Detector.gain_table``), its downlink tables,
+       and its filters. A downlink table or contour step is grayed out while the
+       frame's quantization does not read it (``QUANTIZATION_READERS``, which the
+       validator's rule reads too), and so is a filter or downlink table on a camera
+       that catalogs none. A noise key is grayed out when the scene's chain ignores it:
+       each chain declares the keys that it reads in ``NOISE_KEYS_READ``, beside the
+       chains, and a renderer test checks that changing each key changes a frame
+       exactly when its chain declares it. A new scene omits both blocks and renders
+       the same as a scene file that leaves them out.
    * - ``optics_tab.py``
      - The Optics tab: PSF, motion smear, distortion, ghosts, the stray-light
        panel, oversample, and the spacecraft-ephemeris error group. Each
        optical sub-block is a checkable group under absent-key discipline.
    * - ``artifacts_tab.py``
-     - The Artifacts tab: the instrument-defaults switch and the detector
-       override (every ``detector`` key but the filter) under per-key discipline --
-       an edit writes only its own key, so unedited keys keep tracking the
-       instrument catalog. The downlink table's first choice, ``camera default``, the
-       full well's lowest value, ``camera default``,
-       and the contour step's lowest value, ``default``, each remove their key. With
-       the instrument defaults on, each mode's row shows the values the defaults
-       give the mode.
+     - The Artifacts tab: the instrument-defaults switch, the ``detector`` and
+       ``noise`` panels, and the artifact mode rows. With the instrument defaults on,
+       each mode's row shows the values given to the mode by the defaults.
    * - ``stray_light.py``
      - Stray-light amplitude, direction, model, radial center (its panel is
        hosted in the Optics tab's stray-light group).

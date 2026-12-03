@@ -85,7 +85,45 @@ from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
 
-__all__ = ['DetectorApplier', 'DetectorContext', 'apply_detector', 'keep_off_marker']
+__all__ = [
+    'NOISE_KEYS_READ',
+    'DetectorApplier',
+    'DetectorContext',
+    'apply_detector',
+    'keep_off_marker',
+]
+
+# The noise keys the calibration inverse reads, on either chain, for a calibrated frame.
+_CALIBRATION_KEYS = frozenset({'calibration_column_residual_e', 'calibration_pixel_residual_e'})
+
+#: The scene ``noise`` keys each detector chain reads, as paths within the block, keyed by
+#: ``detector_model``.  A frame rendered through a chain ignores every other ``noise``
+#: key.  The CCD chain reads every key outside the ``vidicon`` sub-block.  The vidicon
+#: chain reads the cosmic-ray rate, which it applies over the exposure alone, and the
+#: read noise of the ``vidicon`` sub-block; each of its hits fills the chain's full
+#: scale.  A calibrated frame subtracts the calibration residuals on either chain.
+NOISE_KEYS_READ: dict[str, frozenset[str]] = {
+    'ccd': frozenset(
+        {
+            'poisson',
+            'read_noise_dn',
+            'cosmic_ray_events_per_pixel_per_sec',
+            'cosmic_ray_readout_dwell_sec',
+            'cosmic_ray_amplitude_e',
+            'cosmic_ray_spread_px',
+            'dark_current_e_per_sec',
+        }
+    )
+    | _CALIBRATION_KEYS,
+    'vidicon': frozenset(
+        {
+            'cosmic_ray_events_per_pixel_per_sec',
+            'vidicon.read_noise_line_dn',
+            'vidicon.read_noise_pixel_dn',
+        }
+    )
+    | _CALIBRATION_KEYS,
+}
 
 
 # The detector streams that hold a property of the camera rather than of one frame.

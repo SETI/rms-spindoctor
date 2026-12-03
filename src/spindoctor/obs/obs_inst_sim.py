@@ -2,10 +2,11 @@
 
 :class:`ObsSim` wraps a rendered sim scene as an oops ``Snapshot`` with a flat
 FOV and dummy geometry, so the standard navigation pipeline runs on it exactly
-as on a real frame.  The rendered image and the full scene (truth included)
-stay on the snapshot for renderer-side consumers; the navigator-side models
-see only the navigator view exposed as ``obs.nav_params`` (the
-information boundary -- see :func:`spindoctor.sim.scene.boundary.build_nav_params`).
+as on a real frame.  The observation carries the rendered image and the navigator
+view of the scene, ``obs.nav_params`` (the information boundary -- see
+:func:`spindoctor.sim.scene.boundary.build_nav_params`), and only that of the
+scene.  The full scene and the renderer's records are a separate :class:`SimTruth`,
+which only :meth:`ObsSim.from_file_with_truth` returns.
 """
 
 import dataclasses
@@ -19,58 +20,63 @@ from oops.observation import Snapshot
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
+from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import (
     navigator_readout_state,
     resolve_extfov_margin,
+    scene_body_shape_config,
     scene_camera_block,
 )
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.io import load_sim_scene
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 
+@dataclasses.dataclass(frozen=True)
+class SimTruth:
+    """What the image side knows about a simulated frame and the navigator may not.
+
+    It is never stored on the observation, so no navigator model, which holds only the
+    observation, can reach it.  A caller that needs it, such as the backplane stage or a
+    test, asks :meth:`ObsSim.from_file_with_truth` for it.
+    """
+
+    scene: dict[str, Any]
+    """The full scene, truth included: the planted offset, the seed, and the rest."""
+
+    inventory: dict[str, Any]
+    """The renderer's per-body inventory, keyed by body name."""
+
+    body_order_near_to_far: list[str]
+    """The rendered bodies' names, nearest first."""
+
+    body_index_map: NDArrayAnyType | None
+    """Which body each pixel shows, or None for a scene without bodies."""
+
+    body_mask_map: dict[str, NDArrayBoolType]
+    """Each rendered body's full-frame mask, keyed by body name."""
+
+
 class ObsSim(ObsSnapshotInst):
-    """Observation backed by a description of simulated bodies and stars."""
+    """Observation backed by a description of simulated bodies and stars.
+
+    It carries only the navigator view of its scene; the scene's
+    truth is a separate :class:`SimTruth`.
+    """
 
     model_source = 'scene_view'
     """Its navigation models build from the scene's navigator view, ``nav_params``."""
 
-    sim_params: dict[str, Any]
-    """The full scene, truth included, for the renderer-side consumers."""
-
-    sim_offset_v: float
-    """The planted pointing offset along v, in pixels."""
-
-    sim_offset_u: float
-    """The planted pointing offset along u, in pixels."""
-
-    sim_time: float
-    """The scene's time, in seconds."""
-
     nav_params: dict[str, Any]
     """The scene with every truth key stripped: all the navigator may read."""
-
-    sim_body_models: dict[str, Any]
-    """The renderer's per-body models, keyed by body name."""
-
-    sim_inventory: dict[str, Any]
-    """The renderer's per-body inventory, keyed by body name."""
-
-    sim_body_order_near_to_far: list[str]
-    """The rendered bodies' names, nearest first."""
-
-    sim_body_index_map: NDArrayAnyType | None
-    """Which body each pixel shows, or None when the scene has no bodies."""
-
-    sim_body_mask_map: dict[str, NDArrayBoolType]
-    """Each rendered body's full-frame mask, keyed by body name."""
 
     def __init__(self, snapshot: Snapshot, **kwargs: Any) -> None:
         super().__init__(snapshot, **kwargs)
 
     @staticmethod
-    @logged_section('obs', 'LOAD IMAGE')
     def from_file(
         path: PathLike,
         *,
@@ -78,7 +84,36 @@ class ObsSim(ObsSnapshotInst):
         extfov_margin_vu: tuple[int, int] | None = None,
         **kwargs: Any,
     ) -> 'ObsSim':
-        """Creates an ObsSim from a YAML scene file.
+        """Creates an ObsSim from a YAML scene file, leaving the scene's truth behind.
+
+        This is the loader used by the navigator.  It renders the frame as
+        :meth:`from_file_with_truth` does and drops the truth record, so the
+        navigator cannot reach it.
+
+        Parameters:
+            path: Path or URL of the YAML scene file.
+            config: Navigation configuration. If None, uses defaults.
+            extfov_margin_vu: Optional extended FOV margins (v,u) to add around the image.
+            **kwargs: Passed to :meth:`from_file_with_truth`.
+
+        Returns:
+            The :class:`ObsSim` wrapping the rendered scene.
+        """
+        obs, _truth = ObsSim.from_file_with_truth(
+            path, config=config, extfov_margin_vu=extfov_margin_vu, **kwargs
+        )
+        return obs
+
+    @staticmethod
+    @logged_section('obs', 'LOAD IMAGE')
+    def from_file_with_truth(
+        path: PathLike,
+        *,
+        config: Config | None = None,
+        extfov_margin_vu: tuple[int, int] | None = None,
+        **kwargs: Any,
+    ) -> tuple['ObsSim', SimTruth]:
+        """Creates an ObsSim from a YAML scene file, and returns the scene's truth beside it.
 
         Parameters:
             path: Path or URL of the YAML scene file.  When ``sim_params`` is
@@ -92,12 +127,11 @@ class ObsSim(ObsSnapshotInst):
                 scene file is when it loads.
 
         Returns:
-            The :class:`ObsSim` wrapping the rendered scene: the rendered
-            image as ``data``, the full scene and renderer truth metadata on
-            the snapshot, and the navigator view as ``nav_params``.
-            Its ``abspath`` is the local file the scene was read from, or,
-            for a scene supplied in memory, ``path`` rendered absolute
-            without any storage being touched.
+            The :class:`ObsSim` wrapping the rendered scene, with the rendered image as
+            ``data`` and the navigator view as ``nav_params``, and the scene's
+            :class:`SimTruth`.  The observation's ``abspath`` is the local file the
+            scene was read from, or, for a scene supplied in memory, ``path`` rendered
+            absolute without any storage being touched.
 
         Raises:
             ~spindoctor.sim.scene.errors.SimSceneValidationError: If the scene fails
@@ -127,8 +161,8 @@ class ObsSim(ObsSnapshotInst):
             logger.debug('Using provided sim_params')
 
         # Rendering validates the scene first, so a scene supplied in memory is
-        # held to the rules a scene file meets when it loads, and the size and
-        # offset fields read below are known to be well formed.  A scene file was
+        # held to the rules a scene file meets when it loads, and the size
+        # fields read below are known to be well formed.  A scene file was
         # checked when it loaded, under its local path, and the render uses that
         # label too, so it reuses the check instead of running it again.  A scene
         # supplied in memory keeps the label its caller gave.
@@ -137,8 +171,10 @@ class ObsSim(ObsSnapshotInst):
         img_rendered, meta = render_scene(sim_params, source=label)
         size_v = int(sim_params['size_v'])
         size_u = int(sim_params['size_u'])
-        offset_v = float(sim_params.get('offset_v', 0.0))
-        offset_u = float(sim_params.get('offset_u', 0.0))
+
+        # Settings are a pure function of the scene, so resolving them again gives what
+        # the render used. The observation logs them because it holds the logger.
+        render_lines = resolve_render_settings(parse(Scene, sim_params, source=label)).log_lines()
 
         # Build a basic Snapshot with a flat FOV and dummy geometry
         fov = oops.fov.FlatFOV((1.0, 1.0), (size_u, size_v))
@@ -172,6 +208,18 @@ class ObsSim(ObsSnapshotInst):
                 inst_config, fit_camera_rotation=bool(fit_rotation_override)
             )
 
+        # The information boundary: nav_params is sim_params with every
+        # truth key stripped and per-body nav_override overlaid (the
+        # navigator sees the geometry it believes, never the true values
+        # underneath).  See spindoctor.sim.scene.boundary.build_nav_params.
+        nav_params = build_nav_params(sim_params)
+
+        # A body that carries body-shape attributes gets an entry in the navigator's
+        # body definitions for this run, so the navigator reads it as it would a
+        # cataloged body's.  The observation holds that configuration, and the models
+        # are built from it.
+        config = scene_body_shape_config(config, nav_params)
+
         new_obs = ObsSim(
             snapshot,
             config=config,
@@ -183,30 +231,24 @@ class ObsSim(ObsSnapshotInst):
         new_obs.image_url = str(scene_path.absolute())
         new_obs.abspath = abspath
 
-        # The full scene (truth included) stays on the observation for the
-        # renderer-side consumers: the test harnesses that score recovery
-        # against planted truth and the backplane writer that consumes the
-        # rendered masks.  The navigator-side models consume ONLY the
-        # navigator view built below.
-        new_obs.sim_params = sim_params
-        new_obs.sim_offset_v = offset_v
-        new_obs.sim_offset_u = offset_u
-        new_obs.sim_time = float(sim_params.get('time', 0.0))
+        # The navigator view is the only part of the scene kept by the observation.
+        new_obs.nav_params = nav_params
 
-        # The information boundary: nav_params is sim_params with every
-        # truth key stripped and per-body nav_override overlaid (the
-        # navigator sees the geometry it believes, never the true values
-        # underneath).  See spindoctor.sim.scene.boundary.build_nav_params.
-        new_obs.nav_params = build_nav_params(sim_params)
+        with new_obs.log_section('SIMULATED RENDER SETTINGS'):
+            for line in render_lines:
+                new_obs.logger.debug(line)
 
-        # Renderer output metadata (truth side; never read by NavModels).
-        new_obs.sim_body_models = meta.get('bodies', {})
-        new_obs.sim_inventory = meta.get('inventory', {})
-        new_obs.sim_body_order_near_to_far = meta.get('order_near_to_far', [])
-        new_obs.sim_body_index_map = meta.get('body_index_map')
-        new_obs.sim_body_mask_map = meta.get('body_mask_map', {})
-
-        return new_obs
+        # The full scene and the renderer's records go back beside the
+        # observation, never on it, so a navigator model holding the
+        # observation cannot reach them (#310).
+        truth = SimTruth(
+            scene=sim_params,
+            inventory=meta.get('inventory', {}),
+            body_order_near_to_far=meta.get('order_near_to_far', []),
+            body_index_map=meta.get('body_index_map'),
+            body_mask_map=meta.get('body_mask_map', {}),
+        )
+        return new_obs, truth
 
     def star_min_usable_vmag(self) -> float:
         return 0.0
@@ -318,7 +360,7 @@ class ObsSim(ObsSnapshotInst):
         noise = self.inst_config.noise
         if not noise.saturation_by_state:
             return noise.saturation_dn
-        mode, gain = navigator_readout_state(self.sim_params, self.nav_params, self.inst_config)
+        mode, gain = navigator_readout_state(self.nav_params, self.inst_config)
         if gain is None:
             return noise.saturation_dn
         return noise.saturation_for(mode, gain)
@@ -337,7 +379,7 @@ class ObsSim(ObsSnapshotInst):
         edge_columns = self.inst_config.unreliable_edge_columns
         if not edge_columns:
             return mask
-        mode, _gain = navigator_readout_state(self.sim_params, self.nav_params, self.inst_config)
+        mode, _gain = navigator_readout_state(self.nav_params, self.inst_config)
         count = edge_columns.get(mode, 0)
         if count:
             margin_u = self.extfov_margin_u
