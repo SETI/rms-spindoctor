@@ -3,8 +3,8 @@
 The telemetry stage runs at the detector grid (after the box downsample), so
 its loss geometry is not coupled to the oversampling factor: a missing line is
 one detector line, and a missing block aligns to the detector-row compression
-grid.  It applies the modes its settings hold in one loop, in the registry's slot
-order (:data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`), calling each
+grid.  It applies the modes held in its settings in one loop, in the registry's
+slot order (:data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`), calling each
 mode's applier from :data:`TELEMETRY_APPLIERS`.  The slots follow the physical order
 of transmission:
 
@@ -205,7 +205,7 @@ def _apply_missing_data_markers(
 
 
 # Each telemetry mode's applier, keyed by registry name.  The stage calls the applier of
-# every mode its settings hold, in the registry's slot order.
+# every mode held in its settings, in the registry's slot order.
 TELEMETRY_APPLIERS: dict[str, TelemetryApplier] = {
     'truth_window': _apply_truth_window,
     'compression_dct': apply_compression_dct,
