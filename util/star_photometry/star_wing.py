@@ -362,8 +362,9 @@ def star_profile(
     # A hit inside the center-fit cutout pulls the first center; the second is fitted without
     # the first pass's outliers, and the outliers are found again about it.
     refit = center_fit(~replaced)
-    if refit.converged:
-        cv, cu, cleaned, replaced = clean(refit)
+    if not refit.converged:
+        return None
+    cv, cu, cleaned, replaced = clean(refit)
     n_replaced = int(np.count_nonzero(replaced))
     pixel_var = sky_var + np.clip(cleaned, 0.0, None) / gain_e_per_dn
     ee, ee_var, rings, rings_var = _curves(

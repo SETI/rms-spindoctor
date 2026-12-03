@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 import numpy as np
 import pytest
-from util.star_photometry.star_field import QUANTIZATION_VARIANCE_DN2, kernel_star_image
+from util.star_photometry.star_field import (
+    QUANTIZATION_VARIANCE_DN2,
+    fit_kernel_star,
+    kernel_star_image,
+)
 from util.star_photometry.star_wing import (
     HALF_PX,
     RING_RADII_PX,
@@ -101,6 +106,30 @@ def test_a_hit_inside_the_center_fit_cutout_does_not_pull_the_center() -> None:
     hit = _profile(0.3, -0.2, hit=(HALF_PX + 6, HALF_PX + 1), amplitude=3000.0)
     assert hit.center_v == pytest.approx(clean.center_v, abs=0.01)
     assert hit.center_u == pytest.approx(clean.center_u, abs=0.01)
+
+
+def test_a_star_whose_masked_refit_fails_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A second center fit that does not converge leaves the star out."""
+    calls: list[int] = []
+    real = fit_kernel_star
+
+    def second_fails(*args: Any, **kwargs: Any) -> Any:
+        """Return the real fit the first time and an unconverged one after."""
+        calls.append(1)
+        fit = real(*args, **kwargs)
+        return fit if len(calls) == 1 else dataclasses.replace(fit, converged=False)
+
+    monkeypatch.setattr('util.star_photometry.star_wing.fit_kernel_star', second_fails)
+    cutout = _cutout(HALF_PX + 0.3, HALF_PX - 0.2)
+    profile = star_profile(
+        cutout,
+        _star(HALF_PX + 0.3, HALF_PX - 0.2),
+        image_id='N1',
+        gain_e_per_dn=GAIN,
+        kernel=KERNEL,
+        truncation_px=TRUNCATION_PX,
+    )
+    assert profile is None
 
 
 def test_a_hit_in_the_wing_is_replaced() -> None:
