@@ -1,18 +1,15 @@
 """The navigator's star values for the simulated cameras.
 
-Each raw-DN navigator block states its own DN zero point and, for every binned mode its
-camera offers, the mode's read noise and zero point.  Each value agrees with the
-simulator's camera within the digits the navigator's config file writes it with.
+A navigator block that has no star photometry states its own DN zero point, and the value
+agrees with the simulator's camera within the digits the navigator's config file writes it
+with.
 
-A scene's ``instrument_config.noise`` overrides must be a mapping, and their binned-mode
-table holds no null.  The scene validator checks every value a scene sets that the
-faint-star limit reads, unbinned and binned, at every binning: a read noise is a finite
+A scene's ``instrument_config.noise`` overrides must be a mapping.  The scene validator
+checks every value a scene sets that the faint-star limit reads: a read noise is a finite
 number of at least 0, a zero point and the PSF width are finite and positive, and none
 of them is null.  A camera whose navigator block has star photometry gives its limit
 from the photometry, so a scene for one sets these values nowhere; the generic camera's
-limit reads them.  The table is keyed by binning factors of at least 2, holds only
-entries that a frame of the instrument reads, and each of its entries is a mapping that sets
-only a read noise and a zero point.
+limit reads them.  A scene has no table of noise values by binning, so that key is unknown.
 
 Each instrument entry spells every readout mode and gain state that it catalogs as its
 navigator block's star photometry spells them, and a spelled gain state counts the
@@ -30,7 +27,7 @@ from tests.spindoctor.sim.scenes import frame_scene, settings_for
 
 import spindoctor
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.config.sections_camera import BinnedNoise, StarPhotometry
+from spindoctor.config.sections_camera import StarPhotometry
 from spindoctor.sim.instruments.catalog import (
     GENERIC_INSTRUMENT,
     instrument_entry,
@@ -52,19 +49,20 @@ from spindoctor.sim.scene.validate import validate_scene, validate_sim_params
 _CONFIG_FILES_DIR = Path(spindoctor.__file__).parent / 'config_files'
 
 
-def _raw_dn_navigator_instruments() -> list[str]:
-    """The entries whose navigator block reads raw DN, so it uses a DN star zero point.
+def _star_limit_noise_instruments() -> list[str]:
+    """The entries whose navigator block gives the star limit from noise values.
 
     The navigator's star limit (``ObsSim.star_max_usable_vmag``) reads
-    ``star_flux_dn_per_s_vmag0`` exactly when the block's ``data_units`` is
-    ``raw_dn``; a calibrated block never consults it.  It reads each entry's own units
-    instead of resolving its navigator block, so a block without units fails its own
-    test instead of breaking collection of this file.
+    ``star_flux_dn_per_s_vmag0`` exactly when the block is raw DN and has no star
+    photometry; any other block gives the limit from its photometry.  It reads each
+    entry's own units instead of resolving its navigator block, so a block without units
+    fails its own test instead of breaking collection of this file.
     """
     return [
         name
         for name in (*sim_instrument_names(), GENERIC_INSTRUMENT)
         if resolve_data_units(name) == 'raw_dn'
+        and resolve_sim_inst_config(DEFAULT_CONFIG, name).star_photometry is None
     ]
 
 
@@ -105,17 +103,7 @@ def _written_step(instrument: str, *keys: str | int) -> float:
     return float(Decimal(1).scaleb(exponent))
 
 
-@pytest.mark.parametrize('instrument', _raw_dn_navigator_instruments())
-def test_the_navigator_states_a_zero_point_for_a_raw_dn_block(instrument: str) -> None:
-    """A raw-DN navigator block states its own DN zero point.
-
-    Without one the navigator falls back to the generic block's value silently.
-    """
-    navigator = resolve_sim_inst_config(DEFAULT_CONFIG, instrument).noise
-    assert navigator.star_flux_dn_per_s_vmag0 is not None
-
-
-@pytest.mark.parametrize('instrument', _raw_dn_navigator_instruments())
+@pytest.mark.parametrize('instrument', _star_limit_noise_instruments())
 def test_the_navigator_zero_point_matches_the_simulators(instrument: str) -> None:
     """The navigator's DN zero point is the simulator's, within its own rounding.
 
@@ -131,81 +119,10 @@ def test_the_navigator_zero_point_matches_the_simulators(instrument: str) -> Non
         zero_point /= settings_for(
             {'instrument': instrument, 'random_seed': 42}
         ).detector.gain_e_per_dn
-    # A block without the key fails here and in the test above, which says why.
+    # The block's own schema requires the key, so it is set here.
     stated = resolve_sim_inst_config(DEFAULT_CONFIG, instrument).noise.star_flux_dn_per_s_vmag0
     step = _written_step(instrument, 'noise', 'star_flux_dn_per_s_vmag0')
     assert zero_point == pytest.approx(stated, rel=0.0, abs=step / 2.0)
-
-
-@pytest.mark.parametrize('instrument', _raw_dn_navigator_instruments())
-def test_the_navigator_states_values_for_each_binned_mode(instrument: str) -> None:
-    """A raw-DN navigator block has a ``by_binning`` entry for each binned mode offered.
-
-    Without one the star limit of a frame in that mode reads the unbinned values.
-    """
-    navigator = resolve_sim_inst_config(DEFAULT_CONFIG, instrument).noise
-    offered = {binning for binning in cataloged_binnings(instrument) if binning != 1}
-    assert set(navigator.by_binning or {}) == offered
-
-
-_BINNED_RAW_DN_MODES = [
-    (instrument, binning)
-    for instrument in _raw_dn_navigator_instruments()
-    for binning in cataloged_binnings(instrument)
-    if binning != 1
-]
-
-
-def _binned_mode(instrument: str, binning: int) -> BinnedNoise:
-    """The navigator block's values for one binned readout mode of an instrument."""
-    table = resolve_sim_inst_config(DEFAULT_CONFIG, instrument).noise.by_binning
-    assert table is not None
-    return table[binning]
-
-
-def _binned_mode_detector(instrument: str, binning: int) -> Any:
-    """The detector parameters a scene in this mode renders with, catalog values on."""
-    scene = {
-        'instrument': instrument,
-        'size_v': 32,
-        'size_u': 32,
-        'random_seed': 42,
-        'detector': {'binning': binning},
-        'artifacts': {'instrument_defaults': True},
-    }
-    return settings_for(scene).detector
-
-
-@pytest.mark.parametrize(('instrument', 'binning'), _BINNED_RAW_DN_MODES)
-def test_the_navigator_binned_zero_point_matches_the_simulators(
-    instrument: str, binning: int
-) -> None:
-    """A binned mode's DN zero point is the simulator's, within the navigator's rounding.
-
-    The simulator's electron zero point is converted through the mode's gain.
-    """
-    zero_point, domain = resolve_star_flux_zero_point(instrument)
-    assert domain == 'electrons'
-    zero_point /= _binned_mode_detector(instrument, binning).gain_e_per_dn
-    mode = _binned_mode(instrument, binning)
-    step = _written_step(instrument, 'noise', 'by_binning', binning, 'star_flux_dn_per_s_vmag0')
-    assert zero_point == pytest.approx(mode.star_flux_dn_per_s_vmag0, rel=0.0, abs=step / 2.0)
-
-
-@pytest.mark.parametrize(('instrument', 'binning'), _BINNED_RAW_DN_MODES)
-def test_the_navigator_binned_read_noise_matches_the_simulators(
-    instrument: str, binning: int
-) -> None:
-    """A binned mode's read noise in DN is the simulator's, within the navigator's rounding.
-
-    The simulator's read noise for the mode, in electrons, is converted through the
-    mode's gain.
-    """
-    detector = _binned_mode_detector(instrument, binning)
-    read_noise_dn = detector.read_noise_e / detector.gain_e_per_dn
-    mode = _binned_mode(instrument, binning)
-    step = _written_step(instrument, 'noise', 'by_binning', binning, 'read_noise_dn')
-    assert read_noise_dn == pytest.approx(mode.read_noise_dn, rel=0.0, abs=step / 2.0)
 
 
 def _scene(
@@ -229,7 +146,7 @@ def test_a_scene_that_writes_by_binning_is_refused_as_an_unknown_key() -> None:
 
 
 def test_an_unbinned_negative_read_noise_is_refused() -> None:
-    """The unbinned read noise follows the same rule as a binned mode's."""
+    """A negative read noise is refused."""
     scene = _scene({'noise': {'read_noise_dn': -1.0}}, binning=1)
     with pytest.raises(
         SimSceneValidationError,

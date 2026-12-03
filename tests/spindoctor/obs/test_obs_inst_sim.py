@@ -296,3 +296,18 @@ def test_a_calibrated_block_without_star_photometry_is_refused() -> None:
         r'star_photometry, which the star limit of a calibrated frame reads',
     ):
         obs.star_max_usable_vmag()
+
+
+@pytest.mark.parametrize('key', ['read_noise_dn', 'star_flux_dn_per_s_vmag0'])
+def test_a_block_without_photometry_or_a_noise_value_is_refused(key: str) -> None:
+    """The generic camera's limit reads both noise values, so a block lacking one is refused."""
+    obs = _star_limit_obs('generic', 1.0)
+    changes: dict[str, Any] = {key: None}
+    noise = dataclasses.replace(obs.inst_config.noise, **changes)
+    obs._camera_block = dataclasses.replace(obs.inst_config, noise=noise)
+    with pytest.raises(
+        ValueError,
+        match=r"the navigator block of sim instrument 'generic' has no star_photometry, so "
+        r'its star limit reads noise\.star_flux_dn_per_s_vmag0 and noise\.read_noise_dn',
+    ):
+        obs.star_max_usable_vmag()

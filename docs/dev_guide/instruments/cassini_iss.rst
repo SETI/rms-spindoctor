@@ -272,8 +272,7 @@ A Cassini readout that stopped early leaves its last lines unread, and the label
 the marker. Those lines never refuse a frame by themselves: the frame is navigated
 on the lines it read out.
 
-Placeholder values, carrying inline ``# PLACEHOLDER`` markers: the raw block's
-``read_noise_dn``, the calibrated block's
+Placeholder values, carrying inline ``# PLACEHOLDER`` markers: the calibrated block's
 ``blank_max_if`` and ``noisy_threshold_if``, and both blocks'
 ``mag_offset_table`` entries. The ``_sources`` convention is not used in this
 file.
@@ -438,25 +437,16 @@ filter slots, and the table carries one entry with a default of 0.0. Both are
 placeholders. The star limit does not read them; it reads the filter pair's offset in
 ``star_photometry``.
 
-**Photometric zero points.** ``star_flux_dn_per_s_vmag0`` is 6.33e6 DN per
-second for the NAC and 6.79e5 for the WAC: the simulator's measured star zero
-points (see the simulator model below), 1.9e8 and 1.9e7 e- per second, over each
-camera's standard gain state, 30 and 28 e-/DN. The NAC value is a refit of the
-simulator's zero point from 1.843e8 to 1.895e8 e- per second, stored as 1.9e8. The
+**Star limit.** The raw camera blocks' ``noise`` sets no read noise or zero point. A
+simulated frame of a camera takes its star limit from the star photometry, as a real
+frame does, so the zero points there are the ``flux_per_s_vmag0`` values for a star of
+B-V = 0 given above. The simulator draws its stars at its own zero points, measured for a
+star of B-V 0.65: 1.9e8 e- per second for the NAC and 1.9e7 for the WAC (see the
+simulator model below). Those values are not inputs to the limit. The NAC value is a
+refit of the simulator's zero point from 1.843e8 to 1.895e8 e- per second, stored as 1.9e8. The
 fit leaves out frames within 5 degrees of the galactic plane and frames that reached
 the star budget, holds the navigator's color terms, and fits a per-column shutter
 offset.
-
-**Summed readout modes.** ``noise.by_binning`` gives each raw camera's values
-for the SUM2 and SUM4 modes, keyed by the binning factor: the read noise of one
-summed pixel and the zero point, both in DN. No star limit reads them: a simulated frame of the camera takes its limit from the
-star photometry, as a real frame does.
-The published sources give the summation modes no
-read noise or gain of their own, so each entry is the full-resolution camera at
-gain state 2. For the NAC that is the published 12 e- over 30 e-/DN, or
-0.400 DN; for the WAC it is 12 e- over an estimated 28 e-/DN, or 0.429 DN. The
-zero points stay 6.33e6 and 6.79e5. Each full-resolution ``read_noise_dn`` is a
-placeholder above the published value.
 
 **Recalibrating.** The star photometry is re-measured with the two programs named
 above: ``cassini_iss_star_limits.py OUT.jsonl`` measures the sample, and
@@ -1740,8 +1730,7 @@ Open items
 ==========
 
 * Every value marked ``# PLACEHOLDER`` in ``config_205_instruments_coiss.yaml``: the
-  raw block's ``read_noise_dn``, the calibrated
-  block's ``blank_max_if`` and ``noisy_threshold_if``, and the magnitude-offset
+  calibrated block's ``blank_max_if`` and ``noisy_threshold_if``, and the magnitude-offset
   tables on all four detector entries.
 * ``from_file`` carries a TODO noting that the ``np.min`` / ``np.max`` debug
   line is slow even when debug logging is off, because the arguments are

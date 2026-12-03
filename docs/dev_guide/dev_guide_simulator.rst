@@ -1778,18 +1778,14 @@ An entry whose block has ``star_photometry`` gives, under
 ``navigator.star_photometry_states``, the readout mode and the gain state of every
 binning and gain state that it offers, spelled as keys of the photometry's mode and gain
 tables, and each spelled gain state's electrons per DN must be within 10% of the
-simulator's for that state. A navigator block whose ``data_units`` is ``raw_dn``
-must state ``star_flux_dn_per_s_vmag0``. That value must match the entry's
-star zero point, converted to DN through the default gain state for a CCD, within
-half the place value of the last digit the navigator's config file writes, so
-``3.61e7`` is held to 5e4 and ``0.400`` to 5e-4. The navigator states its own
-value, so a simulator retune does not move what the navigator knows; the test
-fails when the two drift apart by more than the navigator value's rounding.
-Each binned readout mode an entry offers needs its own values in a raw-DN navigator
-block, under ``noise.by_binning``, and their zero point and read noise must match
-the simulator's, converted through the readout mode's gain, within the same
-rounding. Only the generic camera's star limit reads these DN values; every other
-camera's limit reads its star photometry.
+simulator's for that state. A navigator block whose ``data_units`` is ``raw_dn`` and
+that has no ``star_photometry`` must state ``star_flux_dn_per_s_vmag0``. That value must
+match the entry's star zero point, converted to DN through the default gain state for a
+CCD, within half the place value of the last digit the navigator's config file writes,
+so ``1.3e4`` is held to 500. The navigator states its own value, so a simulator retune
+does not move what the navigator knows; the test fails when the two drift apart by more
+than the navigator value's rounding. Only the generic camera's star limit reads these DN
+values; every other camera's limit reads its star photometry.
 
 The keys of an entry, all directly under the instrument's top-level key:
 
@@ -5366,10 +5362,9 @@ unblurred.
 ``saturation_dn``, ``marker_value``, ``read_noise_dn``, and
 ``star_flux_dn_per_s_vmag0``. A scene leaves a key out to keep the
 navigator block's value, and a scene that wants lost lines marked with NaN sets
-``marker_value`` to ``.nan``. The star-limit values, ``read_noise_dn`` and
-``star_flux_dn_per_s_vmag0``, are read only by the generic camera's limit, which offers
-only the unbinned readout. Every other camera's limit reads its block's
-``star_photometry``, which a scene can't change.
+``marker_value`` to ``.nan``. The generic camera's limit offers only the unbinned readout. Only the
+generic camera's star limit reads ``star_flux_dn_per_s_vmag0`` and ``read_noise_dn``;
+every other camera's limit reads its star photometry, which a scene can't change.
 
 A scene is where values from outside the packaged configuration enter the navigator
 block, so every value a scene sets that the faint-star limit reads has the camera
