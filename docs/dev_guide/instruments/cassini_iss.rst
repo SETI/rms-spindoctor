@@ -1286,7 +1286,7 @@ sequence here is a run of frames less than a day apart.
   therefore take the pooled law too.
 
 **Realism-match status.** The narrow angle PSF is tuned against eleven frames, and
-its wing is measured on 77 sky frames (see **PSF kernels** above).
+its wing is measured on 72 sky frames (see **PSF kernels** above).
 The wide angle PSF rests on two frames.
 
 **Limb silhouettes in the realism match.** The realism match measures where each real
