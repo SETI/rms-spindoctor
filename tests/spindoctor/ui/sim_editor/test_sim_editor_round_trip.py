@@ -587,7 +587,7 @@ def test_scene_without_sky_counts_does_not_gain_it(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    assert 'sky_counts' not in model._sky_counts_panel.controls.block()
+    assert model._sky_counts_panel.controls.block() == {}
     assert 'sky_counts' not in model.sim_params
 
     out = tmp_path / 'no_sky_resaved.yaml'
