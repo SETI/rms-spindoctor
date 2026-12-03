@@ -15,9 +15,11 @@ import pytest
 from tests.shims import bare_nav_context
 from tests.spindoctor.nav_model.simulated.body_fixtures import (
     SIZE,
+    body_feature_types,
     large_body,
     limb_obs,
     small_obs,
+    spice_model_feature_types,
 )
 
 from spindoctor.annotation import Annotations
@@ -188,6 +190,27 @@ def test_ellipsoid_prediction_still_renders() -> None:
     obs = small_obs()
     ellipsoid = _predicted_mask(obs, _body_params())
     assert int(ellipsoid.sum()) > 0
+
+
+@pytest.mark.parametrize('body_name', ['RHEA', 'HYPERION'])
+def test_disc_rule_matches_the_spice_backed_body_model(body_name: str) -> None:
+    """A body 130 px across emits a BODY_DISC exactly when ``NavModelBody`` does.
+
+    The SPICE-backed model is given a precise limb and a fully lit disc, so only the
+    shape class can withhold its disc: a resolved ``highly_irregular`` Hyperion emits
+    none in either model, and Rhea emits one in both.
+    """
+    simulated = 'BODY_DISC' in body_feature_types(
+        limb_obs(), large_body(name=body_name, km_per_pixel=1000.0)
+    )
+    spice = 'BODY_DISC' in spice_model_feature_types(
+        body_name,
+        km_per_pixel=1000.0,
+        limb_vertices=200,
+        predicted_diameter_px=130.0,
+        visible_lit_fraction=1.0,
+    )
+    assert simulated == spice
 
 
 def test_metadata_records_predicted_diameter() -> None:

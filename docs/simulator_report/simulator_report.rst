@@ -2074,8 +2074,9 @@ peaks near 40,000 e-. The exposure sweep runs from 1 s down to 5 ms, the shortes
 exposure the camera commands. The camera's shutter exposes each pixel for about 2.7 ms
 less than the commanded exposure, so over that range the light falls by a factor of
 only about 420. The sweep's base, ``regular_sphere_calib_dim_base``, is the same scene
-with a disc a tenth as bright, so that the walk reaches the navigability cliff: at 1 s
-it collects what the base collects at 0.1 s. The dark current and cosmic rays collect
+with a disc 3% as bright, so that the walk reaches the navigability cliff: its disc
+peaks near 12,000 e- at 1 s. At a tenth as bright, the limb fit still recovered the
+5 ms frame. The dark current and cosmic rays collect
 over the whole exposure, so the 1 s step carries ten times the base's; it still
 recovers on every noise draw.
 
@@ -2090,8 +2091,8 @@ recovers on every noise draw.
      - every step recovers; error at most 0.008 px
      - fails at 64 DN; error at most 0.008 px below it
    * - Exposure 1 s to 5 ms (``noise_exposure_calib``)
-     - recovers to 30 ms (about 1,100 e- at the disc's peak); at 10 ms (about
-       300 e-) 18 of 25 noise draws recover; fails at 5 ms (about 100 e-)
+     - recovers to 30 ms (about 340 e- at the disc's peak); at 10 ms (about
+       90 e-) 20 of 25 noise draws recover; fails at 5 ms (about 30 e-)
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
      - every step recovers; at most 0.006 px, except 0.19, 0.12, and 0.05 px

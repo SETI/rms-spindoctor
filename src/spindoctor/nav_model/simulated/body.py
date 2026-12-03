@@ -26,7 +26,11 @@ from spindoctor.feature.flags import BodyDiscFlags
 from spindoctor.feature.geometry import BodyDiscGeometry
 from spindoctor.nav_model.body_shape import load_body_shape
 from spindoctor.nav_model.nav_model import NavModel
-from spindoctor.nav_model.nav_model_body import BODY_DISC_MAX_OVERFLOW_FRACTION, TITAN_BODY_NAME
+from spindoctor.nav_model.nav_model_body import (
+    BODY_DISC_MAX_OVERFLOW_FRACTION,
+    TITAN_BODY_NAME,
+    shape_features_suppressed,
+)
 from spindoctor.nav_model.nav_model_body_base import BODY_BLOB_MIN_DIAMETER_PX, NavModelBodyBase
 from spindoctor.nav_model.simulated.body_arcs import (
     BodyArcInputs,
@@ -477,20 +481,21 @@ class NavModelBodySimulated(NavModelBodyBase):
     def to_features(self, context: NavContext) -> list[NavFeature]:
         """Emit the body's NavFeatures.
 
-        Emits a ``BODY_DISC`` carrying the rendered template (for the
-        correlation technique) unless more than
-        :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION`
-        of the predicted silhouette falls outside the sensor.  Also emits a
-        ``BODY_BLOB`` whenever the predicted silhouette is large enough and its
+        Emits a ``BODY_DISC`` carrying the rendered template (for the correlation
+        technique) unless more than
+        :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION` of
+        the predicted silhouette falls outside the sensor, or the body is a resolved
+        ``highly_irregular`` one, whose disc the SPICE-backed model also withholds
+        (:func:`~spindoctor.nav_model.nav_model_body.shape_features_suppressed`). Also
+        emits a ``BODY_BLOB`` whenever the predicted silhouette is large enough and its
         overflow is at most the ``bodies`` configuration value
         ``blob_max_overflow_fraction`` -- the lit-weighted centroid is
-        orientation-independent, so it is the technique that navigates small,
-        high-phase, or irregular bodies that the disc correlation cannot.  A
-        body whose lit limb is long and precise enough adds a ``LIMB_ARC``; a body at appreciable
-        phase adds a ``TERMINATOR_ARC`` (the lit/unlit boundary interior to the
-        disc), each matching the SPICE-backed body model's gate rules.  Both
-        overflow gates are the SPICE-backed model's, read from this model's
-        own predicted silhouette.
+        orientation-independent, so it is the technique that navigates small, high-phase,
+        or irregular bodies that the disc correlation cannot. A body whose lit limb is
+        long and precise enough adds a ``LIMB_ARC``; a body at appreciable phase adds a
+        ``TERMINATOR_ARC`` (the lit/unlit boundary interior to the disc), each matching
+        the SPICE-backed body model's gate rules. Both overflow gates are the SPICE-backed
+        model's, read from this model's own predicted silhouette.
         """
         arc_inputs = self._arc_inputs
         if arc_inputs is None:
@@ -513,7 +518,16 @@ class NavModelBodySimulated(NavModelBodyBase):
             visible_disc = int(np.count_nonzero(template_mask))
             disc_visible_fraction = visible_disc / max(total_disc, 1)
         features: list[NavFeature] = []
-        if self._overflow_fraction <= BODY_DISC_MAX_OVERFLOW_FRACTION:
+        shape = load_body_shape(self._body_name, config=self._config)
+        if shape_features_suppressed(shape, self._predicted_diameter_px, config=self._config):
+            # The SPICE-backed model's rule: a resolved highly_irregular body's
+            # rendered silhouette does not match the real body, so no disc.
+            self._logger.info(
+                'BODY_DISC withheld: %s is highly_irregular and resolved (%.2f px)',
+                self._body_name,
+                self._predicted_diameter_px,
+            )
+        elif self._overflow_fraction <= BODY_DISC_MAX_OVERFLOW_FRACTION:
             features.append(
                 NavFeature(
                     feature_id=f'body_disc:{self._body_name}',
@@ -547,7 +561,6 @@ class NavModelBodySimulated(NavModelBodyBase):
                 self._overflow_fraction,
                 BODY_DISC_MAX_OVERFLOW_FRACTION,
             )
-        shape = load_body_shape(self._body_name, config=self._config)
         blob_min_px = max(BODY_BLOB_MIN_DIAMETER_PX, shape.min_blob_diameter_px)
         if self._predicted_diameter_px >= blob_min_px:
             if self._blob_overflow_ok():

@@ -442,31 +442,32 @@ def limb_uncertainty_px(shape: BodyShape, km_per_pixel_at_limb: float) -> float:
 def limb_arc_allowed(
     shape: BodyShape,
     *,
+    predicted_diameter_px: float,
     km_per_pixel_at_limb: float,
     limb_vertices: int,
+    config: Config,
 ) -> bool:
     """Whether a body emits a LIMB_ARC, by the SPICE-backed body model's emission rule.
 
-    Two parts of the rule are taken from ``NavModelBody``.  The lit limb must keep at
-    least ``LIMB_ARC_MIN_VERTICES`` vertices, and the limb uncertainty of
-    :func:`limb_uncertainty_px` must be at most ``LIMB_ARC_MAX_UNCERTAINTY_PX``.  The
-    rule reads neither the body's diameter nor its phase.  The SPICE-backed model also
-    withholds the limb and the disc of a resolved body of the ``highly_irregular`` shape
-    class (``shape_features_suppressed``); the simulated model emits both for such a
-    body.
+    The rule's three parts are taken from ``NavModelBody``.  A resolved body of the
+    ``highly_irregular`` shape class emits no limb (``shape_features_suppressed``).  The
+    lit limb must keep at least ``LIMB_ARC_MIN_VERTICES`` vertices, and the limb
+    uncertainty of :func:`limb_uncertainty_px` must be at most
+    ``LIMB_ARC_MAX_UNCERTAINTY_PX``.  The body's phase plays no part.
 
     Parameters:
         shape: The body's shape catalog entry.
+        predicted_diameter_px: Longer pixel extent of the predicted silhouette.
         km_per_pixel_at_limb: The scale at the limb, in km per pixel, or 0 when unknown.
         limb_vertices: The vertices of the lit limb polyline that a nearer sibling body
             leaves in view.
+        config: Configuration supplying the resolved-body threshold.
 
     Returns:
         True when the body emits a LIMB_ARC.
     """
-    # The highly_irregular suppression is left out here as it is for the disc: the
-    # scenes that characterize a mismatched irregular mesh fit both, and moving them to
-    # the SPICE-backed rule changes what they test.
+    if shape_features_suppressed(shape, predicted_diameter_px, config=config):
+        return False
     if limb_vertices < LIMB_ARC_MIN_VERTICES:
         return False
     return limb_uncertainty_px(shape, km_per_pixel_at_limb) <= LIMB_ARC_MAX_UNCERTAINTY_PX
@@ -515,8 +516,10 @@ def build_limb_arc_feature(
         )
         if not limb_arc_allowed(
             load_body_shape(inputs.body_name, config=inputs.config),
+            predicted_diameter_px=inputs.predicted_diameter_px,
             km_per_pixel_at_limb=inputs.km_per_pixel_at_limb,
             limb_vertices=int(vertices_vu.shape[0]),
+            config=inputs.config,
         ):
             return None
         # Reliability inputs computed as the SPICE-backed model does:
@@ -601,9 +604,7 @@ def build_terminator_arc_feature(inputs: BodyArcInputs) -> NavFeature | None:
     to separate from the limb (``sin(phase) >=
     TERMINATOR_MIN_PHASE_FACTOR``), and the boundary polyline must be long
     enough to constrain a fit (``>= TERMINATOR_MIN_VERTICES`` vertices once those
-    hidden behind a nearer sibling are dropped).  Emission is ungated by the
-    limb-path resolution / phase policy gates -- the terminator is exactly the
-    high-phase feature those gates hand the body off to.  The feature's visible-arc
+    hidden behind a nearer sibling are dropped).  The feature's visible-arc
     fraction compares the surviving ridge against the ridge of an unclipped
     whole-body render, and its reliability is the shared terminator formula.  The
     recovered offset it produces stays ``confidence_provisional`` like every

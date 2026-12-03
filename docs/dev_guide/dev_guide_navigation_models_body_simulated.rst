@@ -15,7 +15,8 @@ techniques consume:
   rendered template, for :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`,
   unless more than
   :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION` of the
-  predicted silhouette falls outside the sensor;
+  predicted silhouette falls outside the sensor or the body is a resolved
+  ``highly_irregular`` one (see *Limb emission rule* below);
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_BLOB` (the orientation-free
   lit-weighted centroid, built by the shared
   :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`) when the predicted
@@ -163,10 +164,14 @@ Limb emission rule
 ------------------
 
 A simulated body emits a LIMB_ARC when the SPICE-backed body model would emit one for the
-same body on a real frame, with one exception described below.
+same body on a real frame.
 :func:`~spindoctor.nav_model.simulated.body_arcs.limb_arc_allowed` applies that model's
-rule, built from the constants of :mod:`~spindoctor.nav_model.nav_model_body`:
+rule, built from its functions and constants in :mod:`~spindoctor.nav_model.nav_model_body`:
 
+- A resolved body of the ``highly_irregular`` shape class emits no limb
+  (:func:`~spindoctor.nav_model.nav_model_body.shape_features_suppressed`), because the
+  silhouette predicted for a chaotic rotator does not match the real body. The same rule
+  withholds that body's disc and terminator, in both models.
 - The lit limb must keep at least
   :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MIN_VERTICES` vertices once the
   vertices hidden behind a nearer sibling are dropped.
@@ -176,22 +181,14 @@ rule, built from the constants of :mod:`~spindoctor.nav_model.nav_model_body`:
   a physical size takes an uncertainty of 0, because its residual in km cannot be put in
   pixels, and the vertex floor alone decides.
 
-The rule reads neither a diameter floor nor a phase limit, because the SPICE-backed model
-reads neither. A body under 100 px across or past 60 degrees phase emits a limb when its
-lit limb is long and precise enough, as it does on a real frame.
+The rule reads neither the body's diameter nor its phase, because the SPICE-backed model
+reads neither. A small body or a thin crescent emits a limb when its lit limb is long and
+precise enough, as it does on a real frame.
 
-The exception: the SPICE-backed model withholds the limb and the disc of a resolved body
-of the ``highly_irregular`` shape class
-(:func:`~spindoctor.nav_model.nav_model_body.shape_features_suppressed`), and the
-simulated model emits both for such a body. The scenes that study a mesh body whose
-predicted shape or pose is wrong are built on Hyperion, which the body-shape table classes
-``highly_irregular``, and they test the limb and disc fits on it. The simulated model
-applies the suppression to its terminator only.
-
-A parity test in
-``tests/spindoctor/nav_model/simulated/test_body_arcs.py`` drives the SPICE-backed
-model's feature emission and the simulated rule over the same inputs and fails when they
-decide differently.
+Parity tests in ``tests/spindoctor/nav_model/simulated/test_body_arcs.py`` and
+``tests/spindoctor/nav_model/simulated/test_body.py`` drive the SPICE-backed model's
+feature emission and the simulated model over the same inputs, for the limb and for the
+disc of a ``highly_irregular`` body, and fail when the two decide differently.
 
 Render geometry vs navigation geometry
 --------------------------------------
@@ -315,7 +312,8 @@ Call path traced through
    silhouette bbox plus slop, matching the SPICE-backed model, so a downstream moment
    stays local to the body rather than integrating over the whole frame).
 2. When the overflow fraction is at most
-   :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION`, construct
+   :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION` and the
+   body is not a resolved ``highly_irregular`` one, construct
    one :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC`
    :class:`~spindoctor.feature.feature.NavFeature` carrying the cropped template image, the
    cropped mask, the predicted center, the subject range, the overflow fraction, and a

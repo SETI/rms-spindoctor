@@ -159,7 +159,7 @@ def test_calibrated_noise_sweep_raises_the_rendered_sky_noise_at_every_step() ->
 def test_calibrated_exposure_sweep_starts_clean() -> None:
     """At 1 s the CALIB product recovers the planted offset.
 
-    A single-draw tripwire: over 25 noise draws the error is 0 to 0.008 px.
+    A single-draw tripwire: over 25 noise draws the error is 0.082 to 0.094 px.
     """
     rows = _rows('noise_exposure_calib')
     assert rows[0].status == 'success'
@@ -170,16 +170,19 @@ def test_calibrated_exposure_sweep_starts_clean() -> None:
 def test_calibrated_exposure_sweep_degrades_to_failure() -> None:
     """At 5 ms, the shortest exposure, the disc sinks below the noise and navigation fails.
 
-    A single-draw tripwire: the step fails on each of 25 noise draws.
+    A single-draw tripwire: the step fails on each of 25 noise draws.  The disc peaks
+    near 30 e- there; the base scene is dim enough that the limb fit, which recovers
+    a brighter 5 ms frame, fails too.
     """
     rows = _rows('noise_exposure_calib')
     assert rows[-1].status == 'failed'
 
 
 # The exposure cliff over 25 noise draws.  From 1 s to 30 ms every draw recovers, within
-# 0.025 px down to 0.1 s and 0.19 px at 30 ms.  At 10 ms every draw succeeds and 18
-# recover; the other seven are 0.64 to 1.27 px off at 0.40 confidence.  At 5 ms every
-# draw fails.
+# 0.10 px down to 0.3 s, 0.35 px at 0.1 s, and 0.48 px at 30 ms, where the limb fit
+# carries 6 draws.  At 10 ms every draw succeeds on the limb fit and 20 recover; the
+# other five are 0.5 to 0.95 px off at confidence 0.53 to 0.61.  At 5 ms every draw
+# fails.
 _EXPOSURE_ALWAYS_RECOVERS = (1.0, 0.3, 0.1, 0.03)
 _EXPOSURE_EDGE = 0.01
 
@@ -188,7 +191,7 @@ def test_calibrated_exposure_sweep_cliff_lies_between_30_ms_and_5_ms() -> None:
     """Every step recovers down to 30 ms, and 10 ms, at the edge of the cliff, succeeds.
 
     A single-draw tripwire: each holds on each of 25 noise draws.  At 10 ms the error
-    moves with the draw, from 0.055 to 1.27 px, so only the success is asserted.
+    moves with the draw, from 0.10 to 0.95 px, so only the success is asserted.
     """
     by_exposure = {row.value: row for row in _rows('noise_exposure_calib')}
     assert sorted(by_exposure) == sorted(_sweep_values('noise_exposure_calib'))
