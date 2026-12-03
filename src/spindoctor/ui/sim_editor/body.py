@@ -35,12 +35,10 @@ import typing
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDoubleSpinBox,
     QLabel,
     QPushButton,
-    QScrollArea,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -62,7 +60,7 @@ from spindoctor.sim.scene.truth_body import (
     Body,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
-from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldRow
+from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldRow, scrolled
 
 __all__ = ['BODY_SUB_PANELS', 'BodyPanel', 'body_effective_values', 'body_unavailable']
 
@@ -231,15 +229,6 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
     return reasons
 
 
-def _scrolled(contents: QWidget) -> QScrollArea:
-    """A scroll area that shows ``contents`` at its width, scrolling only down."""
-    scroll = QScrollArea()
-    scroll.setWidgetResizable(True)
-    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-    scroll.setWidget(contents)
-    return scroll
-
-
 class BodyPanel:
     """The editor's controls for one entry of the scene's ``bodies`` list.
 
@@ -275,7 +264,7 @@ class BodyPanel:
             controls = BlockControls(Body, keys=keys)
             controls.edited.connect(self._on_edited)
             self.groups[title] = controls
-            self.pages.addTab(_scrolled(controls), title)
+            self.pages.addTab(scrolled(controls), title)
         layout.addWidget(self.pages, stretch=1)
         #: The lines of a refusal that concern the body, hidden while there are none.
         self.refusal = QLabel()

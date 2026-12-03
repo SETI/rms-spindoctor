@@ -28,7 +28,6 @@ from PyQt6.QtWidgets import (
     QSlider,
     QSpinBox,
     QTabWidget,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -36,7 +35,9 @@ from spindoctor.ui.common import ZoomPanController
 from spindoctor.ui.sim_editor.artifacts_tab import ArtifactsPanel
 from spindoctor.ui.sim_editor.body import BodyPanel
 from spindoctor.ui.sim_editor.full_render import FullRenderRunner
+from spindoctor.ui.sim_editor.ring import RingFeaturePanel, RingSystemPanel
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ScenePanel, TopLevelPanel
+from spindoctor.ui.sim_editor.star import StarPanel
 from spindoctor.ui.sim_editor.verdict import VerdictRunner
 from spindoctor.ui.sim_editor.widgets import ImageLabel, ParameterUpdater
 
@@ -103,6 +104,9 @@ class SimEditorBase(QMainWindow):
     # ---- Scene panels: each owns one block's controls ----
     _scene_panels: list[ScenePanel]
     _body_panels: list[BodyPanel]
+    _ring_panels: list[RingFeaturePanel]
+    _ring_system_panel: RingSystemPanel | None
+    _star_panels: list[StarPanel]
     _detector_panel: BlockPanel
     _noise_panel: BlockPanel
 
@@ -146,6 +150,17 @@ class SimEditorBase(QMainWindow):
     _zoom_sharp_check: QCheckBox
     _saturation_overlay_check: QCheckBox
 
+    def _all_panels(self) -> list[ScenePanel]:
+        """Every scene panel: the fixed ones, then each body's, ring's, and star's."""
+        system = [] if self._ring_system_panel is None else [self._ring_system_panel]
+        return [
+            *self._scene_panels,
+            *self._body_panels,
+            *self._ring_panels,
+            *system,
+            *self._star_panels,
+        ]
+
     # ---- Cross-mixin seams (each owning mixin overrides its own) ----
     def _update_psf_preview(self) -> None:
         """Refresh the PSF preview inset (implemented in RenderDisplayMixin)."""
@@ -169,28 +184,6 @@ class SimEditorBase(QMainWindow):
 
     def _rebuild_dynamic_tabs(self) -> None:
         """Rebuild the object tabs from the data model (TabsMixin)."""
-        raise NotImplementedError
-
-    def _build_ring_tab(self, idx: int) -> QWidget:
-        """Build a ring tab widget (implemented in RingTabMixin)."""
-        raise NotImplementedError
-
-    def _build_ring_advanced_groups(self, w: QWidget, idx: int, layout: QVBoxLayout) -> None:
-        """Add the advanced ring groups to a ring tab (RingAdvancedMixin)."""
-        raise NotImplementedError
-
-    def _ring_features(self) -> list[dict[str, Any]]:
-        """The live ring_system feature list (implemented in RingTabMixin)."""
-        raise NotImplementedError
-
-    def _build_star_tab(self, idx: int) -> QWidget:
-        """Build a star tab widget (implemented in StarTabMixin)."""
-        raise NotImplementedError
-
-    def _star_position(
-        self, star: dict[str, Any], *, scene: dict[str, Any] | None = None
-    ) -> tuple[float, float]:
-        """A star's catalog ``(v, u)`` position (implemented in StarTabMixin)."""
         raise NotImplementedError
 
     def _sky_value(self, key: str) -> float:

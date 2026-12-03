@@ -200,18 +200,21 @@ class IdealizedStar:
         'catalog error moves the drawn star off it.',
         when_absent='the frame center',
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
+        label='V (px, pixel corner)',
     )
     u: Float | None = optional(
         'idealized',
         "The star's catalog position along u, in pixels, as a pixel corner.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
+        label='U (px, pixel corner)',
     )
     vmag: Float | None = optional(
         'idealized',
         "The star's cataloged visual magnitude; a lower magnitude is brighter.",
         default=DEFAULT_VMAG,
         editor=EditorHint(minimum=-10.0, maximum=30.0, decimals=2),
+        label='Magnitude (V)',
     )
     spectral_class: Str | None = optional(
         'idealized',
@@ -225,17 +228,20 @@ class IdealizedStar:
         "pipeline predicts from the spacecraft's attitude.",
         default=0.0,
         editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=2),
+        label='Smear v (px)',
     )
     move_u: Float | None = optional(
         'idealized',
         "The star's smear along u over the exposure, in pixels.",
         default=0.0,
         editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=2),
+        label='Smear u (px)',
     )
     psf_size: tuple[PsfWindowSide, PsfWindowSide] | None = optional(
         'idealized',
         "The window the navigator fits the star's PSF in, in pixels along v and u.",
         when_absent='``[11, 11]``',
+        label='PSF window (px)',
     )
     navigable: Bool | None = optional(
         'idealized',

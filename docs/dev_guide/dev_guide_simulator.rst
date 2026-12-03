@@ -5576,7 +5576,8 @@ a list and talks to each only through the ``ScenePanel`` protocol. After each pa
 edit, and after a camera change, it asks the artifacts panel to gray out the modes that
 the scene cannot use, since the camera, the detector model, and the quantization decide
 them. The ``detector``, ``noise``, ``optics``, ``spk_error``, and ``artifacts``
-blocks and the ``oversample`` key are panels; the other blocks are still mixins:
+blocks, the ``oversample`` key, each body, each ring feature, the ring system, and each
+star are panels; the other blocks are still mixins:
 
 .. list-table::
    :widths: 30 70
@@ -5625,8 +5626,12 @@ blocks and the ``oversample`` key are panels; the other blocks are still mixins:
        box while the scene sets the key. A panel shows each refusal line about its
        block, and a panel that asks for it also shows a line about another key whose
        reason refers to its block, such as a body's range required by ``spk_error``.
-       ``BlockPanel`` edits one top-level block, and
-       ``TopLevelPanel`` edits a few scalar keys at the top level of the scene.
+       A required typed block, such as a ring feature's ``orbit``, also gets a nested
+       group. A required key's check box stays checked while the scene uses the key, and
+       a required key that the scene does not use can be cleared. ``limit_row`` narrows
+       a number row's range to a bound set by another key, keeping the value shown.
+       ``BlockPanel`` edits one top-level block, and ``TopLevelPanel`` edits a few
+       scalar keys at the top level of the scene.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for
@@ -5716,19 +5721,39 @@ blocks and the ``oversample`` key are panels; the other blocks are still mixins:
        give two bodies one name, on either side of the boundary, is put back with a
        status-bar message, using the validator's own name check. The semi-axes are
        required, so their check boxes stay checked.
-   * - ``ring_tab.py`` / ``ring_advanced.py`` / ``star_tab.py``
-     - The ring and star tabs. Ring tabs (one
-       per ``ring_system`` feature) carry the feature's kind and kind-specific
-       shape keys, navigability, optical depth, mode-1 catalog orbit, and
-       photometric truth scalars, with the shared projection geometry, phase
-       angle, and physical range on the first feature's tab (``ring_tab.py``);
-       the orbit's m-mode rows and satellite edge-wave group, the planted
-       orbit-error and declared-sigma groups, and the system-level azimuthal
-       (modulation / shadow / spokes) and moonlet-list (with propeller) truth
-       blocks live in ``ring_advanced.py``, under the same absent-key and
-       list-row disciplines. Star tabs carry position, magnitude, PSF, smear,
-       catalog label, and the per-star information-asymmetry controls (navigable
-       flag, catalog error, companion, variable-brightness delta).
+   * - ``ring.py``
+     - A ring feature tab's panel, ``RingFeaturePanel``, which edits one entry of
+       ``ring_system.features``, and the ring system's panel, ``RingSystemPanel``, a
+       page of the first feature's tab that edits every other key of ``ring_system``.
+       The feature's rows are generated from ``RingFeature`` and split over the
+       sub-panels listed in ``RING_FEATURE_SUB_PANELS``: Feature, Orbit, and Errors.
+       The Feature page holds the radial shape keys of every kind, each generated from
+       the first kind's member that takes it, and ``ring_feature_unavailable`` grays out
+       a key that the feature's kind does not take, with the kinds that take it. A set
+       key stays set when the kind changes, and the panel shows validation's refusal,
+       so the operator sets a key that the new kind requires. The orbit's modes and the
+       system's moonlets are entry lists. An unset row shows the value used by the
+       renderer: the name given by the entry's position (``RING-FEATURE-1`` for the first
+       feature), the side filled by an edge or a ramp, and the frame center for the
+       system's center. Rows bounded by other keys follow the validator's rules: the
+       eccentric amplitude stays below the semimajor axis, the planted orbit error keeps
+       the drawn semimajor axis positive and the drawn eccentric amplitude below it, and
+       the spokes' inner radius stays below their outer radius. A finished rename that
+       would give two features one name is put back with a status-bar message. The panel
+       compares effective names itself, case-insensitively, so it rejects a duplicate while
+       another field is invalid. With ``spk_error`` set, a ring system without a range
+       shows the refusal on its page and in the ``spk_error`` panel; the editor leaves
+       the range for the operator to set. An added feature sets its name and the keys
+       required by a ringlet, and an added ring system sets only its opening angles.
+       The last feature cannot be deleted while the system holds azimuthal structure or
+       moonlets, since their page is on that feature's tab.
+   * - ``star.py``
+     - A star tab's panel, ``StarPanel``, which edits one entry of ``stars``, every key
+       generated from ``Star``. An unset row shows the value used by the renderer: the
+       name given by the entry's position (``SIM-1`` for the first star), the frame
+       center for the position, and the default PSF window. ``star_position`` reads a
+       star's catalog position for the preview's marks and for a drag. An added star
+       sets only its name.
    * - ``tabs.py``
      - Object-tab lifecycle (the ``+`` tab, ordering, rebuild).
    * - ``scene_io.py``

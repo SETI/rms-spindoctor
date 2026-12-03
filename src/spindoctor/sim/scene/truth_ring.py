@@ -98,6 +98,7 @@ class RingFeatureOrbitError:
         'The error added to the semimajor axis as drawn, in ring-plane pixels. The drawn '
         'semimajor axis stays positive.',
         default=0.0,
+        label='Delta a (px)',
     )
     delta_ae_px: Float | None = optional(
         'truth',
@@ -105,11 +106,13 @@ class RingFeatureOrbitError:
         'zero is drawn as zero, a circular edge, and the drawn value stays below the drawn '
         'semimajor axis.',
         default=0.0,
+        label='Delta ae (px)',
     )
     delta_long_peri_deg: Float | None = optional(
         'truth',
         'The error added to the pericenter longitude as drawn, in degrees.',
         default=0.0,
+        label='Delta pericenter longitude (deg)',
     )
 
 
@@ -239,6 +242,7 @@ class RingAzimuthalModulation:
         'truth',
         "The modulation's azimuthal wavenumber: the number of brightness peaks around the ring.",
         default=DEFAULT_MODULATION_M,
+        label='Wavenumber m',
     )
     brightness_peak_longitude_deg: Float | None = optional(
         'truth',
@@ -295,10 +299,12 @@ class RingAzimuthalSpokes:
     r_inner_px: Positive = required(
         'truth',
         ring_key_sentence(_SPOKES, 'r_inner_px'),
+        label='Inner radius (px)',
     )
     r_outer_px: Positive = required(
         'truth',
         ring_key_sentence(_SPOKES, 'r_outer_px', more='It exceeds ``r_inner_px``.'),
+        label='Outer radius (px)',
     )
     contrast: Float = required(
         'truth',
@@ -395,10 +401,12 @@ class RingMoonlet:
     a_px: Positive = required(
         'truth',
         ring_key_sentence('ring_system.moonlets', 'a_px'),
+        label='Semimajor axis (px)',
     )
     lam_deg: Float = required(
         'truth',
         "The moonlet's longitude, in degrees from the ascending node.",
+        label='Longitude (deg)',
     )
     amplitude: NonNeg = required(
         'truth',

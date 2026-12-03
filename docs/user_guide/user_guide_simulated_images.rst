@@ -145,9 +145,12 @@ refused until you clear it.
 
 Spots, storms, transits, and clouds are lists, with a button that adds an entry and a
 button on each entry that removes it. A transit needs a moon disc or a shadow, so a new
-transit starts with a shadow of the default size. The smallest crater radius always
-stays below the largest. When you finish typing a body's name, the editor puts the old
-name back if another body has the new name, compared without regard to case,
+transit starts with a shadow of the default size. While both crater radii are set,
+the editor keeps the smallest below the largest to the precision it shows, so two radii
+that round to the same shown value can still cross, and the scene is then refused.
+Clearing the smallest radius makes the scene use its default, and if that default is
+not below the largest radius, the scene is refused until you change one of them. When you finish typing a body's name, the editor
+puts the old name back if another body has the new name, compared without regard to case,
 and says so in the status bar.
 
 A real moon's limb is lined with hills and crater rims too small for the camera to
@@ -172,6 +175,39 @@ this body's hills have an RMS height of 0.2 percent of its radius:
 
 Only ellipsoid bodies use the key. A body whose shape model is a polyhedral mesh
 refuses it, because the mesh already carries its own relief.
+
+Each ring feature has a tab of its own, with three pages: Feature, Orbit, and Errors.
+The first feature's tab has a fourth page, Ring system, for the settings shared by every
+feature: the ring plane's geometry, its range and scale, the phase angle, the azimuthal
+structure, and the moonlets. The Feature page lists the radial profile settings of
+every kind of feature. The ones that the feature's kind does not take are grayed out,
+and the tooltip lists the kinds that take them. A setting stays set when you change the
+kind, and the tab shows why the scene is refused until you clear it. If the new kind needs a
+setting that the scene leaves out, such as a wave train's wavelength, the tab shows that
+too until you set it. A new feature is a ringlet with its name, optical depth, width,
+and semimajor axis, and a new ring system sets only its two opening angles. The last
+feature cannot be deleted while the ring system has azimuthal structure or moonlets,
+because their page is on that feature's tab.
+
+If the scene does not set a feature's name, the editor shows the name given to it by the
+simulator, such as ``RING-FEATURE-1`` for the first feature. An edge or a ramp shows the
+side that it fills by default, and the ring system's center shows the center of the
+frame. The orbit's modes and the moonlets are lists, with a button that adds an entry
+and a button on each entry that removes it. A group for an optional block, such as the
+brightness modulation or the edge wave, has a Remove block button that leaves the whole
+block out of the scene. The eccentricity term always stays below
+the semimajor axis. A planted orbit error always leaves the drawn orbit with a positive
+semimajor axis and an eccentricity term below it. The spokes' inner radius always stays
+below their outer radius. A feature's name is checked against
+the other features when you finish typing it, as a body's is.
+
+With a spacecraft ephemeris error in the scene, the ring system needs a range. The
+editor leaves the range for you to set: until you check its box on the Ring system page,
+that page and the ephemeris error group show why the scene is refused.
+
+Each star has a tab of its own. If the scene does not set a star's name, the editor
+shows the name given to it by the simulator, such as ``SIM-1`` for the first star, and a
+star without a position shows the center of the frame. A new star sets only its name.
 
 The camera's own defaults
 =========================
