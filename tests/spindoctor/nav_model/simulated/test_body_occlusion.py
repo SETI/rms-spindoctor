@@ -293,6 +293,18 @@ def test_occluded_disc_reliability_is_the_visible_fraction() -> None:
     assert occluded.reliability == pytest.approx(1.0 - lens / (math.pi * radius**2), abs=0.01)
 
 
+def test_occluded_disc_lit_fraction_leaves_out_hidden_pixels() -> None:
+    """A fully lit body's lit fraction drops to the share of the disc a nearer sibling leaves.
+
+    The sibling covers 31.8% of the body's disc, as in the reliability test above.
+    """
+    body = large_body(range_km=700000.0, phase_angle=0.0)
+    alone = _disc_feature(limb_obs(), body)
+    occluded = _disc_feature(limb_obs(), body, sibling_bodies=[_near_sibling()])
+    assert alone.reliability_reasons.visible_lit_fraction == pytest.approx(1.0)
+    assert occluded.reliability_reasons.visible_lit_fraction == pytest.approx(0.682, abs=0.01)
+
+
 def test_farther_sibling_leaves_disc_template_intact() -> None:
     """A sibling with a larger range does not trim the disc template."""
     body = large_body(range_km=500000.0)

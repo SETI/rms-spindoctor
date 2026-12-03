@@ -2,12 +2,13 @@
 
 Renders a body from operator-supplied geometric parameters (center, axes,
 rotation, lighting) rather than from SPICE.  Used by the simulated-image
-GUI to compose synthetic test scenes; the rendered body becomes a
-``BODY_DISC`` ``NavFeature`` that the standard pipeline can navigate
-against.  A well-resolved low-phase body also emits a ``LIMB_ARC``, and a
-body at appreciable phase emits a ``TERMINATOR_ARC``; both arcs are built by
-:mod:`spindoctor.nav_model.simulated.body_arcs`, which describes how they
-match the SPICE-backed ``NavModelBody``.
+GUI to compose synthetic test scenes; the rendered body becomes the features
+that the standard pipeline navigates against.  A body whose lit
+limb is long and precise enough emits a ``LIMB_ARC``, joined by a ``BODY_DISC``
+when enough of the disc is lit and in view, and a body at appreciable phase emits a
+``TERMINATOR_ARC``; both arcs are built by
+:mod:`spindoctor.nav_model.simulated.body_arcs`, which describes how they match the
+SPICE-backed ``NavModelBody``.
 """
 
 from __future__ import annotations
@@ -28,8 +29,8 @@ from spindoctor.nav_model.body_shape import load_body_shape
 from spindoctor.nav_model.nav_model import NavModel
 from spindoctor.nav_model.nav_model_body import (
     BODY_DISC_MAX_OVERFLOW_FRACTION,
+    BODY_DISC_MIN_VISIBLE_LIT_FRACTION,
     TITAN_BODY_NAME,
-    shape_features_suppressed,
 )
 from spindoctor.nav_model.nav_model_body_base import BODY_BLOB_MIN_DIAMETER_PX, NavModelBodyBase
 from spindoctor.nav_model.simulated.body_arcs import (
@@ -208,6 +209,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         self._subject_range_km: float = float('inf')
         self._bbox_extfov_vu: tuple[int, int, int, int] = (0, 0, 0, 0)
         self._overflow_fraction: float = 1.0
+        self._visible_lit_fraction: float = 0.0
         self._arc_inputs: BodyArcInputs | None = None
 
     @classmethod
@@ -373,6 +375,19 @@ class NavModelBodySimulated(NavModelBodyBase):
             int(np.count_nonzero(body_mask)), phase_angle_rad, center_v, center_u
         )
         self._metadata['overflow_fraction'] = self._overflow_fraction
+        # The SPICE-backed model's lit fraction: the lit, in-sensor pixels a nearer
+        # sibling leaves in view, over the whole predicted silhouette.  The
+        # silhouette here holds only its in-sensor part, so the whole count is that
+        # part over the in-sensor share, 1 minus the overflow.
+        visible_lit_mask = lit_mask_full
+        if self._occluder_mask is not None:
+            visible_lit_mask = lit_mask_full & ~self._occluder_mask
+        in_sensor_pixels = max(int(np.count_nonzero(body_mask)), 1)
+        self._visible_lit_fraction = (
+            int(np.count_nonzero(visible_lit_mask))
+            * (1.0 - self._overflow_fraction)
+            / in_sensor_pixels
+        )
         # Tight extfov-coord bounding box around the body silhouette (plus
         # slop), matching the convention of the SPICE-backed ``NavModelBody``.
         # A whole-frame bbox would make ``BodyBlobNav`` integrate its observed
@@ -481,21 +496,22 @@ class NavModelBodySimulated(NavModelBodyBase):
     def to_features(self, context: NavContext) -> list[NavFeature]:
         """Emit the body's NavFeatures.
 
-        Emits a ``BODY_DISC`` carrying the rendered template (for the correlation
-        technique) unless more than
+        A body whose lit limb is long and precise enough emits a ``LIMB_ARC``, and a body
+        at appreciable phase emits a ``TERMINATOR_ARC`` (the lit/unlit boundary interior
+        to the disc), each by the SPICE-backed body model's gate rules.  A
+        ``BODY_DISC`` carrying the rendered template (for the correlation technique)
+        follows that model's rule too: it accompanies the ``LIMB_ARC`` when at least
+        :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MIN_VISIBLE_LIT_FRACTION`
+        of the predicted silhouette is lit, in the sensor, and in view past any nearer
+        sibling, and at most
         :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION` of
-        the predicted silhouette falls outside the sensor, or the body is a resolved
-        ``highly_irregular`` one, whose disc the SPICE-backed model also withholds
-        (:func:`~spindoctor.nav_model.nav_model_body.shape_features_suppressed`). Also
-        emits a ``BODY_BLOB`` whenever the predicted silhouette is large enough and its
-        overflow is at most the ``bodies`` configuration value
-        ``blob_max_overflow_fraction`` -- the lit-weighted centroid is
-        orientation-independent, so it is the technique that navigates small, high-phase,
-        or irregular bodies that the disc correlation cannot. A body whose lit limb is
-        long and precise enough adds a ``LIMB_ARC``; a body at appreciable phase adds a
-        ``TERMINATOR_ARC`` (the lit/unlit boundary interior to the disc), each matching
-        the SPICE-backed body model's gate rules. Both overflow gates are the SPICE-backed
-        model's, read from this model's own predicted silhouette.
+        the silhouette falls outside the sensor.  A ``BODY_BLOB`` is emitted whenever the
+        predicted silhouette is large enough and its overflow is at most the ``bodies``
+        configuration value ``blob_max_overflow_fraction`` -- the lit-weighted centroid
+        is orientation-independent, so it is the technique that navigates small,
+        high-phase, or irregular bodies that the disc correlation cannot.  Both overflow
+        gates are the SPICE-backed model's, read from this model's own predicted
+        silhouette.
         """
         arc_inputs = self._arc_inputs
         if arc_inputs is None:
@@ -519,13 +535,18 @@ class NavModelBodySimulated(NavModelBodyBase):
             disc_visible_fraction = visible_disc / max(total_disc, 1)
         features: list[NavFeature] = []
         shape = load_body_shape(self._body_name, config=self._config)
-        if shape_features_suppressed(shape, self._predicted_diameter_px, config=self._config):
-            # The SPICE-backed model's rule: a resolved highly_irregular body's
-            # rendered silhouette does not match the real body, so no disc.
+        limb_feature = build_limb_arc_feature(
+            arc_inputs, apply_emission_gates=self.apply_limb_emission_gates
+        )
+        # The SPICE-backed model's disc rule: the disc only accompanies a limb, so
+        # the limb rule also withholds a resolved highly_irregular body's disc.
+        if limb_feature is None:
+            self._logger.info('BODY_DISC withheld: the LIMB_ARC of %s is withheld', self._body_name)
+        elif self._visible_lit_fraction < BODY_DISC_MIN_VISIBLE_LIT_FRACTION:
             self._logger.info(
-                'BODY_DISC withheld: %s is highly_irregular and resolved (%.2f px)',
-                self._body_name,
-                self._predicted_diameter_px,
+                'BODY_DISC withheld: visible lit fraction %.3f is below %.3f',
+                self._visible_lit_fraction,
+                BODY_DISC_MIN_VISIBLE_LIT_FRACTION,
             )
         elif self._overflow_fraction <= BODY_DISC_MAX_OVERFLOW_FRACTION:
             features.append(
@@ -544,7 +565,7 @@ class NavModelBodySimulated(NavModelBodyBase):
                     preferred_filter=NavFilterSpec(kind=NavFilterKind.NONE),
                     reliability=disc_visible_fraction,
                     reliability_reasons=NavReliabilityBreakdown(
-                        visible_lit_fraction=disc_visible_fraction,
+                        visible_lit_fraction=self._visible_lit_fraction,
                         overflow_fraction=self._overflow_fraction,
                     ),
                     usable_types=frozenset({NavFeatureType.BODY_DISC}),
@@ -574,9 +595,6 @@ class NavModelBodySimulated(NavModelBodyBase):
                     self._overflow_fraction,
                     self._blob_max_overflow_fraction(),
                 )
-        limb_feature = build_limb_arc_feature(
-            arc_inputs, apply_emission_gates=self.apply_limb_emission_gates
-        )
         if limb_feature is not None:
             features.append(limb_feature)
         terminator_feature = build_terminator_arc_feature(arc_inputs)

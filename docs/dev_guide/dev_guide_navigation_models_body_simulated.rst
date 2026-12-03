@@ -13,10 +13,8 @@ techniques consume:
 
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC` carrying the
   rendered template, for :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`,
-  unless more than
-  :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION` of the
-  predicted silhouette falls outside the sensor or the body is a resolved
-  ``highly_irregular`` one (see *Limb emission rule* below);
+  alongside the LIMB_ARC when enough of the disc is lit and in view (see *Limb and disc
+  emission rule* below);
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_BLOB` (the orientation-free
   lit-weighted centroid, built by the shared
   :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`) when the predicted
@@ -25,7 +23,7 @@ techniques consume:
   :class:`~spindoctor.nav_technique.nav_technique_body_blob.BodyBlobNav`;
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.LIMB_ARC` (the lit part of the
   silhouette boundary as a vertex polyline with outward normals) when the SPICE-backed
-  body model's limb rule allows it (see *Limb emission rule* below), for
+  body model's limb rule allows it (see *Limb and disc emission rule* below), for
   :class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav`;
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.TERMINATOR_ARC` (the lit/unlit
   boundary *interior* to the disc, as a vertex polyline whose outward normals point from the
@@ -160,8 +158,8 @@ Crater and anti-aliasing keys are truth, so the body's type leaves them out, and
 the template is a smooth, fully anti-aliased body. The predicted silhouette diameter
 gates the blob emission (at least 5 px).
 
-Limb emission rule
-------------------
+Limb and disc emission rule
+---------------------------
 
 A simulated body emits a LIMB_ARC when the SPICE-backed body model would emit one for the
 same body on a real frame.
@@ -171,7 +169,7 @@ rule, built from its functions and constants in :mod:`~spindoctor.nav_model.nav_
 - A resolved body of the ``highly_irregular`` shape class emits no limb
   (:func:`~spindoctor.nav_model.nav_model_body.shape_features_suppressed`), because the
   silhouette predicted for a chaotic rotator does not match the real body. The same rule
-  withholds that body's disc and terminator, in both models.
+  withholds that body's terminator, in both models.
 - The lit limb must keep at least
   :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MIN_VERTICES` vertices once the
   vertices hidden behind a nearer sibling are dropped.
@@ -185,10 +183,21 @@ The rule reads neither the body's diameter nor its phase, because the SPICE-back
 reads neither. A small body or a thin crescent emits a limb when its lit limb is long and
 precise enough, as it does on a real frame.
 
+The BODY_DISC follows the SPICE-backed model's disc rule, with that model's constants. The
+disc is emitted only alongside a LIMB_ARC, so the limb rule above also withholds the
+disc of a resolved ``highly_irregular`` body. At least
+:data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MIN_VISIBLE_LIT_FRACTION` of the
+whole predicted silhouette must be lit, inside the sensor, and clear of any nearer
+sibling body. Because the denominator is the whole silhouette, the fraction falls with
+phase as well as with clipping and occlusion: a sphere at 90 deg phase scores 0.5, and
+the disc drops out near 100 deg. At most
+:data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION` of the
+silhouette may fall outside the sensor.
+
 Parity tests in ``tests/spindoctor/nav_model/simulated/test_body_arcs.py`` and
 ``tests/spindoctor/nav_model/simulated/test_body.py`` drive the SPICE-backed model's
 feature emission and the simulated model over the same inputs, for the limb and for the
-disc of a ``highly_irregular`` body, and fail when the two decide differently.
+disc, and fail when the two decide differently.
 
 Render geometry vs navigation geometry
 --------------------------------------
@@ -311,9 +320,11 @@ Call path traced through
 1. Crop the rendered template image and mask to the per-instance tight bounding box (the
    silhouette bbox plus slop, matching the SPICE-backed model, so a downstream moment
    stays local to the body rather than integrating over the whole frame).
-2. When the overflow fraction is at most
-   :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION` and the
-   body is not a resolved ``highly_irregular`` one, construct
+2. Build the LIMB_ARC of step 4 first, because the disc follows it. When the limb is
+   emitted, the visible lit fraction is at least
+   :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MIN_VISIBLE_LIT_FRACTION`, and
+   the overflow fraction is at most
+   :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION`, construct
    one :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC`
    :class:`~spindoctor.feature.feature.NavFeature` carrying the cropped template image, the
    cropped mask, the predicted center, the subject range, the overflow fraction, and a
@@ -350,15 +361,16 @@ Call path traced through
    (arc fraction, catalog albedo-variation penalty, ``sin(phase)`` cap) -- so a
    high-phase simulated terminator can be dropped by the downstream reliability gate
    exactly as a real one would be.
-6. Reliability on the disc feature is fixed at ``1.0`` (the rendered template is exact by
+6. Reliability on the disc feature is the share of the disc template that no nearer
+   sibling hides, ``1.0`` for an unoccluded body (the rendered template is exact by
    construction and the correlation technique carries its own quality diagnostics),
    while the blob carries the shared detection-SNR reliability from the base class.
    Body-body occlusion is resolved from the sibling bodies' idealized geometry: each
    model instance receives the OTHER bodies of the same navigator view, and a
    sibling occludes only when both bodies carry an explicit ``range_km`` and the
    sibling's is strictly nearer -- the navigator-side mirror of the renderer's rule
-   that overlapping bodies must all declare their depth.  The disc template itself is
-   not occlusion-masked (see the simulator report's known-gaps list).
+   that overlapping bodies must all declare their depth.  The disc template leaves out
+   the pixels a nearer sibling hides.
 
 Examples
 ========

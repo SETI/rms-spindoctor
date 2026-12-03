@@ -213,6 +213,70 @@ def test_disc_rule_matches_the_spice_backed_body_model(body_name: str) -> None:
     assert simulated == spice
 
 
+def test_disc_follows_the_limb_as_in_the_spice_backed_body_model() -> None:
+    """A Rhea too coarse for a limb emits a BODY_DISC exactly when ``NavModelBody`` does.
+
+    At 0.1 km per pixel Rhea's 1 km shape residual is a 10 px limb uncertainty, so both
+    models withhold the limb, and the disc only accompanies a limb.
+    """
+    simulated = 'BODY_DISC' in body_feature_types(limb_obs(), large_body(km_per_pixel=0.1))
+    spice = 'BODY_DISC' in spice_model_feature_types(
+        'RHEA',
+        km_per_pixel=0.1,
+        limb_vertices=200,
+        predicted_diameter_px=130.0,
+        visible_lit_fraction=1.0,
+    )
+    assert simulated == spice
+
+
+@pytest.mark.parametrize('phase_angle', [30.0, 140.0])
+def test_disc_lit_fraction_floor_matches_the_spice_backed_body_model(phase_angle: float) -> None:
+    """Given the same lit fraction, both models decide the BODY_DISC alike.
+
+    The lit fraction of a sphere is about 0.93 at 30 deg phase and 0.12 at 140 deg, on
+    either side of the SPICE-backed model's floor.
+    """
+    obs = limb_obs()
+    model = NavModelBodySimulated(
+        'body', obs, 'RHEA', large_body(phase_angle=phase_angle, km_per_pixel=1000.0)
+    )
+    model.create_model()
+    features = model.to_features(bare_nav_context(obs))
+    simulated = 'BODY_DISC' in [f.feature_type.name for f in features]
+    spice = 'BODY_DISC' in spice_model_feature_types(
+        'RHEA',
+        km_per_pixel=1000.0,
+        limb_vertices=200,
+        predicted_diameter_px=130.0,
+        visible_lit_fraction=model._visible_lit_fraction,
+    )
+    assert simulated == spice
+
+
+def test_visible_lit_fraction_is_the_lit_share_of_the_disc() -> None:
+    """A sphere at 90 deg phase shows half its disc lit."""
+    model = NavModelBodySimulated('body', limb_obs(), 'RHEA', large_body(phase_angle=90.0))
+    model.create_model()
+    assert model._visible_lit_fraction == pytest.approx(0.5, abs=0.03)
+
+
+def test_visible_lit_fraction_counts_the_whole_silhouette() -> None:
+    """A fully lit sphere 20 px from the sensor edge keeps its in-sensor share.
+
+    The 65 px circle loses the segment beyond the edge, about 0.307 of its area.
+    """
+    radius = 65.0
+    inset = 20.0
+    segment = radius**2 * math.acos(inset / radius) - inset * math.sqrt(radius**2 - inset**2)
+    expected = 1.0 - segment / (math.pi * radius**2)
+    model = NavModelBodySimulated(
+        'body', limb_obs(), 'RHEA', large_body(phase_angle=0.0, center_u=inset)
+    )
+    model.create_model()
+    assert model._visible_lit_fraction == pytest.approx(expected, abs=0.01)
+
+
 def test_metadata_records_predicted_diameter() -> None:
     """The model metadata carries the rendered silhouette diameter."""
     obs = limb_obs()
