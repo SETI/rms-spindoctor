@@ -46,6 +46,14 @@ def test_the_lookup_table_is_read_through_a_file_cache_path(tmp_path: Path) -> N
     assert values.tolist() == [float(i) for i in range(256)]
 
 
+def test_the_lookup_table_is_read_from_a_string_path(tmp_path: Path) -> None:
+    """The table is read from a plain string path as well."""
+    table = tmp_path / 'lut.tab'
+    table.write_text('\\begindata\n' + '\n'.join(str(i) for i in range(256)) + '\n')
+    values = read_lut(str(table))
+    assert values.tolist() == [float(i) for i in range(256)]
+
+
 def test_a_lookup_table_of_the_wrong_length_is_refused(tmp_path: Path) -> None:
     """The table must hold one value per 8-bit DN."""
     table = tmp_path / 'lut.tab'

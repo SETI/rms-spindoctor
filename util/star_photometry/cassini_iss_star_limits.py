@@ -271,7 +271,9 @@ def _exposure_octave(texp: float) -> int:
     return math.floor(math.log2(texp))
 
 
-def cassini_frames(holdings: FCPath, per_group: int, per_group_filter: int) -> list[FrameInput]:
+def cassini_frames(
+    holdings: str | Path | FCPath, per_group: int, per_group_filter: int
+) -> list[FrameInput]:
     """Return a stratified sample of Cassini ISS star-field frames from the PDS3 index.
 
     Parameters:
@@ -284,6 +286,7 @@ def cassini_frames(holdings: FCPath, per_group: int, per_group_filter: int) -> l
     Returns:
         The sampled frames.
     """
+    holdings = FCPath(holdings)
     meta = holdings / 'metadata' / VOLUME_SET / CUMULATIVE
     bodies: dict[str, list[str]] = {}
     with (meta / f'{CUMULATIVE}_inventory.csv').open() as fh:
@@ -409,7 +412,7 @@ def _correction_factors(path: FCPath) -> dict[tuple[str, str, str], float]:
     return out
 
 
-def systrans_filter_offsets(calib_dir: FCPath, camera: str) -> dict[str, float]:
+def systrans_filter_offsets(calib_dir: str | Path | FCPath, camera: str) -> dict[str, float]:
     """Return each filter pair's magnitude offset for a solar-type star, from the calibration.
 
     The calibration software (CISSCAL) predicts a pair's signal from a solar spectrum as
@@ -432,6 +435,7 @@ def systrans_filter_offsets(calib_dir: FCPath, camera: str) -> dict[str, float]:
         The offset of every pair the tables give, keyed by the pair as the labels spell it
         (``'CL1+GRN'``), the clear pair's zero included.
     """
+    calib_dir = FCPath(calib_dir)
     prefix, instrument = ('issna', 'ISSNA') if camera == 'NAC' else ('isswa', 'ISSWA')
     qe = _data_rows(calib_dir / 'correction' / f'{prefix[3:5]}c_qe_correction.tab')
     factors = _correction_factors(calib_dir / 'correction' / 'correctionfactors_qecorr.tab')
@@ -461,7 +465,7 @@ def systrans_filter_offsets(calib_dir: FCPath, camera: str) -> dict[str, float]:
     return {pair: -2.5 * math.log10(value / reference) for pair, value in signal.items()}
 
 
-def read_lut(path: FCPath) -> FloatArray:
+def read_lut(path: str | Path | FCPath) -> FloatArray:
     """Return the inverse lookup table of table-encoded images: 12-bit DN per 8-bit DN.
 
     Parameters:
@@ -473,7 +477,7 @@ def read_lut(path: FCPath) -> FloatArray:
     Raises:
         ValueError: If the table does not hold 256 values.
     """
-    text = path.read_text().split('\\begindata', 1)[1]
+    text = FCPath(path).read_text().split('\\begindata', 1)[1]
     values = np.array([float(v) for v in re.findall(r'\d+', text)])
     if values.size != 256:
         raise ValueError(f'{path} holds {values.size} values, not 256')
