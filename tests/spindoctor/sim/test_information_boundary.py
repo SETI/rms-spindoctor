@@ -28,7 +28,7 @@ from spindoctor.sim.scene.boundary import (
     build_nav_params,
 )
 from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
-from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit, RingFeatureOrbitSigma
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit, RingFeatureOrbitSigma
 from spindoctor.sim.scene.truth_atmosphere import ATMOSPHERE_KEYS
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 

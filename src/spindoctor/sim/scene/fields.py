@@ -143,28 +143,6 @@ def value_or(value: T | None, default: T) -> T:
     return default if value is None else value
 
 
-def ring_length_px(px: float | None, km: float | None, *, km_per_pixel: float) -> float | None:
-    """A ring-plane length in ring-plane pixels, from whichever of its two keys is set.
-
-    A ring-plane length key has a pixel form and, for the keys a catalog supplies, a km
-    form; a block sets at most one of the two.  A km value is turned into ring-plane
-    pixels by the ring system's scale.
-
-    Parameters:
-        px: The length's ``_px`` key, or None.
-        km: The length's ``_km`` key, or None.
-        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
-
-    Returns:
-        ``px`` when it is set, else ``km / km_per_pixel`` when ``km`` is set, else None.
-    """
-    if px is not None:
-        return float(px)
-    if km is not None:
-        return float(km) / km_per_pixel
-    return None
-
-
 def scene_value(block: Mapping[str, Any], key: str, default: Any) -> Any:
     """Read an optional scene key, or its default when the scene leaves it out.
 

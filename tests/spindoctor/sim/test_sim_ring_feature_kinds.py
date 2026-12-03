@@ -19,7 +19,7 @@ from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block
 
 from spindoctor.schema import parse
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.shared.ring import (
     RingEdgeWave,
     RingOrbit,

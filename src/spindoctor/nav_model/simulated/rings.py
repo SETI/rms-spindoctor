@@ -38,13 +38,13 @@ from spindoctor.nav_model.simulated.predicted_ring import (
     create_predicted_ring_feature,
 )
 from spindoctor.obs import ObsSnapshotInst
-from spindoctor.sim.scene.fields import ring_length_px, value_or
 from spindoctor.sim.scene.idealized import NavigatorScene
 from spindoctor.sim.scene.idealized_ring import (
     DEFAULT_RING_KM_PER_PIXEL,
     IdealizedRingFeatureEntry,
     IdealizedRingSystem,
 )
+from spindoctor.sim.shared.ring import ring_length_px
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.time import now_dt
@@ -134,8 +134,9 @@ class NavModelRingsSimulated(NavModelRingsBase):
         self._prediction: RingFeaturePredicted | None = None
         self._predicted_center_vu: tuple[float, float] = (0.0, 0.0)
         self._subject_range_km: float = float(ring_system.range_km or float('inf'))
+        km_per_pixel = ring_system.km_per_pixel
         self._km_per_pixel: float = float(
-            value_or(ring_system.km_per_pixel, DEFAULT_RING_KM_PER_PIXEL)
+            DEFAULT_RING_KM_PER_PIXEL if km_per_pixel is None else km_per_pixel
         )
         self._bbox_extfov_vu: tuple[int, int, int, int] = (0, 0, 0, 0)
 

@@ -23,7 +23,7 @@ from spindoctor.sim.render.rings.footprint import (
 )
 from spindoctor.sim.render.rings.render import render_ring_system
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout

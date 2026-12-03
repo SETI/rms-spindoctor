@@ -32,6 +32,8 @@ from spindoctor.sim.scene.idealized_ring import (
     RING_FEATURE_KINDS,
     RING_KIND_SHAPE_KEYS,
     RING_SHAPE_KEYS,
+)
+from spindoctor.sim.scene.idealized_ring_orbit import (
     RingFeatureEdgeWave,
     RingFeatureInclinationMode,
     RingFeatureOrbit,

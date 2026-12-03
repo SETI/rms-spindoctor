@@ -35,7 +35,7 @@ from spindoctor.sim.render.bodies.placement import BodyCoverage, UncoveredFracti
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import FeatureBoundaries, feature_tau
 from spindoctor.sim.render.rings.render import _GRID_STRIP_ROWS, _ring_plane_grid
-from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
     project_ellipsoid,

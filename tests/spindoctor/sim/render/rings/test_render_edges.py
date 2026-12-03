@@ -33,7 +33,7 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.clutter import moonlet_disc_coverage, propeller_tau_factor
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.shared.ring import (

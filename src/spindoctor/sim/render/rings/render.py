@@ -105,7 +105,7 @@ from spindoctor.sim.render.rings.profiles import (
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.idealized_ring import RadialUnit
+from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit
 from spindoctor.sim.scene.truth_ring import (
     RingFeatureEntry,
     RingFeatureOrbitError,

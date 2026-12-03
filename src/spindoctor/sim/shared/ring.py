@@ -57,13 +57,13 @@ from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import ring_length_px, value_or
+from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
-    from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
+    from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 
 __all__ = [
     'RingEdgeWave',
@@ -76,6 +76,7 @@ __all__ = [
     'compute_edge_wave_dr',
     'compute_orbit_heights',
     'compute_orbit_radii',
+    'ring_length_px',
     'ring_los_depth',
     'ring_orbit',
     'ring_plane_from_sky',
@@ -399,6 +400,28 @@ class RingOrbit:
                 )
             ),
         )
+
+
+def ring_length_px(px: float | None, km: float | None, *, km_per_pixel: float) -> float | None:
+    """A ring-plane length in ring-plane pixels, from whichever of its two keys is set.
+
+    A ring-plane length key has a pixel form and, for the keys a catalog supplies, a km
+    form; a block sets at most one of the two.  A km value is turned into ring-plane
+    pixels by the ring system's scale.
+
+    Parameters:
+        px: The length's ``_px`` key, or None.
+        km: The length's ``_km`` key, or None.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+
+    Returns:
+        ``px`` when it is set, else ``km / km_per_pixel`` when ``km`` is set, else None.
+    """
+    if px is not None:
+        return float(px)
+    if km is not None:
+        return float(km) / km_per_pixel
+    return None
 
 
 def ring_orbit(orbit: RingFeatureOrbit, *, km_per_pixel: float) -> RingOrbit:

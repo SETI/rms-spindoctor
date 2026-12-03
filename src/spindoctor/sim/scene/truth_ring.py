@@ -39,8 +39,8 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeatureRinglet,
     IdealizedRingFeatureWave,
     IdealizedRingSystem,
-    RadialUnit,
 )
+from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit
 
 __all__ = [
     'DEFAULT_MODULATION_M',

@@ -29,8 +29,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, cast
 
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, ring_length_px
-from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
+from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
+from spindoctor.sim.shared.ring import RingOrbit, ring_length_px, ring_orbit
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.sim.scene.idealized_ring import (
