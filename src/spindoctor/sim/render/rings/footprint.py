@@ -38,7 +38,6 @@ from spindoctor.sim.render.rings.photometry import (
 )
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
-    WAVE_UNDERFLOW_DAMPINGS,
     FootprintCells,
     SlopedBand,
     feature_boundaries,
@@ -46,14 +45,10 @@ from spindoctor.sim.render.rings.profiles import (
     footprint_cells,
 )
 from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.truth_ring import (
-    RingFeatureEntry,
-    RingFeatureGap,
-    RingFeatureWave,
-    RingMoonlet,
-)
+from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.shared.ring import RingOrbit
+from spindoctor.sim.shared.ring_layout import WAVE_UNDERFLOW_DAMPINGS, RingFeatureLayout
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
@@ -95,16 +90,18 @@ _WAVE_CURVED_DAMPINGS: float = 40.0
 
 @dataclass(frozen=True)
 class PlacedFeature:
-    """A feature with its render-grid orbit and the radial band its tau stays inside.
+    """A feature with its render-grid layout and orbit and the radial band of its tau.
 
     Parameters:
         feature: The ring feature, as the typed scene holds it.
+        layout: The feature's radial layout, in render-grid units.
         orbit: The feature's orbit, scaled to the render grid, with any planted error.
         lo: The smallest render-grid radius where the feature can carry tau.
         hi: The largest render-grid radius where the feature can carry tau.
     """
 
     feature: RingFeatureEntry
+    layout: RingFeatureLayout
     orbit: RingOrbit
     lo: float
     hi: float
@@ -143,7 +140,7 @@ class RingPhotometry:
 
 
 def accumulate_feature(
-    feature: RingFeatureEntry,
+    item: PlacedFeature,
     contribution: NDArrayFloatType,
     *,
     tau: NDArrayFloatType,
@@ -158,7 +155,7 @@ def accumulate_feature(
     factor joins the tau-weighted mean over the positive contributions.
 
     Parameters:
-        feature: The ring feature, as the typed scene holds it.
+        item: The placed feature.
         contribution: The feature's tau at the selected points.
         tau: The composed tau, updated in place at ``sel``.
         ap_weighted: The tau-weighted sum of ``A/4 * P``, updated in place at ``sel``.
@@ -166,10 +163,11 @@ def accumulate_feature(
         sel: The points ``contribution`` belongs to, as a mask or as indices.
         phase_angle: The phase angle in radians.
     """
-    if isinstance(feature, RingFeatureGap):
+    if item.layout.subtracts:
         tau[sel] -= contribution
         return
     tau[sel] += contribution
+    feature = item.feature
     albedo = float(declared_value(feature, 'albedo'))
     phase_g = float(declared_value(feature, 'phase_g'))
     ap = albedo / 4.0 * henyey_greenstein_phase(phase_g, phase_angle)
@@ -383,27 +381,27 @@ def _curved_cells(
     footprint_reach = FOOTPRINT_HALF_WIDTH_PX * scale
     cells = np.zeros(pixels.size, dtype=np.int64)
     for item in placed:
-        if isinstance(item.feature, RingFeatureWave):
+        wave = item.layout.wave
+        if wave is not None:
             # The band reaches to float64 underflow, far beyond where the wave's
             # tau matters; past _WAVE_CURVED_DAMPINGS it is under 4e-18 of tau.
-            damping = float(item.feature.density_wave_damping_px) * os
+            damping = wave.damping
             reach = item.hi - (WAVE_UNDERFLOW_DAMPINGS - _WAVE_CURVED_DAMPINGS) * damping
             sel = np.flatnonzero((radius >= item.lo) & (radius <= reach))
             if sel.size == 0:
                 continue
             bounds = feature_boundaries(
-                item.feature,
+                item.layout,
                 item.orbit,
                 grid.lam.ravel()[pixels[sel]],
-                os=os,
                 epoch=epoch,
                 time=time,
             )
             # The curve's second derivative is at most its envelope times (k + 1/d)**2,
             # and a chord of one pixel's length sags by an eighth of that over its
             # length; cut into n cells, the sag falls by n**2.
-            wavelength = float(item.feature.wavelength_px) * os
-            tau = float(item.feature.tau)
+            wavelength = wave.wavelength
+            tau = item.layout.tau
             nearest = np.maximum(radius[sel] - footprint_reach[sel] - bounds.inner, 0.0)
             bend = (2.0 * np.pi / wavelength + 1.0 / damping) ** 2
             sag = tau * np.exp(-nearest / damping) * bend * (scale[sel] ** 2) / 8.0
@@ -430,7 +428,6 @@ def _evaluate(
     placed: list[PlacedFeature],
     *,
     photometry: RingPhotometry,
-    os: int,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
@@ -451,12 +448,10 @@ def _evaluate(
         if stop <= start:
             continue
         sel = by_radius[start:stop]
-        bounds = feature_boundaries(
-            item.feature, item.orbit, lam_point[sel], os=os, epoch=epoch, time=time
-        )
+        bounds = feature_boundaries(item.layout, item.orbit, lam_point[sel], epoch=epoch, time=time)
         accumulate_feature(
-            item.feature,
-            feature_tau(item.feature, r_point[sel], bounds, os=os),
+            item,
+            feature_tau(item.layout, r_point[sel], bounds),
             tau=tau,
             ap_weighted=ap_weighted,
             ap_weight=ap_weight,
@@ -674,7 +669,7 @@ def _cell_integrals(
     r_point = r_center + offset * grid.radial_scale.ravel()[pixel]
     lam_point = grid.lam.ravel()[pixel]
     signed, ap_weighted, ap_weight = _evaluate(
-        r_center, r_point, lam_point, placed, photometry=photometry, os=os, epoch=epoch, time=time
+        r_center, r_point, lam_point, placed, photometry=photometry, epoch=epoch, time=time
     )
     # The clipped tau the constant cells read, and the unclipped tau the linear cells
     # read; a propeller factor is non-negative, so it keeps the unclipped tau's sign.

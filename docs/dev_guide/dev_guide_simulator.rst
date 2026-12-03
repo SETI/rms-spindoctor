@@ -424,8 +424,8 @@ Sharing code is fine; sharing information is not
 
 Both sides deliberately call the same geometry helpers and the same idealized types --
 :mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
-:mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`, and
-:mod:`spindoctor.sim.shared.stars`.
+:mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`,
+:mod:`spindoctor.sim.shared.ring_layout`, and :mod:`spindoctor.sim.shared.stars`.
 This is not a boundary leak; it is what makes the measurement clean. With
 shared conventions (the coordinate systems, the sign of ``dv``, edge
 rasterization, record defaults) the planted error is the *only* error in a recovery
@@ -441,7 +441,13 @@ read the scene and never accept a truth key. Most take explicit geometry
 arguments. The star record builder (:func:`spindoctor.sim.shared.stars.star_record`)
 takes an :class:`~spindoctor.sim.scene.idealized.IdealizedStar` and the orbit builder
 (:func:`spindoctor.sim.shared.ring.ring_orbit`) takes a feature's typed ``orbit``
-block. A body's mesh shape comes from
+block. The ring layout builder
+(:func:`spindoctor.sim.shared.ring_layout.ring_feature_layout`) takes a typed ring
+feature and is the one place where the feature kinds are told apart. It returns the
+feature's radial layout: the width of its band, where its optical depth steps or bends,
+which of its boundaries the navigator fits, and how far its optical depth reaches. Each
+side then reads the layout without asking which kind the feature is, and a kind that is
+added later needs one entry in the builder's table. A body's mesh shape comes from
 :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`. Each side passes its
 own objects: the navigator the idealized ones from its view, and the renderer the
 truth-bearing ones, which extend them. Either way, only idealized fields are read.
