@@ -319,10 +319,15 @@ class ObsSim(ObsSnapshotInst):
                 f'the navigator block of sim instrument {nav_params.instrument!r} lacks '
                 'star_photometry, which the star limit of a calibrated frame reads'
             )
-        # The generic camera's block, which offers only the unbinned readout.  A raw_dn
-        # block sets both noise values.
-        zero_point_dn = cast(float, inst_config.noise.star_flux_dn_per_s_vmag0)
-        read_noise_dn = cast(float, inst_config.noise.read_noise_dn)
+        # The generic camera's block, which offers only the unbinned readout.
+        zero_point_dn = inst_config.noise.star_flux_dn_per_s_vmag0
+        read_noise_dn = inst_config.noise.read_noise_dn
+        if zero_point_dn is None or read_noise_dn is None:
+            raise ValueError(
+                f'the navigator block of sim instrument {nav_params.instrument!r} has no '
+                'star_photometry, so its star limit reads noise.star_flux_dn_per_s_vmag0 and '
+                'noise.read_noise_dn, and the block lacks one of them'
+            )
         # Peak DN of a magnitude-0 star: its total over the Gaussian PSF core, which
         # counts as at least one pixel.
         core_area_px = max(2.0 * math.pi * inst_config.star_psf_sigma**2, 1.0)

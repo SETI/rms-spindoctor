@@ -126,8 +126,7 @@ Nothing departs from the common raw-DN schema: ``data_units: raw_dn``, a full
 table. ``extfov_margin_vu`` is a bare ``[350, 350]`` rather than a size-keyed
 table.
 
-Placeholder values, carrying inline ``# PLACEHOLDER`` markers:
-``read_noise_dn``, ``blank_max_dn``,
+Placeholder values, carrying inline ``# PLACEHOLDER`` markers: ``blank_max_dn``,
 ``noisy_threshold_dn``, and the ``mag_offset_table`` entry. Only
 ``saturation_dn`` and ``saturation_threshold_dn`` (255, the 8-bit ADC ceiling)
 and ``marker_value`` are hard facts. The ``_sources`` convention is not used in
@@ -244,16 +243,10 @@ there and takes half of it on a simulated summed frame. ``star_psf_sizes`` is a 
 **Magnitude offsets.** ``fallback_combo`` is ``'CL'`` and the table carries one
 entry with a default of 0.0. Both are placeholders.
 
-**Photometric zero point.** ``star_flux_dn_per_s_vmag0`` is 1.23e6 DN per
-second, the simulator's measured zero point of 2.3e8 e- per second (see the
-simulator model below) over the 187 e-/DN of the standard gain state.
-
-**Summed readout mode.** ``noise.by_binning`` gives the values for the 2x2
-summation mode, keyed by the binning factor: the read noise of one summed pixel,
-the published 44 e- over the 187 e-/DN of gain state 2, or 0.235 DN, and the
-zero point, which stays 1.23e6 because the mode lacks a gain of its own.
-No star limit reads them: a simulated frame of the camera takes its limit from the
-star photometry, as a real frame does. The full-resolution ``read_noise_dn`` is a placeholder of 1.0 DN.
+**Star limit.** The camera block's ``noise`` sets no read noise or zero point. A
+simulated frame of the camera takes its star limit from the star photometry, as a real
+frame does, and the zero point there is the simulator's measured 2.3e8 e- per second (see
+the simulator model below).
 
 **Recalibrating.** The measurement tools are in ``util/star_photometry``; its
 Galileo frame selection, the fit, and the table of independent pointing fixes are
@@ -648,8 +641,7 @@ Open items
 ==========
 
 * Every value marked ``# PLACEHOLDER`` in ``config_210_instruments_gossi.yaml``:
-  ``read_noise_dn``, ``blank_max_dn``,
-  ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
+  ``blank_max_dn``, ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
 * The 1990 cruise star frames read 0.4 to 1.7 mag fainter than the 1992 frames at
   the same settings, and the cause is not known. The star limit uses the 1992 scale.
 * The filter offsets are the published solar filter factors, which the few stars

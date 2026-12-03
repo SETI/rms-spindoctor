@@ -25,7 +25,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
-from annotated_types import Ge, Gt, Le, MinLen
+from annotated_types import Gt, Le, MinLen
 
 from spindoctor.schema import (
     SCHEMA_CONFIG,
@@ -46,9 +46,6 @@ from spindoctor.schema import (
 __all__ = [
     'CAMERA_MARKER_KEY',
     'BandpassFilter',
-    'BinnedNoise',
-    'BinningFactor',
-    'BinningTable',
     'BlankMaxDn',
     'BlankMaxIf',
     'BlurFilter',
@@ -143,8 +140,6 @@ MarkerValue = FloatOrNan | Literal['NaN']
 ReadNoiseDn = NonNeg
 #: The DN per second that a star of visual magnitude 0 deposits.
 StarFluxDnPerSVmag0 = Positive
-#: A readout mode's binning factor; the unbinned values are the noise block's own.
-BinningFactor = Annotated[DigitInt, Ge(2)]
 #: The peak below which an image is blank, in DN.
 BlankMaxDn = NonNeg
 #: The DN at and above which a pixel counts as saturated.
@@ -193,32 +188,14 @@ StarColorTerm = Float
 
 
 @dataclass(frozen=True)
-class BinnedNoise:
-    """The noise values of one binned readout mode.
-
-    Parameters:
-        read_noise_dn: The read noise of one binned pixel, in DN.
-        star_flux_dn_per_s_vmag0: The DN per second that a star of visual magnitude 0
-            deposits in this mode.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    read_noise_dn: ReadNoiseDn
-    star_flux_dn_per_s_vmag0: StarFluxDnPerSVmag0
-
-
-#: The binned readout modes, keyed by binning factor.
-BinningTable = dict[BinningFactor, BinnedNoise]
-
-
-@dataclass(frozen=True)
 class CameraNoise:
     """A camera's ``noise`` block: its missing-pixel value, saturation, and star photometry.
 
-    A camera whose ``data_units`` is ``raw_dn`` sets ``saturation_dn``,
-    ``read_noise_dn``, and ``star_flux_dn_per_s_vmag0``, and a ``calibrated_if`` camera
-    leaves them and ``by_binning`` out (see :class:`CameraBlock`).
+    A camera whose ``data_units`` is ``raw_dn`` sets ``saturation_dn``, and a
+    ``calibrated_if`` camera leaves it out.  ``read_noise_dn`` and
+    ``star_flux_dn_per_s_vmag0`` give the star limit of a ``raw_dn`` camera that has no
+    ``star_photometry``; a ``calibrated_if`` camera leaves them out (see
+    :class:`CameraBlock`).
 
     Parameters:
         marker_value: The value a missing pixel carries, or ``'NaN'`` for NaN (see
@@ -229,11 +206,9 @@ class CameraNoise:
             A frame whose mode and gain state the table leaves out reads
             ``saturation_dn``.  A camera whose full well is always above the ceiling
             leaves it out.
-        read_noise_dn: The read noise of one unbinned pixel, in DN.
+        read_noise_dn: The read noise of one pixel, in DN.
         star_flux_dn_per_s_vmag0: The DN per second that a star of visual magnitude 0
-            deposits in an unbinned pixel.
-        by_binning: The noise values of each binned readout mode, keyed by binning
-            factor.  A binned mode without an entry reads the unbinned values.
+            deposits in a pixel.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -243,7 +218,6 @@ class CameraNoise:
     saturation_by_state: SaturationByState | None = None
     read_noise_dn: ReadNoiseDn | None = None
     star_flux_dn_per_s_vmag0: StarFluxDnPerSVmag0 | None = None
-    by_binning: BinningTable | None = None
 
     def marker(self) -> float:
         """Return the value a missing pixel carries, as a number.
@@ -488,7 +462,10 @@ class StarPhotometry:
 _DN_LIMITS = ('blank_max_dn', 'saturation_threshold_dn', 'noisy_threshold_dn')
 _IF_LIMITS = ('blank_max_if', 'noisy_threshold_if')
 # The noise values a raw_dn camera sets.
-_RAW_NOISE = ('saturation_dn', 'read_noise_dn', 'star_flux_dn_per_s_vmag0')
+_RAW_NOISE = ('saturation_dn',)
+# The noise values that give a star limit when the camera has no star_photometry; a
+# raw_dn camera may set them, and a calibrated_if camera may not.
+_STAR_LIMIT_NOISE = ('read_noise_dn', 'star_flux_dn_per_s_vmag0')
 # For each of the units: each block's key, the keys a camera in those units sets in it,
 # and the keys it leaves out.
 _KEYS_BY_UNITS: dict[str, tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...]] = {
@@ -497,7 +474,7 @@ _KEYS_BY_UNITS: dict[str, tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ..
         ('image_quality_thresholds', _DN_LIMITS, _IF_LIMITS),
     ),
     'calibrated_if': (
-        ('noise', (), (*_RAW_NOISE, 'by_binning', 'saturation_by_state')),
+        ('noise', (), (*_RAW_NOISE, *_STAR_LIMIT_NOISE, 'saturation_by_state')),
         ('image_quality_thresholds', _IF_LIMITS, _DN_LIMITS),
     ),
 }
@@ -508,11 +485,11 @@ class CameraBlock:
     """What the navigator knows about one camera.
 
     The keys a block sets follow its ``data_units``.  A ``raw_dn`` camera sets the
-    saturation, read noise, and zero point of its ``noise`` block, and the DN limits of
-    its quality thresholds.  A ``calibrated_if`` camera sets the I/F limits, and leaves
-    out every DN value: the same full-well count maps to a different I/F for every
-    exposure, filter, and gain, so it has no saturation limit, and its star limit does not
-    read noise values.
+    saturation of its ``noise`` block and the DN limits of its quality thresholds, and
+    sets the read noise and zero point only when its star limit reads them.  A
+    ``calibrated_if`` camera sets the I/F limits, and leaves out every DN value: the same
+    full-well count maps to a different I/F for every exposure, filter, and gain, so it has
+    no saturation limit, and its star limit does not read noise values.
 
     Parameters:
         data_units: The units the camera's images are read in.
