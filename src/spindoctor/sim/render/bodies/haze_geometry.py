@@ -288,8 +288,8 @@ class HazeBox:
     cosines at several scales share them.
 
     Parameters:
-        rows: The grid rows of the box.
-        cols: The grid columns of the box.
+        rows: The grid rows of the box, a contiguous slice.
+        cols: The grid columns of the box, a contiguous slice.
         center_v: Body center v in grid pixels.
         center_u: Body center u in grid pixels.
         geometry: The body's ellipsoid and sub-observer latitude.
@@ -335,7 +335,7 @@ class HazeBox:
         self.v_rot = self.v_ctr * self.cos_rz - self.u_ctr * self.sin_rz
         self.u_rot = self.v_ctr * self.sin_rz + self.u_ctr * self.cos_rz
         self.e2 = (self.v_rot / semi_a_outline) ** 2 + (self.u_rot / geometry.semi_b) ** 2
-        self._gathered: dict[bytes, tuple[NDArrayFloatType, ...]] = {}
+        self._gathered: dict[tuple[tuple[int, ...], bytes], tuple[NDArrayFloatType, ...]] = {}
 
     @classmethod
     def around(
@@ -411,7 +411,7 @@ class HazeBox:
         Returns:
             The pixels' turned v and u, ``e2``, and limb incidence cosine.
         """
-        key = np.packbits(pixels).tobytes()
+        key = (pixels.shape, np.packbits(pixels).tobytes())
         if key not in self._gathered:
             v_rot_px = self.v_rot[pixels]
             u_rot_px = self.u_rot[pixels]
