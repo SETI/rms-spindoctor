@@ -45,6 +45,7 @@ from spindoctor.obs import ObsSnapshotInst
 from spindoctor.sim.instruments.resolvers import binning_for_frame_size
 from spindoctor.sim.render.radiance.compose import sky_star_faint_cutoff_mag
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.validate import parse_scene
 
 __all__ = [
     'CatalogStar',
@@ -109,7 +110,7 @@ def twin_faint_cutoff_vmag(instrument: str, exposure_sec: float, size_vu: tuple[
         'detector': {'binning': binning_for_frame_size(instrument, size_vu)},
     }
     return sky_star_faint_cutoff_mag(
-        clear_scene, psf_sigma=resolve_render_settings(clear_scene).psf_sigma
+        clear_scene, psf_sigma=resolve_render_settings(parse_scene(clear_scene)).psf_sigma
     )
 
 
