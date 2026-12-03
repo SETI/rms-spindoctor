@@ -891,10 +891,12 @@ encircled-energy radii of 0.72 and 1.55 pixels at 50% and 80% through the realis
 match's estimator, against the cohort's 0.91 and 1.79 on other frames. Moving the
 kernel's centers by a Gaussian error of 0.5 pixels on each axis raises its 80% radius
 by 0.20 pixels; an error of 1.0 pixel, the image library's usual stated offset
-uncertainty, raises it by 0.61 pixels. So up to about 0.24 pixels of the cohort's
-80% radius can be registration error. The measured wing holds none, because each star
-is measured about its own center. It is stronger than the tuned kernel's wing, which
-is too weak beyond 4 pixels.
+uncertainty, raises it by 0.61 pixels. The cohort's 80% radius lies 0.24 pixels above
+that of these stars, about what a 0.5 pixel error adds. The two medians come from
+different frames, so 0.24 pixels is an estimate of the largest registration error in
+the cohort's radius, and it was not measured on the same stars. The measured wing holds
+none, because each star is measured about its own center. It is stronger than the
+tuned kernel's wing, which is too weak beyond 4 pixels.
 
 ``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, r0: 3.0, n: 4.0}``,
 from the cohort's two wide angle star frames and nine usable cutouts. Treat it

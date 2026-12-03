@@ -44,10 +44,8 @@ offset can be registration error.
 
 Usage::
 
-    python -m util.star_photometry.cassini_iss_star_psf measure OUT.jsonl
-        [--per-group 20] [--workers 4]
-    python -m util.star_photometry.cassini_iss_star_psf fit RECORDS.jsonl OUT_DIR
-        [--workers 4] [--bootstrap 400]
+    python -m util.star_photometry.cassini_iss_star_psf measure OUT.jsonl [--per-group 20]
+    python -m util.star_photometry.cassini_iss_star_psf fit RECORDS.jsonl OUT_DIR [--bootstrap 400]
 """
 
 from __future__ import annotations
@@ -571,6 +569,9 @@ def stack_profiles(
 ) -> tuple[Stack, FloatArray, FloatArray]:
     """Stack stars' profiles, weighting each value by its inverse variance.
 
+    The variances set only the weights, and they treat the sky and the pixels shared with
+    the 4 px aperture as independent; the uncertainties come from the bootstrap.
+
     Parameters:
         profiles: The stars.
         n_boot: Bootstrap resamples of whole frames.
@@ -579,6 +580,10 @@ def stack_profiles(
     Returns:
         ``(stack, ee_weights, ring_weights)``, the weights per star and radius, for
         stacking the stars' models the same way.
+
+    Raises:
+        ValueError: If the stars lie on fewer than 2 frames or ``n_boot`` is under 2, so
+            the bootstrap cannot give an uncertainty.
     """
     ee = np.array([p.ee for p in profiles])
     rings = np.array([p.rings for p in profiles])
@@ -588,16 +593,16 @@ def stack_profiles(
     for k, p in enumerate(profiles):
         frames[p.image_id].append(k)
     groups = list(frames.values())
+    if len(groups) < 2 or n_boot < 2:
+        raise ValueError(f'{len(groups)} frames and {n_boot} resamples give no bootstrap error')
     rng = np.random.default_rng(seed)
     boots_ee, boots_rings, boots_ls = [], [], []
     for _ in range(n_boot):
         pick = rng.integers(0, len(groups), len(groups))
         idx = np.concatenate([groups[g] for g in pick])
-        b_ee = _weighted(ee[idx], w_ee[idx])
-        b_rings = _weighted(rings[idx], w_rings[idx])
-        boots_ee.append(b_ee)
-        boots_rings.append(b_rings)
-        boots_ls.append(wing_level_and_slope(b_rings))
+        boots_ee.append(_weighted(ee[idx], w_ee[idx]))
+        boots_rings.append(_weighted(rings[idx], w_rings[idx]))
+        boots_ls.append(wing_level_and_slope(boots_rings[-1]))
     ls = np.array(boots_ls)
     mean_rings = _weighted(rings, w_rings)
     level, slope = wing_level_and_slope(mean_rings)
@@ -782,7 +787,7 @@ def measure_profiles(
 
     Returns:
         ``(profiles, frame_rows, star_rows)``, a star whose center fit fails marked
-        ``center_fit_failed`` in its row.
+        ``center_fit_failed`` in its row and left out of its frame's count.
     """
     chosen, frame_rows, star_rows = select_stars(records)
     kernel, truncation = sim_kernel()
@@ -814,6 +819,10 @@ def measure_profiles(
     for row in star_rows:
         if (row['image_id'], int(row['index'])) in failed:
             row['reason'] = 'center_fit_failed'
+    for row in frame_rows:
+        row['n_used'] -= sum(1 for image_id, _ in failed if image_id == row['image_id'])
+        if not row['reason'] and row['n_used'] == 0:
+            row['reason'] = 'frame_no_star_used'
     return profiles, frame_rows, star_rows
 
 
@@ -872,28 +881,21 @@ def _plot(path: Path, stack: Stack, models: dict[str, dict[str, Any]]) -> None:
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
 
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 5))
-    a1.errorbar(
-        RING_RADII_PX, stack.rings, yerr=stack.rings_err, fmt='ko', label='real stars', ms=4
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    panels = (
+        ('rings', RING_RADII_PX, 'mean pixel / light within 4 px', 'log'),
+        ('ee', np.array(EE_RADII_PX), 'light within r / light within 4 px', 'linear'),
     )
-    a2.errorbar(EE_RADII_PX, stack.ee, yerr=stack.ee_err, fmt='ko', label='real stars', ms=4)
-    for (label, report), color in zip(
-        models.items(), ('tab:blue', 'tab:red', 'tab:green'), strict=False
-    ):
-        a1.plot(RING_RADII_PX, report['rings'], '-', color=color, label=label)
-        a2.plot(EE_RADII_PX, report['ee'], '-', color=color, label=label)
-    a1.set_xscale('log')
-    a1.set_yscale('log')
-    a1.set_xlabel('radius (px)')
-    a1.set_ylabel('mean pixel / light within 4 px')
-    a1.set_title(f'NAC wing: {stack.n_stars} stars on {stack.n_frames} frames')
-    a2.set_xscale('log')
-    a2.set_xlabel('radius (px)')
-    a2.set_ylabel('light within r / light within 4 px')
-    a2.set_title('Encircled light')
-    for axis in (a1, a2):
+    for axis, (key, radii, ylabel, yscale) in zip(axes, panels, strict=True):
+        error = getattr(stack, f'{key}_err')
+        axis.errorbar(radii, getattr(stack, key), yerr=error, fmt='ko', label='real stars')
+        for (label, report), color in zip(models.items(), ('tab:blue', 'tab:red'), strict=False):
+            axis.plot(radii, report[key], '-', color=color, label=label)
+        axis.set(xscale='log', yscale=yscale, xlabel='radius (px)', ylabel=ylabel)
         axis.grid(True, which='both', alpha=0.3)
         axis.legend()
+    axes[0].set_title(f'NAC wing: {stack.n_stars} stars on {stack.n_frames} frames')
+    axes[1].set_title('Encircled light')
     fig.tight_layout()
     fig.savefig(path, dpi=110)
     plt.close(fig)
@@ -987,10 +989,8 @@ def main() -> None:
     f.add_argument('--bootstrap', type=int, default=400)
     args = parser.parse_args()
     if args.command == 'measure':
-        holdings = FCPath(os.environ['PDS3_HOLDINGS_DIR'])
-        run_frames(
-            nac_frames(holdings, per_group=args.per_group), measure, args.out, workers=args.workers
-        )
+        frames = nac_frames(FCPath(os.environ['PDS3_HOLDINGS_DIR']), per_group=args.per_group)
+        run_frames(frames, measure, args.out, workers=args.workers)
     else:
         _main_fit(args)
 

@@ -155,3 +155,10 @@ def test_the_stack_fit_recovers_a_planted_kernel() -> None:
         profiles, stack, w_ee, w_rings, start=start, truncation_px=TRUNCATION_PX
     )
     assert kernel['w'] == pytest.approx(KERNEL['w'], abs=0.01)
+
+
+def test_one_frame_gives_no_bootstrap_error() -> None:
+    """Stars of a single frame cannot give a frame-bootstrap uncertainty."""
+    profiles = [_profile(0.3, -0.2), _profile(-0.1, 0.4)]
+    with pytest.raises(ValueError, match='1 frames and 4 resamples give no bootstrap error'):
+        stack_profiles(profiles, n_boot=4)

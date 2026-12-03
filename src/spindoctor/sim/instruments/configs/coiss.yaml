@@ -53,10 +53,12 @@ coiss_nac:
     # EE80 1.55 px by the realism estimator, against the cohort's 0.91 and 1.79 above
     # (other frames, calibrated products).  Moving this kernel's centers by a Gaussian
     # error of 0.5 px on each axis raises its EE80 by 0.20 px, and 1.0 px, the library
-    # sidecars' usual stated uncertainty, by 0.61 px, so up to about 0.24 px of the
-    # cohort's EE80 can be registration error.  The measured wing cannot hold any,
-    # since each star is measured about its own center, and it is stronger than the
-    # wing of this kernel, which is too weak beyond 4 px.
+    # sidecars' usual stated uncertainty, by 0.61 px.  The cohort's EE80 lies 0.24 px
+    # above these stars', about what a 0.5 px error adds; the two medians come from
+    # different frames, so 0.24 px is an estimate of the largest registration error in
+    # the cohort's EE80, and it was not measured on the same stars.  The measured wing
+    # cannot hold any, since each star is measured about its own center, and it is
+    # stronger than the wing of this kernel, which is too weak beyond 4 px.
     kernel: {sigma_v: 0.70, sigma_u: 0.70, w: 0.12, r0: 3.0, n: 4.0}
     # Cassini's documented long wings get a wider window than the generic 16 px;
     # the far halo beyond the window is stray-light scope, not kernel scope.
