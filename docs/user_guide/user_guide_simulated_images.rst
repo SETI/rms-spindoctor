@@ -145,9 +145,11 @@ refused until you clear it.
 
 Spots, storms, transits, and clouds are lists, with a button that adds an entry and a
 button on each entry that removes it. A transit needs a moon disc or a shadow, so a new
-transit starts with a shadow of the default size. The smallest crater radius always
-stays below the largest. When you finish typing a body's name, the editor puts the old
-name back if another body has the new name, compared without regard to case,
+transit starts with a shadow of the default size. While both crater radii are set,
+the editor keeps the smallest below the largest. Clearing the smallest radius makes the
+scene use its default, and if that default is not below the largest radius, the scene is
+refused until you change one of them. When you finish typing a body's name, the editor
+puts the old name back if another body has the new name, compared without regard to case,
 and says so in the status bar.
 
 A real moon's limb is lined with hills and crater rims too small for the camera to
