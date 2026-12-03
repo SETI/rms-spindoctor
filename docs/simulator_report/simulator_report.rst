@@ -2094,31 +2094,32 @@ recovers on every noise draw.
        300 e-) 18 of 25 noise draws recover; fails at 5 ms (about 100 e-)
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
-     - every step recovers; at most 0.006 px, except 0.19, 0.12, and 0.05 px
-       at offsets of 0.31, 0.382, and 0.45 px
-     - every step recovers; at most 0.008 px, except 0.05 px at 0.45 px
+     - every step recovers; error 0.070 to 0.077 px at every offset
+     - every step recovers; error 0.060 to 0.082 px at every offset
 
 The two discs carry comparable charge (about 1,340 DN at the calibrated
 disc's peak, 1,800 DN at the raw one's), so the raw sweep's cliff at 64 DN
 comes from more than the read noise.
 
-Away from the three offsets the calibrated disc recovers as closely as the raw
-one. Both renders shade the disc on the grid they render it on, as the
-navigator's model does. The calibrated scene renders on a grid four times finer
+The calibrated disc recovers as closely as the raw one at every offset. Both
+renders shade the disc on the grid they render it on, as the navigator's model
+does. The calibrated scene renders on a grid four times finer
 than the detector's, because its instrument has a point-spread function.
 Shading that disc at detector resolution and interpolating it onto the finer
 grid would move its light about 0.007 px away from the Sun, and the disc
 correlation would carry that shift as a steady error of about 0.015 px at
 every offset.
 
-The errors at 0.31, 0.382, and 0.45 px come from the disc correlation. It first
-finds the correlation peak to a whole pixel, then refines the offset only
-within half a pixel either side of that pixel. On a resolved sphere the whole
-pixel it picks is not always the nearest one. The calibrated disc's
-point-spread function moves the switch to the next whole pixel to between 0.25
-and 0.31 px. At all three offsets the refinement then stops at the window's
-edge and reports exactly 0.5 px. The raw disc, without that point-spread
-function, reaches the edge only at 0.45 px.
+The disc correlation first finds the correlation peak to a whole pixel. It then
+refines the offset on the high-pass versions of the image and the template, in a
+window half a pixel wide that is centered on the sub-pixel estimate of a quadratic
+fitted to the correlation values around the whole-pixel peak. A planted offset
+therefore does not end the refinement at the edge of its window, and the error
+of each sweep stays between 0.06 and 0.08 px at every offset. Because the error
+is nearly the same at every offset, it is a steady bias of the correlation
+against the simulated template's pedestal, not an effect of the refinement grid.
+The figures are one noise draw of each sweep. Over 9 noise draws the calibrated
+sweep's error is 0.069 to 0.079 px at every offset.
 
 Summary
 =======
@@ -2177,9 +2178,8 @@ Summary
   emits no ``BODY_BLOB`` feature, not a limit of the centroid algorithm.
   Navigation is unit-agnostic: a noise-free I/F frame recovers the planted
   offset exactly, as its raw-DN twin does. Under the full instrument chain the
-  calibrated sweeps and their raw twins differ at the noise cliff and at the
-  0.31 and 0.382 px offsets, where only the calibrated disc errs by more than
-  0.01 px.
+  calibrated sweeps and their raw twins differ at the noise cliff. On the offset
+  sweep both discs carry the same steady error of 0.06 to 0.08 px.
 * The confidence column reflects the per-technique formulas calibrated on the
   seed-20260718 campaign: the limb-corroborated fuse reports ~0.99, the disc
   ~0.69-0.84 on a resolved body, and the blob is capped at 0.40 on clean frames.
