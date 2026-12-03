@@ -1,9 +1,9 @@
 """ObsSim construction: renderer output metadata and scene-path handling.
 
-``ObsSim.from_file`` renders the scene and stores the renderer's truth-side
-output on the snapshot for the image-side consumers (recovery scoring, the
-backplane writer).  These tests guard the per-body mask map: a renderer
-change that stops populating ``body_mask_map`` degrades those consumers
+``ObsSim.from_file_with_truth`` renders the scene and returns the renderer's
+truth-side output beside the observation, for the image-side consumers (the
+backplane stage and the tests).  These tests guard the per-body mask map: a
+renderer change that stops populating ``body_mask_map`` degrades those consumers
 silently, because nothing on the navigation path reads it.
 
 They also check that a scene supplied in memory is validated before it renders,
@@ -58,15 +58,14 @@ def _body_scene() -> dict[str, Any]:
 
 def test_body_mask_map_is_populated() -> None:
     """A scene with a body yields a non-empty per-body mask map."""
-    obs = ObsSim.from_file('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
-    assert obs.sim_body_mask_map
-    assert 'PEBBLE' in obs.sim_body_mask_map
+    _obs, truth = ObsSim.from_file_with_truth('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
+    assert 'PEBBLE' in truth.body_mask_map
 
 
 def test_body_mask_shape_matches_the_render() -> None:
     """Each body mask is a boolean plane the shape of the rendered image."""
-    obs = ObsSim.from_file('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
-    mask = obs.sim_body_mask_map['PEBBLE']
+    obs, truth = ObsSim.from_file_with_truth('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
+    mask = truth.body_mask_map['PEBBLE']
     assert mask.dtype == np.bool_
     assert mask.shape == np.asarray(obs.data).shape
     assert mask.any()
@@ -115,7 +114,7 @@ def test_scene_file_supplies_the_sim_params(tmp_path: Path) -> None:
     scene_path = tmp_path / 'pebble.yaml'
     save_sim_scene(_body_scene(), scene_path)
     obs = ObsSim.from_file(scene_path)
-    assert obs.sim_params['scene_name'] == 'pebble'
+    assert obs.nav_params['scene_name'] == 'pebble'
     assert np.asarray(obs.data).shape == (_SIZE, _SIZE)
 
 
@@ -158,7 +157,7 @@ def test_scene_url_is_fetched_before_it_is_parsed(
     # escape and spells a drive letter the way a URL spells one, neither of
     # which an interpolated POSIX path does.
     obs = ObsSim.from_file(scene_path.as_uri())
-    assert obs.sim_params['scene_name'] == 'pebble_url'
+    assert obs.nav_params['scene_name'] == 'pebble_url'
 
 
 def _star_limit_obs(instrument: str, exposure_sec: float, *, binning: int | None = None) -> ObsSim:

@@ -17,12 +17,13 @@ dict as it found it.  A fixture that assembled the same dict itself would be a
 second implementation of the merge, and the first thing it would get wrong is
 the order every array's byte offset in the file is stated against.
 
-The two stages read six things between them from the observation they are
-handed -- ``data``, ``config`` and ``is_simulated`` in the merge,
-``is_simulated``, ``sim_inventory``, ``closest_planet`` and ``inventory()`` in
-the writer -- and read the last two only when ``is_simulated`` is False, so an
-observation that reports itself simulated and carries an inventory dict reaches
-no SPICE and no image.  That is what stands in for a snapshot here.
+The two stages read five things between them from the observation they are
+handed -- ``data``, ``config`` and ``is_simulated`` in the merge, and
+``closest_planet`` and ``inventory()`` in the writer -- and the writer reads the
+last two only when it is not handed a truth record.  A simulated frame's inventory
+reaches the writer in its truth record, so an observation that reports itself
+simulated, handed over with a truth record, does not reach SPICE or an image.  That
+is what stands in for a snapshot here.
 
 The planes are the ones the shipped configuration declares, and their values
 are ramps between the bounds the cohort gives a plane of that name.  A plane the
@@ -47,6 +48,7 @@ from spindoctor.cli.backplanes.statistics import DEGREES
 from spindoctor.cli.backplanes.writer import write_fits
 from spindoctor.config import MAIN_LOGGER, Config
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.obs.obs_inst_sim import SimTruth
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 COHORT_SHAPE_VU = (16, 16)
@@ -91,28 +93,24 @@ class CohortBody:
 class _SimulatedSnapshot:
     """The observation the merge and the writer are handed.
 
-    Simulated, with an inventory: that is what routes both stages away from
-    SPICE and away from the image, and it is the whole of what either reads.
+    Simulated: that, with the truth record the writer is handed beside it, is what
+    routes both stages away from SPICE and away from the image.
 
     Attributes:
-        is_simulated: True, which is what routes the writer to the inventory
-            below rather than to the SPICE-driven one, and what lets the merge
-            name a body the kernels do not know.
-        sim_inventory: Per-body inventory entries, keyed by body name.
+        is_simulated: True, which is what lets the merge name a body the kernels do
+            not know.
         data: An array of the frame's shape, which is where the merge reads how
             large a plane is.  Its values are never read.
         config: The configuration whose masked value the merge fills with.
     """
 
-    def __init__(self, sim_inventory: dict[str, Any], config: Config) -> None:
+    def __init__(self, config: Config) -> None:
         """Hold what the merge and the writer read off an observation.
 
         Parameters:
-            sim_inventory: Per-body inventory entries, keyed by body name.
             config: The configuration the merge reads the masked value from.
         """
         self.is_simulated = True
-        self.sim_inventory = sim_inventory
         self.data: NDArrayFloatType = np.zeros(COHORT_SHAPE_VU, dtype=np.float32)
         self.config = config
 
@@ -316,7 +314,16 @@ def write_backplanes(
         'distance': _ring_distance(bodies),
     }
 
-    snapshot = cast(ObsSnapshotInst, _SimulatedSnapshot(sim_inventory, config))
+    snapshot = cast(ObsSnapshotInst, _SimulatedSnapshot(config))
+    # The renderer inventory reaches the writer in the truth record, as it does for a
+    # simulated frame, which routes the writer to it rather than to the SPICE-driven one
+    sim_truth = SimTruth(
+        scene={},
+        inventory=sim_inventory,
+        body_order_near_to_far=[],
+        body_index_map=None,
+        body_mask_map={},
+    )
     master_by_type, body_id_map = merge_sources_into_master(
         snapshot, bodies_result=bodies_result, rings_result=rings_result
     )
@@ -329,4 +336,5 @@ def write_backplanes(
         bodies_result=bodies_result,
         rings_result=rings_result,
         logger=MAIN_LOGGER,
+        sim_truth=sim_truth,
     )
