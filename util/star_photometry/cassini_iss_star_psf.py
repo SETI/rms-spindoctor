@@ -594,7 +594,9 @@ def stack_profiles(
         frames[p.image_id].append(k)
     groups = list(frames.values())
     if len(groups) < 2 or n_boot < 2:
-        raise ValueError(f'{len(groups)} frames and {n_boot} resamples give no bootstrap error')
+        raise ValueError(
+            f'{len(groups)} frames and {n_boot} resamples cannot give a bootstrap error'
+        )
     rng = np.random.default_rng(seed)
     boots_ee, boots_rings, boots_ls = [], [], []
     for _ in range(n_boot):
