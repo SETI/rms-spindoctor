@@ -20,7 +20,7 @@ except (ImportError, OSError) as exc:
 
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
-from spindoctor.sim.scene.truth_body import Body
+from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS
@@ -238,6 +238,9 @@ def test_an_added_transit_validates(model: Any) -> None:
     """A transit added with the add button has a shadow, which validation needs."""
     panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
     panel.groups['Textures'].lists['transits'].add_button.click()
+    panel.save(model.sim_params)
+    transits = model.sim_params['bodies'][0]['transits']
+    assert transits == [{'shadow': {'radius_px': DEFAULT_TRANSIT_RADIUS_PX}}]
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
