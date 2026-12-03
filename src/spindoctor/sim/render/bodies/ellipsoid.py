@@ -115,7 +115,7 @@ __all__ = [
 class EllipsoidBodySpec:
     """Everything the ellipsoid renderer needs beyond size and center.
 
-    All pixel quantities are in units of the render grid ``grid``, except the
+    All pixel quantities are in render-grid pixels, except the
     surface texture and transit lengths, which are in detector pixels (see
     :func:`~spindoctor.sim.render.bodies.render.render_single_body`).  The three
     semi-axes may be given by position; every other field is keyword-only.
@@ -143,12 +143,6 @@ class EllipsoidBodySpec:
         crater_turn: The planted roll the body was turned by, in radians.  The
             craters are laid out for the body turned back by this angle and then
             turned with it, so a rolled body carries the unrolled body's craters.
-        grid: The render grid the frame is on.  The body is drawn and shaded on
-            its working grid: the render grid, or its anti-aliasing supersample
-            when the render grid is the detector grid.  Relief and craters are
-            laid out on the detector grid, the frame converted through ``grid``
-            (see :func:`render_ellipsoid_body`).  Only the grid's conversions
-            are read; the frame's size is the one passed with the spec.
         limb_relief_rms: Commanded limb-slice relief RMS (h/R; 0 = off).
         limb_relief_corr_deg: Relief correlation length, degrees of arc.
         relief_seed: Seed of the relief-field realization.
@@ -180,7 +174,6 @@ class EllipsoidBodySpec:
     anti_aliasing: float = 0.0
     crater_seed: int | None = None
     crater_turn: float = 0.0
-    grid: RenderGrid
     limb_relief_rms: float = 0.0
     limb_relief_corr_deg: float = 15.0
     relief_seed: int = 0
@@ -228,6 +221,7 @@ def create_ellipsoid_body(
     size: tuple[int, int],
     center: tuple[float, float],
     spec: EllipsoidBodySpec,
+    grid: RenderGrid,
 ) -> NDArrayFloatType:
     """Render one ellipsoid body onto a black frame.
 
@@ -235,6 +229,7 @@ def create_ellipsoid_body(
         size: Frame dimensions (rows, columns) on the incoming render grid.
         center: Body center (v, u) in incoming-grid pixels.
         spec: The body's geometry, texture, relief, and photometry.
+        grid: The render grid the frame is on.
 
     Returns:
         The ``size`` intensity image (0 outside the body); the intensity of
@@ -244,13 +239,14 @@ def create_ellipsoid_body(
         ValueError: If the frame does not span a whole number of detector pixels, or
             if the spec places a crater but lacks a crater seed.
     """
-    return render_ellipsoid_body(size, center, spec).intensity
+    return render_ellipsoid_body(size, center, spec, grid).intensity
 
 
 def render_ellipsoid_body(
     size: tuple[int, int],
     center: tuple[float, float],
     spec: EllipsoidBodySpec,
+    grid: RenderGrid,
     *,
     crater_plane: CraterPlane | None = None,
 ) -> EllipsoidBodyRender:
@@ -264,6 +260,11 @@ def render_ellipsoid_body(
         size: Frame dimensions (rows, columns) on the incoming render grid.
         center: Body center (v, u) in incoming-grid pixels.
         spec: The body's geometry, texture, relief, and photometry.
+        grid: The render grid the frame is on.  The body is drawn and shaded on its
+            working grid: the render grid, or its anti-aliasing supersample when the
+            render grid is the detector grid.  Relief and craters are laid out on the
+            detector grid, the frame converted through ``grid``.  The frame's size is
+            the one passed here, and only the grid's factor and conversions are read.
         crater_plane: The detector grid the craters are laid out on when it is not
             this frame's own: a larger grid holding the whole body when the frame
             holds only part of it, or, for a body turned by a planted roll, the
@@ -279,7 +280,7 @@ def render_ellipsoid_body(
     """
     size_v, size_u = size
     # The grid factor is the size of a detector pixel's block of render pixels.
-    block = spec.grid.factor
+    block = grid.factor
     if size_v % block or size_u % block:
         raise ValueError(f'frame size {size} is not divisible by the grid factor {block}')
 
@@ -302,7 +303,7 @@ def render_ellipsoid_body(
     # is 0.
     work_grid: EllipsoidProjection | None = None
     if up_factor > 1:
-        detector_grid = _detector_projection(size, center, spec)
+        detector_grid = _detector_projection(size, center, spec, grid)
     else:
         work_grid = detector_grid = _project_box(size, center, spec, anti_aliasing=anti_aliasing)
     craters = _crater_layout(detector_grid, spec, crater_plane)
@@ -363,19 +364,19 @@ def render_ellipsoid_body(
 
 
 def _detector_projection(
-    size: tuple[int, int], center: tuple[float, float], spec: EllipsoidBodySpec
+    size: tuple[int, int], center: tuple[float, float], spec: EllipsoidBodySpec, grid: RenderGrid
 ) -> EllipsoidProjection:
-    """Project the body onto the detector grid of a frame on the spec's render grid.
+    """Project the body onto the detector grid of a frame on a render grid.
 
     Parameters:
         size: Frame dimensions (rows, columns) on the render grid.
         center: Body center (v, u) in render-grid pixels.
-        spec: The body spec, whose grid converts the frame to the detector.
+        spec: The body spec.
+        grid: The render grid, which converts the frame to the detector.
 
     Returns:
         The detector-grid projection.
     """
-    grid = spec.grid
     return project_ellipsoid(
         (grid.to_detector_count(size[0]), grid.to_detector_count(size[1])),
         (grid.to_detector(center[0]), grid.to_detector(center[1])),

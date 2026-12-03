@@ -750,8 +750,11 @@ truth back through the grid's inverse, so no renderer reads the factor to scale 
 length. Positions are pixel corner coordinates on both grids, measured from each grid's
 own corner, so a position converts by the same multiply as a length. Relief and craters
 are laid out on the detector grid, where the body renderer reads the factor only as the
-size of the block it samples. Surface texture and transits are shaded together with
-the relief and craters, so their lengths stay in detector pixels too.
+size of the block it samples. The grid belongs to the frame. The body render calls
+take it as an argument, from the canvas, and the ellipsoid spec describes the body
+alone. The shape caches key on the grid beside the spec. Surface texture and
+transits are shaded together with the relief and craters, so their lengths stay in
+detector pixels too.
 
 **Render settings.** Several settings of a render depend on more than one scene key,
 on the camera's catalog entry, and on the groups of camera defaults the

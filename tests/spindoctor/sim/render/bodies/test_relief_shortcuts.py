@@ -262,29 +262,28 @@ def _relief_spec(**extra: Any) -> EllipsoidBodySpec:
         'limb_relief_rms': 0.05,
         'limb_relief_corr_deg': 8.0,
         'relief_seed': 3,
-        'grid': RenderGrid((156, 156), 4),
     }
     values.update(extra)
     return EllipsoidBodySpec(**values)
 
 
-def _render(spec: EllipsoidBodySpec) -> NDArrayFloatType:
+def _render(spec: EllipsoidBodySpec, grid: RenderGrid) -> NDArrayFloatType:
     """The body on a frame 2.6 radii across, its center off the pixel grid."""
-    size = int(2.6 * spec.grid.to_detector(spec.semi_a_px)) * spec.grid.factor
-    return create_ellipsoid_body((size, size), (size / 2.0 + 0.3, size / 2.0 - 0.7), spec)
+    size = int(2.6 * grid.to_detector(spec.semi_a_px)) * grid.factor
+    return create_ellipsoid_body((size, size), (size / 2.0 + 0.3, size / 2.0 - 0.7), spec, grid)
 
 
 @pytest.mark.parametrize(
-    'extra',
+    ('extra', 'oversample'),
     [
-        {},
-        {'limb_relief_corr_deg': 3.0},
-        {'grid': RenderGrid((156, 156)), 'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0},
+        ({}, 4),
+        ({'limb_relief_corr_deg': 3.0}, 4),
+        ({'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0}, 1),
     ],
     ids=['detector-grid-tilt', 'whole-working-grid', 'oversample-1'],
 )
 def test_a_relief_body_renders_as_if_shaded_at_every_pixel(
-    extra: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+    extra: dict[str, Any], oversample: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Computing the relief only inside the silhouette changes no pixel of the render.
 
@@ -292,10 +291,12 @@ def test_a_relief_body_renders_as_if_shaded_at_every_pixel(
         extra: The spec's departure from the base moon: relief whose tilt is
             interpolated from the detector grid, relief too fine for that and shaded
             wholly on the working grid, and a body drawn at oversample 1.
+        oversample: The render grid's factor.
         monkeypatch: Widens the silhouette the relief is computed in.
     """
     spec = _relief_spec(**extra)
-    masked = _render(spec)
+    grid = RenderGrid((156, 156), oversample)
+    masked = _render(spec, grid)
     for name in ('relief_normals', 'add_detector_relief'):
         original = getattr(ellipsoid, name)
 
@@ -304,7 +305,7 @@ def test_a_relief_body_renders_as_if_shaded_at_every_pixel(
             return _original(*args, **kwargs)
 
         monkeypatch.setattr(ellipsoid, name, everywhere)
-    np.testing.assert_array_equal(masked, _render(spec))
+    np.testing.assert_array_equal(masked, _render(spec, grid))
 
 
 def test_the_working_grid_shades_no_pixel_outside_the_silhouette(
@@ -328,7 +329,7 @@ def test_the_working_grid_shades_no_pixel_outside_the_silhouette(
 
     monkeypatch.setattr(ellipsoid_relief, 'relief_shading', recording_shading)
     monkeypatch.setattr(ellipsoid, 'add_detector_relief', recording_detector)
-    _render(_relief_spec())
+    _render(_relief_spec(), RenderGrid((156, 156), 4))
     work_grid, inside = insides[0]
     work_near = [near for grid, near in calls if grid is work_grid]
     assert int(np.count_nonzero(~inside)) > 0
