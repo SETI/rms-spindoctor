@@ -853,11 +853,15 @@ halo energy that a FWHM-derived core leaves unaccounted for. A first fit at
 ``w = 0.20`` matched the encircled energy but over-lifted the wide-field halo.
 
 The narrow angle wing has been measured on real stars by
-``util/star_photometry/cassini_iss_star_psf.py``: 423 isolated, unsaturated, and
-unsmeared stars on 77 full-resolution ``CL1+CL2`` sky frames of the Saturn tour, in
-raw DN. Each star's center is fitted anew, and the kernel is drawn at the same center
-and measured by the same code, so the comparison is like for like. The real stars
-hold more light outside 4 pixels than the kernel does:
+``util/star_photometry/cassini_iss_star_psf.py``: 326 isolated, unsaturated, and
+unsmeared stars on 72 full-resolution ``CL1+CL2`` sky frames of the Saturn tour, in
+raw DN. A star is left out when a catalog neighbor within 46 pixels, the outer edge of
+its sky annulus, is less than 1 magnitude fainter than the star. Each star's center is
+fitted anew, and each pixel beyond 4 pixels from it that stands 5 noise sigmas out of
+its 1 pixel ring, such as a cosmic-ray hit, a hot pixel, or a fainter neighbor's light,
+is replaced by the ring's level along with its four neighbors. The kernel is drawn at
+the same center and measured by the same code, so the comparison is like for like. The
+real stars hold more light outside 4 pixels than the kernel does:
 
 .. list-table::
    :header-rows: 1
@@ -866,37 +870,40 @@ hold more light outside 4 pixels than the kernel does:
      - Real stars
      - ``coiss_nac`` kernel
    * - Light within 8 px over light within 4 px
-     - 1.053 +- 0.001
+     - 1.051 +- 0.001
      - 1.030
    * - Light within 24 px over light within 4 px
-     - 1.105 +- 0.010
-     - 1.043
+     - 1.089 +- 0.006
+     - 1.044
    * - Wing power-law index, 4 to 16 px
-     - 2.38 +- 0.10
+     - 2.55 +- 0.08
      - 3.43
    * - Mean pixel at 6 to 8 px over light within 4 px
-     - 2.33e-4 +- 0.10e-4
+     - 2.15e-4 +- 0.05e-4
      - 1.11e-4
 
-The uncertainties are the scatter of bootstrap resamples of whole frames. Every frame
-and star is listed, with the reason for each one left out, in
-``util/star_photometry/cassini_nac_psf/`` beside the summary and a plot. The best
-kernel of the simulator's form, ``{sigma 0.71, w 0.71, r0 0.37, n 2.78}``, misfits
-the stars at a chi-square of 6.7 per point, and the entry keeps the tuned kernel.
+The uncertainties are the scatter of bootstrap resamples of whole frames. In
+``util/star_photometry/cassini_nac_psf/``, beside the summary and a plot, every frame
+is listed with the reason it was left out, and every star on an accepted frame that
+was used or measured at a signal-to-noise ratio of 30 or more is listed with its
+reason. The best kernel of the simulator's form,
+``{sigma 0.73, w 0.71, r0 0.35, n 2.75}``, misfits the stars at a chi-square of 8.7 per
+point: it falls too fast from 8 to 12 pixels and too slowly beyond 16 pixels. The entry
+keeps the tuned kernel.
 
 **Registration error in the tuned wing.** The realism match centers each real star at
 its predicted place shifted by the frame's pointing offset, so an error in that offset
-widens the real profile. Measured about their own centers, the 423 stars give
-encircled-energy radii of 0.72 and 1.55 pixels at 50% and 80% through the realism
+widens the real profile. Measured about their own centers, the 326 stars give
+encircled-energy radii of 0.72 and 1.56 pixels at 50% and 80% through the realism
 match's estimator, against the cohort's 0.91 and 1.79 on other frames. Moving the
 kernel's centers by a Gaussian error of 0.5 pixels on each axis raises its 80% radius
 by 0.20 pixels; an error of 1.0 pixel, the image library's usual stated offset
-uncertainty, raises it by 0.61 pixels. The cohort's 80% radius lies 0.24 pixels above
+uncertainty, raises it by 0.62 pixels. The cohort's 80% radius lies 0.23 pixels above
 that of these stars, about what a 0.5 pixel error adds. The two medians come from
-different frames, so 0.24 pixels is an estimate of the largest registration error in
-the cohort's radius, and it was not measured on the same stars. The measured wing holds
-none, because each star is measured about its own center. It is stronger than the
-tuned kernel's wing, which is too weak beyond 4 pixels.
+different frames, so 0.23 pixels is an estimate of the largest registration error in
+the cohort's radius, and it was not measured on the same stars. The measured wing is
+free of registration error, because each star is measured about its own center. It is
+stronger than the tuned kernel's wing, which is too weak beyond 4 pixels.
 
 ``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, r0: 3.0, n: 4.0}``,
 from the cohort's two wide angle star frames and nine usable cutouts. Treat it

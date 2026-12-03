@@ -7,35 +7,18 @@ from typing import Any
 import numpy as np
 import pytest
 from util.star_photometry.cassini_iss_star_psf import (
-    HALF_PX,
     ISOLATION_DMAG,
     ISOLATION_PX,
-    RING_RADII_PX,
-    StarProfile,
+    MIN_BOOTSTRAP,
+    OUTER_ISOLATION_DMAG,
+    OUTER_ISOLATION_PX,
     _star_reason,
     fit_kernel_to_stack,
-    model_curves,
     registration_widening,
     stack_profiles,
-    star_profile,
-    wing_level_and_slope,
 )
-from util.star_photometry.star_field import kernel_star_image
-
-# A kernel of the simulator's form with a wing wide enough to measure beyond 4 px, truncated
-# inside the sky annulus so that a star's sky is exactly the flat sky under it.
-KERNEL = {'sigma_v': 0.7, 'sigma_u': 0.7, 'w': 0.12, 'r0': 3.0, 'n': 4.0}
-TRUNCATION_PX = 16
-SIZE = 2 * HALF_PX + 1
-GAIN = 12.0
-SKY_DN = 100.0
-
-
-def _cutout(center_v: float, center_u: float, *, flux: float = 1.0e5) -> np.ndarray:
-    """Return a noise-free star of the test kernel on a flat sky."""
-    star = kernel_star_image(KERNEL, SIZE, center_v, center_u, truncation_px=TRUNCATION_PX)
-    image: np.ndarray = flux * star + SKY_DN
-    return image
+from util.star_photometry.star_wing import HALF_PX, StarProfile, star_profile
+from util.star_photometry.tests.test_star_wing import GAIN, KERNEL, TRUNCATION_PX, _cutout
 
 
 def _star(v: float, u: float, **fields: Any) -> dict[str, Any]:
@@ -62,46 +45,15 @@ def _star(v: float, u: float, **fields: Any) -> dict[str, Any]:
     return star
 
 
-def _profile(dv: float, du: float, *, fix_dv: float = 0.0) -> StarProfile:
-    """Measure a noise-free star at 500 + (dv, du) recorded ``fix_dv`` off its center."""
-    true_v, true_u = 500.0 + dv, 500.0 + du
-    star = _star(true_v + fix_dv, true_u)
-    # The cutout is centered on the recorded place's nearest pixel, as the program cuts it.
-    cutout = _cutout(true_v - round(star['v']) + HALF_PX, true_u - round(star['u']) + HALF_PX)
+def _profile(dv: float, du: float) -> StarProfile:
+    """Measure a noise-free star at 500 + (dv, du)."""
+    star = _star(500.0 + dv, 500.0 + du)
+    cutout = _cutout(dv + HALF_PX, du + HALF_PX)
     profile = star_profile(
         cutout, star, image_id='N1', gain_e_per_dn=GAIN, kernel=KERNEL, truncation_px=TRUNCATION_PX
     )
     assert profile is not None
     return profile
-
-
-def test_a_star_measures_as_its_kernel_model() -> None:
-    """A star drawn with a kernel gives the curves of that kernel's model."""
-    profile = _profile(0.3, -0.2)
-    ee, rings = model_curves(
-        KERNEL, profile.center_v, profile.center_u, truncation_px=TRUNCATION_PX
-    )
-    np.testing.assert_allclose(profile.ee, ee, rtol=1e-4)
-    np.testing.assert_allclose(profile.rings, rings, rtol=1e-3, atol=1e-9)
-
-
-def test_refitting_the_center_removes_a_planted_registration_error() -> None:
-    """A star recorded 0.6 px off its center measures as wide as one recorded on it."""
-    exact = _profile(0.3, -0.2)
-    shifted = _profile(0.3, -0.2, fix_dv=0.6)
-    assert shifted.ee80 == pytest.approx(exact.ee80, abs=0.01)
-
-
-def test_the_recorded_place_widens_a_misregistered_star() -> None:
-    """The same star measured at its recorded place, 0.6 px off, reads wider."""
-    shifted = _profile(0.3, -0.2, fix_dv=0.6)
-    assert shifted.ee80_fix > shifted.ee80 + 0.1
-
-
-def test_wing_slope_of_a_power_law() -> None:
-    """Rings falling as the cube of the radius give a wing index of 3."""
-    _, slope = wing_level_and_slope(RING_RADII_PX**-3.0)
-    assert slope == pytest.approx(3.0, abs=1e-9)
 
 
 @pytest.mark.parametrize(
@@ -135,6 +87,22 @@ def test_a_faint_neighbor_is_ignored() -> None:
     assert _star_reason(star, [star, other], 1024) == ''
 
 
+def test_a_bright_outer_neighbor_leaves_a_star_out() -> None:
+    """A neighbor inside the sky annulus, under the outer magnitude margin, counts."""
+    star = _star(500.0, 500.0)
+    distance = OUTER_ISOLATION_PX - 1.0
+    other = _star(500.0, 500.0 + distance, index=1, vmag=9.0 + OUTER_ISOLATION_DMAG - 0.1)
+    assert _star_reason(star, [star, other], 1024) == 'outer_neighbor'
+
+
+def test_a_faint_outer_neighbor_is_ignored() -> None:
+    """A neighbor inside the sky annulus at the outer magnitude margin leaves the star in."""
+    star = _star(500.0, 500.0)
+    distance = OUTER_ISOLATION_PX - 1.0
+    other = _star(500.0, 500.0 + distance, index=1, vmag=9.0 + OUTER_ISOLATION_DMAG)
+    assert _star_reason(star, [star, other], 1024) == ''
+
+
 def test_registration_error_widens_kernel_stars() -> None:
     """Measuring about centers displaced by 1 px raises a kernel star's EE80."""
     profiles = [_profile(0.3, -0.2)]
@@ -145,9 +113,8 @@ def test_registration_error_widens_kernel_stars() -> None:
 
 def test_the_stack_fit_recovers_a_planted_kernel() -> None:
     """Stars drawn with a kernel fit back to that kernel's wing fraction."""
-    profiles = [_profile(dv, du) for dv, du in ((0.3, -0.2), (-0.1, 0.4), (0.0, 0.1))]
-    profiles = [StarProfile(**{**p.__dict__, 'image_id': f'N{k}'}) for k, p in enumerate(profiles)]
-    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=4)
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
     stack.ee_err = np.full_like(stack.ee, 1e-4)
     stack.rings_err = np.abs(stack.rings) * 1e-3 + 1e-9
     start = {'sigma_v': 0.6, 'sigma_u': 0.6, 'w': 0.2, 'r0': 4.0, 'n': 3.5}
@@ -157,8 +124,32 @@ def test_the_stack_fit_recovers_a_planted_kernel() -> None:
     assert kernel['w'] == pytest.approx(KERNEL['w'], abs=0.01)
 
 
+def _three_frames() -> list[StarProfile]:
+    """Return three noise-free stars, each on its own frame."""
+    profiles = [_profile(dv, du) for dv, du in ((0.3, -0.2), (-0.1, 0.4), (0.0, 0.1))]
+    return [StarProfile(**{**p.__dict__, 'image_id': f'N{k}'}) for k, p in enumerate(profiles)]
+
+
 def test_one_frame_gives_no_bootstrap_error() -> None:
     """Stars of a single frame cannot give a frame-bootstrap uncertainty."""
     profiles = [_profile(0.3, -0.2), _profile(-0.1, 0.4)]
-    with pytest.raises(ValueError, match='a bootstrap needs 2 frames and 2 draws: 1, 4'):
-        stack_profiles(profiles, n_boot=4)
+    with pytest.raises(ValueError, match='a bootstrap needs 2 frames and 20 draws: 1, 20'):
+        stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+
+
+def test_too_few_draws_give_no_bootstrap_error() -> None:
+    """Fewer resamples than the least number refuse the bootstrap."""
+    with pytest.raises(ValueError, match='a bootstrap needs 2 frames and 20 draws: 3, 19'):
+        stack_profiles(_three_frames(), n_boot=MIN_BOOTSTRAP - 1)
+
+
+def test_a_stack_with_a_zero_error_is_not_fitted() -> None:
+    """A ring uncertainty of zero refuses the kernel fit."""
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+    stack.ee_err = np.full_like(stack.ee, 1e-4)
+    stack.rings_err = np.zeros_like(stack.rings)
+    with pytest.raises(ValueError, match='the stack needs finite, positive uncertainties'):
+        fit_kernel_to_stack(
+            profiles, stack, w_ee, w_rings, start=KERNEL, truncation_px=TRUNCATION_PX
+        )

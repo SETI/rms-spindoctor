@@ -14,20 +14,17 @@ them, the stars that are clean by its rules (unblended, clear of bodies and ring
 unsmeared, on data), measured at a flux SNR of at least :data:`MIN_SNR` within 8 px,
 smeared by less than :data:`MAX_SMEAR_PX`, whose brightest pixel stays under
 :data:`MAX_PEAK_FRACTION` of saturation, whose catalog neighbors within :data:`ISOLATION_PX`
-are all at least :data:`ISOLATION_DMAG` magnitudes fainter than the star, and
-at least :data:`HALF_PX` from the frame's edges.  Every frame and star is written to CSV
-with the reason for leaving it out, or an empty reason when it was used.
+are all at least :data:`ISOLATION_DMAG` magnitudes fainter than the star, whose neighbors
+within :data:`OUTER_ISOLATION_PX` are all at least :data:`OUTER_ISOLATION_DMAG` magnitudes
+fainter, and at least ``HALF_PX`` from the frame's edges.  ``frames.csv`` lists every frame
+with the reason it was left out, or an empty reason when it was used; ``stars.csv`` lists
+every star on an accepted frame that was used or measured at an SNR of 30 or more, with its
+reason.
 
-**Profiles.**  Each star is cut out of the raw product, its sky (the clipped mean between
-:data:`SKY_INNER_PX` and :data:`SKY_OUTER_PX`) subtracted, and its center fitted anew with
-the simulator's kernel (:func:`util.star_photometry.star_field.fit_kernel_star`).  Its
-encircled light ``L(r)`` is the sum of the pixels whose centers lie within ``r`` of that
-center, and its wing is the mean pixel in rings between :data:`RING_EDGES_PX`, both over
-``L(4 px)``.  Each star's model is the kernel drawn at the same center as the simulator
-renders a star (:func:`util.star_photometry.star_field.kernel_star_image`) and measured by
-the same code, so the comparison is like for like.  The stack is the weighted mean over
-stars; its uncertainty is the scatter of bootstrap resamples of whole frames, since the
-stars of one frame share its sky and pointing.
+**Profiles.**  Each star's encircled light and wing rings are measured about its own fitted
+center, with hits and fainter neighbors replaced, by :mod:`util.star_photometry.star_wing`.
+The stack is the weighted mean over stars; its uncertainty is the scatter of bootstrap
+resamples of whole frames, since the stars of one frame share its sky and pointing.
 
 **Fit.**  The kernel's core sigma, wing fraction, Moffat radius, and Moffat index are
 fitted to the stacked curves, the model stacked over the same stars with the same weights.
@@ -52,7 +49,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import itertools
 import json
 import math
 import multiprocessing
@@ -76,38 +72,40 @@ from util.star_photometry.cassini_iss_star_zero_points import (
     measure,
 )
 from util.star_photometry.frame_measure import run_frames
-from util.star_photometry.star_field import (
-    StarCutout,
-    clipped_mean,
-    encircled_energy_radii,
-    fit_kernel_star,
-    kernel_star_image,
+from util.star_photometry.star_field import encircled_energy_radii, kernel_star_image
+from util.star_photometry.star_wing import (
+    EE_RADII_PX,
+    HALF_PX,
+    REALISM_N_BINS,
+    REALISM_R_MAX_PX,
+    REFERENCE_RADIUS_PX,
+    RING_RADII_PX,
+    SKY_OUTER_PX,
+    StarProfile,
+    model_curves,
+    star_profile,
+    wing_level_and_slope,
 )
 from vicar import VicarImage
 
 from spindoctor.sim.instruments.catalog import instrument_entry
 
 __all__ = [
-    'HALF_PX',
     'ISOLATION_DMAG',
     'ISOLATION_PX',
     'MAX_PEAK_FRACTION',
     'MAX_SMEAR_PX',
+    'MIN_BOOTSTRAP',
     'MIN_SNR',
-    'REFERENCE_RADIUS_PX',
+    'OUTER_ISOLATION_DMAG',
+    'OUTER_ISOLATION_PX',
     'REGISTRATION_SIGMAS_PX',
-    'RING_EDGES_PX',
-    'SKY_INNER_PX',
-    'SKY_OUTER_PX',
     'Stack',
-    'StarProfile',
     'fit_kernel_to_stack',
     'main',
     'registration_widening',
     'select_stars',
     'stack_profiles',
-    'star_profile',
-    'wing_level_and_slope',
 ]
 
 FloatArray = NDArray[np.float64]
@@ -117,25 +115,6 @@ SIM_INSTRUMENT = 'coiss_nac'
 
 #: The readout mode measured: full resolution, the kernel's own pixels.
 MODE = 'FULL'
-
-#: Half-size (pixels) of each star's cutout; a star this close to an edge is left out.
-HALF_PX = 48
-
-#: The sky annulus (pixels), outside the simulator kernel's 32 px window.
-SKY_INNER_PX, SKY_OUTER_PX = 36.0, 46.0
-
-#: The radius (pixels) whose encircled light every profile is divided by.
-REFERENCE_RADIUS_PX = 4.0
-
-#: The radii (pixels) of the encircled-light curve.
-EE_RADII_PX = (1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 24.0)
-
-#: The edges (pixels) of the wing's rings.
-RING_EDGES_PX = (2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 24.0, 32.0)
-
-#: The ring whose mean is the wing's level, and the radii whose rings set its slope.
-LEVEL_RING_PX = (6.0, 8.0)
-SLOPE_RANGE_PX = (4.0, 16.0)
 
 #: The least flux SNR within 8 px that a star needs to be used.
 MIN_SNR = 100.0
@@ -152,57 +131,26 @@ ISOLATION_PX = 24.0
 #: ... leaves a star out unless it is this many magnitudes fainter.
 ISOLATION_DMAG = 6.0
 
-#: Half-size (pixels) of the cutout on which a star's center is fitted.
-CENTER_HALF_PX = 8
+#: A catalog neighbor whose light lands in a star's outer rings or its sky annulus ...
+OUTER_ISOLATION_PX = SKY_OUTER_PX
+
+#: ... leaves the star out unless it is this many magnitudes fainter.  Of the 423 stars that
+#: pass the other cuts, measured with hits replaced, the outer rings (16 to 32 px) lay more
+#: than 3 robust sigmas high for 5 of the 59 stars with a neighbor at 24 to 46 px brighter
+#: than themselves, and for 1 of the 364 others.  The margin of 1 magnitude allows for the
+#: catalog magnitude differing from the clear-filter brightness.  A fainter neighbor's core
+#: stands out of its ring and is replaced with the hits.
+OUTER_ISOLATION_DMAG = 1.0
+
+#: The fewest bootstrap resamples whose scatter is taken as an uncertainty.
+MIN_BOOTSTRAP = 20
 
 #: The per-axis registration errors (pixels) whose widening is measured.
 REGISTRATION_SIGMAS_PX = (0.25, 0.5, 1.0)
 
-#: The realism comparison's star profile: outer radius (pixels) and radial bins.
-REALISM_R_MAX_PX, REALISM_N_BINS = 8.0, 16
-
 #: The bounds of the fitted ``(sigma, w, r0, n)``.
 _FIT_LOWER = (0.3, 0.0, 0.2, 2.2)
 _FIT_UPPER = (1.5, 0.9, 20.0, 8.0)
-
-
-@dataclass(frozen=True)
-class StarProfile:
-    """One star's encircled light and wing, measured at its fitted center.
-
-    Attributes:
-        image_id: The frame.
-        index: The star's index in the frame's record.
-        vmag: The catalog magnitude.
-        center_v: The fitted center line, in the cutout's array-index coordinates.
-        center_u: The fitted center sample.
-        fix_v: The star's place from the pointing fix, in the same coordinates.
-        fix_u: Its sample.
-        ee: ``L(r) / L(4)`` at :data:`EE_RADII_PX`.
-        ee_var: The variance of each ``ee`` value from the sky and the star's noise.
-        rings: The mean pixel of each ring over ``L(4)``.
-        rings_var: The variance of each ring value.
-        ee50: EE50 at the fitted center by the realism comparison's estimator.
-        ee80: EE80 at the fitted center.
-        ee50_fix: EE50 at the pointing fix's place.
-        ee80_fix: EE80 at the pointing fix's place.
-    """
-
-    image_id: str
-    index: int
-    vmag: float
-    center_v: float
-    center_u: float
-    fix_v: float
-    fix_u: float
-    ee: FloatArray
-    ee_var: FloatArray
-    rings: FloatArray
-    rings_var: FloatArray
-    ee50: float
-    ee80: float
-    ee50_fix: float
-    ee80_fix: float
 
 
 @dataclass
@@ -214,9 +162,10 @@ class Stack:
         ee_err: Its bootstrap standard deviation.
         rings: The weighted mean ring values.
         rings_err: Their bootstrap standard deviations.
-        level: The wing's level (the ring at :data:`LEVEL_RING_PX`).
+        level: The wing's level (the ring at :data:`util.star_photometry.star_wing.LEVEL_RING_PX`).
         level_err: Its bootstrap standard deviation.
-        slope: The wing's power-law index over :data:`SLOPE_RANGE_PX`.
+        slope: The wing's power-law index over
+            :data:`util.star_photometry.star_wing.SLOPE_RANGE_PX`.
         slope_err: Its bootstrap standard deviation.
         n_stars: Stars stacked.
         n_frames: Frames they lie on.
@@ -274,14 +223,17 @@ def _star_reason(star: dict[str, Any], neighbors: Sequence[dict[str, Any]], size
     v, u = float(star['v']), float(star['u'])
     if min(v, u, size - 1 - v, size - 1 - u) < HALF_PX:
         return 'near_edge'
+    outer = ''
     for other in neighbors:
         if other is star or other['index'] == star['index']:
             continue
-        if math.hypot(float(other['v']) - v, float(other['u']) - u) >= ISOLATION_PX:
-            continue
-        if float(other['vmag']) < float(star['vmag']) + ISOLATION_DMAG:
+        distance = math.hypot(float(other['v']) - v, float(other['u']) - u)
+        dmag = float(other['vmag']) - float(star['vmag'])
+        if distance < ISOLATION_PX and dmag < ISOLATION_DMAG:
             return 'neighbor'
-    return ''
+        if distance < OUTER_ISOLATION_PX and dmag < OUTER_ISOLATION_DMAG:
+            outer = 'outer_neighbor'
+    return outer
 
 
 def select_stars(
@@ -294,8 +246,8 @@ def select_stars(
 
     Returns:
         ``(chosen, frame_rows, star_rows)``: each chosen ``(record, star)`` pair, one row per
-        frame, and one row per clean star measured at SNR 30 or more (the fainter stars are
-        counted in their frame's row).
+        frame, and one row for each star on an accepted frame that is chosen or measured at
+        an SNR of 30 or more.  Stars on a frame that is left out get no row.
     """
     chosen: list[tuple[dict[str, Any], dict[str, Any]]] = []
     frame_rows: list[dict[str, Any]] = []
@@ -361,203 +313,6 @@ def _frame_cutouts(job: tuple[str, list[tuple[float, float]]]) -> list[FloatArra
     return out
 
 
-def _ring_radius(a: float, b: float) -> float:
-    """Return the area-weighted mean radius of the ring between ``a`` and ``b``."""
-    return (2.0 / 3.0) * (b**3 - a**3) / (b**2 - a**2)
-
-
-RING_RADII_PX = np.array([_ring_radius(a, b) for a, b in itertools.pairwise(RING_EDGES_PX)])
-
-
-def _curves(
-    image: FloatArray,
-    center_v: float,
-    center_u: float,
-    *,
-    pixel_var: FloatArray | None,
-    sky_mean_var: float,
-) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
-    """Return a sky-subtracted star's encircled-light curve and rings over ``L(4)``.
-
-    Parameters:
-        image: The star, its sky subtracted.
-        center_v: Its center line, in array-index coordinates.
-        center_u: Its center sample.
-        pixel_var: Each pixel's variance, or None for a noise-free model.
-        sky_mean_var: The variance of the subtracted sky level.
-
-    Returns:
-        ``(ee, ee_var, rings, rings_var)``, the variances zero for a model.
-    """
-    gv, gu = np.indices(image.shape, dtype=np.float64)
-    radius = np.hypot(gv - center_v, gu - center_u)
-    var = np.zeros_like(image) if pixel_var is None else pixel_var
-
-    def light(mask: NDArray[np.bool_]) -> tuple[float, float]:
-        count = float(np.count_nonzero(mask))
-        return float(image[mask].sum()), float(var[mask].sum()) + count**2 * sky_mean_var
-
-    inner = radius <= REFERENCE_RADIUS_PX
-    l4, v4 = light(inner)
-    ee = np.empty(len(EE_RADII_PX))
-    ee_var = np.empty(len(EE_RADII_PX))
-    for k, r in enumerate(EE_RADII_PX):
-        if r <= REFERENCE_RADIUS_PX:
-            part, vpart = light(radius <= r)
-            rest, vrest = l4 - part, v4 - vpart
-            ee[k] = part / l4
-            ee_var[k] = (rest**2 * vpart + part**2 * max(vrest, 0.0)) / l4**4
-        else:
-            extra, vextra = light((radius > REFERENCE_RADIUS_PX) & (radius <= r))
-            ee[k] = 1.0 + extra / l4
-            ee_var[k] = vextra / l4**2 + (extra / l4) ** 2 * v4 / l4**2
-    rings = np.empty(len(RING_RADII_PX))
-    rings_var = np.empty(len(RING_RADII_PX))
-    for k, (a, b) in enumerate(itertools.pairwise(RING_EDGES_PX)):
-        mask = (radius >= a) & (radius < b)
-        count = float(np.count_nonzero(mask))
-        total, vtotal = light(mask)
-        rings[k] = total / count / l4
-        rings_var[k] = vtotal / count**2 / l4**2 + rings[k] ** 2 * v4 / l4**2
-    return ee, ee_var, rings, rings_var
-
-
-def _sky(image: FloatArray, center_v: float, center_u: float) -> tuple[float, float, int]:
-    """Return the clipped mean of the sky annulus, its pixel variance, and its pixel count.
-
-    Parameters:
-        image: The cutout.
-        center_v: The star's line.
-        center_u: The star's sample.
-
-    Returns:
-        ``(sky, pixel_variance, n_pixels)``.
-    """
-    gv, gu = np.indices(image.shape, dtype=np.float64)
-    radius = np.hypot(gv - center_v, gu - center_u)
-    values = image[(radius >= SKY_INNER_PX) & (radius < SKY_OUTER_PX)]
-    levels = np.unique(image[np.isfinite(image)])
-    sky = clipped_mean(values, levels=levels)
-    kept = values[np.abs(values - sky) <= 3.0 * max(float(np.std(values)), 0.5)]
-    return sky, float(np.var(kept)), int(kept.size)
-
-
-def model_curves(
-    kernel: dict[str, float], center_v: float, center_u: float, *, truncation_px: int
-) -> tuple[FloatArray, FloatArray]:
-    """Return a kernel star's ``ee`` and ``rings``, drawn and measured as a real star is.
-
-    Parameters:
-        kernel: The kernel, with the keys of the simulator's catalog kernel.
-        center_v: The star's center line, in the cutout's array-index coordinates.
-        center_u: Its center sample.
-        truncation_px: The kernel's half-width in pixels.
-
-    Returns:
-        ``(ee, rings)``.
-    """
-    size = 2 * HALF_PX + 1
-    image = kernel_star_image(kernel, size, center_v, center_u, truncation_px=truncation_px)
-    gv, gu = np.indices(image.shape, dtype=np.float64)
-    radius = np.hypot(gv - center_v, gu - center_u)
-    image = image - float(image[(radius >= SKY_INNER_PX) & (radius < SKY_OUTER_PX)].mean())
-    ee, _, rings, _ = _curves(image, center_v, center_u, pixel_var=None, sky_mean_var=0.0)
-    return ee, rings
-
-
-def star_profile(
-    cutout: FloatArray,
-    star: dict[str, Any],
-    *,
-    image_id: str,
-    gain_e_per_dn: float,
-    kernel: dict[str, float],
-    truncation_px: int,
-) -> StarProfile | None:
-    """Measure one star's encircled light and wing at its own fitted center.
-
-    Parameters:
-        cutout: The raw cutout from :func:`_frame_cutouts`.
-        star: The star's record (``v`` and ``u`` its place from the pointing fix).
-        image_id: The frame.
-        gain_e_per_dn: The frame's gain.
-        kernel: The kernel used to fit the center.
-        truncation_px: The kernel's half-width in pixels.
-
-    Returns:
-        The profile, or None when the center fit does not converge.
-    """
-    fix_v = HALF_PX + float(star['v']) - round(float(star['v']))
-    fix_u = HALF_PX + float(star['u']) - round(float(star['u']))
-    sky, sky_var, n_sky = _sky(cutout, fix_v, fix_u)
-    image = cutout - sky
-    lo, hi = HALF_PX - CENTER_HALF_PX, HALF_PX + CENTER_HALF_PX + 1
-    sub = image[lo:hi, lo:hi]
-    fit = fit_kernel_star(
-        StarCutout(
-            image=sub,
-            valid=np.ones(sub.shape, dtype=bool),
-            v=fix_v - lo,
-            u=fix_u - lo,
-            sky_var=sky_var,
-            gain_e_per_dn=gain_e_per_dn,
-        ),
-        kernel,
-        truncation_px=truncation_px,
-    )
-    if not fit.converged:
-        return None
-    cv, cu = fit.center_v + lo, fit.center_u + lo
-    pixel_var = sky_var + np.clip(image, 0.0, None) / gain_e_per_dn
-    ee, ee_var, rings, rings_var = _curves(
-        image, cv, cu, pixel_var=pixel_var, sky_mean_var=sky_var / max(n_sky, 1)
-    )
-    ee50, ee80 = encircled_energy_radii(
-        cutout, cv, cu, r_max=REALISM_R_MAX_PX, n_bins=REALISM_N_BINS
-    )
-    ee50_fix, ee80_fix = encircled_energy_radii(
-        cutout, fix_v, fix_u, r_max=REALISM_R_MAX_PX, n_bins=REALISM_N_BINS
-    )
-    return StarProfile(
-        image_id=image_id,
-        index=int(star['index']),
-        vmag=float(star['vmag']),
-        center_v=cv,
-        center_u=cu,
-        fix_v=fix_v,
-        fix_u=fix_u,
-        ee=ee,
-        ee_var=ee_var,
-        rings=rings,
-        rings_var=rings_var,
-        ee50=ee50,
-        ee80=ee80,
-        ee50_fix=ee50_fix,
-        ee80_fix=ee80_fix,
-    )
-
-
-def wing_level_and_slope(rings: FloatArray) -> tuple[float, float]:
-    """Return the wing's level and power-law index from ring values.
-
-    Parameters:
-        rings: Ring values at :data:`RING_RADII_PX`.
-
-    Returns:
-        ``(level, slope)``: the ring at :data:`LEVEL_RING_PX`, and minus the slope of
-        ``log(ring)`` against ``log(radius)`` over the rings inside :data:`SLOPE_RANGE_PX`
-        (NaN when one of them is not positive).
-    """
-    level = float(rings[RING_EDGES_PX.index(LEVEL_RING_PX[0])])
-    lo, hi = SLOPE_RANGE_PX
-    first, last = RING_EDGES_PX.index(lo), RING_EDGES_PX.index(hi)
-    values = rings[first:last]
-    if np.any(values <= 0.0):
-        return level, math.nan
-    slope = np.polyfit(np.log(RING_RADII_PX[first:last]), np.log(values), 1)[0]
-    return level, float(-slope)
-
-
 def _weighted(values: FloatArray, weights: FloatArray) -> FloatArray:
     """Return the weighted mean over the first axis."""
     mean: FloatArray = np.sum(values * weights, axis=0) / np.sum(weights, axis=0)
@@ -582,8 +337,8 @@ def stack_profiles(
         stacking the stars' models the same way.
 
     Raises:
-        ValueError: If the stars lie on fewer than 2 frames or ``n_boot`` is under 2, so
-            the bootstrap cannot give an uncertainty.
+        ValueError: If the stars lie on fewer than 2 frames or ``n_boot`` is under
+            :data:`MIN_BOOTSTRAP`, so the bootstrap cannot give an uncertainty.
     """
     ee = np.array([p.ee for p in profiles])
     rings = np.array([p.rings for p in profiles])
@@ -593,8 +348,10 @@ def stack_profiles(
     for k, p in enumerate(profiles):
         frames[p.image_id].append(k)
     groups = list(frames.values())
-    if len(groups) < 2 or n_boot < 2:
-        raise ValueError(f'a bootstrap needs 2 frames and 2 draws: {len(groups)}, {n_boot}')
+    if len(groups) < 2 or n_boot < MIN_BOOTSTRAP:
+        raise ValueError(
+            f'a bootstrap needs 2 frames and {MIN_BOOTSTRAP} draws: {len(groups)}, {n_boot}'
+        )
     rng = np.random.default_rng(seed)
     boots_ee, boots_rings, boots_ls = [], [], []
     for _ in range(n_boot):
@@ -696,8 +453,14 @@ def fit_kernel_to_stack(
         understate the true ones.
 
     Raises:
+        ValueError: If an uncertainty of the stack, other than ``ee`` at the reference
+            radius, is not finite and positive.
         RuntimeError: If the fit does not converge.
     """
+    keep = np.array([r != REFERENCE_RADIUS_PX for r in EE_RADII_PX])
+    errors_in = np.concatenate([stack.ee_err[keep], stack.rings_err])
+    if not np.all(np.isfinite(errors_in) & (errors_in > 0.0)):
+        raise ValueError('the stack needs finite, positive uncertainties to be fitted')
 
     def residuals(p: FloatArray) -> FloatArray:
         ee, rings = model_stack(_kernel(p), profiles, w_ee, w_rings, truncation_px=truncation_px)
@@ -894,6 +657,8 @@ def _plot(path: Path, stack: Stack, models: dict[str, dict[str, Any]]) -> None:
         axis.set(xscale='log', yscale=yscale, xlabel='radius (px)', ylabel=ylabel)
         axis.grid(True, which='both', alpha=0.3)
         axis.legend()
+    # Outer rings near zero would stretch the log axis down to the noise.
+    axes[0].set_ylim(bottom=0.5 * min(min(report['rings']) for report in models.values()))
     axes[0].set_title(f'NAC wing: {stack.n_stars} stars on {stack.n_frames} frames')
     axes[1].set_title('Encircled light')
     fig.tight_layout()
@@ -933,6 +698,7 @@ def _main_fit(args: argparse.Namespace) -> None:
         p = used.get((row['image_id'], int(row['index'])))
         row['center_v'] = '' if p is None else round(p.center_v - p.fix_v, 3)
         row['center_u'] = '' if p is None else round(p.center_u - p.fix_u, 3)
+        row['n_replaced'] = '' if p is None else p.n_replaced
     _write_csv(out / 'frames.csv', frame_rows)
     _write_csv(out / 'stars.csv', star_rows)
     stack, w_ee, w_rings = stack_profiles(profiles, n_boot=args.bootstrap)
@@ -959,6 +725,7 @@ def _main_fit(args: argparse.Namespace) -> None:
         realism_ee50_ee80_fitted_center=[median('ee50'), median('ee80')],
         realism_ee50_ee80_fix_place=[median('ee50_fix'), median('ee80_fix')],
         fix_error_rms_px=float(np.sqrt(np.mean(np.square(fix_error)))),
+        replaced_px_median=median('n_replaced'),
     )
     summary = {
         'ee_radii_px': list(EE_RADII_PX),
