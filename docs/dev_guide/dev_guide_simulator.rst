@@ -1881,7 +1881,10 @@ The keys of an entry, all directly under the instrument's top-level key:
      - no
      - ``throughput_e_per_s_per_if`` (electrons per second per native pixel at
        I/F 1.0, by filter combination, spelled canonically), ``clear`` (the
-       combination the star zero point refers to), and optionally
+       combination the star zero point refers to), optionally
+       ``polarizer_clear`` (each polarizer element and the clear element that
+       replaces it, for a camera whose calibration divides a polarizer frame by
+       the clear combination's efficiency), and optionally
        ``passbands`` (the name of a table in ``sim/instruments/passbands/`` of
        each combination's system transmission against wavelength, which a
        wavelength-dependent body property such as Titan's haze weights by the
@@ -5133,8 +5136,9 @@ absolute-correction factors in each CALIB label, times a camera constant fitted
 on 12-bit pairs, with measured values for the combinations that 12-bit pairs
 cover. The clear throughputs are 1.45 million e-/s per I/F for the NAC and 13.5
 million for the WAC. A combination that holds a polarizer has its own entry, at
-its transmission for unpolarized light (see :ref:`the Cassini ISS chapter
-<coiss-filter-throughputs>`). Setting a filter on a camera without a table, or
+its transmission for unpolarized light, and a calibrated frame through one reads
+the surface's I/F times that ratio, as the Cassini products do (see :ref:`the
+Cassini ISS chapter <coiss-filter-throughputs>`). Setting a filter on a camera without a table, or
 one the table doesn't list, is a validation error, and so is setting ``filter``
 together with ``exposure_ref_sec``.
 

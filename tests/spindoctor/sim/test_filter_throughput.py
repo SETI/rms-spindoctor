@@ -27,6 +27,7 @@ from spindoctor.sim.instruments.resolvers import (
     canonical_filter,
     cataloged_filters,
     filter_star_flux_scale,
+    resolve_calibration_polarizer_factor,
     resolve_filter_throughput,
     resolve_shutter_offset_sec,
 )
@@ -179,6 +180,47 @@ def test_a_filter_sets_the_calibrated_divisor_from_its_throughput(
     assert offset is not None
     expected = throughput / dp.gain_e_per_dn * (0.01 - offset) * binning**2
     assert cal.dn_per_if == pytest.approx(expected)
+
+
+def test_a_polarizer_frame_calibrates_to_the_polarizer_share_of_the_clear_if() -> None:
+    """CISSCAL divides P60+GRN by CL1+GRN's efficiency, so the I/F is 0.32 of the surface's."""
+    clear, _ = render_scene(
+        _scene('coiss_calib_nac', detector={'filter': 'CL1+GRN'}, bodies=[_body()])
+    )
+    polarized, _ = render_scene(
+        _scene('coiss_calib_nac', detector={'filter': 'P60+GRN'}, bodies=[_body()])
+    )
+    share = resolve_filter_throughput('coiss_nac', 'P60+GRN') / _NAC_GREEN
+    assert float(polarized.sum()) / float(clear.sum()) == pytest.approx(share, rel=0.01)
+
+
+def test_a_raw_polarizer_frame_holds_the_polarizer_throughput() -> None:
+    """The calibration factor leaves the electrons alone: raw DN follow the polarizer entry."""
+    clear, _ = render_scene(_scene('coiss_nac', detector={'filter': 'CL1+GRN'}, bodies=[_body()]))
+    polarized, _ = render_scene(
+        _scene('coiss_nac', detector={'filter': 'P60+GRN'}, bodies=[_body()])
+    )
+    share = resolve_filter_throughput('coiss_nac', 'P60+GRN') / _NAC_GREEN
+    assert float(polarized.sum()) / float(clear.sum()) == pytest.approx(share, rel=0.01)
+
+
+@pytest.mark.parametrize(
+    'filter_name', [None, 'CL1+GRN', 'cl1 + cl2'], ids=['none', 'grn', 'clear']
+)
+def test_a_calibrated_frame_without_a_polarizer_keeps_its_own_divisor(
+    filter_name: str | None,
+) -> None:
+    """No polarizer, no calibration factor: the divisor is the combination's own."""
+    assert resolve_calibration_polarizer_factor('coiss_calib_nac', filter_name) == 1.0
+
+
+def test_the_calibration_factor_is_the_polarizer_over_its_clear_throughput() -> None:
+    """P60+GRN reads its own entry over CL1+GRN's, for either spelling of the camera."""
+    expected = resolve_filter_throughput('coiss_nac', 'P60+GRN') / _NAC_GREEN
+    for instrument in ('coiss_nac', 'coiss_calib_nac'):
+        assert resolve_calibration_polarizer_factor(instrument, 'P60+GRN') == pytest.approx(
+            expected
+        )
 
 
 # ---- Validation ----

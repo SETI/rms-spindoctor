@@ -263,6 +263,14 @@ coiss_nac:
       UV2+UV3: 6700.0
     # The combination the star zero point refers to: it is measured through it.
     clear: CL1+CL2
+    # CISSCAL divides a polarizer frame by its clear combination's efficiency, so a
+    # calibrated simulated frame does too: each polarizer element, and the clear
+    # element that takes its place in that combination.
+    polarizer_clear:
+      IRP0: CL1
+      P0: CL1
+      P120: CL1
+      P60: CL1
     # System transmission against wavelength for every combination above, from the
     # CISSCAL calibration tables (see util/passbands/build_passbands.py).
     passbands: coiss_nac
@@ -586,6 +594,10 @@ coiss_wac:
       MT3+IRP90: 19400.0
     # The combination the star zero point refers to.
     clear: CL1+CL2
+    # As for the narrow angle camera, with the polarizers in wheel 2.
+    polarizer_clear:
+      IRP0: CL2
+      IRP90: CL2
     # System transmission against wavelength, as for the narrow angle camera.
     passbands: coiss_wac
 

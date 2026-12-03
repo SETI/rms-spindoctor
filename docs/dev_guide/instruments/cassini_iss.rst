@@ -986,8 +986,13 @@ the CALIB label of N1488823805, through P60+GRN, gives 21.6041, as the labels of
 CL1+GRN frames do. A real polarizer frame's calibrated I/F is therefore the
 surface's I/F times the polarizer's transmission for unpolarized light, 0.323
 through GRN, and the label model that sets the other entries would give a
-polarizer combination its clear value. A simulated calibrated frame divides by the
-polarizer combination's own entry and therefore reads the surface's I/F.
+polarizer combination its clear value. A simulated calibrated frame does what the
+CISSCAL products do: it divides by the clear combination's throughput, the entry
+with the clear element in the polarizer's place, so it reads the surface's I/F
+times the polarizer combination's entry over the clear combination's. The entry's
+``polarizer_clear`` lists each polarizer and the clear element that replaces it.
+A raw frame's electrons follow the polarizer combination's own entry, and a
+calibrated frame through a combination without a polarizer divides by its own.
 
 **Artifact-mode availability.** Each raw entry's ``artifact_modes.offered``
 lists its modes, and the calibrated entries inherit the list. The simulator

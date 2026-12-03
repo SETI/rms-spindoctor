@@ -22,6 +22,9 @@ holds a polarizer is cataloged under its own key, at its transmission for
 unpolarized light.  The catalog value is the electrons per second
 one native pixel collects from a surface at I/F 1.0, so the detector chain renders
 a signal of 1.0 at that rate and the calibrated products divide by the same scale.
+A camera whose calibration divides a polarizer frame by its clear counterpart's
+efficiency names the clear element for each polarizer, and its calibrated frames
+carry the throughput ratio (:func:`resolve_calibration_polarizer_factor`).
 If a scene does not set a filter, it keeps the nominal scale its detector entry declares
 (``signal_full_scale_e / exposure_ref_sec``).  The throughput is
 the only filter-dependent quantity the simulator models: haze, body photometry,
@@ -68,6 +71,7 @@ __all__ = [
     'mode_available',
     'mode_unavailable_message',
     'resolve_calibrated_sky_if',
+    'resolve_calibration_polarizer_factor',
     'resolve_dark_sky_ceiling_if',
     'resolve_data_units',
     'resolve_detector_defaults',
@@ -775,6 +779,33 @@ def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float
             f'available filters: {sorted(table)}'
         )
     return table[canonical]
+
+
+def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: str | None) -> float:
+    """Return the factor a camera's calibration leaves on a polarizer frame's I/F.
+
+    A camera whose entry sets ``filters.polarizer_clear`` divides a polarizer frame by
+    the efficiency of the combination with the clear element in the polarizer's place.
+    The frame's electrons follow the polarizer combination's own throughput, so its
+    calibrated I/F is the surface's I/F times the ratio of the two throughputs.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The scene's ``detector.filter``, or ``None``.
+
+    Returns:
+        1.0 when the scene sets no filter, the combination holds no polarizer, or the
+        camera calibrates every frame by its own combination; else the throughput ratio.
+
+    Raises:
+        FilterCatalogError: As :func:`resolve_filter_throughput`.
+    """
+    if filter_name is None:
+        return 1.0
+    filters = _require_filters(instrument)
+    throughput = resolve_filter_throughput(instrument, filter_name)
+    clear = filters.clear_counterpart(canonical_filter(instrument, filter_name))
+    return throughput / resolve_filter_throughput(instrument, clear)
 
 
 def filter_star_flux_scale(instrument: str | None, filter_name: str | None) -> float:

@@ -419,6 +419,11 @@ class Filters:
             ``spindoctor/sim/instruments/passbands/`` (see
             :mod:`spindoctor.sim.instruments.passbands`), or None for a camera whose
             passbands are not cataloged.
+        polarizer_clear: For a camera whose calibration divides a polarizer frame by
+            the clear combination's efficiency, each polarizer element mapped to the
+            clear element that takes its place in that combination (``P60`` to
+            ``CL1``); None for a camera whose calibration divides every frame by its
+            own combination's efficiency.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -426,9 +431,10 @@ class Filters:
     throughput_e_per_s_per_if: dict[FilterCombination, Positive]
     clear: Str
     passbands: Str | None = None
+    polarizer_clear: dict[Str, Str] | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a clear combination missing from the throughput table."""
+        """Refuse a clear combination, or a polarizer's clear counterpart, not in the table."""
         table = 'throughput_e_per_s_per_if'
         if self.clear not in self.throughput_e_per_s_per_if:
             raise RuleError(
@@ -436,6 +442,29 @@ class Filters:
                 at='clear',
                 reads=('clear', (table, self.clear)),
             )
+        for combination in self.throughput_e_per_s_per_if:
+            counterpart = self.clear_counterpart(combination)
+            if counterpart not in self.throughput_e_per_s_per_if:
+                raise RuleError(
+                    f'{combination!r} has clear counterpart {counterpart!r}, which is not in '
+                    f'{table}',
+                    at='polarizer_clear',
+                    reads=('polarizer_clear', (table, counterpart)),
+                )
+
+    def clear_counterpart(self, combination: str) -> str:
+        """The combination with each polarizer element replaced by its clear element.
+
+        Parameters:
+            combination: A filter combination in canonical spelling.
+
+        Returns:
+            The counterpart, which is ``combination`` itself when it holds no polarizer
+            or the camera maps none.
+        """
+        mapping = self.polarizer_clear or {}
+        elements = canonical_filter_elements(combination)
+        return '+'.join(mapping.get(element, element) for element in elements)
 
 
 @dataclass(frozen=True)
