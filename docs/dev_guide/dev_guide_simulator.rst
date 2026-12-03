@@ -5280,15 +5280,9 @@ block's range. Every read noise is a finite number of at least 0. A read noise o
 ideal detector, which the limit reads at its 1 DN noise floor. Every zero point is a finite, positive number, and
 so is ``star_psf_sigma``.
 
-A scene never sets ``noise.by_binning``. The key's own rules hold first: a key is a
-binning factor of at least 2, written as an integer, as YAML reads ``2:``, or as a string
-of digits without a leading zero, since a scene read through JSON carries every key as a
-string; a table that writes one binning both ways is refused, and so is a float key such
-as ``2.0``, which would otherwise merge into the navigator's key ``2``. Validation then
-refuses every table, because no frame of any instrument reads one: a camera whose block
-has ``star_photometry`` reads that instead, and the generic camera reads out unbinned
-only. For the same reason it refuses an unbinned ``read_noise_dn`` or
-``star_flux_dn_per_s_vmag0`` on a camera whose block has ``star_photometry``.
+A scene has no ``noise.by_binning`` key, so validation refuses one as an unknown key.
+Validation also refuses ``read_noise_dn`` and ``star_flux_dn_per_s_vmag0`` on a camera
+whose block has ``star_photometry``, because that camera's limit reads the photometry.
 See :doc:`dev_guide_observations`.
 
 ``instrument_config`` is idealized and crosses the information boundary
