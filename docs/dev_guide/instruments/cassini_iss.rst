@@ -855,15 +855,18 @@ halo energy that a FWHM-derived core leaves unaccounted for. A first fit at
 The narrow angle wing has been measured on real stars by
 ``util/star_photometry/cassini_iss_star_psf.py``: 300 isolated, unsaturated, and
 unsmeared stars on 71 full-resolution ``CL1+CL2`` sky frames of the Saturn tour, in
-raw DN. A star is left out when a catalog neighbor within 46 pixels, the outer edge of
-its sky annulus, is less than 1 magnitude fainter than the star, and a star within 68 pixels of the
-frame's edge is left out, because the frame measurement lists no star within 22 pixels
-of the edge and the neighbor check needs them all. Each star's center is
-fitted anew, and each pixel beyond 4 pixels from it that stands 5 noise sigmas out of
-its 1 pixel ring, such as a cosmic-ray hit, a hot pixel, or a fainter neighbor's light,
-is replaced by the ring's level along with its four neighbors. The kernel is drawn at
-the same center and measured by the same code, so the comparison is like for like. The
-real stars hold more light outside 4 pixels than the kernel does:
+raw DN. A star is left out when a catalog neighbor within 24 pixels is less than 6
+magnitudes fainter than it, or one within 46 pixels, the outer edge of its sky annulus,
+is less than 1 magnitude fainter. It is also left out when it is smeared by 0.5 pixels
+or more, when its brightest pixel reaches 60% of saturation, or when its flux
+signal-to-noise ratio within 8 pixels is below 100. A star within 68 pixels of the
+frame's edge is left out, because the frame measurement lists only stars at least 22
+pixels from the edge, and the neighbor check needs every neighbor. Each star's center is
+fitted anew. Pixels beyond 4 pixels from the center that stand 5 noise sigmas out of
+their 1 pixel ring are taken as cosmic-ray hits, hot pixels, or a fainter neighbor's
+light. Each is replaced by the ring's level, along with its four neighbors. The kernel
+is drawn at the same center and measured by the same code, so the comparison is like for
+like. The real stars hold more light outside 4 pixels than the kernel does:
 
 .. list-table::
    :header-rows: 1

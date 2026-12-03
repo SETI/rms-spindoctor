@@ -42,6 +42,8 @@ __all__ = [
     'EE_RADII_PX',
     'HALF_PX',
     'LEVEL_RING_PX',
+    'MIN_SKY_SIGMA_DN',
+    'MIN_SKY_SIGMA_DN',
     'REALISM_N_BINS',
     'REALISM_R_MAX_PX',
     'REFERENCE_RADIUS_PX',
@@ -64,6 +66,9 @@ HALF_PX = 48
 
 #: The sky annulus (pixels), outside the simulator kernel's 32 px window.
 SKY_INNER_PX, SKY_OUTER_PX = 36.0, 46.0
+
+#: The least noise (DN) at which the sky clip keeps a pixel; a quantized sky can report less.
+MIN_SKY_SIGMA_DN = 0.5
 
 #: The radius (pixels) whose encircled light every profile is divided by.
 REFERENCE_RADIUS_PX = 4.0
@@ -159,6 +164,11 @@ def _curves(
     var = np.zeros_like(image) if pixel_var is None else pixel_var
 
     def light(mask: NDArray[np.bool_]) -> tuple[float, float]:
+        """Return the light in a mask and its variance.
+
+        The variance is the pixels' own plus ``count**2`` times the variance of the sky
+        mean, since one sky error shifts every pixel of the mask by the same amount.
+        """
         count = float(np.count_nonzero(mask))
         return float(image[mask].sum()), float(var[mask].sum()) + count**2 * sky_mean_var
 
@@ -210,7 +220,7 @@ def _sky(image: FloatArray, center_v: float, center_u: float) -> tuple[float, fl
     levels = np.unique(image[np.isfinite(image)])
     sky = clipped_mean(values, levels=levels)
     sigma = noise_sigma(values, levels=levels)
-    kept = values[np.abs(values - sky) <= CLIP_SIGMA * max(sigma, 0.5)]
+    kept = values[np.abs(values - sky) <= CLIP_SIGMA * max(sigma, MIN_SKY_SIGMA_DN)]
     return sky, max(float(np.var(kept)), QUANTIZATION_VARIANCE_DN2), int(kept.size)
 
 

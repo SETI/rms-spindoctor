@@ -20,8 +20,8 @@ fainter, at least ``EDGE_MARGIN_PX`` from the frame's edges (so that the record 
 star within ``OUTER_ISOLATION_PX`` of it), and whose cutout holds no missing pixel
 (one that reads exactly zero, where the product's rows are unread).  ``frames.csv`` lists
 every frame with the reason it was left out, or an empty reason when it was used;
-``stars.csv`` lists every star on an accepted frame that was used or measured at an SNR of 30
-or more, with its reason.
+``stars.csv`` lists every star on an accepted frame that was used or measured at an SNR of
+:data:`TABLE_MIN_SNR` or more, with its reason.
 
 **Profiles.**  Each star's encircled light and wing rings are measured about its own fitted
 center, with hits and fainter neighbors replaced, by :mod:`util.star_photometry.star_wing`.
@@ -99,10 +99,13 @@ __all__ = [
     'MAX_PEAK_FRACTION',
     'MAX_SMEAR_PX',
     'MIN_BOOTSTRAP',
+    'MIN_EE_VAR',
+    'MIN_RING_VAR',
     'MIN_SNR',
     'OUTER_ISOLATION_DMAG',
     'OUTER_ISOLATION_PX',
     'REGISTRATION_SIGMAS_PX',
+    'TABLE_MIN_SNR',
     'Stack',
     'fit_kernel_to_stack',
     'main',
@@ -124,6 +127,9 @@ MISSING_DN = 0.0
 
 #: The least flux SNR within 8 px that a star needs to be used.
 MIN_SNR = 100.0
+
+#: The least flux SNR within 8 px that puts an unused star in ``stars.csv``.
+TABLE_MIN_SNR = 30.0
 
 #: The largest predicted smear (pixels) that a used star may have.
 MAX_SMEAR_PX = 0.5
@@ -172,6 +178,11 @@ STAR_FIELDS = (
 
 #: The fewest bootstrap resamples whose scatter is taken as an uncertainty.
 MIN_BOOTSTRAP = 20
+
+#: The smallest variances (squared units) of a star's encircled light and of its rings
+#: that set a stacking weight, so a star with a zero variance cannot take an unbounded weight.
+MIN_EE_VAR = 1e-12
+MIN_RING_VAR = 1e-18
 
 #: The per-axis registration errors (pixels) whose widening is measured.
 REGISTRATION_SIGMAS_PX = (0.25, 0.5, 1.0)
@@ -275,7 +286,7 @@ def select_stars(
     Returns:
         ``(chosen, frame_rows, star_rows)``: each chosen ``(record, star)`` pair, one row per
         frame, and one row for each star on an accepted frame that is chosen or measured at
-        an SNR of 30 or more.  Stars on a frame that is left out get no row.
+        an SNR of :data:`TABLE_MIN_SNR` or more.  Stars on a frame that is left out get no row.
     """
     chosen: list[tuple[dict[str, Any], dict[str, Any]]] = []
     frame_rows: list[dict[str, Any]] = []
@@ -304,7 +315,7 @@ def select_stars(
                     if reason == '':
                         chosen.append((record, star))
                         row['n_used'] += 1
-                    if star.get('_snr2r', 0.0) >= 30.0 or reason == '':
+                    if star.get('_snr2r', 0.0) >= TABLE_MIN_SNR or reason == '':
                         star_rows.append(
                             {
                                 'image_id': frame['image_id'],
@@ -375,8 +386,8 @@ def stack_profiles(
     """
     ee = np.array([p.ee for p in profiles])
     rings = np.array([p.rings for p in profiles])
-    w_ee = 1.0 / np.maximum(np.array([p.ee_var for p in profiles]), 1e-12)
-    w_rings = 1.0 / np.maximum(np.array([p.rings_var for p in profiles]), 1e-18)
+    w_ee = 1.0 / np.maximum(np.array([p.ee_var for p in profiles]), MIN_EE_VAR)
+    w_rings = 1.0 / np.maximum(np.array([p.rings_var for p in profiles]), MIN_RING_VAR)
     frames: dict[str, list[int]] = defaultdict(list)
     for k, p in enumerate(profiles):
         frames[p.image_id].append(k)
@@ -496,6 +507,7 @@ def fit_kernel_to_stack(
         raise ValueError('the stack needs finite, positive uncertainties to be fitted')
 
     def residuals(p: FloatArray) -> FloatArray:
+        """Return the model-minus-data vector of the stack for ``(sigma, w, r0, n)``."""
         ee, rings = model_stack(_kernel(p), profiles, w_ee, w_rings, truncation_px=truncation_px)
         return _residuals(ee, rings, stack)
 
