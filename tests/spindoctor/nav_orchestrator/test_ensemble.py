@@ -598,6 +598,39 @@ def test_combine_precision_weighted_rotation_over_bound_raises_contract_error() 
         )
 
 
+def test_combine_precision_weighted_weights_angles_by_their_own_sigma() -> None:
+    """Two angles with one sigma weigh the same, whatever their lever arms.
+
+    Stated about the boresight, an offset's shift correlates with its angle through
+    the lever arm from the technique's pivot to the boresight.  One result here has
+    no lever arm and the other 500 px, and both report the same angle sigma, so the
+    combined angle is the plain mean of the two.
+    """
+
+    def _rolled(name: str, rotation_rad: float, lever_px: float) -> NavTechniqueResult:
+        jacobian = np.array([[1.0, 0.0, lever_px], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+        cov = jacobian @ np.diag([0.01, 0.01, 1.0e-6]) @ jacobian.T
+        return NavTechniqueResult(
+            technique_name=name,
+            feature_ids=(f'{name}:f',),
+            offset_px=(1.0, 2.0),
+            covariance_px2=cov,
+            confidence=0.8,
+            spurious=False,
+            at_edge=False,
+            diagnostics=BodyLimbDiagnostics(),
+            rotation_rad=rotation_rad,
+            sigma_rotation_rad=1.0e-3,
+        )
+
+    combined = _combine_precision_weighted(
+        [_rolled('Near', 0.01, 0.0), _rolled('Far', 0.03, 500.0)],
+        rcond=1.0e-9,
+        max_allowed_rotation_deg=packaged_ensemble().max_allowed_rotation_deg,
+    )
+    assert combined.rotation_rad == pytest.approx(0.02)
+
+
 def test_mahalanobis_null_space_groups_near_rank_deficient_agreement() -> None:
     """Near-rank-deficient covariances that genuinely agree still group (finite dist)."""
     # One eigenvalue ~1e-7 (nearly unobservable along v), tight along u.

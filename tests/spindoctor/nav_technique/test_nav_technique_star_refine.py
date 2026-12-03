@@ -284,6 +284,54 @@ def test_star_refine_3dof_recovers_planted_rotation_with_two_inliers(
     assert result.sigma_rotation_rad is not None
 
 
+def test_star_refine_expects_the_stars_turned_by_the_agreed_roll(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """With the pass-1 roll the refine finds stars a prior offset alone misses.
+
+    The stars sit about 140 px from the boresight, so a 3 deg roll moves each about
+    7 px from where the prior offset alone puts it, outside the refine window.
+    Turned by the agreed angle about the boresight, every star is in its window, and
+    the fit reports the total angle.
+    """
+    shape = (300, 300)
+    image = np.zeros(shape, dtype=np.float64)
+    actuals = [(50.0, 50.0), (250.0, 60.0), (240.0, 250.0), (60.0, 240.0)]
+    for actual in actuals:
+        draw_gaussian_star(image, actual, peak_dn=200.0, sigma=1.2)
+    planted_offset = (0.8, -0.3)
+    planted_theta = math.radians(3.0)
+    boresight = (118.0, 118.0)
+    features = [
+        make_star_feature(
+            f'star:UCAC4:{index}',
+            predicted_vu=rolled_predicted_vu(
+                actual,
+                boresight_vu=boresight_ext_vu(boresight),
+                roll_rad=planted_theta,
+                offset_vu=planted_offset,
+            ),
+            predicted_snr=40.0,
+        )
+        for index, actual in enumerate(actuals)
+    ]
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=boresight
+    )
+    context = context.with_prior(
+        offset_px=(0.5, -0.5),
+        covariance_px2=np.eye(2, dtype=np.float64),
+        rotation_rad=planted_theta - math.radians(0.1),
+    )
+    result = StarRefineNav().navigate(features, context)
+    assert result.spurious is False
+    assert result.feature_ids == tuple(f.feature_id for f in features)
+    assert result.offset_px == pytest.approx(planted_offset, abs=0.1)
+    assert result.rotation_rad == pytest.approx(planted_theta, abs=math.radians(0.02))
+
+
 def test_star_refine_3dof_single_inlier_unobservable(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,

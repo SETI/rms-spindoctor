@@ -1,0 +1,53 @@
+schema_version: 2
+scene_name: roll_disc
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 1.5
+# A planted roll on an elongated moon at 30 deg phase, for BodyDiscCorrelateNav.  The
+# moon's center sits 304 px from the boresight, where the roll moves it by 7.6 px.  Its
+# outline is an ellipse with axes in the ratio 0.74, so turning it about its own center
+# changes it, and the disc correlation measures the roll.  The moon is well resolved at
+# low phase, so it also offers a limb to BodyLimbNav.
+artifacts:
+  instrument_defaults: true
+fit_camera_rotation: true
+bodies:
+  - name: HYPERION
+    center_v: 720.0
+    center_u: 290.0
+    semi_a_px: 70.0
+    semi_b_px: 95.0
+    semi_c_px: 57.0
+    rotation_z: -30.0
+    illumination_angle: 60.0
+    phase_angle: 30.0
+    normal_albedo: 0.3
+    range_km: 300000.0
+    km_per_pixel: 1.9
+offset_v: -1.62
+offset_u: 2.83
+offset_rotation_deg: 1.43
+# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
+# 2101 to 2808).  Known errors, each held to a band with a margin of max(0.05 px, a
+# fifth of its spread):
+# - BodyDiscCorrelateNav recovers the roll within 0.05 deg and lands 0.52 to 0.58 px
+#   off, the bias that the navigator's Lambert template shows on a body shaded with the
+#   lunar-Lambert law (#1110).
+# - BodyLimbNav fits a roll 0.32 deg short of the planted one (#1457), so its offset about the
+#   boresight lands 1.1 to 1.6 px off.  The fused answer takes the limb's roll.
+# - BodyBlobNav is converted with that roll and lands 1.2 to 1.6 px off.
+# The fused answer lands 0.58 to 0.70 px off.
+expected:
+  status: success
+  confidence_tier: medium
+  known_offset_error_px: 0.6415
+  known_offset_error_tol_px: 0.1075
+  techniques:
+    BodyDiscCorrelateNav:
+      known_error: {smallest: 0.517, largest: 0.578, margin: 0.05, low: 0.467, high: 0.629}
+    BodyLimbNav:
+      known_error: {smallest: 1.113, largest: 1.568, margin: 0.091, low: 1.022, high: 1.660}
+    BodyBlobNav:
+      known_error: {smallest: 1.237, largest: 1.649, margin: 0.0823, low: 1.155, high: 1.732}

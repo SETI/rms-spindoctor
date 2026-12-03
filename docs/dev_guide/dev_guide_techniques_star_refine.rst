@@ -9,9 +9,10 @@ Overview
 refinement technique: given a prior offset produced by the
 pass-1 ensemble, it polishes that offset by re-centroiding every predicted catalog star against
 the image and averaging the per-star residuals. Each predicted catalog star is shifted by the
-prior offset, re-detected inside a tight refinement window, and its sub-pixel centroid compared
-to the shifted prediction; the inverse-variance weighted average of the per-star residuals is
-the refined delta the technique reports. When the per-instrument camera-rotation flag is on
+prior offset and, when pass 1 agreed on a roll, turned by that angle about the boresight. It is
+then re-detected inside a tight refinement window, and its sub-pixel centroid compared to that
+expected position; the inverse-variance weighted average of the per-star residuals is the
+refined delta the technique reports. When the per-instrument camera-rotation flag is on
 and at least two stars survive the per-star quality gates, a Procrustes / similarity-transform
 refit recovers a translation plus rotation instead of a translation alone.
 
@@ -34,8 +35,13 @@ Per-star centroid model
 For a single predicted catalog star at position :math:`x_{\mathrm{pred}}` with covariance
 :math:`\Sigma_{i}` (the Cramer-Rao lower bound carried on the feature), the refinement
 step takes the brightness-weighted moment of a small box around the strongest
-matched-filter detection in a search window centered on
-:math:`x_{\mathrm{pred}} + \mathbf{p}` (where :math:`\mathbf{p}` is the prior offset).
+matched-filter detection in a search window centered on the star's expected position
+:math:`e`. With :math:`\mathbf{p}` the prior offset, :math:`e = x_{\mathrm{pred}} + \mathbf{p}`.
+When pass 1 agreed on a roll :math:`R_{0}`, the expected position is where pass 1 places
+the star, :math:`e = B + R_{0} (x_{\mathrm{pred}} - B + \mathbf{p})`, with :math:`B` the
+boresight (see :doc:`dev_guide_rotation`). The turn matters far from the boresight. A star
+140 pixels away moves about 7 pixels under a 3 degree roll, which takes it outside a window
+centered on :math:`x_{\mathrm{pred}} + \mathbf{p}`.
 Window and detection rule are the ones
 :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav` uses
 (see its "Local centroid" section): a centered window ``2 * floor(refine_window_px) + 1``
@@ -102,7 +108,7 @@ For each surviving star :math:`i` the per-star residual is
 
 .. math::
 
-    r_{i} = \mathrm{centroid}_{i} - (x_{\mathrm{pred},\,i} + \mathbf{p}).
+    r_{i} = \mathrm{centroid}_{i} - e_{i}.
 
 The reported delta is the inverse-variance weighted mean
 
@@ -114,8 +120,12 @@ The reported delta is the inverse-variance weighted mean
 where :math:`\mathrm{tr}(\Sigma_{i})` is the trace of the per-star feature covariance; a
 zero-or-missing covariance falls back to a unit weight. The reported translation on the result
 is :math:`\mathbf{p} + \Delta` (absolute, not delta-from-prior); the orchestrator's ensemble
-combine treats every per-technique offset as absolute. The orchestrator also stamps every
-pass-2 result with
+combine treats every per-technique offset as absolute. Under an agreed roll, the prior offset
+in that sum becomes the weighted mean of :math:`e_{i} - x_{\mathrm{pred},\,i}`, the step from
+each star's prediction to its expected position. A roll-fitting camera reaches this branch
+only with a single inlier, and the sum is then the shift measured at that star. The
+orchestrator converts it with the agreed angle, as it does every result that could not
+measure a roll. The orchestrator also stamps every pass-2 result with
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.prior_source_techniques`
 — the technique names whose pass-1 consensus seeded the prior — so the final ensemble lets a
 refine polish those techniques' offset without letting it *corroborate* them (a refine's
@@ -132,8 +142,11 @@ applies a determinant correction so that one cohort being a numerical mirror ima
 cannot produce a reflection masquerading as a rotation. The translation read off the
 similarity-transform output turns about pixel ``(0, 0)``. Converted to the boresight (see
 :doc:`dev_guide_rotation`), it is the reported absolute offset for the rotation-fitting
-branch. The inverse-variance-weighted mean is used only when rotation fitting is
-disabled or there are too few inliers to fit a rotation.
+branch. The detections the solve reads are the expected positions plus the residuals, and it
+matches them against the catalog predictions themselves, so the angle it reports is the
+total one: the roll pass 1 agreed on plus whatever the stars add to it. The
+inverse-variance-weighted mean is used only when rotation fitting is disabled or there are
+too few inliers to fit a rotation.
 
 The rotation variance is derived from the inlier residual scatter scaled by the catalog spread:
 
@@ -339,10 +352,12 @@ Call path traced through
 2. **No prior on the context.**  Return early with a spurious zero-confidence result via the
    private ``_fail`` helper, with ``reason='no_prior_offset_on_context'``.
 3. Read the prior offset, the extfov image, and the per-image noise sigma off the context.
+   Compute each usable star's expected position: its prediction shifted by the prior offset
+   and, when the context carries an agreed roll, turned by it about the boresight.
    Loop over the usable stars: for each, call
-   ``local_centroid`` against the shifted prediction; drop
+   ``local_centroid`` against the expected position; drop
    stars with no peak above the detection threshold or whose centroid sits more than
-   ``max_per_star_residual_px`` from the shifted prediction. Compute the per-star residuals
+   ``max_per_star_residual_px`` from the expected position. Compute the per-star residuals
    and inverse-trace weights.
 4. **Too few inliers.**  When the surviving inlier count is below ``min_inliers``, return a
    spurious zero-confidence result via ``_fail``.
@@ -369,7 +384,7 @@ Call path traced through
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.sigma_rotation_rad` are
      ``None``.
    - **Rotation fit, two or more inliers.**  Call the private ``_fit_rotation_3dof`` helper,
-     which reconstructs the per-star detection and shifted-prediction positions from the
+     which reconstructs the per-star detections from the expected positions and the
      residuals and runs ``similarity_transform_fit`` to extract the rotation and translation.
      The Procrustes refit can pull the absolute offset outside the search window even when
      the delta-only path was inside, so

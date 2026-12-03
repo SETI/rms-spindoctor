@@ -9,7 +9,11 @@ Overview
 per-technique :class:`~spindoctor.nav_technique.technique_result.NavTechniqueResult` into a
 single :class:`~spindoctor.nav_orchestrator.nav_result.NavResult`. The orchestrator invokes the
 ensemble twice per image: once after pass 1 (to derive the pass-2 prior) and once on the
-union of pass-1 and pass-2 results (to produce the final answer). The reconciliation
+union of pass-1 and pass-2 results (to produce the final answer). On a camera that fits a
+roll, the orchestrator has already restated the shift of every result that could not
+measure one about the boresight, with the angle the other techniques agreed on, so the
+ensemble compares offsets that all mean the same thing (see :doc:`dev_guide_rotation`).
+The reconciliation
 has five steps: spurious results are dropped, at-edge results are dropped unless
 removing them empties the set, the surviving results are grouped by Mahalanobis-distance
 agreement, the highest summed-confidence group wins, and the within-group results are
