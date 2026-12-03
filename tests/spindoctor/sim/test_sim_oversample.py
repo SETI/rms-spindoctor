@@ -205,6 +205,7 @@ def test_oversampled_smooth_body_matches_the_navigator_model() -> None:
     """
     size = (160, 160)
     center = (81.3, 78.9)
+    grid = RenderGrid((40, 40), 4)
     rendered = create_ellipsoid_body(
         size,
         center,
@@ -214,9 +215,9 @@ def test_oversampled_smooth_body_matches_the_navigator_model() -> None:
             semi_c_px=48.0,
             illumination_angle=0.7,
             phase_angle=0.9,
-            grid=RenderGrid((40, 40), 4),
             photometric_law='lambert',
         ),
+        grid,
     )
     predicted = _predicted_sphere(size, center, 48.0, illumination_angle=0.7, phase_angle=0.9)
     np.testing.assert_allclose(rendered, predicted, rtol=0.0, atol=1e-12)
@@ -230,6 +231,7 @@ def test_anti_aliased_smooth_body_matches_the_navigator_model() -> None:
     """
     size = (160, 160)
     center = (81.3, 78.9)
+    grid = RenderGrid(size)
     rendered = create_ellipsoid_body(
         size,
         center,
@@ -240,9 +242,9 @@ def test_anti_aliased_smooth_body_matches_the_navigator_model() -> None:
             illumination_angle=0.7,
             phase_angle=0.9,
             anti_aliasing=1.0,
-            grid=RenderGrid(size),
             photometric_law='lambert',
         ),
+        grid,
     )
     predicted = _predicted_sphere(
         size, center, 48.0, illumination_angle=0.7, phase_angle=0.9, anti_aliasing=1.0
@@ -314,19 +316,20 @@ def test_inert_surface_setting_keeps_the_smooth_shading(setting: str) -> None:
     Parameters:
         setting: The key into ``_INERT_SURFACES`` naming the inert setting.
     """
+    grid = RenderGrid((40, 40), 4)
     smooth = EllipsoidBodySpec(
         semi_a_px=48.0,
         semi_b_px=48.0,
         semi_c_px=48.0,
         illumination_angle=0.7,
         phase_angle=0.9,
-        grid=RenderGrid((40, 40), 4),
     )
     inert = dataclasses.replace(smooth, **_INERT_SURFACES[setting])
     size = (160, 160)
     center = (81.3, 78.9)
     np.testing.assert_array_equal(
-        create_ellipsoid_body(size, center, inert), create_ellipsoid_body(size, center, smooth)
+        create_ellipsoid_body(size, center, inert, grid),
+        create_ellipsoid_body(size, center, smooth, grid),
     )
 
 
@@ -347,19 +350,20 @@ def test_active_surface_setting_changes_the_shading(setting: str) -> None:
     Parameters:
         setting: The key into ``_ACTIVE_SURFACES`` naming the active setting.
     """
+    grid = RenderGrid((40, 40), 4)
     smooth = EllipsoidBodySpec(
         semi_a_px=48.0,
         semi_b_px=48.0,
         semi_c_px=48.0,
         illumination_angle=0.7,
         phase_angle=0.9,
-        grid=RenderGrid((40, 40), 4),
     )
     active = dataclasses.replace(smooth, **_ACTIVE_SURFACES[setting])
     size = (160, 160)
     center = (81.3, 78.9)
     assert not np.array_equal(
-        create_ellipsoid_body(size, center, active), create_ellipsoid_body(size, center, smooth)
+        create_ellipsoid_body(size, center, active, grid),
+        create_ellipsoid_body(size, center, smooth, grid),
     )
 
 

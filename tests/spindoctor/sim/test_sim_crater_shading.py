@@ -24,6 +24,7 @@ _CENTROID_TOLERANCE = 0.5
 
 def _render(*, rotation_z: float, sub_observer_lat: float, crater_fill: float) -> np.ndarray:
     """Render the reference body at the given pose and crater fill."""
+    grid = RenderGrid(_SIZE)
     return create_ellipsoid_body(
         _SIZE,
         _CENTER,
@@ -42,8 +43,8 @@ def _render(*, rotation_z: float, sub_observer_lat: float, crater_fill: float) -
             # the guarded shading-frame defect displaced the centroid by ~9 px, so
             # the margin is wide.
             crater_seed=52,
-            grid=RenderGrid(_SIZE),
         ),
+        grid,
     )
 
 

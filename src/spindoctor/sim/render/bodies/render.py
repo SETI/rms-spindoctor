@@ -206,6 +206,7 @@ def _draw_ellipsoid(
     center: tuple[float, float],
     crater_plane: CraterPlane | None,
     spec: EllipsoidBodySpec,
+    grid: RenderGrid,
     roughness_rms: float,
 ) -> EllipsoidBodyRender:
     """Draw one ellipsoid body, its outline softened by its unresolved roughness.
@@ -221,14 +222,15 @@ def _draw_ellipsoid(
         crater_plane: The craters' detector grid, as :func:`render_ellipsoid_body`
             takes it.
         spec: The body's ellipsoid spec.
+        grid: The render grid the canvas is on.
         roughness_rms: The limb roughness RMS, a fraction of the radius.
 
     Returns:
         The averaged :class:`EllipsoidBodyRender`.
     """
     if roughness_rms <= 0.0:
-        return render_ellipsoid_body(shape, center, spec, crater_plane=crater_plane)
-    radius_px = spec.grid.to_detector(max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px))
+        return render_ellipsoid_body(shape, center, spec, grid, crater_plane=crater_plane)
+    radius_px = grid.to_detector(max(spec.semi_a_px, spec.semi_b_px, spec.semi_c_px))
     heights, weights = roughness_nodes(roughness_rms * radius_px)
     intensity = np.zeros(shape)
     silhouette = np.zeros(shape)
@@ -243,6 +245,7 @@ def _draw_ellipsoid(
                 semi_b_px=spec.semi_b_px * scale,
                 semi_c_px=spec.semi_c_px * scale,
             ),
+            grid,
             crater_plane=crater_plane,
         )
         intensity += weight * drawing.intensity
@@ -256,17 +259,24 @@ def _render_ellipsoid_shape_cached(
     size_u: int,
     crater_plane: CraterPlane | None,
     spec: EllipsoidBodySpec,
+    grid: RenderGrid,
     roughness_rms: float,
 ) -> EllipsoidBodyRender:
     """Cache ellipsoid body shapes drawn on the frame at the reference center.
 
-    The frozen spec and the roughness are the cache key, so bodies differing in any
-    geometry, texture, relief, roughness, or photometry knob occupy distinct entries;
+    The frozen spec, the render grid, and the roughness are the cache key, so bodies
+    differing in any geometry, texture, relief, roughness, or photometry knob, or drawn
+    on a different grid, occupy distinct entries;
     the caller translates the shape and its silhouette into place.  The crater plane
     is None except for a cratered body turned by a planted roll.
     """
     return _draw_ellipsoid(
-        (size_v, size_u), _reference_center(size_v, size_u), crater_plane, spec, roughness_rms
+        (size_v, size_u),
+        _reference_center(size_v, size_u),
+        crater_plane,
+        spec,
+        grid,
+        roughness_rms,
     )
 
 
@@ -276,6 +286,7 @@ def _render_partial_ellipsoid_cached(
     center: tuple[float, float],
     crater_plane: CraterPlane | None,
     spec: EllipsoidBodySpec,
+    grid: RenderGrid,
     roughness_rms: float,
 ) -> EllipsoidBodyRender:
     """Cache the last ellipsoid body drawn on a canvas reaching past the frame.
@@ -285,7 +296,7 @@ def _render_partial_ellipsoid_cached(
     enough for a scene with one such body, drawn twice when the scene smears each
     layer apart, and an offset sweep, which never reuses one, holds one drawing.
     """
-    return _draw_ellipsoid(shape, center, crater_plane, spec, roughness_rms)
+    return _draw_ellipsoid(shape, center, crater_plane, spec, grid, roughness_rms)
 
 
 def clear_ellipsoid_shape_caches() -> None:
@@ -459,7 +470,7 @@ def _render_single_ellipsoid_body(
         )
     # The silhouette comes back separately from the radiance: a transit umbra or a
     # zero-albedo spot renders black but still belongs to the body.
-    ellipsoid_spec = _ellipsoid_spec(body, seeds, grid=grid, roll_deg=roll_deg)
+    ellipsoid_spec = _ellipsoid_spec(body, seeds, roll_deg=roll_deg)
     crater_fill = value_or(body.crater_fill, 0.0)
     crater_canvas = canvas
     if roll_deg != 0.0 and crater_fill > 0.0:
@@ -483,10 +494,12 @@ def _render_single_ellipsoid_body(
     )
     roughness_rms = body.limb_roughness()
     ellipsoid_render = (
-        _render_ellipsoid_shape_cached(size_v, size_u, crater_plane, ellipsoid_spec, roughness_rms)
+        _render_ellipsoid_shape_cached(
+            size_v, size_u, crater_plane, ellipsoid_spec, grid, roughness_rms
+        )
         if canvas.on_frame
         else _render_partial_ellipsoid_cached(
-            canvas.shape, canvas.center, crater_plane, ellipsoid_spec, roughness_rms
+            canvas.shape, canvas.center, crater_plane, ellipsoid_spec, grid, roughness_rms
         )
     )
     body_shape, halo = _apply_body_atmosphere(
@@ -660,9 +673,7 @@ def _surface_seeds(body: Body, *, body_streams_seed: int, body_index: int) -> _S
     return _SurfaceSeeds(crater_seed=crater_seed, relief_seed=relief_seed, albedo_seed=albedo_seed)
 
 
-def _ellipsoid_spec(
-    body: Body, seeds: _SurfaceSeeds, *, grid: RenderGrid, roll_deg: float
-) -> EllipsoidBodySpec:
+def _ellipsoid_spec(body: Body, seeds: _SurfaceSeeds, *, roll_deg: float) -> EllipsoidBodySpec:
     """The ellipsoid renderer's spec for one body: its angles in radians, its seeds set.
 
     Each key the body leaves out takes its declared default here.
@@ -670,11 +681,10 @@ def _ellipsoid_spec(
     Parameters:
         body: The body.
         seeds: The body's surface seeds.
-        grid: The render grid the body is drawn on.
         roll_deg: The planted roll the body was turned by, in degrees.
 
     Returns:
-        The ellipsoid spec, which is also the body's shape-cache key.
+        The ellipsoid spec, which is part of the body's shape-cache key.
     """
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     surge = body.opposition_surge
@@ -696,7 +706,6 @@ def _ellipsoid_spec(
         anti_aliasing=value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING),
         crater_seed=seeds.crater_seed,
         crater_turn=float(np.radians(roll_deg)),
-        grid=grid,
         limb_relief_rms=value_or(body.limb_relief_rms, 0.0),
         limb_relief_corr_deg=value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG),
         relief_seed=seeds.relief_seed,

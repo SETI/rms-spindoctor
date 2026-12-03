@@ -101,6 +101,7 @@ def test_large_body_off_center_matches_a_direct_render(center_v: float, diameter
     """
     radius = diameter / 2.0
     img, _ = _render(disc_body(center_v, 32.0, radius, **_SHADING))
+    grid = RenderGrid((4 * _SIZE, 4 * _SIZE))
     spec = EllipsoidBodySpec(
         radius,
         radius,
@@ -108,10 +109,9 @@ def test_large_body_off_center_matches_a_direct_render(center_v: float, diameter
         anti_aliasing=1.0,
         phase_angle=float(np.radians(30.0)),
         illumination_angle=float(np.radians(20.0)),
-        grid=RenderGrid((4 * _SIZE, 4 * _SIZE)),
     )
     big = _SIZE + 2 * _PAD
-    direct = render_ellipsoid_body((big, big), (center_v + _PAD, 32.0 + _PAD), spec).intensity
+    direct = render_ellipsoid_body((big, big), (center_v + _PAD, 32.0 + _PAD), spec, grid).intensity
     expected = direct[_PAD : _PAD + _SIZE, _PAD : _PAD + _SIZE]
     assert float(expected.sum()) > 0.0
     assert np.array_equal(img, expected)

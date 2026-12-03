@@ -59,6 +59,7 @@ def test_dark_limb_carries_no_step() -> None:
 
 def _law_render(law: str, minnaert_k: float) -> NDArrayFloatType:
     """A 40 px sphere lit from the top at 60 deg phase under ``law``."""
+    grid = RenderGrid((100, 100))
     spec = EllipsoidBodySpec(
         semi_a_px=40.0,
         semi_b_px=40.0,
@@ -67,9 +68,8 @@ def _law_render(law: str, minnaert_k: float) -> NDArrayFloatType:
         photometric_law=law,
         minnaert_k=minnaert_k,
         anti_aliasing=1.0,
-        grid=RenderGrid((100, 100)),
     )
-    return render_ellipsoid_body((100, 100), (50.0, 50.0), spec).intensity
+    return render_ellipsoid_body((100, 100), (50.0, 50.0), spec, grid).intensity
 
 
 @pytest.mark.parametrize(('law', 'minnaert_k'), _LIMB_BRIGHTENED_LAWS)
@@ -92,25 +92,23 @@ def test_limb_brightened_law_rises_toward_the_sunlit_limb(law: str, minnaert_k: 
 def test_bright_albedo_spot_multiplies_the_shading() -> None:
     """A spot three times the albedo renders three times as bright, past 1."""
     spot = AlbedoTextureSpec(rms=0.0, spots=((0.0, 90.0, 20.0, 3.0),), seed=0)
-    spec = EllipsoidBodySpec(
-        semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0, grid=RenderGrid((64, 64))
-    )
-    plain = render_ellipsoid_body((64, 64), (32.0, 32.0), spec).intensity
+    grid = RenderGrid((64, 64))
+    spec = EllipsoidBodySpec(semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0)
+    plain = render_ellipsoid_body((64, 64), (32.0, 32.0), spec, grid).intensity
     spotted = render_ellipsoid_body(
-        (64, 64), (32.0, 32.0), dataclasses.replace(spec, albedo_texture=spot)
+        (64, 64), (32.0, 32.0), dataclasses.replace(spec, albedo_texture=spot), grid
     ).intensity
     assert float(spotted[32, 32]) == pytest.approx(3.0 * float(plain[32, 32]), rel=1e-12)
 
 
 def test_bright_transiting_moon_renders_past_one() -> None:
     """A transiting moon three times as bright as its parent's shading renders past 1."""
-    spec = EllipsoidBodySpec(
-        semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0, grid=RenderGrid((64, 64))
-    )
-    plain = render_ellipsoid_body((64, 64), (32.0, 32.0), spec).intensity
+    grid = RenderGrid((64, 64))
+    spec = EllipsoidBodySpec(semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0)
+    plain = render_ellipsoid_body((64, 64), (32.0, 32.0), spec, grid).intensity
     moon = TransitSpec(moon=(0.0, 0.0, 5.0, 3.0))
     transit = render_ellipsoid_body(
-        (64, 64), (32.0, 32.0), dataclasses.replace(spec, transits=(moon,))
+        (64, 64), (32.0, 32.0), dataclasses.replace(spec, transits=(moon,)), grid
     ).intensity
     assert float(transit[32, 32]) == pytest.approx(3.0 * float(plain[32, 32]), rel=1e-12)
 

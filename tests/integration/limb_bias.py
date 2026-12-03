@@ -259,6 +259,7 @@ def renderer_centroid_offset(
         A :class:`RendererCentroidCheck` with the signed centroid error in
         pixel centric coordinates.
     """
+    grid = RenderGrid((size_px, size_px))
     img = create_ellipsoid_body(
         (size_px, size_px),
         center_vu,
@@ -269,8 +270,8 @@ def renderer_centroid_offset(
             illumination_angle=0.0,
             phase_angle=0.0,
             anti_aliasing=1.0,
-            grid=RenderGrid((size_px, size_px)),
         ),
+        grid,
     )
     total = float(img.sum())
     vs, us = np.mgrid[0:size_px, 0:size_px].astype(np.float64)
@@ -310,6 +311,7 @@ def ridge_inset_phase_zero(
         limb.
     """
     center = size_px / 2.0
+    grid = RenderGrid((size_px, size_px))
     img = create_ellipsoid_body(
         (size_px, size_px),
         (center, center),
@@ -321,8 +323,8 @@ def ridge_inset_phase_zero(
             phase_angle=0.0,
             anti_aliasing=1.0,
             photometric_law=photometric_law,
-            grid=RenderGrid((size_px, size_px)),
         ),
+        grid,
     )
     row = img[round(center - 0.5)].astype(np.float64)
     grad = np.abs(np.gradient(row))
