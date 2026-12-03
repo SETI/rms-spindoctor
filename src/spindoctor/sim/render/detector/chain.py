@@ -389,9 +389,8 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     # together, and the target holds at most its full scale of it.  The readout noise
     # rides on the saturated charge.
     dn = np.minimum(dn + hits, dp.full_well_dn)
-    vidicon = dp.vidicon
-    line_sigma = float(vidicon.get('read_noise_line_dn', 0.0))
-    pixel_sigma = float(vidicon.get('read_noise_pixel_dn', 0.0))
+    line_sigma = dp.vidicon_read_noise_line_dn
+    pixel_sigma = dp.vidicon_read_noise_pixel_dn
     if line_sigma > 0.0:
         dn = dn + rng.normal(0.0, line_sigma, size=(size_v,))[:, None]
     if pixel_sigma > 0.0:

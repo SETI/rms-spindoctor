@@ -117,7 +117,10 @@ def noise_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     detector = resolved[1]
     values: dict[str, Any] = {key: getattr(detector, key) for key in _SAME_NAME_KEYS}
     values['read_noise_dn'] = detector.read_noise_e / detector.gain_e_per_dn
-    values['vidicon'] = dict(detector.vidicon)
+    values['vidicon'] = {
+        'read_noise_line_dn': detector.vidicon_read_noise_line_dn,
+        'read_noise_pixel_dn': detector.vidicon_read_noise_pixel_dn,
+    }
     return values
 
 
