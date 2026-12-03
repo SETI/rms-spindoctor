@@ -148,8 +148,8 @@ button on each entry that removes it. A transit needs a moon disc or a shadow, s
 transit starts with a shadow of the default size. While both crater radii are set,
 the editor keeps the smallest below the largest to the precision it shows, so two radii
 that round to the same shown value can still cross, and the scene is then refused.
-Clearing the smallest radius makes the scene use its default, and if that default is not below the largest radius, the scene is
-refused until you change one of them. When you finish typing a body's name, the editor
+Clearing the smallest radius makes the scene use its default, and if that default is
+not below the largest radius, the scene is refused until you change one of them. When you finish typing a body's name, the editor
 puts the old name back if another body has the new name, compared without regard to case,
 and says so in the status bar.
 
