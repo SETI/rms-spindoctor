@@ -37,7 +37,8 @@ runs the sky-to-ring-plane projection backward to find the ring-plane radius :ma
 the longitude :math:`\lambda` measured from the ascending node. It then evaluates the
 feature's catalog orbit at that longitude, giving the edge radius
 :math:`r_{\mathrm{edge}}(\lambda)`. The orbit is a precessing ellipse plus any
-:math:`m \ge 2` normal modes and a satellite edge wave. To first order in eccentricity the
+radial normal modes, each turning at its own pattern speed, and a satellite edge wave.
+The model leaves out the orbit's inclination modes, as the production ring model does. To first order in eccentricity the
 ellipse is
 
 .. math::

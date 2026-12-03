@@ -97,7 +97,7 @@ _BLOCK_PATHS: dict[str, tuple[str | int, ...]] = {
 
 # The per-kind shape-key table, written out so the types are checked against
 # the intended rules and not against the table read from them.
-# 'one-of' marks a key of a group the kind sets exactly one of: a band's outer edge is
+# 'one-of' marks a key of a group from which the kind sets exactly one: a band's outer edge is
 # placed by its width in pixels, its width in km, or its own outer orbit.
 _EXPECTED_KIND_TABLE: dict[str, dict[str, str]] = {
     'ringlet': {

@@ -27,7 +27,7 @@ The catalog states orbits only.  The optical depths, and the sheets a catalog ga
 cut from, are the scene author's choice, so the caller gives them.
 
 The module is distinct from the scene types because it reads the navigator
-configuration and writes scene mappings; the scene types read neither.
+configuration and writes scene mappings, and the scene types do only their own parsing.
 """
 
 from __future__ import annotations
@@ -137,7 +137,7 @@ def _feature(
     """Write one catalog feature as a scene feature mapping.
 
     Parameters:
-        key: The feature's catalog key, which names the scene feature in upper case.
+        key: The feature's catalog key, which in upper case is the scene feature's name.
         entry: The catalog feature.
         ringlet_tau: The optical depth of a ringlet.
         gap_tau: The optical depth a gap takes away.
@@ -202,7 +202,7 @@ def catalog_ring_features(
         The features and the catalog's epoch.
 
     Raises:
-        KeyError: If the configuration has no ring catalog for ``planet``.
+        KeyError: If the configuration lacks a ring catalog for ``planet``.
     """
     catalog = (DEFAULT_CONFIG if config is None else config).sky.rings.ring_features[planet]
     features = []

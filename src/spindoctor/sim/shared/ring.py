@@ -34,7 +34,7 @@ unit its caller uses, consistently.  Scene values are ring-plane pixels (the
 the orbit, which projects to that many image pixels along the line of nodes
 and is foreshortened by ``sin(B)`` across it).  The one ``_px`` exception, a
 moonlet's ``radius_px``, is a radius on the sky in image pixels, and nothing
-here reads it.  A length the scene gives in km (a ``_km`` key) is divided by the
+here reads it.  A length that the scene gives in km (a ``_km`` key) is divided by the
 ring system's ``km_per_pixel`` as the orbit is built (:func:`ring_orbit`), so it
 reaches the functions here in ring-plane pixels too.  The renderer scales the
 ring-plane values by its oversampling factor onto the render grid
@@ -405,7 +405,7 @@ class RingOrbit:
 def ring_length_px(px: float | None, km: float | None, *, km_per_pixel: float) -> float | None:
     """A ring-plane length in ring-plane pixels, from whichever of its two keys is set.
 
-    A ring-plane length key has a pixel form and, for the keys a catalog supplies, a km
+    A ring-plane length key has a pixel form and, for the keys that a catalog supplies, a km
     form; a block sets at most one of the two.  A km value is turned into ring-plane
     pixels by the ring system's scale.
 

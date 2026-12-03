@@ -268,7 +268,7 @@ class IdealizedRingFeature:
     )
 
     def __post_init__(self) -> None:
-        """Check the keys every feature takes; each kind's member adds its own checks."""
+        """Check the keys that every feature takes; each kind's member adds its own checks."""
 
     def name_at(self, index: int) -> str:
         """The feature's name, or the name an unnamed feature takes from its position.
