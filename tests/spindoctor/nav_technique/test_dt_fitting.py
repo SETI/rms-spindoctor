@@ -1701,6 +1701,25 @@ def test_coarse_search_over_rotation_keeps_angle_zero_within_the_counting_noise(
     assert result.rotation_rad == 0.0
 
 
+def test_coarse_search_over_rotation_ties_one_pixel_below_a_perfect_score() -> None:
+    """At a perfect best score the tie margin is still one pixel in ``n``.
+
+    The binomial term is zero at a score of 1.0, so without the floor angle 0 at 0.998,
+    within one pixel of perfect over 400 pixels, would lose to the turned angles.
+    """
+    vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
+    calls: list[int] = []
+
+    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+        calls.append(1)
+        return CoarseSearchResult(offset_vu=(1, 1), score=0.998 if len(calls) == 1 else 1.0)
+
+    result = coarse_search_over_rotation(
+        vertices, np.zeros_like(vertices), (0.0, 0.0), max_rotation_rad=0.05, search=search
+    )
+    assert result.rotation_rad == 0.0
+
+
 def test_coarse_search_over_rotation_takes_the_smallest_angle_beyond_the_noise() -> None:
     """When every turned angle beats angle 0 by more than the noise, the smallest wins."""
     vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)

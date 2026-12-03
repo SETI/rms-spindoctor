@@ -755,7 +755,9 @@ def coarse_search_over_rotation(
     distinct pixels the model covers carries a binomial counting noise of
     ``sqrt(s (1 - s) / n)``: turning the model changes which pixels the rounding
     hits, and that alone moves the score by about this much.  A score within one
-    such standard error of the best is therefore a tie.  On a model whose angle is
+    such standard error of the best is therefore a tie.  The margin is never less
+    than ``1 / n``, one pixel's worth of score, because the binomial term vanishes at
+    a perfect score while one pixel can still flip.  On a model whose angle is
     unobservable, such as a circle about its center, every angle ties and the
     angle-0 seed is kept; on a frame with no rotation the angle-0 seed is kept
     unless another angle beats it by more than the noise.
@@ -790,7 +792,7 @@ def coarse_search_over_rotation(
     )
     best_score = max(result.score for result in results)
     n_pixels = len(np.unique(np.rint(np.asarray(vertices_vu, np.float64)), axis=0))
-    tie_margin = math.sqrt(best_score * (1.0 - best_score) / n_pixels)
+    tie_margin = max(math.sqrt(best_score * (1.0 - best_score) / n_pixels), 1.0 / n_pixels)
     # The grid is ordered by angle size, so the first tie is the smallest angle.
     return next(result for result in results if result.score >= best_score - tie_margin)
 

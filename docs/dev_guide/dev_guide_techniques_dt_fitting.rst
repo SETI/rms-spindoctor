@@ -137,6 +137,8 @@ smaller angle. A match fraction :math:`s` counted over the :math:`n` distinct pi
 covers has a binomial standard error of :math:`\sqrt{s (1 - s) / n}`, and turning the model
 changes which pixels the rounding hits, which alone moves the score by about that much. The
 seed is therefore the smallest angle whose score is within one standard error of the best.
+The margin is never less than :math:`1 / n`, one pixel's worth of score: the binomial term is
+zero at a perfect score, but a single pixel can still flip.
 Without this rule a model whose angle is unobservable, such as a circular limb turned about
 its center, would take whichever angle the rounding happened to favor, and the refiner,
 having no information to move it, would report that angle. With it, such a model keeps the
