@@ -140,8 +140,8 @@ def _detector_line(det: DetectorParams) -> str:
     """
     if det.detector_model == 'vidicon':
         noise = (
-            f'line read noise {det.vidicon.get("read_noise_line_dn", 0.0):g} DN, '
-            f'pixel read noise {det.vidicon.get("read_noise_pixel_dn", 0.0):g} DN'
+            f'line read noise {det.vidicon_read_noise_line_dn:g} DN, '
+            f'pixel read noise {det.vidicon_read_noise_pixel_dn:g} DN'
         )
         shot = ''
         well = f'full scale {det.full_well_dn:g} DN'
