@@ -191,7 +191,9 @@ def _sky(image: FloatArray, center_v: float, center_u: float) -> tuple[float, fl
 
     The pixels kept for the variance and the count lie within :data:`CLIP_SIGMA` robust noise
     sigmas of the mean (:func:`noise_sigma`, at least half a DN), so bright contamination
-    cannot widen the limit it is judged by.
+    cannot widen the limit it is judged by.  The variance is at least
+    :data:`QUANTIZATION_VARIANCE_DN2`, so a sky that reads one DN level has a positive
+    variance.
 
     Parameters:
         image: The cutout.
@@ -208,7 +210,7 @@ def _sky(image: FloatArray, center_v: float, center_u: float) -> tuple[float, fl
     sky = clipped_mean(values, levels=levels)
     sigma = noise_sigma(values, levels=levels)
     kept = values[np.abs(values - sky) <= CLIP_SIGMA * max(sigma, 0.5)]
-    return sky, float(np.var(kept)), int(kept.size)
+    return sky, max(float(np.var(kept)), QUANTIZATION_VARIANCE_DN2), int(kept.size)
 
 
 def _replace_outliers(
@@ -222,7 +224,7 @@ def _replace_outliers(
 ) -> tuple[FloatArray, int]:
     """Return a star with its hits, hot pixels, and fainter neighbors replaced.
 
-    A pixel at least :data:`REFERENCE_RADIUS_PX` from the center is an outlier when it lies
+    A pixel more than :data:`REFERENCE_RADIUS_PX` from the center is an outlier when it lies
     :data:`OUTLIER_SIGMA` noise sigmas from its ring's level: the star's model plus the
     median residual of the pixels in its ring, :data:`OUTLIER_RING_PX` wide, interpolated
     between the rings' mean radii.  A wing that the model draws too faint raises a whole
@@ -253,7 +255,7 @@ def _replace_outliers(
     )
     light = np.clip(np.maximum(model, image), 0.0, None)
     noise = np.sqrt(max(sky_var, QUANTIZATION_VARIANCE_DN2) + light / gain_e_per_dn)
-    far = radius >= REFERENCE_RADIUS_PX
+    far = radius > REFERENCE_RADIUS_PX
     off = np.abs(image - level) > OUTLIER_SIGMA * noise
     outliers = scipy.ndimage.binary_dilation(far & off) & far
     return np.where(outliers, level, image), int(np.count_nonzero(outliers))

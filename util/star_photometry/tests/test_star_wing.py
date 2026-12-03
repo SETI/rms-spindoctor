@@ -6,13 +6,14 @@ from typing import Any
 
 import numpy as np
 import pytest
-from util.star_photometry.star_field import kernel_star_image
+from util.star_photometry.star_field import QUANTIZATION_VARIANCE_DN2, kernel_star_image
 from util.star_photometry.star_wing import (
     HALF_PX,
     RING_RADII_PX,
     SKY_INNER_PX,
     SKY_OUTER_PX,
     StarProfile,
+    _replace_outliers,
     _sky,
     model_curves,
     star_profile,
@@ -110,3 +111,21 @@ def test_sky_clip_ignores_contamination_that_inflates_the_std() -> None:
     image[tuple(annulus[-1])] = 250.0
     _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX))
     assert variance == pytest.approx(0.25, abs=0.01)
+
+
+def test_a_flat_sky_keeps_the_quantization_variance() -> None:
+    """A sky that reads one DN level everywhere still has a positive pixel variance."""
+    image = np.full((SIZE, SIZE), 100.0)
+    _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX))
+    assert variance == pytest.approx(QUANTIZATION_VARIANCE_DN2)
+
+
+def test_a_pixel_on_the_reference_radius_is_not_replaced() -> None:
+    """An outlier exactly 4 px from an integer center stays, since L(4) holds it."""
+    model = kernel_star_image(KERNEL, SIZE, float(HALF_PX), float(HALF_PX), truncation_px=16)
+    image = 1.0e5 * model
+    image[HALF_PX, HALF_PX + 4] += 1.0e4
+    _, n_replaced = _replace_outliers(
+        image, 1.0e5 * model, float(HALF_PX), float(HALF_PX), sky_var=1.0, gain_e_per_dn=GAIN
+    )
+    assert n_replaced == 0
