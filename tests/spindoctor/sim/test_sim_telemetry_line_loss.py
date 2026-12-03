@@ -28,7 +28,7 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.feature_loci import FeatureLoci
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry import loss
 from spindoctor.sim.render.telemetry.loss import (
     apply_compression_truncated_lines,
@@ -80,7 +80,7 @@ def _gaps(
         point_e=np.zeros((size_v, size_u), dtype=np.float64),
         settings=settings_for(scene),
         scene=typed_scene(scene),
-        oversample=1,
+        grid=RenderGrid((size_v, size_u)),
         truth={},
     )
     apply_telemetry(frame)
@@ -381,7 +381,7 @@ def test_a_summed_frame_draws_sizes_from_the_summed_table() -> None:
         point_e=np.zeros((512, 64), dtype=np.float64),
         settings=settings_for(params),
         scene=typed_scene(params),
-        oversample=1,
+        grid=RenderGrid((512, 64)),
         truth={},
     )
     apply_telemetry(frame)

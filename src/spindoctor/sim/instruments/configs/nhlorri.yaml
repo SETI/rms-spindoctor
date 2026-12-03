@@ -14,6 +14,11 @@ nhlorri:
 
   navigator:
     section: newhorizons_lorri
+    # The navigator's star photometry keys both the readout mode and the gain by the
+    # binning mode, 1X1 or 4X4, since the camera has one gain state.
+    star_photometry_states:
+      1: {mode: 1X1, gain_states: {0: 1X1}}
+      4: {mode: 4X4, gain_states: {0: 4X4}}
 
   # A full frame binned by b is this size over b, which is how the realism match
   # tells a cohort frame's readout mode from its shape.

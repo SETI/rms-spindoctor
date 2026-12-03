@@ -18,6 +18,7 @@ import pytest
 from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block
 
 from spindoctor.schema import parse
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.shared.ring import (
     RingEdgeWave,
@@ -231,6 +232,7 @@ def _tau_map(features: list[dict[str, Any]], **extra: Any) -> NDArrayFloatType:
         center_v=_CENTER,
         center_u=_CENTER,
         node_deg=0.0,
+        grid=RenderGrid((_SIZE, _SIZE)),
     )
     # Face-on: mu = 1, so tau = -ln(T) exactly.
     return np.asarray(-np.log(maps.transmission))
@@ -464,6 +466,7 @@ def test_m_mode_peri_lives_in_the_ring_plane_frame() -> None:
         center_v=_CENTER,
         center_u=_CENTER,
         node_deg=node,
+        grid=RenderGrid((_SIZE, _SIZE)),
     )
     tau_map = np.asarray(-np.log(maps.transmission)) * math.sin(math.radians(b_obs))
     for lam_deg in (0.0, 45.0, 110.0, 200.0, 300.0):

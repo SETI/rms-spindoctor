@@ -39,7 +39,6 @@ measured throughput implies (:mod:`spindoctor.sim.instruments.resolvers`).
 
 from __future__ import annotations
 
-import dataclasses
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
@@ -52,6 +51,7 @@ from spindoctor.sim.instruments.resolvers import (
     instrument_default_modes,
     mode_available,
     resolve_calibrated_sky_if,
+    resolve_calibration_polarizer_factor,
     resolve_data_units,
     resolve_detector_defaults,
     resolve_detector_id,
@@ -63,7 +63,7 @@ from spindoctor.sim.instruments.resolvers import (
 )
 from spindoctor.sim.instruments.schema_detector import Detector
 from spindoctor.sim.render.detector.sqrt_lut import DownlinkCurve, resolve_sqrt_lut
-from spindoctor.sim.scene.declare import declared_value, set_values
+from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
 from spindoctor.sim.scene.truth import Scene
@@ -72,6 +72,7 @@ from spindoctor.sim.scene.truth_detector import (
     DEFAULT_CONTOUR_STEP,
     DetectorOverride,
     Noise,
+    NoiseVidicon,
 )
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
@@ -123,7 +124,10 @@ class DetectorParams:
         cosmic_ray_spread_px: Cosmic-ray charge-diffusion sigma in frame pixels;
             0 keeps each deposit where it lands.
         dark_current_e_per_sec: Dark current (electrons / sec); 0 disables.
-        vidicon: The vidicon DN-noise sub-parameters (vidicon path only).
+        vidicon_read_noise_line_dn: Sigma, in DN, of the vidicon's per-line readout
+            noise; 0 disables.  Read on the vidicon path only.
+        vidicon_read_noise_pixel_dn: Sigma, in DN, of the vidicon's per-pixel readout
+            noise; 0 disables.  Read on the vidicon path only.
         calibration_scale_dn_per_s_per_if: Derived I/F calibration scale.
         dark_dn: Dark pedestal in DN subtracted before the I/F divide: the dark current
             over the integration time.
@@ -197,7 +201,8 @@ class DetectorParams:
     cosmic_ray_amplitude_e: float
     cosmic_ray_spread_px: float
     dark_current_e_per_sec: float
-    vidicon: dict[str, float]
+    vidicon_read_noise_line_dn: float
+    vidicon_read_noise_pixel_dn: float
     calibration_scale_dn_per_s_per_if: float
     dark_dn: float
     calibrated_sky_if: float
@@ -507,6 +512,7 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         chain,
         detector_defaults,
         instrument=instrument,
+        filter_name=detector_block.filter,
         exposure_sec=exposure_sec,
         dark_current_e_per_sec=noise['dark_current_e_per_sec'],
         binning=binning,
@@ -579,7 +585,8 @@ class _Noise(TypedDict):
     dark_current_e_per_sec: float
     calibration_column_residual_e: float
     calibration_pixel_residual_e: float
-    vidicon: dict[str, float]
+    vidicon_read_noise_line_dn: float
+    vidicon_read_noise_pixel_dn: float
 
 
 class _Calibration(TypedDict):
@@ -730,12 +737,8 @@ def _resolve_noise(
     # The vidicon DN-noise sub-parameters activate on the vidicon path only, and
     # like every physical-chain artifact stay disabled until the noise group is on or
     # the scene sets them explicitly (the stage-activation floor).
-    default_vidicon = (
-        dataclasses.asdict(detector_defaults.vidicon)
-        if noise_defaults and detector_defaults.vidicon is not None
-        else {}
-    )
-    scene_vidicon = set_values(scene_noise.vidicon) if scene_noise.vidicon is not None else {}
+    default_vidicon = detector_defaults.vidicon
+    scene_vidicon = scene_noise.vidicon or NoiseVidicon()
     return {
         'read_noise_e': read_noise_e,
         # An explicit noise key wins (noise: {poisson: false} turns shot noise off even
@@ -754,7 +757,16 @@ def _resolve_noise(
         'calibration_pixel_residual_e': _knob(
             'calibration_pixel_residual_e', group_on=noise_defaults
         ),
-        'vidicon': {**default_vidicon, **{k: float(v) for k, v in scene_vidicon.items()}},
+        'vidicon_read_noise_line_dn': _default_or_zero(
+            scene_vidicon.read_noise_line_dn,
+            None if default_vidicon is None else default_vidicon.read_noise_line_dn,
+            group_on=noise_defaults,
+        ),
+        'vidicon_read_noise_pixel_dn': _default_or_zero(
+            scene_vidicon.read_noise_pixel_dn,
+            None if default_vidicon is None else default_vidicon.read_noise_pixel_dn,
+            group_on=noise_defaults,
+        ),
     }
 
 
@@ -763,6 +775,7 @@ def _resolve_calibration(
     detector_defaults: Detector,
     *,
     instrument: str | None,
+    filter_name: str | None,
     exposure_sec: float,
     dark_current_e_per_sec: float,
     binning: int,
@@ -779,12 +792,17 @@ def _resolve_calibration(
     times, column by column, so on such a camera the round trip takes the offset off
     its numerator and its denominator alike.  The vidicon forward mapping has no
     exposure term at all, so its scale folds in ``1 / exposure_sec``, the exposure
-    cancels, and a signal of 1.0 round-trips to I/F 1.0.
+    cancels, and a signal of 1.0 round-trips to I/F 1.0.  A camera whose calibration
+    divides a polarizer frame by its clear counterpart's efficiency has the scale
+    divided by the ratio of the two throughputs
+    (:func:`~spindoctor.sim.instruments.resolvers.resolve_calibration_polarizer_factor`),
+    so the calibrated frame holds the surface's I/F times that ratio.
 
     Parameters:
         chain: The fields :func:`_resolve_signal_chain` resolved.
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
         instrument: The sim instrument name, for the generic sky residual.
+        filter_name: The scene's ``detector.filter``, or None.
         exposure_sec: The scene exposure, as commanded.
         dark_current_e_per_sec: The resolved dark current.
         binning: The readout mode's binning factor.
@@ -818,6 +836,7 @@ def _resolve_calibration(
         # The shutter shortens the light's exposure alone: the dark charge and the
         # radiation hits collect whether it is open or not.
         shutter_offset = detector_defaults.shutter_offset_sec
+    calibration_scale /= resolve_calibration_polarizer_factor(instrument, filter_name)
     return {
         'calibration_scale_dn_per_s_per_if': calibration_scale,
         'dark_dn': dark_dn,

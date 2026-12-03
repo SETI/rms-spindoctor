@@ -62,8 +62,10 @@ over the grid, and everything the model emits comes from it:
   background instead of emitting light. It doesn't carry a template, but its two edges are
   still fitted.
 
-The projection and the orbit evaluation come from :mod:`spindoctor.sim.shared.ring`, the
-same code the renderer uses to draw the ring. So a predicted edge lands exactly where the
+The projection and the orbit evaluation come from :mod:`spindoctor.sim.shared.ring`, and
+each kind's band width and fitted edges come from
+:mod:`spindoctor.sim.shared.ring_layout`. The renderer draws the ring with the same
+modules. So a predicted edge lands exactly where the
 rendered edge would land if the scene planted no error. In a recovery measurement, the only
 differences between prediction and image are the planted pointing offset and each
 feature's planted ``orbit_error``. The independence guarantee concerns what the navigator

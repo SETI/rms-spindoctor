@@ -251,11 +251,9 @@ simulator model below) over the 187 e-/DN of the standard gain state.
 **Summed readout mode.** ``noise.by_binning`` gives the values for the 2x2
 summation mode, keyed by the binning factor: the read noise of one summed pixel,
 the published 44 e- over the 187 e-/DN of gain state 2, or 0.235 DN, and the
-zero point, which stays 1.23e6 because the mode has no gain of its own. Only the
-faint-star limit of a simulated frame reads them. The full-resolution
-``read_noise_dn`` is a placeholder of 1.0 DN. The limit's noise is at least 1 DN,
-so it reads 1 DN with or without summation, and the step from an unbinned frame's
-limit to a summed one's, 1.5 mag, comes from the narrower star core alone.
+zero point, which stays 1.23e6 because the mode lacks a gain of its own.
+No star limit reads them: a simulated frame of the camera takes its limit from the
+star photometry, as a real frame does. The full-resolution ``read_noise_dn`` is a placeholder of 1.0 DN.
 
 **Recalibrating.** The measurement tools are in ``util/star_photometry``; its
 Galileo frame selection, the fit, and the table of independent pointing fixes are
@@ -544,8 +542,8 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
   saturates. The navigator matches 11 stars and lands 0.03 to 0.04 px off over
   24 draws, and 0.025 px off without the twist.
 - ``gossi_star_field_short_exposure``: the same field at 0.1 s, the exposure of
-  the real Pleiades frames, which navigate on three stars. With the measured 0.65 px
-  star sigma the navigator's star limit on a simulated frame reaches V 10.9. It
+  the real Pleiades frames, which navigate on three stars. At this exposure the
+  navigator's star limit on a simulated frame, from the star photometry, is V 9.0. It
   matches 11 stars and lands 0.03 to 0.04 px off over 24 draws. The real
   frames are from 1990 and read about 1.3 mag fainter than the 1992 frames the
   zero point follows, so the scene checks the short-exposure path rather than

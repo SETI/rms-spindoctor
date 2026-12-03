@@ -117,22 +117,41 @@ before it starts the full render. The default is 1 second.
 
    sd_create_simulated_image --full-render-delay 2.5 /path/to/scene.yaml
 
-On a ``polyhedral_mesh`` body the editor disables the controls for the appearance keys a
-mesh doesn't support, because the scene file would refuse them: atmosphere, photometric
-law, opposition surge, albedo texture, disc texture, transits, and the crater controls.
-Each disabled control's tooltip says why. When you switch a body's ``shape_model`` to
-``polyhedral_mesh``, the editor moves the values a mesh refuses out of the scene, and the
-status bar lists them. Switching back puts them back during the same session. A scene
-saved in between doesn't carry them.
+Each body has a tab of its own, with a page for each part of the body: Shape, Mesh,
+Surface, Textures, Atmosphere, and Navigator. Each setting has a checkbox that says
+whether the scene sets it. While the box is clear, the setting is left out of the scene,
+and its control shows, grayed out, the value used by the simulator. Checking the box
+writes that value, and clearing it removes the setting again. A body's two semi-axes are
+always set. A new body sets its name, its range, and its semi-axes, and leaves every
+other setting out.
 
-Each control shows the value the simulator draws the frame with. If the scene leaves a
-setting out, its control shows the default. Some controls sit in a group that turns on
-and off as a whole, such as a body's atmosphere or opposition surge. If the scene leaves
-out such a group, the group starts turned off. If the scene does not set a body's name,
-the editor shows the name the simulator gives it, such as ``SIM-BODY-1`` for the first
-body in the list. If the scene does not set a body's center, the editor shows the center
-of the frame. If the scene does not set a body's limb roughness, the editor shows the
-roughness that body's name gives it.
+Each control shows the value used by the simulator to draw the frame. If the scene does not
+set a body's name, the editor shows the name given to it by the simulator, such as
+``SIM-BODY-1`` for the first body in the list. If the scene does not set a body's
+center, the editor shows the center of the frame. Semi-axis c shows the smaller of the
+other two, and the range shows the body's place in the list, counting from 1. If the
+scene does not set a body's limb roughness, the editor shows the roughness given by that
+body's name. On the Navigator page, each setting left out of the
+navigator's override shows the body's own value, which the navigator uses in its place.
+
+A setting that the body does not use is grayed out, and its tooltip says why. On a
+``polyhedral_mesh`` body, these are the settings that a mesh does not draw: the atmosphere,
+the scattering law, the opposition surge, the textures, the transits, and the craters.
+On an ellipsoid body, they are the mesh settings. The Minnaert exponent is grayed out
+under any other scattering law, and the haze's own settings are grayed out while the
+atmosphere asks for a published haze. A setting that the scene sets stays set when you
+switch the body between an ellipsoid and a mesh, and the tab shows why the scene is
+refused until you clear it.
+
+Spots, storms, transits, and clouds are lists, with a button that adds an entry and a
+button on each entry that removes it. A transit needs a moon disc or a shadow, so a new
+transit starts with a shadow of the default size. While both crater radii are set,
+the editor keeps the smallest below the largest to the precision it shows, so two radii
+that round to the same shown value can still cross, and the scene is then refused.
+Clearing the smallest radius makes the scene use its default, and if that default is
+not below the largest radius, the scene is refused until you change one of them. When you finish typing a body's name, the editor
+puts the old name back if another body has the new name, compared without regard to case,
+and says so in the status bar.
 
 A real moon's limb is lined with hills and crater rims too small for the camera to
 resolve, which soften the edge of its disc. An ellipsoid body named after a moon or
@@ -156,6 +175,39 @@ this body's hills have an RMS height of 0.2 percent of its radius:
 
 Only ellipsoid bodies use the key. A body whose shape model is a polyhedral mesh
 refuses it, because the mesh already carries its own relief.
+
+Each ring feature has a tab of its own, with three pages: Feature, Orbit, and Errors.
+The first feature's tab has a fourth page, Ring system, for the settings shared by every
+feature: the ring plane's geometry, its range and scale, the phase angle, the azimuthal
+structure, and the moonlets. The Feature page lists the radial profile settings of
+every kind of feature. The ones that the feature's kind does not take are grayed out,
+and the tooltip lists the kinds that take them. A setting stays set when you change the
+kind, and the tab shows why the scene is refused until you clear it. If the new kind needs a
+setting that the scene leaves out, such as a wave train's wavelength, the tab shows that
+too until you set it. A new feature is a ringlet with its name, optical depth, width,
+and semimajor axis, and a new ring system sets only its two opening angles. The last
+feature cannot be deleted while the ring system has azimuthal structure or moonlets,
+because their page is on that feature's tab.
+
+If the scene does not set a feature's name, the editor shows the name given to it by the
+simulator, such as ``RING-FEATURE-1`` for the first feature. An edge or a ramp shows the
+side that it fills by default, and the ring system's center shows the center of the
+frame. The orbit's modes and the moonlets are lists, with a button that adds an entry
+and a button on each entry that removes it. A group for an optional block, such as the
+brightness modulation or the edge wave, has a Remove block button that leaves the whole
+block out of the scene. The eccentricity term always stays below
+the semimajor axis. A planted orbit error always leaves the drawn orbit with a positive
+semimajor axis and an eccentricity term below it. The spokes' inner radius always stays
+below their outer radius. A feature's name is checked against
+the other features when you finish typing it, as a body's is.
+
+With a spacecraft ephemeris error in the scene, the ring system needs a range. The
+editor leaves the range for you to set: until you check its box on the Ring system page,
+that page and the ephemeris error group show why the scene is refused.
+
+Each star has a tab of its own. If the scene does not set a star's name, the editor
+shows the name given to it by the simulator, such as ``SIM-1`` for the first star, and a
+star without a position shows the center of the frame. A new star sets only its name.
 
 The camera's own defaults
 =========================
@@ -280,6 +332,27 @@ position, which moves each body and the ring system by parallax. Its displacemen
 are grayed out until the reference range is set, because the displacement is zero
 without it. The error needs a range for every body and for the ring system, and the
 group shows the reason when one is missing.
+
+The Artifacts tab also has a group for each defect (see the next section), under the
+telemetry and detector stages that draw them. Each group is titled with the defect's name in
+words, such as "Hot pixels", and its tooltip begins with the scene key. A defect's check box says whether the
+scene adds the defect's configuration. Checking the box adds the configuration with all of its settings left out,
+and each setting then has a row that works like the detector group's. The defect appears in
+the image only when its activation setting (an expected count, a rate, a probability, or a pixel
+fraction) is positive, unless the camera's detector artifacts turn the defect on, so set that
+row after you check the box. For dead pixels and dead columns, a positive fixed count also
+activates the defect, without an expected count. An unchecked row
+shows the value used by the simulator: the camera's own value, such as its hot-pixel
+charge, or the value that follows from another setting, such as the number of lines cut
+by a truncated frame's fraction, or a window centered in the frame. Dead pixels and dead
+columns take either a fixed count or an expected count, and checking one of the two rows
+clears the other. A defect that the scene's camera or detector cannot draw is grayed
+out, and its tooltip says why. While the scene plants such a defect, its check box stays
+available, so you can take it out. When the camera's detector artifacts are turned on,
+each defect that the camera turns on says so in its title, and the camera's detector
+artifacts check box is grayed out when the camera would turn on a defect that the
+scene's detector cannot draw. The tab scrolls up and down only, and its groups fit the
+width of the window.
 
 The random pixel loss (the missing-data rate, in the detector group) and the cosmic-ray
 rate (in the detector noise group) work on every camera. The detector group also sets

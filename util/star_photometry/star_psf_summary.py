@@ -33,6 +33,7 @@ from util.star_photometry.star_field import (
 )
 
 from spindoctor.sim.render.optics.psf import psf_kernel
+from spindoctor.sim.render.stages import RenderGrid
 
 __all__ = [
     'PSF_MAX_SMEAR_PX',
@@ -328,7 +329,7 @@ def presampled_kernel(
         kernel['r0'] * scale,
         kernel['n'],
         truncation_px=half_px,
-        oversample=fine,
+        grid=RenderGrid((2 * half_px + 1, 2 * half_px + 1), fine),
     )
     blur = _box_1d(scale * fine)
     if bilinear:

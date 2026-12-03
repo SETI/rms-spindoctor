@@ -221,11 +221,11 @@ simulator model below) over the 21 e-/DN of the single gain state.
 **Binned readout mode.** ``noise.by_binning`` gives the values for the 4x4 mode,
 keyed by the binning factor. The mode's published gain is 19.4 e-/DN, so the
 read noise of one binned pixel is the published 23 e- over 19.4, or 1.19 DN, and
-the zero point is 7.0e8 e- per second over 19.4, or 3.61e7 DN per second. Only
-the faint-star limit of a simulated frame reads them.
+the zero point is 7.0e8 e- per second over 19.4, or 3.61e7 DN per second.
+No star limit reads them: a simulated frame of the camera takes its limit from the
+star photometry, as a real frame does.
 The full-resolution ``read_noise_dn`` is a placeholder above the published 23 e-
-over 21 e-/DN, or 1.10 DN, so 1.4 of the 3.2 mag step from an unbinned frame's
-star limit to a binned one's comes from the placeholder.
+over 21 e-/DN, or 1.10 DN.
 
 **Recalibrating.** The measurement tools are in ``util/star_photometry``; its LORRI
 frame selection and the fit are described in its module docstrings. Rerun the fit on

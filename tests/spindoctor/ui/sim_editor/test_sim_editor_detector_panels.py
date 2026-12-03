@@ -313,7 +313,7 @@ def test_the_filter_offers_the_cameras_filter_table(model: Any) -> None:
     model._apply_params_dict({'instrument': 'coiss_nac'})
     combo = model._detector_panel.controls.rows['filter'].editor
     texts = [combo.itemText(i) for i in range(combo.count())]
-    assert ('CL1+CL2' in texts, len(texts)) == (True, 26)
+    assert ('P60+GRN' in texts, len(texts)) == (True, 74)
 
 
 def test_the_gain_states_follow_the_readout_mode(model: Any) -> None:

@@ -332,12 +332,12 @@ class RingOrbit:
     def scaled(self, factor: float) -> RingOrbit:
         """The orbit with every radial quantity scaled by ``factor``.
 
-        Used to move detector-pixel scene values onto an oversampled render
-        grid: radii and radial amplitudes scale; angles, rates, and the
+        Used to move a detector-pixel scene orbit onto a render grid finer than the
+        detector: radii and radial amplitudes scale; angles, rates, and the
         (angular) edge-wave damping do not.
 
         Parameters:
-            factor: The radial scale factor (the oversampling factor).
+            factor: The radial scale factor, the render grid's factor.
 
         Returns:
             The scaled orbit.

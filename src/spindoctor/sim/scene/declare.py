@@ -28,6 +28,7 @@ from spindoctor.schema.errors import RangeError
 __all__ = [
     'BOUNDARIES',
     'DECLARATION',
+    'SCENE_KEY',
     'Asymmetry',
     'Boundary',
     'EditorHint',
@@ -41,6 +42,7 @@ __all__ = [
     'editor_label',
     'optional',
     'required',
+    'scene_key',
     'set_mapping',
     'set_values',
     'typed_blocks',
@@ -57,6 +59,10 @@ BOUNDARIES: tuple[str, ...] = get_args(Boundary)
 
 #: The metadata key a scene field's declaration is stored under.
 DECLARATION = 'scene'
+
+#: The metadata key that holds a field's key in a scene mapping, for a field whose name
+#: differs from that key, such as an artifact-mode parameter whose key is a Python keyword.
+SCENE_KEY = 'key'
 
 
 def _non_empty(value: str) -> str:
@@ -406,6 +412,19 @@ _UNIT_ENDINGS: tuple[tuple[str, str], ...] = (
 )
 
 
+def scene_key(item: dataclasses.Field[Any]) -> str:
+    """The key that a scene mapping writes a field under.
+
+    Parameters:
+        item: A field of a typed scene block.
+
+    Returns:
+        The key held in the field's metadata under :data:`SCENE_KEY`, else the field's
+        name.
+    """
+    return str(item.metadata.get(SCENE_KEY, item.name))
+
+
 def editor_label(item: dataclasses.Field[Any]) -> str:
     """The scene editor's label for a field, with its unit.
 
@@ -422,7 +441,7 @@ def editor_label(item: dataclasses.Field[Any]) -> str:
     declared = declaration_of(item)
     if declared.label is not None:
         return declared.label
-    name, unit = item.name, None
+    name, unit = scene_key(item), None
     for ending, symbol in _UNIT_ENDINGS:
         if name.endswith(ending) and len(name) > len(ending):
             name, unit = name.removesuffix(ending), symbol

@@ -27,6 +27,7 @@ from scipy.signal import fftconvolve
 from util.sim_realism.profiles import ee_radius, encircled_energy, radial_profile
 
 from spindoctor.sim.render.optics.psf import psf_kernel
+from spindoctor.sim.render.stages import RenderGrid
 
 __all__ = [
     'ApertureResult',
@@ -810,7 +811,10 @@ def _block_response(key: tuple[float, ...], truncation_px: int, oversample: int)
     Returns:
         The kernel convolved with an ``oversample``-square box of ones.
     """
-    kernel = psf_kernel(*key, truncation_px=truncation_px, oversample=oversample)
+    span = 2 * truncation_px + 1
+    kernel = psf_kernel(
+        *key, truncation_px=truncation_px, grid=RenderGrid((span, span), oversample)
+    )
     response: FloatArray = fftconvolve(kernel, np.ones((oversample, oversample)))
     return response
 

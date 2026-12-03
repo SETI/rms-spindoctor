@@ -156,7 +156,7 @@ def test_no_overrides_returns_the_live_block() -> None:
 
 def test_overrides_reach_the_obs_inst_config() -> None:
     """A scene's instrument_config override is visible on the obs inst config."""
-    params = frame_scene(instrument_config={'noise': {'read_noise_dn': 12.0}})
+    params = frame_scene(instrument='generic', instrument_config={'noise': {'read_noise_dn': 12.0}})
     obs = ObsSim.from_file('/tmp/sim_test.json', sim_params=params)
     assert obs.inst_config.noise.read_noise_dn == 12.0
 

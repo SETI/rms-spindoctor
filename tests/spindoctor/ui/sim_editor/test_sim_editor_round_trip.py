@@ -109,7 +109,7 @@ _FULL_SCENE: dict[str, Any] = {
         'instrument_defaults': True,
         'adversarial': True,
         # One telemetry structured loss and two detector modes, all available on
-        # coiss_nac, so the round-trip exercises the generated mode rows, not only
+        # coiss_nac, so the round-trip exercises the generated mode panels, not only
         # the two switches.
         'missing_lines': {'expected_events': 2.0, 'contiguous_run': True},
         'banding': {'probability': 0.5, 'amplitude': 3.0},
@@ -386,7 +386,7 @@ def test_gui_authored_scene_save_load_idempotent(
     model.sim_params['size_u'] = 128
     model._add_body_tab()
     model._add_ring_tab()
-    model._add_star_tab()  # GUI-added star carries a list psf_size
+    model._add_star_tab()
 
     file1 = tmp_path / 'gui1.yaml'
     monkeypatch.setattr(
@@ -411,7 +411,7 @@ def test_gui_authored_scene_save_load_idempotent(
 def test_gui_added_star_scene_saves_without_error(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """Saving a scene with a GUI-added star succeeds and preserves psf_size."""
+    """Saving a scene with a GUI-added star succeeds and writes only the star's name."""
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
@@ -424,7 +424,7 @@ def test_gui_added_star_scene_saves_without_error(
     _no_critical(monkeypatch)
     model._save_scene()
     loaded = load_sim_scene(out)
-    assert loaded['stars'][0]['psf_size'] == [11, 11]
+    assert loaded['stars'][0] == {'name': 'Star1'}
 
 
 def test_ring_spk_error_scene_authors_and_validates(
@@ -432,18 +432,15 @@ def test_ring_spk_error_scene_authors_and_validates(
 ) -> None:
     """A ring + spk_error scene authored through the editor saves cleanly.
 
-    spk_error requires range_km on the ring system; the first feature tab's
-    physical-range control makes the key authorable (absent unless set).
+    spk_error requires range_km on the ring system, which the ring system's page sets.
     """
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
     model._add_ring_tab()
-    tab_idx = model._find_tab_by_properties('ring', 0)
-    assert tab_idx is not None
-    ring_tab = model._tabs.widget(tab_idx)
-    ring_tab.range_km_check.click()
-    ring_tab.range_km_spin.setValue(2.0e6)
+    range_km = model._ring_system_panel.controls.rows['range_km']
+    range_km.set_check.setChecked(True)
+    range_km.editor.setValue(2.0e6)
     assert model.sim_params['ring_system']['range_km'] == 2.0e6
     reference = model._spk_error_panel.controls.rows['reference_range_km']
     reference.set_check.setChecked(True)
@@ -526,7 +523,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     assert settings_for(resaved).detector.detector_model == 'vidicon'
 
 
-def test_load_full_scene_syncs_mode_rows(
+def test_load_full_scene_syncs_mode_panels(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
     """Loading the full-inventory scene checks its adversarial switch and modes."""
@@ -537,25 +534,30 @@ def test_load_full_scene_syncs_mode_rows(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    assert model._adversarial_check.isChecked() is True
-    assert model._mode_rows['missing_lines'].group.isChecked() is True
-    assert model._mode_rows['banding'].group.isChecked() is True
-    assert model._mode_rows['bloom'].group.isChecked() is True
-    expected_events = model._mode_rows['missing_lines']._scalar_widgets['expected_events'].value()
-    assert expected_events == 2.0
+    panel = model._artifacts_panel
+    assert panel.adversarial.is_set() is True
+    assert panel.modes['missing_lines'].is_set() is True
+    assert panel.modes['banding'].is_set() is True
+    assert panel.modes['bloom'].is_set() is True
+    row = panel.modes['missing_lines'].controls.rows['expected_events']
+    assert row.is_set() is True
+    assert row.value() == 2.0
 
 
 def test_gui_authored_mode_scene_validates(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """A scene authored through the mode rows saves and reloads cleanly."""
+    """A scene authored through the mode panels saves and reloads cleanly."""
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
-    row = model._mode_rows['missing_lines']
-    row.group.setChecked(True)
-    row._scalar_widgets['expected_events'].setValue(2.0)
-    model._adversarial_check.setChecked(True)
+    panel = model._artifacts_panel
+    mode = panel.modes['missing_lines']
+    mode.group.setChecked(True)
+    row = mode.controls.rows['expected_events']
+    row.set_check.setChecked(True)
+    row.editor.setValue(2.0)
+    panel.adversarial.set_check.setChecked(True)
 
     out = tmp_path / 'modes.yaml'
     monkeypatch.setattr(
@@ -631,58 +633,6 @@ def test_load_full_scene_syncs_star_asymmetry_controls(
     assert model._expected_tier_combo.currentText() == 'high'
 
 
-def test_load_full_scene_syncs_confounder_star_tab(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """The confounder star's tab reflects its planted truth keys after load."""
-    src = tmp_path / 'full.yaml'
-    save_sim_scene(_FULL_SCENE, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    # S2 is the non-navigable confounder; find its tab by name.
-    s2_index = next(i for i, s in enumerate(model.sim_params['stars']) if s['name'] == 'S2')
-    tab_idx = model._find_tab_by_properties('star', s2_index)
-    assert tab_idx is not None
-    tab = model._tabs.widget(tab_idx)
-    assert tab.navigable_check.isChecked() is False
-    assert tab.catalog_error_check.isChecked() is True
-    assert tab.companion_group.isChecked() is True
-    assert tab.delta_mag_check.isChecked() is True
-
-
-def test_load_full_scene_syncs_ring_advanced_groups(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """The first ring tab reflects the orbit-perturbation and truth blocks after load."""
-    src = tmp_path / 'full.yaml'
-    save_sim_scene(_FULL_SCENE, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    tab_idx = model._find_tab_by_properties('ring', 0)
-    assert tab_idx is not None
-    tab = model._tabs.widget(tab_idx)
-    assert len(tab.mode_rows) == 1
-    assert tab.mode_rows[0].m_spin.value() == 2
-    assert tab.edge_wave_group.isChecked() is True
-    assert tab.edge_wave_damp_spin.value() == 30.0
-    assert tab.orbit_error_group.isChecked() is True
-    assert tab.orbit_error_a_spin.value() == 1.0
-    assert tab.orbit_sigma_group.isChecked() is True
-    assert tab.azimuthal_modulation_group.isChecked() is True
-    assert tab.modulation_phase_spin.value() == 30.0
-    assert tab.azimuthal_shadow_group.isChecked() is True
-    assert tab.azimuthal_spokes_group.isChecked() is True
-    assert tab.moonlets_group.isChecked() is True
-    assert len(tab.moonlet_rows) == 1
-    assert tab.moonlet_rows[0].propeller_group.isChecked() is True
-
-
 def _key_paths(value: Any, prefix: str = '') -> set[str]:
     """Collect every nested mapping key of ``value`` as a dotted path.
 
@@ -718,60 +668,43 @@ def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
     return paths
 
 
-def test_gui_authored_ring_system_reaches_every_schema_key(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Every ring_system schema key is authorable through the editor's widgets.
+def _set_every_key(controls: Any) -> None:
+    """Add an entry to each entry list of ``controls``, then check every unset row that
+    the operator can check, at any depth."""
+    for entries in controls.lists.values():
+        entries.add_button.click()
+        for entry in entries.entry_controls:
+            _set_every_key(entry)
+    for nested in controls.nested.values():
+        _set_every_key(nested)
+    for row in controls.rows.values():
+        if not row.is_set() and row.set_check.isEnabled():
+            row.set_check.setChecked(True)
 
-    Authors a three-feature ring system purely through widget handlers (a
-    ringlet carrying every orbit perturbation and error block, a wave train,
-    and an in-side ramp, plus every system-level truth block), saves it, and
-    asserts the loaded scene's dotted key paths cover the schema's full
-    ring_system inventory.
+
+def test_gui_authored_ring_system_reaches_every_schema_key(model: Any) -> None:
+    """Every ring_system key is authorable through the ring panels' controls.
+
+    Three features, a ringlet, a wave train, and a ramp, take every radial shape key
+    between them.  Every row of their panels and of the ring system's page is checked,
+    with an entry added to each entry list.
     """
-    # The expected key paths are read from the ring system's types, so a key added
-    # to a type alone reaches this coverage assertion.
-    model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
-    model._add_ring_tab()
-    tab = model._tabs.widget(model._find_tab_by_properties('ring', 0))
-    # Feature 0 (ringlet): every per-feature block.
-    tab.edge_wave_group.setChecked(True)
-    tab.orbit_error_group.setChecked(True)
-    tab.orbit_sigma_group.setChecked(True)
-    model._on_ring_add_mode(0)
-    # Photometric truth scalars and the system scalars write on change, so
-    # drive their handlers off the widget defaults.
-    model._on_ring_field(0, 'albedo', 0.6)
-    model._on_ring_field(0, 'phase_g', -0.2)
-    model._on_ring_system_field('phase_deg', 40.0)
-    model._on_ring_system_field('km_per_pixel', 100.0)
-    # System-level: range, truth clutter, and a moonlet with a propeller.
-    tab.range_km_check.click()
-    tab.azimuthal_modulation_group.setChecked(True)
-    tab.azimuthal_shadow_group.setChecked(True)
-    tab.azimuthal_spokes_group.setChecked(True)
-    tab.moonlets_group.setChecked(True)
-    model._on_ring_add_moonlet()
-    tab.moonlet_rows[0].propeller_group.setChecked(True)
-    # Features 1 and 2 cover the remaining kind-specific shape keys.
-    model._add_ring_tab()
-    model._on_ring_kind(1, 'wave')
-    model._add_ring_tab()
-    model._on_ring_kind(2, 'ramp')
-    ramp_tab = model._tabs.widget(model._find_tab_by_properties('ring', 2))
-    ramp_tab.side_combo.setCurrentText('in')
+    for _ in range(3):
+        model._add_ring_tab()
+    for index, kind in ((1, 'wave'), (2, 'ramp')):
+        kind_row = model._ring_panels[index].rows()['kind']
+        kind_row.editor.setCurrentText(kind)
+    for panel in model._ring_panels:
+        for _, controls in panel.groups:
+            _set_every_key(controls)
+    _set_every_key(model._ring_system_panel.controls)
+    model._ring_panels[1].rows()['width_px'].set_check.setChecked(False)
 
-    out = tmp_path / 'ring_full.yaml'
-    monkeypatch.setattr(
-        QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._save_scene()
-    loaded = load_sim_scene(out)
-
-    authored = _key_paths(loaded['ring_system'])
-    expected = _type_key_paths(RingSystem)
-    missing = expected - authored
+    features = model.sim_params['ring_system']['features']
+    assert 'width_px' not in features[1]
+    assert 'width_px' in features[2]
+    authored = _key_paths(model.sim_params['ring_system'])
+    missing = _type_key_paths(RingSystem) - authored
     assert not missing, f'ring_system keys not reachable from the editor: {sorted(missing)}'

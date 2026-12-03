@@ -18,6 +18,7 @@ from tests.spindoctor.sim.scenes import frame_scene, settings_for
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.render.optics.psf import psf_kernel
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -65,7 +66,7 @@ def test_resolved_kernel_is_a_pure_gaussian_at_the_configured_sigma() -> None:
         psf.r0,
         psf.n,
         truncation_px=16,
-        oversample=1,
+        grid=RenderGrid((64, 64), 1),
     )
     radius = kernel.shape[0] // 2
     offsets = np.arange(-radius, radius + 1, dtype=np.float64)
