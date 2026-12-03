@@ -6,10 +6,12 @@ A flat field lets the statistical properties of each term be asserted in DN.
 from typing import Any
 
 import numpy as np
+import pytest
 from tests.spindoctor.sim.scenes import settings_for, typed_scene
 
 from spindoctor.sim.instruments.resolvers import resolve_shutter_offset_sec
 from spindoctor.sim.render.detector import apply_detector
+from spindoctor.sim.render.detector.chain import NOISE_KEYS_READ
 from spindoctor.sim.render.stages import SimFrame
 
 # coiss_nac catalog: nominal surface scale 55k e- per signal 1.0 over the 1 s
@@ -38,7 +40,7 @@ def _run_detector(
         settings=settings_for(params),
         scene=typed_scene(params),
     )
-    apply_detector(frame, params=params)
+    apply_detector(frame)
     return frame.signal
 
 
@@ -106,3 +108,47 @@ def test_read_noise_absent_is_zero_on_the_floor() -> None:
     """With no noise block the resolved read noise is zero."""
     dp = settings_for({'instrument': 'coiss_nac', 'random_seed': 1}).detector
     assert dp.read_noise_e == 0.0
+
+
+# A calibrated camera of each chain, so the calibration residuals take effect.
+_CHAIN_CAMERAS = {'ccd': 'coiss_calib_nac', 'vidicon': 'vgiss_2_nac'}
+# A cosmic-ray rate every frame of the check below carries, so the keys that shape a
+# hit have hits to shape.
+_BASE_RATE = 0.01
+# A value for each noise key path that differs from the base noise block.
+_CHANGED_NOISE: dict[str, Any] = {
+    'poisson': True,
+    'read_noise_dn': 5.0,
+    'cosmic_ray_events_per_pixel_per_sec': 2.0 * _BASE_RATE,
+    'cosmic_ray_readout_dwell_sec': 10.0,
+    'cosmic_ray_amplitude_e': 5000.0,
+    'cosmic_ray_spread_px': 1.5,
+    'dark_current_e_per_sec': 100.0,
+    'calibration_column_residual_e': 50.0,
+    'calibration_pixel_residual_e': 50.0,
+    'vidicon.read_noise_line_dn': 3.0,
+    'vidicon.read_noise_pixel_dn': 3.0,
+}
+
+
+def _noise_with(path: str) -> dict[str, Any]:
+    """The base noise block with one key path changed."""
+    noise: dict[str, Any] = {'cosmic_ray_events_per_pixel_per_sec': _BASE_RATE}
+    head, _, tail = path.partition('.')
+    if tail:
+        noise[head] = {tail: _CHANGED_NOISE[path]}
+    else:
+        noise[head] = _CHANGED_NOISE[path]
+    return noise
+
+
+@pytest.mark.parametrize('path', sorted(_CHANGED_NOISE))
+@pytest.mark.parametrize('chain', sorted(_CHAIN_CAMERAS))
+def test_a_chain_reads_exactly_its_declared_noise_keys(chain: str, path: str) -> None:
+    """Changing a noise key changes the frame exactly when the chain declares it read."""
+    camera = _CHAIN_CAMERAS[chain]
+    base = _run_detector(
+        0.3, size=64, instrument=camera, noise={'cosmic_ray_events_per_pixel_per_sec': _BASE_RATE}
+    )
+    changed = _run_detector(0.3, size=64, instrument=camera, noise=_noise_with(path))
+    assert (not np.array_equal(base, changed)) == (path in NOISE_KEYS_READ[chain])

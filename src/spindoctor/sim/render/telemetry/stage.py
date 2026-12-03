@@ -39,7 +39,6 @@ Adversarial placement (``artifacts.adversarial``) biases each stochastic mode
 onto the navigation features; it is uniform otherwise.
 """
 
-from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -84,7 +83,7 @@ _EMPTY_LOCI = FeatureLoci(
 )
 
 
-def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
+def apply_telemetry(frame: SimFrame) -> None:
     """Telemetry stage: apply structured data loss and missing-data markers.
 
     Runs after the detector stage, so loss overwrites readout values the way a
@@ -94,9 +93,8 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
         frame: The frame whose signal plane is modified in place; its
             ``truth['artifacts']`` map receives each applied mode's realized
             geometry.  Must be at the detector grid (``oversample == 1``).
-        params: Unused; the stage reads the frame's typed scene.  Each mode's resolved
-            configuration and the resolved detector's ADC ceiling, missing-data rate, and
-            calibration are the frame's settings
+            Each mode's resolved configuration and the resolved detector's ADC ceiling,
+            missing-data rate, and calibration are the frame's settings
             (:class:`~spindoctor.sim.render.settings.RenderSettings`).
     """
     if frame.oversample != 1:

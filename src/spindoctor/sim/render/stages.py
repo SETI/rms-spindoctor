@@ -60,7 +60,6 @@ position in frame pixels.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -138,12 +137,11 @@ class Stage(Protocol):
     docstring).
 
     Parameters:
-        frame: The frame to mutate.
-        params: The full validated scene ``sim_params`` mapping.  A stage
+        frame: The frame to mutate.  A stage reads the frame's typed scene, and a stage
             whose scene block is absent is disabled and contributes nothing.
     """
 
-    def __call__(self, frame: SimFrame, *, params: Mapping[str, Any]) -> None: ...
+    def __call__(self, frame: SimFrame) -> None: ...
 
 
 def new_sim_frame(size_v: int, size_u: int, *, settings: RenderSettings, scene: Scene) -> SimFrame:
@@ -288,7 +286,7 @@ def _covering_index_map(index_map: Any, os: int) -> Any:
     return np.where(empty > best_count, np.asarray(0, dtype=dtype), best_label)
 
 
-def downsample_to_detector(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
+def downsample_to_detector(frame: SimFrame) -> None:
     """Cut the frame out of the planes, then box-downsample it to the detector grid.
 
     The margin the planes carry past the frame (see :class:`SimFrame`) is dropped
@@ -304,10 +302,7 @@ def downsample_to_detector(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
 
     Parameters:
         frame: The frame to downsample in place.
-        params: The scene mapping.  Unused, since downsampling has no scene knobs; it
-            is accepted because every stage takes the same arguments.
     """
-    del params
     os = frame.oversample
     if os == 1:
         crop_to_frame(frame)

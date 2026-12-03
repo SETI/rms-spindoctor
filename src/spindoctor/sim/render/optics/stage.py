@@ -35,8 +35,7 @@ spread by nothing after it, so it is added to the frame alone.
 """
 
 import math
-from collections.abc import Mapping
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 
@@ -236,7 +235,7 @@ def _turned_ramp(
     )
 
 
-def apply_optics(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
+def apply_optics(frame: SimFrame) -> None:
     """Optics stage: apply the scene's optical-path effects in place.
 
     Runs the smear, distortion, PSF, ghost, and stray-light sub-stages in the
@@ -249,8 +248,6 @@ def apply_optics(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
 
     Parameters:
         frame: The frame whose signal and point-source planes are modified.
-        params: The scene mapping, which this stage leaves unread: it reads the frame's
-            typed scene.
     """
     scene = frame.scene
     optics = scene.optics

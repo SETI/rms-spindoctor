@@ -566,7 +566,7 @@ def test_ring_spk_error_scene_authors_and_validates(
 def test_partial_detector_scene_edit_preserves_authored_keys(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """Nudging one detector spin keeps an authored quantization key intact."""
+    """Setting one detector key keeps an authored quantization key intact."""
     scene = {
         'instrument': 'coiss_nac',
         'size_v': 64,
@@ -581,7 +581,9 @@ def test_partial_detector_scene_edit_preserves_authored_keys(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    model._detector_gain_state_spin.setValue(3)
+    row = model._detector_panel.controls.rows['gain_state']
+    row.set_check.setChecked(True)
+    row.editor.setCurrentText('3')
 
     out = tmp_path / 'partial_edited.yaml'
     monkeypatch.setattr(
@@ -595,7 +597,7 @@ def test_partial_detector_scene_edit_preserves_authored_keys(
 def test_vgiss_scene_stays_vidicon_through_an_edit(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """Editing a vgiss detector spin never backfills a ccd detector_model."""
+    """Editing a vgiss detector key never backfills a ccd detector_model."""
     scene = {
         'instrument': 'vgiss_1_nac',
         'size_v': 64,
@@ -610,9 +612,10 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    # The widgets display the vgiss detector defaults for unauthored keys.
-    assert model._detector_model_combo.currentText() == 'vidicon'
-    model._detector_exposure_ref_spin.setValue(3.0)
+    # The unset rows show the vgiss camera's values.
+    panel = model._detector_panel
+    assert panel.controls.rows['detector_model'].editor.currentText() == 'vidicon'
+    panel.controls.rows['exposure_ref_sec'].editor.setValue(3.0)
 
     out = tmp_path / 'vgiss_edited.yaml'
     monkeypatch.setattr(
@@ -640,7 +643,7 @@ def test_load_full_optics_syncs_group_states(
     assert len(model._smear_rows) == 2
     assert model._ghosts_group.isChecked() is True
     assert model._spk_error_group.isChecked() is True
-    assert model._detector_group.isChecked() is True
+    assert model._detector_panel.controls.block() == _FULL_SCENE['detector']
     assert [check.isChecked() for check in model._default_group_checks.values()] == [True] * 4
 
 
@@ -655,7 +658,8 @@ def test_load_then_disable_optics_clears_blocks(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    model._detector_group.setChecked(False)
+    for row in model._detector_panel.controls.rows.values():
+        row.set_check.setChecked(False)
     assert 'detector' not in model.sim_params
 
 

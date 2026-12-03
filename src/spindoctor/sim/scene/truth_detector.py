@@ -48,11 +48,18 @@ from spindoctor.sim.scene.fields import DEFAULT_BINNING
 __all__ = [
     'CONTOUR_STEP_MAX',
     'DEFAULT_CONTOUR_STEP',
+    'QUANTIZATION_READERS',
     'ContourStep',
     'DetectorOverride',
     'Noise',
     'NoiseVidicon',
 ]
+
+#: The ``detector`` keys that one quantization alone reads, each with that quantization.
+QUANTIZATION_READERS: dict[str, str] = {
+    'downlink_table': 'sqrt_lut',
+    'contour_step': 'contour_8bit',
+}
 
 #: The largest step of the ``contour_8bit`` quantization: the top code of the 8-bit
 #: word it posterizes.
@@ -86,11 +93,13 @@ class NoiseVidicon:
         'truth',
         'The sigma of the read noise every pixel of one line shares, in DN.',
         when_absent=_CAMERA_DEFAULT,
+        label='Line read noise (DN)',
     )
     read_noise_pixel_dn: ReadNoisePixelDn | None = optional(
         'truth',
         'The sigma of the read noise of each pixel, in DN.',
         when_absent=_CAMERA_DEFAULT,
+        label='Pixel read noise (DN)',
     )
 
 
@@ -118,6 +127,7 @@ class Noise:
         'truth',
         'Whether the CCD chain adds Poisson shot noise to its electron image.',
         when_absent='on under the noise group, else off',
+        label='Poisson shot noise',
     )
     read_noise_dn: NonNeg | None = optional(
         'truth',
@@ -137,6 +147,7 @@ class Noise:
         "camera's rate by the native pixels in a frame pixel.",
         when_absent=_CAMERA_COSMIC_RAYS,
         editor=EditorHint(minimum=0.0, maximum=0.01, decimals=5, step=0.0001),
+        label='Cosmic rays (events/px/s)',
     )
     cosmic_ray_readout_dwell_sec: CosmicRayReadoutDwellSec | None = optional(
         'truth',
@@ -182,6 +193,7 @@ class Noise:
         'truth',
         'The read noise of the vidicon chain, which only a frame rendered through it reads.',
         when_absent=_CAMERA_DEFAULT,
+        label='Vidicon read noise',
     )
 
 
@@ -249,11 +261,13 @@ class DetectorOverride:
         'The fraction of the well a signal of 1.0 fills at the reference exposure. On a '
         "CCD camera it replaces the camera's nominal surface scale.",
         when_absent="the camera's value",
+        label='Signal full-scale fraction',
     )
     exposure_ref_sec: ExposureRefSec | None = optional(
         'truth',
         'The reference exposure, in seconds. A scene sets this or ``filter``, never both.',
         when_absent="the camera's value, or the one the filter sets",
+        label='Reference exposure (s)',
     )
     filter: Str | None = optional(
         'truth',
@@ -277,6 +291,7 @@ class DetectorOverride:
         'truth',
         'The DN step of the ``contour_8bit`` quantization. Only that quantization reads it.',
         default=DEFAULT_CONTOUR_STEP,
+        label='Contour step (DN)',
     )
     missing_data_rate: MissingDataRate | None = optional(
         'truth',

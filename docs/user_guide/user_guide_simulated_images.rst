@@ -241,17 +241,30 @@ the scene plants an offset. Until then you cannot drag an object on the picture,
 because it shows the earlier scene; the object's tab still edits it. Once an edit
 makes the scene valid again, the preview redraws as usual.
 
-The Artifacts tab's detector noise group has a row for each noise setting. A row's
-check box says whether the scene sets the value. While the box is unchecked, the scene
-leaves the setting out, and the row shows, grayed, the value the simulator will use,
-such as the camera's own read noise when the camera's noise is turned on. Checking the
-box puts that value in the scene, and unchecking it takes the setting out again. A new
-scene leaves every noise setting out, as a scene file without a noise section does.
+The Artifacts tab's detector group and detector noise group have a row for each
+detector and noise setting. Each row's label gives the setting in words with its unit,
+and its tooltip gives the name the scene file uses. A row's check box says whether the
+scene sets the value. While the box is unchecked, the setting is left out of the scene,
+and the row shows, grayed, the value used by the simulator, such as the camera's own
+gain state, or its read noise when the camera's noise is turned on. Checking the box
+puts that value in the scene, and unchecking it takes the setting out again. A new
+scene leaves every detector and noise setting out, as a scene file without those
+sections does. Numbers drop their trailing zeros, and a very small rate reads in
+scientific notation, such as ``2e-5``, which you can also type.
 
-The random pixel loss (the missing-data rate, in the Artifacts tab's detector override)
-and the cosmic-ray rate (in the detector noise group) work on every camera. The
-detector override
-also sets the image's saturation level. On a camera that delivers raw counts the
+The gain state, binning, downlink table, and filter rows list the camera's own choices:
+its gain states in the chosen readout mode, its readout modes, its downlink tables, and
+its filters. A row whose setting the scene's camera does not use is grayed out, and its
+tooltip says why. A noise setting that the camera's detector ignores is grayed out, such
+as shot noise on a vidicon camera. The same holds for a filter or downlink table on a
+camera that has none, and for a downlink table or contour step that the scene's
+quantization does not read.
+If an edit breaks a rule that ties two settings together, such as a filter and a
+reference exposure set at once, the group shows the reason below its rows.
+
+The random pixel loss (the missing-data rate, in the detector group) and the cosmic-ray
+rate (in the detector noise group) work on every camera. The detector group also sets
+the image's saturation level. On a camera that delivers raw counts the
 navigator keeps using the camera's own level, so a scene can show how navigation copes
 with a detector that saturates early. A calibrated frame has no saturation level for the
 navigator to use.
