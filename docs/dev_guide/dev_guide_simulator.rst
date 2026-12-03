@@ -4663,8 +4663,9 @@ The bodies, the stars, and the ring system also have sections of their own,
 block is in :ref:`sim-instrument-config`.
 
 ``sky_counts`` (truth) sets the background-sky star field: ``a`` and ``b`` set the
-cumulative count law ``log10 N(<m) = a + b*m`` per square degree, ``density_factor``
-scales the count (1 is mid galactic latitude), and ``diffuse_e_per_px`` adds an
+cumulative count law ``log10 N(<m) = a + b*m`` per square degree (by default the law
+at galactic latitude 30 degrees, see :ref:`the count law <sim-sky-count-law>`),
+``density_factor`` scales the count (1 leaves it unscaled), and ``diffuse_e_per_px`` adds an
 optional flat diffuse-sky floor in the detector's native point-source unit (electrons
 per pixel on a CCD, DN per pixel on the Voyager vidicon). The sky stars are
 contaminants: the navigator receives no catalog for them, and they render through the
@@ -4957,13 +4958,79 @@ where it can.
 
 A background-sky star field is added by the truth-side top-level ``sky_counts``
 map: star counts are drawn from the cumulative law ``log10 N(<m) = a + b*m`` per
-square degree (interim mid-galactic-latitude values ``a = -3.1``, ``b = 0.34``),
-scaled by the frame's field of view and the ``density_factor`` multiplier, down
-to a faint cutoff, and rendered through the same flux/point-mass path as catalog
-stars. An optional ``diffuse_e_per_px`` adds a flat diffuse-sky floor,
+square degree, scaled by the frame's field of view and the ``density_factor``
+multiplier, down to a faint cutoff, and rendered through the same flux/point-mass
+path as catalog stars. An optional ``diffuse_e_per_px`` adds a flat diffuse-sky floor,
 expressed in the detector's native point-source unit (electrons per pixel on a
 CCD, DN per pixel on the Voyager vidicon, like the plane it adds to). The sky
 stars carry no catalog, so to the navigator they are pure confounders.
+
+.. _sim-sky-count-law:
+
+**The count law.** Star counts depend on galactic latitude: near the plane of the
+Milky Way there are more stars, and the count also rises faster toward faint
+magnitudes. The law of :func:`~spindoctor.sim.scene.truth.sky_counts_law` gives
+``a`` and ``b`` at any latitude. Each grows linearly with ``log10(1 / sin |lat|)``,
+which stops growing within 9.5 degrees of the plane. Its constants,
+:data:`~spindoctor.sim.scene.truth.SKY_COUNTS_LATITUDE_LAW`, are fitted to UCAC4 counts
+of Johnson V from 10 to 16, the range where UCAC4 is complete, on 1500 random
+one-degree patches of sky (``util/sim_realism/sim_realism_sky_counts.py``). A scene
+that leaves ``a`` and ``b`` out gets the law at galactic latitude 30 degrees, the
+median latitude of the sky. A scene that stands for a field at another latitude sets
+both keys from the table:
+
+.. list-table:: The count law by galactic latitude
+   :header-rows: 1
+
+   * - Latitude (degrees)
+     - ``a``
+     - ``b``
+     - Stars per square degree brighter than V 14
+   * - 0 to 9.5
+     - -2.852
+     - 0.411
+     - 786
+   * - 15
+     - -2.700
+     - 0.382
+     - 441
+   * - 20
+     - -2.607
+     - 0.364
+     - 309
+   * - 30 (the default)
+     - -2.480
+     - 0.340
+     - 190
+   * - 45
+     - -2.365
+     - 0.318
+     - 122
+   * - 60
+     - -2.297
+     - 0.305
+     - 94
+   * - 90
+     - -2.249
+     - 0.296
+     - 79
+
+The fit's RMS residual is 0.04 dex over V 10 to 16. Brighter than V 10 the law gives
+too many stars: 1.4 to 2.3 times the Tycho-2 count at V 8. Fainter than V 16, past the
+depth of UCAC4, the law is extrapolated.
+
+The law was checked against the image library's Cassini ISS and LORRI star frames. For
+each frame, the check finds the magnitude at which half of the frame's catalog stars
+are detected, and the part of the frame that is clear of bodies and rings. The law at
+the frame's galactic latitude gives the number of stars brighter than that magnitude
+in that area, and the check divides it by the number of catalog stars detected in the
+frame. The pass criterion was fixed before the comparison: a median ratio within a
+factor of 1.5, and two thirds of the frames within a factor of 2. Of the 21 frames, 12
+gave a pointing that enough of their stars agree on, so their stars could be measured.
+On those 12 the median ratio is 0.99, and 8 of the 12 frames lie within a factor of 2,
+so the check passes, with the second condition met exactly at its limit. The Voyager
+frames were left out of the check, because the simulator's Voyager plate scale is
+under review.
 
 Every star -- catalog or sky -- is a flux-normalized point source: its total
 signal is ``zero_point * 10**(-0.4 * vmag) * exposure_sec`` (the per-instrument
