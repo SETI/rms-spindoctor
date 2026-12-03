@@ -293,6 +293,14 @@ def test_the_star_log_line_carries_the_recorded_position() -> None:
     assert _logged_position(line, 'U') == pytest.approx(_SCENE_STAR_U, abs=5e-4)
 
 
+def test_the_star_log_line_reads_a_star_with_no_spectral_class() -> None:
+    """A star whose spectral class is missing or empty logs the fallback class."""
+    entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
+    star = star_record(IdealizedStar(**entry), index=0, default_v=0.0, default_u=0.0)
+    star.spectral_class = ''
+    assert 'SCLASS  XX' in star_short_info(star)
+
+
 def test_a_scene_star_predicts_where_the_renderer_draws_it() -> None:
     """A prediction built from a scene entry lands on the star the renderer drew.
 

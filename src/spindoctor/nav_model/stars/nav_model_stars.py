@@ -604,7 +604,7 @@ def star_short_info(star: MutableStar) -> str:
         f'VMAG {(-1.0 if star.vmag is None else star.vmag):6.3f} '
         f'JBMAG {jb:6.3f} '
         f'JVMAG {jv:6.3f} '
-        f'SCLASS {clean_sclass(star.spectral_class or ""):>3s} '
+        f'SCLASS {clean_sclass(star.spectral_class or None):>3s} '
         f'TEMP {temp:6.0f} '
         f'CONFLICT {star.conflicts}'
     )

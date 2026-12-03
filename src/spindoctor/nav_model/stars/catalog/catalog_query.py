@@ -387,7 +387,9 @@ def stars_in_extfov(
         radec_movement: Optional half-exposure ``(dra, ddec)`` shift.
 
     Returns:
-        Stars that fit inside the extfov with PSF support included.
+        Stars inside the extfov.  Each star fits its PSF window inside the extfov, except
+        a YBSC or Tycho-2 star outside the camera magnitude range: it is never drawn, so
+        it is returned whatever its window does at the frame's edge.
     """
     ra_min, ra_max, dec_min, dec_max = obs.ra_dec_limits_ext()
     if catalog_window is None:
