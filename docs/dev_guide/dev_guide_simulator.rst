@@ -368,7 +368,7 @@ applies where. The *channel* is structural:
   limit that does not match the scene's noise. The saturation ceiling works the same
   way: ``detector.saturation_dn`` clips the image, and on a raw-DN camera the
   navigator masks at its own block's ``noise.saturation_dn`` (a calibrated camera
-  has no saturation mask). That is planted model error, exactly what such a scene is
+  skips the saturation mask). That is planted model error, exactly what such a scene is
   for. The limit never reads the simulator's camera tables.
 - ``tests/spindoctor/sim/test_information_boundary.py`` constructs a scene
   exercising every ``TRUTH_KEYS`` entry and asserts none is reachable through

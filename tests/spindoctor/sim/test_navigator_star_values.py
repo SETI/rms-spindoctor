@@ -11,7 +11,7 @@ number of at least 0, a zero point and the PSF width are finite and positive, an
 of them is null.  A camera whose navigator block has star photometry gives its limit
 from the photometry, so a scene for one sets these values nowhere; the generic camera's
 limit reads them.  The table is keyed by binning factors of at least 2, holds only
-entries a frame of the instrument reads, and each of its entries is a mapping that sets
+entries that a frame of the instrument reads, and each of its entries is a mapping that sets
 only a read noise and a zero point.
 
 Each instrument entry spells every readout mode and gain state that it catalogs as its

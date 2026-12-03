@@ -203,7 +203,7 @@ def test_the_star_limit_is_the_navigators_photometric_limit(
     """A frame's limit is the one a real frame gets from the navigator's star photometry.
 
     The expected limits are fixed numbers on purpose, so a change to the formula or to
-    the values it reads shows here, where an expected value derived through the same
+    its inputs shows here, where an expected value derived through the same
     code would change with it.  They cover a raw and a calibrated camera, a camera whose
     photometry counts DN, and one without filters.
     """

@@ -648,7 +648,7 @@ class NavigatorScene(IdealizedScene):
     Parameters:
         binning: The readout binning.
         gain_state: The commanded gain state, or None for the camera's default state.
-        filter: The filter combination, or None for a scene that sets none.
+        filter: The filter combination, or None when the scene leaves it out.
     """
 
     binning: PositiveInt = required(

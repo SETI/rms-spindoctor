@@ -49,8 +49,8 @@ def _check_noise_is_read(
     ``star_photometry``, and there only the binned-mode entry for the frame's binning.
     A block with ``star_photometry`` gives the limit from it, so a binned-mode table and
     an unbinned ``read_noise_dn`` or ``star_flux_dn_per_s_vmag0`` are refused there, and
-    on a block that reads them an entry for a binning the instrument's readout modes
-    don't offer is refused.
+    on a block that reads them an entry for a binning missing from the instrument's
+    readout modes is refused.
 
     Parameters:
         noise: The scene's ``instrument_config.noise``.

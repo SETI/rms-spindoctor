@@ -232,7 +232,7 @@ class NavigatorLink:
             when the section itself is the block.
         star_photometry_states: The readout state of each binning, spelled as the
             block's ``star_photometry`` spells it, keyed by binning.  An entry whose
-            block has ``star_photometry`` sets one for every binning it offers.
+            block has ``star_photometry`` sets one for every binning that it offers.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
