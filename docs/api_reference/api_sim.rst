@@ -278,6 +278,11 @@ spindoctor.sim.render.radiance
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.render.radiance.sky
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.render.radiance.stars
    :members:
    :undoc-members:
