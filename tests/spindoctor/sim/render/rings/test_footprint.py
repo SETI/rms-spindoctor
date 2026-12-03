@@ -25,12 +25,12 @@ from spindoctor.sim.render.rings.render import render_ring_system
 from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
-from spindoctor.sim.shared.ring_layout import ring_feature_layout
+from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
 
 
 def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
     """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
-    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'), km_per_pixel=1.0)
 
 
 def _orbit(a_px: float) -> dict[str, float]:
@@ -115,8 +115,13 @@ def _wave_cells(wavelength_px: float, tau: float) -> int:
         }
     )
     orbit = _ring_orbit(_orbit(10.0))
-    layout = ring_feature_layout(feature, scale=1.0)
-    placed = [PlacedFeature(feature=feature, layout=layout, orbit=orbit, lo=0.0, hi=1.0e6)]
+    layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=1.0)
+    outer = band_outer_orbit(feature, orbit, layout, km_per_pixel=1.0, prepare=lambda o: o)
+    placed = [
+        PlacedFeature(
+            feature=feature, layout=layout, orbit=orbit, outer_orbit=outer, lo=0.0, hi=1.0e6
+        )
+    ]
     slopes = SlopeMap.empty((1, 1))
     slopes.mask[0, 0] = True
     grid = RingGrid(r=np.array([[50.0]]), lam=np.array([[0.0]]), radial_scale=np.array([[1.0]]))
@@ -159,8 +164,13 @@ def test_a_footprint_holding_a_wave_launch_takes_the_most_cells() -> None:
         }
     )
     orbit = _ring_orbit(_orbit(10.0))
-    layout = ring_feature_layout(feature, scale=1.0)
-    placed = [PlacedFeature(feature=feature, layout=layout, orbit=orbit, lo=0.0, hi=1.0e9)]
+    layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=1.0)
+    outer = band_outer_orbit(feature, orbit, layout, km_per_pixel=1.0, prepare=lambda o: o)
+    placed = [
+        PlacedFeature(
+            feature=feature, layout=layout, orbit=orbit, outer_orbit=outer, lo=0.0, hi=1.0e9
+        )
+    ]
     slopes = SlopeMap.empty((1, 2))
     slopes.mask[0, :] = True
     grid = RingGrid(

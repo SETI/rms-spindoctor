@@ -33,7 +33,7 @@ from spindoctor.support.types import NDArrayFloatType
 
 def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
     """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
-    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'), km_per_pixel=1.0)
 
 
 def _lam_grid(n: int = 720) -> NDArrayFloatType:

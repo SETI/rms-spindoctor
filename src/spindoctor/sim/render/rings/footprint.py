@@ -96,6 +96,8 @@ class PlacedFeature:
         feature: The ring feature, as the typed scene holds it.
         layout: The feature's radial layout, in render-grid units.
         orbit: The feature's orbit, scaled to the render grid, with any planted error.
+        outer_orbit: The orbit of a band's outer edge, scaled to the render grid, with
+            any planted error, or None for a kind without a band.
         lo: The smallest render-grid radius where the feature can carry tau.
         hi: The largest render-grid radius where the feature can carry tau.
     """
@@ -103,6 +105,7 @@ class PlacedFeature:
     feature: RingFeatureEntry
     layout: RingFeatureLayout
     orbit: RingOrbit
+    outer_orbit: RingOrbit | None
     lo: float
     hi: float
 
@@ -391,8 +394,8 @@ def _curved_cells(
             if sel.size == 0:
                 continue
             bounds = feature_boundaries(
-                item.layout,
                 item.orbit,
+                item.outer_orbit,
                 grid.lam.ravel()[pixels[sel]],
                 epoch=epoch,
                 time=time,
@@ -448,7 +451,9 @@ def _evaluate(
         if stop <= start:
             continue
         sel = by_radius[start:stop]
-        bounds = feature_boundaries(item.layout, item.orbit, lam_point[sel], epoch=epoch, time=time)
+        bounds = feature_boundaries(
+            item.orbit, item.outer_orbit, lam_point[sel], epoch=epoch, time=time
+        )
         accumulate_feature(
             item,
             feature_tau(item.layout, r_point[sel], bounds),

@@ -575,10 +575,14 @@ over degrees downstream of its launch longitude.
 Each kind of feature takes its own radial shape keys.  Every kind requires kind,
 tau, and an orbit with orbit.a_px.  The validator rejects a shape key on a kind
 that does not take it, so a stray key cannot silently author a different
-feature.
+feature.  A one-of key places a band's outer edge: a ringlet and a gap set
+exactly one of width_px, width_km, and outer_orbit, and a ramp sets exactly one
+of width_px and width_km.
 
   key                      ringlet   gap       edge      ramp      wave
-  width_px                 required  required  rejected  required  rejected
+  width_px                 one-of    one-of    rejected  one-of    rejected
+  width_km                 one-of    one-of    rejected  one-of    rejected
+  outer_orbit              one-of    one-of    rejected  rejected  rejected
   side                     rejected  rejected  optional  optional  rejected
   wavelength_px            rejected  rejected  rejected  rejected  required
   density_wave_damping_px  rejected  rejected  rejected  rejected  required

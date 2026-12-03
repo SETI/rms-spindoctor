@@ -15,9 +15,13 @@ from spindoctor.sim.render.rings.profiles import (
     feature_tau,
     footprint_cells,
 )
-from spindoctor.sim.render.rings.render import orbit_from_typed
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry
-from spindoctor.sim.shared.ring_layout import RingFeatureLayout, ring_feature_layout
+from spindoctor.sim.shared.ring import ring_orbit
+from spindoctor.sim.shared.ring_layout import (
+    RingFeatureLayout,
+    band_outer_orbit,
+    ring_feature_layout,
+)
 
 
 def _feature(kind: str, **keys: Any) -> RingFeatureEntry:
@@ -29,13 +33,16 @@ def _feature(kind: str, **keys: Any) -> RingFeatureEntry:
 
 def _layout(feature: RingFeatureEntry) -> RingFeatureLayout:
     """The feature's layout at an oversampling factor of 1."""
-    return ring_feature_layout(feature, scale=1.0)
+    return ring_feature_layout(feature, scale=1.0, km_per_pixel=1.0)
 
 
 def _bounds(feature: RingFeatureEntry, count: int, lam: float = 0.0) -> FeatureBoundaries:
     """The feature's radii at ``count`` longitudes of ``lam`` radians."""
-    orbit = orbit_from_typed(feature.orbit)
-    return feature_boundaries(_layout(feature), orbit, np.full(count, lam), epoch=0.0, time=0.0)
+    orbit = ring_orbit(feature.orbit, km_per_pixel=1.0)
+    outer = band_outer_orbit(
+        feature, orbit, _layout(feature), km_per_pixel=1.0, prepare=lambda o: o
+    )
+    return feature_boundaries(orbit, outer, np.full(count, lam), epoch=0.0, time=0.0)
 
 
 def _eccentric_ramp(side: str) -> RingFeatureEntry:

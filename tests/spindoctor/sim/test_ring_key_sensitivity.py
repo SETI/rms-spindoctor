@@ -182,6 +182,7 @@ def _predictions(scene: dict[str, Any]) -> list[NDArrayBoolType]:
             center_u=center_u,
             opening_deg_obs=geometry.opening_deg_obs,
             node_deg=0.0 if geometry.node_deg is None else geometry.node_deg,
+            km_per_pixel=1.0,
             time=scene['time'],
             epoch=scene['ring_epoch'],
         )

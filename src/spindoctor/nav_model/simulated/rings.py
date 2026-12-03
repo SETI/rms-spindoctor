@@ -38,8 +38,13 @@ from spindoctor.nav_model.simulated.predicted_ring import (
     create_predicted_ring_feature,
 )
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.sim.scene.fields import ring_length_px, value_or
 from spindoctor.sim.scene.idealized import NavigatorScene
-from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
+from spindoctor.sim.scene.idealized_ring import (
+    DEFAULT_RING_KM_PER_PIXEL,
+    IdealizedRingFeatureEntry,
+    IdealizedRingSystem,
+)
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.time import now_dt
@@ -129,6 +134,9 @@ class NavModelRingsSimulated(NavModelRingsBase):
         self._prediction: RingFeaturePredicted | None = None
         self._predicted_center_vu: tuple[float, float] = (0.0, 0.0)
         self._subject_range_km: float = float(ring_system.range_km or float('inf'))
+        self._km_per_pixel: float = float(
+            value_or(ring_system.km_per_pixel, DEFAULT_RING_KM_PER_PIXEL)
+        )
         self._bbox_extfov_vu: tuple[int, int, int, int] = (0, 0, 0, 0)
 
     @classmethod
@@ -210,6 +218,7 @@ class NavModelRingsSimulated(NavModelRingsBase):
             center_u=center_u,
             opening_deg_obs=opening_deg_obs,
             node_deg=node_deg,
+            km_per_pixel=self._km_per_pixel,
             time=self._time,
             epoch=self._epoch,
         )
@@ -246,10 +255,11 @@ class NavModelRingsSimulated(NavModelRingsBase):
         sigma = self._feature_params.declared_orbit_sigma
         if sigma is None:
             return np.zeros(3, dtype=np.float64)
+        scale = self._km_per_pixel
         return np.array(
             [
-                float(sigma.sigma_a_px or 0.0),
-                float(sigma.sigma_ae_px or 0.0),
+                ring_length_px(sigma.sigma_a_px, sigma.sigma_a_km, km_per_pixel=scale) or 0.0,
+                ring_length_px(sigma.sigma_ae_px, sigma.sigma_ae_km, km_per_pixel=scale) or 0.0,
                 math.radians(float(sigma.sigma_long_peri_deg or 0.0)),
             ],
             dtype=np.float64,

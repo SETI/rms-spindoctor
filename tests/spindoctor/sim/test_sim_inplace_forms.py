@@ -59,7 +59,7 @@ from spindoctor.support.stable_math import stable_hypot
 
 def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
     """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
-    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'), km_per_pixel=1.0)
 
 
 def _decimal(low: float, high: float, shape: tuple[int, ...], *, seed: int) -> np.ndarray:
@@ -158,7 +158,9 @@ _WAVE: dict[str, Any] = {
     'wavelength_px': 12.3,
     'density_wave_damping_px': 30.7,
 }
-_WAVE_LAYOUT = ring_feature_layout(typed_ring_feature({**_WAVE, 'orbit': {'a_px': 1.0}}), scale=3.0)
+_WAVE_LAYOUT = ring_feature_layout(
+    typed_ring_feature({**_WAVE, 'orbit': {'a_px': 1.0}}), scale=3.0, km_per_pixel=1.0
+)
 
 
 def _plain_wave(r: Any, r_edge: Any, *, os: int) -> Any:

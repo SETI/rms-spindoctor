@@ -143,6 +143,28 @@ def value_or(value: T | None, default: T) -> T:
     return default if value is None else value
 
 
+def ring_length_px(px: float | None, km: float | None, *, km_per_pixel: float) -> float | None:
+    """A ring-plane length in ring-plane pixels, from whichever of its two keys is set.
+
+    A ring-plane length key has a pixel form and, for the keys a catalog supplies, a km
+    form; a block sets at most one of the two.  A km value is turned into ring-plane
+    pixels by the ring system's scale.
+
+    Parameters:
+        px: The length's ``_px`` key, or None.
+        km: The length's ``_km`` key, or None.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+
+    Returns:
+        ``px`` when it is set, else ``km / km_per_pixel`` when ``km`` is set, else None.
+    """
+    if px is not None:
+        return float(px)
+    if km is not None:
+        return float(km) / km_per_pixel
+    return None
+
+
 def scene_value(block: Mapping[str, Any], key: str, default: Any) -> Any:
     """Read an optional scene key, or its default when the scene leaves it out.
 
@@ -233,11 +255,13 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
 # holds, per block.  Each of these keys names its unit.  A ring-plane pixel is
 # a distance in the ring plane in detector pixels: it projects to that many
 # image pixels along the line of nodes, and is foreshortened by sin(B) across
-# it.  Block paths drop list indices ('ring_system.features' covers every
-# feature entry).
+# it.  A length given in km is that many ring-plane pixels times the ring
+# system's km_per_pixel.  Block paths drop list indices ('ring_system.features'
+# covers every feature entry).
 RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
     'ring_system.features': {
         'width_px': 'the radial width, in ring-plane pixels',
+        'width_km': 'the radial width, in km',
         'wavelength_px': "the 'wave' train's radial wavelength, in ring-plane pixels",
         'density_wave_damping_px': (
             "the 'wave' train's radial e-folding length, in ring-plane pixels"
@@ -245,15 +269,33 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
     },
     'ring_system.features.orbit': {
         'a_px': 'the semimajor axis, in ring-plane pixels',
+        'a_km': 'the semimajor axis, in km',
         'ae_px': 'the eccentricity times the semimajor axis, in ring-plane pixels',
+        'ae_km': 'the eccentricity times the semimajor axis, in km',
         'long_peri_deg': 'the pericenter longitude, in degrees from the ascending node',
         'rate_peri_deg_per_day': 'the pericenter precession rate, in degrees per day',
     },
     'ring_system.features.orbit.modes': {
         'amp_px': 'the radial amplitude, in ring-plane pixels',
+        'amp_km': 'the radial amplitude, in km',
         'peri_deg': (
-            "the longitude of one of the mode's m pericenters, in degrees from the "
-            'ascending node; it stays fixed in time'
+            "the longitude of one of the mode's m pericenters at the ring epoch, in degrees "
+            'from the ascending node; for m = 0 it is the phase of the breathing, and at 0 '
+            'the edge is at its smallest radius'
+        ),
+        'pattern_speed_deg_per_day': (
+            "the rate at which the mode's pericenter longitude turns, in degrees per day"
+        ),
+    },
+    'ring_system.features.orbit.inclination_modes': {
+        'amp_px': 'the vertical amplitude, in ring-plane pixels',
+        'amp_km': 'the vertical amplitude, in km',
+        'node_deg': (
+            "the longitude of one of the mode's m ascending nodes at the ring epoch, in "
+            'degrees from the ascending node of the ring plane'
+        ),
+        'pattern_speed_deg_per_day': (
+            "the rate at which the mode's node longitude turns, in degrees per day"
         ),
     },
     'ring_system.features.orbit.edge_wave': {

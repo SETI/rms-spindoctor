@@ -72,6 +72,7 @@ ramp's clipped fraction, the wave envelope's float64 underflow).  The bounding
 changes rendering cost with feature count, never the rendered values.
 """
 
+import functools
 import math
 from dataclasses import dataclass, replace
 
@@ -102,26 +103,29 @@ from spindoctor.sim.render.rings.profiles import (
     feature_tau,
 )
 from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
+from spindoctor.sim.scene.idealized_ring import RadialUnit
 from spindoctor.sim.scene.truth_ring import (
+    RingFeatureEntry,
     RingFeatureOrbitError,
     RingSystem,
 )
 from spindoctor.sim.shared.ring import (
-    RingEdgeWave,
     RingOrbit,
-    RingOrbitMode,
     ring_los_depth,
+    ring_orbit,
     ring_plane_from_sky,
     ring_radial_scale,
 )
-from spindoctor.sim.shared.ring_layout import RingFeatureLayout, ring_feature_layout
+from spindoctor.sim.shared.ring_layout import (
+    RingFeatureLayout,
+    band_outer_orbit,
+    ring_feature_layout,
+)
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
     'RingSystemMaps',
-    'orbit_from_typed',
     'render_ring_system',
 ]
 
@@ -246,6 +250,22 @@ def render_ring_system(
     crossing_pixels: list[NDArrayIntType] = []
     crossing_offsets: list[NDArrayFloatType] = []
     slopes: SlopeMap | None = None
+    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
+    # An inclination mode's height shows in the orthographic projection as a shift
+    # across the line of nodes, which is a radial shift of height * cot(B) * sin(lam)
+    # in the plane the pixels are mapped to.  The image side draws it; the navigator
+    # side predicts without it, as the production ring model does.
+    height_to_radius = math.cos(math.radians(b_obs)) / math.sin(math.radians(b_obs))
+
+    def prepare(catalog: RingOrbit, feature: RingFeatureEntry) -> RingOrbit:
+        """Take a catalog orbit in ring-plane pixels to the orbit drawn on the grid."""
+        drawn = _orbit_with_error(
+            catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
+        )
+        if drawn.inclination_modes:
+            drawn = replace(drawn, height_to_radius=height_to_radius)
+        return drawn.scaled(float(os))
+
     for feature in features:
         # The catalog orbit with the planted (truth-side) ephemeris error
         # applied on this side only -- the navigator predicts from the
@@ -253,12 +273,19 @@ def render_ring_system(
         # ring-plane longitude, so every orbital angle lives in the
         # ring-plane frame (the node angle entered only the sky projection
         # above).
-        orbit = _orbit_with_error(orbit_from_typed(feature.orbit), feature.orbit_error).scaled(
-            float(os)
+        orbit = prepare(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel), feature)
+        layout = ring_feature_layout(feature, scale=os, km_per_pixel=km_per_pixel)
+        outer_orbit = band_outer_orbit(
+            feature,
+            orbit,
+            layout,
+            km_per_pixel=km_per_pixel,
+            prepare=functools.partial(prepare, feature=feature),
         )
-        layout = ring_feature_layout(feature, scale=os)
-        lo, hi = _feature_radial_bounds(layout, orbit, margin=footprint_margin)
-        item = PlacedFeature(feature=feature, layout=layout, orbit=orbit, lo=lo, hi=hi)
+        lo, hi = _feature_radial_bounds(layout, orbit, outer_orbit, margin=footprint_margin)
+        item = PlacedFeature(
+            feature=feature, layout=layout, orbit=orbit, outer_orbit=outer_orbit, lo=lo, hi=hi
+        )
         placed.append(item)
         slices = _annulus_bbox_slices(
             shape,
@@ -283,7 +310,7 @@ def render_ring_system(
                 continue
             r_sel = r_sub[sel]
             bounds = feature_boundaries(
-                layout, orbit, lam[sub_v, sub_u][sel], epoch=epoch, time=time
+                orbit, outer_orbit, lam[sub_v, sub_u][sel], epoch=epoch, time=time
             )
             accumulate_feature(
                 item,
@@ -448,7 +475,6 @@ def render_ring_system(
         assert y is not None
         # dlos is positive toward the observer on the render grid; divide by
         # the oversampling to return to detector pixels before the km scale.
-        km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
         dlos_km = ring_los_depth(y, opening_deg_obs=b_obs) / float(os) * km_per_pixel
         depth_km = float(range_km) - dlos_km
 
@@ -570,68 +596,39 @@ def _concat_float(parts: list[NDArrayFloatType]) -> NDArrayFloatType:
     return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float64)
 
 
-def orbit_from_typed(orbit: RingFeatureOrbit) -> RingOrbit:
-    """The typed catalog orbit as the renderer's orbit model.
-
-    Parameters:
-        orbit: A feature's typed catalog orbit.
-
-    Returns:
-        The orbit, its radial fields in ring-plane pixels.
-    """
-    modes = tuple(
-        RingOrbitMode(
-            m=int(mode.m),
-            amp=float(declared_value(mode, 'amp_px')),
-            peri=float(declared_value(mode, 'peri_deg')),
-        )
-        for mode in orbit.modes or ()
-    )
-    wave = orbit.edge_wave
-    edge_wave = (
-        None
-        if wave is None
-        else RingEdgeWave(
-            amp=float(declared_value(wave, 'amp_px')),
-            wavelength=float(wave.wavelength_px),
-            damp=math.radians(float(wave.edge_wave_damping_deg)),
-            lam0=float(declared_value(wave, 'lam0_deg')),
-        )
-    )
-    return RingOrbit(
-        a=float(orbit.a_px),
-        ae=float(declared_value(orbit, 'ae_px')),
-        long_peri=float(declared_value(orbit, 'long_peri_deg')),
-        rate_peri=float(declared_value(orbit, 'rate_peri_deg_per_day')),
-        modes=modes,
-        edge_wave=edge_wave,
-    )
-
-
-def _orbit_with_error(orbit: RingOrbit, error: RingFeatureOrbitError | None) -> RingOrbit:
+def _orbit_with_error(
+    orbit: RingOrbit, error: RingFeatureOrbitError | None, *, unit: RadialUnit, km_per_pixel: float
+) -> RingOrbit:
     """The catalog orbit with the planted per-feature ephemeris error applied.
 
     ``orbit_error`` is a truth key: the render side displaces the drawn
     feature by these deltas while the navigator predicts from the unmodified
     catalog orbit, so features are misplaced relative to the model (and to
     each other) exactly as real ring features are relative to their
-    published orbit solutions.  A negative ``delta_ae_px`` larger than the
-    catalog ``ae_px`` clamps at a circular edge (a negative radial amplitude is
-    not physical).
+    published orbit solutions.  A negative ``delta_ae`` larger than the
+    catalog ``ae`` clamps at a circular edge (a negative radial amplitude is
+    not physical).  The error is in the catalog orbit's unit, and an error in
+    km is turned into ring-plane pixels by the ring system's scale.
 
     Parameters:
-        orbit: The parsed catalog orbit, in detector pixels.
+        orbit: The parsed catalog orbit, in ring-plane pixels.
         error: The feature's planted orbit error, or None.
+        unit: The unit of the catalog orbit, which the error shares.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
         The orbit actually rendered.
     """
     if error is None:
         return orbit
+    delta_a, delta_ae = error.deltas(unit)
+    if unit == 'km':
+        delta_a /= km_per_pixel
+        delta_ae /= km_per_pixel
     return replace(
         orbit,
-        a=orbit.a + float(declared_value(error, 'delta_a_px')),
-        ae=max(0.0, orbit.ae + float(declared_value(error, 'delta_ae_px'))),
+        a=orbit.a + delta_a,
+        ae=max(0.0, orbit.ae + delta_ae),
         long_peri=orbit.long_peri + float(declared_value(error, 'delta_long_peri_deg')),
     )
 
@@ -654,12 +651,16 @@ def _orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:
     reach = orbit.ae + sum(abs(mode.amp) for mode in orbit.modes)
     if orbit.edge_wave is not None:
         reach += abs(orbit.edge_wave.amp)
+    if orbit.height_to_radius != 0.0:
+        heights = sum(abs(mode.amp) for mode in orbit.inclination_modes)
+        reach += heights * abs(orbit.height_to_radius)
     return orbit.a - reach, orbit.a + reach
 
 
 def _feature_radial_bounds(
     layout: RingFeatureLayout,
     orbit: RingOrbit,
+    outer_orbit: RingOrbit | None,
     *,
     margin: float,
 ) -> tuple[float, float]:
@@ -677,6 +678,8 @@ def _feature_radial_bounds(
     Parameters:
         layout: The feature's radial layout, in render-grid units.
         orbit: The feature's orbit, scaled to the render grid.
+        outer_orbit: The orbit of a band's outer edge, scaled to the render grid, or
+            None for a kind without a band.  A band's outer edge widens the upper bound.
         margin: The pixel-footprint safety margin in render-grid radial units.
 
     Returns:
@@ -686,6 +689,8 @@ def _feature_radial_bounds(
     lo, hi = _orbit_radial_bounds(orbit)
     lo -= layout.inward_reach
     hi += layout.outward_reach
+    if outer_orbit is not None:
+        hi = max(hi, _orbit_radial_bounds(outer_orbit)[1])
     return max(lo - margin, 0.0), hi + margin
 
 

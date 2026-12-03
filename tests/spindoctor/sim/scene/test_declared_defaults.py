@@ -187,7 +187,12 @@ _RING_BASE = frame_scene(
                     'ae_px': 1.0,
                     'long_peri_deg': 20.0,
                     'rate_peri_deg_per_day': 15.0,
-                    'modes': [{'m': 3, 'amp_px': 0.8, 'peri_deg': 40.0}],
+                    'modes': [
+                        {'m': 3, 'amp_px': 0.8, 'peri_deg': 40.0, 'pattern_speed_deg_per_day': 30.0}
+                    ],
+                    'inclination_modes': [
+                        {'m': 2, 'amp_px': 0.6, 'node_deg': 50.0, 'pattern_speed_deg_per_day': 20.0}
+                    ],
                     'edge_wave': {
                         'amp_px': 0.8,
                         'wavelength_px': 6.0,

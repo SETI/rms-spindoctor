@@ -4872,12 +4872,17 @@ widget the kind rejects, and the widget's tooltip says why. Each widget the kind
 shows the value the renderer will use: the stored value, or for an absent ``side`` the
 kind's default from ``RING_SIDE_DEFAULTS``, which the editor shows without writing it.
 When a switch makes a shape key required and the key is absent, the switch writes the
-starting value for that key. A rejected key fails validation.
+starting value for that key. A rejected key fails validation. A ``one-of`` key belongs
+to the group that places a band's outer edge: a ringlet and a gap set exactly one of
+``width_px``, ``width_km``, and ``outer_orbit``, and a ramp sets exactly one of
+``width_px`` and ``width_km``.
 
 ===========================  ========  ========  ========  ========  ========
 key                          ringlet   gap       edge      ramp      wave
 ===========================  ========  ========  ========  ========  ========
-``width_px``                 required  required  rejected  required  rejected
+``width_px``                 one-of    one-of    rejected  one-of    rejected
+``width_km``                 one-of    one-of    rejected  one-of    rejected
+``outer_orbit``              one-of    one-of    rejected  rejected  rejected
 ``side``                     rejected  rejected  optional  optional  rejected
 ``wavelength_px``            rejected  rejected  rejected  rejected  required
 ``density_wave_damping_px``  rejected  rejected  rejected  rejected  required
