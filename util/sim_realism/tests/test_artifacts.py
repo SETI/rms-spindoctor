@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from util.sim_realism.artifact_rates import (
+    ArtifactRates,
     measure_artifact_rates,
     split_stationary_spikes,
 )
@@ -75,6 +76,37 @@ def test_split_stationary_identifies_recurring_position() -> None:
     stationary, transient = split_stationary_spikes(frames)
     assert stationary == pytest.approx(1.0 / (64 * 64), rel=0.01)
     assert transient == pytest.approx(1.0 / (64 * 64), rel=0.01)
+
+
+_CLUSTER_VU = ((20, 20), (20, 23), (23, 20), (23, 23), (26, 26))
+
+
+def _two_frames_sharing_a_cluster() -> list[ArtifactRates]:
+    """Two frames with the same five close spikes and one hot pixel far from them."""
+    frames = []
+    for seed in (47, 48):
+        frame = _noise_frame(seed)
+        frame[50, 8] += 500.0  # an isolated hot pixel
+        for v, u in _CLUSTER_VU:
+            frame[v, u] += 500.0
+        frames.append(measure_artifact_rates(frame))
+    return frames
+
+
+def test_split_stationary_counts_a_cluster_shared_by_two_frames_as_transient() -> None:
+    """Spikes with close neighbors in each of two frames are scene content, not hot pixels."""
+    stationary, transient = split_stationary_spikes(_two_frames_sharing_a_cluster())
+    assert stationary == pytest.approx(1.0 / (64 * 64), rel=0.01)
+    assert transient == pytest.approx(len(_CLUSTER_VU) / (64 * 64), rel=0.01)
+
+
+def test_split_stationary_cluster_is_stationary_when_the_radius_excludes_its_spacing() -> None:
+    """A radius below the cluster's spacing leaves each of its spikes isolated."""
+    stationary, transient = split_stationary_spikes(
+        _two_frames_sharing_a_cluster(), isolation_radius_px=2.0
+    )
+    assert stationary == pytest.approx((1 + len(_CLUSTER_VU)) / (64 * 64), rel=0.01)
+    assert transient == pytest.approx(0.0, abs=1e-9)
 
 
 def test_split_stationary_keeps_frames_of_different_shapes_apart() -> None:

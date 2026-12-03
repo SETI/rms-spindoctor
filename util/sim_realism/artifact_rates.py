@@ -10,8 +10,11 @@ defaults (loss modes stay off under instrument_defaults, their activation
 keys at zero -- FOM 6 is the evidence for keeping or replacing those zeros).
 
 The hot-pixel / transient-spike split needs more than one frame: a spike
-that recurs at one detector position across frames is a hot pixel, one that
-does not is a transient.  ``measure_artifact_rates`` therefore reports
+that recurs at one detector position across frames, and stands alone in each of
+them, is a hot pixel.  Any other spike is counted with the transients.  A
+spike with a neighbor close by is scene content (a star field or a bright,
+textured object) that two frames pointed at the same place both show, and a hot
+pixel is a single detector pixel.  ``measure_artifact_rates`` therefore reports
 per-frame spike candidates, and ``split_stationary_spikes`` performs the
 cross-frame split.
 """
@@ -21,10 +24,12 @@ from dataclasses import dataclass
 
 import numpy as np
 import scipy.ndimage
+import scipy.spatial
 
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
+    'ISOLATION_RADIUS_PX',
     'ArtifactRates',
     'measure_artifact_rates',
     'split_stationary_spikes',
@@ -127,10 +132,34 @@ def measure_artifact_rates(
     )
 
 
+ISOLATION_RADIUS_PX: float = 8.0
+"""Distance within which another spike of the same frame makes a spike not isolated.
+
+Hot pixels are sparse, so one has another spike this close only by chance, while
+the spikes of scene content that two frames both show (a star field, or a bright,
+textured object) mostly have a neighbor this close.
+"""
+
+
+def _isolated_mask(positions: NDArrayFloatType, radius_px: float) -> NDArrayBoolType:
+    """Flag the spikes of one frame that have no other spike within ``radius_px``."""
+    if positions.shape[0] == 0:
+        return np.zeros(0, dtype=bool)
+    tree = scipy.spatial.cKDTree(positions)
+    return np.asarray(tree.query_ball_point(positions, radius_px, return_length=True) == 1)
+
+
 def split_stationary_spikes(
-    per_frame: Sequence[ArtifactRates], *, min_recurrence: int = 2
+    per_frame: Sequence[ArtifactRates],
+    *,
+    min_recurrence: int = 2,
+    isolation_radius_px: float = ISOLATION_RADIUS_PX,
 ) -> tuple[float, float]:
     """Split measured spikes into stationary (hot pixels) and transients.
+
+    A position is stationary when it holds an isolated spike in at least
+    ``min_recurrence`` frames.  A spike with another spike of its frame within
+    ``isolation_radius_px`` counts toward the transients wherever it recurs.
 
     Parameters:
         per_frame: Rate measurements from one instrument's frames.  A
@@ -138,6 +167,8 @@ def split_stationary_spikes(
             binned frame doesn't share hot pixels with a full-resolution one.
         min_recurrence: Number of frames a position must recur in to count
             as stationary.
+        isolation_radius_px: A spike is isolated when no other spike of its
+            frame lies this close.
 
     Returns:
         ``(stationary_fraction, transient_fraction)``: mean per-frame
@@ -147,15 +178,18 @@ def split_stationary_spikes(
     """
     if len(per_frame) < min_recurrence:
         return float('nan'), float('nan')
+    isolated = [
+        _isolated_mask(frame.spike_positions_vu, isolation_radius_px) for frame in per_frame
+    ]
     counts: dict[tuple[tuple[int, int], int, int], int] = {}
-    for frame in per_frame:
-        for v, u in frame.spike_positions_vu.astype(int):
+    for frame, alone in zip(per_frame, isolated, strict=True):
+        for v, u in frame.spike_positions_vu.astype(int)[alone]:
             key = (frame.frame_shape_vu, int(v), int(u))
             counts[key] = counts.get(key, 0) + 1
     stationary = {pos for pos, n in counts.items() if n >= min_recurrence}
     stationary_fracs: list[float] = []
     transient_fracs: list[float] = []
-    for frame in per_frame:
+    for frame, alone in zip(per_frame, isolated, strict=True):
         total = frame.spike_positions_vu.shape[0]
         if total == 0:
             stationary_fracs.append(0.0)
@@ -163,7 +197,7 @@ def split_stationary_spikes(
             continue
         n_stationary = sum(
             1
-            for v, u in frame.spike_positions_vu.astype(int)
+            for v, u in frame.spike_positions_vu.astype(int)[alone]
             if (frame.frame_shape_vu, int(v), int(u)) in stationary
         )
         # Convert counts back to per-pixel fractions via the frame's own rate.
