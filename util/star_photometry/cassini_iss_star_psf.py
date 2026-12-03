@@ -91,6 +91,7 @@ from util.star_photometry.star_wing import (
     wing_level_and_slope,
 )
 from vicar import VicarImage
+from vicar.vicarlabel import VicarError
 
 from spindoctor.sim.instruments.catalog import instrument_entry
 
@@ -343,12 +344,12 @@ def _frame_cutouts(job: tuple[str, list[tuple[float, float]]]) -> list[FloatArra
 
     Returns:
         The ``(2 * HALF_PX + 1)``-square cutouts, centered on each star's nearest pixel, or
-        None when the product cannot be read.
+        None when the product cannot be opened or its data is not a 2-D image.
     """
     path, places = job
     try:
         raw = np.asarray(VicarImage(path, strict=False).data_2d, dtype=np.float64)
-    except OSError:
+    except (OSError, VicarError):
         return None
     out = []
     for v, u in places:

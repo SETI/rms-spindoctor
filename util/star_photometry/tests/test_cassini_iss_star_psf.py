@@ -209,3 +209,10 @@ def test_a_failed_fit_removes_the_earlier_summary_and_plot(
 def test_an_unreadable_frame_gives_no_cutouts(tmp_path: Path) -> None:
     """A product that cannot be opened returns None instead of stopping the pool."""
     assert _frame_cutouts((str(tmp_path / 'missing.IMG'), [(100.0, 100.0)])) is None
+
+
+def test_a_product_that_is_not_two_dimensional_gives_no_cutouts(tmp_path: Path) -> None:
+    """A product whose data is not a 2-D image returns None, as an unopenable one does."""
+    path = tmp_path / 'not_a_vicar_image.IMG'
+    path.write_bytes(b"LBLSIZE=40 FORMAT='BYTE' NL=1 NS=1 NB=2 ")
+    assert _frame_cutouts((str(path), [(100.0, 100.0)])) is None

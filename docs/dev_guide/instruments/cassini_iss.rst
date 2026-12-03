@@ -860,14 +860,14 @@ magnitudes fainter than it, or one within 46 pixels, the outer edge of its sky a
 is less than 1 magnitude fainter. It is also left out when it is smeared by 0.5 pixels
 or more, when its brightest pixel reaches 60% of saturation, or when its flux
 signal-to-noise ratio within 8 pixels is below 100. A star within 68 pixels of the
-frame's edge is left out, because the frame measurement lists only stars at least 22
-pixels from the edge, and the margin keeps the frame's border from hiding a neighbor
-that the catalog search returns. Each star's center is
-fitted anew. Pixels beyond 4 pixels from the center that stand 5 noise sigmas out of
-their 1 pixel ring are taken as cosmic-ray hits, hot pixels, or a fainter neighbor's
-light. Each is replaced by the ring's level, along with its four neighbors. The kernel
-is drawn at the same center and measured by the same code, so the comparison is like for
-like. The real stars hold more light outside 4 pixels than the kernel does:
+frame's edge is left out. The frame measurement lists only stars at least 22 pixels from
+the edge. The margin keeps the frame's border from hiding a neighbor that the catalog
+search returns. Each star's center is fitted anew. Pixels beyond 4 pixels from the
+center that stand 5 noise sigmas out of their 1 pixel ring are taken as cosmic-ray hits,
+hot pixels, or a fainter neighbor's light. Each is replaced by the ring's level, along
+with its four neighbors. The kernel is drawn at the same center and measured by the same
+code, so the comparison is like for like. The real stars hold more light outside 4
+pixels than the kernel does:
 
 .. list-table::
    :header-rows: 1
