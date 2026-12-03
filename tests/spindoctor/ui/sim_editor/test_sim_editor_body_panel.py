@@ -14,7 +14,7 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtWidgets import QApplication, QDoubleSpinBox, QSpinBox
+    from PyQt6.QtWidgets import QApplication, QDoubleSpinBox, QPushButton, QSpinBox
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
@@ -169,6 +169,26 @@ def test_a_key_the_body_does_not_use_is_grayed_out(
     """A key unused by the body's shape, law, or named haze is grayed out."""
     panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, **body})
     assert panel.rows()[path].unavailable is not None
+
+
+def test_a_retained_empty_block_can_be_removed_while_unused(model: Any) -> None:
+    """The Remove block button of a retained empty block stays enabled when its keys are unused."""
+    panel = _loaded(
+        model,
+        {
+            'semi_a_px': 20.0,
+            'semi_b_px': 15.0,
+            'shape_model': 'polyhedral_mesh',
+            'opposition_surge': {},
+        },
+    )
+    controls = next(c for c in panel.groups.values() if 'opposition_surge' in c.nested)
+    group = controls._groups['opposition_surge']
+    button = group.findChild(QPushButton)
+    assert button is not None
+    assert button.isEnabled()
+    button.click()
+    assert 'opposition_surge' not in model.sim_params['bodies'][0]
 
 
 def test_a_mesh_switch_keeps_a_set_crater_key(model: Any) -> None:

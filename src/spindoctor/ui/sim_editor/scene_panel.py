@@ -596,7 +596,8 @@ class BlockControls(QWidget):
                 row.unavailable is not None and not row.is_set() for row in rows
             )
             group = self._groups[key]
-            group.setEnabled(not unused)
+            # A retained empty block keeps its group enabled so that its button can remove it.
+            group.setEnabled(not unused or controls._kept_empty)
             reasons = sorted({row.unavailable for row in rows if row.unavailable is not None})
             note = '\n\n'.join(reasons) + '\n\n' if unused else ''
             group.setToolTip(note + self._group_tips[key])
