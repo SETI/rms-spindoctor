@@ -858,16 +858,16 @@ unsmeared stars on 71 full-resolution ``CL1+CL2`` sky frames of the Saturn tour,
 raw DN. A star is left out when a catalog neighbor within 24 pixels is less than 6
 magnitudes fainter than it, or one within 46 pixels, the outer edge of its sky annulus,
 is less than 1 magnitude fainter. It is also left out when it is smeared by 0.5 pixels
-or more, when its brightest pixel reaches 60% of saturation, or when its flux
-signal-to-noise ratio within 8 pixels is below 100. A star within 68 pixels of the
-frame's edge is left out. The frame measurement lists only stars at least 22 pixels from
-the edge. The margin keeps the frame's border from hiding a neighbor that the catalog
-search returns. Each star's center is fitted anew. Pixels beyond 4 pixels from the
-center that stand 5 noise sigmas out of their 1 pixel ring are taken as cosmic-ray hits,
-hot pixels, or a fainter neighbor's light. Each is replaced by the ring's level, along
-with its four neighbors. The kernel is drawn at the same center and measured by the same
-code, so the comparison is like for like. The real stars hold more light outside 4
-pixels than the kernel does:
+or more, when its brightest pixel, less the sky, reaches 60% of the signal available
+before saturation, or when its flux signal-to-noise ratio within 8 pixels is below 100.
+A star within 68 pixels of the frame's edge is left out. The frame measurement lists
+only stars at least 22 pixels from the edge. The margin keeps the frame's border from
+hiding a neighbor that the catalog search returns. Each star's center is fitted anew.
+Pixels beyond 4 pixels from the center that stand 5 noise sigmas out of their 1 pixel
+ring are taken as cosmic-ray hits, hot pixels, or a fainter neighbor's light. Each is
+replaced by the ring's level, along with its four neighbors. The kernel is drawn at the
+same center and measured by the same code, so the comparison is like for like. The real
+stars hold more light outside 4 pixels than the kernel does:
 
 .. list-table::
    :header-rows: 1
@@ -898,8 +898,9 @@ point: it falls too fast from 8 to 12 pixels and too slowly beyond 16 pixels. Th
 keeps the tuned kernel.
 
 **Registration error in the tuned wing.** The realism match centers each real star at
-its predicted place shifted by the frame's pointing offset, so an error in that offset
-widens the real profile. Measured about their own centers, the 300 stars give
+its predicted place shifted by the frame's pointing offset, a correction relative to the
+SPICE kernels furnished when the image was navigated. An error in that offset widens the
+real profile. Measured about their own centers, the 300 stars give
 encircled-energy radii of 0.72 and 1.56 pixels at 50% and 80% through the realism
 match's estimator, against the cohort's 0.91 and 1.79 on other frames. Moving the
 kernel's centers by a Gaussian error of 0.5 pixels on each axis raises its 80% radius

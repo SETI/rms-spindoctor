@@ -5,9 +5,9 @@ Moffat wing; this program measures the wing on real stars and fits the kernel's 
 
 **Frames.**  ``measure`` draws full-resolution narrow angle sky frames through ``CL1+CL2``
 with the sampler of :mod:`util.star_photometry.cassini_iss_star_zero_points` (seed 1294,
-so the zero-point frames are among them) and measures each with that program's frame
-measurement: the pointing fixed on the frame's own stars, and each catalog star's place,
-smear, blend, and aperture sums.
+so the zero-point frames of the default clear-filter sample are among them) and measures each
+with that program's frame measurement: the pointing fixed on the frame's own stars, and each
+catalog star's place, smear, blend, and aperture sums.
 
 **Stars.**  ``fit`` keeps the frames accepted by the zero-point fit's frame rules and, on
 them, the stars that are clean by its rules (unblended, clear of bodies and rings,
