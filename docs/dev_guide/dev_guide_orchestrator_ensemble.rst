@@ -454,8 +454,8 @@ a regression test, and each also shows where the veto's coverage ends:
   the planted offset sub-pixel and stays a success, so the veto doesn't blanket
   the walk.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
-  its noiseless twin) -- a 155-degree haze crescent drags the blob centroid 17.4
-  to 18.1 px off. At 155 degrees about 5% of the disc is lit, so the navigator
+  its noiseless twin) -- a 155-degree haze crescent drags the blob centroid
+  53.70 to 53.71 px off. At 155 degrees about 5% of the disc is lit, so the navigator
   withholds the disc feature, and the frame is left to the limb fit and the blob.
   The limb fit flags itself spurious, the blob is past half phase,
   where the shape-lock check does not trust it, and the frame fails with the
