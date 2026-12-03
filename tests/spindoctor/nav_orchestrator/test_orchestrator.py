@@ -1890,6 +1890,15 @@ def test_agreed_rotation_is_the_solvers_weighted_angle() -> None:
     assert _agreed_rotation_rad(solvers, 5.0) == pytest.approx(0.03)
 
 
+def test_agreed_rotation_sets_an_at_edge_solver_aside() -> None:
+    """An at-edge solver's angle is left out while an interior result exists."""
+    solvers = [
+        replace(_pass1_result('_Interior', 1.0e-6), rotation_rad=0.01),
+        replace(_pass1_result('_AtEdge', 1.0e-6), rotation_rad=0.04, at_edge=True),
+    ]
+    assert _agreed_rotation_rad(solvers, 5.0) == pytest.approx(0.01)
+
+
 def test_agreed_rotation_needs_an_uncertainty_inside_the_limit() -> None:
     """An angle known only with the unobservable sentinel is not agreed."""
     unobservable = replace(

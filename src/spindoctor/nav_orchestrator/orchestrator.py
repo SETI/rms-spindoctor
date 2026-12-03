@@ -253,6 +253,8 @@ def _agreed_rotation_rad(
 
     A solver is a result that is not spurious and fitted an angle: it reports
     ``rotation_rad`` with a ``(3, 3)`` covariance and has no ``abstained_pivot_vu``.
+    As in the ensemble, an at-edge result counts only when every result that is not
+    spurious is at the edge, so the angle comes from the evidence the ensemble keeps.
     The solvers' angles combine as an inverse-variance weighted mean, each weighted by
     the inverse of its angle variance, the covariance's ``[2, 2]`` entry.  The combined
     angle counts as agreed only when its 1-sigma uncertainty, the inverse square root
@@ -267,12 +269,13 @@ def _agreed_rotation_rad(
     Returns:
         The agreed angle in radians, or ``None``.
     """
+    viable = [r for r in pass1_results if not r.spurious]
+    interior = [r for r in viable if not r.at_edge]
     total_weight = 0.0
     weighted_sum = 0.0
-    for result in pass1_results:
+    for result in interior or viable:
         if (
-            result.spurious
-            or result.rotation_rad is None
+            result.rotation_rad is None
             or result.abstained_pivot_vu is not None
             or result.covariance_px2.shape != (3, 3)
         ):
