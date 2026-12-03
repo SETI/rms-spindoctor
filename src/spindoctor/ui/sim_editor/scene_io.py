@@ -181,7 +181,8 @@ class SceneIoMixin(SimEditorBase):
             self._closest_planet_combo.setCurrentIndex(index)
         else:
             self._closest_planet_combo.setCurrentText(closest_planet)
-        self._sync_noise_from_params()
+        for panel in self._scene_panels:
+            panel.load(self.sim_params)
         # The Optics-tab controls (PSF, smear, distortion, ghosts, stray
         # light, oversample, spk_error) and the Artifacts-tab controls
         # (instrument defaults, detector override) sync from their own blocks.

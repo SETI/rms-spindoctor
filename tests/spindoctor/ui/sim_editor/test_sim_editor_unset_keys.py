@@ -536,17 +536,6 @@ def test_an_absent_expected_tier_shows_none(qapp: QApplication) -> None:
     assert model._expected_tier_combo.currentText() == '(none)'
 
 
-def test_the_noise_panel_shows_the_defaults_for_absent_keys(qapp: QApplication) -> None:
-    """A scene whose noise block leaves out every key shows each control's default."""
-    model = _loaded({'instrument': 'coiss_nac', 'noise': {}})
-    shown = (
-        model._poisson_check.isChecked(),
-        model._read_noise_spin.value(),
-        model._cosmic_ray_spin.value(),
-    )
-    assert shown == (True, 4.0, 0.0)
-
-
 def _atmosphere_widget(model: Any) -> Any:
     """Build the atmosphere group for a body whose atmosphere sets only the required keys."""
     widget = QWidget()

@@ -165,6 +165,7 @@ class ArtifactsTabMixin(SimEditorBase):
         layout = QVBoxLayout(content)
         layout.addWidget(self._build_artifacts_switch_group())
         layout.addWidget(self._build_detector_group())
+        layout.addWidget(self._noise_panel.widget)
         self._mode_rows = {}
         for stage, title in _STAGE_TITLES:
             layout.addWidget(self._build_mode_stage_group(stage, title))

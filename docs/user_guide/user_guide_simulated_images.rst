@@ -233,15 +233,24 @@ change.
 
 Before each redraw the editor checks the scene by the same rules it uses to load a
 scene file. An edit can leave the scene unfinished for a moment, such as when two
-bodies share a name while you retype one, or when a value is out of range. If the scene
-would be refused, the last valid picture stays on screen. The status bar shows the
-reason in place of a verdict, whether or not the scene plants an offset. Until then
-you cannot drag an object on the picture, because it shows the earlier scene;
-the object's tab still edits it. Once an edit makes the scene valid again, the preview
-redraws as usual.
+bodies share a name while you retype one, or when a value is out of range. A few rules
+are checked only while the scene is drawn, such as two bodies that overlap without a
+range to say which is in front. If the scene would be refused, the last valid picture
+stays on screen. The status bar shows the reason in place of a verdict, whether or not
+the scene plants an offset. Until then you cannot drag an object on the picture,
+because it shows the earlier scene; the object's tab still edits it. Once an edit
+makes the scene valid again, the preview redraws as usual.
+
+The Artifacts tab's detector noise group has a row for each noise setting. A row's
+check box says whether the scene sets the value. While the box is unchecked, the scene
+leaves the setting out, and the row shows, grayed, the value the simulator will use,
+such as the camera's own read noise when the camera's noise is turned on. Checking the
+box puts that value in the scene, and unchecking it takes the setting out again. A new
+scene leaves every noise setting out, as a scene file without a noise section does.
 
 The random pixel loss (the missing-data rate, in the Artifacts tab's detector override)
-and the cosmic-ray rate (on the General tab) work on every camera. The detector override
+and the cosmic-ray rate (in the detector noise group) work on every camera. The
+detector override
 also sets the image's saturation level. On a camera that delivers raw counts the
 navigator keeps using the camera's own level, so a scene can show how navigation copes
 with a detector that saturates early. A calibrated frame has no saturation level for the
