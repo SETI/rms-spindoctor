@@ -712,9 +712,10 @@ planted sky noise measured on real frames.
 with :func:`~spindoctor.sim.scene.validate.parse_scene`. A stage reads its scene keys
 from the typed scene, so it needs no default of its own for a key the scene leaves out:
 :func:`~spindoctor.sim.scene.declare.declared_value` returns the value the key's
-declaration gives. The optics stage and the detector stage read the typed scene this
-way, and the detector stage takes the missing-data marker from it. The other stages
-still read the scene mapping and move to the typed scene one stage at a time.
+declaration gives. The radiance stage (its stars, bodies, and rings) and the optics
+stage read the typed scene this way, and the detector stage takes the missing-data
+marker from it. The rest of the detector stage and the telemetry stage read scene
+mappings; each moves to the typed scene in turn.
 
 **Render settings.** Several settings of a render depend on more than one scene key,
 on the camera's catalog entry, and on the groups of camera defaults the
@@ -2668,11 +2669,10 @@ imports run one way. The dispatcher imports both renderers and the placement, th
 ellipsoid renderer imports the crater carving, and the mesh renderer imports the
 placement. No body module imports the dispatcher.
 
-**The typed body.** The scene radiance stage parses each ``bodies`` entry into the
-typed body, :class:`~spindoctor.sim.scene.truth_body.Body`
-(:func:`~spindoctor.sim.scene.validate.parse_body`). Under a planted roll the stage
-first turns the entry about the body's own center
-(:func:`~spindoctor.sim.render.roll.roll_body_params`; see
+**The typed body.** The scene radiance stage reads each ``bodies`` entry as the typed
+body, :class:`~spindoctor.sim.scene.truth_body.Body`, which the scene parse built. Under a
+planted roll the stage first turns the body about its own center
+(:func:`~spindoctor.sim.render.roll.roll_body`; see
 :ref:`the planted roll <sim-planted-roll>`), and it hands the roll to the body renderer,
 which turns the crater layout by it. A body that takes Titan's haze by name gets the
 haze in the column's keys

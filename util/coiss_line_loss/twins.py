@@ -112,7 +112,7 @@ def sim_cuts(twin: np.ndarray, camera: str) -> tuple[dict[int, int], dict[str, A
         oversample=1,
         truth={},
     )
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     record: dict[str, Any] = frame.truth['artifacts']['compression_truncated_lines']
     cuts = {c['row']: c['lost_from'] for c in record['cuts'] if c['row'] % 2 == 1}
     return cuts, record

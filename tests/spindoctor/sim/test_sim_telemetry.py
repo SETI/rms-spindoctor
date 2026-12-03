@@ -67,7 +67,7 @@ def _render(
     params = {'instrument': instrument, 'random_seed': seed, 'artifacts': artifacts}
     frame.settings = settings_for(params)
     frame.scene = typed_scene(params)
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     record: dict[str, Any] = frame.truth.get('artifacts', {})
     return record
 

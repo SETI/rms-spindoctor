@@ -628,7 +628,7 @@ def _compose_scene(**extra: Any) -> Any:
     params.update(extra)
     scene = validate_sim_params(params)
     frame = stage_frame(scene)
-    compose_scene_radiance(frame, params=scene)
+    compose_scene_radiance(frame)
     return frame
 
 

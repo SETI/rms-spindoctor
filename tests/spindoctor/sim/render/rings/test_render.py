@@ -291,7 +291,7 @@ def _body_at_center(range_km: float) -> dict[str, Any]:
 def _signal_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
     """Run only the radiance stage and return its signal plane."""
     frame = stage_frame(scene)
-    compose_scene_radiance(frame, params=scene)
+    compose_scene_radiance(frame)
     return frame.signal
 
 
@@ -325,7 +325,7 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
 def _point_e_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
     """Run only the radiance stage and return its point-source plane."""
     frame = stage_frame(scene)
-    compose_scene_radiance(frame, params=scene)
+    compose_scene_radiance(frame)
     return frame.point_e
 
 

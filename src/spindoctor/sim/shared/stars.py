@@ -38,6 +38,7 @@ __all__ = [
     'DEFAULT_SPECTRAL_CLASS',
     'DEFAULT_VMAG',
     'star_record_from_params',
+    'star_record_from_values',
 ]
 
 # The PSF fitting-window size a star entry gets when the scene omits one,
@@ -59,45 +60,48 @@ DEFAULT_VMAG = 8.0
 DEFAULT_BMV = 0.63
 
 
-def star_record_from_params(
-    star_params: dict[str, Any],
+def star_record_from_values(
     *,
     index: int,
-    default_v: float,
-    default_u: float,
+    catalog_name: str,
+    name: str,
+    v: float,
+    u: float,
+    move_v: float,
+    move_u: float,
+    vmag: float,
+    spectral_class: str,
+    psf_size: tuple[int, int],
 ) -> MutableStar:
-    """Build one catalog star record from a scene star mapping.
-
-    The scene's ``v`` / ``u`` (and the defaults standing in for them) are
-    already the pixel corner coordinate :class:`~spindoctor.support.types.MutableStar`
-    declares, on whatever grid the caller's scene values describe, so they
-    are copied through unchanged.  ``move_v`` / ``move_u`` are displacements
-    and so need no conversion either.
+    """Build one catalog star record from its resolved scene values.
 
     Parameters:
-        star_params: One scene ``stars`` entry (idealized keys only are read).
-        index: Zero-based position in the scene's star list; drives the
-            record's unique number and default name.
-        default_v: V position in pixel corner coordinates used when the entry has no ``v``
-            (frame center).
-        default_u: U position in pixel corner coordinates used when the entry has no ``u``
-            (frame center).
+        index: Zero-based position in the scene's star list; drives the record's unique
+            number.
+        catalog_name: The catalog the record names.
+        name: The star's name.
+        v: V position in pixel corner coordinates.
+        u: U position in pixel corner coordinates.
+        move_v: The star's smear along v, in pixels.
+        move_u: The star's smear along u, in pixels.
+        vmag: The visual magnitude.
+        spectral_class: The spectral class.
+        psf_size: The PSF fitting window, in pixels.
 
     Returns:
-        A fully populated star record at the unshifted catalog position, in
-        pixel corner coordinates.
+        A fully populated star record at the unshifted catalog position.
     """
     star = cast(MutableStar, Star())
     star.unique_number = index + 1
-    star.catalog_name = str(scene_value(star_params, 'catalog_name', DEFAULT_CATALOG_NAME))
-    star.pretty_name = str(scene_value(star_params, 'name', f'SIM-{index + 1}'))
+    star.catalog_name = catalog_name
+    star.pretty_name = name
     star.name = star.pretty_name
-    star.v = float(scene_value(star_params, 'v', default_v))
-    star.u = float(scene_value(star_params, 'u', default_u))
-    star.move_v = float(scene_value(star_params, 'move_v', 0.0))
-    star.move_u = float(scene_value(star_params, 'move_u', 0.0))
-    star.vmag = float(scene_value(star_params, 'vmag', DEFAULT_VMAG))
-    star.spectral_class = str(scene_value(star_params, 'spectral_class', DEFAULT_SPECTRAL_CLASS))
+    star.v = v
+    star.u = u
+    star.move_v = move_v
+    star.move_u = move_u
+    star.vmag = vmag
+    star.spectral_class = spectral_class
     star.temperature = Star.temperature_from_sclass(star.spectral_class)
     star.temperature_faked = star.temperature is None
     if star.temperature is None:
@@ -118,8 +122,51 @@ def star_record_from_params(
     star.ra_pm = 0.0
     star.dec_pm = 0.0
     star.conflicts = ''
-    star.psf_size = tuple(scene_value(star_params, 'psf_size', DEFAULT_PSF_SIZE))
+    star.psf_size = psf_size
     # Catalog-relative flux in the navigator's DN convention (see
     # nav_model/stars/catalog/catalog_query.py); derived from vmag, never from the render.
     star.dn = 2.512 ** -(star.vmag - 4.0)
     return star
+
+
+def star_record_from_params(
+    star_params: dict[str, Any],
+    *,
+    index: int,
+    default_v: float,
+    default_u: float,
+) -> MutableStar:
+    """Build one catalog star record from a scene star mapping.
+
+    The scene's ``v`` / ``u`` (and the defaults standing in for them) are
+    the pixel corner coordinate :class:`~spindoctor.support.types.MutableStar`
+    declares, on whatever grid the caller's scene values describe, so they
+    are copied through unchanged.  ``move_v`` / ``move_u`` are displacements
+    and are copied through unchanged too.
+
+    Parameters:
+        star_params: One scene ``stars`` entry (idealized keys only are read).
+        index: Zero-based position in the scene's star list; drives the
+            record's unique number and default name.
+        default_v: V position in pixel corner coordinates used when the entry has no ``v``
+            (frame center).
+        default_u: U position in pixel corner coordinates used when the entry has no ``u``
+            (frame center).
+
+    Returns:
+        A fully populated star record at the unshifted catalog position, in
+        pixel corner coordinates.
+    """
+    psf_size = scene_value(star_params, 'psf_size', DEFAULT_PSF_SIZE)
+    return star_record_from_values(
+        index=index,
+        catalog_name=str(scene_value(star_params, 'catalog_name', DEFAULT_CATALOG_NAME)),
+        name=str(scene_value(star_params, 'name', f'SIM-{index + 1}')),
+        v=float(scene_value(star_params, 'v', default_v)),
+        u=float(scene_value(star_params, 'u', default_u)),
+        move_v=float(scene_value(star_params, 'move_v', 0.0)),
+        move_u=float(scene_value(star_params, 'move_u', 0.0)),
+        vmag=float(scene_value(star_params, 'vmag', DEFAULT_VMAG)),
+        spectral_class=str(scene_value(star_params, 'spectral_class', DEFAULT_SPECTRAL_CLASS)),
+        psf_size=tuple(psf_size),
+    )
