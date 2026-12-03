@@ -515,11 +515,26 @@ class ListBox(QWidget):
             # A box sized for its largest value would make a table of five wider than
             # the editor's tabs.
             box.setMinimumWidth(_LIST_ITEM_MIN_WIDTH)
-            box.valueChanged.connect(lambda _value, index=index: self._edited.add(index))
-            box.valueChanged.connect(self.valueChanged)
+            box.valueChanged.connect(lambda _value, index=index: self._on_item_changed(index))
             row, column = divmod(index, _LIST_ITEMS_PER_ROW)
             layout.addWidget(box, row, column)
             self.items.append(box)
+        # What each item displayed at its last change, so that a signal that leaves the
+        # display as it was does not count as an edit.
+        self._displayed: list[Any] = [box.value() for box in self.items]
+
+    def _on_item_changed(self, index: int) -> None:
+        """Count an item as edited, and tell the row, only when its displayed value changed.
+
+        Parameters:
+            index: The item whose control emitted a change.
+        """
+        shown = self.items[index].value()
+        if shown == self._displayed[index]:
+            return
+        self._displayed[index] = shown
+        self._edited.add(index)
+        self.valueChanged.emit()
 
     def value(self) -> list[Any]:
         """The values shown, in list order, with an item not edited since it was shown exact."""
@@ -545,3 +560,4 @@ class ListBox(QWidget):
             else:
                 box.setValue(float(value))
             box.blockSignals(False)
+        self._displayed = [box.value() for box in self.items]

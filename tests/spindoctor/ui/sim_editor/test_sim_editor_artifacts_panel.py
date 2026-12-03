@@ -219,6 +219,17 @@ def test_editing_one_list_item_keeps_the_others_exact(model: Any) -> None:
     assert box.value()[0] == exact[0]
 
 
+def test_a_change_signal_that_leaves_an_item_as_shown_keeps_its_exact_value(model: Any) -> None:
+    """A change signal for an item whose display did not change, as the Return key gives,
+    does not turn the item into an edit."""
+    box = _row(model, 'downlink_gaps', 'size_percentiles').editor
+    decimals = box.items[0].decimals()
+    exact = [1.0 + 0.1 ** (decimals + 3)] + [2.0] * (len(box.items) - 1)
+    box.setValue(exact)
+    box.items[0].valueChanged.emit(box.items[0].value())
+    assert box.value()[0] == exact[0]
+
+
 @pytest.mark.parametrize('mode', ['dead_pixels', 'dead_columns'])
 def test_setting_the_count_unsets_expected_events(model: Any, mode: str) -> None:
     """Setting the fixed count removes expected_events, which a map may not also set."""
@@ -334,7 +345,7 @@ def test_a_loaded_false_adversarial_saves_back_false(model: Any) -> None:
 
 
 def test_unchecking_an_edited_adversarial_switch_drops_the_loaded_false(model: Any) -> None:
-    """Once the operator checks and unchecks the switch, the block no longer holds false."""
+    """After the operator checks and unchecks the switch, the block drops the false."""
     _load(model, {**_COISS_NAC, 'artifacts': {'adversarial': False}})
     flag = model._artifacts_panel.adversarial.set_check
     flag.setChecked(True)
@@ -359,7 +370,7 @@ def test_a_null_mode_survives_an_unrelated_edit(model: Any) -> None:
 
 
 def test_a_loaded_empty_block_saves_back_empty(model: Any) -> None:
-    """A scene that loads an empty artifacts block keeps it when nothing is edited."""
+    """A scene that loads an empty artifacts block keeps it through a save without an edit."""
     _load(model, {**_COISS_NAC, 'artifacts': {}})
     scene: dict[str, Any] = {}
     model._artifacts_panel.save(scene)
