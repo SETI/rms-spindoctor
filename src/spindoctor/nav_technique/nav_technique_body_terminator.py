@@ -305,6 +305,7 @@ class BodyTerminatorNav(NavTechnique):
                 polarity_normals,
                 pivot_vu,
                 max_rotation_rad=math.radians(context.max_rotation_deg) if fit_rotation else 0.0,
+                shape_vu=edge_mask.shape,
                 search=lambda seed_vertices, seed_normals: coarse_polarity_search_scored(
                     edge_mask,
                     gradient_vu,

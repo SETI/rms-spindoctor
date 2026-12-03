@@ -738,6 +738,8 @@ def coarse_search_over_rotation(
     pivot_vu: tuple[float, float],
     *,
     max_rotation_rad: float,
+    shape_vu: tuple[int, int],
+    min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
     search: Callable[[NDArrayFloatType, NDArrayFloatType], CoarseSearchResult],
 ) -> CoarseSearchResult:
     """Run a coarse search at each angle of the rotation grid and keep the best.
@@ -762,12 +764,21 @@ def coarse_search_over_rotation(
     angle-0 seed is kept; on a frame with no rotation the angle-0 seed is kept
     unless another angle beats it by more than the noise.
 
+    A turned model can lose vertices off the frame, and a search that counts only
+    the survivors can score a small fragment of the model perfectly.  A turned angle
+    is therefore a candidate only if at least ``min_support_fraction`` of the
+    ORIGINAL model's vertices still round to a pixel inside ``shape_vu``; angle 0
+    is always a candidate.
+
     Parameters:
         vertices_vu: ``(N, 2)`` model vertex positions.
         normals_vu: ``(N, 2)`` model normals.
         pivot_vu: ``(v, u)`` point the model turns about; the refinement must turn
             the model about the same point.
         max_rotation_rad: Largest rotation the fit may report, in radians.
+        shape_vu: ``(H, W)`` of the image the search runs on.
+        min_support_fraction: Smallest fraction of the original vertices a turned
+            model must keep inside ``shape_vu`` to be a candidate, in ``[0, 1]``.
         search: The technique's own integer search, called with the turned
             vertices and normals.
 
@@ -780,19 +791,27 @@ def coarse_search_over_rotation(
     results = [search(vertices_vu, normals_vu)]
     if len(angles) == 1:
         return results[0]
-    results.extend(
-        replace(
-            search(
-                _rotate_vertices(vertices_vu, pivot_vu, angle),
-                _rotate_directions(normals_vu, angle),
-            ),
-            rotation_rad=angle,
+    n_vertices = float(len(vertices_vu))
+    for angle in angles[1:]:
+        turned = _rotate_vertices(vertices_vu, pivot_vu, angle)
+        rows = np.rint(turned[:, 0])
+        cols = np.rint(turned[:, 1])
+        n_kept = np.count_nonzero(
+            (rows >= 0) & (rows < shape_vu[0]) & (cols >= 0) & (cols < shape_vu[1])
         )
-        for angle in angles[1:]
-    )
+        if n_kept < min_support_fraction * n_vertices:
+            continue
+        results.append(
+            replace(
+                search(turned, _rotate_directions(normals_vu, angle)),
+                rotation_rad=angle,
+            )
+        )
     best_score = max(result.score for result in results)
     n_pixels = len(np.unique(np.rint(np.asarray(vertices_vu, np.float64)), axis=0))
-    tie_margin = max(math.sqrt(best_score * (1.0 - best_score) / n_pixels), 1.0 / n_pixels)
+    # A mean of unit-bounded terms can round a hair above 1.0; the binomial needs [0, 1].
+    margin_score = min(best_score, 1.0)
+    tie_margin = max(math.sqrt(margin_score * (1.0 - margin_score) / n_pixels), 1.0 / n_pixels)
     # The grid is ordered by angle size, so the first tie is the smallest angle.
     return next(result for result in results if result.score >= best_score - tie_margin)
 

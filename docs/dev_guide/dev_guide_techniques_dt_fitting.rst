@@ -144,6 +144,10 @@ its center, would take whichever angle the rounding happened to favor, and the r
 having no information to move it, would report that angle. With it, such a model keeps the
 angle-0 seed, which the angle-0 search computes on the model exactly as given.
 
+A turned angle is a candidate only if at least half of the original model's vertices still round
+to a pixel inside the image, since a search that counts only the surviving vertices could score
+a small fragment of the model perfectly. Angle 0 is always a candidate.
+
 The grid (:func:`~spindoctor.nav_technique.dt_fitting.rotation_seed_angles_rad`) is set by
 geometry. The integer search places the model on a one-pixel grid, so its seed already carries
 up to half a pixel of rounding. A turn by angle :math:`a` moves a vertex at distance :math:`r`

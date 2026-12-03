@@ -1672,6 +1672,7 @@ def test_coarse_search_over_rotation_recovers_a_planted_rotation() -> None:
         normals,
         pivot,
         max_rotation_rad=math.radians(5.0),
+        shape_vu=shape,
         search=lambda v, _n: coarse_ncc_search_scored(
             edge_mask, build_polyline_mask(v, shape), (6, 6)
         ),
@@ -1696,7 +1697,13 @@ def test_coarse_search_over_rotation_keeps_angle_zero_within_the_counting_noise(
         return CoarseSearchResult(offset_vu=(1, 1), score=0.50 if len(calls) == 1 else 0.52)
 
     result = coarse_search_over_rotation(
-        vertices, np.zeros_like(vertices), (0.0, 0.0), max_rotation_rad=0.05, search=search
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(10, 10),
+        min_support_fraction=0.0,
+        search=search,
     )
     assert result.rotation_rad == 0.0
 
@@ -1715,7 +1722,13 @@ def test_coarse_search_over_rotation_ties_one_pixel_below_a_perfect_score() -> N
         return CoarseSearchResult(offset_vu=(1, 1), score=0.998 if len(calls) == 1 else 1.0)
 
     result = coarse_search_over_rotation(
-        vertices, np.zeros_like(vertices), (0.0, 0.0), max_rotation_rad=0.05, search=search
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(10, 10),
+        min_support_fraction=0.0,
+        search=search,
     )
     assert result.rotation_rad == 0.0
 
@@ -1730,7 +1743,13 @@ def test_coarse_search_over_rotation_takes_the_smallest_angle_beyond_the_noise()
         return CoarseSearchResult(offset_vu=(1, 1), score=0.50 if len(calls) == 1 else 0.60)
 
     result = coarse_search_over_rotation(
-        vertices, np.zeros_like(vertices), (0.0, 0.0), max_rotation_rad=0.05, search=search
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(10, 10),
+        min_support_fraction=0.0,
+        search=search,
     )
     angles = rotation_seed_angles_rad(vertices, (0.0, 0.0), 0.05)
     assert result.rotation_rad == angles[1]
@@ -1746,5 +1765,63 @@ def test_coarse_search_over_rotation_searches_angle_zero_on_the_given_arrays() -
         received.append(v)
         return CoarseSearchResult(offset_vu=(0, 0), score=0.5)
 
-    coarse_search_over_rotation(vertices, normals, (0.0, 0.0), max_rotation_rad=0.05, search=search)
+    coarse_search_over_rotation(
+        vertices,
+        normals,
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(10, 10),
+        min_support_fraction=0.0,
+        search=search,
+    )
     assert received[0] is vertices
+
+
+def test_coarse_search_over_rotation_rejects_a_turned_fragment_of_the_model() -> None:
+    """A turned model that mostly leaves the frame is never seeded, even at a perfect score.
+
+    The search scores 1.0 only on a turned model with under half its vertices still in
+    the 100 x 100 frame, which is the fragment case; angle 0 scores 0.5.  Each such
+    candidate keeps under the 0.5 support fraction, so the angle-0 seed stands.
+    """
+    cols = np.concatenate([np.arange(0.0, 10.0), np.arange(90.0, 100.0)])
+    vertices = np.stack([np.full(20, 5.0), cols], axis=-1)
+    fragments: list[int] = []
+
+    def search(v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+        rows, cols_ = np.rint(v[:, 0]), np.rint(v[:, 1])
+        n_in = np.count_nonzero((rows >= 0) & (rows < 100) & (cols_ >= 0) & (cols_ < 100))
+        if n_in < 10:
+            fragments.append(1)
+            return CoarseSearchResult(offset_vu=(1, 1), score=1.0)
+        return CoarseSearchResult(offset_vu=(0, 0), score=0.5)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (50.0, 50.0),
+        max_rotation_rad=1.5,
+        shape_vu=(100, 100),
+        search=search,
+    )
+    assert result.rotation_rad == 0.0
+    assert not fragments
+
+
+def test_coarse_search_over_rotation_clamps_a_score_rounded_above_one() -> None:
+    """A best score a hair above 1.0 gives a zero binomial margin, not a domain error."""
+    vertices = np.stack([np.zeros(400), np.arange(0.0, 400.0)], axis=-1)
+
+    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+        return CoarseSearchResult(offset_vu=(0, 0), score=1.0000000000000002)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 200.0),
+        max_rotation_rad=0.01,
+        shape_vu=(1000, 1000),
+        min_support_fraction=0.0,
+        search=search,
+    )
+    assert result.rotation_rad == 0.0
