@@ -142,7 +142,7 @@ textured object) mostly have a neighbor this close.
 
 
 def _isolated_mask(positions: NDArrayFloatType, radius_px: float) -> NDArrayBoolType:
-    """Flag the spikes of one frame that have no other spike within ``radius_px``."""
+    """Flag the spikes of one frame that stand alone within ``radius_px``."""
     if positions.shape[0] == 0:
         return np.zeros(0, dtype=bool)
     tree = scipy.spatial.cKDTree(positions)
