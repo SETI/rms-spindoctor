@@ -505,6 +505,7 @@ integration tier; idealized scenes and every existing baseline are unchanged.
 | Issue | Subject |
 |---|---|
 | #903, hold-out and transfer parts | **#903 keeps only these parts; its regression part is done (PR #980).** In-sample tuning, no hold-out, no transfer check (the censored noise comparison for Galileo and Voyager is done with the regression part) |
+| #153, real-versus-simulated diagnostics part | **Part 2 stays (operator, 2026-12-02), beside #903.** Per-technique comparison of simulated and real diagnostics, run beside the transfer check | |
 
 The transfer check plants matched offsets on real frames and on their twins and compares simulated
 error with real error per library class. A class passes only when both comparisons, with bands set
@@ -595,7 +596,7 @@ Code-structure critique items not taken, with the reason for each:
 
 ## Track R: real-frame confidence (parallel)
 
-The one row of this track, #153, is in the Deferred section (Other). The navigator's #1361 (the real-frame refit of confidence alphas and model-error floors, which
+This track's #153 row (its bootstrap and calibration-validation parts) is in the Deferred section (Other); its Part 2 row sits in Phase 6 beside #903. The navigator's #1361 (the real-frame refit of confidence alphas and model-error floors, which
 absorbed #230) comes first and is tracked in the navigator's plan; #153's Part 2 runs beside #903
 and its Part 3 follows #1361 and the transfer check (Phase 6).
 
@@ -735,7 +736,6 @@ The rows below are deferred by the operator. Each moved here from its phase with
 | #804 (was 4e) | **Deferred (operator 2026-12-01).** Noise keys inert on the vidicon and on calibrated frames | |
 | #355 (was 4e) | **Deferred (operator 2026-12-01).** Distortion and twist per camera once the split keys exist: distortion, twist (rotation), and every other analysis are measured per camera (deferred until star navigation locks enough frames per camera) | |
 | #885 (was 4f) | **Deferred (operator 2026-12-01).** Galileo and Voyager filter tables | |
-| #153, real-versus-simulated diagnostics part (was 6) | **Part 2 stays (operator, 2026-12-02), beside #903.** Per-technique comparison of simulated and real diagnostics, run beside the transfer check | |
 | #153, bootstrap and calibration-validation parts (was R) | **Part 1 dropped (operator, 2026-12-02): the navigator refits its confidence alphas and floors on real frames (#1361), and the simulator never tunes them, so there is no simulated starting guess.** Parts 2 and 3 stay; Part 3, the sweep check of the fitted formulas, follows #1361 | |
 | #152 (was X) | Diffraction spikes: the issue marks itself lowest priority, and no navigation result depends on it yet | |
 | #78 (was X) | Craters drawn with the CraterMaker package: closed, not planned (operator 2026-12-02); the simulator's own crater field serves navigation testing | |
