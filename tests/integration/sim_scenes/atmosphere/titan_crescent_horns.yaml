@@ -47,7 +47,7 @@ offset_rotation_deg: 0.0
 # 10.08 to 10.16 px off, and flags that answer spurious.  With the blob left alone,
 # the frame fails, its final confidence under the threshold, on all 24 distinct
 # draws (the committed seed, random_seed 101 to 1515, and noise_seed 2101 to 2808;
-# with no random content but the detector noise, the noise seeds do not repeat the
+# the detector noise is the only random content, so the noise seeds do not repeat the
 # random seeds), as the noiseless twin does.
 # The pedestal bias of #1382, the simulated template's night-side pedestal pulling
 # the blob centroid toward the disc center, still holds: it sets the blob's own

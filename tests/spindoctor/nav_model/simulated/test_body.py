@@ -286,7 +286,7 @@ def test_metadata_records_predicted_diameter() -> None:
 
 
 def test_scale_is_the_scenes_km_per_pixel() -> None:
-    """A body that states ``km_per_pixel`` takes that scale."""
+    """A body with ``km_per_pixel`` set takes that scale."""
     body = large_body(km_per_pixel=12.5)
     assert _km_per_pixel_at_limb(body, 'RHEA', Config()) == pytest.approx(12.5)
 
@@ -301,7 +301,7 @@ def test_scale_is_the_catalog_radius_over_the_drawn_semi_axis() -> None:
 
 
 def test_scale_is_zero_for_a_body_outside_the_catalog() -> None:
-    """A body missing from the body-shape table has no physical size."""
+    """A body missing from the body-shape table lacks a physical size."""
     body = large_body(name='SIMMOON')
     assert _km_per_pixel_at_limb(body, 'SIMMOON', Config()) == 0.0
 

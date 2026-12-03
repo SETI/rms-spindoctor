@@ -423,7 +423,7 @@ def limb_uncertainty_px(shape: BodyShape, km_per_pixel_at_limb: float) -> float:
 
     The uncertainty is the body's ellipsoid residual divided by the scale at the limb, so
     a body of a given roughness fits its limb more precisely the farther away it is.  A
-    scale of 0 stands for a body that the navigator view gives no physical size.  Its
+    scale of 0 stands for a body without a physical size in the navigator view.  Its
     residual in km cannot be put in pixels, so the uncertainty is taken as 0 and the
     vertex floor alone decides whether the limb is long enough to fit.
 

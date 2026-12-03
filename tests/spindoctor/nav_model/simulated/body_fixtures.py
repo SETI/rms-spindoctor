@@ -124,9 +124,10 @@ def spice_model_feature_types(
 ) -> list[str]:
     """The feature-type names ``NavModelBody.to_features`` emits for a hand-set body.
 
-    The body has no lit pixels and a zero phase factor, so the blob and the terminator
-    stay closed, and the limb rule and the disc rule decide the rest.  The disc follows
-    the limb when ``visible_lit_fraction`` reaches the SPICE-backed model's floor.  The
+    The body's lit pixel count and phase factor are both 0, so the blob and the
+    terminator stay closed, and the limb rule and the disc rule decide the rest.  The
+    disc follows the limb when ``visible_lit_fraction`` reaches the SPICE-backed model's
+    floor.  The
     navigation context is read only by the blob builder, which stays closed here, so a
     bare namespace stands in for it.
 

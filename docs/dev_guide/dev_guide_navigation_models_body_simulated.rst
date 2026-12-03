@@ -146,7 +146,7 @@ Its fields:
 - ``km_per_pixel`` — optional physical scale at the limb. When the scene leaves it out,
   a body listed in the navigator's body-shape table with ``radii_km`` takes the mean of
   its radii over the mean of its three semi-axes in pixels: the scene draws that body at
-  a size of its own choosing, and the scale follows the drawn size. Any other body has no physical size, and its scale is 0. The scale
+  a size of its own choosing, and the scale follows the drawn size. Any other body lacks a physical size, and its scale is 0. The scale
   feeds the limb emission rule and the blob's phase-irregularity factor, which is 0 for a
   body without a physical size.
 
@@ -179,8 +179,8 @@ rule, built from its functions and constants in :mod:`~spindoctor.nav_model.nav_
   a physical size takes an uncertainty of 0, because its residual in km cannot be put in
   pixels, and the vertex floor alone decides.
 
-The rule reads neither the body's diameter nor its phase, because the SPICE-backed model
-reads neither. A small body or a thin crescent emits a limb when its lit limb is long and
+The rule ignores the body's diameter and phase, because the SPICE-backed model ignores
+both. A small body or a thin crescent emits a limb when its lit limb is long and
 precise enough, as it does on a real frame.
 
 The BODY_DISC follows the SPICE-backed model's disc rule, with that model's constants. The

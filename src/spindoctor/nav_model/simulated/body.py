@@ -88,7 +88,7 @@ def _km_per_pixel_at_limb(nav_body: IdealizedBody, body_name: str, config: Confi
     simulated body takes the scene's ``km_per_pixel`` when the scene states it.
     Otherwise a body that is listed in the navigator's body-shape table with
     ``radii_km`` stands for that body at its drawn size: the scale is the mean of its
-    radii over the mean of its semi-axes in pixels.  Any other body has no physical
+    radii over the mean of its semi-axes in pixels.  Any other body lacks a physical
     size, and the scale is 0.
 
     Parameters:
@@ -97,7 +97,7 @@ def _km_per_pixel_at_limb(nav_body: IdealizedBody, body_name: str, config: Confi
         config: Configuration holding the body-shape table.
 
     Returns:
-        The scale in km per pixel, or 0 when the body has no physical size.
+        The scale in km per pixel, or 0 when the body lacks a physical size.
     """
     if nav_body.km_per_pixel is not None:
         return float(nav_body.km_per_pixel)
