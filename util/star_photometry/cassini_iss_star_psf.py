@@ -16,8 +16,8 @@ smeared by less than :data:`MAX_SMEAR_PX`, whose brightest pixel stays under
 :data:`MAX_PEAK_FRACTION` of saturation, whose catalog neighbors within :data:`ISOLATION_PX`
 are all at least :data:`ISOLATION_DMAG` magnitudes fainter than the star, whose neighbors
 within :data:`OUTER_ISOLATION_PX` are all at least :data:`OUTER_ISOLATION_DMAG` magnitudes
-fainter, at least ``EDGE_MARGIN_PX`` from the frame's edges (so that every catalog star
-within ``OUTER_ISOLATION_PX`` of it is in the record), and whose cutout holds no missing pixel
+fainter, at least ``EDGE_MARGIN_PX`` from the frame's edges (so that the record lists every catalog
+star within ``OUTER_ISOLATION_PX`` of it), and whose cutout holds no missing pixel
 (one that reads exactly zero, where the product's rows are unread).  ``frames.csv`` lists
 every frame with the reason it was left out, or an empty reason when it was used;
 ``stars.csv`` lists every star on an accepted frame that was used or measured at an SNR of 30
