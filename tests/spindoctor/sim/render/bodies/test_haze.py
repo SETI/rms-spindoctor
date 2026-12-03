@@ -45,6 +45,7 @@ from spindoctor.sim.render.bodies.haze import (
     scale_height_field,
 )
 from spindoctor.sim.render.bodies.render import render_single_body
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_atmosphere import (
     HAZE_STRUCTURE_KEYS,
@@ -119,6 +120,7 @@ def _render_body(
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
+        grid=RenderGrid(img.shape),
     )
     return img, body_info.get('halo')
 
@@ -253,7 +255,7 @@ def _disc_mean(img: NDArrayFloatType, *, southern: bool) -> float:
 
 def test_plain_atmosphere_block_carries_no_structure() -> None:
     """A block naming no structure key leaves the spec's structure at None."""
-    spec = atmosphere_spec_from_block(_block(dict(_BASE_ATMOSPHERE)), oversample=1)
+    spec = atmosphere_spec_from_block(_block(dict(_BASE_ATMOSPHERE)), grid=RenderGrid((64, 64)))
     assert spec is not None
     assert spec.structure is None
 
@@ -269,7 +271,9 @@ def test_any_structure_key_builds_a_structure(key: str) -> None:
         'sector_sharpness_gradient': 0.3,
         'cloud_blobs': [{'center_vu': [0.0, 0.0], 'sigma_px': 3.0, 'amplitude': 0.2}],
     }
-    spec = atmosphere_spec_from_block(_block(_with(**{key: sample[key]})), oversample=1)
+    spec = atmosphere_spec_from_block(
+        _block(_with(**{key: sample[key]})), grid=RenderGrid((64, 64))
+    )
     assert spec is not None
     assert spec.structure is not None
 
@@ -278,7 +282,7 @@ def test_structure_scales_cloud_pixel_lengths_by_oversample() -> None:
     """Cloud positions and widths are grid pixels, so oversampling scales them."""
     structure = haze_structure_from_block(
         _block(_with(cloud_blobs=[{'center_vu': [4.0, -2.0], 'sigma_px': 3.0, 'amplitude': 0.2}])),
-        oversample=4,
+        grid=RenderGrid((64, 64), 4),
     )
     assert structure is not None
     blob = structure.cloud_blobs[0]
@@ -291,7 +295,7 @@ def test_structure_keeps_dimensionless_fields_unscaled() -> None:
     """Amplitudes, ratios, and angles do not move with the render grid."""
     structure = haze_structure_from_block(
         _block(_with(ns_falloff_ratio=1.6, axis_tilt_deg=8.0, ns_asymmetry_amplitude=0.25)),
-        oversample=4,
+        grid=RenderGrid((64, 64), 4),
     )
     assert structure is not None
     assert structure.ns_falloff_ratio == pytest.approx(1.6)

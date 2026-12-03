@@ -53,6 +53,8 @@ from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.ui.sim_editor.base import SimEditorBase
 from spindoctor.ui.sim_editor.frame_status import frame_units_name, has_planted_offset
 from spindoctor.ui.sim_editor.full_render import FullRender, render_full_frame
+from spindoctor.ui.sim_editor.ring import scene_ring_features
+from spindoctor.ui.sim_editor.star import star_position
 
 # The status bar's words for the image on screen.
 PREVIEW_TEXT = 'Fast preview'
@@ -179,7 +181,7 @@ class RenderDisplayMixin(SimEditorBase):
         try:
             if self._report_refusal():
                 return
-            for panel in [*self._scene_panels, *self._body_panels]:
+            for panel in self._all_panels():
                 panel.show_refusal(None)
                 panel.show_effective(self.sim_params)
             # The check above stored this scene in the shared validation cache, so
@@ -229,7 +231,7 @@ class RenderDisplayMixin(SimEditorBase):
         """
         self._stop_full_renders()
         self._units_label.setText(f'scene would be refused: {error}')
-        for panel in [*self._scene_panels, *self._body_panels]:
+        for panel in self._all_panels():
             panel.show_refusal(error)
 
     def _show_picture(
@@ -458,7 +460,7 @@ class RenderDisplayMixin(SimEditorBase):
             pen = QPen(QColor(255, 255, 0), 1)
             painter.setPen(pen)
             for s in shown.get('stars') or []:
-                v, u = self._star_position(s, scene=shown)
+                v, u = star_position(s, shown)
                 painter.drawLine(QPointF(u - 4.0, v), QPointF(u + 4.0, v))
                 painter.drawLine(QPointF(u, v - 4.0), QPointF(u, v + 4.0))
             # Draw the ring system's shared center as a small circle
@@ -554,7 +556,7 @@ class RenderDisplayMixin(SimEditorBase):
         # carrying the shared system controls).
         ring_masks = self._last_meta.get('ring_masks', [])
         ring_system = shown.get('ring_system')
-        if ring_masks and isinstance(ring_system, dict) and self._ring_features():
+        if ring_masks and isinstance(ring_system, dict) and scene_ring_features(self.sim_params):
             range_val = float(ring_system.get('range_km') or float('inf'))
             objects.append((range_val, 'ring', 0, ring_masks[0]))
 
@@ -632,30 +634,17 @@ class RenderDisplayMixin(SimEditorBase):
             center_u = scene_value(geometry, 'center_u', self.sim_params['size_u'] / 2.0)
             geometry['center_v'] = float(center_v) + dv
             geometry['center_u'] = float(center_u) + du
-            # Sync the shared center spin boxes (they live on the first
-            # feature's tab).
-            tab_idx = self._find_tab_by_properties('ring', 0)
-            if tab_idx is not None:
-                tab_w = self._tabs.widget(tab_idx)
-                if tab_w is not None:
-                    cv_spin = tab_w.center_v_spin  # type: ignore[attr-defined]
-                    cu_spin = tab_w.center_u_spin  # type: ignore[attr-defined]
-                    cv_spin.setValue(geometry['center_v'])
-                    cu_spin.setValue(geometry['center_u'])
+            # Show the moved center in the ring system's panel.
+            if self._ring_system_panel is not None:
+                self._ring_system_panel.load(self.sim_params)
             self._updater.immediate_update()
         elif kind == 'star' and 0 <= idx < len(self.sim_params['stars']):
-            star_v, star_u = self._star_position(self.sim_params['stars'][idx])
+            star_v, star_u = star_position(self.sim_params['stars'][idx], self.sim_params)
             self.sim_params['stars'][idx]['v'] = star_v + dv
             self.sim_params['stars'][idx]['u'] = star_u + du
-            # Sync the tab spin boxes for this star
-            tab_idx = self._find_tab_by_properties('star', idx)
-            if tab_idx is not None:
-                tab_w = self._tabs.widget(tab_idx)
-                if tab_w is not None:
-                    v_spin = tab_w.v_spin  # type: ignore[attr-defined]
-                    u_spin = tab_w.u_spin  # type: ignore[attr-defined]
-                    v_spin.setValue(self.sim_params['stars'][idx]['v'])
-                    u_spin.setValue(self.sim_params['stars'][idx]['u'])
+            # Show the moved position in the star's panel.
+            if idx < len(self._star_panels):
+                self._star_panels[idx].load(self.sim_params)
             self._updater.immediate_update()
         else:
             raise AssertionError(f'Unknown kind: {kind}')

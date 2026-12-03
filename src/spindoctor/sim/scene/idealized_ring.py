@@ -136,12 +136,14 @@ class RingSystemGeometry:
         "The ring system center's v, in pixels, as a pixel corner.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-1.0e6, maximum=1.0e6, decimals=1),
+        label='Center v (px, pixel corner)',
     )
     center_u: Float | None = optional(
         'idealized',
         "The ring system center's u, in pixels, as a pixel corner.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-1.0e6, maximum=1.0e6, decimals=1),
+        label='Center u (px, pixel corner)',
     )
     opening_deg_obs: OpeningAngle = required(
         'idealized',
@@ -149,6 +151,7 @@ class RingSystemGeometry:
         'Zero is edge-on and draws nothing; it has no default, since 90 would draw '
         'sky-plane circles.',
         editor=EditorHint(minimum=-89.9, maximum=90.0, decimals=1),
+        label='Opening angle to observer (deg)',
     )
     opening_deg_sun: OpeningAngle = required(
         'idealized',
@@ -156,6 +159,7 @@ class RingSystemGeometry:
         "opposite the observer's lights the far side, so moderate optical depths glow "
         'and high ones go dark.',
         editor=EditorHint(minimum=-89.9, maximum=90.0, decimals=1),
+        label='Opening angle to Sun (deg)',
     )
     node_deg: Float | None = optional(
         'idealized',
@@ -163,6 +167,7 @@ class RingSystemGeometry:
         'longitude is measured from it.',
         default=0.0,
         editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
+        label='Ascending node (deg)',
     )
 
     def center_vu(self, frame_shape_vu: tuple[int, int]) -> tuple[float, float]:
@@ -203,6 +208,7 @@ class RingFeatureOrbitMode:
         'minus amp times cos(m (longitude - peri)), and for m = 0, minus amp times '
         'cos(peri): a breathing of the whole edge.',
         editor=EditorHint(minimum=-90, maximum=90),
+        label='Wavenumber m',
     )
     amp_px: NonNeg | None = optional(
         'idealized',
@@ -265,6 +271,7 @@ class RingFeatureInclinationMode:
         "The mode's azimuthal wavenumber, from 1 to 90; 1 tilts the edge as a whole.",
         default=1,
         editor=EditorHint(minimum=1, maximum=90),
+        label='Wavenumber m',
     )
     amp_px: NonNeg | None = optional(
         'idealized',
@@ -370,6 +377,7 @@ class RingFeatureOrbit:
         ring_key_sentence(_ORBIT, 'a_px', more='Exactly one of ``a_px`` and ``a_km`` is set.'),
         when_absent='``a_km`` gives the semimajor axis',
         editor=EditorHint(minimum=0.1, maximum=1.0e6, decimals=1),
+        label='Semimajor axis (px)',
     )
     a_km: Positive | None = optional(
         'idealized',
@@ -381,6 +389,7 @@ class RingFeatureOrbit:
         ),
         when_absent='``a_px`` gives the semimajor axis',
         editor=EditorHint(minimum=0.1, maximum=1.0e7, decimals=2),
+        label='Semimajor axis (km)',
     )
     ae_px: NonNeg | None = optional(
         'idealized',
@@ -391,6 +400,7 @@ class RingFeatureOrbit:
         ),
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=1.0e5, decimals=2),
+        label='Eccentric amplitude ae (px)',
     )
     ae_km: NonNeg | None = optional(
         'idealized',
@@ -401,12 +411,14 @@ class RingFeatureOrbit:
         ),
         when_absent='``ae_px`` gives the value',
         editor=EditorHint(minimum=0.0, maximum=1.0e5, decimals=3),
+        label='Eccentric amplitude ae (km)',
     )
     long_peri_deg: Float | None = optional(
         'idealized',
         ring_key_sentence(_ORBIT, 'long_peri_deg'),
         default=0.0,
         editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
+        label='Pericenter longitude (deg)',
     )
     rate_peri_deg_per_day: Float | None = optional(
         'idealized',
@@ -418,6 +430,7 @@ class RingFeatureOrbit:
         ),
         default=0.0,
         editor=EditorHint(minimum=-1000.0, maximum=1000.0, decimals=3),
+        label='Pericenter rate (deg/day)',
     )
     modes: tuple[RingFeatureOrbitMode, ...] | None = optional(
         'idealized',
@@ -513,17 +526,20 @@ class RingFeatureOrbitSigma:
         'idealized',
         'The 1-sigma uncertainty of the semimajor axis, in ring-plane pixels.',
         default=0.0,
+        label='Sigma a (px)',
     )
     sigma_a_km: NonNeg | None = optional(
         'idealized',
         'The 1-sigma uncertainty of the semimajor axis, in km, set in place of ``sigma_a_px``.',
         when_absent='``sigma_a_px`` gives the uncertainty',
         editor=EditorHint(minimum=0.0, maximum=1.0e4, decimals=3),
+        label='Sigma a (km)',
     )
     sigma_ae_px: NonNeg | None = optional(
         'idealized',
         'The 1-sigma uncertainty of ``ae_px``, in ring-plane pixels.',
         default=0.0,
+        label='Sigma ae (px)',
     )
     sigma_ae_km: NonNeg | None = optional(
         'idealized',
@@ -531,6 +547,7 @@ class RingFeatureOrbitSigma:
         '``sigma_ae_px``.',
         when_absent='``sigma_ae_px`` gives the uncertainty',
         editor=EditorHint(minimum=0.0, maximum=1.0e4, decimals=3),
+        label='Sigma ae (km)',
     )
 
     def __post_init__(self) -> None:
@@ -546,6 +563,7 @@ class RingFeatureOrbitSigma:
         'idealized',
         'The 1-sigma uncertainty of the pericenter longitude, in degrees.',
         default=0.0,
+        label='Sigma pericenter longitude (deg)',
     )
 
 
@@ -662,6 +680,7 @@ class IdealizedRingFeature:
         "The feature's normal optical depth. A gap subtracts it from the features it "
         "crosses, and a wave's negative lobes subtract too; the sum is clipped at zero.",
         editor=EditorHint(minimum=0.0, maximum=100.0, decimals=3),
+        label='Optical depth tau',
     )
     orbit: RingFeatureOrbit = required(
         'idealized',
@@ -940,6 +959,7 @@ class IdealizedRingSystem:
         'system with a length in km sets it.',
         default=DEFAULT_RING_KM_PER_PIXEL,
         editor=EditorHint(minimum=0.001, maximum=1.0e9, decimals=3),
+        label='Scale (km/px)',
     )
     phase_deg: PhaseAngle | None = optional(
         'idealized',

@@ -66,6 +66,10 @@ give the first and last pixel of the padded frame -- ``-margin`` and
 first pixel and ``floor(position) + half`` is at most the last. A star in the outer half
 pixel of the allowed range is kept, because its window still fits.
 
+A YBSC or Tycho-2 star outside the camera's magnitude range is exempt from the edge cull.
+Such a star is never drawn and serves only as a reference, so a window that spills off the
+padded array does not remove it before the correction reads it.
+
 Johnson V for UCAC4 stars
 -------------------------
 

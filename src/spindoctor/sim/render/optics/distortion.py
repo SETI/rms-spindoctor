@@ -46,7 +46,7 @@ from spindoctor.sim.render.optics.lit_clusters import (
     find_lit_clusters,
     widen_slice,
 )
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_optics import OpticsDistortion
@@ -125,7 +125,7 @@ def _nonradial_field(
     The field is cached, so its planes are read-only.
 
     Parameters:
-        shape: The frame's render-grid ``(V*os, U*os)`` shape.
+        shape: The frame's rows and columns on the render grid.
         rms_px: Target RMS displacement magnitude in render-grid pixels.
         seed: Seed for the field's own RNG stream.
 
@@ -302,30 +302,27 @@ def apply_distortion(
     frame: SimFrame,
     *,
     random_seed: int,
-    oversample: int,
     distortion: OpticsDistortion,
 ) -> None:
     """Warp the signal and point-source planes by the residual distortion.
 
     A disabled block (all-zero radial coefficients and no non-radial wander) is
     a true no-op, so a scene that names a distortion block without amplitude
-    renders bit-identically to one without it.
+    renders bit-identically to one without it.  The center and the non-radial
+    amplitude are in detector pixels and convert to the frame's render grid.
 
     Parameters:
         frame: The frame whose planes are warped in place.
         random_seed: The scene's ``random_seed``, which seeds
             the non-radial field's stream.
-        oversample: The render-grid oversampling factor (center and amplitude
-            are in detector pixels and scale to the render grid).
         distortion: The resolved distortion block (see
             :class:`~spindoctor.sim.render.settings.RenderSettings`).
     """
     warp = _resolve_warp(
         distortion,
         random_seed,
-        frame_shape=frame.frame_shape,
         margin=frame.margin,
-        oversample=oversample,
+        grid=frame.grid,
     )
     if warp is None:
         return
@@ -337,9 +334,8 @@ def distortion_reach_px(
     distortion: OpticsDistortion | None,
     random_seed: int,
     *,
-    frame_shape: tuple[int, int],
     margin: int,
-    oversample: int,
+    grid: RenderGrid,
 ) -> int:
     """How far the residual distortion moves light, in render-grid pixels.
 
@@ -350,9 +346,8 @@ def distortion_reach_px(
     Parameters:
         distortion: The resolved distortion block, or None.
         random_seed: The scene's ``random_seed``, which seeds the non-radial field.
-        frame_shape: The frame's rows and columns on the render grid.
         margin: How far past the frame the reach is measured, in render-grid pixels.
-        oversample: The render-grid oversampling factor.
+        grid: The render grid, which carries the frame's size.
 
     Returns:
         The reach, including the pixels the cubic spline reads and the pixels that
@@ -362,9 +357,8 @@ def distortion_reach_px(
     warp = _resolve_warp(
         distortion,
         random_seed,
-        frame_shape=frame_shape,
         margin=margin,
-        oversample=oversample,
+        grid=grid,
         with_field=False,
     )
     return 0 if warp is None else warp.reach + _EDGE_PREFILTER_PX
@@ -374,9 +368,8 @@ def _resolve_warp(
     distortion: OpticsDistortion | None,
     random_seed: int,
     *,
-    frame_shape: tuple[int, int],
     margin: int,
-    oversample: int,
+    grid: RenderGrid,
     with_field: bool = True,
 ) -> _Warp | None:
     """Resolve a distortion block into the warp over a plane with a margin.
@@ -389,9 +382,8 @@ def _resolve_warp(
     Parameters:
         distortion: The resolved distortion block, or None.
         random_seed: The scene's ``random_seed``, which seeds the non-radial field.
-        frame_shape: The frame's rows and columns on the render grid.
         margin: How many render-grid pixels the plane extends past the frame.
-        oversample: The render-grid oversampling factor.
+        grid: The render grid, which carries the frame's size.
         with_field: Whether to spread the non-radial field over the plane; without it
             the warp carries only its reach, which is all the margin needs.
 
@@ -406,21 +398,22 @@ def _resolve_warp(
     if k1 == 0.0 and k2 == 0.0 and nonradial_rms == 0.0:
         return None
 
-    size_v, size_u = frame_shape
+    size_v, size_u = grid.shape
+    detector_v, detector_u = grid.detector_shape
     shape = (size_v + 2 * margin, size_u + 2 * margin)
     # A scene states a center in pixel-corner coordinates on the detector grid;
-    # the sampling grid below is pixel-centric on the oversampled one.  Scaling
-    # a corner coordinate is a plain multiply, and the half pixel takes it the
-    # rest of the way.  The default is the frame's own center, which lands on
+    # the sampling grid below is pixel-centric on the render grid.  A corner
+    # coordinate converts like a length, and the half pixel takes it the rest of
+    # the way.  The default is the frame's own center, which lands on
     # (size - 1) / 2 by the same route.  The frame starts ``margin`` pixels into
     # the plane.
     center_v = (
-        float(value_or(distortion.center_v, (size_v / oversample) / 2.0)) * oversample
+        grid.to_render(float(value_or(distortion.center_v, detector_v / 2.0)))
         - PIXEL_CENTER_TO_CORNER_PX
         + margin
     )
     center_u = (
-        float(value_or(distortion.center_u, (size_u / oversample) / 2.0)) * oversample
+        grid.to_render(float(value_or(distortion.center_u, detector_u / 2.0)))
         - PIXEL_CENTER_TO_CORNER_PX
         + margin
     )
@@ -432,7 +425,7 @@ def _resolve_warp(
     if nonradial_rms > 0.0:
         seed = derive_effect_seed(random_seed, 'optics/distortion')
         frame_field_v, frame_field_u = _nonradial_field(
-            (size_v, size_u), nonradial_rms * oversample, seed
+            (size_v, size_u), grid.to_render(nonradial_rms), seed
         )
         if with_field:
             field_v = np.pad(frame_field_v, margin, mode='edge')

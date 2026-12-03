@@ -45,11 +45,10 @@ from spindoctor.ui.sim_editor.global_fields import (
 )
 from spindoctor.ui.sim_editor.optics import build_optics_panel, build_oversample_panel
 from spindoctor.ui.sim_editor.render_display import RenderDisplayMixin
-from spindoctor.ui.sim_editor.ring_advanced import RingAdvancedMixin
-from spindoctor.ui.sim_editor.ring_tab import RingTabMixin
+from spindoctor.ui.sim_editor.ring import RingFeaturePanel, RingSystemPanel
 from spindoctor.ui.sim_editor.scene_io import SceneIoMixin
 from spindoctor.ui.sim_editor.scene_panel import ScenePanel
-from spindoctor.ui.sim_editor.star_tab import StarTabMixin
+from spindoctor.ui.sim_editor.star import StarPanel
 from spindoctor.ui.sim_editor.tabs import TabsMixin
 from spindoctor.ui.sim_editor.verdict import VerdictRunner
 from spindoctor.ui.sim_editor.widgets import ImageLabel, ParameterUpdater
@@ -65,9 +64,6 @@ class CreateSimulatedImageModel(
     GlobalFieldsMixin,
     BackgroundStarsMixin,
     ExpectedOutcomeMixin,
-    RingAdvancedMixin,
-    RingTabMixin,
-    StarTabMixin,
     TabsMixin,
     RenderDisplayMixin,
     SceneIoMixin,
@@ -119,6 +115,12 @@ class CreateSimulatedImageModel(
         self._base_pixmap = None
         # The panel of each body, in the order of the scene's bodies list.
         self._body_panels: list[BodyPanel] = []
+        # The panel of each ring feature, in the order of the scene's features list, and
+        # the ring system's panel, on the first feature's tab.
+        self._ring_panels: list[RingFeaturePanel] = []
+        self._ring_system_panel: RingSystemPanel | None = None
+        # The panel of each star, in the order of the scene's stars list.
+        self._star_panels: list[StarPanel] = []
 
         # View state
         self._zoom_factor = 1.0

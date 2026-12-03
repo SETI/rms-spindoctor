@@ -27,6 +27,7 @@ from spindoctor.sim.render.bodies.ellipsoid_grid import silhouette_mask
 from spindoctor.sim.render.bodies.photometry import incidence_cosines
 from spindoctor.sim.render.bodies.relief import ReliefField, cast_shadows, synthesize_relief_field
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.shared.ellipsoid import EllipsoidProjection, project_ellipsoid
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -50,7 +51,7 @@ def _limb_spec(*, rms: float, seed: int) -> EllipsoidBodySpec:
         semi_b_px=80.0,
         semi_c_px=80.0,
         photometric_law='lommel_seeliger',
-        oversample=4,
+        grid=RenderGrid((64, 64), 4),
         limb_relief_rms=rms,
         limb_relief_corr_deg=_CORR_DEG,
         relief_seed=seed,
@@ -132,7 +133,7 @@ def _terminator_spec(*, rms: float) -> EllipsoidBodySpec:
         semi_c_px=120.0,
         illumination_angle=math.radians(90.0),
         phase_angle=math.radians(100.0),
-        oversample=4,
+        grid=RenderGrid((80, 80), 4),
         limb_relief_rms=rms,
         limb_relief_corr_deg=_CORR_DEG,
         relief_seed=5,
@@ -223,6 +224,7 @@ def _moon_spec(seed: int, *, rms: float = _RMS, **extra: Any) -> EllipsoidBodySp
         limb_relief_corr_deg=_CORR_DEG,
         relief_seed=seed,
         **extra,
+        grid=RenderGrid((256, 256)),
     )
 
 
@@ -368,6 +370,7 @@ def _lambert_relief_disc(
         relief_seed=3,
         photometric_law='lambert',
         sub_observer_lat=sub_observer_lat,
+        grid=RenderGrid((200, 200)),
     )
     grid = project_ellipsoid(
         (200, 200),
@@ -601,6 +604,7 @@ def test_craters_light_no_pixel_whose_relief_normal_faces_away_from_the_sun() ->
         limb_relief_rms=0.05,
         limb_relief_corr_deg=8.0,
         relief_seed=4,
+        grid=RenderGrid((182, 182)),
     )
     size = 182
     center = (size / 2.0, size / 2.0)
@@ -640,6 +644,7 @@ def test_shadow_march_resolves_fine_relief_on_a_small_body(
         limb_relief_rms=0.03,
         limb_relief_corr_deg=1.0,
         relief_seed=3,
+        grid=RenderGrid((128, 128)),
     )
     grid = project_ellipsoid((80, 80), (40.0, 40.0), 30.0, semi_b_px=30.0, semi_c_px=30.0)
     field = synthesize_relief_field(0.03, 1.0, 3)
@@ -712,7 +717,7 @@ def test_opposition_surge_scales_the_disc_by_the_documented_factor() -> None:
         semi_c_px=60.0,
         illumination_angle=math.radians(30.0),
         phase_angle=math.radians(70.0),
-        oversample=2,
+        grid=RenderGrid((80, 80), 2),
     )
     plain = create_ellipsoid_body((160, 160), (80.0, 80.0), spec)
     surged_spec = EllipsoidBodySpec(
@@ -721,7 +726,7 @@ def test_opposition_surge_scales_the_disc_by_the_documented_factor() -> None:
         semi_c_px=60.0,
         illumination_angle=math.radians(30.0),
         phase_angle=math.radians(70.0),
-        oversample=2,
+        grid=RenderGrid((80, 80), 2),
         surge_amplitude=1.0,
         surge_width_deg=6.0,
     )

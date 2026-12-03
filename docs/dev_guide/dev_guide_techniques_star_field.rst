@@ -152,9 +152,12 @@ translation only from bright-anchor pairings -- the brightest ``wide_offset_anch
 photometry-trusted catalog stars against the brightest ``wide_offset_anchor_detections``
 detections -- rather than from thousands of triplet hypotheses. On a truncated readout the
 brightest predicted stars can all lie in the lines that were never read, and pairing them
-with detections would seed only wrong offsets. So the anchors are taken first from the
-stars whose predicted pixel is not missing, brightest first, and a star predicted on a
-missing pixel anchors only when too few others are trusted. The fallback always takes the
+with detections would seed only wrong offsets. So the anchors are the brightest
+``wide_offset_anchor_catalog`` stars whose predicted pixel is not missing, followed by the
+brightest ``wide_offset_anchor_catalog`` stars whose predicted pixel is missing. The second
+group has its own cap because a bright star predicted on a missing pixel can still land on
+a read pixel at the true offset, and fainter stars predicted on read pixels must not crowd
+it out. The fallback always takes the
 brightest ``max_sources`` detections, even when agreement with the catalog chose the
 triplet matcher's: its false-lock expectation counts on sources chosen by brightness
 alone, and sources chosen for their agreement would make a chance alignment look like

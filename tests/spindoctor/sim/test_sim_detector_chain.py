@@ -14,7 +14,7 @@ from tests.spindoctor.sim.scenes import frame_scene, settings_for, typed_scene, 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.render.detector import chain
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 
 
 def _disc(instrument: str, *, size: int = 64, **extra: Any) -> dict[str, Any]:
@@ -124,6 +124,7 @@ def test_vidicon_target_saturates_on_its_total_charge(
         point_e=np.full((64, 64), point_dn, dtype=np.float64),
         settings=settings_for(scene),
         scene=typed_scene(scene),
+        grid=RenderGrid((64, 64)),
     )
     chain._apply_vidicon(frame, frame.settings.detector, np.random.default_rng(5))
     assert 0.4 < float((frame.signal < 255.0).mean()) < 0.6

@@ -10,7 +10,7 @@ Each term is separately normalized to unit sum over the truncation window, so
 ``w`` is exactly the fraction of the kernel's energy in the wing and the whole
 kernel conserves flux.  The Gaussian core is elliptical (``sigma_v`` may differ
 from ``sigma_u``); the Moffat wing is isotropic.  All radii are in detector
-pixels; the kernel is sampled on the oversampled render grid, and the whole
+pixels; the kernel is sampled on the render grid, and the whole
 convolution runs there before the box downsample.
 
 A plane is usually zero away from the bodies, rings, and stars.  The blur
@@ -33,6 +33,7 @@ from scipy import fft as sp_fft
 from scipy.signal import fftconvolve
 
 from spindoctor.sim.render.optics.lit_clusters import cluster_crop, find_lit_clusters
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -52,9 +53,9 @@ def psf_kernel(
     n: float,
     *,
     truncation_px: int,
-    oversample: int,
+    grid: RenderGrid,
 ) -> NDArrayFloatType:
-    """Build the core-plus-wing PSF kernel on the oversampled grid.
+    """Build the core-plus-wing PSF kernel on the render grid.
 
     Parameters:
         sigma_v: Gaussian core sigma along v, in detector pixels.
@@ -63,18 +64,19 @@ def psf_kernel(
         r0: Moffat core radius in detector pixels.
         n: Moffat index.
         truncation_px: Kernel half-width in detector pixels.
-        oversample: Oversampling factor of the render grid.
+        grid: The render grid the kernel is sampled on.
 
     Returns:
-        A ``(2*truncation_px*os + 1)`` square kernel summing to 1.0.
+        A square kernel summing to 1.0, ``truncation_px`` detector pixels converted to
+        render pixels on each side of its center.
     """
-    radius_os = int(truncation_px) * int(oversample)
-    offsets = np.arange(-radius_os, radius_os + 1, dtype=np.float64)
-    dv_os, du_os = np.meshgrid(offsets, offsets, indexing='ij')
-    # The kernel is sampled on the oversampled grid but parameterized in
-    # detector pixels, so convert each subsample offset back to detector units.
-    dv_det = dv_os / oversample
-    du_det = du_os / oversample
+    radius = grid.to_render_count(truncation_px)
+    offsets = np.arange(-radius, radius + 1, dtype=np.float64)
+    dv_render, du_render = np.meshgrid(offsets, offsets, indexing='ij')
+    # The kernel is sampled on the render grid but parameterized in detector
+    # pixels, so each render-pixel offset converts back to detector units.
+    dv_det = grid.to_detector(dv_render)
+    du_det = grid.to_detector(du_render)
 
     gaussian = np.exp(-0.5 * ((dv_det / sigma_v) ** 2 + (du_det / sigma_u) ** 2))
     gaussian /= gaussian.sum()
@@ -102,7 +104,7 @@ def apply_psf(
     r0: float,
     n: float,
     truncation_px: int,
-    oversample: int,
+    grid: RenderGrid,
 ) -> None:
     """Convolve the signal and point-source planes with the PSF kernel in place.
 
@@ -112,15 +114,15 @@ def apply_psf(
     docstring describes.
 
     Parameters:
-        signal: The oversampled intensive-signal plane, modified in place.
-        point_e: The oversampled point-source plane, modified in place.
+        signal: The intensive-signal plane on the render grid, modified in place.
+        point_e: The point-source plane on the render grid, modified in place.
         sigma_v: Gaussian core sigma along v, in detector pixels.
         sigma_u: Gaussian core sigma along u, in detector pixels.
         w: Wing energy fraction in [0, 1].
         r0: Moffat core radius in detector pixels.
         n: Moffat index.
         truncation_px: Kernel half-width in detector pixels.
-        oversample: Oversampling factor of the render grid.
+        grid: The render grid the planes are on.
     """
     kernel = psf_kernel(
         float(sigma_v),
@@ -129,7 +131,7 @@ def apply_psf(
         float(r0),
         float(n),
         truncation_px=int(truncation_px),
-        oversample=int(oversample),
+        grid=grid,
     )
     _blur_plane(signal, kernel)
     _blur_plane(point_e, kernel)

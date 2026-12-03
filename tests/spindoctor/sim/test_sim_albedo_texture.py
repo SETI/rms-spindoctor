@@ -18,6 +18,7 @@ from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ell
 from spindoctor.sim.render.bodies.relief import synthesize_albedo_field
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 200
@@ -36,6 +37,7 @@ def _spec(albedo: AlbedoTextureSpec | None) -> EllipsoidBodySpec:
         semi_c_px=_RADIUS,
         phase_angle=_PHASE,
         albedo_texture=albedo,
+        grid=RenderGrid((_SIZE, _SIZE)),
     )
 
 

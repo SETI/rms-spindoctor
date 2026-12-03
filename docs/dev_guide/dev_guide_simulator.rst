@@ -706,10 +706,10 @@ planted sky noise measured on real frames.
 
 ``SimFrame`` carries the mutable image state between stages:
 
-- ``signal`` -- the ``(V*os, U*os)`` float64 image. It holds normalized
+- ``signal`` -- the float64 image on the render grid. It holds normalized
   intensive scene units through the radiance and optics stages, where 1 is a
   white disc lit face-on. A limb-brightened law, a bright albedo spot, or a haze
-  can carry it above 1, and so can a point-mass star deposit on the oversampled
+  can carry it above 1, and so can a point-mass star deposit on a fine render
   grid before the PSF spreads it. The detector stage converts it to electrons
   through the exposure and digitizes it to DN in place (the electron unit
   chain).
@@ -719,8 +719,9 @@ planted sky noise measured on real frames.
   Stars deposit in signal units, so this plane stays zeroed.
 - ``settings`` -- what the render does, resolved once before the first stage runs
   (see *Render settings* below). Every stage reads its settings from here.
-- ``oversample`` -- the planes' current oversampling factor: the settings' factor until
-  the downsample stage returns the planes to the detector grid and sets it to 1.
+- ``grid`` -- the render grid the planes are on (see *The render grid* below): the
+  settings' grid until the downsample stage returns the planes to the detector grid and
+  replaces it with the detector grid, whose factor is 1.
 - ``margin`` -- how many render-grid pixels the planes extend past the frame on
   each side (see :ref:`sim-frame-margin`). The downsample stage cuts the frame out
   and sets it to 0.
@@ -738,6 +739,20 @@ telemetry stages take most of their values from the render settings described be
 which are resolved from the typed scene. The settings hold each active artifact mode as
 a mapping that carries every key of the mode, filled in from the artifact catalog.
 
+**The render grid.** A scene states every length and position in detector pixels. A
+render with a factor above 1 draws its radiance on a grid that many times finer along
+each axis, and the downsample stage averages each block of render pixels back into one
+detector pixel. The grid is a :class:`~spindoctor.sim.render.stages.RenderGrid`, which
+holds the frame's detector size and the factor and converts between the two grids. The
+radiance and optics stages convert each scene length to render pixels through the grid
+as they read it, and the star renderer and the downsample stage convert the pixel-space
+truth back through the grid's inverse, so no renderer reads the factor to scale a
+length. Positions are pixel corner coordinates on both grids, measured from each grid's
+own corner, so a position converts by the same multiply as a length. Relief and craters
+are laid out on the detector grid, where the body renderer reads the factor only as the
+size of the block it samples. Surface texture and transits are shaded together with
+the relief and craters, so their lengths stay in detector pixels too.
+
 **Render settings.** Several settings of a render depend on more than one scene key,
 on the camera's catalog entry, and on the groups of camera defaults the
 ``artifacts.instrument_defaults`` switch turns on.
@@ -749,7 +764,8 @@ on: it decides the ``optics`` group itself and hands the ``noise``, ``cosmic_ray
 and ``detector_artifacts`` groups to the detector parameters (see
 :ref:`sim-artifacts-catalog` for the members of each group). The record holds:
 
-- the oversampling factor. A scene's ``oversample`` key sets it directly. Without that
+- the render grid, with its oversampling factor. A scene's ``oversample`` key sets the
+  factor directly. Without that
   key, a scene with a PSF renders the radiance on a 4x oversampled grid, and the box
   downsample returns it to the detector grid; otherwise the factor is 1. The generic
   camera's catalog entry has no kernel, so a generic scene with the ``optics``
@@ -1624,7 +1640,7 @@ one inherited readout mode and ``distortion_residual: null`` drops the inherited
 residual. The merged entry is then checked as a whole, so removing a required key
 fails. A null removes nothing in an entry without a ``base``, or for a key the base
 doesn't have, so the load fails with a message that gives the key. That includes
-a key nested under a mapping the base lacks, such as a polarizer in a ``filters``
+a key nested under a mapping the base lacks, such as a combination in a ``filters``
 block the base doesn't state. A null list item fails too: a list replaces the
 base's whole list, so an item has nothing to remove. ``aliases`` and
 ``realism_cohort`` belong to one entry only. A base doesn't pass them on, so a
@@ -1680,8 +1696,8 @@ top-level value isn't a mapping. Within an entry, the load fails on:
   file that holds it), or a real cohort camera that two entries both claim (the
   message gives both entries);
 * anything the entry refers to but doesn't define: a default gain state missing
-  from its gain table, a clear filter or polarizer element missing from the
-  filter table, a default downlink table the entry doesn't list, or shape
+  from its gain table, a clear filter missing from the filter table, a default
+  downlink table the entry doesn't list, or shape
   defaults or an ``instrument_defaults`` entry for a mode the entry doesn't
   offer; and a ``generic`` entry without ``detector.calibrated_sky_if``, since
   every entry that doesn't set its own falls back on that value;
@@ -1701,18 +1717,15 @@ top-level value isn't a mapping. Within an entry, the load fails on:
   without a positive activation key; a mode the entry offers, gives shape
   defaults, or turns on although its detector model has no stage for the mode
   (see the detector-stage modes below); an unavailability reason for a mode the
-  entry offers; a filter or polarizer spelled other than canonically; a filter
-  table key that contains a polarizer, which no scene can select because a
-  scene's filter folds each polarizer onto its wheel's clear element before
-  lookup; a ``dark_sky_ceiling_if`` on an entry whose ``data_units`` is
-  ``raw_dn``, since the realism match applies the ceiling only to calibrated
-  frames; and a ``dark_sky_ceiling_if`` in a readout mode, since the realism
+  entry offers; a filter spelled other than canonically; a
+  ``dark_sky_ceiling_if`` on an entry whose ``data_units`` is ``raw_dn``, since
+  the realism match applies the ceiling only to calibrated frames; and a ``dark_sky_ceiling_if`` in a readout mode, since the realism
   match reads the ceiling from the ``detector`` block alone.
 
 Three rules shape what an entry may state. **Canonical filter spelling:** a
 scene's ``detector.filter`` is read element by element, stripped of spaces and
-upper-cased, so the filter table's keys and the polarizer names must already be
-in that form (``CL1+GRN``, ``P120``); the load fails on ``Red`` with a message
+upper-cased, so the filter table's keys must be written in that form
+(``CL1+GRN``, ``P120+GRN``); the load fails on ``Red`` with a message
 that says to write ``RED``. **Contiguous gain states:** the gain states are
 integers that run without a gap from the lowest one. Both ``{2: 28.0}`` and
 ``{0: ..., 1: ..., 2: ..., 3: ...}`` are contiguous. This lets the scene
@@ -1898,8 +1911,10 @@ The keys of an entry, all directly under the instrument's top-level key:
      - no
      - ``throughput_e_per_s_per_if`` (electrons per second per native pixel at
        I/F 1.0, by filter combination, spelled canonically), ``clear`` (the
-       combination the star zero point refers to), and optionally
-       ``polarizer_clear`` (the clear element each polarizer folds onto) and
+       combination the star zero point refers to), optionally
+       ``polarizer_clear`` (each polarizer element and the clear element that
+       replaces it, for a camera whose calibration divides a polarizer frame by
+       the clear combination's efficiency), and optionally
        ``passbands`` (the name of a table in ``sim/instruments/passbands/`` of
        each combination's system transmission against wavelength, which a
        wavelength-dependent body property such as Titan's haze weights by the
@@ -5055,9 +5070,14 @@ signal is ``zero_point * 10**(-0.4 * vmag) * exposure_sec`` (the per-instrument
 photometric zero point, in electrons for a CCD or DN for the vidicon; it refers
 to the camera's clear filter, and a scene ``detector.filter`` scales it by that
 filter's throughput over the clear throughput), deposited as a sub-pixel-positioned
-point mass in ``frame.point_e``. Its centroid is exact at oversample 1 and after the
-downsample of a scene the PSF blurs; a scene that asks for oversampling with no PSF
-pulls each star toward its pixel center in the downsample. The whole-scene optics PSF
+point mass in ``frame.point_e``. A scene blurred by a PSF deposits each star
+bilinearly on the render grid, and the PSF blurs the deposit before the downsample. A
+scene without a PSF deposits it bilinearly on the detector grid and spreads each
+detector pixel's share evenly over that pixel's block of render pixels, so the
+downsample returns the deposit of a detector-grid render; a bilinear deposit on the
+finer grid would reach the downsample unblurred and pull each star toward its pixel
+center. Without a PSF a star's centroid is therefore that of the detector-grid
+bilinear deposit, at every oversampling factor. The whole-scene optics PSF
 is the *only* convolution a star receives, so the rendered star profile is the scene
 kernel and its peak follows from the PSF. Pre-spreading a star would convolve it twice
 and widen it by sqrt(2). Sky stars follow the same rule, and the star hit-test
@@ -5154,9 +5174,11 @@ The values come from Cassini raw/CALIB pairs: the CISSCAL efficiency and
 absolute-correction factors in each CALIB label, times a camera constant fitted
 on 12-bit pairs, with measured values for the combinations that 12-bit pairs
 cover. The clear throughputs are 1.45 million e-/s per I/F for the NAC and 13.5
-million for the WAC. A polarizer reads as the clear element of its wheel, as
-CISSCAL treats it. Setting a filter on a camera without a table, or one the
-table doesn't list, is a validation error, and so is setting ``filter``
+million for the WAC. A combination that holds a polarizer has its own entry, at
+its transmission for unpolarized light, and a calibrated frame through one reads
+the surface's I/F times that ratio, as the Cassini products do (see :ref:`the
+Cassini ISS chapter <coiss-filter-throughputs>`). Setting a filter on a camera without a table, or
+one the table doesn't list, is a validation error, and so is setting ``filter``
 together with ``exposure_ref_sec``.
 
 A scene that doesn't name a filter keeps the nominal scale its instrument entry
@@ -5559,7 +5581,8 @@ a list and talks to each only through the ``ScenePanel`` protocol. After each pa
 edit, and after a camera change, it asks the artifacts panel to gray out the modes that
 the scene cannot use, since the camera, the detector model, and the quantization decide
 them. The ``detector``, ``noise``, ``optics``, ``spk_error``, and ``artifacts``
-blocks and the ``oversample`` key are panels; the other blocks are still mixins:
+blocks, the ``oversample`` key, each body, each ring feature, the ring system, and each
+star are panels; the other blocks are still mixins:
 
 .. list-table::
    :widths: 30 70
@@ -5608,8 +5631,12 @@ blocks and the ``oversample`` key are panels; the other blocks are still mixins:
        box while the scene sets the key. A panel shows each refusal line about its
        block, and a panel that asks for it also shows a line about another key whose
        reason refers to its block, such as a body's range required by ``spk_error``.
-       ``BlockPanel`` edits one top-level block, and
-       ``TopLevelPanel`` edits a few scalar keys at the top level of the scene.
+       A required typed block, such as a ring feature's ``orbit``, also gets a nested
+       group. A required key's check box stays checked while the scene uses the key, and
+       a required key that the scene does not use can be cleared. ``limit_row`` narrows
+       a number row's range to a bound set by another key, keeping the value shown.
+       ``BlockPanel`` edits one top-level block, and ``TopLevelPanel`` edits a few
+       scalar keys at the top level of the scene.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for
@@ -5699,19 +5726,39 @@ blocks and the ``oversample`` key are panels; the other blocks are still mixins:
        give two bodies one name, on either side of the boundary, is put back with a
        status-bar message, using the validator's own name check. The semi-axes are
        required, so their check boxes stay checked.
-   * - ``ring_tab.py`` / ``ring_advanced.py`` / ``star_tab.py``
-     - The ring and star tabs. Ring tabs (one
-       per ``ring_system`` feature) carry the feature's kind and kind-specific
-       shape keys, navigability, optical depth, mode-1 catalog orbit, and
-       photometric truth scalars, with the shared projection geometry, phase
-       angle, and physical range on the first feature's tab (``ring_tab.py``);
-       the orbit's m-mode rows and satellite edge-wave group, the planted
-       orbit-error and declared-sigma groups, and the system-level azimuthal
-       (modulation / shadow / spokes) and moonlet-list (with propeller) truth
-       blocks live in ``ring_advanced.py``, under the same absent-key and
-       list-row disciplines. Star tabs carry position, magnitude, PSF, smear,
-       catalog label, and the per-star information-asymmetry controls (navigable
-       flag, catalog error, companion, variable-brightness delta).
+   * - ``ring.py``
+     - A ring feature tab's panel, ``RingFeaturePanel``, which edits one entry of
+       ``ring_system.features``, and the ring system's panel, ``RingSystemPanel``, a
+       page of the first feature's tab that edits every other key of ``ring_system``.
+       The feature's rows are generated from ``RingFeature`` and split over the
+       sub-panels listed in ``RING_FEATURE_SUB_PANELS``: Feature, Orbit, and Errors.
+       The Feature page holds the radial shape keys of every kind, each generated from
+       the first kind's member that takes it, and ``ring_feature_unavailable`` grays out
+       a key that the feature's kind does not take, with the kinds that take it. A set
+       key stays set when the kind changes, and the panel shows validation's refusal,
+       so the operator sets a key that the new kind requires. The orbit's modes and the
+       system's moonlets are entry lists. An unset row shows the value used by the
+       renderer: the name given by the entry's position (``RING-FEATURE-1`` for the first
+       feature), the side filled by an edge or a ramp, and the frame center for the
+       system's center. Rows bounded by other keys follow the validator's rules: the
+       eccentric amplitude stays below the semimajor axis, the planted orbit error keeps
+       the drawn semimajor axis positive and the drawn eccentric amplitude below it, and
+       the spokes' inner radius stays below their outer radius. A finished rename that
+       would give two features one name is put back with a status-bar message. The panel
+       compares effective names itself, case-insensitively, so it rejects a duplicate while
+       another field is invalid. With ``spk_error`` set, a ring system without a range
+       shows the refusal on its page and in the ``spk_error`` panel; the editor leaves
+       the range for the operator to set. An added feature sets its name and the keys
+       required by a ringlet, and an added ring system sets only its opening angles.
+       The last feature cannot be deleted while the system holds azimuthal structure or
+       moonlets, since their page is on that feature's tab.
+   * - ``star.py``
+     - A star tab's panel, ``StarPanel``, which edits one entry of ``stars``, every key
+       generated from ``Star``. An unset row shows the value used by the renderer: the
+       name given by the entry's position (``SIM-1`` for the first star), the frame
+       center for the position, and the default PSF window. ``star_position`` reads a
+       star's catalog position for the preview's marks and for a drag. An added star
+       sets only its name.
    * - ``tabs.py``
      - Object-tab lifecycle (the ``+`` tab, ordering, rebuild).
    * - ``scene_io.py``

@@ -44,6 +44,7 @@ from spindoctor.sim.render.rings.profiles import (
     feature_tau,
     footprint_cells,
 )
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
@@ -280,7 +281,7 @@ def split_sloped_pixels(
     *,
     grid: RingGrid,
     unclipped_tau: NDArrayFloatType,
-    os: int,
+    render_grid: RenderGrid,
     epoch: float = 0.0,
     time: float = 0.0,
 ) -> SlopedSplit:
@@ -298,7 +299,7 @@ def split_sloped_pixels(
         moonlets: The scene's moonlets, for their propellers.
         grid: The ring-plane coordinates of the pixel centers.
         unclipped_tau: The summed optical depth at every pixel center, before clipping.
-        os: The oversampling factor.
+        render_grid: The render grid, which converts the scene's pixel lengths.
         epoch: Ring epoch in TDB seconds.
         time: Scene time in TDB seconds.
 
@@ -315,7 +316,9 @@ def split_sloped_pixels(
     cut = np.zeros(slopes.mask.size, dtype=np.bool_)
     cut[crossing_pixels] = True
     is_cut = cut[sloped]
-    cells = _curved_cells(sloped, placed, moonlets, grid=grid, os=os, epoch=epoch, time=time)
+    cells = _curved_cells(
+        sloped, placed, moonlets, grid=grid, render_grid=render_grid, epoch=epoch, time=time
+    )
     is_curved = cells > 0
     simple = sloped[~is_cut & ~is_curved]
     linear = LinearPixels(
@@ -365,7 +368,7 @@ def _curved_cells(
     moonlets: list[RingMoonlet],
     *,
     grid: RingGrid,
-    os: int,
+    render_grid: RenderGrid,
     epoch: float,
     time: float,
 ) -> NDArrayIntType:
@@ -418,7 +421,7 @@ def _curved_cells(
     for moonlet in moonlets:
         propeller = moonlet.propeller
         if propeller is not None:
-            center, reach = propeller_radial_reach(moonlet, propeller, os=os)
+            center, reach = propeller_radial_reach(moonlet, propeller, grid=render_grid)
             hit = np.abs(radius - center) <= reach + footprint_reach
             cells[hit] = CURVED_CELLS
     return cells
@@ -518,7 +521,7 @@ def integrate_footprints(
     moonlets: list[RingMoonlet],
     grid: RingGrid,
     photometry: RingPhotometry,
-    os: int,
+    render_grid: RenderGrid,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayIntType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
@@ -536,7 +539,7 @@ def integrate_footprints(
         moonlets: The scene's moonlets, for their propellers.
         grid: The ring-plane coordinates of the pixel centers.
         photometry: The viewing geometry.
-        os: The oversampling factor.
+        render_grid: The render grid, which converts the scene's pixel lengths.
         epoch: Ring epoch in TDB seconds.
         time: Scene time in TDB seconds.
 
@@ -577,7 +580,7 @@ def integrate_footprints(
             moonlets=moonlets,
             grid=grid,
             photometry=photometry,
-            os=os,
+            render_grid=render_grid,
             epoch=epoch,
             time=time,
         )
@@ -620,7 +623,7 @@ def _integrate_batch(
     moonlets: list[RingMoonlet],
     grid: RingGrid,
     photometry: RingPhotometry,
-    os: int,
+    render_grid: RenderGrid,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayIntType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
@@ -635,7 +638,14 @@ def _integrate_batch(
         curved_cells=curved_cells[curved_part],
     )
     emission, transmission, covered = _cell_integrals(
-        cells, placed, moonlets, grid=grid, photometry=photometry, os=os, epoch=epoch, time=time
+        cells,
+        placed,
+        moonlets,
+        grid=grid,
+        photometry=photometry,
+        render_grid=render_grid,
+        epoch=epoch,
+        time=time,
     )
     count = cells.pixels.size
     pixel_emission = np.bincount(cells.slot, weights=emission, minlength=count).astype(np.float64)
@@ -653,7 +663,7 @@ def _cell_integrals(
     *,
     grid: RingGrid,
     photometry: RingPhotometry,
-    os: int,
+    render_grid: RenderGrid,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
@@ -682,7 +692,9 @@ def _cell_integrals(
     for moonlet in moonlets:
         lobes = moonlet.propeller
         if lobes is not None:
-            factor = propeller_tau_factor(moonlet, lobes, r=r_point, lam=lam_point, os=os)
+            factor = propeller_tau_factor(
+                moonlet, lobes, r=r_point, lam=lam_point, grid=render_grid
+            )
             tau *= factor
             signed *= factor
 

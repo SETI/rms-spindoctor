@@ -95,7 +95,7 @@ def _render_scene_cached(
     # The scene was validated before it reached here, so only its typed form is built.
     scene = parse(Scene, sim_params, source='sim_params')
     settings = resolve_render_settings(scene, preview=preview)
-    frame = new_sim_frame(scene.size_v, scene.size_u, settings=settings, scene=scene)
+    frame = new_sim_frame(settings=settings, scene=scene)
     run_pipeline(frame)
     return frame.signal, frame.truth
 

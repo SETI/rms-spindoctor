@@ -1,6 +1,6 @@
 """Image-side optics stage: what the camera's optical path does to the scene.
 
-The optics stage runs on the oversampled radiance image, in a fixed internal
+The optics stage runs on the radiance image on the render grid, in a fixed internal
 order chosen to mirror image formation:
 
 1. **Smear** averages the scene radiance over the exposure along the pointing
@@ -43,7 +43,7 @@ from spindoctor.sim.render.optics.distortion import apply_distortion, distortion
 from spindoctor.sim.render.optics.ghosts import apply_ghosts, ghost_reach_px
 from spindoctor.sim.render.optics.psf import apply_psf
 from spindoctor.sim.render.optics.smear import apply_smear, smear_reach_px
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_optics import Optics, OpticsDistortion
@@ -59,10 +59,9 @@ def optics_margin_px(
     *,
     roll_deg: float,
     random_seed: int,
-    frame_size: tuple[int, int],
     psf_truncation_px: int | None,
     distortion: OpticsDistortion | None,
-    oversample: int,
+    grid: RenderGrid,
 ) -> int:
     """How far past the frame the optics stage reads light, in detector pixels.
 
@@ -85,11 +84,10 @@ def optics_margin_px(
         optics: The scene's typed ``optics`` block, or None when it has none.
         roll_deg: The planted camera roll, in degrees.
         random_seed: The scene's ``random_seed``.
-        frame_size: The detector frame's rows and columns.
         psf_truncation_px: The PSF kernel's half-width in detector pixels, or None
             when the render applies no PSF.
         distortion: The resolved distortion block the render applies, or None.
-        oversample: The render-grid oversampling factor.
+        grid: The render grid, which carries the frame's detector size.
 
     Returns:
         The margin, in detector pixels.
@@ -97,21 +95,20 @@ def optics_margin_px(
     reach = 0
     smear = optics.smear if optics is not None else None
     if smear:
-        reach += smear_reach_px(smear, oversample=oversample, roll_deg=roll_deg)
+        reach += smear_reach_px(smear, grid=grid, roll_deg=roll_deg)
     if psf_truncation_px is not None:
-        reach += psf_truncation_px * oversample
+        reach += grid.to_render_count(psf_truncation_px)
     ghosts = optics.ghosts if optics is not None else None
     if ghosts:
-        reach += ghost_reach_px(ghosts, oversample=oversample)
+        reach += ghost_reach_px(ghosts, grid=grid)
     if distortion is not None:
         reach += distortion_reach_px(
             distortion,
             random_seed,
-            frame_shape=(frame_size[0] * oversample, frame_size[1] * oversample),
             margin=reach,
-            oversample=oversample,
+            grid=grid,
         )
-    return math.ceil(reach / oversample)
+    return math.ceil(grid.to_detector(reach))
 
 
 def apply_stray_light(
@@ -252,12 +249,12 @@ def apply_optics(frame: SimFrame) -> None:
     scene = frame.scene
     optics = scene.optics
     settings = frame.settings
-    oversample = int(frame.oversample)
+    grid = frame.grid
     roll_deg = float(declared_value(scene, 'offset_rotation_deg'))
 
     smear = optics.smear if optics is not None else None
     if smear:
-        apply_smear(frame, smear=smear, oversample=oversample, roll_deg=roll_deg)
+        apply_smear(frame, smear=smear, roll_deg=roll_deg)
 
     # The settings leave out the residual warp on the editor's fast preview: it moves
     # light by under a pixel for most cameras, and it is one of the slowest steps.
@@ -265,7 +262,6 @@ def apply_optics(frame: SimFrame) -> None:
         apply_distortion(
             frame,
             random_seed=scene.random_seed,
-            oversample=oversample,
             distortion=settings.distortion,
         )
 
@@ -282,23 +278,23 @@ def apply_optics(frame: SimFrame) -> None:
             r0=float(declared_value(psf, 'r0')),
             n=float(declared_value(psf, 'n')),
             truncation_px=settings.psf_truncation_px,
-            oversample=oversample,
+            grid=grid,
         )
 
     ghosts = optics.ghosts if optics is not None else None
     if ghosts:
-        apply_ghosts(frame, ghosts=ghosts, oversample=oversample)
+        apply_ghosts(frame, ghosts=ghosts)
 
     stray = optics.stray_light if optics is not None else None
     if stray:
         # A scene states a center in pixel-corner coordinates on the detector
-        # grid; the signal plane is pixel-centric on the oversampled one.
+        # grid; the signal plane is pixel-centric on the render grid.
         center_v = declared_value(stray, 'center_v')
         center_u = declared_value(stray, 'center_u')
         if center_v is not None:
-            center_v = float(center_v) * oversample - PIXEL_CENTER_TO_CORNER_PX
+            center_v = grid.to_render(float(center_v)) - PIXEL_CENTER_TO_CORNER_PX
         if center_u is not None:
-            center_u = float(center_u) * oversample - PIXEL_CENTER_TO_CORNER_PX
+            center_u = grid.to_render(float(center_u)) - PIXEL_CENTER_TO_CORNER_PX
         # The linear ramp rises toward a bright source beyond the field of view, so a
         # planted roll turns it; the radial bump is centered by the optics and stays
         # put.

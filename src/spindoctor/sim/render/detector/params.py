@@ -51,6 +51,7 @@ from spindoctor.sim.instruments.resolvers import (
     instrument_default_modes,
     mode_available,
     resolve_calibrated_sky_if,
+    resolve_calibration_polarizer_factor,
     resolve_data_units,
     resolve_detector_defaults,
     resolve_detector_id,
@@ -511,6 +512,7 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         chain,
         detector_defaults,
         instrument=instrument,
+        filter_name=detector_block.filter,
         exposure_sec=exposure_sec,
         dark_current_e_per_sec=noise['dark_current_e_per_sec'],
         binning=binning,
@@ -773,6 +775,7 @@ def _resolve_calibration(
     detector_defaults: Detector,
     *,
     instrument: str | None,
+    filter_name: str | None,
     exposure_sec: float,
     dark_current_e_per_sec: float,
     binning: int,
@@ -789,12 +792,17 @@ def _resolve_calibration(
     times, column by column, so on such a camera the round trip takes the offset off
     its numerator and its denominator alike.  The vidicon forward mapping has no
     exposure term at all, so its scale folds in ``1 / exposure_sec``, the exposure
-    cancels, and a signal of 1.0 round-trips to I/F 1.0.
+    cancels, and a signal of 1.0 round-trips to I/F 1.0.  A camera whose calibration
+    divides a polarizer frame by its clear counterpart's efficiency has the scale
+    divided by the ratio of the two throughputs
+    (:func:`~spindoctor.sim.instruments.resolvers.resolve_calibration_polarizer_factor`),
+    so the calibrated frame holds the surface's I/F times that ratio.
 
     Parameters:
         chain: The fields :func:`_resolve_signal_chain` resolved.
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
         instrument: The sim instrument name, for the generic sky residual.
+        filter_name: The scene's ``detector.filter``, or None.
         exposure_sec: The scene exposure, as commanded.
         dark_current_e_per_sec: The resolved dark current.
         binning: The readout mode's binning factor.
@@ -828,6 +836,7 @@ def _resolve_calibration(
         # The shutter shortens the light's exposure alone: the dark charge and the
         # radiation hits collect whether it is open or not.
         shutter_offset = detector_defaults.shutter_offset_sec
+    calibration_scale /= resolve_calibration_polarizer_factor(instrument, filter_name)
     return {
         'calibration_scale_dn_per_s_per_if': calibration_scale,
         'dark_dn': dark_dn,

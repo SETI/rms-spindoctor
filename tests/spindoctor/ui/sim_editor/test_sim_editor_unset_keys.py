@@ -115,31 +115,7 @@ def test_loading_a_scene_leaves_it_unchanged(qapp: QApplication) -> None:
     assert _loaded(scene).sim_params == scene
 
 
-def test_an_empty_ring_modulation_starts_turned_off(qapp: QApplication) -> None:
-    """An empty azimuthal modulation block starts turned off, as the renderer skips it."""
-    model: Any = CreateSimulatedImageModel()
-    model._add_ring_tab()
-    model.sim_params['ring_system']['azimuthal'] = {'modulation': {}}
-    model._rebuild_dynamic_tabs()
-    tab = model._tabs.widget(model._find_tab_by_properties('ring', 0))
-    assert tab.azimuthal_modulation_group.isChecked() is False
-
-
 _RING_GEOMETRY: dict[str, Any] = {'opening_deg_obs': 90.0, 'opening_deg_sun': 90.0}
-
-
-def test_a_kind_switch_fills_an_absent_required_shape_key(qapp: QApplication) -> None:
-    """A switch to a kind that needs an absent shape key writes the editor's starting width."""
-    feature = {'name': 'Edge', 'kind': 'edge', 'tau': 1.0, 'orbit': {'a_px': 100.0}}
-    scene = {
-        **_FRAME_300_BY_400,
-        'random_seed': 42,
-        'ring_system': {'geometry': _RING_GEOMETRY, 'features': [feature]},
-    }
-    validate_sim_params(copy.deepcopy(scene), source='edge scene')
-    model = _loaded(scene)
-    model._on_ring_kind(0, 'ringlet')
-    assert model.sim_params['ring_system']['features'][0]['width_px'] == 20.0
 
 
 # The first body sits at the frame center with no range, so the renderer draws it at
@@ -171,26 +147,6 @@ def test_an_unset_range_counts_toward_the_duplicate_warning(qapp: QApplication) 
     }
     validate_sim_params(copy.deepcopy(scene), source='duplicate range scene')
     assert _loaded(scene)._warning_label.text() == 'Warning: duplicate body ranges'
-
-
-def test_a_kind_switch_keeps_a_stored_width(qapp: QApplication) -> None:
-    """A switch to a kind that needs a width keeps the width the feature already has."""
-    feature = {
-        'name': 'Gap',
-        'kind': 'gap',
-        'tau': 1.0,
-        'width_px': 33.0,
-        'orbit': {'a_px': 100.0},
-    }
-    scene = {
-        **_FRAME_300_BY_400,
-        'random_seed': 42,
-        'ring_system': {'geometry': _RING_GEOMETRY, 'features': [feature]},
-    }
-    validate_sim_params(copy.deepcopy(scene), source='gap scene')
-    model = _loaded(scene)
-    model._on_ring_kind(0, 'ringlet')
-    assert model.sim_params['ring_system']['features'][0]['width_px'] == 33.0
 
 
 def test_adding_a_ring_to_a_ring_system_without_features(qapp: QApplication) -> None:

@@ -141,7 +141,7 @@ def oversample_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     resolved = _resolved(scene)
     if resolved is None:
         return {}
-    return {'oversample': resolved[1].oversample}
+    return {'oversample': resolved[1].grid.factor}
 
 
 def build_optics_panel(
