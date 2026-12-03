@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": -0.6742683651779793,
-  "offset_dv_px": 1.4954111304162576,
+  "offset_du_px": -0.6595854190186193,
+  "offset_dv_px": 1.5217235929898487,
   "scene_name": "janus_pose_disagree",
   "status": "success"
 }

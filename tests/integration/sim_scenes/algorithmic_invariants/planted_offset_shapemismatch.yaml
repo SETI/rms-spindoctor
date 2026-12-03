@@ -7,8 +7,10 @@ random_seed: 42
 exposure_sec: 1.0
 # The shape-mismatch fixture: mesh vs ellipsoid, same pose.  The frame renders an
 # irregular (lumpy) mesh body, but the navigator predicts a smooth body at the same pose,
-# axes, and center -- the only difference is shape.  mesh_lumpiness 0.1 is a
-# 1.25% RMS non-ellipsoidal relief (lumpiness / 8 of the radius).  The prediction is realized
+# axes, and center -- the only difference is shape.  The predicted body is Janus's
+# catalog ellipsoid, and the rendered body is that ellipsoid with a relief added:
+# mesh_lumpiness 0.1, a 1.25% RMS non-ellipsoidal relief (lumpiness / 8 of the
+# radius).  That relief is the whole of the designed mismatch.  The prediction is realized
 # through the body's nav_override mapping: the renderer draws the true geometry
 # (mesh_lumpiness 0.1) while NavModelBodySimulated predicts mesh_lumpiness 0.0,
 # the zero-relief (ellipsoidal) limit of the same mesh.  Realizing the
@@ -18,13 +20,15 @@ exposure_sec: 1.0
 #
 # The point is that the body still navigates despite the shape mismatch: the disc
 # correlation aligns the two filled silhouettes and the full ensemble recovers
-# the planted offset to under a pixel (0.85 px).  The companion irregularity sweep
+# the planted offset to under a pixel (0.87 px).  The companion irregularity sweep
 # (sim_sweeps/irregularity_shape_mismatch.yaml) walks mesh_lumpiness up from this
 # base.
 #
-# The body is Janus, an irregular body in the navigator's shape table.  Its radii
-# over these semi-axes give 1.52 km/px, so its catalog limb uncertainty is 2.30 px,
-# under the navigator's 3 px limit, and the navigator emits a limb and a disc for it,
+# The body is Janus, an irregular body in the navigator's shape table.  The drawn
+# semi-axes keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled
+# to a mean of 59.2 px, so the scale is 1.52 km/px along every axis.  Its catalog limb
+# uncertainty is then 2.30 px, under the navigator's 3 px limit, and the navigator emits
+# a limb and a disc for it,
 # so the shape-lock veto has a disc and a limb to weigh against the blob.  The
 # navigator withholds the limb and disc of a resolved highly irregular body such as
 # Hyperion, so on a Hyperion frame the veto never acts and the scene would measure the
@@ -34,8 +38,8 @@ exposure_sec: 1.0
 # to 12 (the population test_sim_irregularity_population navigates), the seed
 # whose silhouette at the sweep's extreme lumpiness, 0.7, at this pose and these
 # axes, has the median mismatch with the predicted smooth silhouette
-# (symmetric-difference area over the predicted perimeter: 3.8 to 7.9 px over
-# the 13 seeds, 5.5 px for seed 4).
+# (symmetric-difference area over the predicted perimeter: 4.1 to 8.1 px over
+# the 13 seeds, 5.6 px for seed 4).
 # That is seed 4, a typical shape rather than one picked for its navigation
 # outcome.  tests/integration/sim_mesh_seed_rule.py applies the rule, and
 # test_sim_mesh_seed_rule fails if a relief or renderer change moves the median.
@@ -51,9 +55,9 @@ bodies:
     pose_euler_deg: [10.0, 35.0, 0.0]
     center_v: 110.0
     center_u: 110.0
-    semi_a_px: 75.0
-    semi_b_px: 55.0
-    semi_c_px: 47.5
+    semi_a_px: 66.7
+    semi_b_px: 60.7
+    semi_c_px: 50.1
     illumination_angle: 25.0
     phase_angle: 30.0
     nav_override:
@@ -67,8 +71,8 @@ expected:
   status: success
   techniques:
     # The prediction is the smooth limit of the rendered lumpy mesh.  This error is the
-    # cost of that mismatch: the disc correlation lands 0.82 px off and the limb fit
-    # 1.02 to 1.07 px off, and the blob (0.12 px off) carries little weight.  Measured
-    # over the 24 truth draws with the body as Janus.
+    # cost of that mismatch: the disc correlation lands 0.84 px off and the limb fit
+    # 1.13 to 1.14 px off, and the blob (0.21 px off) carries little weight.  Measured
+    # over the 24 truth draws with the body drawn as Janus.
     fused:
-      tolerance: {error_px: 0.851, worst_px: 0.853, spread_px: 0.006, margin_px: 0.18}
+      tolerance: {error_px: 0.874, worst_px: 0.874, spread_px: 0.009, margin_px: 0.18}

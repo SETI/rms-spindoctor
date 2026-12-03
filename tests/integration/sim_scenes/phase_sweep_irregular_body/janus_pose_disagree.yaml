@@ -22,9 +22,11 @@ exposure_sec: 1.0
 # (so the limb distance-transform fit degrades).  The 64 x 128 tessellation keeps
 # flat-shaded facets out of the frame; the predicted mesh uses it too.
 #
-# The body is Janus, an irregular body in the navigator's shape table.  Its radii
-# over these semi-axes give 1.52 km/px, so its catalog limb uncertainty is 2.30 px,
-# under the navigator's 3 px limit, and the navigator emits a limb and a disc for it,
+# The body is Janus, an irregular body in the navigator's shape table.  The drawn
+# semi-axes keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled
+# to a mean of 59.2 px, so the scale is 1.52 km/px along every axis.  Its catalog limb
+# uncertainty is then 2.30 px, under the navigator's 3 px limit, and the navigator emits
+# a limb and a disc for it,
 # as it would for a real Janus frame at that scale.  The navigator withholds the limb
 # and disc of a resolved highly irregular body such as Hyperion, so a Hyperion frame
 # would leave the limb fit this scene studies out of the navigation.
@@ -38,9 +40,9 @@ bodies:
     pose_euler_deg: [10.0, 35.0, 0.0]
     center_v: 110.0
     center_u: 110.0
-    semi_a_px: 75.0
-    semi_b_px: 55.0
-    semi_c_px: 47.5
+    semi_a_px: 66.7
+    semi_b_px: 60.7
+    semi_c_px: 50.1
     illumination_angle: 25.0
     phase_angle: 30.0
     nav_override:
