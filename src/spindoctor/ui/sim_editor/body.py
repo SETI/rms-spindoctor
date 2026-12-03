@@ -430,7 +430,8 @@ class BodyPanel:
         low, high = low_box.value(), high_box.value()
         if low >= high:
             return
-        step = low_box.singleStep()
+        # The separation is one displayed unit, so every value a box can show stays enterable.
+        step = 10.0 ** -low_box.decimals()
         # Signals stay blocked: the new limits hold both values, so both boxes keep them.
         for box in (low_box, high_box):
             box.blockSignals(True)

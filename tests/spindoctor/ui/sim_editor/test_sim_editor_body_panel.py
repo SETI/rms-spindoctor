@@ -190,6 +190,14 @@ def test_the_crater_radii_cannot_cross(model: Any) -> None:
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
+def test_the_crater_radii_may_differ_by_one_displayed_unit(model: Any) -> None:
+    """The smallest radius may rise to one displayed unit below the largest."""
+    base = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
+    panel = _loaded(model, {**base, 'crater_min_radius': 0.05, 'crater_max_radius': 0.055})
+    low_box = panel.rows()['crater_min_radius'].editor
+    assert low_box.maximum() == pytest.approx(0.054)
+
+
 def test_loading_another_radius_pair_shows_both_radii(model: Any) -> None:
     """A second load into the same panel shows its radii, not ones clipped by the first."""
     base = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
