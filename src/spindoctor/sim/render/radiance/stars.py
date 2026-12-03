@@ -199,7 +199,8 @@ def _deposits_on_detector(grid: RenderGrid, psf_sigma: float) -> bool:
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
 
     Returns:
-        True when there is no PSF and the render grid is finer than the detector grid.
+        True when the scene has a zero PSF sigma and the render grid is finer than the
+        detector grid.
     """
     return psf_sigma <= 0.0 and grid.factor > 1
 

@@ -5053,12 +5053,14 @@ signal is ``zero_point * 10**(-0.4 * vmag) * exposure_sec`` (the per-instrument
 photometric zero point, in electrons for a CCD or DN for the vidicon; it refers
 to the camera's clear filter, and a scene ``detector.filter`` scales it by that
 filter's throughput over the clear throughput), deposited as a sub-pixel-positioned
-point mass in ``frame.point_e``. Its centroid is exact at every oversampling factor. A
-scene blurred by a PSF deposits each star bilinearly on the render grid. A scene without a
-PSF deposits it bilinearly on the detector grid and spreads each detector pixel's share
-evenly over that pixel's block of render pixels, so the downsample returns the deposit
-of a detector-grid render; a bilinear deposit on the finer grid would reach the
-downsample unblurred and pull each star toward its pixel center. The whole-scene optics PSF
+point mass in ``frame.point_e``. A scene blurred by a PSF deposits each star
+bilinearly on the render grid, and the PSF blurs the deposit before the downsample. A
+scene without a PSF deposits it bilinearly on the detector grid and spreads each
+detector pixel's share evenly over that pixel's block of render pixels, so the
+downsample returns the deposit of a detector-grid render; a bilinear deposit on the
+finer grid would reach the downsample unblurred and pull each star toward its pixel
+center. Without a PSF a star's centroid is therefore that of the detector-grid
+bilinear deposit, at every oversampling factor. The whole-scene optics PSF
 is the *only* convolution a star receives, so the rendered star profile is the scene
 kernel and its peak follows from the PSF. Pre-spreading a star would convolve it twice
 and widen it by sqrt(2). Sky stars follow the same rule, and the star hit-test
