@@ -113,6 +113,7 @@ class BodyCloudBlob:
         "The cloud center's offset from the body center along v and u, in detector "
         'pixels. A planted roll turns it with the body.',
         when_absent='``[0, 0]``, the body center',
+        label='Center offset v, u (px)',
     )
     sigma_px: Positive = required(
         'truth',
@@ -162,29 +163,34 @@ class BodyHazeColumn:
         'The tangent optical depth at ``ref_altitude_px``. Zero is a clear atmosphere, '
         'which leaves the limb hard.',
         when_absent='required unless haze_model is set',
+        label='Reference optical depth',
     )
     ref_altitude_px: NonNeg | None = optional(
         'truth',
         'The altitude above the surface, in detector pixels, at which the tangent optical '
         'depth is ``tau_ref``.',
         default=0.0,
+        label='Reference altitude (px)',
     )
     g: Asymmetry | None = optional(
         'truth',
         "The Henyey-Greenstein asymmetry of the phase function's first term, in (-1, 1). "
         'A positive value scatters forward, which brightens the limb at high phase.',
         default=0.0,
+        label='Asymmetry g',
     )
     g2: Asymmetry | None = optional(
         'truth',
         "The asymmetry of the phase function's second term, in (-1, 1). It comes with "
         '``g2_fraction``.',
         when_absent='no second term',
+        label='Second asymmetry g2',
     )
     g2_fraction: Unit | None = optional(
         'truth',
         'The share of the scattered light in the second term. It comes with ``g2``.',
         when_absent='no second term',
+        label='Second term fraction',
     )
     detached_px: Positive | None = optional(
         'truth',
@@ -192,6 +198,7 @@ class BodyHazeColumn:
         'Gaussian bump one scale height wide in the tangent optical depth, adding '
         '``tau_ref`` at its peak. It shows only above the limb.',
         when_absent='no shell',
+        label='Detached shell altitude (px)',
     )
     albedo: Unit | None = optional(
         'truth',
@@ -231,12 +238,14 @@ class BodyAtmosphere(BodyHazeColumn):
         "The fraction by which the +v hemisphere's brightness is scaled. Poleward of the "
         'blend band it is a pure scaling wherever the scaled half stays below saturation.',
         default=0.0,
+        label='North-south asymmetry amplitude',
     )
     ns_falloff_ratio: Positive | None = optional(
         'truth',
         "The factor on the haze's falloff length over the +v hemisphere, a difference "
         'between the two halves that no scaling of brightness reproduces.',
         default=DEFAULT_NS_FALLOFF_RATIO,
+        label='North-south falloff ratio',
     )
     axis_tilt_deg: Float | None = optional(
         'truth',

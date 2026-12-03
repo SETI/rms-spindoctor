@@ -69,13 +69,14 @@ Restrictions and assumptions
   computes it; the saturation / cosmic-ray mask is not consulted to reject stars in either
   the parent or the simulated model.
 - The synthesized effective SNR follows the parent's magnitude-margin formula against
-  ``obs.star_max_usable_vmag()``. On a simulated observation from a raw-DN camera that
-  limit is a matched-filter limit built from the navigator's published zero point, read
-  noise, and PSF width, and it follows the frame's binning (see
-  :ref:`sim-information-boundary`). On a calibrated-unit camera it is a fixed magnitude
-  of 30, so every star's margin is large and reliability saturates toward 1.0. The
-  recovered *offset* -- not the calibrated confidence -- is the quantity the simulated
-  star tests assert.
+  ``obs.star_max_usable_vmag()``. On a simulated observation of a camera emulating a
+  real one, that limit is the one a real frame of the camera gets from the navigator's
+  star photometry, at the frame's exposure, filter, readout mode, and gain state, for
+  raw and calibrated frames alike. On the generic camera it is a peak-pixel limit, the
+  magnitude at which a star's brightest pixel falls to twice the pixel noise, built from
+  the navigator's published zero point, read noise, and PSF width (see
+  :ref:`sim-information-boundary`). The recovered *offset* -- not the calibrated
+  confidence -- is the quantity the simulated star tests assert.
 
 Sources of uncertainty
 ----------------------

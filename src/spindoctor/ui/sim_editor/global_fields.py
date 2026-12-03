@@ -229,21 +229,14 @@ class GlobalFieldsMixin(SimEditorBase):
 
     # ---- Sim param handlers ----
     def _on_size_v(self, value: int) -> None:
-        """Update the image height and refresh each unset body center."""
+        """Update the image height."""
         self.sim_params['size_v'] = value
-        self._refresh_all_body_derived_spins()
         self._updater.request_update()
 
     def _on_size_u(self, value: int) -> None:
-        """Update the image width and refresh each unset body center."""
+        """Update the image width."""
         self.sim_params['size_u'] = value
-        self._refresh_all_body_derived_spins()
         self._updater.request_update()
-
-    def _refresh_all_body_derived_spins(self) -> None:
-        """Refresh the unset semi-axis c and center spins on every body tab."""
-        for idx in range(len(self.sim_params['bodies'])):
-            self._refresh_body_derived_spins(idx)
 
     def _on_offset_v(self, value: float) -> None:
         """Update the planted V offset."""
@@ -324,9 +317,9 @@ class GlobalFieldsMixin(SimEditorBase):
         """Update the emulated instrument and refresh the PSF preview."""
         self.sim_params['instrument'] = text or 'generic'
         self._update_psf_preview()
-        # The Artifacts tab's mode rows enable or disable by the new instrument's
-        # availability.  The scene panels show the new camera's values after the redraw.
-        self._refresh_artifact_mode_availability()
+        # The artifact modes gray out at once for the new camera.  The scene panels show
+        # the new camera's values after the redraw.
+        self._artifacts_panel.show_availability(self.sim_params)
         self._updater.request_update()
 
     def _on_closest_planet(self, text: str) -> None:

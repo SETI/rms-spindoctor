@@ -12,12 +12,13 @@ range, declared default, description, label, and editor hint, and
 that says whether the scene sets the key with the control for its value.  An unchecked
 row leaves the key out of the scene and shows, disabled, the value used by
 the renderer.  Checking the box writes that value, and unchecking it removes the key
-again.  A key that is written true or left out has the check box alone.  A field that
+again.  A key that is written true or left out has the check box alone, and a key that
+holds a fixed number of numbers has one number control per item.  A field that
 holds a typed block gets a nested group of rows, and the scene carries the nested block
 only while one of its keys is set.  A field that holds a list of typed blocks gets an
 :class:`EntryList`: one group of rows per entry, with buttons that add and remove
 entries, and the scene carries the list only while it has an entry.  A field whose type
-no generated control edits, such as a list of numbers, is listed in
+no generated control edits, such as a list of numbers of any length, is listed in
 :attr:`BlockControls.exceptions`, and the panel that owns the block hand-writes its
 control or documents it as set in YAML only.
 
@@ -53,11 +54,11 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from spindoctor.sim.scene.declare import declaration_of, editor_label
+from spindoctor.sim.scene.declare import declaration_of, editor_label, scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
-from spindoctor.ui.sim_editor.field_control import FieldControl, NumberBox, field_control
+from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NumberBox, field_control
 
 __all__ = [
     'BlockControls',
@@ -93,7 +94,7 @@ def _entry_block(annotation: Any) -> type | None:
     return None
 
 
-ValueEditor = QCheckBox | QComboBox | QDoubleSpinBox | QSpinBox | QLineEdit
+ValueEditor = QCheckBox | QComboBox | QDoubleSpinBox | QSpinBox | QLineEdit | ListBox
 
 
 class FieldRow(QWidget):
@@ -119,8 +120,11 @@ class FieldRow(QWidget):
             f'Set {control.key} in the scene. Unchecked, the key is left out of the scene, '
             f'which gets {control.absent_text}.'
         )
+        if control.declaration.required:
+            self._set_tooltip = f'The scene must set {control.key}.'
         # The values offered by a choice control, in the order that it lists them.
         self._choices: list[Any] = list(control.choices)
+        # The same values without a loaded value that the control lists only to show it.
         self._offered: list[Any] = list(control.choices)
         self.editor = self._build_editor()
         layout.addWidget(self.set_check)
@@ -155,6 +159,9 @@ class FieldRow(QWidget):
         elif control.kind == 'text':
             editor = QLineEdit()
             editor.editingFinished.connect(self._on_value_edited)
+        elif control.kind == 'list':
+            editor = ListBox(control)
+            editor.valueChanged.connect(self._on_value_edited)
         elif control.kind == 'int':
             editor = QSpinBox()
             editor.setRange(int(control.minimum), int(control.maximum))
@@ -201,6 +208,8 @@ class FieldRow(QWidget):
             return None if index < 0 else self._choices[index]
         if isinstance(editor, QLineEdit):
             return editor.text()
+        if isinstance(editor, ListBox):
+            return editor.value()
         if isinstance(editor, QSpinBox):
             return int(editor.value())
         return float(editor.value())
@@ -229,6 +238,8 @@ class FieldRow(QWidget):
             editor.setCurrentIndex(-1 if value is None else self._choices.index(value))
         elif isinstance(editor, QLineEdit):
             editor.setText(str(value))
+        elif isinstance(editor, ListBox):
+            editor.setValue(value)
         elif isinstance(editor, QSpinBox):
             editor.setValue(int(value))
         else:
@@ -241,10 +252,12 @@ class FieldRow(QWidget):
         The value control is enabled while the key is set and the scene uses it, except
         for a flag, whose check box alone sets it.  A key that the scene does not use is
         grayed out, but its check box stays enabled while the scene sets it, so the
-        operator can remove it.
+        operator can remove it.  A required key's check box is disabled while the key is
+        set, so the operator cannot remove it.
         """
         available = self._unavailable is None
-        self.set_check.setEnabled(available or self.is_set())
+        required = self.control.declaration.required and self.is_set()
+        self.set_check.setEnabled((available or self.is_set()) and not required)
         self.editor.setEnabled(available and self.is_set() and self.control.kind != 'flag')
         self.label.setEnabled(available)
         note = '' if available else f'{self._unavailable}\n\n'
@@ -396,6 +409,9 @@ class BlockControls(QWidget):
         super().__init__()
         form = QFormLayout(self)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        # A row too wide for its label and control side by side puts the control below
+        # the label, so the panel fits a narrow tab.
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.rows: dict[str, FieldRow] = {}
         self.nested: dict[str, BlockControls] = {}
         #: The entry list of each key that holds a list of typed blocks.
@@ -406,44 +422,45 @@ class BlockControls(QWidget):
         exceptions: list[str] = []
         hints = typing.get_type_hints(block, include_extras=True)
         for item in dataclasses.fields(block):
-            if keys is not None and item.name not in keys:
+            key = scene_key(item)
+            if keys is not None and key not in keys:
                 continue
             control = field_control(item, hints[item.name])
             if control is not None:
-                if item.name in choice_keys:
+                if key in choice_keys:
                     control = dataclasses.replace(control, kind='choice', choices=())
-                elif item.name in flag_keys:
+                elif key in flag_keys:
                     control = dataclasses.replace(control, kind='flag')
                 row = FieldRow(control)
                 row.edited.connect(self.edited)
-                self.rows[item.name] = row
+                self.rows[key] = row
                 form.addRow(row.label, row)
                 continue
             entry = _entry_block(hints[item.name])
             inner = _nested_block(hints[item.name])
             if entry is None and inner is None:
-                exceptions.append(item.name)
+                exceptions.append(key)
                 continue
-            tip = f'{item.name}: {declaration_of(item).description}'
+            tip = f'{key}: {declaration_of(item).description}'
             group = QGroupBox(editor_label(item))
             group.setToolTip(tip)
             if entry is not None:
                 entries = EntryList(entry)
                 entries.edited.connect(self.edited)
-                self.lists[item.name] = entries
+                self.lists[key] = entries
                 QVBoxLayout(group).addWidget(entries)
                 form.addRow(group)
                 continue
             controls = BlockControls(
                 typing.cast(type, inner),
-                choice_keys=_inner_paths(choice_keys, item.name),
-                flag_keys=_inner_paths(flag_keys, item.name),
+                choice_keys=_inner_paths(choice_keys, key),
+                flag_keys=_inner_paths(flag_keys, key),
             )
             controls.edited.connect(self.edited)
-            self.nested[item.name] = controls
-            self._group_tips[item.name] = tip
+            self.nested[key] = controls
+            self._group_tips[key] = tip
             QVBoxLayout(group).addWidget(controls)
-            self._groups[item.name] = group
+            self._groups[key] = group
             form.addRow(group)
         #: The keys of the block that no generated control edits.
         self.exceptions: tuple[str, ...] = tuple(exceptions)
@@ -538,11 +555,17 @@ class BlockControls(QWidget):
             row.show_unavailable(reasons.get(path))
         self._enable_groups()
 
+    def _has_lists(self) -> bool:
+        """Whether the block or any nested block has an entry list."""
+        return bool(self.lists) or any(nested._has_lists() for nested in self.nested.values())
+
     def _enable_groups(self) -> None:
         """Gray out each nested group whose keys are all unused by the camera and unset."""
         for key, controls in self.nested.items():
             rows = controls.all_rows().values()
-            unused = all(row.unavailable is not None and not row.is_set() for row in rows)
+            unused = not controls._has_lists() and all(
+                row.unavailable is not None and not row.is_set() for row in rows
+            )
             group = self._groups[key]
             group.setEnabled(not unused)
             reasons = sorted({row.unavailable for row in rows if row.unavailable is not None})
@@ -562,8 +585,9 @@ class EntryList(QWidget):
     """The entries of a list of typed blocks: a group of generated rows per entry.
 
     Each entry has a button that removes it, and the list a button that adds an entry
-    with every key unset.  The scene carries the list while it has an entry, and an
-    empty list loaded from a scene is kept until the operator edits the list.
+    with every key unset, or with the values of :attr:`new_entry`.  The scene carries the
+    list while it has an entry, and an empty list loaded from a scene is kept until the
+    operator edits the list.
 
     Parameters:
         entry: The typed block of one entry.
@@ -591,6 +615,9 @@ class EntryList(QWidget):
         self.remove_buttons: list[QPushButton] = []
         # Whether the scene carries the list while it is empty.
         self._kept_empty = False
+        #: The values of an entry that the add button appends, or None for an entry with
+        #: every key unset; a panel sets them for an entry that needs a key to be valid.
+        self.new_entry: Mapping[str, Any] | None = None
 
     def load(self, entries: Sequence[Any] | None) -> None:
         """Show a scene's entries, replacing the ones shown.
@@ -646,8 +673,8 @@ class EntryList(QWidget):
                 box.setTitle(f'Entry {number}')
 
     def _on_add(self) -> None:
-        """Add an entry with every key unset."""
-        self._append(None)
+        """Add an entry showing :attr:`new_entry`."""
+        self._append(self.new_entry)
         self.edited.emit()
 
     def _on_remove(self, group: QGroupBox) -> None:

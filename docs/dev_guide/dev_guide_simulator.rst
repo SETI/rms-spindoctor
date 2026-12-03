@@ -327,15 +327,18 @@ applies where. The *channel* is structural:
   idealized fields (the navigator sees what it *believes*, never the true values
   underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
   The view's types are frozen, and its top-level values are deep copies.
-  Two values inside the truth-side ``detector`` block are published: the readout
+  Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
-  none), and the gain state, as its ``gain_state`` field (None when the scene sets
-  none, which leaves the camera's default state). A real
-  frame's label states its readout mode and gain state, so a real pipeline always
-  knows them. A simulated frame reads its saturation level and its unreliable edge
-  columns from the navigator's camera block for that readout mode and gain state, as
-  a real frame does. The gain state is matched to a listed state by its electrons
-  per DN, within 10%. No other ``detector`` key crosses.
+  none), the gain state, as its ``gain_state`` field (None when the scene sets none,
+  which leaves the camera's default state), and the filter, as its ``filter`` field
+  (None when the scene sets none; the renderer then keeps the instrument entry's
+  nominal surface scale and draws stars at the clear filter's brightness, and the
+  navigator's star limit takes the clear filter's offset of 0).
+  A real frame's label states its readout mode, gain state, and filter, so a real
+  pipeline always knows them. A simulated frame reads its saturation level and its
+  unreliable edge columns from the navigator's camera block for that readout mode and
+  gain state, as a real frame does. The gain state is matched to a listed state by its
+  electrons per DN, within 10%. No other ``detector`` key crosses.
   Nothing reachable *through the navigator view* carries truth.
 - The navigator-side models read **only** ``obs.nav_params``, and they take only the
   idealized types. The defaults that both sides apply, such as a body center at the
@@ -347,32 +350,28 @@ applies where. The *channel* is structural:
   emulated instrument's **published** configuration, never from the scene's
   truth-side blocks. The star detection limit
   (:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.star_max_usable_vmag`) is the
-  worked example: it comes from the navigator block, with any idealized
-  ``instrument_config`` overrides merged over it, and is independent
-  of the scene's ``noise`` block, so a scene that plants noise different from
-  the published values gets a detection limit that does not match the scene's
-  noise. The saturation ceiling works the same way: ``detector.saturation_dn`` clips
-  the image, and on a raw-DN camera the navigator masks at its own block's
-  ``noise.saturation_dn`` (a calibrated camera has no saturation mask). That
-  is planted model error, exactly what such a scene is for. On a
-  binned frame the limit reads the zero point and the read noise from that
-  block's ``noise.by_binning`` entry for the frame's binning, which holds the
-  navigator's own values for that readout mode in DN: the zero point, and the read
-  noise of one binned pixel. A block with no entry for the readout mode leaves the
-  limit on its unbinned values. Every raw-DN camera's block has an entry for each
-  binned readout mode the simulator offers (see :ref:`sim-instrument-files` for the
-  tests that hold them to the catalog). The limit takes ``star_psf_sigma`` in native
-  pixels and divides it by the binning, and a core narrower than a pixel counts as
-  one pixel, since the peak pixel can't hold more than the whole star. The limit's
-  noise is at least 1 DN, so a readout mode's read noise below 1 DN gives the same
-  limit as 1 DN. Where a camera's unbinned ``read_noise_dn`` is a placeholder above
-  its published read noise, part of the step from the unbinned limit to the
-  binned one comes from that placeholder; each instrument chapter gives its
-  camera's share. The renderer shrinks the catalog's PSF kernel by the binning
-  too, but a scene's own ``optics.psf`` block, the ``match_navigator`` form
-  included, is in frame pixels and isn't shrunk, so on a binned frame such a
-  scene renders a wider core than the limit assumes. Nothing in the limit reads
-  the simulator's camera tables.
+  worked example. For every camera emulating a real one, the limit is the one a real
+  frame of that camera gets from the navigator block's ``star_photometry`` (see
+  :doc:`dev_guide_config_and_static_data`), with the same inputs as a real frame's
+  label: the exposure, the filter, the readout mode, and the gain state. Raw and
+  calibrated frames of a camera get the same limit, as real ones do. A filter moves
+  the limit by the filter's magnitude offset in the photometry, so a frame through a
+  narrow filter uses only brighter stars. The navigator block's tables
+  are keyed the way the camera's labels spell the readout mode and gain state
+  (``FULL`` and ``29`` for a Cassini frame, for example), and each instrument entry
+  gives that spelling for every binning and gain state it offers, under
+  ``navigator.star_photometry_states`` (see :ref:`sim-instrument-files`). The
+  generic camera's block lacks star photometry, and its limit is the magnitude at
+  which a star's peak pixel falls to twice the block's ``read_noise_dn``: the
+  block's ``star_flux_dn_per_s_vmag0`` times the exposure, spread over a Gaussian
+  core of ``star_psf_sigma`` that counts as at least one pixel, and a noise of at
+  least 1 DN. Either way the limit is independent of the scene's ``noise`` block, so
+  a scene that plants noise different from the published values gets a detection
+  limit that does not match the scene's noise. The saturation ceiling works the same
+  way: ``detector.saturation_dn`` clips the image, and on a raw-DN camera the
+  navigator masks at its own block's ``noise.saturation_dn`` (a calibrated camera
+  skips the saturation mask). That is planted model error, exactly what such a scene is
+  for. The limit never reads the simulator's camera tables.
 - ``tests/spindoctor/sim/test_information_boundary.py`` constructs a scene
   exercising every ``TRUTH_KEYS`` entry and asserts none is reachable through
   the navigator view. This test is the independence guarantee: any change that
@@ -424,8 +423,8 @@ Sharing code is fine; sharing information is not
 
 Both sides deliberately call the same geometry helpers and the same idealized types --
 :mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
-:mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`, and
-:mod:`spindoctor.sim.shared.stars`.
+:mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`,
+:mod:`spindoctor.sim.shared.ring_layout`, and :mod:`spindoctor.sim.shared.stars`.
 This is not a boundary leak; it is what makes the measurement clean. With
 shared conventions (the coordinate systems, the sign of ``dv``, edge
 rasterization, record defaults) the planted error is the *only* error in a recovery
@@ -441,7 +440,13 @@ read the scene and never accept a truth key. Most take explicit geometry
 arguments. The star record builder (:func:`spindoctor.sim.shared.stars.star_record`)
 takes an :class:`~spindoctor.sim.scene.idealized.IdealizedStar` and the orbit builder
 (:func:`spindoctor.sim.shared.ring.ring_orbit`) takes a feature's typed ``orbit``
-block. A body's mesh shape comes from
+block. The ring layout builder
+(:func:`spindoctor.sim.shared.ring_layout.ring_feature_layout`) takes a typed ring
+feature and is the one place where the feature kinds are told apart. It returns the
+feature's radial layout: the width of its band, where its optical depth steps or bends,
+which of its boundaries the navigator fits, and how far its optical depth reaches. Each
+side then reads the layout without asking which kind the feature is, and a kind that is
+added later needs one entry in the builder's table. A body's mesh shape comes from
 :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`. Each side passes its
 own objects: the navigator the idealized ones from its view, and the renderer the
 truth-bearing ones, which extend them. Either way, only idealized fields are read.
@@ -1768,10 +1773,13 @@ values::
 Unit tests tie the catalog to the navigator's packaged configuration without the
 simulator reading it at load. Every entry's ``navigator`` section and detector
 must point at a block that exists, so an inherited ``detector`` fails there if the
-entry changes ``section``. Every entry's ``data_units`` must match its block's. A
-navigator block whose ``data_units`` is ``raw_dn`` reads a DN zero point for its
-star limit, so it must state ``star_flux_dn_per_s_vmag0``; without it the
-navigator would take the generic block's value. That value must match the entry's
+entry changes ``section``. Every entry's ``data_units`` must match its block's.
+An entry whose block has ``star_photometry`` gives, under
+``navigator.star_photometry_states``, the readout mode and the gain state of every
+binning and gain state that it offers, spelled as keys of the photometry's mode and gain
+tables, and each spelled gain state's electrons per DN must be within 10% of the
+simulator's for that state. A navigator block whose ``data_units`` is ``raw_dn``
+must state ``star_flux_dn_per_s_vmag0``. That value must match the entry's
 star zero point, converted to DN through the default gain state for a CCD, within
 half the place value of the last digit the navigator's config file writes, so
 ``3.61e7`` is held to 5e4 and ``0.400`` to 5e-4. The navigator states its own
@@ -1780,7 +1788,8 @@ fails when the two drift apart by more than the navigator value's rounding.
 Each binned readout mode an entry offers needs its own values in a raw-DN navigator
 block, under ``noise.by_binning``, and their zero point and read noise must match
 the simulator's, converted through the readout mode's gain, within the same
-rounding.
+rounding. Only the generic camera's star limit reads these DN values; every other
+camera's limit reads its star photometry.
 
 The keys of an entry, all directly under the instrument's top-level key:
 
@@ -1810,8 +1819,13 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - ``section`` (and ``detector`` for a block with one entry per camera):
        the navigator block that the navigator reads the simulated frame with. It
-       supplies the marker, the saturation ceiling, the star-limit noise, the PSF
+       supplies the marker, the saturation ceiling, the star photometry, the PSF
        sigma, and the thresholds. The navigator reads the frame in this block's units.
+       ``star_photometry_states``, required when the block has ``star_photometry``:
+       for each binning that the entry offers, the readout mode (``mode``) and the key of
+       each gain state (``gain_states``, keyed by the entry's gain state, with ``0``
+       for a camera without gain states), spelled as the photometry's tables spell
+       them.
    * - ``detector_id``
      - no
      - The physical detector, which keys the fixed hot-pixel map and the
@@ -1946,7 +1960,7 @@ detector-electronics effect, an archive-processing scar) the operator opts into
 one at a time. The modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the ``ARTIFACT_MODES`` registry
 is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode`
-fixes the mode's name, its rendering stage (``telemetry`` or ``detector``), its
+fixes the mode's name, its label (the name in words that the sim editor shows as the group's title, derived from the name unless the entry declares one), its rendering stage (``telemetry`` or ``detector``), its
 slot (its position in that stage's application order), its parameters, its activation key with that key's meaning for the mode, and a sentence
 saying what it plants. Each :class:`~spindoctor.sim.artifact_modes.params.ModeParam`
 gives a parameter's type as a schema annotation, such as ``NonNeg``, ``Unit``, or
@@ -3474,17 +3488,16 @@ instead. The mesh renderer
 would silently ignore these keys, and a scene that asks for an effect must render
 it or fail loudly. The list is ``MESH_UNSUPPORTED_KEYS`` in
 :mod:`spindoctor.sim.scene.fields`, and ``mesh_unsupported_message`` there
-builds the refusal. The sim editor reads both: on a mesh body it disables every
-control that writes one of these keys, and it shows the refusal as the tooltip
-of that control and of every control and label inside it, so hovering any of
-them explains why it is disabled (see :ref:`sim-gui`).
+builds the refusal. The sim editor reads the list: on a mesh body it grays out
+each of these keys, with the reason in its tooltip, and a key that the body sets
+stays set, with the refusal shown in the body's panel (see :ref:`sim-gui`).
 
 The reverse rule holds too. The validator rejects the three
 mesh-only appearance keys, ``shading``, ``mesh_detail_octaves``, and
 ``pose_scatter``, on an ellipsoid body, including a body that doesn't state a
 ``shape_model``. The ellipsoid renderer would silently ignore them. That list is
 ``ELLIPSOID_UNSUPPORTED_KEYS`` beside ``MESH_UNSUPPORTED_KEYS``. The editor
-keeps their controls in one group, which it disables on an ellipsoid body.
+grays them out on an ellipsoid body, with the mesh's shape and pose keys.
 
 Silhouette ``anti_aliasing`` is consumed at oversample 1 only, on both render
 paths (an oversampled scene already resolves the limb on its own grid).
@@ -5213,7 +5226,7 @@ distortion's non-radial wander shrinks by ``b`` (``k1`` and ``k2`` act on the
 radius normalized to the frame), and the background sky's plate scale grows by
 ``b``. The sky's faint cutoff reads the readout mode's read noise. The navigator
 view states the binning, as a real label does, and its faint-star limit reads the
-readout mode's values from the navigator's own configuration (see
+readout mode's entries of the navigator's star photometry (see
 :ref:`sim-information-boundary`). Positions and sizes the scene states are in
 frame pixels whatever the readout mode. The realism match reads a cohort frame's
 readout mode from its size: a camera's full frame binned by ``b`` is its native
@@ -5346,32 +5359,23 @@ faint cutoff in a scene without a PSF counts a one-pixel core, since that frame 
 unblurred.
 
 ``instrument_config.noise`` may set the keys of the camera block's ``noise`` block:
-``saturation_dn``, ``marker_value``, ``read_noise_dn``,
-``star_flux_dn_per_s_vmag0``, and ``by_binning``. A scene leaves a key out to keep the
+``saturation_dn``, ``marker_value``, ``read_noise_dn``, and
+``star_flux_dn_per_s_vmag0``. A scene leaves a key out to keep the
 navigator block's value, and a scene that wants lost lines marked with NaN sets
-``marker_value`` to ``.nan``. On a binned frame the star limit reads its zero point and
-read noise from the ``noise.by_binning`` entry for the frame's binning. So a binned scene
-that pins
-``instrument_config.noise.read_noise_dn`` or
-``instrument_config.noise.star_flux_dn_per_s_vmag0`` must also pin the same key
-under ``instrument_config.noise.by_binning.<b>``, where ``<b>`` is the binning, and
-validation refuses one that doesn't.
+``marker_value`` to ``.nan``. The star-limit values, ``read_noise_dn`` and
+``star_flux_dn_per_s_vmag0``, are read only by the generic camera's limit, which offers
+only the unbinned readout. Every other camera's limit reads its block's
+``star_photometry``, which a scene can't change.
 
 A scene is where values from outside the packaged configuration enter the navigator
 block, so every value a scene sets that the faint-star limit reads has the camera
-block's range. Every read noise is a finite number of at least 0, the unbinned one and
-each binned readout mode's alike. A read noise of 0 is an ideal detector, which the
-limit reads at its 1 DN noise floor. Every zero point is a finite, positive number, and
-so is ``star_psf_sigma``. Each key of ``noise.by_binning`` is a binning factor of at
-least 2, and each entry is a mapping that sets nothing but ``read_noise_dn`` and
-``star_flux_dn_per_s_vmag0``. A key is written as an integer, as YAML reads ``2:``, or
-as a string of digits without a leading zero, since a scene read through JSON carries
-every key as a string; a table that writes one binning both ways is refused. A float
-key such as ``2.0`` is refused, since it would otherwise merge into the navigator's key
-``2``. Validation also refuses a noise value that no frame of the instrument reads: an
-entry for a binning the instrument's readout modes don't offer, and on a
-calibrated-unit camera, whose star limit is a constant that does not read noise
-values, any table and any unbinned ``read_noise_dn`` or ``star_flux_dn_per_s_vmag0``.
+block's range. Every read noise is a finite number of at least 0. A read noise of 0 is an
+ideal detector, which the limit reads at its 1 DN noise floor. Every zero point is a finite, positive number, and
+so is ``star_psf_sigma``.
+
+A scene has no ``noise.by_binning`` key, so validation refuses one as an unknown key.
+Validation also refuses ``read_noise_dn`` and ``star_flux_dn_per_s_vmag0`` on a camera
+whose block has ``star_photometry``, because that camera's limit reads the photometry.
 See :doc:`dev_guide_observations`.
 
 ``instrument_config`` is idealized and crosses the information boundary
@@ -5384,10 +5388,7 @@ author from doing that, so the validator warns instead, with
 sites. It compares each ``noise`` key and each ``detector`` key with the
 ``instrument_config.noise`` key of the same name, and ``optics.psf.sigma_v`` and
 ``sigma_u`` with ``instrument_config.star_psf_sigma``. The shared names are
-``noise.read_noise_dn`` and ``detector.saturation_dn``. On a binned frame it also
-compares each ``noise`` key with the same key under
-``instrument_config.noise.by_binning.<b>`` for the frame's binning ``<b>``, which
-is the value the frame's star limit reads. When the two
+``noise.read_noise_dn`` and ``detector.saturation_dn``. When the two
 are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The
@@ -5570,11 +5571,11 @@ mixin per schema block to scene panels, one per scene block. A panel owns its
 controls, loads them from the scene, and writes its block back. For each key left out
 of the scene, it shows the value that ``resolve_render_settings`` gives the renderer.
 It also shows the lines of any refusal about its block. The window holds the panels in
-a list and talks to each only through the ``ScenePanel`` protocol, and after each panel
-edit it refreshes the artifact mode rows, since the detector model and binning decide
-which modes a scene can use. The ``detector``, ``noise``, ``optics``, and
-``spk_error`` blocks and the ``oversample`` key are panels; the other blocks are still
-mixins:
+a list and talks to each only through the ``ScenePanel`` protocol. After each panel
+edit, and after a camera change, it asks the artifacts panel to gray out the modes that
+the scene cannot use, since the camera, the detector model, and the quantization decide
+them. The ``detector``, ``noise``, ``optics``, ``spk_error``, and ``artifacts``
+blocks and the ``oversample`` key are panels; the other blocks are still mixins:
 
 .. list-table::
    :widths: 30 70
@@ -5594,7 +5595,14 @@ mixins:
        ``spindoctor.sim.scene.declare``), and its tooltip starts with the key. A
        number holds as many decimals as its hint's ``decimals`` or ``step`` give,
        else four, and shows its value without trailing zeros, in scientific notation
-       below 0.001.
+       below 0.001. A number whose range spans at most one unit steps by 0.01 unless
+       its hint gives a step. An integer whose check accepts a few values (an
+       artifact mode's ``int_choice``) gets a list of those values, and a list of a
+       fixed number of numbers gets one number control per item, five to a line. A
+       field whose scene key differs from its name, such as an artifact-mode parameter
+       whose key is a Python keyword, is edited under the key held in its metadata
+       (``scene_key`` in ``spindoctor.sim.scene.declare``). A long row puts its
+       control below its label, so a panel fits a narrow tab.
    * - ``scene_panel.py``
      - The ``ScenePanel`` protocol and the controls generated from the typed scene's
        field table. Each scalar field gets a row: a check box that says whether the
@@ -5609,7 +5617,7 @@ mixins:
        scene carries the list while it has an entry, and an empty list loaded from a
        scene stays in the saved scene until the list is edited; removing the last entry
        leaves the key out. A field that no generated control edits, such as a list of
-       numbers, is listed as an exception for its panel to handle. A panel may give
+       numbers of any length, is listed as an exception for its panel to handle. A panel may give
        some keys a list of choices read from the scene's camera, and may list keys that
        the scene does not use, given its camera or its other keys, each with a reason:
        such a row is grayed out, with the reason in its tooltip, but keeps its check
@@ -5653,9 +5661,33 @@ mixins:
        since the displacement scales with it. The panel also shows the refusal of a
        body's or the ring system's range, which ``spk_error`` makes required.
    * - ``artifacts_tab.py``
-     - The Artifacts tab: the instrument-defaults switch, the ``detector`` and
-       ``noise`` panels, and the artifact mode rows. With the instrument defaults on,
-       each mode's row shows the values given to the mode by the defaults.
+     - The ``artifacts`` panel and the Artifacts tab's layout: the
+       ``instrument_defaults`` groups and the ``adversarial`` flag, the ``detector``
+       and ``noise`` panels, and a mode panel per registered mode, grouped by stage.
+       An unset parameter shows the value used by the renderer
+       (``artifacts_effective_values``): ``resolve_mode_with_catalog`` with the
+       camera's map under the ``detector_artifacts`` group for a detector-stage mode,
+       as the renderer resolves it, then ``unset_render_values`` in
+       ``spindoctor.sim.artifact_modes`` for a key left unset by the scene, the
+       camera, and the registry. That function holds the renderer's own rules, which the
+       renderer calls too: a truncated frame's lines from its fraction, the centered
+       truth and cutout windows, the residual image's offset, a radiation transient's
+       charge at the full well, and a binned frame's gap sizes; any other unset number
+       is 0, except the fixed ``count`` of ``dead_pixels`` and ``dead_columns``, which
+       stays unset so that ``expected_events`` draws the count (a ``count`` of 0 asks
+       for no events and cannot be set beside ``expected_events``). A mode that the scene cannot use is grayed out with the reason
+       (``artifact_mode_reasons``): the camera does not offer it, the detector chain
+       does not render it, or compression cuts on a frame quantized to 8-bit words. So
+       is the camera's detector-artifacts group when it would turn on such a mode. The
+       tab scrolls up and down only. A test compares each unset row with the
+       renderer's resolved configuration on every camera, with and without the camera's
+       detector artifacts.
+   * - ``artifact_mode_rows.py``
+     - One mode's panel: a checkable group whose check box writes an empty map for
+       the mode, holding the generated rows of the mode's parameter type. Setting the
+       fixed ``count`` of ``dead_pixels`` or ``dead_columns`` unsets
+       ``expected_events``, and the reverse. A mode turned on by the camera's detector
+       artifacts says so in its title.
    * - ``background_stars.py``
      - Background-sky ``sky_counts`` controls (density factor, count-law a and
        b, diffuse floor) behind a whole-block enable checkbox under absent-key
@@ -5664,15 +5696,27 @@ mixins:
    * - ``expected_outcome.py``
      - The test-only ``expected`` block: a checkable Expected-outcome group on
        the General tab (status, confidence tier, status reason).
-   * - ``body_tab.py`` / ``body_appearance.py`` / ``ring_tab.py`` /
-       ``ring_advanced.py`` / ``star_tab.py``
-     - The per-object tabs. The body tab carries geometry, shape model and mesh
-       controls, crater controls, and the navigation-override group
-       (``body_tab.py``); the truth-side appearance groups -- limb relief,
-       photometric law and opposition surge, albedo texture and its spots, disc
-       texture and its storms, transits, and the mesh-only shading / detail /
-       pose-scatter extras (enabled only for a mesh body) -- live in
-       ``body_appearance.py``, each under absent-key discipline. Ring tabs (one
+   * - ``body.py``
+     - A body tab's panel, ``BodyPanel``, which edits one entry of ``bodies``. Its
+       rows are generated from ``Body`` and split over the sub-panels listed in
+       ``BODY_SUB_PANELS``: Shape, Mesh, Surface, Textures, Atmosphere, and Navigator.
+       Spots, storms, transits, and clouds are entry lists, and a transit added with
+       the add button starts with a shadow of the default radius, since a transit needs
+       a moon or a shadow. An unset row shows the value used by the renderer
+       (``body_effective_values``): the name given by the entry's position, the frame
+       center, the smaller of semi-axes a and b, the range given by the position, the
+       named body's published limb roughness, and, under ``nav_override``, the body's
+       own value of each idealized key. ``body_unavailable`` grays out a key that the
+       body does not use: a key or block drawn only for the other shape model, the
+       Minnaert exponent under another law, the haze column under a named
+       ``haze_model``, and the body-shape keys of an unnamed body. A set key stays set
+       when the shape model changes, and the panel shows validation's refusal. The
+       smallest crater radius stays below the largest. A finished rename that would
+       give two bodies one name, on either side of the boundary, is put back with a
+       status-bar message, using the validator's own name check. The semi-axes are
+       required, so their check boxes stay checked.
+   * - ``ring_tab.py`` / ``ring_advanced.py`` / ``star_tab.py``
+     - The ring and star tabs. Ring tabs (one
        per ``ring_system`` feature) carry the feature's kind and kind-specific
        shape keys, navigability, optical depth, mode-1 catalog orbit, and
        photometric truth scalars, with the shared projection geometry, phase
@@ -5705,66 +5749,42 @@ mixins:
      - ``LatestRequestRunner``, the worker-thread runner both background renders use.
    * - ``widgets.py`` / ``base.py``
      - Shared widget helpers and the mixin-facing protocol.
-   * - ``body_mesh_keys.py``
-     - The editor's side of the mesh rule (see :ref:`sim-mesh-appearance`).
-       Switching a body to ``polyhedral_mesh`` disables every control that
-       writes a key in ``MESH_UNSUPPORTED_KEYS``, with the validator's refusal
-       as the tooltip of that control and of every control and label inside
-       it. It also moves the keys the body carried out of the scene into a
-       stash held for the session, so a mesh body the editor holds or saves
-       never carries a refused key, and the status bar lists the keys moved.
-       Switching the body back to an ellipsoid restores the stashed keys, the
-       controls, and their own tooltips. The same switch moves the body's
-       mesh-only keys (``ELLIPSOID_UNSUPPORTED_KEYS``) into the stash, and
-       switching back to a mesh restores them. A saved scene file doesn't
-       carry the stashed keys. Load Scene clears the stash, and deleting a
-       body drops its entry.
 
 The editor and the renderer read the same scene. The renderer draws the preview, and
 the editor's controls show the author what the scene holds. Each control shows the
 value the renderer draws with:
 
-* **Unset keys.** Leaving a key out means "use the default", and the control shows
-  the renderer's default. The tabs take every
-  default from the renderer. They read each optional key through
-  :func:`~spindoctor.sim.scene.fields.scene_value` with the renderer's default: the
-  body tab and its appearance groups take the defaults the scene types declare
-  (:mod:`spindoctor.sim.scene.truth_body`), and the background-sky controls use
-  :data:`~spindoctor.sim.scene.truth.SKY_COUNTS_DEFAULTS`.
+* **Unset keys.** Leaving a key out means "use the default". An unset row shows, grayed
+  out, the value used by the renderer. A panel asks the renderer for a value that the
+  renderer derives, and otherwise shows the default declared by the scene types. The
+  background-sky controls use :data:`~spindoctor.sim.scene.truth.SKY_COUNTS_DEFAULTS`.
 * **Values outside a control's range.** A control shows the nearest end of its range.
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum.
-* **Bodies whose name, center, or range is unset.** A body whose name is unset shows
-  the name the renderer gives it, from
-  :func:`~spindoctor.sim.scene.fields.default_body_name` (``SIM-BODY-1`` for the first
-  body). A body whose center is unset shows the frame center. A body whose range is
-  unset shows the range the renderer gives it, from
-  :func:`~spindoctor.sim.scene.fields.default_body_range_km` (1 km for the first body),
-  and its range control stays disabled. The renderer refuses to draw two overlapping
-  bodies unless both set a range, so checking **Set range (km)** writes the range the
-  control shows, and the author can make the default explicit without changing it.
-  Clearing the box removes the range. The editor counts an unset range at its default
-  when it picks a range for an added body and when it warns that two bodies share a
-  range.
+* **Bodies whose name, center, semi-axis c, or range is unset.** An unset name shows
+  the name given by :func:`~spindoctor.sim.scene.fields.default_body_name`
+  (``SIM-BODY-1`` for the first body), an unset center the frame center, an unset
+  ``semi_c_px`` the smaller of ``semi_a_px`` and ``semi_b_px``, and an unset range the
+  range given by :func:`~spindoctor.sim.scene.fields.default_body_range_km` (1 km for
+  the first body). Each follows the keys it derives from at the next redraw. The
+  renderer refuses to draw two overlapping bodies unless both set a range, so checking
+  the range's box writes the range shown, and the author can make the default explicit
+  without changing it. The editor counts an unset range at its default when it picks a
+  range for an added body and when it warns that two bodies share a range. An added
+  body sets its name, a range apart from the other objects, and the two required
+  semi-axes, and leaves every other key out.
 * **The navigation override.** The renderer ignores a body's ``nav_override``, and for
-  an override key that is absent the navigator uses the body's own value.
-  Turning the group on writes an empty override, so the navigator predicts the body
-  with its own shape model, mesh lumpiness, and pose until the author edits one of the
-  group's controls. An edit writes only that control's key, so a key the author has not
-  edited stays unset. While a key is unset, its control shows the body's own value and
-  updates when the author edits that value. Turning the group off removes the override.
-* **Values derived from other keys.** An unset ``semi_c_px`` is drawn as the smaller of
-  ``semi_a_px`` and ``semi_b_px``, and an unset center is the frame center. Their
-  controls update when the author edits a semi-axis or changes the frame size. Neither key is
-  written to the scene until the author edits its own control.
-* **On/off groups.** A group starts turned off when its block, or the key that turns it
-  on, is absent, because the renderer then draws none of it. An empty ring
-  azimuthal sub-block also starts turned off. While a group is off, its controls show
-  the values the editor writes when the group is turned on.
-* **Groups whose default is 0.** The renderer's defaults for the opposition surge's
-  amplitude and the pose scatter's sigma are 0, so a group turned on at its default
-  would leave the image unchanged. If the scene leaves one of these blocks out,
-  turning its group on writes a visible starting value instead (0.3 and 1 degree), so
-  the author sees an effect.
+  an override key left out of the scene, the navigator uses the body's own value. Each
+  unset override row on the Navigator page shows that value, and the scene carries the
+  override while one of its keys is set.
+* **On/off groups.** A hand-written group starts turned off when its block, or the key
+  that turns it on, is absent, because the renderer then draws none of it. An empty
+  ring azimuthal sub-block also starts turned off. While a group is off, its controls
+  show the values written by the editor when the group is turned on.
+* **Rows whose default is 0.** The renderer's defaults for the opposition surge's
+  amplitude and the pose scatter's sigma are 0, so a body that sets either at its
+  default draws the same image as one that leaves it out. The body panel has no turn-on
+  box for these blocks; the author sets a nonzero ``amplitude`` or ``sigma_deg`` through
+  its row to see an effect.
 * **The spacecraft-ephemeris reference range.** The renderer reads a missing reference
   range as 0, which the validator refuses as a written value, so the ``spk_error``
   panel's displacement rows are grayed out while the range is left out.
@@ -6068,15 +6088,10 @@ instrument, on seven figures of merit:
 7. **Technique diagnostics** -- for a handful of matched real/sim pairs the
    full navigator runs on both frames and the per-technique diagnostics
    (inlier counts, residual scatter, confidences) are tabulated side by
-   side.  The navigator predicts each star's signal without allowing for the
-   frame's filter, and on a simulated calibrated frame it predicts from a fixed
-   placeholder limit.  The star techniques' predicted SNR and brightness margin
-   therefore can't be compared between the real and simulated frames.  Two things
-   have to change before they can be: the prediction has to allow for the filter,
-   and the simulated frame needs a star limit worked out from the camera in place
-   of the placeholder.
-
-   .. The star prediction's filter handling and the placeholder limit are issue 899.
+   side.  The navigator predicts each star's signal from the same star limit on
+   both frames: the camera's star photometry at the frame's exposure, filter,
+   readout mode, and gain state.  So the star techniques' predicted SNR and
+   brightness margin compare the two frames directly.
 
 Matched frames
 --------------

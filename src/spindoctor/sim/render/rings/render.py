@@ -97,7 +97,6 @@ from spindoctor.sim.render.rings.footprint import (
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
-    WAVE_UNDERFLOW_DAMPINGS,
     feature_boundaries,
     feature_breakpoint_radii,
     feature_sloped_band,
@@ -107,13 +106,7 @@ from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring import (
-    RingFeatureEdge,
-    RingFeatureEntry,
-    RingFeatureGap,
     RingFeatureOrbitError,
-    RingFeatureRamp,
-    RingFeatureRinglet,
-    RingFeatureWave,
     RingSystem,
 )
 from spindoctor.sim.shared.ring import (
@@ -124,6 +117,7 @@ from spindoctor.sim.shared.ring import (
     ring_plane_from_sky,
     ring_radial_scale,
 )
+from spindoctor.sim.shared.ring_layout import RingFeatureLayout, ring_feature_layout
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
@@ -264,8 +258,10 @@ def render_ring_system(
         orbit = grid.to_render_orbit(
             _orbit_with_error(orbit_from_typed(feature.orbit), feature.orbit_error)
         )
-        lo, hi = _feature_radial_bounds(feature, orbit, grid=grid, margin=footprint_margin)
-        placed.append(PlacedFeature(feature=feature, orbit=orbit, lo=lo, hi=hi))
+        layout = ring_feature_layout(feature, scale=grid.to_render(1.0))
+        lo, hi = _feature_radial_bounds(layout, orbit, margin=footprint_margin)
+        item = PlacedFeature(feature=feature, layout=layout, orbit=orbit, lo=lo, hi=hi)
+        placed.append(item)
         slices = _annulus_bbox_slices(
             shape,
             center_v=center_v,
@@ -289,19 +285,19 @@ def render_ring_system(
                 continue
             r_sel = r_sub[sel]
             bounds = feature_boundaries(
-                feature, orbit, lam[sub_v, sub_u][sel], grid=grid, epoch=epoch, time=time
+                layout, orbit, lam[sub_v, sub_u][sel], epoch=epoch, time=time
             )
             accumulate_feature(
-                feature,
-                feature_tau(feature, r_sel, bounds, grid=grid),
+                item,
+                feature_tau(layout, r_sel, bounds),
                 tau=tau_map[sub_v, sub_u],
                 ap_weighted=ap_weighted[sub_v, sub_u],
                 ap_weight=ap_weight[sub_v, sub_u],
                 sel=sel,
                 phase_angle=phase_angle,
             )
-            breakpoints = feature_breakpoint_radii(feature, bounds, grid=grid)
-            band = feature_sloped_band(feature, bounds, grid=grid)
+            breakpoints = feature_breakpoint_radii(layout, bounds)
+            band = feature_sloped_band(layout, bounds)
             if not breakpoints and band is None:
                 # A density wave has neither, and it reaches over most of the frame.
                 continue
@@ -664,15 +660,14 @@ def _orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:
 
 
 def _feature_radial_bounds(
-    feature: RingFeatureEntry,
+    layout: RingFeatureLayout,
     orbit: RingOrbit,
     *,
-    grid: RenderGrid,
     margin: float,
 ) -> tuple[float, float]:
     """The ring-plane radial band outside which a feature's tau is exactly 0.0.
 
-    The orbit's radial bounds widen by the kind's shape extent -- the band
+    The orbit's radial bounds widen by the layout's reach on each side -- the band
     width of a ringlet / gap / ramp, the unbounded side of a one-sided
     edge, and a wave train's decay length out to float64 underflow (beyond
     which its envelope is bitwise zero) -- plus ``margin``, which covers the
@@ -682,9 +677,8 @@ def _feature_radial_bounds(
     underflowed envelope), so restricting evaluation to the band is exact.
 
     Parameters:
-        feature: The ring feature, as the typed scene holds it.
+        layout: The feature's radial layout, in render-grid units.
         orbit: The feature's orbit, scaled to the render grid.
-        grid: The render grid, which converts the shape keys to render pixels.
         margin: The pixel-footprint safety margin in render-grid radial units.
 
     Returns:
@@ -692,15 +686,8 @@ def _feature_radial_bounds(
         an outward-unbounded edge and ``lo`` clips at zero.
     """
     lo, hi = _orbit_radial_bounds(orbit)
-    if isinstance(feature, RingFeatureRinglet | RingFeatureGap | RingFeatureRamp):
-        hi += grid.to_render(float(feature.width_px))
-    elif isinstance(feature, RingFeatureEdge):
-        if str(declared_value(feature, 'side')) == 'in':
-            lo = -math.inf
-        else:
-            hi = math.inf
-    elif isinstance(feature, RingFeatureWave):
-        hi += grid.to_render(float(feature.density_wave_damping_px)) * WAVE_UNDERFLOW_DAMPINGS
+    lo -= layout.inward_reach
+    hi += layout.outward_reach
     return max(lo - margin, 0.0), hi + margin
 
 

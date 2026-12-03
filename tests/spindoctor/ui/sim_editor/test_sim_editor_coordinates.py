@@ -157,7 +157,6 @@ def test_dragging_a_body_missing_center_v_starts_at_the_frame_center(model: Any)
     The renderer places the body there too.
     """
     model._add_body_tab()
-    del model.sim_params['bodies'][0]['center_v']
     model._selected_model_key = ('body', 0)
     model._last_drag_img_vu = (10.0, 10.0)
     model._move_selected_by(13.0, 10.0)

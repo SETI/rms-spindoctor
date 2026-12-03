@@ -26,6 +26,7 @@ from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
+from spindoctor.sim.shared.ring_layout import ring_feature_layout
 
 
 def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
@@ -123,7 +124,8 @@ def _wave_cells(wavelength_px: float, tau: float) -> int:
         }
     )
     orbit = _ring_orbit(_orbit(10.0))
-    placed = [PlacedFeature(feature=feature, orbit=orbit, lo=0.0, hi=1.0e6)]
+    layout = ring_feature_layout(feature, scale=1.0)
+    placed = [PlacedFeature(feature=feature, layout=layout, orbit=orbit, lo=0.0, hi=1.0e6)]
     slopes = SlopeMap.empty((1, 1))
     slopes.mask[0, 0] = True
     grid = RingGrid(r=np.array([[50.0]]), lam=np.array([[0.0]]), radial_scale=np.array([[1.0]]))
@@ -166,7 +168,8 @@ def test_a_footprint_holding_a_wave_launch_takes_the_most_cells() -> None:
         }
     )
     orbit = _ring_orbit(_orbit(10.0))
-    placed = [PlacedFeature(feature=feature, orbit=orbit, lo=0.0, hi=1.0e9)]
+    layout = ring_feature_layout(feature, scale=1.0)
+    placed = [PlacedFeature(feature=feature, layout=layout, orbit=orbit, lo=0.0, hi=1.0e9)]
     slopes = SlopeMap.empty((1, 2))
     slopes.mask[0, :] = True
     grid = RingGrid(

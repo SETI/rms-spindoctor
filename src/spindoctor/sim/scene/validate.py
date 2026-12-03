@@ -27,7 +27,6 @@ from typing import Any
 from spindoctor.schema import SchemaError, parse
 from spindoctor.schema.errors import describe_value
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import scene_binning
 from spindoctor.sim.scene.rules_body import (
     check_body_names_unique,
     check_model_atmosphere_filters,
@@ -151,7 +150,6 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
     check_instrument_config(
         scene.instrument_config,
         instrument=scene.instrument,
-        binning=scene_binning(raw),
         source=source,
     )
     check_body_names_unique(scene.bodies or (), source=source)

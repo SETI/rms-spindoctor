@@ -48,6 +48,7 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.sim.artifact_modes import residual_image_offset_px, transient_amplitude_e
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.banding import add_banding
 from spindoctor.sim.render.detector.bias import add_bias_structure
@@ -564,8 +565,7 @@ def _radiation_transients(
     dwell = float(cfg['readout_dwell_sec'])
     exposure = max(ctx.dp.integration_sec, 0.0)
     expected = rate * environment * (exposure + dwell)
-    amplitude = cfg['amplitude_e']
-    amplitude_e = float(amplitude) if amplitude is not None else ctx.dp.full_well_e
+    amplitude_e = transient_amplitude_e(cfg, ctx.dp.full_well_e)
     n_events = int(rng.poisson(expected)) if expected > 0.0 else 0
     deposit_morphological_events(
         plane,
@@ -638,7 +638,7 @@ def _residual_image(
     plane: NDArrayFloatType, cfg: dict[str, Any], rng: np.random.Generator, ctx: DetectorContext
 ) -> dict[str, Any]:
     """Apply the residual_image mode: the erase cycle's ghost of the prior frame."""
-    offset = cfg['offset_px'] or [5, 5]
+    offset = residual_image_offset_px(cfg)
     return add_residual_image(
         plane,
         amplitude=float(cfg['amplitude']),

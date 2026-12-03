@@ -43,6 +43,7 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.sim.artifact_modes import truth_window_origin
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.feature_loci import FeatureLoci, extract_feature_loci
@@ -167,12 +168,7 @@ def _apply_truth_window(
         return {'active': False}
     size_v, size_u = signal.shape
     size = int(cfg['size'])
-    position = cfg['position']
-    if position is not None:
-        v0, u0 = int(position[0]), int(position[1])
-    else:
-        v0 = (size_v - size) // 2
-        u0 = (size_u - size) // 2
+    v0, u0 = truth_window_origin(cfg, signal.shape)
     v0 = max(0, min(v0, size_v))
     u0 = max(0, min(u0, size_u))
     v1 = min(size_v, v0 + size)

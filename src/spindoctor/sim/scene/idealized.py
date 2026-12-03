@@ -39,14 +39,15 @@ live in the ``truth`` modules (:mod:`spindoctor.sim.scene.truth`,
 :mod:`spindoctor.sim.scene.truth_ring`, and :mod:`spindoctor.sim.scene.truth_artifacts`).
 
 The navigator's view of a scene is :class:`NavigatorScene`, which extends
-:class:`IdealizedScene` with the readout state that a real frame's label states: the
-readout binning and the gain state.  A scene sets both in the truth ``detector`` block,
-beside the detector values they select, so they are fields of the view and never keys
-of a scene.  :func:`spindoctor.sim.scene.boundary.build_nav_params` builds the view
-from the typed scene, and the navigator's simulated models take only the types in this
-module and in :mod:`spindoctor.sim.scene.idealized_ring` and
-:mod:`spindoctor.sim.scene.idealized_camera`.  A truth field is not a name those
-types have, so mypy checks the information boundary.
+:class:`IdealizedScene` with the readout state and the filter that a real frame's label
+states: the readout binning, the gain state, and the filter.  A scene sets all three in
+the truth ``detector`` block, beside the detector values they select, so they are fields
+of the view and never keys of a scene.
+:func:`spindoctor.sim.scene.boundary.build_nav_params` builds the view from the typed
+scene, and the navigator's simulated models take only the types in this module and in
+:mod:`spindoctor.sim.scene.idealized_ring` and
+:mod:`spindoctor.sim.scene.idealized_camera`.  A truth field is not a name those types
+have, so mypy checks the information boundary.
 """
 
 from __future__ import annotations
@@ -301,12 +302,14 @@ class IdealizedBody:
         "The body center's v, in pixels, as a pixel corner.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
+        label='Center v (pixel corner)',
     )
     center_u: Float | None = optional(
         'idealized',
         "The body center's u, in pixels, as a pixel corner.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
+        label='Center u (pixel corner)',
     )
     semi_a_px: Positive | None = optional(
         'idealized',
@@ -314,18 +317,21 @@ class IdealizedBody:
         "turns it. The body's pole lies along it.",
         when_absent="the body's value",
         editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        label='Semi-axis a (px)',
     )
     semi_b_px: Positive | None = optional(
         'idealized',
         "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
         when_absent="the body's value",
         editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        label='Semi-axis b (px)',
     )
     semi_c_px: Positive | None = optional(
         'idealized',
         "Semi-axis c, in pixels: half the body's depth along the line of sight.",
         when_absent='the smaller of semi_a_px and semi_b_px',
         editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        label='Semi-axis c (px)',
     )
     rotation_z: Float | None = optional(
         'idealized',
@@ -333,6 +339,7 @@ class IdealizedBody:
         '``pose_euler_deg`` instead.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
+        label='Rotation (deg)',
     )
     sub_observer_lat_deg: Latitude | None = optional(
         'idealized',
@@ -341,6 +348,7 @@ class IdealizedBody:
         'before ``rotation_z`` turns it, toward the observer.',
         default=0.0,
         editor=EditorHint(minimum=-90.0, maximum=90.0, decimals=1),
+        label='Sub-observer latitude (deg)',
     )
     illumination_angle: Float | None = optional(
         'idealized',
@@ -348,12 +356,14 @@ class IdealizedBody:
         'top of the frame.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
+        label='Illumination angle (deg)',
     )
     phase_angle: Float | None = optional(
         'idealized',
         'The phase angle, in degrees: 0 is fully lit, and 180 is lit from behind.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=180.0, decimals=1),
+        label='Phase angle (deg)',
     )
     range_km: Positive | None = optional(
         'idealized',
@@ -369,6 +379,7 @@ class IdealizedBody:
         'Titan haze takes its altitudes from it.',
         when_absent="unknown; a Titan haze takes Titan's radius over the mean semi-axis",
         editor=EditorHint(minimum=0.0001, maximum=1.0e9, decimals=4),
+        label='Scale (km/px)',
     )
     mesh_lumpiness: NonNeg | None = optional(
         'idealized',
@@ -382,12 +393,14 @@ class IdealizedBody:
         "A mesh body's latitude bands, at least 2.",
         default=DEFAULT_MESH_N_LAT,
         editor=EditorHint(minimum=MIN_MESH_N_LAT, maximum=MAX_MESH_N_LAT),
+        label='Mesh latitude bands',
     )
     mesh_n_lon: MeshLongitudeDivisions | None = optional(
         'idealized',
         "A mesh body's longitude divisions, at least 3.",
         default=DEFAULT_MESH_N_LON,
         editor=EditorHint(minimum=MIN_MESH_N_LON, maximum=MAX_MESH_N_LON),
+        label='Mesh longitude divisions',
     )
     mesh_seed: MeshSeed | None = optional(
         'idealized',
@@ -406,6 +419,7 @@ class IdealizedBody:
         "A mesh body's orientation, as intrinsic X, Y, and Z Euler angles in degrees.",
         when_absent='``[0, 0, 0]``',
         editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
+        label='Pose Euler angles (deg)',
     )
     ellipsoid_rms_residual_km: NonNeg | None = optional(
         'idealized',
@@ -415,6 +429,7 @@ class IdealizedBody:
         'body; the body needs a ``name``.',
         when_absent="the body definitions' value for the name, or the navigator's default",
         editor=EditorHint(minimum=0.0, maximum=10000.0, decimals=2),
+        label='Ellipsoid RMS residual (km)',
     )
     crater_scale_km: NonNeg | None = optional(
         'idealized',
@@ -641,12 +656,13 @@ class NavigatorScene(IdealizedScene):
     The view holds the scene's idealized keys, with each body's ``nav_override``
     applied and each object that is not navigable left out (see
     :func:`spindoctor.sim.scene.boundary.build_nav_params`).  It adds the readout
-    state that a real frame's label states, which a scene sets in its truth ``detector``
-    block.
+    state and the filter that a real frame's label states, which a scene sets in its
+    truth ``detector`` block.
 
     Parameters:
         binning: The readout binning.
         gain_state: The commanded gain state, or None for the camera's default state.
+        filter: The filter combination, or None when the scene leaves it out.
     """
 
     binning: PositiveInt = required(
@@ -656,4 +672,9 @@ class NavigatorScene(IdealizedScene):
         'idealized',
         "The commanded gain state, from the scene's ``detector.gain_state``.",
         when_absent="the camera's default gain state",
+    )
+    filter: Str | None = optional(
+        'idealized',
+        "The filter combination, from the scene's ``detector.filter``.",
+        when_absent="none; the star limit takes the clear filter's offset of 0",
     )

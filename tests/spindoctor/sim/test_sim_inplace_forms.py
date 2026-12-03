@@ -35,7 +35,6 @@ from spindoctor.sim.render.bodies.placement import BodyCoverage, UncoveredFracti
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import FeatureBoundaries, feature_tau
 from spindoctor.sim.render.rings.render import _GRID_STRIP_ROWS, _ring_plane_grid
-from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
@@ -53,6 +52,7 @@ from spindoctor.sim.shared.ring import (
     ring_plane_from_sky,
     ring_radial_scale,
 )
+from spindoctor.sim.shared.ring_layout import ring_feature_layout
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 
@@ -158,7 +158,7 @@ _WAVE: dict[str, Any] = {
     'wavelength_px': 12.3,
     'density_wave_damping_px': 30.7,
 }
-_WAVE_FEATURE = typed_ring_feature({**_WAVE, 'orbit': {'a_px': 1.0}})
+_WAVE_LAYOUT = ring_feature_layout(typed_ring_feature({**_WAVE, 'orbit': {'a_px': 1.0}}), scale=3.0)
 
 
 def _plain_wave(r: Any, r_edge: Any, *, os: int) -> Any:
@@ -306,9 +306,7 @@ def test_density_wave_is_its_plain_expression() -> None:
     """The density wave's profile has the plain expression's bits."""
     r = _decimal(100.0, 900.0, (2000,), seed=5)
     r_edge = np.full_like(r, 120.3)
-    result = feature_tau(
-        _WAVE_FEATURE, r, FeatureBoundaries(inner=r_edge, outer=None), grid=RenderGrid((64, 64), 3)
-    )
+    result = feature_tau(_WAVE_LAYOUT, r, FeatureBoundaries(inner=r_edge, outer=None))
     _assert_identical(result, _plain_wave(r, r_edge, os=3))
 
 
@@ -560,10 +558,7 @@ def _float32_radial_scale(project: Callable[..., Any], scale: Callable[..., Any]
         ),
         pytest.param(
             lambda: _loose_feature_tau(
-                _WAVE_FEATURE,
-                150.7,
-                _LooseFeatureBoundaries(inner=120.3, outer=None),
-                grid=RenderGrid((64, 64), 3),
+                _WAVE_LAYOUT, 150.7, _LooseFeatureBoundaries(inner=120.3, outer=None)
             ),
             lambda: _plain_wave(150.7, 120.3, os=3),
             id='density_wave_scalar',

@@ -31,13 +31,10 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.ui.common import ZoomPanController
-from spindoctor.ui.sim_editor.artifacts_tab import ArtifactsTabMixin
+from spindoctor.ui.sim_editor.artifacts_tab import ArtifactsPanel, build_artifacts_tab
 from spindoctor.ui.sim_editor.background_stars import BackgroundStarsMixin
 from spindoctor.ui.sim_editor.base import SimEditorBase
-from spindoctor.ui.sim_editor.body_appearance import BodyAppearanceMixin
-from spindoctor.ui.sim_editor.body_atmosphere import BodyAtmosphereMixin
-from spindoctor.ui.sim_editor.body_mesh_keys import MeshKeyStash
-from spindoctor.ui.sim_editor.body_tab import BodyTabMixin
+from spindoctor.ui.sim_editor.body import BodyPanel
 from spindoctor.ui.sim_editor.detector import build_detector_panel, build_noise_panel
 from spindoctor.ui.sim_editor.expected_outcome import ExpectedOutcomeMixin
 from spindoctor.ui.sim_editor.full_render import FullRenderRunner
@@ -66,12 +63,8 @@ MAX_FULL_RENDER_DELAY_SEC = (2**31 - 1) / 1000.0
 
 class CreateSimulatedImageModel(
     GlobalFieldsMixin,
-    ArtifactsTabMixin,
     BackgroundStarsMixin,
     ExpectedOutcomeMixin,
-    BodyAppearanceMixin,
-    BodyAtmosphereMixin,
-    BodyTabMixin,
     RingAdvancedMixin,
     RingTabMixin,
     StarTabMixin,
@@ -124,8 +117,8 @@ class CreateSimulatedImageModel(
         # Whether the full render of the preview on screen has failed.
         self._full_render_failed = False
         self._base_pixmap = None
-        # Ellipsoid-only body keys held while their body is a polyhedral mesh.
-        self._mesh_key_stash = MeshKeyStash()
+        # The panel of each body, in the order of the scene's bodies list.
+        self._body_panels: list[BodyPanel] = []
 
         # View state
         self._zoom_factor = 1.0
@@ -245,9 +238,11 @@ class CreateSimulatedImageModel(
         self._optics_panel = build_optics_panel(scene, self._on_panel_edited)
         self._oversample_panel = build_oversample_panel(scene, self._on_panel_edited)
         self._spk_error_panel = build_spk_error_panel(scene, self._on_panel_edited)
+        self._artifacts_panel = ArtifactsPanel(scene=scene, on_edit=self._on_panel_edited)
         self._scene_panels = [
             self._detector_panel,
             self._noise_panel,
+            self._artifacts_panel,
             self._optics_panel,
             self._oversample_panel,
             self._spk_error_panel,
@@ -279,7 +274,10 @@ class CreateSimulatedImageModel(
         general_scroll.setWidget(self._general_tab)
         self._tabs.addTab(general_scroll, 'General')
         self._tabs.addTab(self._optics_tab, 'Optics')
-        self._tabs.addTab(self._build_artifacts_tab(), 'Artifacts')
+        self._artifacts_tab = build_artifacts_tab(
+            self._artifacts_panel, self._detector_panel, self._noise_panel
+        )
+        self._tabs.addTab(self._artifacts_tab, 'Artifacts')
 
         # Add "+" tab for adding new objects (fake tab - just header, no content, always last)
         self._add_tab_widget = QWidget()
@@ -349,7 +347,7 @@ class CreateSimulatedImageModel(
         """
         panel.save(self.sim_params)
         # The detector model and binning decide which artifact modes the scene can use.
-        self._refresh_artifact_mode_availability()
+        self._artifacts_panel.show_availability(self.sim_params)
         self._updater.request_update()
 
     def _on_press(self, event: QMouseEvent) -> None:

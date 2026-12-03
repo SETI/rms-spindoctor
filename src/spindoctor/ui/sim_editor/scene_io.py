@@ -95,12 +95,7 @@ class SceneIoMixin(SimEditorBase):
             QMessageBox.critical(self, 'Error', f'Failed to load scene:\n{e!s}')
 
     def _apply_params_dict(self, params: dict[str, Any]) -> None:
-        """Rebuild sim_params from a loaded params dict and sync every widget.
-
-        The mesh-key stash is cleared: its entries belong to the bodies of the scene
-        being replaced.
-        """
-        self._mesh_key_stash.clear()
+        """Rebuild sim_params from a loaded params dict and sync every widget."""
         self.sim_params = {
             'size_v': int(params.get('size_v', 512)),
             'size_u': int(params.get('size_u', 512)),
@@ -183,9 +178,6 @@ class SceneIoMixin(SimEditorBase):
             self._closest_planet_combo.setCurrentText(closest_planet)
         for panel in self._scene_panels:
             panel.load(self.sim_params)
-        # The Artifacts-tab controls (instrument defaults, mode rows) sync from
-        # their own blocks.
-        self._sync_artifacts_from_params()
         # Update background-sky (sky_counts) controls.  Absent-key discipline:
         # a scene without the block leaves the enable checkbox unchecked (and
         # the value widgets disabled, showing the would-be defaults).

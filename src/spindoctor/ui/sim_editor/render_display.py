@@ -179,7 +179,7 @@ class RenderDisplayMixin(SimEditorBase):
         try:
             if self._report_refusal():
                 return
-            for panel in self._scene_panels:
+            for panel in [*self._scene_panels, *self._body_panels]:
                 panel.show_refusal(None)
                 panel.show_effective(self.sim_params)
             # The check above stored this scene in the shared validation cache, so
@@ -229,7 +229,7 @@ class RenderDisplayMixin(SimEditorBase):
         """
         self._stop_full_renders()
         self._units_label.setText(f'scene would be refused: {error}')
-        for panel in self._scene_panels:
+        for panel in [*self._scene_panels, *self._body_panels]:
             panel.show_refusal(error)
 
     def _show_picture(
@@ -621,15 +621,9 @@ class RenderDisplayMixin(SimEditorBase):
                 )
                 + du
             )
-            # Sync the tab spin boxes for this body
-            tab_idx = self._find_tab_by_properties('body', idx)
-            if tab_idx is not None:
-                tab_w = self._tabs.widget(tab_idx)
-                if tab_w is not None:
-                    cv_spin = tab_w.center_v_spin  # type: ignore[attr-defined]
-                    cu_spin = tab_w.center_u_spin  # type: ignore[attr-defined]
-                    cv_spin.setValue(self.sim_params['bodies'][idx]['center_v'])
-                    cu_spin.setValue(self.sim_params['bodies'][idx]['center_u'])
+            # Show the moved center in the body's panel.
+            if idx < len(self._body_panels):
+                self._body_panels[idx].load(self.sim_params)
             self._updater.immediate_update()
         elif kind == 'ring' and isinstance(self.sim_params.get('ring_system'), dict):
             # Dragging any ring feature moves the whole system's shared center.
