@@ -107,7 +107,7 @@ class RingFeatureOrbitError:
         'truth',
         'The error added to ``a_km`` as drawn, in km, set in place of ``delta_a_px`` for an '
         'orbit in km. The drawn semimajor axis stays positive.',
-        when_absent='``delta_a_px`` gives the error',
+        when_absent='``delta_a_px`` gives the error on a pixel orbit, and a km orbit takes 0',
         editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=3),
         label='Delta a (km)',
     )
@@ -123,7 +123,7 @@ class RingFeatureOrbitError:
         'truth',
         'The error added to ``ae_km`` as drawn, in km, set in place of ``delta_ae_px`` for '
         'an orbit in km, with the same limits.',
-        when_absent='``delta_ae_px`` gives the error',
+        when_absent='``delta_ae_px`` gives the error on a pixel orbit, and a km orbit takes 0',
         editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=3),
         label='Delta ae (km)',
     )

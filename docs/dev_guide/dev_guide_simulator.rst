@@ -4064,9 +4064,10 @@ otherwise. The base is the mode-1 precessing ellipse (``a_px``, ``ae_px``,
 ``time - ring_epoch``). Two perturbation families ride on it:
 
 - ``modes``: radial modes with ``m`` from -90 to 90,
-  ``r = a_px - amp_px cos(m (lam - peri))``, ``peri`` being ``peri_deg`` turned at
-  the mode's ``pattern_speed_deg_per_day``. An ``m = 2`` mode is the classic
-  two-lobed outer-B-ring edge shape; higher m gives the scalloped
+  ``r = a_px - amp_px cos(m (lam - peri))`` for ``m`` other than 0, and
+  ``r = a_px - amp_px cos(peri)`` at every longitude for ``m = 0``, ``peri`` being
+  ``peri_deg`` turned at the mode's ``pattern_speed_deg_per_day``. An ``m = 2`` mode
+  is the classic two-lobed outer-B-ring edge shape; higher m gives the scalloped
   multi-lobed edges of resonantly confined ringlets. The mode longitudes
   live in the ring-plane frame (measured from the ascending node), so the
   lobes foreshorten correctly under an inclined view. A mode's ``peri_deg``

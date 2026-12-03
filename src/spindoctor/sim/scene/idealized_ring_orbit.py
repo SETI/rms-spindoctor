@@ -284,7 +284,7 @@ class RingFeatureOrbit:
             'ae_km',
             more='It goes with ``a_km`` and is less than it, so the edge is a closed ellipse.',
         ),
-        when_absent='``ae_px`` gives the value',
+        when_absent='``ae_px`` gives the value on a pixel orbit, and a km orbit takes 0',
         editor=EditorHint(minimum=0.0, maximum=1.0e5, decimals=3),
         label='Eccentric amplitude ae (km)',
     )

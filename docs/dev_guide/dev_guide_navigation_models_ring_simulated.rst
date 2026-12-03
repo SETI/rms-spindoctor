@@ -67,9 +67,10 @@ The projection and the orbit evaluation come from :mod:`spindoctor.sim.shared.ri
 each kind's band width and fitted edges come from
 :mod:`spindoctor.sim.shared.ring_layout`. The renderer draws the ring with the same
 modules. So a predicted edge lands exactly where the
-rendered edge would land if the scene planted no error. In a recovery measurement, the only
-differences between prediction and image are the planted pointing offset and each
-feature's planted ``orbit_error``. The independence guarantee concerns what the navigator
+rendered edge would land if the scene planted no error and its orbits carried no
+inclination modes. In a recovery measurement, the only differences between prediction and
+image are the planted pointing offset, each feature's planted ``orbit_error``, and the
+radial shift that an orbit's inclination modes draw on the image side. The independence guarantee concerns what the navigator
 knows, not which code it runs: the navigator never sees ``orbit_error`` or the photometric
 truth.
 
