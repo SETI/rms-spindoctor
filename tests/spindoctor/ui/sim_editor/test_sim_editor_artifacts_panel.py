@@ -494,8 +494,8 @@ def _mismatches(model: Any, scene: dict[str, Any]) -> list[str]:
             if row.is_set() or value is None:
                 continue
             if value == 0 and row.control.minimum > 0:
-                # The renderer leaves a positive-integer key off, and 0 is not a value that the row can show;
-                # a later phase makes such a row blank.
+                # The renderer leaves a positive-integer key off, and 0 is not a value that
+                # the row can show; a later phase makes such a row blank.
                 continue
             tol = 0.5 * 10 ** -(row.control.decimals or 0) + 1e-12
             if isinstance(value, (list, tuple)):
