@@ -2395,7 +2395,7 @@ machinery turns "must not be confidently wrong here" into a passing assertion.
 
 **The known-error check.** A small second family inverts the reading. In these scenes
 the measured behavior *is* a wrong offset, for a reason that is understood but
-not yet fixed. There are 26. In 13 of them an ellipsoid body shades with the
+not yet fixed. There are 28. In 13 of them an ellipsoid body shades with the
 default lunar-Lambert law, and the navigator's Lambert template pulls the answer
 toward the Sun (see :ref:`sim-photometric-laws`): ``disc_subpixel_offset``,
 ``low_phase_limb_misconverge``, ``banded_planet_transit``, ``disc_structured_loss``
@@ -2403,15 +2403,13 @@ and its adversarial twin, ``two_moons``, the full-frame discs
 ``coiss_calib_nac_disc``, ``coiss_wac_disc``, ``gossi_disc``, and
 ``vgiss_1_nac_disc``, and the damaged moons ``coiss_nac_lossy_moon``,
 ``gossi_ict_moon``, and ``nhlorri_moon_raw``. These land 0.11 to 0.84 px off. The
-other thirteen:
+other fifteen:
 
 - ``orbit_error_ringlet`` plants a radial catalog error. The declared-sigma
   covariance channel demotes its tier, but the bias survives.
 - In ``relief_psf_stray_light``, the disc correlation lands on the maximum of its
   high-pass surface, 0.99 to 1.00 px off, pulled by the relief that the smooth
   template lacks and by the same template bias.
-- In ``planted_rotation_star_field``, the translation is fitted about the corner
-  of the extended field of view rather than the frame center.
 - In ``titan_crescent_horns`` and its noiseless twin, the disc correlation,
   whose template leaves the haze's ring of light out, locks onto that ring and
   carries a medium-confidence success 9.30 px wrong.
@@ -2431,6 +2429,17 @@ other thirteen:
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``a_ring_low_opening``, the fit uses both edges of a narrow gap that the
   image resolves only near the ansa.
+- In ``roll_disc``, the limb fit takes a roll 0.32 deg short of the planted one. The
+  fused answer takes the limb's roll and lands 0.58 to 0.70 px off. The disc
+  correlation recovers the roll but carries the template bias of the lunar-Lambert
+  scenes above.
+- In ``roll_limb_terminator``, the disc correlation fits a roll 0.13 deg past the
+  planted one and carries the fused answer alone, 0.73 to 0.79 px off. The limb fit
+  starts at zero roll, stays near it, and is spurious, and so is the terminator fit.
+- In ``roll_ring_edges``, the edge fit starts at zero roll and ends at -0.28 deg
+  against the planted -1.24 deg, 4.7 to 4.9 px off. The ring annulus is converted with
+  that roll. The reported covariance does not cover the roll error, so the fused answer
+  is held to a band in sigmas as well, 44 to 46.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
 answer as correct behavior. So the scene also declares ``known_offset_error_px``
@@ -2508,6 +2517,37 @@ results.
 
 ``test_sim_mixed_defects.py`` navigates each scene once per run and takes about a
 minute on one worker.
+
+.. _sim-camera-roll:
+
+Camera-roll scenes
+------------------
+
+A technique that fits a camera roll states its shift about the boresight, so two
+techniques that see the same roll report the same shift. The ``camera_roll`` scene
+class (``tests/integration/sim_scenes/camera_roll/``) checks that on full-size frames.
+Each scene plants a roll of 1.2 to 1.4 degrees, well inside the camera's limit, turns
+roll fitting on, and puts its content about 300 px or more from the boresight. At that
+distance a roll of 1.3 degrees moves a feature by about 7 px, so a shift stated about
+the wrong point misses by several pixels. Each scene feeds a different kind of
+technique:
+
+- ``roll_limb_terminator``: an elongated moon at 50 degrees phase, whose lit limb
+  feeds ``BodyLimbNav``, and a large moon at 130 degrees phase that runs off the
+  frame edge, so that only its terminator is offered and ``BodyTerminatorNav`` runs.
+- ``roll_ring_edges``: an inclined ringlet whose two edges are ellipses, so the edge
+  fit constrains both axes and the roll.
+- ``roll_disc``: an elongated moon at 30 degrees phase for ``BodyDiscCorrelateNav``.
+- ``roll_sparse_stars``: five stars in one corner of the frame, which drive the
+  two-star path of ``StarUniqueMatchNav`` and then ``StarRefineNav``.
+- ``roll_stars_blob``: seven stars near the boresight, which measure the roll, and a
+  small moon 320 px away, whose ``BodyBlobNav`` does not measure the roll. The navigator
+  converts the blob's shift with the roll that the first pass agreed on.
+
+Each technique's answer in the full run is checked against the planted offset: a
+tolerance where the technique recovers it, and a known-error band where it misses for a
+reason given in the scene's comments. ``test_sim_camera_roll.py`` navigates each scene
+once per run.
 
 .. _sim-floor:
 
@@ -4401,8 +4441,8 @@ The scene classes (for example ``algorithmic_invariants``,
 ``phase_sweep_regular_body``, ``phase_sweep_irregular_body``, ``range_sweep``,
 ``noise_sweep``, ``multi_body_geometry``, ``regression``, ``artifact_sweep``,
 ``star_confounder``, ``ring_system``, ``expected_fail``, ``full_frame_cameras``,
-``mixed_content``, ``dense_rings``, ``mixed_defects``) scope what each scene is
-testing and are enforced by the structural test. The scene README at
+``mixed_content``, ``dense_rings``, ``mixed_defects``, ``camera_roll``) scope what
+each scene is testing and are enforced by the structural test. The scene README at
 ``tests/integration/sim_scenes/README.txt`` documents the schema alongside the
 code.
 

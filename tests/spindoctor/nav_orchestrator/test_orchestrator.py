@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import replace
-from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
@@ -40,6 +39,7 @@ from spindoctor.support.cmatrix import PointingSolution
 from spindoctor.support.exceptions import NavContractError, NavPointingError
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.status_reason import NavStatusReason
+from spindoctor.support.types import NDArrayFloatType
 
 
 class _FakeObs:
@@ -783,20 +783,22 @@ class _RaisingTechnique(NavTechnique):
 
 
 class _PassTwoTechnique(NavTechnique):
-    """Pass-2 (requires_prior=True) technique that captures the prior offset."""
+    """Pass-2 (requires_prior=True) technique that captures the prior offset and angle."""
 
     name = '_PassTwoTechnique'
     _abstract = True  # scoped to this module via _register_fakes
     accepts_feature_types = frozenset({NavFeatureType.STAR})
     requires_prior = True
     captured_prior: tuple[float, float] | None = None
+    captured_rotation: float | None = None
 
     def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
         return NavFeasibilityReport(feasible=True, reason='ok')
 
     def navigate(self, features: list[NavFeature], context: NavContext) -> NavTechniqueResult:
         type(self).captured_prior = context.prior_offset_px
-        return NavTechniqueResult(
+        type(self).captured_rotation = context.prior_rotation_rad
+        result = NavTechniqueResult(
             technique_name=self.name,
             feature_ids=tuple(f.feature_id for f in features),
             offset_px=(1.5, 2.5),
@@ -806,6 +808,14 @@ class _PassTwoTechnique(NavTechnique):
             at_edge=False,
             diagnostics=StarFieldDiagnostics(n_inliers=len(features)),
         )
+        if context.fit_camera_rotation:
+            # A frame that fits a roll takes 3-DoF results; this one measures no angle.
+            return replace(
+                result,
+                covariance_px2=np.diag([0.04, 0.04, ROTATION_UNOBSERVABLE_VARIANCE]),
+                rotation_rad=0.0,
+            )
+        return result
 
 
 class _InfeasibleTechnique(NavTechnique):
@@ -1026,6 +1036,17 @@ def test_orchestrator_pass2_receives_pass1_prior(fake_obs: _FakeObs) -> None:
     # The pass-2 technique captured the pass-1 ensemble's offset (which equals
     # the single _FakeStarTechnique offset of (1.5, 2.5)).
     assert _PassTwoTechnique.captured_prior == (1.5, 2.5)
+
+
+def test_orchestrator_pass2_has_no_angle_when_pass1_agreed_none(fake_obs: _FakeObs) -> None:
+    """Pass 2 sees ``prior_rotation_rad`` as ``None`` when pass 1 did not fit a roll."""
+    _PassTwoTechnique.captured_rotation = 1.0  # overwritten when pass 2 runs
+    orch = NavOrchestrator(
+        [_FakeStarModel(fake_obs, feature_count=3)],
+        only_techniques=['_FakeStarTechnique', '_PassTwoTechnique'],
+    )
+    orch.navigate(fake_obs)  # type: ignore[arg-type]
+    assert _PassTwoTechnique.captured_rotation is None
 
 
 def test_orchestrator_records_model_metadata(fake_obs: _FakeObs) -> None:
@@ -1860,69 +1881,132 @@ def _pass1_result(name: str, rotation_variance: float) -> NavTechniqueResult:
     )
 
 
-def test_agreed_rotation_is_the_measured_pass1_angle() -> None:
-    """A combined angle known to well inside the limit is the agreed one."""
-    ensemble_result = SimpleNamespace(status='success', rotation_rad=0.02, sigma_rotation_rad=1e-3)
-    assert _agreed_rotation_rad(cast(NavResult, ensemble_result), 5.0) == pytest.approx(0.02)
+def test_agreed_rotation_is_the_solvers_weighted_angle() -> None:
+    """The solvers' angles combine by inverse variance into the agreed one."""
+    solvers = [
+        replace(_pass1_result('_SolverA', 1.0e-6), rotation_rad=0.02),
+        replace(_pass1_result('_SolverB', 2.0e-6), rotation_rad=0.05),
+    ]
+    assert _agreed_rotation_rad(solvers, 5.0) == pytest.approx(0.03)
 
 
 def test_agreed_rotation_needs_an_uncertainty_inside_the_limit() -> None:
-    """An angle combined only from unobservable ones is not agreed."""
-    sigma = float(np.sqrt(ROTATION_UNOBSERVABLE_VARIANCE / 2.0))
-    ensemble_result = SimpleNamespace(status='success', rotation_rad=0.0, sigma_rotation_rad=sigma)
-    assert _agreed_rotation_rad(cast(NavResult, ensemble_result), 5.0) is None
+    """An angle known only with the unobservable sentinel is not agreed."""
+    unobservable = replace(
+        _pass1_result('_Unobservable', ROTATION_UNOBSERVABLE_VARIANCE), rotation_rad=0.0
+    )
+    assert _agreed_rotation_rad([unobservable], 5.0) is None
+
+
+def _navigate_fixed(
+    results: list[NavTechniqueResult], *, extra_techniques: tuple[str, ...] = ()
+) -> NavResult:
+    """Navigate a rolled fake frame with one pass-1 technique per fixed result.
+
+    For each result, a technique of its ``technique_name`` is registered for the call
+    and reports it.  The frame fits a roll, and its boresight is pixel
+    ``(9.5, 9.5)`` of the extended frame, pixel centric.
+    """
+
+    def _fixed(result: NavTechniqueResult) -> type[NavTechnique]:
+        """Return a registered technique that always reports ``result``."""
+
+        def is_feasible(self: NavTechnique, features: list[NavFeature]) -> NavFeasibilityReport:
+            return NavFeasibilityReport(feasible=True, reason='ok', consumed_feature_count=1)
+
+        def navigate(
+            self: NavTechnique, features: list[NavFeature], context: NavContext
+        ) -> NavTechniqueResult:
+            return result
+
+        return type(
+            result.technique_name,
+            (NavTechnique,),
+            {
+                'name': result.technique_name,
+                'Tuning': object,
+                'accepts_feature_types': frozenset({NavFeatureType.STAR}),
+                'is_feasible': is_feasible,
+                'navigate': navigate,
+            },
+        )
+
+    obs = _FakeObs(inst_config=raw_camera(fit_camera_rotation=True))
+    obs.boresight_vu = (10.0, 10.0)  # type: ignore[attr-defined]
+    techniques = [_fixed(r) for r in results]
+    try:
+        orch = NavOrchestrator(
+            [_FakeStarModel(obs, feature_count=3)],
+            only_techniques=[r.technique_name for r in results] + list(extra_techniques),
+        )
+        return orch.navigate(obs)  # type: ignore[arg-type]
+    finally:
+        for technique in techniques:
+            NavTechnique._registry.remove(technique)
+
+
+def _turn(theta: float) -> NDArrayFloatType:
+    """Return the ``(v, u)`` rotation matrix for ``theta``."""
+    return np.array([[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]])
+
+
+def _roll_solver(theta: float) -> NavTechniqueResult:
+    """Return a solver's result: offset ``(1, 1)`` about the boresight, angle ``theta``."""
+    return replace(_pass1_result('_RollSolver', 1.0e-6), feature_ids=('a',), rotation_rad=theta)
+
+
+def _roll_abstainer(
+    shift_vu: tuple[float, float], pivot_vu: tuple[float, float]
+) -> NavTechniqueResult:
+    """Return an abstainer's result: ``shift_vu`` measured at ``pivot_vu``."""
+    return replace(
+        _pass1_result('_RollAbstainer', ROTATION_UNOBSERVABLE_VARIANCE),
+        feature_ids=('b',),
+        offset_px=shift_vu,
+        rotation_rad=0.0,
+        abstained_pivot_vu=pivot_vu,
+    )
 
 
 def test_orchestrator_converts_an_abstained_shift_with_the_agreed_roll() -> None:
     """A shift measured at its own feature is restated about the boresight with the roll."""
     theta = 0.02
-
-    class _RollSolver(NavTechnique):
-        """Technique that measures a roll."""
-
-        name = '_RollSolver'
-        Tuning = object
-        accepts_feature_types = frozenset({NavFeatureType.STAR})
-
-        def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
-            return NavFeasibilityReport(feasible=True, reason='ok', consumed_feature_count=1)
-
-        def navigate(self, features: list[NavFeature], context: NavContext) -> NavTechniqueResult:
-            return replace(
-                _pass1_result('_RollSolver', 1.0e-6), feature_ids=('a',), rotation_rad=theta
-            )
-
-    class _RollAbstainer(NavTechnique):
-        """Technique that cannot measure a roll."""
-
-        name = '_RollAbstainer'
-        Tuning = object
-        accepts_feature_types = frozenset({NavFeatureType.STAR})
-
-        def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
-            return NavFeasibilityReport(feasible=True, reason='ok', consumed_feature_count=1)
-
-        def navigate(self, features: list[NavFeature], context: NavContext) -> NavTechniqueResult:
-            return replace(
-                _pass1_result('_RollAbstainer', ROTATION_UNOBSERVABLE_VARIANCE),
-                feature_ids=('b',),
-                rotation_rad=0.0,
-                abstained_pivot_vu=(59.5, 9.5),
-            )
-
-    obs = _FakeObs(inst_config=raw_camera(fit_camera_rotation=True))
-    obs.boresight_vu = (10.0, 10.0)  # type: ignore[attr-defined]
-    try:
-        orch = NavOrchestrator(
-            [_FakeStarModel(obs, feature_count=3)],
-            only_techniques=['_RollSolver', '_RollAbstainer'],
-        )
-        result = orch.navigate(obs)  # type: ignore[arg-type]
-    finally:
-        NavTechnique._registry.remove(_RollSolver)
-        NavTechnique._registry.remove(_RollAbstainer)
+    result = _navigate_fixed([_roll_solver(theta), _roll_abstainer((1.0, 1.0), (59.5, 9.5))])
     lever = np.array([50.0, 0.0])
-    turn = np.array([[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]])
+    turn = _turn(theta)
     expected = turn.T @ (np.array([1.0, 1.0]) - (turn - np.eye(2)) @ lever)
     abstained = next(r for r in result.per_technique if r.technique_name == '_RollAbstainer')
     assert abstained.offset_px == pytest.approx(tuple(expected))
+
+
+def test_orchestrator_pass1_agrees_once_the_abstained_shift_is_converted() -> None:
+    """Pass 1 compares an abstainer's shift with the solvers' only after converting it.
+
+    The abstainer measured its shift at a feature 500 px from the boresight.  Under a
+    0.02 rad roll that shift differs from the solver's offset by about 10 px, so
+    compared unconverted the two conflict.  Converted with the solver's angle, it is
+    the same offset.
+    """
+    theta = 0.02
+    lever = np.array([500.0, 0.0])
+    shift = _turn(theta) @ (lever + np.array([1.0, 1.0])) - lever
+    result = _navigate_fixed(
+        [_roll_solver(theta), _roll_abstainer((float(shift[0]), float(shift[1])), (509.5, 9.5))]
+    )
+    assert result.status == 'success'
+    abstained = next(r for r in result.per_technique if r.technique_name == '_RollAbstainer')
+    assert abstained.offset_px == pytest.approx((1.0, 1.0))
+
+
+def test_orchestrator_keeps_an_abstained_shift_without_a_solver_roll() -> None:
+    """With no solver to agree on a roll, an abstainer's shift is used as it stands."""
+    result = _navigate_fixed([_roll_abstainer((3.0, 11.0), (509.5, 9.5))])
+    abstained = next(r for r in result.per_technique if r.technique_name == '_RollAbstainer')
+    assert abstained.offset_px == (3.0, 11.0)
+
+
+def test_orchestrator_pass2_receives_the_agreed_roll() -> None:
+    """Pass-2 techniques observe the roll pass 1 agreed on as ``prior_rotation_rad``."""
+    _PassTwoTechnique.captured_rotation = None
+    _navigate_fixed([_roll_solver(0.02)], extra_techniques=('_PassTwoTechnique',))
+    assert _PassTwoTechnique.captured_rotation == pytest.approx(0.02)
