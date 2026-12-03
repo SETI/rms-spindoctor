@@ -89,12 +89,18 @@ def test_every_registered_mode_has_a_panel(model: Any) -> None:
 
 def test_every_mode_parameter_has_a_row(model: Any) -> None:
     """Each mode panel generates a row for every parameter."""
-    missing = {
+    declared = {name: {p.name for p in mode.params} for name, mode in ARTIFACT_MODES.items()}
+    rows = {
+        name: set(panel.controls.rows) | set(panel.controls.lists) | set(panel.controls.nested)
+        for name, panel in model._artifacts_panel.modes.items()
+    }
+    exceptions = {
         name: panel.controls.exceptions
         for name, panel in model._artifacts_panel.modes.items()
         if panel.controls.exceptions
     }
-    assert missing == {}
+    assert exceptions == {}
+    assert rows == declared
 
 
 # ---- Load and save ----
@@ -358,7 +364,10 @@ def test_a_mode_set_before_a_camera_change_can_be_removed(model: Any) -> None:
     _load(model, _COISS_NAC)
     _enable(model, 'hot_pixels')
     model._on_instrument('vgiss_1_nac')
-    model._artifacts_panel.modes['hot_pixels'].group.setChecked(False)
+    panel = model._artifacts_panel.modes['hot_pixels']
+    assert 'hot_pixels' in model.sim_params['artifacts']
+    assert panel.group.isEnabled()
+    panel.group.setChecked(False)
     validate_scene(model.sim_params)
 
 
@@ -410,8 +419,15 @@ def test_a_refusal_naming_the_block_itself_shows_in_the_panel(model: Any) -> Non
 
 def test_a_mode_the_camera_lacks_shows_the_refusal(model: Any) -> None:
     """A loaded mode that the camera does not offer is refused, and the panel says so."""
-    _load(model, {'instrument': 'vgiss_1_nac', 'size_v': 100, 'size_u': 100})
-    _enable(model, 'hot_pixels')
+    _load(
+        model,
+        {
+            'instrument': 'vgiss_1_nac',
+            'size_v': 100,
+            'size_u': 100,
+            'artifacts': {'hot_pixels': {}},
+        },
+    )
     with pytest.raises(SimSceneValidationError) as refusal:
         validate_scene(model.sim_params)
     model._artifacts_panel.show_refusal(refusal.value)
@@ -534,7 +550,10 @@ def _mismatches(model: Any, scene: dict[str, Any]) -> list[str]:
         cfg = unset_render_values(name, resolved, frame)
         for key, row in model._artifacts_panel.modes[name].controls.rows.items():
             value = cfg.get(key)
-            if row.is_set() or value is None:
+            loaded = scene.get('artifacts', {}).get(name)
+            in_scene = isinstance(loaded, dict) and key in loaded
+            assert row.is_set() == in_scene, f'{name}.{key}'
+            if in_scene or value is None:
                 continue
             if value == 0 and row.control.minimum > 0:
                 # The renderer leaves a positive-integer key off, and 0 is not a value that
@@ -659,9 +678,10 @@ def test_a_refused_binned_scene_ungrays_the_summed_gap_sizes(model: Any) -> None
     """The key grayed for an unbinned frame is available again when a refused scene is binned."""
     _load(model, _COISS_NAC)
     _effective(model)
-    _load(model, {**_COISS_NAC, 'detector': {'binning': 2}})
-    model._artifacts_panel.show_refusal(SimSceneValidationError('scene.yaml: size_v is bad'))
     row = _row(model, 'downlink_gaps', 'summed_size_percentiles')
+    assert row.unavailable is not None
+    model.sim_params['detector'] = {'binning': 2}
+    model._artifacts_panel.show_refusal(SimSceneValidationError('scene.yaml: size_v is bad'))
     assert row.unavailable is None
 
 
@@ -691,3 +711,20 @@ def test_the_tab_scrolls_up_and_down_only(model: Any) -> None:
 def test_the_tab_fits_a_narrow_window(model: Any) -> None:
     """The Artifacts tab's contents need less than 600 pixels of width."""
     assert model._artifacts_tab.widget().minimumSizeHint().width() < 600
+
+
+def test_a_binning_edit_updates_the_key_availability_at_once(model: Any) -> None:
+    """Changing the binning on a loaded scene frees or grays the gap-size table at once."""
+    _load(model, {**_COISS_NAC, 'detector': {'binning': 2}})
+    row = _row(model, 'downlink_gaps', 'summed_size_percentiles')
+    model._artifacts_panel.show_availability(model.sim_params)
+    assert row.unavailable is None
+    model.sim_params['detector'] = {'binning': 1}
+    model._artifacts_panel.show_availability(model.sim_params)
+    assert row.unavailable is not None
+
+
+def test_an_uncataloged_readout_gives_no_mode_reasons() -> None:
+    """A binning that the camera does not catalog gives no reason, 8-bit or not."""
+    scene = {'instrument': 'generic', 'detector': {'binning': 3, 'quantization': '8bit'}}
+    assert artifact_mode_reasons(scene) == {}

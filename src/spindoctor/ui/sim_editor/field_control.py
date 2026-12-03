@@ -506,6 +506,8 @@ class ListBox(QWidget):
             if control.item_kind == 'int':
                 box = QSpinBox()
                 box.setRange(int(control.minimum), int(control.maximum))
+                if control.step is not None:
+                    box.setSingleStep(int(control.step))
             else:
                 box = NumberBox()
                 box.setDecimals(control.decimals)

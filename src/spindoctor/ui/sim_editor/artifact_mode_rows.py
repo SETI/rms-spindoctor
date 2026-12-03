@@ -97,20 +97,18 @@ class ModePanel:
         reason: str | None,
         *,
         camera_default: bool,
-        keys: Mapping[str, str] | None = None,
+        keys: Mapping[str, str],
     ) -> None:
         """Gray the mode out when the scene cannot use it, and each key ignored by the scene.
 
         Parameters:
             reason: Why the scene cannot use the mode, or None when it can.
             camera_default: Whether the camera's detector artifacts turn the mode on.
-            keys: Why the scene ignores each such key of the mode; None keeps the keys
-                as last shown.
+            keys: Why the scene ignores each such key of the mode.
         """
         self._reason = reason
         self._camera_default = camera_default
-        if keys is not None:
-            self.controls.show_unavailable(keys)
+        self.controls.show_unavailable(keys)
         self._refresh_state()
 
     def _refresh_state(self) -> None:

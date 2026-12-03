@@ -43,6 +43,7 @@ from PyQt6.QtWidgets import (
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, FrameFacts, unset_render_values
 from spindoctor.sim.artifact_modes.params import mode_scene_map
 from spindoctor.sim.instruments.resolvers import (
+    cataloged_binnings,
     instrument_default_modes,
     mode_available,
     mode_unavailable_message,
@@ -183,6 +184,8 @@ def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
     try:
         model = resolve_detector_model(instrument, block)
         binning = block.get('binning')
+        if binning is not None and binning not in cataloged_binnings(instrument):
+            return {}
         defaults = resolve_detector_defaults(instrument, 1 if binning is None else binning)
     except (ValueError, TypeError, KeyError):
         return {}
@@ -406,29 +409,27 @@ class ArtifactsPanel:
         values = artifacts_effective_values(scene)
         for name, panel in self.modes.items():
             panel.show_unset(values.get(name, {}))
-        self.show_availability(scene, keys=_unused_mode_keys(scene))
+        self.show_availability(scene)
 
-    def show_availability(
-        self, scene: Mapping[str, Any], *, keys: Mapping[str, Mapping[str, str]] | None = None
-    ) -> None:
+    def show_availability(self, scene: Mapping[str, Any]) -> None:
         """Gray out each mode that the scene cannot use, and the detector-artifacts group
         when it turns on such a mode.
 
-        The scene need not pass validation, so a camera change grays the modes at once.
+        The scene need not pass validation, so a camera or binning change grays the modes
+        and the keys at once.
 
         Parameters:
             scene: A scene mapping.
-            keys: Why the scene ignores each such key, by mode name; None keeps the keys
-                as last shown.
         """
         reasons = artifact_mode_reasons(scene)
+        keys = _unused_mode_keys(scene)
         camera_modes = _camera_modes(scene)
         group_on = 'detector_artifacts' in self._groups_on()
         for name, panel in self.modes.items():
             panel.show_availability(
                 reasons.get(name),
                 camera_default=group_on and name in camera_modes,
-                keys=None if keys is None else keys.get(name, {}),
+                keys=keys.get(name, {}),
             )
         blocked = sorted(name for name in camera_modes if name in reasons)
         check = self.default_group_checks['detector_artifacts']
@@ -450,7 +451,7 @@ class ArtifactsPanel:
         lines: list[str] = []
         if error is not None:
             scene = self._scene()
-            self.show_availability(scene, keys=_unused_mode_keys(scene))
+            self.show_availability(scene)
             for line in str(error).splitlines():
                 _, _, rest = line.partition(': ')
                 about_block = rest.partition(':')[0] == self.key or rest.startswith('artifacts ')
