@@ -39,7 +39,6 @@ from spindoctor.sim.instruments.catalog import (
 )
 from spindoctor.sim.instruments.navigator_link import (
     resolve_sim_inst_config,
-    scene_camera_block,
 )
 from spindoctor.sim.instruments.resolvers import (
     cataloged_binnings,
@@ -219,56 +218,14 @@ def _scene(
     return scene
 
 
-@pytest.mark.parametrize(
-    ('table', 'message'),
-    [
-        ([2], r'instrument_config\.noise\.by_binning: expected a mapping, got list \[2\]$'),
-        (
-            {2: {'star_flux_dn_per_s_vmag0': -3.33e5}},
-            r'instrument_config\.noise\.by_binning\.2\.star_flux_dn_per_s_vmag0: expected a '
-            r'positive number, got -333000\.0$',
-        ),
-        (
-            {'x2': {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0}},
-            r'instrument_config\.noise\.by_binning\.x2: expected an integer as the key, got '
-            r"str 'x2'$",
-        ),
-        (
-            {2: {'gain_e_per_dn': 28.0}},
-            r"instrument_config\.noise\.by_binning\.2: unknown keys: \['gain_e_per_dn'\]$",
-        ),
-        (
-            {2: 5.0},
-            r'instrument_config\.noise\.by_binning\.2: expected a mapping, got float 5\.0$',
-        ),
-    ],
-    ids=[
-        'not_a_mapping',
-        'negative_zero_point',
-        'not_a_binning',
-        'unknown_value',
-        'entry_not_a_mapping',
-    ],
-)
-def test_a_scene_with_a_malformed_by_binning_override_is_refused(table: Any, message: str) -> None:
-    """A scene's binned-mode table must map binning factors to the two usable values."""
-    scene = _scene({'noise': {'by_binning': table}})
-    with pytest.raises(SimSceneValidationError, match=message):
-        validate_scene(scene, source='by_binning_probe')
-
-
-def test_an_unbinned_scene_with_a_malformed_by_binning_override_is_refused() -> None:
-    """An unbinned frame never reads the table, but the table is checked all the same.
-
-    The entry's negative read noise is refused under the rule for an unbinned one.
-    """
-    scene = _scene({'noise': {'by_binning': {2: {'read_noise_dn': -1.0}}}}, binning=1)
+def test_a_scene_that_writes_by_binning_is_refused_as_an_unknown_key() -> None:
+    """A scene has no binned-mode table of noise values, so the key is unknown."""
+    table = {2: {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0e6}}
     with pytest.raises(
         SimSceneValidationError,
-        match=r'instrument_config\.noise\.by_binning\.2\.read_noise_dn: expected a '
-        r'non-negative number, got -1\.0$',
+        match=r"instrument_config\.noise: unknown keys: \['by_binning'\]$",
     ):
-        validate_sim_params(scene, source='by_binning_probe')
+        validate_scene(_scene({'noise': {'by_binning': table}}), source='by_binning_probe')
 
 
 def test_an_unbinned_negative_read_noise_is_refused() -> None:
@@ -310,84 +267,6 @@ def test_a_noise_override_that_is_not_a_mapping_is_refused() -> None:
         match=r'instrument_config\.noise: expected a mapping, got list \[2\]$',
     ):
         validate_sim_params(_scene({'noise': [2]}), source='by_binning_probe')
-
-
-def test_a_null_binned_noise_value_is_refused() -> None:
-    """A null star-limit value inside a binned mode's noise table is refused."""
-    scene = _scene({'noise': {'by_binning': {2: {'read_noise_dn': None}}}})
-    path = r'instrument_config\.noise\.by_binning\.2\.read_noise_dn'
-    with pytest.raises(
-        SimSceneValidationError,
-        match=rf'{path} is null; leave the key out to take its default',
-    ):
-        validate_sim_params(scene, source='by_binning_probe')
-
-
-def test_a_binning_key_written_as_digits_names_that_mode() -> None:
-    """A scene that writes a binned mode's key as ``'2'`` overrides mode 2.
-
-    A scene read through JSON carries every key as a string, so both spellings must
-    reach the same entry.
-    """
-    overrides = {'noise': {'by_binning': {'2': {'read_noise_dn': 3.0}}}}
-    scene = {'instrument': 'coiss_nac', 'instrument_config': overrides}
-    by_binning = scene_camera_block(DEFAULT_CONFIG, scene).noise.by_binning
-    assert by_binning is not None
-    assert by_binning[2].read_noise_dn == 3.0
-
-
-def test_a_binning_key_written_as_a_float_is_refused() -> None:
-    """A key ``2.0`` is refused as written: a scene file's keys are strings or integers.
-
-    ``2.0`` equals and hashes as the packaged table's key ``2``, so it must be refused
-    before the scene's table is merged over the packaged one.
-    """
-    table = {2.0: {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0e6}}
-    with pytest.raises(
-        SimSceneValidationError,
-        match=r'instrument_config\.noise\.by_binning: expected a string or integer key, got '
-        r'float 2\.0$',
-    ):
-        validate_sim_params(_scene({'noise': {'by_binning': table}}), source='by_binning_probe')
-
-
-def test_a_binning_key_below_2_is_refused() -> None:
-    """A binned mode's key is a binning factor of at least 2."""
-    table = {1: {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0e6}}
-    with pytest.raises(
-        SimSceneValidationError,
-        match=r'instrument_config\.noise\.by_binning\.1: expected a number of at least 2 as '
-        r'the key, got 1$',
-    ):
-        validate_sim_params(_scene({'noise': {'by_binning': table}}), source='by_binning_probe')
-
-
-def test_an_entry_for_a_binning_the_instrument_does_not_offer_is_refused() -> None:
-    """No frame of the instrument reads an entry for a binning its readout modes lack."""
-    table = {2: {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0e6}}
-    scene = _scene({'noise': {'by_binning': table}}, instrument=GENERIC_INSTRUMENT, binning=1)
-    with pytest.raises(
-        SimSceneValidationError,
-        match=r"instrument_config\.noise\.by_binning\.2 is never read: instrument 'generic' "
-        r'offers binnings 1\. Leave the entry out\.',
-    ):
-        validate_sim_params(scene, source='by_binning_probe')
-
-
-def test_a_by_binning_override_on_a_camera_with_star_photometry_is_refused() -> None:
-    """A camera with star photometry gives its star limit from it, at every binning.
-
-    The camera offers 2x2 summing, but no frame's limit reads the table.
-    """
-    table = {2: {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0e6}}
-    scene = _scene({'noise': {'by_binning': table}})
-    with pytest.raises(
-        SimSceneValidationError,
-        match=r'instrument_config\.noise\.by_binning is never read: instrument '
-        r"'coiss_nac' has a star limit that reads the star_photometry of its navigator "
-        r'block\. Leave the table out\.',
-    ):
-        validate_sim_params(scene, source='by_binning_probe')
 
 
 @pytest.mark.parametrize('key', ['read_noise_dn', 'star_flux_dn_per_s_vmag0'])
