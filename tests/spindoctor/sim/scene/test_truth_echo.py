@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from tests.spindoctor.sim.scenes import frame_scene
 
+from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_echo import SimSceneTruthEchoWarning, truth_echoes
@@ -21,8 +22,13 @@ from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
 
 def _scene(**extra: Any) -> dict[str, Any]:
-    """A minimal scene with a planted noise block and a Gaussian PSF."""
+    """A minimal scene with a planted noise block and a Gaussian PSF.
+
+    The generic camera's star limit reads the published read noise, so a scene may
+    publish one.
+    """
     return frame_scene(
+        instrument=GENERIC_INSTRUMENT,
         seed=7,
         noise={'poisson': True, 'read_noise_dn': 4.0},
         optics={'psf': {'sigma_v': 1.3, 'sigma_u': 1.1}},

@@ -8,8 +8,8 @@ all-optional form of the camera block's types, and each value takes the camera b
 own field type, imported from :mod:`spindoctor.config.sections_camera`, so a scene and
 the packaged configuration accept the same range for every key.  A scene can't set two
 keys: ``data_units``, because a frame's units come from the instrument entry and the
-navigator block must agree with them, and ``star_photometry``, which a simulated frame
-never reads.
+navigator block must agree with them, and ``star_photometry``, the camera's measured star
+photometry, which a simulated frame reads for its star limit as a real frame does.
 
 :func:`overlay_camera_block` merges a scene's block over the navigator block.  A mapping
 merges key by key, at every depth, so a scene sets only the keys it changes; any other

@@ -251,11 +251,9 @@ simulator model below) over the 187 e-/DN of the standard gain state.
 **Summed readout mode.** ``noise.by_binning`` gives the values for the 2x2
 summation mode, keyed by the binning factor: the read noise of one summed pixel,
 the published 44 e- over the 187 e-/DN of gain state 2, or 0.235 DN, and the
-zero point, which stays 1.23e6 because the mode has no gain of its own. Only the
-faint-star limit of a simulated frame reads them. The full-resolution
-``read_noise_dn`` is a placeholder of 1.0 DN. The limit's noise is at least 1 DN,
-so it reads 1 DN with or without summation, and the step from an unbinned frame's
-limit to a summed one's, 1.5 mag, comes from the narrower star core alone.
+zero point, which stays 1.23e6 because the mode lacks a gain of its own.
+No star limit reads them: a simulated frame of the camera takes its limit from the
+star photometry, as a real frame does. The full-resolution ``read_noise_dn`` is a placeholder of 1.0 DN.
 
 **Recalibrating.** The measurement tools are in ``util/star_photometry``; its
 Galileo frame selection, the fit, and the table of independent pointing fixes are

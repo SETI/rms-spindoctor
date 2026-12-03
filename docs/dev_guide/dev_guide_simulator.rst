@@ -327,15 +327,16 @@ applies where. The *channel* is structural:
   idealized fields (the navigator sees what it *believes*, never the true values
   underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
   The view's types are frozen, and its top-level values are deep copies.
-  Two values inside the truth-side ``detector`` block are published: the readout
+  Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
-  none), and the gain state, as its ``gain_state`` field (None when the scene sets
-  none, which leaves the camera's default state). A real
-  frame's label states its readout mode and gain state, so a real pipeline always
-  knows them. A simulated frame reads its saturation level and its unreliable edge
-  columns from the navigator's camera block for that readout mode and gain state, as
-  a real frame does. The gain state is matched to a listed state by its electrons
-  per DN, within 10%. No other ``detector`` key crosses.
+  none), the gain state, as its ``gain_state`` field (None when the scene sets none,
+  which leaves the camera's default state), and the filter, as its ``filter`` field
+  (None when the scene sets none, which renders at the camera's clear-filter scale).
+  A real frame's label states its readout mode, gain state, and filter, so a real
+  pipeline always knows them. A simulated frame reads its saturation level and its
+  unreliable edge columns from the navigator's camera block for that readout mode and
+  gain state, as a real frame does. The gain state is matched to a listed state by its
+  electrons per DN, within 10%. No other ``detector`` key crosses.
   Nothing reachable *through the navigator view* carries truth.
 - The navigator-side models read **only** ``obs.nav_params``, and they take only the
   idealized types. The defaults that both sides apply, such as a body center at the
@@ -347,32 +348,28 @@ applies where. The *channel* is structural:
   emulated instrument's **published** configuration, never from the scene's
   truth-side blocks. The star detection limit
   (:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.star_max_usable_vmag`) is the
-  worked example: it comes from the navigator block, with any idealized
-  ``instrument_config`` overrides merged over it, and is independent
-  of the scene's ``noise`` block, so a scene that plants noise different from
-  the published values gets a detection limit that does not match the scene's
-  noise. The saturation ceiling works the same way: ``detector.saturation_dn`` clips
-  the image, and on a raw-DN camera the navigator masks at its own block's
-  ``noise.saturation_dn`` (a calibrated camera has no saturation mask). That
-  is planted model error, exactly what such a scene is for. On a
-  binned frame the limit reads the zero point and the read noise from that
-  block's ``noise.by_binning`` entry for the frame's binning, which holds the
-  navigator's own values for that readout mode in DN: the zero point, and the read
-  noise of one binned pixel. A block with no entry for the readout mode leaves the
-  limit on its unbinned values. Every raw-DN camera's block has an entry for each
-  binned readout mode the simulator offers (see :ref:`sim-instrument-files` for the
-  tests that hold them to the catalog). The limit takes ``star_psf_sigma`` in native
-  pixels and divides it by the binning, and a core narrower than a pixel counts as
-  one pixel, since the peak pixel can't hold more than the whole star. The limit's
-  noise is at least 1 DN, so a readout mode's read noise below 1 DN gives the same
-  limit as 1 DN. Where a camera's unbinned ``read_noise_dn`` is a placeholder above
-  its published read noise, part of the step from the unbinned limit to the
-  binned one comes from that placeholder; each instrument chapter gives its
-  camera's share. The renderer shrinks the catalog's PSF kernel by the binning
-  too, but a scene's own ``optics.psf`` block, the ``match_navigator`` form
-  included, is in frame pixels and isn't shrunk, so on a binned frame such a
-  scene renders a wider core than the limit assumes. Nothing in the limit reads
-  the simulator's camera tables.
+  worked example. For every camera emulating a real one, the limit is the one a real
+  frame of that camera gets from the navigator block's ``star_photometry`` (see
+  :doc:`dev_guide_config_and_static_data`), with the same inputs as a real frame's
+  label: the exposure, the filter, the readout mode, and the gain state. Raw and
+  calibrated frames of a camera get the same limit, as real ones do. A filter moves
+  the limit by the filter's magnitude offset in the photometry, so a frame through a
+  narrow filter uses only brighter stars. The navigator block's tables
+  are keyed the way the camera's labels spell the readout mode and gain state
+  (``FULL`` and ``29`` for a Cassini frame, for example), and each instrument entry
+  gives that spelling for every binning and gain state it offers, under
+  ``navigator.star_photometry_states`` (see :ref:`sim-instrument-files`). The
+  generic camera's block lacks star photometry, and its limit is the magnitude at
+  which a star's peak pixel falls to twice the block's ``read_noise_dn``: the
+  block's ``star_flux_dn_per_s_vmag0`` times the exposure, spread over a Gaussian
+  core of ``star_psf_sigma`` that counts as at least one pixel, and a noise of at
+  least 1 DN. Either way the limit is independent of the scene's ``noise`` block, so
+  a scene that plants noise different from the published values gets a detection
+  limit that does not match the scene's noise. The saturation ceiling works the same
+  way: ``detector.saturation_dn`` clips the image, and on a raw-DN camera the
+  navigator masks at its own block's ``noise.saturation_dn`` (a calibrated camera
+  has no saturation mask). That is planted model error, exactly what such a scene is
+  for. The limit never reads the simulator's camera tables.
 - ``tests/spindoctor/sim/test_information_boundary.py`` constructs a scene
   exercising every ``TRUTH_KEYS`` entry and asserts none is reachable through
   the navigator view. This test is the independence guarantee: any change that
@@ -1752,10 +1749,13 @@ values::
 Unit tests tie the catalog to the navigator's packaged configuration without the
 simulator reading it at load. Every entry's ``navigator`` section and detector
 must point at a block that exists, so an inherited ``detector`` fails there if the
-entry changes ``section``. Every entry's ``data_units`` must match its block's. A
-navigator block whose ``data_units`` is ``raw_dn`` reads a DN zero point for its
-star limit, so it must state ``star_flux_dn_per_s_vmag0``; without it the
-navigator would take the generic block's value. That value must match the entry's
+entry changes ``section``. Every entry's ``data_units`` must match its block's.
+An entry whose block has ``star_photometry`` gives, under
+``navigator.star_photometry_states``, the readout mode and the gain state of every
+binning and gain state that it offers, spelled as keys of the photometry's mode and gain
+tables, and each spelled gain state's electrons per DN must be within 10% of the
+simulator's for that state. A navigator block whose ``data_units`` is ``raw_dn``
+must state ``star_flux_dn_per_s_vmag0``. That value must match the entry's
 star zero point, converted to DN through the default gain state for a CCD, within
 half the place value of the last digit the navigator's config file writes, so
 ``3.61e7`` is held to 5e4 and ``0.400`` to 5e-4. The navigator states its own
@@ -1764,7 +1764,8 @@ fails when the two drift apart by more than the navigator value's rounding.
 Each binned readout mode an entry offers needs its own values in a raw-DN navigator
 block, under ``noise.by_binning``, and their zero point and read noise must match
 the simulator's, converted through the readout mode's gain, within the same
-rounding.
+rounding. Only the generic camera's star limit reads these DN values; every other
+camera's limit reads its star photometry.
 
 The keys of an entry, all directly under the instrument's top-level key:
 
@@ -1794,8 +1795,13 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - ``section`` (and ``detector`` for a block with one entry per camera):
        the navigator block that the navigator reads the simulated frame with. It
-       supplies the marker, the saturation ceiling, the star-limit noise, the PSF
+       supplies the marker, the saturation ceiling, the star photometry, the PSF
        sigma, and the thresholds. The navigator reads the frame in this block's units.
+       ``star_photometry_states``, required when the block has ``star_photometry``:
+       for each binning that the entry offers, the readout mode (``mode``) and the key of
+       each gain state (``gain_states``, keyed by the entry's gain state, with ``0``
+       for a camera without gain states), spelled as the photometry's tables spell
+       them.
    * - ``detector_id``
      - no
      - The physical detector, which keys the fixed hot-pixel map and the
@@ -5125,7 +5131,7 @@ distortion's non-radial wander shrinks by ``b`` (``k1`` and ``k2`` act on the
 radius normalized to the frame), and the background sky's plate scale grows by
 ``b``. The sky's faint cutoff reads the readout mode's read noise. The navigator
 view states the binning, as a real label does, and its faint-star limit reads the
-readout mode's values from the navigator's own configuration (see
+readout mode's entries of the navigator's star photometry (see
 :ref:`sim-information-boundary`). Positions and sizes the scene states are in
 frame pixels whatever the readout mode. The realism match reads a cohort frame's
 readout mode from its size: a camera's full frame binned by ``b`` is its native
@@ -5261,13 +5267,10 @@ unblurred.
 ``saturation_dn``, ``marker_value``, ``read_noise_dn``,
 ``star_flux_dn_per_s_vmag0``, and ``by_binning``. A scene leaves a key out to keep the
 navigator block's value, and a scene that wants lost lines marked with NaN sets
-``marker_value`` to ``.nan``. On a binned frame the star limit reads its zero point and
-read noise from the ``noise.by_binning`` entry for the frame's binning. So a binned scene
-that pins
-``instrument_config.noise.read_noise_dn`` or
-``instrument_config.noise.star_flux_dn_per_s_vmag0`` must also pin the same key
-under ``instrument_config.noise.by_binning.<b>``, where ``<b>`` is the binning, and
-validation refuses one that doesn't.
+``marker_value`` to ``.nan``. The star-limit values, ``read_noise_dn``,
+``star_flux_dn_per_s_vmag0``, and ``by_binning``, are read only by the generic camera's
+limit, which offers only the unbinned readout. Every other camera's limit reads its
+block's ``star_photometry``, which a scene can't change.
 
 A scene is where values from outside the packaged configuration enter the navigator
 block, so every value a scene sets that the faint-star limit reads has the camera
@@ -5281,9 +5284,9 @@ as a string of digits without a leading zero, since a scene read through JSON ca
 every key as a string; a table that writes one binning both ways is refused. A float
 key such as ``2.0`` is refused, since it would otherwise merge into the navigator's key
 ``2``. Validation also refuses a noise value that no frame of the instrument reads: an
-entry for a binning the instrument's readout modes don't offer, and on a
-calibrated-unit camera, whose star limit is a constant that does not read noise
-values, any table and any unbinned ``read_noise_dn`` or ``star_flux_dn_per_s_vmag0``.
+entry for a binning the instrument's readout modes don't offer, and on a camera whose
+block has ``star_photometry``, any table and any unbinned ``read_noise_dn`` or
+``star_flux_dn_per_s_vmag0``.
 See :doc:`dev_guide_observations`.
 
 ``instrument_config`` is idealized and crosses the information boundary
@@ -5980,15 +5983,10 @@ instrument, on seven figures of merit:
 7. **Technique diagnostics** -- for a handful of matched real/sim pairs the
    full navigator runs on both frames and the per-technique diagnostics
    (inlier counts, residual scatter, confidences) are tabulated side by
-   side.  The navigator predicts each star's signal without allowing for the
-   frame's filter, and on a simulated calibrated frame it predicts from a fixed
-   placeholder limit.  The star techniques' predicted SNR and brightness margin
-   therefore can't be compared between the real and simulated frames.  Two things
-   have to change before they can be: the prediction has to allow for the filter,
-   and the simulated frame needs a star limit worked out from the camera in place
-   of the placeholder.
-
-   .. The star prediction's filter handling and the placeholder limit are issue 899.
+   side.  The navigator predicts each star's signal from the same star limit on
+   both frames: the camera's star photometry at the frame's exposure, filter,
+   readout mode, and gain state.  So the star techniques' predicted SNR and
+   brightness margin compare the two frames directly.
 
 Matched frames
 --------------

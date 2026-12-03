@@ -219,13 +219,23 @@ def test_a_cached_check_refuses_an_integer_key_in_the_offset_table() -> None:
         validate_scene(scene, source='probe')
 
 
-def test_an_integer_binning_key_is_accepted_cached_and_uncached() -> None:
-    """A binned mode's key written as the number 2 passes both checks."""
+def test_an_integer_binning_key_passes_the_type_checks_cached_and_uncached() -> None:
+    """A binned mode's key written as the number 2 passes both validators' type checks.
+
+    The scene reaches the rule that reads the camera, which refuses the table because the
+    camera's star limit reads its star photometry.
+    """
     table = {2: {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0e6}}
     scene = frame_scene(instrument='coiss_nac', instrument_config={'noise': {'by_binning': table}})
     clear_validation_cache()
-    validate_sim_params(scene, source='probe')
-    validate_scene(scene, source='probe')
+    with pytest.raises(
+        SimSceneValidationError, match=r'probe: instrument_config\.noise\.by_binning is never read'
+    ):
+        validate_sim_params(scene, source='probe')
+    with pytest.raises(
+        SimSceneValidationError, match=r'probe: instrument_config\.noise\.by_binning is never read'
+    ):
+        validate_scene(scene, source='probe')
 
 
 def test_binning_keys_mixing_numbers_and_strings_are_refused() -> None:

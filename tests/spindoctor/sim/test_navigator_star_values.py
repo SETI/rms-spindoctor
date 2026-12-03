@@ -8,15 +8,17 @@ A scene's ``instrument_config.noise`` overrides must be a mapping, and their bin
 table holds no null.  The scene validator checks every value a scene sets that the
 faint-star limit reads, unbinned and binned, at every binning: a read noise is a finite
 number of at least 0, a zero point and the PSF width are finite and positive, and none
-of them is null.  A calibrated-unit camera's limit reads no noise value, so a scene sets
-none there.  The table is keyed by binning factors of at least 2, holds only entries a
-frame of the instrument reads, and each of its entries is a mapping that sets nothing
-but a read noise and a zero point.  A binned scene can't set an unbinned value that its
-frame reads from the table instead, and the limit of a binned frame reads the value the
-scene pins for its mode.
+of them is null.  A camera whose navigator block has star photometry gives its limit
+from the photometry, so a scene for one sets these values nowhere; the generic camera's
+limit reads them.  The table is keyed by binning factors of at least 2, holds only
+entries a frame of the instrument reads, and each of its entries is a mapping that sets
+only a read noise and a zero point.
+
+Each instrument entry spells every readout mode and gain state that it catalogs as its
+navigator block's star photometry spells them, and a spelled gain state counts the
+electrons per DN that the simulator's camera counts in that state.
 """
 
-import math
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -28,10 +30,10 @@ from tests.spindoctor.sim.scenes import frame_scene, settings_for
 
 import spindoctor
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.config.sections_camera import BinnedNoise
-from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.config.sections_camera import BinnedNoise, StarPhotometry
 from spindoctor.sim.instruments.catalog import (
     GENERIC_INSTRUMENT,
+    instrument_entry,
     load_instrument_catalog,
     sim_instrument_names,
 )
@@ -42,6 +44,7 @@ from spindoctor.sim.instruments.navigator_link import (
 from spindoctor.sim.instruments.resolvers import (
     cataloged_binnings,
     resolve_data_units,
+    resolve_detector_defaults,
     resolve_star_flux_zero_point,
 )
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -362,96 +365,105 @@ def test_a_binning_key_below_2_is_refused() -> None:
 def test_an_entry_for_a_binning_the_instrument_does_not_offer_is_refused() -> None:
     """No frame of the instrument reads an entry for a binning its readout modes lack."""
     table = {2: {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0e6}}
-    scene = _scene({'noise': {'by_binning': table}}, instrument='nhlorri', binning=1)
+    scene = _scene({'noise': {'by_binning': table}}, instrument=GENERIC_INSTRUMENT, binning=1)
     with pytest.raises(
         SimSceneValidationError,
-        match=r"instrument_config\.noise\.by_binning\.2 is never read: instrument 'nhlorri' "
-        r'offers binnings 1, 4\. Leave the entry out\.',
+        match=r"instrument_config\.noise\.by_binning\.2 is never read: instrument 'generic' "
+        r'offers binnings 1\. Leave the entry out\.',
     ):
         validate_sim_params(scene, source='by_binning_probe')
 
 
-def test_a_by_binning_override_on_a_calibrated_unit_camera_is_refused() -> None:
-    """A calibrated-unit camera's star limit is a constant that reads no noise value.
+def test_a_by_binning_override_on_a_camera_with_star_photometry_is_refused() -> None:
+    """A camera with star photometry gives its star limit from it, at every binning.
 
-    The camera offers 2x2 summing, but no frame's limit reads the table, at any binning.
+    The camera offers 2x2 summing, but no frame's limit reads the table.
     """
     table = {2: {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0e6}}
-    scene = _scene({'noise': {'by_binning': table}}, instrument='coiss_calib_nac')
+    scene = _scene({'noise': {'by_binning': table}})
     with pytest.raises(
         SimSceneValidationError,
         match=r'instrument_config\.noise\.by_binning is never read: instrument '
-        r"'coiss_calib_nac' renders calibrated_if frames, whose star limit reads no noise "
-        r'value\. Leave the table out\.',
+        r"'coiss_nac' has a star limit that reads the star_photometry of its navigator "
+        r'block\. Leave the table out\.',
     ):
         validate_sim_params(scene, source='by_binning_probe')
 
 
 @pytest.mark.parametrize('key', ['read_noise_dn', 'star_flux_dn_per_s_vmag0'])
-def test_a_binned_scene_that_sets_only_an_unbinned_value_is_refused(key: str) -> None:
-    """A summed frame reads its mode's value, so setting only the unbinned one fails."""
-    scene = _scene({'noise': {key: 3.0}})
+def test_an_unbinned_noise_value_on_a_camera_with_star_photometry_is_refused(key: str) -> None:
+    """A camera with star photometry gives its star limit from it, so both values go unread."""
+    scene = _scene({'noise': {key: 5.0}}, binning=1)
     with pytest.raises(
         SimSceneValidationError,
-        match=(
-            rf'instrument_config\.noise\.{key} is set, but a frame binned by 2 reads '
-            rf'instrument_config\.noise\.by_binning\.2\.{key} instead\. Set '
-            rf'instrument_config\.noise\.by_binning\.2\.{key} too\.'
-        ),
+        match=rf"instrument_config\.noise\.{key} is never read: instrument 'coiss_nac' has a "
+        r'star limit that reads the star_photometry of its navigator block\. Leave the key '
+        r'out\.$',
     ):
-        validate_scene(scene, source='by_binning_probe')
+        validate_sim_params(scene, source='by_binning_probe')
 
 
-def _pinned_mode_scene(mode_read_noise_dn: float) -> dict[str, Any]:
-    """A 2x2 NAC scene that pins the unbinned read noise and the 2x2 mode's."""
-    noise = {
-        'read_noise_dn': 3.0,
-        'by_binning': {2: {'read_noise_dn': mode_read_noise_dn}},
-    }
-    return _scene({'noise': noise})
-
-
-def test_a_binned_scene_that_sets_the_mode_value_too_is_accepted() -> None:
-    """A binned scene may set an unbinned value when it sets its mode's value as well."""
-    params = _pinned_mode_scene(2.0)
+@pytest.mark.parametrize('key', ['read_noise_dn', 'star_flux_dn_per_s_vmag0'])
+def test_an_unbinned_noise_value_on_the_generic_camera_is_accepted(key: str) -> None:
+    """The generic camera's star limit reads both values, so a scene may set them."""
+    params = _scene({'noise': {key: 5.0}}, instrument=GENERIC_INSTRUMENT, binning=1)
     assert validate_sim_params(params, source='by_binning_probe') is params
 
 
-def test_a_binned_read_noise_of_zero_is_accepted() -> None:
-    """A mode's read noise of 0 is an ideal detector, which the star limit can read."""
-    params = _pinned_mode_scene(0.0)
-    assert validate_sim_params(params, source='by_binning_probe') is params
+def _photometry(instrument: str) -> StarPhotometry:
+    """The star photometry of an instrument's navigator block, which must have one."""
+    photometry = resolve_sim_inst_config(DEFAULT_CONFIG, instrument).star_photometry
+    assert photometry is not None
+    return photometry
 
 
-def test_the_binned_star_limit_floors_a_zero_read_noise_at_1_dn() -> None:
-    """The limit of a 2x2 frame whose mode has no read noise is the limit at 1 DN."""
-    ideal = ObsSim.from_file('/tmp/pinned_mode.yaml', sim_params=_pinned_mode_scene(0.0))
-    floor = ObsSim.from_file('/tmp/pinned_mode.yaml', sim_params=_pinned_mode_scene(1.0))
-    assert ideal.star_max_usable_vmag() == pytest.approx(
-        floor.star_max_usable_vmag(), rel=0.0, abs=1e-12
-    )
+def _photometry_cases() -> list[tuple[str, int, int]]:
+    """Each instrument whose navigator block has star photometry, with each binning and
+    gain state that it catalogs."""
+    cases: list[tuple[str, int, int]] = []
+    for instrument in sim_instrument_names():
+        if resolve_sim_inst_config(DEFAULT_CONFIG, instrument).star_photometry is None:
+            continue
+        for binning in cataloged_binnings(instrument):
+            defaults = resolve_detector_defaults(instrument, binning)
+            states = defaults.gain_e_per_dn_by_state or {defaults.default_gain_state or 0: 0.0}
+            cases.extend((instrument, binning, state) for state in states)
+    return cases
 
 
-def test_the_binned_star_limit_reads_the_pinned_mode_value() -> None:
-    """The limit of a frame summed 2x2 reads the read noise the scene pins for 2x2.
+@pytest.mark.parametrize(('instrument', 'binning', 'gain_state'), _photometry_cases())
+def test_each_readout_state_is_spelled_as_the_star_photometry_spells_it(
+    instrument: str, binning: int, gain_state: int
+) -> None:
+    """Each binning and gain state of a camera reads its own entries of the photometry.
 
-    Both read noises sit above the limit's 1 DN floor, so doubling the mode's value
-    moves the limit by 2.5 log10(2) brighter; the unbinned value, the same in both
-    scenes, would move it by nothing.
+    The entry's ``navigator.star_photometry_states`` gives the readout mode and the gain
+    state under keys that the navigator block's ``min_detectable_dn`` and ``gain`` tables
+    hold, so the star limit of every frame that the camera renders can be read.
     """
-    low = ObsSim.from_file('/tmp/pinned_mode.yaml', sim_params=_pinned_mode_scene(2.0))
-    high = ObsSim.from_file('/tmp/pinned_mode.yaml', sim_params=_pinned_mode_scene(4.0))
-    shift = high.star_max_usable_vmag() - low.star_max_usable_vmag()
-    assert shift == pytest.approx(-2.5 * math.log10(2.0), rel=0.0, abs=1e-12)
+    photometry = _photometry(instrument)
+    states = instrument_entry(instrument).navigator.star_photometry_states
+    assert states is not None
+    spelled = states[binning]
+    threshold = photometry.min_detectable_dn[spelled.mode]
+    if isinstance(threshold, dict):
+        assert spelled.gain_states[gain_state] in threshold
+    assert spelled.gain_states[gain_state] in photometry.gain
 
 
-@pytest.mark.parametrize('key', ['read_noise_dn', 'star_flux_dn_per_s_vmag0'])
-def test_an_unbinned_noise_value_on_a_calibrated_unit_camera_is_refused(key: str) -> None:
-    """A calibrated-unit camera's star limit is a constant that reads neither value."""
-    scene = _scene({'noise': {key: 5.0}}, instrument='vgiss_1_nac', binning=1)
-    with pytest.raises(
-        SimSceneValidationError,
-        match=rf"instrument_config\.noise\.{key} is never read: instrument 'vgiss_1_nac' renders "
-        r'calibrated_if frames, whose star limit reads no noise value\. Leave the key out\.$',
-    ):
-        validate_sim_params(scene, source='by_binning_probe')
+@pytest.mark.parametrize(
+    ('instrument', 'binning', 'gain_state'),
+    [case for case in _photometry_cases() if _photometry(case[0]).flux_unit == 'electrons'],
+)
+def test_each_spelled_gain_state_is_the_cameras_gain(
+    instrument: str, binning: int, gain_state: int
+) -> None:
+    """A spelled gain state's electrons per DN in the photometry is within 10% of the
+    simulator's for that gain state."""
+    photometry = _photometry(instrument)
+    states = instrument_entry(instrument).navigator.star_photometry_states
+    assert states is not None
+    key = states[binning].gain_states[gain_state]
+    table = resolve_detector_defaults(instrument, binning).gain_e_per_dn_by_state
+    assert table is not None
+    assert photometry.gain[key] == pytest.approx(table[gain_state], rel=0.1)

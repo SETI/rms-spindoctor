@@ -69,6 +69,7 @@ __all__ = [
     'PsfKernel',
     'ShapeDefaults',
     'StarFlux',
+    'StarPhotometryState',
     'canonical_filter_elements',
     'mode_table_maps',
     'parametric_decoded_dn',
@@ -201,6 +202,27 @@ DecodedLevels = Annotated[list[NonNeg], AfterValidator(_decoded_levels)]
 
 
 @dataclass(frozen=True)
+class StarPhotometryState:
+    """How the navigator's star photometry spells the readout state of one binning.
+
+    The navigator block's ``star_photometry`` tables are keyed the way the camera's
+    labels spell a frame's readout mode and gain state.  A simulated frame of this
+    binning reads them under these keys, as a real frame does under its label's.
+
+    Parameters:
+        mode: The readout mode, as the ``min_detectable_dn`` table spells it.
+        gain_states: The key of the ``gain`` table for each gain state of the entry,
+            keyed by the entry's gain state.  A camera without gain states lists its
+            one state as ``0``.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    mode: Str
+    gain_states: dict[NonNegInt, Str]
+
+
+@dataclass(frozen=True)
 class NavigatorLink:
     """The navigator block an instrument emulates.
 
@@ -208,12 +230,16 @@ class NavigatorLink:
         section: The navigator configuration section, such as ``cassini_iss``.
         detector: The detector block inside the section, such as ``nac``, or None
             when the section itself is the block.
+        star_photometry_states: The readout state of each binning, spelled as the
+            block's ``star_photometry`` spells it, keyed by binning.  An entry whose
+            block has ``star_photometry`` sets one for every binning it offers.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
     section: Str
     detector: Str | None = None
+    star_photometry_states: dict[PositiveInt, StarPhotometryState] | None = None
 
 
 @dataclass(frozen=True)

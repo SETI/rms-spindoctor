@@ -9,6 +9,7 @@ filter or test extension fails here.
 """
 
 import dataclasses
+import math
 from typing import Any
 
 import pytest
@@ -635,21 +636,25 @@ def test_star_limit_scales_with_scene_exposure() -> None:
     """The star detection limit tracks the scene's idealized exposure.
 
     ``exposure_sec`` is commanded, navigator-visible information, and the
-    renderer scales every star's deposited flux by it, so the matched-filter
-    limiting magnitude must move with it through the flux formula: a factor of
-    ten in exposure is exactly 2.5 magnitudes of limit, in the same direction.
+    renderer scales every star's deposited flux by it, so the limiting magnitude
+    moves by 2.5 log10 of the ratio of the light-collecting times: each exposure less
+    the shutter offset of the camera's star photometry.
     """
-    reference = ObsSim.from_file(
-        '/tmp/exposure_probe.yaml', sim_params=_star_only_scene(1.0)
-    ).star_max_usable_vmag()
+    obs = ObsSim.from_file('/tmp/exposure_probe.yaml', sim_params=_star_only_scene(1.0))
+    reference = obs.star_max_usable_vmag()
+    photometry = obs.inst_config.star_photometry
+    assert photometry is not None
+    offset = photometry.shutter_offset_sec or 0.0
     short = ObsSim.from_file(
         '/tmp/exposure_probe.yaml', sim_params=_star_only_scene(0.1)
     ).star_max_usable_vmag()
     long_exp = ObsSim.from_file(
         '/tmp/exposure_probe.yaml', sim_params=_star_only_scene(10.0)
     ).star_max_usable_vmag()
-    assert short == pytest.approx(reference - 2.5, abs=1e-9)
-    assert long_exp == pytest.approx(reference + 2.5, abs=1e-9)
+    shift = 2.5 * math.log10((0.1 - offset) / (1.0 - offset))
+    assert short == pytest.approx(reference + shift, abs=1e-9)
+    shift = 2.5 * math.log10((10.0 - offset) / (1.0 - offset))
+    assert long_exp == pytest.approx(reference + shift, abs=1e-9)
 
 
 def test_the_readout_binning_crosses_the_boundary() -> None:
@@ -659,12 +664,24 @@ def test_the_readout_binning_crosses_the_boundary() -> None:
     assert _nav(scene).binning == 2
 
 
-def test_the_binning_and_gain_state_are_the_only_detector_values_that_cross() -> None:
-    """Every field of ``nav_params`` is an idealized key except the echoed binning and gain."""
+def test_the_binning_gain_state_and_filter_are_the_only_detector_values_that_cross() -> None:
+    """Every field of ``nav_params`` is an idealized key except the echoed binning, gain
+    state, and filter."""
     scene = _truth_exercising_scene()
     scene['detector'] = {**scene['detector'], 'binning': 2}
     fields = {item.name for item in dataclasses.fields(_nav(scene))}
-    assert fields - TOP_LEVEL_IDEALIZED_KEYS == {'binning', 'gain_state'}
+    assert fields - TOP_LEVEL_IDEALIZED_KEYS == {'binning', 'gain_state', 'filter'}
+
+
+def test_the_stated_filter_crosses_the_boundary() -> None:
+    """A scene's filter is in ``nav_params``, as a real label states it."""
+    scene = frame_scene(detector={'filter': 'CL1+GRN'})
+    assert _nav(scene).filter == 'CL1+GRN'
+
+
+def test_a_scene_without_a_filter_states_none() -> None:
+    """A scene without a filter renders at the camera's clear scale, and says so."""
+    assert _nav(frame_scene()).filter is None
 
 
 def test_an_unbinned_scene_states_binning_one() -> None:

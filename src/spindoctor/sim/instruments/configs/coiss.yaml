@@ -18,6 +18,14 @@ coiss_nac:
   navigator:
     section: cassini_iss
     detector: nac
+    # The navigator's star photometry spells a readout mode as the label's
+    # INSTRUMENT_MODE_ID and a gain state as the label's GAIN_MODE_ID, the nominal
+    # electrons per DN: gain state 0 is 215, 1 is 95, 2 is 29, and 3 is 12.  The
+    # calibrated entry inherits this table.
+    star_photometry_states:
+      1: {mode: FULL, gain_states: &nac_gains {0: '215', 1: '95', 2: '29', 3: '12'}}
+      2: {mode: SUM2, gain_states: *nac_gains}
+      4: {mode: SUM4, gain_states: *nac_gains}
 
   # A full frame binned by b is this size over b, which is how the realism match
   # tells a cohort frame's readout mode from its shape.
@@ -388,6 +396,11 @@ coiss_wac:
   navigator:
     section: cassini_iss
     detector: wac
+    # Spelled as on the narrow-angle camera; this camera has only gain state 2 (29).
+    star_photometry_states:
+      1: {mode: FULL, gain_states: {2: '29'}}
+      2: {mode: SUM2, gain_states: {2: '29'}}
+      4: {mode: SUM4, gain_states: {2: '29'}}
 
   # A full frame binned by b is this size over b, which is how the realism match
   # tells a cohort frame's readout mode from its shape.
