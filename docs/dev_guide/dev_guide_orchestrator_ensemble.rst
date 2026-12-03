@@ -455,16 +455,12 @@ a regression test, and each also shows where the veto's coverage ends:
   the walk.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
   its noiseless twin) -- a 155-degree haze crescent drags the blob centroid 17.4
-  to 18.1 px off. A spurious disc correlation would leave the blob as the
-  lone survivor, and the collapsed-regime veto would decline the frame. Here the
-  disc correlation, whose template leaves the ring of light out, locks onto that
-  ring 9.30 px off on every noise draw, and it doesn't flag that answer
-  spurious. The blob is dropped from the fuse
-  as a fallback, and neither veto applies. At 155 degrees the blob is past half
-  phase, where the shape-lock check does not trust it. The collapsed-regime check
-  applies only when the disc correlation flags itself spurious, and here it does
-  not. The frame ends a medium-confidence success 9.30 px wrong, and the scene
-  holds that error to a band.
+  to 18.1 px off. At 155 degrees about 5% of the disc is lit, so the navigator
+  withholds the disc feature, and the frame is left to the limb fit and the blob.
+  The limb fit flags itself spurious, the blob is past half phase,
+  where the shape-lock check does not trust it, and the frame fails with the
+  status reason ``final_confidence_below_threshold`` on every noise draw, so the
+  scene expects that failure.
 
 The witness is a defense against a geometric lock, not a cure for the blob's
 own bias: past half phase the centroid is itself crescent- and haze-biased, so

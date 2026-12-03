@@ -1298,43 +1298,42 @@ Varying ``bodies.0.phase_angle`` across the full range on the resolved sphere:
      - Primary technique
    * - 0
      - success
-     - 0.00 px
-     - 0.84
+     - 0.02 px
+     - 0.83
      - BodyDiscCorrelateNav
    * - 30
      - success
-     - 0.00 px
-     - 0.84
+     - 0.09 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 60
      - success
-     - 0.00 px
-     - 0.83
+     - 0.03 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 90
      - success
-     - 0.00 px
-     - 0.83
+     - 0.01 px
+     - 0.81
      - BodyDiscCorrelateNav
    * - 120
      - success
-     - 0.00 px
-     - 0.82
-     - BodyDiscCorrelateNav
+     - 0.39 px
+     - 0.69
+     - BodyLimbNav
    * - 150
      - success
-     - 0.01 px
-     - 0.69
-     - BodyDiscCorrelateNav
+     - 0.96 px
+     - 0.67
+     - BodyLimbNav
 
-The resolved body navigates to success at every phase and recovers the planted
-offset to within ~0.01 px throughout. The disc correlation holds its accuracy as
-the terminator sweeps across the lit disc -- the gradient-domain matched filter
-keys on the sunward limb, which stays a sharp, well-defined feature at every
-phase -- so there is no mid-phase accuracy penalty. The disc correlation carries
-the frame at every step, including zero phase (where the blob centroid agrees but
-its 0.40 structural cap keeps it the secondary), with confidence easing from 0.84
-toward 0.69 as the shrinking lit fraction softens the correlation diagnostics.
+The resolved body navigates to success at every phase (2026-12-03 measurement, the
+scene's own noise draw). From 0 to 90 deg the disc correlation carries the frame and
+recovers the planted offset to within 0.09 px, including zero phase, where the blob
+centroid agrees but its 0.40 structural cap keeps it the secondary. At 120 and 150 deg
+too little of the disc is lit for the navigator to emit a disc feature, and the limb fit
+alone answers: 0.39 px off at 120 deg, and 0.69 to 0.97 px off at 150 deg over 9 noise
+draws. The confidence eases from 0.83 to 0.67 as the lit fraction shrinks.
 
 Body-size (range) sweep
 -----------------------
