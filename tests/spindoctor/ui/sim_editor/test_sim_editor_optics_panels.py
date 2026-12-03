@@ -88,6 +88,15 @@ def test_a_loaded_optics_block_saves_unchanged(model: Any) -> None:
     assert saved['optics'] == _FULL_OPTICS
 
 
+def test_a_loaded_empty_distortion_block_is_saved(model: Any) -> None:
+    """An empty distortion block overrides the camera's distortion, so a save keeps it."""
+    scene = {**_COISS_NAC, 'artifacts': {'instrument_defaults': True}, 'optics': {'distortion': {}}}
+    model._apply_params_dict(scene)
+    saved: dict[str, Any] = {}
+    model._optics_panel.save(saved)
+    assert saved['optics'] == {'distortion': {}}
+
+
 def test_an_added_smear_entry_is_written(model: Any) -> None:
     """Adding a smear entry and setting its drift writes the entry."""
     entries = model._optics_panel.controls.lists['smear']

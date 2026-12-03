@@ -26,11 +26,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from spindoctor.sim.artifact_modes import (
-    STRUCTURED_LOSS_ORDER,
-    TELEMETRY_POST_LOSS_ORDER,
-    TELEMETRY_PRE_LOSS_ORDER,
-)
+from spindoctor.sim.artifact_modes import TELEMETRY_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import mode_scene_map
 from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.navigator_link import navigator_matched_psf
@@ -78,7 +74,7 @@ class RenderSettings:
         detector: The resolved detector parameters, among them the active detector
             artifact modes with their resolved configurations.
         telemetry_modes: The resolved configuration of each telemetry artifact mode the
-            scene sets and its camera offers, keyed by mode name.
+            scene sets and its camera offers, keyed by mode name, in slot order.
     """
 
     instrument: str
@@ -144,8 +140,8 @@ def _detector_line(det: DetectorParams) -> str:
     """
     if det.detector_model == 'vidicon':
         noise = (
-            f'line read noise {det.vidicon.get("read_noise_line_dn", 0.0):g} DN, '
-            f'pixel read noise {det.vidicon.get("read_noise_pixel_dn", 0.0):g} DN'
+            f'line read noise {det.vidicon_read_noise_line_dn:g} DN, '
+            f'pixel read noise {det.vidicon_read_noise_pixel_dn:g} DN'
         )
         shot = ''
         well = f'full scale {det.full_well_dn:g} DN'
@@ -316,12 +312,7 @@ def _resolve_telemetry_modes(scene: Scene) -> dict[str, dict[str, Any]]:
         return {}
     sets = artifacts_mode_maps(scene.artifacts)
     modes: dict[str, dict[str, Any]] = {}
-    for name in (
-        'truth_window',
-        *TELEMETRY_PRE_LOSS_ORDER,
-        *STRUCTURED_LOSS_ORDER,
-        *TELEMETRY_POST_LOSS_ORDER,
-    ):
+    for name in TELEMETRY_MODE_ORDER:
         if name in sets and mode_available(name, scene.instrument):
             modes[name] = resolve_mode_with_catalog(
                 name, mode_scene_map(sets[name]), scene.instrument

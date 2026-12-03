@@ -47,7 +47,7 @@ def _telemetry_frame(signal: np.ndarray, params: dict[str, Any]) -> SimFrame:
         oversample=1,
         truth={},
     )
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     return frame
 
 

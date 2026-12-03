@@ -101,7 +101,7 @@ def test_star_layer_render_matches_primary_deposit() -> None:
         optics={'smear': [{'dv_px': 2.0, 'du_px': 0.0, 'object_class': 'stars'}]},
     )
     frame = stage_frame(params)
-    compose_scene_radiance(frame, params=params)
+    compose_scene_radiance(frame)
     layers = frame.truth['radiance_layers']
     assert np.array_equal(layers['stars'], frame.point_e)
 

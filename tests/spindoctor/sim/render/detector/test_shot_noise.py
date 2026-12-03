@@ -250,7 +250,7 @@ def _detector_dn(signal: np.ndarray) -> np.ndarray:
         settings=settings_for(params),
         scene=typed_scene(params),
     )
-    apply_detector(frame, params=params)
+    apply_detector(frame)
     return frame.signal
 
 

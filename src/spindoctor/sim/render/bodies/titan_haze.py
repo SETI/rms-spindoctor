@@ -50,15 +50,13 @@ end values below 430 nm (see :mod:`spindoctor.sim.scene.rules_body`).
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Any
 
 import numpy as np
 
 from spindoctor.sim.instruments.passbands import Passband, solar_weighted_passband
 from spindoctor.sim.render.bodies.titan_haze_table import TITAN_HAZE_ROWS
-from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS, TITAN_HAZE_MODEL
+from spindoctor.sim.scene.truth_atmosphere import TITAN_HAZE_MODEL
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.support.types import NDArrayFloatType
 
@@ -67,7 +65,6 @@ __all__ = [
     'TitanHaze',
     'effective_titan_haze',
     'resolve_model_atmosphere',
-    'resolved_atmosphere_params',
     'tangent_depth_at_reference',
 ]
 
@@ -204,21 +201,3 @@ def resolve_model_atmosphere(
         albedo=haze.albedo,
     )
     return replace(body, atmosphere=resolved)
-
-
-def resolved_atmosphere_params(body_params: Mapping[str, Any], resolved: Body) -> dict[str, Any]:
-    """A body's ``atmosphere`` mapping with its named haze written out in the column's keys.
-
-    The render truth records each body's scene entry with the haze it is drawn with, so a
-    block that named a haze model is recorded with the column's keys in its place.
-
-    Parameters:
-        body_params: The body's scene mapping, whose ``atmosphere`` block sets the model.
-        resolved: The body as :func:`resolve_model_atmosphere` resolved it.
-
-    Returns:
-        The block without ``haze_model`` and with the column's keys of the resolved haze.
-    """
-    assert resolved.atmosphere is not None
-    kept = {key: value for key, value in body_params['atmosphere'].items() if key != 'haze_model'}
-    return kept | {key: getattr(resolved.atmosphere, key) for key in HAZE_MODEL_KEYS}

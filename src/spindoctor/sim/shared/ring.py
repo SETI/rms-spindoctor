@@ -39,25 +39,28 @@ factor onto the render grid (:meth:`RingOrbit.scaled`) and the navigator-side
 model uses them unscaled.  Angles are degrees, except the radian longitudes
 ``lam`` and the edge wave's damping.
 
-Every function takes explicit geometry arguments; the only scene fragment
-read here is the per-feature ``orbit`` mapping (via
-:func:`ring_orbit_from_mapping`), which is an idealized block both sides are
-entitled to, so no truth-side information can cross the information boundary
-here (see ``spindoctor.sim.scene``).  The renderer applies its planted
-``orbit_error`` truth values on its own side, before calling in.
+Every function takes explicit geometry arguments; the only part of a scene
+read here is a feature's typed ``orbit`` block (via :func:`ring_orbit`), which is
+an idealized block both sides are entitled to, so no truth-side information can
+cross the information boundary here (see ``spindoctor.sim.scene``).  The renderer
+applies its planted ``orbit_error`` truth values on its own side, before calling in.
 """
 
+from __future__ import annotations
+
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Any, cast
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
+
+if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 
 __all__ = [
     'RingEdgeWave',
@@ -69,7 +72,7 @@ __all__ = [
     'compute_edge_wave_dr',
     'compute_orbit_radii',
     'ring_los_depth',
-    'ring_orbit_from_mapping',
+    'ring_orbit',
     'ring_plane_from_sky',
     'ring_radial_scale',
     'ring_sky_from_plane',
@@ -311,7 +314,7 @@ class RingOrbit:
     modes: tuple[RingOrbitMode, ...] = ()
     edge_wave: RingEdgeWave | None = None
 
-    def widened(self, dr: float) -> 'RingOrbit':
+    def widened(self, dr: float) -> RingOrbit:
         """The same orbit shape displaced outward by ``dr`` radial units.
 
         A feature's outer edge is its inner-edge orbit widened by the radial
@@ -326,7 +329,7 @@ class RingOrbit:
         """
         return replace(self, a=self.a + dr)
 
-    def scaled(self, factor: float) -> 'RingOrbit':
+    def scaled(self, factor: float) -> RingOrbit:
         """The orbit with every radial quantity scaled by ``factor``.
 
         Used to move detector-pixel scene values onto an oversampled render
@@ -356,8 +359,8 @@ class RingOrbit:
         )
 
 
-def ring_orbit_from_mapping(orbit: Mapping[str, Any]) -> RingOrbit:
-    """Parse a validated per-feature ``orbit`` scene mapping into a RingOrbit.
+def ring_orbit(orbit: RingFeatureOrbit) -> RingOrbit:
+    """Build a RingOrbit from a feature's typed ``orbit`` block.
 
     This is the single interpretation of the idealized orbit block, shared by
     the image-side renderer and the navigator-side model so both sides apply
@@ -365,35 +368,35 @@ def ring_orbit_from_mapping(orbit: Mapping[str, Any]) -> RingOrbit:
     leaves out takes its default.
 
     Parameters:
-        orbit: The validated ``ring_system.features[].orbit`` mapping.
+        orbit: The ``ring_system.features[].orbit`` block.
 
     Returns:
-        The parsed orbit, its radial fields in ring-plane pixels.
+        The orbit, its radial fields in ring-plane pixels.
     """
     modes = tuple(
         RingOrbitMode(
-            m=int(mode['m']),
-            amp=float(scene_value(mode, 'amp_px', 0.0)),
-            peri=float(scene_value(mode, 'peri_deg', 0.0)),
+            m=int(mode.m),
+            amp=float(value_or(mode.amp_px, 0.0)),
+            peri=float(value_or(mode.peri_deg, 0.0)),
         )
-        for mode in orbit.get('modes') or []
+        for mode in orbit.modes or ()
     )
-    wave_map = orbit.get('edge_wave')
+    wave = orbit.edge_wave
     edge_wave = (
         None
-        if wave_map is None
+        if wave is None
         else RingEdgeWave(
-            amp=float(scene_value(wave_map, 'amp_px', 0.0)),
-            wavelength=float(wave_map['wavelength_px']),
-            damp=math.radians(float(wave_map['edge_wave_damping_deg'])),
-            lam0=float(scene_value(wave_map, 'lam0_deg', 0.0)),
+            amp=float(value_or(wave.amp_px, 0.0)),
+            wavelength=float(wave.wavelength_px),
+            damp=math.radians(float(wave.edge_wave_damping_deg)),
+            lam0=float(value_or(wave.lam0_deg, 0.0)),
         )
     )
     return RingOrbit(
-        a=float(scene_value(orbit, 'a_px', 0.0)),
-        ae=float(scene_value(orbit, 'ae_px', 0.0)),
-        long_peri=float(scene_value(orbit, 'long_peri_deg', 0.0)),
-        rate_peri=float(scene_value(orbit, 'rate_peri_deg_per_day', 0.0)),
+        a=float(orbit.a_px),
+        ae=float(value_or(orbit.ae_px, 0.0)),
+        long_peri=float(value_or(orbit.long_peri_deg, 0.0)),
+        rate_peri=float(value_or(orbit.rate_peri_deg_per_day, 0.0)),
         modes=modes,
         edge_wave=edge_wave,
     )

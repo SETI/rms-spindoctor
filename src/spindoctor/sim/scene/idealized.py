@@ -38,15 +38,15 @@ live in the ``truth`` modules (:mod:`spindoctor.sim.scene.truth`,
 :mod:`spindoctor.sim.scene.truth_body`, :mod:`spindoctor.sim.scene.truth_atmosphere`,
 :mod:`spindoctor.sim.scene.truth_ring`, and :mod:`spindoctor.sim.scene.truth_artifacts`).
 
-One value crosses from a truth block into the navigator's view: the readout binning.
-A real frame's label states its readout mode, so a real pipeline knows it, but a
-scene sets it in the truth ``detector`` block, beside the detector values it selects.
-The navigator's view carries it as a top-level ``binning`` key.  So that the view can
-be built from the idealized types alone, :class:`IdealizedScene` gets a ``binning``
-field that a scene never writes: the parse fills it from ``detector.binning``, and
-from that key's default when the scene leaves it out.  The field lands with the
-navigator's view, along with a rule that refuses a top-level ``binning`` key in a
-scene.
+The navigator's view of a scene is :class:`NavigatorScene`, which extends
+:class:`IdealizedScene` with the readout state that a real frame's label states: the
+readout binning and the gain state.  A scene sets both in the truth ``detector`` block,
+beside the detector values they select, so they are fields of the view and never keys
+of a scene.  :func:`spindoctor.sim.scene.boundary.build_nav_params` builds the view
+from the typed scene, and the navigator's simulated models take only the types in this
+module and in :mod:`spindoctor.sim.scene.idealized_ring` and
+:mod:`spindoctor.sim.scene.idealized_camera`.  A truth field is not a name those
+types have, so mypy checks the information boundary.
 """
 
 from __future__ import annotations
@@ -63,6 +63,7 @@ from spindoctor.schema import (
     Int,
     NonNeg,
     Positive,
+    PositiveInt,
     RuleError,
     Str,
     Unit,
@@ -75,13 +76,14 @@ from spindoctor.sim.scene.declare import (
     optional,
     required,
 )
-from spindoctor.sim.scene.fields import default_body_name
+from spindoctor.sim.scene.fields import default_body_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
     DEFAULT_MESH_N_LON,
+    MeshBodySpec,
 )
 from spindoctor.sim.shared.stars import DEFAULT_CATALOG_NAME, DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
 
@@ -96,6 +98,7 @@ __all__ = [
     'IdealizedBody',
     'IdealizedScene',
     'IdealizedStar',
+    'NavigatorScene',
     'ShapeClass',
     'ShapeModel',
 ]
@@ -459,6 +462,61 @@ class IdealizedBody:
         """
         return default_body_name(index) if self.name is None else self.name
 
+    def effective_shape_model(self) -> ShapeModel:
+        """The body's shape, with the declared default when the entry leaves it out.
+
+        Returns:
+            ``shape_model``, or :data:`DEFAULT_SHAPE_MODEL`.
+        """
+        return value_or(self.shape_model, DEFAULT_SHAPE_MODEL)
+
+    def center_vu(self, frame_shape_vu: tuple[int, int]) -> tuple[float, float]:
+        """The body center, in pixel corner coordinates, at the frame center when unset.
+
+        Parameters:
+            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+
+        Returns:
+            ``(center_v, center_u)``; an axis left out of the entry is half the frame's
+            size on that axis.
+        """
+        return (
+            float(frame_shape_vu[0] / 2.0 if self.center_v is None else self.center_v),
+            float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
+        )
+
+    def semi_axes_px(self) -> tuple[float, float, float]:
+        """The body's three semi-axes, in pixels, with semi-axis c at its default.
+
+        Returns:
+            Semi-axes a, b, and c.  Semi-axis c defaults to the smaller of a and b.
+
+        Raises:
+            ValueError: If semi-axis a or b is unset.  A body entry requires both, so
+                only a ``nav_override`` read on its own lacks them.
+        """
+        if self.semi_a_px is None or self.semi_b_px is None:
+            raise ValueError('a body needs semi_a_px and semi_b_px to give its semi-axes')
+        semi_c_px = self.semi_c_px
+        if semi_c_px is None:
+            semi_c_px = min(self.semi_a_px, self.semi_b_px)
+        return self.semi_a_px, self.semi_b_px, semi_c_px
+
+    def mesh_spec(self) -> MeshBodySpec:
+        """The body's mesh shape and pose, with each key left out of the entry at its default.
+
+        Returns:
+            The spec built from the ``mesh_*`` keys and ``pose_euler_deg``.
+        """
+        return MeshBodySpec(
+            lumpiness=value_or(self.mesh_lumpiness, DEFAULT_MESH_LUMPINESS),
+            n_lat=value_or(self.mesh_n_lat, DEFAULT_MESH_N_LAT),
+            n_lon=value_or(self.mesh_n_lon, DEFAULT_MESH_N_LON),
+            seed=value_or(self.mesh_seed, 0),
+            pose_euler_deg=value_or(self.pose_euler_deg, (0.0, 0.0, 0.0)),
+            detail_octaves=value_or(self.mesh_detail_octaves, 0),
+        )
+
 
 @dataclass(frozen=True, kw_only=True)
 class IdealizedScene:
@@ -588,3 +646,28 @@ class IdealizedScene:
                 f'expected {CURRENT_SCHEMA_VERSION}, the current scene format, got {version}',
                 at='schema_version',
             )
+
+
+@dataclass(frozen=True, kw_only=True)
+class NavigatorScene(IdealizedScene):
+    """The navigator's view of a scene.
+
+    The view holds the scene's idealized keys, with each body's ``nav_override``
+    applied and each object that is not navigable left out (see
+    :func:`spindoctor.sim.scene.boundary.build_nav_params`).  It adds the readout
+    state that a real frame's label states, which a scene sets in its truth ``detector``
+    block.
+
+    Parameters:
+        binning: The readout binning.
+        gain_state: The commanded gain state, or None for the camera's default state.
+    """
+
+    binning: PositiveInt = required(
+        'idealized', "The readout binning, from the scene's ``detector.binning``."
+    )
+    gain_state: Int | None = optional(
+        'idealized',
+        "The commanded gain state, from the scene's ``detector.gain_state``.",
+        when_absent="the camera's default gain state",
+    )
