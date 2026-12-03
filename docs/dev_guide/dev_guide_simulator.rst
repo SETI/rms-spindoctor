@@ -5331,10 +5331,9 @@ unblurred.
 ``saturation_dn``, ``marker_value``, ``read_noise_dn``, and
 ``star_flux_dn_per_s_vmag0``. A scene leaves a key out to keep the
 navigator block's value, and a scene that wants lost lines marked with NaN sets
-``marker_value`` to ``.nan``. The star-limit values, ``read_noise_dn`` and
-``star_flux_dn_per_s_vmag0``, are read only by the generic camera's limit, which offers
-only the unbinned readout. Every other camera's limit reads its block's
-``star_photometry``, which a scene can't change.
+``marker_value`` to ``.nan``. The generic camera's limit offers only the unbinned readout. Only the
+generic camera's star limit reads ``star_flux_dn_per_s_vmag0`` and ``read_noise_dn``;
+every other camera's limit reads its star photometry, which a scene can't change.
 
 A scene is where values from outside the packaged configuration enter the navigator
 block, so every value a scene sets that the faint-star limit reads has the camera

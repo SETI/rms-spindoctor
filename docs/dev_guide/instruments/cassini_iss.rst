@@ -439,9 +439,11 @@ placeholders. The star limit does not read them; it reads the filter pair's offs
 
 **Star limit.** The raw camera blocks' ``noise`` sets no read noise or zero point. A
 simulated frame of a camera takes its star limit from the star photometry, as a real
-frame does, and the zero points there are the simulator's measured 1.9e8 e- per second for
-the NAC and 1.9e7 for the WAC (see the simulator model below). The NAC value is a refit
-of the simulator's zero point from 1.843e8 to 1.895e8 e- per second, stored as 1.9e8. The
+frame does, so the zero points there are the ``flux_per_s_vmag0`` values for a star of
+B-V = 0 given above. The simulator draws its stars at its own zero points, measured for a
+star of B-V 0.65: 1.9e8 e- per second for the NAC and 1.9e7 for the WAC (see the
+simulator model below). Those values are not inputs to the limit. The NAC value is a
+refit of the simulator's zero point from 1.843e8 to 1.895e8 e- per second, stored as 1.9e8. The
 fit leaves out frames within 5 degrees of the galactic plane and frames that reached
 the star budget, holds the navigator's color terms, and fits a per-column shutter
 offset.

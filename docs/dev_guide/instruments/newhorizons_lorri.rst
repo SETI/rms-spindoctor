@@ -215,8 +215,10 @@ default of 0.0. Both are placeholders.
 
 **Star limit.** The camera block's ``noise`` sets no read noise or zero point. A
 simulated frame of the camera takes its star limit from the star photometry, as a real
-frame does, and the zero point there is the simulator's measured 7.0e8 e- per second (see
-the simulator model below).
+frame does, so the zero point there is 4.883e8 e- per second for a star of B-V = 0. The
+simulator draws its stars at its own zero point, measured for a star of B-V 0.65 at
+7.0e8 e- per second (see the simulator model below), and that value is not an input to
+the limit.
 
 **Recalibrating.** The measurement tools are in ``util/star_photometry``; its LORRI
 frame selection and the fit are described in its module docstrings. Rerun the fit on
