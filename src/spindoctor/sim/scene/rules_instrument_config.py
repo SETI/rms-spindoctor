@@ -7,8 +7,8 @@ and the readout modes the instrument offers.
 
 - Only a navigator block without ``star_photometry`` reads noise values for its
   faint-star limit: the generic simulated camera's.  Every other camera's limit reads
-  its block's ``star_photometry``, as a real frame's does, so a scene for one sets no
-  read noise, no zero point, and no binned-mode table.
+  its block's ``star_photometry``, as a real frame's does, so a scene for one leaves out
+  the read noise, the zero point, and the binned-mode table.
 - A binned-mode entry is for a binning the instrument offers, since no frame reads any
   other.
 - The navigator block with the scene's block merged over it parses as a camera block,

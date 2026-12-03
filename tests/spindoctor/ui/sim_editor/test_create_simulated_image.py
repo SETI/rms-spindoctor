@@ -374,7 +374,8 @@ def test_save_scene_writes_valid_yaml(
 
 def _declare_then_edit_read_noise(model: Any) -> None:
     """Give the model a declared read-noise coincidence, then edit the planted value."""
-    model.sim_params['instrument'] = 'coiss_nac'
+    # The generic camera's star limit reads the published read noise.
+    model.sim_params['instrument'] = 'generic'
     model.sim_params['noise'] = {'read_noise_dn': 5.0}
     model.sim_params['detector'] = {'saturation_dn': 4000.0}
     model.sim_params['instrument_config'] = {
