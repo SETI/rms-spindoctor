@@ -76,6 +76,33 @@ def _silhouette_diameter_px(body_mask: NDArrayBoolType) -> float:
     return max(v_extent, u_extent)
 
 
+def _km_per_pixel_at_limb(nav_body: IdealizedBody, body_name: str, config: Config) -> float:
+    """The simulated body's physical scale at the limb, in km per pixel.
+
+    The SPICE-backed body model reads the scale from the observation's geometry.  A
+    simulated body takes the scene's ``km_per_pixel`` when the scene states it.
+    Otherwise a body that is listed in the navigator's body-shape table with
+    ``radii_km`` stands for that body at its drawn size: the scale is the mean of its
+    radii over the mean of its semi-axes in pixels.  Any other body has no physical
+    size, and the scale is 0.
+
+    Parameters:
+        nav_body: The body's entry in the navigator view.
+        body_name: The upper-case body name that keys the body-shape table.
+        config: Configuration holding the body-shape table.
+
+    Returns:
+        The scale in km per pixel, or 0 when the body has no physical size.
+    """
+    if nav_body.km_per_pixel is not None:
+        return float(nav_body.km_per_pixel)
+    entry = config.sky.body_shape.get(body_name)
+    if entry is None or entry.radii_km is None:
+        return 0.0
+    semi_axes_px = nav_body.semi_axes_px()
+    return (sum(entry.radii_km) / len(entry.radii_km)) / (sum(semi_axes_px) / len(semi_axes_px))
+
+
 def _tight_bbox_extfov(
     body_mask: NDArrayBoolType,
     *,
@@ -125,9 +152,8 @@ class NavModelBodySimulated(NavModelBodyBase):
 
     Attributes:
         apply_limb_emission_gates: When ``True`` (the default) the LIMB_ARC
-            is emitted only for a well-resolved, low-phase body (the
-            navigation-policy gates of
-            :func:`~spindoctor.nav_model.simulated.body_arcs.build_limb_arc_feature`).
+            is emitted by the SPICE-backed body model's emission rule
+            (:func:`~spindoctor.nav_model.simulated.body_arcs.limb_arc_allowed`).
             Measurement callers (the realism match) set this to ``False``:
             the silhouette geometry exists regardless of whether a limb fit
             would be reliable, so the gates-off path skips those gates and
@@ -356,11 +382,11 @@ class NavModelBodySimulated(NavModelBodyBase):
             extfov_shape=(model_img_full.shape[0], model_img_full.shape[1]),
             diameter_px=self._predicted_diameter_px,
         )
-        # Physical scale at the limb.  The sim FOV is a dummy flat FOV with no
-        # real angular scale, so km/pixel is only known when the scene states
-        # it explicitly; absent that it stays 0, which makes the shared
-        # phase-irregularity factor collapse to 0 (the regular-body case).
-        self._km_per_pixel_at_limb = 0.0 if p.km_per_pixel is None else float(p.km_per_pixel)
+        # Physical scale at the limb.  The sim FOV is a dummy flat FOV without a
+        # real angular scale, so the scale comes from the scene or the body's
+        # catalog radii.  It drives the limb emission rule and the shared
+        # phase-irregularity factor; at 0 that factor is 0 (the regular-body case).
+        self._km_per_pixel_at_limb = _km_per_pixel_at_limb(p, self._body_name, self._config)
         self._metadata['phase_angle_deg'] = phase_angle_deg
         self._metadata['predicted_diameter_px'] = float(self._predicted_diameter_px)
         self._arc_inputs = BodyArcInputs(
@@ -377,6 +403,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             bbox_extfov_vu=self._bbox_extfov_vu,
             subject_range_km=self._subject_range_km,
             predicted_diameter_px=self._predicted_diameter_px,
+            km_per_pixel_at_limb=self._km_per_pixel_at_limb,
             phase_angle_deg=phase_angle_deg,
             render=self._render_prediction,
             silhouette_boundary=self._compute_limb_mask_from_body_mask,
@@ -459,7 +486,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         ``blob_max_overflow_fraction`` -- the lit-weighted centroid is
         orientation-independent, so it is the technique that navigates small,
         high-phase, or irregular bodies that the disc correlation cannot.  A
-        well-resolved low-phase body adds a ``LIMB_ARC``; a body at appreciable
+        body whose lit limb is long and precise enough adds a ``LIMB_ARC``; a body at appreciable
         phase adds a ``TERMINATOR_ARC`` (the lit/unlit boundary interior to the
         disc), each matching the SPICE-backed body model's gate rules.  Both
         overflow gates are the SPICE-backed model's, read from this model's

@@ -367,7 +367,11 @@ class IdealizedBody:
         'idealized',
         'The physical scale at the limb, in km per pixel. The navigator reads it, and a '
         'Titan haze takes its altitudes from it.',
-        when_absent="unknown; a Titan haze takes Titan's radius over the mean semi-axis",
+        when_absent=(
+            "the navigator takes the body-shape table's mean ``radii_km`` for the name over "
+            "the mean semi-axis, or no scale when the table lists no radii for it; a Titan "
+            "haze takes Titan's radius over the mean semi-axis"
+        ),
         editor=EditorHint(minimum=0.0001, maximum=1.0e9, decimals=4),
     )
     mesh_lumpiness: NonNeg | None = optional(

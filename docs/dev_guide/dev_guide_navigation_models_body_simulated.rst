@@ -23,8 +23,8 @@ techniques consume:
   configuration value ``blob_max_overflow_fraction``, for
   :class:`~spindoctor.nav_technique.nav_technique_body_blob.BodyBlobNav`;
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.LIMB_ARC` (the lit part of the
-  silhouette boundary as a vertex polyline with outward normals) when the body is well
-  resolved (diameter at least 100 px) and at low phase (at most 60 degrees), for
+  silhouette boundary as a vertex polyline with outward normals) when the SPICE-backed
+  body model's limb rule allows it (see *Limb emission rule* below), for
   :class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav`;
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.TERMINATOR_ARC` (the lit/unlit
   boundary *interior* to the disc, as a vertex polyline whose outward normals point from the
@@ -140,13 +140,16 @@ Its fields:
   observer (degrees). Positive tips the north pole, the end of semi-axis a on +v
   before ``rotation_z`` turns it, toward the observer.
 - ``illumination_angle`` — degrees.
-- ``phase_angle`` — degrees. Also gates LIMB_ARC emission (limb only at or below 60
-  degrees).
+- ``phase_angle`` — degrees.
 - ``shape_model`` — ``ellipsoid`` (default) or ``polyhedral_mesh`` for an irregular body;
   a mesh reads ``mesh_lumpiness``, ``mesh_seed``, and ``pose_euler_deg`` (see
   :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`).
-- ``km_per_pixel`` — optional physical scale at the limb; when absent the
-  phase-irregularity factor collapses to the regular-body case.
+- ``km_per_pixel`` — optional physical scale at the limb. When the scene leaves it out,
+  a body listed in the navigator's body-shape table with ``radii_km`` takes the mean of
+  its radii over the mean of its three semi-axes in pixels: the scene draws that body at
+  a size of its own choosing, and the scale follows the drawn size. Any other body has no physical size, and its scale is 0. The scale
+  feeds the limb emission rule and the blob's phase-irregularity factor, which is 0 for a
+  body without a physical size.
 
 A scene's ``nav_override`` for the body is overlaid onto these fields by the
 information-boundary filter before this model sees it, separating the render geometry
@@ -154,9 +157,41 @@ from the navigation geometry (see *Render geometry vs navigation geometry* below
 
 Crater and anti-aliasing keys are truth, so the body's type leaves them out, and
 the template is a smooth, fully anti-aliased body. The predicted silhouette diameter
-gates the blob (at least 5 px) and limb (at least 100 px) emission; the diameter floor on
-the limb keeps the LM-refined fit off marginally-resolved bodies, where it would inject
-cross-process jitter into the fused offset.
+gates the blob emission (at least 5 px).
+
+Limb emission rule
+------------------
+
+A simulated body emits a LIMB_ARC when the SPICE-backed body model would emit one for the
+same body on a real frame, with one exception described below.
+:func:`~spindoctor.nav_model.simulated.body_arcs.limb_arc_allowed` applies that model's
+rule, built from the constants of :mod:`~spindoctor.nav_model.nav_model_body`:
+
+- The lit limb must keep at least
+  :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MIN_VERTICES` vertices once the
+  vertices hidden behind a nearer sibling are dropped.
+- The limb uncertainty, the body's ``ellipsoid_rms_residual_km`` divided by its scale at
+  the limb (see ``km_per_pixel`` above), must be at most
+  :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MAX_UNCERTAINTY_PX`. A body without
+  a physical size takes an uncertainty of 0, because its residual in km cannot be put in
+  pixels, and the vertex floor alone decides.
+
+The rule reads neither a diameter floor nor a phase limit, because the SPICE-backed model
+reads neither. A body under 100 px across or past 60 degrees phase emits a limb when its
+lit limb is long and precise enough, as it does on a real frame.
+
+The exception: the SPICE-backed model withholds the limb and the disc of a resolved body
+of the ``highly_irregular`` shape class
+(:func:`~spindoctor.nav_model.nav_model_body.shape_features_suppressed`), and the
+simulated model emits both for such a body. The scenes that study a mesh body whose
+predicted shape or pose is wrong are built on Hyperion, which the body-shape table classes
+``highly_irregular``, and they test the limb and disc fits on it. The simulated model
+applies the suppression to its terminator only.
+
+A parity test in
+``tests/spindoctor/nav_model/simulated/test_body_arcs.py`` drives the SPICE-backed
+model's feature emission and the simulated rule over the same inputs and fails when they
+decide differently.
 
 Render geometry vs navigation geometry
 --------------------------------------
@@ -290,22 +325,21 @@ Call path traced through
    ``blob_max_overflow_fraction``, append a BODY_BLOB built by the shared blob-feature
    helper on :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`, which
    also holds the blob's overflow test for both models.
-4. When the body is at least 100 px across and its phase is at most 60 degrees, append
-   the LIMB_ARC that
+4. Append the LIMB_ARC that
    :func:`~spindoctor.nav_model.simulated.body_arcs.build_limb_arc_feature` builds. The
    lit part of the silhouette boundary, where the mean angle of incidence is below
    90 deg, is sampled into a vertex polyline with outward normals and a fixed per-vertex
    sigma, as the SPICE-backed model keeps only the lit limb by the same rule. Then
    vertices hidden behind an explicitly nearer sibling body are dropped, and the arc is
-   withheld if fewer than 30 vertices survive. The visible-arc fraction compares the
+   withheld unless the limb emission rule above allows it. The visible-arc fraction compares the
    surviving polyline against the lit silhouette boundary of an unclipped whole-body
    render -- so a limb sliding off the frame or behind another body reports the loss
    instead of claiming ``1.0``.  The reliability applies the
    shared :func:`~spindoctor.nav_model.nav_model_body.limb_reliability` formula (arc
    fraction and arc length), so a deeply occluded or clipped limb can be dropped
    downstream for low reliability, exactly as a real one would be. A measurement caller
-   can switch these checks off. The model then skips the size, phase, and vertex-count
-   checks and the occlusion drop, and emits the silhouette boundary of a phase-0 render,
+   can switch these checks off. The model then skips the emission rule and the occlusion
+   drop, and emits the silhouette boundary of a phase-0 render,
    kept where the body is lit at its own phase, with a visible-arc fraction and
    reliability of ``1.0``.
 5. When the phase is far enough from zero and the ridge is long enough, as described

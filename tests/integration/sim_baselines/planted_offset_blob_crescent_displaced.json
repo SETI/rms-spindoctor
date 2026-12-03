@@ -1,8 +1,8 @@
 {
-  "confidence": 0.0,
-  "confidence_rank": "failed",
-  "offset_du_px": null,
-  "offset_dv_px": null,
+  "confidence": 0.6786546491080545,
+  "confidence_rank": "low",
+  "offset_du_px": 21.51220578290161,
+  "offset_dv_px": -19.0137576829524,
   "scene_name": "planted_offset_blob_crescent_displaced",
-  "status": "failed"
+  "status": "success"
 }

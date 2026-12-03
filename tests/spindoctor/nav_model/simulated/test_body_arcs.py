@@ -7,6 +7,7 @@ geometry and lit region, and the terminator's reliability and visible-arc fracti
 
 import dataclasses
 import math
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -20,11 +21,21 @@ from tests.spindoctor.nav_model.simulated.body_fixtures import (
     limb_obs,
 )
 
+from spindoctor.config import Config
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import LimbPolyline, TerminatorPolyline
 from spindoctor.nav_model.body_shape import load_body_shape
+from spindoctor.nav_model.nav_model_body import (
+    LIMB_ARC_MIN_VERTICES,
+    NavModelBody,
+    _PolylineSampler,
+)
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
-from spindoctor.nav_model.simulated.body_arcs import _terminator_ridge_mask
+from spindoctor.nav_model.simulated.body_arcs import (
+    _terminator_ridge_mask,
+    limb_arc_allowed,
+    limb_uncertainty_px,
+)
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.shared.lighting import illumination_vector
@@ -36,16 +47,109 @@ def test_large_low_phase_body_emits_limb_arc() -> None:
     assert 'LIMB_ARC' in body_feature_types(limb_obs(), large_body())
 
 
-def test_small_body_emits_no_limb_arc() -> None:
-    """A body below the limb-resolution floor emits no LIMB_ARC."""
-    assert 'LIMB_ARC' not in body_feature_types(
+def test_body_40_px_across_emits_limb_arc() -> None:
+    """A body 40 px across whose lit limb is long and precise enough emits a LIMB_ARC."""
+    assert 'LIMB_ARC' in body_feature_types(
         limb_obs(), large_body(semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0)
     )
 
 
-def test_high_phase_body_emits_no_limb_arc() -> None:
-    """A high-phase body (mostly terminator) emits no LIMB_ARC."""
-    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(phase_angle=120.0))
+def test_high_phase_body_emits_limb_arc() -> None:
+    """A body at phase 120 deg emits a LIMB_ARC from its lit limb."""
+    assert 'LIMB_ARC' in body_feature_types(limb_obs(), large_body(phase_angle=120.0))
+
+
+def test_body_with_too_short_a_limb_emits_no_limb_arc() -> None:
+    """A body 8 px across keeps fewer lit limb vertices than the floor and emits no limb."""
+    assert 'LIMB_ARC' not in body_feature_types(
+        limb_obs(), large_body(semi_a_px=4.0, semi_b_px=4.0, semi_c_px=4.0)
+    )
+
+
+def test_body_with_an_imprecise_limb_emits_no_limb_arc() -> None:
+    """A Rhea at 0.3 km per pixel has a 3.3 px limb uncertainty and emits no limb."""
+    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(km_per_pixel=0.3))
+
+
+class _FakePsf:
+    """PSF stand-in exposing the per-axis sigma read by the SPICE-backed limb builder."""
+
+    sigma_x: float = 1.0
+    sigma_y: float = 1.0
+
+
+class _FakeObs:
+    """Observation stand-in for the SPICE-backed body model's feature emitters."""
+
+    extfov_margin_v: int = 0
+    extfov_margin_u: int = 0
+
+    def star_psf(self) -> _FakePsf:
+        """Return a fixed isotropic PSF."""
+        return _FakePsf()
+
+
+def _spice_model_emits_limb(*, km_per_pixel: float, limb_vertices: int) -> bool:
+    """Whether ``NavModelBody.to_features`` emits a LIMB_ARC for a hand-set Rhea 40 px across.
+
+    The body has no lit pixels, a zero visible-lit fraction, and a zero phase factor, so
+    the blob, disc, and terminator stay closed and only the limb rule decides.  The
+    navigation context is read only by the blob builder, which stays closed here, so a
+    bare namespace stands in for it.
+    """
+    obs: Any = _FakeObs()
+    model = NavModelBody('body:RHEA', obs, 'RHEA', config=Config())
+    body_mask = np.zeros((20, 20), dtype=bool)
+    body_mask[4:16, 4:16] = True
+    model._body_mask = body_mask
+    model._model_img = body_mask.astype(np.float64)
+    model._lit_pixel_count = 0
+    model._limb_sampler = _PolylineSampler(
+        vertices_vu=np.zeros((limb_vertices, 2), dtype=np.float64),
+        normals_vu=np.tile(np.array([1.0, 0.0]), (limb_vertices, 1)),
+        incidence_rad=np.zeros(limb_vertices, dtype=np.float64),
+        km_per_pixel=np.full(limb_vertices, km_per_pixel, dtype=np.float64),
+        total_vertices=limb_vertices,
+    )
+    model._km_per_pixel_at_limb = km_per_pixel
+    model._predicted_diameter_px = 40.0
+    model._predicted_center_vu = (10.0, 10.0)
+    model._bbox_extfov_vu = (4, 4, 16, 16)
+    model._subject_range_km = 1000.0
+    model._visible_lit_fraction = 0.0
+    model._overflow_fraction = 0.0
+    model._phase_angle_factor = 0.0
+    model._metadata['phase_angle_deg'] = 0.0
+    context: Any = SimpleNamespace()
+    features = model.to_features(context)
+    return any(f.feature_type is NavFeatureType.LIMB_ARC for f in features)
+
+
+@pytest.mark.parametrize(
+    ('km_per_pixel', 'limb_vertices'),
+    [
+        (10.0, 40),
+        (10.0, LIMB_ARC_MIN_VERTICES - 1),
+        (0.3, 40),
+        (0.34, 40),
+    ],
+    ids=['small-body', 'short-limb', 'imprecise-limb', 'precise-enough-limb'],
+)
+def test_limb_rule_matches_the_spice_backed_body_model(
+    km_per_pixel: float, limb_vertices: int
+) -> None:
+    """The simulated limb rule decides as ``NavModelBody`` does on the same inputs."""
+    simulated = limb_arc_allowed(
+        load_body_shape('RHEA'), km_per_pixel_at_limb=km_per_pixel, limb_vertices=limb_vertices
+    )
+    assert simulated == _spice_model_emits_limb(
+        km_per_pixel=km_per_pixel, limb_vertices=limb_vertices
+    )
+
+
+def test_limb_uncertainty_is_zero_without_a_physical_size() -> None:
+    """A body without a physical size takes a limb uncertainty of 0."""
+    assert limb_uncertainty_px(load_body_shape('RHEA'), 0.0) == 0.0
 
 
 def test_limb_arc_polyline_has_vertices_and_unit_normals() -> None:
@@ -96,8 +200,8 @@ def test_gates_off_high_phase_body_emits_limb_arc() -> None:
 
 
 def test_gates_off_small_body_emits_limb_arc() -> None:
-    """With the gates off, a body below the resolution floor still emits."""
-    vertices = _ungated_limb_vertices(large_body(semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0))
+    """With the gates off, a body whose limb is shorter than the vertex floor still emits."""
+    vertices = _ungated_limb_vertices(large_body(semi_a_px=4.0, semi_b_px=4.0, semi_c_px=4.0))
     assert vertices.shape[0] > 0
 
 
