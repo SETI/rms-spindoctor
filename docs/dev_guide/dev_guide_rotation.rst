@@ -108,9 +108,6 @@ to the boresight (see `The boresight convention`_) before it reports:
   centroid of the polyline vertices, the pivot handed to the Levenberg-Marquardt fit.
   ``RingEdgeNav`` converts before it projects a rank-deficient covariance, and judges
   rank deficiency on the fit's own covariance.
-* :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`:
-  the centroid of the predicted body centers, which keeps the body inside the search
-  window as the template turns.
 * :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`,
   :class:`~spindoctor.nav_technique.nav_technique_star_refine.StarRefineNav`, and
   :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`
@@ -121,8 +118,8 @@ to the boresight (see `The boresight convention`_) before it reports:
   :func:`~spindoctor.nav_technique.nav_technique.shift_about_pivot` and converted
   from there.
 
-A technique that cannot measure a roll (``BodyBlobNav``, ``RingAnnulusNav``,
-``TitanHazeNav``, the one-star paths of ``StarFieldFromCatalogNav``,
+A technique that cannot measure a roll (``BodyDiscCorrelateNav``, ``BodyBlobNav``,
+``RingAnnulusNav``, ``TitanHazeNav``, the one-star paths of ``StarFieldFromCatalogNav``,
 ``StarUniqueMatchNav``, and ``StarRefineNav``, and ``BodyLimbNav`` and
 ``BodyTerminatorNav`` when the angle's sigma reaches ``max_rotation_deg``)
 reports ``rotation_rad = 0.0`` with the unobservable sentinel. Its shift is how far its
@@ -130,7 +127,8 @@ own feature moved, which under a roll is the offset about the boresight only whe
 feature is at the boresight. Each such result therefore records the point it measured
 its shift at,
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`:
-the weighted mean of the blobs' predicted centers, the centroid of the annulus
+the mean of the discs' predicted centers, the weighted mean of the blobs' predicted
+centers, the centroid of the annulus
 template's painted pixels, Titan's predicted center, the star's predicted position, or
 the centroid of the limb's or terminator's vertices.
 As soon as pass 1 has run, the orchestrator combines the angles of the techniques that
@@ -178,30 +176,14 @@ between the predicted outline and the image edge to the angle's variance, and le
 angle out when the angle's sigma reaches ``max_rotation_deg`` (see
 :doc:`dev_guide_techniques_body_limb`).
 
-Template-NCC techniques search rotation around the existing translation pyramid
-(:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`
-is the one that does; see :doc:`dev_guide_techniques_body_disc`):
-
-1. The full translation pyramid runs on the unrotated template and picks the
-   correlation mode, raw or gradient.
-2. A scan scores 11 angles spanning ``±max_rotation_deg`` (1° apart at the default 5°
-   cap) on the image and template shrunk to a quarter of their size, each by the NCC
-   of its strongest whole-pixel peak.
-3. Starting from the best scan angle and its peak, the rotation and the shift are
-   refined together, first on the shrunk surfaces and then twice at full resolution. The
-   refinement maximizes the NCC over the template mask, with the template resampled by
-   cubic spline at each trial pose, so the angle can fall between the scan's samples. It
-   stays within ``±max_rotation_deg``, and at full resolution within one scan step of
-   the answer on the shrunk surfaces.
-4. The full translation pyramid runs once more at the refined angle, in the mode from
-   step 1, and its answer is reported with that rotation.
-
-The angle's variance comes from the NCC's own curvature at the refined pose. One minus the
-NCC is half the squared distance between the image and the template, each scaled to unit
-length, so maximizing it is a least-squares fit, and its covariance is the residual
-variance per pixel times the inverse of the curvature. An angle whose curvature does not
-describe a maximum, or whose sigma reaches ``max_rotation_deg``, carries the unobservable
-sentinel.
+The disc correlation
+(:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`) does
+not fit an angle. A single disc looks nearly the same at every angle, and what does
+change as it turns (the terminator and the shading) is what its template predicts least
+well. On real frames, an angle fitted to one disc was rarely within 0.1 degrees of the
+roll the stars measured, and its uncertainty did not tell the good frames from the bad.
+The disc correlation therefore measures a shift only and leaves the angle to the other
+techniques (see :doc:`dev_guide_techniques_body_disc`).
 
 Star techniques fit a 2-D similarity transform (rotation + translation,
 no scale).

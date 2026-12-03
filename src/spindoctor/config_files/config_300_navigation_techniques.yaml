@@ -78,12 +78,6 @@ navigation:
       # usable, base rate 0.77, AUC 0.82 -> 0.83, Brier 0.155 -> 0.153.
       alpha0: 0.429
       tuning:
-        # When ``fit_camera_rotation`` is True the converged rotation
-        # magnitude trips ``at_edge`` once it crosses
-        # ``rotation_at_edge_fraction * max_rotation_deg``.  The default
-        # 0.95 matches every other 3-DoF technique; lower values
-        # surface "rotation is pegged against the cap" earlier.
-        rotation_at_edge_fraction: 0.95
         # Largest pyramid-level peak migration accepted before the result
         # is flagged spurious.  Scales with the largest BODY_DISC
         # silhouette so a 600 px Mimas is not held to the same absolute
@@ -401,8 +395,11 @@ navigation:
         # Pixels of slack around the search-window axis bounds for the
         # at-edge check.  See ``ring_edge.at_edge_tolerance_px``.
         at_edge_tolerance_px: 1.0
-        # Rotation-axis ``at_edge`` fraction; see
-        # ``body_disc_correlate.rotation_at_edge_fraction``.
+        # When ``fit_camera_rotation`` is True the converged rotation
+        # magnitude trips ``at_edge`` once it crosses
+        # ``rotation_at_edge_fraction * max_rotation_deg``.  The default
+        # 0.95 matches every other 3-DoF technique; lower values
+        # surface "rotation is pegged against the cap" earlier.
         rotation_at_edge_fraction: 0.95
         # Model-error floor (px), added in quadrature to the covariance's
         # translation diagonal (#210).  The Tukey-weighted DT covariance
@@ -525,7 +522,7 @@ navigation:
         # at-edge check.  See ``ring_edge.at_edge_tolerance_px``.
         at_edge_tolerance_px: 1.0
         # Rotation-axis ``at_edge`` fraction; see
-        # ``body_disc_correlate.rotation_at_edge_fraction``.
+        # ``body_limb.rotation_at_edge_fraction``.
         rotation_at_edge_fraction: 0.95
         # Model-error floor (px), solved on the technique's own campaign
         # rows for the first time (#210, seed 20260718): the DT fit's
@@ -707,7 +704,7 @@ navigation:
         # the refine is a no-op there.)
         gradient_ridge_refine: true
         # Rotation-axis ``at_edge`` fraction; see
-        # ``body_disc_correlate.rotation_at_edge_fraction``.
+        # ``body_limb.rotation_at_edge_fraction``.
         rotation_at_edge_fraction: 0.95
         # The coarse seed is the mask-overlap search's unless the image edges
         # under it are clearly weaker than the strongest alignment in the
@@ -999,7 +996,7 @@ navigation:
         # the bilinear-DT half-cell width used elsewhere in the pipeline.
         at_edge_tolerance_px: 1.0
         # Rotation-axis ``at_edge`` fraction; see
-        # ``body_disc_correlate.rotation_at_edge_fraction``.  Only used
+        # ``body_limb.rotation_at_edge_fraction``.  Only used
         # by the 2-star Procrustes path; the 1-star path always reports
         # rotation as unobservable so the threshold has no effect there.
         rotation_at_edge_fraction: 0.95
@@ -1090,7 +1087,7 @@ navigation:
         # numeric value; the structural cap stays.
         single_inlier_confidence_cap: 0.5
         # Rotation-axis ``at_edge`` fraction; see
-        # ``body_disc_correlate.rotation_at_edge_fraction``.  Only the
+        # ``body_limb.rotation_at_edge_fraction``.  Only the
         # multi-inlier Procrustes path uses it; a 1-inlier refine always
         # reports rotation as unobservable.
         rotation_at_edge_fraction: 0.95
@@ -1298,7 +1295,7 @@ navigation:
         # at-edge check (see star_unique_match.at_edge_tolerance_px).
         at_edge_tolerance_px: 1.0
         # Rotation-axis ``at_edge`` fraction; see
-        # ``body_disc_correlate.rotation_at_edge_fraction``.
+        # ``body_limb.rotation_at_edge_fraction``.
         rotation_at_edge_fraction: 0.95
         # Roll / translation separability floor (deg).  The camera-roll
         # separability analysis in

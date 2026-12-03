@@ -143,8 +143,6 @@ class BodyDiscTuning(NCCCovarianceTuning):
     """The tuning keys of ``BodyDiscCorrelateNav``, beyond its covariance terms.
 
     Parameters:
-        rotation_at_edge_fraction: The fraction of the largest allowed rotation at
-            which the best rotation candidate trips the at-edge flag.
         consistency_max_fraction_of_diameter: The inter-pyramid peak migration
             allowed per pixel of the largest body's extent before the result is
             spurious.
@@ -171,7 +169,6 @@ class BodyDiscTuning(NCCCovarianceTuning):
 
     __pydantic_config__ = SCHEMA_CONFIG
 
-    rotation_at_edge_fraction: Unit
     consistency_max_fraction_of_diameter: NonNeg
     consistency_max_px: NonNeg
     refine_lowpass_sigma_px: NonNeg

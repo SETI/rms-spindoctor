@@ -23,8 +23,8 @@ Theory
 ======
 
 The technique fits a per-image translation by maximizing the normalized cross-correlation
-between the composite template and the observed image. It supports an optional in-plane
-rotation parameter that runs an outer NCC pyramid over a rotation schedule.
+between the composite template and the observed image. It does not measure the camera's
+roll (see "Camera roll").
 
 Composite template construction
 -------------------------------
@@ -192,12 +192,7 @@ one more high-pass spectrum per final pass.
 per correlation is two Gaussian filters of the padded surfaces and one 3x3 quadratic fit
 per candidate peak: about 0.14 s per final pass on a 1100 px extended frame, where the
 whole correlation takes about 8.5 s. In ``auto`` mode both the raw and the gradient
-pyramids run a final pass, so the estimate is about 0.27 s per image. Rotation fitting
-scores its trial angles with a single correlation each, which neither refines nor builds a
-high-pass spectrum (see "Rotation-aware schedule"). Only its full pyramids run a final
-pass: the one on the unrotated template, and the one at the best angle when that angle is
-not zero. Each runs in both modes, so rotation fitting adds about 0.27 s more per image of
-that size, and nothing when the best angle is zero.
+pyramids run a final pass, so the estimate is about 0.27 s per image.
 
 Mode selection (auto / raw / gradient)
 --------------------------------------
@@ -303,103 +298,27 @@ bright frames for no gain. Measured at one shift, the flags are harmless there: 
 frame the correlation at the body rises from 0.45 to 0.58 without them. On simulated dark
 frames, a peak on hits keeps 6% to 20% of its correlation.
 
-Rotation-aware schedule
------------------------
+Camera roll
+-----------
 
-When the per-instrument camera-rotation flag is on, the technique first runs the full NCC
-pyramid on the unrotated template, in both raw and gradient modes, exactly as it does with
-rotation off. The mode that pyramid picks is the mode the rest of the search compares in.
-The template is always turned about the body-centroid pivot, and resampled by cubic
-spline, which passes through every pixel value: at zero rotation the template comes back
-unchanged, and at small rotations it is smoothed far less than linear interpolation would
-smooth it.
+The technique measures a shift and never an angle. When the per-instrument
+camera-rotation flag is on, it runs the same correlation it runs with the flag off, and
+its result carries an angle of 0 with the
+:data:`~spindoctor.nav_technique.nav_technique.ROTATION_UNOBSERVABLE_VARIANCE` sentinel.
+Under a roll, the correlation's shift is the motion of the template as a whole, which is
+the motion of the mean of the bodies' predicted centers. The result records that point as
+:attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`,
+and the orchestrator turns the shift into an offset about the boresight with the angle the
+other techniques agree on (see :doc:`dev_guide_rotation`).
 
-The search then works in three steps:
-
-1. **Scan.** The image and the template are shrunk to a quarter of their size, the way
-   the pyramid's coarsest level shrinks them. The technique turns the shrunk template to
-   11 angles spanning :math:`\pm \mathrm{max\_rotation\_deg}` and correlates each with
-   the shrunk image (:func:`~spindoctor.support.correlate.ncc_peak_quality`). The angle
-   whose strongest whole-pixel peak inside the search window has the highest NCC wins.
-2. **Refine.** Starting from that angle and its peak, the rotation and the shift are
-   refined together, first on the shrunk surfaces and then at full resolution. The
-   refinement maximizes the NCC of the image with the turned and shifted template, over
-   the pixels the template mask covers at the starting pose. The full-resolution
-   refinement runs twice, the second time over the pixels the mask covers at the first
-   one's answer, so the compared pixels follow the template as they do in the pyramid's
-   masked NCC. The template is resampled at
-   those pixels at every trial pose, so the NCC changes smoothly with the pose, and the
-   image is never resampled, so its noise is the same at every pose. The Nelder-Mead
-   method finds the maximum. On the shrunk surfaces the angle may go anywhere within
-   :math:`\pm \mathrm{max\_rotation\_deg}`; at full resolution it stays within one
-   scan step (1 degree at the packaged limit) of the shrunk surfaces' answer. The answer
-   is not limited to any fixed set of angles.
-3. **Report.** The full pyramid runs once more at the refined angle, in the mode of the
-   first pyramid. Its shift is converted from the body-centroid pivot to the boresight
-   (see :doc:`dev_guide_rotation`) and reported with that angle.
-
-The scan exists to find the right neighborhood. Its whole-pixel score is too coarse to
-rank nearby angles, because the peak's NCC rises and falls as the true peak crosses pixel
-boundaries, which is why the refinement maximizes the NCC itself.
-
-Some discs say almost nothing about rotation. A round, fully lit body centered on the
-pivot looks the same at every angle, so the NCC barely changes as the template turns, and
-fine detail the prediction lacks (craters, the photometric model, the body's true shape)
-can tilt the full-resolution NCC slightly toward one end of the range. On one library
-frame of a fully lit moon seen whole, the full-resolution NCC changes by less than 0.01
-per degree and keeps rising toward +5 degrees, while the shrunk surfaces put the best
-angle within 0.05 degrees of zero and the limb technique finds a roll of 0.03 degrees. An
-unbounded full-resolution refinement followed that rise to +5.0 degrees, which set the
-technique's confidence to zero; held within one scan step of the shrunk surfaces' answer,
-it reports -0.02 degrees and an offset 0.19 px from the operator-verified one. On such a
-frame the angle depends on the path the refinement takes inside that step, so it means
-little, which the reported rotation variance already says.
-
-The search costs about as much as one translation-only fit in both modes, plus one more
-pyramid in a single mode, 11 correlations at a sixteenth of the full size, and a few
-hundred evaluations of the NCC at full resolution, each a sum over the template mask.
-
-The technique returns the (dv, du, theta) triple from that final pyramid, with a 3x3
-covariance. The translation block of that covariance is the matched-filter
-covariance (plus model-error terms) from the chosen rotation. The angle's variance comes
-from the NCC's own curvature at the last full-resolution pose of the refinement. The NCC
-compares the image and the template after scaling each to unit length, and one minus it
-is half the squared distance between them, so maximizing it is a least-squares fit of
-the scaled template to the scaled image. The fit's covariance in angle and shift is the
-residual variance per pixel, ``2 (1 - NCC) / N`` over the ``N`` pixels compared, times
-the inverse of the NCC's curvature, which is measured by central differences that move
-the template a quarter pixel. The angle's entry of that covariance is the reported
-variance. The model-error terms of the shift are left out of it: they stand for errors
-that move the whole template, and those do not turn it. When the curvature does not
-describe a maximum in every direction, or the angle's sigma reaches
-``max_rotation_deg``, the angle was not measured and the rotation diagonal holds the
-:data:`~spindoctor.nav_technique.nav_technique.ROTATION_UNOBSERVABLE_VARIANCE` sentinel,
-which the ensemble's ``pinvh`` combine maps to a near-zero rotation contribution.
-
-The residual counts every pixel as independent, which the camera's blur and the
-template's model error are not, so this sigma is a lower bound. In the simulator's
-planted-twist scenes it is 0.020 degrees where the angle is 0.033 degrees off, and 0.005
-degrees where it is 0.135 degrees off.
-
-The search turns the template about the body-centroid pivot :math:`P`, which keeps the body
-inside the search window. The shift the technique reports with a rotation is about the
-boresight instead (see :doc:`dev_guide_rotation`). A template pixel predicted at
-:math:`p` is found at :math:`R (p - P) + P + s` in the search, with :math:`R` the
-rotation, :math:`P` the body-centroid pivot, and :math:`s` the shift the search finds.
-The reported offset :math:`d` is the shift that comes first, with the turn about the
-boresight :math:`B` after it, so the pixel is found at :math:`B + R (p - B + d)`.
-Equating the two gives
-
-.. math::
-
-   d = R^{T} \left( s - (R - I)(P - B) \right)
-
-where :math:`R^{T}` is the inverse rotation. The rotation angle is the same for every
-pivot. The covariance of :math:`(s, \theta)` is carried through the Jacobian of this
-relation, so the angle's uncertainty times the lever arm :math:`P - B` widens the shift's
-covariance; with the unobservable sentinel the covariance of the shift is only turned by
-:math:`R^{T}`. A body on the boresight has :math:`P = B`, and the reported
-offset is the search's shift turned back by the angle.
+A single disc carries almost no information about the roll. A round body looks nearly
+the same at every angle, and what does change as it turns (the terminator and the
+shading) is what the template predicts least well. When the angle was fitted to the
+disc, it came within 0.1 degrees of the roll measured from stars on only 5 of 20 real
+Cassini frames. Discs about half lit did better than full or gibbous ones, 4 of 8 against
+1 of 12, and the angle's own uncertainty did not tell the good frames from the bad. Two or
+more discs well apart do fix the roll: on the two frames with two discs, the fitted angle
+was 0.017 and 0.040 degrees off. The technique leaves the angle out for them as well.
 
 Restrictions and assumptions
 ----------------------------
@@ -415,9 +334,6 @@ Restrictions and assumptions
   ``BODY_DISC`` emission gates upstream
   (:doc:`dev_guide_navigation_models_body`) ensure each contributing body has a sharp,
   high-contrast template.
-- The rotation-aware schedule assumes the rotation pivot is well-defined. When every
-  consumed body has a degenerate centroid (single-pixel bodies) the pivot collapses to the
-  image center.
 
 Sources of uncertainty
 ----------------------
@@ -455,8 +371,7 @@ body size and resolution instead of pinning to a constant floor:
 
 The covariance still does not model the Z-buffer compositing bias when bodies are
 near-occluding. When the chosen peak sits within the at-edge tolerance of any axis bound,
-or when the rotation parameter is at the configured fraction of its cap, the result is
-flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
+the result is flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
 hard-zero gate forces confidence to zero. The pyramid-consistency check flags peaks that
 drift across levels as
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
@@ -473,12 +388,6 @@ keys below are the covariance terms this technique shares with the ring-annulus 
 (:class:`~spindoctor.nav_technique.technique_tuning.NCCCovarianceTuning`). None of them
 has a default in the code, so the values below are the ones in the packaged file.
 
-- ``rotation_at_edge_fraction`` — float, packaged value ``0.95`` (dimensionless). When
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` is true, the
-  converged rotation magnitude trips
-  :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` once it crosses
-  this fraction of the per-image
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.max_rotation_deg` cap.
 - ``consistency_max_fraction_of_diameter`` / ``consistency_max_px`` — floats, packaged
   values ``0.025`` / ``4.0`` px. Diameter-scaled and absolute floors on the accepted
   pyramid-level peak migration; the applied spurious cap is the larger of the two.
@@ -517,7 +426,7 @@ Per-instrument overrides
 ------------------------
 
 The per-instrument YAML files in ``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not
-override ``rotation_at_edge_fraction``. The search-window margin used by the
+override this technique's tuning. The search-window margin used by the
 at-edge test comes from the per-instrument
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`.
 
@@ -636,30 +545,24 @@ Call path traced through
    single bounding box, brightness image, and mask.
 3. Read the search-window margin off the observation via
    :func:`~spindoctor.nav_technique.nav_technique.search_window_for_obs`.
-4. Result-shape branches on
+4. Run :func:`~spindoctor.support.correlate.navigate_with_pyramid_kpeaks` once on the
+   composite. The pyramid returns the chosen peak's ``(dv, du)``, the 2x2 CRLB covariance,
+   ``quality``, ``consistency``, ``spurious``, ``at_edge``, ``used_gradient``, and the
+   top-``k`` peak telemetry. The technique adds the model-error terms to that covariance.
+   The result's shape depends on
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`:
 
-   - **No rotation fit.**  Run :func:`~spindoctor.support.correlate.navigate_with_pyramid_kpeaks`
-     once on the unrotated composite. The pyramid returns the chosen peak's
-     ``(dv, du)``, the 2x2 CRLB covariance, ``quality``, ``consistency``, ``spurious``,
-     ``at_edge``, ``used_gradient``, and the top-``k`` peak telemetry.
+   - **No rotation fit.**
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.rotation_rad` and
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.sigma_rotation_rad` are
      ``None``; the (2, 2) covariance is reported.
-   - **Rotation fit.**  Run the private rotation search described under the
-     rotation-aware schedule above: the full NCC pyramid on the unrotated template picks
-     the correlation mode; a scan of 11 angles on surfaces shrunk to a quarter of their
-     size finds the neighborhood; the rotation and shift are refined together to the
-     NCC's maximum; then the full NCC pyramid runs at the refined angle in the chosen
-     mode. That pyramid gives the (dv, du) estimate and a 2x2 CRLB covariance from the
-     winning rotation's correlation curvature. The technique adds the model-error terms
-     to that covariance, takes theta from the search, and returns the (dv, du, theta)
-     triple with a 3x3 covariance whose translation block is the adjusted 2x2
-     covariance and whose rotation diagonal is the variance from the NCC's curvature,
-     or the rotation-unobservable sentinel when the curvature does not measure the
-     angle (the theory section above discusses both).
+   - **Rotation fit.** The angle is left out (see "Camera roll"):
+     :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.rotation_rad` is
+     ``0.0``, the (3, 3) covariance carries the rotation-unobservable sentinel, and
+     :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`
+     is the mean of the bodies' predicted centers.
 
-5. Apply the at-edge tests against the search-window axis bounds and the rotation cap, and
+5. Apply the at-edge tests against the search-window axis bounds, and
    the spurious tests using the pyramid wrapper's ``spurious`` and ``consistency``
    readouts, and the cosmic-ray test at the pyramid's winning whole-pixel peak
    (``peak_vu``).
