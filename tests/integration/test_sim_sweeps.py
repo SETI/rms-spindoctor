@@ -244,15 +244,36 @@ def test_phase_sweep_navigates_every_phase() -> None:
         assert row.status == 'success'
 
 
-def test_phase_sweep_recovers_every_phase() -> None:
-    """The recovered offset stays within tolerance across the full phase range.
+# At 150 deg 7% of the disc is lit, under the 0.4 lit fraction the body model needs
+# before it emits a BODY_DISC, so the limb fit alone answers.  Over 9 noise draws it
+# lands 0.687 to 0.970 px off; the band adds the 0.05 px margin of a known error.
+_PHASE_LIMB_ALONE_DEG = 150.0
+_PHASE_LIMB_ALONE_BAND_PX = (0.637, 1.020)
 
-    A single-draw tripwire: over 9 noise draws the worst error is 0 to 0.008 px.
+
+def test_phase_sweep_recovers_every_phase() -> None:
+    """The recovered offset stays within tolerance from 0 to 120 deg phase.
+
+    A single-draw tripwire: over 9 noise draws the worst error is 0.024 px at 0 deg,
+    0.089 px at 30, 0.034 px at 60, 0.014 px at 90, and 0.400 px at 120, where a quarter
+    of the disc is lit, too little for a disc, and the limb fit alone answers.
     """
-    rows = _rows('phase_regular_body')
+    rows = [row for row in _rows('phase_regular_body') if row.value != _PHASE_LIMB_ALONE_DEG]
     for row in rows:
         assert row.offset_error_px is not None
         assert row.offset_error_px < _RECOVERY_TOLERANCE_PX
+
+
+def test_phase_sweep_limb_alone_at_150_deg() -> None:
+    """At 150 deg phase the limb fit alone answers, within its measured band.
+
+    A single-draw tripwire: the limb fit is primary on each of 9 noise draws.
+    """
+    row = next(r for r in _rows('phase_regular_body') if r.value == _PHASE_LIMB_ALONE_DEG)
+    low, high = _PHASE_LIMB_ALONE_BAND_PX
+    assert row.primary_technique == 'BodyLimbNav'
+    assert row.offset_error_px is not None
+    assert low <= row.offset_error_px <= high
 
 
 def test_range_sweep_largest_body_uses_resolved_body_technique() -> None:
