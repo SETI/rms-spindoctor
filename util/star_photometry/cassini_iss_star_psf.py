@@ -759,6 +759,9 @@ def _main_fit(args: argparse.Namespace) -> None:
         row['center_v'] = '' if p is None else round(p.center_v - p.fix_v, 3)
         row['center_u'] = '' if p is None else round(p.center_u - p.fix_u, 3)
         row['n_replaced'] = '' if p is None else p.n_replaced
+    # A failed fit must not leave an earlier run's summary and plot beside the new tables.
+    for stale in ('summary.json', 'wing.png'):
+        (out / stale).unlink(missing_ok=True)
     _write_csv(out / 'frames.csv', frame_rows, fields=FRAME_FIELDS)
     _write_csv(out / 'stars.csv', star_rows, fields=STAR_FIELDS)
     if not profiles:

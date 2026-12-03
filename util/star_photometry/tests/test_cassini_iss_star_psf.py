@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
+import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -14,6 +17,7 @@ from util.star_photometry.cassini_iss_star_psf import (
     OUTER_ISOLATION_DMAG,
     OUTER_ISOLATION_PX,
     _finite_or_none,
+    _main_fit,
     _star_reason,
     fit_kernel_to_stack,
     has_missing_pixel,
@@ -176,3 +180,26 @@ def test_a_stack_with_a_zero_error_is_not_fitted() -> None:
         fit_kernel_to_stack(
             profiles, stack, w_ee, w_rings, start=KERNEL, truncation_px=TRUNCATION_PX
         )
+
+
+def test_a_failed_fit_removes_the_earlier_summary_and_plot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run with no usable star keeps its new tables and drops the old summary and plot."""
+    records = tmp_path / 'records.jsonl'
+    records.write_text(json.dumps({'frame': {'image_id': 'N1'}}) + '\n')
+    out = tmp_path / 'out'
+    out.mkdir()
+    (out / 'summary.json').write_text('{}')
+    (out / 'wing.png').write_bytes(b'old')
+    monkeypatch.setattr(
+        'util.star_photometry.cassini_iss_star_psf.measure_profiles',
+        lambda records, *, workers: ([], [], []),
+    )
+    args = argparse.Namespace(records=records, out_dir=out, workers=1, bootstrap=MIN_BOOTSTRAP)
+    with pytest.raises(ValueError, match='no star qualifies for the wing measurement'):
+        _main_fit(args)
+    assert not (out / 'summary.json').exists()
+    assert not (out / 'wing.png').exists()
+    assert (out / 'frames.csv').exists()
+    assert (out / 'stars.csv').exists()
