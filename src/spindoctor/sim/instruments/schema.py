@@ -442,6 +442,13 @@ class Filters:
                 at='clear',
                 reads=('clear', (table, self.clear)),
             )
+        for name in [*(self.polarizer_clear or {}), *(self.polarizer_clear or {}).values()]:
+            if canonical_filter_elements(name) != [name]:
+                raise RuleError(
+                    f'{name!r} is not a single filter element in canonical spelling',
+                    at='polarizer_clear',
+                    reads=('polarizer_clear',),
+                )
         for combination in self.throughput_e_per_s_per_if:
             counterpart = self.clear_counterpart(combination)
             if counterpart not in self.throughput_e_per_s_per_if:

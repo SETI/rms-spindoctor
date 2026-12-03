@@ -284,6 +284,29 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
     (
         {
             'cam.yaml': camera_config(
+                CAMERA_ENTRY
+                + 'filters:\n  throughput_e_per_s_per_if: {P60+GRN: 1.0, CL1+GRN: 3.0}\n'
+                + '  clear: CL1+GRN\n  polarizer_clear: {p60: CL1}\n'
+            )
+        },
+        r"^cam\.yaml: cam: filters\.polarizer_clear: 'p60' is not a single filter element",
+        'polarizer-key-not-canonical',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                CAMERA_ENTRY
+                + 'filters:\n  throughput_e_per_s_per_if: {P60+GRN: 1.0, CL1+CL2: 3.0}\n'
+                + '  clear: CL1+CL2\n  polarizer_clear: {P60: CL1}\n'
+            )
+        },
+        r"^cam\.yaml: cam: filters\.polarizer_clear: 'P60\+GRN' has clear counterpart "
+        r"'CL1\+GRN', which is not in throughput_e_per_s_per_if",
+        'polarizer-counterpart-missing',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
                 CAMERA_ENTRY + 'filters:\n  throughput_e_per_s_per_if: {Red: 1.0}\n  clear: Red\n'
             )
         },
