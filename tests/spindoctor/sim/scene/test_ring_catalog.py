@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import math
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
-import yaml
 from tests.spindoctor.sim.scenes import render_ring_mapping, typed_ring_system
 
+from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.ring_catalog import CatalogRings, catalog_ring_features
 from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.support.time import utc_to_et
@@ -220,7 +221,7 @@ def test_an_inclined_edge_seen_tilted_shows_its_height(saturn: CatalogRings) -> 
 
 def test_the_catalog_scene_holds_the_catalog_features() -> None:
     """The catalog features of the ``huygens_gap_catalog`` scene are the importer's output."""
-    scene = yaml.safe_load(_CATALOG_SCENE.read_text())
+    scene = load_sim_scene(_CATALOG_SCENE)
     imported = catalog_ring_features(
         'SATURN',
         time=scene['time'],
@@ -231,12 +232,12 @@ def test_the_catalog_scene_holds_the_catalog_features() -> None:
     )
     names = {feature['name'] for feature in imported.features}
     drawn = [feature for feature in scene['ring_system']['features'] if feature['name'] in names]
-    assert drawn == yaml.safe_load(yaml.safe_dump(list(imported.features)))
+    assert drawn == json.loads(json.dumps(list(imported.features)))
 
 
 def test_the_catalog_scene_takes_the_catalog_epoch() -> None:
     """The ``huygens_gap_catalog`` scene's ring epoch is the catalog's epoch."""
-    scene = yaml.safe_load(_CATALOG_SCENE.read_text())
+    scene = load_sim_scene(_CATALOG_SCENE)
     epoch = catalog_ring_features(
         'SATURN', time=scene['time'], ringlet_tau=1.0, gap_tau=0.1, edge_tau=0.5
     ).ring_epoch
