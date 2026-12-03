@@ -9,20 +9,23 @@ sweep_name: irregularity_shape_mismatch
 #
 # This walk is one realization, the base scene's mesh_seed 4 (the median shape
 # mismatch of seeds 0 to 12, a rule fixed in advance; see the scene).  On it the
-# error grows 0.06, 0.79, 1.67, 2.55, 3.38, 3.57, 3.75, 8.27 px from L 0.0 to
-# 0.7; the confidence stays 0.99 through L 0.6 and ends 0.15 at L 0.7, where the
-# disc and limb lock onto the shape and the shape-lock veto declines the step as
-# conflicted.  Every other step is a success.
+# error runs 0.12, 0.85, 1.74, 2.61, 3.43, 3.66, 3.20, 4.60 px from L 0.0 to 0.7;
+# the confidence stays 0.99 through L 0.5, falls to 0.73 at L 0.6, and ends 0.40 at
+# L 0.7, where the disc and limb lock onto the shape and the pose-free blob carries
+# the step.  Every step is a success.
 #
-# Across mesh seeds 0 to 12 (2026-11-23): every walk starts sub-pixel and ends
-# 2.7 to 23.2 px off, but the error never falls between steps on only 7 of them
-# (seeds 1, 2, 4, 6, 7, 9, 10); every walk but seed 7's dips at least 0.3 below the
-# clean confidence somewhere (seed 7 dips 0.29); at L 0.7 five of the 13 end
-# conflicted, seeds 1, 4, 6, 10, and 12, all by the shape-lock veto; and seed 9
-# ends a 0.61-confidence success 8.4 px off.  These come from one noise draw.  Over
-# 25 noise draws the veto fires on 3 to 7 of the 13 shapes per draw, on mesh seeds
-# 1, 4, 5, 6, 8, 10, 11, and 12, and seed 9 is a confident (0.9 or above) success
-# more than 5 px off on 7 of the draws, a wrong result the veto misses (#790).
+# Across mesh seeds 0 to 12 (2026-12-03, body as Janus): every walk starts
+# sub-pixel and ends 3.4 to 13.8 px off, but the error never falls between steps on
+# only 4 of them (seeds 2, 6, 8, 10); every walk dips at least 0.40 below the clean
+# confidence somewhere; at L 0.7 six of the 13 end conflicted, seeds 1, 8, 9, 10, 11,
+# and 12, all by the shape-lock veto; seed 2 ends a 0.65-confidence success 6.6 px
+# off and seed 7 a 0.78-confidence success 6.4 px off, both carried by the disc
+# correlation.  These come from one noise draw.  Over 25 noise draws the veto fires
+# on 4 to 7 of the 13 shapes per draw, on mesh seeds 1, 4, 5, 6, 8, 9, 10, 11, and
+# 12.  Seed 7 is a 0.78-confidence success 6.4 px off on every draw, seed 2 a
+# 0.65-confidence success 6.4 to 6.6 px off on 13, and seed 9 a 0.61-confidence
+# success 8.4 px off on 10, wrong results the veto misses (#790).  No success at 0.9
+# or more confidence is over 5 px off.
 # test_sim_sweeps asserts the single-seed walk as a tripwire, and
 # test_sim_irregularity_population asserts the population's properties over the
 # 13 shapes on 5 noise draws.

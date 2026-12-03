@@ -9,7 +9,7 @@ asserts the *decision*, per technique, not an exact recovery:
 
 * The orientation-dependent ``BodyLimbNav`` recovers the planted offset at the
   correct pose but lands far off at the wrong pose -- a wrong-pose limb the
-  navigator should not trust (it self-flags spurious on 3 of 9 noise draws).
+  navigator should not trust (it self-flags spurious on 4 of 9 noise draws).
 * The orientation-free ``BodyBlobNav`` stays accurate at both poses, because the
   body's relief is low: its bulk shape is close to its triaxial ellipsoid, which
   is centrally symmetric, so its lit-weighted centroid barely moves under
@@ -46,10 +46,7 @@ from spindoctor.sim.scene.io import load_sim_scene
 pytestmark = [pytest.mark.integration, pytest.mark.sim_integration]
 
 _SCENE = (
-    Path(__file__).parent
-    / 'sim_scenes'
-    / 'phase_sweep_irregular_body'
-    / 'hyperion_pose_disagree.yaml'
+    Path(__file__).parent / 'sim_scenes' / 'phase_sweep_irregular_body' / 'janus_pose_disagree.yaml'
 )
 # The wrong-pose body predicts the mesh with a 20-degree in-plane roll (the Z
 # Euler angle) added to the true pose [10, 35, 0].
@@ -90,27 +87,27 @@ def _params(*, wrong_pose: bool) -> dict[str, Any]:
 
 
 def test_correct_pose_limb_is_accurate() -> None:
-    """At the true predicted pose the limb recovers the planted offset (0.23-0.26 px)."""
+    """At the true predicted pose the limb recovers the planted offset (0.22-0.24 px)."""
     assert _technique_error_px(_params(wrong_pose=False), 'BodyLimbNav') < 1.0
 
 
 def test_wrong_pose_limb_degrades() -> None:
-    """A wrong in-plane roll drives the limb far off the planted offset (15.1-16.7 px)."""
+    """A wrong in-plane roll drives the limb far off the planted offset (15.6-16.4 px)."""
     assert _technique_error_px(_params(wrong_pose=True), 'BodyLimbNav') > 4.0
 
 
 def test_blob_stays_accurate_at_correct_pose() -> None:
-    """The pose-free blob recovers the planted offset at the true pose (below 0.01 px)."""
+    """The pose-free blob recovers the planted offset at the true pose (0.64 px)."""
     assert _technique_error_px(_params(wrong_pose=False), 'BodyBlobNav') < 1.0
 
 
 def test_blob_stays_accurate_at_wrong_pose() -> None:
-    """The pose-free blob holds near the planted offset at the wrong pose (0.66 px)."""
+    """The pose-free blob holds near the planted offset at the wrong pose (0.11 px)."""
     assert _technique_error_px(_params(wrong_pose=True), 'BodyBlobNav') < 2.0
 
 
 def test_wrong_pose_limb_much_worse_than_blob() -> None:
-    """The wrong-pose limb error dwarfs the blob error, 23 to 25 times it."""
+    """The wrong-pose limb error dwarfs the blob error, 135 to 143 times it."""
     limb = _technique_error_px(_params(wrong_pose=True), 'BodyLimbNav')
     blob = _technique_error_px(_params(wrong_pose=True), 'BodyBlobNav')
     assert limb > 3.0 * blob

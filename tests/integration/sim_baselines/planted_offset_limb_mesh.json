@@ -1,8 +1,8 @@
 {
-  "confidence": 0.4,
-  "confidence_rank": "low",
-  "offset_du_px": -0.42407424626108536,
-  "offset_dv_px": 0.8281598570111726,
+  "confidence": 0.99,
+  "confidence_rank": "medium",
+  "offset_du_px": -0.679248056519706,
+  "offset_dv_px": 1.5316986394012682,
   "scene_name": "planted_offset_limb_mesh",
   "status": "success"
 }

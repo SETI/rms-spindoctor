@@ -1,5 +1,5 @@
 schema_version: 2
-scene_name: hyperion_pose_disagree
+scene_name: janus_pose_disagree
 instrument: coiss_nac
 size_v: 220
 size_u: 220
@@ -21,8 +21,15 @@ exposure_sec: 1.0
 # centroid (so the blob stays accurate) while it swings the silhouette boundary
 # (so the limb distance-transform fit degrades).  The 64 x 128 tessellation keeps
 # flat-shaded facets out of the frame; the predicted mesh uses it too.
+#
+# The body is Janus, an irregular body in the navigator's shape table.  Its radii
+# over these semi-axes give 1.52 km/px, so its catalog limb uncertainty is 2.30 px,
+# under the navigator's 3 px limit, and the navigator emits a limb and a disc for it,
+# as it would for a real Janus frame at that scale.  The navigator withholds the limb
+# and disc of a resolved highly irregular body such as Hyperion, so a Hyperion frame
+# would leave the limb fit this scene studies out of the navigation.
 bodies:
-  - name: HYPERION
+  - name: JANUS
     shape_model: polyhedral_mesh
     mesh_lumpiness: 0.1
     mesh_seed: 7
