@@ -212,7 +212,11 @@ def pooled_cumulative(
     edges = np.array(MAG_BIN_EDGES)
     out = []
     for lo, hi in itertools.pairwise(LATITUDE_BIN_EDGES_DEG):
-        members = [p for p in patches if lo <= abs(p.glat_deg) < hi]
+        # The last bin holds the poles.
+        last = hi == LATITUDE_BIN_EDGES_DEG[-1]
+        members = [
+            p for p in patches if lo <= abs(p.glat_deg) < hi or (last and abs(p.glat_deg) == hi)
+        ]
         if not members:
             continue
         counts = np.sum([p.counts for p in members], axis=0)
