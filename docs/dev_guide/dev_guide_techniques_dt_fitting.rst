@@ -142,8 +142,7 @@ zero at a perfect score, but a single pixel can still flip.
 Without this rule a model whose angle is unobservable, such as a circular limb turned about
 its center, would take whichever angle the rounding happened to favor, and the refiner,
 having no information to move it, would report that angle. With it, such a model keeps the
-angle-0 seed, which the angle-0 search computes on the model exactly as given, so it is the
-seed the plain search gives.
+angle-0 seed, which the angle-0 search computes on the model exactly as given.
 
 The grid (:func:`~spindoctor.nav_technique.dt_fitting.rotation_seed_angles_rad`) is set by
 geometry. The integer search places the model on a one-pixel grid, so its seed already carries

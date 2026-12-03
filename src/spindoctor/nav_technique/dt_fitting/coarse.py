@@ -692,8 +692,8 @@ def rotation_seed_angles_rad(
     The angle step is therefore one pixel of turn at the farthest vertex, ``1 /
     r_max`` radians: the grid angle nearest the true rotation is then within half
     a step of it, which moves the farthest vertex by at most half a pixel and
-    every other vertex by less.  The angle grid adds no more error than the shift
-    grid already has.  A coarser step would let the angle grid, not the shift
+    every other vertex by less.  The angle grid's error is then no larger than the
+    shift grid's.  A coarser step would let the angle grid, not the shift
     grid, set the seed's error; a finer one would cost more searches for a seed
     the shift grid still rounds to a pixel.
 
