@@ -827,10 +827,10 @@ position and do not grow with the exposure. Frames of 0.08 to 0.2 s show them at
   holds 41 such pixels in a full frame where 35 are expected, and the matched
   frames' own spike thresholds flag about 1.5 times more of the population.
 * Two frames 14 days apart, N1487595731 (0.18 s) and N1488823805 (1.2 s), share
-  192 of those spikes at about the same charge, all in one square of rows and
-  columns 512 to 767. They make up 48% of the 957 spikes. Most have another spike
-  of their frame within 8 px, as scene content that two frames show at one position
-  does, where a hot pixel stands alone. The realism match counts only spikes that
+  192 positions at about the same charge, all in one square of rows and columns
+  512 to 767. Their 384 detections make up 40% of the 957 that the match counted.
+  Most have another spike of their frame within 8 px, as scene content that two
+  frames show at one position does, where a hot pixel stands alone. The realism match counts only spikes that
   stand alone in the frames where they recur. On the cohort that count is 199
   spikes at 69 positions, a mean fraction of 3.3e-6 of each frame's pixels, and
   the most that any two frames share is 19% of them. The fit above used the count

@@ -2179,7 +2179,8 @@ Summary
   Navigation is unit-agnostic: a noise-free I/F frame recovers the planted
   offset exactly, as its raw-DN twin does. Under the full instrument chain the
   calibrated sweeps and their raw twins differ at the noise cliff. On the offset
-  sweep both discs carry the same steady error of 0.06 to 0.08 px.
+  sweeps both discs carry the same steady error of 0.06 to 0.08 px, which is
+  larger than the 0.01 px of the phase sweeps above.
 * The confidence column reflects the per-technique formulas calibrated on the
   seed-20260718 campaign: the limb-corroborated fuse reports ~0.99, the disc
   ~0.69-0.84 on a resolved body, and the blob is capped at 0.40 on clean frames.
