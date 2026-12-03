@@ -542,8 +542,8 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
   saturates. The navigator matches 11 stars and lands 0.03 to 0.04 px off over
   24 draws, and 0.025 px off without the twist.
 - ``gossi_star_field_short_exposure``: the same field at 0.1 s, the exposure of
-  the real Pleiades frames, which navigate on three stars. With the measured 0.65 px
-  star sigma the navigator's star limit on a simulated frame reaches V 10.9. It
+  the real Pleiades frames, which navigate on three stars. At this exposure the
+  navigator's star limit on a simulated frame, from the star photometry, is V 9.0. It
   matches 11 stars and lands 0.03 to 0.04 px off over 24 draws. The real
   frames are from 1990 and read about 1.3 mag fainter than the 1992 frames the
   zero point follows, so the scene checks the short-exposure path rather than
