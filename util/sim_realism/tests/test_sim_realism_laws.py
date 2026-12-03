@@ -34,6 +34,7 @@ from util.sim_realism.sim_realism_laws import (
     minnaert_line,
     phase_bin,
     run_law_study,
+    twin_ceiling_if,
 )
 from util.sim_realism.sim_realism_laws_discs import (
     disc_lit_area_px,
@@ -350,3 +351,10 @@ def test_the_study_writes_its_record_block_and_figures(tmp_path: Path) -> None:
         'realism_disc_profiles.png',
         'realism_law_sheet.png',
     ]
+
+
+def test_the_twin_ceiling_reads_a_scene_mapping() -> None:
+    """The ceiling parses a scene mapping and returns a positive level in I/F or DN."""
+    scene = {'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, 'random_seed': 0}
+    ceiling = twin_ceiling_if(scene)
+    assert np.all(np.asarray(ceiling) > 0.0)

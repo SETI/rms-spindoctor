@@ -163,12 +163,16 @@ inventory. For each body:
 5. Record the body's NAIF ID and the per-backplane min/max for the
    sidecar JSON.
 
-Simulated bodies (when ``snapshot.is_simulated``) take the
+A simulated frame's backplanes come from its truth record,
+:class:`~spindoctor.obs.obs_inst_sim.SimTruth`, which the stage loads with
+:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file_with_truth` and hands to the body
+backplanes and to the writer as ``sim_truth``. The record's renderer inventory takes the
+place of the SPICE inventory, and each simulated body takes the
 ``_create_simulated_body_backplane`` path: the per-pixel array is a
 synthesized constant within the simulated body's mask
-(``snapshot.sim_body_mask_map[body_name]`` if present, otherwise the body
-slot in ``snapshot.sim_body_index_map`` matched against
-``snapshot.sim_body_order_near_to_far``). Simulation produces deterministic
+(``sim_truth.body_mask_map[body_name]`` if present, otherwise the body
+slot in ``sim_truth.body_index_map`` matched against
+``sim_truth.body_order_near_to_far``). Simulation produces deterministic
 fake NAIF IDs so the merge step does not crash when a simulated body has
 no SPICE entry.
 

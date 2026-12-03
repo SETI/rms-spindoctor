@@ -18,14 +18,15 @@ from spindoctor.nav_model.simulated.predicted_body import (
     predicted_silhouette_bbox,
     render_predicted_body,
 )
+from spindoctor.sim.scene.idealized import IdealizedBody
 
 _SHAPE_VU = (200, 240)
 _MARGIN_VU = (30, 20)
 
 
-def _mesh_body(**overrides: Any) -> dict[str, Any]:
+def _mesh_body(**overrides: Any) -> IdealizedBody:
     """A lumpy mesh body off the frame center, at a fractional center."""
-    return {
+    params: dict[str, Any] = {
         'name': 'MOON',
         'shape_model': 'polyhedral_mesh',
         'mesh_lumpiness': 0.45,
@@ -39,6 +40,7 @@ def _mesh_body(**overrides: Any) -> dict[str, Any]:
         'phase_angle': 45.0,
         **overrides,
     }
+    return IdealizedBody(**params)
 
 
 def test_extended_silhouette_keeps_the_sub_pixel_center() -> None:
@@ -82,14 +84,14 @@ def test_bbox_of_a_planet_beside_the_frame_stops_at_the_extended_frame() -> None
     at column 99.5, so it covers every row of the extended frame and every column
     from the start of the margin to column 99.
     """
-    planet = {
-        'name': 'PLANET',
-        'center_v': 100.0,
-        'center_u': -1400.5,
-        'semi_a_px': 1500.0,
-        'semi_b_px': 1500.0,
-        'semi_c_px': 1500.0,
-    }
+    planet = IdealizedBody(
+        name='PLANET',
+        center_v=100.0,
+        center_u=-1400.5,
+        semi_a_px=1500.0,
+        semi_b_px=1500.0,
+        semi_c_px=1500.0,
+    )
     bbox = predicted_silhouette_bbox(planet, _SHAPE_VU, margin_vu=_MARGIN_VU)
     assert bbox == (-_MARGIN_VU[0], _SHAPE_VU[0] + _MARGIN_VU[0] - 1, -_MARGIN_VU[1], 99)
 

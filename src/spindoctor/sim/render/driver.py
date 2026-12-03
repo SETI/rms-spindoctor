@@ -96,7 +96,7 @@ def _render_scene_cached(
     scene = parse(Scene, sim_params, source='sim_params')
     settings = resolve_render_settings(scene, preview=preview)
     frame = new_sim_frame(scene.size_v, scene.size_u, settings=settings, scene=scene)
-    run_pipeline(frame, sim_params)
+    run_pipeline(frame)
     return frame.signal, frame.truth
 
 

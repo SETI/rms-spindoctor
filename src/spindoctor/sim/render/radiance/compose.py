@@ -44,7 +44,7 @@ decision live in the sibling :mod:`spindoctor.sim.render.radiance.compositing`.
 """
 
 import dataclasses
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -78,18 +78,12 @@ from spindoctor.sim.render.radiance.stars import (
     render_stars,
 )
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
-from spindoctor.sim.render.roll import boresight_shift, roll_body_params
+from spindoctor.sim.render.roll import boresight_shift, roll_body
 from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.fields import (
-    default_body_range_km,
-    scene_binning,
-    scene_value,
-    value_or,
-)
-from spindoctor.sim.scene.truth import SKY_COUNTS_DEFAULTS
+from spindoctor.sim.scene.declare import declared_value, set_mapping
+from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, value_or
+from spindoctor.sim.scene.truth import Scene, Star
 from spindoctor.sim.scene.truth_body import Body
-from spindoctor.sim.scene.truth_optics import DEFAULT_SMEAR_OBJECT_CLASS
 from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.sim.shared.stars import DEFAULT_PSF_SIZE
@@ -99,7 +93,35 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayI
 __all__ = ['compose_scene_radiance', 'sky_star_faint_cutoff_mag']
 
 
-def _star_zero_point(params: Mapping[str, Any]) -> tuple[float, str]:
+def _scene_filter(scene: Scene) -> str | None:
+    """The scene's ``detector.filter``, or None for the clear filter.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The filter name.
+    """
+    if scene.detector is None or scene.detector.filter is None:
+        return None
+    return str(scene.detector.filter)
+
+
+def _scene_binning(scene: Scene) -> int:
+    """The scene's readout binning.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The stated ``detector.binning``, else the unbinned readout.
+    """
+    if scene.detector is None or scene.detector.binning is None:
+        return DEFAULT_BINNING
+    return int(scene.detector.binning)
+
+
+def _star_zero_point(scene: Scene) -> tuple[float, str]:
     """The scene's star photometric zero point and its unit domain.
 
     The camera's zero point refers to its clear filter; a scene
@@ -107,16 +129,15 @@ def _star_zero_point(params: Mapping[str, Any]) -> tuple[float, str]:
     throughput, so stars dim with the extended signal.
 
     Parameters:
-        params: The full scene mapping.
+        scene: The typed scene.
 
     Returns:
         A ``(zero_point, domain)`` pair, as
         :func:`~spindoctor.sim.instruments.resolvers.resolve_star_flux_zero_point`.
     """
-    instrument = params.get('instrument')
+    instrument = scene.instrument
     zero_point, domain = resolve_star_flux_zero_point(instrument)
-    filter_name = (params.get('detector') or {}).get('filter')
-    scale = filter_star_flux_scale(instrument, None if filter_name is None else str(filter_name))
+    scale = filter_star_flux_scale(instrument, _scene_filter(scene))
     return zero_point * scale, domain
 
 
@@ -147,7 +168,7 @@ def _nominal_read_noise(instrument: str | None, domain: str, *, binning: int) ->
     return detector_defaults.read_noise_e
 
 
-def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
+def compose_scene_radiance(frame: SimFrame) -> None:
     """Compose the scene's noise-free radiance into the frame in place.
 
     Parameters:
@@ -160,8 +181,8 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
             is drawn without anti-aliasing supersampling.  The scene is drawn across
             the frame's margin as well as the frame; the truth describes the frame
             alone, its per-pixel arrays cut to the frame.
-        params: The full scene mapping.
     """
+    scene = frame.scene
     img = frame.signal
     point_e = frame.point_e
     # The planes extend ``margin`` pixels past the frame on each side.  Positions
@@ -179,7 +200,7 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     # with no PSF (which renders at ``os == 1`` unless it sets ``oversample``)
     # renders identically to a detector-grid render.
     os = int(frame.oversample)
-    random_seed = int(params['random_seed'])
+    random_seed = int(scene.random_seed)
     # Sub-effect stream names follow the established 'scene_radiance/<effect>'
     # convention and are frozen once committed scenes draw from them: renaming
     # one (including 'scene_radiance/background_stars') would reseed its stream
@@ -194,20 +215,23 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     ring_spokes_seed = derive_effect_seed(random_seed, 'scene_radiance/ring_system/spokes')
     # Scene-level per-star position-scatter sigma (detector pixels), scaled to
     # the oversampled render grid alongside the other star pixel quantities.
-    catalog_scatter_px = float(params.get('star_catalog_scatter_px', 0.0)) * os
+    catalog_scatter_px = float(declared_value(scene, 'star_catalog_scatter_px')) * os
 
     # Camera roll about the boresight (the frame center after the planted offset),
     # suppressed in GUI preview mode alongside the offset.  Every star (sky stars
     # included), body, and ring system turns about the frame center and then moves
     # by this one shift, the offset turned by the roll, so none can take another
     # order (#1157).
-    offset_rotation_deg = float(params.get('offset_rotation_deg', 0.0))
-    planted = (float(params.get('offset_v', 0.0)) * os, float(params.get('offset_u', 0.0)) * os)
+    offset_rotation_deg = float(declared_value(scene, 'offset_rotation_deg'))
+    planted = (
+        float(declared_value(scene, 'offset_v')) * os,
+        float(declared_value(scene, 'offset_u')) * os,
+    )
     shift_v, shift_u = boresight_shift(*planted, roll_deg=offset_rotation_deg)
 
     # A planted spacecraft-ephemeris error displaces bodies and rings by
     # parallax (1/range), computed at full precision on the oversampled grid.
-    spk_error = params.get('spk_error') or {}
+    spk_error = scene.spk_error
 
     # Stars are point sources deposited into the point-source plane; the scene
     # PSF (an explicit optics.psf block, the navigator-matched form, or the
@@ -223,14 +247,13 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
 
     # The photometric zero point and its unit domain (electrons for a CCD, DN for
     # the vidicon) drive the flux each star deposits into the point-source plane.
-    zero_point, flux_domain = _star_zero_point(params)
-    integration_sec = resolve_integration_sec(params)
+    zero_point, flux_domain = _star_zero_point(scene)
+    integration_sec = resolve_integration_sec(scene)
 
-    stars_params = params.get('stars', [])
-    bodies_params = params.get('bodies', [])
-    instrument_name = params.get('instrument')
-    detector_filter = (params.get('detector') or {}).get('filter')
-    filter_name = None if detector_filter is None else str(detector_filter)
+    stars_params = scene.stars or ()
+    bodies_params = scene.bodies or ()
+    instrument_name = scene.instrument
+    filter_name = _scene_filter(scene)
 
     # Star positions and smear vectors are pixel-space, so they scale with the
     # oversampling factor for rendering; at os == 1 the copy is numerically
@@ -239,7 +262,7 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
 
     _render_sky(
         point_e,
-        params,
+        scene,
         psf_sigma=psf_sigma,
         os=os,
         seed=background_stars_seed,
@@ -273,13 +296,17 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     roll_sin = float(np.sin(np.radians(offset_rotation_deg)))
     det_center_v = (frame_size_v / os) / 2.0
     det_center_u = (frame_size_u / os) / 2.0
-    spk_dv = float(scene_value(spk_error, 'dv_px', 0.0))
-    spk_du = float(scene_value(spk_error, 'du_px', 0.0))
-    spk_ref_range = float(scene_value(spk_error, 'reference_range_km', 0.0))
+    spk_dv = 0.0 if spk_error is None else float(declared_value(spk_error, 'dv_px'))
+    spk_du = 0.0 if spk_error is None else float(declared_value(spk_error, 'du_px'))
+    spk_ref_range = (
+        0.0
+        if spk_error is None or spk_error.reference_range_km is None
+        else float(spk_error.reference_range_km)
+    )
 
     def _spk_shift(range_km: float) -> tuple[float, float]:
         """Parallax displacement in detector pixels for a body/ring range."""
-        if not spk_error or range_km <= 0.0:
+        if spk_error is None or range_km <= 0.0:
             return 0.0, 0.0
         factor = spk_ref_range / range_km
         return spk_dv * factor, spk_du * factor
@@ -296,17 +323,15 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     bodies_with_ranges: list[tuple[Body, dict[str, Any]]] = []
     explicit_ranges: list[bool] = []
     for body_number, scene_body in enumerate(bodies_params):
-        body_params = (
+        body = resolve_scene_body(
             scene_body
             if offset_rotation_deg == 0.0
-            else roll_body_params(scene_body, roll_deg=offset_rotation_deg)
-        )
-        body, truth_params = resolve_scene_body(
-            body_params,
+            else roll_body(scene_body, roll_deg=offset_rotation_deg),
             index=body_number,
             instrument=instrument_name,
             filter_name=filter_name,
         )
+        truth_params = set_mapping(body)
         explicit_ranges.append(body.range_km is not None)
         # The positional default range is applied once here, so every name-keyed
         # consumer (render order, masks, inventory) sees the same identity.
@@ -327,7 +352,7 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
         truth_params['center_v'] = cv * os + shift_v
         truth_params['center_u'] = cu * os + shift_u
         for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
-            axis_val = body_params.get(axis_key)
+            axis_val = getattr(body, axis_key, None)
             if axis_val is not None:
                 truth_params[axis_key] = float(axis_val) * os
         render_body = scaled_body(
@@ -364,8 +389,8 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     render_items.sort(key=lambda x: x[0], reverse=True)
 
     # Render in range order (far to near)
-    time = float(params.get('time', 0.0))
-    epoch = float(params.get('ring_epoch', 0.0))
+    time = float(declared_value(scene, 'time'))
+    epoch = float(declared_value(scene, 'ring_epoch'))
 
     # Track body data for final metadata
     body_models_dict: dict[str, dict[str, Any]] = {}
@@ -425,7 +450,7 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
     # or the index into render_items of a body (with its halo).  Each ring
     # screen holds a full-frame mask, so the steps are kept only when the scene
     # needs the layers.
-    needs_layers = _optics_needs_layers(params)
+    needs_layers = _optics_needs_layers(scene)
     stack_steps: list[ScreenOp | int] = []
     # Atmospheric bodies' halo screens, collected in render (far-to-near) order
     # for the star attenuation; the parallel check list carries each halo's body
@@ -553,7 +578,7 @@ def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> Non
         stars_layer = np.zeros((size_v, size_u), dtype=np.float64)
         _render_sky(
             stars_layer,
-            params,
+            scene,
             psf_sigma=psf_sigma,
             os=os,
             seed=background_stars_seed,
@@ -850,7 +875,7 @@ def _body_occlusion_truth(
     return occlusion
 
 
-def sky_star_faint_cutoff_mag(params: Mapping[str, Any], *, psf_sigma: float) -> float:
+def sky_star_faint_cutoff_mag(scene: Scene, *, psf_sigma: float) -> float:
     """The faint magnitude at which a scene's background sky stars stop.
 
     The cutoff is where a star's total flux equals the camera's nominal read noise over
@@ -864,19 +889,19 @@ def sky_star_faint_cutoff_mag(params: Mapping[str, Any], *, psf_sigma: float) ->
     noise, and at least 1 (electron, or DN on the vidicon).
 
     Parameters:
-        params: The full scene mapping.
+        scene: The typed scene.
         psf_sigma: The render's PSF sigma
             (:attr:`~spindoctor.sim.render.settings.RenderSettings.psf_sigma`).
 
     Returns:
         The faint cutoff magnitude.
     """
-    instrument = params.get('instrument')
-    zero_point, domain = _star_zero_point(params)
-    binning = scene_binning(params)
+    instrument = scene.instrument
+    zero_point, domain = _star_zero_point(scene)
+    binning = _scene_binning(scene)
     return faint_sky_cutoff_mag(
         zero_point=zero_point,
-        exposure_sec=resolve_integration_sec(params),
+        exposure_sec=resolve_integration_sec(scene),
         read_noise=_nominal_read_noise(instrument, domain, binning=binning),
         psf_sigma=psf_sigma,
     )
@@ -884,7 +909,7 @@ def sky_star_faint_cutoff_mag(params: Mapping[str, Any], *, psf_sigma: float) ->
 
 def _render_sky(
     plane: NDArrayFloatType,
-    params: Mapping[str, Any],
+    scene: Scene,
     *,
     psf_sigma: float,
     os: int,
@@ -902,7 +927,7 @@ def _render_sky(
 
     Parameters:
         plane: The oversampled point-source plane to deposit into.
-        params: The full scene mapping.
+        scene: The typed scene.
         psf_sigma: The render's PSF sigma in detector pixels.
         os: The oversampling factor.
         seed: The sky realization sub-seed.
@@ -911,31 +936,27 @@ def _render_sky(
             (see :func:`~spindoctor.sim.render.roll.boresight_shift`), so the roll
             turns the field about the boresight.
     """
-    sky = params.get('sky_counts')
-    if not isinstance(sky, Mapping):
+    sky = scene.sky_counts
+    if sky is None:
         return
-    instrument = params.get('instrument')
-    zero_point, _ = _star_zero_point(params)
-    integration_sec = resolve_integration_sec(params)
-    cutoff = sky_star_faint_cutoff_mag(params, psf_sigma=psf_sigma)
+    instrument = scene.instrument
+    zero_point, _ = _star_zero_point(scene)
+    integration_sec = resolve_integration_sec(scene)
+    cutoff = sky_star_faint_cutoff_mag(scene, psf_sigma=psf_sigma)
     render_sky_counts(
         plane,
         seed=seed,
-        a=float(scene_value(sky, 'a', SKY_COUNTS_DEFAULTS['a'])),
-        b=float(scene_value(sky, 'b', SKY_COUNTS_DEFAULTS['b'])),
-        density_factor=float(
-            scene_value(sky, 'density_factor', SKY_COUNTS_DEFAULTS['density_factor'])
-        ),
+        a=float(declared_value(sky, 'a')),
+        b=float(declared_value(sky, 'b')),
+        density_factor=float(declared_value(sky, 'density_factor')),
         # A binned frame pixel spans binning native pixels on a side.
-        pixel_scale_arcsec=resolve_sky_pixel_scale_arcsec(instrument) * scene_binning(params),
+        pixel_scale_arcsec=resolve_sky_pixel_scale_arcsec(instrument) * _scene_binning(scene),
         faint_cutoff_mag=cutoff,
         zero_point=zero_point,
         exposure_sec=integration_sec,
-        diffuse_flux_per_px=float(
-            scene_value(sky, 'diffuse_e_per_px', SKY_COUNTS_DEFAULTS['diffuse_e_per_px'])
-        ),
+        diffuse_flux_per_px=float(declared_value(sky, 'diffuse_e_per_px')),
         oversample=os,
-        rotation_deg=float(params.get('offset_rotation_deg', 0.0)),
+        rotation_deg=float(declared_value(scene, 'offset_rotation_deg')),
         margin=margin,
         shift_v=shift[0],
         shift_u=shift[1],
@@ -987,26 +1008,24 @@ def _halo_in_frame(halo: HaloScreen, frame_box: tuple[slice, slice]) -> HaloScre
     )
 
 
-def _optics_needs_layers(params: Mapping[str, Any]) -> bool:
+def _optics_needs_layers(scene: Scene) -> bool:
     """True when the scene's optics require per-class radiance layers.
 
     Differential smear (a smear entry addressing a single object class rather
     than the whole scene) is the only effect that needs the classes separated.
 
     Parameters:
-        params: The full scene mapping.
+        scene: The typed scene.
 
     Returns:
         Whether the radiance stage should capture per-class layers.
     """
-    optics = params.get('optics')
-    if not isinstance(optics, dict):
+    if scene.optics is None:
         return False
-    smear = optics.get('smear') or []
-    return any(entry.get('object_class', DEFAULT_SMEAR_OBJECT_CLASS) != 'all' for entry in smear)
+    return any(declared_value(entry, 'object_class') != 'all' for entry in scene.optics.smear or ())
 
 
-def _scale_star_params(star_params: dict[str, Any], os: int) -> dict[str, Any]:
+def _scale_star_params(star: Star, os: int) -> Star:
     """Scale a star's pixel-space fields to the oversampled render grid.
 
     Catalog position, per-star PSF width, smear vector, PSF fitting-window size
@@ -1019,25 +1038,24 @@ def _scale_star_params(star_params: dict[str, Any], os: int) -> dict[str, Any]:
     equals its input value.
 
     Parameters:
-        star_params: One scene star entry.
+        star: One typed scene star entry.
         os: The oversampling factor.
 
     Returns:
         A scaled copy of the star entry.
     """
-    scaled = dict(star_params)
+    changes: dict[str, Any] = {}
     for key in ('v', 'u', 'move_v', 'move_u', 'catalog_error_v', 'catalog_error_u'):
-        if star_params.get(key) is not None:
-            scaled[key] = float(star_params[key]) * os
+        value = getattr(star, key)
+        if value is not None:
+            changes[key] = float(value) * os
     # The record builder's default window is materialized here so a defaulted
     # entry scales exactly like an explicit one: the downsample stage divides
     # every record's psf_size by os, which would otherwise shrink a defaulted
     # window to (11 // os, 11 // os) detector pixels.
-    psf_size = scene_value(star_params, 'psf_size', DEFAULT_PSF_SIZE)
-    scaled['psf_size'] = [int(psf_size[0]) * os, int(psf_size[1]) * os]
-    companion = star_params.get('companion')
-    if isinstance(companion, dict) and companion.get('sep_px') is not None:
-        scaled_companion = dict(companion)
-        scaled_companion['sep_px'] = float(companion['sep_px']) * os
-        scaled['companion'] = scaled_companion
-    return scaled
+    psf_size = star.psf_size if star.psf_size is not None else DEFAULT_PSF_SIZE
+    changes['psf_size'] = (int(psf_size[0]) * os, int(psf_size[1]) * os)
+    companion = star.companion
+    if companion is not None and companion.sep_px is not None:
+        changes['companion'] = dataclasses.replace(companion, sep_px=float(companion.sep_px) * os)
+    return dataclasses.replace(star, **changes)

@@ -15,21 +15,25 @@ from pydantic import AfterValidator
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtGui import QValidator
+    from PyQt6.QtCore import QEvent, Qt
+    from PyQt6.QtGui import QFocusEvent, QKeyEvent, QValidator
     from PyQt6.QtWidgets import QApplication, QComboBox, QDoubleSpinBox, QSpinBox
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
+from spindoctor.sim.artifact_modes.params import int_list
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
 from spindoctor.ui.sim_editor.field_control import (
     FieldControl,
+    ListBox,
     NumberBox,
     field_control,
     number_text,
 )
-from spindoctor.ui.sim_editor.scene_panel import BlockControls, TopLevelPanel
+from spindoctor.ui.sim_editor.scene_panel import BlockControls, BlockPanel, TopLevelPanel
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
 _Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996, low_open=True))]
@@ -259,6 +263,54 @@ def test_a_number_box_accepts_scientific_notation(qapp: QApplication) -> None:
     assert (state, box.valueFromText('2e-5')) == (QValidator.State.Acceptable, 2.0e-5)
 
 
+def test_a_return_press_after_focus_loss_keeps_the_typed_digits(qapp: QApplication) -> None:
+    """Return on a rounded display keeps the typed value instead of the displayed one."""
+    box = NumberBox()
+    box.setDecimals(4)
+    box.setRange(0.0, 1.0)
+    box.show()
+    edit = box.lineEdit()
+    assert edit is not None
+    edit.setFocus()
+    edit.setText('0.123456')
+    qapp.sendEvent(box, QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.TabFocusReason))
+    assert box.text() == '0.1235'
+    qapp.sendEvent(
+        box, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+    )
+    assert box.value() == 0.123456
+
+
+def test_a_return_press_on_a_loaded_value_keeps_its_digits(
+    qapp: QApplication, controls: BlockControls
+) -> None:
+    """Return without a change leaves the loaded value as the scene gave it."""
+    row = controls.rows['fraction']
+    row.load(0.123456789)
+    qapp.sendEvent(
+        row.editor,
+        QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+    )
+    assert row.value() == 0.123456789
+
+
+def test_a_return_press_on_a_clamped_loaded_value_keeps_it(
+    qapp: QApplication, controls: BlockControls
+) -> None:
+    """Return without a change keeps a loaded value that the control clamps to its range."""
+    row = controls.rows['fraction']
+    editor = row.editor
+    assert isinstance(editor, QDoubleSpinBox)
+    editor.setDecimals(2)
+    editor.setMinimum(0.01)
+    row.load(0.00002)
+    qapp.sendEvent(
+        row.editor,
+        QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+    )
+    assert row.value() == 0.00002
+
+
 def test_a_key_the_camera_does_not_use_is_grayed_out(controls: BlockControls) -> None:
     """An unset row whose key is unused is grayed out, and its tooltip says why."""
     controls.show_unavailable({'fraction': 'The camera ignores it.'})
@@ -346,8 +398,18 @@ def test_a_cleared_loaded_value_is_not_offered_again(qapp: QApplication) -> None
     assert controls.block() == {'count': 2}
 
 
+def test_an_unset_default_outside_the_choices_is_not_listed(qapp: QApplication) -> None:
+    """The renderer's value for an unset choice row stays out of the row's choices."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.show_unset({'count': 3})
+    editor = controls.rows['count'].editor
+    assert isinstance(editor, QComboBox)
+    assert [editor.itemText(index) for index in range(editor.count())] == ['2', '4']
+
+
 def test_checking_a_choice_row_without_choices_leaves_it_unchecked(qapp: QApplication) -> None:
-    """A choice row with nothing to offer cannot be checked, so it cannot write a key."""
+    """A choice row with an empty choice list cannot be checked, so it cannot write a key."""
     controls = BlockControls(_Block, choice_keys=('count',))
     controls.set_choices({'count': ()})
     controls.rows['count'].set_check.setChecked(True)
@@ -395,6 +457,29 @@ def test_a_loaded_empty_list_is_kept(controls: BlockControls) -> None:
     assert controls.block() == {'items': []}
 
 
+def test_a_loaded_empty_nested_block_is_kept(controls: BlockControls) -> None:
+    """An empty nested block loaded from a scene stays in the block until it is edited."""
+    controls.load({'inner': {}})
+    assert controls.block() == {'inner': {}}
+
+
+def test_an_absent_nested_block_is_not_inserted(controls: BlockControls) -> None:
+    """A nested block left out of the scene stays out of the block."""
+    controls.load({})
+    assert controls.block() == {}
+
+
+def test_editing_a_loaded_empty_nested_block_drops_the_empty_block(
+    controls: BlockControls,
+) -> None:
+    """Setting and then clearing a key in a loaded empty block leaves the block out."""
+    controls.load({'inner': {}})
+    row = controls.nested['inner'].rows['depth']
+    row.set_check.setChecked(True)
+    row.set_check.setChecked(False)
+    assert controls.block() == {}
+
+
 def test_a_flag_is_written_true(qapp: QApplication) -> None:
     """Checking a flag's row writes true, whatever the row showed while unset."""
     controls = BlockControls(_Block, flag_keys=('flag',))
@@ -424,3 +509,34 @@ def test_a_top_level_panel_writes_only_its_keys(qapp: QApplication) -> None:
     panel.controls.rows['oversample'].set_check.setChecked(False)
     panel.save(scene)
     assert scene == {'size_v': 64}
+
+
+def test_a_block_panel_shows_a_refusal_naming_the_block_itself(qapp: QApplication) -> None:
+    """A refusal whose key path is the block's own key appears in the block's panel."""
+    panel = BlockPanel(
+        'detector',
+        DetectorOverride,
+        effective=lambda _scene: {},
+        scene=lambda: {},
+        on_edit=lambda _panel: None,
+    )
+    panel.show_refusal(SimSceneValidationError('scene: detector: invalid detector block'))
+    assert panel.refusal.text() == 'detector: invalid detector block'
+
+
+def test_an_integer_list_item_follows_the_declared_step(qapp: QApplication) -> None:
+    """An integer list whose hint gives a step moves by that step."""
+
+    @dataclass
+    class _Steps:
+        pair: int_list(2) | None = optional(  # type: ignore[valid-type]
+            'truth', 'A pair.', when_absent='none', editor=EditorHint(0.0, 100.0, step=5.0)
+        )
+
+    item = next(iter(dataclasses.fields(_Steps)))
+    control = field_control(item, typing.get_type_hints(_Steps, include_extras=True)['pair'])
+    assert control is not None
+    box = ListBox(control)
+    box.items[0].setValue(10)
+    box.items[0].stepUp()
+    assert box.items[0].value() == 15

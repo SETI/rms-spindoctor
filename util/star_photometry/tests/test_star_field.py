@@ -20,6 +20,7 @@ from util.star_photometry.star_field import (
 
 from spindoctor.sim.render.optics.psf import apply_psf
 from spindoctor.sim.render.radiance.stars import render_stars
+from spindoctor.sim.scene.truth import Star
 
 # A kernel of the simulator's form, narrow enough that pixel sampling matters.
 KERNEL = {'sigma_v': 0.45, 'sigma_u': 0.45, 'w': 0.2, 'r0': 2.0, 'n': 5.0}
@@ -86,7 +87,7 @@ def test_a_kernel_star_is_the_simulators_render() -> None:
     plane = np.zeros((SIZE * OVERSAMPLE, SIZE * OVERSAMPLE))
     render_stars(
         plane,
-        [{'name': 'S', 'v': corner_v * OVERSAMPLE, 'u': corner_u * OVERSAMPLE, 'vmag': 0.0}],
+        [Star(name='S', v=corner_v * OVERSAMPLE, u=corner_u * OVERSAMPLE, vmag=0.0)],
         0.0,
         shift_u=0.0,
         zero_point=1.0,

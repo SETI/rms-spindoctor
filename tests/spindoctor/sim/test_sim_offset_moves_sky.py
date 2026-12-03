@@ -208,7 +208,7 @@ def _rolled_sky_radiance(offset: tuple[float, float], *, margin: int) -> SimFram
     scene['optics'] = {'smear': [{'dv_px': 2.0, 'du_px': 0.0, 'object_class': 'stars'}]}
     scene = validate_sim_params(scene)
     frame = stage_frame(scene, margin_px=margin)
-    compose_scene_radiance(frame, params=scene)
+    compose_scene_radiance(frame)
     return frame
 
 

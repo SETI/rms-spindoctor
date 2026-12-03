@@ -12,7 +12,8 @@ The measurement.  Each scene was rendered and navigated on its committed
 spread over noise draws rather than one draw.  A scene that fails on some seeds is
 measured over the seeds where it succeeds.  Where a scene's ``random_seed`` also draws
 part of the scene, the seeds varied that part too: the spokes of ``spoked_sheet``, the
-confounder stars of ``lock_single_dense``, and the catalog scatter of ``wrong_catalog``.
+confounder stars of ``lock_single_dense``, the catalog scatter of ``wrong_catalog``, and
+the placement of the lost lines in ``star_field_structured_loss_adversarial``.
 ``textured_moon_offset`` and ``relief_psf_stray_light`` were measured on 16 draws of the
 detector noise alone instead: the committed draw and the scene key ``noise_seed`` at 101,
 202, ..., 1515.  Those draws keep the albedo texture and the limb relief the test

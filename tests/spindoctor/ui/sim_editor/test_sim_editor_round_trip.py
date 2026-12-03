@@ -539,7 +539,9 @@ def test_load_full_scene_syncs_mode_panels(
     assert panel.modes['missing_lines'].is_set() is True
     assert panel.modes['banding'].is_set() is True
     assert panel.modes['bloom'].is_set() is True
-    assert panel.modes['missing_lines'].controls.rows['expected_events'].value() == 2.0
+    row = panel.modes['missing_lines'].controls.rows['expected_events']
+    assert row.is_set() is True
+    assert row.value() == 2.0
 
 
 def test_gui_authored_mode_scene_validates(

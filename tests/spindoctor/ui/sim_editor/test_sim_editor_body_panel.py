@@ -20,7 +20,7 @@ except (ImportError, OSError) as exc:
 
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
-from spindoctor.sim.scene.truth_body import Body
+from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS
@@ -190,6 +190,26 @@ def test_the_crater_radii_cannot_cross(model: Any) -> None:
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
+def test_the_crater_radii_may_differ_by_one_displayed_unit(model: Any) -> None:
+    """The smallest radius may rise to one displayed unit below the largest."""
+    base = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
+    panel = _loaded(model, {**base, 'crater_min_radius': 0.05, 'crater_max_radius': 0.055})
+    low_box = panel.rows()['crater_min_radius'].editor
+    assert low_box.maximum() == pytest.approx(0.054)
+
+
+def test_a_cloud_without_an_offset_starts_at_the_body_center(model: Any) -> None:
+    """Checking a cloud's unset offset row makes the body center explicit."""
+    cloud = {'sigma_px': 3.0, 'amplitude': 0.1}
+    panel = _loaded(
+        model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': {'cloud_blobs': [cloud]}}
+    )
+    atmosphere = panel.groups['Atmosphere'].nested['atmosphere']
+    row = atmosphere.lists['cloud_blobs'].entry_controls[0].rows['center_vu']
+    row.set_check.setChecked(True)
+    assert row.value() == [0.0, 0.0]
+
+
 def test_loading_another_radius_pair_shows_both_radii(model: Any) -> None:
     """A second load into the same panel shows its radii, not ones clipped by the first."""
     base = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
@@ -208,7 +228,7 @@ def test_a_cleared_crater_radius_shows_the_default(model: Any) -> None:
 
 
 def test_a_mesh_body_cannot_add_a_disc_storm(model: Any) -> None:
-    """The mesh shape does not use the disc texture, so its storm list takes no new entry."""
+    """The mesh shape ignores the disc texture, so the Add button of its storm list is disabled."""
     panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'shape_model': 'polyhedral_mesh'})
     storms = panel.groups['Textures'].nested['disc_texture'].lists['storms']
     assert storms.add_button.isEnabled() is False
@@ -218,6 +238,9 @@ def test_an_added_transit_validates(model: Any) -> None:
     """A transit added with the add button has a shadow, which validation needs."""
     panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
     panel.groups['Textures'].lists['transits'].add_button.click()
+    panel.save(model.sim_params)
+    transits = model.sim_params['bodies'][0]['transits']
+    assert transits == [{'shadow': {'radius_px': DEFAULT_TRANSIT_RADIUS_PX}}]
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 

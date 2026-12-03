@@ -301,8 +301,15 @@ class ArtifactMode:
 
     Parameters:
         name: The registry key (also the ``artifacts`` block key).
+        label: The mode's name in words, shown by the sim editor in place of the key.
+            Left empty, it is derived from the name: the underscores become spaces and
+            the first letter is capitalized.
         stage: The rendering stage that applies it, ``telemetry`` or
             ``detector``.
+        slot: The mode's position in its stage's application order, unique within the
+            stage.  The stage applies its active modes in slot order, so a lower slot
+            acts on the frame first; a detector-stage mode acts at its point in its
+            detector chain, and the slots order the modes that share a point.
         implemented: Whether the renderer implements it yet.  An unimplemented
             mode is a reserved registry entry: it fixes the name and stage so
             the eventual implementation drops in without a
@@ -330,16 +337,20 @@ class ArtifactMode:
 
     name: str
     stage: str
+    slot: int
     implemented: bool
     params: tuple[ModeParam, ...]
     activation: str
     activation_semantics: str
     summary: str
     detector_models: frozenset[str] = _EVERY_MODEL
+    label: str = ''
     params_type: type[Any] = dataclasses.field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        """Build :attr:`params_type` from the parameters."""
+        """Derive :attr:`label` when it is empty and build :attr:`params_type`."""
+        if not self.label:
+            object.__setattr__(self, 'label', self.name.replace('_', ' ').capitalize())
         object.__setattr__(self, 'params_type', _build_params_type(self))
 
     @property
@@ -488,18 +499,22 @@ def mode_scene_map(values: object) -> dict[str, Any]:
 def telemetry_mode(
     name: str,
     *extra_params: ModeParam,
+    slot: int,
     summary: str,
     activation: str,
     activation_semantics: str,
+    label: str = '',
 ) -> ArtifactMode:
     """Build an implemented telemetry-stage mode led by its activation key.
 
     Parameters:
         name: The mode's registry name.
         *extra_params: The mode's parameters after its activation key.
+        slot: The mode's position in the telemetry stage's application order.
         summary: What the mode plants in the frame.
         activation: The mode's activation key.
         activation_semantics: What the activation key means for the mode.
+        label: The mode's name in words, or empty to derive it from the name.
 
     Returns:
         The mode.
@@ -507,31 +522,37 @@ def telemetry_mode(
     return ArtifactMode(
         name=name,
         stage='telemetry',
+        slot=slot,
         implemented=True,
         params=(_ACTIVATION_PARAMS[activation], *extra_params),
         activation=activation,
         activation_semantics=activation_semantics,
         summary=summary,
+        label=label,
     )
 
 
 def detector_mode(
     name: str,
     *extra_params: ModeParam,
+    slot: int,
     summary: str,
     activation: str,
     activation_semantics: str,
     detector_models: frozenset[str] = _EVERY_MODEL,
+    label: str = '',
 ) -> ArtifactMode:
     """Build an implemented detector-stage electronics mode led by its activation key.
 
     Parameters:
         name: The mode's registry name.
         *extra_params: The mode's parameters after its activation key.
+        slot: The mode's position in the detector stage's application order.
         summary: What the mode plants in the frame.
         activation: The mode's activation key.
         activation_semantics: What the activation key means for the mode.
         detector_models: The detector models whose chain applies the mode.
+        label: The mode's name in words, or empty to derive it from the name.
 
     Returns:
         The mode.
@@ -539,10 +560,12 @@ def detector_mode(
     return ArtifactMode(
         name=name,
         stage='detector',
+        slot=slot,
         implemented=True,
         params=(_ACTIVATION_PARAMS[activation], *extra_params),
         activation=activation,
         activation_semantics=activation_semantics,
         summary=summary,
         detector_models=detector_models,
+        label=label,
     )

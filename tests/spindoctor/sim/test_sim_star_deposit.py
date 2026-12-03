@@ -22,6 +22,7 @@ from tests.spindoctor.sim.scenes import (
     quiet_instrument_defaults,
     settings_for,
     star_entry,
+    typed_scene,
     zero_bias,
 )
 
@@ -36,6 +37,7 @@ from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.optics.psf import psf_kernel
 from spindoctor.sim.render.radiance.compose import _nominal_read_noise, sky_star_faint_cutoff_mag
 from spindoctor.sim.render.radiance.stars import faint_sky_cutoff_mag, render_sky_counts
+from spindoctor.sim.scene.truth import sky_counts_law
 
 # Explicit zeroing of every stochastic detector knob, so the star-profile
 # measurements below see only the deterministic signal chain.
@@ -298,6 +300,28 @@ def test_sky_counts_scale_with_density_factor() -> None:
     assert abs(high - 2.0 * low) < 0.2 * high
 
 
+#: Stars per square degree brighter than V, counted in UCAC4 and Tycho-2 on the 130
+#: sampled one-degree patches within 5 degrees of the galactic plane and the 52 more than
+#: 75 degrees from it (util/sim_realism/sim_realism_sky_counts.py, seed 921).
+_CATALOG_DENSITIES = [
+    (0.0, 10.0, 15.56),
+    (0.0, 12.0, 131.42),
+    (0.0, 14.0, 877.20),
+    (90.0, 10.0, 3.85),
+    (90.0, 12.0, 20.85),
+    (90.0, 14.0, 83.05),
+]
+
+
+@pytest.mark.parametrize(('latitude_deg', 'vmag', 'density'), _CATALOG_DENSITIES)
+def test_the_count_law_matches_the_catalog_counts_within_a_factor_of_1_4(
+    latitude_deg: float, vmag: float, density: float
+) -> None:
+    """The fitted law gives each catalog density within a factor of 1.4."""
+    a, b = sky_counts_law(latitude_deg)
+    assert abs(a + b * vmag - math.log10(density)) < math.log10(1.4)
+
+
 def test_sky_counts_are_deterministic() -> None:
     """The same seed reproduces the same sky field bit-for-bit."""
 
@@ -401,7 +425,7 @@ def test_the_sky_cutoff_without_a_psf_counts_a_one_pixel_core() -> None:
     read_noise = _nominal_read_noise('gossi', domain, binning=2)
     expected = _cutoff_from_formula(zero_point, 2.0, read_noise, 1.0 / math.sqrt(2.0 * math.pi))
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=settings_for(scene).psf_sigma
+        typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -417,7 +441,7 @@ def test_the_sky_cutoff_takes_the_wider_axis_of_the_scene_psf() -> None:
     read_noise = _nominal_read_noise('coiss_nac', domain, binning=1)
     expected = _cutoff_from_formula(zero_point, 1.0, read_noise, 2.0)
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=settings_for(scene).psf_sigma
+        typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -438,7 +462,7 @@ def test_the_sky_cutoff_dims_the_zero_point_by_the_scene_filter() -> None:
     read_noise = _nominal_read_noise('coiss_nac', domain, binning=1)
     expected = _cutoff_from_formula(zero_point, 1.0, read_noise, 1.0 / math.sqrt(2.0 * math.pi))
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=settings_for(scene).psf_sigma
+        typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -480,5 +504,5 @@ def test_the_sky_cutoff_without_a_psf_ignores_the_navigator_star_sigma() -> None
     scene = {'random_seed': 1, 'instrument': 'coiss_nac', 'exposure_sec': 10.0}
     believed = {**scene, 'instrument_config': {'star_psf_sigma': 4.0}}
     assert sky_star_faint_cutoff_mag(
-        believed, psf_sigma=settings_for(believed).psf_sigma
-    ) == sky_star_faint_cutoff_mag(scene, psf_sigma=settings_for(scene).psf_sigma)
+        typed_scene(believed), psf_sigma=settings_for(believed).psf_sigma
+    ) == sky_star_faint_cutoff_mag(typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma)

@@ -516,6 +516,23 @@ def test_a_validator_failure_opens_the_error_dialog(
     assert dialogs == ['Failed to preview the scene:\nvalidator broke']
 
 
+def test_a_validator_failure_clears_the_panels_refusals(
+    model: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure other than a refusal clears the refusal lines an earlier edit left."""
+    seen: list[Any] = []
+
+    def _fail_validation(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError('validator broke')
+
+    monkeypatch.setattr('spindoctor.ui.sim_editor.render_display.validate_scene', _fail_validation)
+    monkeypatch.setattr(QMessageBox, 'critical', staticmethod(lambda *args: None))
+    for panel in model._scene_panels:
+        monkeypatch.setattr(panel, 'show_refusal', seen.append)
+    model._update_image()
+    assert seen == [None] * len(model._scene_panels)
+
+
 def test_clearing_the_offset_drops_the_running_verdict(model: Any, gated: _GatedSummary) -> None:
     """A render for a scene whose offset was then removed never replaces the label."""
     _edit_offset(model, 5.0)
