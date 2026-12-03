@@ -5484,8 +5484,9 @@ of the scene, it shows the value that ``resolve_render_settings`` gives the rend
 It also shows the lines of any refusal about its block. The window holds the panels in
 a list and talks to each only through the ``ScenePanel`` protocol, and after each panel
 edit it refreshes the artifact mode rows, since the detector model and binning decide
-which modes a scene can use. The ``detector`` and ``noise`` blocks are panels; the
-other blocks are still mixins:
+which modes a scene can use. The ``detector``, ``noise``, ``optics``, and
+``spk_error`` blocks and the ``oversample`` key are panels; the other blocks are still
+mixins:
 
 .. list-table::
    :widths: 30 70
@@ -5496,23 +5497,39 @@ other blocks are still mixins:
    * - ``main_window.py``
      - Assembles the mixins and the scene panels; owns the cross-cutting
        scaffolding (data model, render scheduling, window layout).
+   * - ``field_control.py``
+     - How one scalar key is edited, read from its field: the control's kind, range,
+       decimals, step, label, and tooltip come from the field's type, validators,
+       editor hint, description, default, and declared ``label``. A row's label is
+       the declared ``label``, else the field's name in words with the unit its name
+       ends in (``read_noise_dn`` reads "Read noise (DN)"; ``editor_label`` in
+       ``spindoctor.sim.scene.declare``), and its tooltip starts with the key. A
+       number holds as many decimals as its hint's ``decimals`` or ``step`` give,
+       else four, and shows its value without trailing zeros, in scientific notation
+       below 0.001.
    * - ``scene_panel.py``
      - The ``ScenePanel`` protocol and the controls generated from the typed scene's
        field table. Each scalar field gets a row: a check box that says whether the
-       scene sets the key, and a control whose kind, range, decimals, and tooltip come
-       from the field's type, validators, editor hint, description, and default. A
-       row's label is the field's declared ``label``, else its name in words with
-       the unit its name ends in (``read_noise_dn`` reads "Read noise (DN)";
-       ``editor_label`` in ``spindoctor.sim.scene.declare``), and its tooltip
-       starts with the key. A number holds as many decimals as its hint's
-       ``decimals`` or ``step`` give, else four, and shows its value without
-       trailing zeros, in scientific notation below 0.001. A field that holds a typed
-       block gets a nested group whose block the scene carries only while one of its
-       keys is set. A field no generated control edits, such as a list of mappings,
-       is listed as an exception for its panel to handle. A panel may give some keys
-       a list of choices read from the scene's camera. A panel may also give a reason
-       for each key the camera does not use: such a row is grayed out, with the reason in
-       its tooltip, but keeps its check box while the scene sets the key.
+       scene sets the key, and the control described by ``field_control.py``. A key
+       that is written true or left out, which a panel marks as a flag, has the check
+       box alone. A field that holds a typed block gets a nested group whose block the
+       scene carries only while one of its keys is set, or while an empty block loaded from a
+       scene is unedited, since an empty block can override a camera default. A field that
+       holds a list of
+       typed blocks gets an entry list: a group of rows per entry, a button that adds
+       an entry with every key unset, and a button on each entry that removes it. The
+       scene carries the list while it has an entry, and an empty list loaded from a
+       scene stays in the saved scene until the list is edited; removing the last entry
+       leaves the key out. A field that no generated control edits, such as a list of
+       numbers, is listed as an exception for its panel to handle. A panel may give
+       some keys a list of choices read from the scene's camera, and may list keys that
+       the scene does not use, given its camera or its other keys, each with a reason:
+       such a row is grayed out, with the reason in its tooltip, but keeps its check
+       box while the scene sets the key. A panel shows each refusal line about its
+       block, and a panel that asks for it also shows a line about another key whose
+       reason refers to its block, such as a body's range required by ``spk_error``.
+       ``BlockPanel`` edits one top-level block, and
+       ``TopLevelPanel`` edits a few scalar keys at the top level of the scene.
    * - ``detector.py``
      - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
        generated from the field table. An unset key shows the renderer's value: for
@@ -5530,17 +5547,27 @@ other blocks are still mixins:
        chains, and a renderer test checks that changing each key changes a frame
        exactly when its chain declares it. A new scene omits both blocks and renders
        the same as a scene file that leaves them out.
-   * - ``optics_tab.py``
-     - The Optics tab: PSF, motion smear, distortion, ghosts, the stray-light
-       panel, oversample, and the spacecraft-ephemeris error group. Each
-       optical sub-block is a checkable group under absent-key discipline.
+   * - ``optics.py``
+     - The ``optics`` panel and the ``oversample`` panel, in the Optics tab, every key
+       generated from the field table: the PSF, the residual distortion, and the stray
+       light as nested groups, and the motion smear and the ghosts as entry lists. An
+       unset key shows the value used by the full render: the PSF and the distortion
+       that the render applies (the scene's own, the navigator-matched PSF, or the
+       camera's under the ``optics`` group of ``instrument_defaults``), the frame
+       center for an unset optical or stray-light center, and the full render's
+       oversampling factor (the fast preview always renders at 1). ``match_navigator``
+       is a flag, and while it is set the explicit kernel's keys
+       (``PSF_KERNEL_KEYS``) are grayed out. The stray light's direction is grayed
+       out for the radial model, and its center for the linear model.
+   * - ``global_fields.py``
+     - The General tab's global scene fields, and the ``spk_error`` panel below them.
+       The displacement keys are grayed out while the reference range is left out,
+       since the displacement scales with it. The panel also shows the refusal of a
+       body's or the ring system's range, which ``spk_error`` makes required.
    * - ``artifacts_tab.py``
      - The Artifacts tab: the instrument-defaults switch, the ``detector`` and
        ``noise`` panels, and the artifact mode rows. With the instrument defaults on,
        each mode's row shows the values given to the mode by the defaults.
-   * - ``stray_light.py``
-     - Stray-light amplitude, direction, model, radial center (its panel is
-       hosted in the Optics tab's stray-light group).
    * - ``background_stars.py``
      - Background-sky ``sky_counts`` controls (density factor, count-law a and
        b, diffuse floor) behind a whole-block enable checkbox under absent-key
@@ -5646,16 +5673,13 @@ value the renderer draws with:
   azimuthal sub-block also starts turned off. While a group is off, its controls show
   the values the editor writes when the group is turned on.
 * **Groups whose default is 0.** The renderer's defaults for the opposition surge's
-  amplitude, the pose scatter's sigma, and the spacecraft-ephemeris reference range are
-  all 0, so a group turned on at its default would change nothing. If the scene leaves
-  one of these blocks out, turning its group on writes a visible starting value instead
-  (0.3, 1 degree, and 1000 km), so the author sees an effect.
-* **The spacecraft-ephemeris reference range.** When the block is in the scene but leaves
-  the range out, its control shows ``unset``, at 0. While it shows ``unset``, the editor
-  leaves the key out of the scene, because the validator refuses an explicit 0 and the
-  renderer reads a missing range as 0. An edit to one of the block's other controls
-  keeps the scene's exact values for the rest, so a range finer than the control can
-  display survives.
+  amplitude and the pose scatter's sigma are 0, so a group turned on at its default
+  would leave the image unchanged. If the scene leaves one of these blocks out,
+  turning its group on writes a visible starting value instead (0.3 and 1 degree), so
+  the author sees an effect.
+* **The spacecraft-ephemeris reference range.** The renderer reads a missing reference
+  range as 0, which the validator refuses as a written value, so the ``spk_error``
+  panel's displacement rows are grayed out while the range is left out.
 
 The GUI exposes the full scene parameter surface, so any scene that can be
 written by hand in YAML can also be built in the GUI. Two exceptions are

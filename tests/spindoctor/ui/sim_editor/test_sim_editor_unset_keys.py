@@ -104,16 +104,6 @@ def test_body_without_name_or_center_shows_the_renderers(qapp: QApplication) -> 
     assert shown == ('SIM-BODY-1', 150.0, 200.0)
 
 
-def test_spk_edit_keeps_an_absent_reference_range_absent(qapp: QApplication) -> None:
-    """An edit to another spin keeps an unset reference range unset."""
-    model: Any = CreateSimulatedImageModel()
-    model._apply_params_dict(
-        {'instrument': 'coiss_nac', 'size_v': 300, 'size_u': 400, 'spk_error': {'dv_px': 1.0}}
-    )
-    model._spk_du_spin.setValue(2.0)
-    assert model.sim_params['spk_error'] == {'dv_px': 1.0, 'du_px': 2.0}
-
-
 def _loaded(scene: dict[str, Any]) -> Any:
     """Return a fresh editor with ``scene`` loaded into it."""
     model: Any = CreateSimulatedImageModel()
@@ -132,21 +122,19 @@ _FRAME_300_BY_400: dict[str, Any] = {'instrument': 'coiss_nac', 'size_v': 300, '
 def test_unset_keys_show_the_renderers_defaults(qapp: QApplication) -> None:
     """An unset key's control shows the value the renderer draws with."""
     body = {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'opposition_surge': {}}
-    model = _loaded({**_FRAME_300_BY_400, 'bodies': [body], 'sky_counts': {}, 'spk_error': {}})
+    model = _loaded({**_FRAME_300_BY_400, 'bodies': [body], 'sky_counts': {}})
     tab = _body_tab(model, 0)
     shown = (
         tab.anti_aliasing_spin.value(),
         tab.semi_c_spin.value(),
         tab.surge_amplitude_spin.value(),
         model._sky_density_spin.value(),
-        model._spk_range_spin.value(),
     )
     assert shown == (
         DEFAULT_ANTI_ALIASING,
         15.0,
         0.0,
         SKY_COUNTS_DEFAULTS['density_factor'],
-        0.0,
     )
 
 
@@ -185,15 +173,6 @@ def test_a_frame_size_change_moves_an_unset_center(qapp: QApplication) -> None:
     model._size_v_spin.setValue(600)
     shown = (_body_tab(model, 0).center_v_spin.value(), 'center_v' in model.sim_params['bodies'][0])
     assert shown == (300.0, False)
-
-
-def test_spk_edit_keeps_a_reference_range_finer_than_the_spin_shows(
-    qapp: QApplication,
-) -> None:
-    """An edit to another spin keeps a reference range that its own spin rounds to 0."""
-    model = _loaded({**_FRAME_300_BY_400, 'spk_error': {'dv_px': 1.0, 'reference_range_km': 0.004}})
-    model._spk_du_spin.setValue(2.0)
-    assert model.sim_params['spk_error']['reference_range_km'] == 0.004
 
 
 def test_an_empty_ring_modulation_starts_turned_off(qapp: QApplication) -> None:

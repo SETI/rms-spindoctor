@@ -89,57 +89,6 @@ def test_default_scene_has_no_optics_block(model: Any) -> None:
     assert 'optics' not in model.sim_params
 
 
-def test_psf_enable_inserts_block(model: Any) -> None:
-    """Enabling the PSF group inserts an explicit kernel block."""
-    model._psf_optics_group.setChecked(True)
-    assert 'psf' in model.sim_params['optics']
-
-
-def test_psf_disable_removes_optics_key(model: Any) -> None:
-    """Disabling the only optics sub-block drops the optics key entirely."""
-    model._psf_optics_group.setChecked(True)
-    model._psf_optics_group.setChecked(False)
-    assert 'optics' not in model.sim_params
-
-
-def test_match_navigator_writes_canonical_form(model: Any) -> None:
-    """The match-navigator checkbox writes the exclusive canonical PSF form."""
-    model._psf_optics_group.setChecked(True)
-    model._psf_match_nav_check.setChecked(True)
-    assert model.sim_params['optics']['psf'] == {'match_navigator': True}
-
-
-def test_distortion_center_keys_absent_unless_enabled(model: Any) -> None:
-    """The distortion block omits the optical-center keys until enabled."""
-    model._distortion_group.setChecked(True)
-    block = model.sim_params['optics']['distortion']
-    assert 'center_v' not in block
-    assert 'center_u' not in block
-
-
-def test_distortion_center_zero_is_authorable(model: Any) -> None:
-    """An explicit 0.0 optical center survives (no 0.0-to-absent flip)."""
-    model._distortion_group.setChecked(True)
-    model._distortion_center_check.setChecked(True)
-    model._distortion_center_v_spin.setValue(0.0)
-    model._distortion_center_u_spin.setValue(0.0)
-    block = model.sim_params['optics']['distortion']
-    assert block['center_v'] == 0.0
-    assert block['center_u'] == 0.0
-
-
-def test_distortion_center_uncheck_drops_both_keys(model: Any) -> None:
-    """Unchecking the optical-center enable removes both center keys."""
-    model._distortion_group.setChecked(True)
-    model._distortion_center_check.setChecked(True)
-    model._distortion_center_v_spin.setValue(40.0)
-    model._distortion_center_u_spin.setValue(50.0)
-    model._distortion_center_check.setChecked(False)
-    block = model.sim_params['optics']['distortion']
-    assert 'center_v' not in block
-    assert 'center_u' not in block
-
-
 def test_ring_range_km_unchecked_leaves_key_absent(model: Any) -> None:
     """Disabling the ring-system physical-range control removes the key."""
     model._add_ring_tab()
@@ -292,53 +241,6 @@ def test_ring_opening_angle_spins_match_the_validator_range(model: Any) -> None:
         spin = getattr(tab, f'{key}_spin')
         assert spin.minimum() == -89.9
         assert spin.maximum() == 90.0
-
-
-def test_match_navigator_disables_kernel_spins(model: Any) -> None:
-    """Matching the navigator disables the explicit-kernel spins."""
-    model._psf_optics_group.setChecked(True)
-    model._psf_match_nav_check.setChecked(True)
-    assert model._psf_sigma_v_spin.isEnabled() is False
-
-
-def test_smear_row_edit_updates_params(model: Any) -> None:
-    """Editing a smear row's drift updates the smear list in sim_params."""
-    model._smear_group.setChecked(True)
-    model._on_add_smear_clicked()
-    model._smear_rows[0].dv_spin.setValue(3.0)
-    assert model.sim_params['optics']['smear'][0]['dv_px'] == 3.0
-
-
-def test_ghost_enable_inserts_list(model: Any) -> None:
-    """Enabling the ghost group with a row inserts a ghost list."""
-    model._ghosts_group.setChecked(True)
-    model._on_add_ghost_clicked()
-    assert len(model.sim_params['optics']['ghosts']) == 1
-
-
-def test_distortion_disable_removes_block(model: Any) -> None:
-    """Disabling the distortion group removes its block."""
-    model._distortion_group.setChecked(True)
-    assert 'distortion' in model.sim_params['optics']
-    model._distortion_group.setChecked(False)
-    assert 'optics' not in model.sim_params
-
-
-def test_oversample_checkbox_toggles_key(model: Any) -> None:
-    """The oversample checkbox inserts and removes the top-level key."""
-    model._oversample_check.setChecked(True)
-    model._oversample_spin.setValue(4)
-    assert model.sim_params['oversample'] == 4
-    model._oversample_check.setChecked(False)
-    assert 'oversample' not in model.sim_params
-
-
-def test_spk_error_toggle_inserts_and_removes(model: Any) -> None:
-    """The spk_error group inserts and removes the block with its three keys."""
-    model._spk_error_group.setChecked(True)
-    assert set(model.sim_params['spk_error']) == {'dv_px', 'du_px', 'reference_range_km'}
-    model._spk_error_group.setChecked(False)
-    assert 'spk_error' not in model.sim_params
 
 
 def test_one_default_group_writes_its_name(model: Any) -> None:
@@ -541,7 +443,6 @@ def test_a_vidicon_detector_model_disables_a_ccd_only_row(model: Any) -> None:
 def test_switching_the_detector_model_back_reenables_the_row(model: Any) -> None:
     """Choosing the CCD model again re-enables the CCD-only row the vidicon disabled."""
     _select_detector_model(model, 'vidicon')
-    assert model._mode_rows['bloom'].group.isEnabled() is False
     _select_detector_model(model, 'ccd')
     assert model._mode_rows['bloom'].group.isEnabled() is True
 
@@ -1479,40 +1380,3 @@ def test_gui_added_star_and_ring_system_are_concentric(model: Any) -> None:
     star = model.sim_params['stars'][0]
     geometry = model.sim_params['ring_system']['geometry']
     assert star['v'] == geometry['center_v']
-
-
-def test_stray_center_keys_absent_unless_enabled(model: Any) -> None:
-    """The stray-light block omits the bump-center keys until enabled."""
-    model._stray_group.setChecked(True)
-    block = model.sim_params['optics']['stray_light']
-    assert 'center_v' not in block
-    assert 'center_u' not in block
-
-
-def test_stray_center_zero_is_authorable(model: Any) -> None:
-    """An explicit 0.0 bump center survives (no 0.0-to-absent flip)."""
-    model._stray_group.setChecked(True)
-    model._stray_center_check.setChecked(True)
-    model._stray_center_v_spin.setValue(0.0)
-    model._stray_center_u_spin.setValue(0.0)
-    block = model.sim_params['optics']['stray_light']
-    assert block['center_v'] == 0.0
-    assert block['center_u'] == 0.0
-
-
-def test_stray_center_uncheck_drops_both_keys(model: Any) -> None:
-    """Unchecking the bump-center enable removes both center keys."""
-    model._stray_group.setChecked(True)
-    model._stray_center_check.setChecked(True)
-    model._stray_center_v_spin.setValue(40.0)
-    model._stray_center_u_spin.setValue(50.0)
-    model._stray_center_check.setChecked(False)
-    block = model.sim_params['optics']['stray_light']
-    assert 'center_v' not in block
-    assert 'center_u' not in block
-
-
-def test_stray_center_spin_shows_the_frame_center_when_absent(model: Any) -> None:
-    """With no center key the spin displays the center the renderer will use."""
-    model._stray_group.setChecked(True)
-    assert model._stray_center_v_spin.value() == model.sim_params['size_v'] / 2.0

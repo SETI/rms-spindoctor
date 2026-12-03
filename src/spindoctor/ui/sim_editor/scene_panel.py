@@ -5,24 +5,29 @@ back into a scene mapping, and shows, for each key left out of the scene, the va
 used by the renderer.  The window talks to a panel only through :class:`ScenePanel`.
 
 A flat block's controls are generated from the typed scene's field table
-(:mod:`spindoctor.sim.scene.declare`).  :func:`field_control` reads a field's type,
+(:mod:`spindoctor.sim.scene.declare`).
+:func:`~spindoctor.ui.sim_editor.field_control.field_control` reads a field's type,
 range, declared default, description, label, and editor hint, and
 :class:`BlockControls` builds one :class:`FieldRow` per field.  A row pairs a check box
 that says whether the scene sets the key with the control for its value.  An unchecked
-row leaves the key out of the scene and shows, disabled, the value used by the renderer.
-Checking the box writes that value, and unchecking it removes the key again.  A field
-that holds a typed block gets a nested group of rows, and the scene carries the nested
-block only while one of its keys is set.  A field whose type no generated control
-edits, such as a list of mappings, is listed in :attr:`BlockControls.exceptions`, and
-the panel that owns the block hand-writes its control or documents it as set in YAML
-only.
+row leaves the key out of the scene and shows, disabled, the value used by
+the renderer.  Checking the box writes that value, and unchecking it removes the key
+again.  A key that is written true or left out has the check box alone.  A field that
+holds a typed block gets a nested group of rows, and the scene carries the nested block
+only while one of its keys is set.  A field that holds a list of typed blocks gets an
+:class:`EntryList`: one group of rows per entry, with buttons that add and remove
+entries, and the scene carries the list only while it has an entry.  A field whose type
+no generated control edits, such as a list of numbers, is listed in
+:attr:`BlockControls.exceptions`, and the panel that owns the block hand-writes its
+control or documents it as set in YAML only.
 
-A control's range is the field's own range, narrowed by the editor hint when the
-field declares one, so no control produces a value that validation refuses.  A key
-whose values come from the camera, such as a gain state or a filter, offers a list of
-the camera's choices.  A key that the scene's camera does not use is grayed out, with
-the reason in its tooltip, and a cross-field rule that refuses the block shows the
-validator's message in the panel.
+A key whose values come from the camera, such as a gain state or a filter, offers a
+list of the camera's choices.  A key that the scene does not use, given its camera or
+its other keys, is grayed out, with the reason in its tooltip, and a cross-field rule
+that refuses the block shows the validator's message in the panel.
+
+:class:`BlockPanel` edits one top-level block, and :class:`TopLevelPanel` edits a few
+scalar keys at the top level of the scene.
 """
 
 import dataclasses
@@ -30,13 +35,9 @@ import re
 import types
 import typing
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
-from decimal import Decimal
-from typing import Any, Literal, Protocol
+from typing import Any, Protocol
 
-from pydantic import AfterValidator
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtGui import QValidator
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -46,369 +47,26 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
-from spindoctor.schema import NonNeg, NonNegInt, Positive, PositiveInt, Unit
-from spindoctor.sim.scene.declare import (
-    EditorHint,
-    FieldDeclaration,
-    FloatWithin,
-    IntWithin,
-    declaration_of,
-    editor_label,
-)
+from spindoctor.sim.scene.declare import declaration_of, editor_label
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
+from spindoctor.ui.sim_editor.field_control import FieldControl, NumberBox, field_control
 
 __all__ = [
     'BlockControls',
     'BlockPanel',
-    'FieldControl',
+    'EntryList',
     'FieldRow',
-    'NumberBox',
     'ScenePanel',
-    'field_control',
-    'number_text',
+    'TopLevelPanel',
 ]
-
-#: The kinds of generated control: a check box, a list of choices, a number, a whole
-#: number, or a line of text.
-ControlKind = Literal['bool', 'choice', 'float', 'int', 'text']
-
-# The decimal places of a number control unless its field's hint states its decimals
-# or a step.  A control shows a value with its trailing zeros dropped, so these set only the
-# finest value it holds.
-_DEFAULT_DECIMALS = 4
-# The limit of a number control on a side left unlimited by its field.
-_UNLIMITED_FLOAT = 1.0e9
-# The limit of a whole-number control on a side left unlimited by its field: the
-# largest value a Qt spin box holds.
-_UNLIMITED_INT = 2**31 - 1
-# A nonzero value smaller than this is shown in scientific notation.
-_SCIENTIFIC_BELOW = 1.0e-3
-# The text a number control accepts while the operator types it: a decimal number,
-# possibly unfinished, with an optional exponent.
-_NUMBER_TYPING = re.compile(r'[+-]?(\d+\.?\d*|\.\d*)?([eE][+-]?\d*)?')
-
-
-@dataclass(frozen=True)
-class _Bounds:
-    """A closed or open range a field's validators allow.
-
-    Parameters:
-        low: The lower bound, or None for no lower limit.
-        high: The upper bound, or None for no upper limit.
-        low_open: Whether ``low`` itself lies outside the range.
-        high_open: Whether ``high`` itself lies outside the range.
-    """
-
-    low: float | None = None
-    high: float | None = None
-    low_open: bool = False
-    high_open: bool = False
-
-    def narrowed(self, other: '_Bounds') -> '_Bounds':
-        """The range that lies inside both this one and ``other``."""
-        low, low_open = self.low, self.low_open
-        if other.low is not None and (low is None or other.low >= low):
-            low_open = other.low_open or (other.low == low and low_open)
-            low = other.low
-        high, high_open = self.high, self.high_open
-        if other.high is not None and (high is None or other.high <= high):
-            high_open = other.high_open or (other.high == high and high_open)
-            high = other.high
-        return _Bounds(low, high, low_open, high_open)
-
-
-def _validator_of(alias: Any) -> Any:
-    """The range validator a schema alias such as ``Positive`` ends with."""
-    return typing.get_args(alias)[-1]
-
-
-# The range each of the schema's named range types allows, matched by its validator.
-_NAMED_RANGES: tuple[tuple[Any, _Bounds], ...] = (
-    (_validator_of(Positive), _Bounds(0.0, None, low_open=True)),
-    (_validator_of(NonNeg), _Bounds(0.0)),
-    (_validator_of(Unit), _Bounds(0.0, 1.0)),
-    (_validator_of(PositiveInt), _Bounds(1)),
-    (_validator_of(NonNegInt), _Bounds(0)),
-)
-
-
-def _bounds_of(extras: tuple[Any, ...]) -> _Bounds:
-    """The range a field's validators allow, from its ``Annotated`` extras."""
-    bounds = _Bounds()
-    for extra in extras:
-        if not isinstance(extra, AfterValidator):
-            continue
-        check = extra.func
-        if isinstance(check, FloatWithin):
-            bounds = bounds.narrowed(
-                _Bounds(check.low, check.high, check.low_open, check.high_open)
-            )
-        elif isinstance(check, IntWithin):
-            bounds = bounds.narrowed(_Bounds(check.low, check.high))
-        else:
-            for validator, named in _NAMED_RANGES:
-                if extra == validator:
-                    bounds = bounds.narrowed(named)
-    return bounds
-
-
-@dataclass(frozen=True)
-class FieldControl:
-    """How the editor edits one scene key, read from the key's field.
-
-    Parameters:
-        key: The scene key.
-        kind: The kind of control.
-        declaration: The field's declaration: its description, default, and hint.
-        label: The row's label, with the key's unit.
-        choices: The values a ``choice`` control offers; a panel whose choices come
-            from the scene's camera replaces them.
-        minimum: The smallest value a number control offers.
-        maximum: The largest value a number control offers.
-        decimals: The decimal places of the finest value a ``float`` control holds.
-        step: The step of a number control, or None for Qt's default.
-    """
-
-    key: str
-    kind: ControlKind
-    declaration: FieldDeclaration
-    label: str
-    choices: tuple[Any, ...] = ()
-    minimum: float = 0.0
-    maximum: float = 0.0
-    decimals: int = _DEFAULT_DECIMALS
-    step: float | None = None
-
-    @property
-    def absent_text(self) -> str:
-        """What a scene that leaves the key out gets, in words."""
-        declared = self.declaration
-        if declared.when_absent is not None:
-            return declared.when_absent
-        return str(declared.default)
-
-    @property
-    def tooltip(self) -> str:
-        """The control's tooltip: the key, its meaning, and what leaving it out gives."""
-        return f'{self.key}: {self.declaration.description}\n\nWhen unset: {self.absent_text}.'
-
-    @property
-    def fallback(self) -> Any:
-        """The value an unset control shows when the renderer's value is unknown."""
-        default = self.declaration.default
-        if default is not None:
-            return default
-        if self.kind == 'choice':
-            return self.choices[0] if self.choices else None
-        if self.kind == 'bool':
-            return False
-        if self.kind == 'text':
-            return ''
-        return self.minimum
-
-
-def _inside(value: float, bound: float, *, open_bound: bool, above: bool) -> bool:
-    """Whether ``value`` lies on the allowed side of ``bound``.
-
-    A grid value is the correctly rounded quotient of two integers, so it equals a bound
-    written with the same digits and the comparison is exact.
-
-    Parameters:
-        value: The candidate value.
-        bound: The bound.
-        open_bound: Whether the bound itself is outside the range.
-        above: Whether the allowed side is above the bound (a lower bound).
-    """
-    if value == bound:
-        return not open_bound
-    return value > bound if above else value < bound
-
-
-def _number_limits(
-    bounds: _Bounds, hint: EditorHint | None, *, steps: int, unlimited: float
-) -> tuple[float, float]:
-    """A number control's minimum and maximum: the field's range, narrowed by its hint.
-
-    A spin box rounds its limits to the step that it shows, so each limit is the first or last
-    value on that grid that lies inside the range, honoring an open bound.
-
-    Parameters:
-        bounds: The range the field's validators allow.
-        hint: The field's editor hint, if it declares one.
-        steps: How many of the control's smallest steps make one unit.
-        unlimited: The limit used on a side that the range and the hint both leave open.
-
-    Returns:
-        The minimum and the maximum.
-    """
-    if hint is not None:
-        bounds = bounds.narrowed(_Bounds(hint.minimum, hint.maximum))
-    low, high = -unlimited, unlimited
-    if bounds.low is not None:
-        index = round(bounds.low * steps)
-        if not _inside(index / steps, bounds.low, open_bound=bounds.low_open, above=True):
-            index += 1
-        low = index / steps
-    if bounds.high is not None:
-        index = round(bounds.high * steps)
-        if not _inside(index / steps, bounds.high, open_bound=bounds.high_open, above=False):
-            index -= 1
-        high = index / steps
-    return low, high
-
-
-def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl | None:
-    """How the editor edits a scalar scene field, or None if a generated control cannot edit it.
-
-    Parameters:
-        item: The field of a typed scene block.
-        annotation: The field's resolved annotation, with its extras.
-
-    Returns:
-        The control, or None for a field that holds a typed block, a list, a mapping, or
-        a union of types, and for a number whose range is too narrow for the control's
-        precision, such as a range narrower than its smallest step.
-    """
-    declared = declaration_of(item)
-    label = editor_label(item)
-    base = annotation
-    if typing.get_origin(base) in (typing.Union, types.UnionType):
-        members = [member for member in typing.get_args(base) if member is not type(None)]
-        if len(members) != 1:
-            return None
-        base = members[0]
-    extras: tuple[Any, ...] = ()
-    if typing.get_origin(base) is typing.Annotated:
-        extras = tuple(base.__metadata__)
-        base = typing.get_args(base)[0]
-    if typing.get_origin(base) is Literal:
-        return FieldControl(item.name, 'choice', declared, label, choices=typing.get_args(base))
-    if base is bool:
-        return FieldControl(item.name, 'bool', declared, label)
-    if base is str:
-        # A string with its own check, such as a non-empty one, needs a hand-written
-        # control that can refuse what the check refuses.
-        if any(isinstance(extra, AfterValidator) for extra in extras):
-            return None
-        return FieldControl(item.name, 'text', declared, label)
-    hint = declared.editor
-    bounds = _bounds_of(extras)
-    step = None if hint is None else hint.step
-    if base is int:
-        low, high = _number_limits(bounds, hint, steps=1, unlimited=_UNLIMITED_INT)
-        if low > high:
-            return None
-        return FieldControl(item.name, 'int', declared, label, minimum=low, maximum=high, step=step)
-    if base is float:
-        decimals = _decimals_of(hint)
-        low, high = _number_limits(bounds, hint, steps=10**decimals, unlimited=_UNLIMITED_FLOAT)
-        # A range narrower than the smallest step leaves the control unable to show any value.
-        if low > high:
-            return None
-        return FieldControl(
-            item.name,
-            'float',
-            declared,
-            label,
-            minimum=low,
-            maximum=high,
-            decimals=decimals,
-            step=step,
-        )
-    return None
-
-
-def _decimals_of(hint: EditorHint | None) -> int:
-    """The decimal places of the finest value a number control holds.
-
-    The hint's decimals when it declares them, else as many as its step has, so a step
-    of 0.05 gives 2, else :data:`_DEFAULT_DECIMALS`.
-    """
-    if hint is None:
-        return _DEFAULT_DECIMALS
-    if hint.decimals is not None:
-        return hint.decimals
-    if hint.step is not None:
-        exponent = Decimal(repr(hint.step)).normalize().as_tuple().exponent
-        return max(0, -int(exponent))
-    return _DEFAULT_DECIMALS
-
-
-def number_text(value: float, decimals: int) -> str:
-    """A number control's text for a value: trailing zeros dropped, tiny values in
-    scientific notation.
-
-    A value rounded to ``decimals`` places loses its trailing zeros, so ``6.0`` reads
-    ``6`` and ``0.40`` reads ``0.4``.  A nonzero value smaller than 0.001 reads as a
-    mantissa and a power of ten, such as ``2e-5``.
-
-    Parameters:
-        value: The value.
-        decimals: The decimal places of the finest value the control holds.
-
-    Returns:
-        The text.
-    """
-    if value != 0.0 and abs(value) < _SCIENTIFIC_BELOW:
-        # The mantissa keeps every digit held by the control, so the text reads back as
-        # the same value.
-        power = int(f'{value:e}'.split('e')[1])
-        mantissa, exponent = f'{value:.{max(0, decimals + power)}e}'.split('e')
-        if '.' in mantissa:
-            mantissa = mantissa.rstrip('0').rstrip('.')
-        return f'{mantissa}e{int(exponent)}'
-    text = f'{value:.{decimals}f}'
-    if '.' in text:
-        text = text.rstrip('0').rstrip('.')
-    return '0' if text == '-0' else text
-
-
-class NumberBox(QDoubleSpinBox):
-    """A number control that shows values by :func:`number_text` and reads them back.
-
-    It accepts a typed value in scientific notation, such as ``2e-5``.
-    """
-
-    def textFromValue(self, value: float) -> str:
-        """The text for ``value``."""
-        return number_text(value, self.decimals())
-
-    def valueFromText(self, text: str | None) -> float:
-        """The value ``text`` writes, or the minimum for text that is not a number.
-
-        Text that is the display of the current value reads back as that value, so a
-        Return press after focus loss keeps the typed digits that the display rounds.
-        """
-        if text == self.textFromValue(self.value()):
-            return self.value()
-        try:
-            return float(text or '')
-        except ValueError:
-            return self.minimum()
-
-    def validate(self, text: str | None, pos: int) -> tuple[QValidator.State, str, int]:
-        """Accept a number inside the range; let unfinished typing through.
-
-        Parameters:
-            text: The text in the box.
-            pos: The cursor position.
-        """
-        text = text or ''
-        if not _NUMBER_TYPING.fullmatch(text):
-            return QValidator.State.Invalid, text, pos
-        try:
-            value = float(text)
-        except ValueError:
-            return QValidator.State.Intermediate, text, pos
-        if self.minimum() <= value <= self.maximum():
-            return QValidator.State.Acceptable, text, pos
-        return QValidator.State.Intermediate, text, pos
 
 
 def _nested_block(annotation: Any) -> type | None:
@@ -418,6 +76,20 @@ def _nested_block(annotation: Any) -> type | None:
     members = [member for member in typing.get_args(annotation) if member is not type(None)]
     if len(members) == 1 and dataclasses.is_dataclass(members[0]):
         return typing.cast(type, members[0])
+    return None
+
+
+def _entry_block(annotation: Any) -> type | None:
+    """The typed block each entry of an optional list field holds, or None for any other
+    field."""
+    if typing.get_origin(annotation) not in (typing.Union, types.UnionType):
+        return None
+    members = [member for member in typing.get_args(annotation) if member is not type(None)]
+    if len(members) != 1 or typing.get_origin(members[0]) is not tuple:
+        return None
+    args = typing.get_args(members[0])
+    if len(args) == 2 and args[1] is Ellipsis and dataclasses.is_dataclass(args[0]):
+        return typing.cast(type, args[0])
     return None
 
 
@@ -468,7 +140,11 @@ class FieldRow(QWidget):
         """Build the value control the field's kind calls for, wired to :attr:`edited`."""
         control = self.control
         editor: ValueEditor
-        if control.kind == 'bool':
+        if control.kind == 'flag':
+            # The row's check box alone sets the key, so this one stays hidden.
+            editor = QCheckBox('on')
+            editor.hide()
+        elif control.kind == 'bool':
             editor = QCheckBox('on')
             editor.toggled.connect(self._on_value_edited)
         elif control.kind == 'choice':
@@ -532,8 +208,10 @@ class FieldRow(QWidget):
     def _show(self, value: Any) -> None:
         """Put ``value`` in the value control without emitting :attr:`edited`.
 
-        A choice control shows None as its placeholder, and lists a value outside its
-        choices, so the row shows what the scene says and validation reports it.
+        A choice control shows None as its placeholder.  It lists a value set by the
+        scene outside its choices, so the row shows what the scene says and validation
+        reports it, and shows the placeholder for an unset row whose renderer's value is
+        outside them, so checking the row takes a value that it offers.
         """
         editor = self.editor
         editor.blockSignals(True)
@@ -543,8 +221,11 @@ class FieldRow(QWidget):
             if value is not None and value not in self._choices and not self.is_set():
                 value = None
             if value is not None and value not in self._choices:
-                self._choices.append(value)
-                editor.addItem(str(value))
+                if self.is_set():
+                    self._choices.append(value)
+                    editor.addItem(str(value))
+                else:
+                    value = None
             editor.setCurrentIndex(-1 if value is None else self._choices.index(value))
         elif isinstance(editor, QLineEdit):
             editor.setText(str(value))
@@ -557,13 +238,14 @@ class FieldRow(QWidget):
     def _refresh_state(self) -> None:
         """Enable the parts of the row that apply, and say in the tooltips why not.
 
-        The value control is enabled while the key is set and the camera uses it.  A
-        key the camera does not use is grayed out, but its check box stays enabled while
-        the scene sets it, so the operator can remove it.
+        The value control is enabled while the key is set and the scene uses it, except
+        for a flag, whose check box alone sets it.  A key that the scene does not use is
+        grayed out, but its check box stays enabled while the scene sets it, so the
+        operator can remove it.
         """
         available = self._unavailable is None
         self.set_check.setEnabled(available or self.is_set())
-        self.editor.setEnabled(available and self.is_set())
+        self.editor.setEnabled(available and self.is_set() and self.control.kind != 'flag')
         self.label.setEnabled(available)
         note = '' if available else f'{self._unavailable}\n\n'
         self.label.setToolTip(note + self.control.tooltip)
@@ -634,13 +316,16 @@ class FieldRow(QWidget):
         Checking the box first asks :attr:`before_set` to bring the renderer's value up
         to date, then writes that value exactly, however finely the control rounds it,
         until the operator edits the row.  A choice key whose renderer's value is not
-        among its choices, such as an unset filter, takes its first choice.
+        among its choices, such as an unset filter, takes its first choice, and a flag
+        is written true.
         """
         if checked:
             if self.before_set is not None:
                 self.before_set()
             value = self._unset_value
-            if isinstance(self.editor, QComboBox) and value not in self._offered:
+            if self.control.kind == 'flag':
+                value = True
+            elif isinstance(self.editor, QComboBox) and value not in self._offered:
                 value = self._offered[0] if self._offered else None
             if value is None:
                 self.set_check.blockSignals(True)
@@ -677,6 +362,12 @@ class FieldRow(QWidget):
         self.edited.emit()
 
 
+def _inner_paths(paths: Collection[str], key: str) -> list[str]:
+    """The paths under ``key``, each with the ``key.`` prefix removed."""
+    prefix = f'{key}.'
+    return [path.removeprefix(prefix) for path in paths if path.startswith(prefix)]
+
+
 class BlockControls(QWidget):
     """The generated controls of one typed scene block: one row per scalar key.
 
@@ -684,49 +375,73 @@ class BlockControls(QWidget):
         block: The typed block's dataclass.
         choice_keys: The key paths whose values come from the scene's camera, each
             edited by a list of choices that the owning panel fills.
+        flag_keys: The key paths that are written true or left out, each set by its
+            row's check box alone.
+        keys: The block's keys that get controls, or None for every key.
     """
 
     #: Emitted when the operator edits any key of the block.
     edited = pyqtSignal()
 
-    def __init__(self, block: type, *, choice_keys: Collection[str] = ()) -> None:
-        """Build a row per scalar field and a nested group per typed-block field."""
+    def __init__(
+        self,
+        block: type,
+        *,
+        choice_keys: Collection[str] = (),
+        flag_keys: Collection[str] = (),
+        keys: Collection[str] | None = None,
+    ) -> None:
+        """Build a row per scalar field, a nested group per typed-block field, and an
+        entry list per field that holds a list of typed blocks."""
         super().__init__()
         form = QFormLayout(self)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.rows: dict[str, FieldRow] = {}
         self.nested: dict[str, BlockControls] = {}
+        #: The entry list of each key that holds a list of typed blocks.
+        self.lists: dict[str, EntryList] = {}
         self._groups: dict[str, QGroupBox] = {}
         # Each nested group's tooltip: its key and the key's meaning.
         self._group_tips: dict[str, str] = {}
         exceptions: list[str] = []
         hints = typing.get_type_hints(block, include_extras=True)
         for item in dataclasses.fields(block):
+            if keys is not None and item.name not in keys:
+                continue
             control = field_control(item, hints[item.name])
             if control is not None:
                 if item.name in choice_keys:
                     control = dataclasses.replace(control, kind='choice', choices=())
+                elif item.name in flag_keys:
+                    control = dataclasses.replace(control, kind='flag')
                 row = FieldRow(control)
                 row.edited.connect(self.edited)
                 self.rows[item.name] = row
                 form.addRow(row.label, row)
                 continue
+            entry = _entry_block(hints[item.name])
             inner = _nested_block(hints[item.name])
-            if inner is None:
+            if entry is None and inner is None:
                 exceptions.append(item.name)
                 continue
-            prefix = f'{item.name}.'
+            tip = f'{item.name}: {declaration_of(item).description}'
+            group = QGroupBox(editor_label(item))
+            group.setToolTip(tip)
+            if entry is not None:
+                entries = EntryList(entry)
+                entries.edited.connect(self.edited)
+                self.lists[item.name] = entries
+                QVBoxLayout(group).addWidget(entries)
+                form.addRow(group)
+                continue
             controls = BlockControls(
-                inner,
-                choice_keys=[
-                    key.removeprefix(prefix) for key in choice_keys if key.startswith(prefix)
-                ],
+                typing.cast(type, inner),
+                choice_keys=_inner_paths(choice_keys, item.name),
+                flag_keys=_inner_paths(flag_keys, item.name),
             )
             controls.edited.connect(self.edited)
             self.nested[item.name] = controls
-            group = QGroupBox(editor_label(item))
-            self._group_tips[item.name] = f'{item.name}: {declaration_of(item).description}'
-            group.setToolTip(self._group_tips[item.name])
+            self._group_tips[item.name] = tip
             QVBoxLayout(group).addWidget(controls)
             self._groups[item.name] = group
             form.addRow(group)
@@ -736,6 +451,10 @@ class BlockControls(QWidget):
         self._unowned: dict[str, Any] = {}
         # Why the scene's camera does not use each key path, as last shown.
         self._unavailable: dict[str, str] = {}
+        # Whether the scene carries the block while it has no key, as a loaded empty block
+        # does until the operator edits it.
+        self._kept_empty = False
+        self.edited.connect(self._forget_kept_empty)
 
     def load(self, block: Mapping[str, Any] | None) -> None:
         """Show a scene block's values, every key left out of it unset.
@@ -746,18 +465,23 @@ class BlockControls(QWidget):
             block: The scene's block, or None when it is left out of the scene.
         """
         values: Mapping[str, Any] = block or {}
+        self._kept_empty = block is not None and not block
         for key, row in self.rows.items():
             row.load(values.get(key))
         for key, controls in self.nested.items():
             inner = values.get(key)
             controls.load(inner if isinstance(inner, Mapping) else None)
-        owned = self.rows.keys() | self.nested.keys()
+        for key, entries in self.lists.items():
+            listed = values.get(key)
+            listed = None if isinstance(listed, str) else listed
+            entries.load(listed if isinstance(listed, Sequence) else None)
+        owned = self.rows.keys() | self.nested.keys() | self.lists.keys()
         self._unowned = {key: value for key, value in values.items() if key not in owned}
         self._enable_groups()
 
     def block(self) -> dict[str, Any]:
-        """The block the controls describe: each set key, each nonempty nested block, and
-        each loaded key no generated control edits."""
+        """The block the controls describe: each set key, each nested block that is nonempty or
+        was loaded empty, each entry list, and each loaded key that no generated control edits."""
         block = dict(self._unowned)
         for key, row in self.rows.items():
             value = row.value()
@@ -765,9 +489,17 @@ class BlockControls(QWidget):
                 block[key] = value
         for key, controls in self.nested.items():
             inner = controls.block()
-            if inner:
+            if inner or controls._kept_empty:
                 block[key] = inner
+        for key, entries in self.lists.items():
+            listed = entries.entries()
+            if listed is not None:
+                block[key] = listed
         return block
+
+    def _forget_kept_empty(self) -> None:
+        """Stop carrying a loaded empty block once the operator edits it."""
+        self._kept_empty = False
 
     def show_unset(self, values: Mapping[str, Any]) -> None:
         """Show the renderer's value in each unset row.
@@ -826,6 +558,105 @@ class BlockControls(QWidget):
         return rows
 
 
+class EntryList(QWidget):
+    """The entries of a list of typed blocks: a group of generated rows per entry.
+
+    Each entry has a button that removes it, and the list a button that adds an entry
+    with every key unset.  The scene carries the list while it has an entry, and an
+    empty list loaded from a scene is kept until the operator edits the list.
+
+    Parameters:
+        entry: The typed block of one entry.
+    """
+
+    #: Emitted when the operator adds, removes, or edits an entry.
+    edited = pyqtSignal()
+
+    def __init__(self, entry: type) -> None:
+        """Build the empty list and its add button."""
+        super().__init__()
+        self._entry = entry
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self._entries_layout = QVBoxLayout()
+        layout.addLayout(self._entries_layout)
+        self.add_button = QPushButton('Add entry')
+        self.add_button.clicked.connect(self._on_add)
+        layout.addWidget(self.add_button)
+        # Each entry's group and controls, in list order.
+        self._groups: list[QGroupBox] = []
+        #: Each entry's controls, in list order.
+        self.entry_controls: list[BlockControls] = []
+        #: Each entry's remove button, in list order.
+        self.remove_buttons: list[QPushButton] = []
+        # Whether the scene carries the list while it is empty.
+        self._kept_empty = False
+
+    def load(self, entries: Sequence[Any] | None) -> None:
+        """Show a scene's entries, replacing the ones shown.
+
+        Parameters:
+            entries: The scene's list, or None when it is left out of the scene.
+        """
+        while self._groups:
+            self._remove_at(len(self._groups) - 1, renumber=False)
+        self._kept_empty = entries is not None
+        for entry in entries or ():
+            self._append(entry if isinstance(entry, Mapping) else None)
+
+    def entries(self) -> list[dict[str, Any]] | None:
+        """The list the entries describe, or None when the scene leaves it out."""
+        if not self.entry_controls and not self._kept_empty:
+            return None
+        return [controls.block() for controls in self.entry_controls]
+
+    def _append(self, values: Mapping[str, Any] | None) -> None:
+        """Add an entry showing ``values`` at the end of the list."""
+        controls = BlockControls(self._entry)
+        controls.load(values)
+        controls.edited.connect(self.edited)
+        group = QGroupBox()
+        layout = QVBoxLayout(group)
+        layout.addWidget(controls)
+        remove = QPushButton('Remove entry')
+        remove.clicked.connect(lambda _checked=False, box=group: self._on_remove(box))
+        layout.addWidget(remove)
+        self._entries_layout.addWidget(group)
+        self._groups.append(group)
+        self.entry_controls.append(controls)
+        self.remove_buttons.append(remove)
+        group.setTitle(f'Entry {len(self._groups)}')
+
+    def _remove_at(self, index: int, *, renumber: bool = True) -> None:
+        """Remove and delete the entry at ``index``.
+
+        Parameters:
+            index: The entry's position in the list.
+            renumber: Whether to number the remaining entries again.
+        """
+        group = self._groups.pop(index)
+        self.entry_controls.pop(index)
+        self.remove_buttons.pop(index)
+        self._entries_layout.removeWidget(group)
+        # Hidden at once: Qt deletes the group only when control returns to its event loop.
+        group.hide()
+        group.deleteLater()
+        if renumber:
+            for number, box in enumerate(self._groups, start=1):
+                box.setTitle(f'Entry {number}')
+
+    def _on_add(self) -> None:
+        """Add an entry with every key unset."""
+        self._append(None)
+        self.edited.emit()
+
+    def _on_remove(self, group: QGroupBox) -> None:
+        """Remove an entry; removing the last one leaves the list out of the scene."""
+        self._remove_at(self._groups.index(group))
+        self._kept_empty = False
+        self.edited.emit()
+
+
 class ScenePanel(Protocol):
     """The editor's controls for one block of the scene."""
 
@@ -880,8 +711,13 @@ class BlockPanel:
         title: The panel's group title; the key when None.
         choices: For each key whose values come from the scene's camera, returns the
             values it offers; the key's row lists them.
-        unavailable: Returns, for a scene validation accepts, why the scene's camera
-            does not use each such key, keyed by its path in the block.
+        unavailable: Returns, for a scene validation accepts, why the scene does not
+            use each such key, given its camera or its other keys, keyed by its path in
+            the block.
+        flags: The key paths that are written true or left out.
+        related_refusals: Whether the panel also shows a refusal line about a key
+            outside the block whose reason refers to the block's key, such as a rule that
+            makes another block's key required while this block is set.
     """
 
     def __init__(
@@ -895,6 +731,8 @@ class BlockPanel:
         title: str | None = None,
         choices: Mapping[str, ChoiceSource] | None = None,
         unavailable: Callable[[Mapping[str, Any]], Mapping[str, str]] | None = None,
+        flags: Collection[str] = (),
+        related_refusals: bool = False,
     ) -> None:
         """Build the panel's group, its generated controls, and its refusal line."""
         self.key = key
@@ -902,8 +740,9 @@ class BlockPanel:
         self._scene = scene
         self._choices = dict(choices or {})
         self._unavailable = unavailable
+        self._related_refusals = related_refusals
         self._group = QGroupBox(title or key)
-        self.controls = BlockControls(block, choice_keys=self._choices.keys())
+        self.controls = self._build_controls(block, flags)
         #: The lines of a refusal that concern the block, hidden while there are none.
         self.refusal = QLabel()
         self.refusal.setWordWrap(True)
@@ -915,6 +754,19 @@ class BlockPanel:
         self.controls.edited.connect(lambda: on_edit(self))
         for row in self.controls.all_rows().values():
             row.before_set = self._refresh
+
+    def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
+        """The panel's generated controls: a row or group for every key of the block.
+
+        Parameters:
+            block: The block's typed dataclass.
+            flags: The key paths that are written true or left out.
+        """
+        return BlockControls(block, choice_keys=self._choices.keys(), flag_keys=flags)
+
+    def _concerns(self, path: str) -> bool:
+        """Whether a refused key path lies inside the panel's block."""
+        return path == self.key or path.startswith(f'{self.key}.')
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it is now, if validation accepts it.
@@ -972,7 +824,56 @@ class BlockPanel:
             self._offer_choices(self._scene())
             for line in str(error).splitlines():
                 _, _, rest = line.partition(': ')
-                if rest.startswith(f'{self.key}.'):
+                path, _, reason = rest.partition(': ')
+                named = self._related_refusals and re.search(rf'\b{self.key}\b', reason)
+                if self._concerns(path) or named:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))
+
+
+class TopLevelPanel(BlockPanel):
+    """A scene panel for a few scalar keys at the top level of the scene.
+
+    Parameters:
+        keys: The top-level keys that the panel edits.
+        effective: Returns, for a scene validation accepts, the renderer's value of
+            each key that it can say.
+        scene: Returns the scene being edited.
+        on_edit: Called with the panel after each edit of its controls.
+        title: The panel's group title.
+    """
+
+    def __init__(
+        self,
+        keys: Collection[str],
+        *,
+        effective: Callable[[Mapping[str, Any]], Mapping[str, Any]],
+        scene: Callable[[], dict[str, Any]],
+        on_edit: Callable[['BlockPanel'], None],
+        title: str,
+    ) -> None:
+        """Build the panel's group with a row for each key."""
+        self.keys = tuple(keys)
+        super().__init__('', Scene, effective=effective, scene=scene, on_edit=on_edit, title=title)
+
+    def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
+        """A row for each of the panel's keys."""
+        return BlockControls(block, keys=self.keys)
+
+    def _concerns(self, path: str) -> bool:
+        """Whether a refused key path is one of the panel's keys."""
+        return path in self.keys
+
+    def load(self, scene: Mapping[str, Any]) -> None:
+        """Show the scene's values of the panel's keys."""
+        self.controls.load({key: scene[key] for key in self.keys if key in scene})
+
+    def save(self, scene: dict[str, Any]) -> None:
+        """Write each set key into the scene, and remove each unset one."""
+        block = self.controls.block()
+        for key in self.keys:
+            if key in block:
+                scene[key] = block[key]
+            else:
+                scene.pop(key, None)
