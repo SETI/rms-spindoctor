@@ -141,6 +141,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
                 'The largest number of low-order bits per sample that a block may send unencoded.'
             ),
         ),
+        label='Compression-truncated lines',
         slot=5,
         summary=(
             'Line ends lost where a lossless compressor cannot fit a pair of '
@@ -527,6 +528,7 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
             8,
             description=('The side length, in pixels, of each square block that is transformed.'),
         ),
+        label='DCT compression',
         slot=1,
         summary=(
             'Block edges and ringing from quantizing the image in blocks of the cosine transform.'

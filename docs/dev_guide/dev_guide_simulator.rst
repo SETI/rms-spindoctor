@@ -1930,7 +1930,7 @@ detector-electronics effect, an archive-processing scar) the operator opts into
 one at a time. The modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the ``ARTIFACT_MODES`` registry
 is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode`
-fixes the mode's name, its rendering stage (``telemetry`` or ``detector``), its
+fixes the mode's name, its label (the name in words that the sim editor shows as the group's title, derived from the name unless the entry declares one), its rendering stage (``telemetry`` or ``detector``), its
 slot (its position in that stage's application order), its parameters, its activation key with that key's meaning for the mode, and a sentence
 saying what it plants. Each :class:`~spindoctor.sim.artifact_modes.params.ModeParam`
 gives a parameter's type as a schema annotation, such as ``NonNeg``, ``Unit``, or
@@ -5549,11 +5549,11 @@ mixin per schema block to scene panels, one per scene block. A panel owns its
 controls, loads them from the scene, and writes its block back. For each key left out
 of the scene, it shows the value that ``resolve_render_settings`` gives the renderer.
 It also shows the lines of any refusal about its block. The window holds the panels in
-a list and talks to each only through the ``ScenePanel`` protocol, and after each panel
-edit it refreshes the artifact mode rows, since the detector model and binning decide
-which modes a scene can use. The ``detector``, ``noise``, ``optics``, and
-``spk_error`` blocks and the ``oversample`` key are panels; the other blocks are still
-mixins:
+a list and talks to each only through the ``ScenePanel`` protocol. After each panel
+edit, and after a camera change, it asks the artifacts panel to gray out the modes that
+the scene cannot use, since the camera, the detector model, and the quantization decide
+them. The ``detector``, ``noise``, ``optics``, ``spk_error``, and ``artifacts``
+blocks and the ``oversample`` key are panels; the other blocks are still mixins:
 
 .. list-table::
    :widths: 30 70
@@ -5573,7 +5573,14 @@ mixins:
        ``spindoctor.sim.scene.declare``), and its tooltip starts with the key. A
        number holds as many decimals as its hint's ``decimals`` or ``step`` give,
        else four, and shows its value without trailing zeros, in scientific notation
-       below 0.001.
+       below 0.001. A number whose range spans at most one unit steps by 0.01 unless
+       its hint gives a step. An integer whose check accepts a few values (an
+       artifact mode's ``int_choice``) gets a list of those values, and a list of a
+       fixed number of numbers gets one number control per item, five to a line. A
+       field whose scene key differs from its name, such as an artifact-mode parameter
+       whose key is a Python keyword, is edited under the key held in its metadata
+       (``scene_key`` in ``spindoctor.sim.scene.declare``). A long row puts its
+       control below its label, so a panel fits a narrow tab.
    * - ``scene_panel.py``
      - The ``ScenePanel`` protocol and the controls generated from the typed scene's
        field table. Each scalar field gets a row: a check box that says whether the
@@ -5588,7 +5595,7 @@ mixins:
        scene carries the list while it has an entry, and an empty list loaded from a
        scene stays in the saved scene until the list is edited; removing the last entry
        leaves the key out. A field that no generated control edits, such as a list of
-       numbers, is listed as an exception for its panel to handle. A panel may give
+       numbers of any length, is listed as an exception for its panel to handle. A panel may give
        some keys a list of choices read from the scene's camera, and may list keys that
        the scene does not use, given its camera or its other keys, each with a reason:
        such a row is grayed out, with the reason in its tooltip, but keeps its check
@@ -5632,9 +5639,33 @@ mixins:
        since the displacement scales with it. The panel also shows the refusal of a
        body's or the ring system's range, which ``spk_error`` makes required.
    * - ``artifacts_tab.py``
-     - The Artifacts tab: the instrument-defaults switch, the ``detector`` and
-       ``noise`` panels, and the artifact mode rows. With the instrument defaults on,
-       each mode's row shows the values given to the mode by the defaults.
+     - The ``artifacts`` panel and the Artifacts tab's layout: the
+       ``instrument_defaults`` groups and the ``adversarial`` flag, the ``detector``
+       and ``noise`` panels, and a mode panel per registered mode, grouped by stage.
+       An unset parameter shows the value used by the renderer
+       (``artifacts_effective_values``): ``resolve_mode_with_catalog`` with the
+       camera's map under the ``detector_artifacts`` group for a detector-stage mode,
+       as the renderer resolves it, then ``unset_render_values`` in
+       ``spindoctor.sim.artifact_modes`` for a key left unset by the scene, the
+       camera, and the registry. That function holds the renderer's own rules, which the
+       renderer calls too: a truncated frame's lines from its fraction, the centered
+       truth and cutout windows, the residual image's offset, a radiation transient's
+       charge at the full well, and a binned frame's gap sizes; any other unset number
+       is 0, except the fixed ``count`` of ``dead_pixels`` and ``dead_columns``, which
+       stays unset so that ``expected_events`` draws the count (a ``count`` of 0 asks
+       for no events and cannot be set beside ``expected_events``). A mode that the scene cannot use is grayed out with the reason
+       (``artifact_mode_reasons``): the camera does not offer it, the detector chain
+       does not render it, or compression cuts on a frame quantized to 8-bit words. So
+       is the camera's detector-artifacts group when it would turn on such a mode. The
+       tab scrolls up and down only. A test compares each unset row with the
+       renderer's resolved configuration on every camera, with and without the camera's
+       detector artifacts.
+   * - ``artifact_mode_rows.py``
+     - One mode's panel: a checkable group whose check box writes an empty map for
+       the mode, holding the generated rows of the mode's parameter type. Setting the
+       fixed ``count`` of ``dead_pixels`` or ``dead_columns`` unsets
+       ``expected_events``, and the reverse. A mode turned on by the camera's detector
+       artifacts says so in its title.
    * - ``background_stars.py``
      - Background-sky ``sky_counts`` controls (density factor, count-law a and
        b, diffuse floor) behind a whole-block enable checkbox under absent-key

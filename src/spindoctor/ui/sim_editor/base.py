@@ -33,6 +33,7 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.ui.common import ZoomPanController
+from spindoctor.ui.sim_editor.artifacts_tab import ArtifactsPanel
 from spindoctor.ui.sim_editor.body_mesh_keys import MeshKeyStash
 from spindoctor.ui.sim_editor.full_render import FullRenderRunner
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ScenePanel, TopLevelPanel
@@ -114,9 +115,7 @@ class SimEditorBase(QMainWindow):
 
     # ---- Artifacts tab: fixed tab and its groups ----
     _artifacts_tab: QWidget
-    _default_group_checks: dict[str, QCheckBox]
-    _adversarial_check: QCheckBox
-    _mode_rows: dict[str, Any]
+    _artifacts_panel: ArtifactsPanel
 
     # ---- General tab: PSF preview ----
     _psf_group: QGroupBox
@@ -228,18 +227,6 @@ class SimEditorBase(QMainWindow):
 
     def _set_sky_widgets_enabled(self, enabled: bool) -> None:
         """Enable/disable the sky_counts widgets (BackgroundStarsMixin)."""
-        raise NotImplementedError
-
-    def _build_artifacts_tab(self) -> QWidget:
-        """Build the Artifacts tab (implemented in ArtifactsTabMixin)."""
-        raise NotImplementedError
-
-    def _sync_artifacts_from_params(self) -> None:
-        """Sync the Artifacts-tab widgets from sim_params (ArtifactsTabMixin)."""
-        raise NotImplementedError
-
-    def _refresh_artifact_mode_availability(self) -> None:
-        """Refresh per-instrument mode-row availability (ArtifactsTabMixin)."""
         raise NotImplementedError
 
     def _select_instrument(self, instrument: str) -> None:

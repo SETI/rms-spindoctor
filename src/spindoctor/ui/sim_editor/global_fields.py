@@ -324,9 +324,9 @@ class GlobalFieldsMixin(SimEditorBase):
         """Update the emulated instrument and refresh the PSF preview."""
         self.sim_params['instrument'] = text or 'generic'
         self._update_psf_preview()
-        # The Artifacts tab's mode rows enable or disable by the new instrument's
-        # availability.  The scene panels show the new camera's values after the redraw.
-        self._refresh_artifact_mode_availability()
+        # The artifact modes gray out at once for the new camera.  The scene panels show
+        # the new camera's values after the redraw.
+        self._artifacts_panel.show_availability(self.sim_params)
         self._updater.request_update()
 
     def _on_closest_planet(self, text: str) -> None:

@@ -22,11 +22,13 @@ except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
+from spindoctor.sim.artifact_modes.params import int_list
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
 from spindoctor.ui.sim_editor.field_control import (
     FieldControl,
+    ListBox,
     NumberBox,
     field_control,
     number_text,
@@ -384,6 +386,18 @@ def test_checking_a_choice_row_skips_a_displayed_default(qapp: QApplication) -> 
     assert controls.block() == {'count': 2}
 
 
+def test_a_cleared_loaded_value_is_not_offered_again(qapp: QApplication) -> None:
+    """A loaded value outside the choices is not written after its row is cleared and checked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.load({'count': 7})
+    row = controls.rows['count']
+    row.set_check.setChecked(False)
+    controls.show_unset({'count': 7})
+    row.set_check.setChecked(True)
+    assert controls.block() == {'count': 2}
+
+
 def test_an_unset_default_outside_the_choices_is_not_listed(qapp: QApplication) -> None:
     """The renderer's value for an unset choice row stays out of the row's choices."""
     controls = BlockControls(_Block, choice_keys=('count',))
@@ -508,3 +522,21 @@ def test_a_block_panel_shows_a_refusal_naming_the_block_itself(qapp: QApplicatio
     )
     panel.show_refusal(SimSceneValidationError('scene: detector: invalid detector block'))
     assert panel.refusal.text() == 'detector: invalid detector block'
+
+
+def test_an_integer_list_item_follows_the_declared_step(qapp: QApplication) -> None:
+    """An integer list whose hint gives a step moves by that step."""
+
+    @dataclass
+    class _Steps:
+        pair: int_list(2) | None = optional(  # type: ignore[valid-type]
+            'truth', 'A pair.', when_absent='none', editor=EditorHint(0.0, 100.0, step=5.0)
+        )
+
+    item = next(iter(dataclasses.fields(_Steps)))
+    control = field_control(item, typing.get_type_hints(_Steps, include_extras=True)['pair'])
+    assert control is not None
+    box = ListBox(control)
+    box.items[0].setValue(10)
+    box.items[0].stepUp()
+    assert box.items[0].value() == 15

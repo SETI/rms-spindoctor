@@ -281,6 +281,27 @@ are grayed out until the reference range is set, because the displacement is zer
 without it. The error needs a range for every body and for the ring system, and the
 group shows the reason when one is missing.
 
+The Artifacts tab also has a group for each defect (see the next section), under the
+telemetry and detector stages that draw them. Each group is titled with the defect's name in
+words, such as "Hot pixels", and its tooltip begins with the scene key. A defect's check box says whether the
+scene adds the defect's configuration. Checking the box adds the configuration with all of its settings left out,
+and each setting then has a row that works like the detector group's. The defect appears in
+the image only when its activation setting (an expected count, a rate, a probability, or a pixel
+fraction) is positive, unless the camera's detector artifacts turn the defect on, so set that
+row after you check the box. For dead pixels and dead columns, a positive fixed count also
+activates the defect, without an expected count. An unchecked row
+shows the value used by the simulator: the camera's own value, such as its hot-pixel
+charge, or the value that follows from another setting, such as the number of lines cut
+by a truncated frame's fraction, or a window centered in the frame. Dead pixels and dead
+columns take either a fixed count or an expected count, and checking one of the two rows
+clears the other. A defect that the scene's camera or detector cannot draw is grayed
+out, and its tooltip says why. While the scene plants such a defect, its check box stays
+available, so you can take it out. When the camera's detector artifacts are turned on,
+each defect that the camera turns on says so in its title, and the camera's detector
+artifacts check box is grayed out when the camera would turn on a defect that the
+scene's detector cannot draw. The tab scrolls up and down only, and its groups fit the
+width of the window.
+
 The random pixel loss (the missing-data rate, in the detector group) and the cosmic-ray
 rate (in the detector noise group) work on every camera. The detector group also sets
 the image's saturation level. On a camera that delivers raw counts the
