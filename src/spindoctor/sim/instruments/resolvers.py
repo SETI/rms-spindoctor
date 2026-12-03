@@ -17,8 +17,9 @@ raises :class:`ValueError` if the catalog doesn't hold the name.
 combination the frame was shot through, written as the product label writes it,
 with the elements joined by ``+`` (for example ``'CL1+CL2'`` for a two-wheel
 camera).  Each instrument's entry catalogs its combinations under ``filters``,
-along with the clear combination its star zero point refers to and the clear
-element each polarizer folds onto.  The catalog value is the electrons per second
+along with the clear combination its star zero point refers to; a combination that
+holds a polarizer is cataloged under its own key, at its transmission for
+unpolarized light.  The catalog value is the electrons per second
 one native pixel collects from a surface at I/F 1.0, so the detector chain renders
 a signal of 1.0 at that rate and the calibrated products divide by the same scale.
 If a scene does not set a filter, it keeps the nominal scale its detector entry declares
@@ -713,14 +714,11 @@ def _require_filters(instrument: str | None) -> Filters:
 
 
 def canonical_filter(instrument: str | None, filter_name: str) -> str:
-    """Fold a filter combination onto its cataloged spelling.
+    """Return a filter combination in its cataloged spelling.
 
     Each ``+``-separated element is stripped of surrounding whitespace and
-    upper-cased, and a polarizer listed in the instrument's ``filters.polarizer_clear``
-    becomes the clear element of its wheel, so ``'p120+grn'`` reads as
-    ``'CL1+GRN'`` on a camera whose ``P120`` folds onto ``CL1``.  The catalog
-    refuses a filter table or polarizer spelled any other way, since no scene
-    spelling could reach it.
+    upper-cased, so ``' p120 + grn '`` reads as ``'P120+GRN'``.  The catalog refuses
+    a filter table key spelled any other way, since no scene spelling could reach it.
 
     Parameters:
         instrument: The sim instrument name.
@@ -732,10 +730,8 @@ def canonical_filter(instrument: str | None, filter_name: str) -> str:
     Raises:
         ValueError: If the instrument is not in the catalog.
     """
-    filters = instrument_entry(instrument).filters
-    polarizers = {} if filters is None else filters.polarizer_clear
-    elements = canonical_filter_elements(filter_name)
-    return '+'.join(polarizers.get(element, element) for element in elements)
+    instrument_entry(instrument)
+    return '+'.join(canonical_filter_elements(filter_name))
 
 
 def cataloged_filters(instrument: str | None) -> tuple[str, ...]:

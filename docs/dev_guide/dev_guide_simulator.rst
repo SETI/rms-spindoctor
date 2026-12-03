@@ -1619,7 +1619,7 @@ one inherited readout mode and ``distortion_residual: null`` drops the inherited
 residual. The merged entry is then checked as a whole, so removing a required key
 fails. A null removes nothing in an entry without a ``base``, or for a key the base
 doesn't have, so the load fails with a message that gives the key. That includes
-a key nested under a mapping the base lacks, such as a polarizer in a ``filters``
+a key nested under a mapping the base lacks, such as a combination in a ``filters``
 block the base doesn't state. A null list item fails too: a list replaces the
 base's whole list, so an item has nothing to remove. ``aliases`` and
 ``realism_cohort`` belong to one entry only. A base doesn't pass them on, so a
@@ -1675,8 +1675,8 @@ top-level value isn't a mapping. Within an entry, the load fails on:
   file that holds it), or a real cohort camera that two entries both claim (the
   message gives both entries);
 * anything the entry refers to but doesn't define: a default gain state missing
-  from its gain table, a clear filter or polarizer element missing from the
-  filter table, a default downlink table the entry doesn't list, or shape
+  from its gain table, a clear filter missing from the filter table, a default
+  downlink table the entry doesn't list, or shape
   defaults or an ``instrument_defaults`` entry for a mode the entry doesn't
   offer; and a ``generic`` entry without ``detector.calibrated_sky_if``, since
   every entry that doesn't set its own falls back on that value;
@@ -1696,18 +1696,15 @@ top-level value isn't a mapping. Within an entry, the load fails on:
   without a positive activation key; a mode the entry offers, gives shape
   defaults, or turns on although its detector model has no stage for the mode
   (see the detector-stage modes below); an unavailability reason for a mode the
-  entry offers; a filter or polarizer spelled other than canonically; a filter
-  table key that contains a polarizer, which no scene can select because a
-  scene's filter folds each polarizer onto its wheel's clear element before
-  lookup; a ``dark_sky_ceiling_if`` on an entry whose ``data_units`` is
-  ``raw_dn``, since the realism match applies the ceiling only to calibrated
-  frames; and a ``dark_sky_ceiling_if`` in a readout mode, since the realism
+  entry offers; a filter spelled other than canonically; a
+  ``dark_sky_ceiling_if`` on an entry whose ``data_units`` is ``raw_dn``, since
+  the realism match applies the ceiling only to calibrated frames; and a ``dark_sky_ceiling_if`` in a readout mode, since the realism
   match reads the ceiling from the ``detector`` block alone.
 
 Three rules shape what an entry may state. **Canonical filter spelling:** a
 scene's ``detector.filter`` is read element by element, stripped of spaces and
-upper-cased, so the filter table's keys and the polarizer names must already be
-in that form (``CL1+GRN``, ``P120``); the load fails on ``Red`` with a message
+upper-cased, so the filter table's keys must be written in that form
+(``CL1+GRN``, ``P120+GRN``); the load fails on ``Red`` with a message
 that says to write ``RED``. **Contiguous gain states:** the gain states are
 integers that run without a gap from the lowest one. Both ``{2: 28.0}`` and
 ``{0: ..., 1: ..., 2: ..., 3: ...}`` are contiguous. This lets the scene
@@ -1885,7 +1882,6 @@ The keys of an entry, all directly under the instrument's top-level key:
      - ``throughput_e_per_s_per_if`` (electrons per second per native pixel at
        I/F 1.0, by filter combination, spelled canonically), ``clear`` (the
        combination the star zero point refers to), and optionally
-       ``polarizer_clear`` (the clear element each polarizer folds onto) and
        ``passbands`` (the name of a table in ``sim/instruments/passbands/`` of
        each combination's system transmission against wavelength, which a
        wavelength-dependent body property such as Titan's haze weights by the
@@ -5136,9 +5132,10 @@ The values come from Cassini raw/CALIB pairs: the CISSCAL efficiency and
 absolute-correction factors in each CALIB label, times a camera constant fitted
 on 12-bit pairs, with measured values for the combinations that 12-bit pairs
 cover. The clear throughputs are 1.45 million e-/s per I/F for the NAC and 13.5
-million for the WAC. A polarizer reads as the clear element of its wheel, as
-CISSCAL treats it. Setting a filter on a camera without a table, or one the
-table doesn't list, is a validation error, and so is setting ``filter``
+million for the WAC. A combination that holds a polarizer has its own entry, at
+its transmission for unpolarized light (see :ref:`the Cassini ISS chapter
+<coiss-filter-throughputs>`). Setting a filter on a camera without a table, or
+one the table doesn't list, is a validation error, and so is setting ``filter``
 together with ``exposure_ref_sec``.
 
 A scene that doesn't name a filter keeps the nominal scale its instrument entry
