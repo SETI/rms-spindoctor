@@ -16,6 +16,7 @@ model aims at.
 """
 
 import math
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -27,18 +28,27 @@ from tests.spindoctor.sim.scenes import (
     typed_moonlet,
 )
 
+from spindoctor.schema import parse
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.clutter import moonlet_disc_coverage, propeller_tau_factor
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.shared.ring import (
+    RingOrbit,
     compute_orbit_radii,
-    ring_orbit_from_mapping,
+    ring_orbit,
     ring_plane_from_sky,
     ring_sky_from_plane,
 )
 from spindoctor.support.types import NDArrayFloatType
+
+
+def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
+    """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
+
 
 _RADIUS = 1.0e5
 _SIZE = 32
@@ -308,7 +318,7 @@ def _authored_tau(
     ``width_px`` out.
     """
     tau = float(feature['tau'])
-    orbit = ring_orbit_from_mapping(feature['orbit'])
+    orbit = _ring_orbit(feature['orbit'])
     inner = compute_orbit_radii(lam, orbit, epoch=0.0, time=0.0)
     if feature['kind'] == 'edge':
         return (

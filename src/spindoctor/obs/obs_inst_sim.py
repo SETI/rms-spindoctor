@@ -30,8 +30,10 @@ from spindoctor.sim.instruments.navigator_link import (
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import build_nav_params
+from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC, NavigatorScene
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 
@@ -70,8 +72,9 @@ class ObsSim(ObsSnapshotInst):
     model_source = 'scene_view'
     """Its navigation models build from the scene's navigator view, ``nav_params``."""
 
-    nav_params: dict[str, Any]
-    """The scene with every truth key stripped: all the navigator may read."""
+    nav_params: NavigatorScene
+    """The scene's navigator view, typed by the idealized types: all the navigator may
+    read."""
 
     def __init__(self, snapshot: Snapshot, **kwargs: Any) -> None:
         super().__init__(snapshot, **kwargs)
@@ -208,11 +211,13 @@ class ObsSim(ObsSnapshotInst):
                 inst_config, fit_camera_rotation=bool(fit_rotation_override)
             )
 
-        # The information boundary: nav_params is sim_params with every
-        # truth key stripped and per-body nav_override overlaid (the
+        # The information boundary: nav_params is the scene's navigator view, built
+        # from the idealized types with each body's nav_override overlaid (the
         # navigator sees the geometry it believes, never the true values
         # underneath).  See spindoctor.sim.scene.boundary.build_nav_params.
-        nav_params = build_nav_params(sim_params)
+        # The render validated the scene under the same label, so the typed scene comes
+        # from the validation cache.
+        nav_params = build_nav_params(validate_scene(sim_params, source=label))
 
         # A body that carries body-shape attributes gets an entry in the navigator's
         # body definitions for this run, so the navigator reads it as it would a
@@ -327,7 +332,7 @@ class ObsSim(ObsSnapshotInst):
         # A binned frame reads its readout mode's values from the navigator block, or
         # the unbinned values when the block has no entry for the readout mode, and its
         # pixels are b native pixels on a side (#993).
-        binning = int(self.nav_params['binning'])
+        binning = self.nav_params.binning
         if binning != 1:
             mode = (inst_noise.by_binning or {}).get(binning)
             if mode is not None:
@@ -336,7 +341,8 @@ class ObsSim(ObsSnapshotInst):
             star_psf_sigma /= binning
         # The scene's idealized exposure (navigator-visible; see the docstring
         # for why the Snapshot's reference texp is not consulted here).
-        exposure = float(self.nav_params.get('exposure_sec', 1.0))
+        exposure_sec = self.nav_params.exposure_sec
+        exposure = DEFAULT_EXPOSURE_SEC if exposure_sec is None else float(exposure_sec)
         # Peak DN of a magnitude-0 star: its total over the Gaussian PSF core, which
         # counts as at least one pixel.
         core_area_px = max(2.0 * math.pi * star_psf_sigma**2, 1.0)

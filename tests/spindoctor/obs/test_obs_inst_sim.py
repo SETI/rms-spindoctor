@@ -114,7 +114,7 @@ def test_scene_file_supplies_the_sim_params(tmp_path: Path) -> None:
     scene_path = tmp_path / 'pebble.yaml'
     save_sim_scene(_body_scene(), scene_path)
     obs = ObsSim.from_file(scene_path)
-    assert obs.nav_params['scene_name'] == 'pebble'
+    assert obs.nav_params.scene_name == 'pebble'
     assert np.asarray(obs.data).shape == (_SIZE, _SIZE)
 
 
@@ -157,7 +157,7 @@ def test_scene_url_is_fetched_before_it_is_parsed(
     # escape and spells a drive letter the way a URL spells one, neither of
     # which an interpolated POSIX path does.
     obs = ObsSim.from_file(scene_path.as_uri())
-    assert obs.nav_params['scene_name'] == 'pebble_url'
+    assert obs.nav_params.scene_name == 'pebble_url'
 
 
 def _star_limit_obs(instrument: str, exposure_sec: float, *, binning: int | None = None) -> ObsSim:

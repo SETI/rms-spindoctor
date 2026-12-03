@@ -6,6 +6,7 @@ from tests.shims import bare_nav_context
 
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.scene.idealized import IdealizedBody
 
 __all__ = [
     'LIMB_SIZE',
@@ -49,17 +50,17 @@ def limb_obs() -> ObsSim:
     )
 
 
-def body_feature_types(obs: ObsSim, body_params: dict[str, Any]) -> list[str]:
+def body_feature_types(obs: ObsSim, body_params: IdealizedBody) -> list[str]:
     """Build the model and return the feature-type names it emits."""
-    model = NavModelBodySimulated('body', obs, body_params['name'], body_params)
+    model = NavModelBodySimulated('body', obs, body_params.name_at(0), body_params)
     model.create_model()
     features = model.to_features(bare_nav_context(obs))
     return [f.feature_type.name for f in features]
 
 
-def large_body(**overrides: Any) -> dict[str, Any]:
+def large_body(**overrides: Any) -> IdealizedBody:
     """A well-resolved sphere (diameter 130 px) at low phase."""
-    params = {
+    params: dict[str, Any] = {
         'name': 'RHEA',
         'center_v': LIMB_SIZE / 2.0,
         'center_u': LIMB_SIZE / 2.0,
@@ -70,18 +71,18 @@ def large_body(**overrides: Any) -> dict[str, Any]:
         'phase_angle': 30.0,
     }
     params.update(overrides)
-    return params
+    return IdealizedBody(**params)
 
 
 def limb_feature(
     obs: ObsSim,
-    body_params: dict[str, Any],
+    body_params: IdealizedBody,
     *,
-    sibling_bodies: list[dict[str, Any]] | None = None,
+    sibling_bodies: list[IdealizedBody] | None = None,
 ) -> Any:
     """Build the model and return its emitted LIMB_ARC feature, or None."""
     model = NavModelBodySimulated(
-        'body', obs, body_params['name'], body_params, sibling_bodies=sibling_bodies
+        'body', obs, body_params.name_at(0), body_params, sibling_bodies=sibling_bodies
     )
     model.create_model()
     for feature in model.to_features(bare_nav_context(obs)):

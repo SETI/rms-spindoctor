@@ -40,7 +40,7 @@ import numpy as np
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth import Star
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.sim.shared.stars import DEFAULT_PSF_SIZE, star_record_from_values
+from spindoctor.sim.shared.stars import star_record
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayFloatType
@@ -164,38 +164,6 @@ def _deposit_point_mass(
                 img[vv, uu] += weight * frac
 
 
-def _star_record_from_typed(
-    star: Star, *, index: int, default_v: float, default_u: float
-) -> MutableStar:
-    """Build one catalog star record from a typed scene star.
-
-    This reads the entry as :func:`~spindoctor.sim.shared.stars.star_record_from_params`
-    reads a mapping, with the same defaults.
-
-    Parameters:
-        star: One typed scene ``stars`` entry (idealized keys only are read).
-        index: Zero-based position in the scene's star list.
-        default_v: V position used when the entry has no ``v`` (frame center).
-        default_u: U position used when the entry has no ``u`` (frame center).
-
-    Returns:
-        A fully populated star record at the unshifted catalog position.
-    """
-    psf_size = star.psf_size if star.psf_size is not None else DEFAULT_PSF_SIZE
-    return star_record_from_values(
-        index=index,
-        catalog_name=str(declared_value(star, 'catalog_name')),
-        name=star.name if star.name is not None else f'SIM-{index + 1}',
-        v=float(default_v if star.v is None else star.v),
-        u=float(default_u if star.u is None else star.u),
-        move_v=float(declared_value(star, 'move_v')),
-        move_u=float(declared_value(star, 'move_u')),
-        vmag=float(declared_value(star, 'vmag')),
-        spectral_class=str(declared_value(star, 'spectral_class')),
-        psf_size=(int(psf_size[0]), int(psf_size[1])),
-    )
-
-
 @lru_cache(maxsize=1)
 def _render_stars_cached(
     size_v: int,
@@ -278,9 +246,7 @@ def _render_stars_cached(
         # model, so both sides' catalog defaults match.  It reads only idealized
         # keys, so the record carries the catalog (v, u) and vmag -- never the
         # planted error that displaces the rendered star below.
-        star = _star_record_from_typed(
-            star_params, index=i, default_v=size_v / 2, default_u=size_u / 2
-        )
+        star = star_record(star_params, index=i, default_v=size_v / 2, default_u=size_u / 2)
         sim_star_list.append(star)
 
         # The record states the catalog position in pixel corner coordinates on

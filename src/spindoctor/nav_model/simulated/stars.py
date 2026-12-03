@@ -26,7 +26,8 @@ from spindoctor.nav_model.stars.nav_model_stars import (
     _star_summary,
 )
 from spindoctor.obs import ObsSnapshotInst
-from spindoctor.sim.shared.stars import star_record_from_params
+from spindoctor.sim.scene.idealized import NavigatorScene
+from spindoctor.sim.shared.stars import star_record
 from spindoctor.support.time import now_dt
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
@@ -68,7 +69,7 @@ class NavModelStarsSimulated(NavModelStars):
             least one star, else ``[]``.
         """
         nav_params = getattr(obs, 'nav_params', None)
-        if not isinstance(nav_params, dict) or not nav_params.get('stars'):
+        if not isinstance(nav_params, NavigatorScene) or not nav_params.stars:
             return []
         return [cls('stars', obs, config=config)]
 
@@ -88,14 +89,13 @@ class NavModelStarsSimulated(NavModelStars):
         self._metadata['end_time'] = None
         self._metadata['elapsed_time_sec'] = None
         with self.log_section('CREATE SIMULATED STARS MODEL'):
-            nav_params = getattr(self.obs, 'nav_params', None) or {}
+            nav_params = getattr(self.obs, 'nav_params', None)
+            entries = nav_params.stars if isinstance(nav_params, NavigatorScene) else None
             default_v = float(self.obs.data_shape_v) / 2.0
             default_u = float(self.obs.data_shape_u) / 2.0
             stars: list[MutableStar] = [
-                star_record_from_params(
-                    star_params, index=i, default_v=default_v, default_u=default_u
-                )
-                for i, star_params in enumerate(nav_params.get('stars') or [])
+                star_record(entry, index=i, default_v=default_v, default_u=default_u)
+                for i, entry in enumerate(entries or ())
             ]
             self._stars = stars
             self._smear_vu = (0.0, 0.0)

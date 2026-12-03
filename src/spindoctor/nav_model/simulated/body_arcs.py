@@ -20,7 +20,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Protocol
 
 import numpy as np
 
@@ -40,6 +40,7 @@ from spindoctor.nav_model.nav_model_body import (
 )
 from spindoctor.nav_model.simulated.predicted_body import PredictedBody, predicted_canvas_px
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.image import shift_array
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -139,7 +140,7 @@ class BodyArcInputs:
     """
 
     obs: ObsSnapshotInst
-    nav_body: dict[str, Any]
+    nav_body: IdealizedBody
     config: Config
     body_name: str
     source_model: str

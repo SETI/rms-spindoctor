@@ -55,7 +55,7 @@ from spindoctor.config.sections_camera import CameraBlock, ExtfovMargin
 from spindoctor.schema import Issue, Layer, SchemaError, parse
 from spindoctor.sim.instruments.catalog import InstrumentCatalog, load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
-from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS
+from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS, NavigatorScene
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, overlay_camera_block
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_optics import OpticsPsf
@@ -232,7 +232,7 @@ _GAIN_MATCH_FRACTION = 0.10
 
 
 def navigator_readout_state(
-    nav_params: Mapping[str, Any],
+    nav_params: NavigatorScene,
     block: CameraBlock,
 ) -> tuple[str, str | None]:
     """Return a frame's readout mode and gain state as the navigator's tables spell them.
@@ -250,10 +250,10 @@ def navigator_readout_state(
         and the key of the block's gain state nearest the frame's gain, or None when no
         listed state is within 10% of it.
     """
-    binning = int(nav_params['binning'])
+    binning = nav_params.binning
     mode = 'FULL' if binning == 1 else f'SUM{binning}'
-    defaults = resolve_detector_defaults(nav_params.get('instrument'), binning)
-    state = nav_params.get('gain_state')
+    defaults = resolve_detector_defaults(nav_params.instrument, binning)
+    state = nav_params.gain_state
     if state is None:
         state = defaults.default_gain_state or 0
     table = defaults.gain_e_per_dn_by_state
@@ -303,7 +303,7 @@ def resolve_extfov_margin(
     return fallback[size_v]
 
 
-def scene_body_shape_config(config: Config, nav_params: Mapping[str, Any]) -> Config:
+def scene_body_shape_config(config: Config, nav_params: NavigatorScene) -> Config:
     """The configuration with a scene's body-shape attributes in its body definitions.
 
     Each body of the navigator's view that sets any of
@@ -324,13 +324,15 @@ def scene_body_shape_config(config: Config, nav_params: Mapping[str, Any]) -> Co
         ``config``'s overrides and the layer.
     """
     entries: dict[str, dict[str, Any]] = {}
-    for body in nav_params.get('bodies') or []:
-        entry = {key: body[key] for key in BODY_SHAPE_KEYS if key in body}
+    for body in nav_params.bodies or []:
+        entry = {
+            key: getattr(body, key) for key in BODY_SHAPE_KEYS if getattr(body, key) is not None
+        }
         if not entry:
             continue
         if 'ellipsoid_rms_residual_km' in entry:
             entry['ellipsoid_rms_residual_basis'] = 'estimate'
-        entries[str(body['name']).upper()] = entry
+        entries[str(body.name).upper()] = entry
     if not entries:
         return config
     # This per-run layer should move to Config.with_layer when that exists (#1426).

@@ -46,9 +46,6 @@ from spindoctor.sim.scene.truth_body import (
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.mesh import (
-    DEFAULT_MESH_LUMPINESS,
-    DEFAULT_MESH_N_LAT,
-    DEFAULT_MESH_N_LON,
     Mesh,
     MeshBodyRender,
     MeshBodySpec,
@@ -57,7 +54,7 @@ from spindoctor.sim.shared.mesh import (
 )
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
-__all__ = ['clear_mesh_shape_caches', 'mesh_spec_from_body', 'render_single_mesh_body']
+__all__ = ['clear_mesh_shape_caches', 'render_single_mesh_body']
 
 
 def _perturb_mesh_radially(mesh: Mesh, field: ReliefField) -> Mesh:
@@ -304,25 +301,6 @@ class _MeshStreams:
     drawn_deg: list[float] | None
 
 
-def mesh_spec_from_body(body: Body) -> MeshBodySpec:
-    """The mesh shape and pose of a body, each key it leaves out at its default.
-
-    Parameters:
-        body: The body (its ``mesh_*`` keys and ``pose_euler_deg`` are read).
-
-    Returns:
-        The body's mesh spec.
-    """
-    return MeshBodySpec(
-        lumpiness=value_or(body.mesh_lumpiness, DEFAULT_MESH_LUMPINESS),
-        n_lat=value_or(body.mesh_n_lat, DEFAULT_MESH_N_LAT),
-        n_lon=value_or(body.mesh_n_lon, DEFAULT_MESH_N_LON),
-        seed=value_or(body.mesh_seed, 0),
-        pose_euler_deg=value_or(body.pose_euler_deg, (0.0, 0.0, 0.0)),
-        detail_octaves=value_or(body.mesh_detail_octaves, 0),
-    )
-
-
 def _draw_mesh_streams(body: Body, *, body_streams_seed: int, body_index: int) -> _MeshStreams:
     """Seed a mesh body's relief terrain and draw its pose scatter.
 
@@ -340,7 +318,7 @@ def _draw_mesh_streams(body: Body, *, body_streams_seed: int, body_index: int) -
         The mesh spec to render, with the drawn pose scatter added to its pose, the
         relief seed, and the drawn pose scatter.
     """
-    mesh = mesh_spec_from_body(body)
+    mesh = body.mesh_spec()
     relief_rms = value_or(body.limb_relief_rms, 0.0)
     scatter = body.pose_scatter
     sigma_deg = 0.0 if scatter is None else value_or(scatter.sigma_deg, 0.0)
