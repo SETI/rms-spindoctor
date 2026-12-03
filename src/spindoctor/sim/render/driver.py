@@ -44,6 +44,7 @@ from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches
 from spindoctor.sim.render.optics.distortion import clear_distortion_caches
 from spindoctor.sim.render.optics.psf import clear_psf_caches
 from spindoctor.sim.render.pipeline import run_pipeline
+from spindoctor.sim.render.radiance.sky import clear_sky_caches
 from spindoctor.sim.render.radiance.stars import clear_star_caches
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import new_sim_frame
@@ -63,6 +64,7 @@ def clear_render_caches() -> None:
     _render_scene_cached.cache_clear()
     clear_validation_cache()
     clear_star_caches()
+    clear_sky_caches()
     clear_ellipsoid_shape_caches()
     clear_mesh_shape_caches()
     clear_relief_caches()

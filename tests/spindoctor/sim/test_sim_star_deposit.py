@@ -36,10 +36,12 @@ from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.optics.psf import psf_kernel
 from spindoctor.sim.render.radiance.compose import _nominal_read_noise, sky_star_faint_cutoff_mag
-from spindoctor.sim.render.radiance.stars import (
-    clear_star_caches,
+from spindoctor.sim.render.radiance.sky import (
     faint_sky_cutoff_mag,
     render_sky_counts,
+)
+from spindoctor.sim.render.radiance.stars import (
+    clear_star_caches,
     render_stars,
 )
 from spindoctor.sim.render.stages import RenderGrid

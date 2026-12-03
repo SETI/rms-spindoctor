@@ -168,5 +168,6 @@ def test_the_bodies_and_rings_layers_sum_to_the_composite() -> None:
         ring_system=_ring_system(),
         optics={'smear': [{'dv_px': 2.0, 'du_px': 0.0, 'object_class': 'stars'}]},
     )
-    layers = frame.truth['radiance_layers']
-    np.testing.assert_allclose(layers['bodies'] + layers['rings'], frame.signal, atol=1e-12)
+    layers = frame.layers
+    assert layers is not None
+    np.testing.assert_allclose(layers.bodies + layers.rings, frame.signal, atol=1e-12)
