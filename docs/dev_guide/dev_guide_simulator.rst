@@ -602,11 +602,9 @@ What it cannot do
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
   declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes the shape-mismatch mode. It does not close the haze modes. In
-  ``titan_crescent_horns`` the disc correlation returns a medium-tier success
-  9.30 px wrong and does not flag it spurious, so the veto has nothing to read.
-  In ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
-  7.43 px wrong on 14 of 16 draws. These two, the ring planted-orbit-error lock, and the other
+  closes the shape-mismatch mode. It does not close the haze mode: in
+  ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
+  7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own
   fixes land (see the ensemble chapter, :doc:`dev_guide_orchestrator_ensemble`).
 - **Transfer its calibration to real frames by itself.** That path runs
@@ -2454,9 +2452,6 @@ other thirteen:
   template lacks and by the same template bias.
 - In ``planted_rotation_star_field``, the translation is fitted about the corner
   of the extended field of view rather than the frame center.
-- In ``titan_crescent_horns`` and its noiseless twin, the disc correlation,
-  whose template leaves the haze's ring of light out, locks onto that ring and
-  carries a medium-confidence success 9.30 px wrong.
 - In ``titan_haze_limb``, the disc correlation reads the edge of a haze the
   navigator does not model as the limb and carries a medium-confidence success
   7.0 to 7.4 px wrong.
@@ -3885,19 +3880,16 @@ is the ring of light, which peaks at 0.43 of a white disc lit face-on about 7 px
 above the solid limb. The predicted
 terminator arc is emitted but dropped by its feature reliability before any
 technique runs (its reliability, computed as the SPICE-backed model does and
-capped by ``sin(155 deg)`` = 0.42, scores 0.24 against the 0.30
-``TERMINATOR_ARC`` threshold), and the haze-dragged blob centroid lands 17.4 to
-18.1 px off. The disc correlation, whose hard-limbed template leaves the ring of
-light out, locks onto that ring on every draw, 9.30 px off toward the sun
-against a sigma of 1.06 px, a medium-tier success, and it does not flag that
-answer spurious. So the body-witness veto
-(see :doc:`dev_guide_orchestrator_ensemble`), which declines a frame whose only
-surviving body offset is the centroid beside a spurious geometric fit, has
-nothing to read. The disc correlation sets a medium-confidence success, and the
-scene holds its error, and that error in sigmas, to bands. The noiseless sibling
+capped by ``sin(155 deg)`` = 0.42, scores 0.26 against the 0.30
+``TERMINATOR_ARC`` threshold), and the haze-dragged blob centroid lands 53.70 to
+53.71 px off. About 5% of the disc is lit, under the lit fraction the body model
+needs before it emits a disc feature, so the disc correlation does not run. The limb
+fit runs against the solid limb that the ring of light hides, lands 10.08 to
+10.16 px off, and flags that answer spurious, and the frame fails on every draw, its
+final confidence under the threshold. The noiseless sibling
 ``titan_crescent_horns_noiseless`` -- Poisson and read noise off, the same haze
-and phase geometry -- pins both biases deterministically (blob centroid 17.4 px
-off, disc correlation 9.30 px off), so the ring of light alone drives them. The
+and phase geometry -- pins both biases deterministically (blob centroid 53.71 px
+off, limb fit 10.09 px off), so the ring of light alone drives them. The
 haze evaluation is restricted to the bounding box of the body plus its halo (out
 to a detached shell's reach), so its cost scales with that box rather than the
 frame, and a body without an ``atmosphere`` block renders hard-limbed and
