@@ -22,11 +22,12 @@ from typing import TYPE_CHECKING
 from spindoctor.nav_model.nav_model import NavModel
 from spindoctor.nav_model.stars.nav_model_stars import (
     NavModelStars,
-    _star_short_info,
-    _star_summary,
+    star_short_info,
+    star_summary,
 )
 from spindoctor.obs import ObsSnapshotInst
-from spindoctor.sim.shared.stars import star_record_from_params
+from spindoctor.sim.scene.idealized import NavigatorScene
+from spindoctor.sim.shared.stars import star_record
 from spindoctor.support.time import now_dt
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
@@ -68,7 +69,7 @@ class NavModelStarsSimulated(NavModelStars):
             least one star, else ``[]``.
         """
         nav_params = getattr(obs, 'nav_params', None)
-        if not isinstance(nav_params, dict) or not nav_params.get('stars'):
+        if not isinstance(nav_params, NavigatorScene) or not nav_params.stars:
             return []
         return [cls('stars', obs, config=config)]
 
@@ -88,22 +89,21 @@ class NavModelStarsSimulated(NavModelStars):
         self._metadata['end_time'] = None
         self._metadata['elapsed_time_sec'] = None
         with self.log_section('CREATE SIMULATED STARS MODEL'):
-            nav_params = getattr(self.obs, 'nav_params', None) or {}
+            nav_params = getattr(self.obs, 'nav_params', None)
+            entries = nav_params.stars if isinstance(nav_params, NavigatorScene) else None
             default_v = float(self.obs.data_shape_v) / 2.0
             default_u = float(self.obs.data_shape_u) / 2.0
             stars: list[MutableStar] = [
-                star_record_from_params(
-                    star_params, index=i, default_v=default_v, default_u=default_u
-                )
-                for i, star_params in enumerate(nav_params.get('stars') or [])
+                star_record(entry, index=i, default_v=default_v, default_u=default_u)
+                for i, entry in enumerate(entries or ())
             ]
             self._stars = stars
             self._smear_vu = (0.0, 0.0)
             self._metadata['star_count'] = len(stars)
-            self._metadata['stars'] = [_star_summary(star) for star in stars]
+            self._metadata['stars'] = [star_summary(star) for star in stars]
             self._logger.info('Using %d simulated star(s) from the scene catalog', len(stars))
             for star in stars:
-                self._logger.info('  %s', _star_short_info(star))
+                self._logger.info('  %s', star_short_info(star))
             end_time = now_dt()
             self._metadata['end_time'] = end_time.isoformat()
             self._metadata['elapsed_time_sec'] = (end_time - start_time).total_seconds()

@@ -539,7 +539,9 @@ def test_load_full_scene_syncs_mode_panels(
     assert panel.modes['missing_lines'].is_set() is True
     assert panel.modes['banding'].is_set() is True
     assert panel.modes['bloom'].is_set() is True
-    assert panel.modes['missing_lines'].controls.rows['expected_events'].value() == 2.0
+    row = panel.modes['missing_lines'].controls.rows['expected_events']
+    assert row.is_set() is True
+    assert row.value() == 2.0
 
 
 def test_gui_authored_mode_scene_validates(
@@ -695,7 +697,11 @@ def test_gui_authored_ring_system_reaches_every_schema_key(model: Any) -> None:
         for _, controls in panel.groups:
             _set_every_key(controls)
     _set_every_key(model._ring_system_panel.controls)
+    model._ring_panels[1].rows()['width_px'].set_check.setChecked(False)
 
+    features = model.sim_params['ring_system']['features']
+    assert 'width_px' not in features[1]
+    assert 'width_px' in features[2]
     authored = _key_paths(model.sim_params['ring_system'])
     missing = _type_key_paths(RingSystem) - authored
     assert not missing, f'ring_system keys not reachable from the editor: {sorted(missing)}'

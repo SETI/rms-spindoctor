@@ -19,8 +19,9 @@ from tests.spindoctor.sim.scenes import frame_scene
 from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.bodies.mesh import render_single_mesh_body
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.boundary import build_nav_params
-from spindoctor.sim.scene.validate import parse_body
+from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.sim.shared.mesh import (
     MeshBodyRender,
     make_irregular_mesh,
@@ -132,6 +133,7 @@ def _render_mesh_body(body: dict[str, Any]) -> NDArrayFloatType:
         anti_aliasing=0.0,
         body_streams_seed=99,
         body_index=0,
+        grid=RenderGrid(img.shape),
     )
     return img
 
@@ -232,6 +234,7 @@ def test_pose_scatter_draw_is_returned_with_the_body_info() -> None:
         anti_aliasing=0.0,
         body_streams_seed=99,
         body_index=0,
+        grid=RenderGrid(img.shape),
     )
     drawn = info['pose_scatter_drawn_deg']
     assert len(drawn) == 3
@@ -256,7 +259,7 @@ def test_navigator_view_is_unmoved_by_pose_scatter_and_shading() -> None:
     plain = _pose_scatter_scene(sigma_deg=0.0)
     dressed = _pose_scatter_scene(sigma_deg=3.0)
     dressed['bodies'][0]['shading'] = 'gouraud'
-    assert build_nav_params(dressed) == build_nav_params(plain)
+    assert build_nav_params(parse_scene(dressed)) == build_nav_params(parse_scene(plain))
 
 
 def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(
@@ -292,6 +295,7 @@ def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
+        grid=RenderGrid(img.shape),
     )
     img_os = np.zeros((128, 128), dtype=np.float64)
     scaled = dict(body_params)
@@ -303,7 +307,7 @@ def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
-        oversample=2,
+        grid=RenderGrid((img_os.shape[0] // 2, img_os.shape[1] // 2), 2),
     )
     assert captured[0] == 1.0
     assert captured[1] == 0.0

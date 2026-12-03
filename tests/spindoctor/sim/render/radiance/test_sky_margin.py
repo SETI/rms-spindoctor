@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 
 from spindoctor.sim.render.radiance.stars import clear_star_caches, render_sky_counts
+from spindoctor.sim.render.stages import RenderGrid
 
 # A frame this size holds a few hundred sky stars at the density below.
 _SIZE = 48
@@ -42,7 +43,15 @@ def _sky_plane(margin: int, *, rotation_deg: float = 0.0) -> np.ndarray:
     clear_star_caches()
     plane = np.zeros((_SIZE + 2 * margin, _SIZE + 2 * margin), dtype=np.float64)
     sky: dict[str, Any] = dict(_SKY)
-    render_sky_counts(plane, seed=7, oversample=1, rotation_deg=rotation_deg, margin=margin, **sky)
+    render_sky_counts(
+        plane,
+        seed=7,
+        grid=RenderGrid((_SIZE, _SIZE)),
+        psf_sigma=0.0,
+        rotation_deg=rotation_deg,
+        margin=margin,
+        **sky,
+    )
     return plane
 
 

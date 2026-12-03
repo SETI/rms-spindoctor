@@ -92,7 +92,7 @@ from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.detector.quantization import quantize_dn
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.truth_body import PHOTOMETRIC_LAWS
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.support.memory import release_transient_memory
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -546,7 +546,7 @@ def twin_ceiling_if(scene: Mapping[str, Any]) -> float | NDArrayFloatType:
     Returns:
         The level in I/F (one per column under a shutter offset), or infinity in DN.
     """
-    dp = resolve_render_settings(scene).detector
+    dp = resolve_render_settings(parse_scene(scene)).detector
     calibration = calibration_map(dp, size_u=int(scene['size_u']))
     if calibration is None:
         return math.inf
@@ -554,9 +554,7 @@ def twin_ceiling_if(scene: Mapping[str, Any]) -> float | NDArrayFloatType:
     readout_dark = dp.detector_modes.get('readout_dark') or {}
     if dp.detector_model == 'vidicon':
         well_dn = dp.full_well_dn
-        read_dn = math.hypot(
-            dp.vidicon.get('read_noise_line_dn', 0.0), dp.vidicon.get('read_noise_pixel_dn', 0.0)
-        )
+        read_dn = math.hypot(dp.vidicon_read_noise_line_dn, dp.vidicon_read_noise_pixel_dn)
         dark_dn = 0.0
     else:
         well_dn = dp.full_well_e * b**2 / dp.gain_e_per_dn

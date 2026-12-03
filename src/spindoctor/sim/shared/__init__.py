@@ -11,6 +11,8 @@ the planted scene error is the only error in a recovery measurement:
   phase function.
 - :mod:`spindoctor.sim.shared.mesh`: polyhedral-mesh geometry for irregular bodies.
 - :mod:`spindoctor.sim.shared.ring`: ring-edge geometry.
+- :mod:`spindoctor.sim.shared.ring_layout`: the radial layout of each ring feature
+  kind.
 - :mod:`spindoctor.sim.shared.stars`: catalog star records built from scene star
   parameters.
 - :mod:`spindoctor.sim.shared.spherical_harmonics`: real spherical-harmonic

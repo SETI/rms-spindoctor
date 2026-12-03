@@ -417,10 +417,13 @@ def test_a_refused_scene_shows_the_reason_in_the_body_panel(model: Any) -> None:
 def test_fixing_a_refused_scene_renders_the_new_picture(model: Any) -> None:
     """Once an edit makes a refused scene valid again, the preview draws it."""
     panel = _body_panel(model)
+    initial = model._current_image.copy()
     _set_haze_asymmetry(model, panel, True)
+    _move_body(model, panel)
     _set_haze_asymmetry(model, panel, False)
     expected, _ = render_scene(model.sim_params, ignore_offset=True, preview=True)
     assert np.array_equal(model._current_image, expected)
+    assert not np.array_equal(model._current_image, initial)
 
 
 def test_a_refused_scene_with_an_offset_does_not_start_a_verdict(
@@ -512,6 +515,23 @@ def test_a_validator_failure_opens_the_error_dialog(
     )
     model._update_image()
     assert dialogs == ['Failed to preview the scene:\nvalidator broke']
+
+
+def test_a_validator_failure_clears_the_panels_refusals(
+    model: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure other than a refusal clears the refusal lines an earlier edit left."""
+    seen: list[Any] = []
+
+    def _fail_validation(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError('validator broke')
+
+    monkeypatch.setattr('spindoctor.ui.sim_editor.render_display.validate_scene', _fail_validation)
+    monkeypatch.setattr(QMessageBox, 'critical', staticmethod(lambda *args: None))
+    for panel in model._scene_panels:
+        monkeypatch.setattr(panel, 'show_refusal', seen.append)
+    model._update_image()
+    assert seen == [None] * len(model._scene_panels)
 
 
 def test_clearing_the_offset_drops_the_running_verdict(model: Any, gated: _GatedSummary) -> None:

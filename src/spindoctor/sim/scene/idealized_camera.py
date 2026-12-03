@@ -8,8 +8,8 @@ all-optional form of the camera block's types, and each value takes the camera b
 own field type, imported from :mod:`spindoctor.config.sections_camera`, so a scene and
 the packaged configuration accept the same range for every key.  A scene can't set two
 keys: ``data_units``, because a frame's units come from the instrument entry and the
-navigator block must agree with them, and ``star_photometry``, which a simulated frame
-never reads.
+navigator block must agree with them, and ``star_photometry``, the camera's measured star
+photometry, which a simulated frame reads for its star limit as a real frame does.
 
 :func:`overlay_camera_block` merges a scene's block over the navigator block.  A mapping
 merges key by key, at every depth, so a scene sets only the keys it changes; any other
@@ -33,7 +33,6 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from spindoctor.config.sections_camera import (
-    BinningFactor,
     BlankMaxDn,
     BlankMaxIf,
     CameraBlock,
@@ -61,7 +60,6 @@ from spindoctor.sim.scene.declare import optional, required
 __all__ = [
     'FilterKind',
     'InstrumentConfig',
-    'InstrumentConfigBinnedNoise',
     'InstrumentConfigFilter',
     'InstrumentConfigMagOffset',
     'InstrumentConfigMagOffsetEntry',
@@ -80,40 +78,15 @@ _BLOCK_VALUE = "the navigator block's value"
 
 
 @dataclass(frozen=True, kw_only=True)
-class InstrumentConfigBinnedNoise:
-    """The values a scene changes in one binned readout mode of the navigator block.
-
-    Parameters:
-        read_noise_dn: The read noise of one binned pixel, in DN.
-        star_flux_dn_per_s_vmag0: The DN per second that a star of visual magnitude 0
-            deposits in this mode.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    read_noise_dn: ReadNoiseDn | None = optional(
-        'idealized',
-        'The read noise of one binned pixel, in DN. 0 is an ideal detector.',
-        when_absent=_BLOCK_VALUE,
-    )
-    star_flux_dn_per_s_vmag0: StarFluxDnPerSVmag0 | None = optional(
-        'idealized',
-        'The DN per second that a star of visual magnitude 0 deposits in this readout mode.',
-        when_absent=_BLOCK_VALUE,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
 class InstrumentConfigNoise:
     """The values a scene changes in the navigator block's ``noise`` block.
 
     Parameters:
         marker_value: The value a missing pixel carries.
         saturation_dn: The ADC ceiling, in DN.
-        read_noise_dn: The read noise of one unbinned pixel, in DN.
+        read_noise_dn: The read noise of one pixel, in DN.
         star_flux_dn_per_s_vmag0: The DN per second that a star of visual magnitude 0
-            deposits in an unbinned pixel.
-        by_binning: The values of each binned readout mode, keyed by binning factor.
+            deposits in one pixel.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -131,22 +104,18 @@ class InstrumentConfigNoise:
     )
     read_noise_dn: ReadNoiseDn | None = optional(
         'idealized',
-        'The read noise of one unbinned pixel, in DN, which the faint-star limit reads. '
-        'Only a camera whose frames are in raw DN reads it.',
+        'The read noise of one pixel, in DN, which the faint-star limit reads. Only the '
+        'generic simulated camera reads it: a camera whose navigator block has star '
+        'photometry takes its star limit from that photometry, and a scene for one '
+        'leaves this key out.',
         when_absent=_BLOCK_VALUE,
     )
     star_flux_dn_per_s_vmag0: StarFluxDnPerSVmag0 | None = optional(
         'idealized',
-        'The DN per second that a star of visual magnitude 0 deposits in an unbinned '
-        'pixel, which the faint-star limit reads. Only a camera whose frames are in raw '
-        'DN reads it.',
-        when_absent=_BLOCK_VALUE,
-    )
-    by_binning: dict[BinningFactor, InstrumentConfigBinnedNoise] | None = optional(
-        'idealized',
-        'The values of each binned readout mode, keyed by binning factor. A frame binned '
-        'by that factor reads them in place of the unbinned values. Only a camera whose '
-        'frames are in raw DN reads it, and only for a binning the camera offers.',
+        'The DN per second that a star of visual magnitude 0 deposits in one pixel, which '
+        'the faint-star limit reads. Only the generic simulated camera reads it: a camera '
+        'whose navigator block has star photometry takes its star limit from that '
+        'photometry, and a scene for one leaves this key out.',
         when_absent=_BLOCK_VALUE,
     )
 

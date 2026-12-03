@@ -25,7 +25,9 @@ from spindoctor.nav_model.body_shape import load_body_shape
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.schema import parse
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 
 
@@ -45,9 +47,15 @@ def _body_params(**overrides: Any) -> dict[str, Any]:
     return params
 
 
+def _ideal(params: dict[str, Any]) -> IdealizedBody:
+    """The navigator's typed body for a body mapping."""
+    return parse(IdealizedBody, params, source='test')
+
+
 def _predicted_mask(obs: ObsSim, body_params: dict[str, Any]) -> np.ndarray:
     """Build the model and return its predicted body mask (extfov coords)."""
-    model = NavModelBodySimulated('body', obs, body_params['name'], body_params)
+    body = _ideal(body_params)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
     model.create_model()
     assert model._body_mask is not None
     return np.asarray(model._body_mask)
@@ -96,7 +104,8 @@ def test_the_label_anchors_on_the_pixel_the_body_center_falls_in(
     monkeypatch.setattr(NavModelBodySimulated, '_create_annotations', _record)
     obs = small_obs()
     params = _body_params(center_v=40.7, center_u=52.7)
-    model = NavModelBodySimulated('body', obs, params['name'], params)
+    body = _ideal(params)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
     model.create_model()
     model.to_annotations(bare_nav_context(obs))
     assert anchors[0] == (math.floor(params['center_v']), math.floor(params['center_u']))
@@ -195,7 +204,8 @@ def test_metadata_records_predicted_diameter() -> None:
 
 def _blob_feature(obs: ObsSim, body_params: dict[str, Any], context: NavContext) -> Any:
     """Build the model and return its emitted BODY_BLOB feature."""
-    model = NavModelBodySimulated('body', obs, body_params['name'], body_params)
+    body = _ideal(body_params)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
     model.create_model()
     features = model.to_features(context)
     return next(f for f in features if f.feature_type.name == 'BODY_BLOB')
@@ -286,7 +296,8 @@ def test_blob_snr_ignores_off_sensor_flux() -> None:
     vv, uu = np.indices(image.shape, dtype=np.float64)
     image[(np.hypot(vv - center_v, uu - center_u) <= 10.0) & sensor] += 25.0
     context = dataclasses.replace(bare_nav_context(obs, image), sensor_mask_ext=sensor)
-    model = NavModelBodySimulated('body', obs, params['name'], params)
+    body = _ideal(params)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
     model.create_model()
     blob = model._build_blob_feature(load_body_shape(params['name']), context=context)
     assert blob.reliability >= 0.2

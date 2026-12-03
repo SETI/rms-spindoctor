@@ -9,18 +9,21 @@ import numpy as np
 
 from spindoctor.sim.render.radiance import stars
 from spindoctor.sim.render.radiance.stars import clear_star_caches, render_sky_counts, render_stars
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.truth import Star
 
 
 def _fill_star_caches() -> None:
     """Render one star and one sky-count plane, which fills both caches."""
     render_stars(
         np.zeros((32, 32)),
-        [{'v': 16.0, 'u': 16.0, 'vmag': 8.0}],
+        [Star(v=16.0, u=16.0, vmag=8.0)],
         0.0,
         shift_u=0.0,
         zero_point=1.0e7,
         exposure_sec=1.0,
-        rendered_sigma=1.0,
+        psf_sigma=1.0,
+        grid=RenderGrid((32, 32)),
     )
     render_sky_counts(
         np.zeros((32, 32)),
@@ -33,7 +36,8 @@ def _fill_star_caches() -> None:
         zero_point=1.0e7,
         exposure_sec=1.0,
         diffuse_flux_per_px=0.0,
-        oversample=1,
+        grid=RenderGrid((32, 32)),
+        psf_sigma=0.0,
     )
 
 

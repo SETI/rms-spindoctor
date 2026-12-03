@@ -284,6 +284,29 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
     (
         {
             'cam.yaml': camera_config(
+                CAMERA_ENTRY
+                + 'filters:\n  throughput_e_per_s_per_if: {P60+GRN: 1.0, CL1+GRN: 3.0}\n'
+                + '  clear: CL1+GRN\n  polarizer_clear: {p60: CL1}\n'
+            )
+        },
+        r"^cam\.yaml: cam: filters\.polarizer_clear: 'p60' is not a single filter element",
+        'polarizer-key-not-canonical',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                CAMERA_ENTRY
+                + 'filters:\n  throughput_e_per_s_per_if: {P60+GRN: 1.0, CL1+CL2: 3.0}\n'
+                + '  clear: CL1+CL2\n  polarizer_clear: {P60: CL1}\n'
+            )
+        },
+        r"^cam\.yaml: cam: filters\.polarizer_clear: 'P60\+GRN' has clear counterpart "
+        r"'CL1\+GRN', which is not in throughput_e_per_s_per_if",
+        'polarizer-counterpart-missing',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
                 CAMERA_ENTRY + 'filters:\n  throughput_e_per_s_per_if: {Red: 1.0}\n  clear: Red\n'
             )
         },
@@ -298,52 +321,6 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
         },
         r"filters\.throughput_e_per_s_per_if\.CLR\+: 'CLR\+' has an empty filter element",
         'filter-with-an-empty-element',
-    ),
-    (
-        {
-            'cam.yaml': camera_config(
-                CAMERA_ENTRY
-                + 'filters:\n  throughput_e_per_s_per_if: {CLR: 1.0}\n  clear: CLR\n'
-                + '  polarizer_clear: {P0+P1: CLR}\n'
-            )
-        },
-        r'filters\.polarizer_clear\.P0\+P1: a polarizer is one filter element, without a \+',
-        'polarizer-of-two-elements',
-    ),
-    (
-        {
-            'cam.yaml': camera_config(
-                CAMERA_ENTRY
-                + 'filters:\n  throughput_e_per_s_per_if: {CLR: 1.0}\n  clear: CLR\n'
-                + '  polarizer_clear: {P0: CL1}\n'
-            )
-        },
-        r"^cam\.yaml: cam: filters\.polarizer_clear\.P0: 'CL1' is not an element of any "
-        r'cataloged filter combination',
-        'polarizer-folding-onto-no-element',
-    ),
-    (
-        {
-            'cam.yaml': camera_config(
-                CAMERA_ENTRY
-                + 'filters:\n  throughput_e_per_s_per_if: {CLR: 1.0}\n  clear: CLR\n'
-                + '  polarizer_clear: {p0: CLR}\n'
-            )
-        },
-        r"filters\.polarizer_clear\.p0: 'p0' is not in canonical form; write 'P0'",
-        'polarizer-not-canonical',
-    ),
-    (
-        {
-            'cam.yaml': camera_config(
-                CAMERA_ENTRY
-                + 'filters:\n  throughput_e_per_s_per_if: {CL1+GRN: 1.0, P0+GRN: 1.0}\n'
-                + '  clear: CL1+GRN\n  polarizer_clear: {P0: CL1}\n'
-            )
-        },
-        r"^cam\.yaml: cam: filters\.throughput_e_per_s_per_if\.P0\+GRN: the polarizer 'P0' "
-        r"folds onto 'CL1', so a scene that sets 'P0\+GRN' reads 'CL1\+GRN'",
-        'filter-keyed-by-a-polarizer',
     ),
     (
         {
@@ -674,10 +651,10 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
                 'base: generic\nfilters:\n'
                 + '  throughput_e_per_s_per_if: {CLEAR: 1.0}\n'
                 + '  clear: CLEAR\n'
-                + '  polarizer_clear: {P0: null}\n'
+                + '  passbands: null\n'
             )
         },
-        r'^cam\.yaml: cam: filters\.polarizer_clear\.P0: null removes the value an earlier layer '
+        r'^cam\.yaml: cam: filters\.passbands: null removes the value an earlier layer '
         r'sets, and no earlier layer sets this key',
         'null-under-a-key-the-base-lacks',
     ),
@@ -828,8 +805,7 @@ _BASE = keyed(
     camera_with('{0: 2.0}', '{0: 2.0, 1: 1.0}').replace(
         '  1: {}', '  1: {}\n  2: {default_gain_state: 1}'
     )
-    + 'filters:\n  throughput_e_per_s_per_if: {CLR: 1.0, CL1+GRN: 1.0}\n'
-    + '  clear: CLR\n  polarizer_clear: {P0: CL1}\n',
+    + 'filters:\n  throughput_e_per_s_per_if: {CLR: 1.0}\n  clear: CLR\n',
 ).replace(
     'offered: [missing_lines]', 'offered: [missing_lines]\n    unavailable_reasons: {bloom: x}'
 )
@@ -870,14 +846,6 @@ _BASE = keyed(
             'filters.clear',
         ),
         (
-            'base: base_cam\nfilters: {polarizer_clear: {GRN: CLR}}\n',
-            'filters.throughput_e_per_s_per_if.CL1+GRN',
-        ),
-        (
-            'base: base_cam\nfilters: {throughput_e_per_s_per_if: {CL1+GRN: null}}\n',
-            'filters.polarizer_clear.P0',
-        ),
-        (
             'base: nhlorri\nartifact_modes: {offered: [missing_lines], shape_defaults: null}\n',
             'artifact_modes.instrument_defaults.banding',
         ),
@@ -898,8 +866,6 @@ _BASE = keyed(
         'default-gain-state',
         'default-downlink-table',
         'clear-filter',
-        'filter-keyed-by-a-polarizer',
-        'polarizer-folding-onto-no-element',
         'default-mode-not-offered',
         'unavailable-mode-offered',
     ],

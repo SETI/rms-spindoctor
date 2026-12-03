@@ -14,9 +14,10 @@ pose, and rasterization conventions are idealized information both sides may
 know, and sharing one implementation guarantees that a scene's planted
 geometry error (via ``nav_override``) is the only difference between the
 rendered and the predicted silhouette.  Every function takes explicit
-geometry arguments; none reads the scene mapping, so no truth-side
-information can cross the boundary here (``mesh_spec_from_params`` parses a
-body parameter mapping, but only its idealized mesh keys).
+geometry arguments; none reads the scene, so no truth-side information can
+cross the boundary here.  A body's :class:`MeshBodySpec` comes from
+:meth:`spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`, which reads only
+its idealized mesh keys.
 
 The output contract matches the ellipsoid renderers (``render_ellipsoid_body`` on
 the image side, ``render_lambert_ellipsoid`` and ``ellipsoid_coverage`` on the
@@ -27,13 +28,10 @@ not mark the silhouette.
 """
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import scene_value
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.sim.shared.spherical_harmonics import (
     degree_mean_square,
@@ -637,36 +635,6 @@ class MeshBodySpec:
     seed: int = 0
     pose_euler_deg: tuple[float, float, float] = field(default=(0.0, 0.0, 0.0))
     detail_octaves: int = 0
-
-
-def mesh_spec_from_params(body_params: Mapping[str, Any]) -> MeshBodySpec:
-    """Build a :class:`MeshBodySpec` from a body parameter mapping.
-
-    The mesh seed and pose are explicit body parameters (not the scene's noise
-    seed), so the same body params reproduce the same shape on both the render
-    and prediction sides.  A key that the mapping leaves out takes its default.
-
-    Parameters:
-        body_params: A body parameter mapping.
-
-    Returns:
-        The resolved :class:`MeshBodySpec`.
-
-    Raises:
-        ValueError: If ``pose_euler_deg`` does not hold exactly three angles.
-    """
-    pose = scene_value(body_params, 'pose_euler_deg', (0.0, 0.0, 0.0))
-    values = [float(x) for x in pose]
-    if len(values) != 3:
-        raise ValueError(f'pose_euler_deg must have 3 angles; got {pose!r}')
-    return MeshBodySpec(
-        lumpiness=float(scene_value(body_params, 'mesh_lumpiness', DEFAULT_MESH_LUMPINESS)),
-        n_lat=int(scene_value(body_params, 'mesh_n_lat', DEFAULT_MESH_N_LAT)),
-        n_lon=int(scene_value(body_params, 'mesh_n_lon', DEFAULT_MESH_N_LON)),
-        seed=int(scene_value(body_params, 'mesh_seed', 0)),
-        pose_euler_deg=(values[0], values[1], values[2]),
-        detail_octaves=int(scene_value(body_params, 'mesh_detail_octaves', 0)),
-    )
 
 
 def mesh_projected_reach_px(semi_axes_px: tuple[float, float, float], spec: MeshBodySpec) -> float:

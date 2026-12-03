@@ -12,7 +12,13 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, settings_for, typed_scene
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    settings_for,
+    telemetry_context,
+    typed_scene,
+)
 
 from spindoctor.sim.instruments.resolvers import (
     instrument_default_modes,
@@ -22,7 +28,7 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.feature_loci import FeatureLoci
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry import loss
 from spindoctor.sim.render.telemetry.loss import (
     apply_compression_truncated_lines,
@@ -52,10 +58,8 @@ def _compress(
     return apply_compression_truncated_lines(
         signal,
         cfg,
-        marker_dn=0.0,
-        rng=np.random.default_rng(0),
-        calibration=None,
-        protect=protect,
+        np.random.default_rng(0),
+        telemetry_context(marker_dn=0.0, calibration=None, protect=protect),
     )
 
 
@@ -76,10 +80,10 @@ def _gaps(
         point_e=np.zeros((size_v, size_u), dtype=np.float64),
         settings=settings_for(scene),
         scene=typed_scene(scene),
-        oversample=1,
+        grid=RenderGrid((size_v, size_u)),
         truth={},
     )
-    apply_telemetry(frame, params=scene)
+    apply_telemetry(frame)
     groups: list[dict[str, int]] = frame.truth['artifacts']['downlink_gaps']['groups']
     return frame.signal, groups
 
@@ -174,14 +178,13 @@ def test_a_calibrated_frame_is_cut_in_its_transmitted_dn() -> None:
     dn = _noise(16, 1024, 300.0)
     cfg = {'probability': 1.0, **_RICE}
     raw = apply_compression_truncated_lines(
-        dn.copy(), cfg, marker_dn=0.0, rng=np.random.default_rng(0), calibration=None
+        dn.copy(), cfg, np.random.default_rng(0), telemetry_context(marker_dn=0.0, calibration=None)
     )
     calibrated = apply_compression_truncated_lines(
         calibration.to_if(dn),
         cfg,
-        marker_dn=0.0,
-        rng=np.random.default_rng(0),
-        calibration=calibration,
+        np.random.default_rng(0),
+        telemetry_context(marker_dn=0.0, calibration=calibration),
     )
     assert len(raw['cuts']) == 8
     assert calibrated['cuts'] == raw['cuts']
@@ -350,7 +353,10 @@ def test_an_adversarial_cluster_taller_than_the_frame_loses_groups() -> None:
     rows = np.array([500], dtype=np.int64)
     loci = FeatureLoci(rows=rows, pixel_v=rows, pixel_u=rows)
     record = apply_downlink_gaps(
-        signal, cfg, marker_dn=0.0, rng=np.random.default_rng(2), loci=loci, adversarial=True
+        signal,
+        cfg,
+        np.random.default_rng(2),
+        telemetry_context(marker_dn=0.0, loci=loci, adversarial=True),
     )
     assert [g['row_end'] - g['row_start'] for g in record['groups']] == [800]
     assert record['groups'][0]['row_end'] < 1024
@@ -375,10 +381,10 @@ def test_a_summed_frame_draws_sizes_from_the_summed_table() -> None:
         point_e=np.zeros((512, 64), dtype=np.float64),
         settings=settings_for(params),
         scene=typed_scene(params),
-        oversample=1,
+        grid=RenderGrid((512, 64)),
         truth={},
     )
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     groups = frame.truth['artifacts']['downlink_gaps']['groups']
     assert {g['row_end'] - g['row_start'] for g in groups} == {7}
 
@@ -392,11 +398,8 @@ def test_a_summed_frame_without_a_summed_table_draws_from_the_size_table() -> No
     record = apply_downlink_gaps(
         signal,
         cfg,
-        marker_dn=0.0,
-        rng=np.random.default_rng(3),
-        loci=loci,
-        adversarial=False,
-        binning=2,
+        np.random.default_rng(3),
+        telemetry_context(marker_dn=0.0, loci=loci, adversarial=False, binning=2),
     )
     assert {g['row_end'] - g['row_start'] for g in record['groups']} == {3}
 
@@ -548,7 +551,10 @@ def test_a_neighbor_line_another_group_lost_whole_records_no_cut(
     signal = np.full((64, 64), _FILL, dtype=np.float64)
     loci = FeatureLoci(rows=_NO_ROWS, pixel_v=_NO_ROWS, pixel_u=_NO_ROWS)
     record = apply_downlink_gaps(
-        signal, cfg, marker_dn=0.0, rng=np.random.default_rng(5), loci=loci, adversarial=False
+        signal,
+        cfg,
+        np.random.default_rng(5),
+        telemetry_context(marker_dn=0.0, loci=loci, adversarial=False),
     )
     first, second = record['groups']
     assert np.count_nonzero(signal[10]) == 0
