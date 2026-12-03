@@ -269,7 +269,7 @@ class ArtifactsPanel:
         assert control is not None
         #: The ``adversarial`` switch, written true or left out.
         self.adversarial = FieldRow(dataclasses.replace(control, kind='flag'))
-        self.adversarial.edited.connect(self._notify)
+        self.adversarial.edited.connect(self._on_adversarial_edit)
         form.addRow(self.adversarial.label, self.adversarial)
 
         #: The panel of each mode, keyed by mode name.
@@ -313,6 +313,11 @@ class ArtifactsPanel:
         self._loaded_empty = False
         self._on_edit(self)
 
+    def _on_adversarial_edit(self) -> None:
+        """Drop the loaded false once the operator edits the switch."""
+        self._unowned.pop('adversarial', None)
+        self._notify()
+
     def _on_mode_edit(self, name: str) -> None:
         """Drop the value loaded for a mode that is not a map once the operator edits the mode."""
         self._unowned.pop(name, None)
@@ -349,8 +354,13 @@ class ArtifactsPanel:
             check.blockSignals(True)
             check.setChecked(name in on)
             check.blockSignals(False)
-        self.adversarial.load(block.get('adversarial'))
-        owned = {'instrument_defaults', 'adversarial'}
+        # A loaded false stays in the unowned keys and shows as off until the operator
+        # edits the switch.
+        adversarial = block.get('adversarial')
+        self.adversarial.load(None if adversarial is False else adversarial)
+        owned = {'instrument_defaults'}
+        if adversarial is not False:
+            owned.add('adversarial')
         for name, panel in self.modes.items():
             values = block.get(name)
             if isinstance(values, Mapping):

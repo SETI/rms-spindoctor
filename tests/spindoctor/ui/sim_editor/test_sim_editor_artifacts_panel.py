@@ -319,6 +319,38 @@ def test_a_list_in_place_of_the_camera_does_not_stop_the_refresh(model: Any) -> 
     assert model._artifacts_panel.modes['hot_pixels'].group.isEnabled()
 
 
+def test_a_loaded_false_adversarial_shows_off(model: Any) -> None:
+    """The adversarial switch shows unchecked for a scene that sets it false."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'adversarial': False}})
+    assert model._artifacts_panel.adversarial.set_check.isChecked() is False
+
+
+def test_a_loaded_false_adversarial_saves_back_false(model: Any) -> None:
+    """A scene that sets adversarial false keeps it through a save without an edit."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'adversarial': False}})
+    scene: dict[str, Any] = {}
+    model._artifacts_panel.save(scene)
+    assert scene['artifacts'] == {'adversarial': False}
+
+
+def test_unchecking_an_edited_adversarial_switch_drops_the_loaded_false(model: Any) -> None:
+    """Once the operator checks and unchecks the switch, the block no longer holds false."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'adversarial': False}})
+    flag = model._artifacts_panel.adversarial.set_check
+    flag.setChecked(True)
+    flag.setChecked(False)
+    assert 'artifacts' not in model.sim_params
+
+
+def test_a_mode_set_before_a_camera_change_can_be_removed(model: Any) -> None:
+    """After a camera change refuses a set mode, unchecking the mode clears the refusal."""
+    _load(model, _COISS_NAC)
+    _enable(model, 'hot_pixels')
+    model._on_instrument('vgiss_1_nac')
+    model._artifacts_panel.modes['hot_pixels'].group.setChecked(False)
+    validate_scene(model.sim_params)
+
+
 def test_a_null_mode_survives_an_unrelated_edit(model: Any) -> None:
     """A mode loaded as null stays in the block when the operator edits another key."""
     _load(model, {**_COISS_NAC, 'artifacts': {'hot_pixels': None}})
