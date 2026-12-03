@@ -288,7 +288,8 @@ scene adds the defect's configuration. Checking the box adds the configuration w
 and each setting then has a row that works like the detector group's. The defect appears in
 the image only when its activation setting (an expected count, a rate, a probability, or a pixel
 fraction) is positive, unless the camera's detector artifacts turn the defect on, so set that
-row after you check the box. An unchecked row
+row after you check the box. For dead pixels and dead columns, a positive fixed count also
+activates the defect, without an expected count. An unchecked row
 shows the value used by the simulator: the camera's own value, such as its hot-pixel
 charge, or the value that follows from another setting, such as the number of lines cut
 by a truncated frame's fraction, or a window centered in the frame. Dead pixels and dead

@@ -59,7 +59,7 @@ from spindoctor.sim.scene.truth_artifacts import (
     artifacts_mode_maps,
     instrument_default_groups,
 )
-from spindoctor.sim.scene.validate import parse_scene, validate_scene
+from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.ui.sim_editor.artifact_mode_rows import ModePanel
 from spindoctor.ui.sim_editor.field_control import field_control
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, FieldRow
@@ -118,7 +118,7 @@ def artifacts_effective_values(scene: Mapping[str, Any]) -> dict[str, dict[str, 
         the scene.
     """
     try:
-        typed = parse_scene(scene)
+        typed = validate_scene(dict(scene))
     except SimSceneValidationError:
         return {}
     settings = resolve_render_settings(typed, preview=True)
