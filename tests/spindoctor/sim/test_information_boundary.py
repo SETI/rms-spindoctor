@@ -680,7 +680,7 @@ def test_the_stated_filter_crosses_the_boundary() -> None:
 
 
 def test_a_scene_without_a_filter_states_none() -> None:
-    """A scene without a filter renders at the camera's clear scale, and says so."""
+    """A scene without a filter states none in ``nav_params``."""
     assert _nav(frame_scene()).filter is None
 
 

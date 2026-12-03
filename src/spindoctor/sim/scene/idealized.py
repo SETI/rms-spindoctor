@@ -662,5 +662,5 @@ class NavigatorScene(IdealizedScene):
     filter: Str | None = optional(
         'idealized',
         "The filter combination, from the scene's ``detector.filter``.",
-        when_absent="the camera's clear filter",
+        when_absent="none; the star limit takes the clear filter's offset of 0",
     )

@@ -331,7 +331,9 @@ applies where. The *channel* is structural:
   binning, which the view carries as its ``binning`` field (1 when the scene sets
   none), the gain state, as its ``gain_state`` field (None when the scene sets none,
   which leaves the camera's default state), and the filter, as its ``filter`` field
-  (None when the scene sets none, which renders at the camera's clear-filter scale).
+  (None when the scene sets none; the renderer then keeps the instrument entry's
+  nominal surface scale and draws stars at the clear filter's brightness, and the
+  navigator's star limit takes the clear filter's offset of 0).
   A real frame's label states its readout mode, gain state, and filter, so a real
   pipeline always knows them. A simulated frame reads its saturation level and its
   unreliable edge columns from the navigator's camera block for that readout mode and
