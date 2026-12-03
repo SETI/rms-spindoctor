@@ -7,6 +7,7 @@ that the mode is a no-op at probability 0.
 """
 
 import numpy as np
+from tests.spindoctor.sim.scenes import telemetry_context
 
 from spindoctor.sim.render.telemetry.artifacts import _reseau_lattice, apply_reseau_scars
 
@@ -19,7 +20,8 @@ def test_reseau_scars_smooth_lattice_patches() -> None:
     record = apply_reseau_scars(
         signal,
         {'probability': 1.0, 'spacing_px': 46, 'patch_radius_px': 4, 'mark_count': 202},
-        rng=np.random.default_rng(1),
+        np.random.default_rng(1),
+        telemetry_context(),
     )
     # (40, 23) is a lattice point whose patch lies wholly inside the frame.
     patch = np.s_[36:45, 19:28]
@@ -34,7 +36,8 @@ def test_reseau_scars_plant_the_requested_mark_count() -> None:
     record = apply_reseau_scars(
         signal,
         {'probability': 1.0, 'spacing_px': 46, 'patch_radius_px': 4, 'mark_count': 40},
-        rng=np.random.default_rng(1),
+        np.random.default_rng(1),
+        telemetry_context(),
     )
     assert record['marks'] == 40
 
@@ -55,7 +58,8 @@ def test_reseau_scars_disabled_at_zero_probability() -> None:
     record = apply_reseau_scars(
         signal,
         {'probability': 0.0, 'spacing_px': 46, 'patch_radius_px': 4},
-        rng=np.random.default_rng(1),
+        np.random.default_rng(1),
+        telemetry_context(),
     )
     assert record['active'] is False
     assert np.array_equal(signal, before)

@@ -10,7 +10,9 @@ rings of a simulated frame. The SPICE-backed
 :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` predicts a real frame's rings
 from a ring catalog and the spacecraft's pointing. A simulated frame has neither, so this
 model predicts from the scene's own ``ring_system`` block instead, as the information
-boundary exposes it in ``obs.nav_params['ring_system']`` (see :doc:`dev_guide_simulator`).
+boundary exposes it in ``obs.nav_params.ring_system``, an
+:class:`~spindoctor.sim.scene.idealized_ring.IdealizedRingSystem` (see
+:doc:`dev_guide_simulator`).
 
 Each feature the scene marks navigable becomes one model instance, and each instance emits
 two kinds of navigation feature:

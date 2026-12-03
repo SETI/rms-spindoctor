@@ -10,22 +10,30 @@ orbit model), and the edge / ramp / wave radial tau profiles.
 """
 
 import math
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block
 
+from spindoctor.schema import parse
+from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.shared.ring import (
     RingEdgeWave,
     RingOrbit,
     RingOrbitMode,
     compute_edge_wave_dr,
     compute_orbit_radii,
-    ring_orbit_from_mapping,
+    ring_orbit,
     ring_sky_from_plane,
 )
 from spindoctor.support.types import NDArrayFloatType
+
+
+def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
+    """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
 
 
 def _lam_grid(n: int = 720) -> NDArrayFloatType:
@@ -68,7 +76,7 @@ def test_m_mode_perturbs_the_mode_1_ellipse() -> None:
 
 def test_orbit_mapping_parses_modes_and_edge_wave() -> None:
     """The shared parser reads the idealized orbit block with its defaults."""
-    orbit = ring_orbit_from_mapping(
+    orbit = _ring_orbit(
         {
             'a_px': 40.0,
             'modes': [{'m': 2, 'amp_px': 1.5, 'peri_deg': 70.0}],
@@ -90,7 +98,7 @@ def test_orbit_mapping_parses_modes_and_edge_wave() -> None:
 
 def test_scaled_orbit_scales_radial_quantities_only() -> None:
     """Oversampling scales radii and radial amplitudes; angles are untouched."""
-    orbit = ring_orbit_from_mapping(
+    orbit = _ring_orbit(
         {
             'a_px': 40.0,
             'ae_px': 2.0,

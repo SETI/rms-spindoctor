@@ -120,6 +120,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
                 'damped line-start wave falls by a factor of e.'
             ),
         ),
+        slot=8,
         summary=('Bands along the rows or columns, and a damped wave at the start of each line.'),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the banding is active',
@@ -156,6 +157,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
             absent='no column gradient',
         ),
+        slot=9,
         summary=('A per-frame pedestal offset and shallow row and column bias ramps.'),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the bias pedestal / gradients are active',
@@ -192,6 +194,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
                 'in 32 is enhanced.'
             ),
         ),
+        slot=2,
         summary=('Dark charge that grows down the frame, with extra on some columns.'),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the readout dark is present',
@@ -215,6 +218,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
             absent='no shading',
         ),
+        slot=0,
         summary=(
             'A line-dependent exposure that changes steadily from the top of '
             'the frame to the bottom.'
@@ -234,6 +238,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
             absent='no bloom',
         ),
+        slot=7,
         summary='Charge above the full well spilled up and down the columns.',
         activation=PROBABILITY,
         activation_semantics='per-frame probability the electron-domain column bloom is active',
@@ -322,6 +327,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
             absent='no fixed streak',
         ),
+        slot=4,
         summary=('Scattered pixels that collect extra charge, with warm streaks below them.'),
         activation=PIXEL_FRACTION,
         activation_semantics=(
@@ -360,6 +366,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
             absent='the detector full well',
         ),
+        slot=6,
         summary=('Radiation hits, as points, streaks, and splatters, at a rate per second.'),
         activation=EXPECTED_EVENTS_PER_SEC,
         activation_semantics=(
@@ -382,6 +389,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             absent='no pairs',
         ),
         label='Bright and dark pairs',
+        slot=5,
         summary=(
             'Vertical pairs of neighboring pixels, one raised and the one '
             'below it lowered by the same charge.'
@@ -417,6 +425,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             absent='no transfer smear',
         ),
         label='Frame-transfer smear',
+        slot=3,
         summary=(
             'A column pedestal from light collected while the image shifts, '
             'differing above and below each column centroid.'
@@ -461,6 +470,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
                 'counts as saturated and starts a tail.'
             ),
         ),
+        slot=11,
         summary=('A short bright then dark tail along the line after each saturated pixel.'),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the saturation serial tail is applied',
@@ -476,6 +486,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
                 'The largest displacement, in pixels, that the bend gives at full local brightness.'
             ),
         ),
+        slot=12,
         summary=('A vertical shift of bright edges that grows with local brightness.'),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the brightness-dependent limb bend is applied',
@@ -511,6 +522,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
             absent='a shift of 5 lines and 5 columns',
         ),
+        slot=1,
         summary='A faint ghost of a prior frame added to the image.',
         activation=PROBABILITY,
         activation_semantics='per-frame probability the prior-frame ghost is added',
@@ -571,6 +583,7 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
             absent='no dust donuts',
         ),
+        slot=10,
         summary=(
             'Static response variation, vignetting, dust shadows, stitch columns, and jail bars.'
         ),

@@ -205,7 +205,7 @@ def _rb_radiance(*, body: bool, ring: bool, tau: float = _RB_TAU) -> NDArrayFloa
         )
     scene = validate_sim_params(frame_scene(size=_RB_SIZE, seed=3, exposure_sec=1.0, **blocks))
     frame = stage_frame(scene)
-    compose_scene_radiance(frame, params=scene)
+    compose_scene_radiance(frame)
     return frame.signal
 
 

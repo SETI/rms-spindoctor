@@ -37,7 +37,7 @@ def test_apply_optics_with_no_block_is_a_noop() -> None:
     frame = stage_frame(params, shape=(40, 40))
     frame.signal[10:20, 10:20] = 0.5
     before = frame.signal.copy()
-    apply_optics(frame, params=params)
+    apply_optics(frame)
     assert np.array_equal(frame.signal, before)
 
 

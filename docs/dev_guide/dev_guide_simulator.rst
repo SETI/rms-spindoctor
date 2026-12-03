@@ -59,9 +59,10 @@ each:
 
 - **scene**: the full scene mapping a render reads, with every idealized, truth, and
   test-only key; a scene file holds one.
-- **navigator view**: the filtered copy of the scene the navigator side reads,
-  ``obs.nav_params``, built by :func:`~spindoctor.sim.scene.boundary.build_nav_params`
-  (see :ref:`sim-information-boundary`).
+- **navigator view**: the part of the scene the navigator side reads,
+  ``obs.nav_params``, a :class:`~spindoctor.sim.scene.idealized.NavigatorScene` built by
+  :func:`~spindoctor.sim.scene.boundary.build_nav_params` (see
+  :ref:`sim-information-boundary`).
 - **instrument entry**: one simulated camera's entry in the instrument catalog,
   read from a file under ``sim/instruments/configs/`` (see :ref:`sim-instrument-files`).
 - **navigator block**: the navigator's configuration block that an instrument entry
@@ -171,8 +172,9 @@ relative to ``sim/render/``):
        ``detector_maps.py`` holds the maps that stay the same for a detector in
        every scene (see :ref:`sim-detector-stage`).
    * - ``telemetry/stage.py``
-     - Transmission loss; carries the per-pixel missing-data markers and
-       drives the structured loss modes in their fixed physical order.
+     - Transmission loss: applies every telemetry mode in one loop, in slot
+       order, through its applier in the stage's applier table, then the
+       per-pixel missing-data markers.
    * - ``telemetry/loss.py``
      - The structured telemetry-loss appliers (missing / partial /
        alternating lines, missing blocks, garble, dead pixels, commanded
@@ -240,7 +242,7 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        marker, and the extended-FOV margin (see
        :ref:`Instruments <sim-instruments>`).
    * - ``artifact_modes/``
-     - The artifact-mode registry: each mode's stage, parameters, and
+     - The artifact-mode registry: each mode's stage, slot, parameters, and
        implementation status, read by the scene's ``artifacts`` type, both stages,
        and the scene editor (see :ref:`sim-artifact-framework`).  ``params.py``
        says how a mode and its parameters are declared and lists the detector
@@ -312,25 +314,33 @@ navigator view alongside the truth keys.
 The boundary's enforcement has two distinct strengths, and it matters which
 applies where. The *channel* is structural:
 
-- :class:`~spindoctor.obs.obs_inst_sim.ObsSim` exposes the navigator-side
-  models a filtered copy of the scene, the **navigator view** ``obs.nav_params``, built by
-  :func:`spindoctor.sim.scene.boundary.build_nav_params`: every truth key is stripped
-  (the filter is default-deny -- an unclassified or unknown key stays behind),
-  a body's ``nav_override`` mapping is overlaid onto its idealized view and
-  then dropped (the navigator sees what it *believes*, never the true values
-  underneath), and all values are deep copies. A key that ``nav_override`` leaves
-  out keeps the body's own idealized value.
+- :class:`~spindoctor.obs.obs_inst_sim.ObsSim` gives the navigator-side models the
+  **navigator view** ``obs.nav_params``, a
+  :class:`~spindoctor.sim.scene.idealized.NavigatorScene` built from the typed scene by
+  :func:`spindoctor.sim.scene.boundary.build_nav_params`. The view is made of the
+  idealized types alone: each body is an
+  :class:`~spindoctor.sim.scene.idealized.IdealizedBody`, each star an
+  :class:`~spindoctor.sim.scene.idealized.IdealizedStar`, and the ring system an
+  :class:`~spindoctor.sim.scene.idealized_ring.IdealizedRingSystem`, so a field crosses
+  only when its type is idealized, and a truth field is not a name the navigator can
+  reach. Mypy checks every read. A body's ``nav_override`` is overlaid onto its
+  idealized fields (the navigator sees what it *believes*, never the true values
+  underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
+  The view's types are frozen, and its top-level values are deep copies.
   Two values inside the truth-side ``detector`` block are published: the readout
-  binning, which the view carries as a top-level ``binning`` key (1 when the
-  scene sets none), and the gain state, as a top-level ``gain_state`` key (None
-  when the scene sets none, which leaves the camera's default state). A real
+  binning, which the view carries as its ``binning`` field (1 when the scene sets
+  none), and the gain state, as its ``gain_state`` field (None when the scene sets
+  none, which leaves the camera's default state). A real
   frame's label states its readout mode and gain state, so a real pipeline always
   knows them. A simulated frame reads its saturation level and its unreliable edge
   columns from the navigator's camera block for that readout mode and gain state, as
   a real frame does. The gain state is matched to a listed state by its electrons
   per DN, within 10%. No other ``detector`` key crosses.
   Nothing reachable *through the navigator view* carries truth.
-- The navigator-side models read **only** ``obs.nav_params``. None of the
+- The navigator-side models read **only** ``obs.nav_params``, and they take only the
+  idealized types. The defaults that both sides apply, such as a body center at the
+  frame center and semi-axis c at the smaller of a and b, are methods of those types.
+  None of the
   renderer's output -- rendered star records, body masks, z-order maps, all
   accumulated on the frame's ``truth`` metadata -- ever crosses.
 - Navigator-side quantities that depend on the detector are derived from the
@@ -369,24 +379,35 @@ applies where. The *channel* is structural:
   adds a truth key must extend it in the same change (the test iterates the
   frozenset, so an unextended sample table fails loudly).
 
-The *consumer* side of the guarantee is enforced by tests and review, not by
-structure. The full scene -- planted offset included -- still rides the same
-observation object every navigator-side model holds as ``self.obs``:
-:class:`~spindoctor.obs.obs_inst_sim.ObsSim` stores it in truth-side
-attributes (``sim_params``, ``sim_offset_v`` / ``sim_offset_u``, ``sim_time``,
-and the renderer output records ``sim_body_models``, ``sim_inventory``,
-``sim_body_order_near_to_far``, ``sim_body_index_map``,
-``sim_body_mask_map``), each one attribute access away. What stands between
-navigator-side code and those attributes is that the navigator view is the
-only channel current navigator-side code reads, held there by three guards:
-the information-boundary test suite above, the static guard test
-(``tests/spindoctor/sim/test_boundary_static_guard.py``, which walks the AST
-of every module under ``nav_model/``, ``nav_technique/``, and
-``nav_orchestrator/`` and fails on any reference to a truth attribute name,
-and which also holds those modules to the import rule described below),
-and code review. The guarantee is mechanical for the channel and
-mechanical-plus-review for the consumers; the assessment behind this
-phrasing is recorded in ``critiques/archive/SIM_REALISM_CRITIQUE_2026-07-18.md``.
+The *consumer* side is structural too. The observation carries only the navigator
+view of the scene. The full scene, planted offset included, and the
+renderer's records (the per-body inventory, the body masks, the body index map, and
+the bodies' order from nearest to farthest) form a separate truth record,
+:class:`~spindoctor.obs.obs_inst_sim.SimTruth`, which only
+:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file_with_truth` returns, beside the
+observation. :meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file`, the loader
+navigation uses, drops the record, so a navigator-side model, which holds only the
+observation as ``self.obs``, cannot reach it. The backplane stage loads a simulated
+frame with the truth loader and hands the record to the body backplanes and to the
+writer. A test that needs the planted values asks for the record, or reads the scene
+it built.
+
+Three tests keep it that way:
+
+- ``tests/spindoctor/sim/test_information_boundary.py`` loads a frame that uses every
+  truth key the way navigation loads it, builds its models with the production
+  factory, and walks every object reachable from the observation and the models. It
+  fails on an attribute named ``sim_params``, ``sim_offset_v``, or ``sim_offset_u``,
+  on the full scene itself, on any mapping that holds a top-level truth key, and on any
+  object whose type is one of the truth-bearing scene types.
+- The static guard test (``tests/spindoctor/sim/test_boundary_static_guard.py``) walks
+  the AST of every module under ``nav_model/``, ``nav_technique/``, and
+  ``nav_orchestrator/``. It fails on a call of the truth loader and on any use of a
+  ``sim_`` truth attribute name whose value the truth record holds, such as
+  ``sim_params`` or ``sim_inventory``, and it holds those modules to the import rule
+  described below.
+- The same file scans :mod:`spindoctor.obs.obs_inst_sim` and fails if it stores a
+  ``sim_`` attribute at all.
 
 What a simulated image's navigation document records about the observation
 stays on the idealized side too. Its ``instrument`` is ``sim`` and its
@@ -401,7 +422,7 @@ duration or filters that a spacecraft instrument's document records.
 Sharing code is fine; sharing information is not
 ------------------------------------------------
 
-Both sides deliberately call the same geometry helpers --
+Both sides deliberately call the same geometry helpers and the same idealized types --
 :mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
 :mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`, and
 :mod:`spindoctor.sim.shared.stars`.
@@ -417,12 +438,13 @@ shading path uses. The rings and the haze, both on the image side, also take the
 Henyey-Greenstein phase function from that module, so a scattering asymmetry ``g``
 means the same thing in both. The discipline the shared helpers follow: they never
 read the scene and never accept a truth key. Most take explicit geometry
-arguments; the two record parsers
-(:func:`spindoctor.sim.shared.stars.star_record_from_params` and
-:func:`spindoctor.sim.shared.mesh.mesh_spec_from_params`) parse per-object
-mappings restricted to idealized keys, and on the navigator side they only
-ever receive entries that have already passed the boundary filter. Either
-way, truth cannot be smuggled across.
+arguments. The star record builder (:func:`spindoctor.sim.shared.stars.star_record`)
+takes an :class:`~spindoctor.sim.scene.idealized.IdealizedStar` and the orbit builder
+(:func:`spindoctor.sim.shared.ring.ring_orbit`) takes a feature's typed ``orbit``
+block. A body's mesh shape comes from
+:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`. Each side passes its
+own objects: the navigator the idealized ones from its view, and the renderer the
+truth-bearing ones, which extend them. Either way, only idealized fields are read.
 
 An ellipsoid body shows how far the sharing goes. The navigator's predicted-body
 renderer and the image-side ellipsoid renderer both place the body on a pixel grid with
@@ -439,10 +461,15 @@ own limb.
 
 The shared helpers live in :mod:`spindoctor.sim.shared`. A module under
 ``nav_model/``, ``nav_technique/``, or ``nav_orchestrator/`` may import that package
-and :mod:`spindoctor.sim.scene.fields`, the field helpers every scene reader shares,
-and nothing else from the simulator or the scene editor. A module of ``sim/shared/``
-follows the same rule. The simulated observation, which renders the image and builds
-the navigator view, is the one navigator-side module that may import the renderer.
+and the idealized scene types (:mod:`spindoctor.sim.scene.idealized`,
+:mod:`spindoctor.sim.scene.idealized_ring`, and
+:mod:`spindoctor.sim.scene.idealized_camera`); every other module of the simulator
+and of the scene editor is refused. A module of ``sim/shared/`` may also import
+:mod:`spindoctor.sim.scene.fields`, the field helpers every scene reader shares.
+A test imports the idealized types in a fresh process and checks that the renderer's
+modules and the modules of the truth-bearing types stay unloaded. The simulated
+observation, which renders the image and builds the navigator view, is the one
+navigator-side module that may import the renderer.
 The static guard checks these rules by package.
 
 One gap remains: a bug in a shared helper that makes rendered features
@@ -586,13 +613,6 @@ What it cannot do
   through the sidecar re-ratchet and a pre-stated transfer criterion (the
   proposed transfer watch in ``util/calibration/CAMPAIGN_20260718.md``), not
   through more simulation.
-- **Guarantee the boundary against future consumers structurally.** The
-  filtered channel is structural, but consumer discipline is enforced by the
-  boundary suite, the static guard test, and review
-  (:ref:`sim-information-boundary`); the full truth still rides the
-  observation object. The assessment of what that enforcement level does and
-  does not guarantee is recorded in
-  ``critiques/archive/SIM_REALISM_CRITIQUE_2026-07-18.md``.
 
 The realism figures behind the accuracy axis live in the simulator report's
 realism section (:doc:`/simulator_report/simulator_report`); the calibration
@@ -708,9 +728,10 @@ planted sky noise measured on real frames.
 with :func:`~spindoctor.sim.scene.validate.parse_scene`. A stage reads its scene keys
 from the typed scene, so it needs no default of its own for a key the scene leaves out:
 :func:`~spindoctor.sim.scene.declare.declared_value` returns the value the key's
-declaration gives. The optics stage and the detector stage read the typed scene this
-way, and the detector stage takes the missing-data marker from it. The other stages
-still read the scene mapping and move to the typed scene one stage at a time.
+declaration gives. The radiance stage (its stars, bodies, and rings) and the optics
+stage read the typed scene this way, and the detector stage takes the missing-data
+marker from it. The rest of the detector stage and the telemetry stage read scene
+mappings; each moves to the typed scene in turn.
 
 **Render settings.** Several settings of a render depend on more than one scene key,
 on the camera's catalog entry, and on the groups of camera defaults the
@@ -1910,7 +1931,7 @@ one at a time. The modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the ``ARTIFACT_MODES`` registry
 is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode`
 fixes the mode's name, its label (the name in words that the sim editor shows as the group's title, derived from the name unless the entry declares one), its rendering stage (``telemetry`` or ``detector``), its
-parameters, its activation key with that key's meaning for the mode, and a sentence
+slot (its position in that stage's application order), its parameters, its activation key with that key's meaning for the mode, and a sentence
 saying what it plants. Each :class:`~spindoctor.sim.artifact_modes.params.ModeParam`
 gives a parameter's type as a schema annotation, such as ``NonNeg``, ``Unit``, or
 ``Literal['drop', 'keep']`` (see :doc:`dev_guide_schema`), its default, and what it
@@ -2000,7 +2021,7 @@ Telemetry-stage modes
 ---------------------
 
 Applied at the detector grid after readout, in the physical order of
-transmission (see :data:`~spindoctor.sim.artifact_modes.STRUCTURED_LOSS_ORDER`).
+transmission (see :data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`).
 Loss modes write the instrument's missing-data marker, its ``noise.marker_value``:
 0 on every shipped instrument. Garble and spikes write *wrong*
 values instead. In the Availability column, ``vgiss_*`` stands for the four Voyager
@@ -2095,16 +2116,19 @@ entries.
      - vgiss_*
      - ``probability``
 
-The telemetry sub-stage order is fixed: lossy compression runs first (a codec
-compresses, then packets drop), then the structured loss loop, then the
-archive-processing scars on the already-loss-bearing frame: the marks a ground
+The telemetry stage applies its modes in one loop, in the order of their slots
+(:data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`). Every telemetry
+applier takes the frame, the mode's resolved configuration, the mode's own random
+stream, and the stage's shared context
+(:class:`~spindoctor.sim.render.telemetry.loss.TelemetryContext`), and the stage
+finds each mode's applier in
+:data:`~spindoctor.sim.render.telemetry.stage.TELEMETRY_APPLIERS`. The commanded
+``truth_window`` holds the first slot: it sets the context's protected rectangle,
+which compression and the block and line losses leave clean. Lossy compression comes
+next (a codec compresses, then packets drop), then the structured losses, then the
+archive-processing scars, applied after the losses: the marks a ground
 pipeline leaves when it removes reseau marks and resamples the frame onto a
-corrected geometry (see :doc:`instruments/voyager_iss`)
-(:data:`~spindoctor.sim.artifact_modes.TELEMETRY_PRE_LOSS_ORDER`,
-``STRUCTURED_LOSS_ORDER``,
-:data:`~spindoctor.sim.artifact_modes.TELEMETRY_POST_LOSS_ORDER`). The
-commanded ``truth_window`` is resolved before the loop and passed to
-``missing_blocks`` as a protected rectangle.
+corrected geometry (see :doc:`instruments/voyager_iss`).
 
 Two loss modes draw the forms that a camera's real frames show. One computes its
 loss from the frame's content, and the other draws it from distributions measured on
@@ -2174,9 +2198,16 @@ Detector-stage modes
 
 Applied inside the detector electron chain, each at the physically right point (the
 readout dark with the dark current, banding in electrons pre-DN, fixed-pattern
-PRNU multiplicative pre-Poisson, serial tail as a post-gain DN undershoot). The
-:data:`~spindoctor.sim.artifact_modes.DETECTOR_MODE_ORDER` fixes only
-which mode's truth record is written first.
+PRNU multiplicative pre-Poisson, serial tail as a post-gain DN undershoot). Each
+chain lists its points, such as the collected light, the charge before shot noise,
+and the digitized DN, with the appliers of the modes that act at each. At each point
+the chain applies its active modes in slot order
+(:data:`~spindoctor.sim.artifact_modes.DETECTOR_MODE_ORDER`), each through its
+applier, which takes the plane, the mode's resolved configuration, the mode's own
+random stream, and the chain's shared context
+(:class:`~spindoctor.sim.render.detector.chain.DetectorContext`). A mode whose
+effect is a setting of a later step, such as ``bloom``'s length for the full-well
+cap, writes it to the context.
 
 Each mode renders only in the chains that have a stage for it, which its
 registry entry lists as
@@ -2654,11 +2685,10 @@ imports run one way. The dispatcher imports both renderers and the placement, th
 ellipsoid renderer imports the crater carving, and the mesh renderer imports the
 placement. No body module imports the dispatcher.
 
-**The typed body.** The scene radiance stage parses each ``bodies`` entry into the
-typed body, :class:`~spindoctor.sim.scene.truth_body.Body`
-(:func:`~spindoctor.sim.scene.validate.parse_body`). Under a planted roll the stage
-first turns the entry about the body's own center
-(:func:`~spindoctor.sim.render.roll.roll_body_params`; see
+**The typed body.** The scene radiance stage reads each ``bodies`` entry as the typed
+body, :class:`~spindoctor.sim.scene.truth_body.Body`, which the scene parse built. Under a
+planted roll the stage first turns the body about its own center
+(:func:`~spindoctor.sim.render.roll.roll_body`; see
 :ref:`the planted roll <sim-planted-roll>`), and it hands the roll to the body renderer,
 which turns the crater layout by it. A body that takes Titan's haze by name gets the
 haze in the column's keys
@@ -4795,9 +4825,10 @@ an orbit's ``ae_px`` stays below its ``a_px``, a feature's ``orbit_error`` keeps
 drawn orbit closed, and the spokes' outer radius exceeds their inner one.
 
 **Unset keys.** An optional key that the block leaves out takes the default its
-declaration gives. The renderer, the orbit parser the navigator-side model shares
-(``ring_orbit_from_mapping``), and the sim editor read it through ``scene_value``
-in :mod:`spindoctor.sim.scene.fields`. Each default other than zero is a constant that
+declaration gives. The renderer and the sim editor read it through ``scene_value``
+in :mod:`spindoctor.sim.scene.fields`. The orbit builder shared with the navigator-side
+model (:func:`~spindoctor.sim.shared.ring.ring_orbit`) reads the typed ``orbit``
+block, and the navigator-side model reads its feature's typed fields. Each default other than zero is a constant that
 the declaration and the renderer share, such as
 :data:`~spindoctor.sim.scene.truth_ring.DEFAULT_RING_ALBEDO` or an edge's side from
 ``RING_SIDE_DEFAULTS``.

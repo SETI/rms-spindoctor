@@ -20,16 +20,21 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, scene_value
+from spindoctor.sim.scene.idealized_ring import (
+    IdealizedRingFeatureEntry,
+    IdealizedRingFeatureGap,
+    IdealizedRingFeatureRamp,
+    IdealizedRingFeatureRinglet,
+)
 from spindoctor.sim.shared.ring import (
     RingOrbit,
     compute_antialiasing_shade,
     compute_orbit_radii,
-    ring_orbit_from_mapping,
+    ring_orbit,
     ring_plane_from_sky,
     ring_radial_scale,
 )
@@ -227,7 +232,7 @@ def _edge_from_diff(
 
 def create_predicted_ring_feature(
     shape: tuple[int, int],
-    feature: dict[str, Any],
+    feature: IdealizedRingFeatureEntry,
     *,
     center_v: float,
     center_u: float,
@@ -240,7 +245,7 @@ def create_predicted_ring_feature(
 
     Parameters:
         shape: The prediction-grid shape (detector resolution).
-        feature: The feature's idealized mapping from ``nav_params``.
+        feature: The feature, from the navigator view.
         center_v: Projected ring center v on the prediction grid.
         center_u: Projected ring center u on the prediction grid.
         opening_deg_obs: Observer ring opening angle B in degrees.
@@ -268,12 +273,11 @@ def create_predicted_ring_feature(
     )
     radial_scale = ring_radial_scale(r, x, y, opening_deg_obs=opening_deg_obs)
 
-    kind = str(feature.get('kind'))
-    orbit = ring_orbit_from_mapping(feature.get('orbit') or {})
+    orbit = ring_orbit(feature.orbit)
     r_edge = compute_orbit_radii(lam, orbit, epoch=epoch, time=time)
 
-    if kind in ('ringlet', 'gap'):
-        width = float(scene_value(feature, 'width_px', 0.0))
+    if isinstance(feature, IdealizedRingFeatureRinglet | IdealizedRingFeatureGap):
+        width = float(feature.width_px)
         outer_orbit = orbit.widened(width)
         r_outer = compute_orbit_radii(lam, outer_orbit, epoch=epoch, time=time)
         inner_shade = compute_antialiasing_shade((r - r_edge) / radial_scale, 1.0)
@@ -300,14 +304,14 @@ def create_predicted_ring_feature(
         ]
         # A gap reveals the background rather than emitting, so it carries
         # no correlation template; its edges are still fittable boundaries.
-        template = coverage if kind == 'ringlet' else None
+        template = coverage if feature.kind == 'ringlet' else None
         return RingFeaturePredicted(template=template, mask=band_mask, edges=edges)
 
-    if kind == 'ramp':
+    if isinstance(feature, IdealizedRingFeatureRamp):
         # Only the ramp's sharp end is a fittable boundary; the linear end
         # fades into the background with no gradient to fit.
-        width = float(scene_value(feature, 'width_px', 0.0))
-        side = str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['ramp']))
+        width = float(feature.width_px)
+        side = feature.effective_side()
         sharp_orbit = orbit.widened(width) if side == 'out' else orbit
         r_sharp = compute_orbit_radii(lam, sharp_orbit, epoch=epoch, time=time)
         edge_type = 'outer' if side == 'out' else 'inner'

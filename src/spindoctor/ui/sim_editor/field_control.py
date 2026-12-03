@@ -445,7 +445,13 @@ class NumberBox(QDoubleSpinBox):
         return number_text(value, self.decimals())
 
     def valueFromText(self, text: str | None) -> float:
-        """The value ``text`` writes, or the minimum for text that is not a number."""
+        """The value ``text`` writes, or the minimum for text that is not a number.
+
+        Text that is the display of the current value reads back as that value, so a
+        Return press after focus loss keeps the typed digits that the display rounds.
+        """
+        if text == self.textFromValue(self.value()):
+            return self.value()
         try:
             return float(text or '')
         except ValueError:

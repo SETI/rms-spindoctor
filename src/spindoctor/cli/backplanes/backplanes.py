@@ -34,7 +34,8 @@ from spindoctor.config import (
     run_logging_for_root,
 )
 from spindoctor.dataset.dataset import ImageFiles
-from spindoctor.obs import ObsSnapshotInst
+from spindoctor.obs import ObsSim, ObsSnapshotInst
+from spindoctor.obs.obs_inst_sim import SimTruth
 from spindoctor.support.nav_record import record_status, record_status_error
 
 from .backplanes_bodies import create_body_backplanes
@@ -145,10 +146,19 @@ def generate_backplanes_image_files(
             try:
                 # Build observation in original FOV
                 # TODO We only support snapshots for backplane generation for now
-                obs = obs_class.from_file(image_path, extfov_margin_vu=(0, 0))
-                if not isinstance(obs, ObsSnapshotInst):
-                    raise TypeError(f'Expected ObsSnapshotInst, got {type(obs).__name__}')
-                snapshot = obs
+                # A simulated frame's backplanes come from the renderer's records,
+                # which only the truth loader returns.
+                sim_truth: SimTruth | None = None
+                snapshot: ObsSnapshotInst
+                if issubclass(obs_class, ObsSim):
+                    snapshot, sim_truth = obs_class.from_file_with_truth(
+                        image_path, extfov_margin_vu=(0, 0)
+                    )
+                else:
+                    obs = obs_class.from_file(image_path, extfov_margin_vu=(0, 0))
+                    if not isinstance(obs, ObsSnapshotInst):
+                        raise TypeError(f'Expected ObsSnapshotInst, got {type(obs).__name__}')
+                    snapshot = obs
 
                 # Apply the recorded pointing: the corrected C-matrix when the
                 # record carries a usable one, else the (dv, du) offset via
@@ -170,7 +180,9 @@ def generate_backplanes_image_files(
                     )
 
                 # Compute bodies backplanes
-                bodies_result = create_body_backplanes(snapshot, config, logger=logger)
+                bodies_result = create_body_backplanes(
+                    snapshot, config, logger=logger, sim_truth=sim_truth
+                )
                 # Compute rings backplanes (if enabled/configured)
                 rings_result = create_ring_backplanes(snapshot, config, logger=logger)
 
@@ -191,6 +203,7 @@ def generate_backplanes_image_files(
                         bodies_result=bodies_result,
                         rings_result=rings_result,
                         logger=logger,
+                        sim_truth=sim_truth,
                     )
             except Exception:
                 logger.exception('Backplane generation failed for %s', image_path)

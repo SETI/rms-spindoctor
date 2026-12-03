@@ -49,7 +49,6 @@ from spindoctor.sim.render.bodies.texture import (
 )
 from spindoctor.sim.render.bodies.titan_haze import (
     resolve_model_atmosphere,
-    resolved_atmosphere_params,
 )
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import (
@@ -64,7 +63,6 @@ from spindoctor.sim.scene.truth_body import (
     DEFAULT_SURGE_WIDTH_DEG,
     Body,
 )
-from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.ellipsoid import outline_half_extents
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -94,13 +92,13 @@ ROUGHNESS_MIN_NODES = 7
 
 
 def resolve_scene_body(
-    body_params: dict[str, Any],
+    body: Body,
     *,
     index: int,
     instrument: str | None,
     filter_name: str | None,
-) -> tuple[Body, dict[str, Any]]:
-    """Parse one scene body and resolve its name and named haze.
+) -> Body:
+    """Resolve one scene body's name and named haze.
 
     A body that takes Titan's haze by name gets it in explicit keys, evaluated over the
     scene filter's passband.  A body without a name takes its positional default, so every
@@ -108,23 +106,16 @@ def resolve_scene_body(
     unnamed bodies cannot collide.
 
     Parameters:
-        body_params: The body's scene mapping, after the planted roll has turned it.
+        body: The typed scene body, after the planted roll has turned it.
         index: The body's position in the scene's ``bodies`` list.
         instrument: The scene's instrument.
         filter_name: The scene's ``detector.filter``, or None for the clear filter.
 
     Returns:
-        The typed body, and a copy of its scene mapping holding the values it is drawn
-        with: its name and its haze in explicit keys.
+        The body with its name and its haze written out.
     """
-    parsed = parse_body(body_params, source=f'bodies[{index}]')
-    body = resolve_model_atmosphere(parsed, instrument=instrument, filter_name=filter_name)
-    name = body.name_at(index)
-    truth_params = dict(body_params)
-    if body.atmosphere is not parsed.atmosphere:
-        truth_params['atmosphere'] = resolved_atmosphere_params(body_params, body)
-    truth_params['name'] = name
-    return replace(body, name=name), truth_params
+    resolved = resolve_model_atmosphere(body, instrument=instrument, filter_name=filter_name)
+    return replace(resolved, name=resolved.name_at(index))
 
 
 def scaled_body(

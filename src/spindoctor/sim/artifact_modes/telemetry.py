@@ -1,7 +1,6 @@
 """The telemetry-stage artifact modes: losses on the way to the ground, and archive scars.
 
-:data:`TELEMETRY_LOSS_MODES` are the structured losses the telemetry stage applies in
-:data:`~spindoctor.sim.artifact_modes.STRUCTURED_LOSS_ORDER`, and
+:data:`TELEMETRY_LOSS_MODES` are the structured losses the telemetry stage applies, and
 :data:`TELEMETRY_ARTIFACT_MODES` the lossy compression before them and the
 archive-processing scars after them.  Each entry declares the mode's parameters, with
 their types, defaults, and meanings (see :mod:`spindoctor.sim.artifact_modes.params`).
@@ -44,6 +43,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
                 'Whether the lost lines form one contiguous run instead of scattered lines.'
             ),
         ),
+        slot=6,
         summary=(
             'Whole lines lost to the missing-data marker, as one contiguous run or scattered.'
         ),
@@ -62,6 +62,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
                 'lose a middle stretch.'
             ),
         ),
+        slot=7,
         summary=('Lines that lose their end, or a middle stretch, to the missing-data marker.'),
         activation=EXPECTED_EVENTS,
         activation_semantics='a Poisson expected count of truncated lines per frame',
@@ -97,6 +98,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
                 "only lines kept while all the others are blanked ('keep')."
             ),
         ),
+        slot=8,
         summary=(
             'Every second or fourth line blanked, or every line except those, on a fixed grid.'
         ),
@@ -140,6 +142,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
             ),
         ),
         label='Compression-truncated lines',
+        slot=5,
         summary=(
             'Line ends lost where a lossless compressor cannot fit a pair of '
             'lines in the space of one.'
@@ -179,6 +182,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
                 ' frame: the top half or the bottom half.'
             ),
         ),
+        slot=3,
         summary=(
             'A frame cut down to a centered band of columns or to half its '
             'height, the rest blanked.'
@@ -213,6 +217,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
                 'Which edge of the frame the cut lines are taken from, the bottom or the top.'
             ),
         ),
+        slot=4,
         summary=('A full-width band of lines at the top or bottom of the frame lost.'),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the frame is truncated',
@@ -240,6 +245,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
                 'whole.'
             ),
         ),
+        slot=9,
         summary=(
             'Bands of lines, aligned to the compression block grid, lost to '
             'the missing-data marker.'
@@ -365,6 +371,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
                 'pixels it keeps are a whole multiple of this.'
             ),
         ),
+        slot=10,
         summary=(
             'Groups of whole lines lost with downlink packets, with the '
             'neighboring lines sometimes cut short.'
@@ -377,6 +384,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
     ),
     telemetry_mode(
         'line_garble',
+        slot=11,
         summary=(
             'Lines whose ends, from a random column on, hold garbage values instead of the marker.'
         ),
@@ -395,6 +403,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
                 'random DN up to the ADC ceiling.'
             ),
         ),
+        slot=13,
         summary=('Isolated pixels set to wrong values, by a flipped bit or a random DN.'),
         activation=EXPECTED_EVENTS,
         activation_semantics='a Poisson expected count of spiked pixels per frame',
@@ -408,6 +417,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
             0.0,
             description='The DN value a dead pixel reads.',
         ),
+        slot=14,
         summary='A fixed set of single pixels that read a low value.',
         activation=EXPECTED_EVENTS,
         activation_semantics=(
@@ -424,6 +434,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
             0.0,
             description='The DN value every pixel of a dead column reads.',
         ),
+        slot=12,
         summary='A fixed set of whole columns that read a low value.',
         activation=EXPECTED_EVENTS,
         activation_semantics=(
@@ -444,6 +455,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
                 ' housekeeping header overwrites.'
             ),
         ),
+        slot=15,
         summary=('Housekeeping values written over the first pixels of the first line.'),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the row-0 housekeeping header is written',
@@ -467,6 +479,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
             description=("The line and column of the window's top-left corner, in pixels."),
             absent='a window centered on the frame',
         ),
+        slot=0,
         summary=(
             'A square window left untouched by DCT compression, compression-truncated '
             'lines, and lost blocks.'
@@ -486,6 +499,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
             ),
             absent='the central half of the frame in each direction',
         ),
+        slot=2,
         summary=('Everything outside a commanded rectangle blanked, leaving only the window.'),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the commanded cut-out window is applied',
@@ -515,6 +529,7 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
             description=('The side length, in pixels, of each square block that is transformed.'),
         ),
         label='DCT compression',
+        slot=1,
         summary=(
             'Block edges and ringing from quantizing the image in blocks of the cosine transform.'
         ),
@@ -549,6 +564,7 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
                 'over the frame to this many, and one with fewer keeps them all.'
             ),
         ),
+        slot=16,
         summary=(
             'Smoothed patches at the points of a triangular lattice, where marks were removed.'
         ),
@@ -579,6 +595,7 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
                 'Whether every second line is replaced by the mean of the lines above and below it.'
             ),
         ),
+        slot=17,
         summary=(
             'A smooth subpixel warp, with an optional blanked border and '
             'interpolated alternate lines.'
