@@ -171,9 +171,13 @@ third Levenberg-Marquardt parameter. The shared
 the convergence test). The Jacobian against ``theta`` is computed by
 central differences on the rotated-vertex DT samples; the M-estimator
 information matrix at convergence is inverted via ``pinvh`` to produce
-the 3x3 covariance. ``BodyLimbNav`` and ``BodyTerminatorNav`` add the coherent offset
-between the predicted outline and the image edge to the angle's variance, and leave the
-angle out when the angle's sigma reaches ``max_rotation_deg`` (see
+the 3x3 covariance. ``BodyLimbNav`` and ``BodyTerminatorNav`` also measure the coherent
+offset between the predicted outline and the image edge, as the fit's unweighted RMS edge
+residual. That residual squared, times the outline's angle-to-shift variance ratio, is the
+variance of the turn that moves the outline as far as the offset does, and it is added to
+the angle's variance
+(:func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance`). They leave
+the angle out when the angle's sigma reaches ``max_rotation_deg`` (see
 :doc:`dev_guide_techniques_body_limb`).
 
 The disc correlation

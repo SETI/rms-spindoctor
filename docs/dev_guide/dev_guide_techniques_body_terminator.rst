@@ -108,8 +108,8 @@ Sources of uncertainty
 The reported covariance is the Moore-Penrose pseudoinverse of the M-estimator information
 matrix at convergence, scaled by the per-vertex Tukey weights, with the calibrated
 ``model_error_floor_px`` (4.32 px) added in quadrature to the translation diagonal.
-When the camera's roll is fitted, the angle's variance also carries the fit's edge offset
-turned into an angle (see the call path below).
+When the camera's roll is fitted, the angle's variance also carries the variance of the
+turn that the fit's edge offset amounts to (see the call path below).
 It does not capture
 systematic biases (an under-modeled per-body albedo gradient propagates straight into the
 covariance) and it does not capture model-side uncertainty in the SPICE prediction itself.
@@ -392,9 +392,9 @@ Call path traced through
    :doc:`dev_guide_techniques_body_limb`), the information matrix counts each vertex's
    misplacement as independent, while the offset between the predicted terminator and the
    image edge runs coherently along the arc.
-   :func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance` turns the
-   fit's unweighted RMS edge residual into an angle with the outline's geometry and adds it
-   to the angle's variance. A circular terminator arc looks the same after a turn about the
+   :func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance` multiplies
+   the square of the fit's unweighted RMS edge residual by the outline's angle-to-shift
+   variance ratio, and the product is added to the angle's variance. A circular terminator arc looks the same after a turn about the
    circle's center, so its angle is always left out.
 
 7. Apply the at-edge tests against translation axis bounds and the rotation cap, plus the
