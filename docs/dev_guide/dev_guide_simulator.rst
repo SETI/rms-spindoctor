@@ -5762,10 +5762,11 @@ that they share.
        sets only its name.
    * - ``tabs.py``
      - ``TabsMixin``: the object tabs. The ``+`` tab offers a new body, ring feature, or
-       star. A change to the scene's objects rebuilds every object tab from the scene,
+       star. Adding or deleting an object rebuilds every object tab from the scene,
        bodies nearest first, ring features in list order, and stars by name, and deletes
        each replaced panel (``deleteLater``), so the number of live widgets stays at the
-       number shown; a test counts them across rebuilds.
+       number shown; a test counts them across rebuilds. Editing a body's range or a
+       star's name retitles and reorders that object's tab and keeps its panel.
    * - ``scene_io.py``
      - ``SceneIoMixin``: Load / Save Scene (YAML) via :mod:`spindoctor.sim.scene`.
    * - ``render_display.py``
@@ -5824,10 +5825,10 @@ value the renderer draws with:
   range as 0, which the validator refuses as a written value, so the ``spk_error``
   panel's displacement rows are grayed out while the range is left out.
 
-The GUI exposes the full scene parameter surface, so any scene that can be
-written by hand in YAML can also be built in the GUI. The nested
-``instrument_config`` override mapping is carried through unedited, without
-controls. Scenes
+The GUI exposes the scene parameter surface, so a scene written by hand in YAML
+can be loaded, edited, and saved in the GUI. Two mappings are carried through
+unedited, without controls: the nested ``instrument_config`` override mapping and
+the per-technique mapping ``expected.techniques``, which a scene file sets. Scenes
 round-trip through the **Load / Save Scene (YAML)** buttons, so a scene rendered
 in the GUI can be saved as a catalog artifact and a catalog scene can be loaded
 back to edit; ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py``

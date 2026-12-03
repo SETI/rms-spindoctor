@@ -35,6 +35,7 @@ from tests.spindoctor.sim.fictional_camera import (
 
 from spindoctor.sim.instruments import catalog as instrument_catalog
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor.global_fields import GENERAL_KEYS
 
 
 @pytest.fixture
@@ -84,8 +85,14 @@ def test_a_camera_added_as_an_entry_is_in_the_instrument_list(
 def test_a_scene_naming_an_alias_keeps_the_alias(model: Any) -> None:
     """A scene written with a camera's alias shows the alias and saves it unchanged."""
     model._apply_params_dict(dict(_SCENE, instrument='sim'))
+    assert _row(model._general_panel, 'instrument').editor.currentText() == 'sim'
     model._general_panel.save(model.sim_params)
     assert model.sim_params['instrument'] == 'sim'
+
+
+def test_the_general_rows_follow_the_order_of_the_general_keys(model: Any) -> None:
+    """The Frame page lists its rows in the order of GENERAL_KEYS."""
+    assert tuple(model._general_panel.controls.rows) == GENERAL_KEYS
 
 
 def test_the_general_panel_loads_and_saves_its_keys(model: Any) -> None:
@@ -133,13 +140,16 @@ def test_unsetting_the_last_sky_key_removes_the_block(model: Any) -> None:
 def test_setting_the_expected_status_writes_it(model: Any) -> None:
     """Checking the expected status row writes the block with the status alone."""
     _row(model._expected_panel, 'status').set_check.click()
-    assert set(model.sim_params['expected']) == {'status'}
+    assert model.sim_params['expected'] == {'status': 'success'}
 
 
 def test_a_status_and_tier_conflict_shows_the_refusal(model: Any) -> None:
     """A failed status with a high tier shows the validator's reason in the panel."""
     model._apply_params_dict(dict(_SCENE, expected={'status': 'failed', 'confidence_tier': 'high'}))
-    assert 'expected' in model._expected_panel.refusal.text()
+    assert "status 'failed' and confidence_tier 'high' disagree" in (
+        model._expected_panel.refusal.text()
+    )
+    assert model._expected_panel.refusal.isHidden() is False
 
 
 def test_rebuilding_the_object_tabs_keeps_the_widget_count(model: Any) -> None:
@@ -160,10 +170,10 @@ def test_a_range_edit_moves_the_body_tab_to_its_place(model: Any) -> None:
     model.sim_params['bodies'][0].update(name='A', range_km=1.0)
     model.sim_params['bodies'][1].update(name='B', range_km=2.0)
     model._rebuild_dynamic_tabs()
-    model.sim_params['bodies'][0]['range_km'] = 3.0
-    model._reorder_kind_tabs('body', model._body_order())
-    first = model._tabs.widget(model._find_tab_by_properties('body', 1))
-    assert model._tabs.indexOf(first) == 3
+    first = model._body_panels[0]
+    first.rows()['range_km'].editor.setValue(3.0)
+    assert model._tabs.indexOf(first.widget) == 4
+    assert model._tabs.indexOf(model._body_panels[1].widget) == 3
 
 
 def test_a_rename_moves_the_star_tab_to_its_place(model: Any) -> None:
@@ -173,10 +183,11 @@ def test_a_rename_moves_the_star_tab_to_its_place(model: Any) -> None:
     model.sim_params['stars'][0]['name'] = 'A'
     model.sim_params['stars'][1]['name'] = 'B'
     model._rebuild_dynamic_tabs()
-    model.sim_params['stars'][0]['name'] = 'Z'
-    model._reorder_kind_tabs('star', model._star_order())
-    last = model._tabs.widget(model._find_tab_by_properties('star', 0))
-    assert model._tabs.indexOf(last) == model._tabs.count() - 2
+    first = model._star_panels[0]
+    name = _row(first, 'name')
+    name.editor.setText('Z')
+    name.editor.editingFinished.emit()
+    assert model._tabs.indexOf(first.widget) == model._tabs.count() - 2
 
 
 def test_deleting_an_object_deletes_its_panel(model: Any) -> None:

@@ -406,7 +406,8 @@ class BlockControls(QWidget):
             edited by a list of choices that the owning panel fills.
         flag_keys: The key paths that are written true or left out, each set by its
             row's check box alone.
-        keys: The block's keys that get controls, or None for every key.
+        keys: The block's keys that get controls, in the order of their rows, or None for
+            every key in the order the block declares them.
     """
 
     #: Emitted when the operator edits any key of the block.
@@ -437,10 +438,15 @@ class BlockControls(QWidget):
         self._group_tips: dict[str, str] = {}
         exceptions: list[str] = []
         hints = typing.get_type_hints(block, include_extras=True)
-        for item in dataclasses.fields(block):
+        items = [
+            item for item in dataclasses.fields(block) if keys is None or scene_key(item) in keys
+        ]
+        if keys is not None:
+            # The rows follow the order of the keys given.
+            order = list(keys)
+            items.sort(key=lambda item: order.index(scene_key(item)))
+        for item in items:
             key = scene_key(item)
-            if keys is not None and key not in keys:
-                continue
             control = field_control(item, hints[item.name])
             if control is None and key in choice_keys:
                 # A choice control offers only values that a checked string accepts.
