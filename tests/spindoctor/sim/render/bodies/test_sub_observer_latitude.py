@@ -348,3 +348,26 @@ def _render_lit(**keys: Any) -> NDArrayFloatType:
         img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
     )
     return img
+
+
+def test_the_haze_box_gathers_an_edited_mask_afresh() -> None:
+    """A mask edited in place after one gather gathers its new pixels."""
+    geometry = EllipsoidGeometry(
+        semi_a=_RADIUS, semi_b=_RADIUS, semi_c=_RADIUS, cos_lat=1.0, sin_lat=0.0
+    )
+    box = haze_geometry.HazeBox.around(
+        (_SIZE, _SIZE),
+        center_v=_CENTER,
+        center_u=_CENTER,
+        geometry=geometry,
+        rotation_z=0.0,
+        semi_a_outline=_RADIUS,
+        e_outer=1.1,
+        illumination=illumination_vector(illumination_angle=0.0, phase_angle=0.5),
+    )
+    assert box is not None
+    pixels = np.zeros(box.e2.shape, dtype=np.bool_)
+    pixels[0, 0] = True
+    box.gather(pixels)
+    pixels[1, 1] = True
+    assert box.gather(pixels)[2].size == 2

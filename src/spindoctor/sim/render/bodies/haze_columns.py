@@ -356,7 +356,7 @@ class HazeColumns:
         surface_in = self.box.incidence(band_in, 1.0)
         tau_vert_in = vertical_optical_depth(self.spec, r_mean, height_in)
         tau_in = tau_vert_in / effective_cosine(surface_in[0], grazing_constant(height_in, r_mean))
-        haze_in, direct_in = self.optics.column(
+        haze_in, direct_in = self.optics.surface_column(
             tau_in,
             self.box.incidence(band_in, self.reflecting_scale(height_in)),
             surface_in,
@@ -401,7 +401,7 @@ class HazeColumns:
 
         solid = solid_out[band_out]
         if solid.any():
-            haze_solid, direct_solid = self.optics.column(
+            haze_solid, direct_solid = self.optics.surface_column(
                 0.5 * tau_out[solid],
                 self.box.incidence(solid_out, self.reflecting_scale(height_each[solid])),
                 self.box.incidence(solid_out, 1.0),
@@ -421,17 +421,16 @@ class HazeColumns:
         # thin enough to show it, and its light then comes mostly from just behind
         # the tangent point, where the path runs deepest, so it is lit as the limb
         # point at the pixel's azimuth is.
-        haze_halo, _direct = self.optics.column(
+        haze_halo, transmission_halo = self.optics.tangent_column(
             tau_out[halo],
             self.box.incidence(halo_mask, self.reflecting_scale(height_each[halo])),
-            self.box.incidence(halo_mask, 1.0),
+            self.box.gather(halo_mask)[3],
             height_each[halo],
-            far_incidence=self.box.gather(halo_mask)[3],
         )
         emission_box, transmission_box = screen_box
         emission_box[halo_mask] = haze_halo
         # The screen's transmission is exp(-tau) of the tangent column.
-        transmission_box[halo_mask] = np.exp(-np.minimum(tau_out[halo], MAX_EXP_ARG))
+        transmission_box[halo_mask] = transmission_halo
 
     def structure(
         self,

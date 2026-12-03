@@ -335,7 +335,7 @@ class HazeBox:
         self.v_rot = self.v_ctr * self.cos_rz - self.u_ctr * self.sin_rz
         self.u_rot = self.v_ctr * self.sin_rz + self.u_ctr * self.cos_rz
         self.e2 = (self.v_rot / semi_a_outline) ** 2 + (self.u_rot / geometry.semi_b) ** 2
-        self._gathered: dict[int, tuple[NDArrayFloatType, ...]] = {}
+        self._gathered: dict[bytes, tuple[NDArrayFloatType, ...]] = {}
 
     @classmethod
     def around(
@@ -405,12 +405,13 @@ class HazeBox:
         """The turned coordinates, ``e2``, and limb incidence of some pixels, once.
 
         Parameters:
-            pixels: The box pixels; the same mask object returns the kept values.
+            pixels: The box pixels; a mask that selects the same pixels returns the
+                kept values.
 
         Returns:
             The pixels' turned v and u, ``e2``, and limb incidence cosine.
         """
-        key = id(pixels)
+        key = np.packbits(pixels).tobytes()
         if key not in self._gathered:
             v_rot_px = self.v_rot[pixels]
             u_rot_px = self.u_rot[pixels]
@@ -434,7 +435,7 @@ class HazeBox:
     def incidence(
         self, pixels: NDArrayBoolType, scale: float | NDArrayFloatType
     ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-        """The emission and incidence cosines of some pixels on the body scaled by ``scale``.
+        """The emission and incidence cosines of some pixels on a scaled copy of the body.
 
         Parameters:
             pixels: The box pixels.

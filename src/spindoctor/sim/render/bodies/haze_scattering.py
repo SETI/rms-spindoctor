@@ -113,11 +113,11 @@ __all__ = [
     'twilight_weight',
 ]
 
-# Largest exponent the column arithmetic evaluates.  Every optical depth below
-# reaches the image only through ``exp(-tau)``, which vanishes long before
-# this, so clipping the exponent leaves every rendered value unchanged while
-# keeping a very short falloff length (a structured haze at the far side of
-# the disc) from overflowing to infinity.
+# Largest exponent the column arithmetic evaluates: a numerical guard that keeps a
+# very short falloff length (a structured haze at the far side of the disc) from
+# overflowing to infinity.  ``exp(-tau)`` is far below any rendered value long before
+# this depth.  The cap also bounds the depth that the scattering table reads, so a
+# deeper column reflects as a column of this depth does.
 MAX_EXP_ARG = 700.0
 
 # The quadrature streams per hemisphere of the doubling-adding solution.  The phase
@@ -715,64 +715,79 @@ class HazeColumnOptics:
     r_mean: float
     delta_wrap: float
 
-    def column(
+    def surface_column(
         self,
         tau_los: NDArrayFloatType,
         cosines: tuple[NDArrayFloatType, NDArrayFloatType],
         surface: tuple[NDArrayFloatType, NDArrayFloatType],
         height: float | NDArrayFloatType,
-        *,
-        far_incidence: NDArrayFloatType | None = None,
     ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-        """The haze's I/F over a column and the column's direct transmission.
+        """The I/F of a haze column down to the surface, and its direct transmission.
 
         Each cosine enters through the effective cosine given by the column's
-        curvature.  A column given ``far_incidence`` is a whole tangent column seen past
-        the limb, whose near half takes ``cosines`` and whose far half is lit at that
-        incidence cosine (:func:`tangent_reflectance`).
+        curvature.  The transmission is that of the path in to the surface and back out
+        toward the light.
 
         Parameters:
             tau_los: The column's optical depth along the line of sight.
-            cosines: The emission and incidence cosines at the level that the haze reflects
-                from.
+            cosines: The emission and incidence cosines at the level that the haze
+                reflects from.
             surface: The emission and incidence cosines at the solid surface beneath.
             height: The haze's falloff length, a scalar or one per pixel.
-            far_incidence: The incidence cosine of the far half of a tangent column, or
-                None for a column down to the surface.
 
         Returns:
             The haze's I/F and the column's direct transmission, one per pixel.
         """
         c = grazing_constant(height, self.r_mean)
-        mu_eff = effective_cosine(cosines[0], c)
-        mu0_eff = effective_cosine(cosines[1], c)
         tau = np.minimum(tau_los, MAX_EXP_ARG)
-        weight = twilight_weight(cosines[1], self.delta_wrap)
-        if far_incidence is not None:
-            haze = tangent_reflectance(
-                tau,
-                mu_eff,
-                mu0_eff,
-                effective_cosine(far_incidence, c),
-                albedo=self.albedo,
-                phase_function=self.phase_function,
-                multiple=self.multiple,
-                weight=weight,
-                weight_far=twilight_weight(far_incidence, self.delta_wrap),
-            )
-        else:
-            haze = (
-                haze_reflectance(
-                    tau,
-                    mu_eff,
-                    mu0_eff,
-                    albedo=self.albedo,
-                    phase_function=self.phase_function,
-                    multiple=self.multiple,
-                )
-                * weight
-            )
+        haze = haze_reflectance(
+            tau,
+            effective_cosine(cosines[0], c),
+            effective_cosine(cosines[1], c),
+            albedo=self.albedo,
+            phase_function=self.phase_function,
+            multiple=self.multiple,
+        ) * twilight_weight(cosines[1], self.delta_wrap)
         mu_surface = effective_cosine(surface[0], c)
         mu0_surface = effective_cosine(surface[1], c)
         direct = np.exp(-np.minimum(tau * (1.0 + mu_surface / mu0_surface), MAX_EXP_ARG))
         return haze, cast(NDArrayFloatType, direct)
+
+    def tangent_column(
+        self,
+        tau_los: NDArrayFloatType,
+        cosines: tuple[NDArrayFloatType, NDArrayFloatType],
+        far_incidence: NDArrayFloatType,
+        height: float | NDArrayFloatType,
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The I/F of a whole tangent column seen past the limb, and its transmission.
+
+        The near half takes ``cosines`` and the far half is lit at ``far_incidence``
+        (:func:`tangent_reflectance`); each cosine enters through the effective cosine
+        given by the column's curvature.  The transmission is ``exp(-tau)`` of the whole
+        column along the line of sight.
+
+        Parameters:
+            tau_los: The column's optical depth along the line of sight.
+            cosines: The emission and incidence cosines at the level that the haze
+                reflects from.
+            far_incidence: The incidence cosine of the column's far half.
+            height: The haze's falloff length, a scalar or one per pixel.
+
+        Returns:
+            The haze's I/F and the column's transmission, one per pixel.
+        """
+        c = grazing_constant(height, self.r_mean)
+        tau = np.minimum(tau_los, MAX_EXP_ARG)
+        haze = tangent_reflectance(
+            tau,
+            effective_cosine(cosines[0], c),
+            effective_cosine(cosines[1], c),
+            effective_cosine(far_incidence, c),
+            albedo=self.albedo,
+            phase_function=self.phase_function,
+            multiple=self.multiple,
+            weight=twilight_weight(cosines[1], self.delta_wrap),
+            weight_far=twilight_weight(far_incidence, self.delta_wrap),
+        )
+        return haze, cast(NDArrayFloatType, np.exp(-tau))
