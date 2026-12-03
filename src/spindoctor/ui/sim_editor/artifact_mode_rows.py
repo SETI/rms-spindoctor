@@ -58,12 +58,9 @@ class ModePanel:
         # Whether the camera's detector artifacts turn the mode on.
         self._camera_default = False
         self.group.toggled.connect(self._on_toggled)
-        self.controls.edited.connect(on_edit)
-        count = mode.count_alternative
-        if count is not None:
-            activation = mode.activation
-            self.controls.rows[count].edited.connect(lambda: self._keep_one(count, activation))
-            self.controls.rows[activation].edited.connect(lambda: self._keep_one(activation, count))
+        # The rows of the count and the activation key that are set, as of the last edit.
+        self._exclusive_set: frozenset[str] = frozenset()
+        self.controls.edited.connect(self._on_controls_edited)
         self._refresh_state()
 
     def is_set(self) -> bool:
@@ -80,6 +77,7 @@ class ModePanel:
         self.group.setChecked(values is not None)
         self.group.blockSignals(False)
         self.controls.load(values)
+        self._exclusive_set = self._set_exclusive_keys()
         self._refresh_state()
 
     def block(self) -> dict[str, Any] | None:
@@ -146,17 +144,32 @@ class ModePanel:
         """
         if not checked:
             self.controls.load(None)
+            self._exclusive_set = frozenset()
         self._refresh_state()
         self._on_edit()
 
-    def _keep_one(self, edited: str, other: str) -> None:
-        """Unset ``other`` once ``edited`` is set, since a map may set one of the two.
-
-        Parameters:
-            edited: The key whose row the operator edited.
-            other: The key that excludes it.
-        """
+    def _set_exclusive_keys(self) -> frozenset[str]:
+        """The keys among the fixed count and the activation key whose rows are set."""
+        count = self.mode.count_alternative
+        if count is None:
+            return frozenset()
         rows = self.controls.rows
-        if rows[edited].is_set() and rows[other].is_set():
-            rows[other].load(None)
-            self._on_edit()
+        return frozenset(key for key in (count, self.mode.activation) if rows[key].is_set())
+
+    def _on_controls_edited(self) -> None:
+        """Pass an edit on, once a newly set key of the count pair has unset the other.
+
+        A map may set one of the fixed count and the activation key, so the key set by this
+        edit replaces the other before the owner is told, and the owner never sees a map
+        with both.
+        """
+        count = self.mode.count_alternative
+        if count is not None:
+            now = self._set_exclusive_keys()
+            added = now - self._exclusive_set
+            if len(now) == 2 and len(added) == 1:
+                other = count if self.mode.activation in added else self.mode.activation
+                self.controls.rows[other].load(None)
+                now = added
+            self._exclusive_set = now
+        self._on_edit()

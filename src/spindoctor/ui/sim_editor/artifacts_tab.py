@@ -168,7 +168,8 @@ def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
     A mode cannot be used when the scene's camera does not offer it, when the scene's
     detector chain does not render it, or, for ``compression_truncated_lines``, when the
     scene quantizes to 8-bit words.  The scene need not pass validation, and a scene whose
-    camera or readout mode is not cataloged gives an empty mapping.
+    camera or readout mode is not cataloged gives an empty mapping.  A quantization that is
+    not a string leaves out only the 8-bit test.
 
     Parameters:
         scene: A scene mapping.
@@ -186,8 +187,6 @@ def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
     except (ValueError, TypeError, KeyError):
         return {}
     quantization = block.get('quantization') or defaults.quantization
-    if not isinstance(quantization, str):
-        return {}
     reasons: dict[str, str] = {}
     for name, mode in ARTIFACT_MODES.items():
         if not mode_available(name, instrument):
@@ -198,7 +197,11 @@ def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
                 f'Only the {chains} detector chain renders this mode, and this scene '
                 f'renders with the {model} chain.'
             )
-        elif name == 'compression_truncated_lines' and quantization in EIGHT_BIT_QUANTIZATIONS:
+        elif (
+            name == 'compression_truncated_lines'
+            and isinstance(quantization, str)
+            and quantization in EIGHT_BIT_QUANTIZATIONS
+        ):
             reasons[name] = (
                 'This mode models a compressor measured on 12-bit frames, and this scene '
                 f'quantizes with {quantization}, which downlinks 8-bit words.'
@@ -207,10 +210,11 @@ def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _camera_modes(scene: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
-    """The detector artifact modes listed by the scene's camera, empty for an unknown one."""
+    """The detector artifact modes listed by the scene's camera, empty for a camera that
+    is unknown or not a string."""
     try:
         return instrument_default_modes(scene.get('instrument'))
-    except ValueError:
+    except (ValueError, TypeError):
         return {}
 
 
@@ -265,7 +269,7 @@ class ArtifactsPanel:
         assert control is not None
         #: The ``adversarial`` switch, written true or left out.
         self.adversarial = FieldRow(dataclasses.replace(control, kind='flag'))
-        self.adversarial.edited.connect(lambda: on_edit(self))
+        self.adversarial.edited.connect(self._notify)
         form.addRow(self.adversarial.label, self.adversarial)
 
         #: The panel of each mode, keyed by mode name.
@@ -295,16 +299,24 @@ class ArtifactsPanel:
         # order of the loaded keys, which a save keeps.
         self._unowned: dict[str, Any] = {}
         self._loaded_order: list[str] = []
+        # Whether the scene loaded an explicit empty block, which a save keeps until the
+        # operator edits the block.
+        self._loaded_empty = False
 
     @property
     def widget(self) -> QWidget:
         """The mode groups and the refusal line, which the tab places below the noise panel."""
         return self._widget
 
-    def _on_mode_edit(self, name: str) -> None:
-        """Drop the malformed value loaded for a mode that the operator edits."""
-        self._unowned.pop(name, None)
+    def _notify(self) -> None:
+        """Pass an edit of the block on, after which a save stops keeping a loaded empty block."""
+        self._loaded_empty = False
         self._on_edit(self)
+
+    def _on_mode_edit(self, name: str) -> None:
+        """Drop the value loaded for a mode that is not a map once the operator edits the mode."""
+        self._unowned.pop(name, None)
+        self._notify()
 
     def _groups_on(self) -> frozenset[str]:
         """The groups of camera defaults whose check boxes are checked."""
@@ -314,7 +326,7 @@ class ArtifactsPanel:
     def _on_default_group(self, _checked: bool) -> None:
         """Replace the loaded ``instrument_defaults`` value with the checked groups."""
         self._loaded_defaults = None
-        self._on_edit(self)
+        self._notify()
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it is now, if validation accepts it."""
@@ -330,6 +342,7 @@ class ArtifactsPanel:
         raw = scene.get(self.key)
         block: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
         self._loaded_order = list(block)
+        self._loaded_empty = isinstance(raw, Mapping) and not raw
         self._loaded_defaults = block.get('instrument_defaults')
         on = _instrument_default_value(self._loaded_defaults)
         for name, check in self.default_group_checks.items():
@@ -340,7 +353,7 @@ class ArtifactsPanel:
         owned = {'instrument_defaults', 'adversarial'}
         for name, panel in self.modes.items():
             values = block.get(name)
-            if values is None or isinstance(values, Mapping):
+            if isinstance(values, Mapping):
                 panel.load(values)
                 owned.add(name)
             else:
@@ -372,7 +385,7 @@ class ArtifactsPanel:
                 block[name] = values
         ordered = {key: block[key] for key in self._loaded_order if key in block}
         ordered.update(block)
-        if ordered:
+        if ordered or self._loaded_empty:
             scene[self.key] = ordered
         else:
             scene.pop(self.key, None)
@@ -430,7 +443,8 @@ class ArtifactsPanel:
             self.show_availability(scene, keys=_unused_mode_keys(scene))
             for line in str(error).splitlines():
                 _, _, rest = line.partition(': ')
-                if rest.startswith('artifacts ') or 'artifacts.' in rest or 'artifact mode' in rest:
+                about_block = rest.partition(':')[0] == self.key or rest.startswith('artifacts ')
+                if about_block or 'artifacts.' in rest or 'artifact mode' in rest:
                     lines.append(rest)
         self.refusal.setText('\n'.join(lines))
         self.refusal.setVisible(bool(lines))

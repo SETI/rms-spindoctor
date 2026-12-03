@@ -5584,7 +5584,9 @@ blocks and the ``oversample`` key are panels; the other blocks are still mixins:
        renderer calls too: a truncated frame's lines from its fraction, the centered
        truth and cutout windows, the residual image's offset, a radiation transient's
        charge at the full well, and a binned frame's gap sizes; any other unset number
-       is 0. A mode that the scene cannot use is grayed out with the reason
+       is 0, except the fixed ``count`` of ``dead_pixels`` and ``dead_columns``, which
+       stays unset so that ``expected_events`` draws the count (a ``count`` of 0 asks
+       for no events and cannot be set beside ``expected_events``). A mode that the scene cannot use is grayed out with the reason
        (``artifact_mode_reasons``): the camera does not offer it, the detector chain
        does not render it, or compression cuts on a frame quantized to 8-bit words. So
        is the camera's detector-artifacts group when it would turn on such a mode. The
