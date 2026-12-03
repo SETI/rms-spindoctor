@@ -309,6 +309,15 @@ def test_a_duplicate_ring_name_is_put_back_while_the_scene_is_refused(model: Any
     assert model.sim_params['ring_system']['features'][1]['name'] == 'Outer'
 
 
+def test_an_empty_ring_name_is_a_name_of_its_own(model: Any) -> None:
+    """A second feature renamed to the empty name is put back, since validation keeps it."""
+    ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
+    ring_system['features'][0]['name'] = ''
+    _loaded(model, ring_system)
+    _rename(model._ring_panels[1], '')
+    assert model.sim_params['ring_system']['features'][1]['name'] == 'Outer'
+
+
 def test_checking_an_integer_row_writes_an_integer(model: Any) -> None:
     """Checking an integer key takes the renderer's value as an integer."""
     _loaded(model, _FULL_RING_SYSTEM)

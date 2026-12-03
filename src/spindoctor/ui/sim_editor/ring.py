@@ -83,6 +83,20 @@ _ORBIT_LIMITED = (
 _SPOKES_LIMITED = ('azimuthal.spokes.r_inner_px', 'azimuthal.spokes.r_outer_px')
 
 
+def _effective_name(entry: Mapping[str, Any], position: int) -> str:
+    """A feature's name as validation compares it: only a missing name takes the position.
+
+    Parameters:
+        entry: The feature's scene mapping.
+        position: The feature's position in the ring system's list.
+
+    Returns:
+        The upper-cased name.
+    """
+    name = entry.get('name')
+    return str(f'RING-FEATURE-{position + 1}' if name is None else name).upper()
+
+
 def _shape_blocks() -> tuple[tuple[type, tuple[str, ...]], ...]:
     """Each radial shape key's typed block: the first kind's member that takes the key.
 
@@ -368,13 +382,13 @@ class RingFeaturePanel:
         if not isinstance(features, list):
             return None
         names = [
-            str(entry.get('name') or f'RING-FEATURE-{position + 1}').upper()
+            _effective_name(entry, position)
             for position, entry in enumerate(features)
             if isinstance(entry, dict)
         ]
         if len(names) != len(features):
             return None
-        names[self.index] = str(feature.get('name') or f'RING-FEATURE-{self.index + 1}').upper()
+        names[self.index] = _effective_name(feature, self.index)
         for position, name in enumerate(names):
             if position != self.index and name == names[self.index]:
                 return (
