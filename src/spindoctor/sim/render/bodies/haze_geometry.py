@@ -16,10 +16,12 @@ from spindoctor.sim.shared.ellipsoid import (
     surface_normals,
     surface_unit_coords,
 )
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
+    'HazeBox',
     'band_bbox',
     'column_latitude_sine',
     'disc_cosines',
@@ -270,3 +272,188 @@ def scaled_body_cosines(
     mu0 = limb_incidence.copy()
     mu0[on_disc] = disc_mu0
     return mu, mu0
+
+
+class HazeBox:
+    """The per-pixel geometry of a haze over the box it is evaluated in.
+
+    The box bounds the outer band ellipse (``e2 <= e_outer**2``: the body plus its
+    halo out to the detached shell's reach), so every per-pixel term of the haze
+    costs in proportion to the box, whatever the frame's size.  The box is
+    conservative (every pixel outside it has ``e2 > e_outer**2``), so restricting the
+    band masks to it leaves every value unchanged.  The box's coordinates
+    are measured from the body center and turned into the body's frame, and ``e2`` is
+    each pixel's squared elliptical radius against the outline.  The gathered values
+    of a set of pixels are computed once and kept, so the emission and incidence
+    cosines at several scales share them.
+
+    Parameters:
+        rows: The grid rows of the box.
+        cols: The grid columns of the box.
+        center_v: Body center v in grid pixels.
+        center_u: Body center u in grid pixels.
+        geometry: The body's ellipsoid and sub-observer latitude.
+        rotation_z: The body's in-plane rotation about the viewing axis, radians.
+        semi_a_outline: The outline's semi-axis along the pole, in grid pixels.
+        e_outer: The normalized ellipse radius of the halo's outer edge (1 on the
+            limb).
+        illumination: The unit vector toward the light, ``(v, u, z)``.
+    """
+
+    def __init__(
+        self,
+        rows: slice,
+        cols: slice,
+        *,
+        center_v: float,
+        center_u: float,
+        geometry: EllipsoidGeometry,
+        rotation_z: float,
+        semi_a_outline: float,
+        e_outer: float,
+        illumination: tuple[float, float, float],
+    ) -> None:
+        """Turn the box's coordinates into the body's frame."""
+        self.rows = rows
+        self.cols = cols
+        # The box covers whole array rows and columns, and the geometry layer states
+        # the body center in pixel corner coordinates, so the half pixel goes on
+        # before the center comes off.
+        self.v_ctr = (
+            np.arange(rows.start, rows.stop, dtype=np.float64)
+            + (PIXEL_CENTER_TO_CORNER_PX - center_v)
+        )[:, None]
+        self.u_ctr = (
+            np.arange(cols.start, cols.stop, dtype=np.float64)
+            + (PIXEL_CENTER_TO_CORNER_PX - center_u)
+        )[None, :]
+        self.geometry = geometry
+        self.cos_rz = math.cos(rotation_z)
+        self.sin_rz = math.sin(rotation_z)
+        self.e_outer = e_outer
+        self.illumination = illumination
+        self.v_rot = self.v_ctr * self.cos_rz - self.u_ctr * self.sin_rz
+        self.u_rot = self.v_ctr * self.sin_rz + self.u_ctr * self.cos_rz
+        self.e2 = (self.v_rot / semi_a_outline) ** 2 + (self.u_rot / geometry.semi_b) ** 2
+        self._gathered: dict[int, tuple[NDArrayFloatType, ...]] = {}
+
+    @classmethod
+    def around(
+        cls,
+        shape: tuple[int, int],
+        *,
+        center_v: float,
+        center_u: float,
+        geometry: EllipsoidGeometry,
+        rotation_z: float,
+        semi_a_outline: float,
+        e_outer: float,
+        illumination: tuple[float, float, float],
+    ) -> 'HazeBox | None':
+        """The haze box of a body on a grid, from the bounding box of its outer band.
+
+        Parameters:
+            shape: The render-grid shape ``(V, U)``.
+            center_v: Body center v in grid pixels.
+            center_u: Body center u in grid pixels.
+            geometry: The body's ellipsoid and sub-observer latitude.
+            rotation_z: The body's in-plane rotation about the viewing axis, radians.
+            semi_a_outline: The outline's semi-axis along the pole, in grid pixels.
+            e_outer: The normalized ellipse radius of the halo's outer edge.
+            illumination: The unit vector toward the light, ``(v, u, z)``.
+
+        Returns:
+            The box, or None when the outer band misses the grid.
+        """
+        box = band_bbox(
+            shape,
+            center_v=center_v,
+            center_u=center_u,
+            reach_a=e_outer * semi_a_outline,
+            reach_b=e_outer * geometry.semi_b,
+            cos_rz=math.cos(rotation_z),
+            sin_rz=math.sin(rotation_z),
+        )
+        if box is None:
+            return None
+        return cls(
+            *box,
+            center_v=center_v,
+            center_u=center_u,
+            geometry=geometry,
+            rotation_z=rotation_z,
+            semi_a_outline=semi_a_outline,
+            e_outer=e_outer,
+            illumination=illumination,
+        )
+
+    def centered(self, pixels: NDArrayBoolType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The v and u from the body center of some box pixels.
+
+        Parameters:
+            pixels: The box pixels.
+
+        Returns:
+            Their v and u, in their array order.
+        """
+        return (
+            np.broadcast_to(self.v_ctr, self.e2.shape)[pixels],
+            np.broadcast_to(self.u_ctr, self.e2.shape)[pixels],
+        )
+
+    def gather(self, pixels: NDArrayBoolType) -> tuple[NDArrayFloatType, ...]:
+        """The turned coordinates, ``e2``, and limb incidence of some pixels, once.
+
+        Parameters:
+            pixels: The box pixels; the same mask object returns the kept values.
+
+        Returns:
+            The pixels' turned v and u, ``e2``, and limb incidence cosine.
+        """
+        key = id(pixels)
+        if key not in self._gathered:
+            v_rot_px = self.v_rot[pixels]
+            u_rot_px = self.u_rot[pixels]
+            e2_px = self.e2[pixels]
+            v_px, u_px = self.centered(pixels)
+            limb_mu0 = limb_incidence(
+                v_px,
+                u_px,
+                v_rot_px,
+                u_rot_px,
+                e2_px,
+                geometry=self.geometry,
+                cos_rz=self.cos_rz,
+                sin_rz=self.sin_rz,
+                illum_v=self.illumination[0],
+                illum_u=self.illumination[1],
+            )
+            self._gathered[key] = (v_rot_px, u_rot_px, e2_px, limb_mu0)
+        return self._gathered[key]
+
+    def incidence(
+        self, pixels: NDArrayBoolType, scale: float | NDArrayFloatType
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The emission and incidence cosines of some pixels on the body scaled by ``scale``.
+
+        Parameters:
+            pixels: The box pixels.
+            scale: The size of the level, relative to the body.
+
+        Returns:
+            The emission and incidence cosines, in the pixels' array order.
+        """
+        v_rot_px, u_rot_px, e2_px, limb_mu0 = self.gather(pixels)
+        return scaled_body_cosines(
+            v_rot_px,
+            u_rot_px,
+            e2_px,
+            scale=scale,
+            limb_incidence=limb_mu0,
+            geometry=self.geometry,
+            cos_rz=self.cos_rz,
+            sin_rz=self.sin_rz,
+            illum_v=self.illumination[0],
+            illum_u=self.illumination[1],
+            illum_z=self.illumination[2],
+        )

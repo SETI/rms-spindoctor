@@ -203,6 +203,10 @@ relative to ``sim/render/``):
        limb, a surface dimmed or hidden by the column, a terminator that
        brightens past 90 deg, and a forward-scattering ring of light at high
        phase (see :ref:`sim-atmosphere`).
+   * - ``bodies/haze_columns.py``
+     - The haze columns of that layer over the box around the body: the column
+       down to the surface over the disc, the tangent column above the limb, and
+       the disc-side structure, in that order.
    * - ``bodies/haze_scattering.py``
      - The reflectance of a haze column of finite optical depth, single and
        multiple scattering together, and the effective cosines of grazing

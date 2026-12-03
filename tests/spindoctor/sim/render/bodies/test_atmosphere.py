@@ -27,9 +27,9 @@ from spindoctor.sim.render.bodies.atmosphere import (
     AtmosphereSpec,
     apply_atmosphere,
     atmosphere_spec_from_block,
-    tangent_optical_depth,
 )
 from spindoctor.sim.render.bodies.haze import HazeStructure
+from spindoctor.sim.render.bodies.haze_columns import tangent_optical_depth
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import RenderGrid
