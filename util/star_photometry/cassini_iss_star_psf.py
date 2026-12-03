@@ -786,13 +786,13 @@ def _main_fit(args: argparse.Namespace) -> None:
         'kernels': models,
         'fitted_kernel_errors': errors,
     }
-    (out / 'summary.json').write_text(
-        json.dumps(_finite_or_none(summary), indent=1, allow_nan=False) + '\n'
-    )
+    safe = _finite_or_none(summary)
+    (out / 'summary.json').write_text(json.dumps(safe, indent=1, allow_nan=False) + '\n')
     _plot(out / 'wing.png', stack, models)
-    print(json.dumps({k: v for k, v in summary.items() if k != 'kernels'}, indent=1))
-    for label, report in models.items():
-        print(label, json.dumps({k: v for k, v in report.items() if k not in ('ee', 'rings')}))
+    print(json.dumps({k: v for k, v in safe.items() if k != 'kernels'}, indent=1, allow_nan=False))
+    for label, report in safe['kernels'].items():
+        shown = {k: v for k, v in report.items() if k not in ('ee', 'rings')}
+        print(label, json.dumps(shown, allow_nan=False))
 
 
 def main() -> None:
