@@ -336,10 +336,10 @@ The observation class (:meth:`~spindoctor.obs.obs_inst.ObsInst.star_max_usable_v
 tables leave out its gain state, filter, or mode, and the message gives the block's key
 path. The camera block's own ``star_psf_sigma`` is a single number that the simulator
 reads; the instrument chapters under :doc:`/dev_guide/instruments/instruments` say which
-of the two star widths each camera's navigator reads. In the same way,
-``noise.star_flux_dn_per_s_vmag0`` is a separate key from
-``star_photometry.flux_per_s_vmag0``: the simulator reads the first for simulated
-frames, and the navigator reads the second for real ones.
+of the two star widths each camera's navigator reads. A simulated frame of a camera
+takes its star limit from the same ``star_photometry`` as a real frame. Only the
+generic simulated camera's block lacks ``star_photometry``, and its limit comes from
+``noise.star_flux_dn_per_s_vmag0`` and ``noise.read_noise_dn``.
 
 The simulator's own camera section is parsed into the same type as the others when the
 configuration loads. A simulated scene's ``instrument_config`` block is merged over its

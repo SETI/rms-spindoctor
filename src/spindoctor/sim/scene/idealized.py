@@ -39,14 +39,15 @@ live in the ``truth`` modules (:mod:`spindoctor.sim.scene.truth`,
 :mod:`spindoctor.sim.scene.truth_ring`, and :mod:`spindoctor.sim.scene.truth_artifacts`).
 
 The navigator's view of a scene is :class:`NavigatorScene`, which extends
-:class:`IdealizedScene` with the readout state that a real frame's label states: the
-readout binning and the gain state.  A scene sets both in the truth ``detector`` block,
-beside the detector values they select, so they are fields of the view and never keys
-of a scene.  :func:`spindoctor.sim.scene.boundary.build_nav_params` builds the view
-from the typed scene, and the navigator's simulated models take only the types in this
-module and in :mod:`spindoctor.sim.scene.idealized_ring` and
-:mod:`spindoctor.sim.scene.idealized_camera`.  A truth field is not a name those
-types have, so mypy checks the information boundary.
+:class:`IdealizedScene` with the readout state and the filter that a real frame's label
+states: the readout binning, the gain state, and the filter.  A scene sets all three in
+the truth ``detector`` block, beside the detector values they select, so they are fields
+of the view and never keys of a scene.
+:func:`spindoctor.sim.scene.boundary.build_nav_params` builds the view from the typed
+scene, and the navigator's simulated models take only the types in this module and in
+:mod:`spindoctor.sim.scene.idealized_ring` and
+:mod:`spindoctor.sim.scene.idealized_camera`.  A truth field is not a name those types
+have, so mypy checks the information boundary.
 """
 
 from __future__ import annotations
@@ -661,12 +662,13 @@ class NavigatorScene(IdealizedScene):
     The view holds the scene's idealized keys, with each body's ``nav_override``
     applied and each object that is not navigable left out (see
     :func:`spindoctor.sim.scene.boundary.build_nav_params`).  It adds the readout
-    state that a real frame's label states, which a scene sets in its truth ``detector``
-    block.
+    state and the filter that a real frame's label states, which a scene sets in its
+    truth ``detector`` block.
 
     Parameters:
         binning: The readout binning.
         gain_state: The commanded gain state, or None for the camera's default state.
+        filter: The filter combination, or None when the scene leaves it out.
     """
 
     binning: PositiveInt = required(
@@ -676,4 +678,9 @@ class NavigatorScene(IdealizedScene):
         'idealized',
         "The commanded gain state, from the scene's ``detector.gain_state``.",
         when_absent="the camera's default gain state",
+    )
+    filter: Str | None = optional(
+        'idealized',
+        "The filter combination, from the scene's ``detector.filter``.",
+        when_absent="none; the star limit takes the clear filter's offset of 0",
     )

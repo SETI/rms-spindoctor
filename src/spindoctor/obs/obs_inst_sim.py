@@ -23,6 +23,7 @@ from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import (
     navigator_readout_state,
+    navigator_star_photometry_state,
     resolve_extfov_margin,
     scene_body_shape_config,
     scene_camera_block,
@@ -259,93 +260,72 @@ class ObsSim(ObsSnapshotInst):
         return 0.0
 
     def star_max_usable_vmag(self) -> float:
-        """Returns the maximum usable magnitude for stars in this observation.
+        """Returns the faintest camera magnitude of a catalog star the star model uses.
 
-        Derived from the emulated instrument's PUBLISHED detector model, never
-        from the scene's truth-side ``noise`` block: the navigator may know only
-        what a real pipeline could know about the camera.  The renderer
-        flux-normalizes a star (its total signal is
-        ``star_flux_dn_per_s_vmag0 * 10**(-0.4 * vmag) * exposure``, see
-        ``spindoctor.sim.render``); a Gaussian core of the published
-        ``star_psf_sigma`` then puts a fraction ``1 / (2*pi*sigma**2)`` of that
-        total in the peak pixel.  The limiting magnitude is where that peak falls
-        to twice the effective per-pixel noise sigma -- the matched-filter
-        detection boundary.  The peak pixel never holds more than the star's
-        total, so a core narrower than a pixel counts as one pixel, as it does in
-        the renderer's faint cutoff for the background sky.  The published DN zero
-        point is the camera's electron zero point over its standard gain state, so
-        a real navigator could know it; the scene's truth-side noise block is
-        deliberately not consulted, so a scene that plants noise different from the
-        published values gets a detection limit that does not match the scene's
-        noise.  That is desired model error, not a defect.  Keeping this physical
-        matters beyond the faint-star gate: the star NavModel synthesizes each STAR
-        feature's predicted SNR (and from it the CRLB position covariance and
-        reliability score) from how far the star sits above this limit, so an
-        arbitrarily permissive placeholder inflates every simulated star's SNR by
-        tens of orders of magnitude and collapses its covariance to zero.
+        The limit comes from the navigator block that the scene's camera reads, never from
+        the scene's truth: the navigator may know only what a real pipeline could know
+        about the camera, and every input below is one that a real frame's label states.
 
-        The exposure the flux formula scales by is the scene's idealized
-        ``exposure_sec``, read from the navigator-visible ``nav_params`` view:
-        exposure is commanded, published information a real pipeline always
-        has, and the renderer multiplies every star's deposited flux by it, so
-        the detection limit must move by ``2.5 * log10(exposure)`` alongside
-        the flux or a long exposure's faint stars are gated out (and a short
-        exposure's noise floor is overstated).  The dummy Snapshot's ``texp``
-        deliberately stays at the 1-second reference: ``texp`` feeds the
-        observation's timing (``midtime = tstart + texp / 2`` anchors every
-        time-dependent oops computation and the reported exposure metadata),
-        and repurposing it would move the sim epoch as a side effect of a
-        photometric knob, so the limit reads the exposure directly instead.
+        A block with ``star_photometry``, which every real camera's block has, gives the
+        limit exactly as a real frame of that camera gets it (see
+        :class:`~spindoctor.config.sections_camera.StarPhotometry`).  The exposure is the
+        scene's idealized ``exposure_sec``.  The filter is ``nav_params.filter``; a scene
+        that sets none takes the clear filter's offset of 0.  The readout mode and the gain
+        state are the frame's, spelled as the block's tables spell them (see
+        :func:`~spindoctor.sim.instruments.navigator_link.navigator_star_photometry_state`).
+        The same limit holds for raw and calibrated frames, as it does for real ones.
 
-        The readout binning is read from ``nav_params`` too: a real frame's label
-        states its readout mode, so a real pipeline always knows it.  On a frame binned
-        by ``b``, the zero point and the read noise come from the block's
-        ``noise.by_binning[b]`` entry, which holds the navigator's own values for that
-        readout mode: the zero point in DN per second, and the read noise of one binned
-        pixel in DN.  If the block has no entry for the readout mode, the frame reads
-        the unbinned values.
-        ``star_psf_sigma`` is in native pixels, so the core is ``star_psf_sigma / b``
-        frame pixels.  An unbinned frame uses the unbinned values.
+        The generic simulated camera's block lacks ``star_photometry``.  Its limit is the
+        magnitude at which a star's peak pixel falls to twice the noise of one pixel.  The
+        renderer gives a star the total signal
+        ``star_flux_dn_per_s_vmag0 * 10**(-0.4 * vmag) * exposure``, and a Gaussian core of
+        the block's ``star_psf_sigma`` puts a fraction ``1 / (2*pi*sigma**2)`` of it in the
+        peak pixel, which never holds more than the total.  The noise is the block's
+        ``read_noise_dn``, at least 1 DN for the star's own shot noise.
+
+        A physical limit matters beyond the faint-star cut: the star model derives each
+        star's predicted SNR, and from it the position covariance and the reliability
+        score, from how far the star sits above this limit.
+
+        The exposure is read from ``nav_params``, while the Snapshot's ``texp`` stays at
+        the 1-second reference: ``texp`` anchors the observation's timing (``midtime =
+        tstart + texp / 2``), and changing it would move the simulated epoch.
 
         Returns:
-            The maximum usable magnitude for stars in this observation.  For
-            calibrated-unit sim instruments the published block carries no DN
-            zero point to anchor a matched-filter limit, so the navigator uses a
-            generous constant.
+            The limiting magnitude, or ``-inf`` when the exposure does not exceed the
+            block's shutter offset.
 
         Raises:
-            ValueError: If the observation has no instrument configuration.
+            ValueError: If the block of a calibrated camera lacks ``star_photometry``, or
+                the block's tables or the instrument entry's
+                ``navigator.star_photometry_states`` leave out the frame's readout mode,
+                gain state, or filter.
         """
         inst_config = self.inst_config
-        if inst_config.data_units != 'raw_dn':
-            # calibrated_if: no published DN zero point to anchor the limit, so
-            # the navigator-side detection limit is a generous constant.
-            return 30.0
-        # Published values only: the navigator block, with any idealized
-        # instrument_config overrides already merged over it.  The scene's truth-side
-        # noise block is deliberately not consulted.  A raw_dn block sets both noise
-        # values.
-        inst_noise = inst_config.noise
-        zero_point_dn = cast(float, inst_noise.star_flux_dn_per_s_vmag0)
-        read_noise_dn = cast(float, inst_noise.read_noise_dn)
-        star_psf_sigma = inst_config.star_psf_sigma
-        # A binned frame reads its readout mode's values from the navigator block, or
-        # the unbinned values when the block has no entry for the readout mode, and its
-        # pixels are b native pixels on a side (#993).
-        binning = self.nav_params.binning
-        if binning != 1:
-            mode = (inst_noise.by_binning or {}).get(binning)
-            if mode is not None:
-                zero_point_dn = mode.star_flux_dn_per_s_vmag0
-                read_noise_dn = mode.read_noise_dn
-            star_psf_sigma /= binning
-        # The scene's idealized exposure (navigator-visible; see the docstring
-        # for why the Snapshot's reference texp is not consulted here).
-        exposure_sec = self.nav_params.exposure_sec
+        nav_params = self.nav_params
+        exposure_sec = nav_params.exposure_sec
         exposure = DEFAULT_EXPOSURE_SEC if exposure_sec is None else float(exposure_sec)
+        if inst_config.star_photometry is not None:
+            keys = navigator_star_photometry_state(nav_params)
+            return self._photometric_star_limit(
+                texp=exposure,
+                where=keys.where,
+                gain_state=keys.gain_state,
+                mode=keys.mode,
+                filter_name=nav_params.filter,
+            )
+        if inst_config.data_units != 'raw_dn':
+            raise ValueError(
+                f'the navigator block of sim instrument {nav_params.instrument!r} lacks '
+                'star_photometry, which the star limit of a calibrated frame reads'
+            )
+        # The generic camera's block, which offers only the unbinned readout.  A raw_dn
+        # block sets both noise values.
+        zero_point_dn = cast(float, inst_config.noise.star_flux_dn_per_s_vmag0)
+        read_noise_dn = cast(float, inst_config.noise.read_noise_dn)
         # Peak DN of a magnitude-0 star: its total over the Gaussian PSF core, which
         # counts as at least one pixel.
-        core_area_px = max(2.0 * math.pi * star_psf_sigma**2, 1.0)
+        core_area_px = max(2.0 * math.pi * inst_config.star_psf_sigma**2, 1.0)
         peak0_dn = zero_point_dn * exposure / core_area_px
         # Poisson shot noise on the star's own counts keeps the effective sigma
         # above ~1 DN even on a read-noise-free frame.
