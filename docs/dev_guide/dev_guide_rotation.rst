@@ -132,8 +132,9 @@ its shift at,
 the weighted mean of the blobs' predicted centers, the centroid of the annulus
 template's painted pixels, Titan's predicted center, or the star's predicted position.
 As soon as pass 1 has run, the orchestrator combines the angles of the techniques that
-fitted one, the solvers, each weighted by the inverse of its angle variance. When the
-combined angle's 1-sigma uncertainty is smaller than the camera's ``max_rotation_deg``,
+fitted one, the solvers, each weighted by the inverse of its angle variance. Like the
+ensemble, it sets an at-edge result aside while any result is inside the search window,
+so the angle comes from the evidence the ensemble keeps. When the combined angle's 1-sigma uncertainty is smaller than the camera's ``max_rotation_deg``,
 that angle is the agreed one, and the orchestrator converts every pass-1 result that
 could not measure a roll with it
 (:func:`~spindoctor.nav_technique.nav_technique.convert_abstained_shift`). This happens
