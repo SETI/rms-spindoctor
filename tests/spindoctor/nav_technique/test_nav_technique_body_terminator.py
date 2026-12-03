@@ -13,6 +13,8 @@ from tests.spindoctor.nav_technique.conftest import (
     NavContextFactory,
     NavFeatureFactory,
     boresight_ext_vu,
+    ellipse_polyline,
+    forged_rotation_fit,
     rolled_lm_refine,
 )
 
@@ -30,6 +32,10 @@ from spindoctor.nav_technique.dt_fitting import (
     _rotate_vertices,
     find_secondary_dt_minimum,
     lm_subpixel_refine,
+)
+from spindoctor.nav_technique.nav_technique import (
+    ROTATION_UNOBSERVABLE_VARIANCE,
+    outline_angle_variance_ratio,
 )
 from spindoctor.nav_technique.nav_technique_body_terminator import (
     BodyTerminatorNav,
@@ -52,6 +58,20 @@ TERMINATOR_SPURIOUS_DT_FLOOR_PX = BodyTerminatorNav.tuning.spurious_dt_floor_px
 # shared fixture default.
 _TERMINATOR_ANGLE_START: float = -np.pi / 2.0
 _TERMINATOR_ANGLE_END: float = np.pi / 2.0
+
+
+def _elliptical_terminator() -> tuple[np.ndarray, np.ndarray]:
+    """Return a terminator seen away from zero phase: half a 30 by 15 px ellipse.
+
+    A circular half-arc looks the same after a turn about its circle's center, so it
+    fixes no angle; this half-ellipse, centered at (100, 100) on its right side, does.
+
+    Returns:
+        The vertices and the outward unit normals, each ``(N, 2)``.
+    """
+    vertices, normals = ellipse_polyline((100.0, 100.0), 30.0, 15.0, 160)
+    right = vertices[:, 1] >= 100.0
+    return vertices[right], normals[right]
 
 
 def test_body_terminator_nav_recovers_planted_offset(
@@ -482,20 +502,17 @@ def test_body_terminator_nav_3dof_emits_3x3_covariance(
 
 def test_body_terminator_nav_reports_a_rolled_offset_about_the_boresight(
     disc_image: DiscImageFactory,
-    arc_polyline: ArcPolylineFactory,
     make_terminator_feature: NavFeatureFactory,
     make_nav_context: NavContextFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A roll fitted about the terminator's centroid is reported about the boresight.
 
-    The centroid is about 60 px from the boresight, so a 2 deg roll reported about
-    the centroid would miss by about 2 px.
+    The centroid is about 70 px from the boresight, so a 2 deg roll reported about
+    the centroid would miss by about 2.4 px.
     """
     image = disc_image((200, 200), (100.0, 100.0), 30.0)
-    vertices, outward = arc_polyline(
-        (100.0, 100.0), 30.0, 80, _TERMINATOR_ANGLE_START, _TERMINATOR_ANGLE_END
-    )
+    vertices, outward = _elliptical_terminator()
     feature = make_terminator_feature('moonA', vertices=vertices, outward_normals=outward)
     boresight = (20.0, 30.0)
     monkeypatch.setattr(
@@ -512,6 +529,80 @@ def test_body_terminator_nav_reports_a_rolled_offset_about_the_boresight(
     )
     result = BodyTerminatorNav().navigate([feature], context)
     assert result.offset_px == pytest.approx((1.2, -0.7), abs=1e-9)
+
+
+def test_body_terminator_nav_leaves_out_the_angle_of_a_round_terminator(
+    disc_image: DiscImageFactory,
+    arc_polyline: ArcPolylineFactory,
+    make_terminator_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A circular terminator arc fixes no angle, so it reports the shift of its centroid."""
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = arc_polyline(
+        (99.0, 99.0), 30.0, 80, _TERMINATOR_ANGLE_START, _TERMINATOR_ANGLE_END
+    )
+    feature = make_terminator_feature('moonA', vertices=vertices, outward_normals=outward)
+    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    result = BodyTerminatorNav().navigate([feature], context)
+    assert result.abstained_pivot_vu == pytest.approx(tuple(vertices.mean(axis=0)))
+    assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
+
+
+def test_body_terminator_nav_angle_sigma_carries_the_edge_offset(
+    disc_image: DiscImageFactory,
+    make_terminator_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The angle variance is the fit's own plus the edge residual turned into an angle."""
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = _elliptical_terminator()
+    feature = make_terminator_feature('moonA', vertices=vertices, outward_normals=outward)
+    n_vertices = int(vertices.shape[0])
+    monkeypatch.setattr(
+        nav_technique_body_terminator,
+        'lm_subpixel_refine',
+        lambda **_kwargs: forged_rotation_fit(
+            n_vertices, rotation_rad=0.01, raw_rms_px=0.1, offset_vu=(0.0, 0.0)
+        ),
+    )
+    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    result = BodyTerminatorNav().navigate([feature], context)
+    ratio = outline_angle_variance_ratio(
+        vertices, outward, np.ones(n_vertices), tuple(vertices.mean(axis=0))
+    )
+    assert result.sigma_rotation_rad == pytest.approx(np.sqrt(1.0e-6 + ratio * 0.01))
+
+
+def test_body_terminator_nav_left_out_angle_reports_the_pivot_shift(
+    disc_image: DiscImageFactory,
+    make_terminator_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An edge residual larger than any allowed turn's motion leaves the angle out.
+
+    The fit's shift is the motion of its pivot, about 70 px from the boresight, and
+    is reported unconverted for the orchestrator to convert with the agreed angle.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = _elliptical_terminator()
+    feature = make_terminator_feature('moonA', vertices=vertices, outward_normals=outward)
+    n_vertices = int(vertices.shape[0])
+    monkeypatch.setattr(
+        nav_technique_body_terminator,
+        'lm_subpixel_refine',
+        lambda **_kwargs: forged_rotation_fit(
+            n_vertices, rotation_rad=0.02, raw_rms_px=50.0, offset_vu=(1.2, -0.7)
+        ),
+    )
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=(20.0, 30.0)
+    )
+    result = BodyTerminatorNav().navigate([feature], context)
+    assert result.offset_px == pytest.approx((1.2, -0.7))
+    assert result.rotation_rad == 0.0
 
 
 def test_body_terminator_nav_marks_spurious_on_competing_basin(

@@ -402,8 +402,9 @@ Call path traced through
    :func:`~spindoctor.nav_technique.nav_technique.outline_angle_variance_ratio` says how
    much less precisely the outline, weighted as the fit weighted it, fixes a turn than a
    shift. The residual squared times that ratio is the variance of the turn that moves the
-   outline as far as a shift by the residual would, and it is added to the angle's
-   variance. A circular limb looks the same at every angle about any pivot, so its ratio is
+   outline as far as a shift by the residual would
+   (:func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance`, which
+   ``BodyTerminatorNav`` shares), and it is added to the angle's variance. A circular limb looks the same at every angle about any pivot, so its ratio is
    infinite and the angle is always left out. On an elongated body the ratio is finite: in
    the simulator's planted-twist scene for an elongated moon 256 px from the boresight, the
    fit's own angle sigma is 0.14 degrees against an error of 0.30 degrees, and the residual

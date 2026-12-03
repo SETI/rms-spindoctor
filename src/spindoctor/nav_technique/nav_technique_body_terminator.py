@@ -39,8 +39,11 @@ from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
     NavTechnique,
     add_model_error_floor,
+    edge_offset_angle_variance,
+    embed_rotation_unobservable,
     log_confidence_breakdown,
     rotation_pivot_distance_px,
+    rotation_unobservable_sigma_rad,
     search_window_for_obs,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
@@ -241,10 +244,15 @@ class BodyTerminatorNav(NavTechnique):
               non-(2, 2) covariance from LM is logged at WARNING and
               truncated).
             - When ``context.fit_camera_rotation`` is True the result
-              carries a ``(3, 3)`` covariance with the LM-fit rotation
-              diagonal and populated ``rotation_rad`` /
-              ``sigma_rotation_rad``.  An unexpected covariance shape
-              from LM raises ``RuntimeError``.
+              carries a ``(3, 3)`` covariance and populated ``rotation_rad``
+              / ``sigma_rotation_rad``.  The rotation variance is the LM
+              fit's own plus the fit's edge offset turned into an angle
+              (:func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance`).
+              When that sigma reaches ``max_rotation_deg``, ``rotation_rad``
+              is ``0.0`` with the unobservable sentinel variance and
+              ``abstained_pivot_vu`` holds the pivot the shift was measured
+              at.  An unexpected covariance shape from LM raises
+              ``RuntimeError``.
         """
         with self.log_section(f'TECHNIQUE: {self.name}'):
             if context.image_edge_dt_ext is None or context.image_gradient_vu_ext is None:
@@ -334,7 +342,7 @@ class BodyTerminatorNav(NavTechnique):
             )
             covariance = result.covariance
             rotation_rad: float | None
-            sigma_rotation_rad: float | None
+            abstained_pivot_vu: tuple[float, float] | None = None
             if fit_rotation:
                 if covariance.shape != (3, 3):
                     raise RuntimeError(
@@ -342,7 +350,29 @@ class BodyTerminatorNav(NavTechnique):
                         f'got {covariance.shape}'
                     )
                 rotation_rad = float(result.rotation_rad)
-                sigma_rotation_rad = float(np.sqrt(max(float(covariance[2, 2]), 0.0)))
+                angle_variance = float(covariance[2, 2]) + edge_offset_angle_variance(
+                    vertices,
+                    polarity_normals,
+                    result.weights,
+                    pivot_vu,
+                    edge_offset_px=float(result.raw_rms_px),
+                )
+                if angle_variance < max_rotation_rad * max_rotation_rad:
+                    covariance = covariance.copy()
+                    covariance[2, 2] = angle_variance
+                else:
+                    # As in BodyLimbNav: no allowed turn moves the outline more than
+                    # the fit's own edge offset, so the angle is left out and the
+                    # pivot's shift goes to the orchestrator to convert.
+                    self.logger.info(
+                        'Rotation %+.4f deg left out: its sigma reaches the %.2f deg limit',
+                        math.degrees(rotation_rad),
+                        math.degrees(max_rotation_rad),
+                    )
+                    covariance = covariance[:2, :2]
+                    rotation_rad = None
+                    abstained_pivot_vu = pivot_vu
+                    rotation_at_edge = False
             else:
                 if covariance.shape != (2, 2):
                     self.logger.warning(
@@ -352,7 +382,6 @@ class BodyTerminatorNav(NavTechnique):
                     )
                     covariance = covariance[:2, :2]
                 rotation_rad = None
-                sigma_rotation_rad = None
             # See BodyLimbNav: the check uses ``>=`` so an LM that walked
             # past the search window registers as at-edge instead of
             # silently producing an out-of-extfov offset.
@@ -506,13 +535,21 @@ class BodyTerminatorNav(NavTechnique):
                 int(vertices.shape[0]),
                 float(confidence),
             )
-            if fit_rotation and sigma_rotation_rad is not None and rotation_rad is not None:
+            # Model-error floor (#210); rationale on add_model_error_floor.
+            covariance = add_model_error_floor(covariance, self.tuning.model_error_floor_px)
+            sigma_rotation_rad: float | None = None
+            if rotation_rad is not None:
+                sigma_rotation_rad = float(np.sqrt(max(float(covariance[2, 2]), 0.0)))
                 self.logger.info(
                     'Rotation = %+.4f deg (sigma %.4f deg)%s',
                     math.degrees(rotation_rad),
                     math.degrees(sigma_rotation_rad),
                     ', AT_EDGE' if rotation_at_edge else '',
                 )
+            elif abstained_pivot_vu is not None:
+                covariance = embed_rotation_unobservable(covariance)
+                rotation_rad = 0.0
+                sigma_rotation_rad = rotation_unobservable_sigma_rad()
             if spurious or at_edge:
                 self.logger.info('Diagnostic flags: spurious=%s, at_edge=%s', spurious, at_edge)
             self.logger.debug(
@@ -525,10 +562,8 @@ class BodyTerminatorNav(NavTechnique):
                 mean_phase,
                 mean_albedo,
             )
-            # Model-error floor (#210); rationale on add_model_error_floor.
-            covariance = add_model_error_floor(covariance, self.tuning.model_error_floor_px)
             offset_px = (float(dv_final), float(du_final))
-            if rotation_rad is not None:
+            if abstained_pivot_vu is None and rotation_rad is not None:
                 offset_px, covariance = self._offset_about_boresight(
                     offset_px,
                     covariance,
@@ -547,6 +582,7 @@ class BodyTerminatorNav(NavTechnique):
                 diagnostics=diagnostics,
                 rotation_rad=rotation_rad,
                 sigma_rotation_rad=sigma_rotation_rad,
+                abstained_pivot_vu=abstained_pivot_vu,
                 source_bodies=body_names_from_features(features),
             )
 

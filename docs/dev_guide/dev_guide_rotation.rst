@@ -123,8 +123,8 @@ to the boresight (see `The boresight convention`_) before it reports:
 
 A technique that cannot measure a roll (``BodyBlobNav``, ``RingAnnulusNav``,
 ``TitanHazeNav``, the one-star paths of ``StarFieldFromCatalogNav``,
-``StarUniqueMatchNav``, and ``StarRefineNav``, and ``BodyLimbNav`` when its angle's
-sigma reaches ``max_rotation_deg``)
+``StarUniqueMatchNav``, and ``StarRefineNav``, and ``BodyLimbNav`` and
+``BodyTerminatorNav`` when the angle's sigma reaches ``max_rotation_deg``)
 reports ``rotation_rad = 0.0`` with the unobservable sentinel. Its shift is how far its
 own feature moved, which under a roll is the offset about the boresight only when the
 feature is at the boresight. Each such result therefore records the point it measured
@@ -132,7 +132,7 @@ its shift at,
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`:
 the weighted mean of the blobs' predicted centers, the centroid of the annulus
 template's painted pixels, Titan's predicted center, the star's predicted position, or
-the centroid of the limb's vertices.
+the centroid of the limb's or terminator's vertices.
 When a successful pass 1 combined an angle whose 1-sigma uncertainty is smaller than the
 camera's ``max_rotation_deg``, the orchestrator
 converts every such result with the pass-1 angle
@@ -158,9 +158,10 @@ third Levenberg-Marquardt parameter. The shared
 the convergence test). The Jacobian against ``theta`` is computed by
 central differences on the rotated-vertex DT samples; the M-estimator
 information matrix at convergence is inverted via ``pinvh`` to produce
-the 3x3 covariance. ``BodyLimbNav`` adds the coherent offset between its predicted limb
-and the image edge to the angle's variance, and leaves the angle out when the angle's
-sigma reaches ``max_rotation_deg`` (see :doc:`dev_guide_techniques_body_limb`).
+the 3x3 covariance. ``BodyLimbNav`` and ``BodyTerminatorNav`` add the coherent offset
+between the predicted outline and the image edge to the angle's variance, and leave the
+angle out when the angle's sigma reaches ``max_rotation_deg`` (see
+:doc:`dev_guide_techniques_body_limb`).
 
 Template-NCC techniques search rotation around the existing translation pyramid
 (:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`
