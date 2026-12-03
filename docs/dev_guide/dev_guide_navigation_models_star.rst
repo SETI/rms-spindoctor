@@ -29,8 +29,11 @@ Catalog reduction
 
 Multiple catalogs are merged into a single deduplicated star list, processed in priority
 order (most-precise first). When two stars from different catalogs match within a
-configurable angular tolerance and visual-magnitude tolerance, the higher-priority catalog's
-entry survives. Pairs of stars whose magnitudes are too close together to disambiguate
+configurable angular tolerance (the shortest right-ascension difference, which crosses RA
+zero, scaled by the cosine of the declination) and visual-magnitude tolerance, the higher-priority catalog's
+entry survives. Each catalog is read in magnitude bins whose edges a catalog reader may
+include from both sides, so a star on an edge is kept once, by its catalog identifier.
+Pairs of stars whose magnitudes are too close together to disambiguate
 visually are dropped from both catalogs (the autonomous match would be unable to attribute a
 detection to one or the other).
 
@@ -53,15 +56,15 @@ whose ``eval_rect`` offset is measured from a pixel's lower edge; and the log
 line and metadata entry, which state the nominal-frame position the record
 already holds.
 
-The extended-FOV edge cull converts the other way. It drops a star whose PSF
-window would spill off the padded array, and holds six freshly projected
-pixel-corner positions against ``obs.extfov_u_min`` / ``_max`` and
-``extfov_v_min`` / ``_max``. Those four are whole numbers that give the first
-and last pixel of the padded frame -- ``-margin`` and ``shape + margin - 1`` --
-so reaching a pixel-corner position from one of them adds the same half pixel
-that :meth:`~spindoctor.obs.obs_snapshot.ObsSnapshot.ext_bp` adds when it lays a
-meshgrid on those pixels' centers. The cull converts the four bounds once,
-before the per-star loop, rather than six positions per star.
+The extended-FOV edge cull works from the pixel that contains each position. It drops a
+star whose PSF window would spill off the padded array, and tests six freshly projected
+pixel-corner positions: the middle, start, and end of the exposure on each axis. The
+smeared-PSF drawing centers a star's window on ``floor`` of its pixel-corner coordinate,
+and ``obs.extfov_u_min`` / ``_max`` and ``extfov_v_min`` / ``_max`` are whole numbers that
+give the first and last pixel of the padded frame -- ``-margin`` and
+``shape + margin - 1`` -- so the window fits when ``floor(position) - half`` is at least the
+first pixel and ``floor(position) + half`` is at most the last. A star in the outer half
+pixel of the allowed range is kept, because its window still fits.
 
 Johnson V for UCAC4 stars
 -------------------------
@@ -197,7 +200,11 @@ self-consistent Johnson pair) and Tycho-2 supplying the rest. Only UCAC4 saturat
 whose catalog appears in
 :data:`~spindoctor.nav_model.stars.saturation.REFERENCE_CATALOGS` (``ybsc``, ``tycho2``)
 are the reference and are never correction candidates, so a reference is never corrected
-against itself.
+against itself. A reference whose listed magnitude is brighter than the saturation limit
+below is read whatever its camera magnitude, so a star too bright for the camera still
+corrects its saturated UCAC4 twin. The reference queries reach past the bright end of the
+camera's range to the brightest stars, so no reference is missed for being too bright. The
+camera-range cut falls on the corrected list, which drops both.
 
 A candidate is a record whose aperture magnitude, ``catalog_vmag``, is brighter than
 :data:`~spindoctor.nav_model.stars.saturation.UCAC4_SATURATION_VMAG_LIMIT` (10.0). The limit
@@ -225,6 +232,12 @@ regime (over the Pleiades and Hyades: Eta Tau :math:`V = 2.84` vs YBSC :math:`2.
 Theta-2 Tau :math:`3.39` vs :math:`3.40`, Theta-1 Tau :math:`3.84` vs :math:`3.84`) where
 UCAC4 reads the same stars near :math:`V \approx 6.7`, so extending the reference to Tycho-2
 leaves the accurate bright end untouched while filling in the stars YBSC cannot reach.
+
+A corrected star also takes the PSF window of its corrected magnitude. The query chose the
+window from the magnitude UCAC4 lists, which a saturated star reads too faint, so the
+corrected star usually needs a larger one. When the window changes, the reduction tests it
+against the extended frame as the query's edge cut does, and drops a star whose larger
+window spills off it. The overlap marking then reads the corrected windows.
 
 Correcting a saturated magnitude then exposes a duplicate the merge missed. The merge only
 deduplicates two catalogs' records of one physical star when their magnitudes agree, so a
