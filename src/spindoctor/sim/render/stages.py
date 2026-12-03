@@ -65,6 +65,7 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 import numpy as np
 
+from spindoctor.sim.shared.ring import RingOrbit
 from spindoctor.support.types import NDArrayFloatType
 
 # The settings module imports the stages that import this one, so the record's type is
@@ -136,6 +137,20 @@ class RenderGrid:
             The same length in render pixels.
         """
         return length * self.factor
+
+    def to_render_orbit(self, orbit: RingOrbit) -> RingOrbit:
+        """Convert a ring orbit in detector pixels to render pixels.
+
+        Radii and radial amplitudes scale by the grid factor; angles, rates, and the
+        edge-wave damping do not.
+
+        Parameters:
+            orbit: The orbit with its radial quantities in detector pixels.
+
+        Returns:
+            The same orbit with its radial quantities in render pixels.
+        """
+        return orbit.scaled(float(self.factor))
 
     def to_render_count(self, count: int) -> int:
         """Convert a whole number of detector pixels to whole render pixels.

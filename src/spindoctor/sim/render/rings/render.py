@@ -261,8 +261,8 @@ def render_ring_system(
         # ring-plane longitude, so every orbital angle lives in the
         # ring-plane frame (the node angle entered only the sky projection
         # above).
-        orbit = _orbit_with_error(orbit_from_typed(feature.orbit), feature.orbit_error).scaled(
-            float(grid.factor)
+        orbit = grid.to_render_orbit(
+            _orbit_with_error(orbit_from_typed(feature.orbit), feature.orbit_error)
         )
         lo, hi = _feature_radial_bounds(feature, orbit, grid=grid, margin=footprint_margin)
         placed.append(PlacedFeature(feature=feature, orbit=orbit, lo=lo, hi=hi))
