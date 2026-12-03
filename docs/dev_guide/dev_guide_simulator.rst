@@ -5715,8 +5715,9 @@ star are panels; the other blocks are still mixins:
        eccentric amplitude stays below the semimajor axis, the planted orbit error keeps
        the drawn semimajor axis positive and the drawn eccentric amplitude below it, and
        the spokes' inner radius stays below their outer radius. A finished rename that
-       would give two features one name is put back with a status-bar message, using
-       the validator's own check. With ``spk_error`` set, a ring system without a range
+       would give two features one name is put back with a status-bar message. The panel
+       compares effective names itself, case-insensitively, so it rejects a duplicate while
+       another field is invalid. With ``spk_error`` set, a ring system without a range
        shows the refusal on its page and in the ``spk_error`` panel; the editor leaves
        the range for the operator to set. An added feature sets its name and the keys
        required by a ringlet, and an added ring system sets only its opening angles.
