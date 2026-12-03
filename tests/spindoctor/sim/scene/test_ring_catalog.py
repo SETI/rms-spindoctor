@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+import yaml
 from tests.spindoctor.sim.scenes import render_ring_mapping, typed_ring_system
 
 from spindoctor.sim.scene.ring_catalog import CatalogRings, catalog_ring_features
@@ -21,6 +23,12 @@ _KM_PER_PIXEL = 0.1
 # How far, in pixels, a drawn edge may land from its catalog radius: the edge's
 # gradient centroid finds a sharp edge to a few hundredths of a pixel.
 _EDGE_TOLERANCE_PX = 0.05
+# The dense-rings scene written from the catalog, and the radii and optical depths its
+# catalog features were written with.
+_CATALOG_SCENE = (
+    Path(__file__).parents[3] / 'integration/sim_scenes/dense_rings/huygens_gap_catalog.yaml'
+)
+_CATALOG_SCENE_RADII_KM = (117000.0, 119050.0)
 
 
 @pytest.fixture(scope='module')
@@ -208,3 +216,28 @@ def test_an_inclined_edge_seen_tilted_shows_its_height(saturn: CatalogRings) -> 
     expected = _catalog_radius(feature['orbit'], math.pi / 2.0, epoch=saturn.ring_epoch)
     shift = height / math.tan(math.radians(30.0))
     assert abs(drawn - (expected + shift)) / _KM_PER_PIXEL < _EDGE_TOLERANCE_PX
+
+
+def test_the_catalog_scene_holds_the_catalog_features() -> None:
+    """The catalog features of the ``huygens_gap_catalog`` scene are the importer's output."""
+    scene = yaml.safe_load(_CATALOG_SCENE.read_text())
+    imported = catalog_ring_features(
+        'SATURN',
+        time=scene['time'],
+        ringlet_tau=1.0,
+        gap_tau=0.1,
+        edge_tau=0.5,
+        radii_km=_CATALOG_SCENE_RADII_KM,
+    )
+    names = {feature['name'] for feature in imported.features}
+    drawn = [feature for feature in scene['ring_system']['features'] if feature['name'] in names]
+    assert drawn == yaml.safe_load(yaml.safe_dump(list(imported.features)))
+
+
+def test_the_catalog_scene_takes_the_catalog_epoch() -> None:
+    """The ``huygens_gap_catalog`` scene's ring epoch is the catalog's epoch."""
+    scene = yaml.safe_load(_CATALOG_SCENE.read_text())
+    epoch = catalog_ring_features(
+        'SATURN', time=scene['time'], ringlet_tau=1.0, gap_tau=0.1, edge_tau=0.5
+    ).ring_epoch
+    assert scene['ring_epoch'] == pytest.approx(epoch, abs=1.0e-3)

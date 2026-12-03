@@ -1,0 +1,526 @@
+schema_version: 2
+scene_name: huygens_gap_catalog
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 51
+exposure_sec: 1.0
+time: 255052865.184
+ring_epoch: 252460865.184
+# The Huygens gap region at the outer edge of the B ring, 117,000 to 119,050 km, on a
+# full narrow-angle frame at 2 km/px, with every cataloged feature written in km from the
+# navigator's ring catalog (config_171_sky_rings_saturn.yaml) by the catalog importer:
+# catalog_ring_features('SATURN', radii_km=(117000, 119050), ringlet_tau=1.0,
+# gap_tau=0.1, edge_tau=0.5) in spindoctor.sim.scene.ring_catalog.  A unit test in
+# test_ring_catalog.py holds these features to the importer's output.
+#
+# The catalog gives the Huygens, Herschel, Russell, and Jeffreys gaps and the Huygens,
+# Strange, and Herschel ringlets, each edge with its own orbit fit: the B ring edge's
+# m = 2 to 6 modes (its largest m = 2 term is 38 km), breathing modes, negative modes,
+# the inclination modes of the ringlets (the Strange ringlet's is 7.4 km), and each
+# mode's pattern speed.  The scene time is 30 days after the catalog epoch, so every
+# pattern has turned.  The catalog states orbits only, so the optical depths and the two
+# sheets are this scene's choice: the B ring, a tau 1.5 sheet inward of the Huygens gap's
+# inner edge on the same orbit (drawn, not navigable), and a tau 0.1 Cassini Division
+# sheet that the gaps empty.  The Strange ringlet is 1.8 km wide, under a pixel.
+#
+# Geometry: B = +18 deg to the observer and +10 deg to the Sun (the lit face), phase 40
+# deg, node 9 deg, with the frame centered on the ansa at 118,030 km, where the edges
+# are arcs that bow by about 30 px across the frame.  The projection is orthographic,
+# which a perspective fit to a real narrow-angle frame leaves 1.2 px RMS from (#909).
+# The planted twist, +0.0115 deg, is the NAC's measured twist, with roll fitting off as
+# the camera ships.
+#
+# Measured outcome (2026-12-03): success at medium confidence on every draw, with the
+# fused answer 3.890 to 3.903 px from the planted offset, almost all of it along the
+# edges (dv +3.86 px, du +0.52 px), at a reported sigma of 0.068 px along v: 114.9 to 115.6
+# times the reported covariance.  RingEdgeNav gives the fused answer, and RingAnnulusNav
+# is 3.644 px off.  Two kinds of structure that the navigator is never told about make
+# the error together: the ringlets' inclination modes, drawn on the image side only
+# because the production ring model leaves them out, and the planted twist.  With either
+# one removed, RingEdgeNav lands 1.68 to 1.72 px off, along the edges the other way
+# (dv -1.68 px), still at a reported sigma of 0.07 px; with every mode removed and the
+# twist removed it is 1.70 px off, and with the Strange ringlet hidden from the
+# navigator it is 1.69 px off.  Turning the frame by the twist slides an edge of this
+# radius about 12 px along itself (the twist angle times 59,000 px), and the fit's answer
+# along these gently curved arcs is weakly determined, so the inclination modes and the
+# twist move it by pixels while the reported sigma stays near 0.07 px.  The measurement
+# covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to
+# 2808: 24 distinct draws.  The fused error is held to its band, max(0.05 px, a fifth of
+# the spread) outside the measured range, and its measure in sigmas to a band with a
+# margin of max(0.1, a fifth of its spread).
+expected:
+  status: success
+  confidence_tier: medium
+  known_offset_error_px: 3.897
+  known_offset_error_tol_px: 0.057
+  techniques:
+    # The edge fit lands about 3.9 px along the edges at a reported sigma near 0.07 px,
+    # where the ringlets' inclination modes and the planted twist move it together.
+    fused:
+      sigma_band: {smallest: 114.934, largest: 115.644, margin: 0.142, low: 114.792, high: 115.786}
+artifacts:
+  instrument_defaults: true
+bodies: []
+ring_system:
+  phase_deg: 40.0
+  range_km: 333000.0
+  km_per_pixel: 2.0
+  geometry:
+    center_v: 9743.98
+    center_u: -57776.427
+    opening_deg_obs: 18.0
+    opening_deg_sun: 10.0
+    node_deg: 9.0
+  features:
+  - name: CASSINI_DIVISION
+    kind: ringlet
+    tau: 0.1
+    albedo: 0.9
+    navigable: false
+    width_km: 6000.0
+    orbit:
+      a_km: 116500.0
+  - name: B_RING
+    kind: edge
+    side: in
+    tau: 1.5
+    albedo: 0.9
+    navigable: false
+    orbit:
+      a_km: 117569.41
+      ae_km: 22.89
+      long_peri_deg: 66.89
+      rate_peri_deg_per_day: 5.083
+      modes:
+      - m: 2
+        amp_km: 37.94
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 31.77
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 10.92
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 7.24
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 5.84
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 2.93
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
+  - name: HUYGENS_GAP
+    navigable: true
+    kind: gap
+    tau: 0.1
+    orbit:
+      a_km: 117569.41
+      ae_km: 22.89
+      long_peri_deg: 66.89
+      rate_peri_deg_per_day: 5.083
+      modes:
+      - m: 2
+        amp_km: 37.94
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 31.77
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 10.92
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 7.24
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 5.84
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 2.93
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
+    outer_orbit:
+      a_km: 117930.9
+      ae_km: 2.2
+      long_peri_deg: 248.98
+      rate_peri_deg_per_day: 5.03372
+      modes:
+      - m: 0
+        amp_km: 1.82
+        peri_deg: 143.78
+        pattern_speed_deg_per_day: 750.25165
+      - m: 2
+        amp_km: 1.34
+        peri_deg: 76.25
+        pattern_speed_deg_per_day: 381.98386
+      - m: -4
+        amp_km: 0.35
+        peri_deg: 45.39
+        pattern_speed_deg_per_day: 942.82221
+      - m: -3
+        amp_km: 0.4
+        peri_deg: 84.88
+        pattern_speed_deg_per_day: 1005.34987
+      - m: -1
+        amp_km: 0.82
+        peri_deg: 67.16
+        pattern_speed_deg_per_day: 1505.51205
+      inclination_modes:
+      - m: 1
+        amp_km: 0.44
+        node_deg: 245.7
+        pattern_speed_deg_per_day: -4.98425
+    declared_orbit_sigma:
+      sigma_a_km: 7.56
+  - name: HUYGENS_RINGLET
+    navigable: true
+    kind: ringlet
+    tau: 1.0
+    orbit:
+      a_km: 117805.55
+      ae_km: 27.81
+      long_peri_deg: 137.53
+      rate_peri_deg_per_day: 5.02872
+      modes:
+      - m: 2
+        amp_km: 2.09
+        peri_deg: 81.56
+        pattern_speed_deg_per_day: 381.98744
+      - m: -10
+        amp_km: 0.74
+        peri_deg: 14.73
+        pattern_speed_deg_per_day: 831.59967
+      - m: -5
+        amp_km: 0.85
+        peri_deg: 43.95
+        pattern_speed_deg_per_day: 906.74404
+      - m: -4
+        amp_km: 1.85
+        peri_deg: 32.2
+        pattern_speed_deg_per_day: 944.31186
+      - m: -3
+        amp_km: 1.2
+        peri_deg: 84.52
+        pattern_speed_deg_per_day: 1006.92419
+      - m: -2
+        amp_km: 1.12
+        peri_deg: 168.38
+        pattern_speed_deg_per_day: 1132.158
+      inclination_modes:
+      - m: 1
+        amp_km: 0.59
+        node_deg: 115.57
+        pattern_speed_deg_per_day: -4.98852
+    outer_orbit:
+      a_km: 117823.65
+      ae_km: 28.03
+      long_peri_deg: 141.77
+      rate_peri_deg_per_day: 5.02587
+      modes:
+      - m: 2
+        amp_km: 1.54
+        peri_deg: 105.43
+        pattern_speed_deg_per_day: 380.6887
+      - m: 2
+        amp_km: 1.84
+        peri_deg: 71.33
+        pattern_speed_deg_per_day: 381.98878
+      - m: 5
+        amp_km: 0.71
+        peri_deg: 26.4
+        pattern_speed_deg_per_day: 606.07903
+      inclination_modes:
+      - m: 1
+        amp_km: 0.58
+        node_deg: 96.86
+        pattern_speed_deg_per_day: -4.97462
+    declared_orbit_sigma:
+      sigma_a_km: 1.3
+  - name: STRANGE_RINGLET
+    navigable: true
+    kind: ringlet
+    tau: 1.0
+    orbit:
+      a_km: 117907.04
+      ae_km: 7.63
+      long_peri_deg: 153.21
+      rate_peri_deg_per_day: 5.0057
+      modes:
+      - m: 0
+        amp_km: 2.42
+        peri_deg: 9.73
+        pattern_speed_deg_per_day: 750.48932
+      - m: 2
+        amp_km: 3.75
+        peri_deg: 105.79
+        pattern_speed_deg_per_day: 380.25154
+      - m: 2
+        amp_km: 1.29
+        peri_deg: 75.92
+        pattern_speed_deg_per_day: 381.97024
+      - m: 3
+        amp_km: 2.49
+        peri_deg: 37.53
+        pattern_speed_deg_per_day: 505.33539
+      - m: 5
+        amp_km: 1.06
+        peri_deg: 29.0
+        pattern_speed_deg_per_day: 605.39489
+      inclination_modes:
+      - m: 1
+        amp_km: 7.44
+        node_deg: 117.2
+        pattern_speed_deg_per_day: -4.9762
+    outer_orbit:
+      a_km: 117908.77
+      ae_km: 7.4
+      long_peri_deg: 153.83
+      rate_peri_deg_per_day: 5.00735
+      modes:
+      - m: 0
+        amp_km: 2.56
+        peri_deg: 19.83
+        pattern_speed_deg_per_day: 750.47956
+      - m: 2
+        amp_km: 4.13
+        peri_deg: 106.14
+        pattern_speed_deg_per_day: 380.25204
+      - m: 2
+        amp_km: 1.55
+        peri_deg: 77.43
+        pattern_speed_deg_per_day: 381.96666
+      - m: 3
+        amp_km: 2.6
+        peri_deg: 33.24
+        pattern_speed_deg_per_day: 505.33449
+      - m: -1
+        amp_km: 1.14
+        peri_deg: 352.19
+        pattern_speed_deg_per_day: 1505.96783
+      inclination_modes:
+      - m: 1
+        amp_km: 7.39
+        node_deg: 120.6
+        pattern_speed_deg_per_day: -4.97938
+    declared_orbit_sigma:
+      sigma_a_km: 1.63
+  - name: HERSCHEL_GAP
+    navigable: true
+    kind: gap
+    tau: 0.1
+    orbit:
+      a_km: 118188.42
+      ae_km: 8.27
+      long_peri_deg: 347.32
+      rate_peri_deg_per_day: 4.97362
+      modes:
+      - m: 2
+        amp_km: 1.34
+        peri_deg: 95.16
+        pattern_speed_deg_per_day: 378.89248
+      - m: 2
+        amp_km: 0.89
+        peri_deg: 82.69
+        pattern_speed_deg_per_day: 381.9816
+      - m: 3
+        amp_km: 0.71
+        peri_deg: 5.26
+        pattern_speed_deg_per_day: 503.53264
+      - m: 4
+        amp_km: 0.35
+        peri_deg: 89.58
+        pattern_speed_deg_per_day: 565.85131
+      - m: 5
+        amp_km: 0.36
+        peri_deg: 71.76
+        pattern_speed_deg_per_day: 603.24143
+      - m: 6
+        amp_km: 0.37
+        peri_deg: 4.74
+        pattern_speed_deg_per_day: 628.16426
+      - m: 7
+        amp_km: 0.37
+        peri_deg: 45.09
+        pattern_speed_deg_per_day: 645.97255
+      - m: 8
+        amp_km: 0.34
+        peri_deg: 31.4
+        pattern_speed_deg_per_day: 659.32551
+      - m: 10
+        amp_km: 0.25
+        peri_deg: 24.43
+        pattern_speed_deg_per_day: 678.02618
+      inclination_modes:
+      - m: 1
+        amp_km: 0.34
+        node_deg: 279.55
+        pattern_speed_deg_per_day: -4.95092
+    outer_orbit:
+      a_km: 118283.52
+      ae_km: 0.24
+      long_peri_deg: 127.45
+      rate_peri_deg_per_day: 4.94609
+      modes:
+      - m: 0
+        amp_km: 1.27
+        peri_deg: 232.5
+        pattern_speed_deg_per_day: 746.91637
+      - m: 2
+        amp_km: 0.67
+        peri_deg: 76.01
+        pattern_speed_deg_per_day: 381.98441
+      - m: -3
+        amp_km: 0.11
+        peri_deg: 96.61
+        pattern_speed_deg_per_day: 1000.83562
+      - m: -2
+        amp_km: 0.11
+        peri_deg: 144.86
+        pattern_speed_deg_per_day: 1125.34236
+      - m: -1
+        amp_km: 0.23
+        peri_deg: 197.18
+        pattern_speed_deg_per_day: 1498.79019
+      inclination_modes:
+      - m: 1
+        amp_km: 0.25
+        node_deg: 57.07
+        pattern_speed_deg_per_day: -4.9243
+    declared_orbit_sigma:
+      sigma_a_km: 0.41
+  - name: HERSCHEL_RINGLET
+    navigable: true
+    kind: ringlet
+    tau: 1.0
+    orbit:
+      a_km: 118234.3
+      ae_km: 1.49
+      long_peri_deg: 172.81
+      rate_peri_deg_per_day: 4.96229
+      modes:
+      - m: 0
+        amp_km: 0.32
+        peri_deg: 237.88
+        pattern_speed_deg_per_day: 747.3644
+      - m: 2
+        amp_km: 0.69
+        peri_deg: 79.0
+        pattern_speed_deg_per_day: 381.98129
+      inclination_modes:
+      - m: 1
+        amp_km: 1.49
+        node_deg: 274.14
+        pattern_speed_deg_per_day: -4.9297
+    outer_orbit:
+      a_km: 118263.25
+      ae_km: 1.76
+      long_peri_deg: 264.77
+      rate_peri_deg_per_day: 4.95659
+      modes:
+      - m: 2
+        amp_km: 0.37
+        peri_deg: 6.8
+        pattern_speed_deg_per_day: 378.53785
+      - m: 2
+        amp_km: 0.72
+        peri_deg: 77.59
+        pattern_speed_deg_per_day: 381.98303
+      - m: 3
+        amp_km: 0.32
+        peri_deg: 32.76
+        pattern_speed_deg_per_day: 503.0488
+      - m: 4
+        amp_km: 0.2
+        peri_deg: 76.13
+        pattern_speed_deg_per_day: 565.3077
+      - m: 5
+        amp_km: 0.22
+        peri_deg: 54.38
+        pattern_speed_deg_per_day: 602.66098
+      inclination_modes:
+      - m: 1
+        amp_km: 2.12
+        node_deg: 294.58
+        pattern_speed_deg_per_day: -4.93101
+    declared_orbit_sigma:
+      sigma_a_km: 0.26
+  - name: RUSSELL_GAP
+    navigable: true
+    kind: gap
+    tau: 0.1
+    orbit:
+      a_km: 118589.92
+      ae_km: 7.6
+      long_peri_deg: 236.73
+      rate_peri_deg_per_day: 4.90922
+      modes:
+      - m: 2
+        amp_km: 0.23
+        peri_deg: 165.64
+        pattern_speed_deg_per_day: 376.94996
+      - m: 2
+        amp_km: 0.51
+        peri_deg: 80.23
+        pattern_speed_deg_per_day: 381.98584
+      - m: 3
+        amp_km: 0.25
+        peri_deg: 92.19
+        pattern_speed_deg_per_day: 500.95134
+    outer_orbit:
+      a_km: 118628.4
+      ae_km: 0.11
+      long_peri_deg: 73.68
+      rate_peri_deg_per_day: 4.90829
+      modes:
+      - m: 2
+        amp_km: 0.47
+        peri_deg: 78.01
+        pattern_speed_deg_per_day: 381.98525
+    declared_orbit_sigma:
+      sigma_a_km: 0.25
+  - name: JEFFREYS_GAP
+    navigable: true
+    kind: gap
+    tau: 0.1
+    orbit:
+      a_km: 118929.63
+      ae_km: 3.26
+      long_peri_deg: 333.51
+      rate_peri_deg_per_day: 4.85753
+      modes:
+      - m: 2
+        amp_km: 0.44
+        peri_deg: 75.98
+        pattern_speed_deg_per_day: 381.99151
+      inclination_modes:
+      - m: 1
+        amp_km: 0.17
+        node_deg: 292.09
+        pattern_speed_deg_per_day: -4.82576
+    outer_orbit:
+      a_km: 118966.7
+      ae_km: 0.08
+      long_peri_deg: 114.89
+      rate_peri_deg_per_day: 4.8091
+      modes:
+      - m: 2
+        amp_km: 0.37
+        peri_deg: 74.9
+        pattern_speed_deg_per_day: 381.98629
+    declared_orbit_sigma:
+      sigma_a_km: 0.13
+offset_v: 17.42
+offset_u: -12.68
+offset_rotation_deg: 0.0115
