@@ -257,6 +257,35 @@ def rolled_lm_refine(
     return refine
 
 
+def forged_rotation_fit(
+    n_vertices: int, *, rotation_rad: float, raw_rms_px: float, offset_vu: tuple[float, float]
+) -> LMRefineResult:
+    """Return a converged rotation fit with unit weights and the given edge residual.
+
+    Parameters:
+        n_vertices: How many vertices the fit weighed.
+        rotation_rad: The fitted angle.
+        raw_rms_px: The fit's unweighted RMS edge residual.
+        offset_vu: The fitted shift about the pivot.
+
+    Returns:
+        The fit, whose angle variance is ``1e-6`` square radians.
+    """
+    return LMRefineResult(
+        offset_vu=offset_vu,
+        rotation_rad=rotation_rad,
+        covariance=np.diag([0.04, 0.04, 1.0e-6]).astype(np.float64),
+        residuals_px=np.zeros(n_vertices, dtype=np.float64),
+        weights=np.ones(n_vertices, dtype=np.float64),
+        rms_px=raw_rms_px,
+        raw_rms_px=raw_rms_px,
+        iterations=5,
+        converged=True,
+        inlier_count=n_vertices,
+        degenerate=False,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Image factories
 # ---------------------------------------------------------------------------

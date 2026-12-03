@@ -37,6 +37,7 @@ __all__ = [
     'add_size_scaled_model_error',
     'boresight_extfov_vu',
     'convert_abstained_shift',
+    'edge_offset_angle_variance',
     'embed_rotation_unobservable',
     'filter_technique_names',
     'log_confidence_breakdown',
@@ -383,6 +384,41 @@ def outline_angle_variance_ratio(
         return math.inf
     shape = np.linalg.inv(information)
     return float(shape[2, 2]) / (0.5 * float(shape[0, 0] + shape[1, 1]))
+
+
+def edge_offset_angle_variance(
+    vertices_vu: NDArrayFloatType,
+    normals_vu: NDArrayFloatType,
+    weights: NDArrayFloatType,
+    pivot_vu: tuple[float, float],
+    *,
+    edge_offset_px: float,
+) -> float:
+    """Return the angle variance an outline's edge offset adds to an edge fit's own.
+
+    An edge fit's covariance counts each vertex's misplacement as independent, but the
+    offset between a predicted outline and the image edge runs coherently along it, so
+    it does not average down over vertices.  The fit's unweighted RMS edge residual
+    measures that offset on each frame.  It is turned into an angle by the outline's
+    angle-to-shift variance ratio (:func:`outline_angle_variance_ratio`): the result is
+    the variance of the turn that moves the outline as far as a shift by the residual
+    would.
+
+    Parameters:
+        vertices_vu: ``(N, 2)`` vertex positions in pixels.
+        normals_vu: ``(N, 2)`` unit normals.
+        weights: ``(N,)`` the fit's final vertex weights.
+        pivot_vu: The pivot the fit turned about.
+        edge_offset_px: The fit's unweighted RMS edge residual in pixels.
+
+    Returns:
+        The variance in square radians, or ``inf`` when the outline does not fix the
+        angle or the residual is not finite.
+    """
+    ratio = outline_angle_variance_ratio(vertices_vu, normals_vu, weights, pivot_vu)
+    if not (math.isfinite(ratio) and math.isfinite(edge_offset_px)):
+        return math.inf
+    return ratio * edge_offset_px * edge_offset_px
 
 
 def log_confidence_breakdown(

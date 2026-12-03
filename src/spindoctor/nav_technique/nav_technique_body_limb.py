@@ -24,7 +24,6 @@ from spindoctor.nav_technique.confidence import evaluate_sigmoid_combination
 from spindoctor.nav_technique.diagnostics import BodyLimbDiagnostics
 from spindoctor.nav_technique.dt_fit_gates import evaluate_dt_fit_gates
 from spindoctor.nav_technique.dt_fitting import (
-    LMRefineResult,
     coarse_polarity_search_scored,
     lm_subpixel_refine,
 )
@@ -32,9 +31,9 @@ from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
     NavTechnique,
     add_model_error_floor,
+    edge_offset_angle_variance,
     embed_rotation_unobservable,
     log_confidence_breakdown,
-    outline_angle_variance_ratio,
     rotation_pivot_distance_px,
     rotation_unobservable_sigma_rad,
     search_window_for_obs,
@@ -217,8 +216,9 @@ class BodyLimbNav(NavTechnique):
             - ``True``, with an outline whose turns the fit can see:
               ``covariance_px2`` is the inverse of the LM M-estimator's
               ``(3, 3)`` translation + rotation information matrix, with the
-              model-error floor added to the shift and, turned into an
-              angle, to the rotation (:meth:`_angle_observability`);
+              model-error floor added to the shift and the fit's edge offset,
+              turned into an angle, added to the rotation
+              (:func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance`);
               ``rotation_rad`` is the converged ``theta`` (radians) and
               ``sigma_rotation_rad`` is the square root of the rotation
               diagonal.  An unexpected covariance shape is treated as a
@@ -322,8 +322,12 @@ class BodyLimbNav(NavTechnique):
                         f'got {covariance.shape}'
                     )
                 rotation_rad = float(result.rotation_rad)
-                angle_variance = float(covariance[2, 2]) + self._angle_model_variance(
-                    vertices, polarity_normals, result, pivot_vu
+                angle_variance = float(covariance[2, 2]) + edge_offset_angle_variance(
+                    vertices,
+                    polarity_normals,
+                    result.weights,
+                    pivot_vu,
+                    edge_offset_px=float(result.raw_rms_px),
                 )
                 if angle_variance < max_rotation_rad * max_rotation_rad:
                     covariance = covariance.copy()
@@ -522,45 +526,6 @@ class BodyLimbNav(NavTechnique):
                 abstained_pivot_vu=abstained_pivot_vu,
                 source_bodies=body_names_from_features(features),
             )
-
-    def _angle_model_variance(
-        self,
-        vertices: NDArrayFloatType,
-        normals: NDArrayFloatType,
-        result: LMRefineResult,
-        pivot_vu: tuple[float, float],
-    ) -> float:
-        """Return the angle variance the limb's edge offset adds to the fit's own.
-
-        The fit's covariance counts each vertex's misplacement as independent, but the
-        offset between the predicted limb and the image edge runs coherently along the
-        arc, so it does not average down over vertices.  The fit's unweighted RMS
-        edge residual measures that offset on this frame.  It is turned into an angle by
-        the outline's angle-to-shift variance ratio
-        (:func:`~spindoctor.nav_technique.nav_technique.outline_angle_variance_ratio`),
-        computed with the fit's final weights: the result is the variance of the turn
-        that moves the outline as far as a shift by the residual would.
-
-        Parameters:
-            vertices: ``(N, 2)`` predicted limb vertices.
-            normals: ``(N, 2)`` polarity normals.
-            result: The fit.
-            pivot_vu: The pivot the fit turned about.
-
-        Returns:
-            The variance in square radians, or ``inf`` when the outline does not fix the
-            angle or the fit accepted no vertex.
-        """
-        ratio = outline_angle_variance_ratio(vertices, normals, result.weights, pivot_vu)
-        edge_offset_px = float(result.raw_rms_px)
-        if not (math.isfinite(ratio) and math.isfinite(edge_offset_px)):
-            return math.inf
-        self.logger.debug(
-            'Angle per pixel of outline motion %.4f deg; edge offset %.4f px',
-            math.degrees(math.sqrt(ratio)),
-            edge_offset_px,
-        )
-        return ratio * edge_offset_px * edge_offset_px
 
 
 class _LimbConfidenceContext:
