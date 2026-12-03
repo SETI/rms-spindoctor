@@ -449,16 +449,14 @@ offset.
 
 **Summed readout modes.** ``noise.by_binning`` gives each raw camera's values
 for the SUM2 and SUM4 modes, keyed by the binning factor: the read noise of one
-summed pixel and the zero point, both in DN. Only the faint-star limit of a
-simulated frame reads them. The published sources give the summation modes no
+summed pixel and the zero point, both in DN. No star limit reads them: a simulated frame of the camera takes its limit from the
+star photometry, as a real frame does.
+The published sources give the summation modes no
 read noise or gain of their own, so each entry is the full-resolution camera at
 gain state 2. For the NAC that is the published 12 e- over 30 e-/DN, or
 0.400 DN; for the WAC it is 12 e- over an estimated 28 e-/DN, or 0.429 DN. The
 zero points stay 6.33e6 and 6.79e5. Each full-resolution ``read_noise_dn`` is a
-placeholder above the published value, so part of the step from an unbinned
-frame's star limit to a summed one's comes from the placeholder: 1.5 of 2.2 mag
-on the NAC, and 1.5 of 2.9 mag on the WAC. Both summed read noises are below the
-limit's 1 DN noise floor, so the limit reads 1 DN in these modes.
+placeholder above the published value.
 
 **Recalibrating.** The star photometry is re-measured with the two programs named
 above: ``cassini_iss_star_limits.py OUT.jsonl`` measures the sample, and

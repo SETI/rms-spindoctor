@@ -26,6 +26,7 @@ import copy
 import dataclasses
 from typing import TYPE_CHECKING, Any, TypeVar, cast, get_args, get_type_hints
 
+from spindoctor.sim.instruments.schema import canonical_filter_elements
 from spindoctor.sim.scene.declare import Boundary, declaration_of, typed_blocks
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.idealized import (
@@ -88,10 +89,10 @@ def _top_level_keys(boundary: Boundary) -> frozenset[str]:
 TOP_LEVEL_IDEALIZED_KEYS: frozenset[str] = _top_level_keys('idealized')
 
 # Top-level truth keys: the planted pointing error the navigator must recover, the RNG
-# realizations, and the contaminant and noise blocks.  Two values inside the 'detector'
-# block are published: build_nav_params echoes the readout binning and the gain state, which
-# a real frame's label states, as top-level 'binning' and 'gain_state' keys of the navigator
-# view.
+# realizations, and the contaminant and noise blocks.  Three values inside the 'detector'
+# block are published: build_nav_params echoes the readout binning, the gain state, and the
+# filter, which a real frame's label states, as top-level 'binning', 'gain_state', and
+# 'filter' keys of the navigator view.
 TOP_LEVEL_TRUTH_KEYS: frozenset[str] = _top_level_keys('truth')
 
 # Top-level test-only keys: the scene's expected navigation outcome, read only by the
@@ -229,9 +230,11 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     frozen, and each top-level value is a deep copy, so navigator-side code cannot
     mutate the renderer's scene.
 
-    Two values from the truth-side ``detector`` block cross: the readout binning (1
-    when the scene sets none) and the gain state.  A real frame's label states both,
-    so a real pipeline always knows them.  The rest of the block stays behind.
+    Three values from the truth-side ``detector`` block cross: the readout binning (1
+    when the scene sets none), the gain state, and the filter.  A real frame's label
+    states all three, so a real pipeline always knows them.  The filter crosses in the
+    spelling of a label, its elements upper-cased and joined by ``+`` without spaces.
+    The rest of the block stays behind.
 
     A key that ``nav_override`` leaves out keeps the body's own value.
 
@@ -246,11 +249,15 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
         for name in TOP_LEVEL_IDEALIZED_KEYS - {'bodies', 'stars', 'ring_system'}
     }
     detector = scene.detector
-    # The readout binning and the gain state are commanded modes that a real frame's
-    # label states, so the navigator may know them; the rest of the detector block stays
-    # behind (#993).
+    # The readout binning, the gain state, and the filter are commanded settings that a
+    # real frame's label states, so the navigator may know them; the rest of the detector
+    # block stays behind (#993, #899).
     binning = DEFAULT_BINNING if detector is None else value_or(detector.binning, DEFAULT_BINNING)
     gain_state = None if detector is None else detector.gain_state
+    # The scene accepts a filter combination in loose spellings; a real label states the
+    # canonical form, so that is what the navigator receives.
+    raw_filter = None if detector is None else detector.filter
+    filter_name = None if raw_filter is None else '+'.join(canonical_filter_elements(raw_filter))
     return NavigatorScene(
         **top_level,
         bodies=tuple(_navigator_body(body) for body in scene.bodies or ()),
@@ -264,6 +271,7 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
         else _navigator_ring_system(scene.ring_system),
         binning=binning,
         gain_state=gain_state,
+        filter=filter_name,
     )
 
 
