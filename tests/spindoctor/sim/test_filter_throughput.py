@@ -210,7 +210,7 @@ def test_a_raw_polarizer_frame_holds_the_polarizer_throughput() -> None:
 def test_a_calibrated_frame_without_a_polarizer_keeps_its_own_divisor(
     filter_name: str | None,
 ) -> None:
-    """No polarizer, no calibration factor: the divisor is the combination's own."""
+    """Without a polarizer the calibration factor is 1: the divisor is the combination's own."""
     assert resolve_calibration_polarizer_factor('coiss_calib_nac', filter_name) == 1.0
 
 

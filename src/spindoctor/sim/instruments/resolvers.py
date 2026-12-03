@@ -23,7 +23,7 @@ unpolarized light.  The catalog value is the electrons per second
 one native pixel collects from a surface at I/F 1.0, so the detector chain renders
 a signal of 1.0 at that rate and the calibrated products divide by the same scale.
 A camera whose calibration divides a polarizer frame by its clear counterpart's
-efficiency names the clear element for each polarizer, and its calibrated frames
+efficiency pairs each polarizer with the clear element, and its calibrated frames
 carry the throughput ratio (:func:`resolve_calibration_polarizer_factor`).
 If a scene does not set a filter, it keeps the nominal scale its detector entry declares
 (``signal_full_scale_e / exposure_ref_sec``).  The throughput is
@@ -794,7 +794,7 @@ def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: st
         filter_name: The scene's ``detector.filter``, or ``None``.
 
     Returns:
-        1.0 when the scene sets no filter, the combination holds no polarizer, or the
+        1.0 when the scene leaves the filter unset, the combination lacks a polarizer, or the
         camera calibrates every frame by its own combination; else the throughput ratio.
 
     Raises:

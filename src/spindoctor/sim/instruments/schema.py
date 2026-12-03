@@ -459,7 +459,7 @@ class Filters:
             combination: A filter combination in canonical spelling.
 
         Returns:
-            The counterpart, which is ``combination`` itself when it holds no polarizer
+            The counterpart, which is ``combination`` itself when it lacks a polarizer
             or the camera maps none.
         """
         mapping = self.polarizer_clear or {}
