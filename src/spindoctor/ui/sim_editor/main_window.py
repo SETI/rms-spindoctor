@@ -34,10 +34,7 @@ from spindoctor.ui.common import ZoomPanController
 from spindoctor.ui.sim_editor.artifacts_tab import ArtifactsPanel, build_artifacts_tab
 from spindoctor.ui.sim_editor.background_stars import BackgroundStarsMixin
 from spindoctor.ui.sim_editor.base import SimEditorBase
-from spindoctor.ui.sim_editor.body_appearance import BodyAppearanceMixin
-from spindoctor.ui.sim_editor.body_atmosphere import BodyAtmosphereMixin
-from spindoctor.ui.sim_editor.body_mesh_keys import MeshKeyStash
-from spindoctor.ui.sim_editor.body_tab import BodyTabMixin
+from spindoctor.ui.sim_editor.body import BodyPanel
 from spindoctor.ui.sim_editor.detector import build_detector_panel, build_noise_panel
 from spindoctor.ui.sim_editor.expected_outcome import ExpectedOutcomeMixin
 from spindoctor.ui.sim_editor.full_render import FullRenderRunner
@@ -68,9 +65,6 @@ class CreateSimulatedImageModel(
     GlobalFieldsMixin,
     BackgroundStarsMixin,
     ExpectedOutcomeMixin,
-    BodyAppearanceMixin,
-    BodyAtmosphereMixin,
-    BodyTabMixin,
     RingAdvancedMixin,
     RingTabMixin,
     StarTabMixin,
@@ -123,8 +117,8 @@ class CreateSimulatedImageModel(
         # Whether the full render of the preview on screen has failed.
         self._full_render_failed = False
         self._base_pixmap = None
-        # Ellipsoid-only body keys held while their body is a polyhedral mesh.
-        self._mesh_key_stash = MeshKeyStash()
+        # The panel of each body, in the order of the scene's bodies list.
+        self._body_panels: list[BodyPanel] = []
 
         # View state
         self._zoom_factor = 1.0

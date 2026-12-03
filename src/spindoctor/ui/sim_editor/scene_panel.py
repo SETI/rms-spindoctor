@@ -120,6 +120,8 @@ class FieldRow(QWidget):
             f'Set {control.key} in the scene. Unchecked, the key is left out of the scene, '
             f'which gets {control.absent_text}.'
         )
+        if control.declaration.required:
+            self._set_tooltip = f'The scene must set {control.key}.'
         # The values offered by a choice control, in the order that it lists them.
         self._choices: list[Any] = list(control.choices)
         # The same values without a loaded value that the control lists only to show it.
@@ -250,10 +252,12 @@ class FieldRow(QWidget):
         The value control is enabled while the key is set and the scene uses it, except
         for a flag, whose check box alone sets it.  A key that the scene does not use is
         grayed out, but its check box stays enabled while the scene sets it, so the
-        operator can remove it.
+        operator can remove it.  A required key's check box is disabled while the key is
+        set, so the operator cannot remove it.
         """
         available = self._unavailable is None
-        self.set_check.setEnabled(available or self.is_set())
+        required = self.control.declaration.required and self.is_set()
+        self.set_check.setEnabled((available or self.is_set()) and not required)
         self.editor.setEnabled(available and self.is_set() and self.control.kind != 'flag')
         self.label.setEnabled(available)
         note = '' if available else f'{self._unavailable}\n\n'
@@ -581,8 +585,9 @@ class EntryList(QWidget):
     """The entries of a list of typed blocks: a group of generated rows per entry.
 
     Each entry has a button that removes it, and the list a button that adds an entry
-    with every key unset.  The scene carries the list while it has an entry, and an
-    empty list loaded from a scene is kept until the operator edits the list.
+    with every key unset, or with the values of :attr:`new_entry`.  The scene carries the
+    list while it has an entry, and an empty list loaded from a scene is kept until the
+    operator edits the list.
 
     Parameters:
         entry: The typed block of one entry.
@@ -610,6 +615,9 @@ class EntryList(QWidget):
         self.remove_buttons: list[QPushButton] = []
         # Whether the scene carries the list while it is empty.
         self._kept_empty = False
+        #: The values of an entry that the add button appends, or None for an entry with
+        #: every key unset; a panel sets them for an entry that needs a key to be valid.
+        self.new_entry: Mapping[str, Any] | None = None
 
     def load(self, entries: Sequence[Any] | None) -> None:
         """Show a scene's entries, replacing the ones shown.
@@ -665,8 +673,8 @@ class EntryList(QWidget):
                 box.setTitle(f'Entry {number}')
 
     def _on_add(self) -> None:
-        """Add an entry with every key unset."""
-        self._append(None)
+        """Add an entry showing :attr:`new_entry`."""
+        self._append(self.new_entry)
         self.edited.emit()
 
     def _on_remove(self, group: QGroupBox) -> None:
