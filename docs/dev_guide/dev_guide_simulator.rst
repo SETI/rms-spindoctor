@@ -4932,8 +4932,9 @@ argument is the arc length along the orbit over ``wavelength_px``). A radial
 mode's ``m`` is an integer from -90 to 90, and its ``peri`` is ``peri_deg``, the
 longitude of one of the mode's ``m`` pericenters at the ring epoch, turned at
 ``pattern_speed_deg_per_day`` to the scene time. An ``m = 0`` mode is a breathing
-of the whole edge, ``-amp_px*cos(peri)`` at every longitude, and a negative ``m`` is
-a pattern that turns against the orbital motion. The mode-1 ``orbit_error`` and
+of the whole edge, ``-amp_px*cos(peri)`` at every longitude. A negative ``m`` draws
+the same shape as its positive twin and is accepted as the catalog writes it; the
+pattern speed alone sets the direction the pattern turns. The mode-1 ``orbit_error`` and
 ``declared_orbit_sigma`` keys leave a mode's ``peri_deg`` alone. The edge
 wave's ``edge_wave_damping_deg`` and a ``wave`` feature's
 ``density_wave_damping_px`` are both the e-folding length of a damped wave's

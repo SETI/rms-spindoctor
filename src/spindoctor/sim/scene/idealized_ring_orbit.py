@@ -48,8 +48,9 @@ RING_EDGE_WAVE_DAMPING_MAX_DEG: float = 360.0 / math.pi
 EdgeWaveDamping = Annotated[
     Float, AfterValidator(FloatWithin(0.0, RING_EDGE_WAVE_DAMPING_MAX_DEG, low_open=True))
 ]
-#: A radial mode's azimuthal wavenumber, from -90 to 90: 0 is a breathing mode, and a
-#: negative wavenumber is a mode whose pattern turns against the orbital motion.
+#: A radial mode's azimuthal wavenumber, from -90 to 90: 0 is a breathing mode.  A negative
+#: wavenumber draws the same shape as its positive twin, as the catalog writes it; the
+#: pattern speed alone sets the direction the pattern turns.
 ModeWavenumber = Annotated[Int, AfterValidator(IntWithin(-90, 90))]
 #: An inclination mode's azimuthal wavenumber, from 1 to 90: 1 tilts the edge as a whole.
 InclinationWavenumber = Annotated[Int, AfterValidator(IntWithin(1, 90))]
