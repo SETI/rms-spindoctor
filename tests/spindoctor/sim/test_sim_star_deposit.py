@@ -556,3 +556,40 @@ def test_no_psf_star_on_a_fine_grid_centroids_at_its_catalog_position() -> None:
     offsets = np.linspace(0.0, 1.0, 9, endpoint=False)
     worst = max(_no_psf_centroid_error(7.0 + dv, 8.0 + du) for dv in offsets for du in offsets)
     assert worst < 0.01
+
+
+def _flat_sky_plane(factor: int) -> np.ndarray:
+    """The sky stars of a 32-pixel frame without a PSF, averaged to the detector grid.
+
+    A flat count law gives every star the same flux, so a pixel row's sum counts the
+    stars that light it.
+    """
+    plane = np.zeros((32 * factor, 32 * factor), dtype=np.float64)
+    render_sky_counts(
+        plane,
+        seed=11,
+        a=2.0,
+        b=0.0,
+        density_factor=1400.0,
+        pixel_scale_arcsec=60.0,
+        faint_cutoff_mag=10.0,
+        zero_point=1.0e4,
+        exposure_sec=1.0,
+        diffuse_flux_per_px=0.0,
+        grid=RenderGrid((32, 32), factor),
+        psf_sigma=0.0,
+    )
+    return np.asarray(plane.reshape(32, factor, 32, factor).mean(axis=(1, 3)))
+
+
+def test_no_psf_sky_stars_on_a_fine_grid_match_the_detector_grid_render() -> None:
+    """The sky stars of a 4x render without a PSF, averaged down, equal a 1x render's.
+
+    Without a PSF a star is deposited on the detector grid, so it reaches the frame
+    from up to a detector pixel past the edge, which is several render pixels on a 4x
+    grid.  Keeping only the stars within one render pixel of the plane would drop the
+    stars that light the frame's first and last rows and columns.
+    """
+    fine = _flat_sky_plane(4)
+    coarse = _flat_sky_plane(1)
+    assert np.allclose(fine, coarse, rtol=1e-9, atol=1e-12)

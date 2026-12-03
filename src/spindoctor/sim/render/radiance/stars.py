@@ -191,6 +191,40 @@ class _PointDeposit(Protocol):
     ) -> None: ...
 
 
+def _deposits_on_detector(grid: RenderGrid, psf_sigma: float) -> bool:
+    """Whether point masses are deposited on the detector grid, given the scene's PSF.
+
+    Parameters:
+        grid: The render grid of the plane.
+        psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
+
+    Returns:
+        True when there is no PSF and the render grid is finer than the detector grid.
+    """
+    return psf_sigma <= 0.0 and grid.factor > 1
+
+
+def _deposit_reach(grid: RenderGrid, psf_sigma: float) -> tuple[float, float]:
+    """How far past a plane edge a point mass can sit and still light the plane.
+
+    The deposit shares a mass between the cells on either side of its position, so a
+    mass reaches the plane from less than one cell past the plane's outermost cell
+    centers.  A cell is a render pixel for a PSF-blurred scene and a block of render
+    pixels for a deposit on the detector grid.
+
+    Parameters:
+        grid: The render grid of the plane.
+        psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
+
+    Returns:
+        The reach, in render pixels, past the low edge (the plane's first pixel center
+        less the reach) and past the high edge (the plane's end less the reach).
+    """
+    if _deposits_on_detector(grid, psf_sigma):
+        return (grid.factor + 1) / 2.0, (grid.factor - 1) / 2.0
+    return 1.0, 0.0
+
+
 def _point_deposit(grid: RenderGrid, psf_sigma: float) -> _PointDeposit:
     """The deposit for point sources on a render grid, given the scene's PSF.
 
@@ -211,7 +245,7 @@ def _point_deposit(grid: RenderGrid, psf_sigma: float) -> _PointDeposit:
         A deposit taking a pixel centric render-grid position, a flux carrying the
         grid's block weight, a drift in render pixels, and a margin in render pixels.
     """
-    if psf_sigma > 0.0 or grid.factor == 1:
+    if not _deposits_on_detector(grid, psf_sigma):
         return _deposit_point_mass
 
     def deposit_on_detector(
@@ -572,6 +606,7 @@ def _render_sky_counts_cached(
         faint_cutoff_mag=faint_cutoff_mag,
         rotation_deg=rotation_deg,
         grid=grid,
+        psf_sigma=psf_sigma,
         margin=margin,
         shift=(shift_v, shift_u),
     )
@@ -633,6 +668,7 @@ def _sky_beyond_the_frame(
     faint_cutoff_mag: float,
     rotation_deg: float,
     grid: RenderGrid,
+    psf_sigma: float,
     margin: int,
     shift: tuple[float, float],
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
@@ -646,15 +682,16 @@ def _sky_beyond_the_frame(
     margin adds the stars of the pixels it adds and changes no other star.
 
     A star is kept when its bilinear deposit puts light on the plane, the frame and
-    its margin: its position then lies less than one pixel past the plane's outermost
-    pixel centers, because the deposit shares its flux among the pixels on either side
-    of the position.  Such a star lights the frame's edge through the optics, and a
-    wider margin keeps the same star and more.  The tiles drawn are those that meet
-    that range carried back by the shift, or, under a roll, those that meet a square
-    about the frame center wide enough to hold it at any angle and shift.  Every star
-    turns about the frame center and then moves by the shift, so the rolled sky is
-    the unrolled sky turned with the frame, and with the shift the radiance stage
-    passes, the planted offset turned by the roll, it turns about the boresight.
+    its margin: its position then lies less than one cell past the plane's outermost
+    cell centers, because the deposit shares its flux among the cells on either side
+    of the position (see ``_deposit_reach`` for the cell).  Such a star lights the
+    frame's edge through the optics, and a wider margin keeps the same star and more.
+    The tiles drawn are those that meet that range carried back by the shift, or, under
+    a roll, those that meet a square about the frame center wide enough to hold it at
+    any angle and shift.  Every star turns about the frame center and then moves by the
+    shift, so the rolled sky is the unrolled sky turned with the frame, and with the
+    shift the radiance stage passes, the planted offset turned by the roll, it turns
+    about the boresight.
     The draw does not depend on the roll or the shift, which decide only where each
     star lands and so whether it is kept.  A roll too small to carry any star across
     the plane's edge draws the stars the unrolled plane holds and no others, each
@@ -670,6 +707,7 @@ def _sky_beyond_the_frame(
         faint_cutoff_mag: The faint magnitude the count integral is truncated at.
         rotation_deg: The roll in degrees, from ``+v`` toward ``+u``.
         grid: The render grid of the plane.
+        psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
         margin: How many render-grid pixels the plane extends past the frame.
         shift: The ``(v, u)`` shift applied to every star after the roll, on the
             render grid.
@@ -688,17 +726,21 @@ def _sky_beyond_the_frame(
     # The shift then carries each star by (dv, du), so the stars that land on the
     # plane are those drawn that far the other way.
     shift_v, shift_u = shift
+    reach_low, reach_high = _deposit_reach(grid, psf_sigma)
+    reach = max(reach_low, reach_high)
     if rotation_deg == 0.0:
         reach_v: tuple[float, float] = (
-            -margin - 1.0 - shift_v,
-            size_v + margin + 1.0 - shift_v,
+            -margin - reach - shift_v,
+            size_v + margin + reach - shift_v,
         )
         reach_u: tuple[float, float] = (
-            -margin - 1.0 - shift_u,
-            size_u + margin + 1.0 - shift_u,
+            -margin - reach - shift_u,
+            size_u + margin + reach - shift_u,
         )
     else:
-        side = math.hypot(plane_v + 2, plane_u + 2) + 2.0 * math.hypot(shift_v, shift_u)
+        side = math.hypot(plane_v + 2 * reach, plane_u + 2 * reach) + 2.0 * math.hypot(
+            shift_v, shift_u
+        )
         reach_v = ((size_v - side) / 2.0, (size_v + side) / 2.0)
         reach_u = ((size_u - side) / 2.0, (size_u + side) / 2.0)
     mag_parts = [frame_stars[0]]
@@ -742,13 +784,14 @@ def _sky_beyond_the_frame(
     turned_v = turned_v + shift_v
     turned_u = turned_u + shift_u
     # The plane's pixel centers span ``[-margin, size + margin)`` pixel centric, and a
-    # deposit at ``p`` shares its flux between the pixels ``floor(p)`` and
-    # ``floor(p) + 1``, so it reaches the plane when ``-margin - 1 < p < size + margin``.
+    # deposit at ``p`` shares its flux between the cells ``floor(p)`` and
+    # ``floor(p) + 1``, so it reaches the plane when
+    # ``-margin - reach_low < p < size + margin + reach_high``.
     in_plane = (
-        (turned_v > -margin - 1.0)
-        & (turned_v < size_v + margin)
-        & (turned_u > -margin - 1.0)
-        & (turned_u < size_u + margin)
+        (turned_v > -margin - reach_low)
+        & (turned_v < size_v + margin + reach_high)
+        & (turned_u > -margin - reach_low)
+        & (turned_u < size_u + margin + reach_high)
     )
     return all_mags[in_plane], turned_v[in_plane], turned_u[in_plane]
 

@@ -278,8 +278,8 @@ def compose_scene_radiance(frame: SimFrame) -> None:
     # detector-space displacements; geometry is built in detector coordinates
     # about the detector center, then converted to the render grid.  The parallax
     # of an object at physical range R km is the planted image-plane error scaled by
-    # reference_range_km / R (near objects move more than far ones); stars carry no
-    # such shift.
+    # reference_range_km / R (near objects move more than far ones); stars are not shifted
+    # at all.
     roll_cos = float(np.cos(np.radians(offset_rotation_deg)))
     roll_sin = float(np.sin(np.radians(offset_rotation_deg)))
     det_center_v = grid.detector_shape[0] / 2.0
