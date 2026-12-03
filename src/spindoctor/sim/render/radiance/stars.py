@@ -243,7 +243,7 @@ class _StarPlacement:
     and a star technique recovers BOTH the rotation and the translation.  The rotation
     matrix matches the navigator's ``similarity_transform_fit`` convention (maps
     catalog -> detection in ``(v, u)`` order), so the fitted angle equals the roll.
-    Every direction a star carries turns with it: its smear track, the offset of its
+    Every direction that a star carries turns with it: its smear track, the offset of its
     companion, and its planted catalog error, so a rolled star is the unrolled one
     turned with the frame.
 
@@ -453,7 +453,7 @@ def _render_one_star(
     )
 
     # An unresolved companion is a second point mass at sep_px / angle_deg,
-    # companion.delta_mag fainter than the (already variable-adjusted) primary.  Both
+    # companion.delta_mag fainter than the primary after its variability.  Both
     # convolve through the scene PSF, so the blended photocenter sits off the catalog
     # position by a magnitude-weighted amount -- a physical catalog error, rendered
     # here, never told to the navigator.

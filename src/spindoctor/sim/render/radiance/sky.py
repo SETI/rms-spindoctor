@@ -2,8 +2,8 @@
 
 The background sky field draws its star counts from a cumulative star-count law
 ``log10 N(<m) = a + b*m`` per square degree, scaled by the frame's field of view, and
-renders every drawn star through the point-mass deposit of the catalog stars
-(:mod:`spindoctor.sim.render.radiance.stars`), with no separate PSF sigma.  The count
+renders every drawn star through the point-mass deposit and the PSF of the catalog
+stars (:mod:`spindoctor.sim.render.radiance.stars`).  The count
 integral stops at a faint cutoff (:func:`faint_sky_cutoff_mag`), where a star drops
 below the read-noise floor over its PSF core.  The sky beyond the frame is drawn in
 tiles, each from its own stream, so a star there stays the same however much of the
@@ -33,8 +33,8 @@ __all__ = ['clear_sky_caches', 'faint_sky_cutoff_mag', 'render_sky_counts']
 _SKY_BRIGHT_CUTOFF_MAG = -2.0
 
 # The side of the square tiles the sky beyond the frame is drawn in, in detector
-# pixels.  Each tile draws from its own stream, so a star there does not depend on
-# how much of the sky beyond the frame a render draws.
+# pixels.  Each tile draws from its own stream, so a star there stays the same
+# however far beyond the frame the render draws the sky.
 _SKY_TILE_DETECTOR_PX = 32
 
 
@@ -48,8 +48,8 @@ def faint_sky_cutoff_mag(
     sigma ``psf_sigma`` the effective core area is ``2*pi*sigma**2`` pixels, and
     at least one pixel, since a core narrower than a pixel still lands in one.
     The noise over the core is ``read_noise * sqrt(area)``, and the cutoff is
-    where the total flux equals it.  Fainter draws add nothing above
-    the noise, so the count integral is truncated there.
+    where the total flux equals it.  Fainter draws stay below the noise, so the
+    count integral is truncated there.
 
     Parameters:
         zero_point: Flux a magnitude-0 star deposits per second.
@@ -205,7 +205,7 @@ def _sky_beyond_the_frame(
     pixel corner.  Each tile draws its stars at the same density from a stream of its
     own, ``tile:<row>:<column>`` of ``seed``, and keeps those outside the frame.  A
     star beyond the frame is therefore the same whichever tiles are drawn, so a wider
-    margin adds the stars of the pixels it adds and changes no other star.
+    margin adds the stars of its extra pixels and leaves every other star as it was.
 
     A star is kept when its bilinear deposit puts light on the plane, the frame and
     its margin: its position then lies less than one cell past the plane's outermost

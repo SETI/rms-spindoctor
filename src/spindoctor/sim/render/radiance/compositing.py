@@ -377,8 +377,8 @@ class _Stack:
         # The ring pixels not yet composited.  A ring system with a range goes into
         # the stack pixel by pixel at its own depth: its pixels at or beyond a
         # body's range go in before that body, so the body covers them by its
-        # coverage.  A ring system without one has no depth relation to the bodies
-        # and goes in last, over everything.
+        # coverage.  A ring system without one stands at an unknown depth against
+        # the bodies and goes in last, over everything.
         self.ring_pending: NDArrayBoolType | None = None if maps is None else maps.mask.copy()
         # Painted-so-far tracking for the depth-ambiguity check: overlapping
         # bodies must ALL carry an explicit scene range_km, or their stacking
@@ -495,8 +495,9 @@ class _Stack:
         if self.ring_pending.any():
             self.paint_ring(self.ring_pending)
         if maps.depth_km is None:
-            # No depth relation exists; the ambiguity check above proved the
-            # system overlaps nothing painted, so it screens only the sky.
+            # The system stands at an unknown depth; the ambiguity check above
+            # proved that it overlaps only unpainted pixels, so it screens only the
+            # sky.
             self.composite.ring_apply = maps.mask
         else:
             assert self.depth_map is not None

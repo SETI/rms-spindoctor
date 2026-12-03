@@ -865,7 +865,7 @@ deterministic sorted-key JSON, validates the scene with
 :func:`spindoctor.sim.scene.validate.validate_sim_params`, runs the pipeline on a fresh frame,
 and caches the result on a key built from that JSON. The render cache holds three
 entries (``lru_cache(maxsize=3)``), one each for the scene editor's fast preview, its
-full render, and the frame the navigator reads. The star renderer, the background sky, the ellipsoid
+full render, and the frame that the navigator reads. The star renderer, the background sky, the ellipsoid
 and mesh body renderers, the relief field, and the PSF keep small caches of their own,
 and each of their modules has a public function that drops them:
 :func:`~spindoctor.sim.render.radiance.stars.clear_star_caches`,
@@ -5095,8 +5095,8 @@ converted floor scenes carry an explicit ``optics.psf`` block.
 
 The faint sky-count integral is truncated at the magnitude where a star's matched-filter
 signal drops to the read-noise floor over its PSF core
-(:func:`spindoctor.sim.render.radiance.sky.faint_sky_cutoff_mag`): fainter draws add nothing
-above the noise. The core counts as at least one pixel, since a core narrower than a
+(:func:`spindoctor.sim.render.radiance.sky.faint_sky_cutoff_mag`): fainter draws stay
+below the noise. The core counts as at least one pixel, since a core narrower than a
 pixel, as in a binned frame, still lands in one. That cutoff is an image-side rendering
 economy and is distinct from the navigator's own published-config detection limit
 (:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.star_max_usable_vmag`), which is derived from
