@@ -198,6 +198,18 @@ def test_the_crater_radii_may_differ_by_one_displayed_unit(model: Any) -> None:
     assert low_box.maximum() == pytest.approx(0.054)
 
 
+def test_a_cloud_without_an_offset_starts_at_the_body_center(model: Any) -> None:
+    """Checking a cloud's unset offset row makes the body center explicit."""
+    cloud = {'sigma_px': 3.0, 'amplitude': 0.1}
+    panel = _loaded(
+        model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': {'cloud_blobs': [cloud]}}
+    )
+    atmosphere = panel.groups['Atmosphere'].nested['atmosphere']
+    row = atmosphere.lists['cloud_blobs'].entry_controls[0].rows['center_vu']
+    row.set_check.setChecked(True)
+    assert row.value() == [0.0, 0.0]
+
+
 def test_loading_another_radius_pair_shows_both_radii(model: Any) -> None:
     """A second load into the same panel shows its radii, not ones clipped by the first."""
     base = {'semi_a_px': 20.0, 'semi_b_px': 15.0}

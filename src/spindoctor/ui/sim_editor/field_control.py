@@ -194,7 +194,8 @@ class FieldControl:
         if self.kind == 'text':
             return ''
         if self.kind == 'list':
-            return [self.minimum] * self.length
+            # Zero when the range holds it, as for a center offset, else the nearest limit.
+            return [min(max(0.0, self.minimum), self.maximum)] * self.length
         return self.minimum
 
 
