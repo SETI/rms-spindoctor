@@ -11,6 +11,7 @@ from util.star_photometry.star_wing import (
     HALF_PX,
     RING_RADII_PX,
     StarProfile,
+    _sky,
     model_curves,
     star_profile,
     wing_level_and_slope,
@@ -92,3 +93,16 @@ def test_a_hit_in_the_wing_is_replaced() -> None:
     _, rings = model_curves(KERNEL, profile.center_v, profile.center_u, truncation_px=TRUNCATION_PX)
     assert profile.n_replaced == 5
     np.testing.assert_allclose(profile.rings, rings, rtol=1e-3, atol=1e-9)
+
+
+def test_sky_clip_ignores_contamination_that_inflates_the_std() -> None:
+    """Two bright pixels in a 100/101 DN sky leave the variance at the sky's own 0.25 DN^2."""
+    size = 2 * HALF_PX + 1
+    image = np.full((size, size), 100.0)
+    image[::2, :] = 101.0
+    gv, gu = np.indices(image.shape, dtype=np.float64)
+    annulus = np.argwhere(np.hypot(gv - HALF_PX, gu - HALF_PX) >= 40.0)
+    image[tuple(annulus[0])] = 4000.0
+    image[tuple(annulus[-1])] = 250.0
+    _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX))
+    assert variance == pytest.approx(0.25, abs=0.01)

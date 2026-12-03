@@ -16,10 +16,11 @@ smeared by less than :data:`MAX_SMEAR_PX`, whose brightest pixel stays under
 :data:`MAX_PEAK_FRACTION` of saturation, whose catalog neighbors within :data:`ISOLATION_PX`
 are all at least :data:`ISOLATION_DMAG` magnitudes fainter than the star, whose neighbors
 within :data:`OUTER_ISOLATION_PX` are all at least :data:`OUTER_ISOLATION_DMAG` magnitudes
-fainter, and at least ``HALF_PX`` from the frame's edges.  ``frames.csv`` lists every frame
-with the reason it was left out, or an empty reason when it was used; ``stars.csv`` lists
-every star on an accepted frame that was used or measured at an SNR of 30 or more, with its
-reason.
+fainter, at least ``HALF_PX`` from the frame's edges, and whose cutout holds no missing pixel
+(one that reads exactly zero, where the product's rows are unread).  ``frames.csv`` lists
+every frame with the reason it was left out, or an empty reason when it was used;
+``stars.csv`` lists every star on an accepted frame that was used or measured at an SNR of 30
+or more, with its reason.
 
 **Profiles.**  Each star's encircled light and wing rings are measured about its own fitted
 center, with hits and fainter neighbors replaced, by :mod:`util.star_photometry.star_wing`.
@@ -115,6 +116,9 @@ SIM_INSTRUMENT = 'coiss_nac'
 
 #: The readout mode measured: full resolution, the kernel's own pixels.
 MODE = 'FULL'
+
+#: The DN of a pixel the product does not hold; the reader fills unread rows with it.
+MISSING_DN = 0.0
 
 #: The least flux SNR within 8 px that a star needs to be used.
 MIN_SNR = 100.0
@@ -311,6 +315,11 @@ def _frame_cutouts(job: tuple[str, list[tuple[float, float]]]) -> list[FloatArra
         iv, iu = round(v), round(u)
         out.append(raw[iv - HALF_PX : iv + HALF_PX + 1, iu - HALF_PX : iu + HALF_PX + 1].copy())
     return out
+
+
+def has_missing_pixel(cutout: FloatArray) -> bool:
+    """Return whether a cutout holds a pixel the product does not (:data:`MISSING_DN`)."""
+    return bool(np.any(cutout == MISSING_DN))
 
 
 def _weighted(values: FloatArray, weights: FloatArray) -> FloatArray:
@@ -549,8 +558,9 @@ def measure_profiles(
         workers: Frames read at once; at most 4 on the holdings share.
 
     Returns:
-        ``(profiles, frame_rows, star_rows)``, a star whose center fit fails marked
-        ``center_fit_failed`` in its row and left out of its frame's count.
+        ``(profiles, frame_rows, star_rows)``, a star whose cutout holds a missing pixel marked
+        ``missing_data`` in its row, and one whose center fit fails marked
+        ``center_fit_failed``, each left out of its frame's count.
     """
     chosen, frame_rows, star_rows = select_stars(records)
     kernel, truncation = sim_kernel()
@@ -563,10 +573,14 @@ def measure_profiles(
     ]
     with multiprocessing.get_context('spawn').Pool(workers) as pool:
         cutouts = pool.map(_frame_cutouts, jobs, chunksize=1)
-    failed: set[tuple[str, int]] = set()
+    failed: dict[tuple[str, int], str] = {}
     profiles = []
     for (image_id, pairs), frame_cutouts in zip(by_frame.items(), cutouts, strict=True):
         for (record, star), cutout in zip(pairs, frame_cutouts, strict=True):
+            key = (image_id, int(star['index']))
+            if has_missing_pixel(cutout):
+                failed[key] = 'missing_data'
+                continue
             profile = star_profile(
                 cutout,
                 star,
@@ -576,12 +590,13 @@ def measure_profiles(
                 truncation_px=truncation,
             )
             if profile is None:
-                failed.add((image_id, int(star['index'])))
+                failed[key] = 'center_fit_failed'
             else:
                 profiles.append(profile)
     for row in star_rows:
-        if (row['image_id'], int(row['index'])) in failed:
-            row['reason'] = 'center_fit_failed'
+        reason = failed.get((row['image_id'], int(row['index'])))
+        if reason:
+            row['reason'] = reason
     for row in frame_rows:
         row['n_used'] -= sum(1 for image_id, _ in failed if image_id == row['image_id'])
         if not row['reason'] and row['n_used'] == 0:

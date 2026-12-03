@@ -24,6 +24,7 @@ import numpy as np
 import scipy.ndimage
 from numpy.typing import NDArray
 from util.star_photometry.star_field import (
+    CLIP_SIGMA,
     OUTLIER_RING_PX,
     OUTLIER_SIGMA,
     QUANTIZATION_VARIANCE_DN2,
@@ -32,6 +33,7 @@ from util.star_photometry.star_field import (
     encircled_energy_radii,
     fit_kernel_star,
     kernel_star_image,
+    noise_sigma,
 )
 
 __all__ = [
@@ -187,6 +189,10 @@ def _curves(
 def _sky(image: FloatArray, center_v: float, center_u: float) -> tuple[float, float, int]:
     """Return the clipped mean of the sky annulus, its pixel variance, and its pixel count.
 
+    The pixels kept for the variance and the count lie within :data:`CLIP_SIGMA` robust noise
+    sigmas of the mean (:func:`noise_sigma`, at least half a DN), so bright contamination
+    cannot widen the limit it is judged by.
+
     Parameters:
         image: The cutout.
         center_v: The star's line.
@@ -200,7 +206,8 @@ def _sky(image: FloatArray, center_v: float, center_u: float) -> tuple[float, fl
     values = image[(radius >= SKY_INNER_PX) & (radius < SKY_OUTER_PX)]
     levels = np.unique(image[np.isfinite(image)])
     sky = clipped_mean(values, levels=levels)
-    kept = values[np.abs(values - sky) <= 3.0 * max(float(np.std(values)), 0.5)]
+    sigma = noise_sigma(values, levels=levels)
+    kept = values[np.abs(values - sky) <= CLIP_SIGMA * max(sigma, 0.5)]
     return sky, float(np.var(kept)), int(kept.size)
 
 

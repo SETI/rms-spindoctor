@@ -46,10 +46,10 @@ coiss_nac:
     # same code (util/star_photometry/cassini_iss_star_psf.py).  Real stars hold more
     # light outside 4 px than this kernel does: the light within 8 px is 1.051 +- 0.001
     # times the light within 4 px (this kernel 1.030), and the light within 24 px
-    # 1.089 +- 0.006 times (1.044).  Between 4 and 16 px the real wing falls as
-    # r^-2.55 +- 0.08 (this kernel r^-3.43), and at 6 to 8 px it is 1.9 times as
-    # bright.  The best kernel of this form, {sigma 0.73, w 0.71, r0 0.35, n 2.75},
-    # misfits the stars (chi-square 8.7 per point) and is not adopted here.
+    # 1.092 +- 0.007 times (1.044).  Between 4 and 16 px the real wing falls as
+    # r^-2.50 +- 0.09 (this kernel r^-3.43), and at 6 to 8 px it is 1.95 times as
+    # bright.  The best kernel of this form, {sigma 0.75, w 0.68, r0 0.31, n 2.68},
+    # misfits the stars (chi-square 5.2 per point) and is not adopted here.
     # Registration: measured about their own centers, the stars give EE50 0.72 px and
     # EE80 1.56 px by the realism estimator, against the cohort's 0.91 and 1.79 above
     # (other frames, calibrated products).  Moving this kernel's centers by a Gaussian

@@ -873,13 +873,13 @@ real stars hold more light outside 4 pixels than the kernel does:
      - 1.051 +- 0.001
      - 1.030
    * - Light within 24 px over light within 4 px
-     - 1.089 +- 0.006
+     - 1.092 +- 0.007
      - 1.044
    * - Wing power-law index, 4 to 16 px
-     - 2.55 +- 0.08
+     - 2.50 +- 0.09
      - 3.43
    * - Mean pixel at 6 to 8 px over light within 4 px
-     - 2.15e-4 +- 0.05e-4
+     - 2.16e-4 +- 0.06e-4
      - 1.11e-4
 
 The uncertainties are the scatter of bootstrap resamples of whole frames. In
@@ -887,7 +887,7 @@ The uncertainties are the scatter of bootstrap resamples of whole frames. In
 is listed with the reason it was left out, and every star on an accepted frame that
 was used or measured at a signal-to-noise ratio of 30 or more is listed with its
 reason. The best kernel of the simulator's form,
-``{sigma 0.73, w 0.71, r0 0.35, n 2.75}``, misfits the stars at a chi-square of 8.7 per
+``{sigma 0.75, w 0.68, r0 0.31, n 2.68}``, misfits the stars at a chi-square of 5.2 per
 point: it falls too fast from 8 to 12 pixels and too slowly beyond 16 pixels. The entry
 keeps the tuned kernel.
 

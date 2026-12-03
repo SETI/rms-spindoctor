@@ -14,6 +14,7 @@ from util.star_photometry.cassini_iss_star_psf import (
     OUTER_ISOLATION_PX,
     _star_reason,
     fit_kernel_to_stack,
+    has_missing_pixel,
     registration_widening,
     stack_profiles,
 )
@@ -101,6 +102,14 @@ def test_a_faint_outer_neighbor_is_ignored() -> None:
     distance = OUTER_ISOLATION_PX - 1.0
     other = _star(500.0, 500.0 + distance, index=1, vmag=9.0 + OUTER_ISOLATION_DMAG)
     assert _star_reason(star, [star, other], 1024) == ''
+
+
+def test_a_cutout_with_unread_rows_has_a_missing_pixel() -> None:
+    """A cutout whose last rows read zero is flagged, and a full one is not."""
+    cutout = _cutout(float(HALF_PX), float(HALF_PX))
+    assert not has_missing_pixel(cutout)
+    cutout[-5:, :] = 0.0
+    assert has_missing_pixel(cutout)
 
 
 def test_registration_error_widens_kernel_stars() -> None:
