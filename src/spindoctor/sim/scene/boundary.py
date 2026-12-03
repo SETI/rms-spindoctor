@@ -26,6 +26,7 @@ import copy
 import dataclasses
 from typing import TYPE_CHECKING, Any, TypeVar, cast, get_args, get_type_hints
 
+from spindoctor.sim.instruments.schema import canonical_filter_elements
 from spindoctor.sim.scene.declare import Boundary, declaration_of, typed_blocks
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.idealized import (
@@ -231,8 +232,9 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
 
     Three values from the truth-side ``detector`` block cross: the readout binning (1
     when the scene sets none), the gain state, and the filter.  A real frame's label
-    states all three, so a real pipeline always knows them.  The rest of the block stays
-    behind.
+    states all three, so a real pipeline always knows them.  The filter crosses in the
+    spelling of a label, its elements upper-cased and joined by ``+`` without spaces.
+    The rest of the block stays behind.
 
     A key that ``nav_override`` leaves out keeps the body's own value.
 
@@ -252,7 +254,10 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     # block stays behind (#993, #899).
     binning = DEFAULT_BINNING if detector is None else value_or(detector.binning, DEFAULT_BINNING)
     gain_state = None if detector is None else detector.gain_state
-    filter_name = None if detector is None else detector.filter
+    # The scene accepts a filter combination in loose spellings; a real label states the
+    # canonical form, so that is what the navigator receives.
+    raw_filter = None if detector is None else detector.filter
+    filter_name = None if raw_filter is None else '+'.join(canonical_filter_elements(raw_filter))
     return NavigatorScene(
         **top_level,
         bodies=tuple(_navigator_body(body) for body in scene.bodies or ()),

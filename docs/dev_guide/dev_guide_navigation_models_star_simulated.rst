@@ -72,8 +72,9 @@ Restrictions and assumptions
   ``obs.star_max_usable_vmag()``. On a simulated observation of a camera emulating a
   real one, that limit is the one a real frame of the camera gets from the navigator's
   star photometry, at the frame's exposure, filter, readout mode, and gain state, for
-  raw and calibrated frames alike. On the generic camera it is a matched-filter limit
-  built from the navigator's published zero point, read noise, and PSF width (see
+  raw and calibrated frames alike. On the generic camera it is a peak-pixel limit, the
+  magnitude at which a star's brightest pixel falls to twice the pixel noise, built from
+  the navigator's published zero point, read noise, and PSF width (see
   :ref:`sim-information-boundary`). The recovered *offset* -- not the calibrated
   confidence -- is the quantity the simulated star tests assert.
 

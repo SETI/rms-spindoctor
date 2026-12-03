@@ -5266,29 +5266,29 @@ faint cutoff in a scene without a PSF counts a one-pixel core, since that frame 
 unblurred.
 
 ``instrument_config.noise`` may set the keys of the camera block's ``noise`` block:
-``saturation_dn``, ``marker_value``, ``read_noise_dn``,
-``star_flux_dn_per_s_vmag0``, and ``by_binning``. A scene leaves a key out to keep the
+``saturation_dn``, ``marker_value``, ``read_noise_dn``, and
+``star_flux_dn_per_s_vmag0``. A scene leaves a key out to keep the
 navigator block's value, and a scene that wants lost lines marked with NaN sets
-``marker_value`` to ``.nan``. The star-limit values, ``read_noise_dn``,
-``star_flux_dn_per_s_vmag0``, and ``by_binning``, are read only by the generic camera's
-limit, which offers only the unbinned readout. Every other camera's limit reads its
-block's ``star_photometry``, which a scene can't change.
+``marker_value`` to ``.nan``. The star-limit values, ``read_noise_dn`` and
+``star_flux_dn_per_s_vmag0``, are read only by the generic camera's limit, which offers
+only the unbinned readout. Every other camera's limit reads its block's
+``star_photometry``, which a scene can't change.
 
 A scene is where values from outside the packaged configuration enter the navigator
 block, so every value a scene sets that the faint-star limit reads has the camera
-block's range. Every read noise is a finite number of at least 0, the unbinned one and
-each binned readout mode's alike. A read noise of 0 is an ideal detector, which the
-limit reads at its 1 DN noise floor. Every zero point is a finite, positive number, and
-so is ``star_psf_sigma``. Each key of ``noise.by_binning`` is a binning factor of at
-least 2, and each entry is a mapping that sets nothing but ``read_noise_dn`` and
-``star_flux_dn_per_s_vmag0``. A key is written as an integer, as YAML reads ``2:``, or
-as a string of digits without a leading zero, since a scene read through JSON carries
-every key as a string; a table that writes one binning both ways is refused. A float
-key such as ``2.0`` is refused, since it would otherwise merge into the navigator's key
-``2``. Validation also refuses a noise value that no frame of the instrument reads: an
-entry for a binning the instrument's readout modes don't offer, and on a camera whose
-block has ``star_photometry``, any table and any unbinned ``read_noise_dn`` or
-``star_flux_dn_per_s_vmag0``.
+block's range. Every read noise is a finite number of at least 0. A read noise of 0 is an
+ideal detector, which the limit reads at its 1 DN noise floor. Every zero point is a finite, positive number, and
+so is ``star_psf_sigma``.
+
+A scene never sets ``noise.by_binning``. The key's own rules hold first: a key is a
+binning factor of at least 2, written as an integer, as YAML reads ``2:``, or as a string
+of digits without a leading zero, since a scene read through JSON carries every key as a
+string; a table that writes one binning both ways is refused, and so is a float key such
+as ``2.0``, which would otherwise merge into the navigator's key ``2``. Validation then
+refuses every table, because no frame of any instrument reads one: a camera whose block
+has ``star_photometry`` reads that instead, and the generic camera reads out unbinned
+only. For the same reason it refuses an unbinned ``read_noise_dn`` or
+``star_flux_dn_per_s_vmag0`` on a camera whose block has ``star_photometry``.
 See :doc:`dev_guide_observations`.
 
 ``instrument_config`` is idealized and crosses the information boundary
@@ -5301,10 +5301,7 @@ author from doing that, so the validator warns instead, with
 sites. It compares each ``noise`` key and each ``detector`` key with the
 ``instrument_config.noise`` key of the same name, and ``optics.psf.sigma_v`` and
 ``sigma_u`` with ``instrument_config.star_psf_sigma``. The shared names are
-``noise.read_noise_dn`` and ``detector.saturation_dn``. On a binned frame it also
-compares each ``noise`` key with the same key under
-``instrument_config.noise.by_binning.<b>`` for the frame's binning ``<b>``, which
-is the value the frame's star limit reads. When the two
+``noise.read_noise_dn`` and ``detector.saturation_dn``. When the two
 are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The

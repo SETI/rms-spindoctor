@@ -229,6 +229,12 @@ def test_a_filter_moves_the_limit_by_its_offset(filter_name: str, offset_mag: fl
     assert shift == pytest.approx(-offset_mag, rel=0.0, abs=1e-9)
 
 
+def test_a_filter_spelled_loosely_has_the_limit_of_its_canonical_spelling() -> None:
+    """A scene's accepted spelling of a filter combination gives the label spelling's limit."""
+    loose = _star_limit('coiss_nac', 1.0, filter=' cl1 + grn ')
+    assert loose == _star_limit('coiss_nac', 1.0, filter='CL1+GRN')
+
+
 def test_the_clear_filter_has_the_limit_of_a_frame_without_a_filter() -> None:
     """A scene without a filter renders at the clear filter's scale and has its limit."""
     assert _star_limit('coiss_nac', 1.0, filter='CL1+CL2') == _star_limit('coiss_nac', 1.0)
