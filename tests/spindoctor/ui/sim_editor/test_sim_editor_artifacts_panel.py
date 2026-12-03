@@ -368,7 +368,7 @@ def test_a_mode_set_before_a_camera_change_can_be_removed(model: Any) -> None:
     """After a camera change refuses a set mode, unchecking the mode clears the refusal."""
     _load(model, _COISS_NAC)
     _enable(model, 'hot_pixels')
-    model._on_instrument('vgiss_1_nac')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('vgiss_1_nac')
     panel = model._artifacts_panel.modes['hot_pixels']
     assert 'hot_pixels' in model.sim_params['artifacts']
     assert panel.group.isEnabled()
@@ -623,7 +623,7 @@ def test_a_set_mode_that_the_camera_lacks_has_disabled_parameters(model: Any) ->
     """A set mode that the new camera lacks keeps its check box but not its parameters."""
     _load(model, _COISS_NAC)
     _enable(model, 'hot_pixels')
-    model._on_instrument('vgiss_1_nac')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('vgiss_1_nac')
     assert model._artifacts_panel.modes['hot_pixels'].controls.isEnabled() is False
 
 
