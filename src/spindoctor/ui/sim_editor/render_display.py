@@ -196,6 +196,8 @@ class RenderDisplayMixin(SimEditorBase):
         except Exception as e:
             self._stop_full_renders()
             self._units_label.setText('')
+            for panel in self._scene_panels:
+                panel.show_refusal(None)
             QMessageBox.critical(self, 'Error', f'Failed to preview the scene:\n{e!s}')
 
     def _report_refusal(self) -> bool:
