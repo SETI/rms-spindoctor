@@ -5757,11 +5757,11 @@ value the renderer draws with:
   that turns it on, is absent, because the renderer then draws none of it. An empty
   ring azimuthal sub-block also starts turned off. While a group is off, its controls
   show the values written by the editor when the group is turned on.
-* **Groups whose default is 0.** The renderer's defaults for the opposition surge's
-  amplitude and the pose scatter's sigma are 0, so a group turned on at its default
-  would leave the image unchanged. If the scene leaves one of these blocks out,
-  turning its group on writes a visible starting value instead (0.3 and 1 degree), so
-  the author sees an effect.
+* **Rows whose default is 0.** The renderer's defaults for the opposition surge's
+  amplitude and the pose scatter's sigma are 0, so a body that sets either at its
+  default draws the same image as one that leaves it out. The body panel has no turn-on
+  box for these blocks; the author sets a nonzero ``amplitude`` or ``sigma_deg`` through
+  its row to see an effect.
 * **The spacecraft-ephemeris reference range.** The renderer reads a missing reference
   range as 0, which the validator refuses as a written value, so the ``spk_error``
   panel's displacement rows are grayed out while the range is left out.
