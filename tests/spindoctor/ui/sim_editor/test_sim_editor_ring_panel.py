@@ -228,6 +228,31 @@ def test_the_spoke_radii_cannot_cross(model: Any) -> None:
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
+def test_a_loaded_orbit_is_not_clipped_by_the_previous_scene(model: Any) -> None:
+    """A feature loaded after a large orbit shows its own semimajor axis."""
+    big = copy.deepcopy(_FULL_RING_SYSTEM)
+    big['features'][0]['orbit'] = {'a_px': 100.0, 'ae_px': 80.0}
+    _loaded(model, big)
+    small = copy.deepcopy(_FULL_RING_SYSTEM)
+    small['features'][0]['orbit'] = {'a_px': 10.0, 'ae_px': 1.0}
+    panel = _loaded(model, big)
+    panel.load({**_FRAME, 'ring_system': small})
+    assert panel.rows()['orbit.a_px'].editor.value() == 10.0
+    assert panel.block()['orbit']['a_px'] == 10.0
+
+
+def test_loaded_spoke_radii_are_not_clipped_by_the_previous_scene(model: Any) -> None:
+    """A ring system loaded after wide spokes shows its own outer radius."""
+    wide = copy.deepcopy(_FULL_RING_SYSTEM)
+    wide['azimuthal']['spokes'].update({'r_inner_px': 80.0, 'r_outer_px': 90.0})
+    _loaded(model, wide)
+    narrow = copy.deepcopy(_FULL_RING_SYSTEM)
+    narrow['azimuthal']['spokes'].update({'r_inner_px': 5.0, 'r_outer_px': 9.0})
+    model._ring_system_panel.load({**_FRAME, 'ring_system': narrow})
+    row = model._ring_system_panel.controls.all_rows()['azimuthal.spokes.r_outer_px']
+    assert row.editor.value() == 9.0
+
+
 def _rename(panel: Any, text: str) -> None:
     """Type a feature name and finish the edit."""
     row = panel.rows()['name']

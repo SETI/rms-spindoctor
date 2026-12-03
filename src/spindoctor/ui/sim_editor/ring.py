@@ -73,6 +73,14 @@ _COMMON_KEYS = frozenset(item.name for item in dataclasses.fields(RingFeature))
 _SYSTEM_KEYS = tuple(
     item.name for item in dataclasses.fields(RingSystem) if item.name != 'features'
 )
+# The feature rows whose limits depend on other rows, and the spoke rows likewise.
+_ORBIT_LIMITED = (
+    'orbit.a_px',
+    'orbit.ae_px',
+    'orbit_error.delta_a_px',
+    'orbit_error.delta_ae_px',
+)
+_SPOKES_LIMITED = ('azimuthal.spokes.r_inner_px', 'azimuthal.spokes.r_outer_px')
 
 
 def _shape_blocks() -> tuple[tuple[type, tuple[str, ...]], ...]:
@@ -266,6 +274,10 @@ class RingFeaturePanel:
 
     def _load_feature(self, feature: Mapping[str, Any]) -> None:
         """Show a feature's values in the controls."""
+        # The orbit limits of the feature shown before must not clip the values loaded now.
+        rows = self.rows()
+        for path in _ORBIT_LIMITED:
+            limit_row(rows[path])
         for keys, controls in self.groups:
             controls.load({key: feature[key] for key in keys if key in feature})
         self._unowned = {key: value for key, value in feature.items() if key not in self._owned}
@@ -422,6 +434,10 @@ class RingSystemPanel(BlockPanel):
         """Show the scene's ring system in the controls."""
         ring_system = scene.get(self.key)
         ring_system = ring_system if isinstance(ring_system, Mapping) else {}
+        # The spokes' limits from the scene shown before must not clip the values loaded now.
+        rows = self.controls.all_rows()
+        for path in _SPOKES_LIMITED:
+            limit_row(rows[path])
         self.controls.load({key: value for key, value in ring_system.items() if key != 'features'})
         self.controls.show_unset(ring_system_effective_values(scene))
         self._tie_spokes()
