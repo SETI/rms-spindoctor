@@ -861,7 +861,8 @@ is less than 1 magnitude fainter. It is also left out when it is smeared by 0.5 
 or more, when its brightest pixel reaches 60% of saturation, or when its flux
 signal-to-noise ratio within 8 pixels is below 100. A star within 68 pixels of the
 frame's edge is left out, because the frame measurement lists only stars at least 22
-pixels from the edge, and the neighbor check needs every neighbor. Each star's center is
+pixels from the edge, and the margin keeps the frame's border from hiding a neighbor
+that the catalog search returns. Each star's center is
 fitted anew. Pixels beyond 4 pixels from the center that stand 5 noise sigmas out of
 their 1 pixel ring are taken as cosmic-ray hits, hot pixels, or a fainter neighbor's
 light. Each is replaced by the ring's level, along with its four neighbors. The kernel
@@ -878,10 +879,10 @@ like. The real stars hold more light outside 4 pixels than the kernel does:
      - 1.051 +- 0.001
      - 1.030
    * - Light within 24 px over light within 4 px
-     - 1.092 +- 0.007
+     - 1.092 +- 0.006
      - 1.044
    * - Wing power-law index, 4 to 16 px
-     - 2.49 +- 0.09
+     - 2.49 +- 0.08
      - 3.43
    * - Mean pixel at 6 to 8 px over light within 4 px
      - 2.15e-4 +- 0.06e-4
@@ -892,7 +893,7 @@ The uncertainties are the scatter of bootstrap resamples of whole frames. In
 is listed with the reason it was left out, and every star on an accepted frame that
 was used or measured at a signal-to-noise ratio of 30 or more is listed with its
 reason. The best kernel of the simulator's form,
-``{sigma 0.75, w 0.68, r0 0.31, n 2.67}``, misfits the stars at a chi-square of 4.8 per
+``{sigma 0.74, w 0.68, r0 0.32, n 2.69}``, misfits the stars at a chi-square of 4.5 per
 point: it falls too fast from 8 to 12 pixels and too slowly beyond 16 pixels. The entry
 keeps the tuned kernel.
 
@@ -907,9 +908,10 @@ uncertainty, raises it by 0.61 pixels. The cohort's 80% radius lies 0.23 pixels 
 that of these stars, about what a 0.5 pixel error adds. That is the observed difference
 between two samples measured on different frames. It also reflects every other way the
 samples differ, so it does not bound or estimate the cohort's registration error. The
-measured wing is free of registration error, because each star is measured about its own
-center. It is stronger than the tuned kernel's wing, which is too weak beyond 4
-pixels.
+measured wing is taken about each star's own fitted center, not the place the pointing
+fix gives, so the pointing error does not widen it. The fitted center is itself an
+estimate from noisy pixels. The wing is stronger than the tuned kernel's wing, which is
+too weak beyond 4 pixels.
 
 ``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, r0: 3.0, n: 4.0}``,
 from the cohort's two wide angle star frames and nine usable cutouts. Treat it

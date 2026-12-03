@@ -38,8 +38,9 @@ beside ``frames.csv``, ``stars.csv``, and the plot ``wing.png``.
 (:func:`util.star_photometry.star_field.encircled_energy_radii`, 8 px, 16 bins) are taken
 on each star at its fitted center and at its place from the pointing fix, and on kernel
 stars whose centers are moved by a Gaussian error of :data:`REGISTRATION_SIGMAS_PX` on
-each axis.  The difference bounds how much of a wing fitted on stars placed by a pointing
-offset can be registration error.
+each axis.  The comparison shows how much a pointing offset's error widens the profile
+of a star placed by it.  A difference between cohorts measured on other frames does not
+bound registration error.
 
 Usage::
 
@@ -334,17 +335,21 @@ def select_stars(
     return chosen, frame_rows, star_rows
 
 
-def _frame_cutouts(job: tuple[str, list[tuple[float, float]]]) -> list[FloatArray]:
+def _frame_cutouts(job: tuple[str, list[tuple[float, float]]]) -> list[FloatArray] | None:
     """Cut each star out of one raw frame (the pool worker).
 
     Parameters:
         job: The raw product's path and each star's ``(v, u)``.
 
     Returns:
-        The ``(2 * HALF_PX + 1)``-square cutouts, centered on each star's nearest pixel.
+        The ``(2 * HALF_PX + 1)``-square cutouts, centered on each star's nearest pixel, or
+        None when the product cannot be read.
     """
     path, places = job
-    raw = np.asarray(VicarImage(path, strict=False).data_2d, dtype=np.float64)
+    try:
+        raw = np.asarray(VicarImage(path, strict=False).data_2d, dtype=np.float64)
+    except OSError:
+        return None
     out = []
     for v, u in places:
         iv, iu = round(v), round(u)
@@ -595,8 +600,9 @@ def measure_profiles(
 
     Returns:
         ``(profiles, frame_rows, star_rows)``, a star whose cutout holds a missing pixel marked
-        ``missing_data`` in its row, and one whose center fit fails marked
-        ``center_fit_failed``, each left out of its frame's count.
+        ``missing_data`` in its row, one whose center fit fails marked ``center_fit_failed``,
+        and each star of a frame whose product cannot be read marked ``frame_unreadable``,
+        each left out of its frame's count.
     """
     chosen, frame_rows, star_rows = select_stars(records)
     kernel, truncation = sim_kernel()
@@ -611,7 +617,13 @@ def measure_profiles(
         cutouts = pool.map(_frame_cutouts, jobs, chunksize=1)
     failed: dict[tuple[str, int], str] = {}
     profiles = []
+    unreadable: set[str] = set()
     for (image_id, pairs), frame_cutouts in zip(by_frame.items(), cutouts, strict=True):
+        if frame_cutouts is None:
+            unreadable.add(image_id)
+            for _, star in pairs:
+                failed[(image_id, int(star['index']))] = 'frame_unreadable'
+            continue
         for (record, star), cutout in zip(pairs, frame_cutouts, strict=True):
             key = (image_id, int(star['index']))
             if has_missing_pixel(cutout):
@@ -635,7 +647,9 @@ def measure_profiles(
             row['reason'] = reason
     for row in frame_rows:
         row['n_used'] -= sum(1 for image_id, _ in failed if image_id == row['image_id'])
-        if not row['reason'] and row['n_used'] == 0:
+        if not row['reason'] and row['image_id'] in unreadable:
+            row['reason'] = 'frame_unreadable'
+        elif not row['reason'] and row['n_used'] == 0:
             row['reason'] = 'frame_no_star_used'
     return profiles, frame_rows, star_rows
 
@@ -749,7 +763,7 @@ def _main_fit(args: argparse.Namespace) -> None:
         record = json.loads(line)
         if 'error' not in record or record['frame']['image_id'] not in by_id:
             by_id[record['frame']['image_id']] = record
-    records = list(by_id.values())
+    records = [by_id[image_id] for image_id in sorted(by_id)]
     out: Path = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
     profiles, frame_rows, star_rows = measure_profiles(records, workers=args.workers)

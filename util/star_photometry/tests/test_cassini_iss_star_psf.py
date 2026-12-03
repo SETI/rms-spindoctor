@@ -17,6 +17,7 @@ from util.star_photometry.cassini_iss_star_psf import (
     OUTER_ISOLATION_DMAG,
     OUTER_ISOLATION_PX,
     _finite_or_none,
+    _frame_cutouts,
     _main_fit,
     _star_reason,
     fit_kernel_to_stack,
@@ -203,3 +204,8 @@ def test_a_failed_fit_removes_the_earlier_summary_and_plot(
     assert not (out / 'wing.png').exists()
     assert (out / 'frames.csv').exists()
     assert (out / 'stars.csv').exists()
+
+
+def test_an_unreadable_frame_gives_no_cutouts(tmp_path: Path) -> None:
+    """A product that cannot be opened returns None instead of stopping the pool."""
+    assert _frame_cutouts((str(tmp_path / 'missing.IMG'), [(100.0, 100.0)])) is None
