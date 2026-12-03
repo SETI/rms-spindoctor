@@ -179,9 +179,10 @@ rule, built from its functions and constants in :mod:`~spindoctor.nav_model.nav_
   a physical size takes an uncertainty of 0, because its residual in km cannot be put in
   pixels, and the vertex floor alone decides.
 
-The rule ignores the body's diameter and phase, because the SPICE-backed model ignores
-both. A small body or a thin crescent emits a limb when its lit limb is long and
-precise enough, as it does on a real frame.
+The diameter enters the rule only through the first test, which asks whether a
+``highly_irregular`` body is resolved. Past that test the rule ignores the body's diameter
+and phase, because the SPICE-backed model ignores both. A small body or a thin crescent
+emits a limb when its lit limb is long and precise enough, as it does on a real frame.
 
 The BODY_DISC follows the SPICE-backed model's disc rule, with that model's constants. The
 disc is emitted only alongside a LIMB_ARC, so the limb rule above also withholds the
