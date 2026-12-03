@@ -10,9 +10,10 @@ exposure_sec: 1.0
 # biases onto the star rows rather than the empty sky.  This is the worst-case
 # placement of a survivable loss; enough stars survive that the field
 # matcher still recovers the planted translation within tolerance.
-# The random_seed also redraws where the lost lines fall, so the surviving star pixels differ
-# from draw to draw and the error takes a few values from 0.001 to 0.444 px; the tolerance
-# covers all 24 standard draws.
+# The 16 random_seed draws also redraw where the lost lines fall, so the surviving star
+# pixels differ among them.  The 8 noise_seed draws keep the committed random_seed and so
+# the same lost-line placement, varying only the noise.  Across all 24 standard draws the
+# error takes a few values from 0.001 to 0.444 px, and the tolerance covers all of them.
 # The loss pattern is a stress axis, not a real form.  A real Cassini frame loses
 # groups of whole lines when packets are lost on the way to the ground, and the
 # ends of every second line when line pairs will not compress enough (the
