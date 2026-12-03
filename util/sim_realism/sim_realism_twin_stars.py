@@ -112,7 +112,7 @@ def twin_faint_cutoff_vmag(instrument: str, exposure_sec: float, size_vu: tuple[
         }
     )
     return sky_star_faint_cutoff_mag(
-        clear_scene, psf_sigma=resolve_render_settings(parse_scene(clear_scene)).psf_sigma
+        clear_scene, psf_sigma=resolve_render_settings(clear_scene).psf_sigma
     )
 
 
