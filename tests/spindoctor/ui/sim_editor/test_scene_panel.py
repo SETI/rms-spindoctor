@@ -15,13 +15,23 @@ from pydantic import AfterValidator
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtWidgets import QApplication, QDoubleSpinBox, QSpinBox
+    from PyQt6.QtCore import QEvent, Qt
+    from PyQt6.QtGui import QFocusEvent, QKeyEvent, QValidator
+    from PyQt6.QtWidgets import QApplication, QComboBox, QDoubleSpinBox, QSpinBox
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
 from spindoctor.schema import Bool, Float, NonNegInt, Positive, Unit
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, NonEmptyStr, optional, required
-from spindoctor.ui.sim_editor.scene_panel import BlockControls, FieldControl, field_control
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
+from spindoctor.ui.sim_editor.field_control import (
+    FieldControl,
+    NumberBox,
+    field_control,
+    number_text,
+)
+from spindoctor.ui.sim_editor.scene_panel import BlockControls, BlockPanel, TopLevelPanel
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
 _Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996, low_open=True))]
@@ -49,11 +59,15 @@ class _Block:
     count: NonNegInt | None = optional(
         'truth', 'A count.', default=3, editor=EditorHint(minimum=2.0, maximum=9.0)
     )
+    rate: Float | None = optional(
+        'truth', 'A stepped rate.', default=0.5, editor=EditorHint(0.0, 1.0, step=0.05)
+    )
     mode: Literal['a', 'b'] | None = optional('truth', 'A mode.', default='b')
     flag: Bool | None = optional('truth', 'A flag.', default=True)
     spans: tuple[Float, ...] | None = optional('truth', 'Some spans.', default='none')
     label: NonEmptyStr | None = optional('truth', 'A label.', when_absent='none')
     inner: _Inner | None = optional('truth', 'A nested block.', when_absent='none')
+    items: tuple[_Inner, ...] | None = optional('truth', 'A list of blocks.', when_absent='none')
     entries: list[_Inner] = required('truth', 'Some entries.')
 
 
@@ -122,7 +136,7 @@ def test_the_tooltip_says_what_an_unset_key_gets() -> None:
     """A control's tooltip gives the key's meaning and its value when unset."""
     control = _control('scale')
     assert control is not None
-    assert control.tooltip == "A scale.\n\nWhen unset: the camera's value."
+    assert control.tooltip == "scale: A scale.\n\nWhen unset: the camera's value."
 
 
 @pytest.fixture
@@ -149,14 +163,14 @@ def _spin(controls: BlockControls, key: str) -> QDoubleSpinBox:
 
 
 def test_an_unset_row_shows_its_default(controls: BlockControls) -> None:
-    """A row the scene leaves out shows the declared default, disabled."""
+    """A row left out of the scene shows the declared default, disabled."""
     spin = _spin(controls, 'fraction')
     shown = (controls.rows['fraction'].is_set(), spin.isEnabled(), spin.value())
     assert shown == (False, False, 0.5)
 
 
 def test_an_unset_row_shows_the_renderers_value(controls: BlockControls) -> None:
-    """A row the scene leaves out shows the value the renderer reports for it."""
+    """A row left out of the scene shows the value reported for it by the renderer."""
     controls.show_unset({'scale': 2.5})
     assert _spin(controls, 'scale').value() == 2.5
 
@@ -191,3 +205,306 @@ def test_a_loaded_block_round_trips(controls: BlockControls) -> None:
     block: dict[str, Any] = {'mode': 'a', 'flag': False, 'count': 7, 'inner': {'depth': 4.0}}
     controls.load(block)
     assert controls.block() == block
+
+
+def _label(block: type, name: str) -> str:
+    """The generated control's label for one field of a scene block."""
+    hints = typing.get_type_hints(block, include_extras=True)
+    item = next(item for item in dataclasses.fields(block) if item.name == name)
+    control = field_control(item, hints[name])
+    assert control is not None
+    return control.label
+
+
+@pytest.mark.parametrize(
+    ('block', 'name', 'label'),
+    [
+        (Noise, 'read_noise_dn', 'Read noise (DN)'),
+        (Noise, 'dark_current_e_per_sec', 'Dark current (e-/s)'),
+        (DetectorOverride, 'missing_data_rate', 'Missing data rate'),
+        (Noise, 'cosmic_ray_events_per_pixel_per_sec', 'Cosmic rays (events/px/s)'),
+    ],
+)
+def test_a_label_reads_the_key_in_words_with_its_unit(block: type, name: str, label: str) -> None:
+    """A key's label is its name in words and its unit, or the label that it declares."""
+    assert _label(block, name) == label
+
+
+def test_a_row_label_keeps_the_key_in_its_tooltip(controls: BlockControls) -> None:
+    """A row's label reads in words, and its tooltip starts with the scene key."""
+    label = controls.rows['fraction'].label
+    assert (label.text(), label.toolTip().startswith('fraction: ')) == ('Fraction:', True)
+
+
+def test_a_step_sets_a_numbers_decimals() -> None:
+    """A number whose hint declares a step of 0.05 holds two decimal places."""
+    control = _control('rate')
+    assert control is not None
+    assert control.decimals == 2
+
+
+@pytest.mark.parametrize(
+    ('value', 'decimals', 'text'),
+    [(6.0, 4, '6'), (0.4, 2, '0.4'), (1000.0, 4, '1000'), (0.0, 4, '0'), (2.0e-5, 5, '2e-5')],
+)
+def test_a_number_reads_without_trailing_zeros(value: float, decimals: int, text: str) -> None:
+    """A number drops its trailing zeros, and a tiny one reads in scientific notation."""
+    assert number_text(value, decimals) == text
+
+
+def test_a_number_box_accepts_scientific_notation(qapp: QApplication) -> None:
+    """A number typed as a mantissa and a power of ten is accepted and read back."""
+    box = NumberBox()
+    box.setDecimals(6)
+    box.setRange(0.0, 1.0)
+    state = box.validate('2e-5', 0)[0]
+    assert (state, box.valueFromText('2e-5')) == (QValidator.State.Acceptable, 2.0e-5)
+
+
+def test_a_return_press_after_focus_loss_keeps_the_typed_digits(qapp: QApplication) -> None:
+    """Return on a rounded display keeps the typed value instead of the displayed one."""
+    box = NumberBox()
+    box.setDecimals(4)
+    box.setRange(0.0, 1.0)
+    box.show()
+    edit = box.lineEdit()
+    assert edit is not None
+    edit.setFocus()
+    edit.setText('0.123456')
+    qapp.sendEvent(box, QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.TabFocusReason))
+    assert box.text() == '0.1235'
+    qapp.sendEvent(
+        box, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+    )
+    assert box.value() == 0.123456
+
+
+def test_a_return_press_on_a_loaded_value_keeps_its_digits(
+    qapp: QApplication, controls: BlockControls
+) -> None:
+    """Return without a change leaves the loaded value as the scene gave it."""
+    row = controls.rows['fraction']
+    row.load(0.123456789)
+    qapp.sendEvent(
+        row.editor,
+        QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+    )
+    assert row.value() == 0.123456789
+
+
+def test_a_return_press_on_a_clamped_loaded_value_keeps_it(
+    qapp: QApplication, controls: BlockControls
+) -> None:
+    """Return without a change keeps a loaded value that the control clamps to its range."""
+    row = controls.rows['fraction']
+    editor = row.editor
+    assert isinstance(editor, QDoubleSpinBox)
+    editor.setDecimals(2)
+    editor.setMinimum(0.01)
+    row.load(0.00002)
+    qapp.sendEvent(
+        row.editor,
+        QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+    )
+    assert row.value() == 0.00002
+
+
+def test_a_key_the_camera_does_not_use_is_grayed_out(controls: BlockControls) -> None:
+    """An unset row whose key is unused is grayed out, and its tooltip says why."""
+    controls.show_unavailable({'fraction': 'The camera ignores it.'})
+    row = controls.rows['fraction']
+    state = (row.set_check.isEnabled(), row.label.isEnabled())
+    assert (state, row.label.toolTip().startswith('The camera ignores it.')) == (
+        (False, False),
+        True,
+    )
+
+
+def test_a_choice_key_lists_the_choices_it_is_given(qapp: QApplication) -> None:
+    """A key whose values come from the camera lists the choices given to it by the panel."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    combo = typing.cast(QComboBox, controls.rows['count'].editor)
+    assert [combo.itemText(i) for i in range(combo.count())] == ['2', '4']
+
+
+def test_a_loaded_value_outside_the_choices_is_listed(qapp: QApplication) -> None:
+    """A loaded value outside the choices is listed, so the row shows the scene's value."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.load({'count': 7})
+    combo = typing.cast(QComboBox, controls.rows['count'].editor)
+    assert combo.currentText() == '7'
+
+
+_Tiny = Annotated[Float, AfterValidator(FloatWithin(0.00001, 0.00002))]
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Narrow:
+    """A block whose one number has a range narrower than a control's smallest step."""
+
+    tiny: _Tiny | None = optional('truth', 'A tiny value.', default=0.000015)
+
+
+def test_a_range_narrower_than_a_step_is_an_exception(qapp: QApplication) -> None:
+    """A number whose range is too narrow to hold a four-decimal value is declined a
+    generated control.
+    """
+    assert BlockControls(_Narrow).exceptions == ('tiny',)
+
+
+def test_a_tiny_number_keeps_every_digit_its_control_holds() -> None:
+    """A tiny value in scientific notation keeps the digits held by its control."""
+    assert number_text(0.000123456, 9) == '1.23456e-4'
+
+
+def test_a_nested_choice_key_lists_its_choices(qapp: QApplication) -> None:
+    """A choice key inside a nested block gets a list of choices too."""
+    controls = BlockControls(_Block, choice_keys=('inner.depth',))
+    controls.set_choices({'inner.depth': (1.0, 2.0)})
+    combo = controls.all_rows()['inner.depth'].editor
+    assert isinstance(combo, QComboBox)
+
+
+def test_checking_a_choice_row_outside_its_choices_takes_the_first(qapp: QApplication) -> None:
+    """A row whose default is not among its choices takes the first choice when checked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.block() == {'count': 2}
+
+
+def test_checking_a_choice_row_skips_a_displayed_default(qapp: QApplication) -> None:
+    """A default shown for an unset row is not offered, so checking takes the first choice."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.show_unset({'count': 3})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.block() == {'count': 2}
+
+
+def test_an_unset_default_outside_the_choices_is_not_listed(qapp: QApplication) -> None:
+    """The renderer's value for an unset choice row stays out of the row's choices."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.show_unset({'count': 3})
+    editor = controls.rows['count'].editor
+    assert isinstance(editor, QComboBox)
+    assert [editor.itemText(index) for index in range(editor.count())] == ['2', '4']
+
+
+def test_checking_a_choice_row_without_choices_leaves_it_unchecked(qapp: QApplication) -> None:
+    """A choice row with an empty choice list cannot be checked, so it cannot write a key."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': ()})
+    controls.rows['count'].set_check.setChecked(True)
+    assert controls.rows['count'].set_check.isChecked() is False
+
+
+def test_a_set_key_the_camera_does_not_use_locks_its_value(controls: BlockControls) -> None:
+    """A set row whose key is unused keeps its check box but refuses value edits."""
+    controls.load({'fraction': 0.25})
+    controls.show_unavailable({'fraction': 'The camera ignores it.'})
+    row = controls.rows['fraction']
+    assert (row.set_check.isEnabled(), row.editor.isEnabled()) == (True, False)
+
+
+def test_a_list_of_blocks_gets_an_entry_list(controls: BlockControls) -> None:
+    """A field holding a list of typed blocks is edited by an entry list."""
+    assert list(controls.lists) == ['items']
+
+
+def test_an_added_entry_has_every_key_unset(controls: BlockControls) -> None:
+    """Adding an entry writes a list with one empty entry."""
+    controls.lists['items'].add_button.click()
+    assert controls.block() == {'items': [{}]}
+
+
+def test_an_entry_edit_is_written(controls: BlockControls) -> None:
+    """A key set in an entry is written into that entry."""
+    controls.load({'items': [{}, {'depth': 2.0}]})
+    row = controls.lists['items'].entry_controls[0].rows['depth']
+    row.set_check.setChecked(True)
+    typing.cast(QDoubleSpinBox, row.editor).setValue(3.5)
+    assert controls.block() == {'items': [{'depth': 3.5}, {'depth': 2.0}]}
+
+
+def test_removing_the_last_entry_leaves_the_list_out(controls: BlockControls) -> None:
+    """Removing the only entry removes the list from the block."""
+    controls.load({'items': [{'depth': 2.0}]})
+    controls.lists['items'].remove_buttons[0].click()
+    assert controls.block() == {}
+
+
+def test_a_loaded_empty_list_is_kept(controls: BlockControls) -> None:
+    """An empty list loaded from a scene stays in the block until the list is edited."""
+    controls.load({'items': []})
+    assert controls.block() == {'items': []}
+
+
+def test_a_loaded_empty_nested_block_is_kept(controls: BlockControls) -> None:
+    """An empty nested block loaded from a scene stays in the block until it is edited."""
+    controls.load({'inner': {}})
+    assert controls.block() == {'inner': {}}
+
+
+def test_an_absent_nested_block_is_not_inserted(controls: BlockControls) -> None:
+    """A nested block left out of the scene stays out of the block."""
+    controls.load({})
+    assert controls.block() == {}
+
+
+def test_editing_a_loaded_empty_nested_block_drops_the_empty_block(
+    controls: BlockControls,
+) -> None:
+    """Setting and then clearing a key in a loaded empty block leaves the block out."""
+    controls.load({'inner': {}})
+    row = controls.nested['inner'].rows['depth']
+    row.set_check.setChecked(True)
+    row.set_check.setChecked(False)
+    assert controls.block() == {}
+
+
+def test_a_flag_is_written_true(qapp: QApplication) -> None:
+    """Checking a flag's row writes true, whatever the row showed while unset."""
+    controls = BlockControls(_Block, flag_keys=('flag',))
+    controls.show_unset({'flag': False})
+    controls.rows['flag'].set_check.setChecked(True)
+    assert controls.block() == {'flag': True}
+
+
+def test_a_set_flag_has_no_value_to_edit(qapp: QApplication) -> None:
+    """A set flag's value control stays disabled: its check box alone sets it."""
+    controls = BlockControls(_Block, flag_keys=('flag',))
+    controls.load({'flag': True})
+    assert not controls.rows['flag'].editor.isEnabled()
+
+
+def test_a_top_level_panel_writes_only_its_keys(qapp: QApplication) -> None:
+    """A top-level panel removes its unset key and leaves the scene's other keys alone."""
+    scene: dict[str, Any] = {'oversample': 2, 'size_v': 64}
+    panel = TopLevelPanel(
+        ('oversample',),
+        effective=lambda _scene: {},
+        scene=lambda: scene,
+        on_edit=lambda _panel: None,
+        title='Sampling',
+    )
+    panel.load(scene)
+    panel.controls.rows['oversample'].set_check.setChecked(False)
+    panel.save(scene)
+    assert scene == {'size_v': 64}
+
+
+def test_a_block_panel_shows_a_refusal_naming_the_block_itself(qapp: QApplication) -> None:
+    """A refusal whose key path is the block's own key appears in the block's panel."""
+    panel = BlockPanel(
+        'detector',
+        DetectorOverride,
+        effective=lambda _scene: {},
+        scene=lambda: {},
+        on_edit=lambda _panel: None,
+    )
+    panel.show_refusal(SimSceneValidationError('scene: detector: invalid detector block'))
+    assert panel.refusal.text() == 'detector: invalid detector block'

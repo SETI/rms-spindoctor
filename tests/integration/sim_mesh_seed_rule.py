@@ -41,8 +41,10 @@ from typing import Any
 import numpy as np
 from scipy import ndimage
 
+from spindoctor.schema import parse
 from spindoctor.sim.scene.io import load_sim_scene
-from spindoctor.sim.shared.mesh import MeshBodySpec, mesh_spec_from_params, render_mesh_body_image
+from spindoctor.sim.scene.truth_body import Body
+from spindoctor.sim.shared.mesh import MeshBodySpec, render_mesh_body_image
 from spindoctor.support.types import NDArrayBoolType
 from tests.integration.checkout_guard import require_checkout_package
 from tests.integration.sim_sweep import load_sweep
@@ -83,7 +85,7 @@ def _silhouette(
     Returns:
         A boolean mask, true where the body covers the pixel.
     """
-    base = mesh_spec_from_params(body)
+    base = parse(Body, body, source='mesh seed rule').mesh_spec()
     spec = MeshBodySpec(
         lumpiness=lumpiness,
         n_lat=base.n_lat,

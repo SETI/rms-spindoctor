@@ -427,111 +427,6 @@ def test_gui_added_star_scene_saves_without_error(
     assert loaded['stars'][0]['psf_size'] == [11, 11]
 
 
-def test_match_navigator_survives_save_and_load(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Saving persists the authored match-navigator form and never mutates it.
-
-    The renderer resolves the navigator-matched PSF only when it builds the
-    kernel, so both the live editor state and the file keep the authored form
-    and the checkbox is still set after a reload.
-    """
-    model.sim_params['instrument'] = 'coiss_wac'
-    model._psf_optics_group.setChecked(True)
-    model._psf_match_nav_check.setChecked(True)
-
-    out = tmp_path / 'floor.yaml'
-    monkeypatch.setattr(
-        QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._save_scene()
-    # Saving does not rewrite the live editor state.
-    assert model.sim_params['optics']['psf'] == {'match_navigator': True}
-    saved = load_sim_scene(out)
-    assert saved['optics']['psf'] == {'match_navigator': True}
-
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
-    )
-    model._load_scene()
-    assert model.sim_params['optics']['psf'] == {'match_navigator': True}
-    assert model._psf_match_nav_check.isChecked() is True
-
-
-def test_psf_sigma_u_widget_defaults_to_sigma_v(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """A PSF block omitting sigma_u displays the renderer's default (sigma_v)."""
-    scene = {
-        'instrument': 'coiss_nac',
-        'size_v': 64,
-        'size_u': 64,
-        'random_seed': 1,
-        'optics': {'psf': {'sigma_v': 1.3}},
-    }
-    src = tmp_path / 'psf.yaml'
-    save_sim_scene(scene, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    assert model._psf_sigma_u_spin.value() == 1.3
-
-
-def test_partial_distortion_edit_leaves_center_u_absent(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """A k1 edit on a partial {k1, center_v} block never backfills center_u."""
-    scene = {
-        'instrument': 'coiss_nac',
-        'size_v': 64,
-        'size_u': 64,
-        'random_seed': 1,
-        'optics': {'distortion': {'k1': 0.01, 'center_v': 40.0}},
-    }
-    src = tmp_path / 'partial_distortion.yaml'
-    save_sim_scene(scene, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    model._distortion_k1_spin.setValue(0.02)
-    assert 'center_u' not in model.sim_params['optics']['distortion']
-
-    out = tmp_path / 'partial_distortion_edited.yaml'
-    monkeypatch.setattr(
-        QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
-    )
-    model._save_scene()
-    resaved = load_sim_scene(out)
-    assert resaved['optics']['distortion'] == {'k1': 0.02, 'center_v': 40.0}
-
-
-def test_partial_distortion_center_u_displays_frame_center(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """The center-u spin shows the effective default (frame center) when absent."""
-    scene = {
-        'instrument': 'coiss_nac',
-        'size_v': 64,
-        'size_u': 64,
-        'random_seed': 1,
-        'optics': {'distortion': {'k1': 0.01, 'center_v': 40.0}},
-    }
-    src = tmp_path / 'partial_distortion.yaml'
-    save_sim_scene(scene, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    assert model._distortion_center_v_spin.value() == 40.0
-    assert model._distortion_center_u_spin.value() == 32.0
-
-
 def test_ring_spk_error_scene_authors_and_validates(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
@@ -550,7 +445,9 @@ def test_ring_spk_error_scene_authors_and_validates(
     ring_tab.range_km_check.click()
     ring_tab.range_km_spin.setValue(2.0e6)
     assert model.sim_params['ring_system']['range_km'] == 2.0e6
-    model._spk_error_group.setChecked(True)
+    reference = model._spk_error_panel.controls.rows['reference_range_km']
+    reference.set_check.setChecked(True)
+    reference.editor.setValue(1000.0)
 
     out = tmp_path / 'ring_spk.yaml'
     monkeypatch.setattr(
@@ -560,13 +457,13 @@ def test_ring_spk_error_scene_authors_and_validates(
     model._save_scene()
     loaded = load_sim_scene(out)
     assert loaded['ring_system']['range_km'] == 2.0e6
-    assert loaded['spk_error']['reference_range_km'] > 0.0
+    assert loaded['spk_error']['reference_range_km'] == 1000.0
 
 
 def test_partial_detector_scene_edit_preserves_authored_keys(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """Nudging one detector spin keeps an authored quantization key intact."""
+    """Setting one detector key keeps an authored quantization key intact."""
     scene = {
         'instrument': 'coiss_nac',
         'size_v': 64,
@@ -581,7 +478,9 @@ def test_partial_detector_scene_edit_preserves_authored_keys(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    model._detector_gain_state_spin.setValue(3)
+    row = model._detector_panel.controls.rows['gain_state']
+    row.set_check.setChecked(True)
+    row.editor.setCurrentText('3')
 
     out = tmp_path / 'partial_edited.yaml'
     monkeypatch.setattr(
@@ -595,7 +494,7 @@ def test_partial_detector_scene_edit_preserves_authored_keys(
 def test_vgiss_scene_stays_vidicon_through_an_edit(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """Editing a vgiss detector spin never backfills a ccd detector_model."""
+    """Editing a vgiss detector key never backfills a ccd detector_model."""
     scene = {
         'instrument': 'vgiss_1_nac',
         'size_v': 64,
@@ -610,9 +509,11 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     )
     _no_critical(monkeypatch)
     model._load_scene()
-    # The widgets display the vgiss detector defaults for unauthored keys.
-    assert model._detector_model_combo.currentText() == 'vidicon'
-    model._detector_exposure_ref_spin.setValue(3.0)
+    # The unset rows show the vgiss camera's values.
+    panel = model._detector_panel
+    panel.show_effective(model.sim_params)
+    assert panel.controls.rows['detector_model'].editor.currentText() == 'vidicon'
+    panel.controls.rows['exposure_ref_sec'].editor.setValue(3.0)
 
     out = tmp_path / 'vgiss_edited.yaml'
     monkeypatch.setattr(
@@ -623,40 +524,6 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     assert resaved['detector'] == {'exposure_ref_sec': 3.0}
 
     assert settings_for(resaved).detector.detector_model == 'vidicon'
-
-
-def test_load_full_optics_syncs_group_states(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading the full-inventory scene checks every optics/artifacts group."""
-    src = tmp_path / 'full.yaml'
-    save_sim_scene(_FULL_SCENE, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    assert model._psf_optics_group.isChecked() is True
-    assert len(model._smear_rows) == 2
-    assert model._ghosts_group.isChecked() is True
-    assert model._spk_error_group.isChecked() is True
-    assert model._detector_group.isChecked() is True
-    assert [check.isChecked() for check in model._default_group_checks.values()] == [True] * 4
-
-
-def test_load_then_disable_optics_clears_blocks(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """A loaded sub-block can be disabled back to absence after sync."""
-    src = tmp_path / 'full.yaml'
-    save_sim_scene(_FULL_SCENE, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    model._detector_group.setChecked(False)
-    assert 'detector' not in model.sim_params
 
 
 def test_load_full_scene_syncs_mode_rows(

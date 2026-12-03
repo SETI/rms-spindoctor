@@ -111,7 +111,8 @@ def test_a_stated_corner_position_renders_on_its_pixel(kind: str) -> None:
 def _models(kind: str, obs: ObsSim) -> list[NavModel]:
     """The simulated navigation models a scene of ``kind`` builds."""
     if kind == 'body':
-        return [NavModelBodySimulated('body', obs, 'BODY', obs.nav_params['bodies'][0])]
+        assert obs.nav_params.bodies is not None
+        return [NavModelBodySimulated('body', obs, 'BODY', obs.nav_params.bodies[0])]
     if kind == 'titan':
         return NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     return NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)

@@ -21,7 +21,7 @@ from tests.spindoctor.sim.fictional_camera import (
     camera_with,
     catalog_dir_with,
 )
-from tests.spindoctor.sim.scenes import frame_scene, settings_for
+from tests.spindoctor.sim.scenes import frame_scene, settings_for, typed_scene
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_camera import CameraBlock
@@ -74,7 +74,7 @@ def test_each_cassini_star_zero_point_is_its_measured_value(
 
 def test_a_camera_that_states_no_extra_time_integrates_for_its_exposure() -> None:
     """A camera whose entry states no extra integration time collects for its exposure."""
-    assert resolve_integration_sec({'instrument': 'coiss_nac', 'exposure_sec': 2.0}) == 2.0
+    assert resolve_integration_sec(typed_scene({'random_seed': 0, 'exposure_sec': 2.0})) == 2.0
 
 
 def test_a_frame_narrower_than_the_detector_takes_the_offset_at_its_center() -> None:

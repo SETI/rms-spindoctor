@@ -280,7 +280,7 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
     }
     frame = stage_frame(scene, oversample=4)
     for stage in STAGES:
-        stage(frame, params=scene)
+        stage(frame)
         if stage is downsample_to_detector:
             break
     predicted = _predicted_sphere(
@@ -482,7 +482,7 @@ def test_downsampled_mask_is_true_once_half_the_block_is() -> None:
     mask[0, 2] = True
     frame = stage_frame({'random_seed': 1}, shape=(2, 4), oversample=2)
     frame.truth['body_masks'] = [mask]
-    downsample_to_detector(frame, params={})
+    downsample_to_detector(frame)
     reduced = frame.truth['body_masks'][0]
     assert bool(reduced[0, 0])
     assert not bool(reduced[0, 1])
@@ -502,7 +502,7 @@ def test_downsampled_index_map_gives_a_tied_block_to_the_nearer_body() -> None:
     index_map[0, 2] = 2
     frame = stage_frame({'random_seed': 1}, shape=(1, 2), oversample=2)
     frame.truth['body_index_map'] = index_map
-    downsample_to_detector(frame, params={})
+    downsample_to_detector(frame)
     reduced = frame.truth['body_index_map']
     assert int(reduced[0, 0]) == 1
     assert int(reduced[0, 1]) == 0

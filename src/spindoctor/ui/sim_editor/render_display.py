@@ -170,7 +170,7 @@ class RenderDisplayMixin(SimEditorBase):
         replaces the picture.  Any full render or verdict render still on its way is
         discarded, the status bar shows the units with ``verdict pending``, and the
         idle timer restarts.  When it fires, :meth:`_start_full_renders` runs.  Each
-        scene panel then shows the renderer's value of every key the scene leaves out.
+        scene panel then shows the renderer's value of every key left out of the scene.
 
         A rule checked only by the render, such as two overlapping bodies at one
         range, refuses the scene the same way validation does.  Any other failure, of the
@@ -180,6 +180,7 @@ class RenderDisplayMixin(SimEditorBase):
             if self._report_refusal():
                 return
             for panel in self._scene_panels:
+                panel.show_refusal(None)
                 panel.show_effective(self.sim_params)
             # The check above stored this scene in the shared validation cache, so
             # the render's own validation finds it there.
@@ -195,6 +196,8 @@ class RenderDisplayMixin(SimEditorBase):
         except Exception as e:
             self._stop_full_renders()
             self._units_label.setText('')
+            for panel in self._scene_panels:
+                panel.show_refusal(None)
             QMessageBox.critical(self, 'Error', f'Failed to preview the scene:\n{e!s}')
 
     def _report_refusal(self) -> bool:
@@ -218,12 +221,16 @@ class RenderDisplayMixin(SimEditorBase):
     def _show_refusal(self, error: SimSceneValidationError) -> None:
         """Say in the status bar why the scene is refused, keeping the last picture.
 
+        Each scene panel also shows the lines of the refusal about its block.
+
         Parameters:
             error: The refusal, from validation or from a rule checked only by the
                 render.
         """
         self._stop_full_renders()
         self._units_label.setText(f'scene would be refused: {error}')
+        for panel in self._scene_panels:
+            panel.show_refusal(error)
 
     def _show_picture(
         self,

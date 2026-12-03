@@ -185,7 +185,7 @@ def _render_dead(mode_name: str, config: dict[str, Any]) -> tuple[NDArrayFloatTy
         truth={},
     )
     validate_sim_params(_scene({mode_name: config}, instrument='coiss_nac'))
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     record: dict[str, Any] = frame.truth['artifacts'][mode_name]
     return frame.signal, record
 

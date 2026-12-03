@@ -19,7 +19,6 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
-    QFormLayout,
     QGroupBox,
     QLabel,
     QLineEdit,
@@ -36,7 +35,7 @@ from PyQt6.QtWidgets import (
 from spindoctor.ui.common import ZoomPanController
 from spindoctor.ui.sim_editor.body_mesh_keys import MeshKeyStash
 from spindoctor.ui.sim_editor.full_render import FullRenderRunner
-from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ScenePanel
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ScenePanel, TopLevelPanel
 from spindoctor.ui.sim_editor.verdict import VerdictRunner
 from spindoctor.ui.sim_editor.widgets import ImageLabel, ParameterUpdater
 
@@ -103,58 +102,20 @@ class SimEditorBase(QMainWindow):
 
     # ---- Scene panels: each owns one block's controls ----
     _scene_panels: list[ScenePanel]
+    _detector_panel: BlockPanel
     _noise_panel: BlockPanel
 
-    # ---- Optics tab: stray-light panel ----
-    _stray_amplitude_spin: QDoubleSpinBox
-    _stray_direction_spin: QDoubleSpinBox
-    _stray_model_combo: QComboBox
-    _stray_center_check: QCheckBox
-    _stray_center_v_spin: QDoubleSpinBox
-    _stray_center_u_spin: QDoubleSpinBox
+    _optics_panel: BlockPanel
+    _oversample_panel: TopLevelPanel
+    _spk_error_panel: BlockPanel
 
-    # ---- Optics tab: fixed tab and its sub-block groups ----
+    # ---- Optics tab ----
     _optics_tab: QWidget
-    _psf_optics_group: QGroupBox
-    _psf_match_nav_check: QCheckBox
-    _psf_sigma_v_spin: QDoubleSpinBox
-    _psf_sigma_u_spin: QDoubleSpinBox
-    _psf_w_spin: QDoubleSpinBox
-    _psf_r0_spin: QDoubleSpinBox
-    _psf_n_spin: QDoubleSpinBox
-    _smear_group: QGroupBox
-    _smear_rows_layout: QVBoxLayout
-    _smear_rows: list[Any]
-    _distortion_group: QGroupBox
-    _distortion_k1_spin: QDoubleSpinBox
-    _distortion_k2_spin: QDoubleSpinBox
-    _distortion_center_v_spin: QDoubleSpinBox
-    _distortion_center_u_spin: QDoubleSpinBox
-    _distortion_nonradial_spin: QDoubleSpinBox
-    _ghosts_group: QGroupBox
-    _ghosts_rows_layout: QVBoxLayout
-    _ghost_rows: list[Any]
-    _stray_group: QGroupBox
-    _oversample_check: QCheckBox
-    _oversample_spin: QSpinBox
-    _spk_error_group: QGroupBox
-    _spk_dv_spin: QDoubleSpinBox
-    _spk_du_spin: QDoubleSpinBox
-    _spk_range_spin: QDoubleSpinBox
 
     # ---- Artifacts tab: fixed tab and its groups ----
     _artifacts_tab: QWidget
     _default_group_checks: dict[str, QCheckBox]
     _adversarial_check: QCheckBox
-    _detector_group: QGroupBox
-    _detector_gain_state_spin: QSpinBox
-    _detector_binning_combo: QComboBox
-    _detector_model_combo: QComboBox
-    _detector_value_spins: dict[str, QDoubleSpinBox]
-    _detector_full_well_spin: QDoubleSpinBox
-    _detector_exposure_ref_spin: QDoubleSpinBox
-    _detector_quantization_combo: QComboBox
-    _detector_contour_step_spin: QSpinBox
     _mode_rows: dict[str, Any]
 
     # ---- General tab: PSF preview ----
@@ -257,14 +218,6 @@ class SimEditorBase(QMainWindow):
         """A star's catalog ``(v, u)`` position (implemented in StarTabMixin)."""
         raise NotImplementedError
 
-    def _stray_value(self, key: str, default: Any) -> Any:
-        """Read from the stray_light block (implemented in StrayLightMixin)."""
-        raise NotImplementedError
-
-    def _build_stray_panel(self, gen_layout: QFormLayout) -> None:
-        """Populate a stray-light form (implemented in StrayLightMixin)."""
-        raise NotImplementedError
-
     def _refresh_body_derived_spins(self, idx: int) -> None:
         """Refresh a body's unset semi-axis c and center spins (implemented in BodyTabMixin)."""
         raise NotImplementedError
@@ -277,36 +230,12 @@ class SimEditorBase(QMainWindow):
         """Enable/disable the sky_counts widgets (BackgroundStarsMixin)."""
         raise NotImplementedError
 
-    def _set_stray(self, key: str, value: Any) -> None:
-        """Write into the stray_light block (implemented in StrayLightMixin)."""
-        raise NotImplementedError
-
-    def _on_stray_center(self, key: str, value: float) -> None:
-        """Write a stray-light center key (implemented in StrayLightMixin)."""
-        raise NotImplementedError
-
-    def _stray_has_center(self) -> bool:
-        """True when a stray-light center key is authored (StrayLightMixin)."""
-        raise NotImplementedError
-
-    def _build_optics_tab(self) -> QWidget:
-        """Build the Optics tab (implemented in OpticsTabMixin)."""
-        raise NotImplementedError
-
     def _build_artifacts_tab(self) -> QWidget:
         """Build the Artifacts tab (implemented in ArtifactsTabMixin)."""
         raise NotImplementedError
 
-    def _sync_optics_from_params(self) -> None:
-        """Sync the Optics-tab widgets from sim_params (OpticsTabMixin)."""
-        raise NotImplementedError
-
     def _sync_artifacts_from_params(self) -> None:
         """Sync the Artifacts-tab widgets from sim_params (ArtifactsTabMixin)."""
-        raise NotImplementedError
-
-    def _refresh_detector_defaults(self) -> None:
-        """Refresh the displayed detector defaults (ArtifactsTabMixin)."""
         raise NotImplementedError
 
     def _refresh_artifact_mode_availability(self) -> None:

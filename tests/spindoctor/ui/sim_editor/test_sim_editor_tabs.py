@@ -53,6 +53,7 @@ def test_a_mode_parameter_whose_type_has_no_widget_fails(qapp: QApplication) -> 
     mode = ArtifactMode(
         name='labeled',
         stage='telemetry',
+        slot=0,
         implemented=True,
         params=(
             ModeParam('probability', Unit, 0.0),
@@ -86,57 +87,6 @@ def test_star_psf_size_edit_stays_a_list(model: Any) -> None:
 def test_default_scene_has_no_optics_block(model: Any) -> None:
     """A fresh scene carries no optics block (the stage-activation floor)."""
     assert 'optics' not in model.sim_params
-
-
-def test_psf_enable_inserts_block(model: Any) -> None:
-    """Enabling the PSF group inserts an explicit kernel block."""
-    model._psf_optics_group.setChecked(True)
-    assert 'psf' in model.sim_params['optics']
-
-
-def test_psf_disable_removes_optics_key(model: Any) -> None:
-    """Disabling the only optics sub-block drops the optics key entirely."""
-    model._psf_optics_group.setChecked(True)
-    model._psf_optics_group.setChecked(False)
-    assert 'optics' not in model.sim_params
-
-
-def test_match_navigator_writes_canonical_form(model: Any) -> None:
-    """The match-navigator checkbox writes the exclusive canonical PSF form."""
-    model._psf_optics_group.setChecked(True)
-    model._psf_match_nav_check.setChecked(True)
-    assert model.sim_params['optics']['psf'] == {'match_navigator': True}
-
-
-def test_distortion_center_keys_absent_unless_enabled(model: Any) -> None:
-    """The distortion block omits the optical-center keys until enabled."""
-    model._distortion_group.setChecked(True)
-    block = model.sim_params['optics']['distortion']
-    assert 'center_v' not in block
-    assert 'center_u' not in block
-
-
-def test_distortion_center_zero_is_authorable(model: Any) -> None:
-    """An explicit 0.0 optical center survives (no 0.0-to-absent flip)."""
-    model._distortion_group.setChecked(True)
-    model._distortion_center_check.setChecked(True)
-    model._distortion_center_v_spin.setValue(0.0)
-    model._distortion_center_u_spin.setValue(0.0)
-    block = model.sim_params['optics']['distortion']
-    assert block['center_v'] == 0.0
-    assert block['center_u'] == 0.0
-
-
-def test_distortion_center_uncheck_drops_both_keys(model: Any) -> None:
-    """Unchecking the optical-center enable removes both center keys."""
-    model._distortion_group.setChecked(True)
-    model._distortion_center_check.setChecked(True)
-    model._distortion_center_v_spin.setValue(40.0)
-    model._distortion_center_u_spin.setValue(50.0)
-    model._distortion_center_check.setChecked(False)
-    block = model.sim_params['optics']['distortion']
-    assert 'center_v' not in block
-    assert 'center_u' not in block
 
 
 def test_ring_range_km_unchecked_leaves_key_absent(model: Any) -> None:
@@ -293,53 +243,6 @@ def test_ring_opening_angle_spins_match_the_validator_range(model: Any) -> None:
         assert spin.maximum() == 90.0
 
 
-def test_match_navigator_disables_kernel_spins(model: Any) -> None:
-    """Matching the navigator disables the explicit-kernel spins."""
-    model._psf_optics_group.setChecked(True)
-    model._psf_match_nav_check.setChecked(True)
-    assert model._psf_sigma_v_spin.isEnabled() is False
-
-
-def test_smear_row_edit_updates_params(model: Any) -> None:
-    """Editing a smear row's drift updates the smear list in sim_params."""
-    model._smear_group.setChecked(True)
-    model._on_add_smear_clicked()
-    model._smear_rows[0].dv_spin.setValue(3.0)
-    assert model.sim_params['optics']['smear'][0]['dv_px'] == 3.0
-
-
-def test_ghost_enable_inserts_list(model: Any) -> None:
-    """Enabling the ghost group with a row inserts a ghost list."""
-    model._ghosts_group.setChecked(True)
-    model._on_add_ghost_clicked()
-    assert len(model.sim_params['optics']['ghosts']) == 1
-
-
-def test_distortion_disable_removes_block(model: Any) -> None:
-    """Disabling the distortion group removes its block."""
-    model._distortion_group.setChecked(True)
-    assert 'distortion' in model.sim_params['optics']
-    model._distortion_group.setChecked(False)
-    assert 'optics' not in model.sim_params
-
-
-def test_oversample_checkbox_toggles_key(model: Any) -> None:
-    """The oversample checkbox inserts and removes the top-level key."""
-    model._oversample_check.setChecked(True)
-    model._oversample_spin.setValue(4)
-    assert model.sim_params['oversample'] == 4
-    model._oversample_check.setChecked(False)
-    assert 'oversample' not in model.sim_params
-
-
-def test_spk_error_toggle_inserts_and_removes(model: Any) -> None:
-    """The spk_error group inserts and removes the block with its three keys."""
-    model._spk_error_group.setChecked(True)
-    assert set(model.sim_params['spk_error']) == {'dv_px', 'du_px', 'reference_range_km'}
-    model._spk_error_group.setChecked(False)
-    assert 'spk_error' not in model.sim_params
-
-
 def test_one_default_group_writes_its_name(model: Any) -> None:
     """Checking one group of camera defaults writes a list holding its name."""
     model._default_group_checks['noise'].setChecked(True)
@@ -375,54 +278,6 @@ def test_loaded_group_list_checks_its_groups(model: Any) -> None:
     assert checked == ['cosmic_rays']
 
 
-def test_detector_group_toggles_key(model: Any) -> None:
-    """The detector group inserts an empty block and removes it when disabled.
-
-    The block starts empty (per-key discipline): unedited keys stay absent so
-    the instrument's detector defaults keep applying.
-    """
-    model._detector_group.setChecked(True)
-    assert model.sim_params['detector'] == {}
-    model._detector_group.setChecked(False)
-    assert 'detector' not in model.sim_params
-
-
-def test_detector_edit_writes_only_the_edited_key(model: Any) -> None:
-    """A single spin edit writes its own key and nothing else."""
-    model._instrument_combo.setCurrentText('coiss_nac')
-    model._detector_group.setChecked(True)
-    model._detector_gain_state_spin.setValue(3)
-    assert model.sim_params['detector'] == {'gain_state': 3}
-
-
-def test_detector_binning_is_authorable(model: Any) -> None:
-    """The binning choice writes the detector.binning key."""
-    model._instrument_combo.setCurrentText('coiss_nac')
-    model._detector_group.setChecked(True)
-    model._detector_binning_combo.setCurrentText('2')
-    assert model.sim_params['detector'] == {'binning': 2}
-
-
-@pytest.mark.parametrize(
-    ('instrument', 'choices'),
-    [('coiss_nac', ['1', '2', '4']), ('nhlorri', ['1', '4']), ('vgiss_1_nac', ['1'])],
-)
-def test_detector_binning_offers_the_instruments_cataloged_modes(
-    model: Any, instrument: str, choices: list[str]
-) -> None:
-    """The binning choices follow the instrument, so an uncataloged mode can't be picked."""
-    model._instrument_combo.setCurrentText(instrument)
-    combo = model._detector_binning_combo
-    assert [combo.itemText(i) for i in range(combo.count())] == choices
-
-
-def test_the_gain_state_spin_spans_the_instruments_cataloged_states(model: Any) -> None:
-    """The spin's range follows the instrument, so a camera with one state offers only it."""
-    model._instrument_combo.setCurrentText('coiss_wac')
-    spin = model._detector_gain_state_spin
-    assert (spin.minimum(), spin.maximum()) == (2, 2)
-
-
 def test_a_camera_added_as_an_entry_is_in_the_instrument_list(
     qapp: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -438,120 +293,6 @@ def test_a_scene_naming_an_alias_selects_the_camera_it_names(model: Any) -> None
     model._apply_params_dict({'instrument': 'coiss_nac'})
     model._apply_params_dict({'instrument': 'sim'})
     assert model._instrument_combo.currentText() == 'generic'
-
-
-@pytest.fixture
-def mode_gain_camera(qapp: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """An editor over a catalog whose fictional camera's 2x2 mode defaults to gain state 2.
-
-    The camera's native default gain state is 1.
-    """
-    text = FICTIONAL_CAMERA.replace(
-        '2: {read_noise_e: 4.0}', '2: {read_noise_e: 4.0, default_gain_state: 2}'
-    )
-    assert text != FICTIONAL_CAMERA
-    directory = catalog_dir_with(tmp_path, {f'{FICTIONAL_CAMERA_NAME}.yaml': text})
-    monkeypatch.setattr(instrument_catalog, 'INSTRUMENT_CONFIG_DIR', directory)
-    return CreateSimulatedImageModel()
-
-
-def test_a_loaded_binned_scene_shows_its_modes_default_gain(mode_gain_camera: Any) -> None:
-    """A scene that sets a binning but no gain state shows that readout mode's default."""
-    mode_gain_camera._apply_params_dict(
-        {'instrument': FICTIONAL_CAMERA_NAME, 'detector': {'binning': 2}}
-    )
-    assert mode_gain_camera._detector_gain_state_spin.value() == 2
-
-
-def test_choosing_a_binning_shows_its_modes_default_gain(mode_gain_camera: Any) -> None:
-    """Choosing a binning refreshes an unedited gain state to that readout mode's default."""
-    mode_gain_camera._instrument_combo.setCurrentText(FICTIONAL_CAMERA_NAME)
-    mode_gain_camera._detector_group.setChecked(True)
-    mode_gain_camera._detector_binning_combo.setCurrentText('2')
-    assert mode_gain_camera._detector_gain_state_spin.value() == 2
-
-
-def test_choosing_a_binning_writes_only_the_binning(mode_gain_camera: Any) -> None:
-    """Refreshing the displayed defaults after a binning choice writes no other key."""
-    mode_gain_camera._instrument_combo.setCurrentText(FICTIONAL_CAMERA_NAME)
-    mode_gain_camera._detector_group.setChecked(True)
-    mode_gain_camera._detector_binning_combo.setCurrentText('2')
-    assert mode_gain_camera.sim_params['detector'] == {'binning': 2}
-
-
-def test_reenabling_the_detector_group_shows_the_detector_defaults(model: Any) -> None:
-    """Turning the group off and on again resets each widget to what the renderer reads."""
-    model._instrument_combo.setCurrentText('coiss_nac')
-    model._detector_group.setChecked(True)
-    model._detector_binning_combo.setCurrentText('2')
-    model._detector_group.setChecked(False)
-    model._detector_group.setChecked(True)
-    assert model._detector_binning_combo.currentText() == '1'
-    assert model.sim_params['detector'] == {}
-
-
-def test_detector_quantization_is_authorable(model: Any) -> None:
-    """The quantization combo writes the detector.quantization key."""
-    model._detector_group.setChecked(True)
-    model._detector_quantization_combo.setCurrentText('sqrt_lut')
-    assert model.sim_params['detector'] == {'quantization': 'sqrt_lut'}
-
-
-def test_the_contour_step_spin_writes_and_removes_the_key(model: Any) -> None:
-    """A positive contour step writes the key, and the default value removes it."""
-    model._detector_group.setChecked(True)
-    model._detector_contour_step_spin.setValue(16)
-    written = dict(model.sim_params['detector'])
-    model._detector_contour_step_spin.setValue(0)
-    assert written == {'contour_step': 16}
-    assert model.sim_params['detector'] == {}
-
-
-def test_loading_a_scene_shows_its_contour_step(model: Any) -> None:
-    """A loaded scene's detector.contour_step shows in the contour-step spin."""
-    detector = {'quantization': 'contour_8bit', 'contour_step': 16}
-    model._apply_params_dict({'instrument': 'gossi', 'detector': detector})
-    assert model._detector_contour_step_spin.value() == 16
-
-
-def test_choosing_a_downlink_table_writes_the_key(model: Any) -> None:
-    """The downlink-table combo writes the detector.downlink_table key."""
-    model._instrument_combo.setCurrentText('coiss_nac')
-    model._detector_group.setChecked(True)
-    model._detector_downlink_combo.setCurrentText('table_12_to_8')
-    assert model.sim_params['detector'] == {'downlink_table': 'table_12_to_8'}
-
-
-def test_choosing_the_camera_default_table_removes_the_key(model: Any) -> None:
-    """After a switch to exact, choosing the camera default removes the unused table."""
-    model._apply_params_dict(
-        {
-            'instrument': 'coiss_nac',
-            'detector': {'quantization': 'sqrt_lut', 'downlink_table': 'table_12_to_8'},
-        }
-    )
-    model._detector_quantization_combo.setCurrentText('exact')
-    model._detector_downlink_combo.setCurrentIndex(0)
-    assert model.sim_params['detector'] == {'quantization': 'exact'}
-
-
-def test_a_loaded_scene_selects_its_downlink_table(model: Any) -> None:
-    """Loading a scene that sets a table shows that table in the combo."""
-    model._apply_params_dict(
-        {'instrument': 'coiss_nac', 'detector': {'downlink_table': 'table_12_to_8'}}
-    )
-    assert model._detector_downlink_combo.currentText() == 'table_12_to_8'
-
-
-def test_choosing_the_camera_default_drops_an_unlisted_table(model: Any) -> None:
-    """Once the camera default replaces a table the camera doesn't list, it isn't offered."""
-    model._apply_params_dict(
-        {'instrument': 'coiss_nac', 'detector': {'downlink_table': 'table_12_to_8'}}
-    )
-    model._instrument_combo.setCurrentText('vgiss_1_nac')
-    model._detector_downlink_combo.setCurrentIndex(0)
-    combo = model._detector_downlink_combo
-    assert [combo.itemText(i) for i in range(combo.count())] == ['camera default']
 
 
 # ---- Registry-driven artifact-mode rows ----
@@ -687,9 +428,10 @@ def test_a_disabled_chain_row_says_the_chain_does_not_render_it(model: Any) -> N
 
 
 def _select_detector_model(model: Any, detector_model: str) -> None:
-    """Turn the detector override on and choose a detector model in its combo."""
-    model._detector_group.setChecked(True)
-    model._detector_model_combo.setCurrentText(detector_model)
+    """Set the scene's detector model in the detector panel."""
+    row = model._detector_panel.controls.rows['detector_model']
+    row.set_check.setChecked(True)
+    row.editor.setCurrentText(detector_model)
 
 
 def test_a_vidicon_detector_model_disables_a_ccd_only_row(model: Any) -> None:
@@ -701,7 +443,7 @@ def test_a_vidicon_detector_model_disables_a_ccd_only_row(model: Any) -> None:
 def test_switching_the_detector_model_back_reenables_the_row(model: Any) -> None:
     """Choosing the CCD model again re-enables the CCD-only row the vidicon disabled."""
     _select_detector_model(model, 'vidicon')
-    model._detector_model_combo.setCurrentText('ccd')
+    _select_detector_model(model, 'ccd')
     assert model._mode_rows['bloom'].group.isEnabled() is True
 
 
@@ -1638,40 +1380,3 @@ def test_gui_added_star_and_ring_system_are_concentric(model: Any) -> None:
     star = model.sim_params['stars'][0]
     geometry = model.sim_params['ring_system']['geometry']
     assert star['v'] == geometry['center_v']
-
-
-def test_stray_center_keys_absent_unless_enabled(model: Any) -> None:
-    """The stray-light block omits the bump-center keys until enabled."""
-    model._stray_group.setChecked(True)
-    block = model.sim_params['optics']['stray_light']
-    assert 'center_v' not in block
-    assert 'center_u' not in block
-
-
-def test_stray_center_zero_is_authorable(model: Any) -> None:
-    """An explicit 0.0 bump center survives (no 0.0-to-absent flip)."""
-    model._stray_group.setChecked(True)
-    model._stray_center_check.setChecked(True)
-    model._stray_center_v_spin.setValue(0.0)
-    model._stray_center_u_spin.setValue(0.0)
-    block = model.sim_params['optics']['stray_light']
-    assert block['center_v'] == 0.0
-    assert block['center_u'] == 0.0
-
-
-def test_stray_center_uncheck_drops_both_keys(model: Any) -> None:
-    """Unchecking the bump-center enable removes both center keys."""
-    model._stray_group.setChecked(True)
-    model._stray_center_check.setChecked(True)
-    model._stray_center_v_spin.setValue(40.0)
-    model._stray_center_u_spin.setValue(50.0)
-    model._stray_center_check.setChecked(False)
-    block = model.sim_params['optics']['stray_light']
-    assert 'center_v' not in block
-    assert 'center_u' not in block
-
-
-def test_stray_center_spin_shows_the_frame_center_when_absent(model: Any) -> None:
-    """With no center key the spin displays the center the renderer will use."""
-    model._stray_group.setChecked(True)
-    assert model._stray_center_v_spin.value() == model.sim_params['size_v'] / 2.0

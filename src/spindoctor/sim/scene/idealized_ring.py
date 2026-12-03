@@ -19,7 +19,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from dataclasses import dataclass
-from typing import Annotated, Any, Literal, get_args, get_type_hints
+from typing import Annotated, Any, Literal, cast, get_args, get_type_hints
 
 from pydantic import AfterValidator
 
@@ -152,6 +152,21 @@ class RingSystemGeometry:
         default=0.0,
         editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
     )
+
+    def center_vu(self, frame_shape_vu: tuple[int, int]) -> tuple[float, float]:
+        """The ring system center, in pixel corner coordinates, at the frame center when unset.
+
+        Parameters:
+            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+
+        Returns:
+            ``(center_v, center_u)``; an axis left out of the block is half the frame's
+            size on that axis.
+        """
+        return (
+            float(frame_shape_vu[0] / 2.0 if self.center_v is None else self.center_v),
+            float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -476,6 +491,14 @@ class IdealizedRingFeatureRamp(IdealizedRingFeature):
         '``tau`` at the outer end, and ``in`` mirrors it.',
         default=RING_SIDE_DEFAULTS['ramp'],
     )
+
+    def effective_side(self) -> RingSide:
+        """The end of the band that carries ``tau``, with the declared default when unset.
+
+        Returns:
+            ``side``, or the ramp's default side.
+        """
+        return cast(RingSide, RING_SIDE_DEFAULTS['ramp']) if self.side is None else self.side
 
 
 @dataclass(frozen=True, kw_only=True)

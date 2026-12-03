@@ -22,6 +22,7 @@ from tests.spindoctor.sim.scenes import (
     quiet_instrument_defaults,
     settings_for,
     star_entry,
+    typed_scene,
     zero_bias,
 )
 
@@ -401,7 +402,7 @@ def test_the_sky_cutoff_without_a_psf_counts_a_one_pixel_core() -> None:
     read_noise = _nominal_read_noise('gossi', domain, binning=2)
     expected = _cutoff_from_formula(zero_point, 2.0, read_noise, 1.0 / math.sqrt(2.0 * math.pi))
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=settings_for(scene).psf_sigma
+        typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -417,7 +418,7 @@ def test_the_sky_cutoff_takes_the_wider_axis_of_the_scene_psf() -> None:
     read_noise = _nominal_read_noise('coiss_nac', domain, binning=1)
     expected = _cutoff_from_formula(zero_point, 1.0, read_noise, 2.0)
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=settings_for(scene).psf_sigma
+        typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -438,7 +439,7 @@ def test_the_sky_cutoff_dims_the_zero_point_by_the_scene_filter() -> None:
     read_noise = _nominal_read_noise('coiss_nac', domain, binning=1)
     expected = _cutoff_from_formula(zero_point, 1.0, read_noise, 1.0 / math.sqrt(2.0 * math.pi))
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=settings_for(scene).psf_sigma
+        typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -480,5 +481,5 @@ def test_the_sky_cutoff_without_a_psf_ignores_the_navigator_star_sigma() -> None
     scene = {'random_seed': 1, 'instrument': 'coiss_nac', 'exposure_sec': 10.0}
     believed = {**scene, 'instrument_config': {'star_psf_sigma': 4.0}}
     assert sky_star_faint_cutoff_mag(
-        believed, psf_sigma=settings_for(believed).psf_sigma
-    ) == sky_star_faint_cutoff_mag(scene, psf_sigma=settings_for(scene).psf_sigma)
+        typed_scene(believed), psf_sigma=settings_for(believed).psf_sigma
+    ) == sky_star_faint_cutoff_mag(typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma)

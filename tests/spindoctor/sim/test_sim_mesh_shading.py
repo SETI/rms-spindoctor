@@ -20,7 +20,7 @@ from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.bodies.mesh import render_single_mesh_body
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.boundary import build_nav_params
-from spindoctor.sim.scene.validate import parse_body
+from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.sim.shared.mesh import (
     MeshBodyRender,
     make_irregular_mesh,
@@ -256,7 +256,7 @@ def test_navigator_view_is_unmoved_by_pose_scatter_and_shading() -> None:
     plain = _pose_scatter_scene(sigma_deg=0.0)
     dressed = _pose_scatter_scene(sigma_deg=3.0)
     dressed['bodies'][0]['shading'] = 'gouraud'
-    assert build_nav_params(dressed) == build_nav_params(plain)
+    assert build_nav_params(parse_scene(dressed)) == build_nav_params(parse_scene(plain))
 
 
 def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(

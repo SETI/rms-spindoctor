@@ -3,8 +3,12 @@
 Image size, planted offset and camera roll, exposure, seed, the instrument
 selector, the camera-rotation-fit override, midtime, closest planet, and the
 ring timing fields.  ``GlobalFieldsMixin`` builds these rows and owns their
-change handlers.
+change handlers.  :func:`build_spk_error_panel` builds the panel of the planted
+spacecraft-ephemeris error, which sits in the same tab.
 """
+
+from collections.abc import Callable, Mapping
+from typing import Any
 
 from PyQt6.QtWidgets import QComboBox, QDoubleSpinBox, QFormLayout, QLineEdit, QSpinBox
 
@@ -14,11 +18,61 @@ from spindoctor.sim.instruments.catalog import (
     sim_instrument_names,
 )
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
+from spindoctor.sim.scene.truth import SpkError
 from spindoctor.ui.sim_editor.base import SimEditorBase
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel
 
 # The seed the editor gives a scene it builds: a new scene, and a partial scene applied
 # to the editor, which fills every absent header key with its default.
 NEW_SCENE_RANDOM_SEED = 42
+
+
+def spk_error_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
+    """The ``spk_error`` displacement keys, while the scene leaves the reference range out.
+
+    The displacement at an object scales with the reference range, so it is zero while
+    the reference range is left out.
+
+    Parameters:
+        scene: A scene mapping.
+
+    Returns:
+        The reason for each displacement key, or an empty mapping when the scene sets
+        the reference range.
+    """
+    block = scene.get('spk_error')
+    if isinstance(block, Mapping) and block.get('reference_range_km') is not None:
+        return {}
+    reason = 'The displacement is zero until the reference range is set.'
+    return {'dv_px': reason, 'du_px': reason}
+
+
+def build_spk_error_panel(
+    scene: Callable[[], dict[str, Any]], on_edit: Callable[[BlockPanel], None]
+) -> BlockPanel:
+    """Build the panel of the planted spacecraft-ephemeris error, ``spk_error``.
+
+    The block's keys have fixed defaults, so the panel shows them.  It also shows a
+    refusal of another key that refers to ``spk_error``, such as a body's range, which the
+    parallax needs.
+
+    Parameters:
+        scene: Returns the scene being edited.
+        on_edit: Called with the panel after each edit of its controls.
+
+    Returns:
+        The panel.
+    """
+    return BlockPanel(
+        'spk_error',
+        SpkError,
+        effective=lambda _scene: {},
+        scene=scene,
+        on_edit=on_edit,
+        title='Spacecraft ephemeris error',
+        unavailable=spk_error_unused_keys,
+        related_refusals=True,
+    )
 
 
 class GlobalFieldsMixin(SimEditorBase):
@@ -270,10 +324,8 @@ class GlobalFieldsMixin(SimEditorBase):
         """Update the emulated instrument and refresh the PSF preview."""
         self.sim_params['instrument'] = text or 'generic'
         self._update_psf_preview()
-        # The Artifacts tab displays the instrument's detector defaults
-        # for keys the scene does not override, and its mode rows
-        # enable or disable by the new instrument's availability.
-        self._refresh_detector_defaults()
+        # The Artifacts tab's mode rows enable or disable by the new instrument's
+        # availability.  The scene panels show the new camera's values after the redraw.
         self._refresh_artifact_mode_availability()
         self._updater.request_update()
 

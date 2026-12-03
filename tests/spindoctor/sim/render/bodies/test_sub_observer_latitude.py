@@ -127,7 +127,10 @@ def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> N
         img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7
     )
     predicted = render_predicted_body(
-        body, math.radians(120.0), shape_vu=(_SIZE, _SIZE), center_vu=(_CENTER, _CENTER)
+        parse_body(body),
+        math.radians(120.0),
+        shape_vu=(_SIZE, _SIZE),
+        center_vu=(_CENTER, _CENTER),
     )
     np.testing.assert_array_equal(image_mask, predicted.silhouette)
 
