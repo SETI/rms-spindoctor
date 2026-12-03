@@ -144,17 +144,6 @@ def _canonical_combination(name: str) -> str:
     return name
 
 
-def _canonical_element(name: str) -> str:
-    """Return a polarizer name if it is one filter element, spelled canonically.
-
-    Raises:
-        ValueError: If it holds a ``+`` or is not spelled canonically.
-    """
-    if len(canonical_filter_elements(name)) != 1:
-        raise ValueError('a polarizer is one filter element, without a +')
-    return _canonical_combination(name)
-
-
 def _at_least_two_codes(codes: int) -> int:
     """Return a downlink table's code count if it is at least two.
 
@@ -196,7 +185,6 @@ def _decoded_levels(decoded: list[float]) -> list[float]:
 
 ModeName = Annotated[Str, AfterValidator(_registered_mode)]
 FilterCombination = Annotated[Str, AfterValidator(_canonical_combination)]
-Polarizer = Annotated[Str, AfterValidator(_canonical_element)]
 TableCodes = Annotated[PositiveInt, AfterValidator(_at_least_two_codes)]
 DecodedLevels = Annotated[list[NonNeg], AfterValidator(_decoded_levels)]
 
@@ -453,59 +441,63 @@ class Filters:
             pixel at I/F 1.0, keyed by the combination in canonical spelling, such as
             ``CL1+GRN``.
         clear: The clear combination the star zero point refers to.
-        polarizer_clear: The clear element each polarizer folds onto, keyed by the
-            polarizer.
         passbands: The name of the camera's passband table in
             ``spindoctor/sim/instruments/passbands/`` (see
             :mod:`spindoctor.sim.instruments.passbands`), or None for a camera whose
             passbands are not cataloged.
+        polarizer_clear: For a camera whose calibration divides a polarizer frame by
+            the clear combination's efficiency, each polarizer element mapped to the
+            clear element that takes its place in that combination (``P60`` to
+            ``CL1``); None for a camera whose calibration divides every frame by its
+            own combination's efficiency.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
     throughput_e_per_s_per_if: dict[FilterCombination, Positive]
     clear: Str
-    polarizer_clear: dict[Polarizer, Str] = field(default_factory=dict)
     passbands: Str | None = None
+    polarizer_clear: dict[Str, Str] | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a key no scene could select, a missing clear filter, or polarizer.
-
-        A scene's polarizer folds onto its wheel's clear element before lookup, so a
-        throughput key that holds a polarizer could never be selected.
-        """
+        """Refuse a clear combination, or a polarizer's clear counterpart, not in the table."""
         table = 'throughput_e_per_s_per_if'
-        polarizers = self.polarizer_clear
-        for combination in self.throughput_e_per_s_per_if:
-            parts = combination.split('+')
-            for element in parts:
-                if element in polarizers:
-                    folded = '+'.join(polarizers.get(part, part) for part in parts)
-                    raise RuleError(
-                        f'the polarizer {element!r} folds onto {polarizers[element]!r}, so a '
-                        f'scene that sets {combination!r} reads {folded!r}; key the throughput '
-                        'by that',
-                        at=(table, combination),
-                        reads=((table, combination), ('polarizer_clear', element)),
-                    )
         if self.clear not in self.throughput_e_per_s_per_if:
             raise RuleError(
                 f'{self.clear!r} is not in {table}',
                 at='clear',
                 reads=('clear', (table, self.clear)),
             )
-        elements = {
-            element
-            for combination in self.throughput_e_per_s_per_if
-            for element in combination.split('+')
-        }
-        for polarizer, clear in polarizers.items():
-            if clear not in elements:
+        for name in [*(self.polarizer_clear or {}), *(self.polarizer_clear or {}).values()]:
+            if canonical_filter_elements(name) != [name]:
                 raise RuleError(
-                    f'{clear!r} is not an element of any cataloged filter combination',
-                    at=('polarizer_clear', polarizer),
-                    reads=(('polarizer_clear', polarizer), table),
+                    f'{name!r} is not a single filter element in canonical spelling',
+                    at='polarizer_clear',
+                    reads=('polarizer_clear',),
                 )
+        for combination in self.throughput_e_per_s_per_if:
+            counterpart = self.clear_counterpart(combination)
+            if counterpart not in self.throughput_e_per_s_per_if:
+                raise RuleError(
+                    f'{combination!r} has clear counterpart {counterpart!r}, which is not in '
+                    f'{table}',
+                    at='polarizer_clear',
+                    reads=('polarizer_clear', (table, counterpart)),
+                )
+
+    def clear_counterpart(self, combination: str) -> str:
+        """The combination with each polarizer element replaced by its clear element.
+
+        Parameters:
+            combination: A filter combination in canonical spelling.
+
+        Returns:
+            The counterpart, which is ``combination`` itself when it lacks a polarizer
+            or the camera maps none.
+        """
+        mapping = self.polarizer_clear or {}
+        elements = canonical_filter_elements(combination)
+        return '+'.join(mapping.get(element, element) for element in elements)
 
 
 @dataclass(frozen=True)

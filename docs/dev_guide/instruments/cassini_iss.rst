@@ -1016,6 +1016,44 @@ The catalog's idealized narrow angle star scenes test one technique or one
 confounder at a time. Their stars' magnitudes, and the background sky some of them
 add, are set to give each test the charge it needs at this zero point.
 
+.. _coiss-filter-throughputs:
+
+**Filter throughputs.** Each raw entry's ``filters.throughput_e_per_s_per_if``
+gives the electrons per second a native pixel collects from a surface at I/F 1.0
+through each filter combination, and the calibrated entries share it. The values
+come from raw/CALIB pairs, as the entry's comment describes. A combination that
+holds a polarizer has its own entry. The narrow angle camera's polarizers are P0,
+P60, P120, and IRP0, in wheel 1, and the wide angle camera's are IRP0 and IRP90, in
+wheel 2. A polarizer combination's entry is the entry of the combination with the
+wheel's clear element in the polarizer's place, times the ratio of the two
+combinations' system transmissions weighted by the solar spectrum. The
+transmissions are CISSCAL's tables on the calibration volume COISS_0011
+(``calib/efficiency/systrans``), which give each polarizer combination twice: with
+the polarizer parallel to the light's polarization and perpendicular to it. The
+mean of the two is the transmission for unpolarized light, and it is the column the
+passband table carries for the combination.
+
+Through GRN the narrow angle polarizers P0, P60, and P120 pass 0.323 of the
+sunlight that CL1+GRN passes, so P60+GRN collects 134,000 e-/s per I/F, where
+CL1+GRN collects 413,000. Through the other filters they pass 0.26 (UV3) to 0.46
+(CB2), and under 0.0002 through CB3, IR3, and MT3, whose bands lie beyond 880 nm.
+IRP0 passes 0.10 through GRN, under 0.001 through BL2 and UV3, and 0.30 to 0.51
+through the other filters. The wide angle camera's IRP0 and IRP90 pass 0.27 with
+CL1 and 0.46 to 0.50 with the other filters.
+
+CISSCAL divides a polarizer frame by the clear combination's efficiency factor:
+the CALIB label of N1488823805, through P60+GRN, gives 21.6041, as the labels of
+CL1+GRN frames do. A real polarizer frame's calibrated I/F is therefore the
+surface's I/F times the polarizer's transmission for unpolarized light, 0.323
+through GRN, and the label model that sets the other entries would give a
+polarizer combination its clear value. A simulated calibrated frame does what the
+CISSCAL products do: it divides by the clear combination's throughput, the entry
+with the clear element in the polarizer's place, so it reads the surface's I/F
+times the polarizer combination's entry over the clear combination's. The entry's
+``polarizer_clear`` lists each polarizer and the clear element that replaces it.
+A raw frame's electrons follow the polarizer combination's own entry, and a
+calibrated frame through a combination without a polarizer divides by its own.
+
 **Artifact-mode availability.** Each raw entry's ``artifact_modes.offered``
 lists its modes, and the calibrated entries inherit the list. The simulator
 guide's mode tables (:ref:`sim-telemetry-modes` and :ref:`sim-detector-modes`)
