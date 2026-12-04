@@ -241,7 +241,7 @@ def _resolve_psf(scene: Scene, *, optics_defaults: bool) -> PsfKernel | None:
     Gaussian at the emulated instrument's configured ``star_psf_sigma``.  Otherwise the
     ``optics`` group supplies the instrument's empirical kernel from the catalog, with
     the wing of the form stated by its entry, restated in a binned frame's pixels.
-    Absent both, there is no PSF.
+    Absent both, the frame is not blurred.
 
     Parameters:
         scene: The typed scene.
