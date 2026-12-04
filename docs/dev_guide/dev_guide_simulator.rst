@@ -6128,8 +6128,10 @@ instrument, on seven figures of merit:
    renderer.
 6. **Artifact rates** -- measured rates of lost/interpolated lines and
    single-pixel spikes, with a cross-frame split of spikes into stationary
-   (hot pixels, which recur at fixed detector positions) and transient
-   (cosmic rays), compared against the detector defaults.
+   (hot pixels, which recur at fixed detector positions and stand alone, their
+   frame's other spikes lying farther than 6 px away) and transient (cosmic rays,
+   and spikes with a closer neighbor, which are scene content), compared against
+   the detector defaults.
 7. **Technique diagnostics** -- for a handful of matched real/sim pairs the
    full navigator runs on both frames and the per-technique diagnostics
    (inlier counts, residual scatter, confidences) are tabulated side by
