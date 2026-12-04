@@ -888,9 +888,9 @@ stars hold more light outside 4 pixels than the kernel does:
 
 The uncertainties are the scatter of bootstrap resamples of whole frames. In
 ``util/star_photometry/cassini_nac_psf/``, beside the summary and a plot, every frame
-is listed with the reason it was left out, and every star on an accepted frame that
-was used or measured at a signal-to-noise ratio of 30 or more is listed with its
-reason. The best kernel of the simulator's form,
+is listed with the reason it was left out. Every star on an accepted frame that was
+used is listed with its reason, and so is every star measured at a signal-to-noise
+ratio of 30 or more that is unblended, unsaturated, unsmeared, and on data. The best kernel of the simulator's form,
 ``{sigma 0.74, w 0.68, r0 0.32, n 2.69}``, misfits the stars at a chi-square of 4.5 per
 point: it falls too fast from 8 to 12 pixels and too slowly beyond 16 pixels. The entry
 keeps the tuned kernel.
@@ -913,8 +913,85 @@ estimate from noisy pixels. The wing is stronger than the tuned kernel's wing, w
 too weak beyond 4 pixels.
 
 ``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, r0: 3.0, n: 4.0}``,
-from the cohort's two wide angle star frames and nine usable cutouts. Treat it
-as cohort-limited and revisit it when more wide angle star frames land.
+from the cohort's two wide angle star frames and nine usable cutouts.
+
+The wide angle wing has been measured by the same program, run with
+``--camera WAC``, on 270 stars on 188 of the 344 full-resolution ``CL1+CL2`` sky
+frames of the Saturn tour. The wide angle camera's star cuts were chosen on its own
+stars. The 10,241 stars that pass the other rules at a signal-to-noise ratio of 30 or
+more were stacked in classes of each quantity:
+
+* The median star has 94 catalog stars within 46 pixels. With a margin of 2 magnitudes within 24 pixels, the ring at 4 to 5 pixels falls from
+  720e-6 at a signal-to-noise ratio of 200 to 400 to 640e-6 at 400 to 800: a faint
+  star's neighbor can stay under the replacement threshold. With a margin of 4
+  magnitudes both give 678e-6, so a neighbor within 24 pixels must be at least 4
+  magnitudes fainter.
+* At a signal-to-noise ratio of 100 to 200 that ring lies 6 sigma above its value at
+  200 to 400, so a star needs a ratio of 200.
+* Stars whose brightest pixel reaches 60% to 75% of saturation stack within 2.5 sigma
+  of the fainter ones from 4 to 24 pixels, and those at 75% to 90% lie 8 sigma lower at
+  8 to 10 pixels, so the limit is 75% of saturation.
+* With those cuts, stars whose brightest neighbor at 24 to 46 pixels is brighter than
+  themselves stack below zero beyond 10 pixels, those at 1 to 2 magnitudes fainter
+  beyond 20 pixels, and those at 2 to 3 magnitudes at -9e-6 +- 1e-6 at 24 to 32 pixels.
+  The 77 stars at 0 to 1 magnitudes stack above zero. Stars at 3 magnitudes or more
+  stack above zero at every ring, so a neighbor at 24 to 46 pixels must be at least 3
+  magnitudes fainter.
+* The smear limit is 0.5 pixels, and the edge margin is 68 pixels: the 22 pixel border
+  of the frame measurement plus the 46 pixel isolation radius.
+
+The replacement threshold of 5 noise sigmas holds on these frames as well: beyond 4
+pixels, 0.8% to 2.7% of the pixels stand more than 5 sigmas above their ring, the faint
+stars of the crowded field among them, and 2 to 64 pixels in a million stand that far
+below it.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Measure
+     - Real stars
+     - ``coiss_wac`` kernel
+     - Best kernel of the same form
+   * - Light within 8 px over light within 4 px
+     - 1.0384 +- 0.0004
+     - 1.031
+     - 1.040
+   * - Light within 24 px over light within 4 px
+     - 1.054 +- 0.001
+     - 1.045
+     - 1.052
+   * - Wing power-law index, 4 to 16 px
+     - 3.59 +- 0.06
+     - 3.48
+     - 3.91
+   * - Mean pixel at 6 to 8 px over light within 4 px
+     - 1.07e-4 +- 0.01e-4
+     - 1.11e-4
+     - 1.21e-4
+   * - Mean pixel at 2 to 3 px over light within 4 px
+     - 7.69e-3 +- 0.07e-3
+     - 10.95e-3
+     - 7.87e-3
+   * - Chi-square per point against the stars
+     -
+     - 380
+     - 11.2
+
+The ``coiss_wac`` kernel's core is too sharp: it puts 42% more light than the stars do
+at 2 to 3 pixels, and 19% to 30% less at 4 to 6 pixels. From 6 to 16 pixels its rings
+lie within 4% to 18% of the stars', and beyond 16 pixels they fall below them. The best
+kernel of the simulator's form is ``{sigma 0.88, w 0.61, r0 1.21, n 4.01}``, with
+formal errors of 0.04, 0.08, 0.14, and 0.10. It matches the core, but it falls faster
+than the stars beyond 7 pixels: at 7 pixels it is 12% too bright (9 sigma), and at 14
+pixels 28% too faint (5 sigma). The stars' rings beyond 16 pixels move by up to
+2.3e-6 when the outer neighbor margin goes from 2 to 3 magnitudes; those from 4 to 10
+pixels move by less than 3%, and those from 10 to 16 pixels by 8% to 12%. In
+``util/star_photometry/cassini_wac_psf/`` the frames and stars are listed with their
+reasons in the same way, beside the summary and the plot. Measured about their
+own centers, the stars give encircled-energy radii of 1.03 and 1.80 pixels at 50% and
+80% through the realism match's estimator, against 1.15 and 1.93 for the
+``coiss_wac`` kernel. The entry keeps its kernel until the per-camera wing form is
+adopted.
 
 Both raw entries state a kernel truncation window (``psf.truncation_px``) of 32
 detector pixels rather than the generic 16, because the documented wings run
@@ -1332,7 +1409,8 @@ sequence here is a run of frames less than a day apart.
 
 **Realism-match status.** The narrow angle PSF is tuned against eleven frames, and
 its wing is measured on 71 sky frames (see **PSF kernels** above).
-The wide angle PSF rests on two frames.
+The wide angle PSF is tuned against two frames, and its wing is measured on 188 sky
+frames.
 
 **Limb silhouettes in the realism match.** The realism match measures where each real
 limb's brightness gradient peaks against the body's silhouette. For Mimas, Enceladus,
