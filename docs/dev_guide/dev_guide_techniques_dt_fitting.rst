@@ -118,10 +118,57 @@ polarity-blind Stage 1 seed and checks it against a polarity-blind search weight
 strength (:func:`~spindoctor.nav_technique.dt_fitting.coarse_edge_strength_search_scored`),
 for the reasons given in :doc:`dev_guide_techniques_ring_edge`.
 
+Stage 1c — the rotation seed
+----------------------------
+
+When the camera's rotation flag is on, the refiner fits a rotation as well as a shift, but the
+integer searches above place the model at angle 0. On a frame with a real twist the best
+angle-0 alignment can sit several pixels from the true shift, because a turn about the
+vertex centroid is not a shift and the search finds whatever shift best imitates it. The
+refiner's trust region then holds the fit near that wrong seed. With the flag on, each DT
+technique therefore runs its own integer search on the model turned to each angle of a grid
+(:func:`~spindoctor.nav_technique.dt_fitting.coarse_search_over_rotation`), keeps the result
+with the highest match fraction (ties are broken as described below), and seeds the refiner
+with that angle and shift. Vertices turn about the vertex centroid, the same pivot the
+refiner uses, and their normals turn with them. With the flag off, the grid is angle 0 alone and nothing changes.
+
+Scores that differ by less than their own counting noise count as a tie, and a tie keeps the
+smaller angle. A match fraction :math:`s` counted over the :math:`n` distinct pixels the model
+covers has a binomial standard error of :math:`\sqrt{s (1 - s) / n}`, and turning the model
+changes which pixels the rounding hits, which alone moves the score by about that much. The
+seed is therefore the smallest angle whose score is within one standard error of the best.
+The margin is never less than :math:`1 / n`, one pixel's worth of score: the binomial term is
+zero at a perfect score, but a single pixel can still flip.
+Without this rule a model whose angle is unobservable, such as a circular limb turned about
+its center, would take whichever angle the rounding happened to favor, and the refiner,
+having no information to move it, would report that angle. With it, such a model keeps the
+angle-0 seed, which the angle-0 search computes on the model exactly as given.
+
+A turned angle is a candidate only if at least half of the original model's vertices still round
+to a pixel inside the image, since a search that counts only the surviving vertices could score
+a small fragment of the model perfectly. Angle 0 is always a candidate.
+
+The grid (:func:`~spindoctor.nav_technique.dt_fitting.rotation_seed_angles_rad`) is set by
+geometry. The integer search places the model on a one-pixel grid, so its seed already carries
+up to half a pixel of rounding. A turn by angle :math:`a` moves a vertex at distance :math:`r`
+from the pivot by :math:`r a`. The step is one pixel of turn at the farthest vertex,
+:math:`1 / r_{\max}` radians, so the grid angle nearest the true twist is within half a step
+of it. That moves the farthest vertex by at most half a pixel and every other vertex by less,
+the same as the shift grid's own rounding. A coarser step would let the angle grid set the
+seed's error; a finer one would cost more searches for a seed the shift grid still rounds to a
+pixel. The grid spans :math:`\pm` ``max_rotation_deg`` in :math:`2n + 1` equal steps with
+:math:`n = \lceil \theta_{\max} r_{\max} / 1\,\mathrm{px} \rceil`. A limb whose farthest
+vertex is 165 px from its centroid, under a 5 degree limit, gets 31 angles, 0.33 degrees
+apart.
+
+Each angle costs one full integer search, so the coarse stage takes :math:`2n + 1` times as
+long with the flag on. On a 1024 × 1024 frame with a search window of 50 by 140 pixels, one
+search takes about half a second for a limb and nearly a second for a ring edge.
+
 Stage 2 — sub-pixel Levenberg-Marquardt refinement
 --------------------------------------------------
 
-Starting from the integer seed, the refiner minimizes
+Starting from the integer seed, and its angle when rotation is fit, the refiner minimizes
 
 .. math::
 
@@ -160,6 +207,17 @@ Each LM iteration:
 The iteration terminates when the step-norm drops below the configured tolerance, when the
 damping grows past :math:`10^{6}` (the trust region collapsed), or when the iteration cap is
 reached.
+
+The trust region bounds the translation only, measured from the seed's shift, and the
+rotation is free. With a rotation seed (Stage 1c) the bound keeps its meaning: the pivot is
+the vertex centroid, which a turn about it leaves in place, so the seed's shift differs from
+the true shift by the integer rounding plus the motion of the remaining angle error, at most
+half a pixel at the farthest vertex. A fit that has to walk farther than that is leaving the
+seed's basin, the case the bound exists to stop. The techniques' check on how far the fit
+moved from the seed (``spurious_max_lm_displacement_px``) is measured from the same shift and
+keeps its meaning for the same reason. Seeded at angle 0 on a twisted frame, by contrast, a
+correct fit can need several pixels of travel and is either held by the bound or flagged for
+moving.
 
 Stage 3 — optional continuous gradient-ridge refinement
 -------------------------------------------------------
@@ -201,7 +259,8 @@ Polarity filtering
 
 When the caller enables polarity, the refiner classifies each vertex *once*, at the coarse
 integer seed, before the LM iteration starts: it samples the per-pixel image gradient vector
-at the seed-shifted vertex position, dot-products it with the model's outward normal, and
+at the vertex position the seed gives (turned by the seed's angle about the pivot, then
+shifted), dot-products it with the model's outward normal turned the same way, and
 marks the vertex a *polarity match* when the dot product is strictly positive (and a
 *polarity mismatch* otherwise). Mismatched vertices are excluded by zeroing their weight
 directly — the per-iteration weight is the product
@@ -430,6 +489,12 @@ Public surface (autodocumented at :doc:`/api_reference/api_nav_technique`):
   valid-pixel mask keeps the sensor border out of the score. The reported score is the
   plain match fraction at the chosen shift. ``RingEdgeNav`` uses it as a second opinion on
   the mask-overlap seed; see :doc:`dev_guide_techniques_ring_edge`.
+- :func:`~spindoctor.nav_technique.dt_fitting.coarse_search_over_rotation` — a technique's
+  integer search repeated over the rotation grid (Stage 1c), returning the result at the
+  smallest angle that ties the best score, a :class:`~spindoctor.nav_technique.dt_fitting.CoarseSearchResult`
+  with its ``rotation_rad`` set.
+- :func:`~spindoctor.nav_technique.dt_fitting.rotation_seed_angles_rad` — the rotation grid:
+  one pixel of turn at the farthest vertex per step, out to the rotation limit.
 - :func:`~spindoctor.nav_technique.dt_fitting.edge_strength_score` — the edge-strength
   score of a single integer shift, the quantity the search above maximizes.
 - :func:`~spindoctor.nav_technique.dt_fitting.polarity_filter` — per-vertex polarity acceptance from
@@ -457,17 +522,20 @@ example documented at :doc:`dev_guide_techniques_body_limb`):
 2. Threshold the truncated DT into the image edge mask.
 3. Read the search-window margin via
    :func:`~spindoctor.nav_technique.nav_technique.search_window_for_obs`.
-4. Call the coarse search to obtain the integer seed and its acquisition score:
+4. Decide whether to fit camera rotation, and set the rotation pivot to the vertex centroid.
+5. Call the coarse search through
+   :func:`~spindoctor.nav_technique.dt_fitting.coarse_search_over_rotation` to obtain the
+   integer seed, its angle, and its acquisition score. The limit is ``max_rotation_deg`` when
+   rotation is fit and zero otherwise, which runs the search once, at angle 0. The search is
    :func:`~spindoctor.nav_technique.dt_fitting.coarse_polarity_search_scored` for the polarity
    techniques (``BodyLimbNav``, ``BodyTerminatorNav``), or
    :func:`~spindoctor.nav_technique.dt_fitting.coarse_ncc_search_scored` checked against
    :func:`~spindoctor.nav_technique.dt_fitting.coarse_edge_strength_search_scored` for
    ``RingEdgeNav``.
-5. Decide whether to fit camera rotation; when rotation is fit, set the rotation pivot to the
-   vertex centroid and read the pivot-to-image-center distance via
-   :func:`~spindoctor.nav_technique.nav_technique.rotation_pivot_distance_px`.
-6. Call :func:`~spindoctor.nav_technique.dt_fitting.lm_subpixel_refine` with the polyline, the
-   per-vertex sigmas, the integer seed, and the rotation options.
+6. Read the pivot-to-image-center distance via
+   :func:`~spindoctor.nav_technique.nav_technique.rotation_pivot_distance_px` when rotation is
+   fit, and call :func:`~spindoctor.nav_technique.dt_fitting.lm_subpixel_refine` with the
+   polyline, the per-vertex sigmas, the integer seed and its angle, and the rotation options.
 7. Apply the per-technique at-edge and spurious tests against the converged
    :class:`~spindoctor.nav_technique.dt_fitting.LMRefineResult`, plus the shared fit-quality
    gates (below).

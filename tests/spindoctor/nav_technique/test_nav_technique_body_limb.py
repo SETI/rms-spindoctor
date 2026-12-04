@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import (
+    ROLLED_ARC_BORESIGHT_VU,
+    ROLLED_ARC_OFFSET_VU,
     ArcPolylineFactory,
     CirclePolylineFactory,
     DiscImageFactory,
@@ -13,6 +15,7 @@ from tests.spindoctor.nav_technique.conftest import (
     boresight_ext_vu,
     ellipse_polyline,
     forged_rotation_fit,
+    rolled_ellipse_arc,
     rolled_lm_refine,
 )
 
@@ -527,6 +530,27 @@ def test_body_limb_nav_left_out_angle_reports_the_pivot_shift(
     result = BodyLimbNav().navigate([feature], context)
     assert result.offset_px == pytest.approx((1.2, -0.7))
     assert result.rotation_rad == 0.0
+
+
+def test_body_limb_nav_seeds_a_rolled_frame_at_the_best_angle(
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A 4 deg roll that moves the angle-0 seed 15 px off is recovered within a pixel.
+
+    Seeded at angle 0, the fit is held near the wrong seed and lands about 12 px
+    off.  The limb runs without the gradient-ridge polish, so its answer keeps the
+    integer edge map's half-pixel floor.
+    """
+    image, vertices, outward = rolled_ellipse_arc()
+    feature = make_limb_feature('moon', vertices=vertices, outward_normals=outward)
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=ROLLED_ARC_BORESIGHT_VU
+    )
+    result = BodyLimbNav().navigate([feature], context)
+    error_px = float(np.hypot(*np.subtract(result.offset_px, ROLLED_ARC_OFFSET_VU)))
+    assert error_px < 1.0
+    assert result.spurious is False
 
 
 def test_body_limb_nav_marks_spurious_when_lm_walks_far_from_coarse_seed(

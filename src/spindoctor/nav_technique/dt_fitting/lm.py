@@ -23,6 +23,7 @@ from spindoctor.nav_technique.dt_fitting.constants import (
 )
 from spindoctor.nav_technique.dt_fitting.transforms import (
     _compute_residuals_and_jacobian,
+    _rotate_directions,
     _rotate_vertices,
     _shift_vertices,
     _step_norm_px,
@@ -191,7 +192,9 @@ def lm_subpixel_refine(
         image_gradient_vu: ``(H, W, 2)`` gradient vector image; required
             when ``use_polarity`` is True, ignored otherwise.
         initial_offset_vu: ``(dv0, du0)`` starting translation.
-        initial_rotation_rad: Starting rotation in radians.
+        initial_rotation_rad: Starting rotation in radians.  The polarity filter
+            classifies each vertex at the seed pose, turned by this angle about
+            the pivot before the shift applies.
         fit_rotation: When True the parameter vector is
             ``(dv, du, dtheta)``; otherwise ``(dv, du)``.
         pivot_vu: ``(v_p, u_p)`` rotation pivot.  Defaults to the
@@ -276,22 +279,24 @@ def lm_subpixel_refine(
         )
     if final_gradient_ridge and image_gradient_vu is None:
         raise ValueError('final_gradient_ridge=True requires image_gradient_vu')
-    if use_polarity:
-        if image_gradient_vu is None:
-            raise ValueError('use_polarity=True requires image_gradient_vu')
-        polarity_mask = polarity_filter(
-            verts,
-            norms,
-            image_gradient_vu,
-            offset_vu=initial_offset_vu,
-        )
-    else:
-        polarity_mask = np.ones(verts.shape[0], dtype=bool)
     pivot = (
         (float(verts[:, 0].mean()), float(verts[:, 1].mean()))
         if pivot_vu is None
         else (float(pivot_vu[0]), float(pivot_vu[1]))
     )
+    if use_polarity:
+        if image_gradient_vu is None:
+            raise ValueError('use_polarity=True requires image_gradient_vu')
+        # Classify each vertex where the seed puts it: turned by the seed's
+        # rotation about the pivot (normals with it), then shifted.
+        polarity_mask = polarity_filter(
+            _rotate_vertices(verts, pivot, float(initial_rotation_rad)),
+            _rotate_directions(norms, float(initial_rotation_rad)),
+            image_gradient_vu,
+            offset_vu=initial_offset_vu,
+        )
+    else:
+        polarity_mask = np.ones(verts.shape[0], dtype=bool)
     inv_sigma_sq = 1.0 / (sigmas * sigmas)
     state = _LMState(
         dv=float(initial_offset_vu[0]),

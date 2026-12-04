@@ -32,6 +32,7 @@ from spindoctor.nav_technique.dt_fit_gates import evaluate_dt_fit_gates
 from spindoctor.nav_technique.dt_fitting import (
     _rotate_vertices,
     coarse_polarity_search_scored,
+    coarse_search_over_rotation,
     find_secondary_dt_minimum,
     lm_subpixel_refine,
 )
@@ -301,23 +302,34 @@ class BodyTerminatorNav(NavTechnique):
             # use_polarity=True, so the model normals carry a trustworthy
             # expected gradient direction.  Weighting the mask overlap by it
             # stops the lit disc's limb, rings, or a second body from
-            # out-scoring the true terminator arc and mis-seeding LM.
-            coarse = coarse_polarity_search_scored(
-                edge_mask,
-                gradient_vu,
+            # out-scoring the true terminator arc and mis-seeding LM.  With
+            # rotation fitted, the search also tries the model turned about
+            # ``pivot_vu`` to each angle of a grid within the limit and seeds
+            # the fit with the best angle and shift (see BodyLimbNav).
+            fit_rotation = bool(context.fit_camera_rotation)
+            pivot_vu = (float(vertices[:, 0].mean()), float(vertices[:, 1].mean()))
+            coarse = coarse_search_over_rotation(
                 vertices,
                 polarity_normals,
-                (margin_v, margin_u),
+                pivot_vu,
+                max_rotation_rad=math.radians(context.max_rotation_deg) if fit_rotation else 0.0,
+                shape_vu=edge_mask.shape,
+                search=lambda seed_vertices, seed_normals: coarse_polarity_search_scored(
+                    edge_mask,
+                    gradient_vu,
+                    seed_vertices,
+                    seed_normals,
+                    (margin_v, margin_u),
+                ),
             )
             coarse_dv, coarse_du = coarse.offset_vu
             self.logger.debug(
-                'Coarse polarity offset: (%d, %d), peak match fraction %.3f',
+                'Coarse polarity offset: (%d, %d) at rotation %+.4f deg, peak match fraction %.3f',
                 coarse_dv,
                 coarse_du,
+                math.degrees(coarse.rotation_rad),
                 coarse.score,
             )
-            fit_rotation = bool(context.fit_camera_rotation)
-            pivot_vu = (float(vertices[:, 0].mean()), float(vertices[:, 1].mean()))
             pivot_distance = (
                 rotation_pivot_distance_px(pivot_vu, edge_dt.shape[:2]) if fit_rotation else 0.0
             )
@@ -328,6 +340,7 @@ class BodyTerminatorNav(NavTechnique):
                 image_edge_dt=edge_dt,
                 image_gradient_vu=gradient_vu,
                 initial_offset_vu=(float(coarse_dv), float(coarse_du)),
+                initial_rotation_rad=coarse.rotation_rad,
                 use_polarity=True,
                 fit_rotation=fit_rotation,
                 pivot_vu=pivot_vu if fit_rotation else None,
