@@ -2116,9 +2116,10 @@ window that reaches half a pixel to each side of the sub-pixel estimate of a
 quadratic fitted to the correlation values around the whole-pixel peak. A planted offset
 therefore does not end the refinement at the edge of its window, and the error
 of each sweep stays between 0.06 and 0.08 px at every offset. Because the error
-is nearly the same at every offset, it is a steady bias and does not come from the
-refinement grid. The simulated template's pedestal is a likely source, but no
-sweep here changes the pedestal to confirm it.
+is nearly the same at every offset, the sweeps point to a steady bias rather than
+the refinement grid, but they record only its size, not its direction, so the
+cause is not isolated. The simulated template's pedestal is one candidate, and no
+sweep here changes the pedestal to test it.
 The figures are one noise draw of each sweep. Over 9 noise draws the calibrated
 sweep's error is 0.069 to 0.079 px at every offset.
 
