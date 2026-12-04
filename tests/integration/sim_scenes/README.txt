@@ -96,6 +96,17 @@ Scene classes
                                 combination real frames of that camera carry;
                                 its own test module navigates each scene once
                                 and applies all of its checks
+  camera_roll                 - full-size frames that plant a camera roll of
+                                a degree or so with roll fitting on, the
+                                content 300 px or more from the boresight so
+                                that an offset stated about the wrong point
+                                misses by several pixels: a lit limb and a
+                                terminator, a ring with edges in two
+                                directions, a body disc, a sparse star field,
+                                and stars with a small body whose technique
+                                does not measure the roll; its own test module
+                                navigates each scene once and checks each
+                                technique's answer in that full run
 
 Pixel convention
 ----------------

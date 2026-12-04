@@ -33,6 +33,7 @@ from spindoctor.nav_technique.dt_fitting import (
     build_polyline_mask,
     coarse_edge_strength_search_scored,
     coarse_ncc_search_scored,
+    coarse_search_over_rotation,
     edge_strength_score,
     lm_subpixel_refine,
 )
@@ -304,17 +305,35 @@ class RingEdgeNav(NavTechnique):
                 if self.tuning.coarse_sensor_margin_px > 0
                 else context.sensor_mask_ext
             )
-            coarse = self._coarse_seed(
-                edge_mask,
-                gradient_vu,
-                vertices,
-                polarity_normals,
-                (margin_v, margin_u),
-                valid_mask=sensor_interior,
-            )
-            coarse_dv, coarse_du = coarse.offset_vu
+            # With rotation fitted, the seed is also chosen over the model
+            # turned about ``pivot_vu`` to each angle of a grid within the
+            # limit (see BodyLimbNav); otherwise it is chosen once, at angle 0.
             fit_rotation = bool(context.fit_camera_rotation)
             pivot_vu = (float(vertices[:, 0].mean()), float(vertices[:, 1].mean()))
+            coarse = coarse_search_over_rotation(
+                vertices,
+                polarity_normals,
+                pivot_vu,
+                max_rotation_rad=math.radians(context.max_rotation_deg) if fit_rotation else 0.0,
+                shape_vu=edge_mask.shape,
+                search=lambda seed_vertices, seed_normals: self._coarse_seed(
+                    edge_mask,
+                    gradient_vu,
+                    seed_vertices,
+                    seed_normals,
+                    (margin_v, margin_u),
+                    valid_mask=sensor_interior,
+                ),
+            )
+            coarse_dv, coarse_du = coarse.offset_vu
+            if fit_rotation:
+                self.logger.debug(
+                    'Coarse seed (%d, %d) at rotation %+.4f deg, match fraction %.3f',
+                    coarse_dv,
+                    coarse_du,
+                    math.degrees(coarse.rotation_rad),
+                    coarse.score,
+                )
             pivot_distance = (
                 rotation_pivot_distance_px(pivot_vu, edge_dt.shape[:2]) if fit_rotation else 0.0
             )
@@ -325,6 +344,7 @@ class RingEdgeNav(NavTechnique):
                 image_edge_dt=edge_dt,
                 image_gradient_vu=gradient_vu,
                 initial_offset_vu=(float(coarse_dv), float(coarse_du)),
+                initial_rotation_rad=coarse.rotation_rad,
                 use_polarity=False,
                 fit_rotation=fit_rotation,
                 pivot_vu=pivot_vu if fit_rotation else None,
@@ -565,7 +585,20 @@ class RingEdgeNav(NavTechnique):
                 rotation_rad = None
                 sigma_rotation_rad = None
             covariance = np.asarray(covariance, np.float64)
+            # Rank deficiency is a property of the fit, so it is judged before the
+            # angle's uncertainty is carried into the shift.
             is_rank_1 = _is_rank_1(covariance) or every_straight
+            offset_px = (float(dv_final), float(du_final))
+            if rotation_rad is not None:
+                # The offset about the boresight is a shift of the model before the
+                # turn, so the model's own normals below describe its axes.
+                offset_px, covariance = self._offset_about_boresight(
+                    offset_px,
+                    covariance,
+                    rotation_rad=rotation_rad,
+                    pivot_vu=pivot_vu,
+                    context=context,
+                )
             if is_rank_1:
                 # Enforce the rank-1 contract on the reported covariance.
                 # On an all-straight scene the along-edge (tangent) offset
@@ -688,7 +721,7 @@ class RingEdgeNav(NavTechnique):
             return NavTechniqueResult(
                 technique_name=self.name,
                 feature_ids=tuple(feature_ids),
-                offset_px=(float(dv_final), float(du_final)),
+                offset_px=offset_px,
                 covariance_px2=covariance,
                 confidence=float(confidence),
                 spurious=bool(spurious),

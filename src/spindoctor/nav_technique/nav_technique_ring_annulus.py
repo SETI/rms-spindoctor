@@ -39,6 +39,7 @@ from spindoctor.nav_technique.nav_technique import (
     add_size_scaled_model_error,
     embed_rotation_unobservable,
     log_confidence_breakdown,
+    read_at_offset,
     rotation_unobservable_sigma_rad,
     search_window_for_obs,
 )
@@ -50,7 +51,7 @@ from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import NCCCovarianceTuning
 from spindoctor.support.correlate import navigate_with_pyramid_kpeaks, peak_to_runner_up_ratio
 from spindoctor.support.correlate_subpixel import SubpixelRefinement
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.nav_orchestrator.nav_context import NavContext
@@ -245,7 +246,9 @@ class RingAnnulusNav(NavTechnique):
               planet ring scenes that warrant a 3-D NCC pyramid are
               tracked for Phase 12+; the rank-deficient encoding
               flows through the ensemble combine without contaminating
-              other techniques' rotation slots.
+              other techniques' rotation slots.  ``abstained_pivot_vu`` is the
+              centroid of the composite template's pixels that the measured
+              offset moves onto read sensor pixels, or ``None`` when none does.
         """
         with self.log_section(f'TECHNIQUE: {self.name}'):
             eligible = _filter_annulus_features(features)
@@ -372,7 +375,40 @@ class RingAnnulusNav(NavTechnique):
                 diagnostics=diagnostics,
                 rotation_rad=0.0 if fit_rotation else None,
                 sigma_rotation_rad=(rotation_unobservable_sigma_rad() if fit_rotation else None),
+                # The correlation shift is where the template's read pixels moved,
+                # so under a roll it is the shift at their centroid.
+                abstained_pivot_vu=(
+                    _read_mask_centroid_vu(
+                        template_mask, np.asarray(context.sensor_mask_ext, bool), (dv, du)
+                    )
+                    if fit_rotation
+                    else None
+                ),
             )
+
+
+def _read_mask_centroid_vu(
+    mask: NDArrayBoolType,
+    read_mask_ext: NDArrayBoolType,
+    offset_vu: tuple[float, float],
+) -> tuple[float, float] | None:
+    """Return the centroid of the mask's pixels that the offset puts on read pixels.
+
+    Parameters:
+        mask: The composite template mask, extended frame.
+        read_mask_ext: ``True`` where a sensor pixel was read, extended frame.
+        offset_vu: The measured offset ``(dv, du)``, applied as :func:`read_at_offset`
+            applies it.
+
+    Returns:
+        The centroid ``(v, u)``, extended frame, pixel centric; ``None`` when no set pixel
+        lands on a read pixel, which includes an empty mask.
+    """
+    vs, us = np.nonzero(mask)
+    read = read_at_offset(vs, us, read_mask_ext, offset_vu)
+    if not read.any():
+        return None
+    return (float(vs[read].mean()), float(us[read].mean()))
 
 
 class _AnnulusConfidenceContext:

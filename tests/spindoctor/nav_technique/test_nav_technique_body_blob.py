@@ -415,6 +415,7 @@ def test_body_blob_3dof_rotation_unobservable(
     assert result.rotation_rad == pytest.approx(0.0)
     assert result.sigma_rotation_rad == pytest.approx(np.sqrt(ROTATION_UNOBSERVABLE_VARIANCE))
     assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
+    assert result.abstained_pivot_vu == pytest.approx((98.0, 102.0))
 
 
 def test_body_blob_diagnostics_records_max_phase_irregularity(

@@ -171,9 +171,9 @@ class SimilarityFit:
             to ``det_centroid - R @ cat_centroid``.
         rotation_rad: Rotation angle ``theta`` (radians).
         pivot_vu: Catalog-side weighted centroid used as the SVD
-            centring point.  Reported so a downstream caller can emit
-            a pivot-aware :class:`NavTechniqueResult` matching the
-            project's rotation-pivot convention.
+            centring point.  About it the translation and the angle
+            are uncorrelated, which is where a caller states the
+            fit's covariance.
         residuals_vu: ``(N, 2)`` residual vector ``det - (R @ cat + t)``
             for each correspondence (raw, unweighted).
         weights: ``(N,)`` per-correspondence weight applied during the
@@ -212,10 +212,9 @@ def similarity_transform_fit(
     5. ``t = dc - R @ cc``.
 
     The pivot returned on the result is the catalog-side centroid
-    ``cc``; that lets a caller emit a pivot-aware
-    :class:`NavTechniqueResult` consistent with the project's
-    rotation-pivot convention (a centroid-of-points pivot for star
-    fits).
+    ``cc``.  The translation itself turns about pixel ``(0, 0)``; a
+    technique converts it to the boresight convention before reporting
+    it.
 
     Parameters:
         detection_pts: ``(N, 2)`` detected positions in ``(v, u)``.

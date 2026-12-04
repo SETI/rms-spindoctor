@@ -1,0 +1,50 @@
+schema_version: 2
+scene_name: roll_ring_edges
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 1.0
+# A planted roll on an inclined ringlet far from the boresight.  The ringlet's center
+# sits 311 px from the boresight, where the roll moves it by 6.7 px.  Seen at 28 deg,
+# its two edges are ellipses whose normals point every way, so RingEdgeNav constrains
+# both axes and the roll (a rank-2 fit), and an ellipse turned about its own center is
+# a different curve, so the roll is observable.
+artifacts:
+  instrument_defaults: true
+fit_camera_rotation: true
+bodies: []
+ring_system:
+  geometry:
+    center_v: 290.0
+    center_u: 730.0
+    opening_deg_obs: 28.0
+    opening_deg_sun: 20.0
+    node_deg: 20.0
+  features:
+    - name: RINGLET
+      kind: ringlet
+      tau: 1.0
+      width_px: 12.0
+      navigable: true
+      orbit: {a_px: 130.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+offset_v: 1.73
+offset_u: 2.21
+offset_rotation_deg: -1.24
+# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
+# 2101 to 2808).  RingEdgeNav fits the roll within 0.03 deg and lands within 0.125 px;
+# RingAnnulusNav does not report an angle, is converted with that roll, and lands within 0.114 px.
+# The fused answer lands within 0.125 px at high confidence, 0.44 to 0.56 sigmas of its
+# reported covariance.  A render with the roll applied by hand to the ring's center and
+# node matches this one pixel for pixel.  Each tolerance's margin is max(0.05 px, a fifth
+# of its largest error).
+expected:
+  status: success
+  confidence_tier: high
+  techniques:
+    fused:
+      tolerance: {error_px: 0.116, worst_px: 0.125, spread_px: 0.029, margin_px: 0.05}
+    RingEdgeNav:
+      tolerance: {error_px: 0.116, worst_px: 0.125, spread_px: 0.029, margin_px: 0.05}
+    RingAnnulusNav:
+      tolerance: {error_px: 0.092, worst_px: 0.114, spread_px: 0.043, margin_px: 0.05}

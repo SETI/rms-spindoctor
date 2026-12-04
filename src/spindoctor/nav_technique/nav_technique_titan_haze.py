@@ -656,4 +656,5 @@ class TitanHazeNav(NavTechnique):
             rotation_rad=0.0 if fit_rotation else None,
             sigma_rotation_rad=(rotation_unobservable_sigma_rad() if fit_rotation else None),
             source_bodies=source_bodies,
+            abstained_pivot_vu=geometry.predicted_center_vu if fit_rotation else None,
         )

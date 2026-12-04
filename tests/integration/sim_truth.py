@@ -91,6 +91,7 @@ VALIDATION_CLASSES: frozenset[str] = frozenset(
         'algorithmic_invariants',
         'artifact_sweep',
         'atmosphere',
+        'camera_roll',
         'dense_rings',
         'expected_fail',
         'full_frame_cameras',
@@ -106,7 +107,7 @@ VALIDATION_CLASSES: frozenset[str] = frozenset(
 """The scene classes that check accuracy on a frame.  The remaining classes are sweeps."""
 
 OWN_MODULE_CLASSES: frozenset[str] = frozenset(
-    {'dense_rings', 'full_frame_cameras', 'mixed_content', 'mixed_defects'}
+    {'camera_roll', 'dense_rings', 'full_frame_cameras', 'mixed_content', 'mixed_defects'}
 )
 """The validation classes that a test module of their own navigates.
 
