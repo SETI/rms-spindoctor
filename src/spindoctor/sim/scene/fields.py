@@ -257,12 +257,13 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         'amp_px': 'the radial amplitude, in ring-plane pixels',
         'amp_km': 'the radial amplitude, in km',
         'peri_deg': (
-            "the longitude of one of the mode's m pericenters at the ring epoch, in degrees "
+            "the longitude of one of the mode's |m| pericenters at the ring epoch, in degrees "
             'from the ascending node; for m = 0 it is the phase of the breathing, and at 0 '
             'the edge is at its smallest radius'
         ),
         'pattern_speed_deg_per_day': (
-            "the rate at which the mode's pericenter longitude turns, in degrees per day"
+            "the rate at which the mode's pericenter longitude turns, or for m = 0 the rate "
+            'at which the breathing phase advances, in degrees per day'
         ),
     },
     'ring_system.features.orbit.inclination_modes': {

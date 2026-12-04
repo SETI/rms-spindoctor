@@ -554,13 +554,13 @@ class IdealizedRingSystem:
             if at is not None:
                 raise RuleError(
                     f'sets {" and ".join(missing)}, because feature {index} gives a length in '
-                    f'km ({".".join(at)})',
+                    f'km ({".".join(map(str, at))})',
                     at=(missing[0],),
-                    reads=(missing[0], ('features', str(index), *at)),
+                    reads=(missing[0], ('features', index, *at)),
                 )
 
 
-def _first_km_key(block: object) -> tuple[str, ...] | None:
+def _first_km_key(block: object) -> tuple[str | int, ...] | None:
     """The path of the first ``_km`` key a typed ring block sets, at any depth.
 
     Parameters:
@@ -580,6 +580,6 @@ def _first_km_key(block: object) -> tuple[str, ...] | None:
             if dataclasses.is_dataclass(child) and not isinstance(child, type):
                 inner = _first_km_key(child)
                 if inner is not None:
-                    prefix = (item.name, str(index)) if isinstance(value, tuple) else (item.name,)
+                    prefix = (item.name, index) if isinstance(value, tuple) else (item.name,)
                     return (*prefix, *inner)
     return None

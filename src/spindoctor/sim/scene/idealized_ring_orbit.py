@@ -357,17 +357,17 @@ class RingFeatureOrbit:
                 reads=('a_px', 'a_km'),
             )
         other = 'px' if self.unit == 'km' else 'km'
-        stray: list[tuple[str, ...]] = (
+        stray: list[tuple[str | int, ...]] = (
             [('ae_' + other,)] if getattr(self, 'ae_' + other) is not None else []
         )
         for block in ('modes', 'inclination_modes'):
             for index, mode in enumerate(getattr(self, block) or ()):
                 if getattr(mode, 'amp_' + other) is not None:
-                    stray.append((block, str(index), 'amp_' + other))
+                    stray.append((block, index, 'amp_' + other))
         if stray:
             raise RuleError(
                 f'gives the semimajor axis in {self.unit}, so its other radial keys are in '
-                f'{self.unit} too; {".".join(stray[0])} is in {other}',
+                f'{self.unit} too; {".".join(map(str, stray[0]))} is in {other}',
                 at=stray[0],
                 reads=(f'a_{self.unit}', stray[0]),
             )
