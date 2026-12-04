@@ -2138,8 +2138,7 @@ Summary
   Lambert template by 0.22 to 0.44 px, and the haze scene deliberately renders a
   limb that isn't the circle the fit assumes.
 * The disc, blob, ring edge, and star field are quantization-free: they recover
-  any offset -- whole, near-boundary, or arbitrary fraction -- to a few hundredths
-  of a pixel. The disc and blob recover most tightly (~0.01 px) on the phase
+  any offset -- whole, near-boundary, or arbitrary fraction -- to within 0.1 px. The disc and blob recover most tightly (~0.01 px) on the phase
   sweeps' Lambert bodies, and the disc's two offset sweeps carry a steady error of
   0.06 to 0.08 px. The limb holds a ~0.24 px residual on its lunar-Lambert sweep
   body and the ring a ~0.03 px residual.
