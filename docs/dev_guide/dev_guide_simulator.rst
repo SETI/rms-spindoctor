@@ -1112,7 +1112,7 @@ exactly the optical effects it wants and leaves the rest at the floor.
 3. **Whole-scene PSF** (:mod:`~spindoctor.sim.render.optics.psf`) convolves the image
    by a kernel of a Gaussian core and a wing, so the limb gradient, the
    ring-edge gradient, and every star shape inherit one profile. Each camera's
-   entry states the wing's form, measured on its own stars: a Moffat wing, or a
+   entry states the wing's form and where its values come from: a Moffat wing, or a
    power-law wing that is flat inside an inner radius, falls as a power of the
    radius out to an outer radius, and is zero beyond it. A scene's own
    ``optics.psf`` block always has a Moffat wing. The core is
