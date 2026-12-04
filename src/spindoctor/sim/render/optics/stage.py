@@ -235,8 +235,8 @@ def apply_optics(frame: SimFrame) -> None:
     """Optics stage: apply the scene's optical-path effects in place.
 
     Runs the smear, distortion, PSF, ghost, and stray-light sub-stages in the
-    fixed internal order documented at the module level.  The PSF and the distortion
-    are the ones the frame's settings resolved
+    fixed internal order documented at the module level.  The smear, the PSF, and the
+    distortion are the ones resolved by the frame's settings
     (:class:`~spindoctor.sim.render.settings.RenderSettings`); every other sub-stage
     whose block is absent from the scene ``optics`` mapping contributes nothing.  The
     first four sub-stages run over the frame's margin as well as the frame, and stray
@@ -251,9 +251,8 @@ def apply_optics(frame: SimFrame) -> None:
     grid = frame.grid
     roll_deg = float(declared_value(scene, 'offset_rotation_deg'))
 
-    smear = optics.smear if optics is not None else None
-    if smear:
-        apply_smear(frame, smear=smear, roll_deg=roll_deg)
+    if settings.smear:
+        apply_smear(frame, smear=settings.smear, roll_deg=roll_deg)
 
     # The settings leave out the residual warp on the editor's fast preview: it moves
     # light by under a pixel for most cameras, and it is one of the slowest steps.

@@ -19,7 +19,7 @@ from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, stage_frame
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance import stars
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
-from spindoctor.sim.render.radiance.stars import clear_star_caches, render_sky_counts
+from spindoctor.sim.render.radiance.sky import clear_sky_caches, render_sky_counts
 from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
@@ -66,7 +66,7 @@ def _plane(
     margin: int, *, shift: tuple[float, float] = (0.0, 0.0), rotation_deg: float = 0.0
 ) -> NDArrayFloatType:
     """The sky field of a frame with a margin, shift, and roll, at oversample 1."""
-    clear_star_caches()
+    clear_sky_caches()
     plane = np.zeros((_SIZE + 2 * margin, _SIZE + 2 * margin), dtype=np.float64)
     render_sky_counts(
         plane,
@@ -125,7 +125,7 @@ def test_tiny_shift_moves_the_sky_a_tiny_way_edges_included() -> None:
 
 def test_stars_beyond_an_empty_frame_light_its_edge() -> None:
     """A frame whose own sky draw is empty still shows the edge light of stars past it."""
-    clear_star_caches()
+    clear_sky_caches()
     plane = np.zeros((8, 8), dtype=np.float64)
     # On an 8-pixel frame, seed 34 draws no star inside the frame and one star less than
     # a pixel outside it.
@@ -224,8 +224,8 @@ def test_rolled_offset_sky_turns_about_the_boresight() -> None:
     top = _ROLL_MARGIN - _ROLL_SHIFT[0]
     left = _ROLL_MARGIN - _ROLL_SHIFT[1]
     cut = (slice(top, top + _SIZE), slice(left, left + _SIZE))
-    expected_layer = unplanted.truth['radiance_layers']['stars'][cut]
+    assert planted.layers is not None
+    assert unplanted.layers is not None
+    expected_layer = unplanted.layers.stars[cut]
     assert np.allclose(planted.point_e, unplanted.point_e[cut], rtol=0.0, atol=1e-6)
-    assert np.allclose(
-        planted.truth['radiance_layers']['stars'], expected_layer, rtol=0.0, atol=1e-6
-    )
+    assert np.allclose(planted.layers.stars, expected_layer, rtol=0.0, atol=1e-6)

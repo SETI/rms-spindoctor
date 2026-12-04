@@ -33,7 +33,13 @@ from spindoctor.ui.sim_editor.field_control import (
     field_control,
     number_text,
 )
-from spindoctor.ui.sim_editor.scene_panel import BlockControls, BlockPanel, TopLevelPanel
+from spindoctor.ui.sim_editor.scene_panel import (
+    UNKNOWN,
+    BlockControls,
+    BlockPanel,
+    TopLevelPanel,
+    limit_row,
+)
 
 _Tilt = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
 _Fine = Annotated[Float, AfterValidator(FloatWithin(0.00004, 0.99996, low_open=True))]
@@ -184,6 +190,68 @@ def test_checking_a_row_writes_the_renderers_value_exactly(controls: BlockContro
     assert controls.block() == {'scale': 2.123456789}
 
 
+def test_an_unset_row_without_a_renderers_value_or_default_is_blank(
+    controls: BlockControls,
+) -> None:
+    """A row whose renderer's value is unknown and which declares no default is blank."""
+    controls.show_unset({})
+    assert _spin(controls, 'scale').text() == ''
+
+
+def test_a_blank_rows_tooltip_says_the_renderer_works_the_value_out(
+    controls: BlockControls,
+) -> None:
+    """The tooltip of a blank row says that the renderer works the value out."""
+    controls.show_unset({})
+    assert (
+        _spin(controls, 'scale')
+        .toolTip()
+        .startswith('The renderer works this value out from the rest of the scene')
+    )
+
+
+def test_an_unknown_marker_blanks_a_row_with_a_default(controls: BlockControls) -> None:
+    """A row marked unknown is blank even though it declares a default."""
+    controls.show_unset({'fraction': UNKNOWN})
+    assert _spin(controls, 'fraction').text() == ''
+
+
+def test_an_unknown_marker_blanks_a_nested_block(controls: BlockControls) -> None:
+    """A nested block marked unknown blanks each of its rows."""
+    controls.show_unset({'inner': UNKNOWN})
+    spin = typing.cast(QDoubleSpinBox, controls.nested['inner'].rows['depth'].editor)
+    assert spin.text() == ''
+
+
+def test_an_unknown_choice_row_is_blank(controls: BlockControls) -> None:
+    """A choice row marked unknown shows a blank."""
+    controls.show_unset({'mode': UNKNOWN})
+    assert typing.cast(QComboBox, controls.rows['mode'].editor).currentText() == ''
+
+
+def test_checking_a_blank_row_writes_its_fallback(controls: BlockControls) -> None:
+    """Checking a row whose renderer's value is unknown writes the control's fallback."""
+    controls.show_unset({})
+    controls.rows['scale'].set_check.setChecked(True)
+    assert controls.block() == {'scale': controls.rows['scale'].control.fallback}
+
+
+def test_clearing_a_checked_blank_row_blanks_it_again(controls: BlockControls) -> None:
+    """Unchecking a row whose renderer's value is unknown shows the blank again."""
+    controls.show_unset({})
+    row = controls.rows['scale']
+    row.set_check.setChecked(True)
+    row.set_check.setChecked(False)
+    assert _spin(controls, 'scale').text() == ''
+
+
+def test_narrowing_a_blank_rows_limits_keeps_it_blank(controls: BlockControls) -> None:
+    """A cross-key bound on a row whose renderer's value is unknown leaves it blank."""
+    controls.show_unset({})
+    limit_row(controls.rows['scale'], high=5.0)
+    assert _spin(controls, 'scale').text() == ''
+
+
 def test_a_nested_block_appears_only_while_set(controls: BlockControls) -> None:
     """A nested key writes its block, and clearing it removes the block."""
     row = controls.nested['inner'].rows['depth']
@@ -261,6 +329,26 @@ def test_a_number_box_accepts_scientific_notation(qapp: QApplication) -> None:
     box.setRange(0.0, 1.0)
     state = box.validate('2e-5', 0)[0]
     assert (state, box.valueFromText('2e-5')) == (QValidator.State.Acceptable, 2.0e-5)
+
+
+def test_choosing_a_choice_removes_the_value_outside_the_offers(qapp: QApplication) -> None:
+    """A value outside the offers stays listed only while it is the one shown."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.load({'count': 7})
+    combo = typing.cast(QComboBox, controls.rows['count'].editor)
+    combo.setCurrentIndex(0)
+    assert [combo.itemText(index) for index in range(combo.count())] == ['2', '4']
+
+
+def test_clearing_a_row_removes_the_value_outside_the_offers(qapp: QApplication) -> None:
+    """A cleared row lists only the offers, so the value outside them cannot be picked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.load({'count': 7})
+    controls.rows['count'].set_check.setChecked(False)
+    combo = typing.cast(QComboBox, controls.rows['count'].editor)
+    assert [combo.itemText(index) for index in range(combo.count())] == ['2', '4']
 
 
 def test_a_return_press_after_focus_loss_keeps_the_typed_digits(qapp: QApplication) -> None:

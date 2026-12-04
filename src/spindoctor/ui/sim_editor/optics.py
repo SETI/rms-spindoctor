@@ -29,7 +29,7 @@ from spindoctor.sim.scene.truth_optics import (
     Optics,
 )
 from spindoctor.sim.scene.validate import parse_scene
-from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel
+from spindoctor.ui.sim_editor.scene_panel import UNKNOWN, BlockPanel, TopLevelPanel
 
 __all__ = [
     'build_optics_panel',
@@ -58,10 +58,11 @@ def optics_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     """The value used by the full render for each key of a scene's ``optics`` block.
 
     The PSF and the distortion are the ones applied by the render: the scene's own,
-    the navigator-matched PSF, or the camera's.  A PSF key has a value only while the
-    render applies a PSF, and the wing's ``r0`` and ``n`` only while that PSF's wing is
-    a Moffat wing, the form of a scene's own kernel.  An unset center is the frame
-    center, in pixel-corner coordinates.
+    the navigator-matched PSF, or the camera's.  The PSF keys are
+    :data:`~spindoctor.ui.sim_editor.scene_panel.UNKNOWN` while the render does not apply
+    a PSF, and the wing's ``r0`` and ``n`` have a value only while that PSF's wing is a
+    Moffat wing, the form of a scene's own kernel.  An unset center is the frame center,
+    in pixel-corner coordinates.
 
     Parameters:
         scene: A scene mapping.
@@ -77,6 +78,7 @@ def optics_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     center = {'center_v': typed.size_v / 2.0, 'center_u': typed.size_u / 2.0}
     values: dict[str, Any] = {'distortion': dict(center), 'stray_light': dict(center)}
     psf = settings.psf
+    values['psf'] = UNKNOWN
     if psf is not None:
         values['psf'] = {
             'sigma_v': float(psf.sigma_v),

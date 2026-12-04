@@ -10,7 +10,9 @@ binning, gain state, downlink table, and filter offer the camera's own choices: 
 readout modes, the gain states of the selected mode, its downlink tables, and its
 filter combinations.  A downlink table or contour step is grayed out while the frame's
 quantization does not read it, and a filter or downlink table on a camera that catalogs
-none is grayed out too.
+none is grayed out too.  The reference exposure is grayed out on a detector chain that
+ignores it: the chains that read it are declared in
+:data:`~spindoctor.sim.render.detector.chain.EXPOSURE_REF_READERS`.
 
 A ``noise`` key left out is off or zero (except ``cosmic_ray_amplitude_e``, which is the
 full well) unless ``artifacts.instrument_defaults`` turns on the camera's own value.  A
@@ -30,7 +32,7 @@ from spindoctor.sim.instruments.resolvers import (
     downlink_table_names,
     resolve_detector_defaults,
 )
-from spindoctor.sim.render.detector.chain import NOISE_KEYS_READ
+from spindoctor.sim.render.detector.chain import EXPOSURE_REF_READERS, NOISE_KEYS_READ
 from spindoctor.sim.render.detector.params import DetectorParams
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -200,6 +202,11 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
         reasons['downlink_table'] = 'The camera lists no downlink tables.'
     if not cataloged_filters(typed.instrument):
         reasons['filter'] = 'The camera catalogs no filters.'
+    chain = detector.detector_model
+    if chain not in EXPOSURE_REF_READERS:
+        reasons['exposure_ref_sec'] = (
+            f'This scene renders through the {chain} detector chain, which ignores this key.'
+        )
     scene_detector = typed.detector
     if scene_detector is not None and scene_detector.filter is not None:
         reasons['exposure_ref_sec'] = (

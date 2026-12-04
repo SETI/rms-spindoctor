@@ -4,14 +4,15 @@ The render draws the scene past the frame edge, as far as the optics carry light
 the frame.  These tests check that the sky's stars there do not depend on how wide
 that margin is, that the frame's own stars do not depend on it either, that the draw
 repeats, and that a rolled sky is the unrolled sky turned with the frame, margin and
-all.
+all.  They also check that clearing the sky's cache empties it.
 """
 
 from typing import Any
 
 import numpy as np
 
-from spindoctor.sim.render.radiance.stars import clear_star_caches, render_sky_counts
+from spindoctor.sim.render.radiance import sky as sky_module
+from spindoctor.sim.render.radiance.sky import clear_sky_caches, render_sky_counts
 from spindoctor.sim.render.stages import RenderGrid
 
 # A frame this size holds a few hundred sky stars at the density below.
@@ -40,7 +41,7 @@ def _sky_plane(margin: int, *, rotation_deg: float = 0.0) -> np.ndarray:
     Returns:
         The point-source plane, the frame and its margin.
     """
-    clear_star_caches()
+    clear_sky_caches()
     plane = np.zeros((_SIZE + 2 * margin, _SIZE + 2 * margin), dtype=np.float64)
     sky: dict[str, Any] = dict(_SKY)
     render_sky_counts(
@@ -53,6 +54,14 @@ def _sky_plane(margin: int, *, rotation_deg: float = 0.0) -> np.ndarray:
         **sky,
     )
     return plane
+
+
+def test_clear_sky_caches_empties_the_sky_cache() -> None:
+    """After a render fills it, clearing leaves the sky-count cache empty."""
+    _sky_plane(0)
+    assert sky_module._render_sky_counts_cached.cache_info().currsize > 0
+    clear_sky_caches()
+    assert sky_module._render_sky_counts_cached.cache_info().currsize == 0
 
 
 def test_margin_stars_do_not_depend_on_the_margin_width() -> None:
