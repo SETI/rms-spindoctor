@@ -829,12 +829,17 @@ position and do not grow with the exposure. Frames of 0.08 to 0.2 s show them at
 * Two frames 14 days apart, N1487595731 (0.18 s) and N1488823805 (1.2 s), share
   192 positions at about the same charge, all in one square of rows and columns
   512 to 767. Their 384 detections make up 40% of the 957 that the match counted.
-  Most have another spike of their frame within 8 px, as scene content that two
-  frames show at one position does, where a hot pixel stands alone. The realism match counts only spikes that
-  stand alone in the frames where they recur. On the cohort that count is 199
-  spikes at 69 positions, a mean fraction of 3.3e-6 of each frame's pixels, and
-  the most that any two frames share is 19% of them. The fit above used the count
-  that included the cluster, and a refit on the isolated count is pending.
+  In its own frame, each of their spikes has a nearest neighbor at 1.0, 2.0, 2.2,
+  or 4.0 px or closer (50th, 90th, 95th, and 99th percentile), which is how scene
+  texture looks, where a hot pixel stands alone. The realism match counts a spike
+  only where no other spike of its frame lies within 6 px. Chance puts an
+  unrelated spike that close to a hot pixel in 1.2% of cases in the median frame,
+  by its spike density, against 2.2% at 8 px. Between 4 and 12 px the cohort's
+  stationary fraction moves only from 3.4e-6 to 3.2e-6, so the choice does not
+  change the count there. On the cohort the count is 202 spikes at 70 positions,
+  a mean fraction of 3.3e-6 of each frame's pixels. The most that any two frames
+  share is 26 of the 70 positions, 26% of the spikes. The fit above used the count that included the
+  cluster, and a refit on the isolated count is pending.
 * The WAC cohort has four frames and one stationary pixel, seen in two of them:
   2,314 e- at 1.8 s and 2,285 e- at 0.025 s. The NAC's law with a fraction of
   7.9e-7 predicts its mean fraction of 4.8e-7, but one pixel leaves that fraction

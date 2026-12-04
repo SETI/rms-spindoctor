@@ -132,12 +132,21 @@ def measure_artifact_rates(
     )
 
 
-ISOLATION_RADIUS_PX: float = 8.0
+ISOLATION_RADIUS_PX: float = 6.0
 """Distance within which another spike of the same frame makes a spike not isolated.
 
 Hot pixels are sparse, so one has another spike this close only by chance, while
 the spikes of scene content that two frames both show (a star field, or a bright,
-textured object) mostly have a neighbor this close.
+textured object) mostly have a neighbor this close.  The radius comes from the
+calibrated Cassini NAC cohort's 58 frames.  The 384 spikes at the 192 positions
+that two frames share as scene texture have a nearest neighbor in their own frame
+at 1.0, 2.0, 2.2, and 4.0 px (50th, 90th, 95th, and 99th percentile), so a radius
+above 4 px excludes them.  The chance that an isolated hot pixel has an unrelated
+spike within the radius is 1 - exp(-pi r^2 d) for a frame whose spike density is d:
+1.2% at 6 px and 2.2% at 8 px for the median frame, and 23% and 37% for the
+densest.  Between 4 and 12 px the cohort's stationary fraction moves only from
+3.4e-6 to 3.2e-6, so the count does not depend on the choice there, and 6 px is
+the smallest radius that clears the texture with margin.
 """
 
 
