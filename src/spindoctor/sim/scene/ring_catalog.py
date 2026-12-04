@@ -203,7 +203,10 @@ def catalog_ring_features(
 
     Raises:
         KeyError: If the configuration lacks a ring catalog for ``planet``.
+        ValueError: If ``radii_km`` gives an inner radius above its outer one.
     """
+    if radii_km is not None and radii_km[0] > radii_km[1]:
+        raise ValueError(f'radii_km runs inward: {radii_km!r}')
     catalog = (DEFAULT_CONFIG if config is None else config).sky.rings.ring_features[planet]
     features = []
     for key, entry in catalog.features.items():

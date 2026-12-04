@@ -244,3 +244,16 @@ def test_the_catalog_scene_takes_the_catalog_epoch() -> None:
         'SATURN', time=scene['time'], ringlet_tau=1.0, gap_tau=0.1, edge_tau=0.5
     ).ring_epoch
     assert scene['ring_epoch'] == pytest.approx(epoch, abs=1.0e-3)
+
+
+def test_a_reversed_radius_range_is_refused() -> None:
+    """A radius range whose inner radius exceeds its outer one is refused."""
+    with pytest.raises(ValueError, match='radii_km runs inward'):
+        catalog_ring_features(
+            'SATURN',
+            time=_TIME,
+            ringlet_tau=1.0,
+            gap_tau=1.0,
+            edge_tau=1.0,
+            radii_km=(119050.0, 117000.0),
+        )
