@@ -26,6 +26,7 @@ from spindoctor.nav_technique.diagnostics import StarFieldDiagnostics
 from spindoctor.nav_technique.nav_technique import ROTATION_UNOBSERVABLE_VARIANCE, NavTechnique
 from spindoctor.nav_technique.nav_technique_star_field import (
     StarFieldFromCatalogNav,
+    _agreement_angles,
     _binomial_upper_tail,
     _canonical_triplet_order,
     _chance_agreement_floor,
@@ -137,6 +138,8 @@ def test_matcher_cohort_is_the_brightest_without_agreement_beyond_chance() -> No
         max_sources=4,
         false_lock_budget=0.01,
         smear_px=0.0,
+        max_rotation_rad=0.0,
+        pivot_vu=(0.0, 0.0),
     )
     assert cohort == detected[:4]
     assert n_agreeing == 0
@@ -173,6 +176,8 @@ def test_matcher_cohort_takes_agreement_only_for_point_stars(
         max_sources=5,
         false_lock_budget=0.01,
         smear_px=smear_px,
+        max_rotation_rad=0.0,
+        pivot_vu=(0.0, 0.0),
     )
     assert n_agreeing == n_expected
     assert cohort == (stars if takes_stars else hits)
@@ -938,6 +943,41 @@ def test_psf_refine_noop_when_obs_lacks_star_psf(
 _ROLLED_FIELD_BORESIGHT_VU = (100.0, 170.0)
 """The boresight of the rolled star field, nominal frame, pixel corner, off the middle."""
 
+_ROLLED_FIELD_CENTERS = (
+    (80.0, 90.0),
+    (170.0, 200.0),
+    (200.0, 70.0),
+    (90.0, 240.0),
+    (250.0, 130.0),
+    (60.0, 60.0),
+    (260.0, 250.0),
+)
+"""Where the rolled star field's stars are drawn, extended frame."""
+
+_FAR_FIELD_BORESIGHT_VU = (318.0, 318.0)
+"""The boresight of the far star field, nominal frame, pixel corner: its 700 px middle."""
+
+_FAR_FIELD_CENTERS = tuple(
+    (
+        boresight_ext_vu(_FAR_FIELD_BORESIGHT_VU)[0] + radius * math.sin(math.radians(angle)),
+        boresight_ext_vu(_FAR_FIELD_BORESIGHT_VU)[1] + radius * math.cos(math.radians(angle)),
+    )
+    for radius, angle in [
+        (300.0, 10.0),
+        (290.0, 55.0),
+        (310.0, 100.0),
+        (295.0, 160.0),
+        (305.0, 200.0),
+        (285.0, 250.0),
+        (300.0, 290.0),
+        (310.0, 330.0),
+    ]
+)
+"""Eight stars drawn 285 to 310 px from the far field's boresight, at uneven angles."""
+
+_FAR_FIELD_THETA = math.radians(1.5)
+"""The far field's planted turn, which moves each of its stars by about 8 px."""
+
 
 def _rotated_star_field_fixture(
     *,
@@ -945,37 +985,34 @@ def _rotated_star_field_fixture(
     make_feature: NavFeatureFactory,
     planted_offset: tuple[float, float],
     planted_theta: float,
+    centers: tuple[tuple[float, float], ...] = _ROLLED_FIELD_CENTERS,
+    shape: tuple[int, int] = (320, 320),
+    boresight_vu: tuple[float, float] = _ROLLED_FIELD_BORESIGHT_VU,
 ) -> tuple[np.ndarray, list[NavFeature]]:
     """Build an image + catalog features for a planted rotation + translation.
 
     Each star predicted at ``x`` is drawn at ``B + R (x - B + d)``, with ``B`` the
-    boresight :data:`_ROLLED_FIELD_BORESIGHT_VU`, so the technique should report
-    ``(planted_offset, planted_theta)``.  The catalog centroid is about 220 px from
-    pixel ``(0, 0)``, so converting from the wrong pivot misses by several pixels.
+    boresight, so the technique should report ``(planted_offset, planted_theta)``.  With
+    the default stars and boresight the catalog centroid is about 220 px from pixel
+    ``(0, 0)``, so converting from the wrong pivot misses by several pixels.
 
     Parameters:
         draw: Gaussian-star renderer fixture.
         make_feature: STAR-feature factory fixture.
         planted_offset: Planted ``(dv, du)`` translation in pixels.
         planted_theta: Planted camera roll in radians.
+        centers: Where the stars are drawn, extended frame, pixel centric.
+        shape: The extended image's shape.
+        boresight_vu: The boresight, nominal frame, pixel corner.
 
     Returns:
         ``(image, features)`` ready for ``StarFieldFromCatalogNav.navigate``.
     """
-    centers = [
-        (80.0, 90.0),
-        (170.0, 200.0),
-        (200.0, 70.0),
-        (90.0, 240.0),
-        (250.0, 130.0),
-        (60.0, 60.0),
-        (260.0, 250.0),
-    ]
-    image = _star_field_image(centers, draw=draw, shape=(320, 320))
+    image = _star_field_image(list(centers), draw=draw, shape=shape)
     catalog_centers = [
         rolled_predicted_vu(
             center,
-            boresight_vu=boresight_ext_vu(_ROLLED_FIELD_BORESIGHT_VU),
+            boresight_vu=boresight_ext_vu(boresight_vu),
             roll_rad=planted_theta,
             offset_vu=planted_offset,
         )
@@ -1095,6 +1132,185 @@ def test_star_field_3dof_zero_rotation_path_remains_close_to_planted_offset(
     assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
     assert isinstance(result.diagnostics, StarFieldDiagnostics)
     assert result.diagnostics.rotation_below_separability_floor is True
+
+
+@pytest.mark.parametrize(
+    ('n_stars', 'wide_offset_lock'),
+    [(8, False), (5, True)],
+    ids=['triplet_match', 'wide_offset_seeds'],
+)
+def test_star_field_matches_a_field_turned_far_from_the_boresight(
+    draw_gaussian_star: DrawGaussianStarFactory,
+    make_star_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    n_stars: int,
+    wide_offset_lock: bool,
+) -> None:
+    """A field turned 1.5 deg with its stars 300 px out is matched at the 2 px tolerance.
+
+    The turn moves each star about 8 px, four times the inlier tolerance, so a shift alone
+    finds none of them.  Eight stars reach the triplet matcher's six inliers; five do not,
+    and the wide-offset seeds of two anchor pairings lock instead.
+
+    Parameters:
+        n_stars: How many of the far field's stars are drawn and predicted.
+        wide_offset_lock: Whether the lock should come from the wide-offset seeds.
+    """
+    image, features = _rotated_star_field_fixture(
+        draw=draw_gaussian_star,
+        make_feature=make_star_feature,
+        planted_offset=(1.5, -2.0),
+        planted_theta=_FAR_FIELD_THETA,
+        centers=_FAR_FIELD_CENTERS[:n_stars],
+        shape=(700, 700),
+        boresight_vu=_FAR_FIELD_BORESIGHT_VU,
+    )
+    context = make_nav_context(
+        image,
+        fit_camera_rotation=True,
+        max_rotation_deg=5.0,
+        boresight_vu=_FAR_FIELD_BORESIGHT_VU,
+    )
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert result.spurious is False
+    assert isinstance(result.diagnostics, StarFieldDiagnostics)
+    assert result.diagnostics.n_inliers == n_stars
+    assert result.diagnostics.wide_offset_lock is wide_offset_lock
+    assert result.offset_px == pytest.approx((1.5, -2.0), abs=0.05)
+    assert result.rotation_rad == pytest.approx(_FAR_FIELD_THETA, abs=math.radians(0.01))
+
+
+def test_star_field_passes_over_a_turn_beyond_max_rotation(
+    draw_gaussian_star: DrawGaussianStarFactory,
+    make_star_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A field turned past ``max_rotation_deg`` is not matched, at that turn or any other."""
+    image, features = _rotated_star_field_fixture(
+        draw=draw_gaussian_star,
+        make_feature=make_star_feature,
+        planted_offset=(1.5, -2.0),
+        planted_theta=_FAR_FIELD_THETA,
+        centers=_FAR_FIELD_CENTERS,
+        shape=(700, 700),
+        boresight_vu=_FAR_FIELD_BORESIGHT_VU,
+    )
+    context = make_nav_context(
+        image,
+        fit_camera_rotation=True,
+        max_rotation_deg=1.0,
+        boresight_vu=_FAR_FIELD_BORESIGHT_VU,
+    )
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert result.spurious is True
+    assert isinstance(result.diagnostics, StarFieldDiagnostics)
+    assert result.diagnostics.n_inliers < 6
+
+
+def test_star_field_seeds_shifts_from_a_single_trusted_anchor_under_turn_fitting(
+    draw_gaussian_star: DrawGaussianStarFactory,
+    make_star_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """With turn fitting on and one trusted catalog anchor, a sparse field still locks.
+
+    Four of five stars carry untrusted photometry, so no anchor pair can fix a turn; the
+    unturned field locks on shifts from the one trusted anchor.
+    """
+    image, features = _rotated_star_field_fixture(
+        draw=draw_gaussian_star,
+        make_feature=make_star_feature,
+        planted_offset=(1.5, -2.0),
+        planted_theta=0.0,
+        centers=_ROLLED_FIELD_CENTERS[:5],
+    )
+    features = features[:1] + [
+        replace(f, flags=replace(cast(StarFlags, f.flags), photometry_saturated=True))
+        for f in features[1:]
+    ]
+    context = make_nav_context(
+        image, fit_camera_rotation=True, boresight_vu=_ROLLED_FIELD_BORESIGHT_VU
+    )
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert isinstance(result.diagnostics, StarFieldDiagnostics)
+    assert result.diagnostics.wide_offset_lock is True
+    assert result.offset_px == pytest.approx((1.5, -2.0), abs=0.05)
+
+
+@pytest.mark.parametrize(
+    ('max_rotation_deg', 'n_expected', 'takes_stars'), [(0.0, 0, False), (5.0, 5, True)]
+)
+def test_matcher_cohort_finds_agreement_in_a_turned_field(
+    max_rotation_deg: float, n_expected: int, takes_stars: bool
+) -> None:
+    """Agreement in a field turned 1.5 deg is found only when turns are scanned.
+
+    Five faint detections sit on five catalog stars 300 px from the pivot, turned 1.5 deg
+    about it, so they disagree by up to 15 px under a shift alone; five brighter hits lie
+    outside every search window.
+
+    Parameters:
+        max_rotation_deg: The largest turn scanned, in degrees.
+        n_expected: The number of agreeing detections the cohort should report.
+        takes_stars: Whether the cohort is the five agreeing detections (else the hits).
+    """
+    pivot = (500.0, 500.0)
+    cat = np.asarray(
+        [
+            (pivot[0] + 300.0 * math.sin(a), pivot[1] + 300.0 * math.cos(a))
+            for a in np.radians([20.0, 95.0, 170.0, 230.0, 310.0])
+        ]
+    )
+    cos_t, sin_t = math.cos(_FAR_FIELD_THETA), math.sin(_FAR_FIELD_THETA)
+    turned = (
+        np.asarray(pivot)
+        + (cat - np.asarray(pivot)) @ np.asarray([[cos_t, -sin_t], [sin_t, cos_t]]).T
+    )
+    hits = [_DetectedSource(v=1500.0 + 9.0 * i, u=1500.0, peak_dn=500.0 - i) for i in range(5)]
+    stars = [_DetectedSource(v=v + 5.0, u=u + 5.0, peak_dn=50.0) for v, u in turned]
+    cohort, n_agreeing = _matcher_cohort(
+        hits + stars,
+        cat,
+        margin_vu=(20, 20),
+        tolerance_px=2.0,
+        max_sources=5,
+        false_lock_budget=0.01,
+        smear_px=0.0,
+        max_rotation_rad=math.radians(max_rotation_deg),
+        pivot_vu=pivot,
+    )
+    assert n_agreeing == n_expected
+    assert cohort == (stars if takes_stars else hits)
+
+
+def test_agreement_angles_step_keeps_far_stars_within_half_the_tolerance() -> None:
+    """The scan is symmetric about zero with a step of the tolerance over twice ``r_max``.
+
+    Two stars 100 px from their centroid give ``r_max = 100``, so a 2 px tolerance makes
+    a step of 0.01 rad, and 0.05 rad takes five steps on each side.
+    """
+    angles = _agreement_angles(np.asarray([[0.0, 0.0], [0.0, 200.0]]), 0.05, tolerance_px=2.0)
+    assert angles == pytest.approx([0.01 * k for k in range(-5, 6)])
+
+
+def test_wide_offset_expectation_credits_two_anchors_to_a_turned_seed() -> None:
+    """A seed resting on two anchor pairs leaves only the other stars to chance.
+
+    With four catalog stars and four inliers, the two stars beyond the anchors must both
+    coincide, so the expectation is the seed count times ``p**2``.
+    """
+    area = 1000.0 * 1000.0
+    p_star = 30 * math.pi * 2.0**2 / area
+    expectation = _wide_offset_false_lock_expectation(
+        n_inliers=4,
+        n_seeds=10,
+        n_anchor_inliers=2,
+        n_catalog=4,
+        n_detected=30,
+        tolerance_px=2.0,
+        image_area_px2=area,
+    )
+    assert expectation == pytest.approx(10 * p_star**2)
 
 
 def test_build_covariance_two_point_reduced_chi_square() -> None:
@@ -1327,6 +1543,7 @@ def test_wide_offset_expectation_three_inliers_is_significant() -> None:
     expectation = _wide_offset_false_lock_expectation(
         n_inliers=3,
         n_seeds=15,
+        n_anchor_inliers=1,
         n_catalog=18,
         n_detected=30,
         tolerance_px=2.0,
@@ -1340,6 +1557,7 @@ def test_wide_offset_expectation_two_inliers_exceeds_budget() -> None:
     expectation = _wide_offset_false_lock_expectation(
         n_inliers=2,
         n_seeds=15,
+        n_anchor_inliers=1,
         n_catalog=18,
         n_detected=30,
         tolerance_px=2.0,
@@ -1352,6 +1570,7 @@ def test_wide_offset_expectation_grows_with_seed_count() -> None:
     """More seed trials raises the chance-lock expectation monotonically."""
     few = _wide_offset_false_lock_expectation(
         n_seeds=5,
+        n_anchor_inliers=1,
         n_inliers=3,
         n_catalog=18,
         n_detected=30,
@@ -1360,6 +1579,7 @@ def test_wide_offset_expectation_grows_with_seed_count() -> None:
     )
     many = _wide_offset_false_lock_expectation(
         n_seeds=50,
+        n_anchor_inliers=1,
         n_inliers=3,
         n_catalog=18,
         n_detected=30,
@@ -1375,6 +1595,7 @@ def test_wide_offset_expectation_degenerate_inputs_are_zero() -> None:
         _wide_offset_false_lock_expectation(
             n_inliers=0,
             n_seeds=5,
+            n_anchor_inliers=1,
             n_catalog=18,
             n_detected=30,
             tolerance_px=2.0,
@@ -1386,6 +1607,7 @@ def test_wide_offset_expectation_degenerate_inputs_are_zero() -> None:
         _wide_offset_false_lock_expectation(
             n_inliers=3,
             n_seeds=5,
+            n_anchor_inliers=1,
             n_catalog=1,
             n_detected=30,
             tolerance_px=2.0,

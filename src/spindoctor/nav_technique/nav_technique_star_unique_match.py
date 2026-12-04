@@ -28,7 +28,9 @@ Two paths share one technique:
   candidates: the star need not be the strongest thing in a wide window.
   Every two candidates of two different stars that agree within
   ``max_residual_px`` form a cross-checked pair, backed by every searched
-  star with a candidate where the pair's offset puts it.  An offset the
+  star with a candidate where the pair's offset puts it.  With the camera's
+  rotation fitted, a pair must also turn by less than ``max_rotation_deg``,
+  and two pairs are compared by where they put the searched stars.  An offset the
   other stars refute (three found elsewhere, as bright as they should be,
   and none at it; or stars at least as bright as the pair's fainter star,
   on clear sky there, showing nothing) is set aside.  The best backed
@@ -301,13 +303,15 @@ class StarUniqueMatchNav(NavTechnique):
         candidates, one in each of two stars' windows, whose residual is within
         ``max_residual_px`` is a cross-checked pair (:func:`pair_hypotheses`), supported by
         every searched star with a candidate within ``2 * max_residual_px`` of where the
-        pair's solution puts that star.  Pairs are judged best supported first, and a pair
-        is set aside when the other stars rule it out (:meth:`_ruled_out`).  The best
-        supported pair not set aside is the answer; of several equally supported pairs
-        more than ``2 * max_residual_px`` apart, the one whose sources are brightest for
-        the stars' predicted SNR (:func:`pair_brightness`).  It is spurious when another
-        of them is within ``pair_vote_peak_factor`` of that brightness: the stars back two
-        answers equally, one of them a coincidence that cannot be told from the other.
+        pair's solution puts that star.  When the camera's rotation is fitted, a pair whose
+        rotation reaches ``max_rotation_deg`` is not a cross-checked pair.  Pairs are judged
+        best supported first, and a pair is set aside when the other stars rule it out
+        (:meth:`_ruled_out`).  The best supported pair not set aside is the answer; of
+        several equally supported pairs that put some searched star more than
+        ``2 * max_residual_px`` apart, the one whose sources are brightest for the stars'
+        predicted SNR (:func:`pair_brightness`).  It is spurious when another of them is
+        within ``pair_vote_peak_factor`` of that brightness: the stars back two answers
+        equally, one of them a coincidence that cannot be told from the other.
 
         Parameters:
             ranked: Usable star features, brightest predicted SNR first.
@@ -323,11 +327,14 @@ class StarUniqueMatchNav(NavTechnique):
             every pair is ruled out, or ``None`` when no pair passes the residual
             cross-check (the caller then tries the 1-star path).
         """
+        predictions = [predicted_vu(star) for star in searched]
         hypotheses = pair_hypotheses(
-            [predicted_vu(star) for star in searched],
+            predictions,
             sources,
             max_residual_px=self.tuning.max_residual_px,
-            fit_rotation=bool(context.fit_camera_rotation),
+            max_rotation_rad=(
+                math.radians(context.max_rotation_deg) if context.fit_camera_rotation else None
+            ),
         )
         self.logger.info(
             'Two-star path: %d cross-checked pair(s) among the sources of %d star(s) '
@@ -347,6 +354,7 @@ class StarUniqueMatchNav(NavTechnique):
             brightness=lambda hyp: pair_brightness(
                 image_ext, hyp, searched, box_half_px=self.tuning.centroid_box_half_px
             ),
+            predictions=predictions,
             tolerance_px=tolerance_px,
             rival_factor=self.tuning.pair_vote_peak_factor,
         )

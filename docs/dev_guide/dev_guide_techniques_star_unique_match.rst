@@ -319,8 +319,10 @@ answering.
 Every two candidates, belonging to two different stars, make a pair
 (``pair_hypotheses`` in ``_star_unique_two_star``): each candidate is assigned to its own
 star, the residual is half the difference between the two stars' offsets, and the pair
-passes only when it is within ``max_residual_px``. A candidate in two stars' windows is
-not paired with itself. A passing pair is backed by every searched star with a candidate
+passes only when it is within ``max_residual_px``. With a rotation fitted, the pair must
+also turn by less than ``max_rotation_deg``, the limit on every technique's fitted angle.
+Two stars 20 px apart can pass the residual turned by 6°, so the limit is what refuses
+that pair. A candidate in two stars' windows is not paired with itself. A passing pair is backed by every searched star with a candidate
 within twice ``max_residual_px`` of where the pair's solution puts it, its own two stars
 among them; with a rotation fitted, the solution places each star with the fitted rotation
 as well as the translation, so a star far from a short pair is placed where the roll
@@ -395,8 +397,12 @@ image classifier refuses that frame as mostly missing data before any technique 
 so this was measured with that refusal switched off.
 
 A refuted offset sets aside every pair within twice ``max_residual_px`` of it
-(``choose_pair``), since the votes and absences speak to the offset, not to the pair. The
-answer is the best supported pair not set aside. When several pairs backed by equally many
+(``choose_pair``), since the votes and absences speak to the offset, not to the pair. With
+a rotation fitted, two pairs are compared by where their solutions put each searched star
+rather than by their translations. The translation follows a turn about pixel (0, 0), so
+two solutions can share a translation while their turns put a star 300 px out some 15 px
+apart, and two that put every star in the same place can have translations several pixels
+apart. The answer is the best supported pair not set aside. When several pairs backed by equally many
 stars survive more than twice ``max_residual_px`` apart, the stars are the brightest of
 them, judged by the pair's peak per unit of predicted SNR: a ghost image of each star or a
 coincidence among faint sources shows far less light. On F ring frame ``N1600240376`` each
@@ -773,9 +779,10 @@ Call path traced through
      :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` for its
      candidates. Pass them to ``pair_hypotheses``, which solves every pair of candidates
      of two different stars (with ``similarity_transform_fit`` when rotation is fitted),
-     keeps the pairs whose residual is within ``max_residual_px``, and orders them by
-     support. ``choose_pair`` judges them best supported first, sets aside every pair near
-     an offset ``refute_pair`` refutes, and chooses the brightest of the equally supported
+     keeps the pairs whose residual is within ``max_residual_px`` (and, when rotation is
+     fitted, whose rotation is below ``max_rotation_deg``), and orders them by support.
+     ``choose_pair`` judges them best supported first, sets aside every pair that agrees
+     with a solution ``refute_pair`` refutes (``TwoStarAssignment.agrees_with``), and chooses the brightest of the equally supported
      survivors. Report it, or a spurious result when another survivor is within
      ``pair_vote_peak_factor`` of its brightness or every pair is refuted; when no pair
      passes the residual cross-check, fall back to the 1-star path.

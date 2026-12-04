@@ -87,7 +87,8 @@ is at most ``agreement_false_lock_budget``. Detections at or above that floor ar
 first, most agreeing first, and the brightest other detections fill the remaining places.
 When no detection reaches the floor, the matcher keeps the brightest ``max_sources``, as
 it does whenever there are no more detections than that. The agreement test is a pure translation
-with the inlier tolerance, the same model the triplet search scores its candidates with.
+with the inlier tolerance, the same model the triplet search scores its candidates with
+(`When the camera's turn is fitted`_ describes a field that may also turn).
 It treats each star as a point and applies only while the stars' expected smear length
 is at most twice ``inlier_tolerance_px``. A longer trail breaks into several detections,
 each agreeing with the other trails at its own offset, and the matcher then fits one end
@@ -127,9 +128,11 @@ catalog vertices and three detection vertices.
 RANSAC inlier validation
 ------------------------
 
-Each candidate correspondence proposes a similarity transform (rotation, translation, and an
-implied unit scale). The matcher applies the proposed transform to every catalog star and
-counts how many predicted positions land within ``inlier_tolerance_px`` of a detection. The
+Each candidate correspondence proposes a translation, the shift between the centroids of its
+two triangles. When the camera's turn is fitted it proposes a rotation as well
+(`When the camera's turn is fitted`_). The matcher applies the proposed transform to every
+catalog star and counts how many predicted positions land within ``inlier_tolerance_px`` of a
+detection. The
 detection-to-catalog inliers within the tolerance ball are the maximum-cardinality one-to-one
 assignment (solved with :func:`scipy.optimize.linear_sum_assignment`), so the count is exact
 and independent of detection ordering rather than a greedy nearest-available match that could
@@ -232,6 +235,38 @@ capability is validated on planted-truth scenes but ``wide_offset_one_star_enabl
 off, pending an image-library false-lock sweep against the SPICE holdings the unit suite does not
 reach; enabling it is a per-instrument configuration choice once that sweep confirms the
 whole-library false-lock rate stays flat.
+
+When the camera's turn is fitted
+--------------------------------
+
+When the camera's ``fit_camera_rotation`` flag is on, the field may be turned about the
+boresight as well as shifted. A turn of 1.5° moves a star 300 px from the boresight by
+about 8 px, four times the 2 px inlier tolerance. Stars on opposite sides of the field
+move in opposite directions, so no single shift brings them all within the tolerance.
+Each stage of the search therefore allows a turn of up to ``max_rotation_deg``, and passes
+over any candidate whose turn reaches it, as every other technique's fit does:
+
+- The agreement count turns the catalog about the boresight by each angle of a scan
+  across ``±max_rotation_deg`` and keeps each detection's best count over the angles. The
+  step between angles is the inlier tolerance divided by twice the distance from the
+  catalog's centroid to its farthest star, so a turn of half a step moves any star at most
+  half the tolerance against another. Each angle is a separate chance to agree by
+  coincidence, so the false-lock budget is shared among the angles when the chance floor
+  is computed.
+- Each triplet candidate proposes the rigid fit, a rotation and a translation, of its
+  three catalog stars to its three detections. Inliers are counted against the whole
+  catalog moved by that fit.
+- A wide-offset seed rests on two anchor pairings: two catalog anchors paired with two
+  detection anchors fix the turn as well as the shift. A seed is kept when both anchors
+  fit within the inlier tolerance and its shift about the boresight lies inside the search
+  window. Each seed then brings two anchor inliers, so a seed reaches :math:`k` inliers
+  with probability :math:`P(\mathrm{Binom}(N_{\text{cat}} - 2,\, p) \ge k - 2)`, and the
+  expected number of chance locks multiplies that by the number of seeds kept. When only
+  one catalog star is trusted as an anchor, no pair can be formed, and the seeds are
+  shifts from that star as when the turn is not fitted. They still lock a field whose turn
+  moves its stars less than the inlier tolerance.
+
+With the turn not fitted, every stage works as the sections above describe.
 
 PSF-fit inlier refinement
 -------------------------
