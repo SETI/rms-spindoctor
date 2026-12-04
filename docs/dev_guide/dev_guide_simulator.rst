@@ -1887,8 +1887,9 @@ The keys of an entry, all directly under the instrument's top-level key:
    * - ``psf``
      - yes
      - ``truncation_px``, the kernel window, and optionally ``kernel``
-       (``sigma_v``, ``sigma_u``, and ``w`` in native pixels, and ``wing``), the
-       kernel that the ``optics`` group applies. ``wing`` states its ``form``:
+       (``sigma_v`` and ``sigma_u`` in native pixels, ``w`` the wing's share of the
+       light, and ``wing``), the kernel that the ``optics`` group applies.
+       ``wing`` states its ``form``:
        ``moffat`` with ``r0`` and ``n``, or ``power_law`` with ``index``,
        ``r_inner``, and ``r_outer``, the outer radius at most ``truncation_px``.
        Without a kernel the frame renders unblurred unless the scene states

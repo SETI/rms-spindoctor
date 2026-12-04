@@ -278,8 +278,9 @@ class PowerLawWing:
     """A power-law wing that falls as ``r**-index`` between two radii.
 
     The wing is flat inside ``r_inner``, at its value there, and zero beyond ``r_outer``.
-    A power law of index 2 or more holds unbounded light when it runs on without end, so
-    the outer radius is part of the measured form.
+    The outer radius is part of the measured form: it is where the camera's stars stop
+    showing a wing, and it also keeps the light finite for an index of 2 or less, where a
+    wing running on without end would hold unbounded light.
 
     Parameters:
         form: ``power_law``.

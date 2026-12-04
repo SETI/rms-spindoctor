@@ -215,7 +215,7 @@ def binned_psf_kernel(kernel: PsfKernel, binning: int) -> PsfKernel:
 
     The radii (the core's sigmas and the wing's radii) shrink by the factor; the wing
     energy fraction ``w`` and the wing's index are dimensionless.  The binned pixel's
-    own b-by-b box is the render grid's pixel integration, so it needs no term here.
+    own b-by-b box is the render grid's pixel integration, so the kernel leaves it out.
 
     Parameters:
         kernel: The native kernel, radii in native pixels.

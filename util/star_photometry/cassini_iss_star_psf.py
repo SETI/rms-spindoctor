@@ -770,8 +770,10 @@ def _plot(path: Path, stack: Stack, models: dict[str, dict[str, Any]]) -> None:
     for axis, (key, radii, ylabel, yscale) in zip(axes, panels, strict=True):
         error = getattr(stack, f'{key}_err')
         axis.errorbar(radii, getattr(stack, key), yerr=error, fmt='ko', label='real stars')
-        for (label, report), color in zip(models.items(), ('tab:blue', 'tab:red'), strict=False):
-            axis.plot(radii, report[key], '-', color=color, label=label)
+        # The fitted kernels lie on the simulator kernel at this scale, so the figure draws
+        # the July kernel and the simulator kernel only.
+        for label, color in (('tuned kernel', 'tab:blue'), ('simulator kernel', 'tab:red')):
+            axis.plot(radii, models[label][key], '-', color=color, label=label)
         axis.set(xscale='log', yscale=yscale, xlabel='radius (px)', ylabel=ylabel)
         axis.grid(True, which='both', alpha=0.3)
         axis.legend()
