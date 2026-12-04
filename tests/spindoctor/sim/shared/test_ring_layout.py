@@ -1,6 +1,11 @@
 """The shared radial layout of the ring feature kinds."""
 
-from tests.spindoctor.sim.scenes import ring_system_block, typed_ring_feature, typed_scene
+from tests.spindoctor.sim.scenes import (
+    ring_system_block,
+    typed_ring_feature,
+    typed_ring_system,
+    typed_scene,
+)
 
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.idealized_ring import RING_FEATURE_KINDS
@@ -17,7 +22,23 @@ def test_layout_lengths_are_in_the_callers_unit() -> None:
     feature = typed_ring_feature(
         {'kind': 'ringlet', 'tau': 1.0, 'width_px': 2.5, 'orbit': {'a_px': 10.0}}
     )
-    assert ring_feature_layout(feature, scale=3.0).width == 7.5
+    assert ring_feature_layout(feature, scale=3.0, km_per_pixel=1.0).width == 7.5
+
+
+def test_a_width_in_km_is_divided_by_the_scale() -> None:
+    """A band's width in km is km over the ring system's scale, times the caller's scale."""
+    system = typed_ring_system(
+        {
+            'geometry': {'opening_deg_obs': 90.0, 'opening_deg_sun': 30.0},
+            'features': [
+                {'kind': 'ringlet', 'tau': 1.0, 'width_km': 5.0, 'orbit': {'a_km': 1000.0}}
+            ],
+            'km_per_pixel': 2.0,
+            'range_km': 1.0e6,
+        }
+    )
+    assert system.features is not None
+    assert ring_feature_layout(system.features[0], scale=3.0, km_per_pixel=2.0).width == 7.5
 
 
 def test_both_sides_read_the_same_layout() -> None:
@@ -36,5 +57,5 @@ def test_both_sides_read_the_same_layout() -> None:
     navigator_view = build_nav_params(scene).ring_system
     assert navigator_view is not None
     assert navigator_view.features is not None
-    rendered = ring_feature_layout(scene.ring_system.features[0], scale=1.0)
-    assert ring_feature_layout(navigator_view.features[0], scale=1.0) == rendered
+    rendered = ring_feature_layout(scene.ring_system.features[0], scale=1.0, km_per_pixel=1.0)
+    assert ring_feature_layout(navigator_view.features[0], scale=1.0, km_per_pixel=1.0) == rendered

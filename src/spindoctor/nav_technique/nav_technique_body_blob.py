@@ -667,6 +667,30 @@ def _collect_per_blob_residuals(
     )
 
 
+def _weighted_center_vu(residuals: _BlobResiduals) -> tuple[float, float]:
+    """Return the weighted mean of the consumed blobs' predicted centers.
+
+    The joint offset is the weighted mean of the blobs' shifts, so under a roll it is
+    the shift at this point, with the same weights.
+
+    Parameters:
+        residuals: The per-blob residuals the joint offset was formed from.
+
+    Returns:
+        ``(v, u)`` in the extended frame, pixel centric.
+    """
+    centers = np.asarray(
+        [list(f.geometry.predicted_center_vu) for f in residuals.consumed],  # type: ignore[union-attr, misc]
+        np.float64,
+    )
+    weights = residuals.weights
+    total = float(weights.sum())
+    return (
+        float(np.sum(weights * centers[:, 0]) / total),
+        float(np.sum(weights * centers[:, 1]) / total),
+    )
+
+
 def _joint_offset_from_residuals(
     residuals: _BlobResiduals,
     *,
@@ -1026,6 +1050,7 @@ class BodyBlobNav(NavTechnique):
                 rotation_rad=0.0 if fit_rotation else None,
                 sigma_rotation_rad=(rotation_unobservable_sigma_rad() if fit_rotation else None),
                 source_bodies=body_names_from_features(residuals.consumed),
+                abstained_pivot_vu=_weighted_center_vu(residuals) if fit_rotation else None,
             )
 
     def _fail_no_signal(

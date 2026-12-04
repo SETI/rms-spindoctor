@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable
+from typing import cast
 
 import numpy as np
 import pytest
@@ -63,6 +64,7 @@ from spindoctor.nav_orchestrator.image_derivatives import (
 )
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_orchestrator.provenance import Provenance
+from spindoctor.nav_technique.dt_fitting import LMRefineResult
 from spindoctor.nav_technique.nav_technique import NavTechnique
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 
@@ -117,18 +119,300 @@ class FakeObs:
 
     The technique implementations read ``obs.extfov_margin_vu`` (via the
     shared :func:`spindoctor.nav_technique.nav_technique.search_window_for_obs`
-    helper) and ``obs.inst_config``; the rest of the obs surface is irrelevant
-    once a fully-populated ``NavContext`` is supplied directly.
+    helper), ``obs.boresight_vu`` when they fit a rotation, and
+    ``obs.inst_config``; the rest of the obs surface is irrelevant once a
+    fully-populated ``NavContext`` is supplied directly.
 
     Parameters:
         extfov_margin_vu: ``(margin_v, margin_u)`` extfov margin tuple
             returned to callers; defaults to ``(32, 32)``.
         inst_config: The camera's block.
+        boresight_vu: The boresight ``(v, u)`` in the nominal frame, pixel corner.
     """
 
-    def __init__(self, extfov_margin_vu: tuple[int, int], inst_config: CameraBlock) -> None:
+    def __init__(
+        self,
+        extfov_margin_vu: tuple[int, int],
+        inst_config: CameraBlock,
+        boresight_vu: tuple[float, float],
+    ) -> None:
         self.extfov_margin_vu = extfov_margin_vu
         self.inst_config = inst_config
+        self.boresight_vu = boresight_vu
+
+
+def boresight_ext_vu(
+    boresight_vu: tuple[float, float], margin_vu: tuple[int, int] = (32, 32)
+) -> tuple[float, float]:
+    """Return a nominal-frame, pixel-corner boresight in the extended frame, pixel centric."""
+    return (boresight_vu[0] - 0.5 + margin_vu[0], boresight_vu[1] - 0.5 + margin_vu[1])
+
+
+def rolled_found_vu(
+    predicted_vu: tuple[float, float],
+    *,
+    boresight_vu: tuple[float, float],
+    roll_rad: float,
+    offset_vu: tuple[float, float],
+) -> tuple[float, float]:
+    """Return where a point predicted at ``x`` is found: ``B + R (x - B + d)``.
+
+    Every position is in the extended frame, pixel centric.
+    """
+    cos_t, sin_t = np.cos(roll_rad), np.sin(roll_rad)
+    dv = predicted_vu[0] - boresight_vu[0] + offset_vu[0]
+    du = predicted_vu[1] - boresight_vu[1] + offset_vu[1]
+    return (
+        float(boresight_vu[0] + cos_t * dv - sin_t * du),
+        float(boresight_vu[1] + sin_t * dv + cos_t * du),
+    )
+
+
+def rolled_predicted_vu(
+    found_vu: tuple[float, float],
+    *,
+    boresight_vu: tuple[float, float],
+    roll_rad: float,
+    offset_vu: tuple[float, float],
+) -> tuple[float, float]:
+    """Return the prediction of a point found at ``p``: ``B + R^T (p - B) - d``.
+
+    The inverse of :func:`rolled_found_vu`; every position is in the extended frame,
+    pixel centric.
+    """
+    cos_t, sin_t = np.cos(roll_rad), np.sin(roll_rad)
+    dv = found_vu[0] - boresight_vu[0]
+    du = found_vu[1] - boresight_vu[1]
+    return (
+        float(boresight_vu[0] + cos_t * dv + sin_t * du - offset_vu[0]),
+        float(boresight_vu[1] - sin_t * dv + cos_t * du - offset_vu[1]),
+    )
+
+
+def ellipse_polyline(
+    center_vu: tuple[float, float], semi_v: float, semi_u: float, n_vertices: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return a closed ellipse's vertices and outward unit normals, each ``(N, 2)``.
+
+    Parameters:
+        center_vu: The ellipse's center.
+        semi_v: The semi-axis along v.
+        semi_u: The semi-axis along u.
+        n_vertices: How many vertices, evenly spaced in the parametric angle.
+
+    Returns:
+        The vertices and the outward unit normals.
+    """
+    angles = np.linspace(0.0, 2.0 * np.pi, n_vertices, endpoint=False)
+    vertices = np.stack(
+        [center_vu[0] + semi_v * np.sin(angles), center_vu[1] + semi_u * np.cos(angles)],
+        axis=-1,
+    )
+    normals = np.stack([np.sin(angles) / semi_v, np.cos(angles) / semi_u], axis=-1)
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+    return vertices.astype(np.float64), normals.astype(np.float64)
+
+
+def rolled_lm_refine(
+    *,
+    boresight_vu: tuple[float, float],
+    roll_rad: float,
+    offset_vu: tuple[float, float],
+) -> Callable[..., LMRefineResult]:
+    """Return a stand-in for ``lm_subpixel_refine`` that reports a planted roll.
+
+    The stand-in reads the pivot the technique hands the fit and reports the motion
+    ``x -> B + R (x - B + d)`` as the fit would: the turn about that pivot, then the
+    shift ``s``, which is where the motion takes the pivot itself, less the pivot.
+
+    Parameters:
+        boresight_vu: The boresight ``B``, extended frame, pixel centric.
+        roll_rad: The planted roll in radians.
+        offset_vu: The planted offset ``d`` about the boresight.
+
+    Returns:
+        A function taking ``lm_subpixel_refine``'s keyword arguments.
+    """
+
+    def refine(**kwargs: object) -> LMRefineResult:
+        pivot = cast(tuple[float, float], kwargs['pivot_vu'])
+        n_vertices = int(np.asarray(kwargs['vertices_vu']).shape[0])
+        found = rolled_found_vu(
+            pivot, boresight_vu=boresight_vu, roll_rad=roll_rad, offset_vu=offset_vu
+        )
+        return LMRefineResult(
+            offset_vu=(found[0] - pivot[0], found[1] - pivot[1]),
+            rotation_rad=roll_rad,
+            covariance=np.diag([0.04, 0.04, 1.0e-6]).astype(np.float64),
+            residuals_px=np.zeros(n_vertices, dtype=np.float64),
+            weights=np.ones(n_vertices, dtype=np.float64),
+            rms_px=0.1,
+            raw_rms_px=0.1,
+            iterations=5,
+            converged=True,
+            inlier_count=n_vertices,
+            degenerate=False,
+        )
+
+    return refine
+
+
+def forged_rotation_fit(
+    n_vertices: int, *, rotation_rad: float, raw_rms_px: float, offset_vu: tuple[float, float]
+) -> LMRefineResult:
+    """Return a converged rotation fit with unit weights and the given edge residual.
+
+    Parameters:
+        n_vertices: How many vertices the fit weighed.
+        rotation_rad: The fitted angle.
+        raw_rms_px: The fit's unweighted RMS edge residual.
+        offset_vu: The fitted shift about the pivot.
+
+    Returns:
+        The fit, whose angle variance is ``1e-6`` square radians.
+    """
+    return LMRefineResult(
+        offset_vu=offset_vu,
+        rotation_rad=rotation_rad,
+        covariance=np.diag([0.04, 0.04, 1.0e-6]).astype(np.float64),
+        residuals_px=np.zeros(n_vertices, dtype=np.float64),
+        weights=np.ones(n_vertices, dtype=np.float64),
+        rms_px=raw_rms_px,
+        raw_rms_px=raw_rms_px,
+        iterations=5,
+        converged=True,
+        inlier_count=n_vertices,
+        degenerate=False,
+    )
+
+
+def ellipse_outline(
+    center_vu: tuple[float, float],
+    semi_axes_vu: tuple[float, float],
+    orientation_rad: float,
+    n_vertices: int,
+    *,
+    arc_rad: tuple[float, float] = (0.0, 2.0 * np.pi),
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return vertices and outward unit normals along an arc of an ellipse.
+
+    The ellipse has semi-axes ``semi_axes_vu`` along ``v`` and ``u`` before it is
+    turned by ``orientation_rad`` about its center, in the sense of
+    :func:`spindoctor.nav_technique.dt_fitting._rotate_vertices`.  ``arc_rad`` is
+    the range of the parametric angle ``t``, with ``t = 0`` at the end of the ``v``
+    semi-axis.
+
+    Parameters:
+        center_vu: The ellipse center.
+        semi_axes_vu: The semi-axes before the turn.
+        orientation_rad: The turn of the ellipse about its center.
+        n_vertices: Number of vertices, spaced evenly in ``t``.
+        arc_rad: The range of ``t``; the end is excluded.
+
+    Returns:
+        ``(N, 2)`` vertices and ``(N, 2)`` outward unit normals.
+    """
+    t = np.linspace(arc_rad[0], arc_rad[1], n_vertices, endpoint=False)
+    a, b = semi_axes_vu
+    local_v, local_u = a * np.cos(t), b * np.sin(t)
+    normal_v, normal_u = np.cos(t) / a, np.sin(t) / b
+    length = np.hypot(normal_v, normal_u)
+    cos_o, sin_o = np.cos(orientation_rad), np.sin(orientation_rad)
+    vertices = np.stack(
+        [
+            center_vu[0] + cos_o * local_v - sin_o * local_u,
+            center_vu[1] + sin_o * local_v + cos_o * local_u,
+        ],
+        axis=-1,
+    )
+    normals = np.stack(
+        [
+            (cos_o * normal_v - sin_o * normal_u) / length,
+            (sin_o * normal_v + cos_o * normal_u) / length,
+        ],
+        axis=-1,
+    )
+    return vertices.astype(np.float64), normals.astype(np.float64)
+
+
+def render_ellipse_image(
+    shape: tuple[int, int],
+    center_vu: tuple[float, float],
+    semi_axes_vu: tuple[float, float],
+    orientation_rad: float,
+) -> np.ndarray:
+    """Render a bright filled ellipse with a one-pixel anti-aliased edge.
+
+    The ellipse is the one :func:`ellipse_outline` traces with the same arguments.
+    The edge ramp follows the first-order distance to the outline, so the gradient
+    peaks on it.
+
+    Parameters:
+        shape: The image shape.
+        center_vu: The ellipse center.
+        semi_axes_vu: The semi-axes before the turn.
+        orientation_rad: The turn of the ellipse about its center.
+
+    Returns:
+        The image, 100 inside and 0 outside.
+    """
+    vs, us = np.meshgrid(np.arange(shape[0]), np.arange(shape[1]), indexing='ij')
+    dv, du = vs - center_vu[0], us - center_vu[1]
+    cos_o, sin_o = np.cos(orientation_rad), np.sin(orientation_rad)
+    local_v = cos_o * dv + sin_o * du
+    local_u = -sin_o * dv + cos_o * du
+    a, b = semi_axes_vu
+    level = np.hypot(local_v / a, local_u / b)
+    safe_level = np.maximum(level, 1.0e-12)
+    gradient = np.hypot(local_v / (a * a), local_u / (b * b)) / safe_level
+    distance = (level - 1.0) / np.maximum(gradient, 1.0e-12)
+    image: np.ndarray = (100.0 * np.clip(0.5 - distance, 0.0, 1.0)).astype(np.float64)
+    return image
+
+
+ROLLED_ARC_BORESIGHT_VU = (20.0, 30.0)
+"""Boresight of :func:`rolled_ellipse_arc`, nominal frame, pixel corner."""
+
+ROLLED_ARC_ROLL_RAD = float(np.deg2rad(4.0))
+"""Roll planted by :func:`rolled_ellipse_arc`."""
+
+ROLLED_ARC_OFFSET_VU = (1.2, -0.7)
+"""Offset about the boresight planted by :func:`rolled_ellipse_arc`."""
+
+
+def rolled_ellipse_arc() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return a frame rolled about its boresight and the model arc predicted on it.
+
+    The model is the flatter side of an ellipse with semi-axes 100 px and 40 px: an
+    arc of 2.4 rad of the parametric angle centered on the end of the short axis.
+    Its curvature there centers about 250 px away, so a turn about the arc's own
+    centroid looks much like a shift: with the model at angle 0, the best integer
+    alignment lands about 15 px from the true shift.  The ellipse's ends still bend
+    enough that the roll is observable.  The frame plants
+    :data:`ROLLED_ARC_ROLL_RAD` and :data:`ROLLED_ARC_OFFSET_VU` about
+    :data:`ROLLED_ARC_BORESIGHT_VU` with the motion ``x -> B + R (x - B + d)``.
+
+    Returns:
+        The ``(320, 320)`` extended-frame image (with the default 32 px margin) and
+        the model's ``(N, 2)`` vertices and outward unit normals.
+    """
+    center = (160.0, 160.0)
+    semi_axes = (100.0, 40.0)
+    orientation = 0.3
+    found_center = rolled_found_vu(
+        center,
+        boresight_vu=boresight_ext_vu(ROLLED_ARC_BORESIGHT_VU),
+        roll_rad=ROLLED_ARC_ROLL_RAD,
+        offset_vu=ROLLED_ARC_OFFSET_VU,
+    )
+    image = render_ellipse_image(
+        (320, 320), found_center, semi_axes, orientation + ROLLED_ARC_ROLL_RAD
+    )
+    half_arc = 1.2
+    vertices, normals = ellipse_outline(
+        center, semi_axes, orientation, 160, arc_rad=(np.pi / 2 - half_arc, np.pi / 2 + half_arc)
+    )
+    return image, vertices, normals
 
 
 # ---------------------------------------------------------------------------
@@ -371,6 +655,7 @@ def _make_nav_context(
     technique_names: tuple[str, ...] = (),
     fit_camera_rotation: bool = False,
     max_rotation_deg: float = 5.0,
+    boresight_vu: tuple[float, float] | None = None,
 ) -> NavContext:
     """Build a fully-populated ``NavContext`` from ``image``.
 
@@ -381,7 +666,14 @@ def _make_nav_context(
     the techniques' ``image_edge_dt_ext`` / ``image_gradient_vu_ext`` reads
     behave exactly as they would under the orchestrator.  Pass
     ``fit_camera_rotation=True`` to exercise techniques' 3-DoF code path.
+    ``boresight_vu`` is in the nominal frame, pixel corner; without it the
+    boresight is the middle of the sensor.
     """
+    if boresight_vu is None:
+        boresight_vu = (
+            (image.shape[0] - 2 * extfov_margin_vu[0]) / 2.0,
+            (image.shape[1] - 2 * extfov_margin_vu[1]) / 2.0,
+        )
     sensor_mask = np.ones(image.shape, dtype=bool)
     saturation_mask = np.zeros(image.shape, dtype=bool)
     cosmic_ray_mask = np.zeros(image.shape, dtype=bool)
@@ -405,7 +697,9 @@ def _make_nav_context(
     gradient_vu = compute_image_gradient_vu(image, sigma_px=DEFAULT_IMAGE_GRADIENT_SIGMA_PX)
     return NavContext(
         # The Cassini NAC's block, without its bound on a lone star's peak.
-        obs=FakeObs(extfov_margin_vu, raw_camera(star_max_peak_per_predicted_snr=None)),
+        obs=FakeObs(
+            extfov_margin_vu, raw_camera(star_max_peak_per_predicted_snr=None), boresight_vu
+        ),
         image_ext=image,
         sensor_mask_ext=sensor_mask,
         image_noise_sigma=1.0,

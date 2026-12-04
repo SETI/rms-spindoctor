@@ -37,7 +37,8 @@ runs the sky-to-ring-plane projection backward to find the ring-plane radius :ma
 the longitude :math:`\lambda` measured from the ascending node. It then evaluates the
 feature's catalog orbit at that longitude, giving the edge radius
 :math:`r_{\mathrm{edge}}(\lambda)`. The orbit is a precessing ellipse plus any
-:math:`m \ge 2` normal modes and a satellite edge wave. To first order in eccentricity the
+radial normal modes, each turning at its own pattern speed, and a satellite edge wave.
+The model leaves out the orbit's inclination modes, as the production ring model does. To first order in eccentricity the
 ellipse is
 
 .. math::
@@ -66,9 +67,10 @@ The projection and the orbit evaluation come from :mod:`spindoctor.sim.shared.ri
 each kind's band width and fitted edges come from
 :mod:`spindoctor.sim.shared.ring_layout`. The renderer draws the ring with the same
 modules. So a predicted edge lands exactly where the
-rendered edge would land if the scene planted no error. In a recovery measurement, the only
-differences between prediction and image are the planted pointing offset and each
-feature's planted ``orbit_error``. The independence guarantee concerns what the navigator
+rendered edge would land if the scene planted no error and its orbits carried no
+inclination modes. In a recovery measurement, the only differences between prediction and
+image are the planted pointing offset, each feature's planted ``orbit_error``, and the
+radial shift that an orbit's inclination modes draw on the image side. The independence guarantee concerns what the navigator
 knows, not which code it runs: the navigator never sees ``orbit_error`` or the photometric
 truth.
 

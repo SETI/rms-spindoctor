@@ -7,7 +7,6 @@ from typing import Any
 
 import numpy as np
 import pytest
-from scipy.ndimage import affine_transform
 from tests.spindoctor.conftest import OVERRIDDEN_UPSAMPLE_FACTOR
 from tests.spindoctor.nav_technique.conftest import (
     DiscImageFactory,
@@ -302,52 +301,112 @@ def test_body_disc_diagnostics_records_consistency_and_quality(
     assert result.diagnostics.consistency_px < 1.0
 
 
-def test_body_disc_3dof_emits_3x3_covariance(
+def _navigate_with_rotation_fitting(
+    disc_image: DiscImageFactory, make_nav_context: NavContextFactory
+) -> tuple[NavFeature, NavTechniqueResult]:
+    """Navigate a lone disc, 1 px off its prediction on each axis, with rotation fitting on.
+
+    Parameters:
+        disc_image: The ``disc_image`` fixture.
+        make_nav_context: The ``make_nav_context`` fixture.
+
+    Returns:
+        The disc's feature and the technique's result.
+    """
+    image = disc_image((120, 120), (60.0, 60.0), 15.0)
+    feature = _make_disc_feature(
+        'moonA',
+        extfov_shape=(120, 120),
+        image_center_vu=(60.0, 60.0),
+        radius=15.0,
+        planted_offset_vu=(1.0, -1.0),
+    )
+    context = make_nav_context(
+        image, extfov_margin_vu=(8, 8), fit_camera_rotation=True, max_rotation_deg=5.0
+    )
+    return feature, BodyDiscCorrelateNav().navigate([feature], context)
+
+
+def test_body_disc_with_rotation_fitting_leaves_out_the_angle(
     disc_image: DiscImageFactory,
     make_nav_context: NavContextFactory,
 ) -> None:
-    """A planted offset under fit_camera_rotation produces a 3x3 covariance.
-
-    NAV-010: the disc technique reports rotation as *unobservable* -- the
-    NCC peak quality is a PSR/PMR separation ratio, not a log-likelihood,
-    so its curvature carries no calibrated angular variance.  The
-    rotation slot of the 3x3 covariance therefore carries the
-    unobservable sentinel and ``sigma_rotation_rad`` is its square root.
-    The translation block and rotation *estimate* are still produced by
-    the rotation search.
-    """
-    shape = (120, 120)
-    image_center = (60.0, 60.0)
-    radius = 15.0
-    image = disc_image(shape, image_center, radius)
-    feature = _make_disc_feature(
-        'moonA',
-        extfov_shape=shape,
-        image_center_vu=image_center,
-        radius=radius,
-        planted_offset_vu=(1.0, -1.0),
-    )
-    technique = BodyDiscCorrelateNav()
-    context = make_nav_context(
-        image,
-        extfov_margin_vu=(8, 8),
-        fit_camera_rotation=True,
-        max_rotation_deg=5.0,
-    )
-    result = technique.navigate([feature], context)
-    assert result.covariance_px2.shape == (3, 3)
-    assert result.rotation_rad is not None
-    # No rotation planted.
-    assert abs(result.rotation_rad) <= np.deg2rad(0.5)
-    # Rotation is reported unobservable: the rotation-variance slot carries
-    # the finite unobservable sentinel.
+    """A disc does not measure the roll, so its angle carries the unobservable sentinel."""
+    _, result = _navigate_with_rotation_fitting(disc_image, make_nav_context)
     assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
-    assert result.sigma_rotation_rad is not None
-    assert result.sigma_rotation_rad == pytest.approx(np.sqrt(ROTATION_UNOBSERVABLE_VARIANCE))
-    # Wider abs tolerance than the 2-DoF case: the pyramid runs at the
-    # refined rotation, which on a circular disc is free to wander.
-    assert result.offset_px[0] == pytest.approx(1.0, abs=1.5)
-    assert result.offset_px[1] == pytest.approx(-1.0, abs=1.5)
+
+
+def test_body_disc_with_rotation_fitting_reports_its_pivot(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """The disc's shift is measured at the body's predicted center, for conversion."""
+    feature, result = _navigate_with_rotation_fitting(disc_image, make_nav_context)
+    assert isinstance(feature.geometry, BodyDiscGeometry)
+    assert result.abstained_pivot_vu == pytest.approx(feature.geometry.predicted_center_vu)
+
+
+def test_body_disc_pivot_leaves_out_a_disc_wholly_on_unread_pixels(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A disc wholly on unread pixels moves no shift, so the pivot is the read disc's center."""
+    shape = (120, 240)
+    image = disc_image(shape, (60.0, 60.0), 15.0)
+    seen, hidden = (
+        _make_disc_feature(
+            name,
+            extfov_shape=shape,
+            image_center_vu=center,
+            radius=15.0,
+            planted_offset_vu=(1.0, -1.0),
+            subject_range_km=range_km,
+        )
+        for name, center, range_km in (
+            ('moonA', (60.0, 60.0), 1.0e6),
+            ('moonB', (60.0, 180.0), 2.0e6),
+        )
+    )
+    sensor_mask = np.ones(shape, dtype=bool)
+    sensor_mask[:, 120:] = False
+    context = dataclasses.replace(
+        make_nav_context(
+            image, extfov_margin_vu=(8, 8), fit_camera_rotation=True, max_rotation_deg=5.0
+        ),
+        sensor_mask_ext=sensor_mask,
+    )
+    result = BodyDiscCorrelateNav().navigate([seen, hidden], context)
+    assert isinstance(seen.geometry, BodyDiscGeometry)
+    assert result.abstained_pivot_vu == pytest.approx(seen.geometry.predicted_center_vu)
+
+
+def test_body_disc_pivot_leaves_out_a_disc_wholly_behind_a_nearer_disc(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A disc a nearer disc covers whole adds nothing to the composite or the pivot."""
+    shape = (120, 120)
+    image = disc_image(shape, (60.0, 60.0), 20.0)
+    near, behind = (
+        _make_disc_feature(
+            name,
+            extfov_shape=shape,
+            image_center_vu=center,
+            radius=radius,
+            planted_offset_vu=(1.0, -1.0),
+            subject_range_km=range_km,
+        )
+        for name, center, radius, range_km in (
+            ('moonA', (60.0, 60.0), 20.0, 1.0e6),
+            ('moonB', (60.0, 65.0), 8.0, 2.0e6),
+        )
+    )
+    context = make_nav_context(
+        image, extfov_margin_vu=(8, 8), fit_camera_rotation=True, max_rotation_deg=5.0
+    )
+    result = BodyDiscCorrelateNav().navigate([near, behind], context)
+    assert isinstance(near.geometry, BodyDiscGeometry)
+    assert result.abstained_pivot_vu == pytest.approx(near.geometry.predicted_center_vu)
 
 
 def _navigate_with_cov_terms(
@@ -482,361 +541,6 @@ def test_body_disc_size_term_scales_covariance_with_diameter(
         )
 
 
-_ROTATION_STUB_INPUTS: dict[str, Any] = {
-    'image': np.zeros((8, 8)),
-    'template_img': np.zeros((8, 8)),
-    'template_mask': np.ones((8, 8), dtype=bool),
-    'pivot_vu': (4.0, 4.0),
-    'max_offset_vu': (2, 2),
-    'data_mask': None,
-    'upsample_factor': 4,
-    'consistency_tol': 5.0,
-}
-
-
-def _record_pyramid_rotations(
-    monkeypatch: pytest.MonkeyPatch,
-    technique: BodyDiscCorrelateNav,
-    *,
-    used_gradient: bool = False,
-) -> list[tuple[float, bool | str]]:
-    """Replace the full NCC pyramid with a stub that records each call's rotation and mode.
-
-    Parameters:
-        monkeypatch: The pytest monkeypatch fixture.
-        technique: The technique whose pyramid is replaced.
-        used_gradient: The mode the stub reports it picked.
-
-    Returns:
-        The list each pyramid's rotation, in radians, and requested mode are appended to.
-    """
-    calls: list[tuple[float, bool | str]] = []
-
-    def _ncc_at_rotation(
-        *, theta_rad: float, use_gradient: bool | str, **_kwargs: Any
-    ) -> dict[str, Any]:
-        calls.append((theta_rad, use_gradient))
-        return {'used_gradient': used_gradient, 'quality': 1.0}
-
-    monkeypatch.setattr(technique, '_ncc_at_rotation', _ncc_at_rotation)
-    return calls
-
-
-def _stub_rotation_steps(monkeypatch: pytest.MonkeyPatch, *, refined_deg: float) -> list[bool]:
-    """Replace the rotation scan and refinement with stubs.
-
-    The scan returns zero rotation and every refinement returns ``refined_deg``.
-
-    Parameters:
-        monkeypatch: The pytest monkeypatch fixture.
-        refined_deg: The rotation every refinement returns, in degrees.
-
-    Returns:
-        The list each scale's surfaces append the mode they were built in to.
-    """
-    modes: list[bool] = []
-    build = disc_module._rotation_surfaces
-
-    def _surfaces(**kwargs: Any) -> disc_module._RotationSurfaces:
-        modes.append(kwargs['use_gradient'])
-        return build(**kwargs)
-
-    def _scan(*_args: Any) -> disc_module._RotationPose:
-        return disc_module._RotationPose(theta_rad=0.0, shift_vu=(0.0, 0.0), ncc=0.5)
-
-    def _refine(*_args: Any, **_kwargs: Any) -> disc_module._RotationPose:
-        return disc_module._RotationPose(
-            theta_rad=np.deg2rad(refined_deg), shift_vu=(0.0, 0.0), ncc=0.9
-        )
-
-    monkeypatch.setattr(disc_module, '_rotation_surfaces', _surfaces)
-    monkeypatch.setattr(disc_module, '_scan_rotations', _scan)
-    monkeypatch.setattr(disc_module, '_refine_pose', _refine)
-    return modes
-
-
-def test_rotation_surfaces_zero_the_image_outside_the_data_mask() -> None:
-    """Filtering never leaves image values where the data mask is false."""
-    image = np.zeros((32, 32))
-    image[:, :16] = 100.0
-    data_mask = np.zeros((32, 32), dtype=bool)
-    data_mask[:, :16] = True
-    surfaces = disc_module._rotation_surfaces(
-        image=image,
-        template_img=image,
-        template_mask=data_mask,
-        data_mask=data_mask,
-        pivot_vu=(16.0, 16.0),
-        use_gradient=False,
-        scale=2,
-    )
-    assert surfaces.data_mask is not None
-    assert not np.any(surfaces.image[~surfaces.data_mask])
-
-
-def test_rotation_search_returns_the_pyramid_at_the_refined_rotation(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The search reports the refined rotation and runs the full pyramid there."""
-    technique = BodyDiscCorrelateNav()
-    pyramids = _record_pyramid_rotations(monkeypatch, technique)
-    _stub_rotation_steps(monkeypatch, refined_deg=1.37)
-    theta, _, _ = technique._search_rotation(max_rotation_deg=5.0, **_ROTATION_STUB_INPUTS)
-    assert theta == pytest.approx(np.deg2rad(1.37))
-    assert [rotation for rotation, _ in pyramids] == pytest.approx([0.0, np.deg2rad(1.37)])
-
-
-def test_rotation_search_compares_in_the_unrotated_pyramids_mode(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Both scales of the search compare in the mode the unrotated pyramid picked."""
-    technique = BodyDiscCorrelateNav()
-    _record_pyramid_rotations(monkeypatch, technique, used_gradient=True)
-    modes = _stub_rotation_steps(monkeypatch, refined_deg=0.0)
-    technique._search_rotation(max_rotation_deg=5.0, **_ROTATION_STUB_INPUTS)
-    assert modes == [True, True]
-
-
-def test_rotation_search_runs_the_final_pyramid_in_the_picked_mode(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The final pyramid runs in the mode the unrotated pyramid picked, not both."""
-    technique = BodyDiscCorrelateNav()
-    pyramids = _record_pyramid_rotations(monkeypatch, technique, used_gradient=True)
-    _stub_rotation_steps(monkeypatch, refined_deg=0.0)
-    technique._search_rotation(max_rotation_deg=5.0, **_ROTATION_STUB_INPUTS)
-    assert [mode for _, mode in pyramids] == ['auto', True]
-
-
-def _elongated_template(shape: tuple[int, int]) -> tuple[NDArrayFloatType, NDArrayBoolType]:
-    """Build a shaded ellipse template centered in ``shape``, long along u.
-
-    Parameters:
-        shape: The template's shape.
-
-    Returns:
-        The template image and its mask.
-    """
-    vs, us = np.meshgrid(np.arange(shape[0]), np.arange(shape[1]), indexing='ij')
-    dv = (vs - (shape[0] - 1) / 2.0) / 28.0
-    du = (us - (shape[1] - 1) / 2.0) / 80.0
-    inside = dv**2 + du**2 <= 1.0
-    template = np.where(inside, 50.0 + 40.0 * du + 20.0 * dv, 0.0)
-    return template.astype(np.float64), inside
-
-
-def _rolled_frame(
-    roll_deg: float, shift_vu: tuple[float, float]
-) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayBoolType, tuple[float, float]]:
-    """Return a frame showing the elongated template turned and shifted.
-
-    Parameters:
-        roll_deg: The planted rotation about the template's center, in degrees.
-        shift_vu: The planted shift ``(dv, du)`` after the rotation, in pixels.
-
-    Returns:
-        The frame, the unturned template, its mask, and the pivot.
-    """
-    shape = (200, 240)
-    template, mask = _elongated_template(shape)
-    pivot = ((shape[0] - 1) / 2.0, (shape[1] - 1) / 2.0)
-    matrix, offset = disc_module._inverse_pose_affine(pivot, np.deg2rad(roll_deg), shift_vu)
-    frame = affine_transform(template, matrix, offset, order=3)
-    return frame, template, mask, pivot
-
-
-def test_rotation_search_recovers_a_planted_rotation_between_scan_angles() -> None:
-    """A rotation between the scan's 1 deg angles is recovered to 0.02 deg."""
-    frame, template, mask, pivot = _rolled_frame(1.37, (2.4, -3.3))
-    theta, _, _ = BodyDiscCorrelateNav()._search_rotation(
-        image=frame,
-        template_img=template,
-        template_mask=mask,
-        pivot_vu=pivot,
-        max_offset_vu=(10, 10),
-        data_mask=None,
-        upsample_factor=16,
-        max_rotation_deg=5.0,
-        consistency_tol=5.0,
-    )
-    assert np.rad2deg(theta) == pytest.approx(1.37, abs=0.02)
-
-
-def test_rotation_search_reports_the_planted_shift() -> None:
-    """The full pyramid at the recovered rotation reports the planted shift.
-
-    The tolerance is the pyramid's own: at exactly the planted rotation it reports
-    (2.4375, -3.1875) on this frame.
-    """
-    frame, template, mask, pivot = _rolled_frame(1.37, (2.4, -3.3))
-    _, ncc_result, _ = BodyDiscCorrelateNav()._search_rotation(
-        image=frame,
-        template_img=template,
-        template_mask=mask,
-        pivot_vu=pivot,
-        max_offset_vu=(10, 10),
-        data_mask=None,
-        upsample_factor=16,
-        max_rotation_deg=5.0,
-        consistency_tol=5.0,
-    )
-    assert ncc_result['offset'] == pytest.approx((2.4, -3.3), abs=0.15)
-
-
-def _rolled_ellipse_navigation(
-    *,
-    stamp_center_vu: tuple[int, int],
-    roll_deg: float,
-    planted_offset_vu: tuple[float, float],
-    make_nav_context: NavContextFactory,
-) -> NavTechniqueResult:
-    """Navigate an elongated body in a frame rolled about the field-of-view center.
-
-    The frame is the simulator's: a body predicted at ``x`` from the center is drawn at
-    ``C + R (x + d)``, ``R`` being the roll and ``d`` the planted offset.
-
-    Parameters:
-        stamp_center_vu: The predicted body center, which is also the middle of its stamp.
-        roll_deg: The planted roll about the field-of-view center, in degrees.
-        planted_offset_vu: The planted offset ``d`` in pixels.
-        make_nav_context: The context factory.
-
-    Returns:
-        The technique's result with rotation fitting on.
-    """
-    ext_shape = (664, 664)
-    center = ((ext_shape[0] - 1) / 2.0, (ext_shape[1] - 1) / 2.0)
-    stamp, stamp_mask = _elongated_template((61, 165))
-    v_min = stamp_center_vu[0] - 30
-    u_min = stamp_center_vu[1] - 82
-    bbox = (v_min, u_min, v_min + 61, u_min + 165)
-    template = np.zeros(ext_shape, np.float64)
-    template[bbox[0] : bbox[2], bbox[1] : bbox[3]] = stamp
-    roll_rad = np.deg2rad(roll_deg)
-    rotation = np.array(
-        [[np.cos(roll_rad), -np.sin(roll_rad)], [np.sin(roll_rad), np.cos(roll_rad)]]
-    )
-    turned_offset = rotation @ np.asarray(planted_offset_vu)
-    matrix, offset = disc_module._inverse_pose_affine(
-        center, roll_rad, (float(turned_offset[0]), float(turned_offset[1]))
-    )
-    image = affine_transform(template, matrix, offset, order=3)
-    feature = dataclasses.replace(
-        _make_disc_feature(
-            'moonA',
-            extfov_shape=ext_shape,
-            image_center_vu=(float(stamp_center_vu[0]), float(stamp_center_vu[1])),
-            radius=20.0,
-        ),
-        geometry=BodyDiscGeometry(
-            bbox_extfov_vu=bbox,
-            predicted_center_vu=(float(stamp_center_vu[0]), float(stamp_center_vu[1])),
-            overflow_fraction=0.0,
-        ),
-        template_img=stamp,
-        template_mask=stamp_mask,
-    )
-    context = make_nav_context(
-        image, extfov_margin_vu=(32, 32), fit_camera_rotation=True, max_rotation_deg=5.0
-    )
-    return BodyDiscCorrelateNav().navigate([feature], context)
-
-
-def test_rotation_offset_of_an_off_center_body_is_about_the_fov_center(
-    make_nav_context: NavContextFactory,
-) -> None:
-    """A body 300 px from the center, rolled 2 deg about it, reports the planted offset."""
-    result = _rolled_ellipse_navigation(
-        stamp_center_vu=(633, 351),
-        roll_deg=2.0,
-        planted_offset_vu=(3.0, -2.0),
-        make_nav_context=make_nav_context,
-    )
-    assert result.offset_px == pytest.approx((3.0, -2.0), abs=0.2)
-
-
-def test_rotation_angle_of_an_off_center_body_is_the_planted_roll(
-    make_nav_context: NavContextFactory,
-) -> None:
-    """The fitted angle is the planted roll whatever the pivot."""
-    result = _rolled_ellipse_navigation(
-        stamp_center_vu=(633, 351),
-        roll_deg=2.0,
-        planted_offset_vu=(3.0, -2.0),
-        make_nav_context=make_nav_context,
-    )
-    assert result.rotation_rad is not None
-    assert np.rad2deg(result.rotation_rad) == pytest.approx(2.0, abs=0.05)
-
-
-def test_rotation_offset_of_a_centered_body_is_unchanged(
-    make_nav_context: NavContextFactory,
-) -> None:
-    """A body on the field-of-view center reports the shift the search found."""
-    result = _rolled_ellipse_navigation(
-        stamp_center_vu=(332, 332),
-        roll_deg=0.0,
-        planted_offset_vu=(3.0, -2.0),
-        make_nav_context=make_nav_context,
-    )
-    assert result.offset_px == pytest.approx((3.0, -2.0), abs=0.15)
-
-
-def test_rotation_search_stays_within_the_cap() -> None:
-    """A rotation past the cap is reported at the cap."""
-    frame, template, mask, pivot = _rolled_frame(3.0, (0.0, 0.0))
-    theta, _, _ = BodyDiscCorrelateNav()._search_rotation(
-        image=frame,
-        template_img=template,
-        template_mask=mask,
-        pivot_vu=pivot,
-        max_offset_vu=(10, 10),
-        data_mask=None,
-        upsample_factor=16,
-        max_rotation_deg=2.0,
-        consistency_tol=5.0,
-    )
-    assert np.rad2deg(theta) == pytest.approx(2.0)
-
-
-def test_rotate_template_leaves_zero_rotation_unchanged() -> None:
-    """At zero rotation the template is returned exactly as it was."""
-    template, mask = _elongated_template((60, 80))
-    rotated, _ = disc_module._rotate_template(template, mask, (29.5, 39.5), 0.0)
-    np.testing.assert_allclose(rotated, template, rtol=0.0, atol=1e-9)
-
-
-def test_refine_pose_without_data_keeps_the_start() -> None:
-    """A refinement with no image data to compare returns its starting pose."""
-    frame, template, mask, pivot = _rolled_frame(1.0, (0.0, 0.0))
-    surfaces = disc_module._RotationSurfaces(
-        scale=1,
-        image=frame,
-        template=template,
-        mask=mask,
-        data_mask=np.zeros(frame.shape, dtype=bool),
-        pivot_vu=pivot,
-    )
-    start = disc_module._RotationPose(theta_rad=0.0, shift_vu=(0.0, 0.0), ncc=0.5)
-    refined = disc_module._refine_pose(
-        surfaces, start, bounds_deg=(-5.0, 5.0), max_offset_vu=(10, 10), step_deg=0.1
-    )
-    assert refined == start
-
-
-def test_refine_pose_stays_within_its_bounds() -> None:
-    """A refinement toward a rotation past its bounds stops at the nearer bound."""
-    frame, template, mask, pivot = _rolled_frame(3.0, (0.0, 0.0))
-    surfaces = disc_module._RotationSurfaces(
-        scale=1, image=frame, template=template, mask=mask, data_mask=None, pivot_vu=pivot
-    )
-    start = disc_module._RotationPose(theta_rad=0.0, shift_vu=(0.0, 0.0), ncc=0.5)
-    refined = disc_module._refine_pose(
-        surfaces, start, bounds_deg=(-1.0, 1.0), max_offset_vu=(10, 10), step_deg=0.1
-    )
-    assert np.rad2deg(refined.theta_rad) == pytest.approx(1.0)
-
-
 def _record_pyramid_refinements(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Record the final-pass refinement of every pyramid the disc technique runs.
 
@@ -873,13 +577,14 @@ def test_body_disc_translation_refines_on_the_highpass_cross_power(
     assert calls == ['highpass_cross_power']
 
 
-def test_body_disc_rotation_samples_refine_on_the_highpass_cross_power(
+def test_body_disc_with_rotation_fitting_runs_one_translation_correlation(
     monkeypatch: pytest.MonkeyPatch,
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
 ) -> None:
-    """The rotation search's full pyramid refines its final pass on the high-pass surface."""
+    """With rotation fitting on, the disc searches no angle: one correlation, as without."""
     calls = _record_pyramid_refinements(monkeypatch)
-    inputs = {**_ROTATION_STUB_INPUTS, 'image': np.ones((8, 8))}
-    BodyDiscCorrelateNav()._ncc_at_rotation(theta_rad=0.0, use_gradient='auto', **inputs)
+    _navigate_with_rotation_fitting(disc_image, make_nav_context)
     assert calls == ['highpass_cross_power']
 
 

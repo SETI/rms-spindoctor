@@ -28,7 +28,9 @@ Two paths share one technique:
   candidates: the star need not be the strongest thing in a wide window.
   Every two candidates of two different stars that agree within
   ``max_residual_px`` form a cross-checked pair, backed by every searched
-  star with a candidate where the pair's offset puts it.  An offset the
+  star with a candidate where the pair's offset puts it.  With the camera's
+  rotation fitted, a pair must also turn by less than ``max_rotation_deg``,
+  and two pairs are compared by where they put the searched stars.  An offset the
   other stars refute (three found elsewhere, as bright as they should be,
   and none at it; or stars at least as bright as the pair's fainter star,
   on clear sky there, showing nothing) is set aside.  The best backed
@@ -112,6 +114,7 @@ from spindoctor.nav_technique.nav_technique import (
     reported_position_vu,
     rotation_unobservable_sigma_rad,
     search_window_for_obs,
+    shift_about_pivot,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import StarUniqueMatchTuning
@@ -300,13 +303,15 @@ class StarUniqueMatchNav(NavTechnique):
         candidates, one in each of two stars' windows, whose residual is within
         ``max_residual_px`` is a cross-checked pair (:func:`pair_hypotheses`), supported by
         every searched star with a candidate within ``2 * max_residual_px`` of where the
-        pair's solution puts that star.  Pairs are judged best supported first, and a pair
-        is set aside when the other stars rule it out (:meth:`_ruled_out`).  The best
-        supported pair not set aside is the answer; of several equally supported pairs
-        more than ``2 * max_residual_px`` apart, the one whose sources are brightest for
-        the stars' predicted SNR (:func:`pair_brightness`).  It is spurious when another
-        of them is within ``pair_vote_peak_factor`` of that brightness: the stars back two
-        answers equally, one of them a coincidence that cannot be told from the other.
+        pair's solution puts that star.  When the camera's rotation is fitted, a pair whose
+        rotation reaches ``max_rotation_deg`` is not a cross-checked pair.  Pairs are judged
+        best supported first, and a pair is set aside when the other stars rule it out
+        (:meth:`_ruled_out`).  The best supported pair not set aside is the answer; of
+        several equally supported pairs that put some searched star more than
+        ``2 * max_residual_px`` apart, the one whose sources are brightest for the stars'
+        predicted SNR (:func:`pair_brightness`).  It is spurious when another of them is
+        within ``pair_vote_peak_factor`` of that brightness: the stars back two answers
+        equally, one of them a coincidence that cannot be told from the other.
 
         Parameters:
             ranked: Usable star features, brightest predicted SNR first.
@@ -322,11 +327,14 @@ class StarUniqueMatchNav(NavTechnique):
             every pair is ruled out, or ``None`` when no pair passes the residual
             cross-check (the caller then tries the 1-star path).
         """
+        predictions = [predicted_vu(star) for star in searched]
         hypotheses = pair_hypotheses(
-            [predicted_vu(star) for star in searched],
+            predictions,
             sources,
             max_residual_px=self.tuning.max_residual_px,
-            fit_rotation=bool(context.fit_camera_rotation),
+            max_rotation_rad=(
+                math.radians(context.max_rotation_deg) if context.fit_camera_rotation else None
+            ),
         )
         self.logger.info(
             'Two-star path: %d cross-checked pair(s) among the sources of %d star(s) '
@@ -346,6 +354,7 @@ class StarUniqueMatchNav(NavTechnique):
             brightness=lambda hyp: pair_brightness(
                 image_ext, hyp, searched, box_half_px=self.tuning.centroid_box_half_px
             ),
+            predictions=predictions,
             tolerance_px=tolerance_px,
             rival_factor=self.tuning.pair_vote_peak_factor,
         )
@@ -631,6 +640,24 @@ class StarUniqueMatchNav(NavTechnique):
         offset_v, offset_u = solved.offset_vu
         residual_px = solved.residual_px
         rotation_rad = solved.rotation_rad
+        cov = two_star_covariance(
+            chosen[0], chosen[1], residual_px=residual_px, fit_rotation=fit_rotation
+        )
+        # Model-error floor (#210); rationale on add_model_error_floor.
+        cov = add_model_error_floor(cov, self.tuning.model_error_floor_px)
+        pred_a = predicted_vu(chosen[0])
+        pred_b = predicted_vu(chosen[1])
+        midpoint = (0.5 * (pred_a[0] + pred_b[0]), 0.5 * (pred_a[1] + pred_b[1]))
+        if rotation_rad is not None:
+            # The pair's translation turns about pixel (0, 0).  About the midpoint of
+            # the two predictions it is how far the stars moved, which the search
+            # window bounds, and it is where the covariance is stated.
+            offset_v, offset_u = shift_about_pivot(
+                solved.offset_vu,
+                rotation_rad,
+                from_pivot_vu=(0.0, 0.0),
+                to_pivot_vu=midpoint,
+            )
         # Brightness-margin diagnostic: magnitude difference to the
         # next-brightest *unmatched* predictable star.  When only two
         # predictable stars exist (no third star in ``rest``) the
@@ -674,11 +701,6 @@ class StarUniqueMatchNav(NavTechnique):
             confidence,
         )
         feature_ids = (chosen[0].feature_id, chosen[1].feature_id)
-        cov = two_star_covariance(
-            chosen[0], chosen[1], residual_px=residual_px, fit_rotation=fit_rotation
-        )
-        # Model-error floor (#210); rationale on add_model_error_floor.
-        cov = add_model_error_floor(cov, self.tuning.model_error_floor_px)
         sigma_rotation_rad: float | None = None
         if fit_rotation:
             sigma_rotation_rad = float(np.sqrt(max(float(cov[2, 2]), 0.0)))
@@ -687,6 +709,14 @@ class StarUniqueMatchNav(NavTechnique):
                 math.degrees(rotation_rad if rotation_rad is not None else 0.0),
                 math.degrees(sigma_rotation_rad),
                 ', AT_EDGE' if rotation_at_edge else '',
+            )
+        if rotation_rad is not None:
+            (offset_v, offset_u), cov = self._offset_about_boresight(
+                (offset_v, offset_u),
+                cov,
+                rotation_rad=rotation_rad,
+                pivot_vu=midpoint,
+                context=context,
             )
         return NavTechniqueResult(
             technique_name=self.name,
@@ -907,6 +937,7 @@ class StarUniqueMatchNav(NavTechnique):
             diagnostics=diagnostics,
             rotation_rad=0.0 if fit_rotation else None,
             sigma_rotation_rad=(rotation_unobservable_sigma_rad() if fit_rotation else None),
+            abstained_pivot_vu=predicted_vu(star) if fit_rotation else None,
         )
 
     @staticmethod

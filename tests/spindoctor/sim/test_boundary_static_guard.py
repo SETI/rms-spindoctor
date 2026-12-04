@@ -108,6 +108,7 @@ _NAVIGATOR_SIM_MODULES: tuple[str, ...] = (
     'spindoctor.sim.shared',
     'spindoctor.sim.scene.idealized',
     'spindoctor.sim.scene.idealized_ring',
+    'spindoctor.sim.scene.idealized_ring_orbit',
     'spindoctor.sim.scene.idealized_camera',
 )
 # The simulator modules the shared directory below (relative to the spindoctor package)

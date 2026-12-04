@@ -78,8 +78,8 @@ class FeatureBoundaries:
 
     Parameters:
         inner: The orbit radius ``r_e`` at each longitude.
-        outer: The orbit radius widened by the feature's width at each longitude, or None
-            for the kinds without a width (``edge`` and ``wave``).
+        outer: The radius of a band's outer edge at each longitude, or None for the
+            kinds without a band (``edge`` and ``wave``).
     """
 
     inner: NDArrayFloatType
@@ -110,8 +110,8 @@ class FootprintCells:
 
 
 def feature_boundaries(
-    layout: RingFeatureLayout,
     orbit: RingOrbit,
+    outer_orbit: RingOrbit | None,
     lam: NDArrayFloatType,
     *,
     epoch: float,
@@ -120,8 +120,10 @@ def feature_boundaries(
     """Return a feature's orbit radii at ring-plane longitudes ``lam``.
 
     Parameters:
-        layout: The feature's radial layout, in render-grid units.
         orbit: The feature's orbit, scaled to the render grid.
+        outer_orbit: The orbit of a band's outer edge
+            (:func:`~spindoctor.sim.shared.ring_layout.band_outer_orbit`), scaled to the
+            render grid, or None for a kind without a band.
         lam: Ring-plane longitudes from the ascending node, in radians.
         epoch: Ring epoch in TDB seconds.
         time: Scene time in TDB seconds.
@@ -131,8 +133,8 @@ def feature_boundaries(
     """
     inner = compute_orbit_radii(lam, orbit, epoch=epoch, time=time)
     outer: NDArrayFloatType | None = None
-    if layout.width is not None:
-        outer = compute_orbit_radii(lam, orbit.widened(layout.width), epoch=epoch, time=time)
+    if outer_orbit is not None:
+        outer = compute_orbit_radii(lam, outer_orbit, epoch=epoch, time=time)
     return FeatureBoundaries(inner=inner, outer=outer)
 
 
