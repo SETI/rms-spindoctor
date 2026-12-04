@@ -5399,8 +5399,10 @@ are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The
 scene editor carries the list through but doesn't edit it. When an edit
-separates a listed pair, Save Scene removes that path from the list, and the
-status bar reports it.
+separates a listed pair, the path stays in the list, so validation refuses the
+scene: the status bar gives the reason, and Save Scene refuses to write the file
+and shows the reason in its error dialog. The author corrects the list in the
+scene file.
 
 .. _sim-catalog-workflow:
 
