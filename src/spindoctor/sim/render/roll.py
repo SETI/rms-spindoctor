@@ -6,9 +6,12 @@ positions and orientations, the direction a body is lit from, stars, star smear,
 companions, the background sky, and the ring system.  The scene states all of it as
 the unrolled camera would see it, the navigator predicts that unrolled scene, and the
 renderer draws it rolled.  This module turns a body about its own center, turns any
-image-plane vector, and gives the translation that follows the turn; the scene
-radiance stage turns body and ring centers about the frame center, and the star
-renderer and the optics smear turn the rest.
+image-plane vector, and gives the translation that follows the turn.  It also holds
+:class:`Pointing`, the planted pointing error of one render: the offset, the roll, and
+the parallax of a planted spacecraft-ephemeris error.  The scene radiance stage builds
+it once, and every body and ring system takes its place on the frame from it.  The star
+and sky renderers take the same roll and shift, and the optics smear turns by the same
+roll.
 
 The roll angle runs from ``+v`` toward ``+u``: a positive roll carries a point at
 ``(dv, du)`` from the pivot to ``(cos * dv - sin * du, sin * dv + cos * du)``.  This
@@ -44,14 +47,18 @@ never learns it.
 """
 
 import math
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any, TypeVar
 
+import numpy as np
+
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
 from spindoctor.sim.scene.truth_body import Body, BodyTransitMoon, BodyTransitShadow
 
-__all__ = ['boresight_shift', 'roll_body', 'turn_vector']
+__all__ = ['Pointing', 'boresight_shift', 'roll_body', 'scene_pointing', 'turn_vector']
 
 _OffsetBlock = TypeVar('_OffsetBlock', BodyTransitMoon, BodyTransitShadow)
 
@@ -90,6 +97,125 @@ def boresight_shift(offset_v: float, offset_u: float, *, roll_deg: float) -> tup
         The shift ``(dv, du)``, in the offset's units.
     """
     return turn_vector(offset_v, offset_u, roll_deg=roll_deg)
+
+
+@dataclass(frozen=True)
+class Pointing:
+    """The planted pointing error of one render, on its render grid.
+
+    A planted spacecraft-ephemeris error moves an object at range ``R`` km by the
+    planted image-plane error times ``reference_range_km / R``, so near objects move
+    more than far ones and stars, at infinity, do not move.  The roll then turns the
+    object about the frame center, and the boresight shift moves it with everything
+    else (see the module docstring).
+
+    Parameters:
+        grid: The render grid.
+        roll_deg: The planted roll in degrees, from ``+v`` toward ``+u``.
+        shift_v: The planted offset turned by the roll, v, in render pixels
+            (:func:`boresight_shift`).
+        shift_u: The u component of the same shift.
+        parallax_v: The planted ephemeris error, v, in detector pixels at the
+            reference range; 0 when the scene plants none.
+        parallax_u: The u component of the same error.
+        reference_range_km: The range at which the ephemeris error is stated, or None
+            when the scene plants none.  An error stated without a range has a
+            reference range of 0 and moves every object by 0.
+    """
+
+    grid: RenderGrid
+    roll_deg: float
+    shift_v: float
+    shift_u: float
+    parallax_v: float = 0.0
+    parallax_u: float = 0.0
+    reference_range_km: float | None = None
+
+    @property
+    def center_v(self) -> float:
+        """The frame center's v, the roll's pivot, in detector pixels."""
+        return self.grid.detector_shape[0] / 2.0
+
+    @property
+    def center_u(self) -> float:
+        """The frame center's u in detector pixels."""
+        return self.grid.detector_shape[1] / 2.0
+
+    def parallax(self, range_km: float) -> tuple[float, float]:
+        """The ephemeris parallax of an object at a range, in detector pixels.
+
+        Parameters:
+            range_km: The object's range in km.
+
+        Returns:
+            The displacement ``(dv, du)``; zero for an object at no positive range or
+            when the scene plants no ephemeris error.
+        """
+        if self.reference_range_km is None or range_km <= 0.0:
+            return 0.0, 0.0
+        factor = self.reference_range_km / range_km
+        return self.parallax_v * factor, self.parallax_u * factor
+
+    def place(self, v: float, u: float, *, range_km: float | None) -> tuple[float, float]:
+        """Place an object's stated position on the render grid, before the shift.
+
+        The parallax at the object's range moves the position, and the roll turns it
+        about the frame center.  Adding ``(shift_v, shift_u)`` gives the position the
+        object is drawn at.
+
+        Parameters:
+            v: The stated position's v in detector pixel corner coordinates.
+            u: The stated position's u.
+            range_km: The object's range in km, or None for an object without a range,
+                which the parallax leaves in place.
+
+        Returns:
+            The position ``(v, u)`` in render pixels.
+        """
+        if range_km is not None:
+            parallax_v, parallax_u = self.parallax(range_km)
+            v += parallax_v
+            u += parallax_u
+        if self.roll_deg != 0.0:
+            roll_cos = float(np.cos(np.radians(self.roll_deg)))
+            roll_sin = float(np.sin(np.radians(self.roll_deg)))
+            rel_v = v - self.center_v
+            rel_u = u - self.center_u
+            v = self.center_v + roll_cos * rel_v - roll_sin * rel_u
+            u = self.center_u + roll_sin * rel_v + roll_cos * rel_u
+        return self.grid.to_render_point(v, u)
+
+
+def scene_pointing(scene: Scene, grid: RenderGrid) -> Pointing:
+    """The planted pointing error of a scene's render.
+
+    Parameters:
+        scene: The typed scene, which states the offset, the roll, and any
+            spacecraft-ephemeris error.
+        grid: The render grid.
+
+    Returns:
+        The render's pointing error.
+    """
+    roll_deg = float(declared_value(scene, 'offset_rotation_deg'))
+    planted = grid.to_render_point(
+        float(declared_value(scene, 'offset_v')), float(declared_value(scene, 'offset_u'))
+    )
+    shift_v, shift_u = boresight_shift(*planted, roll_deg=roll_deg)
+    spk_error = scene.spk_error
+    if spk_error is None:
+        return Pointing(grid=grid, roll_deg=roll_deg, shift_v=shift_v, shift_u=shift_u)
+    return Pointing(
+        grid=grid,
+        roll_deg=roll_deg,
+        shift_v=shift_v,
+        shift_u=shift_u,
+        parallax_v=float(declared_value(spk_error, 'dv_px')),
+        parallax_u=float(declared_value(spk_error, 'du_px')),
+        reference_range_km=(
+            0.0 if spk_error.reference_range_km is None else float(spk_error.reference_range_km)
+        ),
+    )
 
 
 def _turned_offset_block(block: _OffsetBlock | None, *, roll_deg: float) -> _OffsetBlock | None:

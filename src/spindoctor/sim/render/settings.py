@@ -45,7 +45,7 @@ from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
-from spindoctor.sim.scene.truth_optics import OpticsDistortion, OpticsPsf
+from spindoctor.sim.scene.truth_optics import OpticsDistortion, OpticsPsf, OpticsSmear
 
 __all__ = ['RenderSettings', 'resolve_render_settings']
 
@@ -72,6 +72,8 @@ class RenderSettings:
         psf_truncation_px: The camera's PSF truncation radius, in detector pixels.
         distortion: The residual distortion block the optics stage applies, or None
             when the render applies none.
+        smear: The scene's motion-smear entries, which the optics stage applies; empty
+            for a scene without smear.
         detector: The resolved detector parameters, among them the active detector
             artifact modes with their resolved configurations.
         telemetry_modes: The resolved configuration of each telemetry artifact mode the
@@ -85,6 +87,7 @@ class RenderSettings:
     psf: OpticsPsf | None
     psf_truncation_px: int
     distortion: OpticsDistortion | None
+    smear: tuple[OpticsSmear, ...]
     detector: DetectorParams
     telemetry_modes: Mapping[str, dict[str, Any]]
 
@@ -95,6 +98,16 @@ class RenderSettings:
             return 0.0
         sigma_v = float(declared_value(self.psf, 'sigma_v'))
         return max(sigma_v, float(value_or(self.psf.sigma_u, sigma_v)))
+
+    @property
+    def differential_smear(self) -> bool:
+        """Whether the smear moves one class of object apart from the others.
+
+        A smear entry for the stars, the bodies, or the rings alone makes the smear
+        differential, and the radiance stage then draws each class into a layer of its
+        own (:class:`~spindoctor.sim.render.stages.RadianceLayers`).
+        """
+        return any(declared_value(entry, 'object_class') != 'all' for entry in self.smear)
 
     def log_lines(self) -> list[str]:
         """Format the settings as lines for a log, a window, or a terminal.
@@ -228,6 +241,7 @@ def resolve_render_settings(scene: Scene, *, preview: bool = False) -> RenderSet
         psf=psf,
         psf_truncation_px=psf_truncation_px,
         distortion=distortion,
+        smear=tuple(scene.optics.smear or ()) if scene.optics is not None else (),
         detector=resolve_detector_params(scene, default_groups=groups),
         telemetry_modes=_resolve_telemetry_modes(scene),
     )

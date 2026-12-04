@@ -123,12 +123,16 @@ relative to ``sim/render/``):
    * - ``pipeline.py``
      - The fixed-order stage registry and ``run_pipeline`` driver.
    * - ``radiance/compose.py``
-     - Composes the noise-free signal image: background stars, catalog stars,
-       and the body/ring stack depth-sorted far to near.
+     - Composes the noise-free signal image in named steps: the pointing error, the
+       background and catalog stars, the placement of the bodies and the ring
+       system, the compositing, the per-class layers for differential smear, and the
+       truth.
    * - ``radiance/compositing.py``
-     - The radiance stage's ring-screen machinery: applies the ring system to
-       the pixels that go into the stack at each depth, and enforces the
-       explicit-``range_km`` depth contract on every overlap.
+     - The radiance stage's compositing step: paints the bodies and the ring system
+       far to near, applies the ring system to the pixels that go into the stack at
+       each depth, enforces the explicit-``range_km`` depth contract on every
+       overlap inside the frame, dims the stars behind the stack, and replays the
+       stack class by class for differential smear.
    * - ``bodies/render.py`` / ``bodies/placement.py``
      - Sends each body to the renderer that draws it, chooses the canvas it is drawn
        on, and moves the drawing into the frame (see :ref:`sim-body-renderer`).
@@ -153,8 +157,9 @@ relative to ``sim/render/``):
        perturbed orbits, projected through the shared opening-angle
        geometry, lit by the single-scattering closed forms, and composited
        as a transmission screen (see :ref:`sim-ring-system`).
-   * - ``radiance/stars.py``
-     - Star and background-star-field renderers.
+   * - ``radiance/stars.py`` / ``radiance/sky.py``
+     - The catalog-star renderer with the point-mass deposit, and the background
+       sky field.
    * - ``optics/stage.py``
      - The optical-path stage: it runs motion smear, residual distortion, the
        whole-scene PSF, ghost reflections, and the stray-light field in a fixed
@@ -190,13 +195,18 @@ relative to ``sim/render/``):
        extracted from the frame truth for adversarial artifact placement.
    * - ``roll.py``
      - Turns a body, and any image-plane vector, by the planted camera roll
-       (see :ref:`the planted roll <sim-planted-roll>`).
+       (see :ref:`the planted roll <sim-planted-roll>`), and holds the render's
+       planted pointing error, which places every body and ring system.
    * - ``bodies/atmosphere.py``
      - The haze-limb layer for atmospheric (Titan-class) bodies: an
        exponential haze column over the disc and above the limb, giving a soft
        limb, a surface dimmed or hidden by the column, a terminator that
        brightens past 90 deg, and a forward-scattering ring of light at high
        phase (see :ref:`sim-atmosphere`).
+   * - ``bodies/haze_columns.py``
+     - The haze columns of that layer over the box around the body: the column
+       down to the surface over the disc, the tangent column above the limb, and
+       the disc-side structure, in that order.
    * - ``bodies/haze_scattering.py``
      - The reflectance of a haze column of finite optical depth, single and
        multiple scattering together, and the effective cosines of grazing
@@ -863,10 +873,11 @@ deterministic sorted-key JSON, validates the scene with
 :func:`spindoctor.sim.scene.validate.validate_sim_params`, runs the pipeline on a fresh frame,
 and caches the result on a key built from that JSON. The render cache holds three
 entries (``lru_cache(maxsize=3)``), one each for the scene editor's fast preview, its
-full render, and the frame the navigator reads. The star renderer, the ellipsoid and
-mesh body renderers, the relief field, and the PSF keep small caches of their own, and
-each of their modules has a public function that drops them:
+full render, and the frame that the navigator reads. The star renderer, the background sky, the ellipsoid
+and mesh body renderers, the relief field, and the PSF keep small caches of their own,
+and each of their modules has a public function that drops them:
 :func:`~spindoctor.sim.render.radiance.stars.clear_star_caches`,
+:func:`~spindoctor.sim.render.radiance.sky.clear_sky_caches`,
 :func:`~spindoctor.sim.render.bodies.render.clear_ellipsoid_shape_caches`,
 :func:`~spindoctor.sim.render.bodies.mesh.clear_mesh_shape_caches`,
 :func:`~spindoctor.sim.render.bodies.relief.clear_relief_caches`, and
@@ -1092,7 +1103,13 @@ exactly the optical effects it wants and leaves the rest at the floor.
    the per-object-class radiance layers are still separable, so the optics
    below form the image of the time-averaged radiance. A single
    ``object_class: all`` entry smears the whole scene; several entries give
-   differential smear, where each class carries its own drift vector.
+   differential smear, where each class carries its own drift vector. When the
+   render's settings call for differential smear
+   (:attr:`~spindoctor.sim.render.settings.RenderSettings.differential_smear`), the
+   radiance stage draws the stars, the bodies, and the rings each into a layer of
+   its own on the frame (:class:`~spindoctor.sim.render.stages.RadianceLayers`).
+   The smear sums the layers back, each smeared by its own vector, and drops them
+   from the frame. A differential smear over a frame without its layers raises.
 2. **Residual distortion** (:mod:`~spindoctor.sim.render.optics.distortion`) warps
    the geometric image by the low-order radial polynomial (``k1``, ``k2`` about
    the optical center) plus an optional seeded non-radial wander -- the field
@@ -5076,8 +5093,8 @@ converted floor scenes carry an explicit ``optics.psf`` block.
 
 The faint sky-count integral is truncated at the magnitude where a star's matched-filter
 signal drops to the read-noise floor over its PSF core
-(:func:`spindoctor.sim.render.radiance.stars.faint_sky_cutoff_mag`): fainter draws add nothing
-above the noise. The core counts as at least one pixel, since a core narrower than a
+(:func:`spindoctor.sim.render.radiance.sky.faint_sky_cutoff_mag`): fainter draws stay
+below the noise. The core counts as at least one pixel, since a core narrower than a
 pixel, as in a binned frame, still lands in one. That cutoff is an image-side rendering
 economy and is distinct from the navigator's own published-config detection limit
 (:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.star_max_usable_vmag`), which is derived from

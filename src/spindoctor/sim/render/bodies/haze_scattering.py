@@ -95,12 +95,15 @@ to 1.8 times high at 10 deg and 1.1 to 1.3 times high at 15 deg, and they fall 1
 import functools
 import math
 from dataclasses import dataclass
+from typing import cast
 
 import numpy as np
 
 from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
 
 __all__ = [
+    'MAX_EXP_ARG',
+    'HazeColumnOptics',
     'MultipleScattering',
     'effective_cosine',
     'grazing_constant',
@@ -109,6 +112,13 @@ __all__ = [
     'tangent_reflectance',
     'twilight_weight',
 ]
+
+# Largest exponent the column arithmetic evaluates: a numerical guard that keeps a
+# very short falloff length (a structured haze at the far side of the disc) from
+# overflowing to infinity.  ``exp(-tau)`` is far below any rendered value long before
+# this depth.  The cap also bounds the depth that the scattering table reads, so a
+# deeper column reflects as a column of this depth does.
+MAX_EXP_ARG = 700.0
 
 # The quadrature streams per hemisphere of the doubling-adding solution.  The phase
 # function keeps its first 2 * _STREAMS Legendre moments after delta-M truncation.
@@ -683,3 +693,101 @@ def twilight_weight(mu0: NDArrayFloatType, delta_wrap: float) -> NDArrayFloatTyp
     depression = np.arcsin(np.clip(-mu0, 0.0, 1.0))
     weight: NDArrayFloatType = np.exp(-((depression / delta_wrap) ** 2))
     return weight
+
+
+@dataclass(frozen=True)
+class HazeColumnOptics:
+    """How one body's haze scatters along a column: albedo, phase, and curvature.
+
+    Parameters:
+        albedo: The single-scattering albedo.
+        phase_function: The phase factor at the scene's phase angle.
+        multiple: The multiple-scattering table at the scene's phase angle.
+        r_mean: The mean apparent body radius in grid pixels, for the column's
+            curvature.
+        delta_wrap: The terminator-wrap width in radians, over which the haze fades
+            past the terminator.
+    """
+
+    albedo: float
+    phase_function: float
+    multiple: MultipleScattering
+    r_mean: float
+    delta_wrap: float
+
+    def surface_column(
+        self,
+        tau_los: NDArrayFloatType,
+        cosines: tuple[NDArrayFloatType, NDArrayFloatType],
+        surface: tuple[NDArrayFloatType, NDArrayFloatType],
+        height: float | NDArrayFloatType,
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The I/F of a haze column down to the surface, and its direct transmission.
+
+        Each cosine enters through the effective cosine given by the column's
+        curvature.  The transmission is that of the sunlight's path in to the surface
+        and of the path back out to the observer.
+
+        Parameters:
+            tau_los: The column's optical depth along the line of sight.
+            cosines: The emission and incidence cosines at the level that the haze
+                reflects from.
+            surface: The emission and incidence cosines at the solid surface beneath.
+            height: The haze's falloff length, a scalar or one per pixel.
+
+        Returns:
+            The haze's I/F and the column's direct transmission, one per pixel.
+        """
+        c = grazing_constant(height, self.r_mean)
+        tau = np.minimum(tau_los, MAX_EXP_ARG)
+        haze = haze_reflectance(
+            tau,
+            effective_cosine(cosines[0], c),
+            effective_cosine(cosines[1], c),
+            albedo=self.albedo,
+            phase_function=self.phase_function,
+            multiple=self.multiple,
+        ) * twilight_weight(cosines[1], self.delta_wrap)
+        mu_surface = effective_cosine(surface[0], c)
+        mu0_surface = effective_cosine(surface[1], c)
+        direct = np.exp(-np.minimum(tau * (1.0 + mu_surface / mu0_surface), MAX_EXP_ARG))
+        return haze, cast(NDArrayFloatType, direct)
+
+    def tangent_column(
+        self,
+        tau_los: NDArrayFloatType,
+        cosines: tuple[NDArrayFloatType, NDArrayFloatType],
+        far_incidence: NDArrayFloatType,
+        height: float | NDArrayFloatType,
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The I/F of a whole tangent column seen past the limb, and its transmission.
+
+        The near half takes ``cosines`` and the far half is lit at ``far_incidence``
+        (:func:`tangent_reflectance`); each cosine enters through the effective cosine
+        given by the column's curvature.  The transmission is ``exp(-tau)`` of the whole
+        column along the line of sight.
+
+        Parameters:
+            tau_los: The column's optical depth along the line of sight.
+            cosines: The emission and incidence cosines at the level that the haze
+                reflects from.
+            far_incidence: The incidence cosine of the column's far half.
+            height: The haze's falloff length, a scalar or one per pixel.
+
+        Returns:
+            The haze's I/F and the column's transmission, one per pixel.
+        """
+        c = grazing_constant(height, self.r_mean)
+        tau = np.minimum(tau_los, MAX_EXP_ARG)
+        haze = tangent_reflectance(
+            tau,
+            effective_cosine(cosines[0], c),
+            effective_cosine(cosines[1], c),
+            effective_cosine(far_incidence, c),
+            albedo=self.albedo,
+            phase_function=self.phase_function,
+            multiple=self.multiple,
+            weight=twilight_weight(cosines[1], self.delta_wrap),
+            weight_far=twilight_weight(far_incidence, self.delta_wrap),
+        )
+        return haze, cast(NDArrayFloatType, np.exp(-tau))
