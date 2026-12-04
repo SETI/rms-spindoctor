@@ -562,9 +562,10 @@ def test_star_confounder_never_confidently_wrong() -> None:
     recovers the offset within tolerance or reports failure / low confidence --
     it never locks confidently onto a confounder.  A success farther than the
     confident-wrong threshold from the planted offset fails this test, except the
-    one point pinned by the test below.
+    one point pinned by the test below, which must stay in the sweep.
     """
     rows = _rows('star_confounder_density')
+    assert any((row.value, row.seed) == _CONFOUNDER_KNOWN_FALSE_LOCK for row in rows)
     wrong = _confident_wrong_rows(rows)
     unexpected = [row for row in wrong if (row.value, row.seed) != _CONFOUNDER_KNOWN_FALSE_LOCK]
     assert unexpected == []
@@ -579,7 +580,6 @@ def test_star_confounder_known_false_lock_is_not_confidently_wrong() -> None:
     """The density 150, seed 10 point reports no confident wrong offset."""
     rows = _rows('star_confounder_density')
     known = [row for row in rows if (row.value, row.seed) == _CONFOUNDER_KNOWN_FALSE_LOCK]
-    assert known != []
     assert _confident_wrong_rows(known) == []
 
 
