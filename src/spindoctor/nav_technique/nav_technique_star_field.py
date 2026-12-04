@@ -38,15 +38,20 @@ Algorithm -- four sub-pieces:
    least squares; the per-axis variance of the surviving residuals
    becomes the reported covariance.
 
-Phase 8 ships translation-only fitting; the
-``fit_camera_rotation`` rotation upgrade arrives in Phase 9.
+When the camera's turn is fitted (``fit_camera_rotation``), a turn moves
+stars far from the boresight by more than the inlier tolerance, so no
+stage tests a shift alone: the agreement cohort scans turns up to
+``max_rotation_deg``, each triplet candidate proposes the rigid fit of
+its three stars, the wide-offset seeds rest on two anchor pairings, and
+every candidate whose turn reaches ``max_rotation_deg`` is passed over.
+The verification step then fits a turn and a shift together.
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, ClassVar, Protocol, cast, runtime_checkable
 
 import numpy as np
 from scipy.ndimage import maximum_filter
@@ -80,6 +85,7 @@ from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
     ROTATION_UNOBSERVABLE_VARIANCE,
     NavTechnique,
+    boresight_extfov_vu,
     embed_rotation_unobservable,
     log_confidence_breakdown,
     search_window_for_obs,
@@ -88,7 +94,7 @@ from spindoctor.nav_technique.nav_technique import (
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import StarFieldTuning
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
-from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from psfmodel import PSF
@@ -250,6 +256,7 @@ def _wide_offset_false_lock_expectation(
     *,
     n_inliers: int,
     n_seeds: int,
+    n_anchor_inliers: int,
     n_catalog: int,
     n_detected: int,
     tolerance_px: float,
@@ -261,12 +268,14 @@ def _wide_offset_false_lock_expectation(
     uniformly over the image, a single catalog star coincides with some
     detection within ``tolerance_px`` of a fixed offset with probability
     ``p = n_detected * pi * tolerance_px**2 / image_area_px2``.  Each
-    bright-anchor seed contributes one guaranteed inlier (the anchor pair)
-    plus ``Binomial(n_catalog - 1, p)`` chance inliers among the remaining
-    catalog stars, so a seed reaches ``n_inliers`` total with probability
-    ``P(Binom(n_catalog - 1, p) >= n_inliers - 1)``.  Multiplying by the
-    ``n_seeds`` distinct seed offsets gives the expected count of chance
-    locks -- the quantity the acceptance budget bounds.
+    bright-anchor seed contributes ``n_anchor_inliers`` guaranteed inliers
+    (its anchor pairs: one for a shift, two for a turn and a shift) plus
+    ``Binomial(n_catalog - n_anchor_inliers, p)`` chance inliers among the
+    remaining catalog stars, so a seed reaches ``n_inliers`` total with
+    probability ``P(Binom(n_catalog - n_anchor_inliers, p) >= n_inliers -
+    n_anchor_inliers)``.  Multiplying by the ``n_seeds`` distinct seeds
+    gives the expected count of chance locks -- the quantity the acceptance
+    budget bounds.
 
     This is what lets a sparse field lock on three inliers where the
     triplet RANSAC needs six: the RANSAC evaluates thousands of triplet
@@ -277,7 +286,8 @@ def _wide_offset_false_lock_expectation(
 
     Parameters:
         n_inliers: Inlier count of the candidate lock.
-        n_seeds: Number of distinct bright-anchor seed offsets evaluated.
+        n_seeds: Number of distinct bright-anchor seeds evaluated.
+        n_anchor_inliers: Number of anchor pairs each seed rests on, 1 or 2.
         n_catalog: Number of predicted catalog stars.
         n_detected: Number of detected image sources.
         tolerance_px: Inlier match radius in pixels.
@@ -285,12 +295,13 @@ def _wide_offset_false_lock_expectation(
             denominator).
 
     Returns:
-        Expected number of chance locks of at least ``n_inliers`` inliers.
+        Expected number of chance locks of at least ``n_inliers`` inliers;
+        zero when ``n_catalog`` is no more than ``n_anchor_inliers``.
     """
-    if n_inliers <= 0 or n_seeds <= 0 or n_catalog <= 1 or image_area_px2 <= 0.0:
+    if n_inliers <= 0 or n_seeds <= 0 or n_catalog <= n_anchor_inliers or image_area_px2 <= 0.0:
         return 0.0
     p_star = n_detected * math.pi * tolerance_px * tolerance_px / image_area_px2
-    tail = _binomial_upper_tail(n_catalog - 1, p_star, n_inliers - 1)
+    tail = _binomial_upper_tail(n_catalog - n_anchor_inliers, p_star, n_inliers - n_anchor_inliers)
     return float(n_seeds) * tail
 
 
@@ -442,6 +453,101 @@ def _chance_agreement_floor(
     return k
 
 
+def _turned_about(
+    points: NDArrayFloatType, rotation_rad: float, pivot_vu: tuple[float, float]
+) -> NDArrayFloatType:
+    """Return ``(N, 2)`` ``(v, u)`` points turned by an angle about a pivot.
+
+    Parameters:
+        points: The ``(N, 2)`` points.
+        rotation_rad: The angle in radians, from ``+v`` toward ``+u``.
+        pivot_vu: The ``(v, u)`` point that stays where it is.
+
+    Returns:
+        The turned points, ``pivot + R (points - pivot)``.
+    """
+    pivot = np.asarray(pivot_vu, np.float64)[None, :]
+    turned = pivot + (points - pivot) @ _rotation(rotation_rad).T
+    return cast(NDArrayFloatType, turned)
+
+
+def _rotation(rotation_rad: float) -> NDArrayFloatType:
+    """Return the ``(v, u)`` rotation matrix for an angle from ``+v`` toward ``+u``."""
+    cos_t, sin_t = math.cos(rotation_rad), math.sin(rotation_rad)
+    return np.array([[cos_t, -sin_t], [sin_t, cos_t]], np.float64)
+
+
+def _agreement_angles(
+    cat_points: NDArrayFloatType, max_rotation_rad: float, *, tolerance_px: float
+) -> list[float]:
+    """Return the turns of the catalog at which :func:`_matcher_cohort` counts agreement.
+
+    The scan is even across ``+-max_rotation_rad`` and includes zero.  Its step is
+    ``tolerance_px / (2 * r_max)``, with ``r_max`` the farthest catalog star from the
+    catalog's centroid: two stars are at most ``2 * r_max`` apart, so a turn of half a
+    step moves one of them by no more than half the tolerance against the other, and
+    every turn in the range lies within that of a scanned angle.
+
+    Parameters:
+        cat_points: ``(N_cat, 2)`` predicted ``(v, u)`` positions of the catalog stars.
+        max_rotation_rad: The largest turn in radians; zero or less scans zero alone.
+        tolerance_px: The radius in pixels within which two offsets agree.
+
+    Returns:
+        The angles in radians, ascending.
+    """
+    if max_rotation_rad <= 0.0 or cat_points.shape[0] < 2:
+        return [0.0]
+    spread = cat_points - cat_points.mean(axis=0)[None, :]
+    r_max = float(np.max(np.hypot(spread[:, 0], spread[:, 1])))
+    if r_max <= 0.0:
+        return [0.0]
+    n_half = math.ceil(max_rotation_rad / (tolerance_px / (2.0 * r_max)))
+    return [float(a) for a in np.linspace(-max_rotation_rad, max_rotation_rad, 2 * n_half + 1)]
+
+
+def _translation_agreement(
+    det_points: NDArrayFloatType,
+    cat_points: NDArrayFloatType,
+    *,
+    margin_vu: tuple[int, int],
+    tolerance_px: float,
+) -> tuple[NDArrayIntType, int]:
+    """Return each detection's agreement with the catalog under shifts alone.
+
+    Each detection is paired with every catalog star in whose search window it lies, at
+    the offset that would put the star on it.  A detection's agreement is the largest
+    number of distinct catalog stars paired within ``tolerance_px`` of one of its offsets,
+    itself included.
+
+    Parameters:
+        det_points: ``(N_det, 2)`` detection ``(v, u)`` positions.
+        cat_points: ``(N_cat, 2)`` predicted ``(v, u)`` positions of the catalog stars.
+        margin_vu: The ``(margin_v, margin_u)`` search window in pixels.
+        tolerance_px: The radius in pixels within which two offsets agree.
+
+    Returns:
+        A tuple of the ``(N_det,)`` agreements and the number of pairs.
+    """
+    margin = np.asarray(margin_vu, np.float64)
+    pair_det: list[int] = []
+    pair_cat: list[int] = []
+    pair_offsets: list[NDArrayFloatType] = []
+    for j, cat_point in enumerate(cat_points):
+        offsets = det_points - cat_point[None, :]
+        inside = np.flatnonzero(np.all(np.abs(offsets) <= margin[None, :], axis=1))
+        pair_det.extend(int(i) for i in inside)
+        pair_cat.extend([j] * len(inside))
+        pair_offsets.append(offsets[inside])
+    agreement = np.zeros(det_points.shape[0], np.int64)
+    if pair_det:
+        offsets_arr = np.concatenate(pair_offsets)
+        for k, near in enumerate(cKDTree(offsets_arr).query_ball_point(offsets_arr, tolerance_px)):
+            n_agree = len({pair_cat[m] for m in near})
+            agreement[pair_det[k]] = max(agreement[pair_det[k]], n_agree)
+    return agreement, len(pair_det)
+
+
 def _matcher_cohort(
     detected: list[_DetectedSource],
     cat_points: NDArrayFloatType,
@@ -451,6 +557,8 @@ def _matcher_cohort(
     max_sources: int,
     false_lock_budget: float,
     smear_px: float,
+    max_rotation_rad: float,
+    pivot_vu: tuple[float, float],
 ) -> tuple[list[_DetectedSource], int]:
     """Return the detections the matcher takes and how many of them agree beyond chance.
 
@@ -473,6 +581,14 @@ def _matcher_cohort(
     the matcher would then fit one end of the trails; with that smear the cohort is the
     brightest ``max_sources`` as well.
 
+    With ``max_rotation_rad`` above zero the field may also be turned, so a pair's offset
+    changes across the field and a shift alone cannot bring far-apart stars into
+    agreement.  The catalog is then turned about ``pivot_vu`` by each angle of a scan of
+    ``+-max_rotation_rad`` (:func:`_agreement_angles`), agreement is counted at each angle
+    as above, and a detection's agreement is its largest over the angles.  The scan's
+    angles are so many trials, so the chance floor is computed with ``false_lock_budget``
+    shared among them and with the most pairs any angle had.
+
     Parameters:
         detected: Every detection, brightest first, as :func:`_detect_image_sources`
             returns them.
@@ -484,6 +600,9 @@ def _matcher_cohort(
         false_lock_budget: The largest expected number of pairs whose agreement reaches
             the floor by chance.
         smear_px: The stars' expected smear length in pixels.
+        max_rotation_rad: The largest turn of the field, in radians; zero when no turn
+            is fitted.
+        pivot_vu: The ``(v, u)`` point the catalog is turned about.
 
     Returns:
         A tuple of the cohort, brightest first, and the number of its detections that
@@ -492,27 +611,21 @@ def _matcher_cohort(
     if len(detected) <= max_sources or smear_px > 2.0 * tolerance_px:
         return detected[:max_sources], 0
     det_points = np.asarray([(s.v, s.u) for s in detected], np.float64)
-    margin = np.asarray(margin_vu, np.float64)
-    pair_det: list[int] = []
-    pair_cat: list[int] = []
-    pair_offsets: list[NDArrayFloatType] = []
-    for j, cat_point in enumerate(cat_points):
-        offsets = det_points - cat_point[None, :]
-        inside = np.flatnonzero(np.all(np.abs(offsets) <= margin[None, :], axis=1))
-        pair_det.extend(int(i) for i in inside)
-        pair_cat.extend([j] * len(inside))
-        pair_offsets.append(offsets[inside])
+    angles = _agreement_angles(cat_points, max_rotation_rad, tolerance_px=tolerance_px)
     agreement = np.zeros(len(detected), np.int64)
-    if pair_det:
-        offsets_arr = np.concatenate(pair_offsets)
-        for k, near in enumerate(cKDTree(offsets_arr).query_ball_point(offsets_arr, tolerance_px)):
-            n_agree = len({pair_cat[m] for m in near})
-            agreement[pair_det[k]] = max(agreement[pair_det[k]], n_agree)
+    n_pairs = 0
+    for angle in angles:
+        turned = cat_points if angle == 0.0 else _turned_about(cat_points, angle, pivot_vu)
+        angle_agreement, angle_pairs = _translation_agreement(
+            det_points, turned, margin_vu=margin_vu, tolerance_px=tolerance_px
+        )
+        agreement = np.maximum(agreement, angle_agreement)
+        n_pairs = max(n_pairs, angle_pairs)
     floor = _chance_agreement_floor(
-        len(pair_det),
+        n_pairs,
         window_area_px2=float((2 * margin_vu[0] + 1) * (2 * margin_vu[1] + 1)),
         tolerance_px=tolerance_px,
-        false_lock_budget=false_lock_budget,
+        false_lock_budget=false_lock_budget / len(angles),
     )
     agreeing = sorted(
         (i for i in range(len(detected)) if agreement[i] >= floor),
@@ -932,6 +1045,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             )
             n_all_sources = len(detected)
             brightest = detected[: self.tuning.max_sources]
+            max_rotation_rad = self._max_rotation_rad(context)
             detected, n_agreeing = _matcher_cohort(
                 detected,
                 np.asarray([predicted_vu(f) for f in ranked_catalog], np.float64),
@@ -940,6 +1054,9 @@ class StarFieldFromCatalogNav(NavTechnique):
                 max_sources=self.tuning.max_sources,
                 false_lock_budget=self.tuning.agreement_false_lock_budget,
                 smear_px=smear_px,
+                max_rotation_rad=max_rotation_rad,
+                # Without a turn the pivot is unused; the boresight is read only when needed.
+                pivot_vu=boresight_extfov_vu(context) if max_rotation_rad > 0.0 else (0.0, 0.0),
             )
             n_detected_sources = len(detected)
             self.logger.info(
@@ -1127,6 +1244,7 @@ class StarFieldFromCatalogNav(NavTechnique):
                 cat_triplets=cat_triplets,
                 det_points_arr=det_points_arr,
                 cat_points_arr=cat_points_arr,
+                max_rotation_rad=self._max_rotation_rad(context),
             )
         wide_offset_lock = False
         one_star_lock = False
@@ -1387,6 +1505,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         cat_triplets: list[_Triplet],
         det_points_arr: NDArrayFloatType,
         cat_points_arr: NDArrayFloatType,
+        max_rotation_rad: float,
     ) -> tuple[int, list[tuple[int, int]], tuple[float, float]] | None:
         """Score every candidate; return the (n_inliers, correspondences, offset) winner.
 
@@ -1396,19 +1515,52 @@ class StarFieldFromCatalogNav(NavTechnique):
         one-to-one assignment under that translation.  The first
         candidate (in sorted order) that ties the best inlier count
         wins, which matches the deterministic-iteration contract.
+
+        With ``max_rotation_rad`` above zero the candidate instead proposes the turn and
+        translation of a rigid fit of the catalog triplet to the detection triplet
+        (:func:`similarity_transform_fit`), so a turned field keeps its far stars in
+        tolerance.  A candidate whose turn is ``max_rotation_rad`` or more is passed over,
+        and inliers are counted against the catalog moved by the fit.  The offset
+        returned is then the fit's translation about pixel ``(0, 0)``.
+
+        Parameters:
+            candidates: The hash-distance candidates, in the order
+                :meth:`_enumerate_candidates` returns them.
+            cat_triplets: The catalog triplets the candidates index.
+            det_points_arr: ``(N_det, 2)`` detection ``(v, u)`` positions.
+            cat_points_arr: ``(N_cat, 2)`` predicted catalog ``(v, u)`` positions.
+            max_rotation_rad: The largest turn in radians; zero when no turn is fitted.
+
+        Returns:
+            The winning ``(n_inliers, correspondences, offset)``, or ``None`` when every
+            candidate is passed over or there are none.
         """
         best: tuple[int, list[tuple[int, int]], tuple[float, float]] | None = None
         for _dist_sq, _lo, _mid, _hi, det_a, det_b, det_c, cat_pos in candidates:
             cat = cat_triplets[cat_pos]
-            offset = _triplet_centroid_offset(
-                det_points_arr,
-                cat_points_arr,
-                det_indices=(det_a, det_b, det_c),
-                cat_indices=(cat.idx_a, cat.idx_b, cat.idx_c),
-            )
+            det_indices = (det_a, det_b, det_c)
+            cat_indices = (cat.idx_a, cat.idx_b, cat.idx_c)
+            if max_rotation_rad > 0.0:
+                fit = similarity_transform_fit(
+                    det_points_arr[list(det_indices)],
+                    cat_points_arr[list(cat_indices)],
+                    np.ones(3, np.float64),
+                )
+                if abs(fit.rotation_rad) >= max_rotation_rad:
+                    continue
+                offset = fit.translation_vu
+                moved = _turned_about(cat_points_arr, fit.rotation_rad, (0.0, 0.0))
+            else:
+                offset = _triplet_centroid_offset(
+                    det_points_arr,
+                    cat_points_arr,
+                    det_indices=det_indices,
+                    cat_indices=cat_indices,
+                )
+                moved = cat_points_arr
             n_inliers, pairs = _optimal_inlier_assignment(
                 det_points_arr,
-                cat_points_arr,
+                moved,
                 offset_vu=offset,
                 tolerance_px=self.tuning.inlier_tolerance_px,
             )
@@ -1441,6 +1593,15 @@ class StarFieldFromCatalogNav(NavTechnique):
         the inliers, and -- the primary guard -- a chance-alignment
         expectation below ``wide_offset_false_lock_budget``
         (see :func:`_wide_offset_false_lock_expectation`).
+
+        When the camera's turn is fitted, one anchor pairing cannot place stars far
+        from it, so each seed instead rests on two pairings, which fix a turn below
+        ``max_rotation_deg`` as well as the shift (:meth:`_turned_anchor_seeds`).
+        Inliers and the residual RMS are then counted against the catalog moved by the
+        seed's turn and shift, and the chance model credits each seed with its two
+        anchors.  With a single trusted catalog anchor no pair can be formed, and the
+        seeds are shifts from that anchor as when no turn is fitted, which still lock a
+        field whose turn moves its stars less than the inlier tolerance.
 
         Parameters:
             det_points_arr: ``(N_det, 2)`` detection ``(v, u)`` positions.
@@ -1494,29 +1655,46 @@ class StarFieldFromCatalogNav(NavTechnique):
             for i in np.argsort(-det_dn, kind='stable')[: self.tuning.wide_offset_anchor_detections]
         ]
         margin_v, margin_u = search_window_for_obs(context)
-        seeds: list[tuple[float, float]] = []
-        for j in anchor_cat:
-            for i in anchor_det:
-                off = (
-                    float(det_points_arr[i, 0] - cat_points_arr[j, 0]),
-                    float(det_points_arr[i, 1] - cat_points_arr[j, 1]),
-                )
-                if abs(off[0]) <= margin_v and abs(off[1]) <= margin_u:
-                    seeds.append(off)
+        max_rotation_rad = self._max_rotation_rad(context)
+        # A turn needs two catalog anchors; with one, the seeds are shifts as without a turn.
+        turned_seeds = max_rotation_rad > 0.0 and len(anchor_cat) >= 2
+        seeds: list[tuple[float, tuple[float, float]]] = []
+        if turned_seeds:
+            seeds = self._turned_anchor_seeds(
+                det_points_arr,
+                cat_points_arr,
+                anchor_det=anchor_det,
+                anchor_cat=anchor_cat,
+                max_rotation_rad=max_rotation_rad,
+                boresight_vu=boresight_extfov_vu(context),
+                margin_vu=(margin_v, margin_u),
+            )
+        else:
+            for j in anchor_cat:
+                for i in anchor_det:
+                    off = (
+                        float(det_points_arr[i, 0] - cat_points_arr[j, 0]),
+                        float(det_points_arr[i, 1] - cat_points_arr[j, 1]),
+                    )
+                    if abs(off[0]) <= margin_v and abs(off[1]) <= margin_u:
+                        seeds.append((0.0, off))
         if not seeds:
             return None
         best: tuple[int, list[tuple[int, int]], tuple[float, float], float] | None = None
-        for off in seeds:
+        for angle, off in seeds:
+            moved = (
+                cat_points_arr if angle == 0.0 else _turned_about(cat_points_arr, angle, (0.0, 0.0))
+            )
             n_inliers, pairs = _optimal_inlier_assignment(
                 det_points_arr,
-                cat_points_arr,
+                moved,
                 offset_vu=off,
                 tolerance_px=self.tuning.inlier_tolerance_px,
             )
             if n_inliers < self.tuning.wide_offset_min_inliers:
                 continue
             resid = det_points_arr[[d for d, _ in pairs]] - (
-                cat_points_arr[[c for _, c in pairs]] + np.asarray(off, np.float64)[None, :]
+                moved[[c for _, c in pairs]] + np.asarray(off, np.float64)[None, :]
             )
             rms = float(np.sqrt(np.mean(np.sum(resid * resid, axis=1))))
             if best is None or n_inliers > best[0] or (n_inliers == best[0] and rms < best[3]):
@@ -1540,10 +1718,13 @@ class StarFieldFromCatalogNav(NavTechnique):
                 n_best,
             )
             return None
-        n_unique_seeds = len({(round(o[0], 1), round(o[1], 1)) for o in seeds})
+        n_unique_seeds = len(
+            {(round(math.degrees(a), 2), round(o[0], 1), round(o[1], 1)) for a, o in seeds}
+        )
         expectation = _wide_offset_false_lock_expectation(
             n_inliers=n_best,
             n_seeds=n_unique_seeds,
+            n_anchor_inliers=2 if turned_seeds else 1,
             n_catalog=n_cat,
             n_detected=n_det,
             tolerance_px=self.tuning.inlier_tolerance_px,
@@ -1574,6 +1755,79 @@ class StarFieldFromCatalogNav(NavTechnique):
             n_seeds=n_unique_seeds,
             is_one_star=False,
         )
+
+    @staticmethod
+    def _max_rotation_rad(context: NavContext) -> float:
+        """Return the largest turn the matcher may find, in radians; zero without turn fitting.
+
+        Parameters:
+            context: Per-image NavContext.
+
+        Returns:
+            ``max_rotation_deg`` in radians when ``fit_camera_rotation`` is on, else 0.
+        """
+        if not context.fit_camera_rotation:
+            return 0.0
+        return math.radians(context.max_rotation_deg)
+
+    def _turned_anchor_seeds(
+        self,
+        det_points_arr: NDArrayFloatType,
+        cat_points_arr: NDArrayFloatType,
+        *,
+        anchor_det: list[int],
+        anchor_cat: list[int],
+        max_rotation_rad: float,
+        boresight_vu: tuple[float, float],
+        margin_vu: tuple[int, int],
+    ) -> list[tuple[float, tuple[float, float]]]:
+        """Return the turn-and-shift seeds two anchor pairings make.
+
+        Two catalog anchors paired with two detection anchors fix a turn as well as a
+        shift.  Each pair of catalog anchors is tried against each ordered pair of
+        detection anchors by a rigid fit (:func:`similarity_transform_fit`).  A seed is
+        kept when both anchors land within ``inlier_tolerance_px`` of their detections,
+        its turn is less than ``max_rotation_rad``, and its shift about the boresight is
+        inside the search window.
+
+        Parameters:
+            det_points_arr: ``(N_det, 2)`` detection ``(v, u)`` positions.
+            cat_points_arr: ``(N_cat, 2)`` predicted catalog ``(v, u)`` positions.
+            anchor_det: Indices of the detection anchors, brightest first.
+            anchor_cat: Indices of the catalog anchors, brightest first.
+            max_rotation_rad: The largest turn in radians.
+            boresight_vu: The boresight ``(v, u)`` in the extended frame.
+            margin_vu: The ``(margin_v, margin_u)`` search window in pixels.
+
+        Returns:
+            Each seed as ``(rotation_rad, translation_vu)``, the translation about pixel
+            ``(0, 0)``, in the order tried.
+        """
+        tolerance_px = self.tuning.inlier_tolerance_px
+        seeds: list[tuple[float, tuple[float, float]]] = []
+        for j_index, j1 in enumerate(anchor_cat):
+            for j2 in anchor_cat[j_index + 1 :]:
+                for i1 in anchor_det:
+                    for i2 in anchor_det:
+                        if i1 == i2:
+                            continue
+                        fit = similarity_transform_fit(
+                            det_points_arr[[i1, i2]],
+                            cat_points_arr[[j1, j2]],
+                            np.ones(2, np.float64),
+                        )
+                        misfit = float(np.max(np.hypot(*fit.residuals_vu.T)))
+                        if misfit > tolerance_px or abs(fit.rotation_rad) >= max_rotation_rad:
+                            continue
+                        shift = shift_about_pivot(
+                            fit.translation_vu,
+                            fit.rotation_rad,
+                            from_pivot_vu=(0.0, 0.0),
+                            to_pivot_vu=boresight_vu,
+                        )
+                        if abs(shift[0]) <= margin_vu[0] and abs(shift[1]) <= margin_vu[1]:
+                            seeds.append((fit.rotation_rad, fit.translation_vu))
+        return seeds
 
     def _wide_offset_one_star_match(
         self,

@@ -105,6 +105,45 @@ class TwoStarAssignment:
             sin_t * pv + cos_t * pu + self.offset_vu[1],
         )
 
+    def agrees_with(
+        self,
+        other: TwoStarAssignment,
+        points_vu: list[tuple[float, float]],
+        *,
+        tolerance_px: float,
+    ) -> bool:
+        """Return whether two solutions put the given points within a tolerance of each other.
+
+        Without a rotation in either, a solution moves every point by its offset, so the
+        two agree when their offsets are within ``tolerance_px``.  With one, the offset is
+        the translation that follows a rotation about pixel ``(0, 0)``: two solutions
+        whose rotations differ can share an offset and still place the stars far apart,
+        and two whose rotations differ slightly can place every star alike with offsets
+        far apart.  They agree then when each point is placed (:meth:`place`) within
+        ``tolerance_px`` by both.
+
+        Parameters:
+            other: The other solution.
+            points_vu: The predicted ``(v, u)`` positions to compare the solutions at, the
+                searched stars'.
+            tolerance_px: Distance within which two placements are one.
+
+        Returns:
+            True when the solutions agree.
+        """
+        if self.rotation_rad is None and other.rotation_rad is None:
+            return (
+                math.hypot(
+                    self.offset_vu[0] - other.offset_vu[0], self.offset_vu[1] - other.offset_vu[1]
+                )
+                <= tolerance_px
+            )
+        for point in points_vu:
+            mine, theirs = self.place(point), other.place(point)
+            if math.hypot(mine[0] - theirs[0], mine[1] - theirs[1]) > tolerance_px:
+                return False
+        return True
+
 
 @dataclass(frozen=True)
 class PairHypothesis:
@@ -134,26 +173,29 @@ def pair_hypotheses(
     sources: list[list[tuple[float, float]]],
     *,
     max_residual_px: float,
-    fit_rotation: bool,
+    max_rotation_rad: float | None,
 ) -> list[PairHypothesis]:
     """Return every cross-checked pair of sources, the best supported first.
 
     For every pair of stars, every source in the first star's window is tried against
     every source in the second star's, each assigned to its own star; two sources less
     than ``SAME_SOURCE_PX`` apart are one source and are not paired.  A pair passes when
-    its residual is within ``max_residual_px``.  Its support counts the stars, among all
-    those searched, with a source within twice ``max_residual_px`` of where the pair's
-    solution puts them (:meth:`TwoStarAssignment.place`), so the true offset gathers every
-    star whose source was found while a coincidence between two unrelated sources gathers
-    few.  Pairs are ordered by support, most first; then by spread, so that of the pairs a
-    set of agreeing stars forms, the one nearest all of them comes first; then by the
-    sources' ranks and the stars' order.
+    its residual is within ``max_residual_px`` and, when a rotation is fitted, its rotation
+    is less than ``max_rotation_rad``, the largest the camera allows any fit.  Its support
+    counts the stars, among all those searched, with a source within twice
+    ``max_residual_px`` of where the pair's solution puts them
+    (:meth:`TwoStarAssignment.place`), so the true offset gathers every star whose source
+    was found while a coincidence between two unrelated sources gathers few.  Pairs are
+    ordered by support, most first; then by spread, so that of the pairs a set of agreeing
+    stars forms, the one nearest all of them comes first; then by the sources' ranks and
+    the stars' order.
 
     Parameters:
         predictions: Each searched star's predicted ``(v, u)``, brightest first.
         sources: Each searched star's sources, strongest first.
         max_residual_px: Largest residual a pair may have.
-        fit_rotation: Whether to fit a rotation as well as a translation.
+        max_rotation_rad: Rotation in radians a pair must stay below, or ``None`` to fit
+            a translation alone.
 
     Returns:
         The passing pairs, best first; empty when none passes.
@@ -166,9 +208,19 @@ def pair_hypotheses(
                 if math.hypot(det_a[0] - det_b[0], det_a[1] - det_b[1]) < SAME_SOURCE_PX:
                     continue
                 solved = solve_assigned_pair(
-                    det_a, det_b, predictions[i], predictions[j], fit_rotation=fit_rotation
+                    det_a,
+                    det_b,
+                    predictions[i],
+                    predictions[j],
+                    fit_rotation=max_rotation_rad is not None,
                 )
                 if solved.residual_px > max_residual_px:
+                    continue
+                if (
+                    max_rotation_rad is not None
+                    and solved.rotation_rad is not None
+                    and abs(solved.rotation_rad) >= max_rotation_rad
+                ):
                     continue
                 support = 0
                 spread = 0.0
@@ -928,27 +980,31 @@ def choose_pair(
     *,
     refute: Callable[[PairHypothesis], str | None],
     brightness: Callable[[PairHypothesis], float | None],
+    predictions: list[tuple[float, float]],
     tolerance_px: float,
     rival_factor: float,
 ) -> PairChoice:
     """Judge cross-checked pairs, best supported first, and choose one.
 
-    Pairs are taken in the order :func:`pair_hypotheses` returns them.  A pair within
-    ``tolerance_px`` of an offset already judged (a surviving pair's or a refuted one's) is
-    that offset again and is skipped.  Otherwise ``refute`` judges it; a refuted offset
-    sets aside every later pair near it, since the other stars speak to the offset rather
-    than to the pair.  Judging stops at the first pair less supported than the first
-    survivor.  Of the survivors, all equally supported, the brightest per unit of predicted
-    SNR is chosen: a ghost image of each star or a coincidence among faint sources shows
-    far less light.  Every other survivor within ``rival_factor`` of that brightness, or
-    whose brightness is unknown (as is the chosen one's, making every other a rival), is a
-    rival.
+    Pairs are taken in the order :func:`pair_hypotheses` returns them.  A pair whose
+    solution agrees within ``tolerance_px`` with one already judged (a surviving pair's or
+    a refuted one's) at every star in ``predictions``
+    (:meth:`TwoStarAssignment.agrees_with`) is that solution again and is skipped.
+    Otherwise ``refute`` judges it; a refuted solution sets aside every later pair that
+    agrees with it, since the other stars speak to the solution rather than to the pair.
+    Judging stops at the first pair less supported than the first survivor.  Of the
+    survivors, all equally supported, the brightest per unit of predicted SNR is chosen: a
+    ghost image of each star or a coincidence among faint sources shows far less light.
+    Every other survivor within ``rival_factor`` of that brightness, or whose brightness is
+    unknown (as is the chosen one's, making every other a rival), is a rival.
 
     Parameters:
         hypotheses: The pairs, best supported first.
         refute: Returns why a pair's offset is refuted, or ``None``.
         brightness: Returns a pair's peak per unit of predicted SNR, or ``None``.
-        tolerance_px: Distance within which two offsets are one.
+        predictions: The searched stars' predicted ``(v, u)``, where two solutions are
+            compared.
+        tolerance_px: Distance within which two placements are one.
         rival_factor: Brightness factor within which a survivor is a rival.
 
     Returns:
@@ -956,23 +1012,23 @@ def choose_pair(
     """
     reasons: list[str] = []
     survivors: list[PairHypothesis] = []
-    refuted: list[tuple[float, float]] = []
+    refuted: list[TwoStarAssignment] = []
 
-    def near(hyp: PairHypothesis, offsets: list[tuple[float, float]]) -> bool:
+    def near(hyp: PairHypothesis, solutions: list[TwoStarAssignment]) -> bool:
         return any(
-            math.hypot(hyp.solved.offset_vu[0] - v, hyp.solved.offset_vu[1] - u) <= tolerance_px
-            for v, u in offsets
+            hyp.solved.agrees_with(other, predictions, tolerance_px=tolerance_px)
+            for other in solutions
         )
 
     for hyp in hypotheses:
         if survivors and hyp.support < survivors[0].support:
             break
-        if near(hyp, [c.solved.offset_vu for c in survivors]) or near(hyp, refuted):
+        if near(hyp, [c.solved for c in survivors]) or near(hyp, refuted):
             continue
         reason = refute(hyp)
         if reason is not None:
             reasons.append(reason)
-            refuted.append(hyp.solved.offset_vu)
+            refuted.append(hyp.solved)
             continue
         survivors.append(hyp)
     if not survivors:

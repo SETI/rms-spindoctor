@@ -203,11 +203,17 @@ Star techniques fit a 2-D similarity transform (rotation + translation,
 no scale).
 :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`
 in 2-star mode rotates the catalog pair onto the detected pair via
-``atan2(cross, dot)`` of the centroid-relative vectors.
+``atan2(cross, dot)`` of the centroid-relative vectors. It refuses a pair
+whose rotation reaches ``max_rotation_deg``, and it compares two pairs by
+where they put the searched stars, since two solutions can share a
+translation and still turn the field apart.
 :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`
 runs the orthogonal-Procrustes (Kabsch) SVD on the inlier set; the
 ``det(U @ Vt)`` correction column keeps the result a proper rotation
-(no reflection).
+(no reflection). Its search for the inliers allows the same rotation: a
+turn of 1.5° moves a star 300 px from the boresight by about 8 px, four
+times its inlier tolerance, so a search by translation alone would miss
+it (:doc:`dev_guide_techniques_star_field`).
 :class:`~spindoctor.nav_technique.nav_technique_star_refine.StarRefineNav`
 runs the same Procrustes on the per-star residuals when at least two
 inliers survive. The 1-star path always reports rotation as
