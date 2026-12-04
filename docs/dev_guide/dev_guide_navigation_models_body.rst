@@ -320,11 +320,12 @@ for this so the features it emits describe the arcs and disc area the image actu
 
 Each per-body model receives the other in-FOV bodies as siblings. A sibling occludes the target
 only when its inventory center range is strictly nearer; for each such sibling the model queries
-the SPICE backplane's ``where_in_front`` predicate over the target's bounding box, which is True
-at every pixel where the nearer body is intercepted in front of the target. The union of those
-predicates is the target's occluder mask.
+the SPICE backplane's ``where_in_front`` predicate over the target's oversampled bounding box,
+which is True at every sample where the nearer body is intercepted in front of the target. The
+union of those predicates, averaged over each pixel's samples, is the share of each pixel the
+nearer bodies cover. A pixel they cover by half or more is in the target's occluder mask.
 
-The occluder mask feeds three products:
+The occluder mask feeds two products:
 
 - **Limb and terminator polylines.** A ridge vertex the occluder hides is dropped from the
   fitted polyline. It stays in the ridge total, so the ``visible_arc_fraction`` reports the loss:
@@ -332,10 +333,21 @@ The occluder mask feeds three products:
   distance-transform fit would then try to align against an arc the image does not show.
 - **The visible-lit fraction** (:ref:`body-visible-lit-fraction`), which drops the disc
   reliability with occlusion depth.
-- **The disc template.** The occluded pixels are trimmed out of the correlation template (both
-  the brightness image and its mask), so the correlator scores only against disc brightness the
-  image carries. Correlating against the missing disc area would be a coherent mismatch the
-  robust machinery absorbs into the fit rather than discounting.
+
+The disc template uses the covered share itself. A pixel the nearer bodies cover whole is
+trimmed out of the correlation template (both the brightness image and its mask), so the
+correlator scores only against disc brightness the image carries. Correlating against the
+missing disc area would be a coherent mismatch the robust machinery absorbs into the fit
+rather than discounting. A pixel they cover only in part keeps the target's light: the image
+holds the target's share of that pixel, and the composite template gives it that share once
+the nearer body is painted over it (see :ref:`body-disc-composite`). When the nearer body
+does not emit a disc feature, such a pixel keeps the target's whole light.
+
+The disc feature also carries its coverage: the share of each template pixel's samples that
+land inside the target's own outline, 1 inside the disc, a fraction on the limb, and 0 off the
+body, computed from the silhouette. The template already holds the body's light averaged
+over each pixel, so a limb pixel the body half covers holds half its light, and the coverage
+tells the composite how much of what lies behind still shows there.
 
 A backplane failure on any occluder fails the image: ``oops`` declining a query raises the same
 exception types a defect does, so the render cannot tell them apart, and an untrimmed occluder
@@ -438,7 +450,8 @@ returns 18 keys, which matches the 18 bullets here.
 - ``use_lambert`` — bool, default ``true`` (dimensionless). When true the predicted
   brightness image is the per-pixel Lambert cosine of the incidence angle plus a small floor
   (so dark-but-visible silhouette pixels stay distinguishable from background); when false,
-  the silhouette is rendered as a flat binary mask. Consumed by
+  the silhouette is rendered as a flat disc, each pixel holding the share of it the body
+  covers. Consumed by
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
 - ``use_albedo`` — bool, default ``false`` (dimensionless). When true and the body has an
   entry in ``geometric_albedo``, the rendered brightness is multiplied by that albedo.
@@ -685,8 +698,9 @@ Call path traced through
    into a whole-box array, then downsamples the mask to extfov resolution and derives the
    limb / terminator / body / lit masks via discrete neighbor shifts.
 4. A predicted brightness image is built from the Lambert cosine when ``use_lambert`` is true
-   and the body is at least partly lit; otherwise the silhouette is rendered as a binary
-   mask with a small offset so empty body pixels remain non-zero. When ``use_albedo`` is
+   and the body is at least partly lit. With ``use_lambert`` false the silhouette is rendered
+   as a flat disc holding each pixel's covered share; a body that has no lit pixel is rendered as
+   a binary mask with a small offset so empty body pixels remain non-zero. When ``use_albedo`` is
    true and the body has a ``geometric_albedo`` entry, the brightness image is multiplied by
    the albedo.
 5. Discrete masks are walked by the private polyline-sampler helper to produce per-vertex

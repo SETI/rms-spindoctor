@@ -337,6 +337,49 @@ def test_disc_template_img_zero_under_occluder(monkeypatch: pytest.MonkeyPatch) 
     assert float(np.max(template_img[deep])) == 0.0
 
 
+def _sample_fraction(spec: _Sphere, disc: NavFeature, obs: FakeObs) -> NDArrayFloatType:
+    """Return the share of each disc-template pixel's samples inside a sphere.
+
+    The model samples a target of this size two by two per pixel, a quarter
+    pixel in from each edge, so each pixel's share is a whole number of
+    quarters.
+    """
+    v_min, u_min, v_max, u_max = disc.geometry.bbox_extfov_vu
+    offsets = np.array([0.25, 0.75])
+    rows = (v_min - obs.extfov_margin_v) + np.arange(v_max - v_min, dtype=np.float64)
+    cols = (u_min - obs.extfov_margin_u) + np.arange(u_max - u_min, dtype=np.float64)
+    vv, uu = np.meshgrid(
+        (rows[:, None] + offsets).ravel(), (cols[:, None] + offsets).ravel(), indexing='ij'
+    )
+    on_body, _, _ = _sphere_geometry(spec, vv, uu)
+    shares: NDArrayFloatType = on_body.reshape(rows.size, 2, cols.size, 2).mean(axis=(1, 3))
+    return shares
+
+
+def test_disc_coverage_is_the_share_of_samples_on_the_body(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The BODY_DISC coverage holds the share of each pixel inside the body's outline."""
+    model, obs = _make_model(monkeypatch, _TARGET_SPHERE, None)
+    disc = _disc_feature(model, obs)
+    assert disc.template_coverage is not None
+    expected = _sample_fraction(_TARGET_SPHERE, disc, obs)
+    assert np.array_equal(disc.template_coverage, expected)
+
+
+def test_disc_template_keeps_pixels_the_occluder_covers_in_part(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A disc pixel the nearer body covers only in part stays in the template."""
+    model, obs = _make_model(monkeypatch, _TARGET_SPHERE, _DISC_OCCLUDER)
+    disc = _disc_feature(model, obs)
+    target_share = _sample_fraction(_TARGET_SPHERE, disc, obs)
+    occluder_share = _sample_fraction(_DISC_OCCLUDER, disc, obs)
+    in_part = (target_share == 1.0) & (occluder_share > 0.0) & (occluder_share < 1.0)
+    assert in_part.any()
+    assert np.asarray(disc.template_mask, dtype=bool)[in_part].all()
+
+
 def test_occluded_disc_reliability_drops(monkeypatch: pytest.MonkeyPatch) -> None:
     """Occlusion lowers the emitted BODY_DISC feature's reliability."""
     alone_model, alone_obs = _make_model(monkeypatch, _TARGET_SPHERE, None)
