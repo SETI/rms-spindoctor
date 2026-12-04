@@ -1218,7 +1218,8 @@ Observations:
   limb fit with the disc correlation and lands 0.40 px off.
 * These are single-phase samples, so a given technique can sit above or below its
   multi-offset median in the offset-accuracy section. The sweeps' disc and blob
-  bodies shade with the Lambert law, so the disc's sweep median is ~0.006 px; the
+  bodies shade with the Lambert law, so the disc's median on the dense fractional
+  sweep is ~0.006 px, while the disc's offset sweeps carry 0.06 to 0.08 px; the
   table is a same-phase comparison and a correctness check, not the precision
   benchmark.
 
@@ -1477,8 +1478,8 @@ navigator's Lambert template does not match (see the invariant table above).
 The correlation and centroid techniques sit at or below a few hundredths of a
 pixel; the distance-transform techniques carry a larger sub-pixel residual:
 
-- **Disc and blob recover to <0.01 px** (median 0.006). A zero shift between
-  identical frames recovers the disc exactly at ``(0, 0)`` -- the self-consistency
+- **Disc and blob recover to <0.01 px** (median 0.006) on the dense fractional
+  sweep. A zero shift between identical frames recovers the disc exactly at ``(0, 0)`` -- the self-consistency
   floor (not accuracy), a reproducibility bound rather than a real-frame result.
 - **The ring edge holds a ~0.03 px residual** and **the limb a ~0.24 px residual**
   across the dense sweep. Both are distance-transform effects that vary with the
