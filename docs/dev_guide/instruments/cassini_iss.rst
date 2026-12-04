@@ -852,14 +852,15 @@ Pixels beyond 4 pixels from the center that stand 5 noise sigmas out of their 1 
 ring are taken as cosmic-ray hits, hot pixels, or a fainter neighbor's light. Each is
 replaced by the ring's level, along with its four neighbors. The kernel is drawn at the
 same center and measured by the same code, so the comparison is like for like. The real
-stars hold more light outside 4 pixels than the kernel tuned in July does:
+stars hold more light outside 4 pixels than the kernel fitted to the image-library cohort's
+encircled-energy radii (the cohort-fitted kernel) does:
 
 .. list-table::
    :header-rows: 1
 
    * - Measure
      - Real stars
-     - Kernel tuned in July
+     - Cohort-fitted kernel
    * - Light within 8 px over light within 4 px
      - 1.051 +- 0.001
      - 1.030
@@ -879,11 +880,11 @@ is listed with the reason it was left out, and every star on an accepted frame t
 was used or measured at a signal-to-noise ratio of 30 or more is listed with its
 reason. Against the stacked profile, the fitted kernel gives a chi-square of 4.1 per
 point. The best kernel with a Moffat wing, ``{sigma 0.74, w 0.68, r0 0.32, n 2.69}``,
-gives 4.5: it falls too slowly beyond 16 pixels. The kernel tuned in July against the
-image-library cohort, ``{sigma 0.70, w 0.12}`` with a Moffat wing of ``r0 3.0`` and
-``n 4.0``, gives 253. The real stars' rings fall to zero beyond about 18 pixels, where a
-wing that ran on to the 32 pixel window would still be measured, so the fitted outer
-radius comes from the stars. Fitted with the core and the outer radius, the index is
+gives 4.5: it falls too slowly beyond 16 pixels. The cohort-fitted kernel,
+``{sigma 0.70, w 0.12}`` with a Moffat wing of ``r0 3.0`` and ``n 4.0``, gives 253. The
+real stars' rings fall to zero beyond about 18 pixels, where a wing that ran on to the
+32 pixel window would still be measured, so the fitted outer radius comes from the
+stars. Fitted with the core and the outer radius, the index is
 2.67, while the slope of the stacked rings alone from 4 to 16 pixels is 2.49.
 
 **Registration error in the tuned wing.** The realism match centers each real star at
@@ -900,7 +901,7 @@ between two samples measured on different frames. It also reflects every other w
 samples differ, so it does not bound or estimate the cohort's registration error. The
 measured wing is taken about each star's own fitted center, not the place the pointing
 fix gives, so the pointing error does not widen it. The fitted center is itself an
-estimate from noisy pixels. The wing is stronger than the tuned kernel's wing, which is
+estimate from noisy pixels. The wing is stronger than the cohort-fitted kernel's wing, which is
 too weak beyond 4 pixels.
 
 ``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, wing: {form: moffat, r0: 3.0,

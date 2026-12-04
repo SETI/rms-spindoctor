@@ -48,8 +48,8 @@ exposure_sec: 1.0
 #
 # Re-measured (2026-12-03) on the same 24 draws with the NAC's fitted power-law
 # PSF wing (#1306): 0.908 to 0.994 px and 18.7 to 20.0 sigma, at medium tier on
-# every draw (0.832 to 0.874 px and 15.9 to 18.0 sigma with the kernel tuned in
-# July).  The band puts each end max(0.05 px, a fifth of the spread) outside the
+# every draw (0.832 to 0.874 px and 15.9 to 18.0 sigma with the cohort-fitted
+# kernel).  The band puts each end max(0.05 px, a fifth of the spread) outside the
 # measured range: [0.857, 1.045] px.
 expected:
   status: success

@@ -41,7 +41,7 @@ coiss_nac:
     # index 2.67 +- 0.05, r_inner 0.43 +- 0.05, and r_outer 18.5 +- 1.8 px (formal
     # errors), at a chi-square of 4.1 per point against the stars.  The best kernel
     # with a Moffat wing, {sigma 0.74, w 0.68, r0 0.32, n 2.69}, gives 4.5, and the
-    # kernel tuned in July, below, gives 253.  The rings of the real stars fall to zero
+    # cohort-fitted kernel, below, gives 253.  The rings of the real stars fall to zero
     # beyond about 18 px (0 +- 6e-6 and 0 +- 5e-6 of the light within 4 px at 22 and
     # 28 px), where a wing that ran on to the 32 px window would still give 1e-5 and
     # 5e-6; the fitted r_outer lies inside that window and inside the sky annulus at 36
@@ -57,7 +57,8 @@ coiss_nac:
     #
     # Registration: measured about their own centers, the stars give EE50 0.72 px and
     # EE80 1.56 px by the realism estimator, against 0.91 and 1.79 for the library
-    # cohort (other frames, calibrated products).  Moving the July kernel's centers by a
+    # cohort (other frames, calibrated products).  Moving the cohort-fitted kernel's centers
+    # by a
     # Gaussian error of 0.5 px on each axis raises its EE80 by 0.21 px, and 1.0 px, the
     # library sidecars' usual stated uncertainty, by 0.61 px.  The cohort's EE80 lies
     # 0.23 px above these stars', about what a 0.5 px error adds.  That is the observed
@@ -67,8 +68,9 @@ coiss_nac:
     # center, not the place the pointing fix gives, so the pointing error does not widen
     # it; the fitted center is itself an estimate from noisy pixels.
     #
-    # The kernel tuned 2026-07-17 by the realism match against the library cohort's
-    # eleven NAC star frames, {sigma 0.70, w 0.12, Moffat r0 3.0, n 4.0}, reproduced the
+    # The cohort-fitted kernel, fitted by the realism match to the library cohort's
+    # encircled-energy radii on its eleven NAC star frames, {sigma 0.70, w 0.12, Moffat r0
+    # 3.0, n 4.0}, reproduced the
     # cohort's EE50 and EE80 and was too weak beyond 4 px: its light within 8 px is
     # 1.030 times its light within 4 px, and its wing falls as r^-3.43.  A first fit of
     # that tuning at w 0.20 over-lifted the sky-patch means and the limb widths of
