@@ -47,22 +47,23 @@ offset_rotation_deg: 1.31
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
 # 2101 to 2808).  Known errors, each held to a band with a margin of max(0.05 px, a
 # fifth of its spread):
-# - BodyDiscCorrelateNav on JANUS fits a roll 0.13 deg past the planted one and lands
-#   0.73 to 0.79 px off.  It carries the fused answer alone.
-# - BodyBlobNav on JANUS lands 6.43 to 6.45 px off, the full motion of the roll at the
-#   moon: the first pass does not agree on a roll here, so its shift is not converted
-#   (#1458).  It is set aside behind the disc correlation.
-# Two techniques are spurious on every draw.  BodyLimbNav fits a roll of 0.15 deg
-# against the planted 1.31 deg and lands 6.6 px off (#1456); with the roll left at 0 it lands
-# 1.4 px off and counts.  BodyTerminatorNav lands 27 to 89 px off (#223), and does the same
-# with the roll left at 0.
+# - BodyLimbNav on JANUS fits a roll 0.08 to 0.12 deg short of the planted one and lands
+#   0.46 to 0.65 px off.  The fused answer takes its roll.
+# - BodyDiscCorrelateNav on JANUS does not report an angle.  It is converted with the limb's roll
+#   and lands 1.26 to 1.43 px off, near its 1.34 px bias with the roll left at 0.
+# - BodyBlobNav on JANUS is converted the same way and lands 2.93 to 2.95 px off.
+# The fused answer lands 1.00 to 1.18 px off, 0.64 to 0.76 sigmas of its reported
+# covariance.  BodyTerminatorNav is spurious on every draw and lands 27 to 90 px off (#223);
+# it does the same with the roll left at 0.
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.762
-  known_offset_error_tol_px: 0.081
+  known_offset_error_px: 1.089
+  known_offset_error_tol_px: 0.14
   techniques:
     BodyDiscCorrelateNav:
-      known_error: {smallest: 0.731, largest: 0.792, margin: 0.05, low: 0.681, high: 0.843}
+      known_error: {smallest: 1.255, largest: 1.428, margin: 0.05, low: 1.204, high: 1.479}
+    BodyLimbNav:
+      known_error: {smallest: 0.456, largest: 0.648, margin: 0.05, low: 0.406, high: 0.698}
     BodyBlobNav:
-      known_error: {smallest: 6.433, largest: 6.450, margin: 0.05, low: 6.383, high: 6.501}
+      known_error: {smallest: 2.934, largest: 2.952, margin: 0.05, low: 2.883, high: 3.003}
