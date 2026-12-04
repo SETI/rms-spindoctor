@@ -4,7 +4,8 @@
 range and pixel scale, its phase angle, and its list of radial optical-depth features.
 Each feature is one member of a tagged union on its ``kind``
 (:data:`IdealizedRingFeatureEntry`): every member takes the keys of
-:class:`IdealizedRingFeature`, its catalog orbit and optical depth, and adds the radial
+:class:`IdealizedRingFeature`, its catalog orbit
+(:mod:`spindoctor.sim.scene.idealized_ring_orbit`) and optical depth, and adds the radial
 shape keys its kind draws.  A shape key on a kind that does not draw it is an unknown
 key of that kind.  The truth-bearing types
 (:mod:`spindoctor.sim.scene.truth_ring`) extend these with the photometry, the planted
@@ -17,9 +18,8 @@ the scene editor's kind switch follows the types.
 from __future__ import annotations
 
 import dataclasses
-import math
 from dataclasses import dataclass
-from typing import Annotated, Any, Literal, cast, get_args, get_type_hints
+from typing import TYPE_CHECKING, Annotated, Any, Literal, cast, get_args, get_type_hints
 
 from pydantic import AfterValidator
 
@@ -27,7 +27,6 @@ from spindoctor.schema import (
     SCHEMA_CONFIG,
     Bool,
     Float,
-    Int,
     NonNeg,
     Positive,
     RuleError,
@@ -37,20 +36,21 @@ from spindoctor.schema import (
 from spindoctor.sim.scene.declare import (
     EditorHint,
     FloatWithin,
-    IntWithin,
     declaration_of,
     optional,
     required,
 )
 from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, ring_key_sentence
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit, RingFeatureOrbitSigma
+
+if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from _typeshed import DataclassInstance
 
 __all__ = [
     'DEFAULT_RING_KM_PER_PIXEL',
-    'RING_EDGE_WAVE_DAMPING_MAX_DEG',
     'RING_FEATURE_KINDS',
     'RING_KIND_SHAPE_KEYS',
     'RING_SHAPE_KEYS',
-    'EdgeWaveDamping',
     'IdealizedRingFeature',
     'IdealizedRingFeatureEdge',
     'IdealizedRingFeatureEntry',
@@ -59,14 +59,9 @@ __all__ = [
     'IdealizedRingFeatureRinglet',
     'IdealizedRingFeatureWave',
     'IdealizedRingSystem',
-    'ModeWavenumber',
     'OpeningAngle',
     'PhaseAngle',
-    'RingFeatureEdgeWave',
     'RingFeatureKind',
-    'RingFeatureOrbit',
-    'RingFeatureOrbitMode',
-    'RingFeatureOrbitSigma',
     'RingSide',
     'RingSystemGeometry',
 ]
@@ -81,28 +76,12 @@ RingSide = Literal['in', 'out']
 #: The km per ring-plane pixel of a ring system that leaves ``km_per_pixel`` out.
 DEFAULT_RING_KM_PER_PIXEL = 1.0
 
-# The edge-wave longitude difference is taken modulo 2*pi, so just upstream of the
-# launch longitude the wave carries a wrap-seam residual of amp_px * exp(-2*pi/damping)
-# with the damping in radians.  Capping the damping at 2 radians, 360/pi degrees (about
-# 114.59), bounds that residual at exp(-pi), about 4.3% of amp_px, keeping the seam
-# visually negligible.
-RING_EDGE_WAVE_DAMPING_MAX_DEG: float = 360.0 / math.pi
-
 #: A ring-plane opening angle, in degrees: 0 is edge-on, and 90 is face-on.
 OpeningAngle = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
 #: A phase angle, in degrees.
 PhaseAngle = Annotated[Float, AfterValidator(FloatWithin(0.0, 180.0))]
-#: The azimuthal e-folding length of an edge wave, in degrees of downstream longitude.
-EdgeWaveDamping = Annotated[
-    Float, AfterValidator(FloatWithin(0.0, RING_EDGE_WAVE_DAMPING_MAX_DEG, low_open=True))
-]
-#: An m-mode's azimuthal wavenumber: mode 1 is the base ellipse, so a mode is at least 2.
-ModeWavenumber = Annotated[Int, AfterValidator(IntWithin(2))]
 
 _FEATURES = 'ring_system.features'
-_ORBIT = 'ring_system.features.orbit'
-_MODES = 'ring_system.features.orbit.modes'
-_EDGE_WAVE = 'ring_system.features.orbit.edge_wave'
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -174,187 +153,56 @@ class RingSystemGeometry:
         )
 
 
-@dataclass(frozen=True, kw_only=True)
-class RingFeatureOrbitMode:
-    """One m-mode of a feature's orbit: an m-lobed radial distortion of its edge.
+_BAND_WIDTH_RULE = 'A band sets exactly one of ``width_px``, ``width_km``, and ``outer_orbit``.'
+_BAND_WIDTH_ABSENT = (
+    'another of ``width_px``, ``width_km``, and ``outer_orbit`` gives the outer edge'
+)
+_RAMP_WIDTH_RULE = 'A ramp sets exactly one of ``width_px`` and ``width_km``.'
+
+
+def _check_band_outer(feature: Any, outer_orbit: RingFeatureOrbit | None) -> None:
+    """Refuse a band whose outer edge is given twice or not at all, or lies inside.
 
     Parameters:
-        m: The mode's azimuthal wavenumber.
-        amp_px: The mode's radial amplitude, in ring-plane pixels.
-        peri_deg: The longitude of one of the mode's pericenters, in degrees.
+        feature: A ringlet, gap, or ramp.
+        outer_orbit: The band's outer orbit, or None for a kind that takes none.
+
+    Raises:
+        RuleError: If not exactly one of the width keys and the outer orbit is set, or
+            the outer orbit's semimajor axis is not larger than the orbit's, in the
+            same unit.
     """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    m: ModeWavenumber = required(
-        'idealized',
-        "The mode's azimuthal wavenumber, at least 2: mode 1 is the orbit's base ellipse.",
-        editor=EditorHint(minimum=2, maximum=50),
-        label='Wavenumber m',
-    )
-    amp_px: NonNeg | None = optional(
-        'idealized',
-        ring_key_sentence(_MODES, 'amp_px'),
-        default=0.0,
-    )
-    peri_deg: Float | None = optional(
-        'idealized',
-        ring_key_sentence(_MODES, 'peri_deg'),
-        default=0.0,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class RingFeatureEdgeWave:
-    """A satellite-driven edge wave: an azimuthal wave on the edge, damped downstream.
-
-    Parameters:
-        amp_px: The wave's radial amplitude at its launch longitude, in ring-plane pixels.
-        wavelength_px: The wave's azimuthal wavelength, in ring-plane pixels.
-        edge_wave_damping_deg: The wave's azimuthal e-folding length, in degrees.
-        lam0_deg: The wave's launch longitude, in degrees.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    amp_px: NonNeg | None = optional(
-        'idealized',
-        ring_key_sentence(_EDGE_WAVE, 'amp_px'),
-        default=0.0,
-    )
-    wavelength_px: Positive = required(
-        'idealized',
-        ring_key_sentence(_EDGE_WAVE, 'wavelength_px'),
-    )
-    edge_wave_damping_deg: EdgeWaveDamping = required(
-        'idealized',
-        ring_key_sentence(
-            _EDGE_WAVE,
-            'edge_wave_damping_deg',
-            more='It is at most 360/pi, about 114.59: the longitude wraps, and just upstream of '
-            'the launch longitude the wave leaves a residual of amp_px times '
-            'exp(-360/edge_wave_damping_deg), which the cap holds to exp(-pi), about 4.3% '
-            'of amp_px.',
-        ),
-    )
-    lam0_deg: Float | None = optional(
-        'idealized',
-        ring_key_sentence(_EDGE_WAVE, 'lam0_deg'),
-        default=0.0,
-    )
-
-
-@dataclass(frozen=True, kw_only=True)
-class RingFeatureOrbit:
-    """A feature's catalog orbit: a precessing ellipse, its m-modes, and an edge wave.
-
-    Every orbital angle is a ring-plane longitude measured from the ascending node.
-
-    Parameters:
-        a_px: The semimajor axis, in ring-plane pixels.
-        ae_px: The eccentricity times the semimajor axis, in ring-plane pixels.
-        long_peri_deg: The pericenter longitude, in degrees.
-        rate_peri_deg_per_day: The pericenter precession rate, in degrees per day.
-        modes: The orbit's m-modes.
-        edge_wave: The orbit's edge wave.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    a_px: Positive = required(
-        'idealized',
-        ring_key_sentence(_ORBIT, 'a_px'),
-        editor=EditorHint(minimum=0.1, maximum=1.0e6, decimals=1),
-        label='Semimajor axis (px)',
-    )
-    ae_px: NonNeg | None = optional(
-        'idealized',
-        ring_key_sentence(
-            _ORBIT,
-            'ae_px',
-            more='It is less than ``a_px``, so the edge is a closed ellipse.',
-        ),
-        default=0.0,
-        editor=EditorHint(minimum=0.0, maximum=1.0e5, decimals=2),
-        label='Eccentric amplitude ae (px)',
-    )
-    long_peri_deg: Float | None = optional(
-        'idealized',
-        ring_key_sentence(_ORBIT, 'long_peri_deg'),
-        default=0.0,
-        editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
-        label='Pericenter longitude (deg)',
-    )
-    rate_peri_deg_per_day: Float | None = optional(
-        'idealized',
-        ring_key_sentence(
-            _ORBIT,
-            'rate_peri_deg_per_day',
-            more="The pericenter moves at this rate over the time from the scene's "
-            '``ring_epoch`` to its ``time``.',
-        ),
-        default=0.0,
-        editor=EditorHint(minimum=-1000.0, maximum=1000.0, decimals=3),
-        label='Pericenter rate (deg/day)',
-    )
-    modes: tuple[RingFeatureOrbitMode, ...] | None = optional(
-        'idealized',
-        'The m-modes of the edge, each an m-lobed radial distortion fixed in longitude.',
-        when_absent='no modes',
-    )
-    edge_wave: RingFeatureEdgeWave | None = optional(
-        'idealized',
-        'A satellite-driven wave on the edge, damped downstream of its launch longitude.',
-        when_absent='no edge wave',
-    )
-
-    def __post_init__(self) -> None:
-        """Refuse an eccentric amplitude that reaches the semimajor axis.
-
-        Raises:
-            RuleError: If ``ae_px`` is not less than ``a_px``.
-        """
-        if self.ae_px is not None and self.ae_px >= self.a_px:
-            raise RuleError(
-                f'must be less than a_px (the edge eccentricity ae_px/a_px must stay below 1 '
-                f'for a closed elliptical edge); got ae_px = {self.ae_px!r} with a_px = '
-                f'{self.a_px!r}',
-                at=('ae_px',),
-                reads=('a_px', 'ae_px'),
-            )
-
-
-@dataclass(frozen=True, kw_only=True)
-class RingFeatureOrbitSigma:
-    """The orbit uncertainty the navigator is told: the error bars, never the errors.
-
-    Parameters:
-        sigma_a_px: The 1-sigma uncertainty of the semimajor axis, in ring-plane pixels.
-        sigma_ae_px: The 1-sigma uncertainty of ``ae_px``, in ring-plane pixels.
-        sigma_long_peri_deg: The 1-sigma uncertainty of the pericenter longitude, in
-            degrees.
-    """
-
-    __pydantic_config__ = SCHEMA_CONFIG
-
-    sigma_a_px: NonNeg | None = optional(
-        'idealized',
-        'The 1-sigma uncertainty of the semimajor axis, in ring-plane pixels.',
-        default=0.0,
-        label='Sigma a (px)',
-    )
-    sigma_ae_px: NonNeg | None = optional(
-        'idealized',
-        'The 1-sigma uncertainty of ``ae_px``, in ring-plane pixels.',
-        default=0.0,
-        label='Sigma ae (px)',
-    )
-    sigma_long_peri_deg: NonNeg | None = optional(
-        'idealized',
-        'The 1-sigma uncertainty of the pericenter longitude, in degrees.',
-        default=0.0,
-        label='Sigma pericenter longitude (deg)',
-    )
+    given = [
+        key
+        for key, value in (
+            ('width_px', feature.width_px),
+            ('width_km', feature.width_km),
+            ('outer_orbit', outer_orbit),
+        )
+        if value is not None
+    ]
+    if len(given) != 1:
+        choices = (
+            'width_px, width_km, and outer_orbit'
+            if hasattr(feature, 'outer_orbit')
+            else ('width_px and width_km')
+        )
+        raise RuleError(
+            f'sets exactly one of {choices}, which place the outer edge; this feature sets '
+            f'{len(given)}',
+            at=(),
+            reads=tuple(given) or ('width_px',),
+        )
+    if outer_orbit is None:
+        return
+    orbit = feature.orbit
+    if outer_orbit.unit != orbit.unit or outer_orbit.a <= orbit.a:
+        raise RuleError(
+            f"needs a semimajor axis larger than the orbit's a_{orbit.unit} = {orbit.a!r}, "
+            f'in the same unit; got a_{outer_orbit.unit} = {outer_orbit.a!r}',
+            at=('outer_orbit', f'a_{outer_orbit.unit}'),
+            reads=(('orbit', f'a_{orbit.unit}'), ('outer_orbit', f'a_{outer_orbit.unit}')),
+        )
 
 
 def _kind(kind: str) -> Any:
@@ -419,6 +267,9 @@ class IdealizedRingFeature:
         when_absent='no uncertainty',
     )
 
+    def __post_init__(self) -> None:
+        """Check the keys that every feature takes; each kind's member adds its own checks."""
+
     def name_at(self, index: int) -> str:
         """The feature's name, or the name an unnamed feature takes from its position.
 
@@ -441,11 +292,30 @@ class IdealizedRingFeatureRinglet(IdealizedRingFeature):
     """
 
     kind: Literal['ringlet'] = _kind('ringlet')
-    width_px: Positive = required(
+    width_px: Positive | None = optional(
         'idealized',
-        ring_key_sentence(_FEATURES, 'width_px'),
+        ring_key_sentence(_FEATURES, 'width_px', more=_BAND_WIDTH_RULE),
+        when_absent=_BAND_WIDTH_ABSENT,
         editor=EditorHint(minimum=0.1, maximum=10000.0, decimals=1),
     )
+    width_km: Positive | None = optional(
+        'idealized',
+        ring_key_sentence(_FEATURES, 'width_km', more=_BAND_WIDTH_RULE),
+        when_absent=_BAND_WIDTH_ABSENT,
+        editor=EditorHint(minimum=0.001, maximum=1.0e5, decimals=3),
+    )
+    outer_orbit: RingFeatureOrbit | None = optional(
+        'idealized',
+        "The outer edge's own catalog orbit, set in place of a width when the two edges "
+        "have independent orbits. Its semimajor axis is larger than the orbit's, in the "
+        'same unit.',
+        when_absent='the outer edge is the orbit widened by the width',
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a band whose outer edge is given twice, or not at all."""
+        super().__post_init__()
+        _check_band_outer(self, self.outer_orbit)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -458,11 +328,30 @@ class IdealizedRingFeatureGap(IdealizedRingFeature):
     """
 
     kind: Literal['gap'] = _kind('gap')
-    width_px: Positive = required(
+    width_px: Positive | None = optional(
         'idealized',
-        ring_key_sentence(_FEATURES, 'width_px'),
+        ring_key_sentence(_FEATURES, 'width_px', more=_BAND_WIDTH_RULE),
+        when_absent=_BAND_WIDTH_ABSENT,
         editor=EditorHint(minimum=0.1, maximum=10000.0, decimals=1),
     )
+    width_km: Positive | None = optional(
+        'idealized',
+        ring_key_sentence(_FEATURES, 'width_km', more=_BAND_WIDTH_RULE),
+        when_absent=_BAND_WIDTH_ABSENT,
+        editor=EditorHint(minimum=0.001, maximum=1.0e5, decimals=3),
+    )
+    outer_orbit: RingFeatureOrbit | None = optional(
+        'idealized',
+        "The outer edge's own catalog orbit, set in place of a width when the two edges "
+        "have independent orbits. Its semimajor axis is larger than the orbit's, in the "
+        'same unit.',
+        when_absent='the outer edge is the orbit widened by the width',
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a band whose outer edge is given twice, or not at all."""
+        super().__post_init__()
+        _check_band_outer(self, self.outer_orbit)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -494,10 +383,17 @@ class IdealizedRingFeatureRamp(IdealizedRingFeature):
     """
 
     kind: Literal['ramp'] = _kind('ramp')
-    width_px: Positive = required(
+    width_px: Positive | None = optional(
         'idealized',
-        ring_key_sentence(_FEATURES, 'width_px'),
+        ring_key_sentence(_FEATURES, 'width_px', more=_RAMP_WIDTH_RULE),
+        when_absent='``width_km`` gives the width',
         editor=EditorHint(minimum=0.1, maximum=10000.0, decimals=1),
+    )
+    width_km: Positive | None = optional(
+        'idealized',
+        ring_key_sentence(_FEATURES, 'width_km', more=_RAMP_WIDTH_RULE),
+        when_absent='``width_px`` gives the width',
+        editor=EditorHint(minimum=0.001, maximum=1.0e5, decimals=3),
     )
     side: RingSide | None = optional(
         'idealized',
@@ -505,6 +401,11 @@ class IdealizedRingFeatureRamp(IdealizedRingFeature):
         '``tau`` at the outer end, and ``in`` mirrors it.',
         default=RING_SIDE_DEFAULTS['ramp'],
     )
+
+    def __post_init__(self) -> None:
+        """Refuse a ramp whose width is given twice, or not at all."""
+        super().__post_init__()
+        _check_band_outer(self, None)
 
     def effective_side(self) -> RingSide:
         """The end of the band that carries ``tau``, with the declared default when unset.
@@ -621,7 +522,8 @@ class IdealizedRingSystem:
     km_per_pixel: Positive | None = optional(
         'idealized',
         "The ring plane's scale, in km per ring-plane pixel, which turns the plane's "
-        'line-of-sight depth into km.',
+        'line-of-sight depth into km and places every ring-plane length given in km. A '
+        'system with a length in km sets it.',
         default=DEFAULT_RING_KM_PER_PIXEL,
         editor=EditorHint(minimum=0.001, maximum=1.0e9, decimals=3),
         label='Scale (km/px)',
@@ -632,3 +534,52 @@ class IdealizedRingSystem:
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=180.0, decimals=1),
     )
+
+    def __post_init__(self) -> None:
+        """Refuse a length in km in a system that leaves its scale or range out.
+
+        A length in km is placed through ``km_per_pixel``, so a system that gives one sets
+        the scale rather than taking its default, and sets ``range_km``, which places a
+        system seen from a stated distance.
+
+        Raises:
+            RuleError: If a feature sets a ``_km`` key and the system leaves
+                ``km_per_pixel`` or ``range_km`` out.
+        """
+        missing = [key for key in ('km_per_pixel', 'range_km') if getattr(self, key) is None]
+        if not missing:
+            return
+        for index, feature in enumerate(self.features or ()):
+            at = _first_km_key(feature)
+            if at is not None:
+                raise RuleError(
+                    f'sets {" and ".join(missing)}, because feature {index} gives a length in '
+                    f'km ({".".join(map(str, at))})',
+                    at=(missing[0],),
+                    reads=(missing[0], ('features', index, *at)),
+                )
+
+
+def _first_km_key(block: object) -> tuple[str | int, ...] | None:
+    """The path of the first ``_km`` key a typed ring block sets, at any depth.
+
+    Parameters:
+        block: A typed ring block.
+
+    Returns:
+        The key's path within the block, or None if the block sets no ``_km`` key.
+    """
+    for item in dataclasses.fields(cast('DataclassInstance', block)):
+        value = getattr(block, item.name)
+        if value is None:
+            continue
+        if item.name.endswith('_km'):
+            return (item.name,)
+        children = value if isinstance(value, tuple) else (value,)
+        for index, child in enumerate(children):
+            if dataclasses.is_dataclass(child) and not isinstance(child, type):
+                inner = _first_km_key(child)
+                if inner is not None:
+                    prefix = (item.name, index) if isinstance(value, tuple) else (item.name,)
+                    return (*prefix, *inner)
+    return None

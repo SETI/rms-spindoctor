@@ -1553,8 +1553,8 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
   block holds the failure.
 
 **Simulator ring guard scenes.** The ``dense_rings`` scene class (see
-:ref:`sim-dense-rings`) holds five full-size narrow angle frames of the main
-rings. Each has a pointing error of 27 to 34 px and the camera's measured twist
+:ref:`sim-dense-rings`) holds six full-size narrow angle frames of the main
+rings. Each has a pointing error of 21 to 34 px and the camera's measured twist
 of 0.0115 degrees, with roll fitting off as the camera ships.
 
 - ``keeler_gap_unlit_ansa`` draws the Keeler gap at 0.338 km/px on the unlit face,
@@ -1585,6 +1585,13 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   Cassini Division beyond it. The saturated edge pulls the answer 0.06 px farther
   out across the edges than the same frame unsaturated, which is five times the
   reported sigma.
+- ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
+  ring catalog in km, with every radial and inclination mode of its edges. The edge
+  fit lands 3.9 px off along the edges at a sigma near 0.07 px. Turning the frame by
+  the twist slides these edges about 12 px along themselves, and the ringlets'
+  inclination modes, which the navigator leaves out as the production ring model
+  does, move the answer together with it: with either one removed the fit lands
+  about 1.7 px off on the other side.
 
 Turning a frame about the boresight slides a curved ring edge along itself by
 about the twist angle times the edge's radius of curvature on the sky. For the A

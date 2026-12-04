@@ -19,7 +19,7 @@ from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block
 
 from spindoctor.schema import parse
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.shared.ring import (
     RingEdgeWave,
     RingOrbit,
@@ -34,7 +34,7 @@ from spindoctor.support.types import NDArrayFloatType
 
 def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
     """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
-    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'), km_per_pixel=1.0)
 
 
 def _lam_grid(n: int = 720) -> NDArrayFloatType:

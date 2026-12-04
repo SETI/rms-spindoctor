@@ -4123,15 +4123,18 @@ otherwise. The base is the mode-1 precessing ellipse (``a_px``, ``ae_px``,
 ``long_peri_deg``, and ``rate_peri_deg_per_day`` applied across
 ``time - ring_epoch``). Two perturbation families ride on it:
 
-- ``modes`` (m >= 2): resonantly forced radial modes,
-  ``r = a_px - amp_px cos(m (lam - peri_deg))``. An ``m = 2`` mode is the classic
-  two-lobed outer-B-ring edge shape; higher m gives the scalloped
+- ``modes``: radial modes with ``m`` from -90 to 90, each taking
+  ``amp_px cos(m (lam - peri))`` off the ellipse's radius for ``m`` other than 0,
+  and ``amp_px cos(peri)`` at every longitude for ``m = 0``, ``peri`` being
+  ``peri_deg`` turned at the mode's ``pattern_speed_deg_per_day``. The modes'
+  terms add. An ``m = 2`` mode
+  is the classic two-lobed outer-B-ring edge shape; higher m gives the scalloped
   multi-lobed edges of resonantly confined ringlets. The mode longitudes
   live in the ring-plane frame (measured from the ascending node), so the
   lobes foreshorten correctly under an inclined view. A mode's ``peri_deg``
   is its own longitude, apart from mode 1's ``long_peri_deg``, and three
-  things that move or bound mode 1 leave it alone: it stays fixed in time
-  (``rate_peri_deg_per_day`` precesses mode 1 only), the planted
+  things that move or bound mode 1 leave it alone: it turns only at its own
+  pattern speed (``rate_peri_deg_per_day`` precesses mode 1 only), the planted
   ``orbit_error.delta_long_peri_deg`` doesn't shift it, and
   ``declared_orbit_sigma.sigma_long_peri_deg`` doesn't describe it.
 - ``edge_wave``: a satellite edge wave -- the Daphnis/Pan signature -- a
@@ -4149,7 +4152,9 @@ otherwise. The base is the mode-1 precessing ellipse (``a_px``, ``ae_px``,
   the periodic statement of "the wave trails the moon, it does not lead
   it".
 
-Both families are idealized: the navigator predicts the same scalloped,
+An orbit's ``inclination_modes`` are drawn on the image side only (see
+:ref:`sim-ring-system`). Both families above are idealized: the navigator predicts
+the same scalloped,
 wave-perturbed boundaries the renderer draws, and the catalog scenes
 ``mmode_ringlet`` and ``edge_wave_gap`` pin that the planted pointing offset
 is recovered through m-modes and edge waves under inclined projection.
@@ -4238,6 +4243,10 @@ own band instead (see :ref:`sim-expected`).
 
 The instrument chapters list each camera's ring scenes and their measured
 outcomes.
+
+One scene, ``huygens_gap_catalog``, takes its features straight from the ring
+catalog in km through the catalog importer, every radial and inclination mode
+included, and a test holds the scene's features to the importer's output.
 
 These frames take longer to render and navigate than the rest of the catalog,
 most of it in the ring renderer at the oversampling the detector chain's blur
@@ -4938,7 +4947,8 @@ and ``navigable`` (default false). The kinds and their shape keys:
   ``density_wave_damping_px``: a density-wave train, typically non-navigable
   clutter riding on a sheet.
 
-Every kind requires ``kind``, ``tau``, and an ``orbit`` with ``orbit.a_px``. Each kind is
+Every kind requires ``kind``, ``tau``, and an ``orbit`` with its semimajor axis,
+``orbit.a_px`` or ``orbit.a_km``. Each kind is
 one member of a tagged union on ``kind``, and a member takes only the shape keys its kind
 draws, so a shape key on another kind is an unknown key of that kind. The shape keys
 follow one table, :data:`~spindoctor.sim.scene.idealized_ring.RING_KIND_SHAPE_KEYS`, read
@@ -4947,12 +4957,17 @@ widget the kind rejects, and the widget's tooltip says why. Each widget the kind
 shows the value the renderer will use: the stored value, or for an absent ``side`` the
 kind's default from ``RING_SIDE_DEFAULTS``, which the editor shows without writing it.
 When a switch makes a shape key required and the key is absent, the switch writes the
-starting value for that key. A rejected key fails validation.
+starting value for that key. A rejected key fails validation. A ``one-of`` key belongs
+to the group that places a band's outer edge: a ringlet and a gap set exactly one of
+``width_px``, ``width_km``, and ``outer_orbit``, and a ramp sets exactly one of
+``width_px`` and ``width_km``.
 
 ===========================  ========  ========  ========  ========  ========
 key                          ringlet   gap       edge      ramp      wave
 ===========================  ========  ========  ========  ========  ========
-``width_px``                 required  required  rejected  required  rejected
+``width_px``                 one-of    one-of    rejected  one-of    rejected
+``width_km``                 one-of    one-of    rejected  one-of    rejected
+``outer_orbit``              one-of    one-of    rejected  rejected  rejected
 ``side``                     rejected  rejected  optional  optional  rejected
 ``wavelength_px``            rejected  rejected  rejected  rejected  required
 ``density_wave_damping_px``  rejected  rejected  rejected  rejected  required
@@ -4968,21 +4983,70 @@ overlap, and the would-be annulus is only where tau doubles. A band is a
 The ``orbit`` map is the catalog orbit: the mode-1 precessing ellipse
 (``a_px``, ``ae_px`` (the eccentricity times ``a_px``), ``long_peri_deg``, and
 ``rate_peri_deg_per_day``, applied across the scene-level ``time`` minus
-``ring_epoch``), optional ``modes`` (``{m, amp_px, peri_deg}``:
-``r = a_px - amp_px*cos(m*(lam - peri_deg))``, the resonantly forced edge
-shape, where ``m`` is an integer of at least 2 because mode 1 is the base
-ellipse and ``peri_deg`` is the longitude of one of the mode's ``m``
-pericenters, fixed in time and untouched by the mode-1 ``orbit_error`` and
-``declared_orbit_sigma`` keys), and an optional satellite ``edge_wave``
+``ring_epoch``), optional radial ``modes``
+(``{m, amp_px, peri_deg, pattern_speed_deg_per_day}``:
+each taking ``amp_px*cos(m*(lam - peri))`` off the ellipse's radius, the resonantly
+forced edge shape),
+optional ``inclination_modes`` (``{m, amp_px, node_deg, pattern_speed_deg_per_day}``,
+below), and an optional satellite ``edge_wave``
 (``{amp_px, wavelength_px, edge_wave_damping_deg, lam0_deg}``: a damped
 sinusoid downstream of the perturbing moon's longitude ``lam0_deg``, whose sine
-argument is the arc length along the orbit over ``wavelength_px``). The edge
+argument is the arc length along the orbit over ``wavelength_px``). A radial
+mode's ``m`` is an integer from -90 to 90, and its ``peri`` is ``peri_deg``, the
+longitude of one of the mode's ``abs(m)`` pericenters at the ring epoch, turned at
+``pattern_speed_deg_per_day`` to the scene time. An ``m = 0`` mode is a breathing
+of the whole edge, ``-amp_px*cos(peri)`` at every longitude. A negative ``m`` draws
+the same shape as its positive twin and is accepted as the catalog writes it; the
+pattern speed alone sets the direction the pattern turns. The mode-1 ``orbit_error`` and
+``declared_orbit_sigma`` keys leave a mode's ``peri_deg`` alone. The edge
 wave's ``edge_wave_damping_deg`` and a ``wave`` feature's
 ``density_wave_damping_px`` are both the e-folding length of a damped wave's
 envelope. A ``wave`` feature's envelope decays radially, over ring-plane pixels
 outward of its launch radius. An edge wave's envelope decays in longitude, over
 degrees downstream of its launch longitude, and its ``edge_wave_damping_deg``
 is at most ``360 / pi``, about 114.59 degrees (2 radians).
+
+**Inclination modes.** An orbit's ``inclination_modes`` lift its edge out of the
+ring plane by ``amp_px*sin(m*(lam - node))``, where ``m`` is an integer from 1 to
+90 (1 tilts the edge as a whole) and ``node`` is ``node_deg`` turned at the mode's
+``pattern_speed_deg_per_day``. The renderer draws the height through the radial part
+of its shift in the orthographic projection, to first order
+``height * cot(B) * sin(lam)`` for the observer opening angle ``B``. The navigator-side model leaves inclination
+modes out, as the production ring model does, so they are structure that the image
+holds and the prediction leaves out.
+
+**Lengths in km.** Each ring-plane length that a catalog supplies has a km twin of its
+``_px`` key: ``a_km``, ``ae_km``, a radial or inclination mode's ``amp_km``,
+``width_km``, ``orbit_error``'s ``delta_a_km`` and ``delta_ae_km``, and
+``declared_orbit_sigma``'s ``sigma_a_km`` and ``sigma_ae_km``. A block sets at most
+one key of each pair. The ring system's ``km_per_pixel`` turns km into ring-plane
+pixels, so a system that gives a length in km sets ``km_per_pixel``, and
+``range_km`` with it. An orbit's radial lengths take the unit of its semimajor
+axis, and its ``orbit_error`` takes the same unit. An edge wave's ``amp_px`` and
+``wavelength_px`` stay in ring-plane pixels on either kind of orbit. The projection is
+orthographic in both units: one center, one opening angle, and one scale for the
+whole frame. Fitted to the perspective geometry of real frames, that projection
+leaves about 1.2 px RMS on a narrow-angle frame and 7 to 23 px RMS on close
+wide-angle views of the whole ring system.
+
+**Outer orbits.** A ringlet or a gap can give its outer edge an orbit of its own,
+``outer_orbit``, in place of a width, as the catalog does for a feature whose two
+edges have separate orbit fits. An ``outer_orbit`` takes every key of ``orbit``,
+in the same unit, and its semimajor axis exceeds the inner edge's.
+
+**The catalog importer.**
+:func:`~spindoctor.sim.scene.ring_catalog.catalog_ring_features` writes one planet's
+ring catalog from the navigator configuration as ``ring_system.features`` entries in
+km. A feature with both edges becomes a ringlet or a gap with an ``outer_orbit``, and
+a feature with one edge becomes an ``edge`` on the side that holds ring material.
+Each catalog mode up to 90 becomes an entry of ``modes``, mode 1, breathing modes,
+and negative modes included, and a mode above 90 becomes an inclination mode of
+wavenumber ``mode - 90``. The base orbit's fit residual becomes
+``declared_orbit_sigma.sigma_a_km``. A dated feature is written only when the scene
+time falls within its dates, and the result carries the catalog epoch for the
+scene's ``ring_epoch``. The catalog gives orbits only, so the caller chooses the
+optical depths and the sheets a gap is cut from. The ``dense_rings`` scene
+``huygens_gap_catalog`` is written this way.
 
 **Planted orbit error.** A feature's truth-side ``orbit_error`` map
 (``delta_a_px``, ``delta_ae_px``, ``delta_long_peri_deg``) displaces the

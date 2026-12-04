@@ -29,7 +29,7 @@ from spindoctor.schema import (
     Unit,
     tagged,
 )
-from spindoctor.sim.scene.declare import Asymmetry, optional, required
+from spindoctor.sim.scene.declare import Asymmetry, EditorHint, optional, required
 from spindoctor.sim.scene.fields import ring_key_sentence
 from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeature,
@@ -40,6 +40,7 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeatureWave,
     IdealizedRingSystem,
 )
+from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit
 
 __all__ = [
     'DEFAULT_MODULATION_M',
@@ -87,7 +88,9 @@ class RingFeatureOrbitError:
 
     Parameters:
         delta_a_px: The error in the semimajor axis, in ring-plane pixels.
+        delta_a_km: The error in the semimajor axis, in km.
         delta_ae_px: The error in ``ae_px``, in ring-plane pixels.
+        delta_ae_km: The error in ``ae_km``, in km.
         delta_long_peri_deg: The error in the pericenter longitude, in degrees.
     """
 
@@ -100,6 +103,14 @@ class RingFeatureOrbitError:
         default=0.0,
         label='Delta a (px)',
     )
+    delta_a_km: Float | None = optional(
+        'truth',
+        'The error added to ``a_km`` as drawn, in km, set in place of ``delta_a_px`` for an '
+        'orbit in km. The drawn semimajor axis stays positive.',
+        when_absent='``delta_a_px`` gives the error on a pixel orbit, and a km orbit takes 0',
+        editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=3),
+        label='Delta a (km)',
+    )
     delta_ae_px: Float | None = optional(
         'truth',
         'The error added to ``ae_px`` as drawn, in ring-plane pixels. A drawn value below '
@@ -108,6 +119,31 @@ class RingFeatureOrbitError:
         default=0.0,
         label='Delta ae (px)',
     )
+    delta_ae_km: Float | None = optional(
+        'truth',
+        'The error added to ``ae_km`` as drawn, in km, set in place of ``delta_ae_px`` for '
+        'an orbit in km, with the same limits.',
+        when_absent='``delta_ae_px`` gives the error on a pixel orbit, and a km orbit takes 0',
+        editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=3),
+        label='Delta ae (km)',
+    )
+
+    def deltas(self, unit: RadialUnit) -> tuple[float, float]:
+        """The errors in the semimajor axis and the eccentric amplitude, in one unit.
+
+        Parameters:
+            unit: The unit of the orbit the error displaces.
+
+        Returns:
+            ``(delta_a, delta_ae)`` in ``unit``; an error left out is 0.
+        """
+        delta_a = getattr(self, f'delta_a_{unit}')
+        delta_ae = getattr(self, f'delta_ae_{unit}')
+        return (
+            0.0 if delta_a is None else float(delta_a),
+            0.0 if delta_ae is None else float(delta_ae),
+        )
+
     delta_long_peri_deg: Float | None = optional(
         'truth',
         'The error added to the pericenter longitude as drawn, in degrees.',
@@ -151,41 +187,52 @@ class RingFeature(IdealizedRingFeature):
     def __post_init__(self) -> None:
         """Refuse an orbit error that leaves the drawn orbit unphysical.
 
-        The renderer draws the catalog orbit displaced by the error, so the drawn
-        semimajor axis must stay positive and the drawn ``ae_px``, clamped at zero, below
-        it.
+        The renderer draws the catalog orbit displaced by the error, so the error is in
+        the orbit's unit, the drawn semimajor axis must stay positive, and the drawn
+        eccentric amplitude, clamped at zero, below it.
 
         Raises:
-            RuleError: If the drawn semimajor axis is not positive, or the drawn
-                eccentric amplitude reaches it.
+            RuleError: If the error is in the other unit, the drawn semimajor axis is not
+                positive, or the drawn eccentric amplitude reaches it.
         """
+        super().__post_init__()
         error = self.orbit_error
         if error is None:
             return
-        a = self.orbit.a_px
-        ae = 0.0 if self.orbit.ae_px is None else self.orbit.ae_px
-        effective_a = a + (0.0 if error.delta_a_px is None else error.delta_a_px)
+        unit = self.orbit.unit
+        other = 'px' if unit == 'km' else 'km'
+        for stem in ('delta_a', 'delta_ae'):
+            if getattr(error, f'{stem}_{other}') is not None:
+                raise RuleError(
+                    f'is in {other}, and the orbit gives its semimajor axis in {unit}; set '
+                    f'{stem}_{unit} instead',
+                    at=('orbit_error', f'{stem}_{other}'),
+                    reads=(('orbit', f'a_{unit}'), ('orbit_error', f'{stem}_{other}')),
+                )
+        a = self.orbit.a
+        delta_a, delta_ae = error.deltas(unit)
+        effective_a = a + delta_a
         if effective_a <= 0.0:
             raise RuleError(
-                f'pushes the effective semimajor axis to {effective_a!r} (catalog a_px = {a!r}); '
-                f'the rendered orbit needs a positive semimajor axis',
-                at=('orbit_error', 'delta_a_px'),
-                reads=(('orbit', 'a_px'), ('orbit_error', 'delta_a_px')),
+                f'pushes the effective semimajor axis to {effective_a!r} (catalog a_{unit} = '
+                f'{a!r}); the rendered orbit needs a positive semimajor axis',
+                at=('orbit_error', f'delta_a_{unit}'),
+                reads=(('orbit', f'a_{unit}'), ('orbit_error', f'delta_a_{unit}')),
             )
         # The renderer clamps a negative drawn ae at a circular edge, so only the upper
         # bound can go out of domain.
-        effective_ae = max(0.0, ae + (0.0 if error.delta_ae_px is None else error.delta_ae_px))
+        effective_ae = max(0.0, self.orbit.ae + delta_ae)
         if effective_ae >= effective_a:
             raise RuleError(
-                f'pushes the effective eccentric amplitude to {effective_ae!r} px with effective '
-                f'semimajor axis {effective_a!r} px; the rendered edge eccentricity ae_px/a_px '
-                f'must stay below 1',
+                f'pushes the effective eccentric amplitude to {effective_ae!r} {unit} with '
+                f'effective semimajor axis {effective_a!r} {unit}; the rendered edge '
+                f'eccentricity ae_{unit}/a_{unit} must stay below 1',
                 at=('orbit_error',),
                 reads=(
-                    ('orbit', 'a_px'),
-                    ('orbit', 'ae_px'),
-                    ('orbit_error', 'delta_a_px'),
-                    ('orbit_error', 'delta_ae_px'),
+                    ('orbit', f'a_{unit}'),
+                    ('orbit', f'ae_{unit}'),
+                    ('orbit_error', f'delta_a_{unit}'),
+                    ('orbit_error', f'delta_ae_{unit}'),
                 ),
             )
 
@@ -462,6 +509,7 @@ class RingSystem(IdealizedRingSystem):
         Raises:
             RuleError: If two features share a name.
         """
+        super().__post_init__()
         seen: dict[str, int] = {}
         for index, feature in enumerate(self.features or ()):
             name = feature.name_at(index).upper()
