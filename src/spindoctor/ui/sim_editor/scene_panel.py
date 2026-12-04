@@ -32,6 +32,7 @@ scalar keys at the top level of the scene.
 """
 
 import dataclasses
+import enum
 import re
 import types
 import typing
@@ -62,6 +63,7 @@ from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NumberBox, field_control
 
 __all__ = [
+    'UNKNOWN',
     'BlockControls',
     'BlockPanel',
     'EntryList',
@@ -111,6 +113,44 @@ def _entry_block(annotation: Any) -> type | None:
 ValueEditor = QCheckBox | QComboBox | QDoubleSpinBox | QSpinBox | QLineEdit | ListBox
 
 
+class _Unknown(enum.Enum):
+    """The type of :data:`UNKNOWN`."""
+
+    UNKNOWN = 'unknown'
+
+
+#: Marks, among a panel's renderer values, a key or nested block whose renderer's value
+#: the editor cannot know, such as a PSF key while the render does not apply a PSF.  A key
+#: whose panel cannot say its renderer's value, and which lacks a declared default, is
+#: unknown as well.
+UNKNOWN: typing.Final = _Unknown.UNKNOWN
+
+# The tooltip line of an unset row whose renderer's value the editor cannot know, by the
+# key's boundary class: an expected-outcome key is read by the navigation test, and every
+# other key by the renderer.
+_UNKNOWN_NOTES = {
+    'test': (
+        'The test of the navigated frame works this value out from the rest of the scene, '
+        'so the row is blank while the key is unset.'
+    ),
+    'render': (
+        'The renderer works this value out from the rest of the scene, so the row is blank '
+        'while the key is unset.'
+    ),
+}
+
+# The tooltip line of an unset row whose renderer's value lies outside the values the row
+# can write.
+_UNWRITABLE_NOTE = (
+    'The renderer uses {value} while the key is unset, which is outside the values this '
+    'row can write, so the row is blank while the key is unset.'
+)
+
+# The range of a value that a spin box can hold: a C int.
+_SPIN_BOX_MIN = -(2**31)
+_SPIN_BOX_MAX = 2**31 - 1
+
+
 class FieldRow(QWidget):
     """One scene key's controls: whether the scene sets it, and its value.
 
@@ -143,7 +183,11 @@ class FieldRow(QWidget):
         self.editor = self._build_editor()
         layout.addWidget(self.set_check)
         layout.addWidget(self.editor, stretch=1)
-        self._unset_value: Any = control.fallback
+        # The renderer's value while the key is unset when it lies outside the values the
+        # row can write, or None.
+        self._unwritable: Any = None
+        # The renderer's value while the key is unset, or None when the row is blank.
+        self._unset_value: Any = self._renderer_value(None)
         # The value the scene loaded for the key, until the operator edits the row.
         self._loaded: Any = None
         # Why the scene's camera does not use the key, or None when it does.
@@ -168,7 +212,6 @@ class FieldRow(QWidget):
         elif control.kind == 'choice':
             editor = QComboBox()
             editor.addItems([str(choice) for choice in self._choices])
-            editor.setPlaceholderText(control.absent_text)
             editor.currentIndexChanged.connect(self._on_value_edited)
         elif control.kind == 'text':
             editor = QLineEdit()
@@ -204,7 +247,8 @@ class FieldRow(QWidget):
         """The value set by the scene, or None when the key is left out.
 
         A loaded value is kept exactly until the operator edits the row, so a value
-        finer than the control shows survives a save.
+        finer than the control shows survives a save.  In a list, only the items the
+        operator edited replace the loaded ones.
         """
         if not self.is_set():
             return None
@@ -231,14 +275,17 @@ class FieldRow(QWidget):
     def _show(self, value: Any) -> None:
         """Put ``value`` in the value control without emitting :attr:`edited`.
 
-        A choice control shows None as its placeholder.  It lists a value set by the
-        scene outside its choices, so the row shows what the scene says and validation
-        reports it, and shows the placeholder for an unset row whose renderer's value is
-        outside them, so checking the row takes a value that it offers.
+        A choice control shows None as a blank.  It lists a value set by the scene
+        outside its choices, so the row shows what the scene says and validation reports
+        it, and shows a blank for an unset row whose renderer's value is outside them, so
+        checking the row takes one of the row's offers.  An integer control shows a
+        blank for a scene's value too large for a spin box to hold, and the row keeps the
+        value as loaded.
         """
         editor = self.editor
         editor.blockSignals(True)
         if isinstance(editor, QCheckBox):
+            editor.setTristate(False)
             editor.setChecked(bool(value))
         elif isinstance(editor, QComboBox):
             if value is not None and value not in self._choices and not self.is_set():
@@ -255,10 +302,94 @@ class FieldRow(QWidget):
         elif isinstance(editor, ListBox):
             editor.setValue(value)
         elif isinstance(editor, QSpinBox):
-            editor.setValue(int(value))
+            if _SPIN_BOX_MIN <= int(value) <= _SPIN_BOX_MAX:
+                editor.setValue(int(value))
+            else:
+                editor.clear()
         else:
             editor.setValue(float(value))
         editor.blockSignals(False)
+
+    def _drop_unselected_extras(self, *, keep_current: bool = True) -> None:
+        """Drop a scene's value outside the offers once another choice is picked.
+
+        Parameters:
+            keep_current: Whether a value outside the offers stays while it is shown, as
+                it does until another choice is picked; a cleared row drops it.
+        """
+        editor = self.editor
+        if not isinstance(editor, QComboBox):
+            return
+        current = editor.currentIndex() if keep_current else -1
+        editor.blockSignals(True)
+        for position in reversed(range(len(self._choices))):
+            if self._choices[position] not in self._offered and position != current:
+                editor.removeItem(position)
+                del self._choices[position]
+        editor.blockSignals(False)
+
+    def _show_blank(self) -> None:
+        """Clear the value control, for an unset row whose renderer's value is unknown.
+
+        A check box shows its third, partly checked state.
+        """
+        editor = self.editor
+        editor.blockSignals(True)
+        if isinstance(editor, QCheckBox):
+            editor.setTristate(True)
+            editor.setCheckState(Qt.CheckState.PartiallyChecked)
+        elif isinstance(editor, QComboBox):
+            editor.setCurrentIndex(-1)
+        else:
+            editor.clear()
+        editor.blockSignals(False)
+
+    def _show_unset(self) -> None:
+        """Show the renderer's value of the unset key, or a blank when it is unknown."""
+        if self._unset_value is None:
+            self._show_blank()
+        else:
+            self._show(self._unset_value)
+
+    def show_current(self) -> None:
+        """Show the row's value again: the scene's while the key is set, else the
+        renderer's or a blank.
+
+        A change of the value control's limits redraws its number, so a caller that
+        changes them shows the row's value again.
+        """
+        if self.is_set():
+            self._show(self.value())
+        else:
+            self._show_unset()
+
+    def _renderer_value(self, value: Any) -> Any:
+        """The value an unset row shows, given the renderer's value from the panel.
+
+        A renderer's number outside the control's range, such as the 0 that turns a
+        bloom off where the row writes only a positive length, is kept for the tooltip,
+        and the row is blank, since checking the row could not write that number.
+
+        Parameters:
+            value: The renderer's value, :data:`UNKNOWN`, or None when the panel cannot
+                say it.
+
+        Returns:
+            ``value`` itself, the declared default in place of None, False for a flag, or
+            None when the row is blank.
+        """
+        self._unwritable = None
+        if self.control.kind == 'flag':
+            return False
+        if value is UNKNOWN:
+            return None
+        if value is None:
+            return self.control.declaration.default
+        control = self.control
+        if control.kind in ('int', 'float') and not control.minimum <= value <= control.maximum:
+            self._unwritable = value
+            return None
+        return value
 
     def _refresh_state(self) -> None:
         """Enable the parts of the row that apply, and say in the tooltips why not.
@@ -267,7 +398,8 @@ class FieldRow(QWidget):
         for a flag, whose check box alone sets it.  A key that the scene does not use is
         grayed out, but its check box stays enabled while the scene sets it, so the
         operator can remove it.  A required key's check box is disabled while the key is
-        set and the scene uses it, so the operator cannot remove it.
+        set and the scene uses it, so the operator cannot remove it.  An unset row whose
+        renderer's value is unknown says so first.
         """
         available = self._unavailable is None
         required = self.control.declaration.required and self.is_set() and available
@@ -275,6 +407,13 @@ class FieldRow(QWidget):
         self.editor.setEnabled(available and self.is_set() and self.control.kind != 'flag')
         self.label.setEnabled(available)
         note = '' if available else f'{self._unavailable}\n\n'
+        if not self.is_set() and self._unset_value is None:
+            if self._unwritable is not None:
+                blank = _UNWRITABLE_NOTE.format(value=self._unwritable)
+            else:
+                reader = 'test' if self.control.declaration.boundary == 'test' else 'render'
+                blank = _UNKNOWN_NOTES[reader]
+            note = f'{blank}\n\n{note}'
         self.label.setToolTip(note + self.control.tooltip)
         self.editor.setToolTip(note + self.control.tooltip)
         self.set_check.setToolTip(note + self._set_tooltip)
@@ -289,26 +428,34 @@ class FieldRow(QWidget):
         self.set_check.setChecked(value is not None)
         self.set_check.blockSignals(False)
         self._loaded = value
-        self._show(self._unset_value if value is None else value)
+        if value is None:
+            self._show_unset()
+        else:
+            self._show(value)
         self._refresh_state()
 
     def show_unset(self, value: Any) -> None:
         """Say what the renderer uses for the key while it is left out of the scene.
 
+        A row whose renderer's value is unknown is blank, and its tooltip says that the
+        renderer works the value out.
+
         Parameters:
-            value: The renderer's value, or None when it is unknown, which shows the
-                declared default.
+            value: The renderer's value; None when the panel cannot say it, which shows
+                the declared default, or a blank for a key without one; or
+                :data:`UNKNOWN`, which shows a blank.
         """
-        self._unset_value = self.control.fallback if value is None else value
+        self._unset_value = self._renderer_value(value)
         if not self.is_set():
-            self._show(self._unset_value)
+            self._show_unset()
+        self._refresh_state()
 
     def set_choices(self, choices: Sequence[Any]) -> None:
         """Offer ``choices`` in a choice control, keeping the value that it shows.
 
         A value set by the scene outside the choices stays listed.  An unset row whose
-        renderer's value is outside them shows the placeholder until the renderer's
-        value is brought up to date.
+        renderer's value is outside them shows a blank until the renderer's value is
+        brought up to date.
 
         Parameters:
             choices: The values to offer, in order.
@@ -316,16 +463,17 @@ class FieldRow(QWidget):
         editor = self.editor
         if not isinstance(editor, QComboBox):
             return
-        shown = self.value() if self.is_set() else self._unset_value
+        shown = self.value()
         self._choices = list(choices)
         self._offered = list(choices)
         editor.blockSignals(True)
         editor.clear()
         editor.addItems([str(choice) for choice in self._choices])
         editor.blockSignals(False)
-        if not self.is_set() and shown not in self._choices:
-            shown = None
-        self._show(shown)
+        if self.is_set():
+            self._show(shown)
+        else:
+            self._show_unset()
 
     def show_unavailable(self, reason: str | None) -> None:
         """Gray the row out when the scene's camera does not use the key.
@@ -342,14 +490,17 @@ class FieldRow(QWidget):
 
         Checking the box first asks :attr:`before_set` to bring the renderer's value up
         to date, then writes that value exactly, however finely the control rounds it,
-        until the operator edits the row.  A choice key whose renderer's value is not
-        among its choices, such as an unset filter, takes its first choice, and a flag
-        is written true.
+        until the operator edits the row.  A key whose renderer's value is unknown takes
+        the control's fallback, its declared default or its smallest value.  A choice key
+        whose renderer's value is not among its choices, such as an unset filter, takes
+        its first choice, and a flag is written true.
         """
         if checked:
             if self.before_set is not None:
                 self.before_set()
             value = self._unset_value
+            if value is None:
+                value = self.control.fallback
             if self.control.kind == 'flag':
                 value = True
             elif isinstance(self.editor, QComboBox) and value not in self._offered:
@@ -365,7 +516,8 @@ class FieldRow(QWidget):
             self._show(value)
         else:
             self._loaded = None
-            self._show(self._unset_value)
+            self._drop_unselected_extras(keep_current=False)
+            self._show_unset()
         self._refresh_state()
         self.edited.emit()
 
@@ -378,6 +530,7 @@ class FieldRow(QWidget):
         """Pass an edit of a set key on, which replaces the value loaded for it."""
         if not self.is_set():
             return
+        self._drop_unselected_extras()
         editor = self.editor
         if (
             isinstance(editor, QDoubleSpinBox)
@@ -556,18 +709,21 @@ class BlockControls(QWidget):
         """Stop carrying a loaded empty block once the operator edits it."""
         self._kept_empty = False
 
-    def show_unset(self, values: Mapping[str, Any]) -> None:
+    def show_unset(self, values: Mapping[str, Any] | _Unknown) -> None:
         """Show the renderer's value in each unset row.
 
         Parameters:
-            values: The renderer's value of each key that it can say, with a mapping for a
-                nested block; a key missing here shows its declared default.
+            values: The renderer's value of each key that it can say, with a mapping or
+                :data:`UNKNOWN` for a nested block; a key missing here shows its declared
+                default, or a blank for a key without one.  :data:`UNKNOWN` in place of
+                the mapping blanks every row.
         """
+        known: Mapping[str, Any] = {} if values is UNKNOWN else values
         for key, row in self.rows.items():
-            row.show_unset(values.get(key))
+            row.show_unset(UNKNOWN if values is UNKNOWN else known.get(key))
         for key, controls in self.nested.items():
-            inner = values.get(key)
-            controls.show_unset(inner if isinstance(inner, Mapping) else {})
+            inner = UNKNOWN if values is UNKNOWN else known.get(key)
+            controls.show_unset(inner if isinstance(inner, Mapping) or inner is UNKNOWN else {})
 
     def set_choices(self, choices: Mapping[str, Sequence[Any]]) -> None:
         """Offer each choice key the camera's values.
@@ -944,6 +1100,7 @@ class TopLevelPanel(BlockPanel):
 
     def load(self, scene: Mapping[str, Any]) -> None:
         """Show the scene's values of the panel's keys."""
+        self._offer_choices(scene)
         self.controls.load({key: scene[key] for key in self.keys if key in scene})
 
     def save(self, scene: dict[str, Any]) -> None:
@@ -975,3 +1132,4 @@ def limit_row(row: FieldRow, *, low: float | None = None, high: float | None = N
     box.blockSignals(True)
     box.setRange(minimum, maximum)
     box.blockSignals(False)
+    row.show_current()

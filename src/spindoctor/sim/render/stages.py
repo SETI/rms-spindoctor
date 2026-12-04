@@ -75,6 +75,7 @@ if TYPE_CHECKING:
     from spindoctor.sim.scene.truth import Scene
 
 __all__ = [
+    'RadianceLayers',
     'RenderGrid',
     'SimFrame',
     'Stage',
@@ -229,6 +230,26 @@ class RenderGrid:
         return replace(self, factor=1)
 
 
+@dataclass(frozen=True)
+class RadianceLayers:
+    """The radiance of each class of object by itself, for differential smear.
+
+    Each layer is drawn with the composite's geometry and depth order, so the layers
+    carry the composite's occlusion.  The body and ring layers sum to the composite
+    signal plane, and the star layer equals the composite point-source plane.
+
+    Parameters:
+        stars: The catalog stars and the background sky, in the point-source plane's
+            units (electrons for a CCD, DN for the vidicon).
+        bodies: The bodies' light and their halos' glow, in the signal plane's units.
+        rings: The ring system's light, in the signal plane's units.
+    """
+
+    stars: NDArrayFloatType
+    bodies: NDArrayFloatType
+    rings: NDArrayFloatType
+
+
 @dataclass
 class SimFrame:
     """The mutable image state threaded through the rendering stages.
@@ -257,6 +278,10 @@ class SimFrame:
             side, a whole number of detector pixels (see the module docstring).  The
             frame's first pixel is plane pixel ``(margin, margin)``.  The downsample
             stage cuts the frame out and sets it to 0.
+        layers: The radiance of each class of object by itself, on the planes' grid.
+            The radiance stage fills it when the settings call for differential smear
+            (:attr:`~spindoctor.sim.render.settings.RenderSettings.differential_smear`),
+            and the optics stage's smear consumes it and sets it back to None.
     """
 
     signal: NDArrayFloatType
@@ -266,6 +291,7 @@ class SimFrame:
     grid: RenderGrid
     truth: dict[str, Any] = field(default_factory=dict)
     margin: int = 0
+    layers: RadianceLayers | None = None
 
     @property
     def frame_shape(self) -> tuple[int, int]:

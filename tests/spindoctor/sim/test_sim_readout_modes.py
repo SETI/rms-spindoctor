@@ -26,7 +26,7 @@ from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.optics.psf import binned_psf_kernel
 from spindoctor.sim.render.radiance import compose as scene_radiance
 from spindoctor.sim.render.radiance.compose import _nominal_read_noise
-from spindoctor.sim.render.radiance.stars import faint_sky_cutoff_mag
+from spindoctor.sim.render.radiance.sky import faint_sky_cutoff_mag
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 

@@ -87,6 +87,7 @@ from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
 
 __all__ = [
+    'EXPOSURE_REF_READERS',
     'NOISE_KEYS_READ',
     'DetectorApplier',
     'DetectorContext',
@@ -125,6 +126,12 @@ NOISE_KEYS_READ: dict[str, frozenset[str]] = {
     )
     | _CALIBRATION_KEYS,
 }
+
+#: The detector chains that read the scene's ``detector.exposure_ref_sec``, by
+#: ``detector_model``.  The CCD chain scales a frame's electrons, and its calibration
+#: inverse, by the integration time over the reference exposure.  The vidicon chain's
+#: signal does not scale with the exposure, so a frame rendered through it ignores the key.
+EXPOSURE_REF_READERS: frozenset[str] = frozenset({'ccd'})
 
 
 # The detector streams that hold a property of the camera rather than of one frame.

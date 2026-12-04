@@ -196,8 +196,8 @@ MIN_RING_VAR = 1e-18
 #: The per-axis registration errors (pixels) whose widening is measured.
 REGISTRATION_SIGMAS_PX = (0.25, 0.5, 1.0)
 
-#: The kernel that fits each star's center: the narrow angle kernel tuned in July 2026
-#: against the realism match's library cohort.
+#: The kernel that fits each star's center: the narrow angle cohort-fitted kernel, fitted
+#: by the realism match to the library cohort's encircled-energy radii.
 CENTER_KERNEL = {'sigma_v': 0.70, 'sigma_u': 0.70, 'w': 0.12, 'r0': 3.0, 'n': 4.0}
 
 #: The starting power-law kernel of the fit.  A start with the wing's flat core wider than
@@ -771,7 +771,7 @@ def _plot(path: Path, stack: Stack, models: dict[str, dict[str, Any]]) -> None:
         error = getattr(stack, f'{key}_err')
         axis.errorbar(radii, getattr(stack, key), yerr=error, fmt='ko', label='real stars')
         # The fitted kernels lie on the simulator kernel at this scale, so the figure draws
-        # the July kernel and the simulator kernel only.
+        # the cohort-fitted kernel and the simulator kernel only.
         for label, color in (('tuned kernel', 'tab:blue'), ('simulator kernel', 'tab:red')):
             axis.plot(radii, models[label][key], '-', color=color, label=label)
         axis.set(xscale='log', yscale=yscale, xlabel='radius (px)', ylabel=ylabel)

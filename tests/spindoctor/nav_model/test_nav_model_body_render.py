@@ -362,15 +362,14 @@ def test_dark_body_renders_visibility_floor(monkeypatch: pytest.MonkeyPatch) -> 
     assert on_body_values.tolist() == [0.01]
 
 
-def test_binary_silhouette_when_lambert_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With ``use_lambert`` false the brightness image is the binary silhouette."""
+def test_flat_disc_when_lambert_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With ``use_lambert`` false the brightness image is the body's share of each pixel."""
     config = _bodies_config(use_lambert=False)
     model, _obs = _make_model(monkeypatch, _SphereSpec((50.0, 50.0), 20.0), config=config)
     model.create_model()
     assert model._model_img is not None
-    assert model._body_mask is not None
-    on_body_values = np.unique(model._model_img[model._body_mask])
-    assert on_body_values.tolist() == [1.0]
+    assert model._coverage is not None
+    assert np.array_equal(model._model_img, model._coverage)
 
 
 def test_albedo_scales_brightness(monkeypatch: pytest.MonkeyPatch) -> None:

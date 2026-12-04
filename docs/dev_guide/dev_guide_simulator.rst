@@ -37,8 +37,15 @@ The simulator has three equally valid entry points (the "three peers"):
 - the **GUI** ``sd_create_simulated_image`` (the ``spindoctor.ui.sim_editor``
   package), an interactive editor for the same parameters.
 
-Every parameter is reachable from all three; adding a physical effect means
-adding it to the renderer, the scene schema, and a GUI control together. All three
+The Python API and the YAML catalog reach every scene key. The editor has a control
+for every key except the few listed under :ref:`keys without controls
+<sim-editor-keys-without-controls>`, and a
+test sets every one of its controls and checks that the keys written cover the scene's
+field table, so a key added to the field table without a control fails it. A key that
+the scene's camera or its other keys leave unused keeps its control, grayed out. Adding
+a physical effect means adding it to the renderer and to the scene's field table, which
+generates the editor's control for a scalar key; a key of any other type gets a control
+written by hand or a place on that list. All three
 hold a scene to the same rules: every render validates its scene first, whether
 the scene came from a file, a Python dict, or the editor. The editor's fast preview
 and its full render are both such renders. The navigator side -- how a simulated
@@ -123,12 +130,16 @@ relative to ``sim/render/``):
    * - ``pipeline.py``
      - The fixed-order stage registry and ``run_pipeline`` driver.
    * - ``radiance/compose.py``
-     - Composes the noise-free signal image: background stars, catalog stars,
-       and the body/ring stack depth-sorted far to near.
+     - Composes the noise-free signal image in named steps: the pointing error, the
+       background and catalog stars, the placement of the bodies and the ring
+       system, the compositing, the per-class layers for differential smear, and the
+       truth.
    * - ``radiance/compositing.py``
-     - The radiance stage's ring-screen machinery: applies the ring system to
-       the pixels that go into the stack at each depth, and enforces the
-       explicit-``range_km`` depth contract on every overlap.
+     - The radiance stage's compositing step: paints the bodies and the ring system
+       far to near, applies the ring system to the pixels that go into the stack at
+       each depth, enforces the explicit-``range_km`` depth contract on every
+       overlap inside the frame, dims the stars behind the stack, and replays the
+       stack class by class for differential smear.
    * - ``bodies/render.py`` / ``bodies/placement.py``
      - Sends each body to the renderer that draws it, chooses the canvas it is drawn
        on, and moves the drawing into the frame (see :ref:`sim-body-renderer`).
@@ -153,8 +164,9 @@ relative to ``sim/render/``):
        perturbed orbits, projected through the shared opening-angle
        geometry, lit by the single-scattering closed forms, and composited
        as a transmission screen (see :ref:`sim-ring-system`).
-   * - ``radiance/stars.py``
-     - Star and background-star-field renderers.
+   * - ``radiance/stars.py`` / ``radiance/sky.py``
+     - The catalog-star renderer with the point-mass deposit, and the background
+       sky field.
    * - ``optics/stage.py``
      - The optical-path stage: it runs motion smear, residual distortion, the
        whole-scene PSF, ghost reflections, and the stray-light field in a fixed
@@ -190,13 +202,18 @@ relative to ``sim/render/``):
        extracted from the frame truth for adversarial artifact placement.
    * - ``roll.py``
      - Turns a body, and any image-plane vector, by the planted camera roll
-       (see :ref:`the planted roll <sim-planted-roll>`).
+       (see :ref:`the planted roll <sim-planted-roll>`), and holds the render's
+       planted pointing error, which places every body and ring system.
    * - ``bodies/atmosphere.py``
      - The haze-limb layer for atmospheric (Titan-class) bodies: an
        exponential haze column over the disc and above the limb, giving a soft
        limb, a surface dimmed or hidden by the column, a terminator that
        brightens past 90 deg, and a forward-scattering ring of light at high
        phase (see :ref:`sim-atmosphere`).
+   * - ``bodies/haze_columns.py``
+     - The haze columns of that layer over the box around the body: the column
+       down to the surface over the disc, the tangent column above the limb, and
+       the disc-side structure, in that order.
    * - ``bodies/haze_scattering.py``
      - The reflectance of a haze column of finite optical depth, single and
        multiple scattering together, and the effective cosines of grazing
@@ -863,10 +880,11 @@ deterministic sorted-key JSON, validates the scene with
 :func:`spindoctor.sim.scene.validate.validate_sim_params`, runs the pipeline on a fresh frame,
 and caches the result on a key built from that JSON. The render cache holds three
 entries (``lru_cache(maxsize=3)``), one each for the scene editor's fast preview, its
-full render, and the frame the navigator reads. The star renderer, the ellipsoid and
-mesh body renderers, the relief field, and the PSF keep small caches of their own, and
-each of their modules has a public function that drops them:
+full render, and the frame that the navigator reads. The star renderer, the background sky, the ellipsoid
+and mesh body renderers, the relief field, and the PSF keep small caches of their own,
+and each of their modules has a public function that drops them:
 :func:`~spindoctor.sim.render.radiance.stars.clear_star_caches`,
+:func:`~spindoctor.sim.render.radiance.sky.clear_sky_caches`,
 :func:`~spindoctor.sim.render.bodies.render.clear_ellipsoid_shape_caches`,
 :func:`~spindoctor.sim.render.bodies.mesh.clear_mesh_shape_caches`,
 :func:`~spindoctor.sim.render.bodies.relief.clear_relief_caches`, and
@@ -1092,7 +1110,13 @@ exactly the optical effects it wants and leaves the rest at the floor.
    the per-object-class radiance layers are still separable, so the optics
    below form the image of the time-averaged radiance. A single
    ``object_class: all`` entry smears the whole scene; several entries give
-   differential smear, where each class carries its own drift vector.
+   differential smear, where each class carries its own drift vector. When the
+   render's settings call for differential smear
+   (:attr:`~spindoctor.sim.render.settings.RenderSettings.differential_smear`), the
+   radiance stage draws the stars, the bodies, and the rings each into a layer of
+   its own on the frame (:class:`~spindoctor.sim.render.stages.RadianceLayers`).
+   The smear sums the layers back, each smeared by its own vector, and drops them
+   from the frame. A differential smear over a frame without its layers raises.
 2. **Residual distortion** (:mod:`~spindoctor.sim.render.optics.distortion`) warps
    the geometric image by the low-order radial polynomial (``k1``, ``k2`` about
    the optical center) plus an optional seeded non-radial wander -- the field
@@ -5084,8 +5108,8 @@ converted floor scenes carry an explicit ``optics.psf`` block.
 
 The faint sky-count integral is truncated at the magnitude where a star's matched-filter
 signal drops to the read-noise floor over its PSF core
-(:func:`spindoctor.sim.render.radiance.stars.faint_sky_cutoff_mag`): fainter draws add nothing
-above the noise. The core counts as at least one pixel, since a core narrower than a
+(:func:`spindoctor.sim.render.radiance.sky.faint_sky_cutoff_mag`): fainter draws stay
+below the noise. The core counts as at least one pixel, since a core narrower than a
 pixel, as in a binned frame, still lands in one. That cutoff is an image-side rendering
 economy and is distinct from the navigator's own published-config detection limit
 (:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.star_max_usable_vmag`), which is derived from
@@ -5395,8 +5419,10 @@ are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The
 scene editor carries the list through but doesn't edit it. When an edit
-separates a listed pair, Save Scene removes that path from the list, and the
-status bar reports it.
+separates a listed pair, the path stays in the list, so validation refuses the
+scene: the status bar gives the reason, and Save Scene refuses to write the file
+and shows the reason in its error dialog. The author corrects the list in the
+scene file.
 
 .. _sim-catalog-workflow:
 
@@ -5583,10 +5609,13 @@ scene keeps it as it is, and each panel loads its own keys from it, since the ed
 writes only the keys set by the operator. A new scene sets only the keys that a scene
 requires: ``instrument``, ``size_v``, ``size_u``, and ``random_seed``.
 
-Beside the panels, the window takes three mixins, each building on the one before it:
-``TabsMixin`` (the object tabs), ``RenderDisplayMixin`` (the picture), and
-``SceneIoMixin`` (the scene files). ``base.py`` declares the widgets and the data model
-that they share.
+Beside the panels, the window holds four plain objects: ``ObjectTabs`` (the tab bar and
+the object tabs), ``RenderDisplay`` (the picture and its status-bar labels), ``PsfPreview``
+(the PSF inset on the General tab), and ``SceneFiles`` (the scene files). The window keeps
+the edited scene. Each object reads it through a callable, since loading a scene replaces
+it, and each reaches the others only through the callables passed to it by the window: a
+right click on the picture shows the object's tab through one, and a drag reloads the
+object's panel through another.
 
 .. list-table::
    :widths: 30 70
@@ -5595,8 +5624,8 @@ that they share.
    * - Module
      - Controls / role
    * - ``main_window.py``
-     - Composes the scene panels and the three mixins; owns the new scene, the window
-       layout, the render scheduling, and the pan and zoom.
+     - Composes the scene panels and the four objects; owns the edited scene, the new
+       scene, the window layout, the action buttons, and the visual-aid toggles.
    * - ``field_control.py``
      - How one scalar key is edited, read from its field: the control's kind, range,
        decimals, step, label, and tooltip come from the field's type, validators,
@@ -5656,7 +5685,10 @@ that they share.
        that catalogs none. A noise key is grayed out when the scene's chain ignores it:
        each chain declares the keys that it reads in ``NOISE_KEYS_READ``, beside the
        chains, and a renderer test checks that changing each key changes a frame
-       exactly when its chain declares it. A new scene omits both blocks and renders
+       exactly when its chain declares it. The reference exposure is grayed out the
+       same way on a chain that ignores it: ``EXPOSURE_REF_READERS``, beside
+       ``NOISE_KEYS_READ``, lists the chains that read it, and a renderer test checks
+       it the same way. A new scene omits both blocks and renders
        the same as a scene file that leaves them out.
    * - ``optics.py``
      - The ``optics`` panel and the ``oversample`` panel, in the Optics tab, every key
@@ -5680,7 +5712,8 @@ that they share.
        range is left out, since the displacement scales with it, and the panel also shows
        the refusal of a body's or the ring system's range, which ``spk_error`` makes
        required. The ``expected`` panel shows the validator's refusal of a status and
-       tier that disagree.
+       tier that disagree. ``PsfPreview`` is the collapsible inset of the camera's star
+       PSF, with its sigma and FWHM, drawn again when the camera changes.
    * - ``artifacts_tab.py``
      - The ``artifacts`` panel and the Artifacts tab's layout: the
        ``instrument_defaults`` groups and the ``adversarial`` flag, the ``detector``
@@ -5762,18 +5795,22 @@ that they share.
        star's catalog position for the preview's marks and for a drag. An added star
        sets only its name.
    * - ``tabs.py``
-     - ``TabsMixin``: the object tabs. The ``+`` tab offers a new body, ring feature, or
+     - ``ObjectTabs``: the tab bar, the object tabs, and the warning shown while two
+       bodies share a range. The ``+`` tab offers a new body, ring feature, or
        star. Adding or deleting an object rebuilds every object tab from the scene,
        bodies nearest first, ring features in list order, and stars by name, and deletes
        each replaced panel (``deleteLater``), so the number of live widgets stays at the
        number shown; a test counts them across rebuilds. Editing a body's range or a
        star's name retitles and reorders that object's tab and keeps its panel.
    * - ``scene_io.py``
-     - ``SceneIoMixin``: Load / Save Scene (YAML) via :mod:`spindoctor.sim.scene`.
+     - ``SceneFiles``: Load / Save Scene (YAML) via :mod:`spindoctor.sim.scene`. A
+       save writes each value set by the operator as it is; a scene refused by validation
+       is not written, and the error dialog gives the reason.
    * - ``render_display.py``
-     - The picture (fast preview, then full render), its stretch, zoom, and
-       saturation overlay, PNG export, and the status bar's units-and-verdict line
-       and its word for the image on screen.
+     - ``RenderDisplay``: the picture (fast preview, then full render), its stretch,
+       pan, zoom, and saturation overlay, the selection and drag of an object, PNG
+       export, the render scheduling, and the status bar's units-and-verdict line and
+       its word for the image on screen.
    * - ``full_render.py``
      - The full render of the picture, run on a worker thread once the editor is
        idle (see :ref:`sim-editor-verdict-thread`).
@@ -5785,8 +5822,8 @@ that they share.
        :ref:`sim-editor-verdict-thread`).
    * - ``worker.py``
      - ``LatestRequestRunner``, the worker-thread runner both background renders use.
-   * - ``widgets.py`` / ``base.py``
-     - Shared widget helpers, and the widgets and data model shared by the mixins.
+   * - ``widgets.py``
+     - Shared widget helpers.
 
 The editor and the renderer read the same scene. The renderer draws the preview, and
 the editor's controls show the author what the scene holds. Each control shows the
@@ -5795,8 +5832,22 @@ value the renderer draws with:
 * **Unset keys.** Leaving a key out means "use the default". An unset row shows, grayed
   out, the value used by the renderer. A panel asks the renderer for a value that the
   renderer derives, and otherwise shows the default declared by the scene types.
+* **Values the editor cannot know.** A row is blank while its key is unset when the
+  panel cannot say the renderer's value and the scene types declare no default, or
+  when the panel marks the key ``UNKNOWN`` (``scene_panel.py``), as the optics panel
+  does for the PSF keys while the render does not apply a PSF. The row's tooltip says that the
+  renderer works the value out; for an ``expected`` key, it says that the test of the
+  navigated frame does. Examples are a body's ``km_per_pixel``, a haze's ``g2`` and
+  ``detached_px``, and the ``spk_error`` reference range. A row is blank as well when the
+  renderer's number lies outside the control's range, so checking the row cannot write
+  it; the tooltip gives the renderer's number. Examples are the 0 that turns off the
+  ``bloom`` mode's ``bloom_length`` and an unset ``noise_seed`` whose random seed is
+  larger than the largest noise seed. Checking a blank row writes the declared default,
+  or else the control's first or smallest value.
 * **Values outside a control's range.** A control shows the nearest end of its range.
-  For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum.
+  For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum. An
+  integer too large for a Qt spin box, such as a ``random_seed`` of ``2**31``, shows a
+  blank, and the row saves the value as loaded.
 * **Bodies whose name, center, semi-axis c, or range is unset.** An unset name shows
   the name given by :func:`~spindoctor.sim.scene.fields.default_body_name`
   (``SIM-BODY-1`` for the first body), an unset center the frame center, an unset
@@ -5826,16 +5877,29 @@ value the renderer draws with:
   range as 0, which the validator refuses as a written value, so the ``spk_error``
   panel's displacement rows are grayed out while the range is left out.
 
-The GUI exposes the scene parameter surface, so a scene written by hand in YAML
-can be loaded, edited, and saved in the GUI. Two mappings are carried through
-unedited, without controls: the nested ``instrument_config`` override mapping and
-the per-technique mapping ``expected.techniques``, which a scene file sets. Scenes
-round-trip through the **Load / Save Scene (YAML)** buttons, so a scene rendered
-in the GUI can be saved as a catalog artifact and a catalog scene can be loaded
-back to edit; ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py``
-asserts the round-trip is loss-free over the full key inventory. The GUI is one
-peer, not the sole control surface; the YAML and the Python API are equally
-authoritative.
+.. _sim-editor-keys-without-controls:
+
+Every key of the scene's field table has an editor control except these, which a
+loaded scene carries through unedited:
+
+* ``instrument_config``, the overrides of the camera's published values, set in YAML
+  only;
+* ``published_equals_truth``, the key paths that a scene declares equal on purpose in
+  its own keys and in ``instrument_config``, set in YAML only;
+* ``expected.techniques``, each navigation technique's expected result keyed by the
+  technique's name, set in YAML only; and
+* ``schema_version`` and ``scene_name``, which the save writes from the file format's
+  version and the file's name.
+
+``test_every_scene_key_has_an_editor_control_that_writes_it`` in
+``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py`` sets every row of
+every panel, turns on every artifact mode, and adds an entry to each entry list, then
+checks that the keys written cover every key of the field table but these. It lists
+the same keys, each with its reason. Scenes round-trip through the **Load / Save Scene
+(YAML)** buttons, so a scene rendered in the GUI can be saved as a catalog artifact and
+a catalog scene can be loaded back to edit, and the same test file checks that the
+round trip keeps every key. The YAML catalog and the Python API are as authoritative
+as the GUI.
 
 .. _sim-editor-verdict-thread:
 
@@ -5871,10 +5935,9 @@ stand-in render.
   failure carries no scene, so only the cancel keeps an outdated failure off the
   status bar.
 - **Every scene change redraws.** Because both checks compare scenes, every change
-  to ``sim_params`` must request an update, even one that changes no pixel, such as
-  the midtime or a save that drops a stale ``published_equals_truth`` path. A change
-  that skips the update leaves the picture's scene behind the edited one, so the full
-  render and the verdict are never shown.
+  to ``sim_params`` must request an update, even one that leaves every pixel as it
+  was, such as the midtime. A change that skips the update leaves the picture's scene
+  behind the edited one, so the full render and the verdict are never shown.
 - **What uses the full render.** A saved PNG, the units-and-verdict line, and the
   saturation overlay. Saving while the preview is on screen renders the full image
   of the scene behind the picture on the UI thread first. If that scene is still the
@@ -6119,8 +6182,10 @@ instrument, on seven figures of merit:
    renderer.
 6. **Artifact rates** -- measured rates of lost/interpolated lines and
    single-pixel spikes, with a cross-frame split of spikes into stationary
-   (hot pixels, which recur at fixed detector positions) and transient
-   (cosmic rays), compared against the detector defaults.
+   (hot pixels, which recur at fixed detector positions and stand alone, their
+   frame's other spikes lying farther than 6 px away) and transient (cosmic rays,
+   and spikes with a closer neighbor, which are scene content), compared against
+   the detector defaults.
 7. **Technique diagnostics** -- for a handful of matched real/sim pairs the
    full navigator runs on both frames and the per-technique diagnostics
    (inlier counts, residual scatter, confidences) are tabulated side by
