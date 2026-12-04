@@ -15,9 +15,10 @@ Each table is averaged into 2 nm bins centered on 200, 202, ..., 1056 nm and wri
 next to the instrument catalog, one file per camera
 (``src/spindoctor/sim/instruments/passbands/<camera>.csv``) with a column per filter
 combination the catalog lists for that camera, and one file for the solar spectrum
-(``solar_flux.csv``).  A combination whose polarizer the catalog folds onto a clear
-element takes that clear element's table, whose solar-weighted mean wavelength lies
-under 1 nm from the polarizer's own.  ``tests/integration/test_passband_tables.py``
+(``solar_flux.csv``).  CISSCAL tabulates a combination that holds a polarizer twice:
+with the polarizer parallel to the light's polarization (``_systrans.tab``) and
+perpendicular to it (``_b_systrans.tab``).  Its column is the mean of the two, the
+transmission for unpolarized light.  ``tests/integration/test_passband_tables.py``
 rebuilds the tables from the archive and compares them with the committed files.
 """
 
@@ -50,7 +51,8 @@ def bin_average(wavelength_nm: np.ndarray, values: np.ndarray) -> np.ndarray:
     """Average a finely sampled curve over 2 nm bins centered on :data:`GRID_NM`."""
     fine = np.arange(GRID_NM[0] - 1.0, GRID_NM[-1] + 1.0, 0.1) + 0.05
     sampled = np.interp(fine, wavelength_nm, values, left=0.0, right=0.0)
-    return sampled.reshape(len(GRID_NM), -1).mean(axis=1)
+    averaged: np.ndarray = sampled.reshape(len(GRID_NM), -1).mean(axis=1)
+    return averaged
 
 
 def camera_columns(camera: str) -> list[str]:
@@ -74,10 +76,14 @@ def build(efficiency_dir: Path) -> dict[str, str]:
         curves = []
         for combination in columns:
             first, second = combination.lower().split('+')
-            table = read_table(
-                efficiency_dir / 'systrans' / f'{prefix}{first}{second}_systrans.tab'
-            )
-            curves.append(bin_average(table[:, 0], table[:, 1]))
+            stem = efficiency_dir / 'systrans' / f'{prefix}{first}{second}'
+            table = read_table(stem.with_name(stem.name + '_systrans.tab'))
+            curve = bin_average(table[:, 0], table[:, 1])
+            blocked = stem.with_name(stem.name + '_b_systrans.tab')
+            if blocked.exists():
+                perpendicular = read_table(blocked)
+                curve = 0.5 * (curve + bin_average(perpendicular[:, 0], perpendicular[:, 1]))
+            curves.append(curve)
         lines = ['wavelength_nm,' + ','.join(columns)]
         for i, w in enumerate(GRID_NM):
             lines.append(f'{w:.0f},' + ','.join(f'{curve[i]:.6e}' for curve in curves))

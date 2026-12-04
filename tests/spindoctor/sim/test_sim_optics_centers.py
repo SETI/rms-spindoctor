@@ -107,7 +107,7 @@ def test_stray_light_converts_its_center_onto_the_oversampled_grid() -> None:
         }
     )
     frame = stage_frame(scene, shape=(_SIZE, _SIZE), oversample=_OVERSAMPLE)
-    apply_optics(frame, params=scene)
+    apply_optics(frame)
     expected = _expected_oversampled_center(_CENTER)
     lo = math.floor(expected)
     hi = lo + 1
@@ -144,7 +144,6 @@ def _warp_fixed_point(distortion: dict[str, Any]) -> float:
     apply_distortion(
         frame,
         random_seed=_scene({})['random_seed'],
-        oversample=_OVERSAMPLE,
         distortion=OpticsDistortion(**distortion),
     )
 

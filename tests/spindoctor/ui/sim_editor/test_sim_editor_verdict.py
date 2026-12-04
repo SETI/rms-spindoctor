@@ -52,8 +52,15 @@ from spindoctor.ui.sim_editor.frame_status import frame_units_summary
 
 
 @pytest.fixture
-def model(qapp: QApplication) -> Any:
-    """A freshly constructed simulated-image editor model on its default scene."""
+def model(qapp: QApplication, request: pytest.FixtureRequest) -> Any:
+    """A freshly constructed simulated-image editor model on its default scene.
+
+    Its verdict is the test's ``gated`` stand-in when the test takes one.
+    """
+    if 'gated' in request.fixturenames:
+        return CreateSimulatedImageModel(
+            full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=request.getfixturevalue('gated')
+        )
     return CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC)
 
 
@@ -110,11 +117,9 @@ def _no_error_dialog(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def gated(monkeypatch: pytest.MonkeyPatch) -> _GatedSummary:
-    """Replace the worker's render with a gated stand-in."""
-    stand_in = _GatedSummary()
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', stand_in)
-    return stand_in
+def gated() -> _GatedSummary:
+    """A gated stand-in for the verdict's worker render."""
+    return _GatedSummary()
 
 
 def _edit_offset(model: Any, offset_u: float) -> None:
@@ -272,12 +277,10 @@ def test_the_label_is_written_only_on_the_ui_thread(
     assert {thread.name for thread in writers} == {threading.current_thread().name}
 
 
-def test_a_failed_verdict_render_reaches_the_label(
-    model: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_failed_verdict_render_reaches_the_label(qapp: QApplication) -> None:
     """An exception in the worker's render is reported on the status label."""
     failing = _GatedSummary(error=RuntimeError('verdict boom'))
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', failing)
+    model = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=failing)
     _edit_offset(model, 5.0)
     failing.release(0)
     _wait_for_verdict(model)
@@ -285,11 +288,11 @@ def test_a_failed_verdict_render_reaches_the_label(
 
 
 def test_a_failed_verdict_render_prints_its_traceback(
-    model: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    qapp: QApplication, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """An exception in the worker's render is printed to standard error with its traceback."""
     failing = _GatedSummary(error=RuntimeError('verdict boom'))
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', failing)
+    model = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=failing)
     _edit_offset(model, 5.0)
     failing.release(0)
     _wait_for_verdict(model)
@@ -299,12 +302,10 @@ def test_a_failed_verdict_render_prints_its_traceback(
     assert 'RuntimeError: verdict boom' in err
 
 
-def test_a_base_exception_in_the_worker_reaches_the_label(
-    model: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_base_exception_in_the_worker_reaches_the_label(qapp: QApplication) -> None:
     """An exception outside Exception still reports, so the label never goes blank."""
     failing = _GatedSummary(error=SystemExit('worker exit'))
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', failing)
+    model = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=failing)
     _edit_offset(model, 5.0)
     failing.release(0)
     _wait_for_verdict(model)
@@ -340,47 +341,49 @@ def test_a_scene_without_an_offset_starts_no_verdict_render(
     assert model._units_label.text() == _shown_summary(model)
 
 
-_ZERO_K_REFUSAL = (
-    'scene would be refused: sim_params: bodies[0].minnaert_k: expected a positive number, got 0.0'
-)
+_HAZE_REFUSAL = 'required unless haze_model is set'
 
 
-def _minnaert_body_tab(model: Any) -> Any:
-    """Add a body under the minnaert law, render the preview, and return its tab."""
+def _body_panel(model: Any) -> Any:
+    """Add a body, render the preview, and return the body's panel."""
     model._add_body_tab()
-    tab_idx = model._find_tab_by_properties('body', 0)
-    assert tab_idx is not None
-    tab = model._tabs.widget(tab_idx)
-    tab.photometry_group.setChecked(True)
-    tab.photometry_law_combo.setCurrentText('minnaert')
     model._updater.immediate_update()
-    return tab
+    return model._body_panels[0]
 
 
-def _set_minnaert_k(model: Any, tab: Any, value: float) -> None:
-    """Set the Minnaert k spin and redraw, as the debounced update does."""
-    tab.minnaert_k_spin.setValue(value)
+def _set_haze_asymmetry(model: Any, panel: Any, on: bool) -> None:
+    """Set or clear the haze's asymmetry and redraw, as the debounced update does.
+
+    An atmosphere that sets only its asymmetry lacks the column that validation requires.
+    """
+    panel.rows()['atmosphere.g'].set_check.setChecked(on)
+    model._updater.immediate_update()
+
+
+def _move_body(model: Any, panel: Any) -> None:
+    """Set the body's center 40 pixels down and redraw."""
+    row = panel.rows()['center_v']
+    row.set_check.setChecked(True)
+    row.editor.setValue(row.editor.value() + 40.0)
     model._updater.immediate_update()
 
 
 def test_a_refused_scene_keeps_the_last_valid_picture(model: Any) -> None:
     """Edits made while the scene is refused leave the last valid picture on screen."""
-    tab = _minnaert_body_tab(model)
+    panel = _body_panel(model)
     valid_picture = model._current_image.copy()
-    _set_minnaert_k(model, tab, 0.0)
+    _set_haze_asymmetry(model, panel, True)
     # Moving the body would change the picture if the refused scene were drawn.
-    tab.center_v_spin.setValue(tab.center_v_spin.value() + 40.0)
-    model._updater.immediate_update()
+    _move_body(model, panel)
     assert np.array_equal(model._current_image, valid_picture)
 
 
 def test_a_refused_scene_keeps_its_marks_on_the_last_picture(model: Any) -> None:
     """Redrawing while the scene is refused draws the marks of the displayed scene."""
-    tab = _minnaert_body_tab(model)
+    panel = _body_panel(model)
     valid_pixmap = model._base_pixmap.toImage()
-    _set_minnaert_k(model, tab, 0.0)
-    tab.center_v_spin.setValue(tab.center_v_spin.value() + 40.0)
-    model._updater.immediate_update()
+    _set_haze_asymmetry(model, panel, True)
+    _move_body(model, panel)
     # Toggling an overlay redraws from the stored picture without re-rendering.
     model._display_image()
     assert model._base_pixmap.toImage() == valid_pixmap
@@ -399,18 +402,28 @@ def test_the_preview_leaves_out_the_planted_offset(model: Any) -> None:
 
 def test_a_refused_scene_shows_the_reason(model: Any) -> None:
     """A widget edit that makes the scene invalid puts the refusal on the status bar."""
-    tab = _minnaert_body_tab(model)
-    _set_minnaert_k(model, tab, 0.0)
-    assert model._units_label.text() == _ZERO_K_REFUSAL
+    panel = _body_panel(model)
+    _set_haze_asymmetry(model, panel, True)
+    assert _HAZE_REFUSAL in model._units_label.text()
+
+
+def test_a_refused_scene_shows_the_reason_in_the_body_panel(model: Any) -> None:
+    """The body's panel shows the refusal line that refers to the body."""
+    panel = _body_panel(model)
+    _set_haze_asymmetry(model, panel, True)
+    assert _HAZE_REFUSAL in panel.refusal.text()
 
 
 def test_fixing_a_refused_scene_renders_the_new_picture(model: Any) -> None:
     """Once an edit makes a refused scene valid again, the preview draws it."""
-    tab = _minnaert_body_tab(model)
-    _set_minnaert_k(model, tab, 0.0)
-    _set_minnaert_k(model, tab, 1.0)
+    panel = _body_panel(model)
+    initial = model._current_image.copy()
+    _set_haze_asymmetry(model, panel, True)
+    _move_body(model, panel)
+    _set_haze_asymmetry(model, panel, False)
     expected, _ = render_scene(model.sim_params, ignore_offset=True, preview=True)
     assert np.array_equal(model._current_image, expected)
+    assert not np.array_equal(model._current_image, initial)
 
 
 def test_a_refused_scene_with_an_offset_does_not_start_a_verdict(
@@ -502,6 +515,23 @@ def test_a_validator_failure_opens_the_error_dialog(
     )
     model._update_image()
     assert dialogs == ['Failed to preview the scene:\nvalidator broke']
+
+
+def test_a_validator_failure_clears_the_panels_refusals(
+    model: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure other than a refusal clears the refusal lines an earlier edit left."""
+    seen: list[Any] = []
+
+    def _fail_validation(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError('validator broke')
+
+    monkeypatch.setattr('spindoctor.ui.sim_editor.render_display.validate_scene', _fail_validation)
+    monkeypatch.setattr(QMessageBox, 'critical', staticmethod(lambda *args: None))
+    for panel in model._scene_panels:
+        monkeypatch.setattr(panel, 'show_refusal', seen.append)
+    model._update_image()
+    assert seen == [None] * len(model._scene_panels)
 
 
 def test_clearing_the_offset_drops_the_running_verdict(model: Any, gated: _GatedSummary) -> None:
@@ -600,8 +630,7 @@ def slow(sim_params):
     for _ in range(40):
         a = scipy.fft.ifft2(scipy.fft.fft2(a)).real
     return real(sim_params)
-verdict.navigated_frame_summary = slow
-window = CreateSimulatedImageModel()
+window = CreateSimulatedImageModel(verdict_work=slow)
 window.show()
 window.sim_params['offset_u'] = 3.0
 window._update_image()

@@ -15,7 +15,8 @@ from spindoctor.cli.backplanes.backplanes_rings import (
 from spindoctor.cli.backplanes.merge import body_naif_id
 from spindoctor.cli.backplanes.statistics import PlaneStatistics, longitude_step, plane_statistics
 from spindoctor.config import IMAGE_LOGGER, Config
-from spindoctor.obs import ObsSim, ObsSnapshotInst
+from spindoctor.obs import ObsSnapshotInst
+from spindoctor.obs.obs_inst_sim import SimTruth
 from spindoctor.support.file import json_as_string
 from spindoctor.support.types import NDArrayBoolType
 
@@ -105,6 +106,7 @@ def write_fits(
     bodies_result: dict[str, Any],
     rings_result: dict[str, Any] | None = None,
     logger: PdsLogger = IMAGE_LOGGER,
+    sim_truth: SimTruth | None = None,
 ) -> None:
     """Write FITS file and backplane metadata JSON using FCPath.
 
@@ -136,6 +138,9 @@ def write_fits(
             ``incidence_angle``, beside the ring statistics as ``backplanes``.  None
             leaves the block empty.
         logger: Logger for diagnostic messages.
+        sim_truth: The truth record of a simulated frame, given for a simulated frame
+            and only for one.  Its renderer inventory takes the place of the SPICE
+            inventory.
     """
 
     hdus: list[fits.ImageHDU | fits.PrimaryHDU] = []
@@ -185,8 +190,8 @@ def write_fits(
 
     # Get inventory information for all bodies
     # TODO Clean this up
-    if snapshot.is_simulated:
-        inv = cast(ObsSim, snapshot).sim_inventory
+    if sim_truth is not None:
+        inv = sim_truth.inventory
     else:
         closest_planet = snapshot.closest_planet
         if closest_planet:

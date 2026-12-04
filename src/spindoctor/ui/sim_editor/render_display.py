@@ -50,9 +50,11 @@ from spindoctor.sim.scene.fields import default_body_name, scene_value
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import parse_scene, validate_scene
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
-from spindoctor.ui.sim_editor.base import SimEditorBase
 from spindoctor.ui.sim_editor.frame_status import frame_units_name, has_planted_offset
 from spindoctor.ui.sim_editor.full_render import FullRender, render_full_frame
+from spindoctor.ui.sim_editor.ring import scene_ring_features
+from spindoctor.ui.sim_editor.star import star_position
+from spindoctor.ui.sim_editor.tabs import TabsMixin
 
 # The status bar's words for the image on screen.
 PREVIEW_TEXT = 'Fast preview'
@@ -106,7 +108,7 @@ def _dn_to_display_uint8(image: Any) -> Any:
     return np.clip(arr * scale, 0.0, 255.0).astype(np.uint8)
 
 
-class RenderDisplayMixin(SimEditorBase):
+class RenderDisplayMixin(TabsMixin):
     """Builds the preview panel and owns rendering, display, and selection."""
 
     def _build_psf_preview(self, gen_layout: QFormLayout) -> None:
@@ -170,7 +172,7 @@ class RenderDisplayMixin(SimEditorBase):
         replaces the picture.  Any full render or verdict render still on its way is
         discarded, the status bar shows the units with ``verdict pending``, and the
         idle timer restarts.  When it fires, :meth:`_start_full_renders` runs.  Each
-        scene panel then shows the renderer's value of every key the scene leaves out.
+        scene panel then shows the renderer's value of every key left out of the scene.
 
         A rule checked only by the render, such as two overlapping bodies at one
         range, refuses the scene the same way validation does.  Any other failure, of the
@@ -179,7 +181,8 @@ class RenderDisplayMixin(SimEditorBase):
         try:
             if self._report_refusal():
                 return
-            for panel in self._scene_panels:
+            for panel in self._all_panels():
+                panel.show_refusal(None)
                 panel.show_effective(self.sim_params)
             # The check above stored this scene in the shared validation cache, so
             # the render's own validation finds it there.
@@ -195,6 +198,8 @@ class RenderDisplayMixin(SimEditorBase):
         except Exception as e:
             self._stop_full_renders()
             self._units_label.setText('')
+            for panel in self._scene_panels:
+                panel.show_refusal(None)
             QMessageBox.critical(self, 'Error', f'Failed to preview the scene:\n{e!s}')
 
     def _report_refusal(self) -> bool:
@@ -218,12 +223,16 @@ class RenderDisplayMixin(SimEditorBase):
     def _show_refusal(self, error: SimSceneValidationError) -> None:
         """Say in the status bar why the scene is refused, keeping the last picture.
 
+        Each scene panel also shows the lines of the refusal about its block.
+
         Parameters:
             error: The refusal, from validation or from a rule checked only by the
                 render.
         """
         self._stop_full_renders()
         self._units_label.setText(f'scene would be refused: {error}')
+        for panel in self._all_panels():
+            panel.show_refusal(error)
 
     def _show_picture(
         self,
@@ -451,7 +460,7 @@ class RenderDisplayMixin(SimEditorBase):
             pen = QPen(QColor(255, 255, 0), 1)
             painter.setPen(pen)
             for s in shown.get('stars') or []:
-                v, u = self._star_position(s, scene=shown)
+                v, u = star_position(s, shown)
                 painter.drawLine(QPointF(u - 4.0, v), QPointF(u + 4.0, v))
                 painter.drawLine(QPointF(u, v - 4.0), QPointF(u, v + 4.0))
             # Draw the ring system's shared center as a small circle
@@ -547,7 +556,7 @@ class RenderDisplayMixin(SimEditorBase):
         # carrying the shared system controls).
         ring_masks = self._last_meta.get('ring_masks', [])
         ring_system = shown.get('ring_system')
-        if ring_masks and isinstance(ring_system, dict) and self._ring_features():
+        if ring_masks and isinstance(ring_system, dict) and scene_ring_features(self.sim_params):
             range_val = float(ring_system.get('range_km') or float('inf'))
             objects.append((range_val, 'ring', 0, ring_masks[0]))
 
@@ -614,15 +623,9 @@ class RenderDisplayMixin(SimEditorBase):
                 )
                 + du
             )
-            # Sync the tab spin boxes for this body
-            tab_idx = self._find_tab_by_properties('body', idx)
-            if tab_idx is not None:
-                tab_w = self._tabs.widget(tab_idx)
-                if tab_w is not None:
-                    cv_spin = tab_w.center_v_spin  # type: ignore[attr-defined]
-                    cu_spin = tab_w.center_u_spin  # type: ignore[attr-defined]
-                    cv_spin.setValue(self.sim_params['bodies'][idx]['center_v'])
-                    cu_spin.setValue(self.sim_params['bodies'][idx]['center_u'])
+            # Show the moved center in the body's panel.
+            if idx < len(self._body_panels):
+                self._body_panels[idx].load(self.sim_params)
             self._updater.immediate_update()
         elif kind == 'ring' and isinstance(self.sim_params.get('ring_system'), dict):
             # Dragging any ring feature moves the whole system's shared center.
@@ -631,30 +634,17 @@ class RenderDisplayMixin(SimEditorBase):
             center_u = scene_value(geometry, 'center_u', self.sim_params['size_u'] / 2.0)
             geometry['center_v'] = float(center_v) + dv
             geometry['center_u'] = float(center_u) + du
-            # Sync the shared center spin boxes (they live on the first
-            # feature's tab).
-            tab_idx = self._find_tab_by_properties('ring', 0)
-            if tab_idx is not None:
-                tab_w = self._tabs.widget(tab_idx)
-                if tab_w is not None:
-                    cv_spin = tab_w.center_v_spin  # type: ignore[attr-defined]
-                    cu_spin = tab_w.center_u_spin  # type: ignore[attr-defined]
-                    cv_spin.setValue(geometry['center_v'])
-                    cu_spin.setValue(geometry['center_u'])
+            # Show the moved center in the ring system's panel.
+            if self._ring_system_panel is not None:
+                self._ring_system_panel.load(self.sim_params)
             self._updater.immediate_update()
         elif kind == 'star' and 0 <= idx < len(self.sim_params['stars']):
-            star_v, star_u = self._star_position(self.sim_params['stars'][idx])
+            star_v, star_u = star_position(self.sim_params['stars'][idx], self.sim_params)
             self.sim_params['stars'][idx]['v'] = star_v + dv
             self.sim_params['stars'][idx]['u'] = star_u + du
-            # Sync the tab spin boxes for this star
-            tab_idx = self._find_tab_by_properties('star', idx)
-            if tab_idx is not None:
-                tab_w = self._tabs.widget(tab_idx)
-                if tab_w is not None:
-                    v_spin = tab_w.v_spin  # type: ignore[attr-defined]
-                    u_spin = tab_w.u_spin  # type: ignore[attr-defined]
-                    v_spin.setValue(self.sim_params['stars'][idx]['v'])
-                    u_spin.setValue(self.sim_params['stars'][idx]['u'])
+            # Show the moved position in the star's panel.
+            if idx < len(self._star_panels):
+                self._star_panels[idx].load(self.sim_params)
             self._updater.immediate_update()
         else:
             raise AssertionError(f'Unknown kind: {kind}')

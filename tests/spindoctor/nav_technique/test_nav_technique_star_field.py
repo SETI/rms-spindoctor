@@ -1617,6 +1617,34 @@ def test_wide_offset_anchors_on_read_lines_when_brightest_are_unread(
     assert result.offset_px[1] == pytest.approx(planted[1], abs=0.5)
 
 
+def test_wide_offset_anchors_include_bright_stars_predicted_on_missing_rows(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Three bright stars predicted in unread lines still anchor when they are read."""
+    planted = (-150.0, 0.0)
+    seen = [(140.0, 120.0), (170.0, 260.0), (195.0, 180.0)]
+    image = _star_field_image(seen, draw=draw_gaussian_star, shape=(400, 400), peak_dn=400.0)
+    missing = np.zeros(image.shape, bool)
+    missing[200:] = True
+    # At the planted offset these land beyond the top of the frame, so they are not seen.
+    off_frame = [(-50.0, 60.0), (-30.0, 300.0), (-10.0, 200.0)]
+    features = _make_star_field_features(
+        seen + off_frame,
+        make_feature=make_star_feature,
+        offset=planted,
+        snrs=[400.0, 300.0, 200.0, 40.0, 30.0, 20.0],
+    )
+    technique = StarFieldFromCatalogNav()
+    context = replace(
+        make_nav_context(image, extfov_margin_vu=(150, 150)), missing_data_mask_ext=missing
+    )
+    result = technique.navigate(features, context)
+    assert result.offset_px[0] == pytest.approx(planted[0], abs=0.5)
+    assert result.offset_px[1] == pytest.approx(planted[1], abs=0.5)
+
+
 def test_star_field_leaves_out_stars_no_offset_puts_on_read_pixels(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,

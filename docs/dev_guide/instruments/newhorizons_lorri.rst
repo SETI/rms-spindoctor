@@ -128,8 +128,7 @@ every key beginning with ``_`` as it reads each file (see
 reviewer can trace a number's provenance and so a calibration pass has a
 checklist.
 
-Placeholder values, carrying inline ``# PLACEHOLDER`` markers:
-``read_noise_dn``, ``blank_max_dn``,
+Placeholder values, carrying inline ``# PLACEHOLDER`` markers: ``blank_max_dn``,
 ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
 
 Photometric and PSF calibration
@@ -214,18 +213,12 @@ is a separate parameter from the navigator's star sigma, with a separate purpose
 filter slot, encoded as the digit one -- and the table carries one entry with a
 default of 0.0. Both are placeholders.
 
-**Photometric zero point.** ``star_flux_dn_per_s_vmag0`` is 3.33e7 DN per
-second, the simulator's measured zero point of 7.0e8 e- per second (see the
-simulator model below) over the 21 e-/DN of the single gain state.
-
-**Binned readout mode.** ``noise.by_binning`` gives the values for the 4x4 mode,
-keyed by the binning factor. The mode's published gain is 19.4 e-/DN, so the
-read noise of one binned pixel is the published 23 e- over 19.4, or 1.19 DN, and
-the zero point is 7.0e8 e- per second over 19.4, or 3.61e7 DN per second. Only
-the faint-star limit of a simulated frame reads them.
-The full-resolution ``read_noise_dn`` is a placeholder above the published 23 e-
-over 21 e-/DN, or 1.10 DN, so 1.4 of the 3.2 mag step from an unbinned frame's
-star limit to a binned one's comes from the placeholder.
+**Star limit.** The camera block's ``noise`` sets no read noise or zero point. A
+simulated frame of the camera takes its star limit from the star photometry, as a real
+frame does, so the zero point there is 4.883e8 e- per second for a star of B-V = 0. The
+simulator draws its stars at its own zero point, measured for a star of B-V 0.65 at
+7.0e8 e- per second (see the simulator model below), and that value is not an input to
+the limit.
 
 **Recalibrating.** The measurement tools are in ``util/star_photometry``; its LORRI
 frame selection and the fit are described in its module docstrings. Rerun the fit on
@@ -554,7 +547,6 @@ Open items
 
 * Every value marked ``# PLACEHOLDER`` in ``config_215_instruments_nhlorri.yaml``,
   each with its own ``_sources`` line saying what has to be measured:
-  ``read_noise_dn``,
   ``blank_max_dn``, ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
 * At the longest exposures the binned star limit passes V 17, deeper than the star
   catalog is complete, and the star model's cap on the number of stars keeps only the

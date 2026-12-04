@@ -14,11 +14,15 @@ import copy
 import dataclasses
 from typing import Any
 
+import numpy as np
+
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import instrument_default_modes
+from spindoctor.sim.render.feature_loci import FeatureLoci
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.settings import RenderSettings, resolve_render_settings
-from spindoctor.sim.render.stages import SimFrame, new_sim_frame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
+from spindoctor.sim.render.telemetry.loss import TelemetryContext
 from spindoctor.sim.scene.idealized import CURRENT_SCHEMA_VERSION
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet, RingSystem
@@ -113,11 +117,13 @@ def render_ring_mapping(
     Parameters:
         shape: The render-grid shape.
         ring_system: The block, which needs a ``geometry``.
-        **kwargs: The keywords of :func:`render_ring_system`.
+        **kwargs: The keywords of :func:`render_ring_system`; the grid is a
+            detector grid of ``shape`` unless the test passes one.
 
     Returns:
         The rendered maps.
     """
+    kwargs.setdefault('grid', RenderGrid(shape))
     return render_ring_system(shape, typed_ring_system(ring_system), **kwargs)
 
 
@@ -163,6 +169,29 @@ def settings_for(scene: dict[str, Any], *, preview: bool = False) -> RenderSetti
     return resolve_render_settings(typed_scene({'instrument': 'generic', **scene}), preview=preview)
 
 
+def telemetry_context(**overrides: Any) -> TelemetryContext:
+    """The shared context of a telemetry applier that a test calls by itself.
+
+    Parameters:
+        **overrides: The fields set by the test.  The others are a raw 12-bit frame's:
+            the marker 0, the ceiling 4095, calibration unset, empty feature loci,
+            uniform placement, unit binning, and an unset truth window.
+
+    Returns:
+        The context.
+    """
+    empty = np.empty(0, dtype=np.int64)
+    fields: dict[str, Any] = {
+        'marker_dn': 0.0,
+        'dn_ceiling': 4095.0,
+        'calibration': None,
+        'loci': FeatureLoci(rows=empty, pixel_v=empty, pixel_u=empty),
+        'adversarial': False,
+        'binning': 1,
+    }
+    return TelemetryContext(**{**fields, **overrides})
+
+
 def stage_frame(
     scene: dict[str, Any],
     *,
@@ -188,9 +217,11 @@ def stage_frame(
     size_v, size_u = shape if shape is not None else (int(scene['size_v']), int(scene['size_u']))
     typed = typed_scene({'instrument': 'generic', **scene})
     settings = dataclasses.replace(
-        resolve_render_settings(typed), oversample=oversample, margin_px=margin_px
+        resolve_render_settings(typed),
+        grid=RenderGrid((size_v, size_u), oversample),
+        margin_px=margin_px,
     )
-    return new_sim_frame(size_v, size_u, settings=settings, scene=typed)
+    return new_sim_frame(settings=settings, scene=typed)
 
 
 def frame_scene(

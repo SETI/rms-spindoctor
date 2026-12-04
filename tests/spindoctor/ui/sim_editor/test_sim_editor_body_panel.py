@@ -1,0 +1,338 @@
+"""The sim editor's body panel reaches every body key, keeps the scene valid, and shows
+the renderer's values.
+
+Qt runs headless (offscreen platform).
+"""
+
+import copy
+import dataclasses
+import os
+from typing import Any
+
+import pytest
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+
+try:
+    from PyQt6.QtWidgets import QApplication, QDoubleSpinBox, QPushButton, QSpinBox
+except (ImportError, OSError) as exc:
+    pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
+
+from spindoctor.sim.scene.declare import scene_key
+from spindoctor.sim.scene.fields import default_limb_roughness_rms
+from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
+from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS
+
+# A frame 100 lines by 140 samples.
+_FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
+# An ellipsoid body that sets a key of every block the panel edits.
+_FULL_BODY: dict[str, Any] = {
+    'name': 'Probe',
+    'center_v': 40.0,
+    'center_u': 60.0,
+    'semi_a_px': 20.0,
+    'semi_b_px': 15.0,
+    'range_km': 3.0,
+    'crater_fill': 0.2,
+    'photometric_law': 'minnaert',
+    'minnaert_k': 0.75,
+    'opposition_surge': {'amplitude': 0.5},
+    'albedo_texture': {'rms': 0.1, 'spots': [{'lat_deg': 10.0, 'radius_deg': 5.0}]},
+    'disc_texture': {'band_amplitude': 0.2, 'storms': [{'lon_deg': 45.0}]},
+    'transits': [{'moon': {'radius_px': 3.0}, 'shadow': {'darkness': 0.5}}],
+    'atmosphere': {
+        'scale_height_px': 2.0,
+        'tau_ref': 0.5,
+        'g2': -0.3,
+        'g2_fraction': 0.2,
+        'axis_tilt_deg': 15.0,
+        'cloud_blobs': [{'center_vu': [1.0, -2.0], 'sigma_px': 3.0, 'amplitude': 0.1}],
+    },
+    'nav_override': {'center_v': 41.0, 'pose_euler_deg': [1.0, 2.0, 3.0]},
+}
+
+
+@pytest.fixture
+def model(qapp: QApplication) -> Any:
+    """A freshly constructed simulated-image editor model."""
+    return CreateSimulatedImageModel()
+
+
+def _loaded(model: Any, *bodies: dict[str, Any]) -> Any:
+    """Load a scene with ``bodies`` and return the first body's panel."""
+    model._apply_params_dict({**_FRAME, 'bodies': [copy.deepcopy(body) for body in bodies]})
+    return model._body_panels[0]
+
+
+def _set(row: Any, value: Any) -> None:
+    """Set a row's key and give it ``value``."""
+    row.set_check.setChecked(True)
+    row.editor.setValue(value)
+
+
+def test_the_sub_panels_hold_every_body_key_once(model: Any) -> None:
+    """Each key of a body has its control in exactly one sub-panel."""
+    keys = [key for _, group in BODY_SUB_PANELS for key in group]
+    assert sorted(keys) == sorted(scene_key(item) for item in dataclasses.fields(Body))
+
+
+def test_the_body_panel_has_no_exceptions(model: Any) -> None:
+    """Every body key gets a generated control."""
+    panel = _loaded(model, _FULL_BODY)
+    assert [controls.exceptions for controls in panel.groups.values()] == [()] * 6
+
+
+def test_a_loaded_body_saves_unchanged(model: Any) -> None:
+    """Loading a body and saving it gives back the same entry."""
+    panel = _loaded(model, _FULL_BODY)
+    scene = copy.deepcopy(model.sim_params)
+    panel.save(scene)
+    assert scene['bodies'][0] == _FULL_BODY
+
+
+def test_setting_every_row_writes_every_key(model: Any) -> None:
+    """Checking every row writes its key at its path in the body."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    rows = panel.rows()
+    for row in rows.values():
+        row.set_check.setChecked(True)
+    body = model.sim_params['bodies'][0]
+    written = [path for path in rows if _value_at(body, path) is not None]
+    assert written == list(rows)
+
+
+def _value_at(body: dict[str, Any], path: str) -> Any:
+    """The value at a dotted path of a body, or None."""
+    value: Any = body
+    for part in path.split('.'):
+        value = value.get(part) if isinstance(value, dict) else None
+    return value
+
+
+def test_the_semi_axes_cannot_be_removed(model: Any) -> None:
+    """A required semi-axis keeps its check box disabled while it is set."""
+    panel = _loaded(model, _FULL_BODY)
+    assert not panel.rows()['semi_a_px'].set_check.isEnabled()
+
+
+def test_an_added_body_sets_only_its_name_range_and_semi_axes(model: Any) -> None:
+    """A body added from the editor leaves every other key out."""
+    model._add_body_tab()
+    assert sorted(model.sim_params['bodies'][0]) == ['name', 'range_km', 'semi_a_px', 'semi_b_px']
+
+
+def test_an_added_body_validates(model: Any) -> None:
+    """A body added from the editor gives a scene that validation accepts."""
+    model._add_body_tab()
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+@pytest.mark.parametrize(
+    ('path', 'expected'),
+    [
+        ('name', 'SIM-BODY-1'),
+        ('center_v', 50.0),
+        ('center_u', 70.0),
+        ('semi_c_px', 15.0),
+        ('range_km', 1.0),
+        ('nav_override.semi_a_px', 20.0),
+    ],
+)
+def test_an_unset_row_shows_the_renderers_value(model: Any, path: str, expected: Any) -> None:
+    """An unset row shows the value used by the renderer, or by the navigator."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    assert panel.rows()[path]._shown_value() == expected
+
+
+def test_an_unset_roughness_shows_the_named_bodys(model: Any) -> None:
+    """An unset limb roughness shows the published roughness of the named body."""
+    panel = _loaded(model, {'name': 'MIMAS', 'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    shown = panel.rows()['limb_roughness_rms']._shown_value()
+    assert shown == pytest.approx(default_limb_roughness_rms('MIMAS'), abs=1e-5)
+
+
+@pytest.mark.parametrize(
+    ('body', 'path'),
+    [
+        ({'shape_model': 'polyhedral_mesh'}, 'crater_fill'),
+        ({'shape_model': 'polyhedral_mesh'}, 'atmosphere.tau_ref'),
+        ({}, 'mesh_seed'),
+        ({}, 'minnaert_k'),
+        ({'atmosphere': {'haze_model': 'titan'}}, 'atmosphere.tau_ref'),
+    ],
+)
+def test_a_key_the_body_does_not_use_is_grayed_out(
+    model: Any, body: dict[str, Any], path: str
+) -> None:
+    """A key unused by the body's shape, law, or named haze is grayed out."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, **body})
+    assert panel.rows()[path].unavailable is not None
+
+
+def test_a_retained_empty_block_can_be_removed_while_unused(model: Any) -> None:
+    """The Remove block button of a retained empty block stays enabled when its keys are unused."""
+    panel = _loaded(
+        model,
+        {
+            'semi_a_px': 20.0,
+            'semi_b_px': 15.0,
+            'shape_model': 'polyhedral_mesh',
+            'opposition_surge': {},
+        },
+    )
+    controls = next(c for c in panel.groups.values() if 'opposition_surge' in c.nested)
+    group = controls._groups['opposition_surge']
+    button = group.findChild(QPushButton)
+    assert button is not None
+    assert button.isEnabled()
+    button.click()
+    assert 'opposition_surge' not in model.sim_params['bodies'][0]
+
+
+def test_a_mesh_switch_keeps_a_set_crater_key(model: Any) -> None:
+    """Switching to a mesh keeps a set ellipsoid key, which the panel then refuses."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'crater_fill': 0.2})
+    row = panel.rows()['shape_model']
+    row.set_check.setChecked(True)
+    row.editor.setCurrentText('polyhedral_mesh')
+    model._updater.immediate_update()
+    assert 'crater_fill' in panel.refusal.text()
+
+
+def test_the_crater_radii_cannot_cross(model: Any) -> None:
+    """The largest crater radius stops above the smallest."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    rows = panel.rows()
+    _set(rows['crater_min_radius'], 0.2)
+    _set(rows['crater_max_radius'], rows['crater_max_radius'].editor.minimum())
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_the_crater_radii_may_differ_by_one_displayed_unit(model: Any) -> None:
+    """The smallest radius may rise to one displayed unit below the largest."""
+    base = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
+    panel = _loaded(model, {**base, 'crater_min_radius': 0.05, 'crater_max_radius': 0.055})
+    low_box = panel.rows()['crater_min_radius'].editor
+    assert low_box.maximum() == pytest.approx(0.054)
+
+
+def test_a_cloud_without_an_offset_starts_at_the_body_center(model: Any) -> None:
+    """Checking a cloud's unset offset row makes the body center explicit."""
+    cloud = {'sigma_px': 3.0, 'amplitude': 0.1}
+    panel = _loaded(
+        model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': {'cloud_blobs': [cloud]}}
+    )
+    atmosphere = panel.groups['Atmosphere'].nested['atmosphere']
+    row = atmosphere.lists['cloud_blobs'].entry_controls[0].rows['center_vu']
+    row.set_check.setChecked(True)
+    assert row.value() == [0.0, 0.0]
+
+
+def test_loading_another_radius_pair_shows_both_radii(model: Any) -> None:
+    """A second load into the same panel shows its radii, not ones clipped by the first."""
+    base = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
+    panel = _loaded(model, {**base, 'crater_min_radius': 0.02, 'crater_max_radius': 0.04})
+    panel.load({'bodies': [{**base, 'crater_min_radius': 0.06, 'crater_max_radius': 0.08}]})
+    assert panel.rows()['crater_min_radius'].editor.value() == pytest.approx(0.06)
+
+
+def test_a_cleared_crater_radius_shows_the_default(model: Any) -> None:
+    """Clearing the smallest radius shows the renderer's default, not a clipped value."""
+    base = {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'crater_max_radius': 0.04}
+    panel = _loaded(model, {**base, 'crater_min_radius': 0.02})
+    panel.rows()['crater_min_radius'].set_check.setChecked(False)
+    model._updater.immediate_update()
+    assert panel.rows()['crater_min_radius'].editor.value() == pytest.approx(0.05)
+
+
+def test_a_mesh_body_cannot_add_a_disc_storm(model: Any) -> None:
+    """The mesh shape ignores the disc texture, so the Add button of its storm list is disabled."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'shape_model': 'polyhedral_mesh'})
+    storms = panel.groups['Textures'].nested['disc_texture'].lists['storms']
+    assert storms.add_button.isEnabled() is False
+
+
+def test_an_added_transit_validates(model: Any) -> None:
+    """A transit added with the add button has a shadow, which validation needs."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    panel.groups['Textures'].lists['transits'].add_button.click()
+    panel.save(model.sim_params)
+    transits = model.sim_params['bodies'][0]['transits']
+    assert transits == [{'shadow': {'radius_px': DEFAULT_TRANSIT_RADIUS_PX}}]
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_a_pose_edit_writes_three_angles(model: Any) -> None:
+    """The pose control writes a list of three angles."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0, 'shape_model': 'polyhedral_mesh'})
+    row = panel.rows()['pose_euler_deg']
+    row.set_check.setChecked(True)
+    for box, angle in zip(row.editor.items, (10.0, 20.0, 30.0), strict=True):
+        box.setValue(angle)
+    assert model.sim_params['bodies'][0]['pose_euler_deg'] == [10.0, 20.0, 30.0]
+
+
+def _rename(panel: Any, text: str) -> None:
+    """Type a body name and finish the edit."""
+    row = panel.rows()['name']
+    row.set_check.setChecked(True)
+    row.editor.setText(text)
+    row.editor.editingFinished.emit()
+
+
+def test_a_duplicate_name_is_put_back(model: Any) -> None:
+    """A finished rename to another body's name, in any case, leaves the name as it was."""
+    _loaded(model, {**_FULL_BODY, 'name': 'Body1'}, {**_FULL_BODY, 'name': 'Body2', 'range_km': 4})
+    _rename(model._body_panels[1], 'body1')
+    assert model.sim_params['bodies'][1]['name'] == 'Body2'
+
+
+def test_a_put_back_name_says_why(model: Any) -> None:
+    """Putting a name back says so in the status bar."""
+    _loaded(model, {**_FULL_BODY, 'name': 'Body1'}, {**_FULL_BODY, 'name': 'Body2', 'range_km': 4})
+    _rename(model._body_panels[1], 'Body1')
+    assert 'Name put back' in model.statusBar().currentMessage()
+
+
+def test_a_rename_retitles_the_tab(model: Any) -> None:
+    """A finished rename shows the new name on the body's tab."""
+    panel = _loaded(model, _FULL_BODY)
+    _rename(panel, 'Enceladus')
+    assert model._tabs.tabText(model._find_tab_by_properties('body', 0)) == 'Enceladus'
+
+
+def test_spk_error_shows_a_missing_range_in_the_body_panel(model: Any) -> None:
+    """With an ephemeris error, a body without a range shows the refusal in its panel."""
+    model._apply_params_dict(
+        {
+            **_FRAME,
+            'spk_error': {'dv_px': 1.0},
+            'bodies': [{'semi_a_px': 20.0, 'semi_b_px': 15.0}],
+        }
+    )
+    assert 'range_km' in model._body_panels[0].refusal.text()
+
+
+def test_every_body_number_at_either_end_validates(model: Any) -> None:
+    """Each number of an ellipsoid body, outside its nested blocks, set to its smallest or
+    largest value gives a scene that validation accepts."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    refused: list[str] = []
+    for path, row in panel.rows().items():
+        if '.' in path or row.unavailable is not None:
+            continue
+        if not isinstance(row.editor, QSpinBox | QDoubleSpinBox):
+            continue
+        before = copy.deepcopy(model.sim_params['bodies'][0])
+        for end in ('minimum', 'maximum'):
+            row.set_check.setChecked(True)
+            row.editor.setValue(getattr(row.editor, end)())
+            try:
+                validate_sim_params(copy.deepcopy(model.sim_params))
+            except Exception as error:
+                refused.append(f'{path} at its {end}: {error}')
+        panel._load_body(before)
+        model.sim_params['bodies'][0] = before
+    assert refused == []

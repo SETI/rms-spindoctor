@@ -23,7 +23,7 @@ from tests.spindoctor.sim.scenes import (
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector import chain
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
 from spindoctor.sim.seeds import derive_effect_seed
 
@@ -167,6 +167,7 @@ def _flat_frame(value: float, params: dict[str, Any]) -> SimFrame:
         point_e=np.zeros((48, 48), dtype=np.float64),
         settings=settings_for(params),
         scene=typed_scene(params),
+        grid=RenderGrid((48, 48)),
     )
 
 
@@ -179,7 +180,7 @@ def test_detector_noise_draws_from_the_detector_stream() -> None:
         'noise': {'poisson': True, 'read_noise_dn': 5.0},
     }
     staged = _flat_frame(0.3, params)
-    chain.apply_detector(staged, params=params)
+    chain.apply_detector(staged)
     expected = _flat_frame(0.3, params)
     chain._apply_ccd(
         expected,
@@ -198,7 +199,7 @@ def test_vidicon_noise_draws_from_the_detector_stream() -> None:
         'noise': {'vidicon': {'read_noise_line_dn': 1.5, 'read_noise_pixel_dn': 3.0}},
     }
     staged = _flat_frame(0.3, params)
-    chain.apply_detector(staged, params=params)
+    chain.apply_detector(staged)
     expected = _flat_frame(0.3, params)
     dp = expected.settings.detector
     chain._apply_vidicon(expected, dp, np.random.default_rng(derive_effect_seed(11, 'detector')))
@@ -216,7 +217,7 @@ def test_missing_data_losses_draw_from_the_telemetry_stream() -> None:
         'detector': {'missing_data_rate': rate},
     }
     frame = _flat_frame(50.0, params)
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     draws = np.random.default_rng(derive_effect_seed(11, 'telemetry')).random(size=(48, 48))
     assert np.array_equal(frame.signal != 50.0, draws < rate)
 
@@ -250,7 +251,7 @@ def test_noise_seed_reseeds_the_detector_stream_under_its_own_name() -> None:
         'noise': {'poisson': True, 'read_noise_dn': 5.0},
     }
     staged = _flat_frame(0.3, params)
-    chain.apply_detector(staged, params=params)
+    chain.apply_detector(staged)
     expected = _flat_frame(0.3, params)
     chain._apply_ccd(
         expected,

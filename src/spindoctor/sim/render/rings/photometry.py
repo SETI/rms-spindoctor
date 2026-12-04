@@ -58,7 +58,7 @@ def ring_reflection_factor(
         The per-pixel geometric factor.
     """
     # Each form is built in place on this call's own arrays, since the renderer
-    # evaluates it over a whole oversampled frame.  Every step is the IEEE operation
+    # evaluates it over a whole render-grid frame.  Every step is the IEEE operation
     # of the plain closed form, so the factor is unchanged to the last bit, and the
     # result has the plain form's shape and type.
     factor = result_array(tau, mu, mu0)

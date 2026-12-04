@@ -5,8 +5,17 @@ size_v: 128
 size_u: 128
 random_seed: 42
 exposure_sec: 1.0
+# The body is Janus, an irregular body in the navigator's shape table.  The drawn
+# semi-axes keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled
+# to a mean of 35 px, so the scale is 2.57 km/px along every axis.  Its catalog limb
+# uncertainty is then 1.36 px, under the navigator's 3 px limit, and the navigator emits
+# a limb and a disc for it, as it would for a real Janus frame at that scale.  The navigator withholds the limb and disc of a
+# resolved highly irregular body such as Hyperion, so a Hyperion frame would test a case
+# real frames never produce.  The fused answer blends the disc correlation (0.05 px
+# off) with the limb fit (0.48 to 0.51 px off), so it sits 0.09 to 0.10 px off; the
+# blob (0.76 px off) is dropped from the fusion.
 bodies:
-  - name: HYPERION
+  - name: JANUS
     shape_model: polyhedral_mesh
     mesh_lumpiness: 0.4
     mesh_seed: 3
@@ -15,9 +24,9 @@ bodies:
     pose_euler_deg: [10.0, 35.0, 0.0]
     center_v: 64.0
     center_u: 64.0
-    semi_a_px: 45.0
-    semi_b_px: 32.0
-    semi_c_px: 28.0
+    semi_a_px: 39.4
+    semi_b_px: 35.9
+    semi_c_px: 29.7
     illumination_angle: 25.0
     phase_angle: 40.0
 artifacts:
@@ -31,4 +40,4 @@ expected:
     # algorithmic_invariants, fused answer (disc and star scenes).  The ellipsoid disc
     # and limb scenes carry a known error instead (see KNOWN_ERRORS).
     fused:
-      tolerance: {error_px: 0.011, worst_px: 0.055, spread_px: 0.048, margin_px: 0.05}
+      tolerance: {error_px: 0.088, worst_px: 0.098, spread_px: 0.009, margin_px: 0.05}

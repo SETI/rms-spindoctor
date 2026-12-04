@@ -38,13 +38,13 @@ from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
-from spindoctor.sim.scene.truth_detector import DetectorOverride
+from spindoctor.sim.scene.truth_detector import QUANTIZATION_READERS, DetectorOverride
 
-__all__ = ['check_scene_camera']
+__all__ = ['EIGHT_BIT_QUANTIZATIONS', 'check_scene_camera']
 
-# The quantization modes that downlink 8-bit words.  The lossless compressor's pair
-# budget was measured on 12-bit frames only, so compression truncation refuses these.
-_EIGHT_BIT_QUANTIZATIONS: frozenset[str] = frozenset({'8bit', 'ls8b', 'sqrt_lut', 'contour_8bit'})
+#: The quantization modes that downlink 8-bit words.  The lossless compressor's pair
+#: budget was measured on 12-bit frames only, so compression truncation refuses these.
+EIGHT_BIT_QUANTIZATIONS: frozenset[str] = frozenset({'8bit', 'ls8b', 'sqrt_lut', 'contour_8bit'})
 
 
 def check_scene_camera(scene: Scene, *, source: str) -> None:
@@ -129,7 +129,7 @@ def _check_artifacts(
                     f'detector_model override'
                 )
     quantization = detector.quantization or defaults.quantization
-    if 'compression_truncated_lines' in modes and quantization in _EIGHT_BIT_QUANTIZATIONS:
+    if 'compression_truncated_lines' in modes and quantization in EIGHT_BIT_QUANTIZATIONS:
         # The compressor's budget of one uncompressed line per pair was measured on 12-bit
         # frames, packed in 16-bit words; no measurement gives an 8-bit frame's budget.
         raise SimSceneValidationError(
@@ -178,7 +178,7 @@ def _check_gain_state(
     """
     if detector.gain_state is None:
         return
-    table = defaults.gain_e_per_dn_by_state or {0: 1.0}
+    table = defaults.gain_table
     if detector.gain_state not in table:
         raise SimSceneValidationError(
             f'{source}: detector.gain_state {detector.gain_state} is not cataloged for '
@@ -197,11 +197,8 @@ def _check_quantization_keys_used(
     holds.
     """
     quantization = detector.quantization or defaults.quantization
-    keyed = (
-        ('downlink_table', detector.downlink_table, 'sqrt_lut'),
-        ('contour_step', detector.contour_step, 'contour_8bit'),
-    )
-    for key, value, reader in keyed:
+    for key, reader in QUANTIZATION_READERS.items():
+        value = getattr(detector, key)
         if value is not None and quantization != reader:
             raise SimSceneValidationError(
                 f'{source}: detector.{key} {value!r} has no effect: only the {reader} '

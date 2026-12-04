@@ -33,7 +33,6 @@ silently degenerate feature.
 from __future__ import annotations
 
 import math
-from typing import Any
 
 import numpy as np
 
@@ -51,6 +50,7 @@ from spindoctor.nav_model.titan_geometry import (
     paint_disc,
 )
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.sim.scene.idealized import IdealizedBody, IdealizedStar, NavigatorScene
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType
 
@@ -75,7 +75,25 @@ degenerate feature.
 """
 
 
-def _mean_semi_axis_px(body_params: dict[str, Any]) -> float:
+def _required(value: float | None, key: str) -> float:
+    """A body value that :data:`REQUIRED_SIM_PARAMS` lists, which a built model has.
+
+    Parameters:
+        value: The value.
+        key: The value's key, for the message.
+
+    Returns:
+        The value as a float.
+
+    Raises:
+        ValueError: If the value is unset, which ``instances_for_obs`` refuses first.
+    """
+    if value is None:
+        raise ValueError(f'a simulated TITAN model needs {key}')
+    return float(value)
+
+
+def _mean_semi_axis_px(body: IdealizedBody) -> float:
     """Mean image-plane semi-axis of a simulated body, in pixels.
 
     The haze fit works from one circular radius, so the two image-plane
@@ -83,12 +101,12 @@ def _mean_semi_axis_px(body_params: dict[str, Any]) -> float:
     center resolutions.
 
     Parameters:
-        body_params: One idealized body entry.
+        body: One body of the navigator view.
 
     Returns:
         The mean semi-axis in pixels.
     """
-    return 0.5 * (float(body_params['semi_a_px']) + float(body_params['semi_b_px']))
+    return 0.5 * (_required(body.semi_a_px, 'semi_a_px') + _required(body.semi_b_px, 'semi_b_px'))
 
 
 class NavModelTitanSimulated(NavModelTitan):
@@ -103,15 +121,14 @@ class NavModelTitanSimulated(NavModelTitan):
     Parameters:
         name: Model instance name (``'titan_sim:TITAN'``).
         obs: Simulated observation snapshot.
-        body_params: The idealized parameter dict of the simulated Titan,
-            from the filtered ``nav_params['bodies']`` list.
-        sibling_bodies: Idealized parameter dicts of the OTHER bodies in the
-            same scene.  A sibling with an explicitly nearer ``range_km``
-            occludes the envelope and counts toward the occluded fraction;
-            every sibling, near or far, contributes its bounding box to the
-            contaminant mask, because a moon beside the limb sits in the
-            symmetry annulus whether it hides anything or not.
-        star_records: Idealized star entries of the same scene; those
+        body_params: The simulated Titan, from ``obs.nav_params.bodies``.
+        sibling_bodies: The OTHER bodies of the same navigator view.  A sibling
+            with an explicitly nearer ``range_km`` occludes the envelope and
+            counts toward the occluded fraction; every sibling, near or far,
+            contributes its bounding box to the contaminant mask, because a moon
+            beside the limb sits in the symmetry annulus whether it hides anything
+            or not.
+        star_records: The stars of the same navigator view; those
             brighter than the configured mask limit contribute a masked
             disc, mirroring the real model's catalog queries.
         config: Optional ``Config`` override.
@@ -123,16 +140,16 @@ class NavModelTitanSimulated(NavModelTitan):
         self,
         name: str,
         obs: ObsSnapshotInst,
-        body_params: dict[str, Any],
+        body_params: IdealizedBody,
         *,
-        sibling_bodies: list[dict[str, Any]] | None = None,
-        star_records: list[dict[str, Any]] | None = None,
+        sibling_bodies: list[IdealizedBody] | None = None,
+        star_records: list[IdealizedStar] | None = None,
         config: Config | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
-        self._body_params: dict[str, Any] = dict(body_params)
-        self._sibling_bodies: list[dict[str, Any]] = [dict(s) for s in sibling_bodies or []]
-        self._star_records: list[dict[str, Any]] = [dict(s) for s in star_records or []]
+        self._body_params = body_params
+        self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
+        self._star_records: list[IdealizedStar] = list(star_records or [])
 
     @classmethod
     def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
@@ -151,27 +168,27 @@ class NavModelTitanSimulated(NavModelTitan):
             simulated Titan; an empty list otherwise.
         """
         nav_params = getattr(obs, 'nav_params', None)
-        if not isinstance(nav_params, dict):
+        if not isinstance(nav_params, NavigatorScene):
             return []
-        bodies = [bp for bp in nav_params.get('bodies', []) if isinstance(bp, dict)]
-        stars = [sp for sp in nav_params.get('stars', []) if isinstance(sp, dict)]
+        bodies = nav_params.bodies or ()
+        stars = list(nav_params.stars or ())
         out: list[NavModel] = []
-        for index, body_params in enumerate(bodies):
-            if str(body_params.get('name', '')).upper() != TITAN_BODY_NAME:
+        for index, body in enumerate(bodies):
+            if (body.name or '').upper() != TITAN_BODY_NAME:
                 continue
-            missing = [key for key in REQUIRED_SIM_PARAMS if body_params.get(key) is None]
+            missing = [key for key in REQUIRED_SIM_PARAMS if getattr(body, key) is None]
             if missing:
                 IMAGE_LOGGER.warning(
                     'Simulated TITAN scene omits %s; building no haze model for it',
                     ', '.join(missing),
                 )
                 continue
-            siblings = [dict(bp) for j, bp in enumerate(bodies) if j != index]
+            siblings = [other for j, other in enumerate(bodies) if j != index]
             out.append(
                 cls(
                     'titan_sim:TITAN',
                     obs,
-                    dict(body_params),
+                    body,
                     sibling_bodies=siblings,
                     star_records=stars,
                     config=config,
@@ -207,13 +224,13 @@ class NavModelTitanSimulated(NavModelTitan):
         extfov_shape_vu = (int(self.obs.extdata_shape_vu[0]), int(self.obs.extdata_shape_vu[1]))
         window_px = float(max(margin_v, margin_u))
         center_vu = (
-            float(params['center_v']) - PIXEL_CENTER_TO_CORNER_PX + margin_v,
-            float(params['center_u']) - PIXEL_CENTER_TO_CORNER_PX + margin_u,
+            _required(params.center_v, 'center_v') - PIXEL_CENTER_TO_CORNER_PX + margin_v,
+            _required(params.center_u, 'center_u') - PIXEL_CENTER_TO_CORNER_PX + margin_u,
         )
-        km_per_px = float(params['km_per_pixel'])
+        km_per_px = _required(params.km_per_pixel, 'km_per_pixel')
         r_solid_px = _mean_semi_axis_px(params)
         r_env_px = r_solid_px + titan_config.atmosphere_height / km_per_px
-        phase_deg = float(params.get('phase_angle', 0.0))
+        phase_deg = float(0.0 if params.phase_angle is None else params.phase_angle)
         theta_rad, axis_degenerate = self._symmetry_axis(
             params,
             r_solid_px=r_solid_px,
@@ -246,13 +263,13 @@ class NavModelTitanSimulated(NavModelTitan):
                 math.ceil(center_vu[0]) + reach + 1,
                 math.ceil(center_vu[1]) + reach + 1,
             ),
-            subject_range_km=float(params.get('range_km', float('inf'))),
+            subject_range_km=float('inf') if params.range_km is None else float(params.range_km),
             filters=(),
         )
 
     @staticmethod
     def _symmetry_axis(
-        params: dict[str, Any],
+        params: IdealizedBody,
         *,
         r_solid_px: float,
         phase_deg: float,
@@ -274,7 +291,7 @@ class NavModelTitanSimulated(NavModelTitan):
         on a disc that is rotationally symmetric anyway.
 
         Parameters:
-            params: The body's idealized parameters.
+            params: The body, from the navigator view.
             r_solid_px: The solid-body radius in pixels.
             phase_deg: Phase angle in degrees.
             axis_min_offset_px: Offset below which the axis is degenerate.
@@ -285,7 +302,8 @@ class NavModelTitanSimulated(NavModelTitan):
         offset_px = r_solid_px * abs(math.sin(math.radians(phase_deg)))
         if offset_px < axis_min_offset_px:
             return 0.0, True
-        illumination_rad = math.radians(float(params.get('illumination_angle', 0.0)))
+        illumination_deg = 0.0 if params.illumination_angle is None else params.illumination_angle
+        illumination_rad = math.radians(float(illumination_deg))
         return illumination_rad - 0.5 * math.pi, False
 
     def _contaminant_mask(
@@ -324,9 +342,9 @@ class NavModelTitanSimulated(NavModelTitan):
         data_shape = (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
         occluder_ext: NDArrayBoolType = np.zeros(extfov_shape_vu, dtype=bool)
         contaminant_ext: NDArrayBoolType = np.zeros(extfov_shape_vu, dtype=bool)
-        own_range = self._body_params.get('range_km')
+        own_range = self._body_params.range_km
         for sibling in self._sibling_bodies:
-            sibling_range = sibling.get('range_km')
+            sibling_range = sibling.range_km
             nearer = (
                 own_range is not None
                 and sibling_range is not None
@@ -343,8 +361,12 @@ class NavModelTitanSimulated(NavModelTitan):
         vmag_limit = nav_config.star_mask_vmag_limit
         radius_px = nav_config.star_mask_radius_px
         for star in self._star_records:
-            if float(star.get('vmag', 99.0)) > vmag_limit:
+            # A star whose entry leaves its magnitude out is never masked.
+            if star.vmag is None or float(star.vmag) > vmag_limit:
                 continue
+            # A star whose entry leaves its position out sits at the frame center.
+            star_v = data_shape[0] / 2.0 if star.v is None else float(star.v)
+            star_u = data_shape[1] / 2.0 if star.u is None else float(star.u)
             # A scene states a star's position as a pixel corner and the disc is
             # painted against pixel centric grids, so the half pixel comes off
             # before the extfov margins go on -- the same conversion the
@@ -352,8 +374,8 @@ class NavModelTitanSimulated(NavModelTitan):
             paint_disc(
                 contaminant_ext,
                 (
-                    float(star['v']) - PIXEL_CENTER_TO_CORNER_PX + margin_vu[0],
-                    float(star['u']) - PIXEL_CENTER_TO_CORNER_PX + margin_vu[1],
+                    star_v - PIXEL_CENTER_TO_CORNER_PX + margin_vu[0],
+                    star_u - PIXEL_CENTER_TO_CORNER_PX + margin_vu[1],
                 ),
                 radius_px,
             )

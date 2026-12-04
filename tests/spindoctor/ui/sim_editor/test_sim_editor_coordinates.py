@@ -157,7 +157,6 @@ def test_dragging_a_body_missing_center_v_starts_at_the_frame_center(model: Any)
     The renderer places the body there too.
     """
     model._add_body_tab()
-    del model.sim_params['bodies'][0]['center_v']
     model._selected_model_key = ('body', 0)
     model._last_drag_img_vu = (10.0, 10.0)
     model._move_selected_by(13.0, 10.0)
@@ -167,7 +166,6 @@ def test_dragging_a_body_missing_center_v_starts_at_the_frame_center(model: Any)
 def test_dragging_a_star_without_a_position_starts_at_the_frame_center(model: Any) -> None:
     """A star whose ``u`` is absent moves from the frame center, where it is drawn."""
     model._add_star_tab()
-    del model.sim_params['stars'][0]['u']
     model._selected_model_key = ('star', 0)
     model._last_drag_img_vu = (10.0, 10.0)
     model._move_selected_by(10.0, 12.0)
@@ -175,10 +173,10 @@ def test_dragging_a_star_without_a_position_starts_at_the_frame_center(model: An
 
 
 def test_a_star_tab_shows_a_missing_position_at_the_frame_center(model: Any) -> None:
-    """The star tab's V box shows the frame center for a star whose ``v`` is absent."""
+    """The star's panel shows the frame center for a star whose ``v`` is absent."""
     model.sim_params['stars'] = [{}]
-    tab = model._build_star_tab(0)
-    assert tab.v_spin.value() == pytest.approx(_SIZE / 2.0)
+    model._rebuild_dynamic_tabs()
+    assert model._star_panels[0].rows()['v'].editor.value() == pytest.approx(_SIZE / 2.0)
 
 
 def test_a_star_without_a_position_is_marked_at_the_frame_center(model: Any) -> None:

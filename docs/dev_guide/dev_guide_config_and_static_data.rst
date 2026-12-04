@@ -247,8 +247,7 @@ share of the offset window in which a lone star is believed
 ``source_image_filter``, and ``mag_offset`` blocks, and, for a camera whose star
 photometry has been measured, its ``star_photometry`` block. Each camera's block parses
 into :class:`~spindoctor.config.sections_camera.CameraBlock`. Each of its blocks has a
-type of its own: :class:`~spindoctor.config.sections_camera.CameraNoise`, with a
-:class:`~spindoctor.config.sections_camera.BinnedNoise` for each binned readout mode;
+type of its own: :class:`~spindoctor.config.sections_camera.CameraNoise`;
 :class:`~spindoctor.config.sections_camera.QualityThresholds`;
 :class:`~spindoctor.config.sections_camera.MagOffset`;
 :class:`~spindoctor.config.sections_camera.StarPhotometry`; and a source-image filter
@@ -273,12 +272,11 @@ a section's cameras, and an observation carries its camera's block as
 
 Which keys a camera sets follows its ``data_units``:
 
-- A ``raw_dn`` camera sets ``noise.saturation_dn``, ``noise.read_noise_dn``, and
-  ``noise.star_flux_dn_per_s_vmag0``, and the DN limits of its quality thresholds:
-  ``blank_max_dn``, ``saturation_threshold_dn``, and ``noisy_threshold_dn``. It may also
-  set ``noise.by_binning``, keyed by binning factors of 2 or more. Each entry of that
-  table sets ``read_noise_dn`` and ``star_flux_dn_per_s_vmag0``. If the table has no
-  entry for a binned mode, that mode reads the unbinned values.
+- A ``raw_dn`` camera sets ``noise.saturation_dn`` and the DN limits of its quality
+  thresholds: ``blank_max_dn``, ``saturation_threshold_dn``, and ``noisy_threshold_dn``.
+  It may also set ``noise.read_noise_dn`` and ``noise.star_flux_dn_per_s_vmag0``, which
+  give the star limit of a camera that has no ``star_photometry``; only the generic
+  simulated camera does so.
 - A ``calibrated_if`` camera sets the I/F limits, ``blank_max_if`` and
   ``noisy_threshold_if``, and leaves out every DN value of the two blocks. The same
   full-well count maps to a different I/F for every exposure, filter, and gain, so such
@@ -336,10 +334,10 @@ The observation class (:meth:`~spindoctor.obs.obs_inst.ObsInst.star_max_usable_v
 tables leave out its gain state, filter, or mode, and the message gives the block's key
 path. The camera block's own ``star_psf_sigma`` is a single number that the simulator
 reads; the instrument chapters under :doc:`/dev_guide/instruments/instruments` say which
-of the two star widths each camera's navigator reads. In the same way,
-``noise.star_flux_dn_per_s_vmag0`` is a separate key from
-``star_photometry.flux_per_s_vmag0``: the simulator reads the first for simulated
-frames, and the navigator reads the second for real ones.
+of the two star widths each camera's navigator reads. A simulated frame of a camera
+takes its star limit from the same ``star_photometry`` as a real frame. Only the
+generic simulated camera's block lacks ``star_photometry``, and its limit comes from
+``noise.star_flux_dn_per_s_vmag0`` and ``noise.read_noise_dn``.
 
 The simulator's own camera section is parsed into the same type as the others when the
 configuration loads. A simulated scene's ``instrument_config`` block is merged over its

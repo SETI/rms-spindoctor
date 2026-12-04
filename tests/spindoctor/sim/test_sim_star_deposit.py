@@ -22,6 +22,7 @@ from tests.spindoctor.sim.scenes import (
     quiet_instrument_defaults,
     settings_for,
     star_entry,
+    typed_scene,
     zero_bias,
 )
 
@@ -35,7 +36,14 @@ from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.optics.psf import psf_kernel
 from spindoctor.sim.render.radiance.compose import _nominal_read_noise, sky_star_faint_cutoff_mag
-from spindoctor.sim.render.radiance.stars import faint_sky_cutoff_mag, render_sky_counts
+from spindoctor.sim.render.radiance.stars import (
+    clear_star_caches,
+    faint_sky_cutoff_mag,
+    render_sky_counts,
+    render_stars,
+)
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.truth import Star, sky_counts_law
 
 # Explicit zeroing of every stochastic detector knob, so the star-profile
 # measurements below see only the deterministic signal chain.
@@ -211,7 +219,7 @@ def test_instrument_defaults_star_reproduces_the_catalog_kernel() -> None:
         k.r0,
         k.n,
         truncation_px=resolve_psf_truncation_px('coiss_nac'),
-        oversample=os,
+        grid=RenderGrid((64, 64), os),
     )
     grid = np.zeros((64 * os, 64 * os), dtype=np.float64)
     pos = 32.0 * os + (os - 1) / 2.0
@@ -288,7 +296,8 @@ def test_sky_counts_scale_with_density_factor() -> None:
             zero_point=1.0e7,
             exposure_sec=1.0,
             diffuse_flux_per_px=0.0,
-            oversample=1,
+            grid=RenderGrid((512, 512)),
+            psf_sigma=0.0,
         )
         return int((plane > 0).sum())
 
@@ -296,6 +305,28 @@ def test_sky_counts_scale_with_density_factor() -> None:
     high = deposited(200.0)
     assert low > 100
     assert abs(high - 2.0 * low) < 0.2 * high
+
+
+#: Stars per square degree brighter than V, counted in UCAC4 and Tycho-2 on the 130
+#: sampled one-degree patches within 5 degrees of the galactic plane and the 52 more than
+#: 75 degrees from it (util/sim_realism/sim_realism_sky_counts.py, seed 921).
+_CATALOG_DENSITIES = [
+    (0.0, 10.0, 15.56),
+    (0.0, 12.0, 131.42),
+    (0.0, 14.0, 877.20),
+    (90.0, 10.0, 3.85),
+    (90.0, 12.0, 20.85),
+    (90.0, 14.0, 83.05),
+]
+
+
+@pytest.mark.parametrize(('latitude_deg', 'vmag', 'density'), _CATALOG_DENSITIES)
+def test_the_count_law_matches_the_catalog_counts_within_a_factor_of_1_4(
+    latitude_deg: float, vmag: float, density: float
+) -> None:
+    """The fitted law gives each catalog density within a factor of 1.4."""
+    a, b = sky_counts_law(latitude_deg)
+    assert abs(a + b * vmag - math.log10(density)) < math.log10(1.4)
 
 
 def test_sky_counts_are_deterministic() -> None:
@@ -314,7 +345,8 @@ def test_sky_counts_are_deterministic() -> None:
             zero_point=1.0e7,
             exposure_sec=1.0,
             diffuse_flux_per_px=0.0,
-            oversample=1,
+            grid=RenderGrid((128, 128)),
+            psf_sigma=0.0,
         )
         return plane
 
@@ -344,7 +376,8 @@ def test_sky_field_reaches_both_edges_of_the_frame_alike() -> None:
         zero_point=1.0e4,
         exposure_sec=1.0,
         diffuse_flux_per_px=0.0,
-        oversample=1,
+        grid=RenderGrid((32, 32)),
+        psf_sigma=0.0,
     )
     assert abs(float(plane[0].sum() / plane[-1].sum()) - 1.0) < 0.1
     assert abs(float(plane[:, 0].sum() / plane[:, -1].sum()) - 1.0) < 0.1
@@ -401,7 +434,7 @@ def test_the_sky_cutoff_without_a_psf_counts_a_one_pixel_core() -> None:
     read_noise = _nominal_read_noise('gossi', domain, binning=2)
     expected = _cutoff_from_formula(zero_point, 2.0, read_noise, 1.0 / math.sqrt(2.0 * math.pi))
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=settings_for(scene).psf_sigma
+        typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -417,7 +450,7 @@ def test_the_sky_cutoff_takes_the_wider_axis_of_the_scene_psf() -> None:
     read_noise = _nominal_read_noise('coiss_nac', domain, binning=1)
     expected = _cutoff_from_formula(zero_point, 1.0, read_noise, 2.0)
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=settings_for(scene).psf_sigma
+        typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -438,7 +471,7 @@ def test_the_sky_cutoff_dims_the_zero_point_by_the_scene_filter() -> None:
     read_noise = _nominal_read_noise('coiss_nac', domain, binning=1)
     expected = _cutoff_from_formula(zero_point, 1.0, read_noise, 1.0 / math.sqrt(2.0 * math.pi))
     assert sky_star_faint_cutoff_mag(
-        scene, psf_sigma=settings_for(scene).psf_sigma
+        typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma
     ) == pytest.approx(expected, abs=1e-9)
 
 
@@ -456,7 +489,8 @@ def test_sky_diffuse_floor_adds_a_flat_pedestal() -> None:
         zero_point=1.0e4,
         exposure_sec=1.0,
         diffuse_flux_per_px=7.0,
-        oversample=1,
+        grid=RenderGrid((16, 16)),
+        psf_sigma=0.0,
     )
     assert np.allclose(plane, 7.0)
 
@@ -480,5 +514,82 @@ def test_the_sky_cutoff_without_a_psf_ignores_the_navigator_star_sigma() -> None
     scene = {'random_seed': 1, 'instrument': 'coiss_nac', 'exposure_sec': 10.0}
     believed = {**scene, 'instrument_config': {'star_psf_sigma': 4.0}}
     assert sky_star_faint_cutoff_mag(
-        believed, psf_sigma=settings_for(believed).psf_sigma
-    ) == sky_star_faint_cutoff_mag(scene, psf_sigma=settings_for(scene).psf_sigma)
+        typed_scene(believed), psf_sigma=settings_for(believed).psf_sigma
+    ) == sky_star_faint_cutoff_mag(typed_scene(scene), psf_sigma=settings_for(scene).psf_sigma)
+
+
+def _no_psf_centroid_error(corner_v: float, corner_u: float) -> float:
+    """How far a star without a PSF lands from its catalog position on a 4x render grid.
+
+    The star is deposited on a render grid 4 times finer than a 16-pixel detector, the
+    plane is averaged back to the detector grid, and the light-weighted centroid is
+    compared with the catalog position read pixel centric.
+    """
+    factor = 4
+    clear_star_caches()
+    plane = np.zeros((16 * factor, 16 * factor), dtype=np.float64)
+    render_stars(
+        plane,
+        [Star(v=corner_v, u=corner_u, vmag=8.0)],
+        0.0,
+        shift_u=0.0,
+        zero_point=1.0e7,
+        exposure_sec=1.0,
+        psf_sigma=0.0,
+        grid=RenderGrid((16, 16), factor),
+    )
+    image = plane.reshape(16, factor, 16, factor).mean(axis=(1, 3))
+    rows, cols = np.indices(image.shape)
+    total = float(image.sum())
+    centroid_v = float((rows * image).sum()) / total
+    centroid_u = float((cols * image).sum()) / total
+    return max(abs(centroid_v - (corner_v - 0.5)), abs(centroid_u - (corner_u - 0.5)))
+
+
+def test_no_psf_star_on_a_fine_grid_centroids_at_its_catalog_position() -> None:
+    """A star without a PSF on a 4x grid lands where the scene puts it, at any sub-pixel offset.
+
+    Without a PSF to blur the fine grid, a bilinear deposit there would put most of the
+    star into the one detector pixel holding it and pull its centroid toward that
+    pixel's center by up to about 0.4 px.
+    """
+    offsets = np.linspace(0.0, 1.0, 9, endpoint=False)
+    worst = max(_no_psf_centroid_error(7.0 + dv, 8.0 + du) for dv in offsets for du in offsets)
+    assert worst < 0.01
+
+
+def _flat_sky_plane(factor: int) -> np.ndarray:
+    """The sky stars of a 32-pixel frame without a PSF, averaged to the detector grid.
+
+    A flat count law gives every star the same flux, so a pixel row's sum counts the
+    stars that light it.
+    """
+    plane = np.zeros((32 * factor, 32 * factor), dtype=np.float64)
+    render_sky_counts(
+        plane,
+        seed=11,
+        a=2.0,
+        b=0.0,
+        density_factor=1400.0,
+        pixel_scale_arcsec=60.0,
+        faint_cutoff_mag=10.0,
+        zero_point=1.0e4,
+        exposure_sec=1.0,
+        diffuse_flux_per_px=0.0,
+        grid=RenderGrid((32, 32), factor),
+        psf_sigma=0.0,
+    )
+    return np.asarray(plane.reshape(32, factor, 32, factor).mean(axis=(1, 3)))
+
+
+def test_no_psf_sky_stars_on_a_fine_grid_match_the_detector_grid_render() -> None:
+    """The sky stars of a 4x render without a PSF, averaged down, equal a 1x render's.
+
+    Without a PSF a star is deposited on the detector grid, so it reaches the frame
+    from up to a detector pixel past the edge, which is several render pixels on a 4x
+    grid.  Keeping only the stars within one render pixel of the plane would drop the
+    stars that light the frame's first and last rows and columns.
+    """
+    fine = _flat_sky_plane(4)
+    coarse = _flat_sky_plane(1)
+    assert np.allclose(fine, coarse, rtol=1e-9, atol=1e-12)

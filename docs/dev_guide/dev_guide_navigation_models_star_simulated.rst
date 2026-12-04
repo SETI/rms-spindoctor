@@ -35,8 +35,8 @@ roll are known by construction.
 The image-side renderer (``spindoctor.sim.render.radiance.stars``) draws each scene star at its
 catalog ``(v, u)`` shifted by the scene's planted offset and camera roll. This model
 independently builds the *unshifted* catalog positions from the same scene entries --
-via the shared record builder :func:`~spindoctor.sim.shared.stars.star_record_from_params`,
-so the two sides' defaults are identical while no rendered values cross the information
+via the shared record builder :func:`~spindoctor.sim.shared.stars.star_record`,
+which takes each side's typed star, so the two sides' defaults are identical while no rendered values cross the information
 boundary -- and adopts them as its prediction. A technique that detects the shifted
 peak therefore recovers the planted transform: the same prediction / observation split
 a real navigation has, which is why the recovery transfers.
@@ -69,13 +69,14 @@ Restrictions and assumptions
   computes it; the saturation / cosmic-ray mask is not consulted to reject stars in either
   the parent or the simulated model.
 - The synthesized effective SNR follows the parent's magnitude-margin formula against
-  ``obs.star_max_usable_vmag()``. On a simulated observation from a raw-DN camera that
-  limit is a matched-filter limit built from the navigator's published zero point, read
-  noise, and PSF width, and it follows the frame's binning (see
-  :ref:`sim-information-boundary`). On a calibrated-unit camera it is a fixed magnitude
-  of 30, so every star's margin is large and reliability saturates toward 1.0. The
-  recovered *offset* -- not the calibrated confidence -- is the quantity the simulated
-  star tests assert.
+  ``obs.star_max_usable_vmag()``. On a simulated observation of a camera emulating a
+  real one, that limit is the one a real frame of the camera gets from the navigator's
+  star photometry, at the frame's exposure, filter, readout mode, and gain state, for
+  raw and calibrated frames alike. On the generic camera it is a peak-pixel limit, the
+  magnitude at which a star's brightest pixel falls to twice the pixel noise, built from
+  the navigator's published zero point, read noise, and PSF width (see
+  :ref:`sim-information-boundary`). The recovered *offset* -- not the calibrated
+  confidence -- is the quantity the simulated star tests assert.
 
 Sources of uncertainty
 ----------------------
@@ -107,8 +108,9 @@ Public methods (autodocumented at :doc:`/api_reference/api_nav_model`):
   -- returns one instance for a simulated observation whose ``nav_params`` lists at
   least one star, and an empty list for one whose scene has no stars.
 - :meth:`~spindoctor.nav_model.simulated.stars.NavModelStarsSimulated.create_model`
-  -- builds one catalog record per ``nav_params`` star entry via
-  :func:`~spindoctor.sim.shared.stars.star_record_from_params`, sets a zero smear
+  -- builds one catalog record per star of ``nav_params`` (each an
+  :class:`~spindoctor.sim.scene.idealized.IdealizedStar`) via
+  :func:`~spindoctor.sim.shared.stars.star_record`, sets a zero smear
   vector, and populates the same metadata fields the parent records.
 - ``to_features`` / ``to_annotations`` -- inherited unchanged from
   :class:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars`.

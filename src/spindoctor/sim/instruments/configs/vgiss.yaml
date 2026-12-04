@@ -37,6 +37,11 @@ vgiss_1_nac:
   navigator:
     section: voyager_iss
     detector: vgiss_1_nac
+    # The navigator's star photometry has the one readout mode ALL and spells a gain
+    # state as the label's LOW or HIGH.  The frame renders the low-gain regime (see
+    # the noise below), so its one gain state reads LOW.
+    star_photometry_states:
+      1: {mode: ALL, gain_states: {0: LOW}}
 
   # The GEOMED product is a 1000 by 1000 resample of the 800 by 800 vidicon frame
   # (LINES and LINE_SAMPLES 1000 in every GEOMED label of the image library's
@@ -208,6 +213,9 @@ vgiss_1_wac:
   navigator:
     section: voyager_iss
     detector: vgiss_1_wac
+    # Spelled as on the Voyager 1 narrow-angle camera.
+    star_photometry_states:
+      1: {mode: ALL, gain_states: {0: LOW}}
 
   # The GEOMED product is a 1000 by 1000 resample of the 800 by 800 vidicon frame
   # (LINES and LINE_SAMPLES 1000 in every GEOMED label of the image library's
@@ -377,6 +385,9 @@ vgiss_2_nac:
   navigator:
     section: voyager_iss
     detector: vgiss_2_nac
+    # Spelled as on the Voyager 1 narrow-angle camera.
+    star_photometry_states:
+      1: {mode: ALL, gain_states: {0: LOW}}
 
   # The GEOMED product is a 1000 by 1000 resample of the 800 by 800 vidicon frame
   # (LINES and LINE_SAMPLES 1000 in every GEOMED label of the image library's
@@ -558,6 +569,9 @@ vgiss_2_wac:
   navigator:
     section: voyager_iss
     detector: vgiss_2_wac
+    # Spelled as on the Voyager 1 narrow-angle camera.
+    star_photometry_states:
+      1: {mode: ALL, gain_states: {0: LOW}}
 
   # The GEOMED product is a 1000 by 1000 resample of the 800 by 800 vidicon frame
   # (LINES and LINE_SAMPLES 1000 in every GEOMED label of the image library's

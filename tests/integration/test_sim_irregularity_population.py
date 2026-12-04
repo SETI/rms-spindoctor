@@ -32,14 +32,15 @@ _SWEEP_PATH = Path(__file__).parent / 'sim_sweeps' / 'irregularity_shape_mismatc
 _NOISE_DRAWS: tuple[int | None, ...] = (None, 101, 202, 303, 404)
 _POPULATION_MESH_SEEDS = range(13)
 _EXTREME_LUMPINESS = 0.7
-# Measured on 25 noise draws (2026-11-23): at lumpiness 0.7 the shape-lock veto fires
-# on 3 to 7 of the 13 mesh seeds per draw, 126 of the 325 frames in all, on mesh seeds
-# 1, 4, 5, 6, 8, 10, 11, and 12.  Over any 5 of the 25 draws it fires 19 to 31
-# times (median 25); over the 5 draws the test reads, 25 times.  Seed 2 also ends
-# conflicted on 13 of the draws, but because its disc and limb disagree with each
-# other; the veto plays no part.  A veto that stopped firing on these shapes would
-# count 0.  The floor is the smallest count over any 5 of the 25 draws.
-_MIN_VETOED = 19
+# Measured on 25 noise draws (2026-12-03, body drawn as Janus): at lumpiness 0.7 the
+# shape-lock veto fires on 1 to 5 of the 13 mesh seeds per draw, 75 of the 325 frames
+# in all, on mesh seeds 1, 3, 5, 6, 8, 11, and 12 (seed 11 on 24 draws).  Over any 5
+# of the 25 draws it fires 7 to 24 times (median 15); over the 5 draws the test reads,
+# 15 times.  Seed 2 also ends conflicted on 13 of the draws, but because its disc and
+# limb disagree with each other; the veto plays no part.  A veto that stopped firing
+# on these shapes would count 0.  The floor is the smallest count over any 5 of the 25
+# draws.
+_MIN_VETOED = 7
 # The status reason the shape-lock veto sets on the frames it declines.
 _SHAPE_LOCK_REASON = 'body_shape_lock_suspect'
 
@@ -71,7 +72,7 @@ def _population() -> list[SweepRow]:
 
 
 def test_irregularity_population_veto_rate_at_extreme_mismatch() -> None:
-    """At lumpiness 0.7 the shape-lock veto declines at least 19 of the 65 frames.
+    """At lumpiness 0.7 the shape-lock veto declines at least 7 of the 65 frames.
 
     Over mesh seeds 0 to 12 the disc correlation and the limb fit lock onto the
     mismatched shape at the extreme step.  When the pose-free blob disagrees with
@@ -79,7 +80,7 @@ def test_irregularity_population_veto_rate_at_extreme_mismatch() -> None:
     ``body_shape_lock_suspect``.  The test counts that reason, so a frame that is
     conflicted for another reason does not count.  The population is the 13 shapes
     on each of 5 noise draws, because which shapes the veto catches moves with the
-    noise: it fires on 3 to 7 shapes per draw.  On the remaining shapes the blob
+    noise: it fires on 1 to 5 shapes per draw.  On the remaining shapes the blob
     moves with the lock or carries the result itself.  A change that weakens the
     veto on these shapes fails here.
     """
@@ -87,15 +88,16 @@ def test_irregularity_population_veto_rate_at_extreme_mismatch() -> None:
     assert len(vetoed) >= _MIN_VETOED
 
 
-# A disc- or limb-carried success this far off has locked onto the mismatched shape: the
-# farthest such success on any mesh seed is 11.1 px (seed 1, on 2 of 25 draws; the next
-# farthest is 8.4 px, seed 9).
+# A disc- or limb-carried success this far off has locked onto the mismatched shape.
+# Over the 25 draws every frame stays under it.  The farthest such success is seed 10's, a
+# 0.91- to 0.92-confidence success carried by the disc correlation 11.67 to 11.70 px
+# off on every draw, which the veto misses; the next farthest is seed 1's, 11.02 to
+# 11.24 px off at 0.58 confidence or less.
 _SHAPE_LOCK_WRONG_PX = 12.0
 # A success at or above this confidence counts as confident.
 _CONFIDENT = 0.6
-# A confident success this far off is wrong: seeds 2, 7, and 9 end successes 6.4 to
-# 8.4 px off at 0.61 to 0.78 confidence, and no success at 0.9 or more confidence is
-# over 5 px off on any shape.
+# A confident success this far off is wrong: seeds 2, 7, and 10 end successes 5.4 to
+# 11.7 px off at 0.69 to 0.92 confidence, seed 10 at 0.91 or more on every draw.
 _CONFIDENT_WRONG_PX = 5.0
 
 
@@ -103,11 +105,9 @@ def test_irregularity_population_never_locks_far_off() -> None:
     """No mesh shape at lumpiness 0.7 ends a disc- or limb-carried success over 12 px off.
 
     A frame whose shape-dependent fit has locked onto the mismatched shape must not
-    report a success.  Mesh seed 10 used to, on 24 of 25 noise draws: a success
-    12.8 px off carried by the disc correlation, at 0.89 confidence.  The disc
-    correlation now refines on the high-pass surface, and the shape-lock veto declines
-    seed 10 on all 25 draws.  The farthest disc- or limb-carried success on the 325
-    frames is 11.1 px (seed 1).
+    report a success.  Seed 10 comes closest to the bound: on every one of 25 noise
+    draws it ends a success 11.67 to 11.70 px off carried by the disc correlation, at
+    0.91 to 0.92 confidence, which the veto misses.
     """
     locked = [
         int(row.value)
@@ -124,16 +124,16 @@ def test_irregularity_population_never_locks_far_off() -> None:
     strict=True,
     raises=AssertionError,
     reason='#790: the shape-lock veto misses shape-dependent locks on irregular mesh '
-    'bodies; mesh seed 9 ends a success 8.4 px off at lumpiness 0.7, at 0.61 confidence',
+    'bodies; mesh seed 10 ends a success 11.7 px off at lumpiness 0.7, at 0.91 confidence',
 )
 def test_irregularity_population_never_confidently_wrong() -> None:
     """No mesh shape at lumpiness 0.7 ends a success over 5 px off at 0.6 confidence.
 
-    Mesh seed 9 does on 18 of 25 noise draws: a success 8.4 px off at 0.61 confidence,
-    carried by the disc correlation, and seed 7 does on every draw, 6.4 px off at 0.78
-    confidence.  The blob is displaced together with the lock, so the
-    body-witness disagreement the veto reads never appears.  The population shows it
-    on every one of its 5 draws.
+    Mesh seed 10 does on every one of 25 noise draws: a success 11.7 px off at 0.91 to
+    0.92 confidence, carried by the disc correlation.  Seed 7 does on 12 draws, 5.4 px
+    off at 0.69 confidence, and seed 2 on 12, 6.3 to 6.5 px off at 0.69 confidence.
+    The blob is displaced together with the lock, so the body-witness disagreement the
+    veto reads never appears.  The population shows it on every one of its 5 draws.
     """
     wrong = [
         int(row.value)

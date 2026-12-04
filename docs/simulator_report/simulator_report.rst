@@ -1298,43 +1298,42 @@ Varying ``bodies.0.phase_angle`` across the full range on the resolved sphere:
      - Primary technique
    * - 0
      - success
-     - 0.00 px
-     - 0.84
+     - 0.02 px
+     - 0.83
      - BodyDiscCorrelateNav
    * - 30
      - success
-     - 0.00 px
-     - 0.84
+     - 0.09 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 60
      - success
-     - 0.00 px
-     - 0.83
+     - 0.03 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 90
      - success
-     - 0.00 px
-     - 0.83
+     - 0.01 px
+     - 0.81
      - BodyDiscCorrelateNav
    * - 120
      - success
-     - 0.00 px
-     - 0.82
-     - BodyDiscCorrelateNav
+     - 0.39 px
+     - 0.69
+     - BodyLimbNav
    * - 150
      - success
-     - 0.01 px
-     - 0.69
-     - BodyDiscCorrelateNav
+     - 0.96 px
+     - 0.67
+     - BodyLimbNav
 
-The resolved body navigates to success at every phase and recovers the planted
-offset to within ~0.01 px throughout. The disc correlation holds its accuracy as
-the terminator sweeps across the lit disc -- the gradient-domain matched filter
-keys on the sunward limb, which stays a sharp, well-defined feature at every
-phase -- so there is no mid-phase accuracy penalty. The disc correlation carries
-the frame at every step, including zero phase (where the blob centroid agrees but
-its 0.40 structural cap keeps it the secondary), with confidence easing from 0.84
-toward 0.69 as the shrinking lit fraction softens the correlation diagnostics.
+The resolved body navigates to success at every phase (2026-12-03 measurement, the
+scene's own noise draw). From 0 to 90 deg the disc correlation carries the frame and
+recovers the planted offset to within 0.09 px, including zero phase, where the blob
+centroid agrees but its 0.40 structural cap keeps it the secondary. At 120 and 150 deg
+too little of the disc is lit for the navigator to emit a disc feature, and the limb fit
+alone answers: 0.39 px off at 120 deg, and 0.69 to 0.97 px off at 150 deg over 9 noise
+draws. The confidence eases from 0.83 to 0.67 as the lit fraction shrinks.
 
 Body-size (range) sweep
 -----------------------
@@ -2074,8 +2073,9 @@ peaks near 40,000 e-. The exposure sweep runs from 1 s down to 5 ms, the shortes
 exposure the camera commands. The camera's shutter exposes each pixel for about 2.7 ms
 less than the commanded exposure, so over that range the light falls by a factor of
 only about 420. The sweep's base, ``regular_sphere_calib_dim_base``, is the same scene
-with a disc a tenth as bright, so that the walk reaches the navigability cliff: at 1 s
-it collects what the base collects at 0.1 s. The dark current and cosmic rays collect
+with a disc 3% as bright, so that the walk reaches the navigability cliff: its disc
+peaks near 12,000 e- at 1 s. At a tenth as bright, the limb fit still recovered the
+5 ms frame. The dark current and cosmic rays collect
 over the whole exposure, so the 1 s step carries ten times the base's; it still
 recovers on every noise draw.
 
@@ -2090,8 +2090,8 @@ recovers on every noise draw.
      - every step recovers; error at most 0.008 px
      - fails at 64 DN; error at most 0.008 px below it
    * - Exposure 1 s to 5 ms (``noise_exposure_calib``)
-     - recovers to 30 ms (about 1,100 e- at the disc's peak); at 10 ms (about
-       300 e-) 18 of 25 noise draws recover; fails at 5 ms (about 100 e-)
+     - recovers to 30 ms (about 340 e- at the disc's peak); at 10 ms (about
+       90 e-) 20 of 25 noise draws recover; fails at 5 ms (about 30 e-)
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
      - every step recovers; at most 0.006 px, except 0.19, 0.12, and 0.05 px

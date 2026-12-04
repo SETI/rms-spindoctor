@@ -32,6 +32,7 @@ from spindoctor.sim.render.bodies.atmosphere import (
 from spindoctor.sim.render.bodies.haze import HazeStructure
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
 from spindoctor.sim.scene.validate import parse_body, validate_sim_params
@@ -81,6 +82,7 @@ def _render_haze_body(
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
+        grid=RenderGrid(img.shape),
     )
     return img
 
@@ -306,13 +308,13 @@ def test_tangent_optical_depth_shell_adds_a_bump() -> None:
 
 def test_atmosphere_spec_absent_returns_none() -> None:
     """A body without an atmosphere block yields no spec."""
-    assert atmosphere_spec_from_block(None, oversample=1) is None
+    assert atmosphere_spec_from_block(None, grid=RenderGrid((64, 64))) is None
 
 
 def test_atmosphere_spec_scales_pixel_lengths_by_oversample() -> None:
     """Pixel lengths scale with the oversampling factor; dimensionless ones do not."""
     block = BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2, ref_altitude_px=2.0, detached_px=6.0)
-    spec = atmosphere_spec_from_block(block, oversample=4)
+    spec = atmosphere_spec_from_block(block, grid=RenderGrid((64, 64), 4))
     assert spec is not None
     assert spec.scale_height_px == pytest.approx(16.0)
 
@@ -320,7 +322,7 @@ def test_atmosphere_spec_scales_pixel_lengths_by_oversample() -> None:
 def test_atmosphere_spec_keeps_tau_ref_dimensionless() -> None:
     """The optical depth is dimensionless and is not scaled by oversample."""
     block = BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2)
-    spec = atmosphere_spec_from_block(block, oversample=4)
+    spec = atmosphere_spec_from_block(block, grid=RenderGrid((64, 64), 4))
     assert spec is not None
     assert spec.tau_ref == pytest.approx(1.2)
 
@@ -328,7 +330,7 @@ def test_atmosphere_spec_keeps_tau_ref_dimensionless() -> None:
 def test_atmosphere_spec_reads_the_haze_albedo() -> None:
     """A stated haze albedo reaches the spec unscaled by oversample."""
     block = BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2, albedo=0.25)
-    spec = atmosphere_spec_from_block(block, oversample=4)
+    spec = atmosphere_spec_from_block(block, grid=RenderGrid((64, 64), 4))
     assert spec is not None
     assert spec.albedo == 0.25
 
@@ -336,7 +338,7 @@ def test_atmosphere_spec_reads_the_haze_albedo() -> None:
 def test_atmosphere_spec_defaults_the_haze_albedo() -> None:
     """A block without an albedo takes the renderer's default."""
     spec = atmosphere_spec_from_block(
-        BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2), oversample=1
+        BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2), grid=RenderGrid((64, 64))
     )
     assert spec is not None
     assert spec.albedo == DEFAULT_HAZE_ALBEDO
@@ -628,7 +630,7 @@ def _compose_scene(**extra: Any) -> Any:
     params.update(extra)
     scene = validate_sim_params(params)
     frame = stage_frame(scene)
-    compose_scene_radiance(frame, params=scene)
+    compose_scene_radiance(frame)
     return frame
 
 
@@ -654,6 +656,7 @@ def test_body_mask_covers_only_the_solid_silhouette() -> None:
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
+        grid=RenderGrid(img.shape),
     )
     assert bool(mask[_DISC_PIXEL])
     assert not bool(mask[_HALO_PIXEL])

@@ -14,6 +14,9 @@ here:
 - :func:`navigator_readout_state`: the readout mode and gain state of a frame, spelled as
   the navigator's per-state tables spell them (``saturation_by_state``,
   ``unreliable_edge_columns``).
+- :func:`navigator_star_photometry_state`: the readout mode and gain state of a frame,
+  spelled as the navigator block's ``star_photometry`` tables spell them, from the
+  entry's ``navigator.star_photometry_states``.
 - :func:`resolve_sim_inst_config` and :func:`scene_camera_block`: the navigator block
   itself, a :class:`~spindoctor.config.sections_camera.CameraBlock`.  The simulated
   observation hands it to the navigator, which reads it as it reads a real camera's.
@@ -48,6 +51,7 @@ archived Cassini CALIB and Voyager GEOMED products fill lost pixels with zero.
 """
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from spindoctor.config import DEFAULT_CONFIG, Config
@@ -55,16 +59,18 @@ from spindoctor.config.sections_camera import CameraBlock, ExtfovMargin
 from spindoctor.schema import Issue, Layer, SchemaError, parse
 from spindoctor.sim.instruments.catalog import InstrumentCatalog, load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
-from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS
+from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS, NavigatorScene
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, overlay_camera_block
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_optics import OpticsPsf
 from spindoctor.support.image_class import missing_data_marker
 
 __all__ = [
+    'StarPhotometryKeys',
     'navigator_marker',
     'navigator_matched_psf',
     'navigator_readout_state',
+    'navigator_star_photometry_state',
     'resolve_extfov_margin',
     'resolve_sim_inst_config',
     'scene_body_shape_config',
@@ -232,17 +238,15 @@ _GAIN_MATCH_FRACTION = 0.10
 
 
 def navigator_readout_state(
-    sim_params: Mapping[str, Any],
-    nav_params: Mapping[str, Any],
+    nav_params: NavigatorScene,
     block: CameraBlock,
 ) -> tuple[str, str | None]:
     """Return a frame's readout mode and gain state as the navigator's tables spell them.
 
-    Only what a real label states is read: the binning and the gain state of
-    ``nav_params``, and the camera's own default gain state and gain table.
+    Only what a real label states is read: the instrument, the binning, and the gain
+    state of ``nav_params``, and the camera's own default gain state and gain table.
 
     Parameters:
-        sim_params: The scene mapping, for its instrument name.
         nav_params: The scene's navigator view.
         block: The scene's navigator block, whose ``saturation_by_state`` lists the gain
             states the navigator spells out.
@@ -252,10 +256,10 @@ def navigator_readout_state(
         and the key of the block's gain state nearest the frame's gain, or None when no
         listed state is within 10% of it.
     """
-    binning = int(nav_params['binning'])
+    binning = nav_params.binning
     mode = 'FULL' if binning == 1 else f'SUM{binning}'
-    defaults = resolve_detector_defaults(sim_params.get('instrument'), binning)
-    state = nav_params.get('gain_state')
+    defaults = resolve_detector_defaults(nav_params.instrument, binning)
+    state = nav_params.gain_state
     if state is None:
         state = defaults.default_gain_state or 0
     table = defaults.gain_e_per_dn_by_state
@@ -267,6 +271,61 @@ def navigator_readout_state(
     if nearest is None or abs(float(nearest) - gain) > _GAIN_MATCH_FRACTION * float(nearest):
         return mode, None
     return mode, nearest
+
+
+@dataclass(frozen=True)
+class StarPhotometryKeys:
+    """Where a frame's star limit reads the navigator block's ``star_photometry``.
+
+    Parameters:
+        where: The key path of the block's ``star_photometry``, which a message gives.
+        mode: The frame's readout mode, as the block's mode tables spell it.
+        gain_state: The frame's gain state, as the block's ``gain`` table spells it.
+    """
+
+    where: str
+    mode: str
+    gain_state: str
+
+
+def navigator_star_photometry_state(nav_params: NavigatorScene) -> StarPhotometryKeys:
+    """Return a frame's readout state as the navigator's star photometry spells it.
+
+    Only what a real label states is read: the instrument, the binning, and the gain
+    state of ``nav_params``, and the camera's default gain state.  The spelling comes
+    from the instrument entry's ``navigator.star_photometry_states``.
+
+    Parameters:
+        nav_params: The scene's navigator view.
+
+    Returns:
+        The key path of the navigator block's ``star_photometry``, and the frame's readout
+        mode and gain state as its tables spell them.
+
+    Raises:
+        ValueError: If the entry's ``star_photometry_states`` leaves out the frame's
+            binning or gain state.
+    """
+    link = load_instrument_catalog().entry(nav_params.instrument).navigator
+    detector = '' if link.detector is None else f'.{link.detector}'
+    where = f'instruments.{link.section}{detector}.star_photometry'
+    binning = nav_params.binning
+    states = link.star_photometry_states or {}
+    if binning not in states:
+        raise ValueError(
+            f'sim instrument {nav_params.instrument!r} lacks a '
+            f'navigator.star_photometry_states entry for binning {binning}'
+        )
+    state = nav_params.gain_state
+    if state is None:
+        state = resolve_detector_defaults(nav_params.instrument, binning).default_gain_state or 0
+    spelled = states[binning]
+    if state not in spelled.gain_states:
+        raise ValueError(
+            f'sim instrument {nav_params.instrument!r} lacks gain state {state} in '
+            f'navigator.star_photometry_states.{binning}.gain_states'
+        )
+    return StarPhotometryKeys(where=where, mode=spelled.mode, gain_state=spelled.gain_states[state])
 
 
 def resolve_extfov_margin(
@@ -305,7 +364,7 @@ def resolve_extfov_margin(
     return fallback[size_v]
 
 
-def scene_body_shape_config(config: Config, nav_params: Mapping[str, Any]) -> Config:
+def scene_body_shape_config(config: Config, nav_params: NavigatorScene) -> Config:
     """The configuration with a scene's body-shape attributes in its body definitions.
 
     Each body of the navigator's view that sets any of
@@ -326,13 +385,15 @@ def scene_body_shape_config(config: Config, nav_params: Mapping[str, Any]) -> Co
         ``config``'s overrides and the layer.
     """
     entries: dict[str, dict[str, Any]] = {}
-    for body in nav_params.get('bodies') or []:
-        entry = {key: body[key] for key in BODY_SHAPE_KEYS if key in body}
+    for body in nav_params.bodies or []:
+        entry = {
+            key: getattr(body, key) for key in BODY_SHAPE_KEYS if getattr(body, key) is not None
+        }
         if not entry:
             continue
         if 'ellipsoid_rms_residual_km' in entry:
             entry['ellipsoid_rms_residual_basis'] = 'estimate'
-        entries[str(body['name']).upper()] = entry
+        entries[str(body.name).upper()] = entry
     if not entries:
         return config
     # This per-run layer should move to Config.with_layer when that exists (#1426).

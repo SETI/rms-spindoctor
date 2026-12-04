@@ -24,15 +24,30 @@ from the navigator view (default-deny), so they never reach the navigator either
 
 import copy
 import dataclasses
-from typing import Any
+from typing import TYPE_CHECKING, Any, TypeVar, cast, get_args, get_type_hints
 
+from spindoctor.sim.instruments.schema import canonical_filter_elements
 from spindoctor.sim.scene.declare import Boundary, declaration_of, typed_blocks
-from spindoctor.sim.scene.fields import scene_binning, scene_gain_state
-from spindoctor.sim.scene.idealized import IdealizedBody, IdealizedScene, IdealizedStar
-from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
+from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
+from spindoctor.sim.scene.idealized import (
+    IdealizedBody,
+    IdealizedScene,
+    IdealizedStar,
+    NavigatorScene,
+)
+from spindoctor.sim.scene.idealized_ring import (
+    IdealizedRingFeature,
+    IdealizedRingFeatureEntry,
+    IdealizedRingSystem,
+)
 from spindoctor.sim.scene.truth import Scene, Star
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingSystem
+
+if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from _typeshed import DataclassInstance
+
+_Idealized = TypeVar('_Idealized', bound='DataclassInstance')
 
 __all__ = [
     'PLANTED_POINTING_KEYS',
@@ -74,10 +89,10 @@ def _top_level_keys(boundary: Boundary) -> frozenset[str]:
 TOP_LEVEL_IDEALIZED_KEYS: frozenset[str] = _top_level_keys('idealized')
 
 # Top-level truth keys: the planted pointing error the navigator must recover, the RNG
-# realizations, and the contaminant and noise blocks.  Two values inside the 'detector'
-# block are published: build_nav_params echoes the readout binning and the gain state, which
-# a real frame's label states, as top-level 'binning' and 'gain_state' keys of the navigator
-# view.
+# realizations, and the contaminant and noise blocks.  Three values inside the 'detector'
+# block are published: build_nav_params echoes the readout binning, the gain state, and the
+# filter, which a real frame's label states, as top-level 'binning', 'gain_state', and
+# 'filter' keys of the navigator view.
 TOP_LEVEL_TRUTH_KEYS: frozenset[str] = _top_level_keys('truth')
 
 # Top-level test-only keys: the scene's expected navigation outcome, read only by the
@@ -141,6 +156,12 @@ _RING_FEATURE_IDEALIZED_KEYS: frozenset[str] = _entry_field_names(IdealizedRingF
 _RING_FEATURE_KEYS: frozenset[str] = _entry_field_names(RingFeatureEntry)
 _RING_FEATURE_TRUTH_KEYS: frozenset[str] = _RING_FEATURE_KEYS - _RING_FEATURE_IDEALIZED_KEYS
 
+# Each feature kind's idealized type, which the kind's truth-bearing type extends.
+_IDEALIZED_FEATURE_TYPES: dict[str, type[IdealizedRingFeature]] = {
+    get_args(get_type_hints(member)['kind'])[0]: member
+    for member in typed_blocks(IdealizedRingFeatureEntry).records
+}
+
 
 # The machine-readable truth-key set the ObsSim boundary filter strips and
 # the structural boundary test iterates.  Per-object-block entries use dotted
@@ -193,101 +214,136 @@ def _assert_boundary_classification_complete() -> None:
 _assert_boundary_classification_complete()
 
 
-def build_nav_params(sim_params: dict[str, Any]) -> dict[str, Any]:
+def build_nav_params(scene: Scene) -> NavigatorScene:
     """Build the navigator view of a scene.
 
     This is the information boundary (the independence guarantee of the
-    simulator-realism program): the returned mapping contains only keys
-    classified idealized, with every :data:`TRUTH_KEYS` entry stripped.  For
-    bodies, a ``nav_override`` mapping is overlaid first and the key dropped,
-    so the navigator sees the geometry it *believes* without learning the
-    true values underneath.  An object flagged ``navigable: false`` is dropped
-    entirely, so a surviving object's flag is always true and carries no hidden
-    truth.  All values are deep copies, so navigator-side code cannot mutate the
-    renderer's scene.
+    simulator-realism program).  The view is a
+    :class:`~spindoctor.sim.scene.idealized.NavigatorScene`, built from the fields of
+    the idealized types alone, so a truth field cannot reach it: a field crosses only
+    when its type is idealized.  For bodies, a ``nav_override`` is overlaid first, so
+    the navigator sees the geometry it *believes* without learning the true values
+    underneath.  An object flagged ``navigable: false`` is dropped entirely, so the
+    flag of every object that crosses is true and tells the navigator only that the
+    object crosses.  A ring
+    feature crosses only when flagged ``navigable: true``.  The view's types are
+    frozen, and each top-level value is a deep copy, so navigator-side code cannot
+    mutate the renderer's scene.
 
-    One value from the truth-side ``detector`` block crosses: the readout binning, as
-    a top-level ``binning`` key (1 when the scene sets none).  A real frame's label
-    states its readout mode, so a real pipeline always knows it.  Nothing else in the
-    block crosses.
+    Three values from the truth-side ``detector`` block cross: the readout binning (1
+    when the scene sets none), the gain state, and the filter.  A real frame's label
+    states all three, so a real pipeline always knows them.  The filter crosses in the
+    spelling of a label, its elements upper-cased and joined by ``+`` without spaces.
+    The rest of the block stays behind.
 
-    The scene has been validated, so it holds no null at any depth.  A key that
-    ``nav_override`` leaves out keeps the body's own value.
+    A key that ``nav_override`` leaves out keeps the body's own value.
 
     Parameters:
-        sim_params: The full scene mapping (the renderer's input).
+        scene: The typed scene (the renderer's input).
 
     Returns:
-        The filtered ``nav_params`` mapping exposed as ``obs.nav_params``.
+        The navigator view exposed as ``obs.nav_params``.
     """
-    nav: dict[str, Any] = {}
-    for key, value in sim_params.items():
-        if key in _OBJECT_BLOCKS or key == 'ring_system':
-            continue  # handled below
-        if key in TOP_LEVEL_IDEALIZED_KEYS:
-            nav[key] = copy.deepcopy(value)
-        # Anything else (truth keys, unknown keys) stays behind the boundary:
-        # the filter is default-deny.
-    # The readout binning is a commanded mode that a real frame's label states, so
-    # the navigator may know it; the rest of the detector block stays behind (#993).
-    nav['binning'] = scene_binning(sim_params)
-    # The gain state is commanded and stated by a real label too, and the navigator reads
-    # its saturation level by gain state; None leaves the camera's default state.
-    nav['gain_state'] = scene_gain_state(sim_params)
-    ring_system = sim_params.get('ring_system')
-    if isinstance(ring_system, dict):
-        nav['ring_system'] = _filter_ring_system(ring_system)
-    for block, (_allowed, idealized, _truth) in _OBJECT_BLOCKS.items():
-        if block not in sim_params:
-            continue
-        filtered_objects: list[dict[str, Any]] = []
-        for obj in sim_params.get(block) or []:
-            if not isinstance(obj, dict):
-                continue
-            if obj.get('navigable') is False:
-                continue
-            merged = dict(obj)
-            if block == 'bodies':
-                override = merged.pop('nav_override', None)
-                if isinstance(override, dict):
-                    merged.update(override)
-            filtered_objects.append(
-                {k: copy.deepcopy(v) for k, v in merged.items() if k in idealized}
-            )
-        nav[block] = filtered_objects
-    return nav
+    top_level = {
+        name: copy.deepcopy(getattr(scene, name))
+        for name in TOP_LEVEL_IDEALIZED_KEYS - {'bodies', 'stars', 'ring_system'}
+    }
+    detector = scene.detector
+    # The readout binning, the gain state, and the filter are commanded settings that a
+    # real frame's label states, so the navigator may know them; the rest of the detector
+    # block stays behind (#993, #899).
+    binning = DEFAULT_BINNING if detector is None else value_or(detector.binning, DEFAULT_BINNING)
+    gain_state = None if detector is None else detector.gain_state
+    # The scene accepts a filter combination in loose spellings; a real label states the
+    # canonical form, so that is what the navigator receives.
+    raw_filter = None if detector is None else detector.filter
+    filter_name = None if raw_filter is None else '+'.join(canonical_filter_elements(raw_filter))
+    return NavigatorScene(
+        **top_level,
+        bodies=tuple(_navigator_body(body) for body in scene.bodies or ()),
+        stars=tuple(
+            _idealized_part(IdealizedStar, star)
+            for star in scene.stars or ()
+            if star.navigable is not False
+        ),
+        ring_system=None
+        if scene.ring_system is None
+        else _navigator_ring_system(scene.ring_system),
+        binning=binning,
+        gain_state=gain_state,
+        filter=filter_name,
+    )
 
 
-def _filter_ring_system(ring_system: dict[str, Any]) -> dict[str, Any]:
+def _idealized_part(cls: type[_Idealized], value: _Idealized) -> _Idealized:
+    """The fields of an idealized type, read from a value of it or of a type extending it.
+
+    Parameters:
+        cls: The idealized type.
+        value: The value, whose truth-bearing type extends ``cls``.
+
+    Returns:
+        A ``cls`` holding only ``cls``'s fields, each a deep copy.
+    """
+    return cls(
+        **{item.name: copy.deepcopy(getattr(value, item.name)) for item in dataclasses.fields(cls)}
+    )
+
+
+def _navigator_body(body: Body) -> IdealizedBody:
+    """A body as the navigator sees it, with its ``nav_override`` applied.
+
+    Parameters:
+        body: The typed body.
+
+    Returns:
+        The body's idealized fields, each one that the override sets replaced by the
+        override's value.
+    """
+    idealized = _idealized_part(IdealizedBody, body)
+    override = body.nav_override
+    if override is None:
+        return idealized
+    return dataclasses.replace(
+        idealized,
+        **{
+            item.name: copy.deepcopy(getattr(override, item.name))
+            for item in dataclasses.fields(IdealizedBody)
+            if getattr(override, item.name) is not None
+        },
+    )
+
+
+def _navigator_ring_system(ring_system: RingSystem) -> IdealizedRingSystem:
     """The navigator view of the ``ring_system`` block.
 
     Block-level idealized keys (the shared projection geometry, range, pixel
-    scale, phase angle) pass through as deep copies.  Features cross only
-    when flagged ``navigable: true`` (the default is false), so the rendered
-    system is full of structure the navigator was never told about -- the
-    distractor regime the ring system exists to produce.  A crossing feature
-    exposes only its idealized keys (kind, shape, catalog orbit, tau, and
-    the declared orbit uncertainty), never the photometric truth (albedo,
-    phase_g) or the planted ``orbit_error`` -- the navigator knows the error
-    bars, never the drawn error values.
+    scale, phase angle) pass through.  Features cross only when flagged
+    ``navigable: true`` (the default is false), so the rendered system is full of
+    structure the navigator was never told about -- the distractor regime the ring
+    system exists to produce.  A crossing feature keeps only the fields of its
+    kind's idealized type (kind, shape, catalog orbit, tau, and the declared orbit
+    uncertainty), never the photometric truth (albedo, phase_g) or the planted
+    ``orbit_error`` -- the navigator knows the error bars, never the drawn error
+    values.
 
     Parameters:
-        ring_system: The full ``ring_system`` mapping (renderer input).
+        ring_system: The typed ``ring_system`` block (renderer input).
 
     Returns:
-        The filtered mapping exposed under ``nav_params['ring_system']``.
+        The block exposed as ``nav_params.ring_system``.
     """
-    filtered: dict[str, Any] = {
-        key: copy.deepcopy(value)
-        for key, value in ring_system.items()
-        if key in _RING_SYSTEM_IDEALIZED_KEYS and key != 'features'
+    features = cast(
+        tuple[IdealizedRingFeatureEntry, ...],
+        tuple(
+            _idealized_part(_IDEALIZED_FEATURE_TYPES[feature.kind], feature)
+            for feature in ring_system.features or ()
+            if feature.navigable is True
+        ),
+    )
+    block = {
+        item.name: copy.deepcopy(getattr(ring_system, item.name))
+        for item in dataclasses.fields(IdealizedRingSystem)
+        if item.name != 'features'
     }
-    features: list[dict[str, Any]] = []
-    for feature in ring_system.get('features') or []:
-        if not isinstance(feature, dict) or feature.get('navigable') is not True:
-            continue
-        features.append(
-            {k: copy.deepcopy(v) for k, v in feature.items() if k in _RING_FEATURE_IDEALIZED_KEYS}
-        )
-    filtered['features'] = features
-    return filtered
+    return IdealizedRingSystem(**block, features=features)
