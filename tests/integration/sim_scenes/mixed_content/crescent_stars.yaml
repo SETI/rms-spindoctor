@@ -11,15 +11,15 @@ exposure_sec: 0.68
 # scene.  Here the body and the stars agree on the pointing, unlike
 # stars_body_ephemeris_error, and the terminator takes up most of the body's outline.
 #
-# The simulated body model emits no limb arc above 60 degrees phase, so the body is
-# navigated by BodyDiscCorrelateNav, which lands 0.01 px from the truth on every
-# draw.  With the star zero point measured on real frames (#1294), all three star
-# techniques navigate on the stars: StarFieldFromCatalogNav lands 0.02 to 0.05 px
-# off, StarUniqueMatchNav 0.01 to 0.06 px, and StarRefineNav 0.01 to 0.08 px.  The
-# fused answer follows the stars at high confidence, 0.01 to 0.04 px from the truth
-# over the 24 draws, within 0.1 of its reported sigmas.  BodyBlobNav lands 0.03 to
-# 0.38 px off.  At 135 deg phase the default lunar-Lambert law is Lambert's, so the
-# body shades as the navigator's template does.
+# At 135 deg phase about 15% of the disc is lit, under the 0.4 lit fraction the body
+# model needs before it emits a BODY_DISC, so BodyDiscCorrelateNav does not run.
+# BodyLimbNav navigates the crescent's lit limb, 0.34 to 0.55 px off.  With the star
+# zero point measured on real frames (#1294), all three star techniques navigate on
+# the stars: StarFieldFromCatalogNav lands 0.03 to 0.05 px off, StarUniqueMatchNav
+# 0.01 to 0.05 px, and StarRefineNav 0.01 to 0.08 px.  The fused answer follows the
+# stars at high confidence, 0.04 to 0.05 px from the truth over the 24 draws, within
+# 0.13 of its reported sigmas.  At 135 deg phase the default lunar-Lambert law is
+# Lambert's, so the body shades as the navigator's template does.
 #
 # The body is as bright as Tethys in N1633925572, 126 px across at 136 deg phase
 # through RED+CL2: normal_albedo, 0.234, is that disc's median I/F over the
@@ -63,8 +63,8 @@ expected:
     # mixed_content.  In stars_body_ephemeris_error the body sits 1.81 px from where the
     # stars put it, and the fused answer lies between the two, 0.11 to 0.26 px from the
     # truth; the tolerance stays well below the body techniques' own 1.7 to 1.8 px
-    # errors.  In crescent_stars the fused answer follows the stars, a
-    # little off the disc's 0.01 px.  moon_over_ring_sheet is expected to conflict (#755).
+    # errors.  In crescent_stars the fused answer follows the stars.
+    # moon_over_ring_sheet follows the moon.
     # saturn_rings_wac follows its ring edges.
     fused:
-      tolerance: {error_px: 0.033, worst_px: 0.037, spread_px: 0.022, margin_px: 0.05}
+      tolerance: {error_px: 0.047, worst_px: 0.055, spread_px: 0.019, margin_px: 0.05}

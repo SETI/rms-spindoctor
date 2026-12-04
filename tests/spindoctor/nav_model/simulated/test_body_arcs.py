@@ -18,13 +18,20 @@ from tests.spindoctor.nav_model.simulated.body_fixtures import (
     large_body,
     limb_feature,
     limb_obs,
+    spice_model_feature_types,
 )
 
+from spindoctor.config import Config
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import LimbPolyline, TerminatorPolyline
 from spindoctor.nav_model.body_shape import load_body_shape
+from spindoctor.nav_model.nav_model_body import LIMB_ARC_MIN_VERTICES
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
-from spindoctor.nav_model.simulated.body_arcs import _terminator_ridge_mask
+from spindoctor.nav_model.simulated.body_arcs import (
+    _terminator_ridge_mask,
+    limb_arc_allowed,
+    limb_uncertainty_px,
+)
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.shared.lighting import illumination_vector
@@ -36,16 +43,80 @@ def test_large_low_phase_body_emits_limb_arc() -> None:
     assert 'LIMB_ARC' in body_feature_types(limb_obs(), large_body())
 
 
-def test_small_body_emits_no_limb_arc() -> None:
-    """A body below the limb-resolution floor emits no LIMB_ARC."""
-    assert 'LIMB_ARC' not in body_feature_types(
+def test_body_40_px_across_emits_limb_arc() -> None:
+    """A body 40 px across whose lit limb is long and precise enough emits a LIMB_ARC."""
+    assert 'LIMB_ARC' in body_feature_types(
         limb_obs(), large_body(semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0)
     )
 
 
-def test_high_phase_body_emits_no_limb_arc() -> None:
-    """A high-phase body (mostly terminator) emits no LIMB_ARC."""
-    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(phase_angle=120.0))
+def test_high_phase_body_emits_limb_arc() -> None:
+    """A body at phase 120 deg emits a LIMB_ARC from its lit limb."""
+    assert 'LIMB_ARC' in body_feature_types(limb_obs(), large_body(phase_angle=120.0))
+
+
+def test_body_with_too_short_a_limb_emits_no_limb_arc() -> None:
+    """A body 8 px across keeps fewer lit limb vertices than the floor and emits no limb."""
+    assert 'LIMB_ARC' not in body_feature_types(
+        limb_obs(), large_body(semi_a_px=4.0, semi_b_px=4.0, semi_c_px=4.0)
+    )
+
+
+def test_body_with_an_imprecise_limb_emits_no_limb_arc() -> None:
+    """A Rhea at 0.3 km per pixel has a 3.3 px limb uncertainty and emits no limb."""
+    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(km_per_pixel=0.3))
+
+
+@pytest.mark.parametrize(
+    ('body_name', 'km_per_pixel', 'limb_vertices', 'diameter_px'),
+    [
+        ('RHEA', 10.0, 40, 40.0),
+        ('RHEA', 10.0, LIMB_ARC_MIN_VERTICES - 1, 40.0),
+        ('RHEA', 0.3, 40, 40.0),
+        ('RHEA', 0.34, 40, 40.0),
+        ('HYPERION', 10.0, 40, 40.0),
+        ('HYPERION', 10.0, 40, 3.0),
+    ],
+    ids=[
+        'small-body',
+        'short-limb',
+        'imprecise-limb',
+        'precise-enough-limb',
+        'resolved-highly-irregular',
+        'unresolved-highly-irregular',
+    ],
+)
+def test_limb_rule_matches_the_spice_backed_body_model(
+    body_name: str, km_per_pixel: float, limb_vertices: int, diameter_px: float
+) -> None:
+    """The simulated limb rule decides as ``NavModelBody`` does on the same inputs."""
+    simulated = limb_arc_allowed(
+        load_body_shape(body_name),
+        predicted_diameter_px=diameter_px,
+        km_per_pixel_at_limb=km_per_pixel,
+        limb_vertices=limb_vertices,
+        config=Config(),
+    )
+    spice_types = spice_model_feature_types(
+        body_name,
+        km_per_pixel=km_per_pixel,
+        limb_vertices=limb_vertices,
+        predicted_diameter_px=diameter_px,
+        visible_lit_fraction=0.0,
+    )
+    assert simulated == ('LIMB_ARC' in spice_types)
+
+
+def test_resolved_highly_irregular_body_emits_no_limb_arc() -> None:
+    """A Hyperion 130 px across emits no LIMB_ARC, whatever its limb precision."""
+    assert 'LIMB_ARC' not in body_feature_types(
+        limb_obs(), large_body(name='HYPERION', km_per_pixel=1000.0)
+    )
+
+
+def test_limb_uncertainty_is_zero_without_a_physical_size() -> None:
+    """A body without a physical size takes a limb uncertainty of 0."""
+    assert limb_uncertainty_px(load_body_shape('RHEA'), 0.0) == 0.0
 
 
 def test_limb_arc_polyline_has_vertices_and_unit_normals() -> None:
@@ -96,8 +167,8 @@ def test_gates_off_high_phase_body_emits_limb_arc() -> None:
 
 
 def test_gates_off_small_body_emits_limb_arc() -> None:
-    """With the gates off, a body below the resolution floor still emits."""
-    vertices = _ungated_limb_vertices(large_body(semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0))
+    """With the gates off, a body whose limb is shorter than the vertex floor still emits."""
+    vertices = _ungated_limb_vertices(large_body(semi_a_px=4.0, semi_b_px=4.0, semi_c_px=4.0))
     assert vertices.shape[0] > 0
 
 

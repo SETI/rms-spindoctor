@@ -29,8 +29,9 @@ from spindoctor.feature.feature import NavFeature, NavReliabilityBreakdown
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import LimbArcFlags, TerminatorArcFlags
 from spindoctor.feature.geometry import LimbPolyline, TerminatorPolyline
-from spindoctor.nav_model.body_shape import load_body_shape
+from spindoctor.nav_model.body_shape import BodyShape, load_body_shape
 from spindoctor.nav_model.nav_model_body import (
+    LIMB_ARC_MAX_UNCERTAINTY_PX,
     LIMB_ARC_MIN_VERTICES,
     TERMINATOR_MIN_PHASE_FACTOR,
     TERMINATOR_MIN_VERTICES,
@@ -50,26 +51,15 @@ __all__ = [
     'BodyRenderer',
     'build_limb_arc_feature',
     'build_terminator_arc_feature',
+    'limb_arc_allowed',
+    'limb_uncertainty_px',
 ]
 
-# Minimum silhouette diameter to emit a LIMB_ARC.  The catalog body model gates
-# the limb on its ellipsoid-fit uncertainty (``<= 3 px``) plus the shared
-# vertex-count floor; the sim has no km scale, so it gates on resolution
-# directly.  Below this the limb fit is imprecise and -- because it is an
-# LM-refined distance-transform fit -- it injects cross-process jitter into the
-# fused offset of any body scene, so only a well-resolved body emits a limb.
-_MIN_LIMB_DIAMETER_PX: float = 100.0
 # Per-vertex limb uncertainty for a simulated body.  The rendered silhouette edge
 # is sharp and noise-free, so the predicted limb sits within ~1 px of the image
 # edge; the tangent sigma reflects the one-pixel polyline sampling resolution.
 _LIMB_SIGMA_NORMAL_PX: float = 1.0
 _LIMB_SIGMA_TANGENT_PX: float = 0.5
-# Above this phase the lit limb is a thin crescent and most of the silhouette
-# boundary is terminator (a soft brightness gradient, not a sharp image edge), so
-# a limb fit is unreliable -- the body is then navigated by the blob centroid.
-# Gating emission here keeps LIMB_ARC off the high-phase scenes and matches the
-# catalog body model's limb/blob handoff.
-_LIMB_MAX_PHASE_DEG: float = 60.0
 # Per-vertex terminator uncertainty for a simulated body.  The terminator is a
 # soft photometric boundary (a shading ramp crossing zero) rather than a sharp
 # silhouette edge, so its normal sigma is one pixel wider than the limb's; the
@@ -131,6 +121,8 @@ class BodyArcInputs:
             polyline.
         subject_range_km: Subject distance in km.
         predicted_diameter_px: Longer pixel extent of the rendered silhouette.
+        km_per_pixel_at_limb: The body's physical scale at the limb, in km per pixel,
+            or 0 when the navigator view gives the body no physical size.
         phase_angle_deg: The model's phase angle in degrees.
         render: Renders the body's own predicted image and silhouette again, for the
             unclipped whole-body and phase-0 renders.
@@ -152,6 +144,7 @@ class BodyArcInputs:
     bbox_extfov_vu: tuple[int, int, int, int]
     subject_range_km: float
     predicted_diameter_px: float
+    km_per_pixel_at_limb: float
     phase_angle_deg: float
     render: BodyRenderer
     silhouette_boundary: Callable[[NDArrayBoolType], NDArrayBoolType]
@@ -425,6 +418,61 @@ def _lit_geometric_limb_polyline(
     return _polyline_from_mask(lit_boundary_ext, full_mask_ext)
 
 
+def limb_uncertainty_px(shape: BodyShape, km_per_pixel_at_limb: float) -> float:
+    """The limb's expected uncertainty in pixels, as the SPICE-backed body model has it.
+
+    The uncertainty is the body's ellipsoid residual divided by the scale at the limb, so
+    a body of a given roughness fits its limb more precisely the farther away it is.  A
+    scale of 0 stands for a body without a physical size in the navigator view.  Its
+    residual in km cannot be put in pixels, so the uncertainty is taken as 0 and the
+    vertex floor alone decides whether the limb is long enough to fit.
+
+    Parameters:
+        shape: The body's shape catalog entry.
+        km_per_pixel_at_limb: The scale at the limb, in km per pixel, or 0 when unknown.
+
+    Returns:
+        The limb uncertainty in pixels.
+    """
+    if km_per_pixel_at_limb <= 0.0:
+        return 0.0
+    return shape.ellipsoid_rms_residual_km / km_per_pixel_at_limb
+
+
+def limb_arc_allowed(
+    shape: BodyShape,
+    *,
+    predicted_diameter_px: float,
+    km_per_pixel_at_limb: float,
+    limb_vertices: int,
+    config: Config,
+) -> bool:
+    """Whether a body emits a LIMB_ARC, by the SPICE-backed body model's emission rule.
+
+    The rule's three parts are taken from ``NavModelBody``.  A resolved body of the
+    ``highly_irregular`` shape class emits no limb (``shape_features_suppressed``).  The
+    lit limb must keep at least ``LIMB_ARC_MIN_VERTICES`` vertices, and the limb
+    uncertainty of :func:`limb_uncertainty_px` must be at most
+    ``LIMB_ARC_MAX_UNCERTAINTY_PX``.  The body's phase plays no part.
+
+    Parameters:
+        shape: The body's shape catalog entry.
+        predicted_diameter_px: Longer pixel extent of the predicted silhouette.
+        km_per_pixel_at_limb: The scale at the limb, in km per pixel, or 0 when unknown.
+        limb_vertices: The vertices of the lit limb polyline that a nearer sibling body
+            leaves in view.
+        config: Configuration supplying the resolved-body threshold.
+
+    Returns:
+        True when the body emits a LIMB_ARC.
+    """
+    if shape_features_suppressed(shape, predicted_diameter_px, config=config):
+        return False
+    if limb_vertices < LIMB_ARC_MIN_VERTICES:
+        return False
+    return limb_uncertainty_px(shape, km_per_pixel_at_limb) <= LIMB_ARC_MAX_UNCERTAINTY_PX
+
+
 def build_limb_arc_feature(
     inputs: BodyArcInputs,
     *,
@@ -438,17 +486,14 @@ def build_limb_arc_feature(
     the dark sky and carries no image edge, so a vertex there could only pull the fit
     toward some other edge.
 
-    With the emission gates on, the feature is emitted only for a body whose predicted
-    diameter is at least ``_MIN_LIMB_DIAMETER_PX`` and whose phase is at most
-    ``_LIMB_MAX_PHASE_DEG``.  Its boundary must also keep at least
-    ``LIMB_ARC_MIN_VERTICES`` vertices once those hidden behind a nearer sibling are
-    dropped, because a tiny or barely-resolved body yields too short an arc.  The
-    feature's visible-arc fraction compares the surviving polyline against the lit
-    silhouette boundary of an unclipped whole-body render, and its reliability is the
-    shared limb formula.
+    With the emission gates on, the vertices hidden behind a nearer sibling are dropped,
+    and the feature is emitted when :func:`limb_arc_allowed`, the SPICE-backed body
+    model's rule, allows it.  The feature's visible-arc fraction compares the surviving
+    polyline against the lit silhouette boundary of an unclipped whole-body render, and
+    its reliability is the shared limb formula.
 
-    With the gates off (the measurement path) the resolution, phase, and arc-length
-    gates are skipped, no vertices are dropped for occlusion, and the polyline is the
+    With the gates off (the measurement path) the emission rule is skipped, no vertices
+    are dropped for occlusion, and the polyline is the
     silhouette boundary of a phase-0 render, kept where the body is lit at its own
     phase (see ``_lit_geometric_limb_polyline``).
     Its visible-arc fraction and reliability are both 1.0, because no technique
@@ -464,19 +509,18 @@ def build_limb_arc_feature(
         empty.
     """
     if apply_emission_gates:
-        if inputs.predicted_diameter_px < _MIN_LIMB_DIAMETER_PX:
-            return None
-        if inputs.phase_angle_deg > _LIMB_MAX_PHASE_DEG:
-            return None
         lit_limb = inputs.limb_mask & inputs.lit_mask
         vertices_vu, normals_vu = _polyline_from_mask(lit_limb, inputs.body_mask)
         vertices_vu, normals_vu = _drop_occluded_vertices(
             vertices_vu, normals_vu, inputs.occluder_mask
         )
-        # The vertex floor matches BodyLimbNav's ``min_arc_vertices`` feasibility
-        # floor: a shorter arc cannot constrain the fit.  It is the catalog body
-        # model's own constant, so the two emission gates cannot desync.
-        if vertices_vu.shape[0] < LIMB_ARC_MIN_VERTICES:
+        if not limb_arc_allowed(
+            load_body_shape(inputs.body_name, config=inputs.config),
+            predicted_diameter_px=inputs.predicted_diameter_px,
+            km_per_pixel_at_limb=inputs.km_per_pixel_at_limb,
+            limb_vertices=int(vertices_vu.shape[0]),
+            config=inputs.config,
+        ):
             return None
         # Reliability inputs computed as the SPICE-backed model does:
         # the visible-arc fraction compares the surviving polyline (net
@@ -560,9 +604,7 @@ def build_terminator_arc_feature(inputs: BodyArcInputs) -> NavFeature | None:
     to separate from the limb (``sin(phase) >=
     TERMINATOR_MIN_PHASE_FACTOR``), and the boundary polyline must be long
     enough to constrain a fit (``>= TERMINATOR_MIN_VERTICES`` vertices once those
-    hidden behind a nearer sibling are dropped).  Emission is ungated by the
-    limb-path resolution / phase policy gates -- the terminator is exactly the
-    high-phase feature those gates hand the body off to.  The feature's visible-arc
+    hidden behind a nearer sibling are dropped).  The feature's visible-arc
     fraction compares the surviving ridge against the ridge of an unclipped
     whole-body render, and its reliability is the shared terminator formula.  The
     recovered offset it produces stays ``confidence_provisional`` like every

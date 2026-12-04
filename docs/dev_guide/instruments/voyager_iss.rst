@@ -883,10 +883,9 @@ keeps its brightness relative to the disc.
   disc follows the real frame's flatter limb with a Minnaert law. The real frames
   navigate on the planet, and the navigator models the rings only as an annulus,
   which it flags spurious, so the scene marks no ring navigable. As on the real
-  frame, the disc correlation passes its quality threshold. It carries the
-  answer, 0.17 to 0.68 px off over 24 draws, at medium confidence. The planet is
-  under 100 px across, so the simulated body model gives it no limb, and the limb
-  fit does not run, where on the real frame it does.
+  frame, the disc correlation passes its quality threshold and the limb fit
+  runs. Over 24 draws the answer lands 0.13 to 0.60 px off, at medium
+  confidence.
 - ``vgiss_2_nac_star_field``: the Pleiades field of the library frame C1205021 at
   0.48 s, offset 49 px. With the camera's measured star zero point, the star-field
   fit locks on 6 or 7 of 13 predicted stars at confidence 0.93, as on the real

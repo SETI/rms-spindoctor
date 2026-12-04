@@ -43,9 +43,7 @@ exposure_sec: 7.68
 # Not drawn: the real frames sit in the image library's scattered-light class,
 # but their sky glow is faint, 0.005 to 0.008 I/F across C3446143 against a
 # disc peak of 0.33, and the scene does not draw it.  No ring shadow falls on
-# the planet (#896).  The planet is under 100 px across, so the simulated body
-# model emits no limb for it and the limb fit does not run, where the
-# production model fits this limb on C3446143 (#1209).
+# the planet (#896).
 #
 # The planted offset, 31.7 px down and left, matches the library frames' 28.8
 # and 33.4 px, which point up and left.  No Voyager 1 twist is measured, since
@@ -58,14 +56,13 @@ exposure_sec: 7.68
 # by far more than the placeholder.  Roll fitting is off, as the camera ships.
 #
 # As on the real frame, the disc correlation passes its quality threshold and
-# carries the answer: over 24 distinct draws its peak quality is 7.57 to 7.74
-# against the threshold of 6 (7.16 on C3446143), and the fused answer lands
-# 0.17 to 0.68 px off at medium tier (confidence 0.81 to 0.84), within 0.92 of
-# its reported sigmas.  The blob lands 0.69 to 1.28 px off.  The navigator's
-# predicted disc is a Lambert disc, since the photometric law is a truth key,
-# so the correlation of a Minnaert disc lands farther off than the 0.2 px of a
-# Lambert one.  Without the roll the committed draw lands 0.36 px off, against
-# 0.34 px with it.
+# the limb fit runs beside it.  Over 24 distinct draws the disc correlation
+# lands 0.15 to 0.63 px off and the limb fit 0.08 to 0.50 px, and the fused
+# answer lands 0.13 to 0.60 px off at medium tier (confidence 0.80 to 0.99),
+# within 0.83 of its reported sigmas.  The blob lands 0.39 to 1.00 px off.  The
+# navigator's predicted disc is a Lambert disc, since the photometric law is a
+# truth key, so the correlation of a Minnaert disc lands farther off than the
+# 0.2 px of a Lambert one.
 artifacts:
   instrument_defaults: true
 bodies:
@@ -124,9 +121,9 @@ expected:
     # it measures by 1.6 px, and the answer lands 1.0 to 1.4 px off; without the twist
     # it lands 0.16 px off, so a lost twist passes this tolerance and fails the
     # baseline.  The other three twists move their answers by 0.08 px at most.
-    # vgiss_1_wac_saturn's error is the disc correlation's own: the navigator's
-    # Lambert prediction finds the scene's Minnaert disc 0.17 to 0.68 px off.
+    # vgiss_1_wac_saturn's error is the disc correlation's and the limb fit's: the
+    # navigator's Lambert prediction finds the scene's Minnaert disc 0.15 to 0.63 px off.
     # vgiss_1_nac_disc shades lunar-Lambert and carries a known error in its expected
     # block (#1110).
     fused:
-      tolerance: {error_px: 0.343, worst_px: 0.678, spread_px: 0.510, margin_px: 0.14}
+      tolerance: {error_px: 0.291, worst_px: 0.601, spread_px: 0.467, margin_px: 0.13}
