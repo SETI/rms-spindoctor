@@ -388,7 +388,11 @@ Call path traced through
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` is true the
    technique embeds the (2, 2) translation block in a (3, 3) covariance via
    :func:`~spindoctor.nav_technique.nav_technique.embed_rotation_unobservable` and reports the
-   rotation as unobservable.
+   rotation as unobservable. It then records as
+   :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`
+   the centroid of the template pixels that the measured offset moves onto read sensor
+   pixels, the pixels the correlation read, and leaves it unset when no template pixel
+   lands on one.
 6. Apply the at-edge tests against the search-window axis bounds.
 7. Build a :class:`~spindoctor.nav_technique.diagnostics.RingAnnulusDiagnostics`, evaluate the
    confidence spec via :func:`~spindoctor.nav_technique.confidence.evaluate_sigmoid_combination`,

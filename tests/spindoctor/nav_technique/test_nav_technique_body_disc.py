@@ -380,6 +380,35 @@ def test_body_disc_pivot_leaves_out_a_disc_wholly_on_unread_pixels(
     assert result.abstained_pivot_vu == pytest.approx(seen.geometry.predicted_center_vu)
 
 
+def test_body_disc_pivot_leaves_out_a_disc_wholly_behind_a_nearer_disc(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A disc a nearer disc covers whole adds nothing to the composite or the pivot."""
+    shape = (120, 120)
+    image = disc_image(shape, (60.0, 60.0), 20.0)
+    near, behind = (
+        _make_disc_feature(
+            name,
+            extfov_shape=shape,
+            image_center_vu=center,
+            radius=radius,
+            planted_offset_vu=(1.0, -1.0),
+            subject_range_km=range_km,
+        )
+        for name, center, radius, range_km in (
+            ('moonA', (60.0, 60.0), 20.0, 1.0e6),
+            ('moonB', (60.0, 65.0), 8.0, 2.0e6),
+        )
+    )
+    context = make_nav_context(
+        image, extfov_margin_vu=(8, 8), fit_camera_rotation=True, max_rotation_deg=5.0
+    )
+    result = BodyDiscCorrelateNav().navigate([near, behind], context)
+    assert isinstance(near.geometry, BodyDiscGeometry)
+    assert result.abstained_pivot_vu == pytest.approx(near.geometry.predicted_center_vu)
+
+
 def _navigate_with_cov_terms(
     monkeypatch: pytest.MonkeyPatch,
     feature: NavFeature,

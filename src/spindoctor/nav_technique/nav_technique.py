@@ -25,7 +25,7 @@ from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.nav_base import NavBase
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.nav_orchestrator.nav_context import NavContext
@@ -43,6 +43,7 @@ __all__ = [
     'log_confidence_breakdown',
     'offset_about_boresight',
     'outline_angle_variance_ratio',
+    'read_at_offset',
     'refuse_rotation_at_limit',
     'reported_position_vu',
     'rotation_pivot_distance_px',
@@ -168,6 +169,36 @@ def boresight_extfov_vu(context: NavContext) -> tuple[float, float]:
         float(boresight[0]) - PIXEL_CENTER_TO_CORNER_PX + margin_v,
         float(boresight[1]) - PIXEL_CENTER_TO_CORNER_PX + margin_u,
     )
+
+
+def read_at_offset(
+    vs: NDArrayIntType,
+    us: NDArrayIntType,
+    read_mask_ext: NDArrayBoolType,
+    offset_vu: tuple[float, float],
+) -> NDArrayBoolType:
+    """Return which predicted pixels land on a read pixel once moved by an offset.
+
+    A correlation reads only sensor pixels, so a template pixel that the measured
+    offset puts on an unread pixel took no part in the measured shift.  The offset is
+    rounded to whole pixels, and a pixel moved off the array is unread.
+
+    Parameters:
+        vs: Row indices of the predicted pixels, extended frame.
+        us: Column indices of the predicted pixels, the same length as ``vs``.
+        read_mask_ext: ``True`` where a sensor pixel was read, extended frame.
+        offset_vu: The measured offset ``(dv, du)``; a predicted pixel ``(v, u)`` is seen
+            at ``(v + dv, u + du)``.
+
+    Returns:
+        A boolean array the length of ``vs``, ``True`` where the moved pixel is read.
+    """
+    moved_v = np.asarray(vs) + round(offset_vu[0])
+    moved_u = np.asarray(us) + round(offset_vu[1])
+    h, w = read_mask_ext.shape
+    read: NDArrayBoolType = (moved_v >= 0) & (moved_v < h) & (moved_u >= 0) & (moved_u < w)
+    read[read] = read_mask_ext[moved_v[read], moved_u[read]]
+    return read
 
 
 def _rotation_matrix(rotation_rad: float) -> NDArrayFloatType:

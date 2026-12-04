@@ -34,6 +34,7 @@ from spindoctor.nav_technique.nav_technique import (
     add_size_scaled_model_error,
     embed_rotation_unobservable,
     log_confidence_breakdown,
+    read_at_offset,
     rotation_unobservable_sigma_rad,
     search_window_for_obs,
 )
@@ -115,11 +116,15 @@ def _discs_read_at_offset(
     read_mask_ext: NDArrayBoolType,
     offset_vu: tuple[float, float],
 ) -> list[NavFeature]:
-    """Return the discs whose template lands on a read pixel at the measured offset.
+    """Return the discs that show in the composite on a read pixel at the measured offset.
 
-    The correlation reads only sensor pixels, so a disc whose template, moved by the
-    offset, lies wholly on unread pixels took no part in the measured shift.  The offset
-    is rounded to whole pixels, and a template pixel moved off the array is unread.
+    The correlation reads only the composite template on sensor pixels, so a disc took
+    part in the measured shift only where it shows in the composite and the offset moves
+    it onto a read pixel (:func:`read_at_offset`).  The composite paints nearer discs
+    over farther ones (:func:`compose_template_features`): a pixel a nearer disc covers
+    whole (no ``template_coverage``, or a coverage of 1) hides the farther discs there,
+    and a pixel it covers in part, at its limb, leaves them showing.  A template pixel
+    outside the extended frame shows nowhere.
 
     Parameters:
         features: BODY_DISC features carrying a template payload.
@@ -128,21 +133,32 @@ def _discs_read_at_offset(
             at ``(v + dv, u + du)``.
 
     Returns:
-        The discs with at least one template pixel on a read pixel, in input order; every
-        disc when none has one.
+        The discs that show on at least one read pixel, in input order; every disc when
+        none does.
     """
-    dv, du = round(offset_vu[0]), round(offset_vu[1])
     h, w = read_mask_ext.shape
-    read: list[NavFeature] = []
-    for feat in features:
+    covered = np.zeros((h, w), dtype=bool)
+    shown_ids: set[int] = set()
+    # The composite paints farthest first, so nearest first is the reverse of its order.
+    painted = sorted(features, key=lambda f: f.subject_range_km, reverse=True)
+    for feat in reversed(painted):
         assert feat.template_mask is not None  # _filter_disc_features keeps templated discs
         rows, cols = np.nonzero(feat.template_mask)
-        vs = rows + feat.geometry.bbox_extfov_vu[0] + dv
-        us = cols + feat.geometry.bbox_extfov_vu[1] + du
+        vs = rows + feat.geometry.bbox_extfov_vu[0]
+        us = cols + feat.geometry.bbox_extfov_vu[1]
         inside = (vs >= 0) & (vs < h) & (us >= 0) & (us < w)
-        if bool(read_mask_ext[vs[inside], us[inside]].any()):
-            read.append(feat)
-    return read if read else features
+        rows, cols, vs, us = rows[inside], cols[inside], vs[inside], us[inside]
+        shows = ~covered[vs, us]
+        if bool(read_at_offset(vs[shows], us[shows], read_mask_ext, offset_vu).any()):
+            shown_ids.add(id(feat))
+        whole = (
+            np.ones(vs.shape, dtype=bool)
+            if feat.template_coverage is None
+            else feat.template_coverage[rows, cols] >= 1.0
+        )
+        covered[vs[whole], us[whole]] = True
+    shown = [feat for feat in features if id(feat) in shown_ids]
+    return shown if shown else features
 
 
 class BodyDiscCorrelateNav(NavTechnique):

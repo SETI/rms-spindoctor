@@ -321,10 +321,12 @@ camera-rotation flag is on, it runs the same correlation it runs with the flag o
 its result carries an angle of 0 with the
 :data:`~spindoctor.nav_technique.nav_technique.ROTATION_UNOBSERVABLE_VARIANCE` sentinel.
 Under a roll, the correlation's shift is the motion of the template as a whole, which is
-the motion of the mean of the bodies' predicted centers. A body whose template, moved by
-the measured offset, falls wholly on unread pixels takes no part in the correlation, so
-its center is left out of the mean; when no body lands on a read pixel, every center is
-kept. The result records that point as
+the motion of the mean of the bodies' predicted centers. A body takes part in the
+correlation only where it shows in the composite template and the measured offset moves
+it onto a read pixel. A body hidden whole behind nearer bodies, or moved wholly onto
+unread pixels, is left out of the mean; a body that shows only in the partly covered
+pixels at a nearer body's limb stays in. When no body shows on a read pixel, every center
+is kept. The result records that point as
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`,
 and the orchestrator turns the shift into an offset about the boresight with the angle the
 other techniques agree on (see :doc:`dev_guide_rotation`).
@@ -578,7 +580,8 @@ Call path traced through
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.rotation_rad` is
      ``0.0``, the (3, 3) covariance carries the rotation-unobservable sentinel, and
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`
-     is the mean of the predicted centers of the bodies that land on read pixels.
+     is the mean of the predicted centers of the bodies that show in the composite on read
+     pixels.
 
 5. Apply the at-edge tests against the search-window axis bounds, and
    the spurious tests using the pyramid wrapper's ``spurious`` and ``consistency``
