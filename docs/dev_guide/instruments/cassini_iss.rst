@@ -977,8 +977,8 @@ below it.
      - 380
      - 11.2
 
-The ``coiss_wac`` kernel's core is too sharp: it puts 42% more light than the stars do
-at 2 to 3 pixels, and 19% to 30% less at 4 to 6 pixels. From 6 to 16 pixels its rings
+The ``coiss_wac`` kernel's core is too broad: it holds less light within 1 pixel than the
+stars (0.323 against 0.412), puts 42% more light than the stars do at 2 to 3 pixels, and 19% to 30% less at 4 to 6 pixels. From 6 to 16 pixels its rings
 lie within 4% to 18% of the stars', and beyond 16 pixels they fall below them. The best
 kernel of the simulator's form is ``{sigma 0.88, w 0.61, r0 1.21, n 4.01}``, with
 formal errors of 0.04, 0.08, 0.14, and 0.10. It matches the core, but it falls faster
