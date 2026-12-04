@@ -2497,15 +2497,16 @@ other twelve:
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``a_ring_low_opening``, the fit uses both edges of a narrow gap that the
   image resolves only near the ansa.
-- In ``roll_disc``, the disc correlation does not report an angle, so the roll comes from the
-  limb fit, which lands 0.24 to 0.33 deg short of the planted roll. The disc
-  correlation and the blob are converted with that roll and land 1.0 to 1.7 px off. The
-  fused answer takes the limb's roll and lands 1.0 to 1.4 px off. The disc correlation
-  also carries the template bias of the lunar-Lambert scenes above.
-- In ``roll_limb_terminator``, the limb fit lands 0.08 to 0.12 deg short of the planted
-  roll and 0.46 to 0.65 px off, and the fused answer takes its roll and lands 1.0 to 1.2
-  px off. The disc correlation and the blob are converted with that roll and land 1.3 to
-  1.4 px and 2.9 px off. The terminator fit is spurious.
+- In ``roll_disc``, the moon's limb uncertainty is 5.26 px, above the 3 px that the
+  emission rule allows, so the simulated body model withholds its limb and its disc and
+  emits the blob alone. No technique fits the roll. The fused answer is the blob's, stated
+  with the roll left at 0, and it lands 7.07 to 7.11 px off as a low-confidence success.
+- In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb
+  and disc are withheld, and the limb fit runs on the crescent of the large moon instead.
+  That fit lands 11.0 to 12.3 px off with a roll near 0. The scene sits on the conflict
+  threshold: 18 of 24 draws are conflicted, and the 6 successes are low-confidence and
+  land 3.2 to 4.7 px off. The blob lands 3.3 to 6.8 px off, and the terminator fit, which
+  is not flagged spurious, lands 2.9 to 5.7 px off.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
 answer as correct behavior. So the scene also declares ``known_offset_error_px``
@@ -2598,13 +2599,15 @@ distance a roll of 1.3 degrees moves a feature by about 7 px, so a shift stated 
 the wrong point misses by several pixels. Each scene feeds a different kind of
 technique:
 
-- ``roll_limb_terminator``: an elongated moon at 50 degrees phase, whose lit limb
-  feeds ``BodyLimbNav``, and a large moon at 130 degrees phase that runs off the
-  frame edge, so that only its terminator is offered and ``BodyTerminatorNav`` runs.
+- ``roll_limb_terminator``: an elongated moon at 50 degrees phase, whose limb is too
+  uncertain to emit, and a large moon at 130 degrees phase that runs off the frame
+  edge, whose lit crescent feeds ``BodyLimbNav`` and whose terminator feeds
+  ``BodyTerminatorNav``.
 - ``roll_ring_edges``: an inclined ringlet whose two edges are ellipses, so the edge
   fit constrains both axes and the roll.
-- ``roll_disc``: an elongated moon at 30 degrees phase for ``BodyDiscCorrelateNav``,
-  which does not report an angle. The roll comes from ``BodyLimbNav``.
+- ``roll_disc``: an elongated moon at 30 degrees phase, built for
+  ``BodyDiscCorrelateNav``. Its limb is too uncertain to emit, and the disc is emitted only
+  beside a limb, so ``BodyBlobNav`` is the only technique that runs.
 - ``roll_sparse_stars``: five stars in one corner of the frame, which drive the
   two-star path of ``StarUniqueMatchNav`` and then ``StarRefineNav``.
 - ``roll_stars_blob``: seven stars near the boresight, which measure the roll, and a

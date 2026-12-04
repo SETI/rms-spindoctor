@@ -1,8 +1,8 @@
 {
-  "confidence": 0.99,
-  "confidence_rank": "medium",
-  "offset_du_px": -2.840936469191525,
-  "offset_dv_px": 1.867864510812775,
+  "confidence": 0.1688048739739508,
+  "confidence_rank": "conflicted",
+  "offset_du_px": 2.7334493726485807,
+  "offset_dv_px": 12.475599739004977,
   "scene_name": "roll_limb_terminator",
-  "status": "success"
+  "status": "conflicted"
 }
