@@ -13,6 +13,7 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene
 
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import parse_body, validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
@@ -39,7 +40,9 @@ def _drawn(body: dict[str, Any]) -> tuple[NDArrayFloatType, dict[str, Any]]:
     """The body drawn alone into a black frame, with the body's render info."""
     clear_ellipsoid_shape_caches()
     image = np.zeros((_SIZE, _SIZE))
-    _mask, info = render_single_body(image, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7)
+    _mask, info = render_single_body(
+        image, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(image.shape)
+    )
     return image, info
 
 

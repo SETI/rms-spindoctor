@@ -16,6 +16,12 @@ from scipy.signal import fftconvolve
 
 from spindoctor.sim.instruments.resolvers import resolve_psf_truncation_px
 from spindoctor.sim.render.optics.psf import apply_psf, clear_psf_caches, psf_kernel
+from spindoctor.sim.render.stages import RenderGrid
+
+
+def _grid(factor: int) -> RenderGrid:
+    """A render grid with the given factor; the PSF reads only the factor."""
+    return RenderGrid((64, 64), factor)
 
 
 def _kernel(**over: float) -> np.ndarray:
@@ -29,7 +35,7 @@ def _kernel(**over: float) -> np.ndarray:
         params['r0'],
         params['n'],
         truncation_px=8,
-        oversample=2,
+        grid=_grid(2),
     )
 
 
@@ -68,7 +74,7 @@ def test_delta_reproduces_the_kernel() -> None:
         r0=2.0,
         n=3.0,
         truncation_px=8,
-        oversample=2,
+        grid=_grid(2),
     )
     assert np.allclose(signal, kernel, atol=1e-10)
 
@@ -87,7 +93,7 @@ def test_edge_becomes_a_monotonic_ramp() -> None:
         r0=2.0,
         n=3.0,
         truncation_px=8,
-        oversample=1,
+        grid=_grid(1),
     )
     profile = signal[20, :]
     # The rising edge near u=20 is a smooth, monotonic ramp from dark to lit.
@@ -111,7 +117,7 @@ def test_elliptical_core_is_wider_along_the_larger_sigma() -> None:
         r0=2.0,
         n=3.0,
         truncation_px=8,
-        oversample=1,
+        grid=_grid(1),
     )
     vv, uu = np.mgrid[0:60, 0:60]
     total = float(signal.sum())
@@ -134,7 +140,7 @@ def test_point_source_plane_is_also_blurred() -> None:
         r0=2.0,
         n=3.0,
         truncation_px=8,
-        oversample=1,
+        grid=_grid(1),
     )
     assert float(point_e[20, 20]) < 100.0
     assert float(point_e[20, 21]) > 0.0
@@ -153,7 +159,7 @@ def _blur(signal: np.ndarray) -> np.ndarray:
         r0=2.0,
         n=3.0,
         truncation_px=8,
-        oversample=2,
+        grid=_grid(2),
     )
     return out
 
@@ -219,7 +225,7 @@ def test_a_one_pixel_kernel_leaves_the_plane_exactly() -> None:
         r0=2.0,
         n=3.0,
         truncation_px=0,
-        oversample=1,
+        grid=_grid(1),
     )
     assert np.array_equal(out, signal)
 

@@ -238,12 +238,6 @@ class FieldRow(QWidget):
         """
         if not self.is_set():
             return None
-        if isinstance(self._loaded, list) and isinstance(self.editor, ListBox):
-            merged = list(self._loaded)
-            shown = self.editor.value()
-            for position in self.editor.edited:
-                merged[position] = shown[position]
-            return merged
         if self._loaded is not None:
             return self._loaded
         return self._shown_value()
@@ -278,6 +272,8 @@ class FieldRow(QWidget):
             editor.setTristate(False)
             editor.setChecked(bool(value))
         elif isinstance(editor, QComboBox):
+            if value is not None and value not in self._choices and not self.is_set():
+                value = None
             if value is not None and value not in self._choices:
                 if self.is_set():
                     self._choices.append(value)
@@ -476,6 +472,8 @@ class FieldRow(QWidget):
                 self.set_check.setChecked(False)
                 self.set_check.blockSignals(False)
                 return
+            if isinstance(self.editor, QSpinBox):
+                value = int(value)
             self._loaded = value
             self._show(value)
         else:
@@ -484,18 +482,27 @@ class FieldRow(QWidget):
         self._refresh_state()
         self.edited.emit()
 
+    @staticmethod
+    def _loaded_display(editor: QDoubleSpinBox, value: float) -> float:
+        """The value that ``editor`` shows after it loads ``value``."""
+        return min(max(round(value, editor.decimals()), editor.minimum()), editor.maximum())
+
     def _on_value_edited(self, *_args: Any) -> None:
         """Pass an edit of a set key on, which replaces the value loaded for it."""
-        if self.is_set():
-            self._drop_unselected_extras()
-            keeps_items = (
-                isinstance(self._loaded, list)
-                and isinstance(self.editor, ListBox)
-                and len(self._loaded) == len(self.editor.items)
-            )
-            if not keeps_items:
-                self._loaded = None
-            self.edited.emit()
+        if not self.is_set():
+            return
+        self._drop_unselected_extras()
+        editor = self.editor
+        if (
+            isinstance(editor, QDoubleSpinBox)
+            and isinstance(self._loaded, float | int)
+            and editor.value() == self._loaded_display(editor, float(self._loaded))
+        ):
+            # Return pressed without a change re-emits the value, which must not
+            # replace the loaded digits that the control rounds or clamps.
+            return
+        self._loaded = None
+        self.edited.emit()
 
 
 def _inner_paths(paths: Collection[str], key: str) -> list[str]:
@@ -513,7 +520,8 @@ class BlockControls(QWidget):
             edited by a list of choices that the owning panel fills.
         flag_keys: The key paths that are written true or left out, each set by its
             row's check box alone.
-        keys: The block's keys that get controls, or None for every key.
+        keys: The block's keys that get controls, in the order of their rows, or None for
+            every key in the order the block declares them.
     """
 
     #: Emitted when the operator edits any key of the block.
@@ -544,10 +552,15 @@ class BlockControls(QWidget):
         self._group_tips: dict[str, str] = {}
         exceptions: list[str] = []
         hints = typing.get_type_hints(block, include_extras=True)
-        for item in dataclasses.fields(block):
+        items = [
+            item for item in dataclasses.fields(block) if keys is None or scene_key(item) in keys
+        ]
+        if keys is not None:
+            # The rows follow the order of the keys given.
+            order = list(keys)
+            items.sort(key=lambda item: order.index(scene_key(item)))
+        for item in items:
             key = scene_key(item)
-            if keys is not None and key not in keys:
-                continue
             control = field_control(item, hints[item.name])
             if control is None and key in choice_keys:
                 # A choice control offers only values that a checked string accepts.
@@ -585,7 +598,15 @@ class BlockControls(QWidget):
             controls.edited.connect(self.edited)
             self.nested[key] = controls
             self._group_tips[key] = tip
-            QVBoxLayout(group).addWidget(controls)
+            group_layout = QVBoxLayout(group)
+            group_layout.addWidget(controls)
+            if not dataclasses.is_dataclass(hints[item.name]):
+                # A required key of an optional block cannot be unchecked while set, so a
+                # button leaves the whole block out of the scene.
+                remove = QPushButton('Remove block')
+                remove.setToolTip(f'Leave {key} out of the scene, clearing every key in it.')
+                remove.clicked.connect(lambda _checked=False, c=controls: self._remove_block(c))
+                group_layout.addWidget(remove)
             self._groups[key] = group
             form.addRow(group)
         #: The keys of the block that no generated control edits.
@@ -594,6 +615,10 @@ class BlockControls(QWidget):
         self._unowned: dict[str, Any] = {}
         # Why the scene's camera does not use each key path, as last shown.
         self._unavailable: dict[str, str] = {}
+        # Whether the scene carries the block while it has no key, as a loaded empty block
+        # does until the operator edits it.
+        self._kept_empty = False
+        self.edited.connect(self._forget_kept_empty)
 
     def load(self, block: Mapping[str, Any] | None) -> None:
         """Show a scene block's values, every key left out of it unset.
@@ -604,6 +629,7 @@ class BlockControls(QWidget):
             block: The scene's block, or None when it is left out of the scene.
         """
         values: Mapping[str, Any] = block or {}
+        self._kept_empty = block is not None and not block
         for key, row in self.rows.items():
             row.load(values.get(key))
         for key, controls in self.nested.items():
@@ -618,8 +644,8 @@ class BlockControls(QWidget):
         self._enable_groups()
 
     def block(self) -> dict[str, Any]:
-        """The block the controls describe: each set key, each nonempty nested block, each
-        entry list, and each loaded key that no generated control edits."""
+        """The block the controls describe: each set key, each nested block that is nonempty or
+        was loaded empty, each entry list, and each loaded key that no generated control edits."""
         block = dict(self._unowned)
         for key, row in self.rows.items():
             value = row.value()
@@ -627,13 +653,22 @@ class BlockControls(QWidget):
                 block[key] = value
         for key, controls in self.nested.items():
             inner = controls.block()
-            if inner:
+            if inner or controls._kept_empty:
                 block[key] = inner
         for key, entries in self.lists.items():
             listed = entries.entries()
             if listed is not None:
                 block[key] = listed
         return block
+
+    def _remove_block(self, controls: 'BlockControls') -> None:
+        """Leave a nested block out of the scene, clearing every key in it."""
+        controls.load(None)
+        self.edited.emit()
+
+    def _forget_kept_empty(self) -> None:
+        """Stop carrying a loaded empty block once the operator edits it."""
+        self._kept_empty = False
 
     def show_unset(self, values: Mapping[str, Any] | _Unknown) -> None:
         """Show the renderer's value in each unset row.
@@ -675,15 +710,20 @@ class BlockControls(QWidget):
             row.show_unavailable(reasons.get(path))
         self._enable_groups()
 
+    def _has_lists(self) -> bool:
+        """Whether the block or any nested block has an entry list."""
+        return bool(self.lists) or any(nested._has_lists() for nested in self.nested.values())
+
     def _enable_groups(self) -> None:
         """Gray out each nested group whose keys are all unused by the camera and unset."""
         for key, controls in self.nested.items():
             rows = controls.all_rows().values()
-            unused = not controls.lists and all(
+            unused = not controls._has_lists() and all(
                 row.unavailable is not None and not row.is_set() for row in rows
             )
             group = self._groups[key]
-            group.setEnabled(not unused)
+            # A retained empty block keeps its group enabled so that its button can remove it.
+            group.setEnabled(not unused or controls._kept_empty)
             reasons = sorted({row.unavailable for row in rows if row.unavailable is not None})
             note = '\n\n'.join(reasons) + '\n\n' if unused else ''
             group.setToolTip(note + self._group_tips[key])
@@ -909,7 +949,7 @@ class BlockPanel:
 
     def _concerns(self, path: str) -> bool:
         """Whether a refused key path lies inside the panel's block."""
-        return path.startswith(f'{self.key}.')
+        return path == self.key or path.startswith(f'{self.key}.')
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it is now, if validation accepts it.

@@ -29,7 +29,6 @@ positive and its eccentric amplitude below it, and a spoke's inner radius stays 
 its outer radius.
 """
 
-import copy
 import dataclasses
 import re
 import typing
@@ -38,7 +37,6 @@ from typing import Any
 
 from PyQt6.QtWidgets import QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
 
-from spindoctor.schema import SchemaError, parse
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
 from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE_KEYS
@@ -75,6 +73,28 @@ _COMMON_KEYS = frozenset(item.name for item in dataclasses.fields(RingFeature))
 _SYSTEM_KEYS = tuple(
     item.name for item in dataclasses.fields(RingSystem) if item.name != 'features'
 )
+# The feature rows whose limits depend on other rows, and the spoke rows likewise.
+_ORBIT_LIMITED = (
+    'orbit.a_px',
+    'orbit.ae_px',
+    'orbit_error.delta_a_px',
+    'orbit_error.delta_ae_px',
+)
+_SPOKES_LIMITED = ('azimuthal.spokes.r_inner_px', 'azimuthal.spokes.r_outer_px')
+
+
+def _effective_name(entry: Mapping[str, Any], position: int) -> str:
+    """A feature's name as validation compares it: only a missing name takes the position.
+
+    Parameters:
+        entry: The feature's scene mapping.
+        position: The feature's position in the ring system's list.
+
+    Returns:
+        The upper-cased name.
+    """
+    name = entry.get('name')
+    return str(f'RING-FEATURE-{position + 1}' if name is None else name).upper()
 
 
 def _shape_blocks() -> tuple[tuple[type, tuple[str, ...]], ...]:
@@ -268,6 +288,10 @@ class RingFeaturePanel:
 
     def _load_feature(self, feature: Mapping[str, Any]) -> None:
         """Show a feature's values in the controls."""
+        # The orbit limits of the feature shown before must not clip the values loaded now.
+        rows = self.rows()
+        for path in _ORBIT_LIMITED:
+            limit_row(rows[path])
         for keys, controls in self.groups:
             controls.load({key: feature[key] for key in keys if key in feature})
         self._unowned = {key: value for key, value in feature.items() if key not in self._owned}
@@ -330,34 +354,48 @@ class RingFeaturePanel:
         rows = self.rows()
         a_row, ae_row = rows['orbit.a_px'], rows['orbit.ae_px']
         a, ae = _shown(a_row), _shown(ae_row)
-        limit_row(ae_row, high=a - _step(ae_row))
-        limit_row(a_row, low=ae + _step(a_row) if ae_row.is_set() else None)
         delta_a_row, delta_ae_row = rows['orbit_error.delta_a_px'], rows['orbit_error.delta_ae_px']
-        ae = ae if ae_row.is_set() else 0.0
+        ae_set = ae if ae_row.is_set() else 0.0
         delta_a = _shown(delta_a_row) if delta_a_row.is_set() else 0.0
         delta_ae = _shown(delta_ae_row) if delta_ae_row.is_set() else 0.0
         # The drawn eccentric amplitude is clamped at zero, and the drawn semimajor axis
         # must exceed it.
-        drawn_ae = max(0.0, ae + delta_ae)
+        drawn_ae = max(0.0, ae_set + delta_ae)
+        limit_row(ae_row, high=min(a - _step(ae_row), a + delta_a - delta_ae - _step(ae_row)))
+        low_a = drawn_ae - delta_a + _step(a_row)
+        if ae_row.is_set():
+            low_a = max(low_a, ae + _step(a_row))
+        limit_row(a_row, low=low_a)
         limit_row(delta_a_row, low=drawn_ae - a + _step(delta_a_row))
-        limit_row(delta_ae_row, high=a + delta_a - ae - _step(delta_ae_row))
+        limit_row(delta_ae_row, high=a + delta_a - ae_set - _step(delta_ae_row))
 
     def _duplicate_name(self, feature: dict[str, Any]) -> str | None:
         """Why ``feature`` would share a name with another feature, or None when it would
         not.
 
-        The ring system is checked as it is; a system that validation refuses for another
-        reason leaves the names unchecked, and the refusal says why.
+        The names are compared as they stand, whether or not the rest of the scene is
+        valid. An unnamed feature takes its positional name, and names are compared
+        without regard to case.
         """
-        ring_system = copy.deepcopy(self._scene().get('ring_system'))
-        if not isinstance(ring_system, dict) or not isinstance(ring_system.get('features'), list):
+        ring_system = self._scene().get('ring_system')
+        features = ring_system.get('features') if isinstance(ring_system, dict) else None
+        if not isinstance(features, list):
             return None
-        ring_system['features'][self.index] = feature
-        try:
-            parse(RingSystem, ring_system, source='ring_system')
-        except SchemaError as error:
-            text = str(error)
-            return text if 'effective name' in text else None
+        names = [
+            _effective_name(entry, position)
+            for position, entry in enumerate(features)
+            if isinstance(entry, dict)
+        ]
+        if len(names) != len(features):
+            return None
+        names[self.index] = _effective_name(feature, self.index)
+        for position, name in enumerate(names):
+            if position != self.index and name == names[self.index]:
+                return (
+                    f'shares the effective name {name!r} with features[{position}] (names '
+                    f'are compared without regard to case, and an unnamed feature takes its '
+                    f'positional RING-FEATURE-<n> name); give each feature its own name'
+                )
         return None
 
     def _on_edited(self) -> None:
@@ -413,6 +451,10 @@ class RingSystemPanel(BlockPanel):
         """Show the scene's ring system in the controls."""
         ring_system = scene.get(self.key)
         ring_system = ring_system if isinstance(ring_system, Mapping) else {}
+        # The spokes' limits from the scene shown before must not clip the values loaded now.
+        rows = self.controls.all_rows()
+        for path in _SPOKES_LIMITED:
+            limit_row(rows[path])
         self.controls.load({key: value for key, value in ring_system.items() if key != 'features'})
         self.controls.show_unset(ring_system_effective_values(scene))
         self._tie_spokes()

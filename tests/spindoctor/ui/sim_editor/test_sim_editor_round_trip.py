@@ -540,7 +540,9 @@ def test_load_full_scene_syncs_mode_panels(
     assert panel.modes['missing_lines'].is_set() is True
     assert panel.modes['banding'].is_set() is True
     assert panel.modes['bloom'].is_set() is True
-    assert panel.modes['missing_lines'].controls.rows['expected_events'].value() == 2.0
+    row = panel.modes['missing_lines'].controls.rows['expected_events']
+    assert row.is_set() is True
+    assert row.value() == 2.0
 
 
 def test_gui_authored_mode_scene_validates(
@@ -612,6 +614,8 @@ def test_load_scene_with_sky_counts_checks_group(
     rows = model._sky_counts_panel.controls.all_rows()
     assert rows['density_factor'].value() == 8.0
     assert rows['diffuse_e_per_px'].value() == 2.5
+    assert rows['density_factor'].editor.value() == 8.0
+    assert rows['diffuse_e_per_px'].editor.value() == 2.5
 
 
 def test_load_full_scene_syncs_star_asymmetry_controls(
@@ -626,6 +630,7 @@ def test_load_full_scene_syncs_star_asymmetry_controls(
     _no_critical(monkeypatch)
     model.scene_files.load()
     assert model._general_panel.controls.all_rows()['star_catalog_scatter_px'].value() == 0.4
+    assert model._general_panel.controls.all_rows()['star_catalog_scatter_px'].editor.value() == 0.4
     assert model._expected_panel.controls.block() == model.sim_params['expected']
 
 

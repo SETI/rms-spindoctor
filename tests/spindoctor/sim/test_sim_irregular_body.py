@@ -19,6 +19,8 @@ from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.boundary import build_nav_params
+from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.sim.shared.mesh import MeshBodyRender, make_irregular_mesh, render_polyhedral_body
 
 
@@ -179,30 +181,35 @@ def test_scene_render_mesh_is_deterministic() -> None:
 
 def test_nav_params_overlays_override() -> None:
     """nav_override keys win over the body params and the key itself is dropped."""
-    nav = build_nav_params(
-        {
-            'bodies': [
-                {
-                    'mesh_lumpiness': 0.4,
-                    'pose_euler_deg': [1.0, 2.0, 3.0],
-                    'nav_override': {'mesh_lumpiness': 0.0, 'shape_model': 'ellipsoid'},
-                }
-            ]
-        }
+    body = {
+        'semi_a_px': 20.0,
+        'semi_b_px': 20.0,
+        'mesh_lumpiness': 0.4,
+        'pose_euler_deg': [1.0, 2.0, 3.0],
+        'nav_override': {'mesh_lumpiness': 0.0, 'shape_model': 'ellipsoid'},
+    }
+    nav = build_nav_params(parse_scene(frame_scene(size=96, bodies=[body])))
+    assert nav.bodies == (
+        IdealizedBody(
+            semi_a_px=20.0,
+            semi_b_px=20.0,
+            mesh_lumpiness=0.0,
+            pose_euler_deg=(1.0, 2.0, 3.0),
+            shape_model='ellipsoid',
+        ),
     )
-    assert nav['bodies'] == [
-        {
-            'mesh_lumpiness': 0.0,
-            'pose_euler_deg': [1.0, 2.0, 3.0],
-            'shape_model': 'ellipsoid',
-        }
-    ]
 
 
 def test_nav_params_passthrough_without_override() -> None:
     """Absent an override the predicted params equal the rendered params."""
-    body = {'mesh_lumpiness': 0.4, 'mesh_seed': 2}
-    assert build_nav_params({'bodies': [body]})['bodies'] == [body]
+    body: dict[str, Any] = {
+        'semi_a_px': 20.0,
+        'semi_b_px': 20.0,
+        'mesh_lumpiness': 0.4,
+        'mesh_seed': 2,
+    }
+    nav = build_nav_params(parse_scene(frame_scene(size=96, bodies=[body])))
+    assert nav.bodies == (IdealizedBody(**body),)
 
 
 def _body_sim_model(body: dict[str, Any]) -> NavModelBodySimulated:

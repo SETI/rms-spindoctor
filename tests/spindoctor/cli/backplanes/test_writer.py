@@ -26,12 +26,14 @@ from spindoctor.cli.backplanes.merge import body_naif_id, merge_sources_into_mas
 from spindoctor.cli.backplanes.writer import write_fits
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_products import PlaneEntry
+from spindoctor.obs.obs_inst_sim import SimTruth
 
 from .conftest import (
     MASKED_VALUE,
     FakeBackplanesConfig,
     HermeticObs,
     inventory_entry,
+    make_sim_truth,
     make_snapshot,
 )
 
@@ -86,6 +88,7 @@ def _write(
     bodies_result: dict[str, Any] | None = None,
     rings_result: dict[str, Any] | None = None,
     stub: str = 'IMG1',
+    sim_truth: SimTruth | None = None,
 ) -> tuple[Path, Path]:
     """Invoke write_fits into tmp_path and return the FITS and sidecar paths.
 
@@ -93,17 +96,17 @@ def _write(
         tmp_path: Directory receiving the outputs.
         master: Master per-type backplane arrays.
         id_map: Per-pixel NAIF ID map.
-        snapshot: Observation; defaults to a simulated one with an empty inventory.
+        snapshot: Observation; defaults to a simulated one.
         config: Fake config; defaults to :func:`_default_config`.
         bodies_result: Per-body result dict for the sidecar.
         rings_result: Ring result dict for the sidecar.
         stub: Results path stub used in the output file names.
+        sim_truth: The truth record of a simulated observation; defaults to one with an
+            empty inventory when the observation is simulated.
     """
-    snap = (
-        snapshot
-        if snapshot is not None
-        else make_snapshot(shape_vu=SHAPE_VU, simulated=True, sim_inventory={})
-    )
+    snap = snapshot if snapshot is not None else make_snapshot(shape_vu=SHAPE_VU, simulated=True)
+    if sim_truth is None and snap.is_simulated:
+        sim_truth = make_sim_truth()
     cfg = config if config is not None else _default_config()
     fits_path = tmp_path / f'{stub}_backplanes.fits'
     write_fits(
@@ -114,6 +117,7 @@ def _write(
         config=cfg.as_config(),
         bodies_result=bodies_result if bodies_result is not None else {},
         rings_result=rings_result,
+        sim_truth=sim_truth,
     )
     return fits_path, tmp_path / f'{stub}_backplane_metadata.json'
 
@@ -335,7 +339,7 @@ def _moon_a_metadata(tmp_path: Path) -> dict[str, Any]:
             v_pixel_size=3.0,
         )
     }
-    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True, sim_inventory=inventory)
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
     latitude = np.full(SHAPE_VU, MASKED_VALUE, dtype=np.float32)
     latitude[1:3, 2:5] = math.radians(-10.0)
     latitude[1, 2] = math.radians(25.0)
@@ -346,6 +350,7 @@ def _moon_a_metadata(tmp_path: Path) -> dict[str, Any]:
         master={'body_latitude': latitude},
         id_map=id_map,
         snapshot=snap,
+        sim_truth=make_sim_truth(inventory=inventory),
         bodies_result={'MOON_A': {'arrays': {}, 'masks': {}, 'distance': 500000.0}},
     )
     return cast(dict[str, Any], json.loads(sidecar.read_text()))
@@ -508,7 +513,7 @@ def _covered_metadata(tmp_path: Path) -> dict[str, Any]:
     Returns:
         The backplane metadata document the writer wrote.
     """
-    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True, sim_inventory={})
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
     near, planet, rings = _rows(0, 2), _rows(0, 4), _rows(0, SHAPE_VU[0])
 
     def body(mask: np.ndarray, plane: np.ndarray, distance: float) -> dict[str, Any]:
@@ -690,7 +695,7 @@ def _body_longitude(
     Returns:
         MOON_A's body longitude statistic, as the writer recorded it.
     """
-    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True, sim_inventory={})
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
     blocks = {'MOON_A': degrees} if below is None else {'MOON_A': degrees, 'MOON_B': below}
     longitude = np.full(SHAPE_VU, MASKED_VALUE, dtype=np.float32)
     id_map = np.zeros(SHAPE_VU, dtype=np.int32)

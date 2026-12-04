@@ -39,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from coiss_raw import RawFrame, read_raw_frame
 
 from spindoctor.sim.render.settings import resolve_render_settings
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.lossless import block_bits
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
 from spindoctor.sim.scene.validate import parse_scene
@@ -109,10 +109,10 @@ def sim_cuts(twin: np.ndarray, camera: str) -> tuple[dict[int, int], dict[str, A
         point_e=np.zeros_like(twin),
         settings=resolve_render_settings(scene),
         scene=scene,
-        oversample=1,
+        grid=RenderGrid(twin.shape),
         truth={},
     )
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     record: dict[str, Any] = frame.truth['artifacts']['compression_truncated_lines']
     cuts = {c['row']: c['lost_from'] for c in record['cuts'] if c['row'] % 2 == 1}
     return cuts, record

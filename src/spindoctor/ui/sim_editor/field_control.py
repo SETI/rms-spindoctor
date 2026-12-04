@@ -184,7 +184,8 @@ class FieldControl:
     @property
     def fallback(self) -> Any:
         """The value written for a row when the operator sets the key while the renderer's value
-        is unknown: the declared default, else the control's first or smallest value."""
+        is unknown: the declared default, else the control's first choice or smallest value,
+        with zero in each item of a list whose range holds zero."""
         default = self.declaration.default
         if default is not None:
             return default
@@ -195,7 +196,8 @@ class FieldControl:
         if self.kind == 'text':
             return ''
         if self.kind == 'list':
-            return [self.minimum] * self.length
+            # Zero when the range holds it, as for a center offset, else the nearest limit.
+            return [min(max(0.0, self.minimum), self.maximum)] * self.length
         return self.minimum
 
 
@@ -342,7 +344,10 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
         The control, or None for a field that holds a typed block, a list of any other
         kind, a mapping, or a union of types, and for a number whose range does not hold
         a value at the control's precision, such as a range narrower than its smallest
-        step.
+        step.  A control enforces the range of each value and the length of a list only;
+        a constraint across values, such as the ordering of a percentile table, is
+        checked by scene validation, so a table can be edited through values that
+        validation refuses.
     """
     declared = declaration_of(item)
     label = editor_label(item)
@@ -468,12 +473,15 @@ class NumberBox(QDoubleSpinBox):
         return text if point == '.' else text.replace(point, '.')
 
     def valueFromText(self, text: str | None) -> float:
-        """The value ``text`` writes, rounded to the decimals shown.
+        """The value ``text`` writes, or the minimum for text that is not a number.
 
-        Text that is not a number gives the minimum.
+        Text that is the display of the current value reads back as that value, so a
+        Return press after focus loss keeps the typed digits that the display rounds.
         """
+        if text == self.textFromValue(self.value()):
+            return self.value()
         try:
-            return round(float(self._typed_text(text)), self.decimals())
+            return float(self._typed_text(text))
         except ValueError:
             return self.minimum()
 
@@ -492,7 +500,7 @@ class NumberBox(QDoubleSpinBox):
             value = float(typed)
         except ValueError:
             return QValidator.State.Intermediate, text, pos
-        if self.minimum() <= round(value, self.decimals()) <= self.maximum():
+        if self.minimum() <= value <= self.maximum():
             return QValidator.State.Acceptable, text, pos
         return QValidator.State.Intermediate, text, pos
 
@@ -518,13 +526,17 @@ class ListBox(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         #: The item controls, in list order.
         self.items: list[QSpinBox | NumberBox] = []
-        #: The positions of the items the operator changed since the values were last set.
-        self.edited: set[int] = set()
+        # The values last shown, and the items edited since, so that an item the operator
+        # did not edit keeps the value it was shown from, however finely the control rounds.
+        self._shown: list[Any] = []
+        self._edited: set[int] = set()
         for index in range(control.length):
             box: QSpinBox | NumberBox
             if control.item_kind == 'int':
                 box = QSpinBox()
                 box.setRange(int(control.minimum), int(control.maximum))
+                if control.step is not None:
+                    box.setSingleStep(int(control.step))
             else:
                 box = NumberBox()
                 box.setDecimals(control.decimals)
@@ -534,15 +546,35 @@ class ListBox(QWidget):
             # A box sized for its largest value would make a table of five wider than
             # the editor's tabs.
             box.setMinimumWidth(_LIST_ITEM_MIN_WIDTH)
-            box.valueChanged.connect(lambda _value, position=index: self.edited.add(position))
-            box.valueChanged.connect(self.valueChanged)
+            box.valueChanged.connect(lambda _value, index=index: self._on_item_changed(index))
             row, column = divmod(index, _LIST_ITEMS_PER_ROW)
             layout.addWidget(box, row, column)
             self.items.append(box)
+        # What each item displayed at its last change, so that a signal that leaves the
+        # display as it was does not count as an edit.
+        self._displayed: list[Any] = [box.value() for box in self.items]
+
+    def _on_item_changed(self, index: int) -> None:
+        """Count an item as edited, and tell the row, only when its displayed value changed.
+
+        Parameters:
+            index: The item whose control emitted a change.
+        """
+        shown = self.items[index].value()
+        if shown == self._displayed[index]:
+            return
+        self._displayed[index] = shown
+        self._edited.add(index)
+        self.valueChanged.emit()
 
     def value(self) -> list[Any]:
-        """The values shown, in list order."""
-        return [box.value() for box in self.items]
+        """The values shown, in list order, with an item not edited since it was shown exact."""
+        return [
+            self._shown[index]
+            if index not in self._edited and index < len(self._shown)
+            else box.value()
+            for index, box in enumerate(self.items)
+        ]
 
     def setValue(self, values: Sequence[Any]) -> None:
         """Show ``values``, one per item.
@@ -550,6 +582,8 @@ class ListBox(QWidget):
         Parameters:
             values: The values, in list order.
         """
+        self._shown = list(values)
+        self._edited = set()
         for box, value in zip(self.items, values, strict=False):
             box.blockSignals(True)
             if isinstance(box, QSpinBox):
@@ -557,10 +591,12 @@ class ListBox(QWidget):
             else:
                 box.setValue(float(value))
             box.blockSignals(False)
-        self.edited.clear()
+        self._displayed = [box.value() for box in self.items]
 
     def clear(self) -> None:
         """Blank every item, for a list whose renderer's value is unknown."""
         for box in self.items:
             box.clear()
-        self.edited.clear()
+        self._shown = []
+        self._edited = set()
+        self._displayed = [box.value() for box in self.items]

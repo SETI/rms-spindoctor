@@ -43,6 +43,7 @@ __all__ = [
     'optional',
     'required',
     'scene_key',
+    'set_mapping',
     'set_values',
     'typed_blocks',
     'union_tag',
@@ -340,6 +341,41 @@ def set_values(block: object) -> dict[str, Any]:
         for item in dataclasses.fields(block)
         if getattr(block, item.name) is not None
     }
+
+
+def set_mapping(block: object) -> dict[str, Any]:
+    """A typed scene block as the plain mapping its scene entry would be written as.
+
+    Every field set by the scene appears, and every nested block and tuple is turned into a
+    mapping and a list, so the result can be recorded in the render truth and read back
+    from JSON.
+
+    Parameters:
+        block: A typed scene block.
+
+    Returns:
+        The set fields, keyed by name, with nested blocks as mappings.
+
+    Raises:
+        TypeError: If the block is not a dataclass instance.
+    """
+    return {name: _plain(value) for name, value in set_values(block).items()}
+
+
+def _plain(value: Any) -> Any:
+    """A field value with its nested typed blocks and tuples made plain.
+
+    Parameters:
+        value: A typed block field's value.
+
+    Returns:
+        The value as a mapping, a list, or itself.
+    """
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return set_mapping(value)
+    if isinstance(value, tuple | list):
+        return [_plain(item) for item in value]
+    return value
 
 
 def declaration_of(item: dataclasses.Field[Any]) -> FieldDeclaration:

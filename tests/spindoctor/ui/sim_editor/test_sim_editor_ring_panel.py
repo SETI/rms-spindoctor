@@ -14,7 +14,7 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PyQt6.QtWidgets import QApplication, QPushButton
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
@@ -228,6 +228,64 @@ def test_the_spoke_radii_cannot_cross(model: Any) -> None:
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
+def test_a_loaded_orbit_is_not_clipped_by_the_previous_scene(model: Any) -> None:
+    """A feature loaded after a large orbit shows its own semimajor axis."""
+    big = copy.deepcopy(_FULL_RING_SYSTEM)
+    big['features'][0]['orbit'] = {'a_px': 100.0, 'ae_px': 80.0}
+    _loaded(model, big)
+    small = copy.deepcopy(_FULL_RING_SYSTEM)
+    small['features'][0]['orbit'] = {'a_px': 10.0, 'ae_px': 1.0}
+    panel = _loaded(model, big)
+    panel.load({**_FRAME, 'ring_system': small})
+    assert panel.rows()['orbit.a_px'].editor.value() == 10.0
+    assert panel.block()['orbit']['a_px'] == 10.0
+
+
+def test_loaded_spoke_radii_are_not_clipped_by_the_previous_scene(model: Any) -> None:
+    """A ring system loaded after wide spokes shows its own outer radius."""
+    wide = copy.deepcopy(_FULL_RING_SYSTEM)
+    wide['azimuthal']['spokes'].update({'r_inner_px': 80.0, 'r_outer_px': 90.0})
+    _loaded(model, wide)
+    narrow = copy.deepcopy(_FULL_RING_SYSTEM)
+    narrow['azimuthal']['spokes'].update({'r_inner_px': 5.0, 'r_outer_px': 9.0})
+    model.object_tabs.ring_system_panel.load({**_FRAME, 'ring_system': narrow})
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['azimuthal.spokes.r_outer_px']
+    assert row.editor.value() == 9.0
+
+
+def test_the_semimajor_axis_limit_includes_the_planted_error(model: Any) -> None:
+    """The smallest semimajor axis offered keeps the drawn axis positive."""
+    ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
+    ring_system['features'][0]['orbit'] = {'a_px': 100.0}
+    ring_system['features'][0]['orbit_error'] = {'delta_a_px': -50.0}
+    panel = _loaded(model, ring_system)
+    row = panel.rows()['orbit.a_px']
+    row.editor.setValue(row.editor.minimum())
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_the_eccentric_amplitude_limit_includes_the_planted_error(model: Any) -> None:
+    """The largest eccentric amplitude offered keeps the drawn orbit closed."""
+    ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
+    ring_system['features'][0]['orbit'] = {'a_px': 30.0, 'ae_px': 2.0}
+    ring_system['features'][0]['orbit_error'] = {'delta_a_px': -10.0, 'delta_ae_px': 3.0}
+    panel = _loaded(model, ring_system)
+    row = panel.rows()['orbit.ae_px']
+    row.editor.setValue(row.editor.maximum())
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_an_optional_nested_ring_block_can_be_removed(model: Any) -> None:
+    """A button leaves an optional block out of the scene though its required rows are set."""
+    ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
+    ring_system['azimuthal']['modulation'] = {'amplitude': 0.2}
+    _loaded(model, ring_system)
+    azimuthal = model.object_tabs.ring_system_panel.controls.nested['azimuthal']
+    modulation = azimuthal.nested['modulation']
+    modulation.parentWidget().findChild(QPushButton).click()
+    assert 'modulation' not in model.sim_params['ring_system']['azimuthal']
+
+
 def _rename(panel: Any, text: str) -> None:
     """Type a feature name and finish the edit."""
     row = panel.rows()['name']
@@ -241,6 +299,32 @@ def test_a_duplicate_ring_name_is_put_back(model: Any) -> None:
     _loaded(model, _FULL_RING_SYSTEM)
     _rename(model.object_tabs.ring_panels[1], 'inner')
     assert model.sim_params['ring_system']['features'][1]['name'] == 'Outer'
+
+
+def test_a_duplicate_ring_name_is_put_back_while_the_scene_is_refused(model: Any) -> None:
+    """A duplicate name is put back even when another key of the feature is invalid."""
+    _loaded(model, _FULL_RING_SYSTEM)
+    model.object_tabs.ring_panels[1].rows()['kind'].editor.setCurrentText('wave')
+    _rename(model.object_tabs.ring_panels[1], 'inner')
+    assert model.sim_params['ring_system']['features'][1]['name'] == 'Outer'
+
+
+def test_an_empty_ring_name_is_a_name_of_its_own(model: Any) -> None:
+    """A second feature renamed to the empty name is put back, since validation keeps it."""
+    ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
+    ring_system['features'][0]['name'] = ''
+    _loaded(model, ring_system)
+    _rename(model.object_tabs.ring_panels[1], '')
+    assert model.sim_params['ring_system']['features'][1]['name'] == 'Outer'
+
+
+def test_checking_an_integer_row_writes_an_integer(model: Any) -> None:
+    """Checking an integer key takes the renderer's value as an integer."""
+    _loaded(model, _FULL_RING_SYSTEM)
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['azimuthal.spokes.count']
+    row.set_check.setChecked(False)
+    row.set_check.setChecked(True)
+    assert isinstance(model.sim_params['ring_system']['azimuthal']['spokes']['count'], int)
 
 
 def test_a_put_back_ring_name_says_why(model: Any) -> None:

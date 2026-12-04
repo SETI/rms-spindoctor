@@ -27,6 +27,8 @@ For each star the record holds what the limit and PSF fits need:
 * background-subtracted aperture DN on the photometric image in two apertures, the smaller for
   photometry and the larger for the aperture correction;
 * the exclusion flags (saturated, blended, behind a body or ring, near an edge, smeared);
+* whether a body or ring hides the star (``occluded``), which the conflict cannot always
+  show: a star with a conflict, such as an overlap, keeps it;
 * for stars bright enough, a pixel-integrated Gaussian fit and encircled-energy radii.
 
 :func:`run_frames` runs a frame list in a process pool, appending one JSON line per frame, and
@@ -359,8 +361,11 @@ def measure_frame(
         & (tu >= params.edge_px)
         & (tu < nav.shape[1] - params.edge_px)
     )[0]
-    for k in inside:
-        if not stars[k].conflicts and occluded(float(pv[k]), float(pu[k])):
+    # A star with a conflict (such as STAR, for an overlap) keeps it, so whether a body or
+    # ring hides the star is also kept on its own.
+    hidden = {int(k) for k in inside if occluded(float(pv[k]), float(pu[k]))}
+    for k in hidden:
+        if not stars[k].conflicts:
             stars[k].conflicts = 'BODY OR RING'
     phot_v, phot_u = to_phot(tv[inside], tu[inside])
     hp_levels = np.unique(hp[np.isfinite(hp)])
@@ -383,6 +388,7 @@ def measure_frame(
             agreeing=int(k) in set(agreeing_global),
             params=params,
         )
+        | {'occluded': int(k) in hidden}
         for j, k in enumerate(inside)
     ]
     record['sky_sigma_phot'] = _median_sky_sigma(record['stars'])

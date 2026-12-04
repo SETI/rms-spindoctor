@@ -10,7 +10,9 @@ rings of a simulated frame. The SPICE-backed
 :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` predicts a real frame's rings
 from a ring catalog and the spacecraft's pointing. A simulated frame has neither, so this
 model predicts from the scene's own ``ring_system`` block instead, as the information
-boundary exposes it in ``obs.nav_params['ring_system']`` (see :doc:`dev_guide_simulator`).
+boundary exposes it in ``obs.nav_params.ring_system``, an
+:class:`~spindoctor.sim.scene.idealized_ring.IdealizedRingSystem` (see
+:doc:`dev_guide_simulator`).
 
 Each feature the scene marks navigable becomes one model instance, and each instance emits
 two kinds of navigation feature:
@@ -60,8 +62,10 @@ over the grid, and everything the model emits comes from it:
   background instead of emitting light. It doesn't carry a template, but its two edges are
   still fitted.
 
-The projection and the orbit evaluation come from :mod:`spindoctor.sim.shared.ring`, the
-same code the renderer uses to draw the ring. So a predicted edge lands exactly where the
+The projection and the orbit evaluation come from :mod:`spindoctor.sim.shared.ring`, and
+each kind's band width and fitted edges come from
+:mod:`spindoctor.sim.shared.ring_layout`. The renderer draws the ring with the same
+modules. So a predicted edge lands exactly where the
 rendered edge would land if the scene planted no error. In a recovery measurement, the only
 differences between prediction and image are the planted pointing offset and each
 feature's planted ``orbit_error``. The independence guarantee concerns what the navigator

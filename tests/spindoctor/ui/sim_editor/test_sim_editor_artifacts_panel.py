@@ -19,7 +19,7 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
-from spindoctor.sim.artifact_modes import ARTIFACT_MODES
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES, FrameFacts, unset_render_values
 from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import instrument_default_modes
 from spindoctor.sim.render.settings import resolve_render_settings
@@ -94,12 +94,18 @@ def test_every_registered_mode_has_a_panel(model: Any) -> None:
 
 def test_every_mode_parameter_has_a_row(model: Any) -> None:
     """Each mode panel generates a row for every parameter."""
-    missing = {
+    declared = {name: {p.name for p in mode.params} for name, mode in ARTIFACT_MODES.items()}
+    rows = {
+        name: set(panel.controls.rows) | set(panel.controls.lists) | set(panel.controls.nested)
+        for name, panel in model._artifacts_panel.modes.items()
+    }
+    exceptions = {
         name: panel.controls.exceptions
         for name, panel in model._artifacts_panel.modes.items()
         if panel.controls.exceptions
     }
-    assert missing == {}
+    assert exceptions == {}
+    assert rows == declared
 
 
 # ---- Load and save ----
@@ -214,21 +220,64 @@ def test_a_list_row_writes_its_values(model: Any) -> None:
     assert model.sim_params['artifacts']['cutout_window']['rect'] == [7, 75, 35, 105]
 
 
+def test_editing_one_list_item_keeps_the_others_exact(model: Any) -> None:
+    """An item that is not edited keeps the value it was shown from, finer than the control."""
+    box = _row(model, 'downlink_gaps', 'size_percentiles').editor
+    decimals = box.items[0].decimals()
+    exact = [1.0 + 0.1 ** (decimals + 3)] + [2.0] * (len(box.items) - 1)
+    box.setValue(exact)
+    box.items[-1].setValue(3.0)
+    assert box.value()[0] == exact[0]
+
+
+def test_a_change_signal_that_leaves_an_item_as_shown_keeps_its_exact_value(model: Any) -> None:
+    """A change signal for an item whose display did not change, as the Return key gives,
+    does not turn the item into an edit."""
+    box = _row(model, 'downlink_gaps', 'size_percentiles').editor
+    decimals = box.items[0].decimals()
+    exact = [1.0 + 0.1 ** (decimals + 3)] + [2.0] * (len(box.items) - 1)
+    box.setValue(exact)
+    box.items[0].valueChanged.emit(box.items[0].value())
+    assert box.value()[0] == exact[0]
+
+
 @pytest.mark.parametrize('mode', ['dead_pixels', 'dead_columns'])
 def test_setting_the_count_unsets_expected_events(model: Any, mode: str) -> None:
     """Setting the fixed count removes expected_events, which a map may not also set."""
     _enable(model, mode)
     _row(model, mode, 'expected_events').set_check.setChecked(True)
-    _row(model, mode, 'count').set_check.setChecked(True)
-    assert 'expected_events' not in model.sim_params['artifacts'][mode]
+    count = _row(model, mode, 'count')
+    count.set_check.setChecked(True)
+    assert model.sim_params['artifacts'][mode] == {'count': count.value()}
 
 
 def test_setting_expected_events_unsets_the_count(model: Any) -> None:
     """Setting expected_events removes the fixed count."""
     _enable(model, 'dead_pixels')
     _row(model, 'dead_pixels', 'count').set_check.setChecked(True)
+    events = _row(model, 'dead_pixels', 'expected_events')
+    events.set_check.setChecked(True)
+    assert model.sim_params['artifacts']['dead_pixels'] == {'expected_events': events.value()}
+
+
+def test_the_owner_never_sees_both_the_count_and_expected_events(model: Any) -> None:
+    """Checking the count while expected_events is set notifies the owner once, without the
+    refused map holding both keys."""
+    _enable(model, 'dead_pixels')
     _row(model, 'dead_pixels', 'expected_events').set_check.setChecked(True)
-    assert 'count' not in model.sim_params['artifacts']['dead_pixels']
+    panel = model._artifacts_panel
+    original = panel._on_edit
+    seen: list[dict[str, Any]] = []
+
+    def record(edited: Any) -> None:
+        scene: dict[str, Any] = {}
+        edited.save(scene)
+        seen.append(copy.deepcopy(scene['artifacts']['dead_pixels']))
+        original(edited)
+
+    panel._on_edit = record
+    _row(model, 'dead_pixels', 'count').set_check.setChecked(True)
+    assert [list(values) for values in seen] == [['count']]
 
 
 def test_a_hot_pixel_fraction_keeps_its_digits(model: Any) -> None:
@@ -274,10 +323,81 @@ def test_unchecking_a_mode_clears_its_parameters(model: Any) -> None:
     assert panel.block() == {}
 
 
-def test_a_malformed_quantization_gives_no_availability_reasons(model: Any) -> None:
-    """A list in place of the quantization is left for scene validation to refuse."""
+def test_a_malformed_quantization_keeps_the_chain_reasons(model: Any) -> None:
+    """A list in place of the quantization still grays the modes that the CCD chain lacks."""
     scene = {'instrument': 'generic', 'detector': {'quantization': ['8bit']}}
-    assert artifact_mode_reasons(scene) == {}
+    assert 'beam_bend' in artifact_mode_reasons(scene)
+
+
+def test_a_malformed_quantization_leaves_out_the_eight_bit_reason(model: Any) -> None:
+    """A list in place of the quantization gives no 8-bit reason for the compression cuts."""
+    scene = {'instrument': 'generic', 'detector': {'quantization': ['8bit']}}
+    assert 'compression_truncated_lines' not in artifact_mode_reasons(scene)
+
+
+def test_a_list_in_place_of_the_camera_does_not_stop_the_refresh(model: Any) -> None:
+    """The availability refresh of a scene whose instrument is a list leaves every mode enabled."""
+    model._artifacts_panel.show_availability({'instrument': ['generic']})
+    assert model._artifacts_panel.modes['hot_pixels'].group.isEnabled()
+
+
+def test_a_loaded_false_adversarial_shows_off(model: Any) -> None:
+    """The adversarial switch shows unchecked for a scene that sets it false."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'adversarial': False}})
+    assert model._artifacts_panel.adversarial.set_check.isChecked() is False
+
+
+def test_a_loaded_false_adversarial_saves_back_false(model: Any) -> None:
+    """A scene that sets adversarial false keeps it through a save without an edit."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'adversarial': False}})
+    scene: dict[str, Any] = {}
+    model._artifacts_panel.save(scene)
+    assert scene['artifacts'] == {'adversarial': False}
+
+
+def test_unchecking_an_edited_adversarial_switch_drops_the_loaded_false(model: Any) -> None:
+    """After the operator checks and unchecks the switch, the block drops the false."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'adversarial': False}})
+    flag = model._artifacts_panel.adversarial.set_check
+    flag.setChecked(True)
+    flag.setChecked(False)
+    assert 'artifacts' not in model.sim_params
+
+
+def test_a_mode_set_before_a_camera_change_can_be_removed(model: Any) -> None:
+    """After a camera change refuses a set mode, unchecking the mode clears the refusal."""
+    _load(model, _COISS_NAC)
+    _enable(model, 'hot_pixels')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('vgiss_1_nac')
+    panel = model._artifacts_panel.modes['hot_pixels']
+    assert 'hot_pixels' in model.sim_params['artifacts']
+    assert panel.group.isEnabled()
+    panel.group.setChecked(False)
+    validate_scene(model.sim_params)
+
+
+def test_a_null_mode_survives_an_unrelated_edit(model: Any) -> None:
+    """A mode loaded as null stays in the block when the operator edits another key."""
+    _load(model, {**_COISS_NAC, 'artifacts': {'hot_pixels': None}})
+    model._artifacts_panel.adversarial.set_check.setChecked(True)
+    assert model.sim_params['artifacts'] == {'hot_pixels': None, 'adversarial': True}
+
+
+def test_a_loaded_empty_block_saves_back_empty(model: Any) -> None:
+    """A scene that loads an empty artifacts block keeps it through a save without an edit."""
+    _load(model, {**_COISS_NAC, 'artifacts': {}})
+    scene: dict[str, Any] = {}
+    model._artifacts_panel.save(scene)
+    assert scene['artifacts'] == {}
+
+
+def test_clearing_the_last_setting_of_a_loaded_empty_block_omits_it(model: Any) -> None:
+    """After an edit, a block whose settings are all cleared is left out of the scene."""
+    _load(model, {**_COISS_NAC, 'artifacts': {}})
+    flag = model._artifacts_panel.adversarial.set_check
+    flag.setChecked(True)
+    flag.setChecked(False)
+    assert 'artifacts' not in model.sim_params
 
 
 def test_an_unset_truth_window_position_stays_in_the_frame(model: Any) -> None:
@@ -294,10 +414,27 @@ def test_an_unset_truth_window_position_stays_in_the_frame(model: Any) -> None:
     assert _row(model, 'truth_window', 'position').editor.value() == [0, 0]
 
 
+def test_a_refusal_naming_the_block_itself_shows_in_the_panel(model: Any) -> None:
+    """A refusal whose key path is exactly artifacts shows in the panel."""
+    _load(model, _COISS_NAC)
+    model._artifacts_panel.show_refusal(
+        SimSceneValidationError('scene.yaml: artifacts: expected a mapping')
+    )
+    assert 'expected a mapping' in model._artifacts_panel.refusal.text()
+
+
 def test_a_mode_the_camera_lacks_shows_the_refusal(model: Any) -> None:
     """A loaded mode that the camera does not offer is refused, and the panel says so."""
-    _load(model, {'instrument': 'vgiss_1_nac', 'size_v': 100, 'size_u': 100, 'random_seed': 1})
-    _enable(model, 'hot_pixels')
+    _load(
+        model,
+        {
+            'instrument': 'vgiss_1_nac',
+            'size_v': 100,
+            'size_u': 100,
+            'random_seed': 1,
+            'artifacts': {'hot_pixels': {}},
+        },
+    )
     with pytest.raises(SimSceneValidationError) as refusal:
         validate_scene(model.sim_params)
     model._artifacts_panel.show_refusal(refusal.value)
@@ -374,22 +511,72 @@ def _active_scene(instrument: str, groups: list[str]) -> dict[str, Any]:
     return scene
 
 
+def _validated_modes(scene: dict[str, Any]) -> set[str]:
+    """The modes that scene validation accepts on the scene's camera, whatever the editor says."""
+    modes = set()
+    for name, mode in ARTIFACT_MODES.items():
+        trial = {'random_seed': 1, **copy.deepcopy(scene)}
+        trial.setdefault('artifacts', {})[name] = {mode.activation: _ACTIVE[mode.activation]}
+        try:
+            validate_scene(trial)
+        except SimSceneValidationError:
+            continue
+        modes.add(name)
+    return modes
+
+
 def _mismatches(model: Any, scene: dict[str, Any]) -> list[str]:
-    """Each unset row whose shown value differs from the renderer's resolved value."""
+    """Each unset row whose shown value differs from the renderer's value.
+
+    The renderer's value of a row that the resolved configuration leaves None is the one
+    that ``unset_render_values`` computes for the frame, and a row that stays None is skipped.
+    """
     _load(model, scene)
     _effective(model)
     found: list[str] = []
-    for name, cfg in _renderer_configs(model.sim_params).items():
+    configs = _renderer_configs(model.sim_params)
+    base = {key: val for key, val in scene.items() if key != 'artifacts'}
+    if 'artifacts' in scene:
+        base['artifacts'] = {
+            key: val for key, val in scene['artifacts'].items() if key not in ARTIFACT_MODES
+        }
+    expected_modes = _validated_modes(base)
+    if set(configs) != expected_modes:
+        found.append(
+            f'{scene["instrument"]} renders {sorted(configs)}, not {sorted(expected_modes)}'
+        )
+    typed = parse_scene(model.sim_params)
+    detector = resolve_render_settings(typed, preview=True).detector
+    frame = FrameFacts(
+        size_v=int(typed.size_v),
+        size_u=int(typed.size_u),
+        binning=int(detector.binning),
+        full_well_e=float(detector.full_well_e),
+    )
+    for name, resolved in configs.items():
+        cfg = unset_render_values(name, resolved, frame)
         for key, row in model._artifacts_panel.modes[name].controls.rows.items():
             value = cfg.get(key)
-            if row.is_set() or value is None:
+            loaded = scene.get('artifacts', {}).get(name)
+            in_scene = isinstance(loaded, dict) and key in loaded
+            assert row.is_set() == in_scene, f'{name}.{key}'
+            if in_scene or value is None:
                 continue
-            shown = row._unset_value
+            if value == 0 and row.control.minimum > 0:
+                # The renderer leaves a positive-integer key off, and 0 is not a value that
+                # the row can show; a later phase makes such a row blank.
+                continue
+            tol = 0.5 * 10 ** -(row.control.decimals or 0) + 1e-12
             if isinstance(value, (list, tuple)):
-                same = all(math.isclose(a, b) for a, b in zip(shown, value, strict=True))
+                shown = [box.value() for box in row.editor.items]
+                same = all(
+                    math.isclose(a, b, abs_tol=tol) for a, b in zip(shown, value, strict=True)
+                )
             elif isinstance(value, float):
-                same = math.isclose(shown, value)
+                shown = row._shown_value()
+                same = math.isclose(shown, value, abs_tol=tol)
             else:
+                shown = row._shown_value()
                 same = shown == value
             if not same:
                 found.append(f'{scene["instrument"]} {name}.{key}: {shown!r} != {value!r}')
@@ -432,6 +619,14 @@ def test_a_set_mode_stays_enabled_when_the_camera_changes(model: Any) -> None:
     assert model._artifacts_panel.modes['hot_pixels'].group.isEnabled() is True
 
 
+def test_a_set_mode_that_the_camera_lacks_has_disabled_parameters(model: Any) -> None:
+    """A set mode that the new camera lacks keeps its check box but not its parameters."""
+    _load(model, _COISS_NAC)
+    _enable(model, 'hot_pixels')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('vgiss_1_nac')
+    assert model._artifacts_panel.modes['hot_pixels'].controls.isEnabled() is False
+
+
 def test_a_camera_change_grays_an_unset_mode_at_once(model: Any) -> None:
     """Choosing a camera that lacks a mode grays it out before the redraw."""
     _load(model, _COISS_NAC)
@@ -460,7 +655,47 @@ def test_a_camera_default_mode_says_so_in_its_title(model: Any) -> None:
     """A mode turned on by the camera's detector artifacts says so in its title."""
     _load(model, {**_COISS_NAC, 'artifacts': {'instrument_defaults': ['detector_artifacts']}})
     title = model._artifacts_panel.modes['hot_pixels'].group.title()
-    assert title == 'hot_pixels (a camera detector artifacts default)'
+    assert title == 'Hot pixels (camera default)'
+
+
+def test_every_mode_has_a_label_without_underscores() -> None:
+    """Each registered mode has a label in words, which the editor shows as its title."""
+    bad = [name for name, mode in ARTIFACT_MODES.items() if not mode.label or '_' in mode.label]
+    assert bad == []
+
+
+def test_a_mode_group_title_is_its_label(model: Any) -> None:
+    """A mode's group is titled by the label, which a declared label overrides."""
+    titles = {n: p.group.title() for n, p in model._artifacts_panel.modes.items()}
+    assert titles['downlink_gaps'] == 'Downlink gaps'
+    assert titles['compression_dct'] == 'DCT compression'
+
+
+def test_a_null_artifacts_block_shows_the_refusal_in_the_panel(model: Any) -> None:
+    """The refusal of a null artifacts block shows in the panel."""
+    _load(model, _COISS_NAC)
+    error = SimSceneValidationError(
+        'scene.yaml: artifacts is null; leave the key out to take its default'
+    )
+    model._artifacts_panel.show_refusal(error)
+    assert 'artifacts is null' in model._artifacts_panel.refusal.text()
+
+
+def test_a_refused_binned_scene_ungrays_the_summed_gap_sizes(model: Any) -> None:
+    """The key grayed for an unbinned frame is available again when a refused scene is binned."""
+    _load(model, _COISS_NAC)
+    _effective(model)
+    row = _row(model, 'downlink_gaps', 'summed_size_percentiles')
+    assert row.unavailable is not None
+    model.sim_params['detector'] = {'binning': 2}
+    model._artifacts_panel.show_refusal(SimSceneValidationError('scene.yaml: size_v is bad'))
+    assert row.unavailable is None
+
+
+def test_an_unset_mode_has_disabled_parameters(model: Any) -> None:
+    """The parameters of a mode that the scene does not set accept no edits."""
+    _load(model, _COISS_NAC)
+    assert model._artifacts_panel.modes['hot_pixels'].controls.isEnabled() is False
 
 
 def test_unbinned_frames_gray_the_summed_gap_sizes(model: Any) -> None:
@@ -483,3 +718,20 @@ def test_the_tab_scrolls_up_and_down_only(model: Any) -> None:
 def test_the_tab_fits_a_narrow_window(model: Any) -> None:
     """The Artifacts tab's contents need less than 600 pixels of width."""
     assert model._artifacts_tab.widget().minimumSizeHint().width() < 600
+
+
+def test_a_binning_edit_updates_the_key_availability_at_once(model: Any) -> None:
+    """Changing the binning on a loaded scene frees or grays the gap-size table at once."""
+    _load(model, {**_COISS_NAC, 'detector': {'binning': 2}})
+    row = _row(model, 'downlink_gaps', 'summed_size_percentiles')
+    model._artifacts_panel.show_availability(model.sim_params)
+    assert row.unavailable is None
+    model.sim_params['detector'] = {'binning': 1}
+    model._artifacts_panel.show_availability(model.sim_params)
+    assert row.unavailable is not None
+
+
+def test_an_uncataloged_readout_gives_no_mode_reasons() -> None:
+    """A binning that the camera does not catalog gives no reason, 8-bit or not."""
+    scene = {'instrument': 'generic', 'detector': {'binning': 3, 'quantization': '8bit'}}
+    assert artifact_mode_reasons(scene) == {}

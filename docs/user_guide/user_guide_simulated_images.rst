@@ -150,9 +150,12 @@ refused until you clear it.
 
 Spots, storms, transits, and clouds are lists, with a button that adds an entry and a
 button on each entry that removes it. A transit needs a moon disc or a shadow, so a new
-transit starts with a shadow of the default size. The smallest crater radius always
-stays below the largest. When you finish typing a body's name, the editor puts the old
-name back if another body has the new name, compared without regard to case,
+transit starts with a shadow of the default size. While both crater radii are set,
+the editor keeps the smallest below the largest to the precision it shows, so two radii
+that round to the same shown value can still cross, and the scene is then refused.
+Clearing the smallest radius makes the scene use its default, and if that default is
+not below the largest radius, the scene is refused until you change one of them. When you finish typing a body's name, the editor
+puts the old name back if another body has the new name, compared without regard to case,
 and says so in the status bar.
 
 A real moon's limb is lined with hills and crater rims too small for the camera to
@@ -195,7 +198,9 @@ If the scene does not set a feature's name, the editor shows the name given to i
 simulator, such as ``RING-FEATURE-1`` for the first feature. An edge or a ramp shows the
 side that it fills by default, and the ring system's center shows the center of the
 frame. The orbit's modes and the moonlets are lists, with a button that adds an entry
-and a button on each entry that removes it. The eccentricity term always stays below
+and a button on each entry that removes it. A group for an optional block, such as the
+brightness modulation or the edge wave, has a Remove block button that leaves the whole
+block out of the scene. The eccentricity term always stays below
 the semimajor axis. A planted orbit error always leaves the drawn orbit with a positive
 semimajor axis and an eccentricity term below it. The spokes' inner radius always stays
 below their outer radius. A feature's name is checked against
@@ -350,9 +355,14 @@ without it. The error needs a range for every body and for the ring system, and 
 group shows the reason when one is missing.
 
 The Artifacts tab also has a group for each defect (see the next section), under the
-telemetry and detector stages that draw them. A defect's check box says whether the
-scene plants it. Checking the box adds the defect with all of its settings left out,
-and each setting then has a row that works like the detector group's. An unchecked row
+telemetry and detector stages that draw them. Each group is titled with the defect's name in
+words, such as "Hot pixels", and its tooltip begins with the scene key. A defect's check box says whether the
+scene adds the defect's configuration. Checking the box adds the configuration with all of its settings left out,
+and each setting then has a row that works like the detector group's. The defect appears in
+the image only when its activation setting (an expected count, a rate, a probability, or a pixel
+fraction) is positive, unless the camera's detector artifacts turn the defect on, so set that
+row after you check the box. For dead pixels and dead columns, a positive fixed count also
+activates the defect, without an expected count. An unchecked row
 shows the value used by the simulator: the camera's own value, such as its hot-pixel
 charge, or the value that follows from another setting, such as the number of lines cut
 by a truncated frame's fraction, or a window centered in the frame. Dead pixels and dead

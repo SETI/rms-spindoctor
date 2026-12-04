@@ -657,17 +657,6 @@ class Body(IdealizedBody):
                 reads=('crater_min_radius', 'crater_max_radius'),
             )
 
-    def semi_axes_px(self) -> tuple[float, float, float]:
-        """The body's three semi-axes, in pixels, with semi-axis c at its default.
-
-        Returns:
-            Semi-axes a, b, and c.  Semi-axis c defaults to the smaller of a and b.
-        """
-        semi_c_px = self.semi_c_px
-        if semi_c_px is None:
-            semi_c_px = min(self.semi_a_px, self.semi_b_px)
-        return self.semi_a_px, self.semi_b_px, semi_c_px
-
     def limb_roughness(self) -> float:
         """The body's limb roughness, a fraction of the radius, with the published default.
 

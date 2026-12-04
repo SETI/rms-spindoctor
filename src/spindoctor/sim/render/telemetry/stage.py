@@ -3,31 +3,33 @@
 The telemetry stage runs at the detector grid (after the box downsample), so
 its loss geometry is not coupled to the oversampling factor: a missing line is
 one detector line, and a missing block aligns to the detector-row compression
-grid.  It applies its sub-effects in the physical order of transmission:
+grid.  It applies the modes held in its settings in one loop, in the registry's
+slot order (:data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`), calling each
+mode's applier from :data:`TELEMETRY_APPLIERS`.  The slots follow the physical order
+of transmission:
 
-1. Lossy DCT compression (``compression_dct``): the codec blockiness a lossy
+1. The commanded truth window (``truth_window``): a clean region that compression and
+   the block and line losses leave untouched, resolved before every mode that reads it.
+2. Lossy DCT compression (``compression_dct``): the codec blockiness a lossy
    downlink plants on the transmitted signal before any packet loss, honoring
    the commanded ``truth_window`` carve-out.  A calibrated frame is compressed in
    the DN the spacecraft transmitted, then mapped back to I/F.
-2. Structured data loss: the registry loss modes in
-   :data:`~spindoctor.sim.artifact_modes.STRUCTURED_LOSS_ORDER`
-   (commanded frame shapes, then the lossless compressor's cuts, then line losses,
-   then block losses and downlink gaps, then garble, then per-pixel losses, then the
-   row-0 header), with the commanded
-   ``truth_window`` carve-out resolved first and passed to ``missing_blocks``.
-   Each mode is honored only where the instrument entry offers it, and its shape
-   parameters resolve scene value over the instrument entry's shape default over the
-   registry default, like the flanking artifact loops.
-3. Archive-processing scars, applied to the already-loss-bearing frame.  A ground
+3. Structured data loss: commanded frame shapes, then the lossless compressor's cuts,
+   then line losses, then block losses and downlink gaps, then garble, then per-pixel
+   losses, then the row-0 header.
+4. Archive-processing scars, applied after the losses.  A ground
    pipeline leaves them in its product when it removes reseau marks and resamples
    the frame onto a corrected geometry: ``reseau_scars`` (reseau-removal smudges
    on the lattice) then ``resample_texture`` (the resample warp, blank border, and
    missing-line interpolation banding).
-4. Missing-data markers: the generic per-pixel ``detector.missing_data_rate``
-   dropout knob (a worst-case stress knob, not an instrument artifact),
-   which writes the instrument's marker.
 
-Every structured loss mode is opt-in through the ``artifacts`` block, disabled
+After the loop come the missing-data markers: the generic per-pixel
+``detector.missing_data_rate`` dropout knob (a worst-case stress knob, not an
+instrument artifact), which writes the instrument's marker.
+
+Each mode is honored only where the instrument entry offers it, and its parameters
+resolve scene value over the instrument entry's shape default over the registry
+default.  Every structured loss mode is opt-in through the ``artifacts`` block, disabled
 when its activation key (``expected_events`` or ``probability``), or its fixed
 ``count`` where given, is 0, and individually seeded via
 ``derive_effect_seed(random_seed, 'telemetry/<mode>')`` so toggling one never
@@ -37,17 +39,11 @@ Adversarial placement (``artifacts.adversarial``) biases each stochastic mode
 onto the navigation features; it is uniform otherwise.
 """
 
-from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 
-from spindoctor.sim.artifact_modes import (
-    STRUCTURED_LOSS_ORDER,
-    TELEMETRY_POST_LOSS_ORDER,
-    TELEMETRY_PRE_LOSS_ORDER,
-    truth_window_origin,
-)
+from spindoctor.sim.artifact_modes import truth_window_origin
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.feature_loci import FeatureLoci, extract_feature_loci
@@ -57,11 +53,29 @@ from spindoctor.sim.render.telemetry.artifacts import (
     apply_resample_texture,
     apply_reseau_scars,
 )
-from spindoctor.sim.render.telemetry.loss import LOSS_APPLIERS
+from spindoctor.sim.render.telemetry.loss import (
+    TelemetryApplier,
+    TelemetryContext,
+    apply_alternating_lines,
+    apply_compression_truncated_lines,
+    apply_cutout_window,
+    apply_dead_columns,
+    apply_dead_pixels,
+    apply_downlink_gaps,
+    apply_edited_frame,
+    apply_embedded_header,
+    apply_line_garble,
+    apply_missing_blocks,
+    apply_missing_lines,
+    apply_partial_lines,
+    apply_pixel_spikes,
+    apply_truncated_frame,
+)
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.seeds import derive_effect_seed
+from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['apply_telemetry']
+__all__ = ['TELEMETRY_APPLIERS', 'apply_telemetry']
 
 _EMPTY_LOCI = FeatureLoci(
     rows=np.empty(0, dtype=np.int64),
@@ -70,7 +84,7 @@ _EMPTY_LOCI = FeatureLoci(
 )
 
 
-def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
+def apply_telemetry(frame: SimFrame) -> None:
     """Telemetry stage: apply structured data loss and missing-data markers.
 
     Runs after the detector stage, so loss overwrites readout values the way a
@@ -79,131 +93,88 @@ def apply_telemetry(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
     Parameters:
         frame: The frame whose signal plane is modified in place; its
             ``truth['artifacts']`` map receives each applied mode's realized
-            geometry.  Must be at the detector grid (``oversample == 1``).
-        params: Unused; the stage reads the frame's typed scene.  Each mode's resolved
-            configuration and the resolved detector's ADC ceiling, missing-data rate, and
-            calibration are the frame's settings
+            geometry.  Must be on the detector grid (a grid factor of 1).
+            Each mode's resolved configuration and the resolved detector's ADC ceiling,
+            missing-data rate, and calibration are the frame's settings
             (:class:`~spindoctor.sim.render.settings.RenderSettings`).
     """
-    if frame.oversample != 1:
+    if frame.grid.factor != 1:
         raise AssertionError(
             'telemetry runs at the detector grid; downsample must precede it '
-            f'(oversample={frame.oversample})'
+            f'(grid factor {frame.grid.factor})'
         )
     scene = frame.scene
     dp = frame.settings.detector
     modes = frame.settings.telemetry_modes
     marker_dn = navigator_marker(scene)
-    # The loss appliers bound the wrong values they write (garble fills, pixel spikes)
-    # by the ADC ceiling, so an 8-bit camera never carries an impossible DN.
-    dn_ceiling = dp.saturation_dn
     random_seed = scene.random_seed
     adversarial = scene.artifacts is not None and bool(
         declared_value(scene.artifacts, 'adversarial')
     )
     loci = extract_feature_loci(frame.truth, frame.signal.shape) if adversarial else _EMPTY_LOCI
 
-    records: dict[str, Any] = {}
-    # The commanded truth window is resolved first so both compression and
-    # missing_blocks can leave it clean.
-    protect = _resolve_truth_window(
-        modes.get('truth_window'), frame.signal.shape, random_seed, records
+    # The loss appliers bound the wrong values they write (garble fills, pixel spikes)
+    # by the ADC ceiling, so an 8-bit camera never carries an impossible DN.  A
+    # calibrated frame holds I/F; the modes that act on the transmitted DN map it back
+    # first (None on a raw-DN frame).
+    ctx = TelemetryContext(
+        marker_dn=marker_dn,
+        dn_ceiling=dp.saturation_dn,
+        calibration=calibration_map(dp, size_u=frame.signal.shape[1]),
+        loci=loci,
+        adversarial=adversarial,
+        binning=dp.binning,
     )
-    # A calibrated frame holds I/F; the modes that act on the transmitted DN map
-    # it back first (None on a raw-DN frame).
-    calibration = calibration_map(dp, size_u=frame.signal.shape[1])
-
-    # Sub-stage 1: lossy DCT compression, on the transmitted signal before any
-    # packet loss (a lossy codec compresses, then packets drop).  A calibrated
-    # frame is compressed in the DN the spacecraft sent, pedestal included, so a
-    # dark sky keeps its level instead of rounding onto the marker.
-    for mode_name in TELEMETRY_PRE_LOSS_ORDER:
-        cfg = modes.get(mode_name)
-        if cfg is None:
-            continue
+    records: dict[str, Any] = {}
+    # The settings hold the active modes in slot order, so the truth window is resolved
+    # first, compression acts before any loss, and the archive scars act on the
+    # loss-bearing frame.
+    for mode_name, cfg in modes.items():
         mode_rng = np.random.default_rng(derive_effect_seed(random_seed, f'telemetry/{mode_name}'))
-        records[mode_name] = apply_compression_dct(
-            frame.signal, cfg, rng=mode_rng, protect=protect, calibration=calibration
-        )
+        records[mode_name] = TELEMETRY_APPLIERS[mode_name](frame.signal, cfg, mode_rng, ctx)
 
-    # Sub-stage 2: structured data loss.
-    for mode_name in STRUCTURED_LOSS_ORDER:
-        cfg = modes.get(mode_name)
-        if cfg is None:
-            continue
-        mode_rng = np.random.default_rng(derive_effect_seed(random_seed, f'telemetry/{mode_name}'))
-        result = LOSS_APPLIERS[mode_name](
-            frame.signal,
-            cfg,
-            marker_dn=marker_dn,
-            dn_ceiling=dn_ceiling,
-            calibration=calibration,
-            rng=mode_rng,
-            loci=loci,
-            adversarial=adversarial,
-            protect=protect,
-            binning=dp.binning,
-        )
-        records[mode_name] = result
-
-    # Sub-stage 3: archive-processing scars, applied to the already-loss-bearing
-    # frame (they emulate a ground pipeline's reseau removal and geometric
-    # resampling, not raw readout): reseau-removal smudges, then the resample
-    # texture.
-    for mode_name in TELEMETRY_POST_LOSS_ORDER:
-        cfg = modes.get(mode_name)
-        if cfg is None:
-            continue
-        mode_rng = np.random.default_rng(derive_effect_seed(random_seed, f'telemetry/{mode_name}'))
-        if mode_name == 'reseau_scars':
-            records[mode_name] = apply_reseau_scars(frame.signal, cfg, rng=mode_rng)
-        else:
-            records[mode_name] = apply_resample_texture(frame.signal, cfg, rng=mode_rng)
-
-    # Sub-stage 4: the generic missing-data markers.
+    # The generic missing-data markers.
     _apply_missing_data_markers(frame, dp.missing_data_rate, marker_dn, random_seed)
 
     if records:
         frame.truth.setdefault('artifacts', {}).update(records)
 
 
-def _resolve_truth_window(
-    cfg: Mapping[str, Any] | None,
-    shape: tuple[int, int],
-    random_seed: int,
-    records: dict[str, Any],
-) -> tuple[int, int, int, int] | None:
+def _apply_truth_window(
+    signal: NDArrayFloatType,
+    cfg: dict[str, Any],
+    rng: np.random.Generator,
+    ctx: TelemetryContext,
+) -> dict[str, Any]:
     """Resolve the commanded truth-window carve-out (a protected clean region).
 
-    The truth window is a losslessly-clean square that missing_blocks (and,
-    later, compression) must leave untouched.  It is a commanded region:
-    activation is by its ``probability``, drawn from its own stream, and its size
-    resolves through the instrument's shape defaults like every other mode's.
-    Returns the protected ``(v0, v1, u0, u1)`` rectangle, or None when it is not
-    active, and records its geometry.
+    The truth window is a losslessly-clean square that compression and the block and
+    line losses leave untouched.  It is a commanded region: activation is by its
+    ``probability``, and its size resolves through the instrument's shape defaults
+    like every other mode's.  An active window sets the context's protected rectangle,
+    and the frame itself is left unchanged.
 
     Parameters:
-        cfg: The mode's resolved configuration, or None when the scene does not set it.
-        shape: The frame's rows and columns.
-        random_seed: The scene seed.
-        records: The applied modes' truth records, which receive the window's.
+        signal: The frame, whose rows and columns bound the window.
+        cfg: The mode's resolved configuration.
+        rng: The mode's seeded generator, for the activation draw.
+        ctx: The stage's shared context, which receives the protected rectangle.
+
+    Returns:
+        Whether the window is active, and its ``(v0, v1, u0, u1)`` rectangle if so.
     """
-    if cfg is None:
-        return None
-    rng = np.random.default_rng(derive_effect_seed(random_seed, 'telemetry/truth_window'))
     probability = float(cfg['probability'])
     if probability <= 0.0 or not bool(rng.random() < probability):
-        records['truth_window'] = {'active': False}
-        return None
-    size_v, size_u = shape
+        return {'active': False}
+    size_v, size_u = signal.shape
     size = int(cfg['size'])
-    v0, u0 = truth_window_origin(cfg, shape)
+    v0, u0 = truth_window_origin(cfg, signal.shape)
     v0 = max(0, min(v0, size_v))
     u0 = max(0, min(u0, size_u))
     v1 = min(size_v, v0 + size)
     u1 = min(size_u, u0 + size)
-    records['truth_window'] = {'active': True, 'rect': [v0, v1, u0, u1]}
-    return v0, v1, u0, u1
+    ctx.protect = (v0, v1, u0, u1)
+    return {'active': True, 'rect': [v0, v1, u0, u1]}
 
 
 def _apply_missing_data_markers(
@@ -227,3 +198,27 @@ def _apply_missing_data_markers(
     rng = np.random.default_rng(derive_effect_seed(random_seed, 'telemetry'))
     missing_mask = rng.random(size=frame.signal.shape) < missing_data_rate
     frame.signal[missing_mask] = marker_dn
+
+
+# Each telemetry mode's applier, keyed by registry name.  The stage calls the applier of
+# every mode held in its settings, in the registry's slot order.
+TELEMETRY_APPLIERS: dict[str, TelemetryApplier] = {
+    'truth_window': _apply_truth_window,
+    'compression_dct': apply_compression_dct,
+    'cutout_window': apply_cutout_window,
+    'edited_frame': apply_edited_frame,
+    'truncated_frame': apply_truncated_frame,
+    'compression_truncated_lines': apply_compression_truncated_lines,
+    'missing_lines': apply_missing_lines,
+    'partial_lines': apply_partial_lines,
+    'alternating_lines': apply_alternating_lines,
+    'missing_blocks': apply_missing_blocks,
+    'downlink_gaps': apply_downlink_gaps,
+    'line_garble': apply_line_garble,
+    'dead_columns': apply_dead_columns,
+    'pixel_spikes': apply_pixel_spikes,
+    'dead_pixels': apply_dead_pixels,
+    'embedded_header': apply_embedded_header,
+    'reseau_scars': apply_reseau_scars,
+    'resample_texture': apply_resample_texture,
+}

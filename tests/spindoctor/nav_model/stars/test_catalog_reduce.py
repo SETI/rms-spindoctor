@@ -108,6 +108,27 @@ def test_merge_catalogs_drops_exact_duplicates() -> None:
     assert merged[0].pretty_name == 'AAA'
 
 
+def test_merge_catalogs_matches_a_pair_across_ra_zero() -> None:
+    """Two stars 2 arcseconds apart on either side of RA 0 are one star."""
+    earlier = _as_stars([_FakeStar(ra_pm=math.radians(359 + 59 / 60 + 59 / 3600), vmag=8.0)])
+    later = _as_stars([_FakeStar(ra_pm=math.radians(1 / 3600), vmag=8.0)])
+    merged = _merge_catalogs(
+        earlier, later, duplicate_radec=math.radians(5 / 3600), duplicate_vmag=0.1
+    )
+    assert len(merged) == 1
+
+
+def test_merge_catalogs_scales_the_ra_difference_by_cos_dec() -> None:
+    """At DEC 80 degrees an 8 arcsecond RA difference is under 5 arcseconds on the sky."""
+    dec = math.radians(80.0)
+    earlier = _as_stars([_FakeStar(ra_pm=1.0, dec_pm=dec, vmag=8.0)])
+    later = _as_stars([_FakeStar(ra_pm=1.0 + math.radians(8 / 3600), dec_pm=dec, vmag=8.0)])
+    merged = _merge_catalogs(
+        earlier, later, duplicate_radec=math.radians(5 / 3600), duplicate_vmag=0.1
+    )
+    assert len(merged) == 1
+
+
 def test_merge_catalogs_keeps_distant_star() -> None:
     """A star far enough away in DEC is appended even when other fields match."""
     earlier = _as_stars([_FakeStar(ra_pm=0.0, dec_pm=0.0, vmag=5.0)])
@@ -206,6 +227,16 @@ def test_mark_visual_overlaps_skips_separated_stars() -> None:
     assert s2.conflicts == ''
 
 
+def test_mark_visual_overlaps_reaches_a_later_star_with_a_larger_psf() -> None:
+    """A star past a smaller-PSF neighbor in v is still compared when its own PSF reaches."""
+    a = _FakeStar(u=10.0, v=10.0, psf_size=(5, 5))
+    b = _FakeStar(u=30.0, v=14.0, psf_size=(3, 3))
+    c = _FakeStar(u=10.0, v=15.0, psf_size=(11, 11))
+    _mark_visual_overlaps(_as_stars([a, b, c]), overlap_vmag=2.0, color_term=0.0)
+    assert a.conflicts == 'STAR'
+    assert c.conflicts == 'STAR'
+
+
 def test_reduce_catalogs_keeps_ucac4_star_whose_v_is_in_the_next_bin(
     monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
 ) -> None:
@@ -243,6 +274,18 @@ def test_reduce_catalogs_gives_a_ucac4_star_on_a_bin_edge_to_one_bin(
                 apass_mag_v_sigma=0.05,
             )
         ],
+    )
+    out = reduce_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
+    assert len(out) == 1
+
+
+def test_reduce_catalogs_lists_a_tycho2_star_on_a_bin_edge_once(
+    monkeypatch: pytest.MonkeyPatch, fake_obs: FakeObs
+) -> None:
+    """A Tycho-2 star at V 8.0, the edge of two bins that both include it, is kept once."""
+    install_fake_catalogs(
+        monkeypatch,
+        tycho2=[make_star(unique_number=1, ra=0.1, dec=0.0, vmag=8.0)],
     )
     out = reduce_catalogs(cast(Any, fake_obs), DEFAULT_CONFIG)
     assert len(out) == 1
@@ -502,6 +545,163 @@ def test_reduce_catalogs_corrects_sole_source_ucac4_in_place(
     assert out[0].catalog_name == 'ucac4'
     assert out[0].photometry_corrected is True
     assert out[0].vmag == pytest.approx(5.09)
+
+
+class _SizedByMagnitudeObs(FakeObs):
+    """An observation whose PSF window is 9x9 for a star brighter than V 6 and 5x5 otherwise."""
+
+    def star_psf_size(self, star: Any) -> tuple[int, int]:
+        """Return the window of a star by its current magnitude."""
+        return (9, 9) if star.vmag < 6.0 else (5, 5)
+
+
+def _sized_obs(*, v_position: float | None = None) -> FakeObs:
+    """Build a size-by-magnitude observation; a star at RA 0.1 or less sits at ``v_position``."""
+    obs = _SizedByMagnitudeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(10, 10),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_min_vmag=0.0,
+        star_max_vmag=15.0,
+    )
+    if v_position is not None:
+        obs.radec_to_uv = lambda ra, _dec, _tfrac: (50.0, v_position if ra < 0.1 + 5e-7 else 50.0)
+    return obs
+
+
+def test_reduce_catalogs_gives_a_corrected_star_the_window_of_its_corrected_magnitude(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A UCAC4 star listed at V 7.6 and corrected to V 5.09 takes the window of V 5.09."""
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=7.6)],
+        ybsc=[make_star(unique_number=2, ra=0.10, dec=0.0, vmag=5.09, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, _sized_obs()), DEFAULT_CONFIG)
+    assert out[0].psf_size == (9, 9)
+
+
+def test_reduce_catalogs_drops_a_corrected_star_whose_new_window_spills_off_the_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A corrected star whose larger window leaves the extended frame is dropped.
+
+    Row 109 is the last row, so a star at V 107.5 fits the 5x5 window of its listed
+    magnitude and spills with the 9x9 window of its corrected one.  The reference sits a
+    little east, where it fits.
+    """
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=7.6)],
+        ybsc=[make_star(unique_number=2, ra=0.10 + 1e-6, dec=0.0, vmag=5.09, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, _sized_obs(v_position=107.5)), DEFAULT_CONFIG)
+    assert out == []
+
+
+def test_reduce_catalogs_corrects_against_a_reference_brighter_than_the_camera_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A YBSC reference too bright for the camera still corrects its UCAC4 twin, and both drop.
+
+    The camera takes V 0 to 9 with a color term of -0.5, so the YBSC star at V 0.5 and
+    B - V 1.5 has a camera magnitude of -0.25.  Its UCAC4 twin lists V 6.0, which is in
+    range, and would survive as a faint star if the reference never reached it.
+    """
+    obs = FakeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(10, 10),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_min_vmag=0.0,
+        star_max_vmag=9.0,
+        color_term=-0.5,
+    )
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=6.0)],
+        ybsc=[make_star(unique_number=2, ra=0.10, dec=0.0, vmag=0.5, b_v=1.5)],
+    )
+    out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
+    assert out == []
+
+
+def test_reduce_catalogs_reads_a_reference_brighter_than_the_query_bound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A reference below the first query bound still corrects its twin, and both drop.
+
+    The camera takes V 6 to 9 with no color term, so the first YBSC query would start at 6.
+    The YBSC star at V 5.09 is brighter than that, and its UCAC4 twin lists V 7.6, in range.
+    """
+    obs = FakeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(10, 10),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_min_vmag=6.0,
+        star_max_vmag=9.0,
+    )
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=7.6)],
+        ybsc=[make_star(unique_number=2, ra=0.10, dec=0.0, vmag=5.09, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
+    assert out == []
+
+
+def test_reduce_catalogs_reads_a_reference_whose_window_spills_off_the_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A reference past the frame edge still corrects its twin, and both drop.
+
+    The camera takes V 6 to 9, so the YBSC star at V 5.09 is a reference only.  Row 109 is
+    the last row, and a star at V 107.5 has a 9x9 window at V 5.09 that spills and a 5x5
+    window at V 7.6 that fits.  The reference is never drawn, so the edge cut leaves it,
+    and the UCAC4 twin takes its magnitude, falls out of the range, and drops.
+    """
+    obs = _SizedByMagnitudeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(10, 10),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_min_vmag=6.0,
+        star_max_vmag=9.0,
+    )
+    obs.radec_to_uv = lambda _ra, _dec, _tfrac: (50.0, 107.5)
+    install_fake_catalogs(
+        monkeypatch,
+        ucac4=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=7.6)],
+        ybsc=[make_star(unique_number=2, ra=0.10, dec=0.0, vmag=5.09, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
+    assert out == []
+
+
+def test_reduce_catalogs_keeps_an_in_range_star_whose_twin_is_out_of_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A star in range in one catalog is not lost to its out-of-range twin in an earlier one.
+
+    With a color term of -0.5 the Tycho-2 record, whose color is faked from its spectral
+    class, has a camera magnitude below 0, and the YBSC record of the same star, at color
+    0, has 0.3.  Tycho-2 comes first in the merge, so a reference left in it would shadow
+    the YBSC record and then be cut, so the star would be gone.
+    """
+    obs = FakeObs(
+        data=np.zeros((100, 100), dtype=np.float64),
+        extfov_margin_vu=(10, 10),
+        ra_dec_limits_ext_rad=(0.0, 0.5, -0.1, 0.1),
+        star_min_vmag=0.0,
+        star_max_vmag=9.0,
+        color_term=-0.5,
+    )
+    install_fake_catalogs(
+        monkeypatch,
+        tycho2=[make_star(unique_number=1, ra=0.10, dec=0.0, vmag=0.2)],
+        ybsc=[make_star(unique_number=2, ra=0.10, dec=0.0, vmag=0.3, b_v=0.0)],
+    )
+    out = reduce_catalogs(cast(Any, obs), DEFAULT_CONFIG)
+    assert [star.catalog_name for star in out] == ['ybsc']
 
 
 def test_reduce_catalogs_keeps_a_saturated_ucac4_star_inside_the_range(

@@ -26,11 +26,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from spindoctor.sim.artifact_modes import (
-    STRUCTURED_LOSS_ORDER,
-    TELEMETRY_POST_LOSS_ORDER,
-    TELEMETRY_PRE_LOSS_ORDER,
-)
+from spindoctor.sim.artifact_modes import TELEMETRY_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import mode_scene_map
 from spindoctor.sim.instruments.catalog import load_instrument_catalog
 from spindoctor.sim.instruments.navigator_link import navigator_matched_psf
@@ -44,6 +40,7 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.render.detector.params import DetectorParams, resolve_detector_params
 from spindoctor.sim.render.optics.psf import binned_psf_kernel
 from spindoctor.sim.render.optics.stage import optics_margin_px
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.truth import Scene
@@ -63,7 +60,7 @@ class RenderSettings:
     Parameters:
         instrument: The emulated camera's catalog name, with an alias or an unset
             instrument resolved (``generic`` for the generic entry).
-        oversample: The radiance grid's oversampling factor (see
+        grid: The grid the radiance is drawn on, with its oversampling factor (see
             :func:`resolve_render_settings`).
         margin_px: How many detector pixels the planes extend past the frame on each
             side, as far as the optics carry light into the frame (see
@@ -78,11 +75,11 @@ class RenderSettings:
         detector: The resolved detector parameters, among them the active detector
             artifact modes with their resolved configurations.
         telemetry_modes: The resolved configuration of each telemetry artifact mode the
-            scene sets and its camera offers, keyed by mode name.
+            scene sets and its camera offers, keyed by mode name, in slot order.
     """
 
     instrument: str
-    oversample: int
+    grid: RenderGrid
     margin_px: int
     preview: bool
     psf: OpticsPsf | None
@@ -114,7 +111,7 @@ class RenderSettings:
             f'Instrument: {self.instrument} (detector {det.detector_id}, '
             f'{det.detector_model}, {det.data_units})',
             f'Binning: {det.binning}',
-            f'Oversampling: {self.oversample}, frame margin {self.margin_px} px'
+            f'Oversampling: {self.grid.factor}, frame margin {self.margin_px} px'
             + (', fast preview' if self.preview else ''),
             f'PSF: {_format_block(self.psf)}, truncation {self.psf_truncation_px} px',
             f'Distortion: {_format_block(self.distortion)}',
@@ -144,8 +141,8 @@ def _detector_line(det: DetectorParams) -> str:
     """
     if det.detector_model == 'vidicon':
         noise = (
-            f'line read noise {det.vidicon.get("read_noise_line_dn", 0.0):g} DN, '
-            f'pixel read noise {det.vidicon.get("read_noise_pixel_dn", 0.0):g} DN'
+            f'line read noise {det.vidicon_read_noise_line_dn:g} DN, '
+            f'pixel read noise {det.vidicon_read_noise_pixel_dn:g} DN'
         )
         shot = ''
         well = f'full scale {det.full_well_dn:g} DN'
@@ -215,17 +212,17 @@ def resolve_render_settings(scene: Scene, *, preview: bool = False) -> RenderSet
     else:
         oversample = _PSF_OVERSAMPLE if psf is not None else 1
     psf_truncation_px = resolve_psf_truncation_px(scene.instrument)
+    grid = RenderGrid((int(scene.size_v), int(scene.size_u)), oversample)
     return RenderSettings(
         instrument=load_instrument_catalog().canonical_name(scene.instrument),
-        oversample=oversample,
+        grid=grid,
         margin_px=optics_margin_px(
             scene.optics,
             roll_deg=float(declared_value(scene, 'offset_rotation_deg')),
             random_seed=scene.random_seed,
-            frame_size=(scene.size_v, scene.size_u),
             psf_truncation_px=psf_truncation_px if psf is not None else None,
             distortion=distortion,
-            oversample=oversample,
+            grid=grid,
         ),
         preview=preview,
         psf=psf,
@@ -316,12 +313,7 @@ def _resolve_telemetry_modes(scene: Scene) -> dict[str, dict[str, Any]]:
         return {}
     sets = artifacts_mode_maps(scene.artifacts)
     modes: dict[str, dict[str, Any]] = {}
-    for name in (
-        'truth_window',
-        *TELEMETRY_PRE_LOSS_ORDER,
-        *STRUCTURED_LOSS_ORDER,
-        *TELEMETRY_POST_LOSS_ORDER,
-    ):
+    for name in TELEMETRY_MODE_ORDER:
         if name in sets and mode_available(name, scene.instrument):
             modes[name] = resolve_mode_with_catalog(
                 name, mode_scene_map(sets[name]), scene.instrument

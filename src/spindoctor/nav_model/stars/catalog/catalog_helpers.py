@@ -93,6 +93,14 @@ nor 2MASS J and K of grade A-D.  It removes the mean offset of the aperture magn
 from Johnson V, but not the part that depends on the star's color.
 """
 
+REFERENCE_QUERY_BRIGHT_LIMIT_MAG: float = -2.0
+"""Magnitude from which a YBSC or Tycho-2 query reads, at its bright end.
+
+A reference star brighter than the camera's usable range still corrects its saturated
+UCAC4 twin, so the reference queries reach past the bright end of that range as far as
+any star goes: Sirius, the brightest, is V -1.46.
+"""
+
 UCAC4_HALF_MILLIMAG: float = 0.0005
 """Half the step of UCAC4's magnitudes, which it lists in whole millimagnitudes."""
 
