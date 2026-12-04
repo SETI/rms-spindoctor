@@ -147,6 +147,7 @@ def spice_model_feature_types(
     body_mask[4:16, 4:16] = True
     model._body_mask = body_mask
     model._model_img = body_mask.astype(np.float64)
+    model._coverage = body_mask.astype(np.float64)
     model._lit_pixel_count = 0
     model._limb_sampler = _PolylineSampler(
         vertices_vu=np.zeros((limb_vertices, 2), dtype=np.float64),

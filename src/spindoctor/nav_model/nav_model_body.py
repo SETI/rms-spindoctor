@@ -123,6 +123,7 @@ __all__ = [
     'body_edge_in_frame',
     'body_fills_extfov',
     'limb_reliability',
+    'occluded_fraction_for_body',
     'occluder_mask_for_body',
     'shape_features_suppressed',
     'terminator_reliability',
@@ -317,14 +318,14 @@ class _BodyStripArrays:
         lambert: Lambert reflectance, zero off the silhouette; None when the
             configuration does not ask for it.
         resolution: Kilometers per pixel, zero off the silhouette.
-        occluder: Downsampled mask of the pixels a nearer sibling hides; None
-            when no sibling hides any.
+        hidden_fraction: Downsampled fraction of each pixel the nearer siblings
+            cover; None when no sibling covers any.
     """
 
     incidence: Any
     lambert: NDArrayFloatType | None
     resolution: NDArrayFloatType
-    occluder: NDArrayBoolType | None
+    hidden_fraction: NDArrayFloatType | None
 
 
 def _striped_body_quantities(
@@ -387,7 +388,7 @@ def _striped_body_quantities(
     incidence_mask = np.empty((rows, cols), dtype=bool)
     lambert = np.empty((rows, cols), dtype=np.float64) if want_lambert else None
     resolution = np.empty((rows, cols), dtype=np.float64)
-    occluder = np.zeros((rows // oversample_v, cols // oversample_u), dtype=bool)
+    hidden_fraction = np.zeros((rows // oversample_v, cols // oversample_u), dtype=np.float64)
     any_occluder = False
     for start, stop in _strip_bounds(rows, oversample_v):
         strip_bp = Backplane(
@@ -406,7 +407,7 @@ def _striped_body_quantities(
         if lambert is not None:
             lambert[start:stop] = strip_bp.lambert_law(body_name).mvals.filled(0.0)
         resolution[start:stop] = strip_bp.resolution(body_name).mvals.filled(0.0)
-        hidden = occluder_mask_for_body(
+        hidden = occluded_fraction_for_body(
             strip_bp,
             body_name,
             siblings,
@@ -415,7 +416,7 @@ def _striped_body_quantities(
             oversample_u=oversample_u,
         )
         if hidden is not None:
-            occluder[start // oversample_v : stop // oversample_v] = hidden
+            hidden_fraction[start // oversample_v : stop // oversample_v] = hidden
             any_occluder = True
         del strip_bp, strip_incidence, hidden
         release_transient_memory()
@@ -423,7 +424,7 @@ def _striped_body_quantities(
         incidence=np.ma.MaskedArray(incidence, mask=incidence_mask),
         lambert=lambert,
         resolution=resolution,
-        occluder=occluder if any_occluder else None,
+        hidden_fraction=hidden_fraction if any_occluder else None,
     )
 
 
@@ -520,6 +521,69 @@ def body_edge_in_frame(obs: ObsSnapshotInst, body_name: str) -> bool:
     return any_lit and any_dark
 
 
+def occluded_fraction_for_body(
+    restr_bp: Backplane,
+    body_name: str,
+    siblings: list[tuple[str, float]],
+    subject_range_km: float,
+    *,
+    oversample_v: int,
+    oversample_u: int,
+) -> NDArrayFloatType | None:
+    """Fraction of each pixel of a body's bbox grid that nearer sibling bodies cover.
+
+    A sibling occludes the subject body only when its inventory center range
+    is strictly nearer; the per-sample depth test in
+    :meth:`oops.backplane.Backplane.where_in_front` then decides which samples
+    the nearer body actually hides.  The union over every nearer sibling is
+    taken sample by sample and averaged down to the discrete grid the caller's
+    masks live on, so each pixel holds the share of its samples hidden.
+
+    Parameters:
+        restr_bp: Backplane over the subject body's oversampled bbox
+            meshgrid.
+        body_name: SPICE name of the subject body.
+        siblings: ``(body_name, range_km)`` for the other bodies in the FOV.
+        subject_range_km: Center range of the subject body in kilometers;
+            only strictly nearer siblings are considered.
+        oversample_v: Vertical oversample factor of ``restr_bp``'s meshgrid.
+        oversample_u: Horizontal oversample factor of that meshgrid.
+
+    Returns:
+        The bbox-local fraction in ``[0, 1]``, or ``None`` when no sibling is
+        nearer or none hides any sample (the common case costs nothing).
+
+    Raises:
+        Exception: Whatever the backplane raised for an occluder, after it is
+            logged.  Leaving that occluder's contribution out would keep the
+            caller's arc, template or mask untrimmed, which is a model claiming
+            the subject body is visible where a nearer one hides it -- a wrong
+            answer rather than no answer.
+    """
+    nearer = [name for name, rng in siblings if rng < subject_range_km]
+    if not nearer:
+        return None
+    hidden_union: NDArrayBoolType | None = None
+    for sibling_name in nearer:
+        try:
+            hidden = restr_bp.where_in_front(sibling_name, body_name)
+            hidden_over = hidden.mvals.filled(False).astype(bool)
+        except Exception as exc:
+            # One line here; the orchestrator logs the traceback when it fails
+            # the image.
+            IMAGE_LOGGER.error(
+                'Body %s: occlusion by %s could not be evaluated: %s',
+                body_name,
+                sibling_name,
+                exc,
+            )
+            raise
+        hidden_union = hidden_over if hidden_union is None else (hidden_union | hidden_over)
+    if hidden_union is None or not hidden_union.any():
+        return None
+    return filter_downsample(hidden_union.astype(np.float64), oversample_v, oversample_u)
+
+
 def occluder_mask_for_body(
     restr_bp: Backplane,
     body_name: str,
@@ -531,11 +595,8 @@ def occluder_mask_for_body(
 ) -> NDArrayBoolType | None:
     """Union silhouette of nearer sibling bodies over a body's bbox grid.
 
-    A sibling occludes the subject body only when its inventory center range
-    is strictly nearer; the per-pixel depth test in
-    :meth:`oops.backplane.Backplane.where_in_front` then decides which pixels
-    the nearer body actually hides.  The result is downsampled to the same
-    discrete grid the caller's masks live on.
+    A pixel is in the mask when the nearer siblings cover at least half of it,
+    by :func:`occluded_fraction_for_body`.
 
     Shared by the shape-based body model and the haze model so both derive
     body-body occlusion from one implementation; the caller supplies the
@@ -555,37 +616,19 @@ def occluder_mask_for_body(
     Returns:
         The bbox-local boolean occluder mask, or ``None`` when no sibling is
         nearer or none hides any pixel (the common case costs nothing).
-
-    Raises:
-        Exception: Whatever the backplane raised for an occluder, after it is
-            logged.  Leaving that occluder's contribution out would keep the
-            caller's arc, template or mask untrimmed, which is a model claiming
-            the subject body is visible where a nearer one hides it -- a wrong
-            answer rather than no answer.
     """
-    nearer = [name for name, rng in siblings if rng < subject_range_km]
-    if not nearer:
+    fraction = occluded_fraction_for_body(
+        restr_bp,
+        body_name,
+        siblings,
+        subject_range_km,
+        oversample_v=oversample_v,
+        oversample_u=oversample_u,
+    )
+    if fraction is None:
         return None
-    occluder: NDArrayBoolType | None = None
-    for sibling_name in nearer:
-        try:
-            hidden = restr_bp.where_in_front(sibling_name, body_name)
-            hidden_over = hidden.mvals.filled(False).astype(bool)
-        except Exception as exc:
-            # One line here; the orchestrator logs the traceback when it fails
-            # the image.
-            IMAGE_LOGGER.error(
-                'Body %s: occlusion by %s could not be evaluated: %s',
-                body_name,
-                sibling_name,
-                exc,
-            )
-            raise
-        hidden_local = (
-            filter_downsample(hidden_over.astype(np.float64), oversample_v, oversample_u) >= 0.5
-        )
-        occluder = hidden_local if occluder is None else (occluder | hidden_local)
-    if occluder is None or not occluder.any():
+    occluder: NDArrayBoolType = fraction >= 0.5
+    if not occluder.any():
         return None
     return occluder
 
@@ -646,6 +689,8 @@ class NavModelBody(NavModelBodyBase):
         self._inventory = inventory
         self._siblings: list[tuple[str, float]] = list(siblings or [])
         self._occluder_mask: NDArrayBoolType | None = None
+        self._covered_mask: NDArrayBoolType | None = None
+        self._coverage: NDArrayFloatType | None = None
         self._model_img: NDArrayFloatType | None = None
         self._body_mask: NDArrayBoolType | None = None
         self._limb_mask: NDArrayBoolType | None = None
@@ -985,6 +1030,13 @@ class NavModelBody(NavModelBodyBase):
             incidence_scalar.expand_mask().mask, dtype=bool
         )
         body_mask_valid = ~body_mask_invalid
+        # The share of each pixel's samples that land on the body, from the
+        # silhouette alone: 1 inside, a fraction on the limb, 0 off the body.
+        coverage_local = filter_downsample(
+            (~np.ma.getmaskarray(oversampled_incidence_mvals)).astype(np.float64),
+            oversample_v,
+            oversample_u,
+        )
         limb_mask_neighbor = (
             shift_array(body_mask_invalid, (-1, 0))
             | shift_array(body_mask_invalid, (1, 0))
@@ -1024,7 +1076,9 @@ class NavModelBody(NavModelBodyBase):
                 local_model = local_model + 0.05
                 local_model[body_mask_invalid] = 0.0
             else:
-                local_model = body_mask_valid.astype(np.float64)
+                # A flat disc, averaged over each pixel like the Lambert law
+                # above, so a limb pixel holds the share of it the body covers.
+                local_model = coverage_local.copy()
             if body_config.use_albedo and body_name in body_config.geometric_albedo:
                 albedo = body_config.geometric_albedo[body_name]
                 local_model = local_model * albedo
@@ -1044,6 +1098,9 @@ class NavModelBody(NavModelBodyBase):
         limb_mask[v_slice, u_slice] = limb_mask_local
         terminator_mask[v_slice, u_slice] = terminator_local
         body_mask[v_slice, u_slice] = body_mask_valid
+        coverage = obs.make_extfov_zeros()
+        coverage[v_slice, u_slice] = coverage_local
+        self._coverage = coverage
 
         # km/pixel is queried at the oversampled grid and downsampled to
         # match the masks.  When the predicted silhouette is empty the
@@ -1058,15 +1115,22 @@ class NavModelBody(NavModelBodyBase):
             km_per_pixel_local = np.zeros_like(body_mask_valid, dtype=np.float64)
 
         # Body-body occlusion: every predicted pixel a nearer sibling body
-        # hides is dropped from the limb / terminator polylines (so the DT fit
-        # never chases an arc the image does not show) and, promoted to extfov
-        # coordinates, is trimmed out of the disc template (so the correlator
-        # does not score against disc brightness that is not there).
-        occluder_local = strips.occluder
+        # covers by half or more is dropped from the limb / terminator
+        # polylines (so the DT fit never chases an arc the image does not
+        # show) and from the visible-lit fraction.  The disc template loses
+        # only the pixels the nearer bodies cover whole: in a pixel they cover
+        # in part, the image still holds this body's share of the light, and
+        # the template composer weights it by what the nearer body leaves open.
+        hidden_local = strips.hidden_fraction
+        occluder_local: NDArrayBoolType | None = None
         occluder_ext = obs.make_extfov_false()
-        if occluder_local is not None:
+        covered_ext = obs.make_extfov_false()
+        if hidden_local is not None:
+            occluder_local = hidden_local >= 0.5
             occluder_ext[v_slice, u_slice] = occluder_local & body_mask_valid
+            covered_ext[v_slice, u_slice] = (hidden_local >= 1.0) & body_mask_valid
         self._occluder_mask = occluder_ext
+        self._covered_mask = covered_ext
 
         limb_sampler = _build_polyline_sampler(
             local_mask=limb_mask_local,
@@ -1279,6 +1343,7 @@ class NavModelBody(NavModelBodyBase):
         """Construct the BODY_DISC feature (template + geometry + flags)."""
         assert self._model_img is not None
         assert self._body_mask is not None
+        assert self._coverage is not None
         # ``compose_template_features`` expects the template payload to be a
         # postage-stamp sized to ``bbox_extfov_vu``.  ``self._model_img`` is
         # an extfov-shaped buffer with non-zero values only inside the body
@@ -1287,15 +1352,19 @@ class NavModelBody(NavModelBodyBase):
         v_min, u_min, v_max, u_max = self._bbox_extfov_vu
         template_img = self._model_img[v_min:v_max, u_min:u_max].copy()
         template_mask = self._body_mask[v_min:v_max, u_min:u_max].copy()
+        template_coverage = self._coverage[v_min:v_max, u_min:u_max].copy()
         # A nearer sibling body hides part of this disc; the image shows the
-        # occluder there, not this body, so drop the occluded pixels from the
-        # template.  Correlating against disc brightness that is not present
-        # would be a coherent mismatch the correlator's robust machinery
-        # absorbs rather than discounts.
-        if self._occluder_mask is not None:
-            occluded_bbox = self._occluder_mask[v_min:v_max, u_min:u_max]
-            template_img[occluded_bbox] = 0.0
-            template_mask[occluded_bbox] = False
+        # occluder there, not this body, so drop the pixels it covers whole
+        # from the template.  Correlating against disc brightness that is not
+        # present would be a coherent mismatch the correlator's robust
+        # machinery absorbs rather than discounts.  A pixel the nearer body
+        # covers only in part keeps this body's light, and the composer gives
+        # it the share the nearer body's coverage leaves open.
+        if self._covered_mask is not None:
+            covered_bbox = self._covered_mask[v_min:v_max, u_min:u_max]
+            template_img[covered_bbox] = 0.0
+            template_mask[covered_bbox] = False
+            template_coverage[covered_bbox] = 0.0
         return NavFeature(
             feature_id=f'body_disc:{self._body_name}',
             feature_type=NavFeatureType.BODY_DISC,
@@ -1325,6 +1394,7 @@ class NavModelBody(NavModelBodyBase):
             ),
             template_img=template_img,
             template_mask=template_mask,
+            template_coverage=template_coverage,
         )
 
     def _maybe_build_terminator(self, shape: BodyShape) -> NavFeature | None:
