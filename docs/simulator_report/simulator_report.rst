@@ -2136,8 +2136,9 @@ Summary
   limb that isn't the circle the fit assumes.
 * The disc, blob, ring edge, and star field are quantization-free: they recover
   any offset -- whole, near-boundary, or arbitrary fraction -- to a few hundredths
-  of a pixel. The disc and blob recover most tightly (~0.01 px) on the sweeps'
-  Lambert bodies. The limb holds a ~0.24 px residual on its lunar-Lambert sweep
+  of a pixel. The disc and blob recover most tightly (~0.01 px) on the phase
+  sweeps' Lambert bodies, and the disc's two offset sweeps carry a steady error of
+  0.06 to 0.08 px. The limb holds a ~0.24 px residual on its lunar-Lambert sweep
   body and the ring a ~0.03 px residual.
 * The star field recovers a dim field to a median 0.0009 px and a bright field, whose
   stars all saturate, to a median 0.0012 px: a star whose core is cut flat at the
