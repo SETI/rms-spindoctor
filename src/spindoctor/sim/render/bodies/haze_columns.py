@@ -307,8 +307,9 @@ class HazeColumns:
     def reflecting_scale(self, height: float | NDArrayFloatType) -> float | NDArrayFloatType:
         """The size of the level that the haze reflects from, relative to the body.
 
-        The level where the tangent optical depth is 1, or the surface when the
-        column is thinner than that.
+        The level where the tangent optical depth of the smooth exponential column is
+        1, or the surface when that column is thinner than that.  A detached shell
+        leaves the level where it is.
 
         Parameters:
             height: The haze's falloff length.
