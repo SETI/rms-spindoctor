@@ -346,6 +346,40 @@ def test_body_disc_with_rotation_fitting_reports_its_pivot(
     assert result.abstained_pivot_vu == pytest.approx(feature.geometry.predicted_center_vu)
 
 
+def test_body_disc_pivot_leaves_out_a_disc_wholly_on_unread_pixels(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A disc wholly on unread pixels moves no shift, so the pivot is the read disc's center."""
+    shape = (120, 240)
+    image = disc_image(shape, (60.0, 60.0), 15.0)
+    seen, hidden = (
+        _make_disc_feature(
+            name,
+            extfov_shape=shape,
+            image_center_vu=center,
+            radius=15.0,
+            planted_offset_vu=(1.0, -1.0),
+            subject_range_km=range_km,
+        )
+        for name, center, range_km in (
+            ('moonA', (60.0, 60.0), 1.0e6),
+            ('moonB', (60.0, 180.0), 2.0e6),
+        )
+    )
+    sensor_mask = np.ones(shape, dtype=bool)
+    sensor_mask[:, 120:] = False
+    context = dataclasses.replace(
+        make_nav_context(
+            image, extfov_margin_vu=(8, 8), fit_camera_rotation=True, max_rotation_deg=5.0
+        ),
+        sensor_mask_ext=sensor_mask,
+    )
+    result = BodyDiscCorrelateNav().navigate([seen, hidden], context)
+    assert isinstance(seen.geometry, BodyDiscGeometry)
+    assert result.abstained_pivot_vu == pytest.approx(seen.geometry.predicted_center_vu)
+
+
 def _navigate_with_cov_terms(
     monkeypatch: pytest.MonkeyPatch,
     feature: NavFeature,

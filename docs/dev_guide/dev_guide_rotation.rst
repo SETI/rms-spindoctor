@@ -127,10 +127,10 @@ own feature moved, which under a roll is the offset about the boresight only whe
 feature is at the boresight. Each such result therefore records the point it measured
 its shift at,
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`:
-the mean of the discs' predicted centers, the weighted mean of the blobs' predicted
-centers, the centroid of the annulus
-template's painted pixels, Titan's predicted center, the star's predicted position, or
-the centroid of the limb's or terminator's vertices.
+the mean of the predicted centers of the discs on read pixels, the weighted mean of the
+blobs' predicted centers, the centroid of the annulus template's painted pixels, Titan's
+predicted center, the star's predicted position, or the centroid of the limb's or
+terminator's vertices.
 As soon as pass 1 has run, the orchestrator combines the angles of the techniques that
 fitted one, the solvers, each weighted by the inverse of its angle variance. Like the
 ensemble, it sets an at-edge result aside while any result is inside the search window,

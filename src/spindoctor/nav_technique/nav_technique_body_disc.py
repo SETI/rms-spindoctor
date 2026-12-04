@@ -110,6 +110,41 @@ def _composite_pivot_vu(features: list[NavFeature]) -> tuple[float, float]:
     return float(cv), float(cu)
 
 
+def _discs_read_at_offset(
+    features: list[NavFeature],
+    read_mask_ext: NDArrayBoolType,
+    offset_vu: tuple[float, float],
+) -> list[NavFeature]:
+    """Return the discs whose template lands on a read pixel at the measured offset.
+
+    The correlation reads only sensor pixels, so a disc whose template, moved by the
+    offset, lies wholly on unread pixels took no part in the measured shift.  The offset
+    is rounded to whole pixels, and a template pixel moved off the array is unread.
+
+    Parameters:
+        features: BODY_DISC features carrying a template payload.
+        read_mask_ext: ``True`` where a sensor pixel was read, extended frame.
+        offset_vu: The measured offset ``(dv, du)``; a predicted pixel ``(v, u)`` is seen
+            at ``(v + dv, u + du)``.
+
+    Returns:
+        The discs with at least one template pixel on a read pixel, in input order; every
+        disc when none has one.
+    """
+    dv, du = round(offset_vu[0]), round(offset_vu[1])
+    h, w = read_mask_ext.shape
+    read: list[NavFeature] = []
+    for feat in features:
+        assert feat.template_mask is not None  # _filter_disc_features keeps templated discs
+        rows, cols = np.nonzero(feat.template_mask)
+        vs = rows + feat.geometry.bbox_extfov_vu[0] + dv
+        us = cols + feat.geometry.bbox_extfov_vu[1] + du
+        inside = (vs >= 0) & (vs < h) & (us >= 0) & (us < w)
+        if bool(read_mask_ext[vs[inside], us[inside]].any()):
+            read.append(feat)
+    return read if read else features
+
+
 class BodyDiscCorrelateNav(NavTechnique):
     """Body-disc full-disc NCC translation fit (multi-body, Z-buffer paint).
 
@@ -180,9 +215,12 @@ class BodyDiscCorrelateNav(NavTechnique):
         set.  A disc's appearance changes too little as it turns for the
         correlation to measure the camera's roll, so with rotation fitting on the
         technique reports angle ``0.0`` with the unobservable sentinel, and the
-        point its shift was measured at, the centroid of the bodies' predicted
-        centers, for the orchestrator to convert with the angle the other
-        techniques agree on.
+        point its shift was measured at, for the orchestrator to convert with the
+        angle the other techniques agree on.  That point is the centroid of the
+        predicted centers of the bodies whose template, moved by the measured
+        offset, lands on at least one read sensor pixel; a body wholly on unread
+        pixels took no part in the shift.  When no body lands on a read pixel, every
+        body's center is averaged.
 
         Parameters:
             features: Feature list filtered to this technique's accepted
@@ -306,7 +344,11 @@ class BodyDiscCorrelateNav(NavTechnique):
                 covariance = embed_rotation_unobservable(covariance_2x2)
                 rotation_rad = 0.0
                 sigma_rotation_rad = rotation_unobservable_sigma_rad()
-                abstained_pivot_vu = _composite_pivot_vu(eligible)
+                abstained_pivot_vu = _composite_pivot_vu(
+                    _discs_read_at_offset(
+                        eligible, np.asarray(context.sensor_mask_ext, bool), (dv, du)
+                    )
+                )
             at_edge = bool(ncc_result['at_edge'])
             assert self.confidence_spec is not None  # set as class attribute
             confidence, breakdown = evaluate_sigmoid_combination(
