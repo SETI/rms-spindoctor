@@ -124,10 +124,11 @@ and its control shows, grayed out, the value used by the simulator. Checking the
 writes that value, and clearing it removes the setting again. When the editor cannot
 tell which value the simulator will use, such as a body's kilometers per pixel or a
 haze's second asymmetry term, the control is blank while the box is clear, and its
-tooltip says that the simulator works the value out. This holds in every tab. Checking
-the box of a blank row writes the setting's default, or else the control's smallest
-value. A body's two semi-axes are
-always set. A new body sets its name, its range, and its semi-axes, and leaves every
+tooltip says that the simulator works the value out. A control is blank as well when
+the simulator's value lies outside the values that the control can write, such as the
+zero length that turns a bloom off, and its tooltip gives the simulator's value. This
+holds in every tab. Checking the box of a blank row writes the setting's default, or else
+the control's smallest value. A body's two semi-axes are always set. A new body sets its name, its range, and its semi-axes, and leaves every
 other setting out.
 
 Each control shows the value used by the simulator to draw the frame. If the scene does not

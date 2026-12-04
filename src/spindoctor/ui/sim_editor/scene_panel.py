@@ -139,6 +139,12 @@ _UNKNOWN_NOTES = {
     ),
 }
 
+# The tooltip line of an unset row whose renderer's value lies outside the values the row
+# can write.
+_UNWRITABLE_NOTE = (
+    'The renderer uses {value} while the key is unset, which is outside the values this '
+    'row can write, so the row is blank while the key is unset.'
+)
 
 # The range of a value that a spin box can hold: a C int.
 _SPIN_BOX_MIN = -(2**31)
@@ -177,7 +183,10 @@ class FieldRow(QWidget):
         self.editor = self._build_editor()
         layout.addWidget(self.set_check)
         layout.addWidget(self.editor, stretch=1)
-        # The renderer's value while the key is unset, or None when it is unknown.
+        # The renderer's value while the key is unset when it lies outside the values the
+        # row can write, or None.
+        self._unwritable: Any = None
+        # The renderer's value while the key is unset, or None when the row is blank.
         self._unset_value: Any = self._renderer_value(None)
         # The value the scene loaded for the key, until the operator edits the row.
         self._loaded: Any = None
@@ -351,20 +360,29 @@ class FieldRow(QWidget):
     def _renderer_value(self, value: Any) -> Any:
         """The value an unset row shows, given the renderer's value from the panel.
 
+        A renderer's number outside the control's range, such as the 0 that turns a
+        bloom off where the row writes only a positive length, is kept for the tooltip,
+        and the row is blank, since checking the row could not write that number.
+
         Parameters:
             value: The renderer's value, :data:`UNKNOWN`, or None when the panel cannot
                 say it.
 
         Returns:
             ``value`` itself, the declared default in place of None, False for a flag, or
-            None when the renderer's value is unknown.
+            None when the row is blank.
         """
+        self._unwritable = None
         if self.control.kind == 'flag':
             return False
         if value is UNKNOWN:
             return None
         if value is None:
             return self.control.declaration.default
+        control = self.control
+        if control.kind in ('int', 'float') and not control.minimum <= value <= control.maximum:
+            self._unwritable = value
+            return None
         return value
 
     def _refresh_state(self) -> None:
@@ -384,8 +402,12 @@ class FieldRow(QWidget):
         self.label.setEnabled(available)
         note = '' if available else f'{self._unavailable}\n\n'
         if not self.is_set() and self._unset_value is None:
-            reader = 'test' if self.control.declaration.boundary == 'test' else 'render'
-            note = f'{_UNKNOWN_NOTES[reader]}\n\n{note}'
+            if self._unwritable is not None:
+                blank = _UNWRITABLE_NOTE.format(value=self._unwritable)
+            else:
+                reader = 'test' if self.control.declaration.boundary == 'test' else 'render'
+                blank = _UNKNOWN_NOTES[reader]
+            note = f'{blank}\n\n{note}'
         self.label.setToolTip(note + self.control.tooltip)
         self.editor.setToolTip(note + self.control.tooltip)
         self.set_check.setToolTip(note + self._set_tooltip)

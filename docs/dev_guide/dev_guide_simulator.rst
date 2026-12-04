@@ -5816,10 +5816,12 @@ value the renderer draws with:
   does for the PSF keys while the render does not apply a PSF. The row's tooltip says that the
   renderer works the value out; for an ``expected`` key, it says that the test of the
   navigated frame does. Examples are a body's ``km_per_pixel``, a haze's ``g2`` and
-  ``detached_px``, and the ``spk_error`` reference range. The General panel marks
-  ``noise_seed`` ``UNKNOWN`` while the random seed lies outside the range of an explicit
-  noise seed, so checking the row writes a seed that validation accepts. Checking a blank
-  row writes the declared default, or else the control's first or smallest value.
+  ``detached_px``, and the ``spk_error`` reference range. A row is blank as well when the
+  renderer's number lies outside the control's range, so checking the row cannot write
+  it; the tooltip gives the renderer's number. Examples are the 0 that turns off the
+  ``bloom`` mode's ``bloom_length`` and an unset ``noise_seed`` whose random seed is
+  larger than the largest noise seed. Checking a blank row writes the declared default,
+  or else the control's first or smallest value.
 * **Values outside a control's range.** A control shows the nearest end of its range.
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum. An
   integer too large for a Qt spin box, such as a ``random_seed`` of ``2**31``, shows a

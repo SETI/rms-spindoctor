@@ -468,6 +468,23 @@ def test_an_unset_window_shows_the_centered_window(model: Any) -> None:
     assert _row(model, 'cutout_window', 'rect').editor.value() == [25, 75, 35, 105]
 
 
+def test_an_unset_bloom_length_says_why_its_row_is_blank(model: Any) -> None:
+    """The renderer's 0, which turns the bloom off, is outside the row's positive lengths."""
+    _load(model, _GENERIC)
+    _effective(model)
+    row = _row(model, 'bloom', 'bloom_length')
+    assert row.editor.toolTip().startswith('The renderer uses 0 while the key is unset')
+
+
+def test_checking_an_unset_bloom_length_writes_a_positive_length(model: Any) -> None:
+    """Checking the blank row writes the row's smallest length, which validation accepts."""
+    _load(model, _GENERIC)
+    _enable(model, 'bloom')
+    _effective(model)
+    _row(model, 'bloom', 'bloom_length').set_check.setChecked(True)
+    assert model.sim_params['artifacts']['bloom']['bloom_length'] == 1
+
+
 def test_camera_bias_shows_under_its_detector_artifacts(model: Any) -> None:
     """nhlorri's bias structure shows the camera's values under its detector artifacts."""
     scene = {'instrument': 'nhlorri', 'size_v': 100, 'size_u': 100, 'random_seed': 1}
@@ -563,8 +580,10 @@ def _mismatches(model: Any, scene: dict[str, Any]) -> list[str]:
             if in_scene or value is None:
                 continue
             if value == 0 and row.control.minimum > 0:
-                # The renderer leaves a positive-integer key off, and 0 is not a value that
-                # the row can show; a later phase makes such a row blank.
+                # The renderer leaves a positive-integer key off, and the row cannot write
+                # 0, so the row is blank.
+                if row.editor.text() != '':
+                    found.append(f'{scene["instrument"]} {name}.{key}: {row.editor.text()!r}')
                 continue
             tol = 0.5 * 10 ** -(row.control.decimals or 0) + 1e-12
             if isinstance(value, (list, tuple)):

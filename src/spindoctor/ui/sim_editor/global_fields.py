@@ -19,10 +19,10 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrument_names
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.truth import NOISE_SEED_MAX, Expected, SkyCounts, SpkError
+from spindoctor.sim.scene.truth import Expected, SkyCounts, SpkError
 from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.support.status_reason import NavStatusReason
-from spindoctor.ui.sim_editor.scene_panel import UNKNOWN, BlockPanel, TopLevelPanel
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, TopLevelPanel
 
 # The seed given by the editor to a new scene.
 NEW_SCENE_RANDOM_SEED = 42
@@ -76,10 +76,7 @@ def general_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     """The value used by the renderer for each general key that it derives from another.
 
     The detector noise follows the random seed while the scene leaves ``noise_seed``
-    out.  A random seed outside the range of an explicit ``noise_seed`` is marked
-    :data:`~spindoctor.ui.sim_editor.scene_panel.UNKNOWN`, so the row is blank in place of
-    a value that checking it would write and validation would refuse.  Every other
-    general key falls back to its declared default.
+    out.  Every other general key falls back to its declared default.
 
     Parameters:
         scene: A scene mapping.
@@ -91,8 +88,7 @@ def general_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
         typed = parse_scene(scene)
     except SimSceneValidationError:
         return {}
-    seed = typed.random_seed
-    return {'noise_seed': seed if 0 <= seed <= NOISE_SEED_MAX else UNKNOWN}
+    return {'noise_seed': typed.random_seed}
 
 
 def build_general_panel(
