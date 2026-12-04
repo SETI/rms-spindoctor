@@ -116,6 +116,40 @@ def test_a_faint_outer_neighbor_is_ignored() -> None:
     assert _star_reason(star, [star, other], 1024, 'NAC') == ''
 
 
+@pytest.mark.parametrize(
+    ('camera', 'fields', 'reason'),
+    [
+        ('NAC', {'_snr2r': 150.0}, ''),
+        ('WAC', {'_snr2r': 150.0}, 'low_snr'),
+        ('NAC', {'raw_max': 2762.0}, 'near_saturation'),
+        ('WAC', {'raw_max': 2762.0}, ''),
+    ],
+)
+def test_the_cuts_follow_the_camera(camera: str, fields: dict[str, Any], reason: str) -> None:
+    """A signal-to-noise ratio or peak between the cameras' limits is judged per camera."""
+    star = _star(500.0, 500.0)
+    star.update(fields)
+    assert _star_reason(star, [star], 1024, camera) == reason
+
+
+@pytest.mark.parametrize(
+    ('camera', 'distance', 'dmag', 'reason'),
+    [
+        ('NAC', 23.0, 5.0, 'neighbor'),
+        ('WAC', 23.0, 5.0, ''),
+        ('NAC', 40.0, 2.0, ''),
+        ('WAC', 40.0, 2.0, 'outer_neighbor'),
+    ],
+)
+def test_the_isolation_margins_follow_the_camera(
+    camera: str, distance: float, dmag: float, reason: str
+) -> None:
+    """A neighbor between the cameras' magnitude margins is judged per camera."""
+    star = _star(500.0, 500.0)
+    other = _star(500.0, 500.0 + distance, index=1, vmag=9.0 + dmag)
+    assert _star_reason(star, [star, other], 1024, camera) == reason
+
+
 def test_a_frame_of_the_other_camera_is_left_out() -> None:
     """A narrow angle frame in a wide angle measurement is left out, with its reason."""
     record = {

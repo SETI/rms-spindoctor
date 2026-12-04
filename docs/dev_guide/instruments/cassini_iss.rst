@@ -890,7 +890,8 @@ The uncertainties are the scatter of bootstrap resamples of whole frames. In
 ``util/star_photometry/cassini_nac_psf/``, beside the summary and a plot, every frame
 is listed with the reason it was left out. Every star on an accepted frame that was
 used is listed with its reason, and so is every star measured at a signal-to-noise
-ratio of 30 or more that is unblended, unsaturated, unsmeared, and on data. The best kernel of the simulator's form,
+ratio of 30 or more that has no blend, no body or ring conflict, and no smear, lies on
+data, is not saturated, and has both raw and calibrated photometry. The best kernel of the simulator's form,
 ``{sigma 0.74, w 0.68, r0 0.32, n 2.69}``, misfits the stars at a chi-square of 4.5 per
 point: it falls too fast from 8 to 12 pixels and too slowly beyond 16 pixels. The entry
 keeps the tuned kernel.
@@ -987,7 +988,9 @@ pixels 28% too faint (5 sigma). The stars' rings beyond 16 pixels move by up to
 2.3e-6 when the outer neighbor margin goes from 2 to 3 magnitudes; those from 4 to 10
 pixels move by less than 3%, and those from 10 to 16 pixels by 8% to 12%. In
 ``util/star_photometry/cassini_wac_psf/`` the frames and stars are listed with their
-reasons in the same way, beside the summary and the plot. Measured about their
+reasons in the same way, beside the summary and the plot. The table of stars lists the
+same ones: those used, and those measured at a signal-to-noise ratio of 30 or more that
+meet the clean-star rule given for the NAC. Measured about their
 own centers, the stars give encircled-energy radii of 1.03 and 1.80 pixels at 50% and
 80% through the realism match's estimator, against 1.15 and 1.93 for the
 ``coiss_wac`` kernel. The entry keeps its kernel until the per-camera wing form is
