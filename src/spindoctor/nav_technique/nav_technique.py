@@ -37,10 +37,12 @@ __all__ = [
     'add_size_scaled_model_error',
     'boresight_extfov_vu',
     'convert_abstained_shift',
+    'edge_offset_angle_variance',
     'embed_rotation_unobservable',
     'filter_technique_names',
     'log_confidence_breakdown',
     'offset_about_boresight',
+    'outline_angle_variance_ratio',
     'refuse_rotation_at_limit',
     'reported_position_vu',
     'rotation_pivot_distance_px',
@@ -341,6 +343,82 @@ def rotation_pivot_distance_px(
     center_u = float(image_shape_vu[1]) / 2.0
     dist = math.hypot(float(pivot_vu[0]) - center_v, float(pivot_vu[1]) - center_u)
     return max(dist, 1.0)
+
+
+def outline_angle_variance_ratio(
+    vertices_vu: NDArrayFloatType,
+    normals_vu: NDArrayFloatType,
+    weights: NDArrayFloatType,
+    pivot_vu: tuple[float, float],
+) -> float:
+    """Return how much less precisely an outline fixes a turn than a shift.
+
+    An edge fit measures each vertex's motion along its normal.  A shift ``(dv, du)``
+    moves a vertex along its normal ``n`` by ``n . (dv, du)``, and a small turn by
+    ``theta`` about the pivot moves it by ``theta n . perp(x - P)``.  From those motions
+    and the vertices' weights, the fit's information matrix in shift and angle is
+    formed, and its inverse is the shape of the fit's covariance.  The ratio of that
+    inverse's angle variance to the mean of its two shift variances is returned:
+    multiplied by a shift variance in square pixels, it gives the angle variance in
+    square radians that the same outline carries.  The ratio depends only on the
+    outline's geometry and the relative weights.  An outline that a turn barely moves,
+    such as a circle about its own center, gives a large ratio.
+
+    Parameters:
+        vertices_vu: ``(N, 2)`` vertex positions in pixels.
+        normals_vu: ``(N, 2)`` unit normals.
+        weights: ``(N,)`` relative vertex weights.
+        pivot_vu: The pivot ``P`` of the turn.
+
+    Returns:
+        The ratio in square radians per square pixel, or ``inf`` when the outline does
+        not fix both shift components and the angle.
+    """
+    lever = np.asarray(vertices_vu, np.float64) - np.asarray(pivot_vu, np.float64)
+    normals = np.asarray(normals_vu, np.float64)
+    turn_motion = normals[:, 1] * lever[:, 0] - normals[:, 0] * lever[:, 1]
+    jacobian = np.column_stack([normals[:, 0], normals[:, 1], turn_motion])
+    information = jacobian.T @ (np.asarray(weights, np.float64)[:, None] * jacobian)
+    eigenvalues = np.linalg.eigvalsh(information)
+    if not eigenvalues[-1] > 0.0 or eigenvalues[0] <= 1e-12 * eigenvalues[-1]:
+        return math.inf
+    shape = np.linalg.inv(information)
+    return float(shape[2, 2]) / (0.5 * float(shape[0, 0] + shape[1, 1]))
+
+
+def edge_offset_angle_variance(
+    vertices_vu: NDArrayFloatType,
+    normals_vu: NDArrayFloatType,
+    weights: NDArrayFloatType,
+    pivot_vu: tuple[float, float],
+    *,
+    edge_offset_px: float,
+) -> float:
+    """Return the angle variance an outline's edge offset adds to an edge fit's own.
+
+    An edge fit's covariance counts each vertex's misplacement as independent, but the
+    offset between a predicted outline and the image edge runs coherently along it, so
+    it does not average down over vertices.  The fit's unweighted RMS edge residual
+    measures that offset on each frame.  It is turned into an angle by the outline's
+    angle-to-shift variance ratio (:func:`outline_angle_variance_ratio`): the result is
+    the variance of the turn that moves the outline as far as a shift by the residual
+    would.
+
+    Parameters:
+        vertices_vu: ``(N, 2)`` vertex positions in pixels.
+        normals_vu: ``(N, 2)`` unit normals.
+        weights: ``(N,)`` the fit's final vertex weights.
+        pivot_vu: The pivot the fit turned about.
+        edge_offset_px: The fit's unweighted RMS edge residual in pixels.
+
+    Returns:
+        The variance in square radians, or ``inf`` when the outline does not fix the
+        angle or the residual is not finite.
+    """
+    ratio = outline_angle_variance_ratio(vertices_vu, normals_vu, weights, pivot_vu)
+    if not (math.isfinite(ratio) and math.isfinite(edge_offset_px)):
+        return math.inf
+    return ratio * edge_offset_px * edge_offset_px
 
 
 def log_confidence_breakdown(

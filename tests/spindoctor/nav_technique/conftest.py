@@ -189,6 +189,30 @@ def rolled_predicted_vu(
     )
 
 
+def ellipse_polyline(
+    center_vu: tuple[float, float], semi_v: float, semi_u: float, n_vertices: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return a closed ellipse's vertices and outward unit normals, each ``(N, 2)``.
+
+    Parameters:
+        center_vu: The ellipse's center.
+        semi_v: The semi-axis along v.
+        semi_u: The semi-axis along u.
+        n_vertices: How many vertices, evenly spaced in the parametric angle.
+
+    Returns:
+        The vertices and the outward unit normals.
+    """
+    angles = np.linspace(0.0, 2.0 * np.pi, n_vertices, endpoint=False)
+    vertices = np.stack(
+        [center_vu[0] + semi_v * np.sin(angles), center_vu[1] + semi_u * np.cos(angles)],
+        axis=-1,
+    )
+    normals = np.stack([np.sin(angles) / semi_v, np.cos(angles) / semi_u], axis=-1)
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+    return vertices.astype(np.float64), normals.astype(np.float64)
+
+
 def rolled_lm_refine(
     *,
     boresight_vu: tuple[float, float],
@@ -231,6 +255,35 @@ def rolled_lm_refine(
         )
 
     return refine
+
+
+def forged_rotation_fit(
+    n_vertices: int, *, rotation_rad: float, raw_rms_px: float, offset_vu: tuple[float, float]
+) -> LMRefineResult:
+    """Return a converged rotation fit with unit weights and the given edge residual.
+
+    Parameters:
+        n_vertices: How many vertices the fit weighed.
+        rotation_rad: The fitted angle.
+        raw_rms_px: The fit's unweighted RMS edge residual.
+        offset_vu: The fitted shift about the pivot.
+
+    Returns:
+        The fit, whose angle variance is ``1e-6`` square radians.
+    """
+    return LMRefineResult(
+        offset_vu=offset_vu,
+        rotation_rad=rotation_rad,
+        covariance=np.diag([0.04, 0.04, 1.0e-6]).astype(np.float64),
+        residuals_px=np.zeros(n_vertices, dtype=np.float64),
+        weights=np.ones(n_vertices, dtype=np.float64),
+        rms_px=raw_rms_px,
+        raw_rms_px=raw_rms_px,
+        iterations=5,
+        converged=True,
+        inlier_count=n_vertices,
+        degenerate=False,
+    )
 
 
 def ellipse_outline(
