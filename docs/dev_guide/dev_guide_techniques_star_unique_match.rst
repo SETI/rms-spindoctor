@@ -782,10 +782,11 @@ Call path traced through
      keeps the pairs whose residual is within ``max_residual_px`` (and, when rotation is
      fitted, whose rotation is below ``max_rotation_deg``), and orders them by support.
      ``choose_pair`` judges them best supported first, sets aside every pair that agrees
-     with a solution ``refute_pair`` refutes (``TwoStarAssignment.agrees_with``), and chooses the brightest of the equally supported
-     survivors. Report it, or a spurious result when another survivor is within
-     ``pair_vote_peak_factor`` of its brightness or every pair is refuted; when no pair
-     passes the residual cross-check, fall back to the 1-star path.
+     with a solution ``refute_pair`` refutes (``TwoStarAssignment.agrees_with``), and
+     chooses the brightest of the equally supported survivors. Report it, or a spurious
+     result when another survivor is within ``pair_vote_peak_factor`` of its brightness or
+     every pair is refuted. When no pair passes the cross-check (the residual
+     limit and, when rotation is fitted, the rotation limit), fall back to the 1-star path.
    - **1-star path.**  When fewer than two stars are usable (or no pair passed), pair
      each searched star with each of its candidates (``lone_star_hypotheses``), judge
      each by its sharpness and by the other stars absent where it puts them, and choose

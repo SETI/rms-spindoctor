@@ -262,12 +262,15 @@ over any candidate whose turn reaches it, as every other technique's fit does:
 - A wide-offset seed rests on two anchor pairings: two catalog anchors paired with two
   detection anchors fix the turn as well as the shift. A seed is kept when both anchors
   fit within the inlier tolerance and its shift about the boresight lies inside the search
-  window. Each seed then brings two anchor inliers, so a seed reaches :math:`k` inliers
+  window. Three catalog anchors and six detection anchors make 90 pairings to try: three
+  pairs of catalog anchors, each against 30 ordered pairs of detections. A pairing that
+  fails these checks never becomes a seed, so only the distinct seeds kept count as
+  trials. Each seed then brings two anchor inliers, so a seed reaches :math:`k` inliers
   with probability :math:`P(\mathrm{Binom}(N_{\text{cat}} - 2,\, p) \ge k - 2)`, and the
-  expected number of chance locks multiplies that by the number of seeds kept. When only
-  one catalog star is trusted as an anchor, no pair can be formed, and the seeds are
-  shifts from that star as when the turn is not fitted. They still lock a field whose turn
-  moves its stars less than the inlier tolerance.
+  expected number of chance locks multiplies that by the number of distinct seeds kept.
+  When only one catalog star is trusted as an anchor, no pair can be formed, and the seeds
+  are shifts from that star as when the turn is not fitted. They still lock a field whose
+  turn moves its stars less than the inlier tolerance.
 
 With the turn not fitted, every stage works as the sections above describe.
 
@@ -499,9 +502,11 @@ are the ones in the packaged file.
   is skipped as an anchor (its brightness ordering is uncertain) but can still be a
   corroborating inlier.
 - ``wide_offset_anchor_detections`` — int, packaged value ``6`` (count). Number of
-  brightest detections paired against each catalog anchor to form the seed offsets. The
-  product with ``wide_offset_anchor_catalog`` bounds the seed (trial) count entering the
-  false-lock model.
+  brightest detections paired against the catalog anchors to form the seeds. Without a
+  fitted turn, each catalog anchor paired with each of these detections is one seed
+  offset, so the seed (trial) count entering the false-lock model is at most the product
+  of the two anchor counts. With a fitted turn, each pair of catalog anchors is fitted to
+  each ordered pair of these detections instead (`When the camera's turn is fitted`_).
 - ``wide_offset_false_lock_budget`` — float, packaged value ``0.01`` (expected count).
   Maximum expected number of chance locks (of the achieved inlier count, over the
   evaluated bright-anchor seeds) under a uniform-random-detection null; a candidate is
