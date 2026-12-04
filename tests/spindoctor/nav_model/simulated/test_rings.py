@@ -423,6 +423,7 @@ _RING_GRID: dict[str, float] = {
     'center_u': _SIZE / 2.0,
     'opening_deg_obs': 90.0,
     'node_deg': 0.0,
+    'km_per_pixel': 1.0,
 }
 
 

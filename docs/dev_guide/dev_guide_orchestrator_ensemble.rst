@@ -9,7 +9,11 @@ Overview
 per-technique :class:`~spindoctor.nav_technique.technique_result.NavTechniqueResult` into a
 single :class:`~spindoctor.nav_orchestrator.nav_result.NavResult`. The orchestrator invokes the
 ensemble twice per image: once after pass 1 (to derive the pass-2 prior) and once on the
-union of pass-1 and pass-2 results (to produce the final answer). The reconciliation
+union of pass-1 and pass-2 results (to produce the final answer). On a camera that fits a
+roll, the orchestrator has already restated the shift of every result that could not
+measure one about the boresight, with the angle the other techniques agreed on, so the
+ensemble compares offsets that all mean the same thing (see :doc:`dev_guide_rotation`).
+The reconciliation
 has five steps: spurious results are dropped, at-edge results are dropped unless
 removing them empties the set, the surviving results are grouped by Mahalanobis-distance
 agreement, the highest summed-confidence group wins, and the within-group results are
@@ -586,9 +590,10 @@ other values builds a variant with :func:`dataclasses.replace`.
   packaged value ``1.0e-9``. Cutoff for :func:`scipy.linalg.pinvh`.
 - :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.max_allowed_rotation_deg` —
   float, packaged value ``5.0``. Small-angle bound on a 3-DoF result's rotation magnitude.
-  Every contributing technique clamps its rotation fit to this bound, so a result arriving
-  outside it is an upstream programming error and raises
-  :class:`~spindoctor.support.exceptions.NavContractError`.
+  The orchestrator reports any result whose angle reaches the camera's
+  ``max_rotation_deg`` as spurious before the ensemble sees it (see
+  :doc:`dev_guide_rotation`), so a result arriving outside this bound is an upstream
+  programming error and raises :class:`~spindoctor.support.exceptions.NavContractError`.
 - :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.body_witness_shape_lock_max_phase_deg`
   — float, packaged value ``60.0``. Phase ceiling below which the pose-free centroid is
   treated as a trustworthy position witness for the shape-lock veto; past it the

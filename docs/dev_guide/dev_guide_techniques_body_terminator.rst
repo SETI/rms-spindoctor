@@ -108,6 +108,8 @@ Sources of uncertainty
 The reported covariance is the Moore-Penrose pseudoinverse of the M-estimator information
 matrix at convergence, scaled by the per-vertex Tukey weights, with the calibrated
 ``model_error_floor_px`` (4.32 px) added in quadrature to the translation diagonal.
+When the camera's roll is fitted, the angle's variance also carries the variance of the
+turn that the fit's edge offset amounts to (see the call path below).
 It does not capture
 systematic biases (an under-modeled per-body albedo gradient propagates straight into the
 covariance) and it does not capture model-side uncertainty in the SPICE prediction itself.
@@ -348,12 +350,17 @@ Call path traced through
    :func:`~spindoctor.nav_technique.dt_fitting.coarse_polarity_search_scored` on the edge mask,
    the gradient image, and the polyline vertices / polarity normals to obtain an integer seed
    offset. The polarity weighting keeps the lit disc's limb, rings, or a neighboring body from
-   out-scoring the true terminator arc and mis-seeding the LM.
+   out-scoring the true terminator arc and mis-seeding the LM. When rotation is fit (step 4), the search
+   also runs on the model turned to each angle of a grid within the rotation limit, and the
+   best angle seeds the LM with its shift; see the rotation seed in
+   :doc:`dev_guide_techniques_dt_fitting`.
 4. Decide whether to fit camera rotation by reading
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`. When rotation
    is fit, the rotation pivot is set to the centroid of the concatenated vertices and the
    pivot-to-image-center distance is computed via
-   :func:`~spindoctor.nav_technique.nav_technique.rotation_pivot_distance_px`.
+   :func:`~spindoctor.nav_technique.nav_technique.rotation_pivot_distance_px`. The offset the
+   technique reports is converted from that pivot to the boresight (see
+   :doc:`dev_guide_rotation`).
 5. Call :func:`~spindoctor.nav_technique.dt_fitting.lm_subpixel_refine` with the polyline,
    per-vertex sigmas, the edge DT, the gradient image, the integer seed, and the rotation
    options.
@@ -369,12 +376,29 @@ Call path traced through
      ``None``.
    - **Rotation fit.**
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.covariance_px2` is the
-     (3, 3) translation + rotation information matrix.
+     inverse of the (3, 3) translation + rotation information matrix, with the edge-offset
+     term below added to the angle's variance.
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.rotation_rad` is the
      converged angle and
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.sigma_rotation_rad` is the
      square root of its diagonal. An unexpected covariance shape raises
      :exc:`RuntimeError`.
+   - **Rotation fit, angle left out.** When the angle's sigma reaches
+     :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.max_rotation_deg`, the
+     terminator reports ``rotation_rad = 0.0`` with the unobservable sentinel, its shift about
+     the vertex centroid unconverted, and that centroid as
+     :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`,
+     for the orchestrator to convert with the angle the other techniques agree on (see
+     :doc:`dev_guide_rotation`).
+
+   **The angle's edge-offset term.** As for the limb (see
+   :doc:`dev_guide_techniques_body_limb`), the information matrix counts each vertex's
+   misplacement as independent, while the offset between the predicted terminator and the
+   image edge runs coherently along the arc.
+   :func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance` multiplies
+   the square of the fit's unweighted RMS edge residual by the outline's angle-to-shift
+   variance ratio, and the product is added to the angle's variance. A circular terminator arc looks the same after a turn about the
+   circle's center, so its angle is always left out.
 
 7. Apply the at-edge tests against translation axis bounds and the rotation cap, plus the
    spurious tests: the degenerate flag, the Tukey-weighted RMS and the unweighted (raw)

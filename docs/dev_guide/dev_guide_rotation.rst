@@ -22,25 +22,46 @@ first is about the measurement: whether the residual is frame-varying
 rather than one common value a fixed frame-kernel correction would
 remove; what the per-frame fit costs, since it turns every technique's
 2x2 covariance into a 3x3 one; and whether the instrument's corrected
-pointing is wanted as a C-kernel, because a fitted rotation turns about
-a per-technique pivot the result does not record and therefore cannot be
-expressed as an attitude at all. An instrument with the flag on writes
+pointing is wanted as a C-kernel. The corrected C-matrix does not yet
+compose a shift with a twist, so an instrument with the flag on writes
 no corrected C-kernels.
 
-The pivot is the deeper of those. Rotation is fitted per technique, and
-each technique turns about its own center -- a vertex centroid for the
-DT techniques, a composite centroid for the disc, a weighted catalog
-centroid for the star fits. A rigid rotation by theta about pivot P and
-the same rotation about pivot Q differ by the pure translation
-``(I - R(theta))(P - Q)``, so two techniques describing one physical
-twist report *different translations*, which the ensemble then fuses as
-though they were comparable. For a fraction of a degree across a couple
-of hundred pixels of pivot separation that disagreement is of order a
-pixel. A fitted rotation is therefore not a well-defined quantity while
-the pivot varies, which is a stronger objection than the kernel one: it
-is wrong rather than merely unusable. Fitting every technique about the
-FOV center removes it and needs no pivot field recorded anywhere; that
-is the direction of the standing rotation design.
+The boresight convention
+------------------------
+
+Rotation is fitted per technique, and each fit turns about whatever center
+suits it. A rigid rotation by theta about pivot P and the same rotation
+about pivot Q differ by the pure translation ``(I - R(theta))(P - Q)``, so
+two techniques describing one physical twist find *different translations*.
+For a fraction of a degree across a couple of hundred pixels of pivot
+separation the difference is of order a pixel, the size of the offsets
+being measured.
+
+Every technique therefore reports its offset about one point, the
+**boresight**: the image position of the camera's optical axis.
+:attr:`~spindoctor.obs.obs_snapshot.ObsSnapshot.boresight_vu` defines it as
+``fov.uv_from_los(+Z)``, the position the field of view maps camera +Z to,
+so a field of view that models distortion places it with the distortion
+included. The offset comes first and the turn after it: a feature predicted
+at ``x`` is found at ``B + R (x - B + d)``. That is how the simulator plants
+a roll, so a simulated frame's planted offset is the offset a technique
+should report.
+
+Each technique keeps fitting about its own pivot and converts on the way
+out. A fit that turns about ``P`` and then shifts by ``s`` places ``x`` at
+``R (x - P) + P + s``. Equating that with the convention gives
+``d = R^T (s - (R - I)(P - B))``, which
+:func:`~spindoctor.nav_technique.nav_technique.offset_about_boresight`
+computes, carrying the covariance of ``(s, theta)`` through the same
+relation. An angle whose variance is the unobservable sentinel has no
+measured uncertainty to carry, so then only the shift block is turned by
+``R^T``. Because the convention is fixed, no result needs a pivot field, and
+the ensemble fuses offsets that mean the same thing.
+
+The search-window test that sets ``at_edge`` reads the shift about the fit's
+own pivot, which is how far the matched features moved, and the conversion
+comes after it. Under a large roll, an offset about a distant boresight can
+exceed the search margin while the features themselves moved only a little.
 
 The measured per-instrument twist and its frame-to-frame scatter are in
 :doc:`/fov_distortion_report/fov_distortion_report`. What each
@@ -78,23 +99,66 @@ Each technique's covariance grows from 2x2 to 3x3; the
 ensemble's combined output carries an optional ``rotation_rad`` field
 that is populated only on 3-DoF runs.
 
-The rotation pivot is the natural geometric center for each technique:
+Each technique that fits a rotation turns about its own pivot and converts its offset
+to the boresight (see `The boresight convention`_) before it reports:
 
 * :class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav`,
   :class:`~spindoctor.nav_technique.nav_technique_body_terminator.BodyTerminatorNav`,
   :class:`~spindoctor.nav_technique.nav_technique_ring_edge.RingEdgeNav`: the
-  centroid of the polyline vertices.
-* :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`,
-  :class:`~spindoctor.nav_technique.nav_technique_ring_annulus.RingAnnulusNav`:
-  the centroid of the predicted body / planet centers carried on the
-  template payloads (the 3-D NCC pyramid pre-rotates each level's
-  template about that pivot). ``BodyDiscCorrelateNav`` converts its offset to the
-  field-of-view center before it reports, which is the convention this chapter sets for
-  every technique.
-* :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`:
-  the centroid of the inlier matched-point set.
-* :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`
-  in 2-star mode: the centroid of the two predicted positions.
+  centroid of the polyline vertices, the pivot handed to the Levenberg-Marquardt fit.
+  ``RingEdgeNav`` converts before it projects a rank-deficient covariance, and judges
+  rank deficiency on the fit's own covariance.
+* :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`,
+  :class:`~spindoctor.nav_technique.nav_technique_star_refine.StarRefineNav`, and
+  :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`
+  in 2-star mode: the Procrustes translation ``det_centroid - R @ cat_centroid``
+  turns about pixel ``(0, 0)`` of the extended frame. Its covariance is stated about
+  the weighted catalog centroid, where the shift and the angle are uncorrelated, so
+  the translation is first restated about that centroid with
+  :func:`~spindoctor.nav_technique.nav_technique.shift_about_pivot` and converted
+  from there.
+
+A technique that cannot measure a roll (``BodyDiscCorrelateNav``, ``BodyBlobNav``,
+``RingAnnulusNav``, ``TitanHazeNav``, the one-star paths of ``StarFieldFromCatalogNav``,
+``StarUniqueMatchNav``, and ``StarRefineNav``, and ``BodyLimbNav`` and
+``BodyTerminatorNav`` when the angle's sigma reaches ``max_rotation_deg``)
+reports ``rotation_rad = 0.0`` with the unobservable sentinel. Its shift is how far its
+own feature moved, which under a roll is the offset about the boresight only when the
+feature is at the boresight. Each such result therefore records the point it measured
+its shift at,
+:attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`:
+the mean of the predicted centers of the discs that show on read pixels, the weighted
+mean of the blobs' predicted centers, the centroid of the annulus template's pixels that
+land on read pixels, Titan's predicted center, the star's predicted position, or the
+centroid of the limb's or terminator's vertices.
+As soon as pass 1 has run, the orchestrator combines the angles of the techniques that
+fitted one, the solvers, each weighted by the inverse of its angle variance. Like the
+ensemble, it sets an at-edge result aside while any result is inside the search window,
+so the angle comes from the evidence the ensemble keeps. When the combined angle's 1-sigma uncertainty is smaller than the camera's ``max_rotation_deg``,
+that angle is the agreed one, and the orchestrator converts every pass-1 result that
+could not measure a roll with it
+(:func:`~spindoctor.nav_technique.nav_technique.convert_abstained_shift`). This happens
+before the pass-1 ensemble checks which results agree. Unconverted, a shift measured
+500 px from the boresight differs from the offset by about 9 px under a 1 degree roll,
+and the ensemble would report a conflict that is not there. A converted result keeps
+its own angle, ``0.0``, and its sentinel; only its shift and the shift's covariance
+change. A pass-2 result that could not measure a roll is converted with the same angle
+before the final ensemble. When no solver measured an angle, every result is used as it
+stands.
+
+The agreed angle also goes to pass 2, on the pass-2 context
+(:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.prior_rotation_rad`).
+``StarRefineNav`` looks for each star where pass 1 places it, at
+:math:`B + R (x - B + d)` with :math:`d` the prior offset, rather than at
+:math:`x + d`. Its refinement window is a few pixels across, and away from the boresight
+even a small roll moves a star out of it. With two or more stars it fits the angle
+again and reports the total angle.
+
+A fitted angle at or past the camera's ``max_rotation_deg`` is a failed fit. The
+orchestrator reports such a result as spurious, with zero confidence
+(:func:`~spindoctor.nav_technique.nav_technique.refuse_rotation_at_limit`), so it never
+reaches the ensemble, whose small-angle check then guards only against a defect in the
+code.
 
 Per-technique strategy
 ======================
@@ -107,39 +171,44 @@ third Levenberg-Marquardt parameter. The shared
 the convergence test). The Jacobian against ``theta`` is computed by
 central differences on the rotated-vertex DT samples; the M-estimator
 information matrix at convergence is inverted via ``pinvh`` to produce
-the 3x3 covariance.
+the 3x3 covariance. The fit starts from a seed that carries an angle: each
+technique runs its integer search on the model turned to each angle of a grid
+within ``±max_rotation_deg``, one pixel of turn at the farthest vertex per
+step, and seeds the fit with the best angle and its shift (see the rotation
+seed in :doc:`dev_guide_techniques_dt_fitting`).
+``BodyLimbNav`` and ``BodyTerminatorNav`` also measure the coherent
+offset between the predicted outline and the image edge, as the fit's unweighted RMS edge
+residual. That residual squared, times the outline's angle-to-shift variance ratio, is the
+variance of the turn that moves the outline as far as the offset does, and it is added to
+the angle's variance
+(:func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance`). They leave
+the angle out when the angle's sigma reaches ``max_rotation_deg`` (see
+:doc:`dev_guide_techniques_body_limb`).
 
-Template-NCC techniques search rotation around the existing translation pyramid
-(:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`
-is the one that does; see :doc:`dev_guide_techniques_body_disc`):
-
-1. The full translation pyramid runs on the unrotated template and picks the
-   correlation mode, raw or gradient.
-2. A scan scores 11 angles spanning ``±max_rotation_deg`` (1° apart at the default 5°
-   cap) on the image and template shrunk to a quarter of their size, each by the NCC
-   of its strongest whole-pixel peak.
-3. Starting from the best scan angle and its peak, the rotation and the shift are
-   refined together, first on the shrunk surfaces and then twice at full resolution. The
-   refinement maximizes the NCC over the template mask, with the template resampled by
-   cubic spline at each trial pose, so the angle can fall between the scan's samples. It
-   stays within ``±max_rotation_deg``, and at full resolution within one scan step of
-   the answer on the shrunk surfaces.
-4. The full translation pyramid runs once more at the refined angle, in the mode from
-   step 1, and its answer is reported with that rotation.
-
-The rotation diagonal of the 3x3 covariance carries the unobservable
-sentinel, because the NCC is not a likelihood and its curvature along the
-rotation axis has no calibrated relation to a variance.
+The disc correlation
+(:class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`) does
+not fit an angle. A single disc looks nearly the same at every angle, and what does
+change as it turns (the terminator and the shading) is what its template predicts least
+well. On real frames, an angle fitted to one disc was rarely within 0.1 degrees of the
+roll the stars measured, and its uncertainty did not tell the good frames from the bad.
+The disc correlation therefore measures a shift only and leaves the angle to the other
+techniques (see :doc:`dev_guide_techniques_body_disc`).
 
 Star techniques fit a 2-D similarity transform (rotation + translation,
 no scale).
 :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`
 in 2-star mode rotates the catalog pair onto the detected pair via
-``atan2(cross, dot)`` of the centroid-relative vectors.
+``atan2(cross, dot)`` of the centroid-relative vectors. It refuses a pair
+whose rotation reaches ``max_rotation_deg``, and it compares two pairs by
+where they put the searched stars, since two solutions can share a
+translation and still turn the field apart.
 :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`
 runs the orthogonal-Procrustes (Kabsch) SVD on the inlier set; the
 ``det(U @ Vt)`` correction column keeps the result a proper rotation
-(no reflection).
+(no reflection). Its search for the inliers allows the same rotation: a
+turn of 1.5° moves a star 300 px from the boresight by about 8 px, four
+times its inlier tolerance, so a search by translation alone would miss
+it (:doc:`dev_guide_techniques_star_field`).
 :class:`~spindoctor.nav_technique.nav_technique_star_refine.StarRefineNav`
 runs the same Procrustes on the per-star residuals when at least two
 inliers survive. The 1-star path always reports rotation as
@@ -187,6 +256,15 @@ Single-link clustering by Mahalanobis distance, the precision-weighted
 information-form merge, and the rank-deficiency check all extend
 naturally to 3-D — see
 :doc:`dev_guide_orchestrator` for the underlying math.
+
+The fused angle is a circular mean of the members' angles, each weighted by the
+inverse of the angle variance its technique reports. Once a result is stated about
+the boresight, its shift and its angle are correlated through the lever arm from the
+technique's own pivot to the boresight, so the angle's information conditional on the
+shift grows with that lever arm. Weighting by it would favor a feature far from the
+boresight over one near it that measured the angle just as well. The fused covariance
+still comes from the full information-form merge, cross terms included (see
+:doc:`dev_guide_uncertainty`).
 
 JSON output
 ===========

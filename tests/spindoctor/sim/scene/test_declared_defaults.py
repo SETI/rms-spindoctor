@@ -187,7 +187,12 @@ _RING_BASE = frame_scene(
                     'ae_px': 1.0,
                     'long_peri_deg': 20.0,
                     'rate_peri_deg_per_day': 15.0,
-                    'modes': [{'m': 3, 'amp_px': 0.8, 'peri_deg': 40.0}],
+                    'modes': [
+                        {'m': 3, 'amp_px': 0.8, 'peri_deg': 40.0, 'pattern_speed_deg_per_day': 30.0}
+                    ],
+                    'inclination_modes': [
+                        {'m': 2, 'amp_px': 0.6, 'node_deg': 50.0, 'pattern_speed_deg_per_day': 20.0}
+                    ],
                     'edge_wave': {
                         'amp_px': 0.8,
                         'wavelength_px': 6.0,
@@ -371,12 +376,28 @@ def _same(first: tuple[NDArrayFloatType, str], second: tuple[NDArrayFloatType, s
     return bool(np.array_equal(first[0], second[0])) and first[1] == second[1]
 
 
+def _with_outer_orbit(scene: dict[str, Any], position: int) -> dict[str, Any]:
+    """A copy of a scene whose band at ``position`` gives its outer edge as an orbit.
+
+    The outer orbit copies the ringlet's full orbit, its modes, inclination modes, and
+    edge wave included, moved outward past the band's own semimajor axis.
+    """
+    features = scene['ring_system']['features']
+    band = copy.deepcopy(features[position])
+    outer = copy.deepcopy(features[0]['orbit'])
+    outer['a_px'] = band['orbit']['a_px'] + band.pop('width_px')
+    band['outer_orbit'] = outer
+    return _with(scene, ('ring_system', 'features', position), band)
+
+
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
     bases = {'bodies': _BODY_BASE, 'ring_system': _RING_BASE, 'artifacts': _ARTIFACTS_BASE}
     scene = bases.get(str(path[0]), _BASE)
     for needed, value in _CONTEXT.get(path, {}).items():
         scene = _with(scene, needed, value)
+    if path[:2] == ('ring_system', 'features') and path[3:4] == ('outer_orbit',):
+        scene = _with_outer_orbit(scene, int(path[2]))
     return scene
 
 

@@ -170,6 +170,76 @@ def test_ring_annulus_recovers_planted_offset_single_annulus(
     assert result.diagnostics.annulus_count == 1
 
 
+def test_ring_annulus_reports_its_template_centroid_when_rotation_is_fitted(
+    make_nav_context: NavContextFactory,
+) -> None:
+    """Without an angle of its own, the shift is stated at the template's centroid."""
+    shape = (180, 180)
+    image = _render_annulus_image(shape, (90.0, 90.0), 14.0, 28.0)
+    feature = _make_annulus_feature(
+        'SATURN',
+        extfov_shape=shape,
+        image_center_vu=(90.0, 90.0),
+        inner_radius=14.0,
+        outer_radius=28.0,
+        planted_offset_vu=(2.0, -3.0),
+    )
+    context = make_nav_context(image, extfov_margin_vu=(16, 16), fit_camera_rotation=True)
+    result = RingAnnulusNav().navigate([feature], context)
+    assert result.abstained_pivot_vu == pytest.approx((88.0, 93.0), abs=0.05)
+
+
+def test_ring_annulus_pivot_leaves_out_template_pixels_on_unread_pixels(
+    make_nav_context: NavContextFactory,
+) -> None:
+    """Only the template pixels the offset puts on read pixels place the pivot."""
+    shape = (180, 320)
+    image = _render_annulus_image(shape, (90.0, 90.0), 14.0, 28.0)
+    features = [
+        _make_annulus_feature(
+            name,
+            extfov_shape=shape,
+            image_center_vu=center,
+            inner_radius=14.0,
+            outer_radius=28.0,
+            planted_offset_vu=(2.0, -3.0),
+            subject_range_km=range_km,
+        )
+        for name, center, range_km in (
+            ('SATURN', (90.0, 90.0), 1.5e9),
+            ('URANUS', (90.0, 240.0), 3.0e9),
+        )
+    ]
+    sensor_mask = np.ones(shape, dtype=bool)
+    sensor_mask[:, 160:] = False
+    context = dataclasses.replace(
+        make_nav_context(image, extfov_margin_vu=(16, 16), fit_camera_rotation=True),
+        sensor_mask_ext=sensor_mask,
+    )
+    result = RingAnnulusNav().navigate(features, context)
+    assert result.abstained_pivot_vu == pytest.approx((88.0, 93.0), abs=0.05)
+
+
+def test_ring_annulus_pivot_is_unset_for_an_empty_template(
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A template with no painted pixel places no pivot."""
+    shape = (180, 180)
+    image = _render_annulus_image(shape, (90.0, 90.0), 14.0, 28.0)
+    feature = _make_annulus_feature(
+        'SATURN',
+        extfov_shape=shape,
+        image_center_vu=(90.0, 90.0),
+        inner_radius=14.0,
+        outer_radius=28.0,
+    )
+    assert feature.template_mask is not None
+    empty = dataclasses.replace(feature, template_mask=np.zeros_like(feature.template_mask))
+    context = make_nav_context(image, extfov_margin_vu=(16, 16), fit_camera_rotation=True)
+    result = RingAnnulusNav().navigate([empty], context)
+    assert result.abstained_pivot_vu is None
+
+
 def test_ring_annulus_multi_planet_z_buffer_paint(
     make_nav_context: NavContextFactory,
 ) -> None:

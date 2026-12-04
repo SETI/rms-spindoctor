@@ -12,9 +12,11 @@ kind, with one builder per kind.
 Every length in a layout is in the caller's radial unit.  The builder scales the
 feature's ring-plane pixel keys by its ``scale`` argument: the oversampling factor on
 the image side, which draws on the render grid, and 1 on the navigator side, which
-predicts on the detector grid.  The radii themselves come from the feature's orbit
-(:func:`spindoctor.sim.shared.ring.compute_orbit_radii`).  Each radius in a layout is a
-:data:`RingRadius`, which says where the radius lies relative to the orbit.
+predicts on the detector grid.  A length given in km is first divided by the ring
+system's ``km_per_pixel``.  The radii themselves come from the feature's orbit
+(:func:`spindoctor.sim.shared.ring.compute_orbit_radii`), and the outer edge of a band
+from :func:`band_outer_orbit`.  Each radius in a layout is a :data:`RingRadius`, which
+says where the radius lies relative to the orbit.
 
 The module reads only the idealized feature types, so a layout carries only catalog
 knowledge, which both sides are entitled to (see ``spindoctor.sim.scene``).
@@ -28,6 +30,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
+from spindoctor.sim.shared.ring import RingOrbit, ring_length_px, ring_orbit
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.sim.scene.idealized_ring import (
@@ -50,6 +53,7 @@ __all__ = [
     'RingRadius',
     'RingSlope',
     'RingWave',
+    'band_outer_orbit',
     'ring_feature_layout',
 ]
 
@@ -66,10 +70,11 @@ bound that uses this stays exact rather than approximate.
 RingProfile = Literal['band', 'step', 'ramp', 'wave']
 
 #: A radius of a feature at each longitude: ``orbit`` is the orbit radius, ``widened``
-#: the radius of the orbit widened by the feature's width
-#: (:meth:`~spindoctor.sim.shared.ring.RingOrbit.widened`), and ``linear_end`` the
-#: radius one width outward of the orbit radius, where a ramp's linear part ends.  On an
-#: eccentric orbit the last two differ, because widening the orbit keeps its ``ae``.
+#: the radius of the band's outer edge (:func:`band_outer_orbit`: the orbit widened by
+#: the feature's width, :meth:`~spindoctor.sim.shared.ring.RingOrbit.widened`, or the
+#: band's own outer orbit), and ``linear_end`` the radius one width outward of the orbit
+#: radius, where a ramp's linear part ends.  On an eccentric orbit the last two differ,
+#: because widening the orbit keeps its ``ae``.
 RingRadius = Literal['orbit', 'widened', 'linear_end']
 
 #: Which boundary of a feature an edge is: the ``inner`` or ``outer`` side of a band,
@@ -132,7 +137,7 @@ class RingFeatureLayout:
         side: The side of its orbit that a one-sided feature fills, or the end of a
             ramp that carries ``tau``; None for the kinds without a side.
         width: The band's radial width, which places the widened orbit; None for the
-            kinds without a band.
+            kinds without a band and for a band with its own outer orbit.
         slope: The linear part of a ramp's profile; None for the other kinds.
         wave: The shape of a density wave; None for the other kinds.
         breakpoints: The radii where the optical depth steps or bends, at which the
@@ -143,7 +148,8 @@ class RingFeatureLayout:
         inward_reach: How far inward of the orbit's smallest radius the optical depth
             can be nonzero; infinite for an edge that fills inward.
         outward_reach: How far outward of the orbit's largest radius the optical depth
-            can be nonzero; infinite for an edge that fills outward.
+            can be nonzero; infinite for an edge that fills outward.  A band with its own
+            outer orbit reaches 0 past it, and the caller bounds it by the outer orbit.
     """
 
     profile: RingProfile
@@ -159,14 +165,25 @@ class RingFeatureLayout:
     outward_reach: float
 
 
+def _width(
+    feature: IdealizedRingFeatureRinglet | IdealizedRingFeatureGap | IdealizedRingFeatureRamp,
+    scale: float,
+    km_per_pixel: float,
+) -> float | None:
+    """Return a band's width in the caller's unit, or None for a band with an outer orbit."""
+    width = ring_length_px(feature.width_px, feature.width_km, km_per_pixel=km_per_pixel)
+    return None if width is None else width * scale
+
+
 def _band(
     feature: IdealizedRingFeatureRinglet | IdealizedRingFeatureGap,
     scale: float,
+    km_per_pixel: float,
     *,
     subtracts: bool,
 ) -> RingFeatureLayout:
     """Return the layout of a band of constant optical depth from the orbit outward."""
-    width = float(feature.width_px) * scale
+    width = _width(feature, scale, km_per_pixel)
     return RingFeatureLayout(
         profile='band',
         tau=float(feature.tau),
@@ -178,21 +195,27 @@ def _band(
         breakpoints=('orbit', 'widened'),
         edges=(RingEdgeLayout('inner', widened=False), RingEdgeLayout('outer', widened=True)),
         inward_reach=0.0,
-        outward_reach=width,
+        outward_reach=0.0 if width is None else width,
     )
 
 
-def _ringlet_layout(feature: IdealizedRingFeatureRinglet, scale: float) -> RingFeatureLayout:
+def _ringlet_layout(
+    feature: IdealizedRingFeatureRinglet, scale: float, km_per_pixel: float
+) -> RingFeatureLayout:
     """Return a ringlet's layout: a band that adds its optical depth."""
-    return _band(feature, scale, subtracts=False)
+    return _band(feature, scale, km_per_pixel, subtracts=False)
 
 
-def _gap_layout(feature: IdealizedRingFeatureGap, scale: float) -> RingFeatureLayout:
+def _gap_layout(
+    feature: IdealizedRingFeatureGap, scale: float, km_per_pixel: float
+) -> RingFeatureLayout:
     """Return a gap's layout: a band whose optical depth is subtracted."""
-    return _band(feature, scale, subtracts=True)
+    return _band(feature, scale, km_per_pixel, subtracts=True)
 
 
-def _edge_layout(feature: IdealizedRingFeatureEdge, scale: float) -> RingFeatureLayout:
+def _edge_layout(
+    feature: IdealizedRingFeatureEdge, scale: float, km_per_pixel: float
+) -> RingFeatureLayout:
     """Return an edge's layout: constant optical depth on one side of the orbit."""
     side = cast('RingSide', RING_SIDE_DEFAULTS['edge']) if feature.side is None else feature.side
     fills_inward = side == 'in'
@@ -211,14 +234,17 @@ def _edge_layout(feature: IdealizedRingFeatureEdge, scale: float) -> RingFeature
     )
 
 
-def _ramp_layout(feature: IdealizedRingFeatureRamp, scale: float) -> RingFeatureLayout:
+def _ramp_layout(
+    feature: IdealizedRingFeatureRamp, scale: float, km_per_pixel: float
+) -> RingFeatureLayout:
     """Return a ramp's layout: a linear change across a band, sharp at its ``tau`` end.
 
     Only the sharp end is a fittable boundary; the linear end fades
     smoothly into the background, without a step for a fit to find.
     """
     tau = float(feature.tau)
-    width = float(feature.width_px) * scale
+    # A ramp sets exactly one of its two width keys (the scene's rule).
+    width = cast(float, _width(feature, scale, km_per_pixel))
     side = feature.effective_side()
     outward = side == 'out'
     return RingFeatureLayout(
@@ -242,7 +268,9 @@ def _ramp_layout(feature: IdealizedRingFeatureRamp, scale: float) -> RingFeature
     )
 
 
-def _wave_layout(feature: IdealizedRingFeatureWave, scale: float) -> RingFeatureLayout:
+def _wave_layout(
+    feature: IdealizedRingFeatureWave, scale: float, km_per_pixel: float
+) -> RingFeatureLayout:
     """Return a density wave's layout: a damped train launched at the orbit.
 
     The navigator fits the launch radius as the wave's single catalog boundary.
@@ -265,7 +293,7 @@ def _wave_layout(feature: IdealizedRingFeatureWave, scale: float) -> RingFeature
 
 # Each builder takes its own kind's feature type; the table is keyed by the ``kind``
 # tag that picks that type, so a feature always reaches the builder of its type.
-_LAYOUT_BUILDERS: dict[str, Callable[[Any, float], RingFeatureLayout]] = {
+_LAYOUT_BUILDERS: dict[str, Callable[[Any, float, float], RingFeatureLayout]] = {
     'ringlet': _ringlet_layout,
     'gap': _gap_layout,
     'edge': _edge_layout,
@@ -277,15 +305,53 @@ _LAYOUT_BUILDERS: dict[str, Callable[[Any, float], RingFeatureLayout]] = {
 RING_LAYOUT_KINDS: tuple[str, ...] = tuple(_LAYOUT_BUILDERS)
 
 
-def ring_feature_layout(feature: IdealizedRingFeatureEntry, *, scale: float) -> RingFeatureLayout:
+def ring_feature_layout(
+    feature: IdealizedRingFeatureEntry, *, scale: float, km_per_pixel: float
+) -> RingFeatureLayout:
     """Return a ring feature's radial layout.
 
     Parameters:
         feature: The ring feature, as either side's typed scene holds it.
         scale: The caller's radial units per ring-plane pixel: the oversampling factor
             on the image side, and 1 on the navigator side.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel, which turns a
+            length given in km into ring-plane pixels.
 
     Returns:
         The layout, its lengths in the caller's radial unit.
     """
-    return _LAYOUT_BUILDERS[feature.kind](feature, scale)
+    return _LAYOUT_BUILDERS[feature.kind](feature, scale, km_per_pixel)
+
+
+def band_outer_orbit(
+    feature: IdealizedRingFeatureEntry,
+    orbit: RingOrbit,
+    layout: RingFeatureLayout,
+    *,
+    km_per_pixel: float,
+    prepare: Callable[[RingOrbit], RingOrbit],
+) -> RingOrbit | None:
+    """Return the orbit of a band's outer edge, in the caller's radial unit.
+
+    A band's outer edge is its own outer orbit when the feature gives one, and otherwise
+    the orbit widened by the band's width.  The caller's ``prepare`` takes the outer
+    orbit from ring-plane pixels to the caller's own orbit, as it took the feature's
+    orbit to ``orbit``: the image side applies its planted orbit error and scales to the
+    render grid, and the navigator side leaves it as it is.
+
+    Parameters:
+        feature: The ring feature, as either side's typed scene holds it.
+        orbit: The feature's orbit, as the caller holds it.
+        layout: The feature's layout, from :func:`ring_feature_layout`.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+        prepare: Takes an orbit in ring-plane pixels to the caller's orbit.
+
+    Returns:
+        The outer edge's orbit, or None for a kind without a band.
+    """
+    outer = getattr(feature, 'outer_orbit', None)
+    if outer is not None:
+        return prepare(ring_orbit(outer, km_per_pixel=km_per_pixel))
+    if layout.width is None:
+        return None
+    return orbit.widened(layout.width)

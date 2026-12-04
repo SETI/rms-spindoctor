@@ -13,6 +13,8 @@ from tests.spindoctor.nav_technique.conftest import (
     NavContextFactory,
     NavFeatureFactory,
     SaturatedStarFieldFactory,
+    boresight_ext_vu,
+    rolled_predicted_vu,
 )
 
 from spindoctor.nav_orchestrator.nav_context import NavContext
@@ -241,7 +243,11 @@ def test_star_refine_3dof_recovers_planted_rotation_with_two_inliers(
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
 ) -> None:
-    """Two refined inliers under fit_camera_rotation recover a small rotation."""
+    """Two refined inliers recover a roll and report the offset about the boresight.
+
+    The stars' midpoint is about 140 px from pixel ``(0, 0)``, so converting from
+    the wrong pivot misses by several pixels.
+    """
     shape = (200, 200)
     image = np.zeros(shape, dtype=np.float64)
     actual_a = (60.0, 60.0)
@@ -249,36 +255,81 @@ def test_star_refine_3dof_recovers_planted_rotation_with_two_inliers(
     draw_gaussian_star(image, actual_a, peak_dn=200.0, sigma=1.2)
     draw_gaussian_star(image, actual_b, peak_dn=180.0, sigma=1.2)
     prior = (0.5, -0.5)
-    planted_theta = math.radians(0.6)
-    pivot = (
-        0.5 * (actual_a[0] + actual_b[0]) - prior[0],
-        0.5 * (actual_a[1] + actual_b[1]) - prior[1],
-    )
-    cos_t = math.cos(-planted_theta)
-    sin_t = math.sin(-planted_theta)
-
-    def _rotate_back(p: tuple[float, float]) -> tuple[float, float]:
-        rv = p[0] - pivot[0]
-        ru = p[1] - pivot[1]
-        return (
-            pivot[0] + cos_t * rv - sin_t * ru,
-            pivot[1] + sin_t * rv + cos_t * ru,
+    planted_offset = (0.8, -0.3)
+    planted_theta = math.radians(1.5)
+    boresight = (40.0, 100.0)
+    preds = [
+        rolled_predicted_vu(
+            actual,
+            boresight_vu=boresight_ext_vu(boresight),
+            roll_rad=planted_theta,
+            offset_vu=planted_offset,
         )
-
-    pred_a = _rotate_back((actual_a[0] - prior[0], actual_a[1] - prior[1]))
-    pred_b = _rotate_back((actual_b[0] - prior[0], actual_b[1] - prior[1]))
+        for actual in (actual_a, actual_b)
+    ]
     features = [
-        make_star_feature('star:UCAC4:A', predicted_vu=pred_a, predicted_snr=40.0),
-        make_star_feature('star:UCAC4:B', predicted_vu=pred_b, predicted_snr=40.0),
+        make_star_feature('star:UCAC4:A', predicted_vu=preds[0], predicted_snr=40.0),
+        make_star_feature('star:UCAC4:B', predicted_vu=preds[1], predicted_snr=40.0),
     ]
     technique = StarRefineNav()
-    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=boresight
+    )
     context = _attach_prior(context, prior_offset_px=prior)
     result = technique.navigate(features, context)
     assert result.covariance_px2.shape == (3, 3)
+    assert result.offset_px == pytest.approx(planted_offset, abs=0.1)
     assert result.rotation_rad is not None
     assert result.rotation_rad == pytest.approx(planted_theta, abs=math.radians(0.3))
     assert result.sigma_rotation_rad is not None
+
+
+def test_star_refine_expects_the_stars_turned_by_the_agreed_roll(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """With the pass-1 roll the refine finds stars a prior offset alone misses.
+
+    The stars sit about 140 px from the boresight, so a 3 deg roll moves each about
+    7 px from where the prior offset alone puts it, outside the refine window.
+    Turned by the agreed angle about the boresight, every star is in its window, and
+    the fit reports the total angle.
+    """
+    shape = (300, 300)
+    image = np.zeros(shape, dtype=np.float64)
+    actuals = [(50.0, 50.0), (250.0, 60.0), (240.0, 250.0), (60.0, 240.0)]
+    for actual in actuals:
+        draw_gaussian_star(image, actual, peak_dn=200.0, sigma=1.2)
+    planted_offset = (0.8, -0.3)
+    planted_theta = math.radians(3.0)
+    boresight = (118.0, 118.0)
+    features = [
+        make_star_feature(
+            f'star:UCAC4:{index}',
+            predicted_vu=rolled_predicted_vu(
+                actual,
+                boresight_vu=boresight_ext_vu(boresight),
+                roll_rad=planted_theta,
+                offset_vu=planted_offset,
+            ),
+            predicted_snr=40.0,
+        )
+        for index, actual in enumerate(actuals)
+    ]
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=boresight
+    )
+    context = context.with_prior(
+        offset_px=(0.5, -0.5),
+        covariance_px2=np.eye(2, dtype=np.float64),
+        rotation_rad=planted_theta - math.radians(0.1),
+    )
+    result = StarRefineNav().navigate(features, context)
+    assert result.spurious is False
+    assert result.feature_ids == tuple(f.feature_id for f in features)
+    assert result.offset_px == pytest.approx(planted_offset, abs=0.1)
+    assert result.rotation_rad == pytest.approx(planted_theta, abs=math.radians(0.02))
 
 
 def test_star_refine_3dof_single_inlier_unobservable(
@@ -301,6 +352,7 @@ def test_star_refine_3dof_single_inlier_unobservable(
     assert result.covariance_px2.shape == (3, 3)
     assert result.rotation_rad == 0.0
     assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
+    assert result.abstained_pivot_vu == pytest.approx(pred)
 
 
 def test_star_refine_measures_a_star_past_a_brighter_spike_in_its_window(

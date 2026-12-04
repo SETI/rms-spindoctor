@@ -70,6 +70,10 @@ class NavContext:
             running along pixel edges half a pixel away.
         prior_offset_px: Prior offset from pass 1, ``None`` on pass 1.
         prior_covariance_px2: Prior offset covariance from pass 1.
+        prior_rotation_rad: The roll pass 1 agreed on, in radians, ``None`` on pass 1
+            and when pass 1 did not agree on a roll.  With ``prior_offset_px`` it states
+            where pass 1 places a point predicted at ``x``: at ``B + R (x - B + d)``,
+            with ``B`` the boresight, ``R`` this turn, and ``d`` the prior offset.
         pre_filter_applied: NavFilterSpec applied to the source image (for
             diagnostic provenance), ``None`` if none.
         provenance: Provenance metadata; populated at context creation.
@@ -97,6 +101,7 @@ class NavContext:
     image_edge_dt_ext: NDArrayFloatType | None = None
     prior_offset_px: tuple[float, float] | None = None
     prior_covariance_px2: NDArrayFloatType | None = None
+    prior_rotation_rad: float | None = None
     pre_filter_applied: NavFilterSpec | None = None
     fit_camera_rotation: bool = False
     max_rotation_deg: float = 5.0
@@ -106,6 +111,7 @@ class NavContext:
         *,
         offset_px: tuple[float, float],
         covariance_px2: NDArrayFloatType,
+        rotation_rad: float | None = None,
     ) -> NavContext:
         """Return a new NavContext with pass-1 prior attached.
 
@@ -116,12 +122,13 @@ class NavContext:
             covariance_px2: 2x2 covariance of that offset, or 3x3 when the
                 pass-1 ensemble produced a rotation-aware result; the
                 top-left 2x2 block is consumed.
+            rotation_rad: The roll pass 1 agreed on, in radians, or ``None`` when it
+                agreed on none.
 
         Returns:
-            New ``NavContext`` with ``prior_offset_px`` and
-            ``prior_covariance_px2`` populated.  Only the 2x2 translation
-            block is kept; pass-2 techniques re-derive any rotation prior
-            from the per-instrument flag.
+            New ``NavContext`` with ``prior_offset_px``, ``prior_covariance_px2``,
+            and ``prior_rotation_rad`` populated.  Only the 2x2 translation block
+            of the covariance is kept.
 
         Raises:
             TypeError: if ``offset_px`` entries are non-numeric (cannot be
@@ -143,9 +150,8 @@ class NavContext:
             raise ValueError(f'covariance_px2 must have shape (2, 2) or (3, 3); got {cov_in.shape}')
         if not np.isfinite(cov_in).all():
             raise ValueError('covariance_px2 must contain only finite entries')
-        # Pass-2 techniques consume the 2x2 translation block only; the
-        # rotation prior carries no information across the pass boundary
-        # (each technique re-derives it from its own geometry).
+        # Pass-2 techniques consume the 2x2 translation block only; the agreed
+        # angle crosses the pass boundary as ``rotation_rad``.
         cov_in = cov_in[:2, :2]
         # Take an independent copy and mark it read-only so the caller
         # cannot mutate the prior covariance after the NavContext is built.
@@ -155,4 +161,5 @@ class NavContext:
             self,
             prior_offset_px=(dv, du),
             prior_covariance_px2=cov,
+            prior_rotation_rad=rotation_rad,
         )

@@ -1,10 +1,11 @@
-"""Measure the Cassini NAC star PSF wing on real star fields.
+"""Measure a Cassini ISS camera's star PSF wing on real star fields.
 
-The simulator's narrow angle PSF (``psf.kernel`` of ``coiss_nac``) is a Gaussian core plus a
-wing; this program measures the wing on real stars and fits kernels with a Moffat wing and
-with a power-law wing to them.
+The simulator's PSF of each camera (``psf.kernel`` of ``coiss_nac`` or ``coiss_wac``) is a
+Gaussian core plus a wing; this program measures one camera's wing on that camera's real
+stars and fits kernels with a Moffat wing and with a power-law wing to them.  ``--camera``
+chooses the camera, and the camera's star cuts are its entry in :data:`CUTS`.
 
-**Frames.**  ``measure`` draws full-resolution narrow angle sky frames through ``CL1+CL2``
+**Frames.**  ``measure`` draws the camera's full-resolution sky frames through ``CL1+CL2``
 with the sampler of :mod:`util.star_photometry.cassini_iss_star_zero_points` (seed 1294,
 so the zero-point frames of the default clear-filter sample are among them) and measures each
 with that program's frame measurement: the pointing fixed on the frame's own stars, and each
@@ -12,17 +13,17 @@ catalog star's place, smear, blend, and aperture sums.
 
 **Stars.**  ``fit`` keeps the frames accepted by the zero-point fit's frame rules and, on
 them, the stars that are clean by its rules (unblended, clear of bodies and rings,
-unsmeared, on data), measured at a flux SNR of at least :data:`MIN_SNR` within 8 px,
-smeared by less than :data:`MAX_SMEAR_PX`, whose brightest pixel stays under
-:data:`MAX_PEAK_FRACTION` of saturation, whose catalog neighbors within :data:`ISOLATION_PX`
-are all at least :data:`ISOLATION_DMAG` magnitudes fainter than the star, whose neighbors
-within :data:`OUTER_ISOLATION_PX` are all at least :data:`OUTER_ISOLATION_DMAG` magnitudes
-fainter, at least ``EDGE_MARGIN_PX`` from the frame's edges (so that the record lists every catalog
-star within ``OUTER_ISOLATION_PX`` of it), and whose cutout holds no missing pixel
-(one that reads exactly zero, where the product's rows are unread).  ``frames.csv`` lists
+unsmeared, on data) and pass the camera's :class:`WingCuts`: a flux SNR within 8 px, a
+predicted smear, a brightest pixel under a fraction of saturation, a magnitude margin over
+every catalog neighbor within an inner radius, and another over every neighbor within
+:data:`OUTER_ISOLATION_PX`.  A star also lies at least :func:`edge_margin_px` from the
+frame's edges (so that the record lists every catalog star within ``OUTER_ISOLATION_PX``
+of it), and every pixel of its cutout holds data (a pixel of an unread row reads exactly
+zero).  ``frames.csv`` lists
 every frame with the reason it was left out, or an empty reason when it was used;
-``stars.csv`` lists every star on an accepted frame that was used or measured at an SNR of
-:data:`TABLE_MIN_SNR` or more, with its reason.
+``stars.csv`` lists every star on an accepted frame that was used, or that is clean by the
+zero-point fit's rules and measured at an SNR of :data:`TABLE_MIN_SNR` or more, with its
+reason.
 
 **Profiles.**  Each star's encircled light and wing rings are measured about its own fitted
 center, with hits and fainter neighbors replaced, by :mod:`util.star_photometry.star_wing`.
@@ -32,8 +33,8 @@ resamples of whole frames, since the stars of one frame share its sky and pointi
 **Fit.**  Two kernels are fitted to the stacked curves, the model stacked over the same
 stars with the same weights: the core sigma and wing fraction with a Moffat wing's radius
 and index, and with a power-law wing's index and inner and outer radii.  Each star's
-center is fitted with :data:`CENTER_KERNEL`, held fixed, so the measured profiles do not
-move with the simulator's entry.
+center is fitted with the camera's entry of :data:`CENTER_KERNELS`, held fixed, so the
+measured profiles do not move with the simulator's entry.
 The wing's level (the ring at 6 to 8 px) and slope (the power-law index of the rings from 4
 to 16 px) are reported, with bootstrap uncertainties for the stars, in ``summary.json``
 beside ``frames.csv``, ``stars.csv``, and the plot ``wing.png``.
@@ -48,8 +49,10 @@ bound registration error.
 
 Usage::
 
-    python -m util.star_photometry.cassini_iss_star_psf measure OUT.jsonl [--per-group 20]
-    python -m util.star_photometry.cassini_iss_star_psf fit RECORDS.jsonl OUT_DIR [--bootstrap 400]
+    python -m util.star_photometry.cassini_iss_star_psf measure OUT.jsonl --camera WAC
+        [--per-group 20]
+    python -m util.star_photometry.cassini_iss_star_psf fit RECORDS.jsonl OUT_DIR --camera WAC
+        [--bootstrap 400]
 """
 
 from __future__ import annotations
@@ -74,6 +77,7 @@ from numpy.typing import NDArray
 from util.star_photometry.cassini_iss_star_zero_points import (
     CLEAR,
     PARAMS,
+    SIM_INSTRUMENT,
     _clean,
     _frame_stars,
     _usable_frame,
@@ -101,21 +105,20 @@ from vicar.vicarlabel import VicarError
 from spindoctor.sim.instruments.catalog import instrument_entry
 
 __all__ = [
-    'CENTER_KERNEL',
-    'ISOLATION_DMAG',
-    'ISOLATION_PX',
-    'MAX_PEAK_FRACTION',
-    'MAX_SMEAR_PX',
+    'CAMERAS',
+    'CENTER_KERNELS',
+    'CUTS',
     'MIN_BOOTSTRAP',
     'MIN_EE_VAR',
     'MIN_RING_VAR',
-    'MIN_SNR',
-    'OUTER_ISOLATION_DMAG',
     'OUTER_ISOLATION_PX',
     'POWER_LAW_START',
     'REGISTRATION_SIGMAS_PX',
     'TABLE_MIN_SNR',
     'Stack',
+    'WingCuts',
+    'camera_frames',
+    'edge_margin_px',
     'fit_kernel_to_stack',
     'main',
     'registration_widening',
@@ -125,8 +128,8 @@ __all__ = [
 
 FloatArray = NDArray[np.float64]
 
-#: The simulator's instrument entry whose kernel is measured.
-SIM_INSTRUMENT = 'coiss_nac'
+#: The cameras measured.
+CAMERAS = ('NAC', 'WAC')
 
 #: The readout mode measured: full resolution, the kernel's own pixels.
 MODE = 'FULL'
@@ -134,40 +137,92 @@ MODE = 'FULL'
 #: The DN of a pixel the product does not hold; the reader fills unread rows with it.
 MISSING_DN = 0.0
 
-#: The least flux SNR within 8 px that a star needs to be used.
-MIN_SNR = 100.0
-
-#: The least flux SNR within 8 px that puts an unused star in ``stars.csv``.
+#: The least flux SNR within 8 px that puts an unused clean star in ``stars.csv``.
 TABLE_MIN_SNR = 30.0
 
-#: The largest predicted smear (pixels) that a used star may have.
-MAX_SMEAR_PX = 0.5
-
-#: A star's brightest pixel, less the sky, stays under this fraction of saturation.
-MAX_PEAK_FRACTION = 0.6
-
-#: A catalog neighbor within this distance (pixels) ...
-ISOLATION_PX = 24.0
-
-#: ... leaves a star out unless it is this many magnitudes fainter.
-ISOLATION_DMAG = 6.0
-
-#: A catalog neighbor whose light lands in a star's outer rings or its sky annulus ...
+#: A catalog neighbor whose light lands in a star's outer rings or its sky annulus is
+#: checked against :attr:`WingCuts.outer_isolation_dmag`.
 OUTER_ISOLATION_PX = SKY_OUTER_PX
 
-#: ... leaves the star out unless it is this many magnitudes fainter.  Of the 423 stars that
-#: pass the other cuts, measured with hits replaced, the outer rings (16 to 32 px) lay more
-#: than 3 robust sigmas high for 5 of the 59 stars with a neighbor at 24 to 46 px brighter
-#: than themselves, and for 1 of the 364 others.  The margin of 1 magnitude allows for the
-#: catalog magnitude differing from the clear-filter brightness.  A fainter neighbor's core
-#: stands out of its ring and is replaced with the hits.
-OUTER_ISOLATION_DMAG = 1.0
 
-#: The border (pixels) inside which the frame measurement records no star, and the margin
-#: from the frame's edges that a star needs so that every catalog star within
-#: :data:`OUTER_ISOLATION_PX` of it lies in the record and the isolation check sees it.
-RECORD_BORDER_PX = PARAMS['NAC', 1].edge_px
-EDGE_MARGIN_PX = max(HALF_PX, RECORD_BORDER_PX + int(OUTER_ISOLATION_PX))
+@dataclass(frozen=True)
+class WingCuts:
+    """One camera's star cuts, each chosen on that camera's own stars.
+
+    Attributes:
+        min_snr: The least flux SNR within 8 px that a star needs to be used.
+        max_smear_px: The largest predicted smear (pixels) that a used star may have.
+        max_peak_fraction: A star's brightest pixel, less the sky, stays under this
+            fraction of saturation.
+        isolation_px: A catalog neighbor within this distance (pixels) ...
+        isolation_dmag: ... leaves a star out unless it is this many magnitudes fainter.
+        outer_isolation_dmag: A neighbor within :data:`OUTER_ISOLATION_PX` leaves a star
+            out unless it is this many magnitudes fainter.
+    """
+
+    min_snr: float
+    max_smear_px: float
+    max_peak_fraction: float
+    isolation_px: float
+    isolation_dmag: float
+    outer_isolation_dmag: float
+
+
+#: The cuts by camera.
+CUTS: dict[str, WingCuts] = {
+    # NAC: of the 423 stars that passed the other cuts, measured with hits replaced, the
+    # outer rings (16 to 32 px) lay more than 3 robust sigmas high for 5 of the 59 stars
+    # with a neighbor at 24 to 46 px brighter than themselves, and for 1 of the 364 others.
+    # The outer margin of 1 magnitude allows for the catalog magnitude differing from the
+    # clear-filter brightness.  A fainter neighbor's core stands out of its ring and is
+    # replaced with the hits.
+    'NAC': WingCuts(
+        min_snr=100.0,
+        max_smear_px=0.5,
+        max_peak_fraction=0.6,
+        isolation_px=24.0,
+        isolation_dmag=6.0,
+        outer_isolation_dmag=1.0,
+    ),
+    # WAC: chosen on the 10,241 stars of 239 frames that passed the other rules at an SNR of
+    # 30 or more, stacked by class, where the median star has 94 catalog stars within 46 px.
+    # With an inner margin of 2 magnitudes, the ring at 4 to 5 px falls from 720e-6 at SNR
+    # 200 to 400 to 640e-6 at SNR 400 to 800, since a faint star's neighbor may stay under
+    # the replacement threshold; with 4 magnitudes both bins give 678e-6.  At SNR 100 to 200
+    # that ring lies 6 sigma higher than at SNR 200 to 400, so the least SNR is 200.  Stars
+    # whose peak reaches 60% to 75% of saturation stack within 2.5 sigma of those below 60%
+    # from 4 to 24 px, and those at 75% to 90% lie 8 sigma lower at 8 to 10 px, so the peak
+    # limit is 75%.  With those cuts, stars whose brightest neighbor at 24 to 46 px is
+    # brighter than themselves stack below zero beyond 10 px, those at 1 to 2 magnitudes
+    # fainter beyond 20 px, and those at 2 to 3 magnitudes at -9e-6 +- 1e-6 at 24 to 32 px
+    # (the 77 stars at 0 to 1 magnitudes stack above zero).  Those at 3 magnitudes or more
+    # stack above zero at every ring, so the outer margin is 3 magnitudes.
+    'WAC': WingCuts(
+        min_snr=200.0,
+        max_smear_px=0.5,
+        max_peak_fraction=0.75,
+        isolation_px=24.0,
+        isolation_dmag=4.0,
+        outer_isolation_dmag=3.0,
+    ),
+}
+
+
+def edge_margin_px(camera: str) -> int:
+    """Return the margin (pixels) from the frame's edges that a camera's star needs.
+
+    The frame measurement records stars only outside a border, so a star needs that border
+    plus :data:`OUTER_ISOLATION_PX` for every catalog star near it to lie in the record,
+    where the isolation check sees it.
+
+    Parameters:
+        camera: ``'NAC'`` or ``'WAC'``.
+
+    Returns:
+        The margin, at least the cutout's half-size.
+    """
+    return max(HALF_PX, PARAMS[camera, 1].edge_px + int(OUTER_ISOLATION_PX))
+
 
 #: The columns of ``frames.csv`` and ``stars.csv``, which an empty selection keeps.
 FRAME_FIELDS = ('image_id', 'gain', 'texp', 'n_used', 'reason')
@@ -196,9 +251,12 @@ MIN_RING_VAR = 1e-18
 #: The per-axis registration errors (pixels) whose widening is measured.
 REGISTRATION_SIGMAS_PX = (0.25, 0.5, 1.0)
 
-#: The kernel that fits each star's center: the narrow angle cohort-fitted kernel, fitted
-#: by the realism match to the library cohort's encircled-energy radii.
-CENTER_KERNEL = {'sigma_v': 0.70, 'sigma_u': 0.70, 'w': 0.12, 'r0': 3.0, 'n': 4.0}
+#: The kernel that fits each star's center, by camera: each camera's cohort-fitted kernel,
+#: fitted by the realism match to the library cohort's encircled-energy radii.
+CENTER_KERNELS = {
+    'NAC': {'sigma_v': 0.70, 'sigma_u': 0.70, 'w': 0.12, 'r0': 3.0, 'n': 4.0},
+    'WAC': {'sigma_v': 1.05, 'sigma_u': 1.05, 'w': 0.12, 'r0': 3.0, 'n': 4.0},
+}
 
 #: The starting power-law kernel of the fit.  A start with the wing's flat core wider than
 #: about 1 px converges to a poorer minimum (chi-square 5.9 per point against 4.1), where the
@@ -253,27 +311,31 @@ class Stack:
     n_frames: int
 
 
-def nac_frames(holdings: str | Path | FCPath, *, per_group: int) -> list[Any]:
-    """Return the sampled full-resolution narrow angle clear-filter sky frames.
+def camera_frames(holdings: str | Path | FCPath, camera: str, *, per_group: int) -> list[Any]:
+    """Return a camera's sampled full-resolution clear-filter sky frames.
 
     Parameters:
         holdings: The PDS3 holdings root.
+        camera: ``'NAC'`` or ``'WAC'``.
         per_group: The most frames drawn from one sampling group.
 
     Returns:
         The frames, as :class:`util.star_photometry.frame_measure.FrameInput`.
     """
     frames = cassini_frames(holdings, filters=frozenset([CLEAR]), per_group=per_group)
-    return [f for f in frames if f.camera == 'NAC' and f.mode == MODE]
+    return [f for f in frames if f.camera == camera and f.mode == MODE]
 
 
-def _star_reason(star: dict[str, Any], neighbors: Sequence[dict[str, Any]], size: int) -> str:
+def _star_reason(
+    star: dict[str, Any], neighbors: Sequence[dict[str, Any]], size: int, camera: str
+) -> str:
     """Return why a star is left out of the wing measurement, or ``''`` when it is used.
 
     Parameters:
         star: The star's record, from ``_frame_stars``.
         neighbors: Every catalog star of its frame.
         size: The frame's side, in pixels.
+        camera: ``'NAC'`` or ``'WAC'``, whose :data:`CUTS` apply.
 
     Returns:
         The first reason that applies, in the order of the checks.
@@ -284,14 +346,15 @@ def _star_reason(star: dict[str, Any], neighbors: Sequence[dict[str, Any]], size
                 return key.lstrip('_')
         off = star['conflict'] or star.get('no_data', True)
         return 'conflict_or_off_data' if off else 'unmeasured'
-    if star['_snr2r'] < MIN_SNR:
+    cuts = CUTS[camera]
+    if star['_snr2r'] < cuts.min_snr:
         return 'low_snr'
-    if float(star['smear_px']) >= MAX_SMEAR_PX:
+    if float(star['smear_px']) >= cuts.max_smear_px:
         return 'smear_over_limit'
-    if star['raw_max'] - star['raw_sky'] >= MAX_PEAK_FRACTION * star['_saturation_dn']:
+    if star['raw_max'] - star['raw_sky'] >= cuts.max_peak_fraction * star['_saturation_dn']:
         return 'near_saturation'
     v, u = float(star['v']), float(star['u'])
-    if min(v, u, size - 1 - v, size - 1 - u) < EDGE_MARGIN_PX:
+    if min(v, u, size - 1 - v, size - 1 - u) < edge_margin_px(camera):
         return 'near_edge'
     outer = ''
     for other in neighbors:
@@ -299,25 +362,28 @@ def _star_reason(star: dict[str, Any], neighbors: Sequence[dict[str, Any]], size
             continue
         distance = math.hypot(float(other['v']) - v, float(other['u']) - u)
         dmag = float(other['vmag']) - float(star['vmag'])
-        if distance < ISOLATION_PX and dmag < ISOLATION_DMAG:
+        if distance < cuts.isolation_px and dmag < cuts.isolation_dmag:
             return 'neighbor'
-        if distance < OUTER_ISOLATION_PX and dmag < OUTER_ISOLATION_DMAG:
+        if distance < OUTER_ISOLATION_PX and dmag < cuts.outer_isolation_dmag:
             outer = 'outer_neighbor'
     return outer
 
 
 def select_stars(
-    records: Sequence[dict[str, Any]],
+    records: Sequence[dict[str, Any]], camera: str
 ) -> tuple[list[tuple[dict[str, Any], dict[str, Any]]], list[dict[str, Any]], list[dict[str, Any]]]:
     """Choose the frames and stars of the measurement, with a reason for each left out.
 
     Parameters:
         records: Frame records from ``measure``.
+        camera: ``'NAC'`` or ``'WAC'``; a frame of the other camera is left out.
 
     Returns:
         ``(chosen, frame_rows, star_rows)``: each chosen ``(record, star)`` pair, one row per
-        frame, and one row for each star on an accepted frame that is chosen or measured at
-        an SNR of :data:`TABLE_MIN_SNR` or more.  Stars on a frame that is left out get no row.
+        frame, and one row for each star on an accepted frame that is chosen, or that is
+        clean by the zero-point fit's rules and measured at an SNR of :data:`TABLE_MIN_SNR`
+        or more.  Stars that are blended, saturated, smeared, or off data, and the stars of a
+        frame that is left out, are not listed.
     """
     chosen: list[tuple[dict[str, Any], dict[str, Any]]] = []
     frame_rows: list[dict[str, Any]] = []
@@ -332,8 +398,8 @@ def select_stars(
         }
         if 'error' in record:
             row['reason'] = 'frame_error'
-        elif frame['camera'] != 'NAC' or frame['mode'] != MODE or frame['filter_name'] != CLEAR:
-            row['reason'] = 'frame_not_nac_full_clear'
+        elif frame['camera'] != camera or frame['mode'] != MODE or frame['filter_name'] != CLEAR:
+            row['reason'] = 'frame_not_camera_full_clear'
         elif 'stars' not in record:
             row['reason'] = 'frame_fix_refused'
         else:
@@ -342,11 +408,12 @@ def select_stars(
             if not row['reason']:
                 size = int(record['shape'][0])
                 for star in stars:
-                    reason = _star_reason(star, stars, size)
+                    reason = _star_reason(star, stars, size, camera)
                     if reason == '':
                         chosen.append((record, star))
                         row['n_used'] += 1
-                    if star.get('_snr2r', 0.0) >= TABLE_MIN_SNR or reason == '':
+                    listed = _clean(star) and star.get('_snr2r', 0.0) >= TABLE_MIN_SNR
+                    if listed or reason == '':
                         star_rows.append(
                             {
                                 'image_id': frame['image_id'],
@@ -631,24 +698,26 @@ def registration_widening(
     return float(np.nanmedian(ee50)), float(np.nanmedian(ee80))
 
 
-def sim_kernel() -> tuple[dict[str, float], int]:
-    """Return the simulator's narrow angle kernel and its half-width in pixels."""
-    psf = instrument_entry(SIM_INSTRUMENT).psf
+def sim_kernel(camera: str) -> tuple[dict[str, float], int]:
+    """Return the simulator's kernel of a camera (``'NAC'`` or ``'WAC'``) and its half-width."""
+    name = SIM_INSTRUMENT[camera]
+    psf = instrument_entry(name).psf
     k = psf.kernel
     if k is None:
-        raise ValueError(f'{SIM_INSTRUMENT} lacks a PSF kernel')
+        raise ValueError(f'{name} lacks a PSF kernel')
     wing = {key: float(v) for key, v in dataclasses.asdict(k.wing).items() if key != 'form'}
     kernel = {'sigma_v': k.sigma_v, 'sigma_u': k.sigma_u, 'w': k.w, **wing}
     return kernel, int(psf.truncation_px)
 
 
 def measure_profiles(
-    records: Sequence[dict[str, Any]], *, workers: int
+    records: Sequence[dict[str, Any]], camera: str, *, workers: int
 ) -> tuple[list[StarProfile], list[dict[str, Any]], list[dict[str, Any]]]:
     """Select the stars, cut them out of their raw frames, and measure their profiles.
 
     Parameters:
         records: Frame records from ``measure``.
+        camera: ``'NAC'`` or ``'WAC'``.
         workers: Frames read at once; at most 4 on the holdings share.
 
     Returns:
@@ -657,8 +726,8 @@ def measure_profiles(
         and each star of a frame whose product cannot be read marked ``frame_unreadable``,
         each left out of its frame's count.
     """
-    chosen, frame_rows, star_rows = select_stars(records)
-    _, truncation = sim_kernel()
+    chosen, frame_rows, star_rows = select_stars(records, camera)
+    _, truncation = sim_kernel(camera)
     by_frame: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
     for record, star in chosen:
         by_frame[record['frame']['image_id']].append((record, star))
@@ -687,7 +756,7 @@ def measure_profiles(
                 star,
                 image_id=image_id,
                 gain_e_per_dn=float(record['gain_e_per_dn']),
-                kernel=CENTER_KERNEL,
+                kernel=CENTER_KERNELS[camera],
                 truncation_px=truncation,
             )
             if profile is None:
@@ -749,11 +818,12 @@ def _kernel_report(
     }
 
 
-def _plot(path: Path, stack: Stack, models: dict[str, dict[str, Any]]) -> None:
+def _plot(path: Path, camera: str, stack: Stack, models: dict[str, dict[str, Any]]) -> None:
     """Write the stars' stacked wing and encircled light against each kernel's.
 
     Parameters:
         path: The PNG to write.
+        camera: ``'NAC'`` or ``'WAC'``, for the title.
         stack: The stars' stack.
         models: Each kernel's report by label.
     """
@@ -779,7 +849,7 @@ def _plot(path: Path, stack: Stack, models: dict[str, dict[str, Any]]) -> None:
         axis.legend()
     # Outer rings near zero would stretch the log axis down to the noise.
     axes[0].set_ylim(bottom=0.5 * min(min(report['rings']) for report in models.values()))
-    axes[0].set_title(f'NAC wing: {stack.n_stars} stars on {stack.n_frames} frames')
+    axes[0].set_title(f'{camera} wing: {stack.n_stars} stars on {stack.n_frames} frames')
     axes[1].set_title('Encircled light')
     fig.tight_layout()
     fig.savefig(path, dpi=110)
@@ -821,7 +891,7 @@ def _main_fit(args: argparse.Namespace) -> None:
     records = [by_id[image_id] for image_id in sorted(by_id)]
     out: Path = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
-    profiles, frame_rows, star_rows = measure_profiles(records, workers=args.workers)
+    profiles, frame_rows, star_rows = measure_profiles(records, args.camera, workers=args.workers)
     used = {(p.image_id, p.index): p for p in profiles}
     for row in star_rows:
         p = used.get((row['image_id'], int(row['index'])))
@@ -838,17 +908,18 @@ def _main_fit(args: argparse.Namespace) -> None:
             'no star qualifies for the wing measurement; see the tables in ' + str(out)
         )
     stack, w_ee, w_rings = stack_profiles(profiles, n_boot=args.bootstrap)
-    current, truncation = sim_kernel()
+    current, truncation = sim_kernel(args.camera)
+    center = CENTER_KERNELS[args.camera]
     fits = {
         form: fit_kernel_to_stack(
             profiles, stack, w_ee, w_rings, start=start, truncation_px=truncation
         )
-        for form, start in (('moffat', CENTER_KERNEL), ('power_law', POWER_LAW_START))
+        for form, start in (('moffat', center), ('power_law', POWER_LAW_START))
     }
     models = {
         label: _kernel_report(kernel, profiles, stack, w_ee, w_rings, truncation_px=truncation)
         for label, kernel in (
-            ('tuned kernel', CENTER_KERNEL),
+            ('tuned kernel', center),
             ('simulator kernel', current),
             ('fitted kernel', fits['moffat'][0]),
             ('fitted power-law kernel', fits['power_law'][0]),
@@ -881,7 +952,7 @@ def _main_fit(args: argparse.Namespace) -> None:
     }
     safe = _finite_or_none(summary)
     (out / 'summary.json').write_text(json.dumps(safe, indent=1, allow_nan=False) + '\n')
-    _plot(out / 'wing.png', stack, models)
+    _plot(out / 'wing.png', args.camera, stack, models)
     print(json.dumps({k: v for k, v in safe.items() if k != 'kernels'}, indent=1, allow_nan=False))
     for label, report in safe['kernels'].items():
         shown = {k: v for k, v in report.items() if k not in ('ee', 'rings')}
@@ -889,21 +960,24 @@ def _main_fit(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    """Measure narrow angle star fields, or fit the PSF wing from the measurements."""
+    """Measure a camera's star fields, or fit its PSF wing from the measurements."""
     parser = argparse.ArgumentParser(description=(__doc__ or '').splitlines()[0])
     sub = parser.add_subparsers(dest='command', required=True)
     m = sub.add_parser('measure', help='Measure frames into a JSON-lines file (resumes)')
     m.add_argument('out', type=Path)
+    m.add_argument('--camera', choices=CAMERAS, required=True)
     m.add_argument('--per-group', type=int, default=20)
     m.add_argument('--workers', type=int, default=4, help='At most 4 on the holdings share')
     f = sub.add_parser('fit', help='Measure the stars and fit the kernel')
     f.add_argument('records', type=Path)
     f.add_argument('out_dir', type=Path)
+    f.add_argument('--camera', choices=CAMERAS, required=True)
     f.add_argument('--workers', type=int, default=4, help='At most 4 on the holdings share')
     f.add_argument('--bootstrap', type=int, default=400)
     args = parser.parse_args()
     if args.command == 'measure':
-        frames = nac_frames(FCPath(os.environ['PDS3_HOLDINGS_DIR']), per_group=args.per_group)
+        holdings = FCPath(os.environ['PDS3_HOLDINGS_DIR'])
+        frames = camera_frames(holdings, args.camera, per_group=args.per_group)
         run_frames(frames, measure, args.out, workers=args.workers)
     else:
         _main_fit(args)

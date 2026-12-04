@@ -1,4 +1,5 @@
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import oops
@@ -237,3 +238,10 @@ def test_extract_offset_array_preserves_dtype(
     int_array = np.full(s.extdata_shape_vu, 7, dtype=np.int32)
     out_int = s.extract_offset_array(int_array, (0.0, 0.0))
     assert out_int.dtype == np.int32
+
+
+def test_boresight_is_where_the_fov_places_the_optical_axis() -> None:
+    """The boresight is where the field of view maps camera +Z, which need not be the middle."""
+    fov = oops.fov.FlatFOV((1.0e-5, 1.0e-5), (300, 200), uv_los=(120.0, 80.0))
+    stand_in = cast(obs_snapshot.ObsSnapshot, SimpleNamespace(fov=fov))
+    assert obs_snapshot.ObsSnapshot.boresight_vu.__get__(stand_in) == pytest.approx((80.0, 120.0))

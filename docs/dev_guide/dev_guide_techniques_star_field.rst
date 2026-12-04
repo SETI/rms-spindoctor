@@ -87,7 +87,8 @@ is at most ``agreement_false_lock_budget``. Detections at or above that floor ar
 first, most agreeing first, and the brightest other detections fill the remaining places.
 When no detection reaches the floor, the matcher keeps the brightest ``max_sources``, as
 it does whenever there are no more detections than that. The agreement test is a pure translation
-with the inlier tolerance, the same model the triplet search scores its candidates with.
+with the inlier tolerance, the same model the triplet search scores its candidates with
+(`When the camera's turn is fitted`_ describes a field that may also turn).
 It treats each star as a point and applies only while the stars' expected smear length
 is at most twice ``inlier_tolerance_px``. A longer trail breaks into several detections,
 each agreeing with the other trails at its own offset, and the matcher then fits one end
@@ -127,9 +128,11 @@ catalog vertices and three detection vertices.
 RANSAC inlier validation
 ------------------------
 
-Each candidate correspondence proposes a similarity transform (rotation, translation, and an
-implied unit scale). The matcher applies the proposed transform to every catalog star and
-counts how many predicted positions land within ``inlier_tolerance_px`` of a detection. The
+Each candidate correspondence proposes a translation, the shift between the centroids of its
+two triangles. When the camera's turn is fitted it proposes a rotation as well
+(`When the camera's turn is fitted`_). The matcher applies the proposed transform to every
+catalog star and counts how many predicted positions land within ``inlier_tolerance_px`` of a
+detection. The
 detection-to-catalog inliers within the tolerance ball are the maximum-cardinality one-to-one
 assignment (solved with :func:`scipy.optimize.linear_sum_assignment`), so the count is exact
 and independent of detection ordering rather than a greedy nearest-available match that could
@@ -235,6 +238,41 @@ capability is validated on planted-truth scenes but ``wide_offset_one_star_enabl
 off, pending an image-library false-lock sweep against the SPICE holdings the unit suite does not
 reach; enabling it is a per-instrument configuration choice once that sweep confirms the
 whole-library false-lock rate stays flat.
+
+When the camera's turn is fitted
+--------------------------------
+
+When the camera's ``fit_camera_rotation`` flag is on, the field may be turned about the
+boresight as well as shifted. A turn of 1.5° moves a star 300 px from the boresight by
+about 8 px, four times the 2 px inlier tolerance. Stars on opposite sides of the field
+move in opposite directions, so no single shift brings them all within the tolerance.
+Each stage of the search therefore allows a turn of up to ``max_rotation_deg``, and passes
+over any candidate whose turn reaches it, as every other technique's fit does:
+
+- The agreement count turns the catalog about the boresight by each angle of a scan
+  across ``±max_rotation_deg`` and keeps each detection's best count over the angles. The
+  step between angles is the inlier tolerance divided by twice the distance from the
+  catalog's centroid to its farthest star, so a turn of half a step moves any star at most
+  half the tolerance against another. Each angle is a separate chance to agree by
+  coincidence, so the false-lock budget is shared among the angles when the chance floor
+  is computed.
+- Each triplet candidate proposes the rigid fit, a rotation and a translation, of its
+  three catalog stars to its three detections. Inliers are counted against the whole
+  catalog moved by that fit.
+- A wide-offset seed rests on two anchor pairings: two catalog anchors paired with two
+  detection anchors fix the turn as well as the shift. A seed is kept when both anchors
+  fit within the inlier tolerance and its shift about the boresight lies inside the search
+  window. Three catalog anchors and six detection anchors make 90 pairings to try: three
+  pairs of catalog anchors, each against 30 ordered pairs of detections. A pairing that
+  fails these checks never becomes a seed, so only the distinct seeds kept count as
+  trials. Each seed then brings two anchor inliers, so a seed reaches :math:`k` inliers
+  with probability :math:`P(\mathrm{Binom}(N_{\text{cat}} - 2,\, p) \ge k - 2)`, and the
+  expected number of chance locks multiplies that by the number of distinct seeds kept.
+  When only one catalog star is trusted as an anchor, no pair can be formed, and the seeds
+  are shifts from that star as when the turn is not fitted. They still lock a field whose
+  turn moves its stars less than the inlier tolerance.
+
+With the turn not fitted, every stage works as the sections above describe.
 
 PSF-fit inlier refinement
 -------------------------
@@ -345,9 +383,10 @@ at the conventional 4.685 breakdown constant produces the final offset. When
 :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` is on, the
 same two-pass Tukey reweighting drives a Procrustes / Kabsch similarity fit instead. In both
 branches the weights are Tukey biweight values seeded from the unweighted pass — never
-per-star inverse-trace covariance weights. The translation read off the fit is the reported
-offset; the rotation, when fitted, is the converged angle about the catalog-side weighted
-centroid.
+per-star inverse-trace covariance weights. Without rotation the translation read off the fit
+is the reported offset. With rotation the fit turns about pixel ``(0, 0)``, and its
+translation is converted to the boresight before it is reported (see
+:doc:`dev_guide_rotation`). The angle is the same about every pivot.
 
 Per-axis covariance
 -------------------
@@ -463,9 +502,11 @@ are the ones in the packaged file.
   is skipped as an anchor (its brightness ordering is uncertain) but can still be a
   corroborating inlier.
 - ``wide_offset_anchor_detections`` — int, packaged value ``6`` (count). Number of
-  brightest detections paired against each catalog anchor to form the seed offsets. The
-  product with ``wide_offset_anchor_catalog`` bounds the seed (trial) count entering the
-  false-lock model.
+  brightest detections paired against the catalog anchors to form the seeds. Without a
+  fitted turn, each catalog anchor paired with each of these detections is one seed
+  offset, so the seed (trial) count entering the false-lock model is at most the product
+  of the two anchor counts. With a fitted turn, each pair of catalog anchors is fitted to
+  each ordered pair of these detections instead (`When the camera's turn is fitted`_).
 - ``wide_offset_false_lock_budget`` — float, packaged value ``0.01`` (expected count).
   Maximum expected number of chance locks (of the achieved inlier count, over the
   evaluated bright-anchor seeds) under a uniform-random-detection null; a candidate is
@@ -690,8 +731,10 @@ Call path traced through
 6. Refit on the (refined) inlier correspondences: with ``fit_camera_rotation`` false a
    Tukey-biweight-reweighted mean translation (an unweighted pass seeds the residual scale,
    then one biweight-reweighted pass); with it true, the same two-pass Tukey reweighting
-   drives a Procrustes / Kabsch fit via ``similarity_transform_fit``. The translation is
-   the reported offset.
+   drives a Procrustes / Kabsch fit via ``similarity_transform_fit``. Without rotation the
+   translation is the reported offset. With rotation the translation is restated about
+   the weighted catalog centroid, the search-window test reads it there, and it is
+   converted to the boresight before it is reported (see :doc:`dev_guide_rotation`).
 7. Result-shape branches on
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`:
 
