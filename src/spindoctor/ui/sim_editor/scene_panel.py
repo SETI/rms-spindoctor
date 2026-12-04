@@ -278,9 +278,9 @@ class FieldRow(QWidget):
         A choice control shows None as a blank.  It lists a value set by the scene
         outside its choices, so the row shows what the scene says and validation reports
         it, and shows a blank for an unset row whose renderer's value is outside them, so
-        checking the row takes a value that it offers.  An integer control shows a blank for
-        a scene's value too large for a spin box to hold, and the row keeps the value as
-        loaded.
+        checking the row takes one of the row's offers.  An integer control shows a
+        blank for a scene's value too large for a spin box to hold, and the row keeps the
+        value as loaded.
         """
         editor = self.editor
         editor.blockSignals(True)
@@ -311,7 +311,7 @@ class FieldRow(QWidget):
         editor.blockSignals(False)
 
     def _drop_unselected_extras(self) -> None:
-        """Remove a value the scene set outside the offers once another choice is picked."""
+        """Drop a scene's value outside the offers once another choice is picked."""
         editor = self.editor
         if not isinstance(editor, QComboBox):
             return
