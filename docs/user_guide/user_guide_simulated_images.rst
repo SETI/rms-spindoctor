@@ -338,8 +338,10 @@ whole frame: the camera, the frame size, the exposure, the planted pointing offs
 roll, the seeds, the star catalog scatter, the camera-rotation fit, the midtime, the
 closest planet, and the two times used by the rings. A scene must set the camera, the
 frame size, and the random seed, so their check boxes stay checked. While the noise seed
-is unchecked, its row shows the random seed, which the detector noise then follows. The
-background sky group and the expected outcome group work the same way. The expected
+is unchecked, its row shows the random seed, which the detector noise then follows. A
+random seed above 2147483647, the largest noise seed, leaves both rows blank, and the
+scene keeps it as written. The background sky group and the expected outcome group work
+the same way. The expected
 outcome is read only by the tests, and its group shows the reason when the status and
 the confidence tier disagree. A new scene sets only the camera, the frame size, and the
 random seed. Loading a scene file keeps the scene as it is: a setting left out of the

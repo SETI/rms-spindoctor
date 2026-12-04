@@ -146,6 +146,12 @@ def test_an_unset_row_shows_the_renderers_value(model: Any, path: str, expected:
     assert panel.rows()[path]._shown_value() == expected
 
 
+def test_an_unset_scale_is_blank(model: Any) -> None:
+    """An unset km_per_pixel, whose renderer's value is unknown, shows a blank."""
+    panel = _loaded(model, {'semi_a_px': 20.0, 'semi_b_px': 15.0})
+    assert panel.rows()['km_per_pixel'].editor.text() == ''
+
+
 def test_an_unset_roughness_shows_the_named_bodys(model: Any) -> None:
     """An unset limb roughness shows the published roughness of the named body."""
     panel = _loaded(model, {'name': 'MIMAS', 'semi_a_px': 20.0, 'semi_b_px': 15.0})

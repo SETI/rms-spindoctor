@@ -5816,10 +5816,14 @@ value the renderer draws with:
   does for the PSF keys while the render does not apply a PSF. The row's tooltip says that the
   renderer works the value out; for an ``expected`` key, it says that the test of the
   navigated frame does. Examples are a body's ``km_per_pixel``, a haze's ``g2`` and
-  ``detached_px``, and the ``spk_error`` reference range. Checking a blank row writes the
-  declared default, or else the control's first or smallest value.
+  ``detached_px``, and the ``spk_error`` reference range. The General panel marks
+  ``noise_seed`` ``UNKNOWN`` while the random seed lies outside the range of an explicit
+  noise seed, so checking the row writes a seed that validation accepts. Checking a blank
+  row writes the declared default, or else the control's first or smallest value.
 * **Values outside a control's range.** A control shows the nearest end of its range.
-  For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum.
+  For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum. An
+  integer too large for a Qt spin box, such as a ``random_seed`` of ``2**31``, shows a
+  blank, and the row saves the value as loaded.
 * **Bodies whose name, center, semi-axis c, or range is unset.** An unset name shows
   the name given by :func:`~spindoctor.sim.scene.fields.default_body_name`
   (``SIM-BODY-1`` for the first body), an unset center the frame center, an unset

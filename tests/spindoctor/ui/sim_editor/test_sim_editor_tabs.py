@@ -118,6 +118,28 @@ def test_an_unset_noise_seed_shows_the_random_seed(model: Any) -> None:
     assert _row(model._general_panel, 'noise_seed').editor.value() == 7
 
 
+def test_a_random_seed_past_the_noise_seed_range_leaves_its_row_blank(model: Any) -> None:
+    """An unset noise_seed whose random seed the row cannot hold shows a blank."""
+    model.apply_scene(dict(_SCENE, random_seed=2**31))
+    model._general_panel.show_effective(model.sim_params)
+    assert _row(model._general_panel, 'noise_seed').editor.text() == ''
+
+
+def test_a_random_seed_too_large_for_its_row_is_kept(model: Any) -> None:
+    """A random seed past the spin box's range leaves its row blank and saves unchanged."""
+    model.apply_scene(dict(_SCENE, random_seed=2**31))
+    model._general_panel.save(model.sim_params)
+    assert model.sim_params['random_seed'] == 2**31
+
+
+def test_checking_a_blank_noise_seed_writes_a_seed_validation_accepts(model: Any) -> None:
+    """Checking the blank row writes the control's fallback in place of the random seed."""
+    model.apply_scene(dict(_SCENE, random_seed=2**31))
+    model._general_panel.show_effective(model.sim_params)
+    _row(model._general_panel, 'noise_seed').set_check.setChecked(True)
+    assert model.sim_params['noise_seed'] == 0
+
+
 def test_sky_counts_absent_by_default(model: Any) -> None:
     """A fresh scene carries no sky_counts block (absent means no sky)."""
     assert 'sky_counts' not in model.sim_params

@@ -140,6 +140,11 @@ _UNKNOWN_NOTES = {
 }
 
 
+# The range of a value that a spin box can hold: a C int.
+_SPIN_BOX_MIN = -(2**31)
+_SPIN_BOX_MAX = 2**31 - 1
+
+
 class FieldRow(QWidget):
     """One scene key's controls: whether the scene sets it, and its value.
 
@@ -264,7 +269,9 @@ class FieldRow(QWidget):
         A choice control shows None as a blank.  It lists a value set by the scene
         outside its choices, so the row shows what the scene says and validation reports
         it, and shows a blank for an unset row whose renderer's value is outside them, so
-        checking the row takes a value that it offers.
+        checking the row takes a value that it offers.  An integer control shows a blank for
+        a scene's value too large for a spin box to hold, and the row keeps the value as
+        loaded.
         """
         editor = self.editor
         editor.blockSignals(True)
@@ -286,7 +293,10 @@ class FieldRow(QWidget):
         elif isinstance(editor, ListBox):
             editor.setValue(value)
         elif isinstance(editor, QSpinBox):
-            editor.setValue(int(value))
+            if _SPIN_BOX_MIN <= int(value) <= _SPIN_BOX_MAX:
+                editor.setValue(int(value))
+            else:
+                editor.clear()
         else:
             editor.setValue(float(value))
         editor.blockSignals(False)
