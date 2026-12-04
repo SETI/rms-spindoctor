@@ -286,11 +286,16 @@ class HazeColumns:
             pixels: The box pixels.
 
         Returns:
-            The falloff length, a scalar for a structureless haze.
+            The falloff length, a scalar for a haze whose structure keeps it constant.
         """
+        structure = self.spec.structure
+        # Only a varying falloff length reads the pixels' coordinates, so a constant
+        # one skips gathering them.
+        if structure is None or not structure.scales_falloff:
+            return self.scale_height
         v_px, u_px = self.box.centered(pixels)
         return scale_height_field(
-            self.spec.structure,
+            structure,
             self.scale_height,
             weight=None if self.weight is None else self.weight[pixels],
             v_ctr=v_px,
