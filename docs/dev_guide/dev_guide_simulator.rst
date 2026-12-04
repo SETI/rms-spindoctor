@@ -4063,10 +4063,11 @@ otherwise. The base is the mode-1 precessing ellipse (``a_px``, ``ae_px``,
 ``long_peri_deg``, and ``rate_peri_deg_per_day`` applied across
 ``time - ring_epoch``). Two perturbation families ride on it:
 
-- ``modes``: radial modes with ``m`` from -90 to 90,
-  ``r = a_px - amp_px cos(m (lam - peri))`` for ``m`` other than 0, and
-  ``r = a_px - amp_px cos(peri)`` at every longitude for ``m = 0``, ``peri`` being
-  ``peri_deg`` turned at the mode's ``pattern_speed_deg_per_day``. An ``m = 2`` mode
+- ``modes``: radial modes with ``m`` from -90 to 90, each taking
+  ``amp_px cos(m (lam - peri))`` off the ellipse's radius for ``m`` other than 0,
+  and ``amp_px cos(peri)`` at every longitude for ``m = 0``, ``peri`` being
+  ``peri_deg`` turned at the mode's ``pattern_speed_deg_per_day``. The modes'
+  terms add. An ``m = 2`` mode
   is the classic two-lobed outer-B-ring edge shape; higher m gives the scalloped
   multi-lobed edges of resonantly confined ringlets. The mode longitudes
   live in the ring-plane frame (measured from the ascending node), so the
@@ -4924,7 +4925,8 @@ The ``orbit`` map is the catalog orbit: the mode-1 precessing ellipse
 ``rate_peri_deg_per_day``, applied across the scene-level ``time`` minus
 ``ring_epoch``), optional radial ``modes``
 (``{m, amp_px, peri_deg, pattern_speed_deg_per_day}``:
-``r = a_px - amp_px*cos(m*(lam - peri))``, the resonantly forced edge shape),
+each taking ``amp_px*cos(m*(lam - peri))`` off the ellipse's radius, the resonantly
+forced edge shape),
 optional ``inclination_modes`` (``{m, amp_px, node_deg, pattern_speed_deg_per_day}``,
 below), and an optional satellite ``edge_wave``
 (``{amp_px, wavelength_px, edge_wave_damping_deg, lam0_deg}``: a damped
@@ -4947,9 +4949,9 @@ is at most ``360 / pi``, about 114.59 degrees (2 radians).
 **Inclination modes.** An orbit's ``inclination_modes`` lift its edge out of the
 ring plane by ``amp_px*sin(m*(lam - node))``, where ``m`` is an integer from 1 to
 90 (1 tilts the edge as a whole) and ``node`` is ``node_deg`` turned at the mode's
-``pattern_speed_deg_per_day``. The renderer draws the height as the shift that it makes
-in the orthographic projection, a radial shift of ``height * cot(B) * sin(lam)``
-for the observer opening angle ``B``. The navigator-side model leaves inclination
+``pattern_speed_deg_per_day``. The renderer draws the height through the radial part
+of its shift in the orthographic projection, to first order
+``height * cot(B) * sin(lam)`` for the observer opening angle ``B``. The navigator-side model leaves inclination
 modes out, as the production ring model does, so they are structure that the image
 holds and the prediction leaves out.
 
@@ -4959,8 +4961,9 @@ holds and the prediction leaves out.
 ``declared_orbit_sigma``'s ``sigma_a_km`` and ``sigma_ae_km``. A block sets at most
 one key of each pair. The ring system's ``km_per_pixel`` turns km into ring-plane
 pixels, so a system that gives a length in km sets ``km_per_pixel``, and
-``range_km`` with it. An orbit takes one unit throughout, the unit of its
-semimajor axis, and its ``orbit_error`` takes the same unit. The projection is
+``range_km`` with it. An orbit's radial lengths take the unit of its semimajor
+axis, and its ``orbit_error`` takes the same unit. An edge wave's ``amp_px`` and
+``wavelength_px`` stay in ring-plane pixels on either kind of orbit. The projection is
 orthographic in both units: one center, one opening angle, and one scale for the
 whole frame. Fitted to the perspective geometry of real frames, that projection
 leaves about 1.2 px RMS on a narrow-angle frame and 7 to 23 px RMS on close

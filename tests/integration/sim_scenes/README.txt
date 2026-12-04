@@ -549,8 +549,9 @@ plane from the ascending node.
                         amp_px, peri_deg (the longitude of one of the mode's
                         m pericenters at the ring epoch),
                         pattern_speed_deg_per_day (the rate peri_deg turns);
-                        the edge radius is a_px - amp_px * cos(m * (lam -
-                        peri)), and a_px - amp_px * cos(peri) for m = 0
+                        each mode takes amp_px * cos(m * (lam - peri))
+                        off the ellipse's radius, or amp_px * cos(peri)
+                        for m = 0, and the modes' terms add
   orbit.inclination_modes[]
                         m (an integer from 1 to 90), amp_px, node_deg,
                         pattern_speed_deg_per_day; the edge's height above
@@ -584,8 +585,9 @@ Each catalog length has a km twin of its _px key (a_km, ae_km, amp_km,
 width_km, delta_a_km, delta_ae_km, sigma_a_km, and sigma_ae_km), and a block
 sets at most one key of each pair.  The ring system's km_per_pixel turns km into
 ring-plane pixels, so a system with a length in km sets km_per_pixel and
-range_km.  An orbit takes the unit of its semimajor axis throughout, and so
-does its orbit_error.  A band's outer_orbit takes every key of orbit, in the
+range_km.  An orbit's radial lengths take the unit of its semimajor axis, and
+so does its orbit_error; an edge wave's amp_px and wavelength_px stay in
+ring-plane pixels on either kind of orbit.  A band's outer_orbit takes every key of orbit, in the
 same unit, with a larger semimajor axis.
 
 Each kind of feature takes its own radial shape keys.  Every kind requires kind,

@@ -131,8 +131,9 @@ def test_every_imported_edge_follows_its_catalog_orbit(saturn: CatalogRings) -> 
             (feature['orbit'], typed.orbit),
             (feature.get('outer_orbit'), getattr(typed, 'outer_orbit', None)),
         ):
-            if mapping is None or block is None:
+            if mapping is None:
                 continue
+            assert block is not None
             radii = compute_orbit_radii(
                 lam, ring_orbit(block, km_per_pixel=1.0), epoch=saturn.ring_epoch, time=_TIME
             )
