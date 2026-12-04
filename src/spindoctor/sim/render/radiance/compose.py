@@ -220,6 +220,11 @@ def compose_scene_radiance(frame: SimFrame) -> None:
             supersampling.  The scene is drawn across the frame's margin as well as
             the frame; the truth describes the frame alone, its per-pixel arrays cut
             to the frame.
+
+    Raises:
+        spindoctor.sim.scene.errors.SimSceneValidationError: If two objects overlap
+            inside the frame and either lacks an explicit ``range_km``.  The frame may
+            be partly painted by then, so a caller discards it.
     """
     streams = _radiance_streams(frame.scene)
     # The planes are on the frame's render grid and extend ``margin`` pixels past

@@ -725,8 +725,8 @@ class HazeColumnOptics:
         """The I/F of a haze column down to the surface, and its direct transmission.
 
         Each cosine enters through the effective cosine given by the column's
-        curvature.  The transmission is that of the path in to the surface and back out
-        toward the light.
+        curvature.  The transmission is that of the sunlight's path in to the surface
+        and of the path back out to the observer.
 
         Parameters:
             tau_los: The column's optical depth along the line of sight.

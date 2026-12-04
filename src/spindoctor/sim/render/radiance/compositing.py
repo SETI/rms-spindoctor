@@ -6,9 +6,11 @@ the signal plane far to near.  Each body goes over the image by its coverage, af
 own translucent halo, and the optical-depth ring system goes in pixel by pixel at its
 own depth between them.  :func:`ring_screen_op` builds the application of the ring
 screen to a set of pixels, and :func:`apply_screen_op` applies it.  The ``check_*``
-functions enforce the depth contract behind every ordering decision -- overlapping
-objects must ALL carry an explicit scene ``range_km``, or their stacking would be a
-silent guess and the scene fails loudly.  :func:`occlude_point_sources` dims the stars
+functions enforce the depth contract behind every ordering decision -- objects that
+overlap inside the frame must ALL carry an explicit scene ``range_km``, or their stacking
+would be a silent guess and the scene fails loudly.  An overlap confined to the render
+margin around the frame is exempt, so widening the margin leaves the set of refused
+scenes as it was.  :func:`occlude_point_sources` dims the stars
 behind the stack, and :func:`bodies_and_rings_layers` replays the stack class by class
 for differential smear.
 
