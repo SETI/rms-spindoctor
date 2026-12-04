@@ -10,8 +10,9 @@ ring_epoch: 252460865.184
 # The Huygens gap region at the outer edge of the B ring, 117,000 to 119,050 km, on a
 # full narrow-angle frame at 2 km/px, with every cataloged feature written in km from the
 # navigator's ring catalog (config_171_sky_rings_saturn.yaml) by the catalog importer:
-# catalog_ring_features('SATURN', radii_km=(117000, 119050), ringlet_tau=1.0,
-# gap_tau=0.1, edge_tau=0.5) in spindoctor.sim.scene.ring_catalog.  A unit test in
+# catalog_ring_features('SATURN', time=255052865.184, radii_km=(117000, 119050),
+# ringlet_tau=1.0, gap_tau=0.1, edge_tau=0.5) in spindoctor.sim.scene.ring_catalog,
+# with time the scene's time.  A unit test in
 # test_ring_catalog.py holds these features to the importer's output.
 #
 # The catalog gives the Huygens, Herschel, Russell, and Jeffreys gaps and the Huygens,
