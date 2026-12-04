@@ -88,7 +88,7 @@ def qapp(qapp: QApplication, monkeypatch: pytest.MonkeyPatch) -> QApplication:
 def _loaded(scene: dict[str, Any]) -> Any:
     """Return a fresh editor with ``scene`` loaded into it."""
     model: Any = CreateSimulatedImageModel()
-    model._apply_params_dict(copy.deepcopy(scene))
+    model.apply_scene(copy.deepcopy(scene))
     return model
 
 
@@ -134,7 +134,7 @@ def test_an_added_body_skips_an_unset_bodys_default_range(qapp: QApplication) ->
     scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'bodies': [_UNSET_RANGE_BODY]}
     validate_sim_params(copy.deepcopy(scene), source='unset range scene')
     model = _loaded(scene)
-    model._add_body_tab()
+    model.object_tabs.add_body()
     assert model.sim_params['bodies'][1]['range_km'] == 2.0
 
 
@@ -146,7 +146,7 @@ def test_an_unset_range_counts_toward_the_duplicate_warning(qapp: QApplication) 
         'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY, 'range_km': 1.0}],
     }
     validate_sim_params(copy.deepcopy(scene), source='duplicate range scene')
-    assert _loaded(scene)._warning_label.text() == 'Warning: duplicate body ranges'
+    assert _loaded(scene).object_tabs.warning_label.text() == 'Warning: duplicate body ranges'
 
 
 def test_adding_a_ring_to_a_ring_system_without_features(qapp: QApplication) -> None:
@@ -157,7 +157,7 @@ def test_adding_a_ring_to_a_ring_system_without_features(qapp: QApplication) -> 
         'ring_system': {'geometry': _RING_GEOMETRY},
     }
     model = _loaded(scene)
-    model._add_ring_tab()
+    model.object_tabs.add_ring()
     assert len(model.sim_params['ring_system']['features']) == 1
 
 

@@ -43,7 +43,10 @@ def wait_for_background_renders(model: Any) -> None:
         model: The editor window.
     """
     process_until(
-        lambda: not model._verdict_runner.is_busy and not model._full_render_runner.is_busy
+        lambda: (
+            not model.display.verdict_runner.is_busy
+            and not model.display.full_render_runner.is_busy
+        )
     )
 
 
@@ -53,8 +56,8 @@ def render_fully(model: Any) -> None:
     Parameters:
         model: The editor window.
     """
-    model._update_image()
-    model._start_full_renders()
+    model.display.update_image()
+    model.display.start_full_renders()
     wait_for_background_renders(model)
 
 

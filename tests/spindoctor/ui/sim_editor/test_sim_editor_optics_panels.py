@@ -87,7 +87,7 @@ def test_setting_every_optics_row_writes_every_key(model: Any) -> None:
 
 def test_a_loaded_optics_block_saves_unchanged(model: Any) -> None:
     """Loading an optics block that sets every key and saving it gives it back."""
-    model._apply_params_dict({**_COISS_NAC, 'optics': copy.deepcopy(_FULL_OPTICS)})
+    model.apply_scene({**_COISS_NAC, 'optics': copy.deepcopy(_FULL_OPTICS)})
     saved: dict[str, Any] = {}
     model._optics_panel.save(saved)
     assert saved['optics'] == _FULL_OPTICS
@@ -96,7 +96,7 @@ def test_a_loaded_optics_block_saves_unchanged(model: Any) -> None:
 def test_a_loaded_empty_distortion_block_is_saved(model: Any) -> None:
     """An empty distortion block overrides the camera's distortion, so a save keeps it."""
     scene = {**_COISS_NAC, 'artifacts': {'instrument_defaults': True}, 'optics': {'distortion': {}}}
-    model._apply_params_dict(scene)
+    model.apply_scene(scene)
     saved: dict[str, Any] = {}
     model._optics_panel.save(saved)
     assert saved['optics'] == {'distortion': {}}
@@ -114,7 +114,7 @@ def test_an_added_smear_entry_is_written(model: Any) -> None:
 
 def test_removing_the_last_ghost_removes_the_optics_block(model: Any) -> None:
     """Removing the only ghost of an optics block that holds only that ghost removes the block."""
-    model._apply_params_dict({**_COISS_NAC, 'optics': {'ghosts': [{'amplitude': 0.1}]}})
+    model.apply_scene({**_COISS_NAC, 'optics': {'ghosts': [{'amplitude': 0.1}]}})
     model._optics_panel.controls.lists['ghosts'].remove_buttons[0].click()
     assert 'optics' not in model.sim_params
 
@@ -127,7 +127,7 @@ def test_the_navigator_form_is_written_alone(model: Any) -> None:
 
 def test_the_navigator_form_grays_out_the_kernel(model: Any) -> None:
     """While the navigator-matched PSF is set, the explicit kernel's keys are grayed out."""
-    model._apply_params_dict({**_COISS_NAC, 'optics': {'psf': {'match_navigator': True}}})
+    model.apply_scene({**_COISS_NAC, 'optics': {'psf': {'match_navigator': True}}})
     model._optics_panel.show_effective(model.sim_params)
     rows = model._optics_panel.controls.nested['psf'].rows
     assert sorted(key for key, row in rows.items() if row.unavailable) == sorted(PSF_KERNEL_KEYS)
@@ -135,9 +135,9 @@ def test_the_navigator_form_grays_out_the_kernel(model: Any) -> None:
 
 def test_a_kernel_key_beside_the_navigator_form_shows_the_refusal(model: Any) -> None:
     """A kernel key set beside the navigator-matched PSF shows the rule's message."""
-    model._apply_params_dict({**_COISS_NAC, 'optics': {'psf': {'match_navigator': True}}})
+    model.apply_scene({**_COISS_NAC, 'optics': {'psf': {'match_navigator': True}}})
     model._optics_panel.controls.all_rows()['psf.sigma_v'].set_check.setChecked(True)
-    model._update_image()
+    model.display.update_image()
     assert model._optics_panel.refusal.text() == (
         "optics.psf.match_navigator: match_navigator is exclusive; drop ['sigma_v']"
     )
@@ -146,7 +146,7 @@ def test_a_kernel_key_beside_the_navigator_form_shows_the_refusal(model: Any) ->
 def test_an_unset_psf_key_shows_the_cameras_kernel(model: Any) -> None:
     """With the camera's optics turned on, each unset PSF key shows the camera's kernel."""
     scene = {**_COISS_NAC, 'artifacts': {'instrument_defaults': True}}
-    model._apply_params_dict(scene)
+    model.apply_scene(scene)
     model._optics_panel.show_effective(model.sim_params)
     psf = resolve_render_settings(parse_scene(model.sim_params)).psf
     assert psf is not None
@@ -157,7 +157,7 @@ def test_an_unset_psf_key_shows_the_cameras_kernel(model: Any) -> None:
 
 def test_an_unset_distortion_key_shows_the_cameras_residual(model: Any) -> None:
     """With the camera's optics turned on, an unset k1 holds the camera's residual."""
-    model._apply_params_dict({**_COISS_NAC, 'artifacts': {'instrument_defaults': True}})
+    model.apply_scene({**_COISS_NAC, 'artifacts': {'instrument_defaults': True}})
     model._optics_panel.show_effective(model.sim_params)
     expected = resolve_render_settings(parse_scene(_COISS_NAC | model.sim_params)).distortion
     assert expected is not None
@@ -168,7 +168,7 @@ def test_an_unset_distortion_key_shows_the_cameras_residual(model: Any) -> None:
 
 def test_an_unset_center_shows_the_frame_center(model: Any) -> None:
     """An unset optical center shows the frame center, in pixel-corner coordinates."""
-    model._apply_params_dict(dict(_COISS_NAC))
+    model.apply_scene(dict(_COISS_NAC))
     model._optics_panel.show_effective(model.sim_params)
     rows = model._optics_panel.controls.nested['distortion'].rows
     assert (rows['center_v'].editor.value(), rows['center_u'].editor.value()) == (50.0, 70.0)
@@ -176,7 +176,7 @@ def test_an_unset_center_shows_the_frame_center(model: Any) -> None:
 
 def test_the_linear_stray_light_grays_out_its_center(model: Any) -> None:
     """The linear stray light ignores its center, so the center rows are grayed out."""
-    model._apply_params_dict(dict(_COISS_NAC))
+    model.apply_scene(dict(_COISS_NAC))
     model._optics_panel.show_effective(model.sim_params)
     rows = model._optics_panel.controls.nested['stray_light'].rows
     unused = sorted(key for key, row in rows.items() if row.unavailable)
@@ -185,7 +185,7 @@ def test_the_linear_stray_light_grays_out_its_center(model: Any) -> None:
 
 def test_the_radial_stray_light_grays_out_its_direction(model: Any) -> None:
     """The radial stray light ignores its direction, so the direction row is grayed out."""
-    model._apply_params_dict({**_COISS_NAC, 'optics': {'stray_light': {'model': 'radial'}}})
+    model.apply_scene({**_COISS_NAC, 'optics': {'stray_light': {'model': 'radial'}}})
     model._optics_panel.show_effective(model.sim_params)
     rows = model._optics_panel.controls.nested['stray_light'].rows
     assert sorted(key for key, row in rows.items() if row.unavailable) == ['direction_deg']
@@ -214,7 +214,7 @@ _NUMBER_PATHS = [
 @pytest.mark.parametrize('end', ['minimum', 'maximum'])
 def test_an_optics_number_at_either_end_validates(model: Any, path: str, end: str) -> None:
     """An optics number set to its smallest or largest value is written and validates."""
-    model._apply_params_dict(dict(_COISS_NAC))
+    model.apply_scene(dict(_COISS_NAC))
     rows = model._optics_panel.controls.all_rows()
     # An explicit kernel needs its core width.
     rows['psf.sigma_v'].set_check.setChecked(True)
@@ -230,28 +230,28 @@ def test_an_optics_number_at_either_end_validates(model: Any, path: str, end: st
 
 def test_an_unset_oversample_shows_the_full_renders_factor(model: Any) -> None:
     """An active PSF makes the full render oversample 4 times, which the unset row shows."""
-    model._apply_params_dict({**_COISS_NAC, 'optics': {'psf': {'sigma_v': 1.0}}})
+    model.apply_scene({**_COISS_NAC, 'optics': {'psf': {'sigma_v': 1.0}}})
     model._oversample_panel.show_effective(model.sim_params)
     assert model._oversample_panel.controls.rows['oversample'].editor.value() == 4
 
 
 def test_checking_oversample_writes_it_at_the_top_level(model: Any) -> None:
     """Checking the oversampling row writes the full render's factor at the top level."""
-    model._apply_params_dict({**_COISS_NAC, 'optics': {'psf': {'sigma_v': 1.0}}})
+    model.apply_scene({**_COISS_NAC, 'optics': {'psf': {'sigma_v': 1.0}}})
     model._oversample_panel.controls.rows['oversample'].set_check.setChecked(True)
     assert model.sim_params['oversample'] == 4
 
 
 def test_unchecking_oversample_removes_it(model: Any) -> None:
     """Unchecking the oversampling row removes the key from the scene."""
-    model._apply_params_dict({**_COISS_NAC, 'oversample': 2})
+    model.apply_scene({**_COISS_NAC, 'oversample': 2})
     model._oversample_panel.controls.rows['oversample'].set_check.setChecked(False)
     assert 'oversample' not in model.sim_params
 
 
 def test_the_displacement_is_grayed_out_without_a_reference_range(model: Any) -> None:
     """The ephemeris displacement is grayed out while the reference range is left out."""
-    model._apply_params_dict({**_COISS_NAC, 'spk_error': {'dv_px': 1.0}})
+    model.apply_scene({**_COISS_NAC, 'spk_error': {'dv_px': 1.0}})
     model._spk_error_panel.show_effective(model.sim_params)
     rows = model._spk_error_panel.controls.rows
     assert sorted(key for key, row in rows.items() if row.unavailable) == ['du_px', 'dv_px']
@@ -259,7 +259,7 @@ def test_the_displacement_is_grayed_out_without_a_reference_range(model: Any) ->
 
 def test_a_reference_range_enables_the_displacement(model: Any) -> None:
     """Setting the reference range enables the displacement rows."""
-    model._apply_params_dict({**_COISS_NAC, 'spk_error': {'reference_range_km': 1.0e6}})
+    model.apply_scene({**_COISS_NAC, 'spk_error': {'reference_range_km': 1.0e6}})
     model._spk_error_panel.show_effective(model.sim_params)
     rows = model._spk_error_panel.controls.rows
     assert [key for key, row in rows.items() if row.unavailable] == []
@@ -268,7 +268,7 @@ def test_a_reference_range_enables_the_displacement(model: Any) -> None:
 def test_a_loaded_spk_error_block_saves_unchanged(model: Any) -> None:
     """Loading an ephemeris error and saving it gives it back."""
     block = {'dv_px': 0.5, 'du_px': -0.5, 'reference_range_km': 1000.0}
-    model._apply_params_dict({**_COISS_NAC, 'spk_error': dict(block)})
+    model.apply_scene({**_COISS_NAC, 'spk_error': dict(block)})
     saved: dict[str, Any] = {}
     model._spk_error_panel.save(saved)
     assert saved['spk_error'] == block
@@ -277,9 +277,9 @@ def test_a_loaded_spk_error_block_saves_unchanged(model: Any) -> None:
 def test_a_body_without_a_range_shows_its_refusal_in_the_spk_panel(model: Any) -> None:
     """A body whose range the ephemeris error needs shows the rule in the ephemeris panel."""
     body = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
-    model._apply_params_dict({**_COISS_NAC, 'bodies': [body]})
+    model.apply_scene({**_COISS_NAC, 'bodies': [body]})
     model._spk_error_panel.controls.rows['reference_range_km'].set_check.setChecked(True)
-    model._update_image()
+    model.display.update_image()
     assert model._spk_error_panel.refusal.text() == (
         'bodies[0].range_km: required when spk_error is set'
     )

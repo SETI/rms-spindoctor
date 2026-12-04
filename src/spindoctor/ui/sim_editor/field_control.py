@@ -183,7 +183,11 @@ class FieldControl:
 
     @property
     def fallback(self) -> Any:
-        """The value an unset control shows when the renderer's value is unknown."""
+        """The value a row writes when set while the renderer's value is unknown.
+
+        It is the declared default, else the control's first choice or smallest value,
+        with zero in each item of a list whose range holds zero.
+        """
         default = self.declaration.default
         if default is not None:
             return default
@@ -464,6 +468,12 @@ class NumberBox(QDoubleSpinBox):
         """The text for ``value``."""
         return number_text(value, self.decimals())
 
+    def _typed_text(self, text: str | None) -> str:
+        """The typed text with the locale's decimal point read as a point."""
+        text = text or ''
+        point = self.locale().decimalPoint()
+        return text if point == '.' else text.replace(point, '.')
+
     def valueFromText(self, text: str | None) -> float:
         """The value ``text`` writes, or the minimum for text that is not a number.
 
@@ -473,7 +483,7 @@ class NumberBox(QDoubleSpinBox):
         if text == self.textFromValue(self.value()):
             return self.value()
         try:
-            return float(text or '')
+            return float(self._typed_text(text))
         except ValueError:
             return self.minimum()
 
@@ -485,10 +495,11 @@ class NumberBox(QDoubleSpinBox):
             pos: The cursor position.
         """
         text = text or ''
-        if not _NUMBER_TYPING.fullmatch(text):
+        typed = self._typed_text(text)
+        if not _NUMBER_TYPING.fullmatch(typed):
             return QValidator.State.Invalid, text, pos
         try:
-            value = float(text)
+            value = float(typed)
         except ValueError:
             return QValidator.State.Intermediate, text, pos
         if self.minimum() <= value <= self.maximum():
@@ -582,4 +593,12 @@ class ListBox(QWidget):
             else:
                 box.setValue(float(value))
             box.blockSignals(False)
+        self._displayed = [box.value() for box in self.items]
+
+    def clear(self) -> None:
+        """Blank every item, for a list whose renderer's value is unknown."""
+        for box in self.items:
+            box.clear()
+        self._shown = []
+        self._edited = set()
         self._displayed = [box.value() for box in self.items]

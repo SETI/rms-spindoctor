@@ -43,8 +43,8 @@ def model(qapp: QApplication) -> Any:
 
 def _loaded(model: Any, *stars: dict[str, Any]) -> Any:
     """Load a scene with ``stars`` and return the first star's panel."""
-    model._apply_params_dict({**_FRAME, 'stars': [copy.deepcopy(star) for star in stars]})
-    return model._star_panels[0]
+    model.apply_scene({**_FRAME, 'stars': [copy.deepcopy(star) for star in stars]})
+    return model.object_tabs.star_panels[0]
 
 
 def test_the_star_panel_has_no_exceptions(model: Any) -> None:
@@ -62,8 +62,8 @@ def test_a_loaded_star_saves_unchanged(model: Any) -> None:
 
 def test_an_added_star_sets_only_its_name(model: Any) -> None:
     """A star added with the add button sets its name alone."""
-    model._apply_params_dict(dict(_FRAME))
-    model._add_star_tab()
+    model.apply_scene(dict(_FRAME))
+    model.object_tabs.add_star()
     assert model.sim_params['stars'] == [{'name': 'Star1'}]
 
 
@@ -104,7 +104,7 @@ def test_setting_every_star_row_validates(model: Any) -> None:
 def test_a_refused_star_shows_the_refusal_in_its_panel(model: Any) -> None:
     """A star that validation refuses shows the reason in its own panel."""
     panel = _loaded(model, {'psf_size': [0, 5]})
-    model._update_image()
+    model.display.update_image()
     assert 'psf_size' in panel.refusal.text()
 
 
@@ -114,13 +114,13 @@ def test_a_star_rename_retitles_the_tab(model: Any) -> None:
     row = panel.rows()['name']
     row.editor.setText('Altair')
     row.editor.editingFinished.emit()
-    assert model._tabs.tabText(model._find_tab_by_properties('star', 0)) == 'Altair'
+    assert model.object_tabs.tab_widget.tabText(model.object_tabs.tab_index('star', 0)) == 'Altair'
 
 
 def test_a_star_drag_shows_the_moved_position(model: Any) -> None:
     """Dragging a star moves it, and its panel shows the new position."""
     _loaded(model, _FULL_STAR)
-    model._selected_model_key = ('star', 0)
-    model._last_drag_img_vu = (10.0, 10.0)
-    model._move_selected_by(13.0, 10.0)
-    assert model._star_panels[0].rows()['v'].editor.value() == pytest.approx(33.0)
+    model.display.selected_model_key = ('star', 0)
+    model.display.last_drag_img_vu = (10.0, 10.0)
+    model.display.move_selected_by(13.0, 10.0)
+    assert model.object_tabs.star_panels[0].rows()['v'].editor.value() == pytest.approx(33.0)
