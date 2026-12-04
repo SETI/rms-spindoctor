@@ -441,9 +441,10 @@ placeholders. The star limit does not read them; it reads the filter pair's offs
 simulated frame of a camera takes its star limit from the star photometry, as a real
 frame does, so the zero points there are the ``flux_per_s_vmag0`` values for a star of
 B-V = 0 given above. The simulator draws its stars at its own zero points, measured for a
-star of B-V 0.65: 1.9e8 e- per second for the NAC and 1.9e7 for the WAC (see the
+star of B-V 0.65: 1.97e8 e- per second for the NAC and 1.9e7 for the WAC (see the
 simulator model below). Those values are not inputs to the limit. The NAC value is a
-refit of the simulator's zero point from 1.843e8 to 1.895e8 e- per second, stored as 1.9e8. The
+refit of the light within 8 pixels from 1.843e8 to 1.895e8 e- per second, stored as 1.90e8
+and divided by the share of the NAC kernel's light within 8 pixels, 0.9655. The
 fit leaves out frames within 5 degrees of the galactic plane and frames that reached
 the star budget, holds the navigator's color terms, and fits a per-column shutter
 offset.
@@ -829,16 +830,12 @@ position and do not grow with the exposure. Frames of 0.08 to 0.2 s show them at
 * The residual pixels' streaks are not measured, so the calibrated population has
   none.
 
-**PSF kernels.** ``coiss_nac`` is
-``{sigma_v: 0.70, sigma_u: 0.70, w: 0.12, r0: 3.0, n: 4.0}``, tuned against the
-image-library cohort's eleven contributing narrow angle star frames: the cohort
-measures encircled-energy radii of 0.91 and 1.79 pixels at 50% and 80%, and
-these parameters reproduce 0.90 and 1.72 through the same estimator. The
-80%-to-50% ratio of 1.97, against 1.52 for a pure Gaussian, is what forces
-substantial mid-range wing energy, so this is an *effective* in-window kernel
-rather than an optical one: the fitted ``w = 0.12`` carries measured 1-8 pixel
-halo energy that a FWHM-derived core leaves unaccounted for. A first fit at
-``w = 0.20`` matched the encircled energy but over-lifted the wide-field halo.
+**PSF kernels.** ``coiss_nac`` is a Gaussian core of sigma 0.754 pixels with a
+power-law wing that holds 70.5% of the light:
+``{sigma_v: 0.754, sigma_u: 0.754, w: 0.705, wing: {form: power_law, index: 2.67,
+r_inner: 0.43, r_outer: 18.5}}``. The wing is flat inside 0.43 pixels, falls as
+r\ :sup:`-2.67` out to 18.5 pixels, and is zero beyond. All five values were fitted
+together to the stacked profile of real stars described below.
 
 The narrow angle wing has been measured on real stars by
 ``util/star_photometry/cassini_iss_star_psf.py``: 300 isolated, unsaturated, and
@@ -855,14 +852,14 @@ Pixels beyond 4 pixels from the center that stand 5 noise sigmas out of their 1 
 ring are taken as cosmic-ray hits, hot pixels, or a fainter neighbor's light. Each is
 replaced by the ring's level, along with its four neighbors. The kernel is drawn at the
 same center and measured by the same code, so the comparison is like for like. The real
-stars hold more light outside 4 pixels than the kernel does:
+stars hold more light outside 4 pixels than the kernel tuned in July does:
 
 .. list-table::
    :header-rows: 1
 
    * - Measure
      - Real stars
-     - ``coiss_nac`` kernel
+     - Kernel tuned in July
    * - Light within 8 px over light within 4 px
      - 1.051 +- 0.001
      - 1.030
@@ -880,10 +877,14 @@ The uncertainties are the scatter of bootstrap resamples of whole frames. In
 ``util/star_photometry/cassini_nac_psf/``, beside the summary and a plot, every frame
 is listed with the reason it was left out, and every star on an accepted frame that
 was used or measured at a signal-to-noise ratio of 30 or more is listed with its
-reason. The best kernel of the simulator's form,
-``{sigma 0.74, w 0.68, r0 0.32, n 2.69}``, misfits the stars at a chi-square of 4.5 per
-point: it falls too fast from 8 to 12 pixels and too slowly beyond 16 pixels. The entry
-keeps the tuned kernel.
+reason. Against the stacked profile, the fitted kernel gives a chi-square of 4.1 per
+point. The best kernel with a Moffat wing, ``{sigma 0.74, w 0.68, r0 0.32, n 2.69}``,
+gives 4.5: it falls too slowly beyond 16 pixels. The kernel tuned in July against the
+image-library cohort, ``{sigma 0.70, w 0.12}`` with a Moffat wing of ``r0 3.0`` and
+``n 4.0``, gives 253. The real stars' rings fall to zero beyond about 18 pixels, where a
+wing that ran on to the 32 pixel window would still be measured, so the fitted outer
+radius comes from the stars. Fitted with the core and the outer radius, the index is
+2.67, while the slope of the stacked rings alone from 4 to 16 pixels is 2.49.
 
 **Registration error in the tuned wing.** The realism match centers each real star at
 its predicted place shifted by the frame's pointing offset, a correction relative to the
@@ -916,11 +917,13 @@ further out, and the calibrated entries inherit it.
 star-field distortion analysis. The corrected field is sub-pixel and close to
 radially symmetric, which is why the non-radial wander is zero.
 
-**Star zero points.** ``star_flux.e_per_s_vmag0`` is 1.9e8 for ``coiss_nac`` and
+**Star zero points.** ``star_flux.e_per_s_vmag0`` is 1.97e8 for ``coiss_nac`` and
 1.9e7 for ``coiss_wac``, the electrons a star of V = 0 deposits each second through
-CL1+CL2, and the calibrated entries share them. Both were measured on 12-bit sky
-frames taken through CL1+CL2 during the Saturn tour, drawn across gain states,
-readout modes, and exposures from 2004 to 2017, with the library's Cassini star
+CL1+CL2, and the calibrated entries share them. The narrow angle measurement below
+counts a star's light within 8 pixels, 1.90e8. The narrow angle kernel holds 96.55% of
+a star's light within 8 pixels, so the entry states 1.90e8 divided by 0.9655. Both were
+measured on 12-bit sky frames taken through CL1+CL2 during the Saturn tour, drawn across
+gain states, readout modes, and exposures from 2004 to 2017, with the library's Cassini star
 frames added. Each frame's pointing was fixed on its own brightest stars. The raw
 light of every catalog star was summed within 4 pixels of where the star falls (3
 pixels on a summed frame), less the sky between 14 and 20 pixels (11 and 17 summed).

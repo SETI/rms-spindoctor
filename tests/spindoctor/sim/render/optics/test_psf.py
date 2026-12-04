@@ -1,7 +1,8 @@
 """The whole-scene PSF kernel and its application.
 
-The optics-stage PSF is a separately-normalized Gaussian core plus Moffat wing.
-These tests cover kernel normalization, the exact wing energy fraction, that a
+The optics-stage PSF is a separately-normalized Gaussian core plus a Moffat or a
+power-law wing.  These tests cover kernel normalization, the exact wing energy
+fraction, the power-law wing's encircled light against its integral, that a
 delta reproduces the kernel, that an edge blurs into a PSF-shaped ramp, and
 that an elliptical core respects its axis sigmas.  Further tests check that
 blurring each cluster of lit pixels on its own crop gives the same result as one
@@ -15,6 +16,7 @@ import pytest
 from scipy.signal import fftconvolve
 
 from spindoctor.sim.instruments.resolvers import resolve_psf_truncation_px
+from spindoctor.sim.instruments.schema import MoffatWing, PowerLawWing, PsfKernel
 from spindoctor.sim.render.optics.psf import apply_psf, clear_psf_caches, psf_kernel
 from spindoctor.sim.render.stages import RenderGrid
 
@@ -24,19 +26,21 @@ def _grid(factor: int) -> RenderGrid:
     return RenderGrid((64, 64), factor)
 
 
+def moffat_kernel(sigma_v: float, sigma_u: float, w: float, *, r0: float, n: float) -> PsfKernel:
+    """A kernel with a Moffat wing."""
+    return PsfKernel(
+        sigma_v=sigma_v, sigma_u=sigma_u, w=w, wing=MoffatWing(form='moffat', r0=r0, n=n)
+    )
+
+
 def _kernel(**over: float) -> np.ndarray:
     """A default kernel with optional parameter overrides."""
     params: dict[str, float] = {'sigma_v': 0.7, 'sigma_u': 0.7, 'w': 0.1, 'r0': 2.0, 'n': 3.0}
     params.update(over)
-    return psf_kernel(
-        params['sigma_v'],
-        params['sigma_u'],
-        params['w'],
-        params['r0'],
-        params['n'],
-        truncation_px=8,
-        grid=_grid(2),
+    kernel = moffat_kernel(
+        params['sigma_v'], params['sigma_u'], params['w'], r0=params['r0'], n=params['n']
     )
+    return psf_kernel(kernel, truncation_px=8, grid=_grid(2))
 
 
 def test_kernel_sums_to_one() -> None:
@@ -68,11 +72,7 @@ def test_delta_reproduces_the_kernel() -> None:
     apply_psf(
         signal,
         point_e,
-        sigma_v=0.7,
-        sigma_u=0.7,
-        w=0.1,
-        r0=2.0,
-        n=3.0,
+        kernel=moffat_kernel(0.7, 0.7, 0.1, r0=2.0, n=3.0),
         truncation_px=8,
         grid=_grid(2),
     )
@@ -87,11 +87,7 @@ def test_edge_becomes_a_monotonic_ramp() -> None:
     apply_psf(
         signal,
         point_e,
-        sigma_v=0.7,
-        sigma_u=0.7,
-        w=0.0,
-        r0=2.0,
-        n=3.0,
+        kernel=moffat_kernel(0.7, 0.7, 0.0, r0=2.0, n=3.0),
         truncation_px=8,
         grid=_grid(1),
     )
@@ -111,11 +107,7 @@ def test_elliptical_core_is_wider_along_the_larger_sigma() -> None:
     apply_psf(
         signal,
         point_e,
-        sigma_v=2.0,
-        sigma_u=0.8,
-        w=0.0,
-        r0=2.0,
-        n=3.0,
+        kernel=moffat_kernel(2.0, 0.8, 0.0, r0=2.0, n=3.0),
         truncation_px=8,
         grid=_grid(1),
     )
@@ -134,11 +126,7 @@ def test_point_source_plane_is_also_blurred() -> None:
     apply_psf(
         signal,
         point_e,
-        sigma_v=1.0,
-        sigma_u=1.0,
-        w=0.0,
-        r0=2.0,
-        n=3.0,
+        kernel=moffat_kernel(1.0, 1.0, 0.0, r0=2.0, n=3.0),
         truncation_px=8,
         grid=_grid(1),
     )
@@ -153,11 +141,7 @@ def _blur(signal: np.ndarray) -> np.ndarray:
     apply_psf(
         out,
         np.zeros_like(out),
-        sigma_v=0.7,
-        sigma_u=0.7,
-        w=0.1,
-        r0=2.0,
-        n=3.0,
+        kernel=moffat_kernel(0.7, 0.7, 0.1, r0=2.0, n=3.0),
         truncation_px=8,
         grid=_grid(2),
     )
@@ -219,11 +203,7 @@ def test_a_one_pixel_kernel_leaves_the_plane_exactly() -> None:
     apply_psf(
         out,
         np.zeros_like(out),
-        sigma_v=0.7,
-        sigma_u=0.7,
-        w=0.0,
-        r0=2.0,
-        n=3.0,
+        kernel=moffat_kernel(0.7, 0.7, 0.0, r0=2.0, n=3.0),
         truncation_px=0,
         grid=_grid(1),
     )
@@ -243,3 +223,43 @@ def test_clear_psf_caches_empties_the_kernel_cache() -> None:
     assert psf_kernel.cache_info().currsize > 0
     clear_psf_caches()
     assert psf_kernel.cache_info().currsize == 0
+
+
+# A power-law wing: flat inside 1 px, r**-2.5 out to 10 px, and zero beyond.
+_POWER_LAW = PowerLawWing(form='power_law', index=2.5, r_inner=1.0, r_outer=10.0)
+
+
+def _power_law_kernel(w: float) -> tuple[np.ndarray, np.ndarray]:
+    """The kernel with the power-law wing, on an 8-times grid, and each sample's radius."""
+    kernel = PsfKernel(sigma_v=0.7, sigma_u=0.7, w=w, wing=_POWER_LAW)
+    image = psf_kernel(kernel, truncation_px=12, grid=_grid(8))
+    offsets = (np.arange(image.shape[0]) - image.shape[0] // 2) / 8.0
+    dv, du = np.meshgrid(offsets, offsets, indexing='ij')
+    return image, np.hypot(dv, du)
+
+
+def _power_law_light(radius: float) -> float:
+    """The power-law wing's light within ``radius`` (at least ``r_inner``), integrated."""
+    a, p = _POWER_LAW.r_inner, _POWER_LAW.index
+    return float(
+        np.pi * a**2 + 2.0 * np.pi * a**p * (radius ** (2.0 - p) - a ** (2.0 - p)) / (2.0 - p)
+    )
+
+
+def test_the_power_law_wing_holds_its_integrated_light() -> None:
+    """The wing's light within 4 px over its whole light is the integral's, to sampling."""
+    image, radius = _power_law_kernel(1.0)
+    expected = _power_law_light(4.0) / _power_law_light(_POWER_LAW.r_outer)
+    assert float(image[radius <= 4.0].sum()) == pytest.approx(expected, rel=1e-3)
+
+
+def test_the_power_law_wing_is_zero_beyond_its_outer_radius() -> None:
+    """The kernel of a pure power-law wing is zero outside the wing's outer radius."""
+    image, radius = _power_law_kernel(1.0)
+    assert float(image[radius > _POWER_LAW.r_outer].max()) == 0.0
+
+
+def test_a_power_law_kernel_sums_to_one() -> None:
+    """A Gaussian core with a power-law wing conserves flux."""
+    image, _ = _power_law_kernel(0.4)
+    assert float(image.sum()) == pytest.approx(1.0, abs=1e-12)

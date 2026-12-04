@@ -37,6 +37,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_psf_kernel,
     resolve_psf_truncation_px,
 )
+from spindoctor.sim.instruments.schema import MoffatWing, PsfKernel
 from spindoctor.sim.render.detector.params import DetectorParams, resolve_detector_params
 from spindoctor.sim.render.optics.psf import binned_psf_kernel
 from spindoctor.sim.render.optics.stage import optics_margin_px
@@ -67,8 +68,8 @@ class RenderSettings:
             :func:`~spindoctor.sim.render.optics.stage.optics_margin_px`).
         preview: Whether this is the scene editor's fast preview (see
             :func:`~spindoctor.sim.render.driver.render_scene`).
-        psf: The whole-scene PSF block the optics stage applies, in detector pixels,
-            or None when no PSF is active.
+        psf: The whole-scene PSF kernel the optics stage applies, radii in detector
+            pixels, or None when no PSF is active.
         psf_truncation_px: The camera's PSF truncation radius, in detector pixels.
         distortion: The residual distortion block the optics stage applies, or None
             when the render applies none.
@@ -82,7 +83,7 @@ class RenderSettings:
     grid: RenderGrid
     margin_px: int
     preview: bool
-    psf: OpticsPsf | None
+    psf: PsfKernel | None
     psf_truncation_px: int
     distortion: OpticsDistortion | None
     detector: DetectorParams
@@ -93,8 +94,7 @@ class RenderSettings:
         """The PSF core's sigma along its wider axis in detector pixels, 0 for no PSF."""
         if self.psf is None:
             return 0.0
-        sigma_v = float(declared_value(self.psf, 'sigma_v'))
-        return max(sigma_v, float(value_or(self.psf.sigma_u, sigma_v)))
+        return max(float(self.psf.sigma_v), float(self.psf.sigma_u))
 
     def log_lines(self) -> list[str]:
         """Format the settings as lines for a log, a window, or a terminal.
@@ -160,7 +160,7 @@ def _detector_line(det: DetectorParams) -> str:
     )
 
 
-def _format_block(block: Mapping[str, Any] | OpticsPsf | OpticsDistortion | None) -> str:
+def _format_block(block: Mapping[str, Any] | PsfKernel | OpticsDistortion | None) -> str:
     """Format one resolved configuration block on a line.
 
     An absent block reads ``none`` and an empty one ``default``; any other lists the
@@ -233,39 +233,58 @@ def resolve_render_settings(scene: Scene, *, preview: bool = False) -> RenderSet
     )
 
 
-def _resolve_psf(scene: Scene, *, optics_defaults: bool) -> OpticsPsf | None:
-    """The PSF block to apply: an explicit ``optics.psf``, else the catalog kernel.
+def _resolve_psf(scene: Scene, *, optics_defaults: bool) -> PsfKernel | None:
+    """The PSF kernel to apply: an explicit ``optics.psf``, else the catalog kernel.
 
-    An explicit block wins; the authored navigator-matched form
-    (``{match_navigator: true}``) resolves to the navigator's own Gaussian at the
-    emulated instrument's configured ``star_psf_sigma``.  Otherwise the ``optics``
-    group supplies the instrument's empirical kernel from the catalog, widened to a
-    binned frame's pixels.  Absent both, there is no PSF.
+    An explicit block wins, as a Gaussian core with a Moffat wing; the authored
+    navigator-matched form (``{match_navigator: true}``) resolves to the navigator's own
+    Gaussian at the emulated instrument's configured ``star_psf_sigma``.  Otherwise the
+    ``optics`` group supplies the instrument's empirical kernel from the catalog, with
+    the wing of the form stated by its entry, restated in a binned frame's pixels.
+    Absent both, there is no PSF.
 
     Parameters:
         scene: The typed scene.
         optics_defaults: Whether the scene turns on the camera's ``optics`` group.
 
     Returns:
-        The resolved PSF block, or None when no PSF is active.
+        The resolved PSF kernel, or None when no PSF is active.
     """
     explicit = scene.optics.psf if scene.optics is not None else None
     if explicit is not None:
-        return navigator_matched_psf(scene) if explicit.match_navigator else explicit
+        return _scene_psf_kernel(
+            navigator_matched_psf(scene) if explicit.match_navigator else explicit
+        )
     if optics_defaults:
         kernel = resolve_psf_kernel(scene.instrument)
         if kernel is not None:
             # The catalog kernel is native; a binned frame's pixels are larger.
             binning = value_or(scene.detector.binning if scene.detector else None, DEFAULT_BINNING)
-            binned = binned_psf_kernel(dataclasses.asdict(kernel), binning)
-            return OpticsPsf(
-                sigma_v=binned['sigma_v'],
-                sigma_u=binned['sigma_u'],
-                w=binned['w'],
-                r0=binned['r0'],
-                n=binned['n'],
-            )
+            return binned_psf_kernel(kernel, binning)
     return None
+
+
+def _scene_psf_kernel(psf: OpticsPsf) -> PsfKernel:
+    """The kernel of a scene's ``optics.psf`` block: a Gaussian core and a Moffat wing.
+
+    Parameters:
+        psf: The scene's block, with ``sigma_v`` stated.
+
+    Returns:
+        The kernel, ``sigma_u`` equal to ``sigma_v`` when the block leaves it out and the
+        wing's keys at their defaults when the block leaves them out.
+    """
+    sigma_v = float(declared_value(psf, 'sigma_v'))
+    return PsfKernel(
+        sigma_v=sigma_v,
+        sigma_u=float(value_or(psf.sigma_u, sigma_v)),
+        w=float(declared_value(psf, 'w')),
+        wing=MoffatWing(
+            form='moffat',
+            r0=float(declared_value(psf, 'r0')),
+            n=float(declared_value(psf, 'n')),
+        ),
+    )
 
 
 def _resolve_distortion(scene: Scene, *, optics_defaults: bool) -> OpticsDistortion | None:

@@ -45,7 +45,6 @@ from spindoctor.sim.render.optics.psf import apply_psf
 from spindoctor.sim.render.optics.smear import apply_smear, smear_reach_px
 from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value
-from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_optics import Optics, OpticsDistortion
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
@@ -265,18 +264,11 @@ def apply_optics(frame: SimFrame) -> None:
             distortion=settings.distortion,
         )
 
-    psf = settings.psf
-    if psf is not None:
-        sigma_v = float(declared_value(psf, 'sigma_v'))
-        sigma_u = float(value_or(psf.sigma_u, sigma_v))
+    if settings.psf is not None:
         apply_psf(
             frame.signal,
             frame.point_e,
-            sigma_v=sigma_v,
-            sigma_u=sigma_u,
-            w=float(declared_value(psf, 'w')),
-            r0=float(declared_value(psf, 'r0')),
-            n=float(declared_value(psf, 'n')),
+            kernel=settings.psf,
             truncation_px=settings.psf_truncation_px,
             grid=grid,
         )

@@ -1110,8 +1110,12 @@ exactly the optical effects it wants and leaves the rest at the floor.
    a diffuse sky can light every pixel of a frame. A frame lit like that is
    warped whole and gains nothing.
 3. **Whole-scene PSF** (:mod:`~spindoctor.sim.render.optics.psf`) convolves the image
-   by a core-Gaussian-plus-Moffat-wing kernel, so the limb gradient, the
-   ring-edge gradient, and every star shape inherit one profile. The core is
+   by a kernel of a Gaussian core and a wing, so the limb gradient, the
+   ring-edge gradient, and every star shape inherit one profile. Each camera's
+   entry states the wing's form, measured on its own stars: a Moffat wing, or a
+   power-law wing that is flat inside an inner radius, falls as a power of the
+   radius out to an outer radius, and is zero beyond it. A scene's own
+   ``optics.psf`` block always has a Moffat wing. The core is
    elliptical (``sigma_v`` may differ from ``sigma_u``); ``w`` is exactly the
    fraction of the kernel's energy in the isotropic wing, and each term is
    normalized so the kernel conserves flux. Each instrument entry states
@@ -1883,9 +1887,12 @@ The keys of an entry, all directly under the instrument's top-level key:
    * - ``psf``
      - yes
      - ``truncation_px``, the kernel window, and optionally ``kernel``
-       (``sigma_v``, ``sigma_u``, ``w``, ``r0``, ``n`` in native pixels), the
-       kernel that the ``optics`` group applies. Without a kernel the frame
-       renders unblurred unless the scene states ``optics.psf``.
+       (``sigma_v``, ``sigma_u``, and ``w`` in native pixels, and ``wing``), the
+       kernel that the ``optics`` group applies. ``wing`` states its ``form``:
+       ``moffat`` with ``r0`` and ``n``, or ``power_law`` with ``index``,
+       ``r_inner``, and ``r_outer``, the outer radius at most ``truncation_px``.
+       Without a kernel the frame renders unblurred unless the scene states
+       ``optics.psf``.
    * - ``distortion_residual``
      - no
      - ``k1``, ``k2``, and ``nonradial_rms_px``: the distortion left after the

@@ -59,15 +59,7 @@ def test_resolved_kernel_is_a_pure_gaussian_at_the_configured_sigma() -> None:
     """The floor kernel is the navigator's Gaussian (w = 0, no wing)."""
     psf = settings_for(_floor_scene('coiss_wac')).psf
     assert psf is not None
-    kernel = psf_kernel(
-        psf.sigma_v or 0.0,
-        psf.sigma_u,
-        psf.w,
-        psf.r0,
-        psf.n,
-        truncation_px=16,
-        grid=RenderGrid((64, 64), 1),
-    )
+    kernel = psf_kernel(psf, truncation_px=16, grid=RenderGrid((64, 64), 1))
     radius = kernel.shape[0] // 2
     offsets = np.arange(-radius, radius + 1, dtype=np.float64)
     dv, du = np.meshgrid(offsets, offsets, indexing='ij')

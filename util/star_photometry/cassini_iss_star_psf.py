@@ -1,7 +1,8 @@
 """Measure the Cassini NAC star PSF wing on real star fields.
 
 The simulator's narrow angle PSF (``psf.kernel`` of ``coiss_nac``) is a Gaussian core plus a
-Moffat wing; this program measures the wing on real stars and fits the kernel's form to them.
+wing; this program measures the wing on real stars and fits kernels with a Moffat wing and
+with a power-law wing to them.
 
 **Frames.**  ``measure`` draws full-resolution narrow angle sky frames through ``CL1+CL2``
 with the sampler of :mod:`util.star_photometry.cassini_iss_star_zero_points` (seed 1294,
@@ -28,8 +29,11 @@ center, with hits and fainter neighbors replaced, by :mod:`util.star_photometry.
 The stack is the weighted mean over stars; its uncertainty is the scatter of bootstrap
 resamples of whole frames, since the stars of one frame share its sky and pointing.
 
-**Fit.**  The kernel's core sigma, wing fraction, Moffat radius, and Moffat index are
-fitted to the stacked curves, the model stacked over the same stars with the same weights.
+**Fit.**  Two kernels are fitted to the stacked curves, the model stacked over the same
+stars with the same weights: the core sigma and wing fraction with a Moffat wing's radius
+and index, and with a power-law wing's index and inner and outer radii.  Each star's
+center is fitted with :data:`CENTER_KERNEL`, held fixed, so the measured profiles do not
+move with the simulator's entry.
 The wing's level (the ring at 6 to 8 px) and slope (the power-law index of the rings from 4
 to 16 px) are reported, with bootstrap uncertainties for the stars, in ``summary.json``
 beside ``frames.csv``, ``stars.csv``, and the plot ``wing.png``.
@@ -52,6 +56,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import dataclasses
 import json
 import math
 import multiprocessing
@@ -96,6 +101,7 @@ from vicar.vicarlabel import VicarError
 from spindoctor.sim.instruments.catalog import instrument_entry
 
 __all__ = [
+    'CENTER_KERNEL',
     'ISOLATION_DMAG',
     'ISOLATION_PX',
     'MAX_PEAK_FRACTION',
@@ -106,6 +112,7 @@ __all__ = [
     'MIN_SNR',
     'OUTER_ISOLATION_DMAG',
     'OUTER_ISOLATION_PX',
+    'POWER_LAW_START',
     'REGISTRATION_SIGMAS_PX',
     'TABLE_MIN_SNR',
     'Stack',
@@ -189,9 +196,31 @@ MIN_RING_VAR = 1e-18
 #: The per-axis registration errors (pixels) whose widening is measured.
 REGISTRATION_SIGMAS_PX = (0.25, 0.5, 1.0)
 
-#: The bounds of the fitted ``(sigma, w, r0, n)``.
-_FIT_LOWER = (0.3, 0.0, 0.2, 2.2)
-_FIT_UPPER = (1.5, 0.9, 20.0, 8.0)
+#: The kernel that fits each star's center: the narrow angle kernel tuned in July 2026
+#: against the realism match's library cohort.
+CENTER_KERNEL = {'sigma_v': 0.70, 'sigma_u': 0.70, 'w': 0.12, 'r0': 3.0, 'n': 4.0}
+
+#: The starting power-law kernel of the fit.  A start with the wing's flat core wider than
+#: about 1 px converges to a poorer minimum (chi-square 5.9 per point against 4.1), where the
+#: wing's core sits outside the Gaussian's.
+POWER_LAW_START = {
+    'sigma_v': 0.74,
+    'sigma_u': 0.74,
+    'w': 0.6,
+    'index': 2.7,
+    'r_inner': 0.3,
+    'r_outer': 20.0,
+}
+
+#: The fitted wing parameters of each form, after the core sigma and the wing fraction.
+_WING_PARAMS = {'moffat': ('r0', 'n'), 'power_law': ('index', 'r_inner', 'r_outer')}
+
+#: The lower and upper bounds of the fitted ``(sigma, w, *wing)`` of each form; a
+#: power-law wing's outer radius is bounded above by the kernel's half-width.
+_FIT_BOUNDS = {
+    'moffat': ((0.3, 0.0, 0.2, 2.2), (1.5, 0.9, 20.0, 8.0)),
+    'power_law': ((0.3, 0.0, 1.0, 0.1, 4.0), (1.5, 0.9, 5.0, 4.0, math.inf)),
+}
 
 
 @dataclass
@@ -467,10 +496,20 @@ def _residuals(ee: FloatArray, rings: FloatArray, stack: Stack) -> FloatArray:
     )
 
 
-def _kernel(p: Sequence[float] | FloatArray) -> dict[str, float]:
-    """Return the circular kernel of fitted parameters ``(sigma, w, r0, n)``."""
-    sigma, w, r0, n = (float(x) for x in p)
-    return {'sigma_v': sigma, 'sigma_u': sigma, 'w': w, 'r0': r0, 'n': n}
+def _form(kernel: dict[str, float]) -> str:
+    """Return the wing form of a kernel mapping: ``power_law`` or ``moffat``."""
+    return 'power_law' if all(k in kernel for k in _WING_PARAMS['power_law']) else 'moffat'
+
+
+def _kernel(p: Sequence[float] | FloatArray, form: str) -> dict[str, float]:
+    """Return the circular kernel of fitted parameters ``(sigma, w, *wing)``."""
+    sigma, w, *wing = (float(x) for x in p)
+    return {
+        'sigma_v': sigma,
+        'sigma_u': sigma,
+        'w': w,
+        **dict(zip(_WING_PARAMS[form], wing, strict=True)),
+    }
 
 
 def fit_kernel_to_stack(
@@ -482,7 +521,11 @@ def fit_kernel_to_stack(
     start: dict[str, float],
     truncation_px: int,
 ) -> tuple[dict[str, float], dict[str, float], float]:
-    """Fit the kernel's core sigma, wing fraction, Moffat radius, and index to a stack.
+    """Fit a kernel's core sigma, wing fraction, and wing to a stack.
+
+    The wing's form is the starting kernel's: a Moffat wing fits its radius and index, and a
+    power-law wing its index and inner and outer radii, the outer at most
+    ``truncation_px``.
 
     The residuals are the stacked stars' ``ee`` (less the reference radius, where it is 1)
     and rings, less the kernel's stacked over the same stars, over the bootstrap
@@ -493,12 +536,12 @@ def fit_kernel_to_stack(
         stack: Their stack.
         w_ee: Their ``ee`` weights.
         w_rings: Their ring weights.
-        start: The starting kernel of the fit.
+        start: The starting kernel of the fit, which sets the wing's form.
         truncation_px: The kernel's half-width in pixels.
 
     Returns:
         ``(kernel, errors, chi2_per_point)``, ``errors`` the formal one-sigma errors of
-        ``sigma``, ``w``, ``r0``, and ``n`` scaled by the reduced chi-square.  The ``ee``
+        ``sigma``, ``w``, and the wing's parameters scaled by the reduced chi-square.  The ``ee``
         values are cumulative and share pixels with the rings, so the formal errors
         understate the true ones.
 
@@ -512,15 +555,23 @@ def fit_kernel_to_stack(
     if not np.all(np.isfinite(errors_in) & (errors_in > 0.0)):
         raise ValueError('the stack needs finite, positive uncertainties to be fitted')
 
+    form = _form(start)
+    names = ('sigma', 'w', *_WING_PARAMS[form])
+    lower, upper = (np.array(b, dtype=np.float64) for b in _FIT_BOUNDS[form])
+    if form == 'power_law':
+        upper[-1] = float(truncation_px)
+
     def residuals(p: FloatArray) -> FloatArray:
-        """Return the model-minus-data vector of the stack for ``(sigma, w, r0, n)``."""
-        ee, rings = model_stack(_kernel(p), profiles, w_ee, w_rings, truncation_px=truncation_px)
+        """Return the model-minus-data vector of the stack for ``(sigma, w, *wing)``."""
+        ee, rings = model_stack(
+            _kernel(p, form), profiles, w_ee, w_rings, truncation_px=truncation_px
+        )
         return _residuals(ee, rings, stack)
 
-    p0 = np.array([start['sigma_v'], start['w'], start['r0'], start['n']])
-    p0 = np.clip(p0, _FIT_LOWER, _FIT_UPPER)
+    p0 = np.array([start['sigma_v'], start['w'], *(start[k] for k in _WING_PARAMS[form])])
+    p0 = np.clip(p0, lower, upper)
     result = scipy.optimize.least_squares(
-        residuals, p0, bounds=(_FIT_LOWER, _FIT_UPPER), diff_step=1e-3, x_scale='jac'
+        residuals, p0, bounds=(lower, upper), diff_step=1e-3, x_scale='jac'
     )
     if not result.success:
         raise RuntimeError(f'the kernel fit did not converge: {result.message}')
@@ -529,8 +580,8 @@ def fit_kernel_to_stack(
     covariance = np.linalg.pinv(result.jac.T @ result.jac) * reduced
     errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None))
     return (
-        _kernel(result.x),
-        dict(zip(('sigma', 'w', 'r0', 'n'), (float(e) for e in errors), strict=True)),
+        _kernel(result.x, form),
+        dict(zip(names, (float(e) for e in errors), strict=True)),
         float(np.mean(result.fun**2)),
     )
 
@@ -586,7 +637,8 @@ def sim_kernel() -> tuple[dict[str, float], int]:
     k = psf.kernel
     if k is None:
         raise ValueError(f'{SIM_INSTRUMENT} lacks a PSF kernel')
-    kernel = {'sigma_v': k.sigma_v, 'sigma_u': k.sigma_u, 'w': k.w, 'r0': k.r0, 'n': k.n}
+    wing = {key: float(v) for key, v in dataclasses.asdict(k.wing).items() if key != 'form'}
+    kernel = {'sigma_v': k.sigma_v, 'sigma_u': k.sigma_u, 'w': k.w, **wing}
     return kernel, int(psf.truncation_px)
 
 
@@ -606,7 +658,7 @@ def measure_profiles(
         each left out of its frame's count.
     """
     chosen, frame_rows, star_rows = select_stars(records)
-    kernel, truncation = sim_kernel()
+    _, truncation = sim_kernel()
     by_frame: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
     for record, star in chosen:
         by_frame[record['frame']['image_id']].append((record, star))
@@ -635,7 +687,7 @@ def measure_profiles(
                 star,
                 image_id=image_id,
                 gain_e_per_dn=float(record['gain_e_per_dn']),
-                kernel=kernel,
+                kernel=CENTER_KERNEL,
                 truncation_px=truncation,
             )
             if profile is None:
@@ -785,12 +837,20 @@ def _main_fit(args: argparse.Namespace) -> None:
         )
     stack, w_ee, w_rings = stack_profiles(profiles, n_boot=args.bootstrap)
     current, truncation = sim_kernel()
-    fitted, errors, _ = fit_kernel_to_stack(
-        profiles, stack, w_ee, w_rings, start=current, truncation_px=truncation
-    )
+    fits = {
+        form: fit_kernel_to_stack(
+            profiles, stack, w_ee, w_rings, start=start, truncation_px=truncation
+        )
+        for form, start in (('moffat', CENTER_KERNEL), ('power_law', POWER_LAW_START))
+    }
     models = {
         label: _kernel_report(kernel, profiles, stack, w_ee, w_rings, truncation_px=truncation)
-        for label, kernel in (('simulator kernel', current), ('fitted kernel', fitted))
+        for label, kernel in (
+            ('tuned kernel', CENTER_KERNEL),
+            ('simulator kernel', current),
+            ('fitted kernel', fits['moffat'][0]),
+            ('fitted power-law kernel', fits['power_law'][0]),
+        )
     }
     i8, i12 = EE_RADII_PX.index(8.0), EE_RADII_PX.index(12.0)
     fix_error = [math.hypot(p.center_v - p.fix_v, p.center_u - p.fix_u) for p in profiles]
@@ -814,7 +874,8 @@ def _main_fit(args: argparse.Namespace) -> None:
         'ring_radii_px': RING_RADII_PX.tolist(),
         'stars': stars,
         'kernels': models,
-        'fitted_kernel_errors': errors,
+        'fitted_kernel_errors': fits['moffat'][1],
+        'fitted_power_law_kernel_errors': fits['power_law'][1],
     }
     safe = _finite_or_none(summary)
     (out / 'summary.json').write_text(json.dumps(safe, indent=1, allow_nan=False) + '\n')

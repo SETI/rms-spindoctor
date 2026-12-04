@@ -45,7 +45,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_readout_mode,
     shutter_offset_profile,
 )
-from spindoctor.sim.instruments.schema import DownlinkTable, parametric_decoded_dn
+from spindoctor.sim.instruments.schema import DownlinkTable, MoffatWing, parametric_decoded_dn
 from spindoctor.sim.render.detector.sqrt_lut import LUTSqrt, LUTTabulated
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -54,11 +54,13 @@ from spindoctor.sim.scene.validate import validate_sim_params
 # The Cassini star zero points (electrons per second for a V = 0 star through CL1+CL2)
 # measured on real clear-filter star frames in 2026-11 (#1294, refitted for #1329): 1.90e8
 # for the narrow angle camera and 1.92e7 for the wide angle camera, written to two digits.
-# The calibrated entries share their raw camera's value.
+# The narrow angle value counts a star's light within 8 px, and its kernel holds 96.55% of
+# the light there, so the entry states 1.90e8 / 0.9655 (#1306).  The calibrated entries
+# share their raw camera's value.
 _MEASURED_CASSINI_ZERO_POINTS = {
-    'coiss_nac': 1.9e8,
+    'coiss_nac': 1.97e8,
     'coiss_wac': 1.9e7,
-    'coiss_calib_nac': 1.9e8,
+    'coiss_calib_nac': 1.97e8,
     'coiss_calib_wac': 1.9e7,
 }
 
@@ -513,5 +515,4 @@ def test_the_galileo_kernel_is_its_fit_to_real_stars() -> None:
     assert kernel.sigma_v == pytest.approx(_GOSSI_FIT_SIGMA_PX, abs=_GOSSI_FIT_SIGMA_ERR_PX)
     assert kernel.sigma_u == pytest.approx(_GOSSI_FIT_SIGMA_PX, abs=_GOSSI_FIT_SIGMA_ERR_PX)
     assert kernel.w == pytest.approx(_GOSSI_FIT_W, abs=_GOSSI_FIT_W_ERR)
-    assert kernel.r0 == _GOSSI_FIT_R0_PX
-    assert kernel.n == _GOSSI_FIT_N
+    assert kernel.wing == MoffatWing(form='moffat', r0=_GOSSI_FIT_R0_PX, n=_GOSSI_FIT_N)

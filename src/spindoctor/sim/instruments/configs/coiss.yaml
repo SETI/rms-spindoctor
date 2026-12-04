@@ -32,45 +32,53 @@ coiss_nac:
   native_frame_size_px: 1024
 
   psf:
-    # TUNED 2026-07-17 by the realism match against the Cassini CALIB
-    # image-library cohort (brightest unsaturated stars over the 11 contributing
-    # NAC star frames): cohort encircled-energy radii EE50 = 0.91 px, EE80 = 1.79
-    # px; these parameters reproduce EE50/EE80 = 0.90/1.72 px through the same
-    # estimator.  The EE80/EE50 ratio (1.97 vs 1.52 for a pure Gaussian) requires
-    # substantial mid-range wing energy, so this is an *effective* in-window
-    # kernel: the fitted w = 0.12 carries the measured 1-8 px halo energy that
-    # the earlier core (sigma 0.55 from the published FWHM over 2.355, w 0.025)
-    # put nowhere.  A first fit at w = 0.20 matched the encircled energy but
-    # measurably over-lifted the wide-field halo (sky-patch means and
-    # mid-size-body limb widths); w = 0.12 with the softer core matches the stars
-    # without that excess.  The far halo beyond the truncation window remains
-    # stray-light scope.  Radii in native detector pixels; the wing parameters are
-    # an energy fraction, so the kernel conserves flux.
+    # FITTED 2026-12-03 (#1306): a Gaussian core with a power-law wing, flat inside
+    # r_inner, falling as r^-index out to r_outer, and zero beyond it.  The five values
+    # are fitted together to the stacked profile of 300 isolated, unsaturated, unsmeared
+    # stars on 71 full-resolution CL1+CL2 sky frames of the Saturn tour (the fit command
+    # of util/star_photometry/cassini_iss_star_psf.py; results in
+    # util/star_photometry/cassini_nac_psf/): sigma 0.754 +- 0.032, w 0.705 +- 0.045,
+    # index 2.67 +- 0.05, r_inner 0.43 +- 0.05, and r_outer 18.5 +- 1.8 px (formal
+    # errors), at a chi-square of 4.1 per point against the stars.  The best kernel
+    # with a Moffat wing, {sigma 0.74, w 0.68, r0 0.32, n 2.69}, gives 4.5, and the
+    # kernel tuned in July, below, gives 253.  The rings of the real stars fall to zero
+    # beyond about 18 px (0 +- 6e-6 and 0 +- 5e-6 of the light within 4 px at 22 and
+    # 28 px), where a wing that ran on to the 32 px window would still give 1e-5 and
+    # 5e-6; the fitted r_outer lies inside that window and inside the sky annulus at 36
+    # to 46 px, so the cut is measured.  The index fitted with the core and the cut
+    # is 2.67, where the slope of the stacked rings alone from 4 to 16 px is
+    # 2.49 +- 0.08.
     #
-    # MEASURED 2026-12-02 (#1306) on 300 isolated, unsaturated, unsmeared stars on 71
-    # full-resolution CL1+CL2 sky frames of the Saturn tour, in raw DN, each star's
-    # center fitted anew, the hits and fainter neighbors in its wing replaced, and its
-    # profile compared with this kernel drawn at the same center and measured by the
-    # same code (util/star_photometry/cassini_iss_star_psf.py).  Real stars hold more
-    # light outside 4 px than this kernel does: the light within 8 px is 1.051 +- 0.001
-    # times the light within 4 px (this kernel 1.030), and the light within 24 px
-    # 1.092 +- 0.006 times (1.044).  Between 4 and 16 px the real wing falls as
-    # r^-2.49 +- 0.08 (this kernel r^-3.43), and at 6 to 8 px it is 1.9 times as
-    # bright.  The best kernel of this form, {sigma 0.74, w 0.68, r0 0.32, n 2.69},
-    # misfits the stars (chi-square 4.5 per point) and is not adopted here.
+    # Each star is cut out of the raw frame in DN, its center fitted anew, and the hits
+    # and fainter neighbors in its wing replaced; each kernel is drawn at the stars'
+    # centers and measured by the same code.  The real stars' light within 8 px is
+    # 1.051 +- 0.001 times their light within 4 px, and their light within 24 px
+    # 1.092 +- 0.006 times.
+    #
     # Registration: measured about their own centers, the stars give EE50 0.72 px and
-    # EE80 1.56 px by the realism estimator, against the cohort's 0.91 and 1.79 above
-    # (other frames, calibrated products).  Moving this kernel's centers by a Gaussian
-    # error of 0.5 px on each axis raises its EE80 by 0.21 px, and 1.0 px, the library
-    # sidecars' usual stated uncertainty, by 0.61 px.  The cohort's EE80 lies 0.23 px
-    # above these stars', about what a 0.5 px error adds.  That is the observed difference
-    # between two samples measured on different frames; it also reflects every other way
-    # the samples differ, so it does not bound or estimate the cohort's registration
-    # error.  The measured wing is taken about each star's own fitted center, not
-    # the place the pointing fix gives, so the pointing error does not widen it; the
-    # fitted center is itself an estimate from noisy pixels.  The wing is stronger than
-    # that of this kernel, which is too weak beyond 4 px.
-    kernel: {sigma_v: 0.70, sigma_u: 0.70, w: 0.12, r0: 3.0, n: 4.0}
+    # EE80 1.56 px by the realism estimator, against 0.91 and 1.79 for the library
+    # cohort (other frames, calibrated products).  Moving the July kernel's centers by a
+    # Gaussian error of 0.5 px on each axis raises its EE80 by 0.21 px, and 1.0 px, the
+    # library sidecars' usual stated uncertainty, by 0.61 px.  The cohort's EE80 lies
+    # 0.23 px above these stars', about what a 0.5 px error adds.  That is the observed
+    # difference between two samples measured on different frames; it also reflects
+    # every other way the samples differ, so it does not bound or estimate the cohort's
+    # registration error.  The measured wing is taken about each star's own fitted
+    # center, not the place the pointing fix gives, so the pointing error does not widen
+    # it; the fitted center is itself an estimate from noisy pixels.
+    #
+    # The kernel tuned 2026-07-17 by the realism match against the library cohort's
+    # eleven NAC star frames, {sigma 0.70, w 0.12, Moffat r0 3.0, n 4.0}, reproduced the
+    # cohort's EE50 and EE80 and was too weak beyond 4 px: its light within 8 px is
+    # 1.030 times its light within 4 px, and its wing falls as r^-3.43.  A first fit of
+    # that tuning at w 0.20 over-lifted the sky-patch means and the limb widths of
+    # mid-size bodies.  Radii in native detector pixels; w is an energy fraction, so the
+    # kernel conserves flux.
+    kernel:
+      sigma_v: 0.754
+      sigma_u: 0.754
+      w: 0.705
+      wing: {form: power_law, index: 2.67, r_inner: 0.43, r_outer: 18.5}
     # Cassini's documented long wings get a wider window than the generic 16 px;
     # the far halo beyond the window is stray-light scope, not kernel scope.
     truncation_px: 32
@@ -83,9 +91,14 @@ coiss_nac:
   distortion_residual: {k1: 3.17e-04, k2: -3.51e-04, nonradial_rms_px: 0.0}
 
   # Electrons a V = 0 star deposits per second through CL1+CL2.
-  # Measured 2026-11-29: 66 clear sky frames, 663 stars of V 10-14, 1.90e8 +- 0.029 mag.
+  # Measured 2026-11-29: 66 clear sky frames, 663 stars of V 10-14, 1.90e8 +- 0.029 mag
+  # within 8 px of each star.  The kernel above holds 96.55% of a star's light within
+  # 8 px (averaged over the star's place in its pixel), so a star of the measured light
+  # within 8 px deposits 1.90e8 / 0.9655 = 1.97e8 in all (#1306).  Measured as the
+  # zero-point program measures a real star, within 4 px less the sky at 14 to 20 px and
+  # times 1.05, the kernel gives 1.974e8.
   star_flux:
-    e_per_s_vmag0: 1.9e+8
+    e_per_s_vmag0: 1.97e+8
 
   # Plate scale from the published value, ~6 urad/px.
   sky_pixel_scale_arcsec: 1.237
@@ -498,7 +511,11 @@ coiss_wac:
     # sigma follows the measured EE50 with the NAC wing shape.  Two-frame
     # evidence -- treat as cohort-limited, revisit when more WAC star frames
     # land.  Radii in native detector pixels.
-    kernel: {sigma_v: 1.05, sigma_u: 1.05, w: 0.12, r0: 3.0, n: 4.0}
+    kernel:
+      sigma_v: 1.05
+      sigma_u: 1.05
+      w: 0.12
+      wing: {form: moffat, r0: 3.0, n: 4.0}
     # Cassini's documented long wings get a wider window than the generic 16 px;
     # the far halo beyond the window is stray-light scope, not kernel scope.
     truncation_px: 32

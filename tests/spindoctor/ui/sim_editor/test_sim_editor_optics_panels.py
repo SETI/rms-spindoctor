@@ -17,6 +17,7 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from spindoctor.sim.instruments.schema import MoffatWing
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.truth_optics import PSF_KERNEL_KEYS
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
@@ -144,15 +145,20 @@ def test_a_kernel_key_beside_the_navigator_form_shows_the_refusal(model: Any) ->
 
 
 def test_an_unset_psf_key_shows_the_cameras_kernel(model: Any) -> None:
-    """With the camera's optics turned on, each unset PSF key shows the camera's kernel."""
-    scene = {**_COISS_NAC, 'artifacts': {'instrument_defaults': True}}
+    """With the camera's optics turned on, each unset PSF key shows the camera's kernel.
+
+    The wide angle camera's kernel has a Moffat wing, the form of a scene's own kernel, so
+    every key of the scene's PSF block has a camera value.
+    """
+    scene = {**_COISS_NAC, 'instrument': 'coiss_wac', 'artifacts': {'instrument_defaults': True}}
     model._apply_params_dict(scene)
     model._optics_panel.show_effective(model.sim_params)
     psf = resolve_render_settings(parse_scene(model.sim_params)).psf
     assert psf is not None
+    assert isinstance(psf.wing, MoffatWing)
     rows = model._optics_panel.controls.nested['psf'].rows
     shown = tuple(rows[key].editor.value() for key in ('sigma_v', 'w', 'r0', 'n'))
-    assert shown == pytest.approx((psf.sigma_v, psf.w, psf.r0, psf.n))
+    assert shown == pytest.approx((psf.sigma_v, psf.w, psf.wing.r0, psf.wing.n))
 
 
 def test_an_unset_distortion_key_shows_the_cameras_residual(model: Any) -> None:

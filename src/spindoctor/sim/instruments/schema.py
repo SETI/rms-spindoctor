@@ -46,6 +46,7 @@ from spindoctor.schema import (
     RuleError,
     Str,
     Unit,
+    tagged,
 )
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import mode_scene_map
@@ -64,9 +65,12 @@ __all__ = [
     'Filters',
     'InstrumentDefaultModes',
     'InstrumentEntry',
+    'MoffatWing',
     'NavigatorLink',
+    'PowerLawWing',
     'Psf',
     'PsfKernel',
+    'PsfWing',
     'ShapeDefaults',
     'StarFlux',
     'StarPhotometryState',
@@ -253,15 +257,67 @@ class StarFlux:
 
 
 @dataclass(frozen=True)
+class MoffatWing:
+    """A Moffat wing, ``(1 + (r / r0)**2) ** (-n / 2)`` out to the truncation window.
+
+    Parameters:
+        form: ``moffat``.
+        r0: The wing's radius, in native pixels.
+        n: The wing's index.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    form: Literal['moffat']
+    r0: Positive
+    n: Float
+
+
+@dataclass(frozen=True)
+class PowerLawWing:
+    """A power-law wing that falls as ``r**-index`` between two radii.
+
+    The wing is flat inside ``r_inner``, at its value there, and zero beyond ``r_outer``.
+    A power law of index 2 or more holds unbounded light when it runs on without end, so
+    the outer radius is part of the measured form.
+
+    Parameters:
+        form: ``power_law``.
+        index: The power-law index.
+        r_inner: The radius inside which the wing is flat, in native pixels.
+        r_outer: The radius beyond which the wing is zero, in native pixels.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    form: Literal['power_law']
+    index: Positive
+    r_inner: Positive
+    r_outer: Positive
+
+    def __post_init__(self) -> None:
+        """Refuse an outer radius that does not lie beyond the inner one."""
+        if self.r_outer <= self.r_inner:
+            raise RuleError(
+                f'r_outer ({self.r_outer}) must be greater than r_inner ({self.r_inner})',
+                at=('r_outer',),
+                reads=(('r_outer',), ('r_inner',)),
+            )
+
+
+#: A kernel's wing, chosen by its ``form``.
+PsfWing = Annotated[MoffatWing | PowerLawWing, tagged('form')]
+
+
+@dataclass(frozen=True)
 class PsfKernel:
-    """The native whole-scene PSF kernel: a Gaussian core with a Moffat wing.
+    """The native whole-scene PSF kernel: a Gaussian core with a wing of a stated form.
 
     Parameters:
         sigma_v: The core's sigma along v, in native pixels.
         sigma_u: The core's sigma along u, in native pixels.
         w: The wing's share of the energy.
-        r0: The wing's Moffat radius, in native pixels.
-        n: The wing's Moffat index.
+        wing: The wing's form and its parameters.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -269,8 +325,7 @@ class PsfKernel:
     sigma_v: Positive
     sigma_u: Positive
     w: Unit
-    r0: Positive
-    n: Float
+    wing: PsfWing
 
 
 @dataclass(frozen=True)
@@ -288,6 +343,16 @@ class Psf:
 
     truncation_px: NonNegInt
     kernel: PsfKernel | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a power-law wing that runs past the truncation window."""
+        wing = self.kernel.wing if self.kernel is not None else None
+        if isinstance(wing, PowerLawWing) and wing.r_outer > self.truncation_px:
+            raise RuleError(
+                f'r_outer ({wing.r_outer}) must not exceed truncation_px ({self.truncation_px})',
+                at=('kernel', 'wing', 'r_outer'),
+                reads=(('kernel', 'wing', 'r_outer'), ('truncation_px',)),
+            )
 
 
 @dataclass(frozen=True)

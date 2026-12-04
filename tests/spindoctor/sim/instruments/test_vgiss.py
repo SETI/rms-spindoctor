@@ -17,6 +17,7 @@ from spindoctor.sim.instruments.catalog import (
 from spindoctor.sim.instruments.resolvers import (
     resolve_psf_kernel,
 )
+from spindoctor.sim.instruments.schema import MoffatWing
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -137,8 +138,7 @@ def test_the_voyager_2_narrow_angle_kernel_is_its_fit_to_real_stars() -> None:
     )
     assert kernel.sigma_u == kernel.sigma_v
     assert kernel.w == pytest.approx(_VGISS_2_NAC_FIT_W, abs=_VGISS_2_NAC_FIT_W_ERR)
-    assert kernel.r0 == _VGISS_2_NAC_FIT_R0_PX
-    assert kernel.n == _VGISS_2_NAC_FIT_N
+    assert kernel.wing == MoffatWing(form='moffat', r0=_VGISS_2_NAC_FIT_R0_PX, n=_VGISS_2_NAC_FIT_N)
 
 
 def test_the_voyager_2_wide_angle_kernel_is_its_fit_to_real_stars() -> None:
@@ -150,5 +150,12 @@ def test_the_voyager_2_wide_angle_kernel_is_its_fit_to_real_stars() -> None:
     )
     assert kernel.sigma_u == kernel.sigma_v
     assert kernel.w == pytest.approx(_VGISS_2_WAC_FIT_W, abs=_VGISS_2_WAC_FIT_W_ERR)
-    assert kernel.r0 == _VGISS_2_WAC_FIT_R0_PX
-    assert kernel.n == _VGISS_2_WAC_FIT_N
+    assert kernel.wing == MoffatWing(form='moffat', r0=_VGISS_2_WAC_FIT_R0_PX, n=_VGISS_2_WAC_FIT_N)
+
+
+@pytest.mark.parametrize('name', ['vgiss_1_nac', 'vgiss_1_wac'])
+def test_each_voyager_1_kernel_has_a_moffat_wing(name: str) -> None:
+    """The Voyager 1 entries state a Moffat wing until their own stars are measured."""
+    kernel = resolve_psf_kernel(name)
+    assert kernel is not None
+    assert kernel.wing == MoffatWing(form='moffat', r0=2.0, n=3.0)
