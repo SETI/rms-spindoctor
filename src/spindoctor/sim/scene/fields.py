@@ -257,7 +257,7 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         'amp_px': 'the radial amplitude, in ring-plane pixels',
         'amp_km': 'the radial amplitude, in km',
         'peri_deg': (
-            "the longitude of one of the mode's |m| pericenters at the ring epoch, in degrees "
+            "the longitude of one of the mode's abs(m) pericenters at the ring epoch, in degrees "
             'from the ascending node; for m = 0 it is the phase of the breathing, and at 0 '
             'the edge is at its smallest radius'
         ),
