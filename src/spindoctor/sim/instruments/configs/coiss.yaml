@@ -495,9 +495,20 @@ coiss_wac:
   psf:
     # TUNED 2026-07-17 from the cohort's two WAC star frames (9 usable star
     # cutouts): cohort EE50/EE80 = 1.33/2.16 px through the final estimator;
-    # sigma follows the measured EE50 with the NAC wing shape.  Two-frame
-    # evidence -- treat as cohort-limited, revisit when more WAC star frames
-    # land.  Radii in native detector pixels.
+    # sigma follows the measured EE50 with the NAC wing shape.  Radii in native
+    # detector pixels.
+    #
+    # MEASURED 2026-12-03 (#1489) on 270 isolated, unsaturated, unsmeared stars on
+    # 188 full-resolution CL1+CL2 sky frames of the Saturn tour, with the WAC's own
+    # star cuts (util/star_photometry/cassini_iss_star_psf.py --camera WAC).  This
+    # kernel's core is too broad: it holds 0.323 of a star's light within 1 px against
+    # the stars' 0.412, at 2 to 3 px it puts 42% more light than the stars do, and at 4 to 6 px 19% to 30% less.  From 6 to 16 px its rings lie within 4%
+    # to 18% of the stars'.  Between 4 and 16 px the real wing falls as r^-3.59 +-
+    # 0.06 (this kernel r^-3.48).  The light within 8 px is 1.0384 +- 0.0004 times
+    # the light within 4 px (this kernel 1.031).  The best kernel of this form,
+    # {sigma 0.88, w 0.61, r0 1.21, n 4.01}, matches the core and falls faster than
+    # the stars beyond 7 px (chi-square 11.2 per point, this kernel 380); it is not
+    # adopted here.
     kernel: {sigma_v: 1.05, sigma_u: 1.05, w: 0.12, r0: 3.0, n: 4.0}
     # Cassini's documented long wings get a wider window than the generic 16 px;
     # the far halo beyond the window is stray-light scope, not kernel scope.
