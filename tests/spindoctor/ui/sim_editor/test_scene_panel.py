@@ -341,6 +341,16 @@ def test_choosing_a_choice_removes_the_value_outside_the_offers(qapp: QApplicati
     assert [combo.itemText(index) for index in range(combo.count())] == ['2', '4']
 
 
+def test_clearing_a_row_removes_the_value_outside_the_offers(qapp: QApplication) -> None:
+    """A cleared row lists only the offers, so the value outside them cannot be picked."""
+    controls = BlockControls(_Block, choice_keys=('count',))
+    controls.set_choices({'count': (2, 4)})
+    controls.load({'count': 7})
+    controls.rows['count'].set_check.setChecked(False)
+    combo = typing.cast(QComboBox, controls.rows['count'].editor)
+    assert [combo.itemText(index) for index in range(combo.count())] == ['2', '4']
+
+
 def test_a_return_press_after_focus_loss_keeps_the_typed_digits(qapp: QApplication) -> None:
     """Return on a rounded display keeps the typed value instead of the displayed one."""
     box = NumberBox()

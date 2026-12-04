@@ -310,14 +310,20 @@ class FieldRow(QWidget):
             editor.setValue(float(value))
         editor.blockSignals(False)
 
-    def _drop_unselected_extras(self) -> None:
-        """Drop a scene's value outside the offers once another choice is picked."""
+    def _drop_unselected_extras(self, *, keep_current: bool = True) -> None:
+        """Drop a scene's value outside the offers once another choice is picked.
+
+        Parameters:
+            keep_current: Whether a value outside the offers stays while it is shown, as
+                it does until another choice is picked; a cleared row drops it.
+        """
         editor = self.editor
         if not isinstance(editor, QComboBox):
             return
+        current = editor.currentIndex() if keep_current else -1
         editor.blockSignals(True)
         for position in reversed(range(len(self._choices))):
-            if self._choices[position] not in self._offered and position != editor.currentIndex():
+            if self._choices[position] not in self._offered and position != current:
                 editor.removeItem(position)
                 del self._choices[position]
         editor.blockSignals(False)
@@ -510,6 +516,7 @@ class FieldRow(QWidget):
             self._show(value)
         else:
             self._loaded = None
+            self._drop_unselected_extras(keep_current=False)
             self._show_unset()
         self._refresh_state()
         self.edited.emit()
