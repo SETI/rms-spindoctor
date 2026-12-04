@@ -233,6 +233,135 @@ def rolled_lm_refine(
     return refine
 
 
+def ellipse_outline(
+    center_vu: tuple[float, float],
+    semi_axes_vu: tuple[float, float],
+    orientation_rad: float,
+    n_vertices: int,
+    *,
+    arc_rad: tuple[float, float] = (0.0, 2.0 * np.pi),
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return vertices and outward unit normals along an arc of an ellipse.
+
+    The ellipse has semi-axes ``semi_axes_vu`` along ``v`` and ``u`` before it is
+    turned by ``orientation_rad`` about its center, in the sense of
+    :func:`spindoctor.nav_technique.dt_fitting._rotate_vertices`.  ``arc_rad`` is
+    the range of the parametric angle ``t``, with ``t = 0`` at the end of the ``v``
+    semi-axis.
+
+    Parameters:
+        center_vu: The ellipse center.
+        semi_axes_vu: The semi-axes before the turn.
+        orientation_rad: The turn of the ellipse about its center.
+        n_vertices: Number of vertices, spaced evenly in ``t``.
+        arc_rad: The range of ``t``; the end is excluded.
+
+    Returns:
+        ``(N, 2)`` vertices and ``(N, 2)`` outward unit normals.
+    """
+    t = np.linspace(arc_rad[0], arc_rad[1], n_vertices, endpoint=False)
+    a, b = semi_axes_vu
+    local_v, local_u = a * np.cos(t), b * np.sin(t)
+    normal_v, normal_u = np.cos(t) / a, np.sin(t) / b
+    length = np.hypot(normal_v, normal_u)
+    cos_o, sin_o = np.cos(orientation_rad), np.sin(orientation_rad)
+    vertices = np.stack(
+        [
+            center_vu[0] + cos_o * local_v - sin_o * local_u,
+            center_vu[1] + sin_o * local_v + cos_o * local_u,
+        ],
+        axis=-1,
+    )
+    normals = np.stack(
+        [
+            (cos_o * normal_v - sin_o * normal_u) / length,
+            (sin_o * normal_v + cos_o * normal_u) / length,
+        ],
+        axis=-1,
+    )
+    return vertices.astype(np.float64), normals.astype(np.float64)
+
+
+def render_ellipse_image(
+    shape: tuple[int, int],
+    center_vu: tuple[float, float],
+    semi_axes_vu: tuple[float, float],
+    orientation_rad: float,
+) -> np.ndarray:
+    """Render a bright filled ellipse with a one-pixel anti-aliased edge.
+
+    The ellipse is the one :func:`ellipse_outline` traces with the same arguments.
+    The edge ramp follows the first-order distance to the outline, so the gradient
+    peaks on it.
+
+    Parameters:
+        shape: The image shape.
+        center_vu: The ellipse center.
+        semi_axes_vu: The semi-axes before the turn.
+        orientation_rad: The turn of the ellipse about its center.
+
+    Returns:
+        The image, 100 inside and 0 outside.
+    """
+    vs, us = np.meshgrid(np.arange(shape[0]), np.arange(shape[1]), indexing='ij')
+    dv, du = vs - center_vu[0], us - center_vu[1]
+    cos_o, sin_o = np.cos(orientation_rad), np.sin(orientation_rad)
+    local_v = cos_o * dv + sin_o * du
+    local_u = -sin_o * dv + cos_o * du
+    a, b = semi_axes_vu
+    level = np.hypot(local_v / a, local_u / b)
+    safe_level = np.maximum(level, 1.0e-12)
+    gradient = np.hypot(local_v / (a * a), local_u / (b * b)) / safe_level
+    distance = (level - 1.0) / np.maximum(gradient, 1.0e-12)
+    image: np.ndarray = (100.0 * np.clip(0.5 - distance, 0.0, 1.0)).astype(np.float64)
+    return image
+
+
+ROLLED_ARC_BORESIGHT_VU = (20.0, 30.0)
+"""Boresight of :func:`rolled_ellipse_arc`, nominal frame, pixel corner."""
+
+ROLLED_ARC_ROLL_RAD = float(np.deg2rad(4.0))
+"""Roll planted by :func:`rolled_ellipse_arc`."""
+
+ROLLED_ARC_OFFSET_VU = (1.2, -0.7)
+"""Offset about the boresight planted by :func:`rolled_ellipse_arc`."""
+
+
+def rolled_ellipse_arc() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return a frame rolled about its boresight and the model arc predicted on it.
+
+    The model is the flatter side of an ellipse with semi-axes 100 px and 40 px: an
+    arc of 2.4 rad of the parametric angle centered on the end of the short axis.
+    Its curvature there centers about 250 px away, so a turn about the arc's own
+    centroid looks much like a shift: with the model at angle 0, the best integer
+    alignment lands about 15 px from the true shift.  The ellipse's ends still bend
+    enough that the roll is observable.  The frame plants
+    :data:`ROLLED_ARC_ROLL_RAD` and :data:`ROLLED_ARC_OFFSET_VU` about
+    :data:`ROLLED_ARC_BORESIGHT_VU` with the motion ``x -> B + R (x - B + d)``.
+
+    Returns:
+        The ``(320, 320)`` extended-frame image (with the default 32 px margin) and
+        the model's ``(N, 2)`` vertices and outward unit normals.
+    """
+    center = (160.0, 160.0)
+    semi_axes = (100.0, 40.0)
+    orientation = 0.3
+    found_center = rolled_found_vu(
+        center,
+        boresight_vu=boresight_ext_vu(ROLLED_ARC_BORESIGHT_VU),
+        roll_rad=ROLLED_ARC_ROLL_RAD,
+        offset_vu=ROLLED_ARC_OFFSET_VU,
+    )
+    image = render_ellipse_image(
+        (320, 320), found_center, semi_axes, orientation + ROLLED_ARC_ROLL_RAD
+    )
+    half_arc = 1.2
+    vertices, normals = ellipse_outline(
+        center, semi_axes, orientation, 160, arc_rad=(np.pi / 2 - half_arc, np.pi / 2 + half_arc)
+    )
+    return image, vertices, normals
+
+
 # ---------------------------------------------------------------------------
 # Image factories
 # ---------------------------------------------------------------------------

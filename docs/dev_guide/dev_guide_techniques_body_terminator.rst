@@ -348,7 +348,10 @@ Call path traced through
    :func:`~spindoctor.nav_technique.dt_fitting.coarse_polarity_search_scored` on the edge mask,
    the gradient image, and the polyline vertices / polarity normals to obtain an integer seed
    offset. The polarity weighting keeps the lit disc's limb, rings, or a neighboring body from
-   out-scoring the true terminator arc and mis-seeding the LM.
+   out-scoring the true terminator arc and mis-seeding the LM. When rotation is fit (step 4), the search
+   also runs on the model turned to each angle of a grid within the rotation limit, and the
+   best angle seeds the LM with its shift; see the rotation seed in
+   :doc:`dev_guide_techniques_dt_fitting`.
 4. Decide whether to fit camera rotation by reading
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`. When rotation
    is fit, the rotation pivot is set to the centroid of the concatenated vertices and the

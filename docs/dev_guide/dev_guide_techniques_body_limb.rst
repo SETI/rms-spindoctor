@@ -354,7 +354,9 @@ Call path traced through
    the gradient image, and the polyline vertices / polarity normals to obtain an integer seed
    offset. The polarity weighting keeps a cluttered scene's competing edge population (a ring
    behind the disc, the terminator, a second moon) from out-scoring the true limb arc and
-   seeding the LM in the wrong basin.
+   seeding the LM in the wrong basin. When rotation is fit (step 4), the search also runs on the
+   model turned to each angle of a grid within the rotation limit, and the best angle seeds
+   the LM with its shift; see the rotation seed in :doc:`dev_guide_techniques_dt_fitting`.
 4. Decide whether to fit camera rotation by reading
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`. When rotation
    is fit, the rotation pivot is set to the
