@@ -137,7 +137,9 @@ def test_every_imported_edge_follows_its_catalog_orbit(saturn: CatalogRings) -> 
                 lam, ring_orbit(block, km_per_pixel=1.0), epoch=saturn.ring_epoch, time=_TIME
             )
             expected = [_catalog_radius(mapping, x, epoch=saturn.ring_epoch) for x in lam]
-            worst = max(worst, float(np.max(np.abs(radii - np.array(expected)))))
+            deviation = np.abs(radii - np.array(expected))
+            # A radius that is not finite counts as an infinite deviation.
+            worst = max(worst, float(np.max(np.where(np.isfinite(deviation), deviation, np.inf))))
     assert worst < 1.0e-6
 
 
