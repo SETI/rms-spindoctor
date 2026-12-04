@@ -1,0 +1,338 @@
+{
+ "seed": 1033,
+ "candidates": [
+  "/tmp/claude-1000/-seti-newnav-rms-nav/7f95326e-1d6b-4341-9b0f-dab3f072cda4/scratchpad/i1033/cand/bundle.csv",
+  "/tmp/claude-1000/-seti-newnav-rms-nav/7f95326e-1d6b-4341-9b0f-dab3f072cda4/scratchpad/i1033/cand/cassini_fix.csv",
+  "/tmp/claude-1000/-seti-newnav-rms-nav/7f95326e-1d6b-4341-9b0f-dab3f072cda4/scratchpad/i1033/cand/voyager.csv",
+  "/tmp/claude-1000/-seti-newnav-rms-nav/7f95326e-1d6b-4341-9b0f-dab3f072cda4/scratchpad/i1033/cand/galileo.csv",
+  "/tmp/claude-1000/-seti-newnav-rms-nav/7f95326e-1d6b-4341-9b0f-dab3f072cda4/scratchpad/i1033/cand/lorri.csv"
+ ],
+ "provenance": [
+  "bundle.csv: benchmark_truth.py bundle on /data/fring-bundle-nav/full_2026-10-27 (commit 97a06b56) and the F ring bundle cassini_iss_fring_mosaics_rsfrench2025-review2, Stars frames only",
+  "cassini_fix.csv: benchmark_truth.py star-fixes on the 538-frame Cassini clear-filter star photometry run of #1333 (cassini_cl_lat.jsonl, 413 accepted fixes)",
+  "voyager.csv: /data/star-limits-130/voyager.jsonl (84 accepted fixes)",
+  "galileo.csv: /data/star-limits-130/galileo_final.jsonl (98 accepted fixes)",
+  "lorri.csv: /data/star-limits-130/lorri.jsonl (341 accepted fixes)",
+  "exclusions: PR bodies, comments and review comments of #766 #773 #774 #779 #782 #784 #789 and issues #321 #373 #762 #764 #765 #767 #768 #769 #836 (named); list files under /data/fring-bundle-nav/nav* naming at most 20 frames (listed)"
+ ],
+ "exclusions": "util/nav_verification/benchmark/benchmark_exclusions.csv",
+ "frames_tsv": [
+  "/data/fring-bundle-nav/full_2026-10-27/frames.tsv"
+ ],
+ "parameters": {
+  "reserve_fraction": 0.15,
+  "split_by_observation": true,
+  "max_list_names": 20,
+  "exclude_whole_observation": true,
+  "smear_min_px": 4.5,
+  "coarse_ring_km_px": 25.0,
+  "feasible_stars": 6,
+  "high_phase_deg": 90.0,
+  "cells": {
+   "Cassini NAC": {
+    "order": [
+     "smear",
+     "saturn_limb",
+     "coarse_ring",
+     "mixed",
+     "fine_ring_edges",
+     "stars_on_ring_texture",
+     "sparse_stars"
+    ],
+    "held_out": {
+     "smear": 50,
+     "saturn_limb": 40,
+     "coarse_ring": 40,
+     "mixed": 60,
+     "fine_ring_edges": 60,
+     "stars_on_ring_texture": 40,
+     "sparse_stars": 60
+    },
+    "tuning": {
+     "smear": 30,
+     "saturn_limb": 30,
+     "coarse_ring": 30,
+     "mixed": 40,
+     "fine_ring_edges": 40,
+     "stars_on_ring_texture": 30,
+     "sparse_stars": 40
+    },
+    "max_per_observation": null
+   },
+   "Cassini WAC": {
+    "order": [
+     "smear",
+     "high_phase_limb",
+     "mixed",
+     "faint_stars_on_texture",
+     "ring_annulus"
+    ],
+    "held_out": {
+     "smear": 30,
+     "high_phase_limb": 40,
+     "mixed": 40,
+     "faint_stars_on_texture": 50,
+     "ring_annulus": 40
+    },
+    "tuning": {
+     "smear": 20,
+     "high_phase_limb": 30,
+     "mixed": 30,
+     "faint_stars_on_texture": 30,
+     "ring_annulus": 30
+    },
+    "max_per_observation": null
+   },
+   "Galileo SSI": {
+    "order": [
+     "body",
+     "sky_stars"
+    ],
+    "held_out": {
+     "body": 5,
+     "sky_stars": 55
+    },
+    "tuning": {
+     "body": 4,
+     "sky_stars": 34
+    },
+    "max_per_observation": null
+   },
+   "LORRI": {
+    "order": [
+     "body",
+     "sky"
+    ],
+    "held_out": {
+     "body": 60,
+     "sky": 50
+    },
+    "tuning": {
+     "body": 40,
+     "sky": 30
+    },
+    "max_per_observation": null
+   },
+   "Voyager": {
+    "order": [
+     "rings",
+     "body_stars",
+     "sky"
+    ],
+    "held_out": {
+     "rings": 12,
+     "body_stars": 35,
+     "sky": 3
+    },
+    "tuning": {
+     "rings": 9,
+     "body_stars": 24,
+     "sky": 1
+    },
+    "max_per_observation": null
+   }
+  }
+ },
+ "cameras": {
+  "Cassini NAC": {
+   "candidates": 14823,
+   "unplaced": 1287,
+   "may_be_held_out": 3608,
+   "observations": 253,
+   "drawn": {
+    "held_out": {
+     "smear": 10,
+     "saturn_limb": 0,
+     "coarse_ring": 40,
+     "mixed": 60,
+     "fine_ring_edges": 16,
+     "stars_on_ring_texture": 19,
+     "sparse_stars": 60
+    },
+    "reserve": {
+     "smear": 0,
+     "saturn_limb": 0,
+     "coarse_ring": 0,
+     "mixed": 9,
+     "fine_ring_edges": 0,
+     "stars_on_ring_texture": 0,
+     "sparse_stars": 1
+    },
+    "tuning": {
+     "smear": 30,
+     "saturn_limb": 0,
+     "coarse_ring": 30,
+     "mixed": 40,
+     "fine_ring_edges": 40,
+     "stars_on_ring_texture": 3,
+     "sparse_stars": 40
+    }
+   },
+   "short": {
+    "held_out": {
+     "smear": 40,
+     "saturn_limb": 40,
+     "fine_ring_edges": 44,
+     "stars_on_ring_texture": 21
+    },
+    "reserve": {
+     "smear": 8,
+     "saturn_limb": 6,
+     "coarse_ring": 6,
+     "fine_ring_edges": 9,
+     "stars_on_ring_texture": 6,
+     "sparse_stars": 8
+    },
+    "tuning": {
+     "saturn_limb": 30,
+     "stars_on_ring_texture": 27
+    }
+   }
+  },
+  "Cassini WAC": {
+   "candidates": 1064,
+   "unplaced": 120,
+   "may_be_held_out": 293,
+   "observations": 59,
+   "drawn": {
+    "held_out": {
+     "smear": 0,
+     "high_phase_limb": 1,
+     "mixed": 8,
+     "faint_stars_on_texture": 50,
+     "ring_annulus": 40
+    },
+    "reserve": {
+     "smear": 0,
+     "high_phase_limb": 0,
+     "mixed": 0,
+     "faint_stars_on_texture": 8,
+     "ring_annulus": 6
+    },
+    "tuning": {
+     "smear": 0,
+     "high_phase_limb": 30,
+     "mixed": 13,
+     "faint_stars_on_texture": 30,
+     "ring_annulus": 30
+    }
+   },
+   "short": {
+    "held_out": {
+     "smear": 30,
+     "high_phase_limb": 39,
+     "mixed": 32
+    },
+    "reserve": {
+     "smear": 5,
+     "high_phase_limb": 6,
+     "mixed": 6
+    },
+    "tuning": {
+     "smear": 20,
+     "mixed": 17
+    }
+   }
+  },
+  "Galileo SSI": {
+   "candidates": 98,
+   "unplaced": 0,
+   "may_be_held_out": 4,
+   "observations": 4,
+   "drawn": {
+    "held_out": {
+     "body": 0,
+     "sky_stars": 4
+    },
+    "reserve": {
+     "body": 0,
+     "sky_stars": 0
+    },
+    "tuning": {
+     "body": 0,
+     "sky_stars": 34
+    }
+   },
+   "short": {
+    "held_out": {
+     "body": 5,
+     "sky_stars": 51
+    },
+    "reserve": {
+     "body": 1,
+     "sky_stars": 9
+    },
+    "tuning": {
+     "body": 4
+    }
+   }
+  },
+  "LORRI": {
+   "candidates": 341,
+   "unplaced": 0,
+   "may_be_held_out": 114,
+   "observations": 106,
+   "drawn": {
+    "held_out": {
+     "body": 31,
+     "sky": 50
+    },
+    "reserve": {
+     "body": 0,
+     "sky": 8
+    },
+    "tuning": {
+     "body": 25,
+     "sky": 30
+    }
+   },
+   "short": {
+    "held_out": {
+     "body": 29
+    },
+    "reserve": {
+     "body": 9
+    },
+    "tuning": {
+     "body": 15
+    }
+   }
+  },
+  "Voyager": {
+   "candidates": 84,
+   "unplaced": 0,
+   "may_be_held_out": 30,
+   "observations": 61,
+   "drawn": {
+    "held_out": {
+     "rings": 8,
+     "body_stars": 6,
+     "sky": 3
+    },
+    "reserve": {
+     "rings": 0,
+     "body_stars": 0,
+     "sky": 1
+    },
+    "tuning": {
+     "rings": 9,
+     "body_stars": 19,
+     "sky": 1
+    }
+   },
+   "short": {
+    "held_out": {
+     "rings": 4,
+     "body_stars": 29
+    },
+    "reserve": {
+     "rings": 2,
+     "body_stars": 6
+    },
+    "tuning": {
+     "body_stars": 5
+    }
+   }
+  }
+ }
+}
