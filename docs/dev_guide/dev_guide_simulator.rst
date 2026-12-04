@@ -4933,7 +4933,7 @@ below), and an optional satellite ``edge_wave``
 sinusoid downstream of the perturbing moon's longitude ``lam0_deg``, whose sine
 argument is the arc length along the orbit over ``wavelength_px``). A radial
 mode's ``m`` is an integer from -90 to 90, and its ``peri`` is ``peri_deg``, the
-longitude of one of the mode's ``m`` pericenters at the ring epoch, turned at
+longitude of one of the mode's ``abs(m)`` pericenters at the ring epoch, turned at
 ``pattern_speed_deg_per_day`` to the scene time. An ``m = 0`` mode is a breathing
 of the whole edge, ``-amp_px*cos(peri)`` at every longitude. A negative ``m`` draws
 the same shape as its positive twin and is accepted as the catalog writes it; the

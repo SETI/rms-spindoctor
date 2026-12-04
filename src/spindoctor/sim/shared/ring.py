@@ -244,7 +244,7 @@ class RingOrbitMode:
     pattern turns at ``speed``.  These are the forms of the production ring
     model's radial modes, where the pericenter is the radial minimum.  ``amp``
     is in the same radial units as the semimajor axis; ``peri`` is the
-    longitude of one of the mode's ``m`` pericenters in degrees, in the
+    longitude of one of the mode's ``abs(m)`` pericenters in degrees, in the
     ring-plane frame (the sky node angle never enters the orbit model).  The
     scene keys are ``amp_px`` or ``amp_km``, ``peri_deg``, and
     ``pattern_speed_deg_per_day``.
