@@ -20,7 +20,7 @@
 - :mod:`spindoctor.sim.scene.boundary`: the key inventory, the information-boundary
   class of every key, and the navigator view of a scene.
 - :mod:`spindoctor.sim.scene.fields`: the field helpers and tables every reader of
-  a scene shares, the navigator-side simulated models included.
+  a scene shares.
 - :mod:`spindoctor.sim.scene.errors`: the error a scene that fails validation raises.
 - :mod:`spindoctor.sim.scene.truth_echo`: the warning for a published instrument
   config that repeats the scene's planted truth.
@@ -30,6 +30,8 @@
   body entry, in :mod:`spindoctor.sim.scene.rules_body`, and the checks the validator
   and the loader share, in :mod:`spindoctor.sim.scene.rules_common`.
 
-The package imports nothing, so importing :mod:`spindoctor.sim.scene.fields` loads
-neither the validator nor the instrument catalog (see :mod:`spindoctor.sim`).
+The package's ``__init__`` holds only this docstring, so importing
+:mod:`spindoctor.sim.scene.idealized`, the types of the navigator's view, leaves the
+validator, the truth-bearing types, and the instrument catalog unloaded (see
+:mod:`spindoctor.sim`).
 """

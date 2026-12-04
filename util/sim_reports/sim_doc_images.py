@@ -603,7 +603,7 @@ _REPORT_SCENES: list[tuple[str, str, dict[str, Any]]] = [
         'algorithmic_invariants/planted_offset_blob_mesh_crescent.yaml',
         {'gamma': 1.4},
     ),
-    ('pose_disagree', 'phase_sweep_irregular_body/hyperion_pose_disagree.yaml', {'gamma': 1.1}),
+    ('pose_disagree', 'phase_sweep_irregular_body/janus_pose_disagree.yaml', {'gamma': 1.1}),
     ('ring', 'algorithmic_invariants/planted_offset_ring.yaml', {'gamma': 1.3}),
     (
         'star_field',

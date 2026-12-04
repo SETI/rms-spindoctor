@@ -1,8 +1,9 @@
 """The pixel grids the ellipsoid body renderer works on.
 
 The renderer (:mod:`spindoctor.sim.render.bodies.ellipsoid`) lays a body out on
-two grids: the *working grid* it draws the silhouette and shades on (the
-oversampled grid, or the anti-aliasing supersample grid at oversample 1), and the
+two grids: the *working grid* it draws the silhouette and shades on (the render
+grid when it is finer than the detector, or otherwise the anti-aliasing supersample
+grid), and the
 *detector grid*, one point per detector pixel, where surface detail is computed
 before it is interpolated onto the working grid.  The body is projected onto each
 grid by :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, the projection

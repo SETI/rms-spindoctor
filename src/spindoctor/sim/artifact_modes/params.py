@@ -40,7 +40,13 @@ from spindoctor.schema import (
     RuleError,
     Unit,
 )
-from spindoctor.sim.scene.declare import DECLARATION, FieldDeclaration, FloatWithin
+from spindoctor.sim.scene.declare import (
+    DECLARATION,
+    SCENE_KEY,
+    EditorHint,
+    FieldDeclaration,
+    FloatWithin,
+)
 
 __all__ = [
     'ACTIVATION_KEYS',
@@ -87,6 +93,8 @@ class ModeParam:
             mode, and each mode states it as its ``activation_semantics``.
         absent: What a map that leaves the key out gets, in words, for a key whose
             default is None or a list.  A key with any other default leaves it None.
+        editor: The scene editor's control for the key, for a number whose control needs
+            more decimal places than the editor's default; None for the default control.
     """
 
     name: str
@@ -95,6 +103,7 @@ class ModeParam:
     _: KW_ONLY
     description: str = ''
     absent: str | None = None
+    editor: EditorHint | None = None
 
     @property
     def choices(self) -> tuple[Any, ...] | None:
@@ -267,7 +276,11 @@ _ACTIVATION_PARAMS: dict[str, ModeParam] = {
     EXPECTED_EVENTS: ModeParam(EXPECTED_EVENTS, NonNeg, 0.0),
     EXPECTED_EVENTS_PER_SEC: ModeParam(EXPECTED_EVENTS_PER_SEC, NonNeg, 0.0),
     PROBABILITY: ModeParam(PROBABILITY, Unit, 0.0),
-    PIXEL_FRACTION: ModeParam(PIXEL_FRACTION, Unit, 0.0),
+    # A hot-pixel fraction is a small density, such as 1.6e-5 on the calibrated Cassini
+    # cameras, so its control holds eight decimal places.
+    PIXEL_FRACTION: ModeParam(
+        PIXEL_FRACTION, Unit, 0.0, editor=EditorHint(0.0, 1.0, decimals=8, step=1.0e-5)
+    ),
 }
 
 # The fixed-count alternative to ``expected_events`` on the dead-pixel and
@@ -288,8 +301,15 @@ class ArtifactMode:
 
     Parameters:
         name: The registry key (also the ``artifacts`` block key).
+        label: The mode's name in words, shown by the sim editor in place of the key.
+            Left empty, it is derived from the name: the underscores become spaces and
+            the first letter is capitalized.
         stage: The rendering stage that applies it, ``telemetry`` or
             ``detector``.
+        slot: The mode's position in its stage's application order, unique within the
+            stage.  The stage applies its active modes in slot order, so a lower slot
+            acts on the frame first; a detector-stage mode acts at its point in its
+            detector chain, and the slots order the modes that share a point.
         implemented: Whether the renderer implements it yet.  An unimplemented
             mode is a reserved registry entry: it fixes the name and stage so
             the eventual implementation drops in without a
@@ -317,16 +337,20 @@ class ArtifactMode:
 
     name: str
     stage: str
+    slot: int
     implemented: bool
     params: tuple[ModeParam, ...]
     activation: str
     activation_semantics: str
     summary: str
     detector_models: frozenset[str] = _EVERY_MODEL
+    label: str = ''
     params_type: type[Any] = dataclasses.field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        """Build :attr:`params_type` from the parameters."""
+        """Derive :attr:`label` when it is empty and build :attr:`params_type`."""
+        if not self.label:
+            object.__setattr__(self, 'label', self.name.replace('_', ' ').capitalize())
         object.__setattr__(self, 'params_type', _build_params_type(self))
 
     @property
@@ -342,10 +366,6 @@ class ArtifactMode:
         :attr:`params_type` refuses a map that sets both keys.
         """
         return COUNT_PARAM.name if COUNT_PARAM.name in self.param_map else None
-
-
-# The field metadata key that holds a parameter's key in a mode's map.
-_MAP_KEY = 'key'
 
 
 def _value_text(value: float | str | bool) -> str:
@@ -379,13 +399,21 @@ def _declaration(mode: ArtifactMode, param: ModeParam) -> FieldDeclaration:
         if mode.stage == 'detector':
             absent = "0, or the camera's value if the detector_artifacts group turns it on"
         return FieldDeclaration(
-            'truth', f'{semantics[0].upper()}{semantics[1:]}.', when_absent=absent
+            'truth',
+            f'{semantics[0].upper()}{semantics[1:]}.',
+            when_absent=absent,
+            editor=param.editor,
         )
     if param.name == mode.count_alternative:
-        return FieldDeclaration('truth', param.description, when_absent=param.absent)
+        return FieldDeclaration(
+            'truth', param.description, when_absent=param.absent, editor=param.editor
+        )
     fallback = param.absent if param.absent is not None else _value_text(param.default)
     return FieldDeclaration(
-        'truth', param.description, when_absent=f"the camera's value, else {fallback}"
+        'truth',
+        param.description,
+        when_absent=f"the camera's value, else {fallback}",
+        editor=param.editor,
     )
 
 
@@ -434,7 +462,7 @@ def _build_params_type(mode: ArtifactMode) -> type[Any]:
         if keyword.iskeyword(param.name):
             attribute = f'{param.name}_'
             annotation = Annotated[annotation, Field(alias=param.name)]
-        metadata = {_MAP_KEY: param.name, DECLARATION: _declaration(mode, param)}
+        metadata = {SCENE_KEY: param.name, DECLARATION: _declaration(mode, param)}
         fields.append((attribute, annotation, dataclasses.field(default=None, metadata=metadata)))
     namespace: dict[str, Any] = {
         '__pydantic_config__': SCHEMA_CONFIG,
@@ -464,25 +492,29 @@ def mode_scene_map(values: object) -> dict[str, Any]:
     for item in dataclasses.fields(values):
         value = getattr(values, item.name)
         if value is not None:
-            scene_map[item.metadata[_MAP_KEY]] = copy.copy(value)
+            scene_map[item.metadata[SCENE_KEY]] = copy.copy(value)
     return scene_map
 
 
 def telemetry_mode(
     name: str,
     *extra_params: ModeParam,
+    slot: int,
     summary: str,
     activation: str,
     activation_semantics: str,
+    label: str = '',
 ) -> ArtifactMode:
     """Build an implemented telemetry-stage mode led by its activation key.
 
     Parameters:
         name: The mode's registry name.
         *extra_params: The mode's parameters after its activation key.
+        slot: The mode's position in the telemetry stage's application order.
         summary: What the mode plants in the frame.
         activation: The mode's activation key.
         activation_semantics: What the activation key means for the mode.
+        label: The mode's name in words, or empty to derive it from the name.
 
     Returns:
         The mode.
@@ -490,31 +522,37 @@ def telemetry_mode(
     return ArtifactMode(
         name=name,
         stage='telemetry',
+        slot=slot,
         implemented=True,
         params=(_ACTIVATION_PARAMS[activation], *extra_params),
         activation=activation,
         activation_semantics=activation_semantics,
         summary=summary,
+        label=label,
     )
 
 
 def detector_mode(
     name: str,
     *extra_params: ModeParam,
+    slot: int,
     summary: str,
     activation: str,
     activation_semantics: str,
     detector_models: frozenset[str] = _EVERY_MODEL,
+    label: str = '',
 ) -> ArtifactMode:
     """Build an implemented detector-stage electronics mode led by its activation key.
 
     Parameters:
         name: The mode's registry name.
         *extra_params: The mode's parameters after its activation key.
+        slot: The mode's position in the detector stage's application order.
         summary: What the mode plants in the frame.
         activation: The mode's activation key.
         activation_semantics: What the activation key means for the mode.
         detector_models: The detector models whose chain applies the mode.
+        label: The mode's name in words, or empty to derive it from the name.
 
     Returns:
         The mode.
@@ -522,10 +560,12 @@ def detector_mode(
     return ArtifactMode(
         name=name,
         stage='detector',
+        slot=slot,
         implemented=True,
         params=(_ACTIVATION_PARAMS[activation], *extra_params),
         activation=activation,
         activation_semantics=activation_semantics,
         summary=summary,
         detector_models=detector_models,
+        label=label,
     )

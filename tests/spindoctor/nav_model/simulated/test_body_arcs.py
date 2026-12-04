@@ -5,6 +5,7 @@ interior lit/unlit boundary.  These tests cover which arcs a body emits, their
 geometry and lit region, and the terminator's reliability and visible-arc fraction.
 """
 
+import dataclasses
 import math
 from typing import Any
 
@@ -17,14 +18,22 @@ from tests.spindoctor.nav_model.simulated.body_fixtures import (
     large_body,
     limb_feature,
     limb_obs,
+    spice_model_feature_types,
 )
 
+from spindoctor.config import Config
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import LimbPolyline, TerminatorPolyline
 from spindoctor.nav_model.body_shape import load_body_shape
+from spindoctor.nav_model.nav_model_body import LIMB_ARC_MIN_VERTICES
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
-from spindoctor.nav_model.simulated.body_arcs import _terminator_ridge_mask
+from spindoctor.nav_model.simulated.body_arcs import (
+    _terminator_ridge_mask,
+    limb_arc_allowed,
+    limb_uncertainty_px,
+)
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 
@@ -34,16 +43,80 @@ def test_large_low_phase_body_emits_limb_arc() -> None:
     assert 'LIMB_ARC' in body_feature_types(limb_obs(), large_body())
 
 
-def test_small_body_emits_no_limb_arc() -> None:
-    """A body below the limb-resolution floor emits no LIMB_ARC."""
-    assert 'LIMB_ARC' not in body_feature_types(
+def test_body_40_px_across_emits_limb_arc() -> None:
+    """A body 40 px across whose lit limb is long and precise enough emits a LIMB_ARC."""
+    assert 'LIMB_ARC' in body_feature_types(
         limb_obs(), large_body(semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0)
     )
 
 
-def test_high_phase_body_emits_no_limb_arc() -> None:
-    """A high-phase body (mostly terminator) emits no LIMB_ARC."""
-    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(phase_angle=120.0))
+def test_high_phase_body_emits_limb_arc() -> None:
+    """A body at phase 120 deg emits a LIMB_ARC from its lit limb."""
+    assert 'LIMB_ARC' in body_feature_types(limb_obs(), large_body(phase_angle=120.0))
+
+
+def test_body_with_too_short_a_limb_emits_no_limb_arc() -> None:
+    """A body 8 px across keeps fewer lit limb vertices than the floor and emits no limb."""
+    assert 'LIMB_ARC' not in body_feature_types(
+        limb_obs(), large_body(semi_a_px=4.0, semi_b_px=4.0, semi_c_px=4.0)
+    )
+
+
+def test_body_with_an_imprecise_limb_emits_no_limb_arc() -> None:
+    """A Rhea at 0.3 km per pixel has a 3.3 px limb uncertainty and emits no limb."""
+    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(km_per_pixel=0.3))
+
+
+@pytest.mark.parametrize(
+    ('body_name', 'km_per_pixel', 'limb_vertices', 'diameter_px'),
+    [
+        ('RHEA', 10.0, 40, 40.0),
+        ('RHEA', 10.0, LIMB_ARC_MIN_VERTICES - 1, 40.0),
+        ('RHEA', 0.3, 40, 40.0),
+        ('RHEA', 0.34, 40, 40.0),
+        ('HYPERION', 10.0, 40, 40.0),
+        ('HYPERION', 10.0, 40, 3.0),
+    ],
+    ids=[
+        'small-body',
+        'short-limb',
+        'imprecise-limb',
+        'precise-enough-limb',
+        'resolved-highly-irregular',
+        'unresolved-highly-irregular',
+    ],
+)
+def test_limb_rule_matches_the_spice_backed_body_model(
+    body_name: str, km_per_pixel: float, limb_vertices: int, diameter_px: float
+) -> None:
+    """The simulated limb rule decides as ``NavModelBody`` does on the same inputs."""
+    simulated = limb_arc_allowed(
+        load_body_shape(body_name),
+        predicted_diameter_px=diameter_px,
+        km_per_pixel_at_limb=km_per_pixel,
+        limb_vertices=limb_vertices,
+        config=Config(),
+    )
+    spice_types = spice_model_feature_types(
+        body_name,
+        km_per_pixel=km_per_pixel,
+        limb_vertices=limb_vertices,
+        predicted_diameter_px=diameter_px,
+        visible_lit_fraction=0.0,
+    )
+    assert simulated == ('LIMB_ARC' in spice_types)
+
+
+def test_resolved_highly_irregular_body_emits_no_limb_arc() -> None:
+    """A Hyperion 130 px across emits no LIMB_ARC, whatever its limb precision."""
+    assert 'LIMB_ARC' not in body_feature_types(
+        limb_obs(), large_body(name='HYPERION', km_per_pixel=1000.0)
+    )
+
+
+def test_limb_uncertainty_is_zero_without_a_physical_size() -> None:
+    """A body without a physical size takes a limb uncertainty of 0."""
+    assert limb_uncertainty_px(load_body_shape('RHEA'), 0.0) == 0.0
 
 
 def test_limb_arc_polyline_has_vertices_and_unit_normals() -> None:
@@ -63,16 +136,16 @@ def test_limb_arc_polyline_has_vertices_and_unit_normals() -> None:
     assert np.allclose(norms, 1.0, atol=1e-9)
 
 
-def _ungated_limb_model(body_params: dict[str, Any]) -> NavModelBodySimulated:
+def _ungated_limb_model(body_params: IdealizedBody) -> NavModelBodySimulated:
     """Build a model with the limb emission gates disabled (measurement path)."""
     obs = limb_obs()
-    model = NavModelBodySimulated('body', obs, body_params['name'], body_params)
+    model = NavModelBodySimulated('body', obs, body_params.name_at(0), body_params)
     model.apply_limb_emission_gates = False
     model.create_model()
     return model
 
 
-def _ungated_limb_vertices(body_params: dict[str, Any]) -> np.ndarray:
+def _ungated_limb_vertices(body_params: IdealizedBody) -> np.ndarray:
     """The gates-off LIMB_ARC vertex array for the given body."""
     from spindoctor.feature.geometry import LimbPolyline
 
@@ -94,8 +167,8 @@ def test_gates_off_high_phase_body_emits_limb_arc() -> None:
 
 
 def test_gates_off_small_body_emits_limb_arc() -> None:
-    """With the gates off, a body below the resolution floor still emits."""
-    vertices = _ungated_limb_vertices(large_body(semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0))
+    """With the gates off, a body whose limb is shorter than the vertex floor still emits."""
+    vertices = _ungated_limb_vertices(large_body(semi_a_px=4.0, semi_b_px=4.0, semi_c_px=4.0))
     assert vertices.shape[0] > 0
 
 
@@ -114,7 +187,7 @@ def test_gates_off_limb_is_geometric_not_terminator() -> None:
     assert float(radii.min()) > 62.0
 
 
-def _limb_vertex_incidence_cosines(body_params: dict[str, Any], vertices: np.ndarray) -> np.ndarray:
+def _limb_vertex_incidence_cosines(body_params: IdealizedBody, vertices: np.ndarray) -> np.ndarray:
     """The sun's incidence cosine on the sphere's limb at each vertex's direction.
 
     On the limb the surface normal lies in the image plane along the direction from
@@ -126,8 +199,8 @@ def _limb_vertex_incidence_cosines(body_params: dict[str, Any], vertices: np.nda
     dv = vertices[:, 0] + PIXEL_CENTER_TO_CORNER_PX - cv
     du = vertices[:, 1] + PIXEL_CENTER_TO_CORNER_PX - cu
     light_v, light_u, _ = illumination_vector(
-        illumination_angle=math.radians(float(body_params['illumination_angle'])),
-        phase_angle=math.radians(float(body_params['phase_angle'])),
+        illumination_angle=math.radians(float(body_params.illumination_angle or 0.0)),
+        phase_angle=math.radians(float(body_params.phase_angle or 0.0)),
     )
     return np.asarray((dv * light_v + du * light_u) / np.hypot(dv, du))
 
@@ -150,7 +223,7 @@ def test_navigation_limb_keeps_only_lit_vertices() -> None:
     """At 60 deg phase, the most the limb gate allows, every limb vertex is lit."""
     body = large_body(phase_angle=60.0)
     obs = limb_obs()
-    model = NavModelBodySimulated('body', obs, body['name'], body)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
     model.create_model()
     limb = next(
         f for f in model.to_features(bare_nav_context(obs)) if f.feature_type.name == 'LIMB_ARC'
@@ -163,7 +236,7 @@ def test_navigation_limb_keeps_only_lit_vertices() -> None:
 _LOW_PHASE_SPHERE = {'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0, 'phase_angle': 10.0}
 
 
-def _mean_incidence_lit_limb(obs: ObsSim, body_params: dict[str, Any]) -> set[tuple[int, int]]:
+def _mean_incidence_lit_limb(obs: ObsSim, body_params: IdealizedBody) -> set[tuple[int, int]]:
     """A body's lit limb pixels by the mean-incidence rule, in extfov.
 
     The rule is computed here from the body's own quadric on a 4 x 4 subpixel grid.
@@ -182,8 +255,8 @@ def _mean_incidence_lit_limb(obs: ObsSim, body_params: dict[str, Any]) -> set[tu
     sub = 4
     centers = (np.arange(LIMB_SIZE * sub) + 0.5) / sub - LIMB_SIZE / 2.0
     v, u = np.meshgrid(centers, centers, indexing='ij')
-    rz = math.radians(float(body_params.get('rotation_z', 0.0)))
-    lat = math.radians(float(body_params.get('sub_observer_lat_deg', 0.0)))
+    rz = math.radians(float(body_params.rotation_z or 0.0))
+    lat = math.radians(float(body_params.sub_observer_lat_deg or 0.0))
     # The body's axes a, b, and c as rows, in image (v, u, toward the observer).
     pole = np.array([math.cos(rz), -math.sin(rz), 0.0])
     across = np.array([math.sin(rz), math.cos(rz), 0.0])
@@ -195,7 +268,7 @@ def _mean_incidence_lit_limb(obs: ObsSim, body_params: dict[str, Any]) -> set[tu
             math.cos(lat) * toward - math.sin(lat) * pole,
         ]
     )
-    semi = np.array([body_params[key] for key in ('semi_a_px', 'semi_b_px', 'semi_c_px')])
+    semi = np.array([body_params.semi_a_px, body_params.semi_b_px, body_params.semi_c_px])
     q = axes.T @ np.diag(1.0 / semi**2) @ axes
     half_b = q[0, 2] * v + q[1, 2] * u
     constant = q[0, 0] * v * v + 2.0 * q[0, 1] * v * u + q[1, 1] * u * u - 1.0
@@ -204,8 +277,8 @@ def _mean_incidence_lit_limb(obs: ObsSim, body_params: dict[str, Any]) -> set[tu
     depth = (-half_b + np.sqrt(np.maximum(discriminant, 0.0))) / q[2, 2]
     normal = np.einsum('ij,jkl->ikl', q, np.array([v, u, depth]))
     light = illumination_vector(
-        illumination_angle=math.radians(float(body_params['illumination_angle'])),
-        phase_angle=math.radians(float(body_params['phase_angle'])),
+        illumination_angle=math.radians(float(body_params.illumination_angle or 0.0)),
+        phase_angle=math.radians(float(body_params.phase_angle or 0.0)),
     )
     cos_i = np.einsum('ikl,i->kl', normal, np.array(light)) / np.linalg.norm(normal, axis=0)
     angle = np.where(inside, np.arccos(np.clip(cos_i, -1.0, 1.0)), 0.0)
@@ -264,7 +337,9 @@ def test_a_turned_bodys_limb_is_the_lit_part_of_its_turned_outline() -> None:
     )
     obs = limb_obs()
     expected = _mean_incidence_lit_limb(obs, turned)
-    equator_on = _mean_incidence_lit_limb(obs, turned | {'sub_observer_lat_deg': 0.0})
+    equator_on = _mean_incidence_lit_limb(
+        obs, dataclasses.replace(turned, sub_observer_lat_deg=0.0)
+    )
     limb = limb_feature(obs, turned)
     assert limb is not None
     assert len(expected & equator_on) < 0.5 * len(expected)
@@ -283,9 +358,9 @@ def test_low_phase_limb_fraction_counts_lit_pixels_on_both_sides() -> None:
     assert float(limb.flags.visible_arc_fraction) == pytest.approx(1.0, abs=0.02)
 
 
-def _terminator_feature(obs: ObsSim, body_params: dict[str, Any]) -> Any:
+def _terminator_feature(obs: ObsSim, body_params: IdealizedBody) -> Any:
     """Build the model and return its emitted TERMINATOR_ARC feature, or None."""
-    model = NavModelBodySimulated('body', obs, body_params['name'], body_params)
+    model = NavModelBodySimulated('body', obs, body_params.name_at(0), body_params)
     model.create_model()
     for feature in model.to_features(bare_nav_context(obs)):
         if feature.feature_type.name == 'TERMINATOR_ARC':

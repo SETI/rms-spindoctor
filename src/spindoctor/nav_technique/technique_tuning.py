@@ -401,7 +401,8 @@ class StarFieldTuning(StarTuning):
         wide_offset_min_inliers: The fewest inliers of a wide-offset lock; at least 3,
             since two stars cannot cross-check a rigid translation.
         wide_offset_anchor_catalog: The number of brightest photometry-trusted catalog
-            stars used as seed anchors.
+            stars used as seed anchors, counted separately among the stars predicted on a
+            missing pixel and among the others.
         wide_offset_anchor_detections: The number of brightest detections paired with
             each catalog anchor.
         wide_offset_false_lock_budget: The largest expected number of chance locks a

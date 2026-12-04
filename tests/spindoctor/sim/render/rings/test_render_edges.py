@@ -16,6 +16,7 @@ model aims at.
 """
 
 import math
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -27,18 +28,28 @@ from tests.spindoctor.sim.scenes import (
     typed_moonlet,
 )
 
+from spindoctor.schema import parse
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.clutter import moonlet_disc_coverage, propeller_tau_factor
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.idealized_ring import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.shared.ring import (
+    RingOrbit,
     compute_orbit_radii,
-    ring_orbit_from_mapping,
+    ring_orbit,
     ring_plane_from_sky,
     ring_sky_from_plane,
 )
 from spindoctor.support.types import NDArrayFloatType
+
+
+def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
+    """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'))
+
 
 _RADIUS = 1.0e5
 _SIZE = 32
@@ -122,7 +133,7 @@ def _detector_intensity(system: dict[str, Any], *, os: int = 1) -> NDArrayFloatT
         center_v=float(geometry['center_v']) * os,
         center_u=float(geometry['center_u']) * os,
         node_deg=float(geometry['node_deg']),
-        oversample=os,
+        grid=RenderGrid((_SIZE, _SIZE), os),
     )
     reduced: NDArrayFloatType = maps.intensity.reshape(_SIZE, os, _SIZE, os).mean(axis=(1, 3))
     return reduced
@@ -227,6 +238,7 @@ def _half_covered_maps() -> tuple[float, float, float, float]:
         center_v=float(geometry['center_v']),
         center_u=float(geometry['center_u']),
         node_deg=0.0,
+        grid=RenderGrid((_SIZE, _SIZE)),
     )
     row = _SIZE // 2
     column = math.floor(authored)
@@ -281,7 +293,7 @@ def test_moonlet_rim_is_blurred_only_once_at_oversample_4() -> None:
         center_u=32.0 * os,
         b_obs=90.0,
         node_deg=0.0,
-        os=os,
+        grid=RenderGrid((64, 64), os),
     )
     assert disc is not None
     (v_slice, u_slice), coverage = disc
@@ -308,7 +320,7 @@ def _authored_tau(
     ``width_px`` out.
     """
     tau = float(feature['tau'])
-    orbit = ring_orbit_from_mapping(feature['orbit'])
+    orbit = _ring_orbit(feature['orbit'])
     inner = compute_orbit_radii(lam, orbit, epoch=0.0, time=0.0)
     if feature['kind'] == 'edge':
         return (
@@ -354,7 +366,9 @@ def _reference(system: dict[str, Any], columns: list[int], axis: str = 'u') -> N
         for moonlet_map in system.get('moonlets', []):
             moonlet = typed_moonlet(moonlet_map)
             assert moonlet.propeller is not None
-            tau = tau * propeller_tau_factor(moonlet, moonlet.propeller, r=r, lam=lam, os=1)
+            tau = tau * propeller_tau_factor(
+                moonlet, moonlet.propeller, r=r, lam=lam, grid=RenderGrid((_SIZE, _SIZE))
+            )
         lit = (b_obs > 0.0) == (b_sun > 0.0)
         result[index] = float(np.mean(ap * ring_reflection_factor(tau, mu, mu0, lit=lit)))
     return result
@@ -369,7 +383,7 @@ def _rendered_maps(system: dict[str, Any], *, os: int = 1) -> tuple[Any, Any]:
         center_v=float(geometry['center_v']) * os,
         center_u=float(geometry['center_u']) * os,
         node_deg=float(geometry['node_deg']),
-        oversample=os,
+        grid=RenderGrid((_SIZE, _SIZE), os),
     )
     row = maps.intensity[_ROW * os : (_ROW + 1) * os].reshape(os, _SIZE, os).mean(axis=(0, 2))
     return row, maps

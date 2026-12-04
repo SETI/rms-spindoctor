@@ -1633,15 +1633,18 @@ class StarFieldFromCatalogNav(NavTechnique):
         # bright-pair seed rests on a real brightness ordering rather than a
         # saturated lower bound.  ``ranked_catalog`` is sorted by predicted
         # SNR descending, so the first survivors are the brightest.  A star
-        # predicted on a missing pixel is likely to lie on one at the true offset
-        # too, and pairing it with a detection seeds a wrong offset, so the stars
-        # predicted on other pixels come first (the stable sort keeps each group
-        # brightest first).
+        # predicted on a missing pixel may be invisible at the true offset, and
+        # pairing it with a detection then seeds a wrong offset, so the stars
+        # predicted on other pixels come first.  Each group has its own cap: a
+        # bright star predicted on a missing pixel can still be read at the true
+        # offset, and fainter stars predicted on read pixels must not crowd it out.
         missing = np.asarray(context.missing_data_mask_ext, bool)
         trusted = [j for j in range(n_cat) if not _star_photometry_saturated(ranked_catalog[j])]
-        anchor_cat = sorted(
-            trusted, key=lambda j: _predicted_on_missing(ranked_catalog[j], missing)
-        )[: self.tuning.wide_offset_anchor_catalog]
+        on_missing = [_predicted_on_missing(ranked_catalog[j], missing) for j in trusted]
+        cap = self.tuning.wide_offset_anchor_catalog
+        anchor_cat = [j for j, m in zip(trusted, on_missing, strict=True) if not m][:cap] + [
+            j for j, m in zip(trusted, on_missing, strict=True) if m
+        ][:cap]
         if not anchor_cat:
             self.logger.debug('Wide-offset: no photometry-trusted bright catalog anchor; skipping')
             return None

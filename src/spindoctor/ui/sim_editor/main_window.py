@@ -1,15 +1,16 @@
 """The simulated-image editor's main window.
 
-``CreateSimulatedImageModel`` assembles the per-schema-block mixins into one
-``QMainWindow``.  This module owns only the cross-cutting scaffolding: the data
-model defaults, the top-level layout, the pan / zoom / status-bar interaction,
-and the visual-aid toggles.  Each schema block's widgets, handlers, and (in
-later phases) new control tabs live in their own mixin module.
+``CreateSimulatedImageModel`` composes the scene panels, each of which owns one scene
+block's controls, into one ``QMainWindow``.  This module owns the new scene, the
+top-level layout, the pan / zoom / status-bar interaction, and the visual-aid toggles.
+The object tabs, the render display, and the scene file I/O come from the mixins in
+``tabs.py``, ``render_display.py``, and ``scene_io.py``.
 """
 
 import argparse
 import math
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -31,26 +32,23 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.ui.common import ZoomPanController
-from spindoctor.ui.sim_editor.artifacts_tab import ArtifactsTabMixin
-from spindoctor.ui.sim_editor.background_stars import BackgroundStarsMixin
-from spindoctor.ui.sim_editor.base import SimEditorBase
-from spindoctor.ui.sim_editor.body_appearance import BodyAppearanceMixin
-from spindoctor.ui.sim_editor.body_atmosphere import BodyAtmosphereMixin
-from spindoctor.ui.sim_editor.body_mesh_keys import MeshKeyStash
-from spindoctor.ui.sim_editor.body_tab import BodyTabMixin
-from spindoctor.ui.sim_editor.expected_outcome import ExpectedOutcomeMixin
-from spindoctor.ui.sim_editor.full_render import FullRenderRunner
-from spindoctor.ui.sim_editor.global_fields import NEW_SCENE_RANDOM_SEED, GlobalFieldsMixin
-from spindoctor.ui.sim_editor.noise import NoiseMixin
-from spindoctor.ui.sim_editor.optics_tab import OpticsTabMixin
-from spindoctor.ui.sim_editor.render_display import RenderDisplayMixin
-from spindoctor.ui.sim_editor.ring_advanced import RingAdvancedMixin
-from spindoctor.ui.sim_editor.ring_tab import RingTabMixin
+from spindoctor.ui.sim_editor.artifacts_tab import ArtifactsPanel, build_artifacts_tab
+from spindoctor.ui.sim_editor.body import BodyPanel
+from spindoctor.ui.sim_editor.detector import build_detector_panel, build_noise_panel
+from spindoctor.ui.sim_editor.full_render import FullRender, FullRenderRunner, render_full_frame
+from spindoctor.ui.sim_editor.global_fields import (
+    NEW_SCENE_RANDOM_SEED,
+    build_expected_panel,
+    build_general_panel,
+    build_sky_counts_panel,
+    build_spk_error_panel,
+)
+from spindoctor.ui.sim_editor.optics import build_optics_panel, build_oversample_panel
+from spindoctor.ui.sim_editor.ring import RingFeaturePanel, RingSystemPanel
 from spindoctor.ui.sim_editor.scene_io import SceneIoMixin
-from spindoctor.ui.sim_editor.star_tab import StarTabMixin
-from spindoctor.ui.sim_editor.stray_light import StrayLightMixin
-from spindoctor.ui.sim_editor.tabs import TabsMixin
-from spindoctor.ui.sim_editor.verdict import VerdictRunner
+from spindoctor.ui.sim_editor.scene_panel import ScenePanel
+from spindoctor.ui.sim_editor.star import StarPanel
+from spindoctor.ui.sim_editor.verdict import VerdictRunner, navigated_frame_summary
 from spindoctor.ui.sim_editor.widgets import ImageLabel, ParameterUpdater
 
 # How long the editor waits after an edit before it runs the full render.
@@ -60,60 +58,38 @@ DEFAULT_FULL_RENDER_DELAY_SEC = 1.0
 MAX_FULL_RENDER_DELAY_SEC = (2**31 - 1) / 1000.0
 
 
-class CreateSimulatedImageModel(
-    GlobalFieldsMixin,
-    NoiseMixin,
-    StrayLightMixin,
-    OpticsTabMixin,
-    ArtifactsTabMixin,
-    BackgroundStarsMixin,
-    ExpectedOutcomeMixin,
-    BodyAppearanceMixin,
-    BodyAtmosphereMixin,
-    BodyTabMixin,
-    RingAdvancedMixin,
-    RingTabMixin,
-    StarTabMixin,
-    TabsMixin,
-    RenderDisplayMixin,
-    SceneIoMixin,
-    SimEditorBase,
-):
+class CreateSimulatedImageModel(SceneIoMixin):
     """Interactive editor for a simulated-image scene with a live preview."""
 
-    def __init__(self, *, full_render_delay_sec: float = DEFAULT_FULL_RENDER_DELAY_SEC) -> None:
+    def __init__(
+        self,
+        *,
+        full_render_delay_sec: float = DEFAULT_FULL_RENDER_DELAY_SEC,
+        full_render_work: Callable[[dict[str, Any]], FullRender] = render_full_frame,
+        verdict_work: Callable[[dict[str, Any]], str] = navigated_frame_summary,
+    ) -> None:
         """Initialize the data model, build the UI, and render the first frame.
 
         Parameters:
             full_render_delay_sec: How long, in seconds, the editor waits after the
                 last edit before it starts the full render.  Until then it shows the
                 simulator's fast preview.
+            full_render_work: The function that the full render's worker thread calls
+                with its copy of the scene.
+            verdict_work: The function that the verdict's worker thread calls with its
+                copy of the scene.
         """
         super().__init__()
         # The docs call this tool the sd_create_simulated_image scene editor.
         self.setWindowTitle('SpinDoctor Scene Editor')
         self.setMinimumSize(1300, 850)
 
-        # Data model mirrors JSON schema
+        # A new scene sets only the keys that a scene requires.
         self.sim_params: dict[str, Any] = {
+            'instrument': 'generic',
             'size_v': 512,
             'size_u': 512,
-            'offset_v': 0.0,
-            'offset_u': 0.0,
-            'offset_rotation_deg': 0.0,
-            'exposure_sec': 1.0,
             'random_seed': NEW_SCENE_RANDOM_SEED,
-            'instrument': 'generic',
-            'closest_planet': 'SATURN',
-            'time': 0.0,
-            'ring_epoch': 0.0,
-            'noise': {
-                'poisson': True,
-                'read_noise_dn': 4.0,
-                'cosmic_ray_events_per_pixel_per_sec': 0.0,
-            },
-            'stars': [],
-            'bodies': [],
         }
 
         # Render cache/meta
@@ -128,8 +104,14 @@ class CreateSimulatedImageModel(
         # Whether the full render of the preview on screen has failed.
         self._full_render_failed = False
         self._base_pixmap = None
-        # Ellipsoid-only body keys held while their body is a polyhedral mesh.
-        self._mesh_key_stash = MeshKeyStash()
+        # The panel of each body, in the order of the scene's bodies list.
+        self._body_panels: list[BodyPanel] = []
+        # The panel of each ring feature, in the order of the scene's features list, and
+        # the ring system's panel, on the first feature's tab.
+        self._ring_panels: list[RingFeaturePanel] = []
+        self._ring_system_panel: RingSystemPanel | None = None
+        # The panel of each star, in the order of the scene's stars list.
+        self._star_panels: list[StarPanel] = []
 
         # View state
         self._zoom_factor = 1.0
@@ -143,17 +125,16 @@ class CreateSimulatedImageModel(
         self._show_visual_aids = True
         self._show_saturation_overlay = False
         self._zoom_sharp = True
-        self._syncing = False
 
         self._updater = ParameterUpdater(140, self)
         self._updater.update_requested.connect(self._update_image)
         # The navigated frame's verdict renders off the UI thread (see verdict.py).
-        self._verdict_runner = VerdictRunner(self)
+        self._verdict_runner = VerdictRunner(self, work=verdict_work)
         self._verdict_runner.ready.connect(self._show_verdict)
         self._verdict_runner.failed.connect(self._show_verdict_failure)
         # Each edit draws the fast preview.  Once the editor has been idle for the
         # delay, the full render runs off the UI thread (see full_render.py).
-        self._full_render_runner = FullRenderRunner(self)
+        self._full_render_runner = FullRenderRunner(self, work=full_render_work)
         self._full_render_runner.ready.connect(self._show_full_render)
         self._full_render_runner.failed.connect(self._show_full_render_failure)
         self._idle_timer = QTimer(self)
@@ -232,33 +213,73 @@ class CreateSimulatedImageModel(
         right.addWidget(self._warning_label)
 
         self._tabs = QTabWidget()
-        self._tabs.setMovable(False)  # Prevent manual reordering
-        # Connect tab bar click to detect clicks on "+" tab
-        self._tabs.tabBarClicked.connect(self._on_tab_bar_clicked)
-        # Track current tab changes to remember last valid tab
-        self._tabs.currentChanged.connect(self._on_tab_changed)
+        self._tabs.setMovable(False)
         right.addWidget(self._tabs, stretch=1)
 
-        # General tab (always first): each schema block contributes its rows.
-        self._general_tab = QWidget()
-        gen_layout = QFormLayout(self._general_tab)
-        self._build_global_fields(gen_layout)
-        self._build_noise_panel(gen_layout)
+        # The scene panels, each owning one block's controls.
+        def scene() -> dict[str, Any]:
+            """The scene being edited."""
+            return self.sim_params
+
+        self._detector_panel = build_detector_panel(scene, self._on_panel_edited)
+        self._noise_panel = build_noise_panel(scene, self._on_panel_edited)
+        self._optics_panel = build_optics_panel(scene, self._on_panel_edited)
+        self._oversample_panel = build_oversample_panel(scene, self._on_panel_edited)
+        self._spk_error_panel = build_spk_error_panel(scene, self._on_panel_edited)
+        self._artifacts_panel = ArtifactsPanel(scene=scene, on_edit=self._on_panel_edited)
+        self._general_panel = build_general_panel(scene, self._on_panel_edited)
+        self._sky_counts_panel = build_sky_counts_panel(scene, self._on_panel_edited)
+        self._expected_panel = build_expected_panel(scene, self._on_panel_edited)
+        self._scene_panels = [
+            self._general_panel,
+            self._spk_error_panel,
+            self._sky_counts_panel,
+            self._expected_panel,
+            self._detector_panel,
+            self._noise_panel,
+            self._artifacts_panel,
+            self._optics_panel,
+            self._oversample_panel,
+        ]
+        for panel in self._scene_panels:
+            panel.load(self.sim_params)
+
+        # General tab (always first): the top-level keys, the ephemeris error, the PSF
+        # preview, the background sky, and the expected outcome.
+        general_tab = QWidget()
+        gen_layout = QFormLayout(general_tab)
+        gen_layout.addRow(self._general_panel.widget)
+        gen_layout.addRow(self._spk_error_panel.widget)
         self._build_psf_preview(gen_layout)
-        self._build_background_stars_panel(gen_layout)
-        self._build_expected_panel(gen_layout)
+        gen_layout.addRow(self._sky_counts_panel.widget)
+        gen_layout.addRow(self._expected_panel.widget)
 
-        # Add General tab first, then the fixed Optics and Artifacts tabs.
-        self._tabs.addTab(self._general_tab, 'General')
-        self._tabs.addTab(self._build_optics_tab(), 'Optics')
-        self._tabs.addTab(self._build_artifacts_tab(), 'Artifacts')
+        # The Optics tab: the optics block and the render's oversampling.
+        optics_content = QWidget()
+        optics_layout = QVBoxLayout(optics_content)
+        optics_layout.addWidget(self._optics_panel.widget)
+        optics_layout.addWidget(self._oversample_panel.widget)
+        optics_layout.addStretch()
+        self._optics_tab = QScrollArea()
+        self._optics_tab.setWidgetResizable(True)
+        self._optics_tab.setWidget(optics_content)
 
-        # Add "+" tab for adding new objects (fake tab - just header, no content, always last)
+        # Add General tab first, then the fixed Optics and Artifacts tabs.  The General
+        # tab scrolls, so its rows keep their height on a short window.
+        general_scroll = QScrollArea()
+        general_scroll.setWidgetResizable(True)
+        general_scroll.setWidget(general_tab)
+        self._tabs.addTab(general_scroll, 'General')
+        self._tabs.addTab(self._optics_tab, 'Optics')
+        self._artifacts_tab = build_artifacts_tab(
+            self._artifacts_panel, self._detector_panel, self._noise_panel
+        )
+        self._tabs.addTab(self._artifacts_tab, 'Artifacts')
+
+        # The "+" tab, always last, has an empty page: choosing it offers a new object.
         self._add_tab_widget = QWidget()
         self._tabs.addTab(self._add_tab_widget, '+')
-
-        # Ensure correct tab order
-        self._ensure_tab_order()
+        self._tabs.currentChanged.connect(self._on_tab_changed)
 
         # Buttons row (no Add/Delete buttons - handled by tabs)
         btns = QHBoxLayout()
@@ -313,6 +334,20 @@ class CreateSimulatedImageModel(
         )
 
     # ---- Event handlers: pan/zoom ----
+    def _on_panel_edited(self, panel: ScenePanel) -> None:
+        """Write an edited panel's block into the scene and redraw.
+
+        Parameters:
+            panel: The panel whose controls the operator edited.
+        """
+        panel.save(self.sim_params)
+        # The camera, the detector model, and the binning decide which artifact modes the
+        # scene can use, and the camera decides the PSF shown by the preview.
+        self._artifacts_panel.show_availability(self.sim_params)
+        if panel is self._general_panel:
+            self._update_psf_preview()
+        self._updater.request_update()
+
     def _on_press(self, event: QMouseEvent) -> None:
         """Start a left-button pan or right-button object selection."""
         if event.button() == Qt.MouseButton.LeftButton:

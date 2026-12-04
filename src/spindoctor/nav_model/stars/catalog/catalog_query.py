@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import math
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -23,12 +24,14 @@ from spindoctor.nav_model.stars.catalog.catalog_helpers import (
 )
 from spindoctor.nav_model.stars.predicted_snr import SCLASS_TO_B_MINUS_V, star_camera_mag
 from spindoctor.nav_model.stars.saturation import (
+    REFERENCE_CATALOGS,
     UCAC4_SATURATION_VMAG_LIMIT,
 )
-from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.flux import clean_sclass
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from collections.abc import Iterable
+
     from spindoctor.config import Config
     from spindoctor.obs import ObsSnapshotInst
     from spindoctor.support.types import MutableStar
@@ -67,10 +70,11 @@ def _find_stars_in_one_catalog(
             :func:`~spindoctor.nav_model.stars.predicted_snr.star_camera_mag`).  A UCAC4
             star's camera magnitude starts from the Johnson V of
             :func:`~spindoctor.nav_model.stars.catalog.catalog_helpers.ucac4_johnson_photometry`,
-            not from its aperture magnitude.  A UCAC4
-            star whose aperture magnitude is brighter than
+            not from its aperture magnitude.  A star of any catalog whose listed
+            magnitude is brighter than
             :data:`~spindoctor.nav_model.stars.saturation.UCAC4_SATURATION_VMAG_LIMIT` is
-            kept whatever its camera magnitude, for the bright-end correction.
+            kept whatever its camera magnitude, for the bright-end correction: a UCAC4
+            star may need it, and a YBSC or Tycho-2 star may be the reference for one.
         catalog_mag_min, catalog_mag_max: Bounds, inclusive, on the magnitude the
             catalog lists, which the catalog query cuts on: Johnson V for Tycho-2 and
             YBSC, the aperture magnitude for UCAC4.
@@ -97,43 +101,41 @@ def _find_stars_in_one_catalog(
         ):
             if record.vmag is None:
                 continue
-            star = cast('MutableStar', record)
-            set_ucac4_johnson_photometry(star, cast(UCAC4Star, record))
+            star = cast('MutableStar', copy.deepcopy(record))
+            set_ucac4_johnson_photometry(star, cast(UCAC4Star, star))
             raw.append(star)
     elif catalog_name == 'tycho2':
-        raw = cast(
-            list['MutableStar'],
-            list(
-                get_tycho2_catalog().find_stars(
-                    allow_double=True,
-                    ra_min=ra_min,
-                    ra_max=ra_max,
-                    dec_min=dec_min,
-                    dec_max=dec_max,
-                    vmag_min=catalog_mag_min,
-                    vmag_max=catalog_mag_max,
-                )
-            ),
-        )
+        raw = [
+            cast('MutableStar', copy.deepcopy(record))
+            for record in get_tycho2_catalog().find_stars(
+                allow_double=True,
+                ra_min=ra_min,
+                ra_max=ra_max,
+                dec_min=dec_min,
+                dec_max=dec_max,
+                vmag_min=catalog_mag_min,
+                vmag_max=catalog_mag_max,
+            )
+        ]
         for star in raw:
             star.catalog_vmag = star.vmag
             star.johnson_mag_v = None
             star.johnson_mag_b = None
     elif catalog_name == 'ybsc':
-        raw = cast(
-            list['MutableStar'],
-            list(
-                get_ybsc_catalog().find_stars(
-                    allow_double=True,
-                    ra_min=ra_min,
-                    ra_max=ra_max,
-                    dec_min=dec_min,
-                    dec_max=dec_max,
-                    vmag_min=catalog_mag_min,
-                    vmag_max=catalog_mag_max,
-                )
-            ),
-        )
+        # The YBSC reader yields its own stored records, so each is copied before any
+        # field is written to it.
+        raw = [
+            cast('MutableStar', copy.deepcopy(record))
+            for record in get_ybsc_catalog().find_stars(
+                allow_double=True,
+                ra_min=ra_min,
+                ra_max=ra_max,
+                dec_min=dec_min,
+                dec_max=dec_max,
+                vmag_min=catalog_mag_min,
+                vmag_max=catalog_mag_max,
+            )
+        ]
         for star in raw:
             star.catalog_vmag = star.vmag
             if star.vmag is None:
@@ -146,14 +148,15 @@ def _find_stars_in_one_catalog(
     else:
         raise ValueError(f'Invalid star catalog: {catalog_name!r}')
 
-    # Each star object is mutated heavily downstream; deep-copy now so a
-    # second navigation against the same catalog gets fresh records.
-    typed_raw: list[MutableStar] = [copy.deepcopy(s) for s in raw]
+    # Every record above is a copy, so the heavy mutation below never reaches the
+    # catalog's own records and a second navigation gets fresh ones.
+    typed_raw: list[MutableStar] = raw
     stars_config = config.sky.stars
     default_star_class = stars_config.default_star_class
     color_term = obs.star_color_term()
 
     fixed: list[MutableStar] = []
+    reference_only: list[bool] = []
     for star in typed_raw:
         if star.ra is None or star.dec is None or star.vmag is None:
             continue
@@ -169,13 +172,13 @@ def _find_stars_in_one_catalog(
             star.johnson_mag_faked = True
         # The star is kept by its magnitude in the camera's band, which needs its color.
         # A UCAC4 star brighter than the saturation limit has a magnitude that may read
-        # too faint until the bright-end correction replaces it, so it is kept whatever
-        # its camera magnitude and ``reduce_catalogs`` judges it after the correction.
+        # too faint until the bright-end correction replaces it, and a YBSC or Tycho-2 star
+        # brighter than that limit may be the reference that does so.  Each is kept whatever
+        # its camera magnitude, and ``reduce_catalogs`` judges it after the correction.
         camera_mag = star_camera_mag(star, color_term)
-        saturation_candidate = (
-            catalog_name == 'ucac4' and cast(float, star.catalog_vmag) < UCAC4_SATURATION_VMAG_LIMIT
-        )
-        if not (mag_min <= camera_mag <= mag_max or saturation_candidate):
+        saturation_candidate = cast(float, star.catalog_vmag) < UCAC4_SATURATION_VMAG_LIMIT
+        in_range = mag_min <= camera_mag <= mag_max
+        if not (in_range or saturation_candidate):
             continue
         star.catalog_name = catalog_name
         star.pretty_name = str(star.unique_number)
@@ -199,13 +202,54 @@ def _find_stars_in_one_catalog(
         # DN value.
         star.dn = float(2.512 ** -(camera_mag - 4.0))
         fixed.append(star)
+        # A YBSC or Tycho-2 star outside the camera's range is never drawn, so it is a
+        # reference only, and a reference needs only its position.
+        reference_only.append(catalog_name in REFERENCE_CATALOGS and not in_range)
 
     return _project_stars_to_fov(
         obs=obs,
         config=config,
         stars=fixed,
+        reference_only=reference_only,
         radec_movement=radec_movement,
     )
+
+
+def psf_window_fits_extfov(
+    obs: ObsSnapshotInst,
+    psf_size: tuple[int, int],
+    positions: Iterable[tuple[float, float]],
+) -> bool:
+    """Tell whether a star's PSF window fits the extended frame at every position.
+
+    The image side draws a star's window centered on the pixel that contains the star,
+    which for a pixel corner coordinate is its floor, so the window fits when that pixel
+    less the half-size is no earlier than the first pixel of the extended frame and that
+    pixel plus the half-size is no later than the last.  The extended frame's bounds are
+    whole-numbered pixels, so no half-pixel conversion enters.
+
+    Parameters:
+        obs: Observation snapshot, which supplies the extended frame's bounds.
+        psf_size: The star's PSF window size ``(v, u)`` in pixels.
+        positions: The ``(u, v)`` pixel corner coordinates to test, such as the star's
+            positions at the start, middle, and end of the exposure.
+
+    Returns:
+        True when the window fits at every position.
+    """
+    half_v = psf_size[0] // 2
+    half_u = psf_size[1] // 2
+    for u, v in positions:
+        pixel_u = math.floor(u)
+        pixel_v = math.floor(v)
+        if (
+            pixel_u - half_u < obs.extfov_u_min
+            or pixel_u + half_u > obs.extfov_u_max
+            or pixel_v - half_v < obs.extfov_v_min
+            or pixel_v + half_v > obs.extfov_v_max
+        ):
+            return False
+    return True
 
 
 def _project_stars_to_fov(
@@ -213,6 +257,7 @@ def _project_stars_to_fov(
     obs: ObsSnapshotInst,
     config: Config,
     stars: list[MutableStar],
+    reference_only: list[bool],
     radec_movement: tuple[float, float] | None,
 ) -> list[MutableStar]:
     """Project stars into pixel corner coordinates and drop edge-clipped entries.
@@ -223,14 +268,17 @@ def _project_stars_to_fov(
     convention :class:`~spindoctor.support.types.MutableStar` declares, half
     a pixel above the index of the pixel the star lands on.  Stars whose PSF
     support would spill off the extfov are excluded; so are stars whose
-    smear motion would push them off the extfov mid-exposure.  The extfov
-    bounds are whole-numbered, so they are converted before that
-    comparison.
+    smear motion would push them off the extfov mid-exposure.  The test is
+    :func:`psf_window_fits_extfov`, applied to the start, middle, and end positions.  A
+    star that serves only as a photometric reference is never drawn, so neither cut
+    applies to it.
 
     Parameters:
         obs: Observation snapshot (provides FOV math + extfov bounds).
         config: Project ``Config`` (drives ``proper_motion`` toggle).
         stars: Stars after catalog-specific reduction.
+        reference_only: One flag per star, true for a star that is a photometric
+            reference only and so is exempt from the edge cut.
         radec_movement: Optional half-exposure ``(dra, ddec)`` shift to
             evaluate edge-margin against.
 
@@ -275,16 +323,6 @@ def _project_stars_to_fov(
     u_end_arr = np.asarray(uv_end.to_scalars()[0].vals, dtype=np.float64)
     v_end_arr = np.asarray(uv_end.to_scalars()[1].vals, dtype=np.float64)
 
-    # ``extfov_*_min`` / ``_max`` name the first and last pixel of the
-    # padded frame as whole numbers; every position tested
-    # below is pixel corner coordinates.  Convert the four bounds once here rather than the
-    # six positions of every star, so the gate compares uv against uv and no
-    # conversion is spelled out inside the loop.
-    u_min_uv = obs.extfov_u_min + PIXEL_CENTER_TO_CORNER_PX
-    u_max_uv = obs.extfov_u_max + PIXEL_CENTER_TO_CORNER_PX
-    v_min_uv = obs.extfov_v_min + PIXEL_CENTER_TO_CORNER_PX
-    v_max_uv = obs.extfov_v_max + PIXEL_CENTER_TO_CORNER_PX
-
     out: list[MutableStar] = []
     iter_args = zip(
         stars,
@@ -295,24 +333,12 @@ def _project_stars_to_fov(
         v_start_arr,
         u_end_arr,
         v_end_arr,
+        reference_only,
         strict=True,
     )
-    for star, (ra_pm, dec_pm), u, v, u_s, v_s, u_e, v_e in iter_args:
-        psf_half_u = star.psf_size[1] // 2
-        psf_half_v = star.psf_size[0] // 2
-        if (
-            u <= u_min_uv + psf_half_u
-            or u >= u_max_uv - psf_half_u
-            or v <= v_min_uv + psf_half_v
-            or v >= v_max_uv - psf_half_v
-            or u_s <= u_min_uv + psf_half_u
-            or u_s >= u_max_uv - psf_half_u
-            or v_s <= v_min_uv + psf_half_v
-            or v_s >= v_max_uv - psf_half_v
-            or u_e <= u_min_uv + psf_half_u
-            or u_e >= u_max_uv - psf_half_u
-            or v_e <= v_min_uv + psf_half_v
-            or v_e >= v_max_uv - psf_half_v
+    for star, (ra_pm, dec_pm), u, v, u_s, v_s, u_e, v_e, is_reference in iter_args:
+        if not is_reference and not psf_window_fits_extfov(
+            obs, star.psf_size, ((u, v), (u_s, v_s), (u_e, v_e))
         ):
             continue
         # Straight from ``uv_from_ra_and_dec``: the record's declared
@@ -361,7 +387,9 @@ def stars_in_extfov(
         radec_movement: Optional half-exposure ``(dra, ddec)`` shift.
 
     Returns:
-        Stars that fit inside the extfov with PSF support included.
+        Stars inside the extfov.  Each star fits its PSF window inside the extfov, except
+        a YBSC or Tycho-2 star outside the camera magnitude range: it is never drawn, so
+        it is returned whatever its window does at the frame's edge.
     """
     ra_min, ra_max, dec_min, dec_max = obs.ra_dec_limits_ext()
     if catalog_window is None:

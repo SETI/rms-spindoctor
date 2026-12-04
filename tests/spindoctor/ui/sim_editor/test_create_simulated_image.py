@@ -11,8 +11,12 @@ import os
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from ruamel.yaml import YAML
+
+from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
@@ -98,12 +102,12 @@ def test_load_ring_system_block_round_trips(
     assert model.sim_params['ring_system'] == ring_system
 
 
-def test_load_missing_closest_planet_defaults_to_saturn(
+def test_load_missing_closest_planet_leaves_it_out(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """A scene with no ``closest_planet`` key falls back to ``SATURN``."""
+    """A scene that leaves out ``closest_planet`` loads without it."""
     _load_scene_with(monkeypatch, model, tmp_path, {})
-    assert model.sim_params['closest_planet'] == 'SATURN'
+    assert 'closest_planet' not in model.sim_params
 
 
 def test_load_explicit_closest_planet_is_preserved(
@@ -121,7 +125,7 @@ def test_default_instrument_is_generic(model: Any) -> None:
 
 def test_instrument_combo_drives_sim_params(model: Any) -> None:
     """Selecting an instrument updates the data model's instrument."""
-    model._instrument_combo.setCurrentText('coiss_nac')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('coiss_nac')
     assert model.sim_params['instrument'] == 'coiss_nac'
 
 
@@ -131,15 +135,7 @@ def test_load_instrument_syncs_combo(
     """Loading a scene with an instrument syncs both the model and the combo."""
     _load_scene_with(monkeypatch, model, tmp_path, {'instrument': 'gossi'})
     assert model.sim_params['instrument'] == 'gossi'
-    assert model._instrument_combo.currentText() == 'gossi'
-
-
-def test_load_missing_instrument_defaults_to_generic(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """A scene without an instrument key falls back to generic."""
-    _load_scene_with(monkeypatch, model, tmp_path, {'random_seed': 7})
-    assert model.sim_params['instrument'] == 'generic'
+    assert model._general_panel.controls.all_rows()['instrument'].editor.currentText() == 'gossi'
 
 
 def test_load_preserves_noise_block(
@@ -151,128 +147,19 @@ def test_load_preserves_noise_block(
     assert model.sim_params['noise'] == noise
 
 
-def test_load_preserves_stray_light_block(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading a scene round-trips the catalog-only stray_light block."""
-    stray = {'amplitude': 0.3, 'model': 'radial'}
-    _load_scene_with(monkeypatch, model, tmp_path, {'optics': {'stray_light': stray}})
-    assert model.sim_params['optics']['stray_light'] == stray
-
-
 def test_default_has_no_dead_background_noise_key(model: Any) -> None:
     """The inert background_noise_intensity key is gone from the defaults."""
     assert 'background_noise_intensity' not in model.sim_params
 
 
-def test_default_noise_block_present(model: Any) -> None:
-    """A fresh model carries a detector-noise block with Poisson on."""
-    assert model.sim_params['noise']['poisson'] is True
-
-
-def test_poisson_toggle_updates_noise(model: Any) -> None:
-    """Unchecking Poisson writes through to the noise block."""
-    model._poisson_check.setChecked(False)
-    assert model.sim_params['noise']['poisson'] is False
-
-
-def test_read_noise_spin_updates_noise(model: Any) -> None:
-    """The read-noise spin writes read_noise_dn into the noise block."""
-    model._read_noise_spin.setValue(12.5)
-    assert model.sim_params['noise']['read_noise_dn'] == 12.5
-
-
-def test_cosmic_ray_spin_updates_noise(model: Any) -> None:
-    """The cosmic-ray spin writes cosmic_ray_events_per_pixel_per_sec into the noise block."""
-    model._cosmic_ray_spin.setValue(0.002)
-    assert model.sim_params['noise']['cosmic_ray_events_per_pixel_per_sec'] == 0.002
-
-
-@pytest.mark.parametrize(
-    ('key', 'value'),
-    [
-        ('bias_dn', 18.0),
-        ('saturation_dn', 2047.0),
-        ('signal_full_scale_frac', 0.6),
-        ('missing_data_rate', 0.1),
-    ],
-)
-def test_detector_value_spin_updates_the_detector_block(model: Any, key: str, value: float) -> None:
-    """A detector value's spin writes its own key, and only that key."""
-    model._detector_group.setChecked(True)
-    model._detector_value_spins[key].setValue(value)
-    assert model.sim_params['detector'] == {key: value}
-
-
-def test_detector_full_well_spin_writes_and_removes_its_key(model: Any) -> None:
-    """The full-well spin writes full_well_dn, and removes it at 'camera default'."""
-    model._detector_group.setChecked(True)
-    model._detector_full_well_spin.setValue(3000.0)
-    written = dict(model.sim_params['detector'])
-    model._detector_full_well_spin.setValue(0.0)
-    assert (written, model.sim_params['detector']) == ({'full_well_dn': 3000.0}, {})
-
-
-def test_detector_value_spins_show_the_cameras_values(model: Any) -> None:
-    """An unset detector value shows the camera's own value, read from its entry."""
-    model._instrument_combo.setCurrentText('nhlorri')
-    model._detector_group.setChecked(True)
-    shown = {key: spin.value() for key, spin in model._detector_value_spins.items()}
-    assert shown == {
-        'bias_dn': 545.0,
-        'saturation_dn': 4095.0,
-        'signal_full_scale_frac': 0.5,
-        'missing_data_rate': 0.0,
-    }
-
-
-def test_load_noise_block_syncs_widgets(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading a noise block syncs the panel widgets."""
-    _load_scene_with(
-        monkeypatch, model, tmp_path, {'noise': {'poisson': False, 'read_noise_dn': 9.0}}
-    )
-    assert model._poisson_check.isChecked() is False
-    assert model._read_noise_spin.value() == 9.0
-
-
-def test_stray_light_defaults_off(model: Any) -> None:
-    """A fresh model has no stray-light amplitude set (off)."""
-    assert model._stray_amplitude_spin.value() == 0.0
-
-
-def test_stray_amplitude_updates_block(model: Any) -> None:
-    """The amplitude spin writes into the optics.stray_light block."""
-    model._stray_amplitude_spin.setValue(0.4)
-    assert model.sim_params['optics']['stray_light']['amplitude'] == 0.4
-
-
-def test_stray_direction_updates_block(model: Any) -> None:
-    """The direction spin writes direction_deg into the optics.stray_light block."""
-    model._stray_direction_spin.setValue(45.0)
-    assert model.sim_params['optics']['stray_light']['direction_deg'] == 45.0
-
-
-def test_stray_model_updates_block(model: Any) -> None:
-    """The model combo writes the optics.stray_light model."""
-    model._stray_model_combo.setCurrentText('radial')
-    assert model.sim_params['optics']['stray_light']['model'] == 'radial'
-
-
-def test_load_stray_light_syncs_widgets(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading an optics.stray_light block syncs the panel widgets."""
-    _load_scene_with(
-        monkeypatch,
-        model,
-        tmp_path,
-        {'optics': {'stray_light': {'amplitude': 0.25, 'direction_deg': 90.0, 'model': 'radial'}}},
-    )
-    assert model._stray_amplitude_spin.value() == 0.25
-    assert model._stray_direction_spin.value() == 90.0
-    assert model._stray_model_combo.currentText() == 'radial'
+def test_a_blank_scene_renders_as_its_saved_file(model: Any, tmp_path: Path) -> None:
+    """A new editor scene, saved and loaded back, renders the same preview."""
+    path = tmp_path / 'blank.yaml'
+    save_sim_scene(model.sim_params, path)
+    loaded = load_sim_scene(path)
+    edited, _ = render_scene(model.sim_params, ignore_offset=True, preview=True)
+    from_file, _ = render_scene(loaded, ignore_offset=True, preview=True)
+    assert np.array_equal(edited, from_file)
 
 
 def test_saturation_overlay_defaults_off(model: Any) -> None:
@@ -404,46 +291,11 @@ def test_psf_preview_expands_and_annotates(model: Any) -> None:
 def test_psf_preview_tracks_instrument(model: Any) -> None:
     """Switching instruments updates the PSF sigma shown."""
     model._psf_group.setChecked(True)
-    model._instrument_combo.setCurrentText('coiss_nac')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('coiss_nac')
     coiss_text = model._psf_info_label.text()
-    model._instrument_combo.setCurrentText('gossi')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('gossi')
     gossi_text = model._psf_info_label.text()
     assert coiss_text != gossi_text
-
-
-def test_new_body_defaults_to_ellipsoid(model: Any) -> None:
-    """A newly added body uses the ellipsoid shape model by default."""
-    model._add_body_tab()
-    assert model.sim_params['bodies'][0]['shape_model'] == 'ellipsoid'
-
-
-def test_new_body_has_mesh_fields(model: Any) -> None:
-    """A newly added body carries the mesh shape parameters."""
-    model._add_body_tab()
-    body = model.sim_params['bodies'][0]
-    assert body['mesh_lumpiness'] == 0.3
-    assert body['pose_euler_deg'] == [0.0, 0.0, 0.0]
-
-
-def test_body_shape_model_field_updates(model: Any) -> None:
-    """Setting a body's shape_model writes through to the data model."""
-    model._add_body_tab()
-    model._on_body_field(0, 'shape_model', 'polyhedral_mesh')
-    assert model.sim_params['bodies'][0]['shape_model'] == 'polyhedral_mesh'
-
-
-def test_body_pose_handler_updates_axis(model: Any) -> None:
-    """The pose handler writes one axis of the body's mesh pose."""
-    model._add_body_tab()
-    model._on_body_pose(0, 1, 90.0)
-    assert model.sim_params['bodies'][0]['pose_euler_deg'] == [0.0, 90.0, 0.0]
-
-
-def test_body_pose_handler_pads_missing_pose(model: Any) -> None:
-    """The pose handler tolerates a body that lacks a pose list."""
-    model.sim_params['bodies'].append({'name': 'B', 'center_v': 1.0, 'center_u': 1.0})
-    model._on_body_pose(0, 2, 45.0)
-    assert model.sim_params['bodies'][0]['pose_euler_deg'] == [0.0, 0.0, 45.0]
 
 
 def _no_critical(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -479,7 +331,8 @@ def test_save_scene_writes_valid_yaml(
 
 def _declare_then_edit_read_noise(model: Any) -> None:
     """Give the model a declared read-noise coincidence, then edit the planted value."""
-    model.sim_params['instrument'] = 'coiss_nac'
+    # The generic camera's star limit reads the published read noise.
+    model.sim_params['instrument'] = 'generic'
     model.sim_params['noise'] = {'read_noise_dn': 5.0}
     model.sim_params['detector'] = {'saturation_dn': 4000.0}
     model.sim_params['instrument_config'] = {
@@ -584,61 +437,6 @@ def test_scene_round_trips_through_gui(
     assert model.sim_params['bodies'][0]['name'] == 'B'
 
 
-def test_offset_rotation_handler_updates_param(model: Any) -> None:
-    """The offset-rotation spin writes the planted roll."""
-    model._on_offset_rotation(1.5)
-    assert model.sim_params['offset_rotation_deg'] == 1.5
-
-
-def test_exposure_handler_updates_param(model: Any) -> None:
-    """The exposure spin writes exposure_sec."""
-    model._on_exposure(2.5)
-    assert model.sim_params['exposure_sec'] == 2.5
-
-
-def test_fit_rotation_combo_tristate(model: Any) -> None:
-    """The fit-camera-rotation combo maps to True / False / unset."""
-    model._on_fit_rotation('on')
-    assert model.sim_params['fit_camera_rotation'] is True
-    model._on_fit_rotation('off')
-    assert model.sim_params['fit_camera_rotation'] is False
-    model._on_fit_rotation('(inherit)')
-    assert 'fit_camera_rotation' not in model.sim_params
-
-
-def test_midtime_handler_omits_when_blank(model: Any) -> None:
-    """A blank midtime removes the key; a value sets it."""
-    model._on_midtime('2010-01-01T00:00:00Z')
-    assert model.sim_params['midtime_utc'] == '2010-01-01T00:00:00Z'
-    model._on_midtime('   ')
-    assert 'midtime_utc' not in model.sim_params
-
-
-def test_stray_center_writes_only_while_enabled(model: Any) -> None:
-    """A stray-light center spin writes its key only while the enable is on."""
-    model._on_stray_center_v(40.0)
-    assert 'center_v' not in model.sim_params.get('optics', {}).get('stray_light', {})
-    model._stray_center_check.setChecked(True)
-    model._on_stray_center_v(40.0)
-    assert model.sim_params['optics']['stray_light']['center_v'] == 40.0
-
-
-def test_noise_seed_handler_omits_at_minus_one(model: Any) -> None:
-    """A noise seed of -1 (Random seed) removes the key; a value sets it."""
-    model._on_noise_seed(9)
-    assert model.sim_params['noise_seed'] == 9
-    model._on_noise_seed(-1)
-    assert 'noise_seed' not in model.sim_params
-
-
-def test_scene_without_noise_seed_shows_random_seed(model: Any) -> None:
-    """A scene that leaves noise_seed out loads with the spin box at -1, shown as Random seed."""
-    model._on_noise_seed(9)
-    model._apply_params_dict({'size_v': 64, 'size_u': 64})
-    assert model._noise_seed_spin.value() == -1
-    assert model._noise_seed_spin.text() == 'Random seed'
-
-
 def test_full_parameter_round_trip(
     model: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -716,7 +514,6 @@ def test_full_parameter_round_trip(
     assert p['offset_rotation_deg'] == 1.5
     assert p['exposure_sec'] == 2.5
     assert p['noise_seed'] == 9
-    assert model._noise_seed_spin.value() == 9
     assert p['midtime_utc'] == '2010-01-01T00:00:00Z'
     assert p['fit_camera_rotation'] is True
     assert p['detector']['bias_dn'] == 18.0

@@ -321,8 +321,11 @@ out.
                                      key takes the camera block's own type and range.
                                      noise takes only the keys the navigator reads
                                      (saturation_dn, marker_value, read_noise_dn,
-                                     star_flux_dn_per_s_vmag0, by_binning).  A scene
-                                     can't set data_units here; the instrument's entry
+                                     star_flux_dn_per_s_vmag0).  Only the
+                                     generic camera reads the last two; a
+                                     scene for any other camera leaves them
+                                     out.  A scene can't set data_units here;
+                                     the instrument's entry
                                      decides the frame's units.
   published_equals_truth (list, opt) truth paths (noise.read_noise_dn,
                                      optics.psf.sigma_v, ...) that instrument_config

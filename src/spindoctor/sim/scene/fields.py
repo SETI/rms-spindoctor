@@ -1,22 +1,21 @@
 """Field helpers every reader of a sim scene shares.
 
-The renderer, the validator, the scene editor, and the navigator-side simulated
-models all read scene keys through these helpers, so they agree on what a key
+The renderer, the validator, the scene editor, the shared helpers, and the idealized
+scene types all read scene keys through these helpers, so they agree on what a key
 means: :func:`scene_value` reads an optional key or its default, :func:`value_or`
-does the same for a field of a typed block,
-:func:`scene_binning` reads the readout binning (:data:`DEFAULT_BINNING` when a
-scene sets none), :func:`scene_gain_state` reads the stated gain state, and
-:func:`default_body_name`, :func:`default_body_range_km`, and
-:func:`default_limb_roughness_rms` give the name, range, and limb roughness a body
-takes when its entry leaves them out.  The roughness comes from the navigator's
-body-shape table, for a body with a published limb fit.  The tables here say which side
-an edge or ramp fills by default (:data:`RING_SIDE_DEFAULTS`), which body keys only one
-shape model consumes (:data:`MESH_UNSUPPORTED_KEYS`,
-:data:`ELLIPSOID_UNSUPPORTED_KEYS`) with the sentences that refuse them, and what
-each ring-plane length and angle key holds (:data:`RING_KEY_DESCRIPTIONS`).
+does the same for a field of a typed block, and :func:`default_body_name`,
+:func:`default_body_range_km`, and :func:`default_limb_roughness_rms` give the name,
+range, and limb roughness a body takes when its entry leaves them out.  The roughness
+comes from the navigator's body-shape table, for a body with a published limb fit.
+The tables here say which side an edge or ramp fills by default
+(:data:`RING_SIDE_DEFAULTS`), which body keys only one shape model consumes
+(:data:`MESH_UNSUPPORTED_KEYS`, :data:`ELLIPSOID_UNSUPPORTED_KEYS`) with the sentences
+that refuse them, and what each ring-plane length and angle key holds
+(:data:`RING_KEY_DESCRIPTIONS`).
 
-The module imports nothing from the simulator, so navigator-side code may import
-it; :mod:`spindoctor.sim` explains the rule.
+The module imports only the configuration from the rest of SpinDoctor, so the idealized
+scene types and the shared helpers may import it; :mod:`spindoctor.sim` explains the
+rule.
 """
 
 from collections.abc import Iterable, Mapping
@@ -70,9 +69,7 @@ def mesh_unsupported_message(keys: Iterable[str]) -> str:
 
     The scene validator raises it, prefixed with the scene source and the body's
     label, when a ``polyhedral_mesh`` body gives keys from
-    :data:`MESH_UNSUPPORTED_KEYS` a value; the sim editor shows it as the
-    tooltip of each control it disables on a mesh body, and of every control
-    inside one, so the two say the same thing.
+    :data:`MESH_UNSUPPORTED_KEYS` a value.
 
     Parameters:
         keys: The refused keys to name; the sentence lists them sorted.
@@ -230,45 +227,6 @@ def default_limb_roughness_rms(name: str | None, config: Config | None = None) -
         return 0.0
     rough = float(entry.ellipsoid_rms_residual_km) / (sum(entry.radii_km) / 3.0)
     return min(rough, MAX_LIMB_ROUGHNESS_RMS)
-
-
-def scene_binning(params: Mapping[str, Any]) -> int:
-    """The binning factor a scene's ``detector`` block selects.
-
-    Parameters:
-        params: The full scene mapping.
-
-    Returns:
-        The stated ``detector.binning``, or :data:`DEFAULT_BINNING` when the scene
-        leaves the block or the key out.
-
-    Raises:
-        ValueError: If ``detector.binning`` is set to anything but an integer (a bool
-            counts as neither).  Validation refuses such a scene first; the check
-            keeps a scene that skips validation from truncating a fraction to a mode.
-    """
-    detector = params.get('detector') or {}
-    binning = detector.get('binning') if isinstance(detector, Mapping) else None
-    if binning is None:
-        return DEFAULT_BINNING
-    if isinstance(binning, bool) or not isinstance(binning, int):
-        raise ValueError(f'detector.binning must be an integer, got {binning!r}')
-    return binning
-
-
-def scene_gain_state(params: Mapping[str, Any]) -> int | None:
-    """The gain state a scene's ``detector`` block selects.
-
-    Parameters:
-        params: The full scene mapping.
-
-    Returns:
-        The stated ``detector.gain_state``, or None when the scene leaves the block or the
-        key out, so that the camera's default gain state applies.
-    """
-    detector = params.get('detector') or {}
-    state = detector.get('gain_state') if isinstance(detector, Mapping) else None
-    return None if state is None else int(state)
 
 
 # What each ring-plane length and angle key the sim editor's tooltips describe

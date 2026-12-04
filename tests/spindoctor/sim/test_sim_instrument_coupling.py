@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import body_scene, frame_scene
+from tests.spindoctor.sim.scenes import body_scene, frame_scene, settings_for
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model.body_shape import load_body_shape
@@ -156,7 +156,7 @@ def test_no_overrides_returns_the_live_block() -> None:
 
 def test_overrides_reach_the_obs_inst_config() -> None:
     """A scene's instrument_config override is visible on the obs inst config."""
-    params = frame_scene(instrument_config={'noise': {'read_noise_dn': 12.0}})
+    params = frame_scene(instrument='generic', instrument_config={'noise': {'read_noise_dn': 12.0}})
     obs = ObsSim.from_file('/tmp/sim_test.json', sim_params=params)
     assert obs.inst_config.noise.read_noise_dn == 12.0
 
@@ -183,6 +183,45 @@ def test_extfov_margin_fallback_covers_uncatalogued_size() -> None:
     """A size the instrument table lacks resolves through the generic table."""
     margin = resolve_extfov_margin({512: (10, 10)}, {64: (4, 4), 512: (10, 10)}, 64)
     assert margin == (4, 4)
+
+
+def test_render_settings_log_lines_list_each_resolved_item() -> None:
+    """The settings' lines name the instrument, binning, oversampling, PSF, modes, and seeds."""
+    scene = frame_scene(
+        instrument='coiss_nac',
+        seed=11,
+        artifacts={'instrument_defaults': True},
+        optics={'psf': {'sigma_v': 1.5}},
+    )
+    text = '\n'.join(settings_for(scene).log_lines())
+    for expected in (
+        'Instrument: coiss_nac',
+        'Binning: 1',
+        'Oversampling: 4',
+        'sigma_v=1.5',
+        'Distortion:',
+        'Detector:',
+        'Seeds: random_seed 11',
+    ):
+        assert expected in text
+
+
+def test_render_settings_detector_line_follows_the_vidicon_chain() -> None:
+    """A vidicon render's detector line gives its line and pixel read noise in DN."""
+    scene = frame_scene(
+        instrument='vgiss_1_nac',
+        seed=11,
+        artifacts={'instrument_defaults': ['noise']},
+    )
+    detector = next(
+        line for line in settings_for(scene).log_lines() if line.startswith('Detector:')
+    )
+    assert 'line read noise' in detector
+    assert 'pixel read noise' in detector
+    assert 'shot noise' not in detector
+    assert 'read noise 0 e' not in detector
+    assert 'full scale' in detector
+    assert 'full well' not in detector
 
 
 def _rough_body_obs(lumpiness: float) -> ObsSim:
@@ -257,3 +296,13 @@ def test_a_nav_override_passes_attributes_the_body_does_not_carry() -> None:
     )
     obs = ObsSim.from_file('/tmp/override_body.json', sim_params=scene)
     assert load_body_shape('RHEA', config=obs.config).crater_scale_km == 7.0
+
+
+def test_render_settings_detector_line_scales_the_ccd_well_by_binning() -> None:
+    """A binned CCD frame pixel holds binning squared native wells, and the line says so."""
+    scene = frame_scene(instrument='coiss_nac', seed=11, artifacts={'instrument_defaults': True})
+    native = settings_for(scene).detector
+    scene['detector'] = {**scene.get('detector', {}), 'binning': 2}
+    binned = settings_for(scene)
+    detector = next(line for line in binned.log_lines() if line.startswith('Detector:'))
+    assert f'full well {native.full_well_e * 4:g} e' in detector

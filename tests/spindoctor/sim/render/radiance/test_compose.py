@@ -73,7 +73,7 @@ def _compose(**blocks: Any) -> SimFrame:
     """Run the radiance stage on a noiseless frame holding ``blocks``."""
     scene = validate_sim_params(frame_scene(size=_SIZE, seed=3, exposure_sec=1.0, **blocks))
     frame = stage_frame(scene)
-    compose_scene_radiance(frame, params=scene)
+    compose_scene_radiance(frame)
     return frame
 
 

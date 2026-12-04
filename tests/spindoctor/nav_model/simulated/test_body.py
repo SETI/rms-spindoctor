@@ -15,17 +15,22 @@ import pytest
 from tests.shims import bare_nav_context
 from tests.spindoctor.nav_model.simulated.body_fixtures import (
     SIZE,
+    body_feature_types,
     large_body,
     limb_obs,
     small_obs,
+    spice_model_feature_types,
 )
 
 from spindoctor.annotation import Annotations
+from spindoctor.config import Config
 from spindoctor.nav_model.body_shape import load_body_shape
-from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.nav_model.simulated.body import NavModelBodySimulated, _km_per_pixel_at_limb
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.schema import parse
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 
 
@@ -45,9 +50,15 @@ def _body_params(**overrides: Any) -> dict[str, Any]:
     return params
 
 
+def _ideal(params: dict[str, Any]) -> IdealizedBody:
+    """The navigator's typed body for a body mapping."""
+    return parse(IdealizedBody, params, source='test')
+
+
 def _predicted_mask(obs: ObsSim, body_params: dict[str, Any]) -> np.ndarray:
     """Build the model and return its predicted body mask (extfov coords)."""
-    model = NavModelBodySimulated('body', obs, body_params['name'], body_params)
+    body = _ideal(body_params)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
     model.create_model()
     assert model._body_mask is not None
     return np.asarray(model._body_mask)
@@ -96,7 +107,8 @@ def test_the_label_anchors_on_the_pixel_the_body_center_falls_in(
     monkeypatch.setattr(NavModelBodySimulated, '_create_annotations', _record)
     obs = small_obs()
     params = _body_params(center_v=40.7, center_u=52.7)
-    model = NavModelBodySimulated('body', obs, params['name'], params)
+    body = _ideal(params)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
     model.create_model()
     model.to_annotations(bare_nav_context(obs))
     assert anchors[0] == (math.floor(params['center_v']), math.floor(params['center_u']))
@@ -180,12 +192,118 @@ def test_ellipsoid_prediction_still_renders() -> None:
     assert int(ellipsoid.sum()) > 0
 
 
+@pytest.mark.parametrize('body_name', ['RHEA', 'HYPERION'])
+def test_disc_rule_matches_the_spice_backed_body_model(body_name: str) -> None:
+    """A body 130 px across emits a BODY_DISC exactly when ``NavModelBody`` does.
+
+    The SPICE-backed model is given a precise limb and a fully lit disc, so only the
+    shape class can withhold its disc: a resolved ``highly_irregular`` Hyperion emits
+    none in either model, and Rhea emits one in both.
+    """
+    simulated = 'BODY_DISC' in body_feature_types(
+        limb_obs(), large_body(name=body_name, km_per_pixel=1000.0)
+    )
+    spice = 'BODY_DISC' in spice_model_feature_types(
+        body_name,
+        km_per_pixel=1000.0,
+        limb_vertices=200,
+        predicted_diameter_px=130.0,
+        visible_lit_fraction=1.0,
+    )
+    assert simulated == spice
+
+
+def test_disc_follows_the_limb_as_in_the_spice_backed_body_model() -> None:
+    """A Rhea too coarse for a limb emits a BODY_DISC exactly when ``NavModelBody`` does.
+
+    At 0.1 km per pixel Rhea's 1 km shape residual is a 10 px limb uncertainty, so both
+    models withhold the limb, and the disc only accompanies a limb.
+    """
+    simulated = 'BODY_DISC' in body_feature_types(limb_obs(), large_body(km_per_pixel=0.1))
+    spice = 'BODY_DISC' in spice_model_feature_types(
+        'RHEA',
+        km_per_pixel=0.1,
+        limb_vertices=200,
+        predicted_diameter_px=130.0,
+        visible_lit_fraction=1.0,
+    )
+    assert simulated == spice
+
+
+@pytest.mark.parametrize('phase_angle', [30.0, 140.0])
+def test_disc_lit_fraction_floor_matches_the_spice_backed_body_model(phase_angle: float) -> None:
+    """Given the same lit fraction, both models decide the BODY_DISC alike.
+
+    The lit fraction of a sphere is about 0.93 at 30 deg phase and 0.12 at 140 deg, on
+    either side of the SPICE-backed model's floor.
+    """
+    obs = limb_obs()
+    model = NavModelBodySimulated(
+        'body', obs, 'RHEA', large_body(phase_angle=phase_angle, km_per_pixel=1000.0)
+    )
+    model.create_model()
+    features = model.to_features(bare_nav_context(obs))
+    simulated = 'BODY_DISC' in [f.feature_type.name for f in features]
+    spice = 'BODY_DISC' in spice_model_feature_types(
+        'RHEA',
+        km_per_pixel=1000.0,
+        limb_vertices=200,
+        predicted_diameter_px=130.0,
+        visible_lit_fraction=model._visible_lit_fraction,
+    )
+    assert simulated == spice
+
+
+def test_visible_lit_fraction_is_the_lit_share_of_the_disc() -> None:
+    """A sphere at 90 deg phase shows half its disc lit."""
+    model = NavModelBodySimulated('body', limb_obs(), 'RHEA', large_body(phase_angle=90.0))
+    model.create_model()
+    assert model._visible_lit_fraction == pytest.approx(0.5, abs=0.03)
+
+
+def test_visible_lit_fraction_counts_the_whole_silhouette() -> None:
+    """A fully lit sphere 20 px from the sensor edge keeps its in-sensor share.
+
+    The 65 px circle loses the segment beyond the edge, about 0.307 of its area.
+    """
+    radius = 65.0
+    inset = 20.0
+    segment = radius**2 * math.acos(inset / radius) - inset * math.sqrt(radius**2 - inset**2)
+    expected = 1.0 - segment / (math.pi * radius**2)
+    model = NavModelBodySimulated(
+        'body', limb_obs(), 'RHEA', large_body(phase_angle=0.0, center_u=inset)
+    )
+    model.create_model()
+    assert model._visible_lit_fraction == pytest.approx(expected, abs=0.01)
+
+
 def test_metadata_records_predicted_diameter() -> None:
     """The model metadata carries the rendered silhouette diameter."""
     obs = limb_obs()
     model = NavModelBodySimulated('body', obs, 'RHEA', large_body())
     model.create_model()
     assert model.metadata['predicted_diameter_px'] == pytest.approx(130.0, abs=3.0)
+
+
+def test_scale_is_the_scenes_km_per_pixel() -> None:
+    """A body with ``km_per_pixel`` set takes that scale."""
+    body = large_body(km_per_pixel=12.5)
+    assert _km_per_pixel_at_limb(body, 'RHEA', Config()) == pytest.approx(12.5)
+
+
+def test_scale_is_the_catalog_radius_over_the_drawn_semi_axis() -> None:
+    """A cataloged body takes its mean radius over its mean semi-axis in pixels."""
+    config = Config()
+    radii_km = config.sky.body_shape['RHEA'].radii_km
+    assert radii_km is not None
+    expected = (sum(radii_km) / 3.0) / 65.0
+    assert _km_per_pixel_at_limb(large_body(), 'RHEA', config) == pytest.approx(expected)
+
+
+def test_scale_is_zero_for_a_body_outside_the_catalog() -> None:
+    """A body missing from the body-shape table lacks a physical size."""
+    body = large_body(name='SIMMOON')
+    assert _km_per_pixel_at_limb(body, 'SIMMOON', Config()) == 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -195,7 +313,8 @@ def test_metadata_records_predicted_diameter() -> None:
 
 def _blob_feature(obs: ObsSim, body_params: dict[str, Any], context: NavContext) -> Any:
     """Build the model and return its emitted BODY_BLOB feature."""
-    model = NavModelBodySimulated('body', obs, body_params['name'], body_params)
+    body = _ideal(body_params)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
     model.create_model()
     features = model.to_features(context)
     return next(f for f in features if f.feature_type.name == 'BODY_BLOB')
@@ -286,7 +405,8 @@ def test_blob_snr_ignores_off_sensor_flux() -> None:
     vv, uu = np.indices(image.shape, dtype=np.float64)
     image[(np.hypot(vv - center_v, uu - center_u) <= 10.0) & sensor] += 25.0
     context = dataclasses.replace(bare_nav_context(obs, image), sensor_mask_ext=sensor)
-    model = NavModelBodySimulated('body', obs, params['name'], params)
+    body = _ideal(params)
+    model = NavModelBodySimulated('body', obs, body.name_at(0), body)
     model.create_model()
     blob = model._build_blob_feature(load_body_shape(params['name']), context=context)
     assert blob.reliability >= 0.2

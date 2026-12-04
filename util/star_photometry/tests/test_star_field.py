@@ -20,6 +20,8 @@ from util.star_photometry.star_field import (
 
 from spindoctor.sim.render.optics.psf import apply_psf
 from spindoctor.sim.render.radiance.stars import render_stars
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.truth import Star
 
 # A kernel of the simulator's form, narrow enough that pixel sampling matters.
 KERNEL = {'sigma_v': 0.45, 'sigma_u': 0.45, 'w': 0.2, 'r0': 2.0, 'n': 5.0}
@@ -81,25 +83,25 @@ def test_a_kernel_star_is_the_simulators_render() -> None:
     between the four around it, then blurs the plane with the kernel and averages each
     block of render-grid points into one detector pixel.
     """
-    # The simulator's star position is a pixel corner coordinate on the render grid.
+    # The simulator's star position is a detector pixel corner coordinate.
     corner_v, corner_u = 10.37, 9.81
     plane = np.zeros((SIZE * OVERSAMPLE, SIZE * OVERSAMPLE))
     render_stars(
         plane,
-        [{'name': 'S', 'v': corner_v * OVERSAMPLE, 'u': corner_u * OVERSAMPLE, 'vmag': 0.0}],
+        [Star(name='S', v=corner_v, u=corner_u, vmag=0.0)],
         0.0,
         shift_u=0.0,
         zero_point=1.0,
         exposure_sec=1.0,
-        rendered_sigma=1.0,
-        oversample=OVERSAMPLE,
+        psf_sigma=1.0,
+        grid=RenderGrid((SIZE, SIZE), OVERSAMPLE),
     )
     apply_psf(
         np.zeros_like(plane),
         plane,
         **KERNEL,
         truncation_px=TRUNCATION_PX,
-        oversample=OVERSAMPLE,
+        grid=RenderGrid((SIZE, SIZE), OVERSAMPLE),
     )
     rendered = plane.reshape(SIZE, OVERSAMPLE, SIZE, OVERSAMPLE).mean(axis=(1, 3))
     # The center of array element [i, j] is the pixel corner coordinate (i + 0.5, j + 0.5).

@@ -1,9 +1,8 @@
-"""Scene file I/O glue: save, load, and apply a validated scene dict.
+"""Scene file I/O: save the edited scene, and load a scene into the editor.
 
-Wraps :func:`spindoctor.sim.scene.io.save_sim_scene` /
-:func:`spindoctor.sim.scene.io.load_sim_scene` behind file dialogs and rebuilds
-the whole editor state from a loaded ``sim_params`` mapping, syncing every
-General-tab widget and rebuilding the object tabs.
+Wraps :func:`spindoctor.sim.scene.io.save_sim_scene` and
+:func:`spindoctor.sim.scene.io.load_sim_scene` behind file dialogs.  A loaded scene
+becomes the edited scene as it is, and each panel loads its own keys from it.
 """
 
 from pathlib import Path
@@ -11,17 +10,15 @@ from typing import Any
 
 from PyQt6.QtWidgets import QFileDialog, QMessageBox
 
-from spindoctor.sim.scene.fields import scene_value
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth_echo import stale_truth_declarations
-from spindoctor.ui.sim_editor.base import SimEditorBase
-from spindoctor.ui.sim_editor.global_fields import NEW_SCENE_RANDOM_SEED
+from spindoctor.ui.sim_editor.render_display import RenderDisplayMixin
 
 # How long the status bar shows the dropped-declaration notice, in milliseconds.
 _STALE_DECLARATION_MESSAGE_MS = 10000
 
 
-class SceneIoMixin(SimEditorBase):
+class SceneIoMixin(RenderDisplayMixin):
     """Save / load scenes and apply a loaded scene dict to the editor."""
 
     def _save_scene(self) -> None:
@@ -95,152 +92,23 @@ class SceneIoMixin(SimEditorBase):
             QMessageBox.critical(self, 'Error', f'Failed to load scene:\n{e!s}')
 
     def _apply_params_dict(self, params: dict[str, Any]) -> None:
-        """Rebuild sim_params from a loaded params dict and sync every widget.
+        """Make a scene the edited scene, and show it in every panel.
 
-        The mesh-key stash is cleared: its entries belong to the bodies of the scene
-        being replaced.
+        The scene is kept as it is, since the editor writes only the keys set by the
+        operator: each panel loads its own keys, and a key left out of the scene shows
+        the renderer's value.  The object tabs are rebuilt from the scene's objects.
+
+        Parameters:
+            params: The scene mapping.
         """
-        self._mesh_key_stash.clear()
-        self.sim_params = {
-            'size_v': int(params.get('size_v', 512)),
-            'size_u': int(params.get('size_u', 512)),
-            'offset_v': float(params.get('offset_v', 0.0)),
-            'offset_u': float(params.get('offset_u', 0.0)),
-            'offset_rotation_deg': float(params.get('offset_rotation_deg', 0.0)),
-            'exposure_sec': float(params.get('exposure_sec', 1.0)),
-            'random_seed': int(params.get('random_seed', NEW_SCENE_RANDOM_SEED)),
-            'instrument': str(params.get('instrument', 'generic')),
-            'time': float(params.get('time', 0.0)),
-            'ring_epoch': float(params.get('ring_epoch', 0.0)),
-            'closest_planet': params.get('closest_planet') or 'SATURN',
-            'bodies': list(params.get('bodies') or []),
-            'stars': list(params.get('stars') or []),
-        }
-        # Carry the block-valued schema keys through unchanged; the tab-specific
-        # sync methods below then drive their widgets from these blocks (and the
-        # instrument-config / midtime / fit-rotation keys the General tab reads).
-        # sky_counts follows the absent-key discipline: a scene without the key
-        # must not gain one, so it passes through rather than being defaulted.
-        for passthrough_key in (
-            'noise_seed',
-            'ring_system',
-            'noise',
-            'optics',
-            'spk_error',
-            'oversample',
-            'detector',
-            'artifacts',
-            'instrument_config',
-            'midtime_utc',
-            'fit_camera_rotation',
-            'published_equals_truth',
-            'sky_counts',
-            'star_catalog_scatter_px',
-            'expected',
-        ):
-            if passthrough_key in params:
-                self.sim_params[passthrough_key] = params[passthrough_key]
-        # Update general UI
-        self._size_v_spin.setValue(self.sim_params['size_v'])
-        self._size_u_spin.setValue(self.sim_params['size_u'])
-        self._offset_v_spin.setValue(self.sim_params['offset_v'])
-        self._offset_u_spin.setValue(self.sim_params['offset_u'])
-        self._offset_rotation_spin.blockSignals(True)
-        self._offset_rotation_spin.setValue(self.sim_params['offset_rotation_deg'])
-        self._offset_rotation_spin.blockSignals(False)
-        self._exposure_spin.blockSignals(True)
-        self._exposure_spin.setValue(float(self.sim_params['exposure_sec']))
-        self._exposure_spin.blockSignals(False)
-        self._random_seed_spin.setValue(self.sim_params['random_seed'])
-        self._noise_seed_spin.blockSignals(True)
-        self._noise_seed_spin.setValue(int(self.sim_params.get('noise_seed', -1)))
-        self._noise_seed_spin.blockSignals(False)
-        # Update instrument selector
-        self._instrument_combo.blockSignals(True)
-        self._select_instrument(str(self.sim_params['instrument']))
-        self._instrument_combo.blockSignals(False)
-        # Camera-rotation fit override and midtime
-        fit_rotation = self.sim_params.get('fit_camera_rotation')
-        fit_text = 'on' if fit_rotation is True else 'off' if fit_rotation is False else '(inherit)'
-        self._fit_rotation_combo.blockSignals(True)
-        fit_index = self._fit_rotation_combo.findText(fit_text)
-        if fit_index >= 0:
-            self._fit_rotation_combo.setCurrentIndex(fit_index)
-        self._fit_rotation_combo.blockSignals(False)
-        self._midtime_edit.blockSignals(True)
-        self._midtime_edit.setText(str(self.sim_params.get('midtime_utc') or ''))
-        self._midtime_edit.blockSignals(False)
-        self._update_psf_preview()
-        # Update time and epoch
-        self._time_spin.setValue(self.sim_params.get('time', 0.0))
-        self._epoch_spin.setValue(self.sim_params.get('ring_epoch', 0.0))
-        # Update closest planet
-        closest_planet = self.sim_params.get('closest_planet') or 'SATURN'
-        index = self._closest_planet_combo.findText(closest_planet)
-        if index >= 0:
-            self._closest_planet_combo.setCurrentIndex(index)
-        else:
-            self._closest_planet_combo.setCurrentText(closest_planet)
-        self._sync_noise_from_params()
-        # The Optics-tab controls (PSF, smear, distortion, ghosts, stray
-        # light, oversample, spk_error) and the Artifacts-tab controls
-        # (instrument defaults, detector override) sync from their own blocks.
-        self._sync_optics_from_params()
-        self._sync_artifacts_from_params()
-        # Update background-sky (sky_counts) controls.  Absent-key discipline:
-        # a scene without the block leaves the enable checkbox unchecked (and
-        # the value widgets disabled, showing the would-be defaults).
-        has_sky = isinstance(self.sim_params.get('sky_counts'), dict)
-        self._sky_counts_check.blockSignals(True)
-        self._sky_counts_check.setChecked(has_sky)
-        self._sky_counts_check.blockSignals(False)
-        for widget, value in (
-            (self._sky_density_spin, self._sky_value('density_factor')),
-            (self._sky_a_spin, self._sky_value('a')),
-            (self._sky_b_spin, self._sky_value('b')),
-            (self._sky_diffuse_spin, self._sky_value('diffuse_e_per_px')),
-        ):
-            widget.blockSignals(True)
-            widget.setValue(value)
-            widget.blockSignals(False)
-        self._sky_density_slider.blockSignals(True)
-        self._sky_density_slider.setValue(int(self._sky_value('density_factor') * 10))
-        self._sky_density_slider.blockSignals(False)
-        self._set_sky_widgets_enabled(has_sky)
-        # Sync the scene-level star-catalog-scatter control.
-        has_scatter = self.sim_params.get('star_catalog_scatter_px') is not None
-        self._star_scatter_check.blockSignals(True)
-        self._star_scatter_check.setChecked(has_scatter)
-        self._star_scatter_check.blockSignals(False)
-        self._star_scatter_spin.blockSignals(True)
-        self._star_scatter_spin.setValue(float(self.sim_params.get('star_catalog_scatter_px', 0.0)))
-        self._star_scatter_spin.setEnabled(has_scatter)
-        self._star_scatter_spin.blockSignals(False)
-        # Sync the test-only expected-outcome block.
-        expected = self.sim_params.get('expected')
-        has_expected = isinstance(expected, dict)
-        block: dict[str, Any] = expected if isinstance(expected, dict) else {}
-        self._expected_group.blockSignals(True)
-        self._expected_group.setChecked(has_expected)
-        self._expected_group.blockSignals(False)
-        self._expected_status_combo.blockSignals(True)
-        status_index = self._expected_status_combo.findText(
-            str(scene_value(block, 'status', 'success'))
-        )
-        if status_index >= 0:
-            self._expected_status_combo.setCurrentIndex(status_index)
-        self._expected_status_combo.blockSignals(False)
-        self._expected_tier_combo.blockSignals(True)
-        tier = block.get('confidence_tier')
-        tier_index = self._expected_tier_combo.findText('(none)' if tier is None else str(tier))
-        if tier_index >= 0:
-            self._expected_tier_combo.setCurrentIndex(tier_index)
-        self._expected_tier_combo.blockSignals(False)
-        self._expected_reason_edit.blockSignals(True)
-        self._expected_reason_edit.setText(str(block.get('status_reason') or ''))
-        self._expected_reason_edit.blockSignals(False)
-        # Rebuild tabs
+        scene = dict(params)
+        for key in ('bodies', 'stars'):
+            if key in scene:
+                scene[key] = list(scene[key])
+        self.sim_params = scene
+        for panel in self._scene_panels:
+            panel.load(scene)
         self._rebuild_dynamic_tabs()
-        self._update_tab_titles()
         self._validate_ranges()
+        self._update_psf_preview()
         self._updater.immediate_update()

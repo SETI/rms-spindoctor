@@ -28,6 +28,7 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -144,7 +145,9 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
     system = _system([feature], b_obs=b_obs, node=node)
     system['geometry']['center_v'] = center_v
     system['geometry']['center_u'] = center_u
-    maps = render_ring_mapping(shape, system, center_v=center_v, center_u=center_u, node_deg=node)
+    maps = render_ring_mapping(
+        shape, system, center_v=center_v, center_u=center_u, node_deg=node, grid=RenderGrid(shape)
+    )
 
     monkeypatch.setattr(render_module, '_feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf))
     monkeypatch.setattr(
@@ -153,7 +156,12 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
         lambda grid_shape, **_k: (slice(0, grid_shape[0]), slice(0, grid_shape[1])),
     )
     unbounded = render_ring_mapping(
-        shape, system, center_v=center_v, center_u=center_u, node_deg=node
+        shape,
+        system,
+        center_v=center_v,
+        center_u=center_u,
+        node_deg=node,
+        grid=RenderGrid(shape),
     )
     np.testing.assert_array_equal(maps.transmission, unbounded.transmission)
     np.testing.assert_array_equal(maps.intensity, unbounded.intensity)
@@ -162,7 +170,9 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
 def test_feature_entirely_off_grid_contributes_nothing() -> None:
     """A feature whose projected annulus misses the frame renders no tau."""
     system = _system([_ringlet(5000.0, 10.0, 2.0)])
-    maps = render_ring_mapping((96, 96), system, center_v=48.0, center_u=48.0, node_deg=0.0)
+    maps = render_ring_mapping(
+        (96, 96), system, center_v=48.0, center_u=48.0, node_deg=0.0, grid=RenderGrid((96, 96))
+    )
     np.testing.assert_array_equal(maps.transmission, np.ones((96, 96)))
     assert not maps.mask.any()
 
@@ -193,6 +203,7 @@ def test_face_on_transmission_mixes_by_annulus_coverage() -> None:
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
+        grid=RenderGrid((96, 96)),
     )
     coverage = _face_on_annulus_coverage(a_inner, a_outer)
     expected = coverage * math.exp(-tau) + (1.0 - coverage)
@@ -208,6 +219,7 @@ def test_face_on_emission_mixes_by_annulus_coverage() -> None:
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
+        grid=RenderGrid((96, 96)),
     )
     full = (
         DEFAULT_RING_ALBEDO
@@ -227,6 +239,7 @@ def test_default_photometry_matches_the_closed_form() -> None:
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
+        grid=RenderGrid((96, 96)),
     )
     mu = math.sin(math.radians(30.0))
     mu0 = math.sin(math.radians(20.0))
@@ -250,6 +263,7 @@ def test_inclined_system_foreshortens_the_minor_axis() -> None:
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
+        grid=RenderGrid((96, 96)),
     )
     vs, us = np.where(maps.mask)
     half_v = float(np.max(np.abs(vs + 0.5 - 48.0)))
@@ -267,6 +281,7 @@ def test_edge_on_system_renders_nothing() -> None:
             center_v=32.0,
             center_u=32.0,
             node_deg=0.0,
+            grid=RenderGrid((64, 64)),
         )
         assert not maps.mask.any()
         assert float(np.max(maps.intensity)) == 0.0
@@ -291,7 +306,7 @@ def _body_at_center(range_km: float) -> dict[str, Any]:
 def _signal_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
     """Run only the radiance stage and return its signal plane."""
     frame = stage_frame(scene)
-    compose_scene_radiance(frame, params=scene)
+    compose_scene_radiance(frame)
     return frame.signal
 
 
@@ -325,7 +340,7 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
 def _point_e_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
     """Run only the radiance stage and return its point-source plane."""
     frame = stage_frame(scene)
-    compose_scene_radiance(frame, params=scene)
+    compose_scene_radiance(frame)
     return frame.point_e
 
 

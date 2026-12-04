@@ -21,6 +21,7 @@ __all__ = [
     'DEFAULT_PSF_W',
     'DEFAULT_SMEAR_OBJECT_CLASS',
     'DEFAULT_STRAY_LIGHT_MODEL',
+    'PSF_KERNEL_KEYS',
     'Optics',
     'OpticsDistortion',
     'OpticsGhost',
@@ -48,8 +49,8 @@ DEFAULT_SMEAR_OBJECT_CLASS: SmearObjectClass = 'all'
 #: The stray-light field's shape when the block leaves ``model`` out.
 DEFAULT_STRAY_LIGHT_MODEL: StrayLightModel = 'linear'
 
-# The keys of an explicit PSF kernel, which the navigator-matched form excludes.
-_KERNEL_KEYS: tuple[str, ...] = ('sigma_v', 'sigma_u', 'w', 'r0', 'n')
+#: The keys of an explicit PSF kernel, which the navigator-matched form excludes.
+PSF_KERNEL_KEYS: tuple[str, ...] = ('sigma_v', 'sigma_u', 'w', 'r0', 'n')
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -76,36 +77,42 @@ class OpticsPsf:
         '``star_psf_sigma``. It is written true or left out, and no other PSF key may '
         'appear beside it.',
         when_absent='the explicit kernel the other keys give',
+        label="Match the navigator's PSF",
     )
     sigma_v: Positive | None = optional(
         'truth',
         "The Gaussian core's sigma along v, in pixels. An explicit kernel needs it.",
         when_absent='required unless match_navigator is set',
         editor=EditorHint(minimum=0.01, maximum=20.0, decimals=3, step=0.05),
+        label='Core sigma v (px)',
     )
     sigma_u: Positive | None = optional(
         'truth',
         "The Gaussian core's sigma along u, in pixels.",
         when_absent='sigma_v',
         editor=EditorHint(minimum=0.01, maximum=20.0, decimals=3, step=0.05),
+        label='Core sigma u (px)',
     )
     w: Unit | None = optional(
         'truth',
         'The fraction of the energy in the Moffat wing.',
         default=DEFAULT_PSF_W,
         editor=EditorHint(minimum=0.0, maximum=1.0, decimals=4, step=0.005),
+        label='Wing energy fraction',
     )
     r0: Positive | None = optional(
         'truth',
         'The Moffat core radius, in pixels.',
         default=DEFAULT_PSF_R0_PX,
         editor=EditorHint(minimum=0.01, maximum=50.0, decimals=3, step=0.1),
+        label='Wing core radius (px)',
     )
     n: Float | None = optional(
         'truth',
         'The Moffat index.',
         default=DEFAULT_PSF_N,
         editor=EditorHint(minimum=0.1, maximum=20.0, decimals=3, step=0.1),
+        label='Moffat index',
     )
 
     def __post_init__(self) -> None:
@@ -117,7 +124,7 @@ class OpticsPsf:
                     'block instead',
                     at='match_navigator',
                 )
-            extra = [key for key in _KERNEL_KEYS if getattr(self, key) is not None]
+            extra = [key for key in PSF_KERNEL_KEYS if getattr(self, key) is not None]
             if extra:
                 raise RuleError(
                     f'match_navigator is exclusive; drop {extra}',
@@ -150,18 +157,21 @@ class OpticsSmear:
         'The drift along v over the exposure, in pixels.',
         default=0.0,
         editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=3, step=0.5),
+        label='Drift v (px)',
     )
     du_px: Float | None = optional(
         'truth',
         'The drift along u over the exposure, in pixels.',
         default=0.0,
         editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=3, step=0.5),
+        label='Drift u (px)',
     )
     object_class: SmearObjectClass | None = optional(
         'truth',
         'The objects the entry smears. One ``all`` entry smears the whole scene, and '
         'several entries give differential smear.',
         default=DEFAULT_SMEAR_OBJECT_CLASS,
+        label='Objects',
     )
 
 
@@ -185,30 +195,35 @@ class OpticsDistortion:
         'the optical center over half the frame diagonal.',
         default=0.0,
         editor=EditorHint(minimum=-1.0, maximum=1.0, decimals=5, step=0.001),
+        label='Radial k1',
     )
     k2: Float | None = optional(
         'truth',
         'The coefficient of rho**4 in the radial polynomial.',
         default=0.0,
         editor=EditorHint(minimum=-1.0, maximum=1.0, decimals=5, step=0.001),
+        label='Radial k2',
     )
     center_v: Float | None = optional(
         'truth',
         "The optical center's v, in pixels.",
         when_absent='the frame center',
         editor=EditorHint(minimum=0.0, maximum=20000.0, decimals=2, step=1.0),
+        label='Optical center v (px)',
     )
     center_u: Float | None = optional(
         'truth',
         "The optical center's u, in pixels.",
         when_absent='the frame center',
         editor=EditorHint(minimum=0.0, maximum=20000.0, decimals=2, step=1.0),
+        label='Optical center u (px)',
     )
     nonradial_rms_px: NonNeg | None = optional(
         'truth',
         'The RMS of the seeded, smooth non-radial wander, in pixels.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=50.0, decimals=3, step=0.05),
+        label='Non-radial wander RMS (px)',
     )
 
 
@@ -230,24 +245,28 @@ class OpticsGhost:
         "The copy's offset along v, in pixels.",
         default=0.0,
         editor=EditorHint(minimum=-2000.0, maximum=2000.0, decimals=2, step=1.0),
+        label='Offset v (px)',
     )
     du_px: Float | None = optional(
         'truth',
         "The copy's offset along u, in pixels.",
         default=0.0,
         editor=EditorHint(minimum=-2000.0, maximum=2000.0, decimals=2, step=1.0),
+        label='Offset u (px)',
     )
     amplitude: Float | None = optional(
         'truth',
         "The copy's brightness, as a fraction of the scene's. Zero turns the entry off.",
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=1.0, decimals=4, step=0.005),
+        label='Amplitude (fraction of scene)',
     )
     defocus_sigma: NonNeg | None = optional(
         'truth',
         "The copy's blur sigma, in pixels.",
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=100.0, decimals=2, step=0.5),
+        label='Defocus sigma (px)',
     )
 
 
@@ -271,12 +290,14 @@ class OpticsStrayLight:
         'surface at I/F 1. Zero turns it off.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=1.0, decimals=3, step=0.01),
+        label='Amplitude (I/F)',
     )
     direction_deg: Float | None = optional(
         'truth',
         'The direction the linear ramp rises toward, in degrees from +v toward +u.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
+        label='Ramp direction (deg)',
     )
     model: StrayLightModel | None = optional(
         'truth',
@@ -288,12 +309,14 @@ class OpticsStrayLight:
         "The radial bump's center v, in pixels.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
+        label='Bump center v (px)',
     )
     center_u: Float | None = optional(
         'truth',
         "The radial bump's center u, in pixels.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
+        label='Bump center u (px)',
     )
 
 
@@ -315,21 +338,25 @@ class Optics:
         'truth',
         'The whole-scene point-spread function.',
         when_absent="the camera's PSF under the optics group, else none",
+        label='Point-spread function',
     )
     smear: tuple[OpticsSmear, ...] | None = optional(
         'truth',
         'The motion-smear entries, one per class of object.',
         when_absent='no smear',
+        label='Motion smear',
     )
     distortion: OpticsDistortion | None = optional(
         'truth',
         'The residual geometric distortion.',
         when_absent="the camera's residual under the optics group, else none",
+        label='Residual distortion',
     )
     ghosts: tuple[OpticsGhost, ...] | None = optional(
         'truth',
         'The ghost reflections.',
         when_absent='no ghosts',
+        label='Ghost reflections',
     )
     stray_light: OpticsStrayLight | None = optional(
         'truth',

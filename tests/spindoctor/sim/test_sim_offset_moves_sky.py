@@ -20,7 +20,7 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance import stars
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.radiance.stars import clear_star_caches, render_sky_counts
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
 
@@ -71,7 +71,8 @@ def _plane(
     render_sky_counts(
         plane,
         seed=7,
-        oversample=1,
+        grid=RenderGrid((_SIZE, _SIZE)),
+        psf_sigma=0.0,
         margin=margin,
         shift_v=shift[0],
         shift_u=shift[1],
@@ -128,7 +129,7 @@ def test_stars_beyond_an_empty_frame_light_its_edge() -> None:
     plane = np.zeros((8, 8), dtype=np.float64)
     # On an 8-pixel frame, seed 34 draws no star inside the frame and one star less than
     # a pixel outside it.
-    render_sky_counts(plane, seed=34, oversample=1, margin=0, **_SKY)
+    render_sky_counts(plane, seed=34, grid=RenderGrid((8, 8)), psf_sigma=0.0, margin=0, **_SKY)
     assert float(plane.sum()) > 0.0
 
 
@@ -208,7 +209,7 @@ def _rolled_sky_radiance(offset: tuple[float, float], *, margin: int) -> SimFram
     scene['optics'] = {'smear': [{'dv_px': 2.0, 'du_px': 0.0, 'object_class': 'stars'}]}
     scene = validate_sim_params(scene)
     frame = stage_frame(scene, margin_px=margin)
-    compose_scene_radiance(frame, params=scene)
+    compose_scene_radiance(frame)
     return frame
 
 

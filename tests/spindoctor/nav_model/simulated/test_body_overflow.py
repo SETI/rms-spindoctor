@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from tests.shims import bare_nav_context
 from tests.spindoctor.nav_model.simulated.body_fixtures import SIZE, body_feature_types, small_obs
-from tests.spindoctor.nav_model.simulated.test_body import _body_params, _mesh_params
+from tests.spindoctor.nav_model.simulated.test_body import _body_params, _ideal, _mesh_params
 
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 
@@ -35,7 +35,8 @@ def _sphere(center_u: float) -> dict[str, Any]:
 
 def _overflow_model(body_params: dict[str, Any]) -> NavModelBodySimulated:
     """The built model for ``body_params`` on the standard obs."""
-    model = NavModelBodySimulated('body', small_obs(), body_params['name'], body_params)
+    body = _ideal(body_params)
+    model = NavModelBodySimulated('body', small_obs(), body.name_at(0), body)
     model.create_model()
     return model
 
@@ -57,7 +58,7 @@ def test_a_body_centered_on_the_frame_edge_overflows_by_half() -> None:
 
 def test_a_body_half_off_the_frame_withholds_its_disc_and_blob() -> None:
     """Past both overflow limits the model emits neither a disc nor a blob."""
-    types = body_feature_types(small_obs(), _sphere(0.0))
+    types = body_feature_types(small_obs(), _ideal(_sphere(0.0)))
     assert 'BODY_DISC' not in types
     assert 'BODY_BLOB' not in types
 

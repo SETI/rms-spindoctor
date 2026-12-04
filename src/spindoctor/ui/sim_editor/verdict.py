@@ -8,6 +8,7 @@ editor asks for it at the same moment as the full render of the picture, once th
 user has stopped editing, and the verdict line fills in when it finishes.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from PyQt6.QtCore import QObject
@@ -45,32 +46,23 @@ def navigated_frame_summary(sim_params: dict[str, Any]) -> str:
     return frame_units_summary(image, inst_config)
 
 
-def _summarize(sim_params: dict[str, Any]) -> str:
-    """Call :func:`navigated_frame_summary` for the worker.
-
-    The runner holds this wrapper rather than the function itself, so a test can
-    replace :func:`navigated_frame_summary` in this module and the worker calls the
-    replacement.
-
-    Parameters:
-        sim_params: The worker's copy of the scene.
-
-    Returns:
-        The navigated frame's status text.
-    """
-    return navigated_frame_summary(sim_params)
-
-
 class VerdictRunner(LatestRequestRunner):
     """Runs the navigated-frame verdict on a worker thread, latest request wins.
 
     ``ready`` carries the request's scene and the status text.
     """
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        parent: QObject | None = None,
+        *,
+        work: Callable[[dict[str, Any]], str] = navigated_frame_summary,
+    ) -> None:
         """Create an idle runner.
 
         Parameters:
             parent: The owning Qt object (the editor window).
+            work: The function that renders the worker's copy of the scene as the
+                navigator reads it and describes the frame.
         """
-        super().__init__(parent, work=_summarize, description='Navigated-frame verdict render')
+        super().__init__(parent, work=work, description='Navigated-frame verdict render')
