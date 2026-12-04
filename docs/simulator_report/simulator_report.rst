@@ -2112,12 +2112,13 @@ every offset.
 
 The disc correlation first finds the correlation peak to a whole pixel. It then
 refines the offset on the high-pass versions of the image and the template, in a
-window half a pixel wide that is centered on the sub-pixel estimate of a quadratic
-fitted to the correlation values around the whole-pixel peak. A planted offset
+window that reaches half a pixel to each side of the sub-pixel estimate of a
+quadratic fitted to the correlation values around the whole-pixel peak. A planted offset
 therefore does not end the refinement at the edge of its window, and the error
 of each sweep stays between 0.06 and 0.08 px at every offset. Because the error
-is nearly the same at every offset, it is a steady bias of the correlation
-against the simulated template's pedestal, not an effect of the refinement grid.
+is nearly the same at every offset, it is a steady bias and does not come from the
+refinement grid. The simulated template's pedestal is a likely source, but no
+sweep here changes the pedestal to confirm it.
 The figures are one noise draw of each sweep. Over 9 noise draws the calibrated
 sweep's error is 0.069 to 0.079 px at every offset.
 
