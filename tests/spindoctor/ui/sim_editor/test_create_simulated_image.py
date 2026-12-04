@@ -102,12 +102,12 @@ def test_load_ring_system_block_round_trips(
     assert model.sim_params['ring_system'] == ring_system
 
 
-def test_load_missing_closest_planet_defaults_to_saturn(
+def test_load_missing_closest_planet_leaves_it_out(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """A scene with no ``closest_planet`` key falls back to ``SATURN``."""
+    """A scene that leaves out ``closest_planet`` loads without it."""
     _load_scene_with(monkeypatch, model, tmp_path, {})
-    assert model.sim_params['closest_planet'] == 'SATURN'
+    assert 'closest_planet' not in model.sim_params
 
 
 def test_load_explicit_closest_planet_is_preserved(
@@ -125,7 +125,7 @@ def test_default_instrument_is_generic(model: Any) -> None:
 
 def test_instrument_combo_drives_sim_params(model: Any) -> None:
     """Selecting an instrument updates the data model's instrument."""
-    model._instrument_combo.setCurrentText('coiss_nac')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('coiss_nac')
     assert model.sim_params['instrument'] == 'coiss_nac'
 
 
@@ -135,15 +135,7 @@ def test_load_instrument_syncs_combo(
     """Loading a scene with an instrument syncs both the model and the combo."""
     _load_scene_with(monkeypatch, model, tmp_path, {'instrument': 'gossi'})
     assert model.sim_params['instrument'] == 'gossi'
-    assert model._instrument_combo.currentText() == 'gossi'
-
-
-def test_load_missing_instrument_defaults_to_generic(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """A scene without an instrument key falls back to generic."""
-    _load_scene_with(monkeypatch, model, tmp_path, {'random_seed': 7})
-    assert model.sim_params['instrument'] == 'generic'
+    assert model._general_panel.controls.all_rows()['instrument'].editor.currentText() == 'gossi'
 
 
 def test_load_preserves_noise_block(
@@ -299,9 +291,9 @@ def test_psf_preview_expands_and_annotates(model: Any) -> None:
 def test_psf_preview_tracks_instrument(model: Any) -> None:
     """Switching instruments updates the PSF sigma shown."""
     model._psf_group.setChecked(True)
-    model._instrument_combo.setCurrentText('coiss_nac')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('coiss_nac')
     coiss_text = model._psf_info_label.text()
-    model._instrument_combo.setCurrentText('gossi')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('gossi')
     gossi_text = model._psf_info_label.text()
     assert coiss_text != gossi_text
 
@@ -445,52 +437,6 @@ def test_scene_round_trips_through_gui(
     assert model.sim_params['bodies'][0]['name'] == 'B'
 
 
-def test_offset_rotation_handler_updates_param(model: Any) -> None:
-    """The offset-rotation spin writes the planted roll."""
-    model._on_offset_rotation(1.5)
-    assert model.sim_params['offset_rotation_deg'] == 1.5
-
-
-def test_exposure_handler_updates_param(model: Any) -> None:
-    """The exposure spin writes exposure_sec."""
-    model._on_exposure(2.5)
-    assert model.sim_params['exposure_sec'] == 2.5
-
-
-def test_fit_rotation_combo_tristate(model: Any) -> None:
-    """The fit-camera-rotation combo maps to True / False / unset."""
-    model._on_fit_rotation('on')
-    assert model.sim_params['fit_camera_rotation'] is True
-    model._on_fit_rotation('off')
-    assert model.sim_params['fit_camera_rotation'] is False
-    model._on_fit_rotation('(inherit)')
-    assert 'fit_camera_rotation' not in model.sim_params
-
-
-def test_midtime_handler_omits_when_blank(model: Any) -> None:
-    """A blank midtime removes the key; a value sets it."""
-    model._on_midtime('2010-01-01T00:00:00Z')
-    assert model.sim_params['midtime_utc'] == '2010-01-01T00:00:00Z'
-    model._on_midtime('   ')
-    assert 'midtime_utc' not in model.sim_params
-
-
-def test_noise_seed_handler_omits_at_minus_one(model: Any) -> None:
-    """A noise seed of -1 (Random seed) removes the key; a value sets it."""
-    model._on_noise_seed(9)
-    assert model.sim_params['noise_seed'] == 9
-    model._on_noise_seed(-1)
-    assert 'noise_seed' not in model.sim_params
-
-
-def test_scene_without_noise_seed_shows_random_seed(model: Any) -> None:
-    """A scene that leaves noise_seed out loads with the spin box at -1, shown as Random seed."""
-    model._on_noise_seed(9)
-    model._apply_params_dict({'size_v': 64, 'size_u': 64})
-    assert model._noise_seed_spin.value() == -1
-    assert model._noise_seed_spin.text() == 'Random seed'
-
-
 def test_full_parameter_round_trip(
     model: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -568,7 +514,6 @@ def test_full_parameter_round_trip(
     assert p['offset_rotation_deg'] == 1.5
     assert p['exposure_sec'] == 2.5
     assert p['noise_seed'] == 9
-    assert model._noise_seed_spin.value() == 9
     assert p['midtime_utc'] == '2010-01-01T00:00:00Z'
     assert p['fit_camera_rotation'] is True
     assert p['detector']['bias_dn'] == 18.0

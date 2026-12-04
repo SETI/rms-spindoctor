@@ -406,7 +406,8 @@ class BlockControls(QWidget):
             edited by a list of choices that the owning panel fills.
         flag_keys: The key paths that are written true or left out, each set by its
             row's check box alone.
-        keys: The block's keys that get controls, or None for every key.
+        keys: The block's keys that get controls, in the order of their rows, or None for
+            every key in the order the block declares them.
     """
 
     #: Emitted when the operator edits any key of the block.
@@ -437,11 +438,19 @@ class BlockControls(QWidget):
         self._group_tips: dict[str, str] = {}
         exceptions: list[str] = []
         hints = typing.get_type_hints(block, include_extras=True)
-        for item in dataclasses.fields(block):
+        items = [
+            item for item in dataclasses.fields(block) if keys is None or scene_key(item) in keys
+        ]
+        if keys is not None:
+            # The rows follow the order of the keys given.
+            order = list(keys)
+            items.sort(key=lambda item: order.index(scene_key(item)))
+        for item in items:
             key = scene_key(item)
-            if keys is not None and key not in keys:
-                continue
             control = field_control(item, hints[item.name])
+            if control is None and key in choice_keys:
+                # A choice control offers only values that a checked string accepts.
+                control = FieldControl(key, 'choice', declaration_of(item), editor_label(item))
             if control is not None:
                 if key in choice_keys:
                     control = dataclasses.replace(control, kind='choice', choices=())
@@ -899,6 +908,8 @@ class TopLevelPanel(BlockPanel):
         scene: Returns the scene being edited.
         on_edit: Called with the panel after each edit of its controls.
         title: The panel's group title.
+        choices: For each key whose values the panel offers, returns those values; the
+            key's row lists them.
     """
 
     def __init__(
@@ -909,14 +920,23 @@ class TopLevelPanel(BlockPanel):
         scene: Callable[[], dict[str, Any]],
         on_edit: Callable[['BlockPanel'], None],
         title: str,
+        choices: Mapping[str, ChoiceSource] | None = None,
     ) -> None:
         """Build the panel's group with a row for each key."""
         self.keys = tuple(keys)
-        super().__init__('', Scene, effective=effective, scene=scene, on_edit=on_edit, title=title)
+        super().__init__(
+            '',
+            Scene,
+            effective=effective,
+            scene=scene,
+            on_edit=on_edit,
+            title=title,
+            choices=choices,
+        )
 
     def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
         """A row for each of the panel's keys."""
-        return BlockControls(block, keys=self.keys)
+        return BlockControls(block, keys=self.keys, choice_keys=self._choices.keys())
 
     def _concerns(self, path: str) -> bool:
         """Whether a refused key path is one of the panel's keys."""

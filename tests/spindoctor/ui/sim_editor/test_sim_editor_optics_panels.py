@@ -23,7 +23,12 @@ from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 
 # A small coiss_nac frame, 100 lines by 140 samples.
-_COISS_NAC: dict[str, Any] = {'instrument': 'coiss_nac', 'size_v': 100, 'size_u': 140}
+_COISS_NAC: dict[str, Any] = {
+    'instrument': 'coiss_nac',
+    'size_v': 100,
+    'size_u': 140,
+    'random_seed': 1,
+}
 # An optics block that sets every key, with two smear entries.
 _FULL_OPTICS: dict[str, Any] = {
     'psf': {'sigma_v': 1.25, 'sigma_u': 0.75, 'w': 0.1, 'r0': 2.5, 'n': 3.5},

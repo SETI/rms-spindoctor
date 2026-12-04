@@ -295,11 +295,13 @@ class SkyCounts:
         'The intercept of the cumulative count law: log10 of the stars per square '
         'degree brighter than magnitude 0.',
         default=SKY_COUNTS_DEFAULTS['a'],
+        label='Count law intercept a',
     )
     b: Float | None = optional(
         'truth',
         "The count law's slope: how much log10 of the cumulative count grows per magnitude.",
         default=SKY_COUNTS_DEFAULTS['b'],
+        label='Count law slope b',
     )
     density_factor: NonNeg | None = optional(
         'truth',
@@ -311,6 +313,7 @@ class SkyCounts:
         "A flat diffuse-sky floor per detector pixel, in the detector's own units: "
         'electrons on a CCD, and DN on a vidicon, which has no electron domain.',
         default=SKY_COUNTS_DEFAULTS['diffuse_e_per_px'],
+        label='Diffuse sky per pixel',
     )
 
 
@@ -674,12 +677,14 @@ class Scene(IdealizedScene):
         'The planted pointing offset along v, in pixels, which moves every body, ring, and star.',
         default=0.0,
         editor=EditorHint(minimum=-10000.0, maximum=10000.0, decimals=3),
+        label='Offset v (px)',
     )
     offset_u: Float | None = optional(
         'truth',
         'The planted pointing offset along u, in pixels, which moves every body, ring, and star.',
         default=0.0,
         editor=EditorHint(minimum=-10000.0, maximum=10000.0, decimals=3),
+        label='Offset u (px)',
     )
     offset_rotation_deg: Float | None = optional(
         'truth',

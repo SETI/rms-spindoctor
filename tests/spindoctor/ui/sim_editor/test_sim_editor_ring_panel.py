@@ -25,7 +25,7 @@ from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.ring import RING_FEATURE_SUB_PANELS
 
 # A frame 100 lines by 140 samples.
-_FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140}
+_FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
 # A ring system that sets a key of every block its panels edit.
 _FULL_RING_SYSTEM: dict[str, Any] = {
     'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0, 'center_v': 40.0},

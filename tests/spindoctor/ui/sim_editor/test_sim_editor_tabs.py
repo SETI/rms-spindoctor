@@ -19,7 +19,8 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PyQt6.QtCore import QCoreApplication, QEvent
+    from PyQt6.QtWidgets import QApplication, QWidget
 except (ImportError, OSError) as exc:
     pytest.skip(
         f'PyQt6/QtWidgets not available: {exc}',
@@ -33,14 +34,29 @@ from tests.spindoctor.sim.fictional_camera import (
 )
 
 from spindoctor.sim.instruments import catalog as instrument_catalog
-from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor.global_fields import GENERAL_KEYS
 
 
 @pytest.fixture
 def model(qapp: QApplication) -> Any:
     """A freshly constructed simulated-image editor model."""
     return CreateSimulatedImageModel()
+
+
+# A scene that sets only the keys that a scene requires.
+_SCENE: dict[str, Any] = {'instrument': 'generic', 'size_v': 64, 'size_u': 64, 'random_seed': 1}
+
+
+def _row(panel: Any, key: str) -> Any:
+    """The row of ``key`` in a panel's generated controls."""
+    return panel.controls.all_rows()[key]
+
+
+def _live_widgets(model: Any) -> int:
+    """The number of widgets alive under the editor once deferred deletes have run."""
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    return len(model.findChildren(QWidget))
 
 
 def test_default_scene_has_no_optics_block(model: Any) -> None:
@@ -63,108 +79,124 @@ def test_a_camera_added_as_an_entry_is_in_the_instrument_list(
     directory = catalog_dir_with(tmp_path, {f'{FICTIONAL_CAMERA_NAME}.yaml': FICTIONAL_CAMERA})
     monkeypatch.setattr(instrument_catalog, 'INSTRUMENT_CONFIG_DIR', directory)
     model = CreateSimulatedImageModel()
-    assert model._instrument_combo.findText(FICTIONAL_CAMERA_NAME) >= 0
+    assert _row(model._general_panel, 'instrument').editor.findText(FICTIONAL_CAMERA_NAME) >= 0
 
 
-def test_a_scene_naming_an_alias_selects_the_camera_it_names(model: Any) -> None:
-    """Loading a scene written with an alias selects the aliased camera, not the last one."""
-    model._apply_params_dict({'instrument': 'coiss_nac'})
-    model._apply_params_dict({'instrument': 'sim'})
-    assert model._instrument_combo.currentText() == 'generic'
+def test_a_scene_naming_an_alias_keeps_the_alias(model: Any) -> None:
+    """A scene written with a camera's alias shows the alias and saves it unchanged."""
+    model._apply_params_dict(dict(_SCENE, instrument='sim'))
+    assert _row(model._general_panel, 'instrument').editor.currentText() == 'sim'
+    model._general_panel.save(model.sim_params)
+    assert model.sim_params['instrument'] == 'sim'
 
 
-def _validate_editor_scene(model: Any) -> None:
-    """Validate the editor's live scene as a file save would."""
-    validate_sim_params(dict(model.sim_params, schema_version=2, scene_name='probe'))
+def test_the_general_rows_follow_the_order_of_the_general_keys(model: Any) -> None:
+    """The Frame page lists its rows in the order of GENERAL_KEYS."""
+    assert tuple(model._general_panel.controls.rows) == GENERAL_KEYS
+
+
+def test_the_general_panel_loads_and_saves_its_keys(model: Any) -> None:
+    """Each general key loaded from a scene is written back unchanged."""
+    scene = dict(_SCENE, offset_u=2.5, time=100.0, closest_planet='SATURN')
+    model._apply_params_dict(scene)
+    model.sim_params = {}
+    model._general_panel.save(model.sim_params)
+    assert model.sim_params == scene
+
+
+def test_unsetting_a_general_key_removes_it(model: Any) -> None:
+    """Clearing a row's check box removes the key from the scene."""
+    model._apply_params_dict(dict(_SCENE, closest_planet='SATURN'))
+    _row(model._general_panel, 'closest_planet').set_check.click()
+    assert 'closest_planet' not in model.sim_params
+
+
+def test_an_unset_noise_seed_shows_the_random_seed(model: Any) -> None:
+    """While the scene leaves noise_seed out, its row shows the random seed it follows."""
+    model._apply_params_dict(dict(_SCENE, random_seed=7))
+    model._general_panel.show_effective(model.sim_params)
+    assert _row(model._general_panel, 'noise_seed').editor.value() == 7
 
 
 def test_sky_counts_absent_by_default(model: Any) -> None:
     """A fresh scene carries no sky_counts block (absent means no sky)."""
     assert 'sky_counts' not in model.sim_params
-    assert model._sky_counts_check.isChecked() is False
 
 
-def test_sky_counts_toggle_inserts_and_removes(model: Any) -> None:
-    """The background-sky checkbox inserts and removes the whole block."""
-    model._sky_counts_check.click()
-    assert set(model.sim_params['sky_counts']) == {
-        'a',
-        'b',
-        'density_factor',
-        'diffuse_e_per_px',
-    }
-    model._sky_counts_check.click()
+def test_setting_a_sky_key_writes_only_that_key(model: Any) -> None:
+    """Checking one background-sky row writes the block with that key alone."""
+    _row(model._sky_counts_panel, 'density_factor').set_check.click()
+    assert set(model.sim_params['sky_counts']) == {'density_factor'}
+
+
+def test_unsetting_the_last_sky_key_removes_the_block(model: Any) -> None:
+    """Clearing the only set background-sky row removes the block."""
+    row = _row(model._sky_counts_panel, 'density_factor')
+    row.set_check.click()
+    row.set_check.click()
     assert 'sky_counts' not in model.sim_params
 
 
-def test_sky_density_edit_writes_when_enabled(model: Any) -> None:
-    """A density edit updates the block once the group is enabled."""
-    model._sky_counts_check.click()
-    model._sky_density_spin.setValue(12.0)
-    assert model.sim_params['sky_counts']['density_factor'] == 12.0
+def test_setting_the_expected_status_writes_it(model: Any) -> None:
+    """Checking the expected status row writes the block with the status alone."""
+    _row(model._expected_panel, 'status').set_check.click()
+    assert model.sim_params['expected'] == {'status': 'success'}
 
 
-def test_sky_value_edit_never_creates_the_block(model: Any) -> None:
-    """A value-widget change with the group disabled inserts no key."""
-    model._sky_density_spin.setValue(12.0)
-    model._sky_a_spin.setValue(-2.0)
-    assert 'sky_counts' not in model.sim_params
+def test_a_status_and_tier_conflict_shows_the_refusal(model: Any) -> None:
+    """A failed status with a high tier shows the validator's reason in the panel."""
+    model._apply_params_dict(dict(_SCENE, expected={'status': 'failed', 'confidence_tier': 'high'}))
+    assert "status 'failed' and confidence_tier 'high' disagree" in (
+        model._expected_panel.refusal.text()
+    )
+    assert model._expected_panel.refusal.isHidden() is False
 
 
-def test_star_scatter_toggle_inserts_and_removes(model: Any) -> None:
-    """The star-catalog-scatter checkbox inserts and removes the top-level key."""
-    model._star_scatter_check.click()
-    model._star_scatter_spin.setValue(0.5)
-    assert model.sim_params['star_catalog_scatter_px'] == 0.5
-    model._star_scatter_check.click()
-    assert 'star_catalog_scatter_px' not in model.sim_params
+def test_rebuilding_the_object_tabs_keeps_the_widget_count(model: Any) -> None:
+    """Replaced object panels are deleted, so repeated rebuilds keep the live widgets."""
+    model._add_body_tab()
+    model._add_ring_tab()
+    model._add_star_tab()
+    before = _live_widgets(model)
+    for _ in range(3):
+        model._rebuild_dynamic_tabs()
+    assert _live_widgets(model) == before
 
 
-def test_expected_toggle_inserts_and_removes(model: Any) -> None:
-    """The expected group inserts the block with a status and removes it."""
-    model._expected_group.setChecked(True)
-    assert model.sim_params['expected']['status'] == 'success'
-    model._expected_group.setChecked(False)
-    assert 'expected' not in model.sim_params
+def test_a_range_edit_moves_the_body_tab_to_its_place(model: Any) -> None:
+    """Changing a body's range reorders the body tabs nearest first."""
+    model._add_body_tab()
+    model._add_body_tab()
+    model.sim_params['bodies'][0].update(name='A', range_km=1.0)
+    model.sim_params['bodies'][1].update(name='B', range_km=2.0)
+    model._rebuild_dynamic_tabs()
+    first = model._body_panels[0]
+    first.rows()['range_km'].editor.setValue(3.0)
+    assert model._tabs.indexOf(first.widget) == 4
+    assert model._tabs.indexOf(model._body_panels[1].widget) == 3
 
 
-def test_expected_toggle_keeps_a_threshold_adjacent_block_without_a_status(model: Any) -> None:
-    """Rechecking after an uncheck restores a threshold-adjacent block with no status added."""
-    model._removed_expected_extras = {'max_success_error_px': 0.5}
-    model._expected_group.setChecked(True)
-    assert model.sim_params['expected'] == {'max_success_error_px': 0.5}
+def test_a_rename_moves_the_star_tab_to_its_place(model: Any) -> None:
+    """Renaming a star reorders the star tabs by name."""
+    model._add_star_tab()
+    model._add_star_tab()
+    model.sim_params['stars'][0]['name'] = 'A'
+    model.sim_params['stars'][1]['name'] = 'B'
+    model._rebuild_dynamic_tabs()
+    first = model._star_panels[0]
+    name = _row(first, 'name')
+    name.editor.setText('Z')
+    name.editor.editingFinished.emit()
+    assert model._tabs.indexOf(first.widget) == model._tabs.count() - 2
 
 
-def test_outcome_controls_leave_a_threshold_adjacent_block_unpinned(model: Any) -> None:
-    """The status, tier, and reason controls add no key to a threshold-adjacent block."""
-    model._removed_expected_extras = {'max_success_error_px': 0.5}
-    model._expected_group.setChecked(True)
-    model._expected_status_combo.setCurrentText('failed')
-    model._expected_tier_combo.setCurrentText('high')
-    model._expected_reason_edit.setText('no_signal_in_image')
-    assert model.sim_params['expected'] == {'max_success_error_px': 0.5}
-
-
-def test_expected_tier_none_leaves_the_tier_out(model: Any) -> None:
-    """The confidence-tier (none) choice removes the tier, so the block asserts the status."""
-    model._expected_group.setChecked(True)
-    model._expected_tier_combo.setCurrentText('(none)')
-    assert 'confidence_tier' not in model.sim_params['expected']
-
-
-def test_clearing_the_closest_planet_removes_the_key(model: Any) -> None:
-    """An empty closest-planet box removes the key, so the scene has no closest planet."""
-    model._closest_planet_combo.setCurrentText('')
-    assert 'closest_planet' not in model.sim_params
-
-
-def test_expected_reason_line_edit_sets_and_clears(model: Any) -> None:
-    """The status-reason edit writes a non-empty token and drops an empty one."""
-    model._expected_group.setChecked(True)
-    model._expected_reason_edit.setText('no_signal_in_image')
-    assert model.sim_params['expected']['status_reason'] == 'no_signal_in_image'
-    model._expected_reason_edit.setText('')
-    assert 'status_reason' not in model.sim_params['expected']
+def test_deleting_an_object_deletes_its_panel(model: Any) -> None:
+    """Deleting a star leaves the live widgets of a scene that never had it."""
+    model._add_body_tab()
+    expected = _live_widgets(model)
+    model._add_star_tab()
+    model._delete_tab_by_index('star', 0)
+    assert _live_widgets(model) == expected
 
 
 # ---- Per-body appearance controls (relief, photometry, texture, mesh extras) ----

@@ -26,7 +26,7 @@ from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS
 
 # A frame 100 lines by 140 samples.
-_FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140}
+_FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
 # An ellipsoid body that sets a key of every block the panel edits.
 _FULL_BODY: dict[str, Any] = {
     'name': 'Probe',

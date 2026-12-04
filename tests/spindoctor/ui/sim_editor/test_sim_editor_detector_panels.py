@@ -107,14 +107,14 @@ def test_an_edited_value_is_written(model: Any) -> None:
 
 def test_a_loaded_vidicon_key_sets_its_row(model: Any) -> None:
     """Loading a noise.vidicon key checks its row and shows its value."""
-    model._apply_params_dict({'noise': {'vidicon': {'read_noise_line_dn': 1.5}}})
+    model._apply_params_dict({**_COISS_NAC, 'noise': {'vidicon': {'read_noise_line_dn': 1.5}}})
     row = model._noise_panel.controls.all_rows()['vidicon.read_noise_line_dn']
     assert (row.is_set(), row.editor.value()) == (True, 1.5)
 
 
 def test_a_loaded_scene_leaves_its_absent_keys_unset(model: Any) -> None:
     """Loading a noise block leaves every row that it does not name unset."""
-    model._apply_params_dict({'noise': {'poisson': False}})
+    model._apply_params_dict({**_COISS_NAC, 'noise': {'poisson': False}})
     set_rows = [
         path for path, row in model._noise_panel.controls.all_rows().items() if row.is_set()
     ]
@@ -137,9 +137,7 @@ def test_a_set_key_is_the_value_the_renderer_uses(key: str) -> None:
 
 def test_an_unset_key_shows_the_cameras_value(model: Any) -> None:
     """With the camera's noise defaults on, an unset read noise shows the camera's value."""
-    model._apply_params_dict(
-        {'instrument': 'coiss_nac', 'artifacts': {'instrument_defaults': ['noise']}}
-    )
+    model._apply_params_dict({**_COISS_NAC, 'artifacts': {'instrument_defaults': ['noise']}})
     expected = noise_effective_values(model.sim_params)['read_noise_dn']
     shown = model._noise_panel.controls.rows['read_noise_dn'].editor.value()
     assert (expected > 0.0, shown) == (True, pytest.approx(expected, abs=1e-4))
@@ -173,11 +171,11 @@ def test_a_control_at_either_end_of_its_range_validates(model: Any, path: str, e
 @pytest.mark.parametrize('instrument', ['vgiss_1_nac', 'coiss_calib_nac'])
 def test_a_rate_survives_a_switch_of_instrument(model: Any, instrument: str) -> None:
     """A rate set on coiss_nac stays in the scene after a switch to another instrument."""
-    model._instrument_combo.setCurrentText('coiss_nac')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('coiss_nac')
     row = model._noise_panel.controls.rows['cosmic_ray_events_per_pixel_per_sec']
     row.set_check.setChecked(True)
     row.editor.setValue(0.001)
-    model._instrument_combo.setCurrentText(instrument)
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText(instrument)
     noise = model.sim_params['noise']
     assert noise['cosmic_ray_events_per_pixel_per_sec'] == pytest.approx(0.001)
 
@@ -194,7 +192,7 @@ def test_a_noise_key_the_chain_ignores_is_grayed_out(
     model: Any, instrument: str, grayed: str
 ) -> None:
     """A noise key that the scene's detector chain ignores is grayed out, with the reason."""
-    model._apply_params_dict({'instrument': instrument})
+    model._apply_params_dict({**_COISS_NAC, 'instrument': instrument})
     model._noise_panel.show_effective(model.sim_params)
     row = model._noise_panel.controls.all_rows()[grayed]
     assert (row.label.isEnabled(), 'ignores this key' in row.label.toolTip()) == (False, True)
@@ -202,7 +200,7 @@ def test_a_noise_key_the_chain_ignores_is_grayed_out(
 
 def test_a_noise_key_the_chain_reads_stays_enabled(model: Any) -> None:
     """The vidicon chain reads its own read noise, so that row stays enabled."""
-    model._apply_params_dict({'instrument': 'vgiss_2_nac'})
+    model._apply_params_dict({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
     model._noise_panel.show_effective(model.sim_params)
     row = model._noise_panel.controls.all_rows()['vidicon.read_noise_line_dn']
     assert row.label.isEnabled()
@@ -210,7 +208,7 @@ def test_a_noise_key_the_chain_reads_stays_enabled(model: Any) -> None:
 
 def test_the_calibration_residuals_are_grayed_out_on_a_raw_frame(model: Any) -> None:
     """A raw-DN frame never reads the calibration residuals, so their rows are grayed out."""
-    model._apply_params_dict({'instrument': 'coiss_nac'})
+    model._apply_params_dict({**_COISS_NAC})
     model._noise_panel.show_effective(model.sim_params)
     row = model._noise_panel.controls.all_rows()['calibration_pixel_residual_e']
     assert row.label.isEnabled() is False
@@ -218,7 +216,7 @@ def test_the_calibration_residuals_are_grayed_out_on_a_raw_frame(model: Any) -> 
 
 def test_the_calibration_residuals_stay_enabled_on_a_calibrated_frame(model: Any) -> None:
     """A calibrated frame reads the calibration residuals, so their rows stay enabled."""
-    model._apply_params_dict({'instrument': 'vgiss_2_nac'})
+    model._apply_params_dict({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
     model._noise_panel.show_effective(model.sim_params)
     row = model._noise_panel.controls.all_rows()['calibration_pixel_residual_e']
     assert row.label.isEnabled()
@@ -226,14 +224,16 @@ def test_the_calibration_residuals_stay_enabled_on_a_calibrated_frame(model: Any
 
 def test_the_vidicon_group_is_grayed_out_on_a_ccd_camera(model: Any) -> None:
     """On a CCD camera the whole vidicon sub-block is grayed out."""
-    model._apply_params_dict({'instrument': 'coiss_nac'})
+    model._apply_params_dict({**_COISS_NAC, 'instrument': 'coiss_nac'})
     model._noise_panel.show_effective(model.sim_params)
     assert not model._noise_panel.controls._groups['vidicon'].isEnabled()
 
 
 def test_a_set_key_the_chain_ignores_can_be_cleared(model: Any) -> None:
     """A grayed-out key set by the scene keeps its check box, so it can be removed."""
-    model._apply_params_dict({'instrument': 'vgiss_2_nac', 'noise': {'poisson': True}})
+    model._apply_params_dict(
+        {**_COISS_NAC, 'instrument': 'vgiss_2_nac', 'noise': {'poisson': True}}
+    )
     model._noise_panel.show_effective(model.sim_params)
     assert model._noise_panel.controls.rows['poisson'].set_check.isEnabled()
 
@@ -303,14 +303,14 @@ def test_a_camera_key_offers_the_cameras_choices(
     model: Any, instrument: str, key: str, choices: list[str]
 ) -> None:
     """The binning, gain state, and downlink table list the camera's own values."""
-    model._apply_params_dict({'instrument': instrument})
+    model._apply_params_dict({**_COISS_NAC, 'instrument': instrument})
     combo = model._detector_panel.controls.rows[key].editor
     assert [combo.itemText(i) for i in range(combo.count())] == choices
 
 
 def test_the_filter_offers_the_cameras_filter_table(model: Any) -> None:
     """The filter lists each combination the camera catalogs."""
-    model._apply_params_dict({'instrument': 'coiss_nac'})
+    model._apply_params_dict({**_COISS_NAC, 'instrument': 'coiss_nac'})
     combo = model._detector_panel.controls.rows['filter'].editor
     texts = [combo.itemText(i) for i in range(combo.count())]
     assert ('P60+GRN' in texts, len(texts)) == (True, 74)
