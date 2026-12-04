@@ -5,11 +5,15 @@ size_v: 1024
 size_u: 1024
 random_seed: 7
 exposure_sec: 1.5
-# A planted roll on an elongated moon at 30 deg phase, for BodyDiscCorrelateNav.  The
+# A planted roll on an elongated moon at 30 deg phase, built for BodyDiscCorrelateNav.  The
 # moon's center sits 304 px from the boresight, where the roll moves it by 7.6 px.  Its
 # outline is an ellipse with axes in the ratio 0.74, so turning it about its own center
-# changes it.  The disc correlation does not report an angle, so the roll comes from the limb
-# fit: the moon is well resolved at low phase and offers a limb to BodyLimbNav.
+# changes it.  The simulated body model emits a limb by the rule of the catalog-driven
+# model: the lit limb needs at least 30 vertices and a limb uncertainty of at most 3 px,
+# the catalog ellipsoid residual divided by the scale at the limb.  HYPERION's lit limb
+# has 268 vertices, but its residual of 10 km at 1.9 km/px is 5.26 px.  The limb is
+# withheld, and the disc, which is emitted only beside a limb, is withheld with it.  Only
+# the blob remains, so no technique fits the roll.
 artifacts:
   instrument_defaults: true
 fit_camera_rotation: true
@@ -30,25 +34,17 @@ offset_v: -1.62
 offset_u: 2.83
 offset_rotation_deg: 1.43
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  Known errors, each held to a band with a margin of max(0.05 px, a
+# 2101 to 2808).  Every draw gives the same outcome, a low-confidence success from
+# BodyBlobNav alone, whose known error is held to a band with a margin of max(0.05 px, a
 # fifth of its spread):
-# - BodyLimbNav fits a roll 0.24 to 0.33 deg short of the planted one (#1457) and lands
-#   1.10 to 1.58 px off.  The fused answer takes the limb's roll, because BodyDiscCorrelateNav
-#   does not report an angle.
-# - BodyDiscCorrelateNav is converted with the limb's roll and lands 1.00 to 1.44 px off:
-#   the template bias that it shows on a body shaded with the lunar-Lambert law (#1110)
-#   plus the limb's roll error at the moon.
-# - BodyBlobNav is converted with the same roll and lands 1.23 to 1.66 px off.
-# The fused answer lands 0.98 to 1.43 px off, 0.81 to 1.18 sigmas of its reported covariance.
+# - BodyBlobNav does not report an angle, and no technique fits one, so the fused answer is
+#   stated with the roll left at 0 (1.43 deg short of the planted one).  It lands 7.07 to
+#   7.11 px off, 1.57 to 1.58 sigmas of its reported covariance, at confidence 0.40.
 expected:
   status: success
-  confidence_tier: medium
-  known_offset_error_px: 1.2075
-  known_offset_error_tol_px: 0.3175
+  confidence_tier: low
+  known_offset_error_px: 7.0895
+  known_offset_error_tol_px: 0.0665
   techniques:
-    BodyDiscCorrelateNav:
-      known_error: {smallest: 1.003, largest: 1.438, margin: 0.087, low: 0.915, high: 1.525}
-    BodyLimbNav:
-      known_error: {smallest: 1.099, largest: 1.579, margin: 0.0959, low: 1.003, high: 1.675}
     BodyBlobNav:
-      known_error: {smallest: 1.226, largest: 1.658, margin: 0.0864, low: 1.139, high: 1.745}
+      known_error: {smallest: 7.074, largest: 7.106, margin: 0.05, low: 7.023, high: 7.156}
