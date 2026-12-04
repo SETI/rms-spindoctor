@@ -903,8 +903,8 @@ fix gives, so the pointing error does not widen it. The fitted center is itself 
 estimate from noisy pixels. The wing is stronger than the tuned kernel's wing, which is
 too weak beyond 4 pixels.
 
-``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, r0: 3.0, n: 4.0}``,
-from the cohort's two wide angle star frames and nine usable cutouts. Treat it
+``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, wing: {form: moffat, r0: 3.0,
+n: 4.0}}``, from the cohort's two wide angle star frames and nine usable cutouts. Treat it
 as cohort-limited and revisit it when more wide angle star frames land.
 
 Both raw entries state a kernel truncation window (``psf.truncation_px``) of 32
