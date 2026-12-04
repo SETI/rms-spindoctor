@@ -131,8 +131,8 @@ relative to ``sim/render/``):
      - The radiance stage's compositing step: paints the bodies and the ring system
        far to near, applies the ring system to the pixels that go into the stack at
        each depth, enforces the explicit-``range_km`` depth contract on every
-       overlap, dims the stars behind the stack, and replays the stack class by
-       class for differential smear.
+       overlap inside the frame, dims the stars behind the stack, and replays the
+       stack class by class for differential smear.
    * - ``bodies/render.py`` / ``bodies/placement.py``
      - Sends each body to the renderer that draws it, chooses the canvas it is drawn
        on, and moves the drawing into the frame (see :ref:`sim-body-renderer`).
