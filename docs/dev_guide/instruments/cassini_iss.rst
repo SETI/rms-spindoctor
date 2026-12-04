@@ -1566,14 +1566,15 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   The edges become nested hairpins about the ansa, and along their arms the
   rings' radial direction is squeezed to about a twentieth of its length. The
   Keeler gap, 3.7 px wide at the ansa, is under a pixel wide over most of its arc,
-  and fitting both of its edges puts the answer 0.84 px off at a sigma under
-  0.06 px.
+  and fitting both of its edges puts the answer 0.91 to 0.99 px off at a sigma
+  under 0.06 px.
 - ``maxwell_hidden_eccentricity`` draws the Maxwell ringlet with its measured
   eccentricity while the navigator's orbit for it is circular. The fit follows the
   drawn ringlet, about 5 px inward of the circular orbit, and ends 6.8 px off at a
   sigma under 0.1 px. The annulus correlation, pulled by the same ringlet, lands
-  11.8 px off without flagging it. The two answers disagree, and the frame is
-  returned as conflicted.
+  8.95 px off without flagging it. The ensemble does not count the two answers as
+  disagreeing, so the frame is returned as a success at high confidence, 6.8 px
+  off.
 - In ``b_ring_saturated_plateau`` a 12 s exposure saturates the B ring into a flat
   plateau beside the Huygens gap, with the Herschel and Russell gaps in the
   Cassini Division beyond it. The saturated edge pulls the answer 0.06 px farther
