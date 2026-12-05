@@ -7,7 +7,7 @@ import numpy as np
 import numpy.typing as npt
 from pdslogger import PdsLogger
 from scipy.fft import fft2, fftfreq, ifftshift, irfft, irfft2, next_fast_len, rfft, rfft2
-from scipy.ndimage import binary_erosion, gaussian_filter, sobel
+from scipy.ndimage import binary_erosion, distance_transform_edt, gaussian_filter, sobel
 
 from spindoctor.config import IMAGE_LOGGER, logged_section
 from spindoctor.support.correlate_subpixel import (
@@ -945,6 +945,85 @@ def refinement_cross_spectrum(
     return cast(NDArrayComplexType, spec)
 
 
+@dataclass(frozen=True)
+class OutsideLightProbe:
+    """How the correlation measures its answer's pull toward light the model leaves out.
+
+    The final pass refines the winning peak once more on an image whose light farther
+    than ``margin_px`` from the shifted model is replaced by the sky level (see
+    :func:`replace_outside_light`), and reports how far the answer moves.
+
+    Parameters:
+        margin_px: The distance in pixels from the model's footprint within which the
+            image keeps its values.
+        sky_band_px: The width in pixels of the band beyond ``margin_px`` whose median
+            is the sky level.
+    """
+
+    margin_px: float
+    sky_band_px: float
+
+
+def replace_outside_light(
+    image: NDArrayFloatType,
+    mask: NDArrayBoolType,
+    peak_vu: tuple[int, int],
+    *,
+    data_mask: NDArrayBoolType | None,
+    margin_px: float,
+    sky_band_px: float,
+) -> NDArrayFloatType:
+    """Return the image with the light far from the shifted model replaced by sky.
+
+    The model's footprint is ``mask`` moved by the whole-pixel shift ``peak_vu``, the
+    ``(dv, du)`` lag that carries the model onto the image.  Every pixel farther than
+    ``margin_px`` from that footprint takes the sky level, which is the median of the
+    sensor pixels lying between ``margin_px`` and ``margin_px + sky_band_px`` from it.
+    The pixels within ``margin_px`` keep their values, so the limb and the sky just
+    beyond it stay as they were, and so do the pixels outside ``data_mask``.  The
+    footprint may reach past the image edge, and its pixels there count toward the
+    distances.  When no sensor pixel lies in that band, the sky level is ``0.0``.
+
+    Parameters:
+        image: The image, unpadded.
+        mask: The model's mask, at least the shape of ``image``.
+        peak_vu: The whole-pixel shift of the model, as a signed ``(v, u)`` lag.
+        data_mask: Where ``image`` holds sensor data, the shape of ``image``, or
+            ``None`` when every pixel does.
+        margin_px: The distance in pixels from the footprint within which the image
+            keeps its values.
+        sky_band_px: The width in pixels of the band beyond ``margin_px`` whose median
+            is the sky level.
+
+    Returns:
+        A new array of the shape of ``image``.
+    """
+    image_h, image_w = image.shape
+    mask_h, mask_w = mask.shape
+    shift_v, shift_u = peak_vu
+    # The canvas holds the image and the whole shifted footprint, so a footprint pixel
+    # past the image edge still counts toward the distances of the pixels near it.
+    origin_v, origin_u = min(0, shift_v), min(0, shift_u)
+    canvas_h = max(image_h, mask_h + shift_v) - origin_v
+    canvas_w = max(image_w, mask_w + shift_u) - origin_u
+    footprint = np.zeros((canvas_h, canvas_w), dtype=bool)
+    footprint[
+        shift_v - origin_v : shift_v - origin_v + mask_h,
+        shift_u - origin_u : shift_u - origin_u + mask_w,
+    ] = mask
+    distance = distance_transform_edt(~footprint)[
+        -origin_v : -origin_v + image_h, -origin_u : -origin_u + image_w
+    ]
+    band = (distance > margin_px) & (distance <= margin_px + sky_band_px)
+    if data_mask is not None:
+        band &= data_mask
+    sky = float(np.median(image[band])) if band.any() else 0.0
+    keep = distance <= margin_px
+    if data_mask is not None:
+        keep |= ~data_mask
+    return cast(NDArrayFloatType, np.where(keep, image, sky))
+
+
 def evaluate_candidate(
     *,
     corr: NDArrayFloatType,
@@ -1178,6 +1257,7 @@ def navigate_single_scale_kpeaks(
     refine_lowpass_sigma_px: float = 0.0,
     refinement: SubpixelRefinement = 'cross_power',
     covariance: bool = True,
+    outside_light: OutsideLightProbe | None = None,
 ) -> dict[str, Any]:
     """
     One-scale masked NCC + top-K candidate evaluation.
@@ -1219,6 +1299,9 @@ def navigate_single_scale_kpeaks(
         covariance: When True, measure the winning candidate's matched-filter
             covariance at its refined offset (see :func:`_candidate_covariance`).  When
             False, skip it, for a caller that reads only the offset and quality.
+        outside_light: When given, with either cross-power refinement, also measure
+            how far the winner's refined offset moves when the light far from the
+            model is replaced by the sky level (see :class:`OutsideLightProbe`).
 
     Returns:
         A dictionary with the winning candidate's ``offset``, ``quality``,
@@ -1226,6 +1309,9 @@ def navigate_single_scale_kpeaks(
         ``all_candidates``, every evaluated candidate with those five keys, sorted by
         quality with the winner first.  It also has ``peak_vu``, the winner's
         whole-pixel peak as a signed ``(v, u)`` lag before refinement.  With
+        ``outside_light`` given and a cross-power refinement, it has
+        ``outside_light_shift_px``, the distance in pixels the winner's offset moves;
+        without them, or when no peak survives, that key is absent.  With
         ``covariance`` True it also has ``cov``, the winner's ``2x2`` covariance, and
         ``sigma_xy``, the square roots of its diagonal; the other candidates carry no
         covariance.  When no peak survives, the offset is ``(0.0, 0.0)``, the quality
@@ -1378,6 +1464,50 @@ def navigate_single_scale_kpeaks(
         int_to_signed(winner['rc'][0], corr_v),
         int_to_signed(winner['rc'][1], corr_u),
     )
+    if outside_light is not None and refine_spectrum is not None:
+        # The refinement reads the image some pixels beyond the model's footprint,
+        # through its low-pass and high-pass filters and through the shifts it tries.
+        # Bright light there that the model leaves out, such as a far body beside the
+        # limb, a ring, or the spill around a saturated body, pulls the answer toward
+        # it (#1050).  How far the answer moves when that light is replaced by the sky
+        # measures how much of it rests on light the model does not predict.
+        del refine_spectrum
+        sky_spectrum = refinement_cross_spectrum(
+            pad_top_left(
+                replace_outside_light(
+                    image_raw,
+                    mask,
+                    result['peak_vu'],
+                    data_mask=data_mask,
+                    margin_px=outside_light.margin_px,
+                    sky_band_px=outside_light.sky_band_px,
+                ),
+                padded_h,
+                padded_w,
+            ),
+            pad_top_left(model_raw, padded_h, padded_w),
+            mask_pad[:padded_h, :padded_w],
+            lowpass_sigma_px=refine_lowpass_sigma_px,
+            highpass_sigma_px=HIGHPASS_SIGMA_PX if refinement == 'highpass_cross_power' else 0.0,
+        )
+        sky_offset = evaluate_candidate(
+            corr=corr,
+            refine_spectrum=sky_spectrum,
+            rc=winner['rc'],
+            upsample_factor=upsample_factor,
+            refinement=refinement,
+            logger=None,
+        )['offset']
+        del sky_spectrum
+        result['outside_light_shift_px'] = math.hypot(
+            sky_offset[0] - winner['offset'][0], sky_offset[1] - winner['offset'][1]
+        )
+        if logger is not None:
+            logger.debug(
+                '  Light beyond %.1f px of the model moves the winner by %.3f px',
+                outside_light.margin_px,
+                result['outside_light_shift_px'],
+            )
     if covariance:
         # The residual behind the covariance is measured for the winner alone: no
         # caller reads another candidate's covariance, and it is the most expensive
@@ -1476,6 +1606,7 @@ def navigate_with_pyramid_kpeaks(
     logger: PdsLogger | None = None,
     *,
     final_refinement: SubpixelRefinement = 'cross_power',
+    outside_light: OutsideLightProbe | None = None,
     prior_overruled_is_spurious: bool = False,
 ) -> dict[str, Any]:
     """TODO Clean this up
@@ -1519,7 +1650,8 @@ def navigate_with_pyramid_kpeaks(
               when the raw surface has a broad plateau -- e.g., a body that
               fills or overflows the FOV, where only the limb carries
               unique-alignment signal.
-            - ``'auto'``: run both modes, pick the more confident result. A
+            - ``'auto'``: run both modes, pick the more confident result.  A
+              result with a peak beats one whose pass came back empty.  Next, a
               non-spurious result beats a spurious one.  Next, a peak inside the
               search window beats a peak at its edge.  Last, the higher quality
               wins, and raw wins a tie.  A NaN quality ranks last, so any finite
@@ -1540,6 +1672,9 @@ def navigate_with_pyramid_kpeaks(
             pass (see :func:`evaluate_candidate`).  Every coarser pyramid level uses
             ``'cross_power'`` whatever this is, so the level shifts and the
             ``consistency`` computed from them do not depend on it.
+        outside_light: When given, the final pass also measures how far its answer
+            moves when the light far from the model is replaced by the sky level (see
+            :class:`OutsideLightProbe`); only the cross-power refinements measure it.
         prior_overruled_is_spurious: Only for ``use_gradient='auto'``.  When True,
             the mode choice treats a result with ``prior_overruled`` set as spurious,
             so a mode whose answer the caller would discard loses to one it keeps.
@@ -1558,6 +1693,7 @@ def navigate_with_pyramid_kpeaks(
         - quality: The quality of the navigation.
         - metric: The metric used for the navigation.
         - consistency: The consistency of the navigation.
+        - spurious: True if the navigation is spurious, False otherwise.
         - spurious: True if the navigation is spurious, False otherwise.  It is
           True when the quality is below ``quality_thresh`` or NaN, when the
           consistency exceeds ``consistency_tol``, or when ``at_edge`` is True.
@@ -1568,6 +1704,10 @@ def navigate_with_pyramid_kpeaks(
           prior penalty, so the full-resolution surface prefers a different answer
           from the one the coarser levels led to.  It does not set ``spurious``; each
           caller decides what the disagreement means for its own answer.
+        - outside_light_shift_px: How far in pixels the final pass's answer moves
+          when the light far from the model is replaced by the sky level.  Present
+          only when ``outside_light`` is given, the final refinement is a cross-power
+          one, and the final pass found a peak.
 
     Notes:
         The metrics are:
@@ -1623,6 +1763,7 @@ def navigate_with_pyramid_kpeaks(
             localization_uncertainty_scale=localization_uncertainty_scale,
             logger=logger,
             final_refinement=final_refinement,
+            outside_light=outside_light,
         )
         logger.debug('Auto-gradient: running gradient-magnitude pass')
         result_grad = navigate_with_pyramid_kpeaks(
@@ -1644,6 +1785,7 @@ def navigate_with_pyramid_kpeaks(
             localization_uncertainty_scale=localization_uncertainty_scale,
             logger=logger,
             final_refinement=final_refinement,
+            outside_light=outside_light,
         )
         # Pick the better result by ordered tiers. At-edge comes before
         # quality: a mode with no real peak will often drift to the search
@@ -1651,9 +1793,15 @@ def navigate_with_pyramid_kpeaks(
         # the resulting false peak can still score high quality against a
         # plateau of similar values -- so an at-edge result must lose to any
         # interior result even if the interior result has lower quality.
-        #   1. Non-spurious beats spurious.
-        #   2. Not-at-edge beats at-edge.
-        #   3. Higher quality wins within the same tier, and raw wins a tie.  A NaN
+        #   1. A pass that found a peak beats one that found none.  A pass with no
+        #      peak returns quality -inf and offset (0, 0) with at_edge False, so
+        #      without this tier its empty answer beat a peak at the window edge, and
+        #      the correlation came back empty although one mode had found a peak
+        #      (#1044).  A NaN quality belongs to a peak whose quality cannot be
+        #      measured, so it counts as found.
+        #   2. Non-spurious beats spurious.
+        #   3. Not-at-edge beats at-edge.
+        #   4. Higher quality wins within the same tier, and raw wins a tie.  A NaN
         #      quality ranks last (quality_rank_key), so a finite quality beats it.
         #      If both are NaN, neither answer is better, and gradient wins, as it
         #      did before NaN was ranked (#943).  This matters because the winning
@@ -1663,16 +1811,26 @@ def navigate_with_pyramid_kpeaks(
         #      ``prior_overruled_is_spurious``, so tier 1 also counts that flag and
         #      the mode choice does not hand it an answer it will throw away.  The
         #      returned ``spurious`` stays caller-neutral.
-        raw_tier = (_tier_clean(result_raw), not result_raw['at_edge'])
-        grad_tier = (_tier_clean(result_grad), not result_grad['at_edge'])
+        raw_tier = (
+            result_raw['quality'] != -math.inf,
+            _tier_clean(result_raw),
+            not result_raw['at_edge'],
+        )
+        grad_tier = (
+            result_grad['quality'] != -math.inf,
+            _tier_clean(result_grad),
+            not result_grad['at_edge'],
+        )
         both_nan = math.isnan(result_raw['quality']) and math.isnan(result_grad['quality'])
         reason_parts = []
         if raw_tier != grad_tier:
             winner = result_raw if raw_tier > grad_tier else result_grad
             chosen = 'raw' if raw_tier > grad_tier else 'gradient'
             if raw_tier[0] != grad_tier[0]:
-                reason_parts.append('non-spurious beats spurious')
+                reason_parts.append('a found peak beats a missing one')
             if raw_tier[1] != grad_tier[1]:
+                reason_parts.append('non-spurious beats spurious')
+            if raw_tier[2] != grad_tier[2]:
                 reason_parts.append('interior beats at-edge')
         elif not both_nan and quality_rank_key(result_raw['quality']) >= quality_rank_key(
             result_grad['quality']
@@ -1829,6 +1987,7 @@ def navigate_with_pyramid_kpeaks(
         # with ``consistency_tol`` (2 px by default): refining them on the NCC moved
         # Cassini WAC ring frames across it and marked good results spurious (#929).
         refinement=final_refinement,
+        outside_light=outside_light,
         logger=logger,
     )
 
@@ -1922,6 +2081,8 @@ def navigate_with_pyramid_kpeaks(
         'used_gradient': bool(use_gradient),
         'top_k_peaks': top_k_peaks,
     }
+    if 'outside_light_shift_px' in result:
+        ret['outside_light_shift_px'] = result['outside_light_shift_px']
 
     logger.debug(
         f'Correlation result: '
@@ -1932,78 +2093,3 @@ def navigate_with_pyramid_kpeaks(
     )
 
     return ret
-
-
-# ==============================================================
-# Whole-pixel peak quality alone
-# ==============================================================
-
-
-@dataclass(frozen=True)
-class NccPeak:
-    """The strongest whole-pixel peak of a masked NCC surface and its quality.
-
-    Parameters:
-        offset_vu: The ``(dv, du)`` shift of the peak, in whole pixels, with the sign
-            convention of :func:`navigate_single_scale_kpeaks`.
-        quality: The peak's peak-to-sidelobe ratio (:func:`psr_metric`), or ``-inf``
-            when no shift in the search limit is valid.  It can be NaN, as
-            :func:`psr_metric` can.
-        ncc: The NCC at the peak, or ``-inf`` when no shift in the search limit is
-            valid.
-    """
-
-    offset_vu: tuple[int, int]
-    quality: float
-    ncc: float
-
-
-def ncc_peak_quality(
-    image: NDArrayFloatType,
-    model: NDArrayFloatType,
-    mask: NDArrayBoolType,
-    *,
-    max_offset_vu: tuple[int, int] | None,
-    data_mask: NDArrayBoolType | None = None,
-) -> NccPeak:
-    """Find the strongest masked NCC peak and its quality, refining nothing.
-
-    The surface, the search limit, and the peak are those of
-    :func:`navigate_single_scale_kpeaks` called on the same surfaces with
-    ``use_gradient=False`` and ``max_peaks=1``, and the quality is the
-    peak-to-sidelobe ratio that function reports for that peak with no prior.  The
-    peak is not refined to a fraction of a pixel and no covariance is measured, so a
-    call costs one masked NCC and its peak search.  A caller comparing many models
-    against one image, such as a search over a rotation of the model, gets the same
-    ranking of models from these qualities as from that function's, at a fraction of
-    its cost.
-
-    The model must be at least as large as the image in both dimensions, as it must
-    be for :func:`navigate_single_scale_kpeaks`.  That function raises
-    ``ValueError`` for a smaller model before it searches.  This one does not check,
-    and its peak and quality for a smaller model are not defined.
-
-    Parameters:
-        image: The image surface, unpadded.
-        model: The model surface, unpadded, at least as large as ``image`` in both
-            dimensions.
-        mask: The model mask, the shape of ``model``.
-        max_offset_vu: The search limit ``(max_dv, max_du)`` in pixels, applied as
-            :func:`nms_topk` applies it, or ``None`` for no limit.
-        data_mask: Where ``image`` holds sensor data, or ``None``; see
-            :func:`masked_ncc`.
-
-    Returns:
-        The peak's whole-pixel shift and its quality.  When no shift in the search
-        limit is valid, the shift is ``(0, 0)`` and the quality ``-inf``.
-    """
-    corr = _padded_ncc_surface(image, model, mask, data_mask=data_mask).corr
-    peaks = nms_topk(corr, k=1, max_offset_vu=max_offset_vu)
-    if not peaks:
-        return NccPeak(offset_vu=(0, 0), quality=-math.inf, ncc=-math.inf)
-    row, col, value = peaks[0]
-    return NccPeak(
-        offset_vu=(int_to_signed(row, corr.shape[0]), int_to_signed(col, corr.shape[1])),
-        quality=psr_metric(corr, (row, col)),
-        ncc=float(value),
-    )

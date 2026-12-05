@@ -9,11 +9,11 @@ exposure_sec: 1.0
 # emits a LIMB_ARC -- the silhouette boundary sampled into a vertex polyline with
 # outward normals -- which BodyLimbNav fits against the image-edge distance
 # transform to recover the planted offset.  The phase is low enough that most of
-# the boundary is the sunward lit limb (a sharp image edge); above ~60 deg the
-# boundary is mostly terminator and the model emits no limb (the body is then a
-# blob).  The full ensemble still recovers via the disc correlation, so this
-# scene doubles as a disc scene; the dedicated test pins BodyLimbNav to prove the
-# limb path.
+# the boundary is the sunward lit limb (a sharp image edge); at high phase the lit
+# limb shrinks to the outer edge of a crescent and the terminator takes up the
+# rest of the outline.  The full ensemble still recovers via the disc
+# correlation, so this scene doubles as a disc scene; the dedicated test pins
+# BodyLimbNav to prove the limb path.
 bodies:
   - name: RHEA
     center_v: 110.0

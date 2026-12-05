@@ -16,6 +16,7 @@ scene's mapping, which stays the scene's saved form.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -46,8 +47,11 @@ __all__ = [
     'DEFAULT_COMPANION_DELTA_MAG',
     'NOISE_SEED_MAX',
     'SKY_COUNTS_DEFAULTS',
+    'SKY_COUNTS_LATITUDE_LAW',
+    'SKY_COUNTS_REFERENCE_LATITUDE_DEG',
     'Expected',
     'ExpectedBand',
+    'ExpectedOutlier',
     'ExpectedStatus',
     'ExpectedTechnique',
     'ExpectedTier',
@@ -55,9 +59,11 @@ __all__ = [
     'NoiseSeed',
     'Scene',
     'SkyCounts',
+    'SkyCountsLatitudeLaw',
     'SpkError',
     'Star',
     'StarCompanion',
+    'sky_counts_law',
 ]
 
 #: The largest ``noise_seed``: the scene editor's control stops at the 32-bit limit.
@@ -71,13 +77,79 @@ NoiseSeed = Annotated[Int, AfterValidator(IntWithin(0, NOISE_SEED_MAX))]
 #: How much fainter a companion is than its star when the scene leaves it out, in magnitudes.
 DEFAULT_COMPANION_DELTA_MAG = 0.0
 
-#: The value each ``sky_counts`` key takes when a scene leaves it out.  Together they
-#: give the count law at mid galactic latitude.  A density factor of 1 leaves the counts
-#: unscaled, and the diffuse floor is 0.
+
+@dataclass(frozen=True, kw_only=True)
+class SkyCountsLatitudeLaw:
+    """The background-sky count law's dependence on galactic latitude.
+
+    The cumulative count of stars brighter than Johnson V magnitude m, per square
+    degree, is ``10 ** (a + b * m)``.  Both ``a`` and ``b`` grow linearly with
+    ``g = log10(1 / sin(max(|latitude|, cap_deg)))``, which is 0 at the galactic poles
+    and largest within ``cap_deg`` of the galactic plane.
+
+    Parameters:
+        a_pole: The intercept ``a`` at the galactic poles.
+        a_per_dex: How much ``a`` grows per unit of ``g``.
+        b_pole: The slope ``b`` at the galactic poles.
+        b_per_dex: How much ``b`` grows per unit of ``g``.
+        cap_deg: The latitude, in degrees, within which the law stops changing.
+    """
+
+    a_pole: float
+    a_per_dex: float
+    b_pole: float
+    b_per_dex: float
+    cap_deg: float
+
+
+#: The count law fitted to UCAC4 star counts over V 10 to 16, the range where UCAC4 is
+#: complete, on 1500 random one-degree patches.  The fit's RMS residual is 0.04 dex.
+#: Brighter than V 10 the law overestimates the Tycho-2 counts, by a factor of 1.4 to 2.3
+#: at V 8.  On the 12 image-library Cassini ISS and LORRI star frames whose stars could
+#: be measured, the law's count to each frame's depth over the detected count has a
+#: median of 0.99, and 8 of the 12 lie within a factor of 2.  The criterion, fixed before
+#: the comparison, was a median within a factor of 1.5 and two thirds of the frames
+#: within a factor of 2.  The study is ``util/sim_realism/sim_realism_sky_counts.py``.
+SKY_COUNTS_LATITUDE_LAW = SkyCountsLatitudeLaw(
+    a_pole=-2.249,
+    a_per_dex=-0.769,
+    b_pole=0.2960,
+    b_per_dex=0.1461,
+    cap_deg=9.47,
+)
+
+#: The galactic latitude of the default count law, in degrees.  Half the sky lies
+#: farther than this from the galactic plane, and half nearer.
+SKY_COUNTS_REFERENCE_LATITUDE_DEG = 30.0
+
+
+def sky_counts_law(
+    galactic_latitude_deg: float, *, law: SkyCountsLatitudeLaw = SKY_COUNTS_LATITUDE_LAW
+) -> tuple[float, float]:
+    """Return the count law's ``a`` and ``b`` at a galactic latitude.
+
+    Parameters:
+        galactic_latitude_deg: The galactic latitude in degrees, either sign.
+        law: The latitude law.
+
+    Returns:
+        ``(a, b)``: the cumulative count of stars brighter than magnitude m is
+        ``10 ** (a + b * m)`` per square degree.
+    """
+    latitude = max(abs(galactic_latitude_deg), law.cap_deg)
+    g = -math.log10(math.sin(math.radians(latitude)))
+    return law.a_pole + law.a_per_dex * g, law.b_pole + law.b_per_dex * g
+
+
+_REFERENCE_A, _REFERENCE_B = sky_counts_law(SKY_COUNTS_REFERENCE_LATITUDE_DEG)
+
+#: The value each ``sky_counts`` key takes when a scene leaves it out.  ``a`` and ``b``
+#: give the count law at :data:`SKY_COUNTS_REFERENCE_LATITUDE_DEG`.  A density factor of 1
+#: leaves the counts unscaled, and the diffuse floor is 0.
 SKY_COUNTS_DEFAULTS: Mapping[str, float] = MappingProxyType(
     {
-        'a': -3.1,
-        'b': 0.34,
+        'a': _REFERENCE_A,
+        'b': _REFERENCE_B,
         'density_factor': 1.0,
         'diffuse_e_per_px': 0.0,
     }
@@ -110,11 +182,13 @@ class StarCompanion:
         'companion out of the render.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=200.0, decimals=3),
+        label='Separation (px)',
     )
     delta_mag: Float | None = optional(
         'truth',
         'How much fainter the companion is than the star as drawn, in magnitudes.',
         default=DEFAULT_COMPANION_DELTA_MAG,
+        label='Magnitude change (drawn)',
     )
     angle_deg: Float | None = optional(
         'truth',
@@ -140,12 +214,14 @@ class Star(IdealizedStar):
         'along v, in pixels, added to the scene-wide ``star_catalog_scatter_px`` draw.',
         default=0.0,
         editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=3),
+        label='Catalog error v (px)',
     )
     catalog_error_u: Float | None = optional(
         'truth',
         "The drawn star's offset from its catalog position along u, in pixels.",
         default=0.0,
         editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=3),
+        label='Catalog error u (px)',
     )
     companion: StarCompanion | None = optional(
         'truth',
@@ -181,12 +257,14 @@ class SpkError:
         'The displacement along v at the reference range, in pixels.',
         default=0.0,
         editor=EditorHint(minimum=-500.0, maximum=500.0, decimals=3, step=0.5),
+        label='Displacement v (px)',
     )
     du_px: Float | None = optional(
         'truth',
         'The displacement along u at the reference range, in pixels.',
         default=0.0,
         editor=EditorHint(minimum=-500.0, maximum=500.0, decimals=3, step=0.5),
+        label='Displacement u (px)',
     )
     reference_range_km: Positive | None = optional(
         'truth',
@@ -217,11 +295,13 @@ class SkyCounts:
         'The intercept of the cumulative count law: log10 of the stars per square '
         'degree brighter than magnitude 0.',
         default=SKY_COUNTS_DEFAULTS['a'],
+        label='Count law intercept a',
     )
     b: Float | None = optional(
         'truth',
         "The count law's slope: how much log10 of the cumulative count grows per magnitude.",
         default=SKY_COUNTS_DEFAULTS['b'],
+        label='Count law slope b',
     )
     density_factor: NonNeg | None = optional(
         'truth',
@@ -233,6 +313,7 @@ class SkyCounts:
         "A flat diffuse-sky floor per detector pixel, in the detector's own units: "
         'electrons on a CCD, and DN on a vidicon, which has no electron domain.',
         default=SKY_COUNTS_DEFAULTS['diffuse_e_per_px'],
+        label='Diffuse sky per pixel',
     )
 
 
@@ -282,6 +363,53 @@ class ExpectedBand:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ExpectedOutlier:
+    """One measured draw whose error lies far from the others, held to a band of its own.
+
+    The draw is the scene with one seed replaced: ``random_seed`` for a draw that
+    redraws the scene's random content, or ``noise_seed`` for a draw of the detector
+    noise alone.
+
+    Parameters:
+        random_seed: The draw's ``random_seed``.
+        noise_seed: The draw's ``noise_seed``.
+        known_error: The band around the draw's error, in pixels.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    random_seed: Int | None = optional(
+        'test',
+        "The draw's ``random_seed``. Exactly one of ``random_seed`` and ``noise_seed`` "
+        'identifies the draw.',
+        when_absent='the draw is named by ``noise_seed``',
+    )
+    noise_seed: NoiseSeed | None = optional(
+        'test',
+        "The draw's ``noise_seed``. Exactly one of ``random_seed`` and ``noise_seed`` "
+        'identifies the draw.',
+        when_absent='the draw is named by ``random_seed``',
+    )
+    known_error: ExpectedBand = required(
+        'test',
+        "The band, in pixels, around the draw's error, with the measurement it came from.",
+    )
+
+    def __post_init__(self) -> None:
+        """Refuse a draw named by both seeds or by neither.
+
+        Raises:
+            RuleError: If both ``random_seed`` and ``noise_seed`` are set, or neither is.
+        """
+        if (self.random_seed is None) == (self.noise_seed is None):
+            raise RuleError(
+                'an outlier draw is named by exactly one of random_seed and noise_seed',
+                at=('random_seed',),
+                reads=('random_seed', 'noise_seed'),
+            )
+
+
+@dataclass(frozen=True, kw_only=True)
 class ExpectedTechnique:
     """The bands that check one technique's answer, or the fused answer.
 
@@ -290,6 +418,8 @@ class ExpectedTechnique:
         known_error: The band around a known wrong answer's error.
         sigma_band: The band on the fused error in sigmas, for a scene above the limit
             for a known reason.
+        outliers: The measured draws left out of ``tolerance`` or ``known_error``, each
+            held to a band of its own.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -312,6 +442,14 @@ class ExpectedTechnique:
         'covariance, for a scene that sits above the usual limit for a known reason. It '
         'applies to the ``fused`` entry.',
         when_absent='the usual limit',
+    )
+    outliers: tuple[ExpectedOutlier, ...] | None = optional(
+        'test',
+        'The measured draws whose error lies far from the rest for a known reason. The '
+        '``tolerance`` or ``known_error`` beside them is measured over the other draws, '
+        'and each outlier draw is held to its own band, so a fix shows as a change. It '
+        'needs a ``tolerance`` or a ``known_error``.',
+        when_absent='every measured draw sets the band',
     )
 
 
@@ -409,10 +547,18 @@ class Expected:
                 partner, the known-error check lacks its error, its tolerance, or a
                 ``success`` status, a technique declares both a ``tolerance`` and a
                 ``known_error``, a ``sigma_band`` sits under a key other than
-                ``fused``, or the block mixes a threshold-adjacent check with a pinned
-                outcome or lacks both.
+                ``fused``, a technique lists outlier draws without a ``tolerance`` or a
+                ``known_error``, or the block mixes a threshold-adjacent check with a
+                pinned outcome or lacks both.
         """
         for technique, entry in (self.techniques or {}).items():
+            if entry.outliers and entry.tolerance is None and entry.known_error is None:
+                raise RuleError(
+                    f'technique {technique!r} lists outlier draws without a tolerance or '
+                    'known_error measured over the other draws',
+                    at=('techniques', technique, 'outliers'),
+                    reads=('techniques',),
+                )
             if entry.tolerance is not None and entry.known_error is not None:
                 raise RuleError(
                     f'technique {technique!r} declares both tolerance and known_error '
@@ -531,12 +677,14 @@ class Scene(IdealizedScene):
         'The planted pointing offset along v, in pixels, which moves every body, ring, and star.',
         default=0.0,
         editor=EditorHint(minimum=-10000.0, maximum=10000.0, decimals=3),
+        label='Offset v (px)',
     )
     offset_u: Float | None = optional(
         'truth',
         'The planted pointing offset along u, in pixels, which moves every body, ring, and star.',
         default=0.0,
         editor=EditorHint(minimum=-10000.0, maximum=10000.0, decimals=3),
+        label='Offset u (px)',
     )
     offset_rotation_deg: Float | None = optional(
         'truth',
@@ -551,6 +699,7 @@ class Scene(IdealizedScene):
         "The render's oversampling factor.",
         when_absent='4 with an active PSF, else 1',
         editor=EditorHint(minimum=1, maximum=8),
+        label='Oversampling factor',
     )
     star_catalog_scatter_px: NonNeg | None = optional(
         'truth',
@@ -622,17 +771,20 @@ class Scene(IdealizedScene):
     )
 
     def __post_init__(self) -> None:
-        """Refuse another format version, and an object without a range under spk_error.
+        """Refuse another format version, a missing range, and an outlier on the own draw.
 
         The parallax a planted ``spk_error`` gives an object scales as
         ``reference_range_km / range_km``, so every body and the ring system need a
-        ``range_km`` when the scene sets ``spk_error``.
+        ``range_km`` when the scene sets ``spk_error``.  The scene's own draw is checked
+        against the band that leaves its outliers out, so it cannot be one of them.
 
         Raises:
-            RuleError: If the scene is in another format version, or ``spk_error`` is set
-                and a body or the ring system has no ``range_km``.
+            RuleError: If the scene is in another format version, an outlier draw uses
+                the scene's own ``random_seed`` or the seed used by its detector noise, or
+                ``spk_error`` is set and a body or the ring system has no ``range_km``.
         """
         super().__post_init__()
+        self._refuse_own_draw_as_outlier()
         if self.spk_error is None:
             return
         for index, body in enumerate(self.bodies or ()):
@@ -648,3 +800,25 @@ class Scene(IdealizedScene):
                 at=('ring_system', 'range_km'),
                 reads=('spk_error', ('ring_system', 'range_km')),
             )
+
+    def _refuse_own_draw_as_outlier(self) -> None:
+        """Refuse an outlier draw that renders the same frame as the scene's own draw.
+
+        Raises:
+            RuleError: If an outlier's ``random_seed`` is the scene's, or its ``noise_seed``
+                is the seed the scene's detector noise uses.
+        """
+        if self.expected is None:
+            return
+        own_noise = self.random_seed if self.noise_seed is None else self.noise_seed
+        for technique, entry in (self.expected.techniques or {}).items():
+            for index, outlier in enumerate(entry.outliers or ()):
+                for key, own in (('random_seed', self.random_seed), ('noise_seed', own_noise)):
+                    if getattr(outlier, key) == own:
+                        at = ('expected', 'techniques', technique, 'outliers', index, key)
+                        raise RuleError(
+                            f"outlier {key} {own} is the scene's own draw, which is "
+                            'checked by the band beside the outliers',
+                            at=at,
+                            reads=(at, 'random_seed', 'noise_seed'),
+                        )

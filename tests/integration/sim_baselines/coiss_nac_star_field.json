@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8105005257007594,
-  "confidence_rank": "medium",
-  "offset_du_px": 31.795734878378912,
-  "offset_dv_px": -23.34500935258507,
+  "confidence": 0.9470388440955639,
+  "confidence_rank": "high",
+  "offset_du_px": 31.768505173786323,
+  "offset_dv_px": -23.42024697882264,
   "scene_name": "coiss_nac_star_field",
   "status": "success"
 }

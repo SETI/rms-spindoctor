@@ -34,42 +34,51 @@ unit its caller uses, consistently.  Scene values are ring-plane pixels (the
 the orbit, which projects to that many image pixels along the line of nodes
 and is foreshortened by ``sin(B)`` across it).  The one ``_px`` exception, a
 moonlet's ``radius_px``, is a radius on the sky in image pixels, and nothing
-here reads it.  The renderer scales the ring-plane values by its oversampling
-factor onto the render grid (:meth:`RingOrbit.scaled`) and the navigator-side
-model uses them unscaled.  Angles are degrees, except the radian longitudes
-``lam`` and the edge wave's damping.
+here reads it.  A length that the scene gives in km (a ``_km`` key) is divided by the
+ring system's ``km_per_pixel`` as the orbit is built (:func:`ring_orbit`), so it
+reaches the functions here in ring-plane pixels too.  The renderer scales the
+ring-plane values by its oversampling factor onto the render grid
+(:meth:`RingOrbit.scaled`) and the navigator-side model uses them unscaled.
+Angles are degrees, except the radian longitudes ``lam`` and the edge wave's
+damping.
 
-Every function takes explicit geometry arguments; the only scene fragment
-read here is the per-feature ``orbit`` mapping (via
-:func:`ring_orbit_from_mapping`), which is an idealized block both sides are
-entitled to, so no truth-side information can cross the information boundary
-here (see ``spindoctor.sim.scene``).  The renderer applies its planted
-``orbit_error`` truth values on its own side, before calling in.
+Every function takes explicit geometry arguments; the only part of a scene
+read here is a feature's typed ``orbit`` block (via :func:`ring_orbit`), which is
+an idealized block both sides are entitled to, so no truth-side information can
+cross the information boundary here (see ``spindoctor.sim.scene``).  The renderer
+applies its planted ``orbit_error`` truth values on its own side, before calling in.
 """
 
+from __future__ import annotations
+
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Any, cast
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
+if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
+
 __all__ = [
     'RingEdgeWave',
+    'RingInclinationMode',
     'RingOrbit',
     'RingOrbitMode',
     'compute_antialiasing_shade',
     'compute_edge_radii_array',
     'compute_edge_radius_at_angle',
     'compute_edge_wave_dr',
+    'compute_orbit_heights',
     'compute_orbit_radii',
+    'ring_length_px',
     'ring_los_depth',
-    'ring_orbit_from_mapping',
+    'ring_orbit',
     'ring_plane_from_sky',
     'ring_radial_scale',
     'ring_sky_from_plane',
@@ -224,27 +233,55 @@ def _edge_radii(
 
 @dataclass(frozen=True)
 class RingOrbitMode:
-    """One m >= 2 radial mode of a ring-feature orbit.
+    """One radial mode of a ring-feature orbit, on top of the base ellipse.
 
-    The mode perturbs the edge radius by ``-amp * cos(m * (lam - peri))``
+    The mode perturbs the edge radius by ``-amp * cos(m * (lam - peri(t)))``
     with ``lam`` the ring-plane longitude from the ascending node, so for a
     pure m-mode on a circular base orbit ``r(lam) = a - amp * cos(m * (lam -
-    peri))`` exactly (the normative closed form).  ``amp`` is ``a * e`` in
-    the same radial units as the semimajor axis; ``peri`` is the longitude
-    of one of the mode's ``m`` pericenters in degrees, in the ring-plane frame
-    (the sky node angle never enters the orbit model).  The scene keys are
-    ``amp_px`` and ``peri_deg``.  Unlike the mode-1 ``long_peri``, ``peri``
-    stays fixed in time: :func:`compute_orbit_radii` precesses only mode 1.
+    peri))`` exactly (the normative closed form).  A breathing mode (``m = 0``)
+    perturbs it by ``-amp * cos(peri(t))`` at every longitude.  ``peri(t)`` is
+    ``peri + speed * days``, the days counted from the ring epoch, so the
+    pattern turns at ``speed``.  These are the forms of the production ring
+    model's radial modes, where the pericenter is the radial minimum.  ``amp``
+    is in the same radial units as the semimajor axis; ``peri`` is the
+    longitude of one of the mode's ``abs(m)`` pericenters in degrees, in the
+    ring-plane frame (the sky node angle never enters the orbit model).  The
+    scene keys are ``amp_px`` or ``amp_km``, ``peri_deg``, and
+    ``pattern_speed_deg_per_day``.
 
     Parameters:
-        m: Mode number (2 or greater; the mode-1 shape is the base ellipse).
+        m: Mode number: any integer, 0 for a breathing mode.
         amp: Radial amplitude in the orbit's radial units.
-        peri: Pericenter longitude in degrees (ring-plane frame).
+        peri: Pericenter longitude at the ring epoch, in degrees (ring-plane frame).
+        speed: Pattern speed, in degrees per day.
     """
 
     m: int
     amp: float
     peri: float
+    speed: float = 0.0
+
+
+@dataclass(frozen=True)
+class RingInclinationMode:
+    """One inclination mode of a ring-feature orbit: a vertical warp of the edge.
+
+    The edge's height above the ring plane is ``amp * sin(m * (lam - node(t)))``
+    with ``node(t) = node + speed * days``; at ``m = 1`` the edge is tilted as a
+    whole.  The scene keys are ``amp_px`` or ``amp_km``, ``node_deg``, and
+    ``pattern_speed_deg_per_day``.
+
+    Parameters:
+        m: Mode number, 1 or greater.
+        amp: Vertical amplitude in the orbit's radial units.
+        node: Ascending node longitude at the ring epoch, in degrees (ring-plane frame).
+        speed: Pattern speed, in degrees per day.
+    """
+
+    m: int
+    amp: float
+    node: float
+    speed: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -300,8 +337,14 @@ class RingOrbit:
         ae: Eccentricity times semimajor axis, same unit.
         long_peri: Mode-1 pericenter longitude in degrees (ring-plane frame).
         rate_peri: Mode-1 pericenter precession rate in degrees/day.
-        modes: The m >= 2 radial modes.
+        modes: The radial modes.
         edge_wave: The satellite edge wave, or None.
+        inclination_modes: The inclination modes, which give the edge a height.
+        height_to_radius: The in-plane radial shift that one unit of height shows as,
+            per unit of ``sin(lam)``, or 0 to leave the heights out of the radii.  The
+            image side sets it to the orthographic projection's ``cot(B)``; the
+            navigator side leaves it 0, as the production ring model leaves inclination
+            modes out.
     """
 
     a: float
@@ -310,8 +353,10 @@ class RingOrbit:
     rate_peri: float
     modes: tuple[RingOrbitMode, ...] = ()
     edge_wave: RingEdgeWave | None = None
+    inclination_modes: tuple[RingInclinationMode, ...] = ()
+    height_to_radius: float = 0.0
 
-    def widened(self, dr: float) -> 'RingOrbit':
+    def widened(self, dr: float) -> RingOrbit:
         """The same orbit shape displaced outward by ``dr`` radial units.
 
         A feature's outer edge is its inner-edge orbit widened by the radial
@@ -326,15 +371,15 @@ class RingOrbit:
         """
         return replace(self, a=self.a + dr)
 
-    def scaled(self, factor: float) -> 'RingOrbit':
+    def scaled(self, factor: float) -> RingOrbit:
         """The orbit with every radial quantity scaled by ``factor``.
 
-        Used to move detector-pixel scene values onto an oversampled render
-        grid: radii and radial amplitudes scale; angles, rates, and the
+        Used to move a detector-pixel scene orbit onto a render grid finer than the
+        detector: radii and radial amplitudes scale; angles, rates, and the
         (angular) edge-wave damping do not.
 
         Parameters:
-            factor: The radial scale factor (the oversampling factor).
+            factor: The radial scale factor, the render grid's factor.
 
         Returns:
             The scaled orbit.
@@ -344,6 +389,7 @@ class RingOrbit:
             a=self.a * factor,
             ae=self.ae * factor,
             modes=tuple(replace(m, amp=m.amp * factor) for m in self.modes),
+            inclination_modes=tuple(replace(m, amp=m.amp * factor) for m in self.inclination_modes),
             edge_wave=(
                 None
                 if self.edge_wave is None
@@ -356,47 +402,131 @@ class RingOrbit:
         )
 
 
-def ring_orbit_from_mapping(orbit: Mapping[str, Any]) -> RingOrbit:
-    """Parse a validated per-feature ``orbit`` scene mapping into a RingOrbit.
+def ring_length_px(px: float | None, km: float | None, *, km_per_pixel: float) -> float | None:
+    """A ring-plane length in ring-plane pixels, from whichever of its two keys is set.
+
+    A ring-plane length key has a pixel form and, for the keys that a catalog supplies, a km
+    form; a block sets at most one of the two.  A km value is turned into ring-plane
+    pixels by the ring system's scale.
+
+    Parameters:
+        px: The length's ``_px`` key, or None.
+        km: The length's ``_km`` key, or None.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
+
+    Returns:
+        ``px`` when it is set, else ``km / km_per_pixel`` when ``km`` is set, else None.
+    """
+    if px is not None:
+        return float(px)
+    if km is not None:
+        return float(km) / km_per_pixel
+    return None
+
+
+def ring_orbit(orbit: RingFeatureOrbit, *, km_per_pixel: float) -> RingOrbit:
+    """Build a RingOrbit from a feature's typed ``orbit`` block.
 
     This is the single interpretation of the idealized orbit block, shared by
     the image-side renderer and the navigator-side model so both sides apply
     the same defaults to the same catalog values.  An optional key that the block
-    leaves out takes its default.
+    leaves out takes its default, and a length given in km is turned into
+    ring-plane pixels by the ring system's scale.
 
     Parameters:
-        orbit: The validated ``ring_system.features[].orbit`` mapping.
+        orbit: The ``ring_system.features[].orbit`` block.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
-        The parsed orbit, its radial fields in ring-plane pixels.
+        The orbit, its radial fields in ring-plane pixels.
     """
+
+    def length(px: float | None, km: float | None) -> float:
+        """A length of the block in ring-plane pixels; 0 when both keys are unset."""
+        return value_or(ring_length_px(px, km, km_per_pixel=km_per_pixel), 0.0)
+
     modes = tuple(
         RingOrbitMode(
-            m=int(mode['m']),
-            amp=float(scene_value(mode, 'amp_px', 0.0)),
-            peri=float(scene_value(mode, 'peri_deg', 0.0)),
+            m=int(mode.m),
+            amp=length(mode.amp_px, mode.amp_km),
+            peri=float(value_or(mode.peri_deg, 0.0)),
+            speed=float(value_or(mode.pattern_speed_deg_per_day, 0.0)),
         )
-        for mode in orbit.get('modes') or []
+        for mode in orbit.modes or ()
     )
-    wave_map = orbit.get('edge_wave')
+    inclination_modes = tuple(
+        RingInclinationMode(
+            m=int(value_or(mode.m, 1)),
+            amp=length(mode.amp_px, mode.amp_km),
+            node=float(value_or(mode.node_deg, 0.0)),
+            speed=float(value_or(mode.pattern_speed_deg_per_day, 0.0)),
+        )
+        for mode in orbit.inclination_modes or ()
+    )
+    wave = orbit.edge_wave
     edge_wave = (
         None
-        if wave_map is None
+        if wave is None
         else RingEdgeWave(
-            amp=float(scene_value(wave_map, 'amp_px', 0.0)),
-            wavelength=float(wave_map['wavelength_px']),
-            damp=math.radians(float(wave_map['edge_wave_damping_deg'])),
-            lam0=float(scene_value(wave_map, 'lam0_deg', 0.0)),
+            amp=float(value_or(wave.amp_px, 0.0)),
+            wavelength=float(wave.wavelength_px),
+            damp=math.radians(float(wave.edge_wave_damping_deg)),
+            lam0=float(value_or(wave.lam0_deg, 0.0)),
         )
     )
     return RingOrbit(
-        a=float(scene_value(orbit, 'a_px', 0.0)),
-        ae=float(scene_value(orbit, 'ae_px', 0.0)),
-        long_peri=float(scene_value(orbit, 'long_peri_deg', 0.0)),
-        rate_peri=float(scene_value(orbit, 'rate_peri_deg_per_day', 0.0)),
+        a=length(orbit.a_px, orbit.a_km),
+        ae=length(orbit.ae_px, orbit.ae_km),
+        long_peri=float(value_or(orbit.long_peri_deg, 0.0)),
+        rate_peri=float(value_or(orbit.rate_peri_deg_per_day, 0.0)),
         modes=modes,
         edge_wave=edge_wave,
+        inclination_modes=inclination_modes,
     )
+
+
+def _turned(angle_deg: float, speed: float, *, epoch: float, time: float) -> float:
+    """A pattern's longitude, in radians, after turning at ``speed`` from the epoch.
+
+    Parameters:
+        angle_deg: The longitude at the epoch, in degrees.
+        speed: The pattern speed, in degrees per day.
+        epoch: Ring epoch (TDB seconds).
+        time: Scene time (TDB seconds).
+
+    Returns:
+        The longitude at ``time``; ``angle_deg`` in radians when ``speed`` is 0.
+    """
+    if speed == 0.0:
+        return math.radians(angle_deg)
+    return math.radians(angle_deg + speed * (time - epoch) / 86400.0)
+
+
+def compute_orbit_heights(
+    lam: NDArrayFloatType,
+    orbit: RingOrbit,
+    *,
+    epoch: float,
+    time: float,
+) -> NDArrayFloatType:
+    """Heights of an orbit's edge above the ring plane at longitudes ``lam``.
+
+    The sum over the inclination modes of ``amp * sin(m * (lam - node(t)))``.
+
+    Parameters:
+        lam: Ring-plane longitudes from the ascending node, in radians.
+        orbit: The parsed orbit model.
+        epoch: Ring epoch (TDB seconds).
+        time: Scene time (TDB seconds).
+
+    Returns:
+        Heights at each longitude, in the orbit's radial units, positive north.
+    """
+    z = np.zeros(np.shape(lam), dtype=np.float64)
+    for mode in orbit.inclination_modes:
+        node = _turned(mode.node, mode.speed, epoch=epoch, time=time)
+        z += mode.amp * np.sin(mode.m * (lam - node))
+    return z
 
 
 def compute_orbit_radii(
@@ -408,12 +538,14 @@ def compute_orbit_radii(
 ) -> NDArrayFloatType:
     """Edge radii of a full orbit model at ring-plane longitudes ``lam``.
 
-    The mode-1 precessing ellipse (exact conic form) minus each m >= 2
-    mode's ``amp * cos(m * (lam - peri))``, plus the edge wave's downstream
-    perturbation when the orbit carries one.  All longitudes -- ``lam``, the
-    pericenters, the wave's launch longitude -- live in the ring-plane frame
-    measured from the ascending node; the sky node angle enters only the
-    final projection, never here.
+    The mode-1 precessing ellipse (exact conic form) minus each radial
+    mode's ``amp * cos(m * (lam - peri(t)))`` (``amp * cos(peri(t))`` for a
+    breathing mode), plus the edge wave's downstream perturbation when the
+    orbit carries one, plus ``height_to_radius * z * sin(lam)`` for the
+    edge's height ``z`` when ``height_to_radius`` is not 0.  All longitudes
+    -- ``lam``, the pericenters, the nodes, the wave's launch longitude --
+    live in the ring-plane frame measured from the ascending node; the sky
+    node angle enters only the final projection, never here.
 
     Parameters:
         lam: Ring-plane longitudes from the ascending node, in radians.
@@ -439,13 +571,22 @@ def compute_orbit_radii(
     # In place, as in _edge_radii: r is this call's own array, and each term below has
     # its shape and type, since every other operand is a Python number.
     for mode in orbit.modes:
-        term = np.subtract(lam, math.radians(mode.peri), out=np.empty_like(r))
+        peri = _turned(mode.peri, mode.speed, epoch=epoch, time=time)
+        if mode.m == 0:
+            r -= mode.amp * math.cos(peri)
+            continue
+        term = np.subtract(lam, peri, out=np.empty_like(r))
         term *= mode.m
         np.cos(term, out=term)
         term *= mode.amp
         r -= term
     if orbit.edge_wave is not None:
         r += compute_edge_wave_dr(lam, orbit.edge_wave, a=orbit.a)
+    if orbit.inclination_modes and orbit.height_to_radius != 0.0:
+        shift = compute_orbit_heights(lam, orbit, epoch=epoch, time=time)
+        shift *= np.sin(lam)
+        shift *= orbit.height_to_radius
+        r += shift
     return ufunc_result(r)
 
 

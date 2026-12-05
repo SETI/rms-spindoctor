@@ -38,7 +38,13 @@ from spindoctor.nav_model.simulated.predicted_ring import (
     create_predicted_ring_feature,
 )
 from spindoctor.obs import ObsSnapshotInst
-from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.scene.idealized import NavigatorScene
+from spindoctor.sim.scene.idealized_ring import (
+    DEFAULT_RING_KM_PER_PIXEL,
+    IdealizedRingFeatureEntry,
+    IdealizedRingSystem,
+)
+from spindoctor.sim.shared.ring import ring_length_px
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.time import now_dt
@@ -83,10 +89,9 @@ class NavModelRingsSimulated(NavModelRingsBase):
         name: Name of this model instance.
         obs: Observation containing image geometry.
         feature_name: The feature's name, used in metadata and labels.
-        feature_params: The feature's idealized mapping from
-            ``nav_params['ring_system']['features']`` (kind, shape keys,
-            catalog ``orbit``, ``tau``, ``declared_orbit_sigma``).
-        ring_system: The idealized ``ring_system`` block (shared
+        feature_params: The feature, from ``nav_params.ring_system.features`` (kind,
+            shape keys, catalog ``orbit``, ``tau``, ``declared_orbit_sigma``).
+        ring_system: The navigator view's ``ring_system`` block (shared
             ``geometry``, ``range_km``, ``km_per_pixel``, ``phase_deg``).
         config: Optional ``Config`` override.
     """
@@ -98,8 +103,8 @@ class NavModelRingsSimulated(NavModelRingsBase):
         name: str,
         obs: ObsSnapshotInst,
         feature_name: str,
-        feature_params: dict[str, Any],
-        ring_system: dict[str, Any],
+        feature_params: IdealizedRingFeatureEntry,
+        ring_system: IdealizedRingSystem,
         *,
         config: Config | None = None,
     ) -> None:
@@ -109,32 +114,37 @@ class NavModelRingsSimulated(NavModelRingsBase):
             name: Model instance name.
             obs: Observation carrying the navigator view.
             feature_name: The feature's name, upper-cased for labels.
-            feature_params: The feature's idealized mapping from
-                ``nav_params['ring_system']['features']``.
-            ring_system: The idealized ``ring_system`` block.
+            feature_params: The feature, from ``nav_params.ring_system.features``.
+            ring_system: The navigator view's ``ring_system`` block.
             config: Optional ``Config`` override; ``None`` uses
                 ``DEFAULT_CONFIG``.
         """
         super().__init__(name, obs, config=config)
         self._feature_name = feature_name.upper()
-        self._feature_params: dict[str, Any] = dict(feature_params)
-        self._ring_system: dict[str, Any] = dict(ring_system)
+        self._feature_params = feature_params
+        self._ring_system = ring_system
         # Scene time and ring epoch are idealized (catalog) values read from
-        # the navigator view; obs stand-ins without nav_params get the same
-        # defaults the renderer uses.
-        nav_params = getattr(obs, 'nav_params', None) or {}
-        self._time: float = float(nav_params.get('time', 0.0))
-        self._epoch: float = float(nav_params.get('ring_epoch', 0.0))
+        # the navigator view; a scene that leaves one out gets the default the
+        # renderer uses.
+        nav_params = getattr(obs, 'nav_params', None)
+        time = nav_params.time if isinstance(nav_params, NavigatorScene) else None
+        epoch = nav_params.ring_epoch if isinstance(nav_params, NavigatorScene) else None
+        self._time: float = float(0.0 if time is None else time)
+        self._epoch: float = float(0.0 if epoch is None else epoch)
         self._prediction: RingFeaturePredicted | None = None
         self._predicted_center_vu: tuple[float, float] = (0.0, 0.0)
-        self._subject_range_km: float = float(ring_system.get('range_km') or float('inf'))
+        self._subject_range_km: float = float(ring_system.range_km or float('inf'))
+        km_per_pixel = ring_system.km_per_pixel
+        self._km_per_pixel: float = float(
+            DEFAULT_RING_KM_PER_PIXEL if km_per_pixel is None else km_per_pixel
+        )
         self._bbox_extfov_vu: tuple[int, int, int, int] = (0, 0, 0, 0)
 
     @classmethod
     def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Build one simulated ring model per navigable ring_system feature.
 
-        Reads the navigator view (``obs.nav_params['ring_system']``),
+        Reads the navigator view (``obs.nav_params.ring_system``),
         whose feature list carries exactly the navigable subset.
 
         Parameters:
@@ -145,16 +155,12 @@ class NavModelRingsSimulated(NavModelRingsBase):
             One ``NavModelRingsSimulated`` per navigable feature.
         """
         nav_params = getattr(obs, 'nav_params', None)
-        if not isinstance(nav_params, dict):
+        if not isinstance(nav_params, NavigatorScene) or nav_params.ring_system is None:
             return []
-        ring_system = nav_params.get('ring_system')
-        if not isinstance(ring_system, dict):
-            return []
+        ring_system = nav_params.ring_system
         out: list[NavModel] = []
-        for index, feature in enumerate(ring_system.get('features') or []):
-            if not isinstance(feature, dict):
-                continue
-            feature_name = str(feature.get('name', f'RING-FEATURE-{index + 1}'))
+        for index, feature in enumerate(ring_system.features or ()):
+            feature_name = feature.name_at(index)
             out.append(
                 cls(
                     f'rings_sim:{feature_name}',
@@ -189,17 +195,18 @@ class NavModelRingsSimulated(NavModelRingsBase):
         data_size_u = int(obs.data_shape_u)
         ext_margin_v = int(obs.extfov_margin_v)
         ext_margin_u = int(obs.extfov_margin_u)
-        geometry = self._ring_system.get('geometry') or {}
-        center_v = float(scene_value(geometry, 'center_v', data_size_v / 2.0)) + ext_margin_v
-        center_u = float(scene_value(geometry, 'center_u', data_size_u / 2.0)) + ext_margin_u
-        opening_deg_obs = float(scene_value(geometry, 'opening_deg_obs', 90.0))
-        node_deg = float(scene_value(geometry, 'node_deg', 0.0))
+        geometry = self._ring_system.geometry
+        center_v, center_u = geometry.center_vu((data_size_v, data_size_u))
+        center_v += ext_margin_v
+        center_u += ext_margin_u
+        opening_deg_obs = float(geometry.opening_deg_obs)
+        node_deg = float(0.0 if geometry.node_deg is None else geometry.node_deg)
         shape = (data_size_v + 2 * ext_margin_v, data_size_u + 2 * ext_margin_u)
         self._logger.debug(
             'Simulated rings: predicting %r (kind=%s) at extfov center (%.2f, %.2f), '
             'B=%.2f deg, node=%.2f deg',
             self._feature_name,
-            self._feature_params.get('kind'),
+            self._feature_params.kind,
             center_v,
             center_u,
             opening_deg_obs,
@@ -212,6 +219,7 @@ class NavModelRingsSimulated(NavModelRingsBase):
             center_u=center_u,
             opening_deg_obs=opening_deg_obs,
             node_deg=node_deg,
+            km_per_pixel=self._km_per_pixel,
             time=self._time,
             epoch=self._epoch,
         )
@@ -245,12 +253,15 @@ class NavModelRingsSimulated(NavModelRingsBase):
             ``orbit_partials_px`` columns.  A key the scene omits contributes
             zero.
         """
-        sigma = self._feature_params.get('declared_orbit_sigma') or {}
+        sigma = self._feature_params.declared_orbit_sigma
+        if sigma is None:
+            return np.zeros(3, dtype=np.float64)
+        scale = self._km_per_pixel
         return np.array(
             [
-                float(sigma.get('sigma_a_px') or 0.0),
-                float(sigma.get('sigma_ae_px') or 0.0),
-                math.radians(float(sigma.get('sigma_long_peri_deg') or 0.0)),
+                ring_length_px(sigma.sigma_a_px, sigma.sigma_a_km, km_per_pixel=scale) or 0.0,
+                ring_length_px(sigma.sigma_ae_px, sigma.sigma_ae_km, km_per_pixel=scale) or 0.0,
+                math.radians(float(sigma.sigma_long_peri_deg or 0.0)),
             ],
             dtype=np.float64,
         )

@@ -46,6 +46,7 @@ from spindoctor.schema import (
     RuleError,
     Str,
     Unit,
+    tagged,
 )
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import mode_scene_map
@@ -64,11 +65,15 @@ __all__ = [
     'Filters',
     'InstrumentDefaultModes',
     'InstrumentEntry',
+    'MoffatWing',
     'NavigatorLink',
+    'PowerLawWing',
     'Psf',
     'PsfKernel',
+    'PsfWing',
     'ShapeDefaults',
     'StarFlux',
+    'StarPhotometryState',
     'canonical_filter_elements',
     'mode_table_maps',
     'parametric_decoded_dn',
@@ -143,17 +148,6 @@ def _canonical_combination(name: str) -> str:
     return name
 
 
-def _canonical_element(name: str) -> str:
-    """Return a polarizer name if it is one filter element, spelled canonically.
-
-    Raises:
-        ValueError: If it holds a ``+`` or is not spelled canonically.
-    """
-    if len(canonical_filter_elements(name)) != 1:
-        raise ValueError('a polarizer is one filter element, without a +')
-    return _canonical_combination(name)
-
-
 def _at_least_two_codes(codes: int) -> int:
     """Return a downlink table's code count if it is at least two.
 
@@ -195,9 +189,29 @@ def _decoded_levels(decoded: list[float]) -> list[float]:
 
 ModeName = Annotated[Str, AfterValidator(_registered_mode)]
 FilterCombination = Annotated[Str, AfterValidator(_canonical_combination)]
-Polarizer = Annotated[Str, AfterValidator(_canonical_element)]
 TableCodes = Annotated[PositiveInt, AfterValidator(_at_least_two_codes)]
 DecodedLevels = Annotated[list[NonNeg], AfterValidator(_decoded_levels)]
+
+
+@dataclass(frozen=True)
+class StarPhotometryState:
+    """How the navigator's star photometry spells the readout state of one binning.
+
+    The navigator block's ``star_photometry`` tables are keyed the way the camera's
+    labels spell a frame's readout mode and gain state.  A simulated frame of this
+    binning reads them under these keys, as a real frame does under its label's.
+
+    Parameters:
+        mode: The readout mode, as the ``min_detectable_dn`` table spells it.
+        gain_states: The key of the ``gain`` table for each gain state of the entry,
+            keyed by the entry's gain state.  A camera without gain states lists its
+            one state as ``0``.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    mode: Str
+    gain_states: dict[NonNegInt, Str]
 
 
 @dataclass(frozen=True)
@@ -208,12 +222,16 @@ class NavigatorLink:
         section: The navigator configuration section, such as ``cassini_iss``.
         detector: The detector block inside the section, such as ``nac``, or None
             when the section itself is the block.
+        star_photometry_states: The readout state of each binning, spelled as the
+            block's ``star_photometry`` spells it, keyed by binning.  An entry whose
+            block has ``star_photometry`` sets one for every binning that it offers.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
     section: Str
     detector: Str | None = None
+    star_photometry_states: dict[PositiveInt, StarPhotometryState] | None = None
 
 
 @dataclass(frozen=True)
@@ -239,15 +257,68 @@ class StarFlux:
 
 
 @dataclass(frozen=True)
+class MoffatWing:
+    """A Moffat wing, ``(1 + (r / r0)**2) ** (-n / 2)`` out to the truncation window.
+
+    Parameters:
+        form: ``moffat``.
+        r0: The wing's radius, in native pixels.
+        n: The wing's index.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    form: Literal['moffat']
+    r0: Positive
+    n: Float
+
+
+@dataclass(frozen=True)
+class PowerLawWing:
+    """A power-law wing that falls as ``r**-index`` between two radii.
+
+    The wing is flat inside ``r_inner``, at its value there, and zero beyond ``r_outer``.
+    The outer radius is part of the measured form: it is where the camera's stars stop
+    showing a wing, and it also keeps the light finite for an index of 2 or less, where a
+    wing running on without end would hold unbounded light.
+
+    Parameters:
+        form: ``power_law``.
+        index: The power-law index.
+        r_inner: The radius inside which the wing is flat, in native pixels.
+        r_outer: The radius beyond which the wing is zero, in native pixels.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    form: Literal['power_law']
+    index: Positive
+    r_inner: Positive
+    r_outer: Positive
+
+    def __post_init__(self) -> None:
+        """Refuse an outer radius that does not lie beyond the inner one."""
+        if self.r_outer <= self.r_inner:
+            raise RuleError(
+                f'r_outer ({self.r_outer}) must be greater than r_inner ({self.r_inner})',
+                at=('r_outer',),
+                reads=(('r_outer',), ('r_inner',)),
+            )
+
+
+#: A kernel's wing, chosen by its ``form``.
+PsfWing = Annotated[MoffatWing | PowerLawWing, tagged('form')]
+
+
+@dataclass(frozen=True)
 class PsfKernel:
-    """The native whole-scene PSF kernel: a Gaussian core with a Moffat wing.
+    """The native whole-scene PSF kernel: a Gaussian core with a wing of a stated form.
 
     Parameters:
         sigma_v: The core's sigma along v, in native pixels.
         sigma_u: The core's sigma along u, in native pixels.
         w: The wing's share of the energy.
-        r0: The wing's Moffat radius, in native pixels.
-        n: The wing's Moffat index.
+        wing: The wing's form and its parameters.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -255,8 +326,7 @@ class PsfKernel:
     sigma_v: Positive
     sigma_u: Positive
     w: Unit
-    r0: Positive
-    n: Float
+    wing: PsfWing
 
 
 @dataclass(frozen=True)
@@ -274,6 +344,16 @@ class Psf:
 
     truncation_px: NonNegInt
     kernel: PsfKernel | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a power-law wing that runs past the truncation window."""
+        wing = self.kernel.wing if self.kernel is not None else None
+        if isinstance(wing, PowerLawWing) and wing.r_outer > self.truncation_px:
+            raise RuleError(
+                f'r_outer ({wing.r_outer}) must not exceed truncation_px ({self.truncation_px})',
+                at=('kernel', 'wing', 'r_outer'),
+                reads=(('kernel', 'wing', 'r_outer'), ('truncation_px',)),
+            )
 
 
 @dataclass(frozen=True)
@@ -427,59 +507,63 @@ class Filters:
             pixel at I/F 1.0, keyed by the combination in canonical spelling, such as
             ``CL1+GRN``.
         clear: The clear combination the star zero point refers to.
-        polarizer_clear: The clear element each polarizer folds onto, keyed by the
-            polarizer.
         passbands: The name of the camera's passband table in
             ``spindoctor/sim/instruments/passbands/`` (see
             :mod:`spindoctor.sim.instruments.passbands`), or None for a camera whose
             passbands are not cataloged.
+        polarizer_clear: For a camera whose calibration divides a polarizer frame by
+            the clear combination's efficiency, each polarizer element mapped to the
+            clear element that takes its place in that combination (``P60`` to
+            ``CL1``); None for a camera whose calibration divides every frame by its
+            own combination's efficiency.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
     throughput_e_per_s_per_if: dict[FilterCombination, Positive]
     clear: Str
-    polarizer_clear: dict[Polarizer, Str] = field(default_factory=dict)
     passbands: Str | None = None
+    polarizer_clear: dict[Str, Str] | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a key no scene could select, a missing clear filter, or polarizer.
-
-        A scene's polarizer folds onto its wheel's clear element before lookup, so a
-        throughput key that holds a polarizer could never be selected.
-        """
+        """Refuse a clear combination, or a polarizer's clear counterpart, not in the table."""
         table = 'throughput_e_per_s_per_if'
-        polarizers = self.polarizer_clear
-        for combination in self.throughput_e_per_s_per_if:
-            parts = combination.split('+')
-            for element in parts:
-                if element in polarizers:
-                    folded = '+'.join(polarizers.get(part, part) for part in parts)
-                    raise RuleError(
-                        f'the polarizer {element!r} folds onto {polarizers[element]!r}, so a '
-                        f'scene that sets {combination!r} reads {folded!r}; key the throughput '
-                        'by that',
-                        at=(table, combination),
-                        reads=((table, combination), ('polarizer_clear', element)),
-                    )
         if self.clear not in self.throughput_e_per_s_per_if:
             raise RuleError(
                 f'{self.clear!r} is not in {table}',
                 at='clear',
                 reads=('clear', (table, self.clear)),
             )
-        elements = {
-            element
-            for combination in self.throughput_e_per_s_per_if
-            for element in combination.split('+')
-        }
-        for polarizer, clear in polarizers.items():
-            if clear not in elements:
+        for name in [*(self.polarizer_clear or {}), *(self.polarizer_clear or {}).values()]:
+            if canonical_filter_elements(name) != [name]:
                 raise RuleError(
-                    f'{clear!r} is not an element of any cataloged filter combination',
-                    at=('polarizer_clear', polarizer),
-                    reads=(('polarizer_clear', polarizer), table),
+                    f'{name!r} is not a single filter element in canonical spelling',
+                    at='polarizer_clear',
+                    reads=('polarizer_clear',),
                 )
+        for combination in self.throughput_e_per_s_per_if:
+            counterpart = self.clear_counterpart(combination)
+            if counterpart not in self.throughput_e_per_s_per_if:
+                raise RuleError(
+                    f'{combination!r} has clear counterpart {counterpart!r}, which is not in '
+                    f'{table}',
+                    at='polarizer_clear',
+                    reads=('polarizer_clear', (table, counterpart)),
+                )
+
+    def clear_counterpart(self, combination: str) -> str:
+        """The combination with each polarizer element replaced by its clear element.
+
+        Parameters:
+            combination: A filter combination in canonical spelling.
+
+        Returns:
+            The counterpart, which is ``combination`` itself when it lacks a polarizer
+            or the camera maps none.
+        """
+        mapping = self.polarizer_clear or {}
+        elements = canonical_filter_elements(combination)
+        return '+'.join(mapping.get(element, element) for element in elements)
 
 
 @dataclass(frozen=True)

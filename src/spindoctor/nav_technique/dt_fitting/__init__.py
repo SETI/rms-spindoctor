@@ -15,6 +15,8 @@ The interface is:
 * :func:`coarse_ncc_search` -- integer-pixel offset from binary masks.
 * :func:`coarse_ncc_search_scored` -- the same search, also reporting the
   winning shift's match fraction (the acquisition-quality signal).
+* :func:`coarse_search_over_rotation` -- a technique's integer search repeated
+  over a grid of model rotations, for a fit that also measures rotation.
 * :func:`polarity_filter` -- per-vertex acceptance from gradient direction.
 * :func:`tukey_biweight_weights` -- Holland-Welsch redescender weights.
 * :func:`lm_subpixel_refine` -- translation (or translation + rotation) LM
@@ -52,8 +54,10 @@ from spindoctor.nav_technique.dt_fitting.coarse import (
     coarse_ncc_search,
     coarse_ncc_search_scored,
     coarse_polarity_search_scored,
+    coarse_search_over_rotation,
     edge_strength_score,
     polarity_filter,
+    rotation_seed_angles_rad,
 )
 from spindoctor.nav_technique.dt_fitting.constants import (
     _INFINITY_DT_PENALTY_PX as _INFINITY_DT_PENALTY_PX,
@@ -109,11 +113,13 @@ __all__ = [
     'coarse_ncc_search',
     'coarse_ncc_search_scored',
     'coarse_polarity_search_scored',
+    'coarse_search_over_rotation',
     'edge_strength_score',
     'find_secondary_dt_minimum',
     'gradient_ridge_refine',
     'information_matrix_to_covariance',
     'lm_subpixel_refine',
     'polarity_filter',
+    'rotation_seed_angles_rad',
     'tukey_biweight_weights',
 ]

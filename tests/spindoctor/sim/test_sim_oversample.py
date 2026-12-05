@@ -21,6 +21,7 @@ from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
     quiet_noise,
+    settings_for,
     stage_frame,
     star_entry,
     zero_bias,
@@ -30,8 +31,7 @@ from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ell
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec, DiscTextureSpec, TransitSpec
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.pipeline import STAGES
-from spindoctor.sim.render.settings import resolve_render_settings
-from spindoctor.sim.render.stages import downsample_to_detector
+from spindoctor.sim.render.stages import RenderGrid, downsample_to_detector
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
@@ -95,50 +95,50 @@ def _centroid(image: np.ndarray) -> tuple[float, float]:
 
 def test_render_oversample_defaults_to_one_without_a_psf() -> None:
     """A scene with no PSF renders on the detector grid."""
-    assert resolve_render_settings({'random_seed': 1, 'size_v': 8, 'size_u': 8}).oversample == 1
+    assert settings_for({'random_seed': 1, 'size_v': 16, 'size_u': 16}).grid.factor == 1
 
 
 def test_render_oversample_is_four_with_a_psf() -> None:
     """An explicit PSF block turns on 4x oversampling by default."""
     scene = {
         'random_seed': 1,
-        'size_v': 8,
-        'size_u': 8,
+        'size_v': 16,
+        'size_u': 16,
         'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}},
     }
-    assert resolve_render_settings(scene).oversample == 4
+    assert settings_for(scene).grid.factor == 4
 
 
 def test_render_oversample_is_four_for_instrument_defaults_with_a_kernel() -> None:
     """instrument_defaults on a camera whose catalog states a PSF kernel oversamples."""
     scene = {
         'random_seed': 1,
-        'size_v': 8,
-        'size_u': 8,
+        'size_v': 16,
+        'size_u': 16,
         'instrument': 'coiss_nac',
         'artifacts': {'instrument_defaults': True},
     }
-    assert resolve_render_settings(scene).oversample == 4
+    assert settings_for(scene).grid.factor == 4
 
 
 def test_render_oversample_is_one_for_instrument_defaults_without_a_kernel() -> None:
     """instrument_defaults on the generic camera, which states no kernel, does not."""
     scene = {
         'random_seed': 1,
-        'size_v': 8,
-        'size_u': 8,
+        'size_v': 16,
+        'size_u': 16,
         'instrument': 'generic',
         'artifacts': {'instrument_defaults': True},
     }
-    assert resolve_render_settings(scene).oversample == 1
+    assert settings_for(scene).grid.factor == 1
 
 
 def _nac_with_default_groups(groups: list[str]) -> dict[str, Any]:
     """A small coiss_nac scene whose instrument_defaults lists ``groups``."""
     return {
         'random_seed': 1,
-        'size_v': 8,
-        'size_u': 8,
+        'size_v': 16,
+        'size_u': 16,
         'instrument': 'coiss_nac',
         'artifacts': {'instrument_defaults': groups},
     }
@@ -146,24 +146,24 @@ def _nac_with_default_groups(groups: list[str]) -> dict[str, Any]:
 
 def test_the_optics_group_applies_the_cataloged_kernel() -> None:
     """The optics group alone gives the camera's PSF kernel."""
-    assert resolve_render_settings(_nac_with_default_groups(['optics'])).psf is not None
+    assert settings_for(_nac_with_default_groups(['optics'])).psf is not None
 
 
 def test_the_optics_group_applies_the_cataloged_residual() -> None:
     """The optics group alone gives the camera's distortion residual."""
-    settings = resolve_render_settings(_nac_with_default_groups(['optics']))
+    settings = settings_for(_nac_with_default_groups(['optics']))
     assert settings.distortion is not None
 
 
 def test_the_noise_group_leaves_the_optics_off() -> None:
     """A group list without optics renders with no PSF and on the detector grid."""
-    assert resolve_render_settings(_nac_with_default_groups(['noise'])).oversample == 1
+    assert settings_for(_nac_with_default_groups(['noise'])).grid.factor == 1
 
 
 def test_render_oversample_explicit_key_wins() -> None:
     """An explicit oversample key overrides the PSF-active default."""
     scene = {'random_seed': 1, 'oversample': 2, 'optics': {'psf': {'sigma_v': 0.6, 'sigma_u': 0.6}}}
-    assert resolve_render_settings(scene).oversample == 2
+    assert settings_for(scene).grid.factor == 2
 
 
 def test_no_optics_render_is_deterministic() -> None:
@@ -205,6 +205,7 @@ def test_oversampled_smooth_body_matches_the_navigator_model() -> None:
     """
     size = (160, 160)
     center = (81.3, 78.9)
+    grid = RenderGrid((40, 40), 4)
     rendered = create_ellipsoid_body(
         size,
         center,
@@ -214,9 +215,9 @@ def test_oversampled_smooth_body_matches_the_navigator_model() -> None:
             semi_c_px=48.0,
             illumination_angle=0.7,
             phase_angle=0.9,
-            oversample=4,
             photometric_law='lambert',
         ),
+        grid,
     )
     predicted = _predicted_sphere(size, center, 48.0, illumination_angle=0.7, phase_angle=0.9)
     np.testing.assert_allclose(rendered, predicted, rtol=0.0, atol=1e-12)
@@ -230,6 +231,7 @@ def test_anti_aliased_smooth_body_matches_the_navigator_model() -> None:
     """
     size = (160, 160)
     center = (81.3, 78.9)
+    grid = RenderGrid(size)
     rendered = create_ellipsoid_body(
         size,
         center,
@@ -242,6 +244,7 @@ def test_anti_aliased_smooth_body_matches_the_navigator_model() -> None:
             anti_aliasing=1.0,
             photometric_law='lambert',
         ),
+        grid,
     )
     predicted = _predicted_sphere(
         size, center, 48.0, illumination_angle=0.7, phase_angle=0.9, anti_aliasing=1.0
@@ -280,7 +283,7 @@ def test_oversampled_smooth_body_matches_the_navigator_model_on_the_detector_gri
     }
     frame = stage_frame(scene, oversample=4)
     for stage in STAGES:
-        stage(frame, params=scene)
+        stage(frame)
         if stage is downsample_to_detector:
             break
     predicted = _predicted_sphere(
@@ -313,19 +316,20 @@ def test_inert_surface_setting_keeps_the_smooth_shading(setting: str) -> None:
     Parameters:
         setting: The key into ``_INERT_SURFACES`` naming the inert setting.
     """
+    grid = RenderGrid((40, 40), 4)
     smooth = EllipsoidBodySpec(
         semi_a_px=48.0,
         semi_b_px=48.0,
         semi_c_px=48.0,
         illumination_angle=0.7,
         phase_angle=0.9,
-        oversample=4,
     )
     inert = dataclasses.replace(smooth, **_INERT_SURFACES[setting])
     size = (160, 160)
     center = (81.3, 78.9)
     np.testing.assert_array_equal(
-        create_ellipsoid_body(size, center, inert), create_ellipsoid_body(size, center, smooth)
+        create_ellipsoid_body(size, center, inert, grid),
+        create_ellipsoid_body(size, center, smooth, grid),
     )
 
 
@@ -346,19 +350,20 @@ def test_active_surface_setting_changes_the_shading(setting: str) -> None:
     Parameters:
         setting: The key into ``_ACTIVE_SURFACES`` naming the active setting.
     """
+    grid = RenderGrid((40, 40), 4)
     smooth = EllipsoidBodySpec(
         semi_a_px=48.0,
         semi_b_px=48.0,
         semi_c_px=48.0,
         illumination_angle=0.7,
         phase_angle=0.9,
-        oversample=4,
     )
     active = dataclasses.replace(smooth, **_ACTIVE_SURFACES[setting])
     size = (160, 160)
     center = (81.3, 78.9)
     assert not np.array_equal(
-        create_ellipsoid_body(size, center, active), create_ellipsoid_body(size, center, smooth)
+        create_ellipsoid_body(size, center, active, grid),
+        create_ellipsoid_body(size, center, smooth, grid),
     )
 
 
@@ -482,7 +487,7 @@ def test_downsampled_mask_is_true_once_half_the_block_is() -> None:
     mask[0, 2] = True
     frame = stage_frame({'random_seed': 1}, shape=(2, 4), oversample=2)
     frame.truth['body_masks'] = [mask]
-    downsample_to_detector(frame, params={})
+    downsample_to_detector(frame)
     reduced = frame.truth['body_masks'][0]
     assert bool(reduced[0, 0])
     assert not bool(reduced[0, 1])
@@ -502,7 +507,7 @@ def test_downsampled_index_map_gives_a_tied_block_to_the_nearer_body() -> None:
     index_map[0, 2] = 2
     frame = stage_frame({'random_seed': 1}, shape=(1, 2), oversample=2)
     frame.truth['body_index_map'] = index_map
-    downsample_to_detector(frame, params={})
+    downsample_to_detector(frame)
     reduced = frame.truth['body_index_map']
     assert int(reduced[0, 0]) == 1
     assert int(reduced[0, 1]) == 0

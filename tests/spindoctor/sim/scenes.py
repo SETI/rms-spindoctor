@@ -14,11 +14,19 @@ import copy
 import dataclasses
 from typing import Any
 
+import numpy as np
+
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import instrument_default_modes
-from spindoctor.sim.render.settings import resolve_render_settings
-from spindoctor.sim.render.stages import SimFrame, new_sim_frame
+from spindoctor.sim.render.feature_loci import FeatureLoci
+from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
+from spindoctor.sim.render.settings import RenderSettings, resolve_render_settings
+from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
+from spindoctor.sim.render.telemetry.loss import TelemetryContext
 from spindoctor.sim.scene.idealized import CURRENT_SCHEMA_VERSION
+from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet, RingSystem
+from spindoctor.sim.scene.validate import parse_scene
 
 __all__ = [
     'body_scene',
@@ -27,8 +35,12 @@ __all__ = [
     'frame_scene',
     'quiet_instrument_defaults',
     'quiet_noise',
+    'render_ring_mapping',
     'ring_system_block',
     'star_entry',
+    'typed_moonlet',
+    'typed_ring_feature',
+    'typed_ring_system',
     'zero_bias',
 ]
 
@@ -67,6 +79,119 @@ def quiet_instrument_defaults(instrument: str) -> dict[str, Any]:
     return {'instrument_defaults': True, **off}
 
 
+def typed_scene(scene: dict[str, Any]) -> Scene:
+    """The typed form of a scene a test names only the keys it reads of.
+
+    Parameters:
+        scene: The scene, which needs at least ``random_seed``; an ``instrument`` and a
+            size it leaves out are the NAC and 64 by 64.
+
+    Returns:
+        The typed scene.
+    """
+    return parse_scene({'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, **scene})
+
+
+_RING_GEOMETRY: dict[str, Any] = {'opening_deg_obs': 45.0, 'opening_deg_sun': 45.0}
+
+
+def typed_ring_system(ring_system: dict[str, Any]) -> RingSystem:
+    """The typed form of a ``ring_system`` block.
+
+    Parameters:
+        ring_system: The block, which needs a ``geometry``.
+
+    Returns:
+        The typed block.
+    """
+    system = typed_scene({'random_seed': 0, 'ring_system': ring_system}).ring_system
+    assert system is not None
+    return system
+
+
+def render_ring_mapping(
+    shape: tuple[int, int], ring_system: dict[str, Any], **kwargs: Any
+) -> RingSystemMaps:
+    """Render a ``ring_system`` block a test writes as a mapping.
+
+    Parameters:
+        shape: The render-grid shape.
+        ring_system: The block, which needs a ``geometry``.
+        **kwargs: The keywords of :func:`render_ring_system`; the grid is a
+            detector grid of ``shape`` unless the test passes one.
+
+    Returns:
+        The rendered maps.
+    """
+    kwargs.setdefault('grid', RenderGrid(shape))
+    return render_ring_system(shape, typed_ring_system(ring_system), **kwargs)
+
+
+def typed_ring_feature(feature: dict[str, Any]) -> RingFeatureEntry:
+    """The typed form of one ring feature.
+
+    Parameters:
+        feature: The feature's mapping.
+
+    Returns:
+        The typed feature.
+    """
+    system = typed_ring_system({'geometry': _RING_GEOMETRY, 'features': [feature]})
+    assert system.features is not None
+    return system.features[0]
+
+
+def typed_moonlet(moonlet: dict[str, Any]) -> RingMoonlet:
+    """The typed form of one ring moonlet.
+
+    Parameters:
+        moonlet: The moonlet's mapping.
+
+    Returns:
+        The typed moonlet.
+    """
+    system = typed_ring_system({'geometry': _RING_GEOMETRY, 'moonlets': [moonlet]})
+    assert system.moonlets is not None
+    return system.moonlets[0]
+
+
+def settings_for(scene: dict[str, Any], *, preview: bool = False) -> RenderSettings:
+    """The render settings of a scene a test names only the keys it reads of.
+
+    Parameters:
+        scene: The scene, which needs at least ``random_seed``; an ``instrument`` it
+            leaves out is the generic camera, and a size it leaves out is 64 by 64.
+        preview: Whether the render is the scene editor's fast preview.
+
+    Returns:
+        The resolved settings.
+    """
+    return resolve_render_settings(typed_scene({'instrument': 'generic', **scene}), preview=preview)
+
+
+def telemetry_context(**overrides: Any) -> TelemetryContext:
+    """The shared context of a telemetry applier that a test calls by itself.
+
+    Parameters:
+        **overrides: The fields set by the test.  The others are a raw 12-bit frame's:
+            the marker 0, the ceiling 4095, calibration unset, empty feature loci,
+            uniform placement, unit binning, and an unset truth window.
+
+    Returns:
+        The context.
+    """
+    empty = np.empty(0, dtype=np.int64)
+    fields: dict[str, Any] = {
+        'marker_dn': 0.0,
+        'dn_ceiling': 4095.0,
+        'calibration': None,
+        'loci': FeatureLoci(rows=empty, pixel_v=empty, pixel_u=empty),
+        'adversarial': False,
+        'binning': 1,
+    }
+    return TelemetryContext(**{**fields, **overrides})
+
+
 def stage_frame(
     scene: dict[str, Any],
     *,
@@ -80,7 +205,8 @@ def stage_frame(
     oversampling factor and margin replace the ones the scene's settings resolve.
 
     Parameters:
-        scene: The scene, which needs at least ``random_seed``.
+        scene: The scene, which needs at least ``random_seed``; an ``instrument`` it
+            leaves out is the generic camera, for the frame's scene as for its settings.
         shape: The detector-grid rows and columns; the scene's size by default.
         oversample: The render grid's oversampling factor.
         margin_px: How many detector pixels the planes extend past the frame.
@@ -88,11 +214,14 @@ def stage_frame(
     Returns:
         The frame.
     """
-    settings = dataclasses.replace(
-        resolve_render_settings(scene), oversample=oversample, margin_px=margin_px
-    )
     size_v, size_u = shape if shape is not None else (int(scene['size_v']), int(scene['size_u']))
-    return new_sim_frame(size_v, size_u, settings=settings)
+    typed = typed_scene({'instrument': 'generic', **scene})
+    settings = dataclasses.replace(
+        resolve_render_settings(typed),
+        grid=RenderGrid((size_v, size_u), oversample),
+        margin_px=margin_px,
+    )
+    return new_sim_frame(settings=settings, scene=typed)
 
 
 def frame_scene(

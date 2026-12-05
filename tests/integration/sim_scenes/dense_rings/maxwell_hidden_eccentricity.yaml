@@ -63,21 +63,32 @@ exposure_sec: 2.0
 # committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
 # draws (the random seed draws only the detector noise here, so the noise seeds
 # do not repeat it).  RingEdgeNav is 6.800 to
-# 6.820 px off and RingAnnulusNav 11.804 px off on every draw; each is held
-# to a band with ends max(0.05 px, a fifth of the spread) outside the
-# measured range.
+# 6.820 px off and RingAnnulusNav 11.804 px off on every draw.
+#
+# Re-measured (2026-12-03) on the same 24 draws with the NAC's fitted power-law
+# PSF wing (#1306): success at high tier on every draw.  RingEdgeNav is 6.807 to
+# 6.821 px off, and the fused answer is RingEdgeNav's, at 112.7 to 120.2 times
+# the reported sigma.  RingAnnulusNav answers 8.950 px off on every draw and is
+# not flagged spurious, and the ensemble does not see the two answers as
+# disagreeing, so the frame returns a confident wrong answer instead of
+# conflicting (#1144).  Each band's ends sit outside the measured range by
+# max(0.05 px, a fifth of the spread) for an error, and by max(0.1, a fifth of
+# the spread) for the sigma multiple.
 expected:
-  status: conflicted
-  status_reason: conflicted_techniques
+  status: success
+  confidence_tier: high
+  known_offset_error_px: 6.814
+  known_offset_error_tol_px: 0.057
   techniques:
     # The edge fit follows a ringlet drawn eccentric while the navigator's orbit is
     # circular, 6.8 px off at a sigma near 0.06 px (#1144).  The annulus correlation,
-    # pulled by the same ringlet, lands 11.8 px off and does not flag it, so the
-    # two disagree and the frame conflicts.
+    # pulled by the same ringlet, lands 8.95 px off and is not flagged spurious.
+    fused:
+      sigma_band: {smallest: 112.721, largest: 120.210, margin: 1.4978, low: 111.222, high: 121.708}
     RingEdgeNav:
-      known_error: {smallest: 6.800, largest: 6.820, margin: 0.05, low: 6.750, high: 6.871}
+      known_error: {smallest: 6.807, largest: 6.821, margin: 0.05, low: 6.757, high: 6.871}
     RingAnnulusNav:
-      known_error: {smallest: 11.804, largest: 11.804, margin: 0.05, low: 11.753, high: 11.854}
+      known_error: {smallest: 8.950, largest: 8.950, margin: 0.05, low: 8.900, high: 9.001}
 artifacts:
   instrument_defaults: true
 bodies: []

@@ -18,7 +18,6 @@ from tests.spindoctor.sim.scenes import frame_scene
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_camera import (
     BandpassFilter,
-    BinnedNoise,
     BlurFilter,
     CameraBlock,
     CameraNoise,
@@ -31,7 +30,6 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized_camera import (
     FilterKind,
     InstrumentConfig,
-    InstrumentConfigBinnedNoise,
     InstrumentConfigFilter,
     InstrumentConfigMagOffset,
     InstrumentConfigMagOffsetEntry,
@@ -48,7 +46,6 @@ from spindoctor.sim.scene.validate import (
 _PAIRS: tuple[tuple[type, tuple[type, ...]], ...] = (
     (InstrumentConfig, (CameraBlock,)),
     (InstrumentConfigNoise, (CameraNoise,)),
-    (InstrumentConfigBinnedNoise, (BinnedNoise,)),
     (InstrumentConfigQuality, (QualityThresholds,)),
     (InstrumentConfigFilter, (BandpassFilter, BlurFilter)),
     (InstrumentConfigMagOffset, (MagOffset,)),
@@ -114,16 +111,22 @@ def test_every_overlay_mapping_takes_the_camera_block_key_type() -> None:
                 differing.append(f'{overlay.__name__}.{name}')
     assert differing == []
     assert checked == [
-        'InstrumentConfigNoise.by_binning',
         'InstrumentConfigMagOffset.mag_offset_table',
     ]
 
 
-# A scene cannot change the units, and a simulated frame never reads star_photometry.  It reads
-# the navigator's saturation levels by readout mode and gain state and its unreliable edge
-# columns for the frame's own mode and gain state, and a scene cannot pin them.
+# A scene cannot change the units, and a simulated frame never reads star_photometry or the
+# navigator's table of noise values by binning.  It reads the navigator's saturation levels
+# by readout mode and gain state and its unreliable edge columns for the frame's own mode
+# and gain state, and a scene cannot pin them.
 _NOT_IN_THE_OVERLAY = frozenset(
-    {'data_units', 'star_photometry', 'saturation_by_state', 'unreliable_edge_columns'}
+    {
+        'data_units',
+        'star_photometry',
+        'by_binning',
+        'saturation_by_state',
+        'unreliable_edge_columns',
+    }
 )
 
 
@@ -215,27 +218,6 @@ def test_a_cached_check_refuses_an_integer_key_in_the_offset_table() -> None:
     message += r'as the key, got int 1$'
     with pytest.raises(SimSceneValidationError, match=message):
         validate_sim_params(scene, source='probe')
-    with pytest.raises(SimSceneValidationError, match=message):
-        validate_scene(scene, source='probe')
-
-
-def test_an_integer_binning_key_is_accepted_cached_and_uncached() -> None:
-    """A binned mode's key written as the number 2 passes both checks."""
-    table = {2: {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0e6}}
-    scene = frame_scene(instrument='coiss_nac', instrument_config={'noise': {'by_binning': table}})
-    clear_validation_cache()
-    validate_sim_params(scene, source='probe')
-    validate_scene(scene, source='probe')
-
-
-def test_binning_keys_mixing_numbers_and_strings_are_refused() -> None:
-    """A table with the key 2 and the key '4' is refused; the renderer cannot sort it."""
-    entry = {'read_noise_dn': 1.0, 'star_flux_dn_per_s_vmag0': 1.0e6}
-    table = {2: entry, '4': entry}
-    scene = frame_scene(instrument='coiss_nac', instrument_config={'noise': {'by_binning': table}})
-    clear_validation_cache()
-    message = r'probe: instrument_config\.noise\.by_binning: expected keys all written as '
-    message += r"numbers or all as strings, got \['2', '4'\]$"
     with pytest.raises(SimSceneValidationError, match=message):
         validate_scene(scene, source='probe')
 

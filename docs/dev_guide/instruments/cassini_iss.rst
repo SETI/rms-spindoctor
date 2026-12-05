@@ -272,8 +272,7 @@ A Cassini readout that stopped early leaves its last lines unread, and the label
 the marker. Those lines never refuse a frame by themselves: the frame is navigated
 on the lines it read out.
 
-Placeholder values, carrying inline ``# PLACEHOLDER`` markers: the raw block's
-``read_noise_dn``, the calibrated block's
+Placeholder values, carrying inline ``# PLACEHOLDER`` markers: the calibrated block's
 ``blank_max_if`` and ``noisy_threshold_if``, and both blocks'
 ``mag_offset_table`` entries. The ``_sources`` convention is not used in this
 file.
@@ -438,27 +437,17 @@ filter slots, and the table carries one entry with a default of 0.0. Both are
 placeholders. The star limit does not read them; it reads the filter pair's offset in
 ``star_photometry``.
 
-**Photometric zero points.** ``star_flux_dn_per_s_vmag0`` is 6.33e6 DN per
-second for the NAC and 6.79e5 for the WAC: the simulator's measured star zero
-points (see the simulator model below), 1.9e8 and 1.9e7 e- per second, over each
-camera's standard gain state, 30 and 28 e-/DN. The NAC value is a refit of the
-simulator's zero point from 1.843e8 to 1.895e8 e- per second, stored as 1.9e8. The
+**Star limit.** The raw camera blocks' ``noise`` sets no read noise or zero point. A
+simulated frame of a camera takes its star limit from the star photometry, as a real
+frame does, so the zero points there are the ``flux_per_s_vmag0`` values for a star of
+B-V = 0 given above. The simulator draws its stars at its own zero points, measured for a
+star of B-V 0.65: 1.97e8 e- per second for the NAC and 1.9e7 for the WAC (see the
+simulator model below). Those values are not inputs to the limit. The NAC value is a
+refit of the light within 8 pixels from 1.843e8 to 1.895e8 e- per second, stored as 1.90e8
+and divided by the share of the NAC kernel's light within 8 pixels, 0.9655. The
 fit leaves out frames within 5 degrees of the galactic plane and frames that reached
 the star budget, holds the navigator's color terms, and fits a per-column shutter
 offset.
-
-**Summed readout modes.** ``noise.by_binning`` gives each raw camera's values
-for the SUM2 and SUM4 modes, keyed by the binning factor: the read noise of one
-summed pixel and the zero point, both in DN. Only the faint-star limit of a
-simulated frame reads them. The published sources give the summation modes no
-read noise or gain of their own, so each entry is the full-resolution camera at
-gain state 2. For the NAC that is the published 12 e- over 30 e-/DN, or
-0.400 DN; for the WAC it is 12 e- over an estimated 28 e-/DN, or 0.429 DN. The
-zero points stay 6.33e6 and 6.79e5. Each full-resolution ``read_noise_dn`` is a
-placeholder above the published value, so part of the step from an unbinned
-frame's star limit to a summed one's comes from the placeholder: 1.5 of 2.2 mag
-on the NAC, and 1.5 of 2.9 mag on the WAC. Both summed read noises are below the
-limit's 1 DN noise floor, so the limit reads 1 DN in these modes.
 
 **Recalibrating.** The star photometry is re-measured with the two programs named
 above: ``cassini_iss_star_limits.py OUT.jsonl`` measures the sample, and
@@ -829,10 +818,19 @@ position and do not grow with the exposure. Frames of 0.08 to 0.2 s show them at
   holds 41 such pixels in a full frame where 35 are expected, and the matched
   frames' own spike thresholds flag about 1.5 times more of the population.
 * Two frames 14 days apart, N1487595731 (0.18 s) and N1488823805 (1.2 s), share
-  192 of those spikes at about the same charge, all in one square of rows and
-  columns 512 to 767. They make up 48% of the cohort's stationary spikes. The
-  frames' counts also scatter far more than any one law allows, since scene
-  content that repeats between frames adds to them.
+  192 positions at about the same charge, all in one square of rows and columns
+  512 to 767. Their 384 detections make up 40% of the 957 that the match counted.
+  In its own frame, each of their spikes has a nearest neighbor at 1.0, 2.0, 2.2,
+  or 4.0 px or closer (50th, 90th, 95th, and 99th percentile), which is how scene
+  texture looks, where a hot pixel stands alone. The realism match counts a spike
+  only where no other spike of its frame lies within 6 px. Chance puts an
+  unrelated spike that close to a hot pixel in 1.2% of cases in the median frame,
+  by its spike density, against 2.2% at 8 px. Between 4 and 12 px the cohort's
+  stationary fraction moves only from 3.4e-6 to 3.2e-6, so the choice does not
+  change the count there. On the cohort the count is 202 spikes at 70 positions,
+  a mean fraction of 3.3e-6 of each frame's pixels. The most that any two frames
+  share is 26 of the 70 positions, 26% of the spikes. The fit above used the count that included the
+  cluster, and a refit on the isolated count is pending.
 * The WAC cohort has four frames and one stationary pixel, seen in two of them:
   2,314 e- at 1.8 s and 2,285 e- at 0.025 s. The NAC's law with a fraction of
   7.9e-7 predicts its mean fraction of 4.8e-7, but one pixel leaves that fraction
@@ -841,20 +839,162 @@ position and do not grow with the exposure. Frames of 0.08 to 0.2 s show them at
 * The residual pixels' streaks are not measured, so the calibrated population has
   none.
 
-**PSF kernels.** ``coiss_nac`` is
-``{sigma_v: 0.70, sigma_u: 0.70, w: 0.12, r0: 3.0, n: 4.0}``, tuned against the
-image-library cohort's eleven contributing narrow angle star frames: the cohort
-measures encircled-energy radii of 0.91 and 1.79 pixels at 50% and 80%, and
-these parameters reproduce 0.90 and 1.72 through the same estimator. The
-80%-to-50% ratio of 1.97, against 1.52 for a pure Gaussian, is what forces
-substantial mid-range wing energy, so this is an *effective* in-window kernel
-rather than an optical one: the fitted ``w = 0.12`` carries measured 1-8 pixel
-halo energy that a FWHM-derived core leaves unaccounted for. A first fit at
-``w = 0.20`` matched the encircled energy but over-lifted the wide-field halo.
+**PSF kernels.** ``coiss_nac`` is a Gaussian core of sigma 0.754 pixels with a
+power-law wing that holds 70.5% of the light:
+``{sigma_v: 0.754, sigma_u: 0.754, w: 0.705, wing: {form: power_law, index: 2.67,
+r_inner: 0.43, r_outer: 18.5}}``. The wing is flat inside 0.43 pixels, falls as
+r\ :sup:`-2.67` out to 18.5 pixels, and is zero beyond. All five values were fitted
+together to the stacked profile of real stars described below.
 
-``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, r0: 3.0, n: 4.0}``,
-from the cohort's two wide angle star frames and nine usable cutouts. Treat it
-as cohort-limited and revisit it when more wide angle star frames land.
+The narrow angle wing has been measured on real stars by
+``util/star_photometry/cassini_iss_star_psf.py``: 300 isolated, unsaturated, and
+unsmeared stars on 71 full-resolution ``CL1+CL2`` sky frames of the Saturn tour, in
+raw DN. A star is left out when a catalog neighbor within 24 pixels is less than 6
+magnitudes fainter than it, or one within 46 pixels, the outer edge of its sky annulus,
+is less than 1 magnitude fainter. It is also left out when it is smeared by 0.5 pixels
+or more, when its brightest pixel, less the sky, reaches 60% of the signal available
+before saturation, or when its flux signal-to-noise ratio within 8 pixels is below 100.
+A star within 68 pixels of the frame's edge is left out. The frame measurement lists
+only stars at least 22 pixels from the edge. The margin keeps the frame's border from
+hiding a neighbor that the catalog search returns. Each star's center is fitted anew.
+Pixels beyond 4 pixels from the center that stand 5 noise sigmas out of their 1 pixel
+ring are taken as cosmic-ray hits, hot pixels, or a fainter neighbor's light. Each is
+replaced by the ring's level, along with its four neighbors. The kernel is drawn at the
+same center and measured by the same code, so the comparison is like for like. The real
+stars hold more light outside 4 pixels than the kernel fitted to the image-library cohort's
+encircled-energy radii (the cohort-fitted kernel) does:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Measure
+     - Real stars
+     - Cohort-fitted kernel
+   * - Light within 8 px over light within 4 px
+     - 1.051 +- 0.001
+     - 1.030
+   * - Light within 24 px over light within 4 px
+     - 1.092 +- 0.006
+     - 1.044
+   * - Wing power-law index, 4 to 16 px
+     - 2.49 +- 0.08
+     - 3.43
+   * - Mean pixel at 6 to 8 px over light within 4 px
+     - 2.15e-4 +- 0.06e-4
+     - 1.11e-4
+
+The uncertainties are the scatter of bootstrap resamples of whole frames. In
+``util/star_photometry/cassini_nac_psf/``, beside the summary and a plot, every frame
+is listed with the reason it was left out. Every star on an accepted frame that was
+used is listed with its reason, and so is every star measured at a signal-to-noise
+ratio of 30 or more that has no blend, no body or ring conflict, and no smear, lies on
+data, is not saturated, and has both raw and calibrated photometry. Against the stacked profile, the fitted kernel gives a chi-square of 4.1 per
+point. The best kernel with a Moffat wing, ``{sigma 0.74, w 0.68, r0 0.32, n 2.69}``,
+gives 4.5: it falls too slowly beyond 16 pixels. The cohort-fitted kernel,
+``{sigma 0.70, w 0.12}`` with a Moffat wing of ``r0 3.0`` and ``n 4.0``, gives 253. The
+real stars' rings fall to zero beyond about 18 pixels, where a wing that ran on to the
+32 pixel window would still be measured, so the fitted outer radius comes from the
+stars. Fitted with the core and the outer radius, the index is
+2.67, while the slope of the stacked rings alone from 4 to 16 pixels is 2.49.
+
+**Registration error in the tuned wing.** The realism match centers each real star at
+its predicted place shifted by the frame's pointing offset, a correction relative to the
+SPICE kernels furnished when the image was navigated. An error in that offset widens the
+real profile. Measured about their own centers, the 300 stars give
+encircled-energy radii of 0.72 and 1.56 pixels at 50% and 80% through the realism
+match's estimator, against the cohort's 0.91 and 1.79 on other frames. Moving the
+kernel's centers by a Gaussian error of 0.5 pixels on each axis raises its 80% radius
+by 0.21 pixels; an error of 1.0 pixel, the image library's usual stated offset
+uncertainty, raises it by 0.61 pixels. The cohort's 80% radius lies 0.23 pixels above
+that of these stars, about what a 0.5 pixel error adds. That is the observed difference
+between two samples measured on different frames. It also reflects every other way the
+samples differ, so it does not bound or estimate the cohort's registration error. The
+measured wing is taken about each star's own fitted center, not the place the pointing
+fix gives, so the pointing error does not widen it. The fitted center is itself an
+estimate from noisy pixels. The wing is stronger than the cohort-fitted kernel's wing, which is
+too weak beyond 4 pixels.
+
+``coiss_wac`` is ``{sigma_v: 1.05, sigma_u: 1.05, w: 0.12, wing: {form: moffat, r0: 3.0,
+n: 4.0}}``, from the cohort's two wide angle star frames and nine usable cutouts.
+
+The wide angle wing has been measured by the same program, run with
+``--camera WAC``, on 270 stars on 188 of the 344 full-resolution ``CL1+CL2`` sky
+frames of the Saturn tour. The wide angle camera's star cuts were chosen on its own
+stars. The 10,241 stars that pass the other rules at a signal-to-noise ratio of 30 or
+more were stacked in classes of each quantity:
+
+* The median star has 94 catalog stars within 46 pixels. With a margin of 2 magnitudes within 24 pixels, the ring at 4 to 5 pixels falls from
+  720e-6 at a signal-to-noise ratio of 200 to 400 to 640e-6 at 400 to 800: a faint
+  star's neighbor can stay under the replacement threshold. With a margin of 4
+  magnitudes both give 678e-6, so a neighbor within 24 pixels must be at least 4
+  magnitudes fainter.
+* At a signal-to-noise ratio of 100 to 200 that ring lies 6 sigma above its value at
+  200 to 400, so a star needs a ratio of 200.
+* Stars whose brightest pixel reaches 60% to 75% of saturation stack within 2.5 sigma
+  of the fainter ones from 4 to 24 pixels, and those at 75% to 90% lie 8 sigma lower at
+  8 to 10 pixels, so the limit is 75% of saturation.
+* With those cuts, stars whose brightest neighbor at 24 to 46 pixels is brighter than
+  themselves stack below zero beyond 10 pixels, those at 1 to 2 magnitudes fainter
+  beyond 20 pixels, and those at 2 to 3 magnitudes at -9e-6 +- 1e-6 at 24 to 32 pixels.
+  The 77 stars at 0 to 1 magnitudes stack above zero. Stars at 3 magnitudes or more
+  stack above zero at every ring, so a neighbor at 24 to 46 pixels must be at least 3
+  magnitudes fainter.
+* The smear limit is 0.5 pixels, and the edge margin is 68 pixels: the 22 pixel border
+  of the frame measurement plus the 46 pixel isolation radius.
+
+The replacement threshold of 5 noise sigmas holds on these frames as well: beyond 4
+pixels, 0.8% to 2.7% of the pixels stand more than 5 sigmas above their ring, the faint
+stars of the crowded field among them, and 2 to 64 pixels in a million stand that far
+below it.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Measure
+     - Real stars
+     - ``coiss_wac`` kernel
+     - Best kernel of the same form
+   * - Light within 8 px over light within 4 px
+     - 1.0384 +- 0.0004
+     - 1.031
+     - 1.040
+   * - Light within 24 px over light within 4 px
+     - 1.054 +- 0.001
+     - 1.045
+     - 1.052
+   * - Wing power-law index, 4 to 16 px
+     - 3.59 +- 0.06
+     - 3.48
+     - 3.91
+   * - Mean pixel at 6 to 8 px over light within 4 px
+     - 1.07e-4 +- 0.01e-4
+     - 1.11e-4
+     - 1.21e-4
+   * - Mean pixel at 2 to 3 px over light within 4 px
+     - 7.69e-3 +- 0.07e-3
+     - 10.95e-3
+     - 7.87e-3
+   * - Chi-square per point against the stars
+     -
+     - 380
+     - 11.2
+
+The ``coiss_wac`` kernel's core is too broad: it holds less light within 1 pixel than the
+stars (0.323 against 0.412), puts 42% more light than the stars do at 2 to 3 pixels, and 19% to 30% less at 4 to 6 pixels. From 6 to 16 pixels its rings
+lie within 4% to 18% of the stars', and beyond 16 pixels they fall below them. The best
+kernel of the simulator's form is ``{sigma 0.88, w 0.61, r0 1.21, n 4.01}``, with
+formal errors of 0.04, 0.08, 0.14, and 0.10. It matches the core, but it falls faster
+than the stars beyond 7 pixels: at 7 pixels it is 12% too bright (9 sigma), and at 14
+pixels 28% too faint (5 sigma). The stars' rings beyond 16 pixels move by up to
+2.3e-6 when the outer neighbor margin goes from 2 to 3 magnitudes; those from 4 to 10
+pixels move by less than 3%, and those from 10 to 16 pixels by 8% to 12%. In
+``util/star_photometry/cassini_wac_psf/`` the frames and stars are listed with their
+reasons in the same way, beside the summary and the plot. The table of stars lists the
+same ones: those used, and those measured at a signal-to-noise ratio of 30 or more that
+meet the clean-star rule given for the NAC. Measured about their
+own centers, the stars give encircled-energy radii of 1.03 and 1.80 pixels at 50% and
+80% through the realism match's estimator, against 1.15 and 1.93 for the
+``coiss_wac`` kernel. The entry keeps its kernel.
 
 Both raw entries state a kernel truncation window (``psf.truncation_px``) of 32
 detector pixels rather than the generic 16, because the documented wings run
@@ -866,11 +1006,13 @@ further out, and the calibrated entries inherit it.
 star-field distortion analysis. The corrected field is sub-pixel and close to
 radially symmetric, which is why the non-radial wander is zero.
 
-**Star zero points.** ``star_flux.e_per_s_vmag0`` is 1.9e8 for ``coiss_nac`` and
+**Star zero points.** ``star_flux.e_per_s_vmag0`` is 1.97e8 for ``coiss_nac`` and
 1.9e7 for ``coiss_wac``, the electrons a star of V = 0 deposits each second through
-CL1+CL2, and the calibrated entries share them. Both were measured on 12-bit sky
-frames taken through CL1+CL2 during the Saturn tour, drawn across gain states,
-readout modes, and exposures from 2004 to 2017, with the library's Cassini star
+CL1+CL2, and the calibrated entries share them. The narrow angle measurement below
+counts a star's light within 8 pixels, 1.90e8. The narrow angle kernel holds 96.55% of
+a star's light within 8 pixels, so the entry states 1.90e8 divided by 0.9655. Both were
+measured on 12-bit sky frames taken through CL1+CL2 during the Saturn tour, drawn across
+gain states, readout modes, and exposures from 2004 to 2017, with the library's Cassini star
 frames added. Each frame's pointing was fixed on its own brightest stars. The raw
 light of every catalog star was summed within 4 pixels of where the star falls (3
 pixels on a summed frame), less the sky between 14 and 20 pixels (11 and 17 summed).
@@ -955,6 +1097,44 @@ above, and the filter throughputs have yet to be refitted on the full shutter of
 The catalog's idealized narrow angle star scenes test one technique or one
 confounder at a time. Their stars' magnitudes, and the background sky some of them
 add, are set to give each test the charge it needs at this zero point.
+
+.. _coiss-filter-throughputs:
+
+**Filter throughputs.** Each raw entry's ``filters.throughput_e_per_s_per_if``
+gives the electrons per second a native pixel collects from a surface at I/F 1.0
+through each filter combination, and the calibrated entries share it. The values
+come from raw/CALIB pairs, as the entry's comment describes. A combination that
+holds a polarizer has its own entry. The narrow angle camera's polarizers are P0,
+P60, P120, and IRP0, in wheel 1, and the wide angle camera's are IRP0 and IRP90, in
+wheel 2. A polarizer combination's entry is the entry of the combination with the
+wheel's clear element in the polarizer's place, times the ratio of the two
+combinations' system transmissions weighted by the solar spectrum. The
+transmissions are CISSCAL's tables on the calibration volume COISS_0011
+(``calib/efficiency/systrans``), which give each polarizer combination twice: with
+the polarizer parallel to the light's polarization and perpendicular to it. The
+mean of the two is the transmission for unpolarized light, and it is the column the
+passband table carries for the combination.
+
+Through GRN the narrow angle polarizers P0, P60, and P120 pass 0.323 of the
+sunlight that CL1+GRN passes, so P60+GRN collects 134,000 e-/s per I/F, where
+CL1+GRN collects 413,000. Through the other filters they pass 0.26 (UV3) to 0.46
+(CB2), and under 0.0002 through CB3, IR3, and MT3, whose bands lie beyond 880 nm.
+IRP0 passes 0.10 through GRN, under 0.001 through BL2 and UV3, and 0.30 to 0.51
+through the other filters. The wide angle camera's IRP0 and IRP90 pass 0.27 with
+CL1 and 0.46 to 0.50 with the other filters.
+
+CISSCAL divides a polarizer frame by the clear combination's efficiency factor:
+the CALIB label of N1488823805, through P60+GRN, gives 21.6041, as the labels of
+CL1+GRN frames do. A real polarizer frame's calibrated I/F is therefore the
+surface's I/F times the polarizer's transmission for unpolarized light, 0.323
+through GRN, and the label model that sets the other entries would give a
+polarizer combination its clear value. A simulated calibrated frame does what the
+CISSCAL products do: it divides by the clear combination's throughput, the entry
+with the clear element in the polarizer's place, so it reads the surface's I/F
+times the polarizer combination's entry over the clear combination's. The entry's
+``polarizer_clear`` lists each polarizer and the clear element that replaces it.
+A raw frame's electrons follow the polarizer combination's own entry, and a
+calibrated frame through a combination without a polarizer divides by its own.
 
 **Artifact-mode availability.** Each raw entry's ``artifact_modes.offered``
 lists its modes, and the calibrated entries inherit the list. The simulator
@@ -1232,8 +1412,10 @@ sequence here is a run of frames less than a day apart.
   W1683220356) hold 23 of the 40 groups and 21 of the 34 gaps. Both wide angle modes
   therefore take the pooled law too.
 
-**Realism-match status.** The narrow angle PSF is tuned against eleven frames.
-The wide angle PSF rests on two frames.
+**Realism-match status.** The narrow angle PSF is tuned against eleven frames, and
+its wing is measured on 71 sky frames (see **PSF kernels** above).
+The wide angle PSF is tuned against two frames, and its wing is measured on 188 sky
+frames.
 
 **Limb silhouettes in the realism match.** The realism match measures where each real
 limb's brightness gradient peaks against the body's silhouette. For Mimas, Enceladus,
@@ -1455,8 +1637,8 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
   block holds the failure.
 
 **Simulator ring guard scenes.** The ``dense_rings`` scene class (see
-:ref:`sim-dense-rings`) holds five full-size narrow angle frames of the main
-rings. Each has a pointing error of 27 to 34 px and the camera's measured twist
+:ref:`sim-dense-rings`) holds six full-size narrow angle frames of the main
+rings. Each has a pointing error of 21 to 34 px and the camera's measured twist
 of 0.0115 degrees, with roll fitting off as the camera ships.
 
 - ``keeler_gap_unlit_ansa`` draws the Keeler gap at 0.338 km/px on the unlit face,
@@ -1474,19 +1656,27 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   The edges become nested hairpins about the ansa, and along their arms the
   rings' radial direction is squeezed to about a twentieth of its length. The
   Keeler gap, 3.7 px wide at the ansa, is under a pixel wide over most of its arc,
-  and fitting both of its edges puts the answer 0.84 px off at a sigma under
-  0.06 px.
+  and fitting both of its edges puts the answer 0.91 to 0.99 px off at a sigma
+  under 0.06 px.
 - ``maxwell_hidden_eccentricity`` draws the Maxwell ringlet with its measured
   eccentricity while the navigator's orbit for it is circular. The fit follows the
   drawn ringlet, about 5 px inward of the circular orbit, and ends 6.8 px off at a
   sigma under 0.1 px. The annulus correlation, pulled by the same ringlet, lands
-  11.8 px off without flagging it. The two answers disagree, and the frame is
-  returned as conflicted.
+  8.95 px off without flagging it. The ensemble does not count the two answers as
+  disagreeing, so the frame is returned as a success at high confidence, 6.8 px
+  off.
 - In ``b_ring_saturated_plateau`` a 12 s exposure saturates the B ring into a flat
   plateau beside the Huygens gap, with the Herschel and Russell gaps in the
   Cassini Division beyond it. The saturated edge pulls the answer 0.06 px farther
   out across the edges than the same frame unsaturated, which is five times the
   reported sigma.
+- ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
+  ring catalog in km, with every radial and inclination mode of its edges. The edge
+  fit lands 3.9 px off along the edges at a sigma near 0.07 px. Turning the frame by
+  the twist slides these edges about 12 px along themselves, and the ringlets'
+  inclination modes, which the navigator leaves out as the production ring model
+  does, move the answer together with it: with either one removed the fit lands
+  about 1.7 px off on the other side.
 
 Turning a frame about the boresight slides a curved ring edge along itself by
 about the twist angle times the edge's radius of curvature on the sky. For the A
@@ -1641,8 +1831,7 @@ Open items
 ==========
 
 * Every value marked ``# PLACEHOLDER`` in ``config_205_instruments_coiss.yaml``: the
-  raw block's ``read_noise_dn``, the calibrated
-  block's ``blank_max_if`` and ``noisy_threshold_if``, and the magnitude-offset
+  calibrated block's ``blank_max_if`` and ``noisy_threshold_if``, and the magnitude-offset
   tables on all four detector entries.
 * ``from_file`` carries a TODO noting that the ``np.min`` / ``np.max`` debug
   line is slow even when debug logging is off, because the arguments are

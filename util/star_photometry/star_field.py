@@ -14,7 +14,7 @@ caller converts.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache
 
@@ -26,7 +26,9 @@ from numpy.typing import NDArray
 from scipy.signal import fftconvolve
 from util.sim_realism.profiles import ee_radius, encircled_energy, radial_profile
 
+from spindoctor.sim.instruments.schema import MoffatWing, PowerLawWing, PsfKernel, PsfWing
 from spindoctor.sim.render.optics.psf import psf_kernel
+from spindoctor.sim.render.stages import RenderGrid
 
 __all__ = [
     'ApertureResult',
@@ -36,6 +38,7 @@ __all__ = [
     'PeakList',
     'StarCutout',
     'aperture_photometry',
+    'as_psf_kernel',
     'clipped_mean',
     'detect_peaks',
     'detection_test',
@@ -794,24 +797,57 @@ class KernelFit:
     outlier_pixels: int
 
 
-#: The keys of a kernel, in the order the simulator's kernel function takes them.
-_KERNEL_KEYS = ('sigma_v', 'sigma_u', 'w', 'r0', 'n')
+#: The keys of a power-law wing in a kernel mapping.
+_POWER_LAW_KEYS = ('index', 'r_inner', 'r_outer')
+
+
+def as_psf_kernel(kernel: Mapping[str, float]) -> PsfKernel:
+    """Return the simulator's kernel of a kernel mapping.
+
+    A mapping with ``index``, ``r_inner``, and ``r_outer`` holds a power-law wing; any
+    other holds a Moffat wing, with ``r0`` and ``n``.
+
+    Parameters:
+        kernel: ``sigma_v``, ``sigma_u``, and ``w``, with the wing's keys.
+
+    Returns:
+        The kernel.
+    """
+    wing: PsfWing
+    if all(key in kernel for key in _POWER_LAW_KEYS):
+        wing = PowerLawWing(
+            form='power_law',
+            index=float(kernel['index']),
+            r_inner=float(kernel['r_inner']),
+            r_outer=float(kernel['r_outer']),
+        )
+    else:
+        wing = MoffatWing(form='moffat', r0=float(kernel['r0']), n=float(kernel['n']))
+    return PsfKernel(
+        sigma_v=float(kernel['sigma_v']),
+        sigma_u=float(kernel['sigma_u']),
+        w=float(kernel['w']),
+        wing=wing,
+    )
 
 
 @lru_cache(maxsize=16)
-def _block_response(key: tuple[float, ...], truncation_px: int, oversample: int) -> FloatArray:
+def _block_response(kernel: PsfKernel, truncation_px: int, oversample: int) -> FloatArray:
     """Return the kernel on the render grid, summed over one detector pixel's block.
 
     Parameters:
-        key: The kernel's values, in the order of ``_KERNEL_KEYS``.
+        kernel: The kernel.
         truncation_px: The kernel's half-width in detector pixels.
         oversample: The render grid's oversampling.
 
     Returns:
         The kernel convolved with an ``oversample``-square box of ones.
     """
-    kernel = psf_kernel(*key, truncation_px=truncation_px, oversample=oversample)
-    response: FloatArray = fftconvolve(kernel, np.ones((oversample, oversample)))
+    span = 2 * truncation_px + 1
+    image = psf_kernel(
+        kernel, truncation_px=truncation_px, grid=RenderGrid((span, span), oversample)
+    )
+    response: FloatArray = fftconvolve(image, np.ones((oversample, oversample)))
     return response
 
 
@@ -834,7 +870,7 @@ def kernel_star_image(
     ``(k + 0.5) / oversample - 0.5`` in the detector pixel's array-index coordinates.
 
     Parameters:
-        kernel: The kernel, with the keys of the simulator's catalog kernel.
+        kernel: The kernel, with the keys read by :func:`as_psf_kernel`.
         size: The grid's side, in detector pixels.
         center_v: The star's line, in the grid's array-index coordinates.
         center_u: The star's sample.
@@ -845,8 +881,7 @@ def kernel_star_image(
         The ``(size, size)`` image, summing to 1 when the star and the kernel lie wholly
         inside it.
     """
-    key = tuple(float(kernel[name]) for name in _KERNEL_KEYS)
-    response = _block_response(key, int(truncation_px), int(oversample))
+    response = _block_response(as_psf_kernel(kernel), int(truncation_px), int(oversample))
     middle = int(truncation_px) * int(oversample) + (oversample - 1) / 2.0
     index = np.arange(size, dtype=np.float64)
     iv = oversample * (index - center_v) + middle

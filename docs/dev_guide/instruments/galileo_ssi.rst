@@ -126,8 +126,7 @@ Nothing departs from the common raw-DN schema: ``data_units: raw_dn``, a full
 table. ``extfov_margin_vu`` is a bare ``[350, 350]`` rather than a size-keyed
 table.
 
-Placeholder values, carrying inline ``# PLACEHOLDER`` markers:
-``read_noise_dn``, ``blank_max_dn``,
+Placeholder values, carrying inline ``# PLACEHOLDER`` markers: ``blank_max_dn``,
 ``noisy_threshold_dn``, and the ``mag_offset_table`` entry. Only
 ``saturation_dn`` and ``saturation_threshold_dn`` (255, the 8-bit ADC ceiling)
 and ``marker_value`` are hard facts. The ``_sources`` convention is not used in
@@ -244,18 +243,12 @@ there and takes half of it on a simulated summed frame. ``star_psf_sizes`` is a 
 **Magnitude offsets.** ``fallback_combo`` is ``'CL'`` and the table carries one
 entry with a default of 0.0. Both are placeholders.
 
-**Photometric zero point.** ``star_flux_dn_per_s_vmag0`` is 1.23e6 DN per
-second, the simulator's measured zero point of 2.3e8 e- per second (see the
-simulator model below) over the 187 e-/DN of the standard gain state.
-
-**Summed readout mode.** ``noise.by_binning`` gives the values for the 2x2
-summation mode, keyed by the binning factor: the read noise of one summed pixel,
-the published 44 e- over the 187 e-/DN of gain state 2, or 0.235 DN, and the
-zero point, which stays 1.23e6 because the mode has no gain of its own. Only the
-faint-star limit of a simulated frame reads them. The full-resolution
-``read_noise_dn`` is a placeholder of 1.0 DN. The limit's noise is at least 1 DN,
-so it reads 1 DN with or without summation, and the step from an unbinned frame's
-limit to a summed one's, 1.5 mag, comes from the narrower star core alone.
+**Star limit.** The camera block's ``noise`` sets no read noise or zero point. A
+simulated frame of the camera takes its star limit from the star photometry, as a real
+frame does, so the zero point there is 2.385e8 e- per second for a star of B-V = 0. The
+simulator draws its stars at its own zero point, measured for a star of B-V 0.65 at
+2.3e8 e- per second (see the simulator model below), and that value is not an input to
+the limit.
 
 **Recalibrating.** The measurement tools are in ``util/star_photometry``; its
 Galileo frame selection, the fit, and the table of independent pointing fixes are
@@ -544,8 +537,8 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
   saturates. The navigator matches 11 stars and lands 0.03 to 0.04 px off over
   24 draws, and 0.025 px off without the twist.
 - ``gossi_star_field_short_exposure``: the same field at 0.1 s, the exposure of
-  the real Pleiades frames, which navigate on three stars. With the measured 0.65 px
-  star sigma the navigator's star limit on a simulated frame reaches V 10.9. It
+  the real Pleiades frames, which navigate on three stars. At this exposure the
+  navigator's star limit on a simulated frame, from the star photometry, is V 9.0. It
   matches 11 stars and lands 0.03 to 0.04 px off over 24 draws. The real
   frames are from 1990 and read about 1.3 mag fainter than the 1992 frames the
   zero point follows, so the scene checks the short-exposure path rather than
@@ -650,8 +643,7 @@ Open items
 ==========
 
 * Every value marked ``# PLACEHOLDER`` in ``config_210_instruments_gossi.yaml``:
-  ``read_noise_dn``, ``blank_max_dn``,
-  ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
+  ``blank_max_dn``, ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
 * The 1990 cruise star frames read 0.4 to 1.7 mag fainter than the 1992 frames at
   the same settings, and the cause is not known. The star limit uses the 1992 scale.
 * The filter offsets are the published solar filter factors, which the few stars

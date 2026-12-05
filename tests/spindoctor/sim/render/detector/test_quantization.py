@@ -2,14 +2,13 @@
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_scene
+from tests.spindoctor.sim.scenes import disc_scene, settings_for
 
 from spindoctor.sim.instruments.resolvers import resolve_downlink_table
 from spindoctor.sim.instruments.schema import DownlinkTable
 from spindoctor.sim.render.detector.quantization import quantize_dn
 from spindoctor.sim.render.detector.sqrt_lut import LUTSqrt, resolve_sqrt_lut
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.settings import resolve_render_settings
 
 _CASSINI_LUT = resolve_sqrt_lut(resolve_downlink_table('coiss_nac', None), saturation_dn=4095.0)
 _CASSINI_DN = _CASSINI_LUT.levels()
@@ -87,9 +86,7 @@ def test_sqrt_lut_leaves_a_signal_dependent_residual() -> None:
 )
 def test_sqrt_lut_decodes_through_the_cassini_table(instrument: str) -> None:
     """Each Cassini camera's sqrt_lut quantization reads its measured table."""
-    dp = resolve_render_settings(
-        disc_scene(instrument, detector={'quantization': 'sqrt_lut'})
-    ).detector
+    dp = settings_for(disc_scene(instrument, detector={'quantization': 'sqrt_lut'})).detector
     assert dp.sqrt_lut == LUTSqrt(codes=256, linear_dn=2.0, quadratic_dn=0.055, whole_dn=True)
 
 

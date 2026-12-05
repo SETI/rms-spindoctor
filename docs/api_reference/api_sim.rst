@@ -63,6 +63,11 @@ spindoctor.sim.scene
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.scene.idealized_ring_orbit
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.scene.truth
    :members:
    :undoc-members:
@@ -213,6 +218,11 @@ spindoctor.sim.shared
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.shared.ring_layout
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.shared.stars
    :members:
    :undoc-members:
@@ -269,6 +279,11 @@ spindoctor.sim.render.radiance
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.render.radiance.compositing
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.radiance.sky
    :members:
    :undoc-members:
    :show-inheritance:
@@ -339,6 +354,11 @@ spindoctor.sim.render.bodies
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.render.bodies.atmosphere
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.bodies.haze_columns
    :members:
    :undoc-members:
    :show-inheritance:

@@ -18,6 +18,7 @@ from tests.spindoctor.sim.scenes import stage_frame
 from spindoctor.sim.render.optics import distortion as distortion_module
 from spindoctor.sim.render.optics.distortion import apply_distortion
 from spindoctor.sim.render.optics.ghosts import apply_ghosts
+from spindoctor.sim.scene.truth_optics import OpticsDistortion, OpticsGhost
 from spindoctor.sim.seeds import derive_effect_seed
 
 
@@ -25,7 +26,7 @@ def _distort(signal: np.ndarray, distortion: dict[str, Any], *, seed: int = 7) -
     """Apply a distortion block to a fresh frame's signal and return it."""
     frame = stage_frame({'random_seed': seed}, shape=signal.shape)
     frame.signal[:] = signal
-    apply_distortion(frame, params={'random_seed': seed}, oversample=1, distortion=distortion)
+    apply_distortion(frame, random_seed=seed, distortion=OpticsDistortion(**distortion))
     return frame.signal
 
 
@@ -216,8 +217,7 @@ def test_ghost_appears_at_offset_with_expected_amplitude() -> None:
     frame.signal[30, 30] = 1.0
     apply_ghosts(
         frame,
-        ghosts=[{'dv_px': 8.0, 'du_px': 6.0, 'amplitude': 0.1, 'defocus_sigma': 1.0}],
-        oversample=1,
+        ghosts=[OpticsGhost(dv_px=8.0, du_px=6.0, amplitude=0.1, defocus_sigma=1.0)],
     )
     # The original source survives and a faint ghost sits at the offset.
     assert float(frame.signal[30, 30]) > 0.5
@@ -232,7 +232,6 @@ def test_ghost_zero_amplitude_is_a_noop() -> None:
     before = frame.signal.copy()
     apply_ghosts(
         frame,
-        ghosts=[{'dv_px': 5.0, 'du_px': 0.0, 'amplitude': 0.0, 'defocus_sigma': 1.0}],
-        oversample=1,
+        ghosts=[OpticsGhost(dv_px=5.0, du_px=0.0, amplitude=0.0, defocus_sigma=1.0)],
     )
     assert np.array_equal(frame.signal, before)

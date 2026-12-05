@@ -1218,7 +1218,9 @@ Observations:
   limb fit with the disc correlation and lands 0.40 px off.
 * These are single-phase samples, so a given technique can sit above or below its
   multi-offset median in the offset-accuracy section. The sweeps' disc and blob
-  bodies shade with the Lambert law, so the disc's sweep median is ~0.006 px; the
+  bodies shade with the Lambert law, so the disc's median on the dense fractional
+  sweep was ~0.006 px when that table was measured, before the simulator changes
+  noted under it, and a fresh run of the disc offset sweeps gives 0.06 to 0.08 px; the
   table is a same-phase comparison and a correctness check, not the precision
   benchmark.
 
@@ -1298,43 +1300,42 @@ Varying ``bodies.0.phase_angle`` across the full range on the resolved sphere:
      - Primary technique
    * - 0
      - success
-     - 0.00 px
-     - 0.84
+     - 0.02 px
+     - 0.83
      - BodyDiscCorrelateNav
    * - 30
      - success
-     - 0.00 px
-     - 0.84
+     - 0.09 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 60
      - success
-     - 0.00 px
-     - 0.83
+     - 0.03 px
+     - 0.82
      - BodyDiscCorrelateNav
    * - 90
      - success
-     - 0.00 px
-     - 0.83
+     - 0.01 px
+     - 0.81
      - BodyDiscCorrelateNav
    * - 120
      - success
-     - 0.00 px
-     - 0.82
-     - BodyDiscCorrelateNav
+     - 0.39 px
+     - 0.69
+     - BodyLimbNav
    * - 150
      - success
-     - 0.01 px
-     - 0.69
-     - BodyDiscCorrelateNav
+     - 0.96 px
+     - 0.67
+     - BodyLimbNav
 
-The resolved body navigates to success at every phase and recovers the planted
-offset to within ~0.01 px throughout. The disc correlation holds its accuracy as
-the terminator sweeps across the lit disc -- the gradient-domain matched filter
-keys on the sunward limb, which stays a sharp, well-defined feature at every
-phase -- so there is no mid-phase accuracy penalty. The disc correlation carries
-the frame at every step, including zero phase (where the blob centroid agrees but
-its 0.40 structural cap keeps it the secondary), with confidence easing from 0.84
-toward 0.69 as the shrinking lit fraction softens the correlation diagnostics.
+The resolved body navigates to success at every phase (2026-12-03 measurement, the
+scene's own noise draw). From 0 to 90 deg the disc correlation carries the frame and
+recovers the planted offset to within 0.09 px, including zero phase, where the blob
+centroid agrees but its 0.40 structural cap keeps it the secondary. At 120 and 150 deg
+too little of the disc is lit for the navigator to emit a disc feature, and the limb fit
+alone answers: 0.39 px off at 120 deg, and 0.69 to 0.97 px off at 150 deg over 9 noise
+draws. The confidence eases from 0.83 to 0.67 as the lit fraction shrinks.
 
 Body-size (range) sweep
 -----------------------
@@ -1477,8 +1478,9 @@ navigator's Lambert template does not match (see the invariant table above).
 The correlation and centroid techniques sit at or below a few hundredths of a
 pixel; the distance-transform techniques carry a larger sub-pixel residual:
 
-- **Disc and blob recover to <0.01 px** (median 0.006). A zero shift between
-  identical frames recovers the disc exactly at ``(0, 0)`` -- the self-consistency
+- **Disc and blob recover to <0.01 px** (median 0.006) on the dense fractional
+  sweep as measured before the simulator changes noted under its table; a fresh run of
+  the disc offset sweeps gives 0.06 to 0.08 px. A zero shift between identical frames recovers the disc exactly at ``(0, 0)`` -- the self-consistency
   floor (not accuracy), a reproducibility bound rather than a real-frame result.
 - **The ring edge holds a ~0.03 px residual** and **the limb a ~0.24 px residual**
   across the dense sweep. Both are distance-transform effects that vary with the
@@ -2074,8 +2076,9 @@ peaks near 40,000 e-. The exposure sweep runs from 1 s down to 5 ms, the shortes
 exposure the camera commands. The camera's shutter exposes each pixel for about 2.7 ms
 less than the commanded exposure, so over that range the light falls by a factor of
 only about 420. The sweep's base, ``regular_sphere_calib_dim_base``, is the same scene
-with a disc a tenth as bright, so that the walk reaches the navigability cliff: at 1 s
-it collects what the base collects at 0.1 s. The dark current and cosmic rays collect
+with a disc 3% as bright, so that the walk reaches the navigability cliff: its disc
+peaks near 12,000 e- at 1 s. At a tenth as bright, the limb fit still recovered the
+5 ms frame. The dark current and cosmic rays collect
 over the whole exposure, so the 1 s step carries ten times the base's; it still
 recovers on every noise draw.
 
@@ -2090,35 +2093,38 @@ recovers on every noise draw.
      - every step recovers; error at most 0.008 px
      - fails at 64 DN; error at most 0.008 px below it
    * - Exposure 1 s to 5 ms (``noise_exposure_calib``)
-     - recovers to 30 ms (about 1,100 e- at the disc's peak); at 10 ms (about
-       300 e-) 18 of 25 noise draws recover; fails at 5 ms (about 100 e-)
+     - recovers to 30 ms (about 340 e- at the disc's peak); at 10 ms (about
+       90 e-) 20 of 25 noise draws recover; fails at 5 ms (about 30 e-)
      - none
    * - Disc offset, 23 sub-pixel steps (``disc_offset_fine_calib``)
-     - every step recovers; at most 0.006 px, except 0.19, 0.12, and 0.05 px
-       at offsets of 0.31, 0.382, and 0.45 px
-     - every step recovers; at most 0.008 px, except 0.05 px at 0.45 px
+     - every step recovers; error 0.070 to 0.077 px at every offset
+     - every step recovers; error 0.060 to 0.082 px at every offset
 
 The two discs carry comparable charge (about 1,340 DN at the calibrated
 disc's peak, 1,800 DN at the raw one's), so the raw sweep's cliff at 64 DN
 comes from more than the read noise.
 
-Away from the three offsets the calibrated disc recovers as closely as the raw
-one. Both renders shade the disc on the grid they render it on, as the
-navigator's model does. The calibrated scene renders on a grid four times finer
+The calibrated disc recovers as closely as the raw one at every offset. Both
+renders shade the disc on the grid they render it on, as the navigator's model
+does. The calibrated scene renders on a grid four times finer
 than the detector's, because its instrument has a point-spread function.
 Shading that disc at detector resolution and interpolating it onto the finer
 grid would move its light about 0.007 px away from the Sun, and the disc
 correlation would carry that shift as a steady error of about 0.015 px at
 every offset.
 
-The errors at 0.31, 0.382, and 0.45 px come from the disc correlation. It first
-finds the correlation peak to a whole pixel, then refines the offset only
-within half a pixel either side of that pixel. On a resolved sphere the whole
-pixel it picks is not always the nearest one. The calibrated disc's
-point-spread function moves the switch to the next whole pixel to between 0.25
-and 0.31 px. At all three offsets the refinement then stops at the window's
-edge and reports exactly 0.5 px. The raw disc, without that point-spread
-function, reaches the edge only at 0.45 px.
+The disc correlation first finds the correlation peak to a whole pixel. It then
+refines the offset on the high-pass versions of the image and the template, in a
+window that reaches half a pixel to each side of the sub-pixel estimate of a
+quadratic fitted to the correlation values around the whole-pixel peak. A planted offset
+therefore does not end the refinement at the edge of its window, and the error
+of each sweep stays between 0.06 and 0.08 px at every offset. Because the error
+is nearly the same at every offset, the sweeps point to a steady bias rather than
+the refinement grid, but they record only its size, not its direction, so the
+cause is not isolated. The simulated template's pedestal is one candidate, and no
+sweep here changes the pedestal to test it.
+The figures are one noise draw of each sweep. Over 9 noise draws the calibrated
+sweep's error is 0.069 to 0.079 px at every offset.
 
 Summary
 =======
@@ -2132,9 +2138,9 @@ Summary
   Lambert template by 0.22 to 0.44 px, and the haze scene deliberately renders a
   limb that isn't the circle the fit assumes.
 * The disc, blob, ring edge, and star field are quantization-free: they recover
-  any offset -- whole, near-boundary, or arbitrary fraction -- to a few hundredths
-  of a pixel. The disc and blob recover most tightly (~0.01 px) on the sweeps'
-  Lambert bodies. The limb holds a ~0.24 px residual on its lunar-Lambert sweep
+  any offset -- whole, near-boundary, or arbitrary fraction -- to within 0.1 px. The disc and blob recover most tightly (~0.01 px) on the phase
+  sweeps' Lambert bodies, and the disc's two offset sweeps carry a steady error of
+  0.06 to 0.08 px. The limb holds a ~0.24 px residual on its lunar-Lambert sweep
   body and the ring a ~0.03 px residual.
 * The star field recovers a dim field to a median 0.0009 px and a bright field, whose
   stars all saturate, to a median 0.0012 px: a star whose core is cut flat at the
@@ -2177,9 +2183,9 @@ Summary
   emits no ``BODY_BLOB`` feature, not a limit of the centroid algorithm.
   Navigation is unit-agnostic: a noise-free I/F frame recovers the planted
   offset exactly, as its raw-DN twin does. Under the full instrument chain the
-  calibrated sweeps and their raw twins differ at the noise cliff and at the
-  0.31 and 0.382 px offsets, where only the calibrated disc errs by more than
-  0.01 px.
+  calibrated sweeps and their raw twins differ at the noise cliff. On the offset
+  sweeps both discs carry the same steady error of 0.06 to 0.08 px, which is
+  larger than the 0.01 px of the phase sweeps above.
 * The confidence column reflects the per-technique formulas calibrated on the
   seed-20260718 campaign: the limb-corroborated fuse reports ~0.99, the disc
   ~0.69-0.84 on a resolved body, and the blob is capped at 0.40 on clean frames.

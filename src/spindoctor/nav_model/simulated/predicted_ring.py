@@ -20,19 +20,20 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, scene_value
+from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry
 from spindoctor.sim.shared.ring import (
     RingOrbit,
     compute_antialiasing_shade,
     compute_orbit_radii,
-    ring_orbit_from_mapping,
+    ring_orbit,
     ring_plane_from_sky,
     ring_radial_scale,
 )
+from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -227,12 +228,13 @@ def _edge_from_diff(
 
 def create_predicted_ring_feature(
     shape: tuple[int, int],
-    feature: dict[str, Any],
+    feature: IdealizedRingFeatureEntry,
     *,
     center_v: float,
     center_u: float,
     opening_deg_obs: float,
     node_deg: float,
+    km_per_pixel: float,
     time: float = 0.0,
     epoch: float = 0.0,
 ) -> RingFeaturePredicted:
@@ -240,11 +242,13 @@ def create_predicted_ring_feature(
 
     Parameters:
         shape: The prediction-grid shape (detector resolution).
-        feature: The feature's idealized mapping from ``nav_params``.
+        feature: The feature, from the navigator view.
         center_v: Projected ring center v on the prediction grid.
         center_u: Projected ring center u on the prediction grid.
         opening_deg_obs: Observer ring opening angle B in degrees.
         node_deg: Sky position angle of the ascending node in degrees.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel, which turns
+            the feature's lengths given in km into ring-plane pixels.
         time: Scene time in TDB seconds.
         epoch: Ring epoch in TDB seconds.
 
@@ -268,67 +272,42 @@ def create_predicted_ring_feature(
     )
     radial_scale = ring_radial_scale(r, x, y, opening_deg_obs=opening_deg_obs)
 
-    kind = str(feature.get('kind'))
-    orbit = ring_orbit_from_mapping(feature.get('orbit') or {})
+    layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
+    # The prediction reads the catalog orbit as it is: the navigator side leaves an
+    # inclination mode out of the radii, as the production ring model does.
+    orbit = ring_orbit(feature.orbit, km_per_pixel=km_per_pixel)
     r_edge = compute_orbit_radii(lam, orbit, epoch=epoch, time=time)
+    widened_orbit = orbit
+    r_widened = r_edge
+    outer_orbit = band_outer_orbit(
+        feature, orbit, layout, km_per_pixel=km_per_pixel, prepare=lambda outer: outer
+    )
+    if outer_orbit is not None:
+        widened_orbit = outer_orbit
+        r_widened = compute_orbit_radii(lam, widened_orbit, epoch=epoch, time=time)
 
-    if kind in ('ringlet', 'gap'):
-        width = float(scene_value(feature, 'width_px', 0.0))
-        outer_orbit = orbit.widened(width)
-        r_outer = compute_orbit_radii(lam, outer_orbit, epoch=epoch, time=time)
-        inner_shade = compute_antialiasing_shade((r - r_edge) / radial_scale, 1.0)
-        outer_shade = compute_antialiasing_shade((r_outer - r) / radial_scale, 1.0)
-        coverage = cast(NDArrayFloatType, np.minimum(inner_shade, outer_shade))
-        band_mask: NDArrayBoolType = coverage > 0.0
-        edges = [
-            _edge_from_diff(
-                cast(NDArrayFloatType, r - r_edge),
-                'inner',
-                lam=lam,
-                orbit=orbit,
-                epoch=epoch,
-                time=time,
-            ),
-            _edge_from_diff(
-                cast(NDArrayFloatType, r - r_outer),
-                'outer',
-                lam=lam,
-                orbit=outer_orbit,
-                epoch=epoch,
-                time=time,
-            ),
-        ]
-        # A gap reveals the background rather than emitting, so it carries
-        # no correlation template; its edges are still fittable boundaries.
-        template = coverage if kind == 'ringlet' else None
-        return RingFeaturePredicted(template=template, mask=band_mask, edges=edges)
-
-    if kind == 'ramp':
-        # Only the ramp's sharp end is a fittable boundary; the linear end
-        # fades into the background with no gradient to fit.
-        width = float(scene_value(feature, 'width_px', 0.0))
-        side = str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['ramp']))
-        sharp_orbit = orbit.widened(width) if side == 'out' else orbit
-        r_sharp = compute_orbit_radii(lam, sharp_orbit, epoch=epoch, time=time)
-        edge_type = 'outer' if side == 'out' else 'inner'
-        edge = _edge_from_diff(
-            cast(NDArrayFloatType, r - r_sharp),
-            edge_type,
+    edges = [
+        _edge_from_diff(
+            cast(NDArrayFloatType, r - (r_widened if edge.widened else r_edge)),
+            edge.edge_type,
             lam=lam,
-            orbit=sharp_orbit,
+            orbit=widened_orbit if edge.widened else orbit,
             epoch=epoch,
             time=time,
         )
-        return RingFeaturePredicted(template=None, mask=edge.mask, edges=[edge])
+        for edge in layout.edges
+    ]
+    if layout.profile != 'band':
+        # Without a solid band, the template is None and the mask is the union of the
+        # masks of the fittable edges.
+        mask = cast(NDArrayBoolType, np.logical_or.reduce([edge.mask for edge in edges]))
+        return RingFeaturePredicted(template=None, mask=mask, edges=edges)
 
-    # 'edge' (a one-sided step) and 'wave' (a train launched at the orbit
-    # radius) each predict the single catalog boundary.
-    edge = _edge_from_diff(
-        cast(NDArrayFloatType, r - r_edge),
-        'edge',
-        lam=lam,
-        orbit=orbit,
-        epoch=epoch,
-        time=time,
-    )
-    return RingFeaturePredicted(template=None, mask=edge.mask, edges=[edge])
+    inner_shade = compute_antialiasing_shade((r - r_edge) / radial_scale, 1.0)
+    outer_shade = compute_antialiasing_shade((r_widened - r) / radial_scale, 1.0)
+    coverage = cast(NDArrayFloatType, np.minimum(inner_shade, outer_shade))
+    band_mask: NDArrayBoolType = coverage > 0.0
+    # A gap reveals the background rather than emitting, so its template is None;
+    # its edges are still fittable boundaries.
+    template = None if layout.subtracts else coverage
+    return RingFeaturePredicted(template=template, mask=band_mask, edges=edges)

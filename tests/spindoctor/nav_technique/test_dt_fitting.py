@@ -14,16 +14,22 @@ from spindoctor.nav_orchestrator.image_derivatives import (
 )
 from spindoctor.nav_technique.dt_fitting import (
     DEFAULT_TUKEY_C,
+    CoarseSearchResult,
     LMRefineResult,
     RidgeRefineResult,
+    _rotate_directions,
+    _rotate_vertices,
+    build_polyline_mask,
     coarse_ncc_search,
     coarse_ncc_search_scored,
     coarse_polarity_search_scored,
+    coarse_search_over_rotation,
     find_secondary_dt_minimum,
     gradient_ridge_refine,
     information_matrix_to_covariance,
     lm_subpixel_refine,
     polarity_filter,
+    rotation_seed_angles_rad,
     tukey_biweight_weights,
 )
 
@@ -1584,3 +1590,238 @@ def test_lm_unconverged_when_ridge_not_applied(monkeypatch: pytest.MonkeyPatch) 
         final_gradient_ridge=True,
     )
     assert result.converged is False
+
+
+def test_lm_subpixel_refine_classifies_polarity_at_the_rotated_seed() -> None:
+    """The seed's rotation turns the vertices before the polarity filter samples them.
+
+    The model is the disc's limb turned 0.3 rad about a pivot 100 px away, so at
+    angle 0 it lies about 30 px off the disc and only 3 of its 64 vertices pass the
+    polarity filter.  Seeded with the turn back, every vertex is on the limb.
+    """
+    shape = (96, 96)
+    center = (48.0, 48.0)
+    image = _render_image_with_circle(shape, center, 18.0)
+    grad = compute_image_gradient_vu(image, sigma_px=DEFAULT_IMAGE_GRADIENT_SIGMA_PX)
+    vertices, outward_normals = _build_circle_polyline(center, 18.0, 64)
+    pivot = (48.0, 148.0)
+    theta = 0.3
+    result = lm_subpixel_refine(
+        vertices_vu=_rotate_vertices(vertices, pivot, -theta),
+        normals_vu=_rotate_directions(-outward_normals, -theta),
+        sigma_normal_per_vertex_px=np.full(64, 0.5),
+        image_edge_dt=_build_dt_for_circle(shape, 18.0),
+        image_gradient_vu=grad,
+        initial_rotation_rad=theta,
+        fit_rotation=True,
+        pivot_vu=pivot,
+        pivot_distance_px=100.0,
+        use_polarity=True,
+    )
+    assert result.polarity_rejected_count == 0
+
+
+# ---------------------------------------------------------------------------
+# rotation_seed_angles_rad / coarse_search_over_rotation
+# ---------------------------------------------------------------------------
+
+
+def test_rotation_seed_angles_rad_steps_one_pixel_of_turn_at_the_farthest_vertex() -> None:
+    """The farthest vertex, 100 px out, turns by at most 1 px between grid angles."""
+    vertices = np.array([[0.0, 100.0], [0.0, -50.0], [30.0, 0.0]])
+    angles = rotation_seed_angles_rad(vertices, (0.0, 0.0), 0.045)
+    # ceil(0.045 rad * 100 px / 1 px) = 5 steps each way.
+    step = 0.045 / 5
+    expected = [0.0]
+    for k in range(1, 6):
+        expected.extend((-k * step, k * step))
+    assert angles == pytest.approx(tuple(expected))
+
+
+def test_rotation_seed_angles_rad_zero_limit_tries_angle_zero_only() -> None:
+    """With no rotation allowed the grid is angle 0 alone."""
+    vertices = np.array([[0.0, 100.0], [0.0, -50.0]])
+    assert rotation_seed_angles_rad(vertices, (0.0, 0.0), 0.0) == (0.0,)
+
+
+def test_rotation_seed_angles_rad_rejects_a_negative_limit() -> None:
+    """A negative limit is refused with the argument named."""
+    vertices = np.array([[0.0, 100.0]])
+    with pytest.raises(ValueError, match='max_rotation_rad must be finite and >= 0'):
+        rotation_seed_angles_rad(vertices, (0.0, 0.0), -0.1)
+
+
+def test_coarse_search_over_rotation_recovers_a_planted_rotation() -> None:
+    """An L-shaped edge turned 2.7 deg and shifted is found at the nearest grid angle."""
+    shape = (120, 120)
+    arm = np.arange(0.0, 60.0, 0.5)
+    vertices = np.concatenate(
+        [
+            np.stack([np.full_like(arm, 30.0), 30.0 + arm], axis=-1),
+            np.stack([30.0 + arm, np.full_like(arm, 30.0)], axis=-1),
+        ]
+    )
+    normals = np.zeros_like(vertices)
+    pivot = (float(vertices[:, 0].mean()), float(vertices[:, 1].mean()))
+    planted = math.radians(2.7)
+    edge_mask = build_polyline_mask(
+        _rotate_vertices(vertices, pivot, planted) + np.array([2.0, -3.0]), shape
+    )
+    result = coarse_search_over_rotation(
+        vertices,
+        normals,
+        pivot,
+        max_rotation_rad=math.radians(5.0),
+        shape_vu=shape,
+        search=lambda v, _n: coarse_ncc_search_scored(
+            edge_mask, build_polyline_mask(v, shape), (6, 6)
+        ),
+    )
+    angles = rotation_seed_angles_rad(vertices, pivot, math.radians(5.0))
+    half_step = (angles[2] - angles[0]) / 2.0
+    assert result.offset_vu == (2, -3)
+    assert abs(result.rotation_rad - planted) <= half_step
+
+
+def test_coarse_search_over_rotation_keeps_angle_zero_within_the_counting_noise() -> None:
+    """An angle that beats angle 0 by less than one standard error is a tie.
+
+    The model covers 400 distinct pixels, so a best score of 0.52 carries a counting
+    noise of sqrt(0.52 * 0.48 / 400) = 0.025, and angle 0's 0.50 ties it.
+    """
+    vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
+    calls: list[int] = []
+
+    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+        calls.append(1)
+        return CoarseSearchResult(offset_vu=(1, 1), score=0.50 if len(calls) == 1 else 0.52)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(10, 10),
+        min_support_fraction=0.0,
+        search=search,
+    )
+    assert result.rotation_rad == 0.0
+
+
+def test_coarse_search_over_rotation_ties_one_pixel_below_a_perfect_score() -> None:
+    """At a perfect best score the tie margin is still one pixel in ``n``.
+
+    The binomial term is zero at a score of 1.0, so without the floor angle 0 at 0.998,
+    within one pixel of perfect over 400 pixels, would lose to the turned angles.
+    """
+    vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
+    calls: list[int] = []
+
+    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+        calls.append(1)
+        return CoarseSearchResult(offset_vu=(1, 1), score=0.998 if len(calls) == 1 else 1.0)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(10, 10),
+        min_support_fraction=0.0,
+        search=search,
+    )
+    assert result.rotation_rad == 0.0
+
+
+def test_coarse_search_over_rotation_takes_the_smallest_angle_beyond_the_noise() -> None:
+    """When every turned angle beats angle 0 by more than the noise, the smallest wins."""
+    vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
+    calls: list[int] = []
+
+    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+        calls.append(1)
+        return CoarseSearchResult(offset_vu=(1, 1), score=0.50 if len(calls) == 1 else 0.60)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(10, 10),
+        min_support_fraction=0.0,
+        search=search,
+    )
+    angles = rotation_seed_angles_rad(vertices, (0.0, 0.0), 0.05)
+    assert result.rotation_rad == angles[1]
+
+
+def test_coarse_search_over_rotation_searches_angle_zero_on_the_given_arrays() -> None:
+    """The angle-0 search receives the caller's arrays, so it is the plain search."""
+    vertices = np.array([[0.0, 100.0], [0.0, -100.0]])
+    normals = np.zeros_like(vertices)
+    received: list[np.ndarray] = []
+
+    def search(v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+        received.append(v)
+        return CoarseSearchResult(offset_vu=(0, 0), score=0.5)
+
+    coarse_search_over_rotation(
+        vertices,
+        normals,
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(10, 10),
+        min_support_fraction=0.0,
+        search=search,
+    )
+    assert received[0] is vertices
+
+
+def test_coarse_search_over_rotation_rejects_a_turned_fragment_of_the_model() -> None:
+    """A turned model that mostly leaves the frame is never seeded, even at a perfect score.
+
+    The search scores 1.0 only on a turned model with under half its vertices still in
+    the 100 x 100 frame, which is the fragment case; angle 0 scores 0.5.  Each such
+    candidate keeps under the 0.5 support fraction, so the angle-0 seed stands.
+    """
+    cols = np.concatenate([np.arange(0.0, 10.0), np.arange(90.0, 100.0)])
+    vertices = np.stack([np.full(20, 5.0), cols], axis=-1)
+    fragments: list[int] = []
+
+    def search(v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+        rows, cols_ = np.rint(v[:, 0]), np.rint(v[:, 1])
+        n_in = np.count_nonzero((rows >= 0) & (rows < 100) & (cols_ >= 0) & (cols_ < 100))
+        if n_in < 10:
+            fragments.append(1)
+            return CoarseSearchResult(offset_vu=(1, 1), score=1.0)
+        return CoarseSearchResult(offset_vu=(0, 0), score=0.5)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (50.0, 50.0),
+        max_rotation_rad=1.5,
+        shape_vu=(100, 100),
+        search=search,
+    )
+    assert result.rotation_rad == 0.0
+    assert not fragments
+
+
+def test_coarse_search_over_rotation_clamps_a_score_rounded_above_one() -> None:
+    """A best score a hair above 1.0 gives a zero binomial margin, not a domain error."""
+    vertices = np.stack([np.zeros(400), np.arange(0.0, 400.0)], axis=-1)
+
+    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+        return CoarseSearchResult(offset_vu=(0, 0), score=1.0000000000000002)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 200.0),
+        max_rotation_rad=0.01,
+        shape_vu=(1000, 1000),
+        min_support_fraction=0.0,
+        search=search,
+    )
+    assert result.rotation_rad == 0.0

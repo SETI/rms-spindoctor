@@ -143,8 +143,6 @@ class BodyDiscTuning(NCCCovarianceTuning):
     """The tuning keys of ``BodyDiscCorrelateNav``, beyond its covariance terms.
 
     Parameters:
-        rotation_at_edge_fraction: The fraction of the largest allowed rotation at
-            which the best rotation candidate trips the at-edge flag.
         consistency_max_fraction_of_diameter: The inter-pyramid peak migration
             allowed per pixel of the largest body's extent before the result is
             spurious.
@@ -163,11 +161,14 @@ class BodyDiscTuning(NCCCovarianceTuning):
             track the detector flags only at its ends.
         hit_growth_max_region_px: The largest bright region, in pixels, whose flags are
             grown; a larger region is a body, and its flags stay as they are.
+        outside_light_margin_px: The distance in pixels from the template beyond
+            which the outside-light probe replaces the image by the sky level.
+        outside_light_sky_band_px: The width in pixels of the band beyond that margin
+            whose median is the sky level.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
-    rotation_at_edge_fraction: Unit
     consistency_max_fraction_of_diameter: NonNeg
     consistency_max_px: NonNeg
     refine_lowpass_sigma_px: NonNeg
@@ -175,6 +176,8 @@ class BodyDiscTuning(NCCCovarianceTuning):
     hit_growth_floor_sigma: NonNeg
     hit_growth_fraction: Unit
     hit_growth_max_region_px: PositiveInt
+    outside_light_margin_px: NonNeg
+    outside_light_sky_band_px: Positive
 
 
 @dataclass(frozen=True)
@@ -375,8 +378,11 @@ class StarFieldTuning(StarTuning):
     """The tuning keys of ``StarFieldFromCatalogNav``, beyond those all star techniques share.
 
     Parameters:
-        max_sources: The number of brightest detected sources, and of brightest catalog
-            stars, fed to the matcher; at least 3, one triplet per side.
+        max_sources: The number of detected sources, and of brightest catalog stars, fed
+            to the matcher; at least 3, one triplet per side.
+        agreement_false_lock_budget: The largest expected number of chance pairings of a
+            detection with a catalog star that agree with the catalog as well as a source
+            the matcher takes ahead of brighter ones.
         source_isolation_inner_px: The inner radius in pixels of the annulus the
             source-isolation test examines.
         source_isolation_outer_px: The outer radius in pixels of that annulus.
@@ -395,7 +401,8 @@ class StarFieldTuning(StarTuning):
         wide_offset_min_inliers: The fewest inliers of a wide-offset lock; at least 3,
             since two stars cannot cross-check a rigid translation.
         wide_offset_anchor_catalog: The number of brightest photometry-trusted catalog
-            stars used as seed anchors.
+            stars used as seed anchors, counted separately among the stars predicted on a
+            missing pixel and among the others.
         wide_offset_anchor_detections: The number of brightest detections paired with
             each catalog anchor.
         wide_offset_false_lock_budget: The largest expected number of chance locks a
@@ -431,6 +438,7 @@ class StarFieldTuning(StarTuning):
     __pydantic_config__ = SCHEMA_CONFIG
 
     max_sources: _AtLeastThree
+    agreement_false_lock_budget: Positive
     source_isolation_inner_px: NonNegInt
     source_isolation_outer_px: PositiveInt
     source_isolation_max_ratio: NonNeg

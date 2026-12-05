@@ -9,7 +9,11 @@ Overview
 per-technique :class:`~spindoctor.nav_technique.technique_result.NavTechniqueResult` into a
 single :class:`~spindoctor.nav_orchestrator.nav_result.NavResult`. The orchestrator invokes the
 ensemble twice per image: once after pass 1 (to derive the pass-2 prior) and once on the
-union of pass-1 and pass-2 results (to produce the final answer). The reconciliation
+union of pass-1 and pass-2 results (to produce the final answer). On a camera that fits a
+roll, the orchestrator has already restated the shift of every result that could not
+measure one about the boresight, with the angle the other techniques agreed on, so the
+ensemble compares offsets that all mean the same thing (see :doc:`dev_guide_rotation`).
+The reconciliation
 has five steps: spurious results are dropped, at-edge results are dropped unless
 removing them empties the set, the surviving results are grouped by Mahalanobis-distance
 agreement, the highest summed-confidence group wins, and the within-group results are
@@ -432,7 +436,7 @@ a regression test, and each also shows where the veto's coverage ends:
   extreme mesh-vs-ellipsoid shape mismatch (``mesh_lumpiness`` 0.7, a
   non-ellipsoidal relief of 8.75% of the radius RMS) the disc correlation and
   the limb fit lock onto the mismatched model. Over mesh seeds 0 to 12 the
-  veto fires on 3 to 7 of the 13 shapes, depending on the noise draw, and
+  veto fires on 1 to 5 of the 13 shapes, depending on the noise draw, and
   reports each one ``conflicted``, with the status reason
   ``body_shape_lock_suspect``. On such a shape the pose-free blob, which does
   not chase the shape, sits pixels from the consensus, and its separation clears
@@ -443,27 +447,24 @@ a regression test, and each also shows where the veto's coverage ends:
   each other, and the veto plays no part. On the remaining shapes the blob
   either carries the result itself at low confidence or is displaced together
   with the lock, so the disagreement the veto reads never appears. One shape
-  ends a success 8.1 px off, carried by the limb fit, on 7 of 25 noise draws, at
-  0.92 confidence. That wrong result is a known gap, held by a strict
-  expected-failure test until the veto catches it. The sweep's own walk uses a
-  typical shape (``mesh_seed`` 4, chosen by its silhouette mismatch): on the
-  scene's own draw the veto declines its extreme step. Over 25 noise draws it
-  declines that step on 5, and on the other 20 the step is a 0.40-confidence
-  success 5.3 px off, carried by the blob. Its clean (zero-relief) step recovers
+  ends a success 11.7 px off at 0.91 confidence on every one of 25 noise draws,
+  and two others end successes 5.4 and 6.4 px off at 0.69 confidence on 12 of
+  them, each carried by the disc correlation. Those wrong results are a known
+  gap, held by a strict expected-failure test until the veto catches them. The
+  sweep's own walk uses a typical shape (``mesh_seed`` 4, chosen by its
+  silhouette mismatch). On every one of 25 noise draws its extreme step is a
+  0.40-confidence success 4.7 px off, carried by the blob. Its clean
+  (zero-relief) step recovers
   the planted offset sub-pixel and stays a success, so the veto doesn't blanket
   the walk.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
-  its noiseless twin) -- a 155-degree haze crescent drags the blob centroid 17.4
-  to 18.1 px off. A spurious disc correlation would leave the blob as the
-  lone survivor, and the collapsed-regime veto would decline the frame. Here the
-  disc correlation, whose template leaves the ring of light out, locks onto that
-  ring 9.30 px off on every noise draw, and it doesn't flag that answer
-  spurious. The blob is dropped from the fuse
-  as a fallback, and neither veto applies. At 155 degrees the blob is past half
-  phase, where the shape-lock check does not trust it. The collapsed-regime check
-  applies only when the disc correlation flags itself spurious, and here it does
-  not. The frame ends a medium-confidence success 9.30 px wrong, and the scene
-  holds that error to a band.
+  its noiseless twin) -- a 155-degree haze crescent drags the blob centroid
+  53.70 to 53.71 px off. At 155 degrees about 5% of the disc is lit, so the navigator
+  withholds the disc feature, and the frame is left to the limb fit and the blob.
+  The limb fit flags itself spurious, the blob is past half phase,
+  where the shape-lock check does not trust it, and the frame fails with the
+  status reason ``final_confidence_below_threshold`` on every noise draw, so the
+  scene expects that failure.
 
 The witness is a defense against a geometric lock, not a cure for the blob's
 own bias: past half phase the centroid is itself crescent- and haze-biased, so
@@ -589,9 +590,10 @@ other values builds a variant with :func:`dataclasses.replace`.
   packaged value ``1.0e-9``. Cutoff for :func:`scipy.linalg.pinvh`.
 - :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.max_allowed_rotation_deg` —
   float, packaged value ``5.0``. Small-angle bound on a 3-DoF result's rotation magnitude.
-  Every contributing technique clamps its rotation fit to this bound, so a result arriving
-  outside it is an upstream programming error and raises
-  :class:`~spindoctor.support.exceptions.NavContractError`.
+  The orchestrator reports any result whose angle reaches the camera's
+  ``max_rotation_deg`` as spurious before the ensemble sees it (see
+  :doc:`dev_guide_rotation`), so a result arriving outside this bound is an upstream
+  programming error and raises :class:`~spindoctor.support.exceptions.NavContractError`.
 - :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.body_witness_shape_lock_max_phase_deg`
   — float, packaged value ``60.0``. Phase ceiling below which the pose-free centroid is
   treated as a trustworthy position witness for the shape-lock veto; past it the

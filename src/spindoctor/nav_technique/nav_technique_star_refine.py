@@ -4,14 +4,15 @@ Consumes the pass-1 ensemble's prior offset and refines it via local
 moment centroids on every predicted catalog star.  For each STAR
 feature, the technique:
 
-1. Shifts the catalog prediction by the prior offset.
+1. Shifts the catalog prediction by the prior offset and, when pass 1
+   agreed on a roll, turns it by that angle about the boresight.
 2. Looks for the strongest matched-filter detection inside a small
-   refinement window centered on that shifted prediction.
+   refinement window centered on that expected position.
 3. Fits a brightness-weighted moment around the peak to get a sub-pixel
    centroid.  The centroid leaves out missing pixels near the star, and a
    star that loses enough of its light to them to move its centroid by
    more than ``max_missing_shift_px`` is dropped.
-4. Computes per-star residuals (observed - shifted_prediction) and
+4. Computes per-star residuals (observed - expected position) and
    averages them in inverse-variance fashion.
 
 Per-star inverse variance is the trace of the feature's CRLB
@@ -55,10 +56,12 @@ from spindoctor.nav_technique.nav_technique import (
     ROTATION_UNOBSERVABLE_VARIANCE,
     NavTechnique,
     add_model_error_floor,
+    boresight_extfov_vu,
     embed_rotation_unobservable,
     log_confidence_breakdown,
     rotation_unobservable_sigma_rad,
     search_window_for_obs,
+    shift_about_pivot,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import StarRefineTuning
@@ -168,6 +171,23 @@ def _trace_inverse_variance(feature: NavFeature) -> float:
     return 1.0 / trace
 
 
+def _turned_about_vu(
+    point_vu: tuple[float, float], rotation_rad: float, pivot_vu: tuple[float, float]
+) -> tuple[float, float]:
+    """Return ``point_vu`` turned by ``rotation_rad`` about ``pivot_vu``.
+
+    The angle runs from ``+v`` toward ``+u``, as the fitted rolls do.
+    """
+    cos_t = math.cos(rotation_rad)
+    sin_t = math.sin(rotation_rad)
+    lever_v = point_vu[0] - pivot_vu[0]
+    lever_u = point_vu[1] - pivot_vu[1]
+    return (
+        pivot_vu[0] + cos_t * lever_v - sin_t * lever_u,
+        pivot_vu[1] + sin_t * lever_v + cos_t * lever_u,
+    )
+
+
 class _RefineConfidenceContext:
     """Adapter binding ``StarRefineDiagnostics`` plus side flags."""
 
@@ -241,7 +261,10 @@ class StarRefineNav(NavTechnique):
             features: STAR features (the orchestrator pre-filters by type).
             context: Per-image NavContext.  Must carry ``prior_offset_px``;
                 the technique is registered as ``requires_prior=True`` so
-                the orchestrator only invokes it on pass 2.
+                the orchestrator only invokes it on pass 2.  When it also
+                carries ``prior_rotation_rad``, each star is expected turned
+                by that angle about the boresight, and a fitted angle is the
+                total one.
 
         Returns:
             ``NavTechniqueResult`` with the *delta* offset relative to the
@@ -267,16 +290,34 @@ class StarRefineNav(NavTechnique):
                     fit_rotation=bool(context.fit_camera_rotation),
                 )
             prior_v, prior_u = context.prior_offset_px
+            # Pass 1 places a star predicted at x at B + R (x - B + d): shifted by the
+            # prior offset d, then turned about the boresight B by the agreed roll R.
+            expected_vu: list[tuple[float, float]] = []
+            for star in usable:
+                assert isinstance(star.geometry, StarGeometry)
+                pred_v, pred_u = star.geometry.predicted_vu
+                expected_vu.append((pred_v + prior_v, pred_u + prior_u))
+            prior_rotation_rad = context.prior_rotation_rad
+            if prior_rotation_rad is not None:
+                boresight = boresight_extfov_vu(context)
+                self.logger.info(
+                    'Expecting the stars turned by the pass-1 angle %.4f deg about the boresight',
+                    math.degrees(prior_rotation_rad),
+                )
+                expected_vu = [
+                    _turned_about_vu(vu, prior_rotation_rad, boresight) for vu in expected_vu
+                ]
             image_ext = np.asarray(context.image_ext, np.float64)
             noise_sigma = float(max(context.image_noise_sigma, 1e-9))
-            inliers, per_star_residuals_v, per_star_residuals_u, weights = self._collect_residuals(
-                usable,
-                image_ext,
-                noise_sigma,
-                prior_v,
-                prior_u,
-                missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
-                saturated_mask_ext=np.asarray(context.saturation_mask_ext, bool),
+            inliers, inlier_expected_vu, per_star_residuals_v, per_star_residuals_u, weights = (
+                self._collect_residuals(
+                    usable,
+                    expected_vu,
+                    image_ext,
+                    noise_sigma,
+                    missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                    saturated_mask_ext=np.asarray(context.saturation_mask_ext, bool),
+                )
             )
             if len(inliers) < self.tuning.min_inliers:
                 return self._fail(
@@ -292,6 +333,17 @@ class StarRefineNav(NavTechnique):
             total_weight = float(weights.sum())
             delta_v = float(np.sum(weights * per_star_residuals_v) / total_weight)
             delta_u = float(np.sum(weights * per_star_residuals_u) / total_weight)
+            # How far the expected positions sit from the predictions: the prior offset,
+            # plus, under an agreed roll, each star's own turn, averaged like the
+            # residuals.
+            base_v, base_u = prior_v, prior_u
+            if prior_rotation_rad is not None:
+                moved = inlier_expected_vu - np.asarray(
+                    [list(star.geometry.predicted_vu) for star in inliers],  # type: ignore[union-attr, misc]
+                    dtype=np.float64,
+                )
+                base_v = float(np.sum(weights * moved[:, 0]) / total_weight)
+                base_u = float(np.sum(weights * moved[:, 1]) / total_weight)
             distances = np.hypot(per_star_residuals_v, per_star_residuals_u)
             median_pos_err_px = float(np.median(distances))
             scatter_v = float(
@@ -312,8 +364,8 @@ class StarRefineNav(NavTechnique):
             )
             margin_v, margin_u = search_window_for_obs(context)
             at_edge = (
-                abs(delta_v + prior_v) >= margin_v - self.tuning.at_edge_tolerance_px
-                or abs(delta_u + prior_u) >= margin_u - self.tuning.at_edge_tolerance_px
+                abs(delta_v + base_v) >= margin_v - self.tuning.at_edge_tolerance_px
+                or abs(delta_u + base_u) >= margin_u - self.tuning.at_edge_tolerance_px
             )
             assert self.confidence_spec is not None
             raw_confidence, breakdown = evaluate_sigmoid_combination(
@@ -349,25 +401,35 @@ class StarRefineNav(NavTechnique):
             rotation_rad: float | None = None
             sigma_rotation_rad: float | None = None
             cov: NDArrayFloatType
-            offset_v_total = delta_v + prior_v
-            offset_u_total = delta_u + prior_u
+            rotation_pivot_vu: tuple[float, float] | None = None
+            abstained_pivot_vu: tuple[float, float] | None = None
+            offset_v_total = delta_v + base_v
+            offset_u_total = delta_u + base_u
             if fit_rotation and len(inliers) >= 2:
-                rotation_rad, sigma_rotation_rad, cov, offset_v_total, offset_u_total = (
+                rotation_rad, sigma_rotation_rad, cov, translation_vu, centroid_vu = (
                     self._fit_rotation_3dof(
                         inliers=inliers,
                         residuals_v=per_star_residuals_v,
                         residuals_u=per_star_residuals_u,
                         weights=weights,
-                        prior_v=prior_v,
-                        prior_u=prior_u,
+                        expected_vu=inlier_expected_vu,
                         cov_2x2=cov_2x2,
                     )
+                )
+                # The fit's translation turns about pixel (0, 0).  About the weighted
+                # catalog centroid it is how far the stars moved, which the search
+                # window bounds, and it is where the covariance is stated.
+                rotation_pivot_vu = centroid_vu
+                offset_v_total, offset_u_total = shift_about_pivot(
+                    translation_vu,
+                    rotation_rad,
+                    from_pivot_vu=(0.0, 0.0),
+                    to_pivot_vu=centroid_vu,
                 )
                 # The Procrustes refit can pull the absolute offset
                 # outside the search window even when the
                 # delta-based ``at_edge`` was False; recompute against
-                # the updated absolute offset so the flag reflects
-                # what the technique actually reports.
+                # the refit's offset.
                 at_edge = (
                     abs(offset_v_total) >= margin_v - self.tuning.at_edge_tolerance_px
                     or abs(offset_u_total) >= margin_u - self.tuning.at_edge_tolerance_px
@@ -389,6 +451,7 @@ class StarRefineNav(NavTechnique):
                 # sentinel.  Translation block stays as derived from the
                 # CRLB floor.
                 cov = embed_rotation_unobservable(cov_2x2)
+                abstained_pivot_vu = inliers[0].geometry.predicted_vu  # type: ignore[union-attr]
                 rotation_rad = 0.0
                 sigma_rotation_rad = rotation_unobservable_sigma_rad()
             else:
@@ -408,6 +471,14 @@ class StarRefineNav(NavTechnique):
             )
             # Model-error floor (#210); rationale on add_model_error_floor.
             cov = add_model_error_floor(cov, self.tuning.model_error_floor_px)
+            if rotation_pivot_vu is not None and rotation_rad is not None:
+                (offset_v_total, offset_u_total), cov = self._offset_about_boresight(
+                    (offset_v_total, offset_u_total),
+                    cov,
+                    rotation_rad=rotation_rad,
+                    pivot_vu=rotation_pivot_vu,
+                    context=context,
+                )
             return NavTechniqueResult(
                 technique_name=self.name,
                 feature_ids=tuple(f.feature_id for f in inliers),
@@ -419,15 +490,15 @@ class StarRefineNav(NavTechnique):
                 diagnostics=diagnostics,
                 rotation_rad=rotation_rad,
                 sigma_rotation_rad=sigma_rotation_rad,
+                abstained_pivot_vu=abstained_pivot_vu,
             )
 
     def _collect_residuals(
         self,
         stars: list[NavFeature],
+        expected_vu: list[tuple[float, float]],
         image_ext: NDArrayFloatType,
         noise_sigma: float,
-        prior_v: float,
-        prior_u: float,
         *,
         missing_mask_ext: NDArrayBoolType,
         saturated_mask_ext: NDArrayBoolType,
@@ -436,8 +507,13 @@ class StarRefineNav(NavTechnique):
         NDArrayFloatType,
         NDArrayFloatType,
         NDArrayFloatType,
+        NDArrayFloatType,
     ]:
-        """Per-star centroid residuals around the shifted predictions.
+        """Per-star centroid residuals around the expected positions.
+
+        ``expected_vu`` holds, for each star in ``stars``, where pass 1 places it.  The
+        returned arrays hold the inliers' expected positions as ``(N, 2)``, then their
+        residuals in ``v`` and in ``u``, then their weights.
 
         Missing pixels (``missing_mask_ext``) do not hold measurements.  Where any lie
         within reach of a star's detection, the detection reads them as sky a little
@@ -449,15 +525,13 @@ class StarRefineNav(NavTechnique):
         fit that leaves its saturated pixels out.
         """
         inliers: list[NavFeature] = []
+        inlier_expected_vu: list[tuple[float, float]] = []
         residuals_v: list[float] = []
         residuals_u: list[float] = []
         weights: list[float] = []
         filled = image_ext.copy() if missing_mask_ext.any() else image_ext
-        for star in stars:
-            assert isinstance(star.geometry, StarGeometry)
+        for star, shifted_pred in zip(stars, expected_vu, strict=True):
             assert isinstance(star.flags, StarFlags)
-            pred_v, pred_u = star.geometry.predicted_vu
-            shifted_pred = (pred_v + prior_v, pred_u + prior_u)
             star_image = self._star_image(image_ext, filled, missing_mask_ext, shifted_pred)
             if star_image is None:
                 self.logger.debug(
@@ -514,11 +588,13 @@ class StarRefineNav(NavTechnique):
                 )
                 continue
             inliers.append(star)
+            inlier_expected_vu.append(shifted_pred)
             residuals_v.append(res_v)
             residuals_u.append(res_u)
             weights.append(_trace_inverse_variance(star))
         return (
             inliers,
+            np.asarray(inlier_expected_vu, dtype=np.float64).reshape(-1, 2),
             np.asarray(residuals_v, dtype=np.float64),
             np.asarray(residuals_u, dtype=np.float64),
             np.asarray(weights, dtype=np.float64),
@@ -651,35 +727,32 @@ class StarRefineNav(NavTechnique):
         residuals_v: NDArrayFloatType,
         residuals_u: NDArrayFloatType,
         weights: NDArrayFloatType,
-        prior_v: float,
-        prior_u: float,
+        expected_vu: NDArrayFloatType,
         cov_2x2: NDArrayFloatType,
-    ) -> tuple[float, float, NDArrayFloatType, float, float]:
+    ) -> tuple[float, float, NDArrayFloatType, tuple[float, float], tuple[float, float]]:
         """Run a Procrustes / similarity refit on the inlier set.
 
-        Reconstructs the per-star detection and shifted-prediction
-        positions from the residuals + the original catalog predictions,
-        then runs :func:`similarity_transform_fit` to extract the rotation
-        and translation.  The returned ``offset_v_total`` /
-        ``offset_u_total`` is the absolute (not delta) offset that the
-        caller should report on the result, consistent with the legacy
-        contract.
+        Reconstructs the per-star detections from the expected positions
+        (``expected_vu``, ``(N, 2)``) and the residuals, then runs
+        :func:`similarity_transform_fit` against the original catalog
+        predictions to extract the rotation and translation.  Both are the
+        total ones rather than deltas: the angle includes any roll pass 1 agreed on,
+        and the translation has the turn about pixel ``(0, 0)``.  The
+        covariance is about the weighted catalog centroid, which is returned
+        with it.
 
         Returns:
             ``(rotation_rad, sigma_rotation_rad, covariance_3x3,
-            offset_v_total, offset_u_total)``.
+            translation_vu, catalog_centroid_vu)``.
         """
         cat_pts = np.asarray(
             [list(star.geometry.predicted_vu) for star in inliers],  # type: ignore[union-attr, misc]
             dtype=np.float64,
         )
-        shifted_pred = cat_pts + np.asarray([prior_v, prior_u], dtype=np.float64)[None, :]
-        det_pts = shifted_pred + np.column_stack([residuals_v, residuals_u])
+        det_pts = expected_vu + np.column_stack([residuals_v, residuals_u])
         # Run Procrustes with the inverse-trace weights derived from the
         # per-star CRLB (matching the translation-only path's weighting).
         sim_fit = similarity_transform_fit(det_pts, cat_pts, weights)
-        offset_v_total = float(sim_fit.translation_vu[0])
-        offset_u_total = float(sim_fit.translation_vu[1])
         # Rotation sigma from the inlier residual scatter against the
         # weighted catalog spread (isotropic pooled lever-arm form;
         # ``StarFieldFromCatalogNav._build_covariance_3dof`` uses the
@@ -708,8 +781,8 @@ class StarRefineNav(NavTechnique):
             float(sim_fit.rotation_rad),
             sigma_rotation_rad,
             cov,
-            offset_v_total,
-            offset_u_total,
+            (float(sim_fit.translation_vu[0]), float(sim_fit.translation_vu[1])),
+            sim_fit.pivot_vu,
         )
 
     def _build_covariance(

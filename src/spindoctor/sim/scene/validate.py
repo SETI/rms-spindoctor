@@ -27,8 +27,11 @@ from typing import Any
 from spindoctor.schema import SchemaError, parse
 from spindoctor.schema.errors import describe_value
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import scene_binning
-from spindoctor.sim.scene.rules_body import check_body_names_unique, check_model_atmosphere_filters
+from spindoctor.sim.scene.rules_body import (
+    check_body_names_unique,
+    check_model_atmosphere_filters,
+    check_shape_attributes_named,
+)
 from spindoctor.sim.scene.rules_common import _refuse_nulls
 from spindoctor.sim.scene.rules_detector import check_scene_camera
 from spindoctor.sim.scene.rules_instrument_config import check_instrument_config
@@ -48,18 +51,19 @@ __all__ = [
 # A handful of entries.  Validation is cheap next to a render, so a scene that has
 # dropped out of the cache costs little to check again.
 @lru_cache(maxsize=8)
-def _validate_scene_json(scene_json: str, source: str) -> None:
+def _validate_scene_json(scene_json: str, source: str) -> Scene:
     """Validate the scene that ``scene_json`` encodes, once per scene and source.
 
     The mapping checked is decoded from the scene's JSON, as the renderer's input
     is, so validation sees the values the pipeline reads.  A refused scene raises
-    every time, since ``lru_cache`` does not cache exceptions.
+    every time, since ``lru_cache`` does not cache exceptions.  The typed scene is
+    frozen, so every caller can share the cached one.
     """
-    validate_sim_params(json.loads(scene_json), source=source)
+    return parse_scene(json.loads(scene_json), source=source)
 
 
-def validate_scene(sim_params: dict[str, Any], *, source: str = 'sim_params') -> None:
-    """Validate a scene through the shared validation cache.
+def validate_scene(sim_params: dict[str, Any], *, source: str = 'sim_params') -> Scene:
+    """Validate a scene through the shared validation cache, and return its typed form.
 
     Loading a scene file, every render, and the scene editor's check before each
     preview all validate through this function.  A scene checked once is not
@@ -79,19 +83,20 @@ def validate_scene(sim_params: dict[str, Any], *, source: str = 'sim_params') ->
         source: The label that begins each validation error message, such as the
             path of the scene file the mapping came from.
 
+    Returns:
+        The typed scene.
+
     Raises:
         SimSceneValidationError: If the scene fails validation.
     """
     integer_keys = _refuse_non_file_values(sim_params, source=source)
     if integer_keys:
-        validate_sim_params(sim_params, source=source)
-        return
+        return parse_scene(sim_params, source=source)
     try:
         scene_json = json.dumps(sim_params, sort_keys=True)
     except (TypeError, ValueError):
-        validate_sim_params(sim_params, source=source)
-        return
-    _validate_scene_json(scene_json, source)
+        return parse_scene(sim_params, source=source)
+    return _validate_scene_json(scene_json, source)
 
 
 def clear_validation_cache() -> None:
@@ -145,10 +150,10 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
     check_instrument_config(
         scene.instrument_config,
         instrument=scene.instrument,
-        binning=scene_binning(raw),
         source=source,
     )
     check_body_names_unique(scene.bodies or (), source=source)
+    check_shape_attributes_named(scene.bodies or (), source=source)
     check_model_atmosphere_filters(scene, source=source)
     check_truth_echo(raw, source=source)
     return scene

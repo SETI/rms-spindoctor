@@ -10,10 +10,10 @@ from typing import Any
 import numpy as np
 import pytest
 from scipy import ndimage
+from tests.spindoctor.sim.scenes import settings_for, stage_frame
 
-from spindoctor.sim.render.detector.chain import _apply_radiation_transients
+from spindoctor.sim.render.detector.chain import DetectorContext, _radiation_transients
 from spindoctor.sim.render.detector.transients import add_cosmic_rays, deposit_morphological_events
-from spindoctor.sim.render.settings import resolve_render_settings
 
 _SIZE = 64
 
@@ -53,7 +53,7 @@ def _radiation_expected(
     exposure_sec: float, rate: float, environment_factor: float, readout_dwell_sec: float
 ) -> float:
     """The radiation_transients stage's expected hit count for one frame."""
-    dp = resolve_render_settings({'instrument': 'coiss_nac', 'random_seed': 5}).detector
+    dp = settings_for({'instrument': 'coiss_nac', 'random_seed': 5}).detector
     dp = dataclasses.replace(dp, exposure_sec=exposure_sec)
     cfg: dict[str, Any] = {
         'expected_events_per_sec': rate,
@@ -62,7 +62,10 @@ def _radiation_expected(
         'amplitude_e': 1000.0,
     }
     electrons = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    return float(_apply_radiation_transients(electrons, cfg, dp)['expected'])
+    frame = stage_frame({'instrument': 'coiss_nac', 'random_seed': 5}, shape=(_SIZE, _SIZE))
+    ctx = DetectorContext(frame=frame, dp=dp, gain_e_per_dn=dp.gain_e_per_dn)
+    record = _radiation_transients(electrons, cfg, np.random.default_rng(5), ctx)
+    return float(record['expected'])
 
 
 @pytest.mark.parametrize(

@@ -1,9 +1,9 @@
 """ObsSim construction: renderer output metadata and scene-path handling.
 
-``ObsSim.from_file`` renders the scene and stores the renderer's truth-side
-output on the snapshot for the image-side consumers (recovery scoring, the
-backplane writer).  These tests guard the per-body mask map: a renderer
-change that stops populating ``body_mask_map`` degrades those consumers
+``ObsSim.from_file_with_truth`` renders the scene and returns the renderer's
+truth-side output beside the observation, for the image-side consumers (the
+backplane stage and the tests).  These tests guard the per-body mask map: a
+renderer change that stops populating ``body_mask_map`` degrades those consumers
 silently, because nothing on the navigation path reads it.
 
 They also check that a scene supplied in memory is validated before it renders,
@@ -27,6 +27,8 @@ from typing import Any
 import numpy as np
 import pytest
 
+from spindoctor.config import IMAGE_LOGGER
+from spindoctor.config.logging_config import LogLevels, set_log_levels
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.io import save_sim_scene
@@ -56,18 +58,30 @@ def _body_scene() -> dict[str, Any]:
 
 def test_body_mask_map_is_populated() -> None:
     """A scene with a body yields a non-empty per-body mask map."""
-    obs = ObsSim.from_file('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
-    assert obs.sim_body_mask_map
-    assert 'PEBBLE' in obs.sim_body_mask_map
+    _obs, truth = ObsSim.from_file_with_truth('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
+    assert 'PEBBLE' in truth.body_mask_map
 
 
 def test_body_mask_shape_matches_the_render() -> None:
     """Each body mask is a boolean plane the shape of the rendered image."""
-    obs = ObsSim.from_file('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
-    mask = obs.sim_body_mask_map['PEBBLE']
+    obs, truth = ObsSim.from_file_with_truth('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
+    mask = truth.body_mask_map['PEBBLE']
     assert mask.dtype == np.bool_
     assert mask.shape == np.asarray(obs.data).shape
     assert mask.any()
+
+
+def test_navigation_logs_the_render_settings_at_debug_level(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The observation writes the resolved render settings once, under the obs key."""
+    set_log_levels(LogLevels(image='DEBUG', modules={'obs': 'DEBUG'}))
+    with IMAGE_LOGGER.open('IMAGE', level='DEBUG'):
+        ObsSim.from_file('/tmp/obs_sim_body.yaml', sim_params=_body_scene())
+    out = capsys.readouterr().out
+    assert out.count('SIMULATED RENDER SETTINGS') >= 1
+    assert out.count('Instrument: coiss_nac') == 1
+    assert out.count('Seeds: random_seed 7') == 1
 
 
 def test_invalid_in_memory_scene_is_refused() -> None:
@@ -100,7 +114,7 @@ def test_scene_file_supplies_the_sim_params(tmp_path: Path) -> None:
     scene_path = tmp_path / 'pebble.yaml'
     save_sim_scene(_body_scene(), scene_path)
     obs = ObsSim.from_file(scene_path)
-    assert obs.sim_params['scene_name'] == 'pebble'
+    assert obs.nav_params.scene_name == 'pebble'
     assert np.asarray(obs.data).shape == (_SIZE, _SIZE)
 
 
@@ -113,6 +127,8 @@ def test_a_scene_file_is_validated_once(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.chdir(tmp_path)
     scene = {
         **_body_scene(),
+        # The generic camera's star limit reads the published read noise.
+        'instrument': 'generic',
         'noise': {'read_noise_dn': 4.0},
         'instrument_config': {'noise': {'read_noise_dn': 4.0}},
     }
@@ -143,11 +159,11 @@ def test_scene_url_is_fetched_before_it_is_parsed(
     # escape and spells a drive letter the way a URL spells one, neither of
     # which an interpolated POSIX path does.
     obs = ObsSim.from_file(scene_path.as_uri())
-    assert obs.sim_params['scene_name'] == 'pebble_url'
+    assert obs.nav_params.scene_name == 'pebble_url'
 
 
-def _star_limit_obs(instrument: str, exposure_sec: float, *, binning: int | None = None) -> ObsSim:
-    """A star-free frame, binned by ``binning`` when given."""
+def _star_limit_obs(instrument: str, exposure_sec: float, **detector: Any) -> ObsSim:
+    """A star-free frame with the given ``detector`` settings."""
     scene: dict[str, Any] = {
         'instrument': instrument,
         'size_v': 64,
@@ -155,74 +171,143 @@ def _star_limit_obs(instrument: str, exposure_sec: float, *, binning: int | None
         'random_seed': 1,
         'exposure_sec': exposure_sec,
     }
-    if binning is not None:
-        scene['detector'] = {'binning': binning}
+    if detector:
+        scene['detector'] = detector
     return ObsSim.from_file('/tmp/obs_sim_star_limit.yaml', sim_params=scene)
 
 
-def _star_limit(instrument: str, exposure_sec: float, *, binning: int | None = None) -> float:
-    """The faint-star limit of a star-free frame, binned by ``binning`` when given."""
-    return _star_limit_obs(instrument, exposure_sec, binning=binning).star_max_usable_vmag()
+def _star_limit(instrument: str, exposure_sec: float, **detector: Any) -> float:
+    """The faint-star limit of a star-free frame with the given ``detector`` settings."""
+    return _star_limit_obs(instrument, exposure_sec, **detector).star_max_usable_vmag()
 
 
 @pytest.mark.parametrize(
     ('instrument', 'exposure_sec', 'expected'),
     [
-        ('nhlorri', 5.0, 16.529148409034075),
-        ('coiss_nac', 1.0, 14.088365837553399),
-        ('coiss_wac', 1.0, 10.894046171463698),
-        ('gossi', 1.0, 13.412171335328978),
+        # 1.393e8 e-/s over 30.27 e-/DN at gain state 2 (29), for 1 s less the 2.6946 ms
+        # shutter offset; the dimmest visible star holds 34.0 DN, searched 1 mag deeper.
+        (
+            'coiss_nac',
+            1.0,
+            2.5 * math.log10(1.393e8 * (1.0 - 2.6946e-3) / 30.27 / 34.0) + 1.0,
+        ),
+        ('coiss_calib_wac', 1.0, 9.70434034771948),
+        ('gossi', 1.0, 11.53007000685654),
+        ('nhlorri', 5.0, 16.011848983831527),
+        ('vgiss_2_nac', 1.0, 9.594188621598185),
     ],
 )
-def test_unbinned_star_limit_is_unchanged(
+def test_the_star_limit_is_the_navigators_photometric_limit(
     instrument: str, exposure_sec: float, expected: float
 ) -> None:
-    """An unbinned frame's limit is the value the navigator's published block gives.
+    """A frame's limit is the one a real frame gets from the navigator's star photometry.
 
-    The expected limits are fixed numbers on purpose: each is the limit the formula
-    gives from the camera's unbinned zero point, read noise, and PSF core at that
-    exposure, so a change to the formula or to the values it reads shows here, where an
-    expected value derived through the same formula would change with it.
+    The expected limits are fixed numbers on purpose, so a change to the formula or to
+    its inputs shows here, where an expected value derived through the same
+    code would change with it.  They cover a raw and a calibrated camera, a camera whose
+    photometry counts DN, and one without filters.
     """
-    assert _star_limit(instrument, exposure_sec) == pytest.approx(expected, rel=0.0, abs=1e-12)
+    assert _star_limit(instrument, exposure_sec) == pytest.approx(expected, rel=0.0, abs=1e-9)
+
+
+def test_a_calibrated_frame_has_the_raw_frames_limit() -> None:
+    """A calibrated frame's limit is the raw frame's, as for real frames of the camera."""
+    assert _star_limit('coiss_calib_nac', 1.0) == _star_limit('coiss_nac', 1.0)
 
 
 @pytest.mark.parametrize(
-    ('instrument', 'binning', 'expected_shift_mag'),
-    [
-        # From the navigator's LORRI block: unbinned, 3.33e7 DN/s over 4.0 DN of read
-        # noise; binned 4x4, 3.61e7 DN/s over 1.19 DN, with the 0.9 px core shrunk
-        # below one pixel, which then holds it all.
-        ('nhlorri', 4, 2.5 * math.log10((3.61e7 / 3.33e7) * (4.0 / 1.19) * 2.0 * math.pi * 0.9**2)),
-        # From the navigator's NAC block: unbinned, 6.33e6 DN/s over 4.0 DN; summed
-        # 2x2, the same zero point over 0.400 DN, which the 1 DN floor raises to 1.0,
-        # and the 0.54 px core shrinks below one pixel, which then holds it all.
-        ('coiss_nac', 2, 2.5 * math.log10((4.0 / 1.0) * 2.0 * math.pi * 0.54**2)),
-    ],
-    ids=['nhlorri-4x4', 'coiss_nac-2x2'],
+    ('filter_name', 'offset_mag'),
+    [('CL1+GRN', 1.33), ('BL1+GRN', 5.88)],
 )
-def test_binned_star_limit_reads_the_modes_values(
-    instrument: str, binning: int, expected_shift_mag: float
-) -> None:
-    """A binned frame's limit reads its mode's zero point and read noise.
+def test_a_filter_moves_the_limit_by_its_offset(filter_name: str, offset_mag: float) -> None:
+    """A frame through a filter has its limit brighter by the filter's magnitude offset.
 
-    A star's total charge is the same in both frames, so the limit moves by 2.5 log10 of
-    how much the peak pixel's DN, over the read noise per pixel, grows.
+    The offsets are the navigator's own, from its star photometry.  The renderer's filter
+    throughputs dim a star by 1.36 and 6.00 mag in these two filters.
     """
-    unbinned = _star_limit(instrument, 1.0)
-    binned = _star_limit(instrument, 1.0, binning=binning)
-    assert binned - unbinned == pytest.approx(expected_shift_mag, rel=0.0, abs=1e-9)
+    shift = _star_limit('coiss_nac', 1.0, filter=filter_name) - _star_limit('coiss_nac', 1.0)
+    assert shift == pytest.approx(-offset_mag, rel=0.0, abs=1e-9)
 
 
-def test_a_mode_without_values_reads_the_unbinned_ones() -> None:
-    """With no entry for its mode, a binned frame's limit moves by its smaller core alone.
+def test_a_filter_spelled_loosely_has_the_limit_of_its_canonical_spelling() -> None:
+    """A scene's accepted spelling of a filter combination gives the label spelling's limit."""
+    loose = _star_limit('coiss_nac', 1.0, filter=' cl1 + grn ')
+    assert loose == _star_limit('coiss_nac', 1.0, filter='CL1+GRN')
 
-    The LORRI 0.9 px core shrinks below one pixel on a 4x4-binned frame, so the peak
-    pixel holds the whole star, 2 pi 0.9**2 times its unbinned share, at the same zero
-    point and read noise.
+
+def test_the_clear_filter_has_the_limit_of_a_frame_without_a_filter() -> None:
+    """A scene without a filter renders at the clear filter's scale and has its limit."""
+    assert _star_limit('coiss_nac', 1.0, filter='CL1+CL2') == _star_limit('coiss_nac', 1.0)
+
+
+def test_a_binned_frame_reads_its_modes_threshold() -> None:
+    """A frame summed 2x2 reads the 2x2 mode's dimmest visible star, 76.3 DN against 34.0."""
+    shift = _star_limit('coiss_nac', 1.0, binning=2) - _star_limit('coiss_nac', 1.0)
+    assert shift == pytest.approx(2.5 * math.log10(34.0 / 76.3), rel=0.0, abs=1e-9)
+
+
+def test_a_stated_gain_state_reads_its_photometry_entries() -> None:
+    """Gain state 3 reads the 12 entries: 13.27 e-/DN and 76.7 DN, against 30.27 and 34.0."""
+    shift = _star_limit('coiss_nac', 1.0, gain_state=3) - _star_limit('coiss_nac', 1.0)
+    expected = 2.5 * math.log10((30.27 / 13.27) * (34.0 / 76.7))
+    assert shift == pytest.approx(expected, rel=0.0, abs=1e-9)
+
+
+def test_the_generic_cameras_limit_reads_its_noise_values() -> None:
+    """The generic camera's limit is where a star's peak pixel falls to twice its noise.
+
+    Its block gives 1.3e4 DN/s, a 1 px PSF sigma, and 1 DN of read noise.
     """
-    obs = _star_limit_obs('nhlorri', 1.0, binning=4)
-    noise = dataclasses.replace(obs.inst_config.noise, by_binning=None)
+    expected = 2.5 * math.log10(1.3e4 / (2.0 * math.pi) / 2.0)
+    assert _star_limit('generic', 1.0) == pytest.approx(expected, rel=0.0, abs=1e-9)
+
+
+def test_a_binning_without_a_spelled_state_is_refused() -> None:
+    """A binning missing from the entry's spelled states is refused."""
+    obs = _star_limit_obs('coiss_nac', 1.0)
+    obs.nav_params = dataclasses.replace(obs.nav_params, binning=8)
+    with pytest.raises(
+        ValueError,
+        match=r"sim instrument 'coiss_nac' lacks a navigator\.star_photometry_states entry "
+        r'for binning 8',
+    ):
+        obs.star_max_usable_vmag()
+
+
+def test_a_gain_state_without_a_spelling_is_refused() -> None:
+    """A gain state missing from the entry's spelled states is refused."""
+    obs = _star_limit_obs('coiss_nac', 1.0)
+    obs.nav_params = dataclasses.replace(obs.nav_params, gain_state=7)
+    with pytest.raises(
+        ValueError,
+        match=r"sim instrument 'coiss_nac' lacks gain state 7 in "
+        r'navigator\.star_photometry_states\.1\.gain_states',
+    ):
+        obs.star_max_usable_vmag()
+
+
+def test_a_calibrated_block_without_star_photometry_is_refused() -> None:
+    """A calibrated frame's limit reads the star photometry, as a real frame's does."""
+    obs = _star_limit_obs('coiss_calib_nac', 1.0)
+    obs._camera_block = dataclasses.replace(obs.inst_config, star_photometry=None)
+    with pytest.raises(
+        ValueError,
+        match=r"the navigator block of sim instrument 'coiss_calib_nac' lacks "
+        r'star_photometry, which the star limit of a calibrated frame reads',
+    ):
+        obs.star_max_usable_vmag()
+
+
+@pytest.mark.parametrize('key', ['read_noise_dn', 'star_flux_dn_per_s_vmag0'])
+def test_a_block_without_photometry_or_a_noise_value_is_refused(key: str) -> None:
+    """The generic camera's limit reads both noise values, so a block lacking one is refused."""
+    obs = _star_limit_obs('generic', 1.0)
+    changes: dict[str, Any] = {key: None}
+    noise = dataclasses.replace(obs.inst_config.noise, **changes)
     obs._camera_block = dataclasses.replace(obs.inst_config, noise=noise)
-    shift = obs.star_max_usable_vmag() - _star_limit('nhlorri', 1.0)
-    assert shift == pytest.approx(2.5 * math.log10(2.0 * math.pi * 0.9**2), rel=0.0, abs=1e-9)
+    with pytest.raises(
+        ValueError,
+        match=r"the navigator block of sim instrument 'generic' has no star_photometry, so "
+        r'its star limit reads noise\.star_flux_dn_per_s_vmag0 and noise\.read_noise_dn',
+    ):
+        obs.star_max_usable_vmag()

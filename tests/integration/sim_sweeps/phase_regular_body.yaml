@@ -1,7 +1,8 @@
 sweep_name: phase_regular_body
-# Phase angle across the full range on a resolved sphere.  The navigator adapts
-# (disc at moderate phase, blob at the extremes) and recovers within tolerance at
-# every phase.
+# Phase angle across the full range on a resolved sphere.  The disc correlation
+# answers from 0 to 90 deg.  At 120 and 150 deg too little of the disc is lit for a
+# disc feature, and the limb fit alone answers: within tolerance at 120 deg, and
+# 0.69 to 0.97 px off at 150 deg, on 9 noise draws.
 base_scene: phase_sweep_regular_body/regular_sphere_base.yaml
 parameters: [bodies.0.phase_angle]
 values: [0.0, 30.0, 60.0, 90.0, 120.0, 150.0]

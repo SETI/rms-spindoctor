@@ -39,7 +39,6 @@ measured throughput implies (:mod:`spindoctor.sim.instruments.resolvers`).
 
 from __future__ import annotations
 
-import dataclasses
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
@@ -47,13 +46,12 @@ from typing import Any, TypedDict
 import numpy as np
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
-from spindoctor.sim.artifact_modes.params import PROBABILITY
+from spindoctor.sim.artifact_modes.params import PROBABILITY, mode_scene_map
 from spindoctor.sim.instruments.resolvers import (
-    FilterCatalogError,
-    cataloged_binnings,
     instrument_default_modes,
     mode_available,
     resolve_calibrated_sky_if,
+    resolve_calibration_polarizer_factor,
     resolve_data_units,
     resolve_detector_defaults,
     resolve_detector_id,
@@ -65,9 +63,17 @@ from spindoctor.sim.instruments.resolvers import (
 )
 from spindoctor.sim.instruments.schema_detector import Detector
 from spindoctor.sim.render.detector.sqrt_lut import DownlinkCurve, resolve_sqrt_lut
-from spindoctor.sim.scene.fields import scene_binning
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
-from spindoctor.sim.scene.truth_detector import DEFAULT_CONTOUR_STEP
+from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps
+from spindoctor.sim.scene.truth_detector import (
+    DEFAULT_CONTOUR_STEP,
+    DetectorOverride,
+    Noise,
+    NoiseVidicon,
+)
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
 
@@ -78,10 +84,6 @@ __all__ = [
     'calibration_map',
     'resolve_detector_params',
 ]
-
-
-class DetectorParamError(ValueError):
-    """Raised when a scene selects an unavailable detector configuration."""
 
 
 @dataclass
@@ -103,6 +105,8 @@ class DetectorParams:
             ``detector.filter`` derives it from the filter's throughput.
         exposure_sec: The scene exposure, as commanded.  The calibration divides by it;
             whatever the frame collects follows :attr:`integration_sec`.
+        gain_state: The selected gain state: the scene's, else the readout mode's
+            default, else 0 for a camera that catalogs no gain table.
         gain_e_per_dn: Resolved gain (electrons per DN) for the selected state.
         read_noise_e: Read-noise sigma in electrons (CCD path).
         bias_dn: Additive DN bias pedestal.
@@ -120,7 +124,10 @@ class DetectorParams:
         cosmic_ray_spread_px: Cosmic-ray charge-diffusion sigma in frame pixels;
             0 keeps each deposit where it lands.
         dark_current_e_per_sec: Dark current (electrons / sec); 0 disables.
-        vidicon: The vidicon DN-noise sub-parameters (vidicon path only).
+        vidicon_read_noise_line_dn: Sigma, in DN, of the vidicon's per-line readout
+            noise; 0 disables.  Read on the vidicon path only.
+        vidicon_read_noise_pixel_dn: Sigma, in DN, of the vidicon's per-pixel readout
+            noise; 0 disables.  Read on the vidicon path only.
         calibration_scale_dn_per_s_per_if: Derived I/F calibration scale.
         dark_dn: Dark pedestal in DN subtracted before the I/F divide: the dark current
             over the integration time.
@@ -160,7 +167,8 @@ class DetectorParams:
             camera's hot pixels stay on its fixed map.
         detector_modes: The resolved config of every active detector-stage
             artifact mode (registry defaults filled from the catalog), keyed by
-            mode name; the chain applies each at its physical point and records it.
+            mode name, in slot order; the chain applies each at its physical point and
+            records it.
         extra_integration_sec: The time the detector collects light beyond the
             commanded exposure, from the instrument entry (zero when it states none,
             and for the vidicon chain, whose signal does not scale with the exposure).
@@ -180,6 +188,7 @@ class DetectorParams:
     signal_full_scale_e: float
     exposure_ref_sec: float
     exposure_sec: float
+    gain_state: int
     gain_e_per_dn: float
     read_noise_e: float
     bias_dn: float
@@ -192,7 +201,8 @@ class DetectorParams:
     cosmic_ray_amplitude_e: float
     cosmic_ray_spread_px: float
     dark_current_e_per_sec: float
-    vidicon: dict[str, float]
+    vidicon_read_noise_line_dn: float
+    vidicon_read_noise_pixel_dn: float
     calibration_scale_dn_per_s_per_if: float
     dark_dn: float
     calibrated_sky_if: float
@@ -342,8 +352,7 @@ def calibration_map(dp: DetectorParams, *, size_u: int) -> CalibrationMap | None
 
 
 def _default_or_zero(
-    scene_noise: Mapping[str, Any],
-    key: str,
+    value: float | None,
     default: float | None,
     *,
     group_on: bool,
@@ -351,8 +360,7 @@ def _default_or_zero(
     """A physical-chain knob: scene override, else detector default (if on), else 0.
 
     Parameters:
-        scene_noise: The scene's ``noise`` keys that carry a value.
-        key: The knob's key in ``scene_noise``.
+        value: The scene's value, or None when the scene leaves the key out.
         default: The detector default, or None when the entry states none.
         group_on: Whether the scene turns on the group of camera defaults the knob
             belongs to.
@@ -360,74 +368,26 @@ def _default_or_zero(
     Returns:
         The knob's value.
     """
-    if key in scene_noise:
-        return float(scene_noise[key])
+    if value is not None:
+        return float(value)
     if group_on and default is not None:
         return float(default)
     return 0.0
 
 
-def _cataloged_binning(params: Mapping[str, Any], *, instrument: str | None) -> int:
-    """Read the scene's binning factor and refuse one the instrument does not catalog.
-
-    Parameters:
-        params: The full scene mapping, read by
-            :func:`~spindoctor.sim.scene.fields.scene_binning`.
-        instrument: The sim instrument name, for the catalog lookup.
-
-    Returns:
-        The binning factor, 1 when the scene leaves it out.
-
-    Raises:
-        DetectorParamError: If the binning isn't an integer (a bool counts as
-            neither), or the instrument doesn't catalog it.
-    """
-    try:
-        binning = scene_binning(params)
-    except ValueError as exc:
-        raise DetectorParamError(f'sim instrument {instrument!r}: {exc}') from exc
-    available = cataloged_binnings(instrument)
-    if binning not in available:
-        raise DetectorParamError(
-            f'sim instrument {instrument!r} has no cataloged binning {binning}; '
-            f'available binnings: {list(available)}'
-        )
-    return binning
-
-
-def _resolve_gain(
-    detector_defaults: Detector,
-    detector_block: Mapping[str, Any],
-    *,
-    instrument: str | None,
-) -> float:
-    """Select ``gain_e_per_dn`` from the detector defaults' table by the scene gain state.
+def _resolve_gain_state(detector_defaults: Detector, detector_block: DetectorOverride) -> int:
+    """Select the gain state: the scene's, else the readout mode's default, else 0.
 
     Parameters:
         detector_defaults: The instrument's detector defaults in the scene's readout
             mode (see
             :func:`~spindoctor.sim.instruments.resolvers.resolve_detector_defaults`).
         detector_block: The scene ``detector`` block (may set ``gain_state``).
-        instrument: The sim instrument name, for error messages.
 
     Returns:
-        The electrons-per-DN gain for the selected state.
-
-    Raises:
-        DetectorParamError: If the selected state has no catalog entry.
+        The state, which the scene validator has checked the camera catalogs.
     """
-    # A vidicon states no gain table: its chain is in DN, at unit gain.
-    table = detector_defaults.gain_e_per_dn_by_state or {0: 1.0}
-    state = detector_block.get('gain_state')
-    if state is None:
-        state = detector_defaults.default_gain_state or 0
-    state = int(state)
-    if state not in table:
-        raise DetectorParamError(
-            f'sim instrument {instrument!r} has no cataloged gain state {state}; '
-            f'available states: {sorted(table)}'
-        )
-    return float(table[state])
+    return int(value_or(detector_block.gain_state, detector_defaults.default_gain_state or 0))
 
 
 def _mode_active(mode_name: str, cfg: Mapping[str, Any], random_seed: int) -> bool:
@@ -439,7 +399,7 @@ def _mode_active(mode_name: str, cfg: Mapping[str, Any], random_seed: int) -> bo
     how much of the mode the frame shows, so the mode is active whenever it is positive.
     """
     activation = ARTIFACT_MODES[mode_name].activation
-    value = float(cfg.get(activation) or 0.0)
+    value = float(cfg[activation])
     if value <= 0.0:
         return False
     if activation != PROBABILITY:
@@ -449,7 +409,7 @@ def _mode_active(mode_name: str, cfg: Mapping[str, Any], random_seed: int) -> bo
 
 
 def _resolve_detector_modes(
-    artifacts: Mapping[str, Any],
+    artifacts: Mapping[str, Mapping[str, Any]],
     instrument: str | None,
     random_seed: int,
     *,
@@ -471,7 +431,7 @@ def _resolve_detector_modes(
         if name not in artifacts and name not in supplied:
             continue
         raw = artifacts.get(name, {})
-        if not isinstance(raw, Mapping) or not mode_available(name, instrument):
+        if not mode_available(name, instrument):
             continue
         cfg = resolve_mode_with_catalog(
             name, raw, instrument, detector_artifacts=detector_artifacts
@@ -482,9 +442,7 @@ def _resolve_detector_modes(
     return modes
 
 
-def _filter_exposure_ref(
-    detector_block: Mapping[str, Any], *, instrument: str | None, filter_name: str, scale_e: float
-) -> float:
+def _filter_exposure_ref(*, instrument: str | None, filter_name: str, scale_e: float) -> float:
     """The reference exposure at which a signal of 1.0 deposits ``scale_e`` via a filter.
 
     The filter's measured throughput is the electrons per second one native
@@ -494,38 +452,18 @@ def _filter_exposure_ref(
     and the calibrated DN-to-I/F scale follow the filter together.
 
     Parameters:
-        detector_block: The scene ``detector`` block.
         instrument: The sim instrument name.
-        filter_name: The scene's ``detector.filter``.
+        filter_name: The scene's ``detector.filter``, which the scene validator has
+            checked the camera catalogs.
         scale_e: The charge a signal of 1.0 deposits over the reference exposure.
 
     Returns:
         The reference exposure in seconds.
-
-    Raises:
-        DetectorParamError: If the block also sets ``exposure_ref_sec``, selects
-            the vidicon model, or the camera does not catalog the filter.
     """
-    if detector_block.get('exposure_ref_sec') is not None:
-        raise DetectorParamError(
-            f'sim instrument {instrument!r}: detector.filter and detector.exposure_ref_sec '
-            f'both set the signal scale; set one of them'
-        )
-    if detector_block.get('detector_model') == 'vidicon':
-        raise DetectorParamError(
-            f'sim instrument {instrument!r}: detector.filter sets the CCD signal scale; '
-            f'the vidicon DN path has no reference exposure for it to set'
-        )
-    try:
-        throughput = resolve_filter_throughput(instrument, filter_name)
-    except FilterCatalogError as exc:
-        raise DetectorParamError(str(exc)) from exc
-    return scale_e / throughput
+    return scale_e / resolve_filter_throughput(instrument, filter_name)
 
 
-def resolve_detector_params(
-    params: Mapping[str, Any], *, default_groups: frozenset[str]
-) -> DetectorParams:
+def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> DetectorParams:
     """Collapse the scene and its instrument's detector defaults into one detector view.
 
     A scene ``noise``, ``noise.vidicon``, or ``detector`` key that the scene leaves out
@@ -533,7 +471,7 @@ def resolve_detector_params(
     in :func:`~spindoctor.sim.render.settings.resolve_render_settings`.
 
     Parameters:
-        params: The scene.
+        scene: The typed scene.
         default_groups: The groups of camera defaults the scene's
             ``instrument_defaults`` turns on; this function reads ``noise``,
             ``cosmic_rays``, and ``detector_artifacts``.
@@ -541,26 +479,28 @@ def resolve_detector_params(
     Returns:
         The resolved :class:`DetectorParams`.
 
-    Raises:
-        DetectorParamError: If the scene selects an unavailable gain state, sets
-            a filter or a downlink table its camera does not catalog, sets both
-            ``detector.filter`` and ``detector.exposure_ref_sec``, or compands the
-            frame through a downlink table that decodes above the ADC ceiling.
     """
-    instrument = params.get('instrument')
-    detector_block = params.get('detector') or {}
-    binning = _cataloged_binning(params, instrument=instrument)
+    instrument = scene.instrument
+    detector_block = scene.detector or DetectorOverride()
+    binning = value_or(detector_block.binning, DEFAULT_BINNING)
     # The readout mode's published values replace the native ones it names.
     detector_defaults = resolve_detector_defaults(instrument, binning)
-    artifacts = params.get('artifacts') or {}
-    exposure_sec = float(params.get('exposure_sec', DEFAULT_EXPOSURE_SEC))
-    random_seed = int(params['random_seed'])
+    artifacts = (
+        {
+            name: mode_scene_map(block)
+            for name, block in artifacts_mode_maps(scene.artifacts).items()
+        }
+        if scene.artifacts is not None
+        else {}
+    )
+    exposure_sec = float(value_or(scene.exposure_sec, DEFAULT_EXPOSURE_SEC))
+    random_seed = scene.random_seed
 
     chain = _resolve_signal_chain(
         detector_block, detector_defaults, instrument=instrument, binning=binning
     )
     noise = _resolve_noise(
-        params.get('noise') or {},
+        scene.noise or Noise(),
         detector_defaults,
         gain_e_per_dn=chain['gain_e_per_dn'],
         full_well_e=chain['full_well_e'],
@@ -572,6 +512,7 @@ def resolve_detector_params(
         chain,
         detector_defaults,
         instrument=instrument,
+        filter_name=detector_block.filter,
         exposure_sec=exposure_sec,
         dark_current_e_per_sec=noise['dark_current_e_per_sec'],
         binning=binning,
@@ -588,11 +529,11 @@ def resolve_detector_params(
             for name in detector_modes
             if ARTIFACT_MODES[name].activation in artifacts.get(name, {})
         )
-        if artifacts.get('adversarial', False)
+        if scene.artifacts is not None and declared_value(scene.artifacts, 'adversarial')
         else frozenset()
     )
     # A scene's noise_seed redraws the per-frame detector streams of the same scene.
-    noise_seed = params['noise_seed'] if 'noise_seed' in params else params['random_seed']
+    noise_seed = value_or(scene.noise_seed, scene.random_seed)
     return DetectorParams(
         **chain,
         **noise,
@@ -600,18 +541,15 @@ def resolve_detector_params(
         data_units=resolve_data_units(instrument),
         exposure_sec=exposure_sec,
         missing_data_rate=float(
-            detector_block.get('missing_data_rate', detector_defaults.missing_data_rate)
+            value_or(detector_block.missing_data_rate, detector_defaults.missing_data_rate)
         ),
         random_seed=random_seed,
         noise_seed=int(noise_seed),
         detector_id=resolve_detector_id(instrument),
         binning=binning,
-        quantization_contour_step=int(detector_block.get('contour_step', DEFAULT_CONTOUR_STEP)),
+        quantization_contour_step=int(value_or(detector_block.contour_step, DEFAULT_CONTOUR_STEP)),
         sqrt_lut=_resolve_companding(
-            detector_block,
-            instrument=instrument,
-            quantization=chain['quantization'],
-            saturation_dn=chain['saturation_dn'],
+            detector_block, instrument=instrument, saturation_dn=chain['saturation_dn']
         ),
         adversarial_modes=adversarial_modes,
         detector_modes=detector_modes,
@@ -629,6 +567,7 @@ class _SignalChain(TypedDict):
     bias_dn: float
     saturation_dn: float
     full_well_dn: float
+    gain_state: int
     gain_e_per_dn: float
     full_well_e: float
     signal_full_scale_e: float
@@ -646,7 +585,8 @@ class _Noise(TypedDict):
     dark_current_e_per_sec: float
     calibration_column_residual_e: float
     calibration_pixel_residual_e: float
-    vidicon: dict[str, float]
+    vidicon_read_noise_line_dn: float
+    vidicon_read_noise_pixel_dn: float
 
 
 class _Calibration(TypedDict):
@@ -660,7 +600,7 @@ class _Calibration(TypedDict):
 
 
 def _resolve_signal_chain(
-    detector_block: Mapping[str, Any],
+    detector_block: DetectorOverride,
     detector_defaults: Detector,
     *,
     instrument: str | None,
@@ -671,65 +611,53 @@ def _resolve_signal_chain(
     Parameters:
         detector_block: The scene ``detector`` block.
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
-        instrument: The sim instrument name, for the catalog lookups and error messages.
+        instrument: The sim instrument name, for the catalog lookups.
         binning: The readout mode's binning factor.
 
     Returns:
         The :class:`DetectorParams` fields ``detector_model``, ``exposure_ref_sec``,
         ``quantization``, ``signal_full_scale_frac``, ``bias_dn``, ``saturation_dn``,
-        ``full_well_dn``, ``gain_e_per_dn``, ``full_well_e``, and
+        ``full_well_dn``, ``gain_state``, ``gain_e_per_dn``, ``full_well_e``, and
         ``signal_full_scale_e``, keyed by name.
-
-    Raises:
-        DetectorParamError: If the scene selects the vidicon chain on a binned frame,
-            an unavailable gain state, or a filter the camera does not catalog, or sets
-            both ``detector.filter`` and ``detector.exposure_ref_sec``.
     """
-    detector_model = str(detector_block.get('detector_model', detector_defaults.detector_model))
-    if detector_model == 'vidicon' and binning != 1:
-        raise DetectorParamError(
-            f'sim instrument {instrument!r} cannot use detector_model vidicon with '
-            f'binning {binning}; the vidicon DN path has no binned readout'
-        )
+    detector_model = str(value_or(detector_block.detector_model, detector_defaults.detector_model))
     exposure_ref_sec = float(
-        detector_block.get('exposure_ref_sec', detector_defaults.exposure_ref_sec)
+        value_or(detector_block.exposure_ref_sec, detector_defaults.exposure_ref_sec)
     )
     signal_full_scale_frac = float(
-        detector_block.get('signal_full_scale_frac', detector_defaults.signal_full_scale_frac)
+        value_or(detector_block.signal_full_scale_frac, detector_defaults.signal_full_scale_frac)
     )
-    full_well_dn = float(detector_block.get('full_well_dn', detector_defaults.full_well_dn))
-    gain_e_per_dn = _resolve_gain(detector_defaults, detector_block, instrument=instrument)
+    full_well_dn = float(value_or(detector_block.full_well_dn, detector_defaults.full_well_dn))
+    gain_state = _resolve_gain_state(detector_defaults, detector_block)
+    gain_e_per_dn = float(detector_defaults.gain_table[gain_state])
     # A scene's well is in DN on both chains.  Without one, the CCD chain takes the
     # entry's well in electrons, if it states one.
     full_well_e = detector_defaults.full_well_e
-    if full_well_e is None or 'full_well_dn' in detector_block:
+    if full_well_e is None or detector_block.full_well_dn is not None:
         full_well_e = full_well_dn * gain_e_per_dn
     # The charge a signal of 1.0 deposits over the reference exposure: the entry's
     # nominal surface scale, so the well moves only where pixels clip, or the
     # fraction of the well a scene asks for.
     entry_scale_e = detector_defaults.signal_full_scale_e
-    if entry_scale_e is None or 'signal_full_scale_frac' in detector_block:
+    if entry_scale_e is None or detector_block.signal_full_scale_frac is not None:
         signal_full_scale_e = signal_full_scale_frac * full_well_e
     else:
         signal_full_scale_e = entry_scale_e
-    filter_name = detector_block.get('filter')
-    if filter_name is not None:
+    if detector_block.filter is not None:
         exposure_ref_sec = _filter_exposure_ref(
-            detector_block,
-            instrument=instrument,
-            filter_name=str(filter_name),
-            scale_e=signal_full_scale_e,
+            instrument=instrument, filter_name=detector_block.filter, scale_e=signal_full_scale_e
         )
     return {
         'detector_model': detector_model,
         'exposure_ref_sec': exposure_ref_sec,
-        'quantization': str(detector_block.get('quantization', detector_defaults.quantization)),
+        'quantization': str(value_or(detector_block.quantization, detector_defaults.quantization)),
         'signal_full_scale_frac': signal_full_scale_frac,
-        'bias_dn': float(detector_block.get('bias_dn', detector_defaults.bias_dn)),
+        'bias_dn': float(value_or(detector_block.bias_dn, detector_defaults.bias_dn)),
         'saturation_dn': float(
-            detector_block.get('saturation_dn', detector_defaults.saturation_dn)
+            value_or(detector_block.saturation_dn, detector_defaults.saturation_dn)
         ),
         'full_well_dn': full_well_dn,
+        'gain_state': gain_state,
         'gain_e_per_dn': gain_e_per_dn,
         'full_well_e': full_well_e,
         'signal_full_scale_e': signal_full_scale_e,
@@ -737,7 +665,7 @@ def _resolve_signal_chain(
 
 
 def _resolve_noise(
-    scene_noise: Mapping[str, Any],
+    scene_noise: Noise,
     detector_defaults: Detector,
     *,
     gain_e_per_dn: float,
@@ -766,8 +694,8 @@ def _resolve_noise(
     pixels_per_frame_pixel = float(binning * binning)
     # The smallest cosmic-ray deposit: a scene value, else the detector default when
     # the cosmic_rays group is on, else the full well, so every hit clips.
-    if 'cosmic_ray_amplitude_e' in scene_noise:
-        cosmic_ray_amplitude = float(scene_noise['cosmic_ray_amplitude_e'])
+    if scene_noise.cosmic_ray_amplitude_e is not None:
+        cosmic_ray_amplitude = float(scene_noise.cosmic_ray_amplitude_e)
     elif cosmic_ray_defaults and detector_defaults.cosmic_ray_amplitude_e is not None:
         cosmic_ray_amplitude = detector_defaults.cosmic_ray_amplitude_e
     else:
@@ -775,17 +703,16 @@ def _resolve_noise(
     # Read noise: a scene DN override wins (converted to electrons via gain);
     # otherwise the detector default in electrons when the noise group is on;
     # otherwise zero (no read noise).
-    if 'read_noise_dn' in scene_noise:
-        read_noise_e = float(scene_noise['read_noise_dn']) * gain_e_per_dn
+    if scene_noise.read_noise_dn is not None:
+        read_noise_e = float(scene_noise.read_noise_dn) * gain_e_per_dn
     elif noise_defaults:
         read_noise_e = detector_defaults.read_noise_e or 0.0
     else:
         read_noise_e = 0.0
     # Cosmic rays (expected events per pixel per second): scene value, else the
     # detector defaults' rate when the cosmic_rays group is on, else none.
-    cr_key = 'cosmic_ray_events_per_pixel_per_sec'
-    if cr_key in scene_noise:
-        cosmic_ray_rate = float(scene_noise[cr_key])
+    if scene_noise.cosmic_ray_events_per_pixel_per_sec is not None:
+        cosmic_ray_rate = float(scene_noise.cosmic_ray_events_per_pixel_per_sec)
     elif cosmic_ray_defaults:
         rate = detector_defaults.cosmic_ray_events_per_pixel_per_sec
         cosmic_ray_rate = rate * pixels_per_frame_pixel
@@ -795,32 +722,28 @@ def _resolve_noise(
     def _knob(key: str, *, group_on: bool) -> float:
         """The scene's value for a knob, else the detector default if on, else 0."""
         return _default_or_zero(
-            scene_noise, key, getattr(detector_defaults, key), group_on=group_on
+            getattr(scene_noise, key), getattr(detector_defaults, key), group_on=group_on
         )
 
     # The detector defaults state the spread in native pixels, so a binned pixel sees
     # it shrink by the binning, as the PSF kernel does; a scene key states the
     # frame pixel's own value.
     cosmic_ray_spread = _knob('cosmic_ray_spread_px', group_on=cosmic_ray_defaults)
-    if 'cosmic_ray_spread_px' not in scene_noise:
+    if scene_noise.cosmic_ray_spread_px is None:
         cosmic_ray_spread /= binning
     dark_current = _knob('dark_current_e_per_sec', group_on=noise_defaults)
-    if 'dark_current_e_per_sec' not in scene_noise:
+    if scene_noise.dark_current_e_per_sec is None:
         dark_current *= pixels_per_frame_pixel
     # The vidicon DN-noise sub-parameters activate on the vidicon path only, and
     # like every physical-chain artifact stay disabled until the noise group is on or
     # the scene sets them explicitly (the stage-activation floor).
-    default_vidicon = (
-        dataclasses.asdict(detector_defaults.vidicon)
-        if noise_defaults and detector_defaults.vidicon is not None
-        else {}
-    )
-    scene_vidicon = scene_noise.get('vidicon') or {}
+    default_vidicon = detector_defaults.vidicon
+    scene_vidicon = scene_noise.vidicon or NoiseVidicon()
     return {
         'read_noise_e': read_noise_e,
         # An explicit noise key wins (noise: {poisson: false} turns shot noise off even
         # under the noise group); otherwise the group turns it on.
-        'poisson': bool(scene_noise['poisson']) if 'poisson' in scene_noise else noise_defaults,
+        'poisson': (noise_defaults if scene_noise.poisson is None else bool(scene_noise.poisson)),
         'cosmic_ray_events_per_pixel_per_sec': cosmic_ray_rate,
         'cosmic_ray_readout_dwell_sec': _knob(
             'cosmic_ray_readout_dwell_sec', group_on=cosmic_ray_defaults
@@ -834,7 +757,16 @@ def _resolve_noise(
         'calibration_pixel_residual_e': _knob(
             'calibration_pixel_residual_e', group_on=noise_defaults
         ),
-        'vidicon': {**default_vidicon, **{k: float(v) for k, v in scene_vidicon.items()}},
+        'vidicon_read_noise_line_dn': _default_or_zero(
+            scene_vidicon.read_noise_line_dn,
+            None if default_vidicon is None else default_vidicon.read_noise_line_dn,
+            group_on=noise_defaults,
+        ),
+        'vidicon_read_noise_pixel_dn': _default_or_zero(
+            scene_vidicon.read_noise_pixel_dn,
+            None if default_vidicon is None else default_vidicon.read_noise_pixel_dn,
+            group_on=noise_defaults,
+        ),
     }
 
 
@@ -843,6 +775,7 @@ def _resolve_calibration(
     detector_defaults: Detector,
     *,
     instrument: str | None,
+    filter_name: str | None,
     exposure_sec: float,
     dark_current_e_per_sec: float,
     binning: int,
@@ -859,12 +792,17 @@ def _resolve_calibration(
     times, column by column, so on such a camera the round trip takes the offset off
     its numerator and its denominator alike.  The vidicon forward mapping has no
     exposure term at all, so its scale folds in ``1 / exposure_sec``, the exposure
-    cancels, and a signal of 1.0 round-trips to I/F 1.0.
+    cancels, and a signal of 1.0 round-trips to I/F 1.0.  A camera whose calibration
+    divides a polarizer frame by its clear counterpart's efficiency has the scale
+    divided by the ratio of the two throughputs
+    (:func:`~spindoctor.sim.instruments.resolvers.resolve_calibration_polarizer_factor`),
+    so the calibrated frame holds the surface's I/F times that ratio.
 
     Parameters:
         chain: The fields :func:`_resolve_signal_chain` resolved.
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
         instrument: The sim instrument name, for the generic sky residual.
+        filter_name: The scene's ``detector.filter``, or None.
         exposure_sec: The scene exposure, as commanded.
         dark_current_e_per_sec: The resolved dark current.
         binning: The readout mode's binning factor.
@@ -898,6 +836,7 @@ def _resolve_calibration(
         # The shutter shortens the light's exposure alone: the dark charge and the
         # radiation hits collect whether it is open or not.
         shutter_offset = detector_defaults.shutter_offset_sec
+    calibration_scale /= resolve_calibration_polarizer_factor(instrument, filter_name)
     return {
         'calibration_scale_dn_per_s_per_if': calibration_scale,
         'dark_dn': dark_dn,
@@ -912,35 +851,21 @@ def _resolve_calibration(
 
 
 def _resolve_companding(
-    detector_block: Mapping[str, Any],
+    detector_block: DetectorOverride,
     *,
     instrument: str | None,
-    quantization: str,
     saturation_dn: float,
 ) -> DownlinkCurve | None:
-    """Resolve the ``sqrt_lut`` companding curve and check it against the ADC ceiling.
+    """Resolve the ``sqrt_lut`` companding curve.
 
     Parameters:
         detector_block: The scene ``detector`` block, which may set ``downlink_table``.
         instrument: The sim instrument name.
-        quantization: The resolved quantization sub-mode.
         saturation_dn: The resolved ADC ceiling.
 
     Returns:
         The curve (see :attr:`DetectorParams.sqrt_lut`).
-
-    Raises:
-        DetectorParamError: If the camera does not catalog the downlink table, or the
-            frame compands through a table that decodes above the ADC ceiling.
     """
-    try:
-        downlink_table = resolve_downlink_table(instrument, detector_block.get('downlink_table'))
-    except ValueError as exc:
-        raise DetectorParamError(str(exc)) from exc
+    downlink_table = resolve_downlink_table(instrument, detector_block.downlink_table)
     sqrt_lut = resolve_sqrt_lut(downlink_table, saturation_dn=saturation_dn)
-    if quantization == 'sqrt_lut' and downlink_table is not None:
-        try:
-            downlink_table.check_ceiling(saturation_dn)
-        except ValueError as exc:
-            raise DetectorParamError(f'sim instrument {instrument!r}: {exc}') from exc
     return sqrt_lut

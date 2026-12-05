@@ -32,7 +32,9 @@ from util.star_photometry.star_field import (
     kernel_star_image,
 )
 
+from spindoctor.sim.instruments.schema import MoffatWing, PsfKernel
 from spindoctor.sim.render.optics.psf import psf_kernel
+from spindoctor.sim.render.stages import RenderGrid
 
 __all__ = [
     'PSF_MAX_SMEAR_PX',
@@ -322,13 +324,14 @@ def presampled_kernel(
         The ``(2 * half_px * fine + 1)``-square image, summing to 1.
     """
     stretched = psf_kernel(
-        kernel['sigma_v'] * scale,
-        kernel['sigma_u'] * scale,
-        kernel['w'],
-        kernel['r0'] * scale,
-        kernel['n'],
+        PsfKernel(
+            sigma_v=kernel['sigma_v'] * scale,
+            sigma_u=kernel['sigma_u'] * scale,
+            w=kernel['w'],
+            wing=MoffatWing(form='moffat', r0=kernel['r0'] * scale, n=kernel['n']),
+        ),
         truncation_px=half_px,
-        oversample=fine,
+        grid=RenderGrid((2 * half_px + 1, 2 * half_px + 1), fine),
     )
     blur = _box_1d(scale * fine)
     if bilinear:

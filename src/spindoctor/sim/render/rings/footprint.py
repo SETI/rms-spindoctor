@@ -25,9 +25,8 @@ The ``A/4 * P`` factor of a linear cell is the tau-weighted mean at the cell's m
 which is exact unless features of different albedo or phase asymmetry overlap there.
 """
 
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 
@@ -39,17 +38,18 @@ from spindoctor.sim.render.rings.photometry import (
 )
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
-    WAVE_UNDERFLOW_DAMPINGS,
     FootprintCells,
     SlopedBand,
     feature_boundaries,
     feature_tau,
     footprint_cells,
 )
-from spindoctor.sim.scene.fields import scene_value
-from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.shared.ring import RingOrbit
+from spindoctor.sim.shared.ring_layout import WAVE_UNDERFLOW_DAMPINGS, RingFeatureLayout
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
@@ -91,17 +91,22 @@ _WAVE_CURVED_DAMPINGS: float = 40.0
 
 @dataclass(frozen=True)
 class PlacedFeature:
-    """A feature with its render-grid orbit and the radial band its tau stays inside.
+    """A feature with its render-grid layout and orbit and the radial band of its tau.
 
     Parameters:
-        feature: The validated feature mapping.
+        feature: The ring feature, as the typed scene holds it.
+        layout: The feature's radial layout, in render-grid units.
         orbit: The feature's orbit, scaled to the render grid, with any planted error.
+        outer_orbit: The orbit of a band's outer edge, scaled to the render grid, with
+            any planted error, or None for a kind without a band.
         lo: The smallest render-grid radius where the feature can carry tau.
         hi: The largest render-grid radius where the feature can carry tau.
     """
 
-    feature: Mapping[str, Any]
+    feature: RingFeatureEntry
+    layout: RingFeatureLayout
     orbit: RingOrbit
+    outer_orbit: RingOrbit | None
     lo: float
     hi: float
 
@@ -139,7 +144,7 @@ class RingPhotometry:
 
 
 def accumulate_feature(
-    feature: Mapping[str, Any],
+    item: PlacedFeature,
     contribution: NDArrayFloatType,
     *,
     tau: NDArrayFloatType,
@@ -154,7 +159,7 @@ def accumulate_feature(
     factor joins the tau-weighted mean over the positive contributions.
 
     Parameters:
-        feature: The validated feature mapping.
+        item: The placed feature.
         contribution: The feature's tau at the selected points.
         tau: The composed tau, updated in place at ``sel``.
         ap_weighted: The tau-weighted sum of ``A/4 * P``, updated in place at ``sel``.
@@ -162,12 +167,13 @@ def accumulate_feature(
         sel: The points ``contribution`` belongs to, as a mask or as indices.
         phase_angle: The phase angle in radians.
     """
-    if str(feature.get('kind')) == 'gap':
+    if item.layout.subtracts:
         tau[sel] -= contribution
         return
     tau[sel] += contribution
-    albedo = float(scene_value(feature, 'albedo', DEFAULT_RING_ALBEDO))
-    phase_g = float(scene_value(feature, 'phase_g', DEFAULT_RING_PHASE_G))
+    feature = item.feature
+    albedo = float(declared_value(feature, 'albedo'))
+    phase_g = float(declared_value(feature, 'phase_g'))
     ap = albedo / 4.0 * henyey_greenstein_phase(phase_g, phase_angle)
     positive = np.clip(contribution, 0.0, None)
     ap_weight[sel] += positive
@@ -271,11 +277,11 @@ def split_sloped_pixels(
     slopes: SlopeMap | None,
     crossing_pixels: NDArrayIntType,
     placed: list[PlacedFeature],
-    moonlets: list[Mapping[str, Any]],
+    moonlets: list[RingMoonlet],
     *,
     grid: RingGrid,
     unclipped_tau: NDArrayFloatType,
-    os: int,
+    render_grid: RenderGrid,
     epoch: float = 0.0,
     time: float = 0.0,
 ) -> SlopedSplit:
@@ -293,7 +299,7 @@ def split_sloped_pixels(
         moonlets: The scene's moonlets, for their propellers.
         grid: The ring-plane coordinates of the pixel centers.
         unclipped_tau: The summed optical depth at every pixel center, before clipping.
-        os: The oversampling factor.
+        render_grid: The render grid, which converts the scene's pixel lengths.
         epoch: Ring epoch in TDB seconds.
         time: Scene time in TDB seconds.
 
@@ -310,7 +316,9 @@ def split_sloped_pixels(
     cut = np.zeros(slopes.mask.size, dtype=np.bool_)
     cut[crossing_pixels] = True
     is_cut = cut[sloped]
-    cells = _curved_cells(sloped, placed, moonlets, grid=grid, os=os, epoch=epoch, time=time)
+    cells = _curved_cells(
+        sloped, placed, moonlets, grid=grid, render_grid=render_grid, epoch=epoch, time=time
+    )
     is_curved = cells > 0
     simple = sloped[~is_cut & ~is_curved]
     linear = LinearPixels(
@@ -357,10 +365,10 @@ def integrate_linear_pixels(
 def _curved_cells(
     pixels: NDArrayIntType,
     placed: list[PlacedFeature],
-    moonlets: list[Mapping[str, Any]],
+    moonlets: list[RingMoonlet],
     *,
     grid: RingGrid,
-    os: int,
+    render_grid: RenderGrid,
     epoch: float,
     time: float,
 ) -> NDArrayIntType:
@@ -379,27 +387,27 @@ def _curved_cells(
     footprint_reach = FOOTPRINT_HALF_WIDTH_PX * scale
     cells = np.zeros(pixels.size, dtype=np.int64)
     for item in placed:
-        if str(item.feature.get('kind')) == 'wave':
+        wave = item.layout.wave
+        if wave is not None:
             # The band reaches to float64 underflow, far beyond where the wave's
             # tau matters; past _WAVE_CURVED_DAMPINGS it is under 4e-18 of tau.
-            damping = float(scene_value(item.feature, 'density_wave_damping_px', 0.0)) * os
+            damping = wave.damping
             reach = item.hi - (WAVE_UNDERFLOW_DAMPINGS - _WAVE_CURVED_DAMPINGS) * damping
             sel = np.flatnonzero((radius >= item.lo) & (radius <= reach))
             if sel.size == 0:
                 continue
             bounds = feature_boundaries(
-                item.feature,
                 item.orbit,
+                item.outer_orbit,
                 grid.lam.ravel()[pixels[sel]],
-                os=os,
                 epoch=epoch,
                 time=time,
             )
             # The curve's second derivative is at most its envelope times (k + 1/d)**2,
             # and a chord of one pixel's length sags by an eighth of that over its
             # length; cut into n cells, the sag falls by n**2.
-            wavelength = float(scene_value(item.feature, 'wavelength_px', 0.0)) * os
-            tau = float(scene_value(item.feature, 'tau', 0.0))
+            wavelength = wave.wavelength
+            tau = item.layout.tau
             nearest = np.maximum(radius[sel] - footprint_reach[sel] - bounds.inner, 0.0)
             bend = (2.0 * np.pi / wavelength + 1.0 / damping) ** 2
             sag = tau * np.exp(-nearest / damping) * bend * (scale[sel] ** 2) / 8.0
@@ -411,9 +419,9 @@ def _curved_cells(
             wanted[at_launch] = CURVED_CELLS
             cells[sel] = np.maximum(cells[sel], wanted)
     for moonlet in moonlets:
-        propeller = moonlet.get('propeller')
-        if propeller:
-            center, reach = propeller_radial_reach(moonlet, propeller, os=os)
+        propeller = moonlet.propeller
+        if propeller is not None:
+            center, reach = propeller_radial_reach(moonlet, propeller, grid=render_grid)
             hit = np.abs(radius - center) <= reach + footprint_reach
             cells[hit] = CURVED_CELLS
     return cells
@@ -426,7 +434,6 @@ def _evaluate(
     placed: list[PlacedFeature],
     *,
     photometry: RingPhotometry,
-    os: int,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
@@ -448,11 +455,11 @@ def _evaluate(
             continue
         sel = by_radius[start:stop]
         bounds = feature_boundaries(
-            item.feature, item.orbit, lam_point[sel], os=os, epoch=epoch, time=time
+            item.orbit, item.outer_orbit, lam_point[sel], epoch=epoch, time=time
         )
         accumulate_feature(
-            item.feature,
-            feature_tau(item.feature, r_point[sel], bounds, os=os),
+            item,
+            feature_tau(item.layout, r_point[sel], bounds),
             tau=tau,
             ap_weighted=ap_weighted,
             ap_weight=ap_weight,
@@ -511,10 +518,10 @@ def integrate_footprints(
     curved_cells: NDArrayIntType,
     *,
     placed: list[PlacedFeature],
-    moonlets: list[Mapping[str, Any]],
+    moonlets: list[RingMoonlet],
     grid: RingGrid,
     photometry: RingPhotometry,
-    os: int,
+    render_grid: RenderGrid,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayIntType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
@@ -532,7 +539,7 @@ def integrate_footprints(
         moonlets: The scene's moonlets, for their propellers.
         grid: The ring-plane coordinates of the pixel centers.
         photometry: The viewing geometry.
-        os: The oversampling factor.
+        render_grid: The render grid, which converts the scene's pixel lengths.
         epoch: Ring epoch in TDB seconds.
         time: Scene time in TDB seconds.
 
@@ -573,7 +580,7 @@ def integrate_footprints(
             moonlets=moonlets,
             grid=grid,
             photometry=photometry,
-            os=os,
+            render_grid=render_grid,
             epoch=epoch,
             time=time,
         )
@@ -613,10 +620,10 @@ def _integrate_batch(
     first: int,
     last: int,
     placed: list[PlacedFeature],
-    moonlets: list[Mapping[str, Any]],
+    moonlets: list[RingMoonlet],
     grid: RingGrid,
     photometry: RingPhotometry,
-    os: int,
+    render_grid: RenderGrid,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayIntType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
@@ -631,7 +638,14 @@ def _integrate_batch(
         curved_cells=curved_cells[curved_part],
     )
     emission, transmission, covered = _cell_integrals(
-        cells, placed, moonlets, grid=grid, photometry=photometry, os=os, epoch=epoch, time=time
+        cells,
+        placed,
+        moonlets,
+        grid=grid,
+        photometry=photometry,
+        render_grid=render_grid,
+        epoch=epoch,
+        time=time,
     )
     count = cells.pixels.size
     pixel_emission = np.bincount(cells.slot, weights=emission, minlength=count).astype(np.float64)
@@ -645,11 +659,11 @@ def _integrate_batch(
 def _cell_integrals(
     cells: FootprintCells,
     placed: list[PlacedFeature],
-    moonlets: list[Mapping[str, Any]],
+    moonlets: list[RingMoonlet],
     *,
     grid: RingGrid,
     photometry: RingPhotometry,
-    os: int,
+    render_grid: RenderGrid,
     epoch: float,
     time: float,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
@@ -670,15 +684,17 @@ def _cell_integrals(
     r_point = r_center + offset * grid.radial_scale.ravel()[pixel]
     lam_point = grid.lam.ravel()[pixel]
     signed, ap_weighted, ap_weight = _evaluate(
-        r_center, r_point, lam_point, placed, photometry=photometry, os=os, epoch=epoch, time=time
+        r_center, r_point, lam_point, placed, photometry=photometry, epoch=epoch, time=time
     )
     # The clipped tau the constant cells read, and the unclipped tau the linear cells
     # read; a propeller factor is non-negative, so it keeps the unclipped tau's sign.
     tau = np.clip(signed, 0.0, None)
     for moonlet in moonlets:
-        lobes = moonlet.get('propeller')
-        if lobes:
-            factor = propeller_tau_factor(moonlet, lobes, r=r_point, lam=lam_point, os=os)
+        lobes = moonlet.propeller
+        if lobes is not None:
+            factor = propeller_tau_factor(
+                moonlet, lobes, r=r_point, lam=lam_point, grid=render_grid
+            )
             tau *= factor
             signed *= factor
 

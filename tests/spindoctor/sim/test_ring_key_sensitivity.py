@@ -23,7 +23,7 @@ import pytest
 from spindoctor.nav_model.simulated.predicted_ring import create_predicted_ring_feature
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.boundary import build_nav_params
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 _SIZE = 200
@@ -168,17 +168,21 @@ def _render(scene: dict[str, Any]) -> NDArrayFloatType:
 
 def _predictions(scene: dict[str, Any]) -> list[NDArrayBoolType]:
     """Every navigable feature's predicted coverage and edge masks, in order."""
-    nav = build_nav_params(scene)
-    geometry = nav['ring_system']['geometry']
+    nav = build_nav_params(parse_scene(scene))
+    ring_system = nav.ring_system
+    assert ring_system is not None
+    geometry = ring_system.geometry
+    center_v, center_u = geometry.center_vu((_SIZE, _SIZE))
     masks: list[NDArrayBoolType] = []
-    for feature in nav['ring_system']['features']:
+    for feature in ring_system.features or ():
         prediction = create_predicted_ring_feature(
             (_SIZE, _SIZE),
             feature,
-            center_v=geometry['center_v'],
-            center_u=geometry['center_u'],
-            opening_deg_obs=geometry['opening_deg_obs'],
-            node_deg=geometry['node_deg'],
+            center_v=center_v,
+            center_u=center_u,
+            opening_deg_obs=geometry.opening_deg_obs,
+            node_deg=0.0 if geometry.node_deg is None else geometry.node_deg,
+            km_per_pixel=1.0,
             time=scene['time'],
             epoch=scene['ring_epoch'],
         )

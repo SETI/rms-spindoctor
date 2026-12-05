@@ -64,12 +64,43 @@ flat; a ridge along a ring or a limb runs through the annulus at nearly the peak
 and is refused. Both radii move out by half the frame's median expected star smear, so a
 star streaked by the spacecraft's motion does not cross its own annulus. A
 brightness-weighted moment around each kept peak gives the sub-pixel centroid, and up to
-``max_sources`` brightest detections feed the hash-space search; the catalog side is
-similarly capped. Before the cap, the matcher leaves out every catalog star that no offset
+``max_sources`` detections feed the hash-space search; the catalog side is capped at the
+``max_sources`` brightest stars. Before the cap, the matcher leaves out every catalog star that no offset
 within the extended-FOV margin would put on a sensor pixel that was read. Deep in the unread
 lines of a truncated readout, such a star cannot be seen, so it does not count among the
 ``max_sources`` catalog stars, in the catalog count of the false-lock expectation, or in
 the catalog count of the confidence.
+
+With more detections than ``max_sources``, the matcher does not simply take the brightest.
+Cosmic-ray hits and hot pixels can outnumber and outshine a raw frame's stars, and a hit
+whose charge spreads over a star's width has a star's shape, so no brightness or sharpness
+test separates them. What a hit lacks is agreement with the catalog.
+:func:`~spindoctor.nav_technique.nav_technique_star_field._matcher_cohort` pairs every
+detection with every catalog star in whose search window it lies, at the offset that would
+put the star on it. A detection's agreement is the largest number of distinct catalog
+stars with a pair within ``inlier_tolerance_px`` of one of its offsets, its own included.
+At the true offset every detected catalog star agrees with every other; a hit agrees only
+by chance. The chance level comes from a Poisson model of uniformly scattered offsets:
+:func:`~spindoctor.nav_technique.nav_technique_star_field._chance_agreement_floor` returns
+the fewest agreeing stars for which the expected number of pairs that reach it by chance
+is at most ``agreement_false_lock_budget``. Detections at or above that floor are taken
+first, most agreeing first, and the brightest other detections fill the remaining places.
+When no detection reaches the floor, the matcher keeps the brightest ``max_sources``, as
+it does whenever there are no more detections than that. The agreement test is a pure translation
+with the inlier tolerance, the same model the triplet search scores its candidates with
+(`When the camera's turn is fitted`_ describes a field that may also turn).
+It treats each star as a point and applies only while the stars' expected smear length
+is at most twice ``inlier_tolerance_px``. A longer trail breaks into several detections,
+each agreeing with the other trails at its own offset, and the matcher then fits one end
+of the trails: on a frame whose stars smear 14 px, it locked 8 px from the
+reference pointing at confidence 0.95. With a longer smear the matcher keeps the
+brightest ``max_sources``.
+
+The simulated raw Cassini NAC star field shows the effect. Its 458 isolated detections
+include 17 of its 18 stars, and only one of them is among the 30 brightest, so the matcher
+found 1 inlier and refused every draw. Each of the 17 stars agrees with all 17, no hit
+with more than 2, and the floor is 5, so the matcher now takes all 17 stars and answers
+within 0.1 px of the planted offset.
 
 The isolation test is what lets the matcher see the stars on a frame crossed by a bright
 ring. On 16 F ring frames of ``ISS_006RI_LPHRLFMOV001_PRIME`` examined in detail, every
@@ -97,9 +128,11 @@ catalog vertices and three detection vertices.
 RANSAC inlier validation
 ------------------------
 
-Each candidate correspondence proposes a similarity transform (rotation, translation, and an
-implied unit scale). The matcher applies the proposed transform to every catalog star and
-counts how many predicted positions land within ``inlier_tolerance_px`` of a detection. The
+Each candidate correspondence proposes a translation, the shift between the centroids of its
+two triangles. When the camera's turn is fitted it proposes a rotation as well
+(`When the camera's turn is fitted`_). The matcher applies the proposed transform to every
+catalog star and counts how many predicted positions land within ``inlier_tolerance_px`` of a
+detection. The
 detection-to-catalog inliers within the tolerance ball are the maximum-cardinality one-to-one
 assignment (solved with :func:`scipy.optimize.linear_sum_assignment`), so the count is exact
 and independent of detection ordering rather than a greedy nearest-available match that could
@@ -122,9 +155,16 @@ translation only from bright-anchor pairings -- the brightest ``wide_offset_anch
 photometry-trusted catalog stars against the brightest ``wide_offset_anchor_detections``
 detections -- rather than from thousands of triplet hypotheses. On a truncated readout the
 brightest predicted stars can all lie in the lines that were never read, and pairing them
-with detections would seed only wrong offsets. So the anchors are taken first from the
-stars whose predicted pixel is not missing, brightest first, and a star predicted on a
-missing pixel anchors only when too few others are trusted. For each seed offset it
+with detections would seed only wrong offsets. So the anchors are the brightest
+``wide_offset_anchor_catalog`` stars whose predicted pixel is not missing, followed by the
+brightest ``wide_offset_anchor_catalog`` stars whose predicted pixel is missing. The second
+group has its own cap because a bright star predicted on a missing pixel can still land on
+a read pixel at the true offset, and fainter stars predicted on read pixels must not crowd
+it out. The fallback always takes the
+brightest ``max_sources`` detections, even when agreement with the catalog chose the
+triplet matcher's: its false-lock expectation counts on sources chosen by brightness
+alone, and sources chosen for their agreement would make a chance alignment look like
+evidence. For each seed offset it
 solves the same maximum-cardinality one-to-one assignment used by the RANSAC and keeps the
 seed with the most inliers (ties broken by the tighter residual RMS). Because the anchor pair
 coincides exactly at its own seed offset, it is always one inlier, so a candidate reaching
@@ -198,6 +238,41 @@ capability is validated on planted-truth scenes but ``wide_offset_one_star_enabl
 off, pending an image-library false-lock sweep against the SPICE holdings the unit suite does not
 reach; enabling it is a per-instrument configuration choice once that sweep confirms the
 whole-library false-lock rate stays flat.
+
+When the camera's turn is fitted
+--------------------------------
+
+When the camera's ``fit_camera_rotation`` flag is on, the field may be turned about the
+boresight as well as shifted. A turn of 1.5° moves a star 300 px from the boresight by
+about 8 px, four times the 2 px inlier tolerance. Stars on opposite sides of the field
+move in opposite directions, so no single shift brings them all within the tolerance.
+Each stage of the search therefore allows a turn of up to ``max_rotation_deg``, and passes
+over any candidate whose turn reaches it, as every other technique's fit does:
+
+- The agreement count turns the catalog about the boresight by each angle of a scan
+  across ``±max_rotation_deg`` and keeps each detection's best count over the angles. The
+  step between angles is the inlier tolerance divided by twice the distance from the
+  catalog's centroid to its farthest star, so a turn of half a step moves any star at most
+  half the tolerance against another. Each angle is a separate chance to agree by
+  coincidence, so the false-lock budget is shared among the angles when the chance floor
+  is computed.
+- Each triplet candidate proposes the rigid fit, a rotation and a translation, of its
+  three catalog stars to its three detections. Inliers are counted against the whole
+  catalog moved by that fit.
+- A wide-offset seed rests on two anchor pairings: two catalog anchors paired with two
+  detection anchors fix the turn as well as the shift. A seed is kept when both anchors
+  fit within the inlier tolerance and its shift about the boresight lies inside the search
+  window. Three catalog anchors and six detection anchors make 90 pairings to try: three
+  pairs of catalog anchors, each against 30 ordered pairs of detections. A pairing that
+  fails these checks never becomes a seed, so only the distinct seeds kept count as
+  trials. Each seed then brings two anchor inliers, so a seed reaches :math:`k` inliers
+  with probability :math:`P(\mathrm{Binom}(N_{\text{cat}} - 2,\, p) \ge k - 2)`, and the
+  expected number of chance locks multiplies that by the number of distinct seeds kept.
+  When only one catalog star is trusted as an anchor, no pair can be formed, and the seeds
+  are shifts from that star as when the turn is not fitted. They still lock a field whose
+  turn moves its stars less than the inlier tolerance.
+
+With the turn not fitted, every stage works as the sections above describe.
 
 PSF-fit inlier refinement
 -------------------------
@@ -308,9 +383,10 @@ at the conventional 4.685 breakdown constant produces the final offset. When
 :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` is on, the
 same two-pass Tukey reweighting drives a Procrustes / Kabsch similarity fit instead. In both
 branches the weights are Tukey biweight values seeded from the unweighted pass — never
-per-star inverse-trace covariance weights. The translation read off the fit is the reported
-offset; the rotation, when fitted, is the converged angle about the catalog-side weighted
-centroid.
+per-star inverse-trace covariance weights. Without rotation the translation read off the fit
+is the reported offset. With rotation the fit turns about pixel ``(0, 0)``, and its
+translation is converted to the boresight before it is reported (see
+:doc:`dev_guide_rotation`). The angle is the same about every pivot.
 
 Per-axis covariance
 -------------------
@@ -371,10 +447,14 @@ the schema core parses them into
 wrong type or out of range. None of them has a default in the code, so the values below
 are the ones in the packaged file.
 
-- ``max_sources`` — int, packaged value ``30`` (count). Maximum number of brightest
+- ``max_sources`` — int, packaged value ``30`` (count). Maximum number of
   detected sources / brightest catalog stars per side feeding the matcher. Triplet count
   is :math:`O(M^{3})`, so 30 keeps the candidate list bounded at ~27,000 triplets per
   side.
+- ``agreement_false_lock_budget`` — float, packaged value ``0.01`` (expected count). The
+  largest expected number of chance pairs of a detection and a catalog star that reach the
+  agreement floor. A detection at or above the floor enters the matcher ahead of brighter
+  ones; see Source detection.
 - ``detection_sigma`` — float, packaged value ``4.0`` (dimensionless). Detection-threshold
   multiplier on the per-image noise sigma; matched-filter peaks above this threshold are
   candidate detections.
@@ -422,9 +502,11 @@ are the ones in the packaged file.
   is skipped as an anchor (its brightness ordering is uncertain) but can still be a
   corroborating inlier.
 - ``wide_offset_anchor_detections`` — int, packaged value ``6`` (count). Number of
-  brightest detections paired against each catalog anchor to form the seed offsets. The
-  product with ``wide_offset_anchor_catalog`` bounds the seed (trial) count entering the
-  false-lock model.
+  brightest detections paired against the catalog anchors to form the seeds. Without a
+  fitted turn, each catalog anchor paired with each of these detections is one seed
+  offset, so the seed (trial) count entering the false-lock model is at most the product
+  of the two anchor counts. With a fitted turn, each pair of catalog anchors is fitted to
+  each ordered pair of these detections instead (`When the camera's turn is fitted`_).
 - ``wide_offset_false_lock_budget`` — float, packaged value ``0.01`` (expected count).
   Maximum expected number of chance locks (of the achieved inlier count, over the
   evaluated bright-anchor seeds) under a uniform-random-detection null; a candidate is
@@ -622,7 +704,9 @@ Call path traced through
    :attr:`~spindoctor.feature.feature.NavFeature.flags`.
 2. Run the matched-filter detection over
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` to find the brightest
-   sources. Cap the catalog and detection cohorts at ``max_sources`` each.
+   sources. Cap the catalog cohort at its ``max_sources`` brightest stars and the
+   detection cohort at ``max_sources`` detections, those agreeing with the catalog beyond
+   chance first.
 3. Compute every catalog and detection triplet's (ratio, ratio, angle) hash. Scan every
    detection-triplet / catalog-triplet pair and keep all candidates whose weighted hash
    distance falls within ``hash_match_tolerance``, sorted for deterministic iteration.
@@ -647,8 +731,10 @@ Call path traced through
 6. Refit on the (refined) inlier correspondences: with ``fit_camera_rotation`` false a
    Tukey-biweight-reweighted mean translation (an unweighted pass seeds the residual scale,
    then one biweight-reweighted pass); with it true, the same two-pass Tukey reweighting
-   drives a Procrustes / Kabsch fit via ``similarity_transform_fit``. The translation is
-   the reported offset.
+   drives a Procrustes / Kabsch fit via ``similarity_transform_fit``. Without rotation the
+   translation is the reported offset. With rotation the translation is restated about
+   the weighted catalog centroid, the search-window test reads it there, and it is
+   converted to the boresight before it is reported (see :doc:`dev_guide_rotation`).
 7. Result-shape branches on
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`:
 

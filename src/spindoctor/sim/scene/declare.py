@@ -28,6 +28,7 @@ from spindoctor.schema.errors import RangeError
 __all__ = [
     'BOUNDARIES',
     'DECLARATION',
+    'SCENE_KEY',
     'Asymmetry',
     'Boundary',
     'EditorHint',
@@ -37,8 +38,13 @@ __all__ = [
     'NonEmptyStr',
     'TypedBlocks',
     'declaration_of',
+    'declared_value',
+    'editor_label',
     'optional',
     'required',
+    'scene_key',
+    'set_mapping',
+    'set_values',
     'typed_blocks',
     'union_tag',
 ]
@@ -53,6 +59,10 @@ BOUNDARIES: tuple[str, ...] = get_args(Boundary)
 
 #: The metadata key a scene field's declaration is stored under.
 DECLARATION = 'scene'
+
+#: The metadata key that holds a field's key in a scene mapping, for a field whose name
+#: differs from that key, such as an artifact-mode parameter whose key is a Python keyword.
+SCENE_KEY = 'key'
 
 
 def _non_empty(value: str) -> str:
@@ -186,6 +196,8 @@ class FieldDeclaration:
             something else, such as the camera's own value.
         editor: The scene editor's numeric control for the key, or None for a key the
             editor sets some other way.
+        label: The scene editor's label for the key, with its unit, or None for the
+            label :func:`editor_label` derives from the key's name.
     """
 
     boundary: Boundary
@@ -193,6 +205,7 @@ class FieldDeclaration:
     default: float | str | bool | None = None
     when_absent: str | None = None
     editor: EditorHint | None = None
+    label: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse an unknown boundary class, an empty description, or two defaults.
@@ -215,18 +228,26 @@ class FieldDeclaration:
         return self.default is None and self.when_absent is None
 
 
-def required(boundary: Boundary, description: str, *, editor: EditorHint | None = None) -> Any:
+def required(
+    boundary: Boundary,
+    description: str,
+    *,
+    editor: EditorHint | None = None,
+    label: str | None = None,
+) -> Any:
     """Declare a key every scene sets.
 
     Parameters:
         boundary: The key's boundary class.
         description: What the key means.
         editor: The editor's control for the key, if it has a numeric one.
+        label: The editor's label for the key, when the one derived from its name
+            reads poorly.
 
     Returns:
         The dataclass field.
     """
-    declared = FieldDeclaration(boundary, description, editor=editor)
+    declared = FieldDeclaration(boundary, description, editor=editor, label=label)
     return dataclasses.field(metadata={DECLARATION: declared})
 
 
@@ -237,6 +258,7 @@ def optional(
     default: float | str | bool | None = None,
     when_absent: str | None = None,
     editor: EditorHint | None = None,
+    label: str | None = None,
 ) -> Any:
     """Declare a key a scene may leave out.
 
@@ -249,6 +271,8 @@ def optional(
         when_absent: What leaving the key out means, for a key with no one default
             value, such as ``"the camera's value"``.
         editor: The editor's control for the key, if it has a numeric one.
+        label: The editor's label for the key, when the one derived from its name
+            reads poorly.
 
     Returns:
         The dataclass field, whose default is None.
@@ -257,11 +281,101 @@ def optional(
         TypeError: If both or neither of ``default`` and ``when_absent`` are given.
     """
     declared = FieldDeclaration(
-        boundary, description, default=default, when_absent=when_absent, editor=editor
+        boundary,
+        description,
+        default=default,
+        when_absent=when_absent,
+        editor=editor,
+        label=label,
     )
     if declared.required:
         raise TypeError('an optional scene field gives default or when_absent')
     return dataclasses.field(default=None, metadata={DECLARATION: declared})
+
+
+def declared_value(block: object, name: str) -> Any:
+    """A field of a typed scene block, or the default the field declares when it is unset.
+
+    A scene that leaves an optional key out has None in the typed block, and the key's
+    declaration says what the render does then.  A key whose declaration gives no one
+    default (``when_absent``) stays None.
+
+    Parameters:
+        block: A typed scene block, such as an optics smear entry.
+        name: The field's name.
+
+    Returns:
+        The field's value, else its declared default.
+
+    Raises:
+        TypeError: If the block is not a dataclass instance or has no such field.
+    """
+    if not dataclasses.is_dataclass(block) or isinstance(block, type):
+        raise TypeError(f'{type(block).__name__} is not a typed scene block')
+    for item in dataclasses.fields(block):
+        if item.name == name:
+            value = getattr(block, name)
+            return value if value is not None else declaration_of(item).default
+    raise TypeError(f'{type(block).__name__} has no field {name!r}')
+
+
+def set_values(block: object) -> dict[str, Any]:
+    """The fields of a typed scene block that the scene sets, keyed by name.
+
+    A key the scene leaves out holds None in the typed block and is left out here, so
+    the result answers ``name in values`` the way the scene mapping did.
+
+    Parameters:
+        block: A typed scene block.
+
+    Returns:
+        Each field whose value is not None, with its value (nested blocks stay typed).
+
+    Raises:
+        TypeError: If the block is not a dataclass instance.
+    """
+    if not dataclasses.is_dataclass(block) or isinstance(block, type):
+        raise TypeError(f'{type(block).__name__} is not a typed scene block')
+    return {
+        item.name: getattr(block, item.name)
+        for item in dataclasses.fields(block)
+        if getattr(block, item.name) is not None
+    }
+
+
+def set_mapping(block: object) -> dict[str, Any]:
+    """A typed scene block as the plain mapping its scene entry would be written as.
+
+    Every field set by the scene appears, and every nested block and tuple is turned into a
+    mapping and a list, so the result can be recorded in the render truth and read back
+    from JSON.
+
+    Parameters:
+        block: A typed scene block.
+
+    Returns:
+        The set fields, keyed by name, with nested blocks as mappings.
+
+    Raises:
+        TypeError: If the block is not a dataclass instance.
+    """
+    return {name: _plain(value) for name, value in set_values(block).items()}
+
+
+def _plain(value: Any) -> Any:
+    """A field value with its nested typed blocks and tuples made plain.
+
+    Parameters:
+        value: A typed block field's value.
+
+    Returns:
+        The value as a mapping, a list, or itself.
+    """
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return set_mapping(value)
+    if isinstance(value, tuple | list):
+        return [_plain(item) for item in value]
+    return value
 
 
 def declaration_of(item: dataclasses.Field[Any]) -> FieldDeclaration:
@@ -281,6 +395,60 @@ def declaration_of(item: dataclasses.Field[Any]) -> FieldDeclaration:
     if not isinstance(declared, FieldDeclaration):
         raise TypeError(f'{item.name}: a scene field is declared with required() or optional()')
     return declared
+
+
+# The unit each key-name ending stands for, longest ending first, from which
+# editor_label derives a label's unit.
+_UNIT_ENDINGS: tuple[tuple[str, str], ...] = (
+    ('_e_per_sec', 'e-/s'),
+    ('_arcsec', 'arcsec'),
+    ('_per_sec', '/s'),
+    ('_deg', 'deg'),
+    ('_sec', 's'),
+    ('_dn', 'DN'),
+    ('_km', 'km'),
+    ('_px', 'px'),
+    ('_e', 'e-'),
+)
+
+
+def scene_key(item: dataclasses.Field[Any]) -> str:
+    """The key that a scene mapping writes a field under.
+
+    Parameters:
+        item: A field of a typed scene block.
+
+    Returns:
+        The key held in the field's metadata under :data:`SCENE_KEY`, else the field's
+        name.
+    """
+    return str(item.metadata.get(SCENE_KEY, item.name))
+
+
+def editor_label(item: dataclasses.Field[Any]) -> str:
+    """The scene editor's label for a field, with its unit.
+
+    A field that declares a label gets it.  Otherwise the label is the field's name in
+    words, its unit ending written as the unit in parentheses: ``read_noise_dn`` reads
+    ``Read noise (DN)``.
+
+    Parameters:
+        item: A field of a typed scene block.
+
+    Returns:
+        The label, without a trailing colon.
+    """
+    declared = declaration_of(item)
+    if declared.label is not None:
+        return declared.label
+    name, unit = scene_key(item), None
+    for ending, symbol in _UNIT_ENDINGS:
+        if name.endswith(ending) and len(name) > len(ending):
+            name, unit = name.removesuffix(ending), symbol
+            break
+    words = name.replace('_', ' ')
+    words = words[:1].upper() + words[1:]
+    return words if unit is None else f'{words} ({unit})'
 
 
 @dataclass(frozen=True)

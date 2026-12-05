@@ -38,15 +38,16 @@ live in the ``truth`` modules (:mod:`spindoctor.sim.scene.truth`,
 :mod:`spindoctor.sim.scene.truth_body`, :mod:`spindoctor.sim.scene.truth_atmosphere`,
 :mod:`spindoctor.sim.scene.truth_ring`, and :mod:`spindoctor.sim.scene.truth_artifacts`).
 
-One value crosses from a truth block into the navigator's view: the readout binning.
-A real frame's label states its readout mode, so a real pipeline knows it, but a
-scene sets it in the truth ``detector`` block, beside the detector values it selects.
-The navigator's view carries it as a top-level ``binning`` key.  So that the view can
-be built from the idealized types alone, :class:`IdealizedScene` gets a ``binning``
-field that a scene never writes: the parse fills it from ``detector.binning``, and
-from that key's default when the scene leaves it out.  The field lands with the
-navigator's view, along with a rule that refuses a top-level ``binning`` key in a
-scene.
+The navigator's view of a scene is :class:`NavigatorScene`, which extends
+:class:`IdealizedScene` with the readout state and the filter that a real frame's label
+states: the readout binning, the gain state, and the filter.  A scene sets all three in
+the truth ``detector`` block, beside the detector values they select, so they are fields
+of the view and never keys of a scene.
+:func:`spindoctor.sim.scene.boundary.build_nav_params` builds the view from the typed
+scene, and the navigator's simulated models take only the types in this module and in
+:mod:`spindoctor.sim.scene.idealized_ring` and
+:mod:`spindoctor.sim.scene.idealized_camera`.  A truth field is not a name those types
+have, so mypy checks the information boundary.
 """
 
 from __future__ import annotations
@@ -63,8 +64,10 @@ from spindoctor.schema import (
     Int,
     NonNeg,
     Positive,
+    PositiveInt,
     RuleError,
     Str,
+    Unit,
 )
 from spindoctor.sim.scene.declare import (
     EditorHint,
@@ -74,17 +77,19 @@ from spindoctor.sim.scene.declare import (
     optional,
     required,
 )
-from spindoctor.sim.scene.fields import default_body_name
+from spindoctor.sim.scene.fields import default_body_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem
 from spindoctor.sim.shared.mesh import (
     DEFAULT_MESH_LUMPINESS,
     DEFAULT_MESH_N_LAT,
     DEFAULT_MESH_N_LON,
+    MeshBodySpec,
 )
 from spindoctor.sim.shared.stars import DEFAULT_CATALOG_NAME, DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
 
 __all__ = [
+    'BODY_SHAPE_KEYS',
     'CURRENT_SCHEMA_VERSION',
     'DEFAULT_EXPOSURE_SEC',
     'DEFAULT_SHAPE_MODEL',
@@ -94,6 +99,8 @@ __all__ = [
     'IdealizedBody',
     'IdealizedScene',
     'IdealizedStar',
+    'NavigatorScene',
+    'ShapeClass',
     'ShapeModel',
 ]
 
@@ -113,6 +120,18 @@ FrameSide = Annotated[Int, AfterValidator(IntWithin(MIN_FRAME_SIZE_PX))]
 
 #: The two body shapes: a triaxial ellipsoid, or an irregular polyhedral mesh.
 ShapeModel = Literal['ellipsoid', 'polyhedral_mesh']
+
+# The navigator's own type is in spindoctor.config.sections_models, which this module
+# cannot import without a cycle through the observation; a test holds the two equal.
+ShapeClass = Literal['regular', 'irregular', 'highly_irregular', 'unknown']
+
+BODY_SHAPE_KEYS: tuple[str, ...] = (
+    'ellipsoid_rms_residual_km',
+    'crater_scale_km',
+    'albedo_variation',
+    'shape_class_hint',
+)
+"""The body keys that become an entry of the navigator's body definitions for the run."""
 #: The shape of a body that leaves ``shape_model`` out.
 DEFAULT_SHAPE_MODEL: ShapeModel = 'ellipsoid'
 #: The fewest latitude bands a mesh can have.
@@ -181,18 +200,21 @@ class IdealizedStar:
         'catalog error moves the drawn star off it.',
         when_absent='the frame center',
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
+        label='V (px, pixel corner)',
     )
     u: Float | None = optional(
         'idealized',
         "The star's catalog position along u, in pixels, as a pixel corner.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
+        label='U (px, pixel corner)',
     )
     vmag: Float | None = optional(
         'idealized',
         "The star's cataloged visual magnitude; a lower magnitude is brighter.",
         default=DEFAULT_VMAG,
         editor=EditorHint(minimum=-10.0, maximum=30.0, decimals=2),
+        label='Magnitude (V)',
     )
     spectral_class: Str | None = optional(
         'idealized',
@@ -206,17 +228,20 @@ class IdealizedStar:
         "pipeline predicts from the spacecraft's attitude.",
         default=0.0,
         editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=2),
+        label='Smear v (px)',
     )
     move_u: Float | None = optional(
         'idealized',
         "The star's smear along u over the exposure, in pixels.",
         default=0.0,
         editor=EditorHint(minimum=-200.0, maximum=200.0, decimals=2),
+        label='Smear u (px)',
     )
     psf_size: tuple[PsfWindowSide, PsfWindowSide] | None = optional(
         'idealized',
         "The window the navigator fits the star's PSF in, in pixels along v and u.",
         when_absent='``[11, 11]``',
+        label='PSF window (px)',
     )
     navigable: Bool | None = optional(
         'idealized',
@@ -256,6 +281,11 @@ class IdealizedBody:
         mesh_seed: The seed of a mesh body's shape.
         mesh_detail_octaves: The higher-degree relief bands of a mesh body.
         pose_euler_deg: A mesh body's orientation, in degrees.
+        ellipsoid_rms_residual_km: The RMS deviation of the body's limb from its
+            best-fit ellipsoid, in km, as the navigator's body definitions state it.
+        crater_scale_km: The characteristic limb relief from craters and topography, in km.
+        albedo_variation: The fractional brightness variation across the disc.
+        shape_class_hint: The body's coarse shape class.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -278,12 +308,14 @@ class IdealizedBody:
         "The body center's v, in pixels, as a pixel corner.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
+        label='Center v (pixel corner)',
     )
     center_u: Float | None = optional(
         'idealized',
         "The body center's u, in pixels, as a pixel corner.",
         when_absent='the frame center',
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
+        label='Center u (pixel corner)',
     )
     semi_a_px: Positive | None = optional(
         'idealized',
@@ -291,18 +323,21 @@ class IdealizedBody:
         "turns it. The body's pole lies along it.",
         when_absent="the body's value",
         editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        label='Semi-axis a (px)',
     )
     semi_b_px: Positive | None = optional(
         'idealized',
         "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
         when_absent="the body's value",
         editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        label='Semi-axis b (px)',
     )
     semi_c_px: Positive | None = optional(
         'idealized',
         "Semi-axis c, in pixels: half the body's depth along the line of sight.",
         when_absent='the smaller of semi_a_px and semi_b_px',
         editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        label='Semi-axis c (px)',
     )
     rotation_z: Float | None = optional(
         'idealized',
@@ -310,6 +345,7 @@ class IdealizedBody:
         '``pose_euler_deg`` instead.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
+        label='Rotation (deg)',
     )
     sub_observer_lat_deg: Latitude | None = optional(
         'idealized',
@@ -318,6 +354,7 @@ class IdealizedBody:
         'before ``rotation_z`` turns it, toward the observer.',
         default=0.0,
         editor=EditorHint(minimum=-90.0, maximum=90.0, decimals=1),
+        label='Sub-observer latitude (deg)',
     )
     illumination_angle: Float | None = optional(
         'idealized',
@@ -325,12 +362,14 @@ class IdealizedBody:
         'top of the frame.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
+        label='Illumination angle (deg)',
     )
     phase_angle: Float | None = optional(
         'idealized',
         'The phase angle, in degrees: 0 is fully lit, and 180 is lit from behind.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=180.0, decimals=1),
+        label='Phase angle (deg)',
     )
     range_km: Positive | None = optional(
         'idealized',
@@ -344,8 +383,13 @@ class IdealizedBody:
         'idealized',
         'The physical scale at the limb, in km per pixel. The navigator reads it, and a '
         'Titan haze takes its altitudes from it.',
-        when_absent="unknown; a Titan haze takes Titan's radius over the mean semi-axis",
+        when_absent=(
+            "the navigator takes the body-shape table's mean ``radii_km`` for the name over "
+            'the mean semi-axis, or a scale of 0 when the table lacks radii for the name; a '
+            "Titan haze takes Titan's radius over the mean semi-axis"
+        ),
         editor=EditorHint(minimum=0.0001, maximum=1.0e9, decimals=4),
+        label='Scale (km/px)',
     )
     mesh_lumpiness: NonNeg | None = optional(
         'idealized',
@@ -359,12 +403,14 @@ class IdealizedBody:
         "A mesh body's latitude bands, at least 2.",
         default=DEFAULT_MESH_N_LAT,
         editor=EditorHint(minimum=MIN_MESH_N_LAT, maximum=MAX_MESH_N_LAT),
+        label='Mesh latitude bands',
     )
     mesh_n_lon: MeshLongitudeDivisions | None = optional(
         'idealized',
         "A mesh body's longitude divisions, at least 3.",
         default=DEFAULT_MESH_N_LON,
         editor=EditorHint(minimum=MIN_MESH_N_LON, maximum=MAX_MESH_N_LON),
+        label='Mesh longitude divisions',
     )
     mesh_seed: MeshSeed | None = optional(
         'idealized',
@@ -383,6 +429,37 @@ class IdealizedBody:
         "A mesh body's orientation, as intrinsic X, Y, and Z Euler angles in degrees.",
         when_absent='``[0, 0, 0]``',
         editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
+        label='Pose Euler angles (deg)',
+    )
+    ellipsoid_rms_residual_km: NonNeg | None = optional(
+        'idealized',
+        "The RMS deviation of the body's limb from its best-fit ellipsoid, in km, as the "
+        "navigator's body definitions state it for a cataloged body. A scene sets it to "
+        'give a body of its own the navigator-side roughness the catalog gives a real '
+        'body; the body needs a ``name``.',
+        when_absent="the body definitions' value for the name, or the navigator's default",
+        editor=EditorHint(minimum=0.0, maximum=10000.0, decimals=2),
+        label='Ellipsoid RMS residual (km)',
+    )
+    crater_scale_km: NonNeg | None = optional(
+        'idealized',
+        'The characteristic limb relief from craters and topography, in km, beyond the '
+        'ellipsoid residual. The body needs a ``name``.',
+        when_absent="the body definitions' value for the name, or the navigator's default",
+        editor=EditorHint(minimum=0.0, maximum=10000.0, decimals=2),
+    )
+    albedo_variation: Unit | None = optional(
+        'idealized',
+        'The fractional brightness variation across the disc, from 0 to 1. The body needs '
+        'a ``name``.',
+        when_absent="the body definitions' value for the name, or the navigator's default",
+        editor=EditorHint(minimum=0.0, maximum=1.0, decimals=2, step=0.05),
+    )
+    shape_class_hint: ShapeClass | None = optional(
+        'idealized',
+        "The body's coarse shape class: ``regular``, ``irregular``, ``highly_irregular``, "
+        'or ``unknown``. The body needs a ``name``.',
+        when_absent="the body definitions' value for the name, or the navigator's default",
     )
 
     def name_at(self, index: int) -> str:
@@ -395,6 +472,61 @@ class IdealizedBody:
             ``name``, or ``SIM-BODY-<index + 1>`` when the entry leaves it out.
         """
         return default_body_name(index) if self.name is None else self.name
+
+    def effective_shape_model(self) -> ShapeModel:
+        """The body's shape, with the declared default when the entry leaves it out.
+
+        Returns:
+            ``shape_model``, or :data:`DEFAULT_SHAPE_MODEL`.
+        """
+        return value_or(self.shape_model, DEFAULT_SHAPE_MODEL)
+
+    def center_vu(self, frame_shape_vu: tuple[int, int]) -> tuple[float, float]:
+        """The body center, in pixel corner coordinates, at the frame center when unset.
+
+        Parameters:
+            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+
+        Returns:
+            ``(center_v, center_u)``; an axis left out of the entry is half the frame's
+            size on that axis.
+        """
+        return (
+            float(frame_shape_vu[0] / 2.0 if self.center_v is None else self.center_v),
+            float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
+        )
+
+    def semi_axes_px(self) -> tuple[float, float, float]:
+        """The body's three semi-axes, in pixels, with semi-axis c at its default.
+
+        Returns:
+            Semi-axes a, b, and c.  Semi-axis c defaults to the smaller of a and b.
+
+        Raises:
+            ValueError: If semi-axis a or b is unset.  A body entry requires both, so
+                only a ``nav_override`` read on its own lacks them.
+        """
+        if self.semi_a_px is None or self.semi_b_px is None:
+            raise ValueError('a body needs semi_a_px and semi_b_px to give its semi-axes')
+        semi_c_px = self.semi_c_px
+        if semi_c_px is None:
+            semi_c_px = min(self.semi_a_px, self.semi_b_px)
+        return self.semi_a_px, self.semi_b_px, semi_c_px
+
+    def mesh_spec(self) -> MeshBodySpec:
+        """The body's mesh shape and pose, with each key left out of the entry at its default.
+
+        Returns:
+            The spec built from the ``mesh_*`` keys and ``pose_euler_deg``.
+        """
+        return MeshBodySpec(
+            lumpiness=value_or(self.mesh_lumpiness, DEFAULT_MESH_LUMPINESS),
+            n_lat=value_or(self.mesh_n_lat, DEFAULT_MESH_N_LAT),
+            n_lon=value_or(self.mesh_n_lon, DEFAULT_MESH_N_LON),
+            seed=value_or(self.mesh_seed, 0),
+            pose_euler_deg=value_or(self.pose_euler_deg, (0.0, 0.0, 0.0)),
+            detail_octaves=value_or(self.mesh_detail_octaves, 0),
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -443,12 +575,14 @@ class IdealizedScene:
         "The frame's height, in pixels, at least 10.  A smaller frame is refused because the "
         'margin the lens distortion needs grows steeply as the frame shrinks.',
         editor=EditorHint(minimum=MIN_FRAME_SIZE_PX, maximum=9999),
+        label='Height (px)',
     )
     size_u: FrameSide = required(
         'idealized',
         "The frame's width, in pixels, at least 10.  A smaller frame is refused because the "
         'margin the lens distortion needs grows steeply as the frame shrinks.',
         editor=EditorHint(minimum=MIN_FRAME_SIZE_PX, maximum=9999),
+        label='Width (px)',
     )
     exposure_sec: Positive | None = optional(
         'idealized',
@@ -466,6 +600,7 @@ class IdealizedScene:
         'idealized',
         'The observation midtime the frame reports, as its label would.',
         when_absent='no midtime',
+        label='Midtime (UTC)',
     )
     closest_planet: Str | None = optional(
         'idealized',
@@ -478,12 +613,14 @@ class IdealizedScene:
         '``ring_epoch``.',
         default=0.0,
         editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
+        label='Time (TDB s)',
     )
     ring_epoch: Float | None = optional(
         'idealized',
         'The epoch of the ring orbits, in TDB seconds: catalog knowledge both sides read.',
         default=0.0,
         editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
+        label='Ring epoch (TDB s)',
     )
     fit_camera_rotation: Bool | None = optional(
         'idealized',
@@ -525,3 +662,34 @@ class IdealizedScene:
                 f'expected {CURRENT_SCHEMA_VERSION}, the current scene format, got {version}',
                 at='schema_version',
             )
+
+
+@dataclass(frozen=True, kw_only=True)
+class NavigatorScene(IdealizedScene):
+    """The navigator's view of a scene.
+
+    The view holds the scene's idealized keys, with each body's ``nav_override``
+    applied and each object that is not navigable left out (see
+    :func:`spindoctor.sim.scene.boundary.build_nav_params`).  It adds the readout
+    state and the filter that a real frame's label states, which a scene sets in its
+    truth ``detector`` block.
+
+    Parameters:
+        binning: The readout binning.
+        gain_state: The commanded gain state, or None for the camera's default state.
+        filter: The filter combination, or None when the scene leaves it out.
+    """
+
+    binning: PositiveInt = required(
+        'idealized', "The readout binning, from the scene's ``detector.binning``."
+    )
+    gain_state: Int | None = optional(
+        'idealized',
+        "The commanded gain state, from the scene's ``detector.gain_state``.",
+        when_absent="the camera's default gain state",
+    )
+    filter: Str | None = optional(
+        'idealized',
+        "The filter combination, from the scene's ``detector.filter``.",
+        when_absent="none; the star limit takes the clear filter's offset of 0",
+    )

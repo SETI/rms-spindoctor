@@ -17,14 +17,13 @@ from typing import Any, cast
 import numpy as np
 import pytest
 from scipy import ndimage
-from tests.spindoctor.sim.scenes import body_scene, frame_scene
+from tests.spindoctor.sim.scenes import body_scene, frame_scene, settings_for, typed_scene
 
 from spindoctor.sim.instruments.catalog import load_instrument_catalog, sim_instrument_names
 from spindoctor.sim.render.detector import apply_detector, chain
 from spindoctor.sim.render.detector.transients import add_cosmic_rays
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.settings import resolve_render_settings
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.seeds import derive_effect_seed
 
@@ -70,9 +69,11 @@ def _detector_dn(scene: dict[str, Any]) -> np.ndarray:
     frame = SimFrame(
         signal=np.zeros(shape, dtype=np.float64),
         point_e=np.zeros(shape, dtype=np.float64),
-        settings=resolve_render_settings(scene),
+        settings=settings_for(scene),
+        scene=typed_scene(scene),
+        grid=RenderGrid(shape),
     )
-    apply_detector(frame, params=scene)
+    apply_detector(frame)
     return frame.signal.copy()
 
 
@@ -147,7 +148,7 @@ def test_the_spread_diffuses_each_event_and_keeps_its_charge() -> None:
 
 def test_an_unset_amplitude_resolves_to_the_full_well() -> None:
     """Without a scene or catalog deposit scale every hit is full-well scale."""
-    resolved = resolve_render_settings(_scene('coiss_nac', {_KEY: 1.0e-4})).detector
+    resolved = settings_for(_scene('coiss_nac', {_KEY: 1.0e-4})).detector
     assert resolved.cosmic_ray_amplitude_e == resolved.full_well_e
 
 
@@ -163,12 +164,12 @@ def test_a_binned_frame_sees_the_catalog_spread_shrink(
     scene = _scene(
         'coiss_nac', noise, artifacts={'instrument_defaults': True}, detector={'binning': 2}
     )
-    assert resolve_render_settings(scene).detector.cosmic_ray_spread_px == pytest.approx(expected)
+    assert settings_for(scene).detector.cosmic_ray_spread_px == pytest.approx(expected)
 
 
 def test_scene_rate_reaches_the_stage_unscaled() -> None:
     """The scene's rate resolves to the stage's rate with no area or unit factor."""
-    resolved = resolve_render_settings(_scene('coiss_nac', {_KEY: 3.5e-4})).detector
+    resolved = settings_for(_scene('coiss_nac', {_KEY: 3.5e-4})).detector
     assert resolved.cosmic_ray_events_per_pixel_per_sec == pytest.approx(3.5e-4)
 
 
@@ -224,7 +225,9 @@ def _vgiss_dn(noise: dict[str, Any], **extra: Any) -> np.ndarray:
     frame = SimFrame(
         signal=np.zeros((64, 64), dtype=np.float64),
         point_e=np.zeros((64, 64), dtype=np.float64),
-        settings=resolve_render_settings(scene),
+        settings=settings_for(scene),
+        scene=typed_scene(scene),
+        grid=RenderGrid((64, 64)),
     )
     rng = np.random.default_rng(derive_effect_seed(int(scene['random_seed']), 'detector'))
     chain._apply_vidicon(frame, frame.settings.detector, rng)
@@ -332,7 +335,7 @@ def test_instrument_defaults_applies_the_catalog_rate(monkeypatch: pytest.Monkey
     """Under instrument_defaults the catalog's rate applies (every entry holds 0.0 today)."""
     _set_catalog_rate(monkeypatch, 2.0e-4)
     scene = _scene('coiss_nac', {}, artifacts={'instrument_defaults': True})
-    resolved = resolve_render_settings(scene).detector
+    resolved = settings_for(scene).detector
     assert resolved.cosmic_ray_events_per_pixel_per_sec == pytest.approx(2.0e-4)
 
 
@@ -341,5 +344,5 @@ def test_catalog_rate_stays_off_without_instrument_defaults(
 ) -> None:
     """Without instrument_defaults the catalog's rate does not apply."""
     _set_catalog_rate(monkeypatch, 2.0e-4)
-    resolved = resolve_render_settings(_scene('coiss_nac', {})).detector
+    resolved = settings_for(_scene('coiss_nac', {})).detector
     assert resolved.cosmic_ray_events_per_pixel_per_sec == 0.0

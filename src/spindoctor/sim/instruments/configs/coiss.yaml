@@ -18,27 +18,69 @@ coiss_nac:
   navigator:
     section: cassini_iss
     detector: nac
+    # The navigator's star photometry spells a readout mode as the label's
+    # INSTRUMENT_MODE_ID and a gain state as the label's GAIN_MODE_ID, the nominal
+    # electrons per DN: gain state 0 is 215, 1 is 95, 2 is 29, and 3 is 12.  The
+    # calibrated entry inherits this table.
+    star_photometry_states:
+      1: {mode: FULL, gain_states: &nac_gains {0: '215', 1: '95', 2: '29', 3: '12'}}
+      2: {mode: SUM2, gain_states: *nac_gains}
+      4: {mode: SUM4, gain_states: *nac_gains}
 
   # A full frame binned by b is this size over b, which is how the realism match
   # tells a cohort frame's readout mode from its shape.
   native_frame_size_px: 1024
 
   psf:
-    # TUNED 2026-07-17 by the realism match against the Cassini CALIB
-    # image-library cohort (brightest unsaturated stars over the 11 contributing
-    # NAC star frames): cohort encircled-energy radii EE50 = 0.91 px, EE80 = 1.79
-    # px; these parameters reproduce EE50/EE80 = 0.90/1.72 px through the same
-    # estimator.  The EE80/EE50 ratio (1.97 vs 1.52 for a pure Gaussian) requires
-    # substantial mid-range wing energy, so this is an *effective* in-window
-    # kernel: the fitted w = 0.12 carries the measured 1-8 px halo energy that
-    # the earlier core (sigma 0.55 from the published FWHM over 2.355, w 0.025)
-    # put nowhere.  A first fit at w = 0.20 matched the encircled energy but
-    # measurably over-lifted the wide-field halo (sky-patch means and
-    # mid-size-body limb widths); w = 0.12 with the softer core matches the stars
-    # without that excess.  The far halo beyond the truncation window remains
-    # stray-light scope.  Radii in native detector pixels; the wing parameters are
-    # an energy fraction, so the kernel conserves flux.
-    kernel: {sigma_v: 0.70, sigma_u: 0.70, w: 0.12, r0: 3.0, n: 4.0}
+    # FITTED 2026-12-03 (#1306): a Gaussian core with a power-law wing, flat inside
+    # r_inner, falling as r^-index out to r_outer, and zero beyond it.  The five values
+    # are fitted together to the stacked profile of 300 isolated, unsaturated, unsmeared
+    # stars on 71 full-resolution CL1+CL2 sky frames of the Saturn tour (the fit command
+    # of util/star_photometry/cassini_iss_star_psf.py; results in
+    # util/star_photometry/cassini_nac_psf/): sigma 0.754 +- 0.032, w 0.705 +- 0.045,
+    # index 2.67 +- 0.05, r_inner 0.43 +- 0.05, and r_outer 18.5 +- 1.8 px (formal
+    # errors), at a chi-square of 4.1 per point against the stars.  The best kernel
+    # with a Moffat wing, {sigma 0.74, w 0.68, r0 0.32, n 2.69}, gives 4.5, and the
+    # cohort-fitted kernel, below, gives 253.  The rings of the real stars fall to zero
+    # beyond about 18 px (0 +- 6e-6 and 0 +- 5e-6 of the light within 4 px at 22 and
+    # 28 px), where a wing that ran on to the 32 px window would still give 1e-5 and
+    # 5e-6; the fitted r_outer lies inside that window and inside the sky annulus at 36
+    # to 46 px, so the cut is measured.  The index fitted with the core and the cut
+    # is 2.67, where the slope of the stacked rings alone from 4 to 16 px is
+    # 2.49 +- 0.08.
+    #
+    # Each star is cut out of the raw frame in DN, its center fitted anew, and the hits
+    # and fainter neighbors in its wing replaced; each kernel is drawn at the stars'
+    # centers and measured by the same code.  The real stars' light within 8 px is
+    # 1.051 +- 0.001 times their light within 4 px, and their light within 24 px
+    # 1.092 +- 0.006 times.
+    #
+    # Registration: measured about their own centers, the stars give EE50 0.72 px and
+    # EE80 1.56 px by the realism estimator, against 0.91 and 1.79 for the library
+    # cohort (other frames, calibrated products).  Moving the cohort-fitted kernel's centers
+    # by a
+    # Gaussian error of 0.5 px on each axis raises its EE80 by 0.21 px, and 1.0 px, the
+    # library sidecars' usual stated uncertainty, by 0.61 px.  The cohort's EE80 lies
+    # 0.23 px above these stars', about what a 0.5 px error adds.  That is the observed
+    # difference between two samples measured on different frames; it also reflects
+    # every other way the samples differ, so it does not bound or estimate the cohort's
+    # registration error.  The measured wing is taken about each star's own fitted
+    # center, not the place the pointing fix gives, so the pointing error does not widen
+    # it; the fitted center is itself an estimate from noisy pixels.
+    #
+    # The cohort-fitted kernel, fitted by the realism match to the library cohort's
+    # encircled-energy radii on its eleven NAC star frames, {sigma 0.70, w 0.12, Moffat r0
+    # 3.0, n 4.0}, reproduced the
+    # cohort's EE50 and EE80 and was too weak beyond 4 px: its light within 8 px is
+    # 1.030 times its light within 4 px, and its wing falls as r^-3.43.  A first fit of
+    # that tuning at w 0.20 over-lifted the sky-patch means and the limb widths of
+    # mid-size bodies.  Radii in native detector pixels; w is an energy fraction, so the
+    # kernel conserves flux.
+    kernel:
+      sigma_v: 0.754
+      sigma_u: 0.754
+      w: 0.705
+      wing: {form: power_law, index: 2.67, r_inner: 0.43, r_outer: 18.5}
     # Cassini's documented long wings get a wider window than the generic 16 px;
     # the far halo beyond the window is stray-light scope, not kernel scope.
     truncation_px: 32
@@ -51,9 +93,14 @@ coiss_nac:
   distortion_residual: {k1: 3.17e-04, k2: -3.51e-04, nonradial_rms_px: 0.0}
 
   # Electrons a V = 0 star deposits per second through CL1+CL2.
-  # Measured 2026-11-29: 66 clear sky frames, 663 stars of V 10-14, 1.90e8 +- 0.029 mag.
+  # Measured 2026-11-29: 66 clear sky frames, 663 stars of V 10-14, 1.90e8 +- 0.029 mag
+  # within 8 px of each star.  The kernel above holds 96.55% of a star's light within
+  # 8 px (averaged over the star's place in its pixel), so a star of the measured light
+  # within 8 px deposits 1.90e8 / 0.9655 = 1.97e8 in all (#1306).  Measured as the
+  # zero-point program measures a real star, within 4 px less the sky at 14 to 20 px and
+  # times 1.05, the kernel gives 1.974e8.
   star_flux:
-    e_per_s_vmag0: 1.9e+8
+    e_per_s_vmag0: 1.97e+8
 
   # Plate scale from the published value, ~6 urad/px.
   sky_pixel_scale_arcsec: 1.237
@@ -174,6 +221,17 @@ coiss_nac:
   # model by more than the fit scatter: UV3 (0.32x, two frames at two gains) and
   # IR3 (0.74x, three frames).  The 8-bit TABLE frames are excluded: their LUT
   # encoding breaks the linear raw/CALIB fit.
+  #
+  # A combination that holds a polarizer (P0, P60, P120, or IRP0, all in wheel 1)
+  # is its clear combination's entry, with CL1 in the polarizer's place, times the
+  # ratio of the two combinations' CISSCAL system transmissions weighted by the
+  # solar spectrum.  The polarizer's transmission is the mean of its parallel and
+  # perpendicular tables, which is what it passes of unpolarized light.  CISSCAL
+  # divides a polarizer frame by the clear combination's efficiency factor (21.60
+  # for both P60+GRN and CL1+GRN), so the label model gives the clear value and
+  # cannot be used.  P0, P60, and P120 pass 0.26 to 0.46 of the clear
+  # combination's sunlight, 0.32 through GRN, and pass under 0.0002 of it through
+  # CB3, IR3, and MT3, whose bands lie beyond 880 nm.
   filters:
     throughput_e_per_s_per_if:
       BL1+CL2: 110000.0
@@ -196,6 +254,54 @@ coiss_nac:
       IR2+IR3: 51400.0
       IR4+CL2: 11800.0
       IR4+IR3: 9630.0
+      IRP0+BL2: 0.568
+      IRP0+CB1: 23400.0
+      IRP0+CB2: 15000.0
+      IRP0+CB3: 3240.0
+      IRP0+CL2: 431000.0
+      IRP0+GRN: 41700.0
+      IRP0+IR1: 226000.0
+      IRP0+IR3: 33000.0
+      IRP0+MT1: 4630.0
+      IRP0+MT2: 6360.0
+      IRP0+MT3: 6960.0
+      IRP0+UV3: 5.62
+      P0+BL2: 7270.0
+      P0+CB1: 20900.0
+      P0+CB2: 14300.0
+      P0+CB3: 0.438
+      P0+CL2: 449000.0
+      P0+GRN: 134000.0
+      P0+IR1: 174000.0
+      P0+IR3: 5.5
+      P0+MT1: 3720.0
+      P0+MT2: 5770.0
+      P0+MT3: 0.248
+      P0+UV3: 5000.0
+      P120+BL2: 7270.0
+      P120+CB1: 20900.0
+      P120+CB2: 14300.0
+      P120+CB3: 0.438
+      P120+CL2: 449000.0
+      P120+GRN: 134000.0
+      P120+IR1: 174000.0
+      P120+IR3: 5.5
+      P120+MT1: 3720.0
+      P120+MT2: 5770.0
+      P120+MT3: 0.248
+      P120+UV3: 5000.0
+      P60+BL2: 7270.0
+      P60+CB1: 20900.0
+      P60+CB2: 14300.0
+      P60+CB3: 0.438
+      P60+CL2: 449000.0
+      P60+GRN: 134000.0
+      P60+IR1: 174000.0
+      P60+IR3: 5.5
+      P60+MT1: 3720.0
+      P60+MT2: 5770.0
+      P60+MT3: 0.248
+      P60+UV3: 5000.0
       RED+CL2: 445000.0
       RED+GRN: 141000.0
       RED+IR1: 141000.0
@@ -204,11 +310,14 @@ coiss_nac:
       UV2+UV3: 6700.0
     # The combination the star zero point refers to: it is measured through it.
     clear: CL1+CL2
-    # CISSCAL gives the polarizers the efficiency of the clear element they
-    # replace, so the real products carry the same DN-to-I/F scale with or
-    # without a polarizer; each folds onto that clear element.  The NAC
-    # polarizers sit in wheel 1.
-    polarizer_clear: {P0: CL1, P60: CL1, P120: CL1, IRP0: CL1}
+    # CISSCAL divides a polarizer frame by its clear combination's efficiency, so a
+    # calibrated simulated frame does too: each polarizer element, and the clear
+    # element that takes its place in that combination.
+    polarizer_clear:
+      IRP0: CL1
+      P0: CL1
+      P120: CL1
+      P60: CL1
     # System transmission against wavelength for every combination above, from the
     # CISSCAL calibration tables (see util/passbands/build_passbands.py).
     passbands: coiss_nac
@@ -388,6 +497,11 @@ coiss_wac:
   navigator:
     section: cassini_iss
     detector: wac
+    # Spelled as on the narrow-angle camera; this camera has only gain state 2 (29).
+    star_photometry_states:
+      1: {mode: FULL, gain_states: {2: '29'}}
+      2: {mode: SUM2, gain_states: {2: '29'}}
+      4: {mode: SUM4, gain_states: {2: '29'}}
 
   # A full frame binned by b is this size over b, which is how the realism match
   # tells a cohort frame's readout mode from its shape.
@@ -396,10 +510,26 @@ coiss_wac:
   psf:
     # TUNED 2026-07-17 from the cohort's two WAC star frames (9 usable star
     # cutouts): cohort EE50/EE80 = 1.33/2.16 px through the final estimator;
-    # sigma follows the measured EE50 with the NAC wing shape.  Two-frame
-    # evidence -- treat as cohort-limited, revisit when more WAC star frames
-    # land.  Radii in native detector pixels.
-    kernel: {sigma_v: 1.05, sigma_u: 1.05, w: 0.12, r0: 3.0, n: 4.0}
+    # sigma follows the measured EE50 with the NAC wing shape.  Two-frame evidence:
+    # treat as cohort-limited, and revisit when more WAC star frames land.  Radii in
+    # native detector pixels.
+    #
+    # MEASURED 2026-12-03 (#1489) on 270 isolated, unsaturated, unsmeared stars on
+    # 188 full-resolution CL1+CL2 sky frames of the Saturn tour, with the WAC's own
+    # star cuts (util/star_photometry/cassini_iss_star_psf.py --camera WAC).  This
+    # kernel's core is too broad: it holds 0.323 of a star's light within 1 px against
+    # the stars' 0.412, at 2 to 3 px it puts 42% more light than the stars do, and at 4 to 6 px 19% to 30% less.  From 6 to 16 px its rings lie within 4%
+    # to 18% of the stars'.  Between 4 and 16 px the real wing falls as r^-3.59 +-
+    # 0.06 (this kernel r^-3.48).  The light within 8 px is 1.0384 +- 0.0004 times
+    # the light within 4 px (this kernel 1.031).  The best kernel of this form,
+    # {sigma 0.88, w 0.61, r0 1.21, n 4.01}, matches the core and falls faster than
+    # the stars beyond 7 px (chi-square 11.2 per point, this kernel 380); it is not
+    # adopted here.
+    kernel:
+      sigma_v: 1.05
+      sigma_u: 1.05
+      w: 0.12
+      wing: {form: moffat, r0: 3.0, n: 4.0}
     # Cassini's documented long wings get a wider window than the generic 16 px;
     # the far halo beyond the window is stray-light scope, not kernel scope.
     truncation_px: 32
@@ -490,28 +620,52 @@ coiss_wac:
   # coiss_nac entry: the WAC camera constant is 193,000 e-/s per I/F per unit
   # efficiency (16 frames).  VIO measures 0.67x the label model on two frames of
   # one sequence.
+  #
+  # A combination that holds IRP0 or IRP90, both in wheel 2, is its clear
+  # combination's entry, with CL2 in the polarizer's place, times the ratio of
+  # transmissions described in the coiss_nac entry.
   filters:
     throughput_e_per_s_per_if:
       CB2+CL2: 279000.0
+      CB2+IRP0: 132000.0
+      CB2+IRP90: 132000.0
       CB3+CL2: 11700.0
+      CB3+IRP0: 5800.0
+      CB3+IRP90: 5800.0
       CL1+BL1: 1150000.0  # measured, 2 frames
       CL1+CL2: 13500000.0  # measured, 4 frames
       CL1+GRN: 4470000.0
       CL1+HAL: 323000.0
       CL1+IR1: 4100000.0
+      CL1+IRP0: 3660000.0
+      CL1+IRP90: 3660000.0
       CL1+RED: 5760000.0  # measured, 2 frames
       CL1+VIO: 115000.0  # measured, 2 frames
       IR2+CL2: 695000.0
       IR2+IR1: 293000.0
+      IR2+IRP0: 343000.0
+      IR2+IRP90: 343000.0
       IR3+CL2: 216000.0
+      IR3+IRP0: 107000.0
+      IR3+IRP90: 107000.0
       IR4+CL2: 11200.0
+      IR4+IRP0: 5550.0
+      IR4+IRP90: 5550.0
       IR5+CL2: 1320.0
+      IR5+IRP0: 655.0
+      IR5+IRP90: 655.0
       MT2+CL2: 135000.0
+      MT2+IRP0: 62600.0
+      MT2+IRP90: 62600.0
       MT3+CL2: 39300.0
+      MT3+IRP0: 19400.0
+      MT3+IRP90: 19400.0
     # The combination the star zero point refers to.
     clear: CL1+CL2
-    # The WAC polarizers sit in wheel 2 and fold onto its clear element.
-    polarizer_clear: {IRP0: CL2, IRP90: CL2}
+    # As for the narrow angle camera, with the polarizers in wheel 2.
+    polarizer_clear:
+      IRP0: CL2
+      IRP90: CL2
     # System transmission against wavelength, as for the narrow angle camera.
     passbands: coiss_wac
 

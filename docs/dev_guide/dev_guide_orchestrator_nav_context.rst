@@ -9,8 +9,8 @@ Overview
 per-image global state shared across feature extraction and technique navigation. The
 orchestrator's
 :meth:`~spindoctor.nav_orchestrator.orchestrator.NavOrchestrator.navigate` builds one instance per
-image; pass-2 techniques receive a copy with the pass-1 ensemble's prior offset and
-covariance attached via
+image; pass-2 techniques receive a copy with the pass-1 ensemble's prior offset,
+covariance, and agreed roll attached via
 :meth:`~spindoctor.nav_orchestrator.nav_context.NavContext.with_prior`. Every member is
 computed without knowing where any feature lives in the image: global statistics,
 sensor-vs-extfov masks, shared image-side derivatives, and provenance.
@@ -26,8 +26,10 @@ The context is the single source of truth for per-image state. Three invariants 
   rectangle. ``image_ext`` is the canonical post-source-filter extfov image; the matching
   sensor / saturation / cosmic-ray / missing-data masks share its shape.
 - The pass-1 → pass-2 hand-off carries only the **2x2 translation block** of the prior
-  covariance. Any rotation prior is re-derived per technique from the per-instrument
-  flag, not propagated through the context.
+  covariance. When pass 1 agreed on a roll, the angle crosses on its own, as
+  ``prior_rotation_rad``, so a pass-2 technique can expect each feature where pass 1
+  places it: shifted by the prior offset, then turned about the boresight (see
+  :doc:`dev_guide_rotation`).
 
 The default values on the dataclass cover the autonomous-pipeline path; the manual-nav
 dialog and tests construct contexts with relaxed defaults (e.g. no provenance, no
@@ -110,6 +112,8 @@ Public fields (autodocumented at :doc:`/api_reference/api_nav_orchestrator`):
   offset; ``None`` on pass 1.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.prior_covariance_px2` — pass-2 prior
   covariance; ``None`` on pass 1.
+- :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.prior_rotation_rad` — the roll
+  pass 1 agreed on, in radians; ``None`` on pass 1 and when pass 1 did not agree on a roll.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.pre_filter_applied` — the
   :class:`~spindoctor.support.filters.NavFilterSpec` applied to the source image, ``None`` if
   none.
@@ -122,7 +126,8 @@ Public methods:
 
 - :meth:`~spindoctor.nav_orchestrator.nav_context.NavContext.with_prior` — return a new
   ``NavContext`` with the pass-1 prior attached. Validates the offset (finite, length-2)
-  and the covariance (2x2 or 3x3, finite); the rotation block is dropped.
+  and the covariance (2x2 or 3x3, finite); the covariance's rotation block is dropped,
+  and the agreed roll, when there is one, is attached as ``prior_rotation_rad``.
 
 The dataclass declares ``eq=False`` on ``@dataclass(frozen=True, eq=False)``;
 :class:`~spindoctor.nav_orchestrator.nav_context.NavContext` instances are compared by identity

@@ -41,6 +41,7 @@ from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
 
 __all__ = [
@@ -258,6 +259,7 @@ def renderer_centroid_offset(
         A :class:`RendererCentroidCheck` with the signed centroid error in
         pixel centric coordinates.
     """
+    grid = RenderGrid((size_px, size_px))
     img = create_ellipsoid_body(
         (size_px, size_px),
         center_vu,
@@ -269,6 +271,7 @@ def renderer_centroid_offset(
             phase_angle=0.0,
             anti_aliasing=1.0,
         ),
+        grid,
     )
     total = float(img.sum())
     vs, us = np.mgrid[0:size_px, 0:size_px].astype(np.float64)
@@ -308,6 +311,7 @@ def ridge_inset_phase_zero(
         limb.
     """
     center = size_px / 2.0
+    grid = RenderGrid((size_px, size_px))
     img = create_ellipsoid_body(
         (size_px, size_px),
         (center, center),
@@ -320,6 +324,7 @@ def ridge_inset_phase_zero(
             anti_aliasing=1.0,
             photometric_law=photometric_law,
         ),
+        grid,
     )
     row = img[round(center - 0.5)].astype(np.float64)
     grad = np.abs(np.gradient(row))

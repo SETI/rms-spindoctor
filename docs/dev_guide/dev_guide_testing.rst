@@ -370,6 +370,12 @@ tests need none of the archive environment above.
      - Realistic frames that carry several detector, readout, and downlink
        defects at once, as real frames do. Each scene is navigated once per
        run and held to the same checks as the other guard classes.
+   * - Camera-roll guards (``test_sim_camera_roll.py``)
+     - integration (``sim_integration``)
+     - nothing
+     - Full-size frames that plant a camera roll and fit it, with the content
+       far from the boresight. Each scene is navigated once per run, and each
+       technique's answer in that run is held to its truth check.
    * - Sim regression baselines (``test_sim_baselines.py``)
      - integration (``sim_integration``)
      - nothing

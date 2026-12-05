@@ -117,43 +117,34 @@ renders hard-limbed, byte-for-byte as before.
 
 import math
 from dataclasses import KW_ONLY, dataclass
-from typing import cast
 
 import numpy as np
-from scipy import ndimage
 
 from spindoctor.sim.render.bodies.haze import (
     HazeStructure,
-    apply_disc_structure,
-    apply_hemispheric_scaling,
     haze_structure_from_block,
-    hemisphere_weight,
-    scale_height_field,
-    tilted_illumination_2d,
+)
+from spindoctor.sim.render.bodies.haze_columns import (
+    SHELL_AMPLITUDE,
+    HazeBands,
+    HazeColumns,
+    haze_illumination,
 )
 from spindoctor.sim.render.bodies.haze_geometry import (
-    band_bbox,
-    column_latitude_sine,
-    limb_incidence,
-    scaled_body_cosines,
+    HazeBox,
 )
 from spindoctor.sim.render.bodies.haze_scattering import (
     MultipleScattering,
-    effective_cosine,
-    grazing_constant,
-    haze_reflectance,
     multiple_scattering,
-    tangent_reflectance,
-    twilight_weight,
 )
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     outline_semi_a,
 )
-from spindoctor.sim.shared.lighting import henyey_greenstein_phase, illumination_vector
-from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
+from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -163,10 +154,6 @@ __all__ = [
     'apply_atmosphere',
     'atmosphere_spec_from_block',
 ]
-
-# Amplitude of a detached shell's Gaussian tau bump, as a multiple of
-# tau_ref; the shell's radial width is one scale height.
-_SHELL_AMPLITUDE = 1.0
 
 # The 1 / 4 of the single-scattering source albedo * P / 4.  Sunlight of flux
 # pi * F scatters into albedo * P / (4 * pi) of it per steradian per unit of
@@ -186,18 +173,6 @@ _HALO_EPS = 1e-5
 # denominator vanishes at phase 0 or pi, so the floor keeps the phase factor
 # finite and the halo bounded instead of dividing by zero.
 _HG_DENOMINATOR_FLOOR = 1e-12  # See #1057.
-
-# Largest exponent the column arithmetic evaluates.  Every optical depth below
-# reaches the image only through ``exp(-tau)``, which vanishes long before
-# this, so clipping the exponent changes no rendered value while
-# keeping a very short falloff length (a structured haze at the far side of
-# the disc) from overflowing to infinity.
-_MAX_EXP_ARG = 700.0
-
-# The eight neighbors of a pixel and the pixel itself.  The halo screen reaches from
-# every pixel the outline leaves partly open to these, the pixels the linear
-# interpolation that moves the body into place reads together with it.
-_NEIGHBORS = np.ones((3, 3), dtype=np.bool_)
 
 
 @dataclass(frozen=True)
@@ -252,7 +227,7 @@ class AtmosphereSpec:
     """The exponential haze layer of one atmospheric body.
 
     All pixel quantities are in units of the render grid the haze is
-    composited on (the oversampled grid when the scene oversamples), matching
+    composited on (the render grid), matching
     the body's already-scaled semi-axes.
 
     The detached shell's tau bump peaks at a fixed multiple of ``tau_ref``,
@@ -300,23 +275,23 @@ class AtmosphereSpec:
 
 
 def atmosphere_spec_from_block(
-    atmosphere: BodyAtmosphere | None, *, oversample: int
+    atmosphere: BodyAtmosphere | None, *, grid: RenderGrid
 ) -> AtmosphereSpec | None:
     """Build an :class:`AtmosphereSpec` from a body's ``atmosphere`` block.
 
     Returns None when the body carries no atmosphere, so a body without the
     block never enters the haze path.  Pixel lengths are scaled to the render
-    grid by ``oversample`` exactly as the body's axes are.  An optional key that
+    grid through ``grid``, as the body's axes are.  An optional key that
     the block leaves out takes its default.  A block that sets a haze model is
     resolved into the column's keys first (see
     :func:`~spindoctor.sim.render.bodies.titan_haze.resolve_model_atmosphere`).
 
     Parameters:
         atmosphere: One body's ``atmosphere`` block, or None.
-        oversample: The render grid's oversampling factor.
+        grid: The render grid the haze is drawn on.
 
     Returns:
-        The scaled spec, or None when the body has no atmosphere.
+        The spec on the render grid, or None for a body without an atmosphere.
 
     Raises:
         ValueError: If the block sets a haze model, whose column keys are not
@@ -326,51 +301,18 @@ def atmosphere_spec_from_block(
         return None
     if atmosphere.scale_height_px is None or atmosphere.tau_ref is None:
         raise ValueError('a named haze is resolved into its column before it is drawn')
-    os_factor = max(1, int(oversample))
     detached = atmosphere.detached_px
     return AtmosphereSpec(
-        scale_height_px=atmosphere.scale_height_px * os_factor,
+        scale_height_px=grid.to_render(atmosphere.scale_height_px),
         tau_ref=atmosphere.tau_ref,
-        ref_altitude_px=value_or(atmosphere.ref_altitude_px, 0.0) * os_factor,
+        ref_altitude_px=grid.to_render(value_or(atmosphere.ref_altitude_px, 0.0)),
         g=value_or(atmosphere.g, 0.0),
         g2=value_or(atmosphere.g2, 0.0),
         g2_fraction=value_or(atmosphere.g2_fraction, 0.0),
-        detached_px=(detached * os_factor if detached is not None else None),
+        detached_px=(grid.to_render(detached) if detached is not None else None),
         albedo=value_or(atmosphere.albedo, DEFAULT_HAZE_ALBEDO),
-        structure=haze_structure_from_block(atmosphere, oversample=os_factor),
+        structure=haze_structure_from_block(atmosphere, grid=grid),
     )
-
-
-def tangent_optical_depth(
-    h_px: NDArrayFloatType,
-    spec: AtmosphereSpec,
-    *,
-    scale_height: float | NDArrayFloatType | None = None,
-) -> NDArrayFloatType:
-    """Tangent (slant) optical depth of the haze at tangent altitude ``h_px``.
-
-    The exponential column plus, when the spec carries one, a Gaussian
-    detached-shell bump one scale height wide centered at ``detached_px``.
-
-    Parameters:
-        h_px: Tangent altitude above the reference radius, in pixels.
-        spec: The haze spec.
-        scale_height: Falloff length to use, overriding the spec's nominal
-            one; a per-pixel array when the spec's structure varies it with
-            hemisphere or azimuth.  None uses the nominal value, which is
-            what a structureless haze always does.
-
-    Returns:
-        The tangent optical depth at each altitude.
-    """
-    height = max(spec.scale_height_px, 1e-6) if scale_height is None else scale_height
-    tau = spec.tau_ref * np.exp(np.minimum(-(h_px - spec.ref_altitude_px) / height, _MAX_EXP_ARG))
-    if spec.detached_px is not None:
-        bump = (h_px - spec.detached_px) / height
-        tau = tau + spec.tau_ref * _SHELL_AMPLITUDE * np.exp(
-            np.maximum(-0.5 * bump * bump, -_MAX_EXP_ARG)
-        )
-    return cast(NDArrayFloatType, tau)
 
 
 def _scale_height_bounds(spec: AtmosphereSpec) -> tuple[float, float]:
@@ -425,7 +367,7 @@ def _outer_altitude(spec: AtmosphereSpec, *, peak_glow: float) -> float:
     tau_cut = _HALO_EPS / max(peak_glow, 1.0)
     reach = spec.ref_altitude_px + scale_height * math.log(max(spec.tau_ref / tau_cut, 1.0))
     if spec.detached_px is not None:
-        shell_peak = spec.tau_ref * _SHELL_AMPLITUDE
+        shell_peak = spec.tau_ref * SHELL_AMPLITUDE
         half_width = math.sqrt(2.0 * math.log(max(shell_peak / tau_cut, 1.0)))
         reach = max(reach, spec.detached_px + half_width * scale_height)
     return max(reach, scale_height)
@@ -546,33 +488,6 @@ def halo_reach(
     return reach_a * cos_rz + reach_b * sin_rz, reach_a * sin_rz + reach_b * cos_rz
 
 
-def _vertical_optical_depth(
-    spec: AtmosphereSpec, r_mean: float, scale_height: float | NDArrayFloatType
-) -> float | NDArrayFloatType:
-    """The physical vertical column depth the on-disc slant paths scale from.
-
-    The SURFACE tangent depth divided by the grazing enhancement
-    ``sqrt(2 pi R / H)``.  ``tau_ref`` is the tangent depth at
-    ``ref_altitude_px``, so the surface tangent depth carries the
-    ``exp(ref_altitude_px / H)`` factor; dropping it would leave the disc
-    side that many e-foldings weaker than the limb implies.
-
-    Parameters:
-        spec: The haze spec.
-        r_mean: Mean apparent body radius in grid pixels.
-        scale_height: The falloff length -- a scalar for a structureless
-            haze, a per-pixel array when the structure varies it.
-
-    Returns:
-        The vertical optical depth, matching the shape of ``scale_height``.
-    """
-    geom = np.sqrt(2.0 * math.pi * r_mean / scale_height)
-    tau_surface = spec.tau_ref * np.exp(
-        np.minimum(spec.ref_altitude_px / scale_height, _MAX_EXP_ARG)
-    )
-    return cast(NDArrayFloatType, tau_surface / np.maximum(geom, 1e-6))
-
-
 def apply_atmosphere(
     body_shape: NDArrayFloatType,
     spec: AtmosphereSpec,
@@ -601,7 +516,9 @@ def apply_atmosphere(
     grids included) is restricted to the bounding box of the body plus its
     halo out to the detached shell's reach, so the haze cost scales with
     that box, not the frame.  The returned arrays are new arrays; the input
-    is never mutated (it may be a shared render cache entry).
+    is never mutated (it may be a shared render cache entry).  The steps run in
+    order: the box and its geometry, the disc, the band above the limb, and the
+    disc-side structure.
 
     Parameters:
         body_shape: The shaded body radiance at the reference center, weighted
@@ -629,8 +546,83 @@ def apply_atmosphere(
     out = np.array(body_shape, dtype=np.float64, copy=True)
     emission = np.zeros_like(out)
     transmission = np.ones_like(out)
-    empty = AtmosphereLayers(
+    semi_a = max(semi_a, 1e-6)
+    semi_b = max(semi_b, 1e-6)
+    r_mean = 0.5 * (semi_a + semi_b)
+    hg = _phase_factor(spec, phase_angle)
+    multiple = _multiple_table(spec, phase_angle)
+    # The whole disc carries haze, because the column down to the surface is never
+    # zero, and the halo reaches as far out as the detached shell does.
+    size_v, size_u = out.shape
+    box = HazeBox.around(
+        (size_v, size_u),
+        center_v=center_v,
+        center_u=center_u,
+        geometry=EllipsoidGeometry(
+            semi_a=semi_a,
+            semi_b=semi_b,
+            semi_c=semi_c,
+            cos_lat=math.cos(sub_observer_lat),
+            sin_lat=math.sin(sub_observer_lat),
+        ),
+        rotation_z=rotation_z,
+        semi_a_outline=outline_semi_a(semi_a, semi_c, sub_observer_lat),
+        e_outer=_outer_scale(spec, hg=hg, multiple=multiple, r_mean=r_mean),
+        illumination=haze_illumination(spec.structure, illumination_angle, phase_angle),
+    )
+    if box is None:
+        return _clear_layers(out, emission, transmission)
+    outline_box = silhouette[box.rows, box.cols]
+    bands = HazeBands.of(box, outline_box)
+    if not bands.disc.any() and not bands.above_limb.any():
+        return _clear_layers(out, emission, transmission)
+
+    columns = HazeColumns.build(
+        spec,
+        box,
+        phase_function=hg,
+        multiple=multiple,
+        r_mean=r_mean,
+        illumination_angle=illumination_angle,
+    )
+    out_box = out[box.rows, box.cols]
+    emission_box = emission[box.rows, box.cols]
+    if bands.disc.any():
+        columns.disc(out_box, outline_box, bands.disc)
+    if bands.above_limb.any():
+        columns.above_limb(
+            out_box, outline_box, (emission_box, transmission[box.rows, box.cols]), bands
+        )
+    columns.structure(out_box, outline_box, emission_box)
+    return AtmosphereLayers(
         disc=out,
+        halo=HaloScreen(
+            emission=emission,
+            transmission=transmission,
+            box_v=box.rows,
+            box_u=box.cols,
+            mask=bands.halo,
+        ),
+    )
+
+
+def _clear_layers(
+    disc: NDArrayFloatType, emission: NDArrayFloatType, transmission: NDArrayFloatType
+) -> AtmosphereLayers:
+    """The layers of a body whose haze leaves every grid pixel unchanged.
+
+    The disc as given, under an identity screen.
+
+    Parameters:
+        disc: The body radiance, weighted by the outline's coverage.
+        emission: The halo screen's emission, 0 everywhere.
+        transmission: The halo screen's transmission, 1 everywhere.
+
+    Returns:
+        The layers, with an empty screen box.
+    """
+    return AtmosphereLayers(
+        disc=disc,
         halo=HaloScreen(
             emission=emission,
             transmission=transmission,
@@ -639,373 +631,3 @@ def apply_atmosphere(
             mask=np.zeros((0, 0), dtype=np.bool_),
         ),
     )
-    semi_a = max(semi_a, 1e-6)
-    semi_b = max(semi_b, 1e-6)
-    r_mean = 0.5 * (semi_a + semi_b)
-    scale_height = max(spec.scale_height_px, 1e-6)
-
-    cos_rz = math.cos(rotation_z)
-    sin_rz = math.sin(rotation_z)
-    geometry = EllipsoidGeometry(
-        semi_a=semi_a,
-        semi_b=semi_b,
-        semi_c=semi_c,
-        cos_lat=math.cos(sub_observer_lat),
-        sin_lat=math.sin(sub_observer_lat),
-    )
-    semi_a_outline = outline_semi_a(semi_a, semi_c, sub_observer_lat)
-
-    structure = spec.structure
-    hg = _phase_factor(spec, phase_angle)
-    multiple = _multiple_table(spec, phase_angle)
-    e_outer = _outer_scale(spec, hg=hg, multiple=multiple, r_mean=r_mean)
-
-    # The whole disc carries haze, the column down to the surface never being
-    # zero.  Coordinate grids and every per-pixel term below are built only inside
-    # the axis-aligned bounding box of the outer band ellipse (e2 <=
-    # e_outer**2, the body plus its halo out to the detached shell's reach),
-    # so the grid-build cost scales with that box, not the frame.  The box is
-    # conservative -- every pixel outside it has e2 > e_outer**2 -- so
-    # restricting the band mask to it is exact.
-    size_v, size_u = out.shape
-    box = band_bbox(
-        (size_v, size_u),
-        center_v=center_v,
-        center_u=center_u,
-        reach_a=e_outer * semi_a_outline,
-        reach_b=e_outer * semi_b,
-        cos_rz=cos_rz,
-        sin_rz=sin_rz,
-    )
-    if box is None:
-        return empty
-    box_v, box_u = box
-    # The box is named by array rows and columns and the body center is stated
-    # in the geometry layer's pixel corner coordinates, so the half pixel goes
-    # on before the center comes off.
-    v_ctr = (
-        np.arange(box_v.start, box_v.stop, dtype=np.float64)
-        + (PIXEL_CENTER_TO_CORNER_PX - center_v)
-    )[:, None]
-    u_ctr = (
-        np.arange(box_u.start, box_u.stop, dtype=np.float64)
-        + (PIXEL_CENTER_TO_CORNER_PX - center_u)
-    )[None, :]
-
-    v_rot = v_ctr * cos_rz - u_ctr * sin_rz
-    u_rot = v_ctr * sin_rz + u_ctr * cos_rz
-    e2 = (v_rot / semi_a_outline) ** 2 + (u_rot / semi_b) ** 2
-
-    out_box = out[box_v, box_u]
-    outline_box = silhouette[box_v, box_u]
-
-    # The band splits into the disc and the above-limb band, each evaluated on
-    # its own gathered pixels.  The disc radiance is weighted by the outline's
-    # coverage, so a covered pixel takes its coverage times the haze.  The
-    # above-limb band is the tangent column, evaluated for two uses.  A covered
-    # pixel whose center lies outside the reference ellipse (relief standing
-    # above it) is surface seen through the near half of that column.  The halo
-    # screen takes the whole column wherever the outline leaves any of a pixel
-    # open, a notch where the limb relief dips below the ellipse included, and
-    # on the wholly covered pixels beside those.  The body covers its own
-    # screen when the two are composited, so a pixel shows the glow in the
-    # fraction the outline leaves open, and the wholly covered pixels give the
-    # glow a value inside the limb for the translation into place to blend
-    # with.
-    covered = outline_box > 0.0
-    band_in = (e2 < 1.0) & covered
-    within_outer = e2 <= e_outer * e_outer
-    solid_out = (e2 >= 1.0) & within_outer & covered
-    halo_mask = within_outer & ndimage.binary_dilation(outline_box < 1.0, structure=_NEIGHBORS)
-    band_out = solid_out | halo_mask
-    if not band_in.any() and not band_out.any():
-        return empty
-
-    # The haze lights from its OWN axis, which a structure carrying
-    # axis_tilt_deg rotates away from the body's geometric sun direction --
-    # so the rendered mirror plane is not the one a navigator derives from
-    # the predicted sub-solar point.  The body's own shading is untouched.
-    # The hemispheric structure terms blend across the equator by the latitude
-    # of the haze column each pixel sees.  Only those two terms read the
-    # weight, so every other haze skips building it.
-    weight = (
-        hemisphere_weight(column_latitude_sine(v_rot, u_rot, e2, geometry=geometry))
-        if structure is not None and structure.splits_hemispheres
-        else None
-    )
-    haze_illumination_angle = illumination_angle + (
-        0.0 if structure is None else math.radians(structure.axis_tilt_deg)
-    )
-    illum_v, illum_u, illum_z = illumination_vector(
-        illumination_angle=haze_illumination_angle, phase_angle=phase_angle
-    )
-    # The in-plane unit direction toward the light, phase foreshortening
-    # divided out: the structure fields are image-plane geometry (which way
-    # is sunward on the disc), not illumination strength, so they must not
-    # collapse with sin(phase) the way the 3-D vector above does.
-    axis_v, axis_u = tilted_illumination_2d(structure, illumination_angle)
-    # Terminator-wrap width: the horizon-dip angle sqrt(2 H / R), the solar
-    # depression at which a point one scale height above the surface loses
-    # direct sunlight.  A modeling choice (a physical wrap would integrate
-    # the column's shadowing), floored at 0.05 rad so a razor-thin
-    # atmosphere still brightens resolvably past the terminator.
-    delta_wrap = max(math.sqrt(2.0 * scale_height / r_mean), 0.05)
-
-    def _column(
-        tau_los: NDArrayFloatType,
-        cosines: tuple[NDArrayFloatType, NDArrayFloatType],
-        surface: tuple[NDArrayFloatType, NDArrayFloatType],
-        height: float | NDArrayFloatType,
-        *,
-        far_incidence: NDArrayFloatType | None = None,
-    ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-        """The haze's I/F over a column and the column's direct transmission.
-
-        ``cosines`` are the emission and incidence cosines at the level the haze
-        reflects from and ``surface`` those at the solid surface beneath; each
-        enters through the effective cosine the column's curvature gives.  A
-        column given ``far_incidence`` is a whole tangent column seen past the
-        limb, whose near half takes ``cosines`` and whose far half is lit at that
-        incidence cosine (:func:`tangent_reflectance`).
-        """
-        c = grazing_constant(height, r_mean)
-        mu_eff = effective_cosine(cosines[0], c)
-        mu0_eff = effective_cosine(cosines[1], c)
-        tau = np.minimum(tau_los, _MAX_EXP_ARG)
-        weight = twilight_weight(cosines[1], delta_wrap)
-        if far_incidence is not None:
-            haze = tangent_reflectance(
-                tau,
-                mu_eff,
-                mu0_eff,
-                effective_cosine(far_incidence, c),
-                albedo=spec.albedo,
-                phase_function=hg,
-                multiple=multiple,
-                weight=weight,
-                weight_far=twilight_weight(far_incidence, delta_wrap),
-            )
-        else:
-            haze = (
-                haze_reflectance(
-                    tau, mu_eff, mu0_eff, albedo=spec.albedo, phase_function=hg, multiple=multiple
-                )
-                * weight
-            )
-        mu_surface = effective_cosine(surface[0], c)
-        mu0_surface = effective_cosine(surface[1], c)
-        direct = np.exp(-np.minimum(tau * (1.0 + mu_surface / mu0_surface), _MAX_EXP_ARG))
-        return haze, cast(NDArrayFloatType, direct)
-
-    gathered: dict[int, tuple[NDArrayFloatType, ...]] = {}
-
-    def _gather(pixels: NDArrayBoolType) -> tuple[NDArrayFloatType, ...]:
-        """The rotated coordinates, ``e2``, and limb incidence of some pixels, once."""
-        key = id(pixels)
-        if key not in gathered:
-            v_rot_px = v_rot[pixels]
-            u_rot_px = u_rot[pixels]
-            e2_px = e2[pixels]
-            limb_mu0 = limb_incidence(
-                np.broadcast_to(v_ctr, e2.shape)[pixels],
-                np.broadcast_to(u_ctr, e2.shape)[pixels],
-                v_rot_px,
-                u_rot_px,
-                e2_px,
-                geometry=geometry,
-                cos_rz=cos_rz,
-                sin_rz=sin_rz,
-                illum_v=illum_v,
-                illum_u=illum_u,
-            )
-            gathered[key] = (v_rot_px, u_rot_px, e2_px, limb_mu0)
-        return gathered[key]
-
-    def _incidence(
-        pixels: NDArrayBoolType, scale: float | NDArrayFloatType
-    ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-        """The emission and incidence cosines of some pixels on the body scaled by ``scale``."""
-        v_rot_px, u_rot_px, e2_px, limb_mu0 = _gather(pixels)
-        return scaled_body_cosines(
-            v_rot_px,
-            u_rot_px,
-            e2_px,
-            scale=scale,
-            limb_incidence=limb_mu0,
-            geometry=geometry,
-            cos_rz=cos_rz,
-            sin_rz=sin_rz,
-            illum_v=illum_v,
-            illum_u=illum_u,
-            illum_z=illum_z,
-        )
-
-    def _reflecting_scale(height: float | NDArrayFloatType) -> float | NDArrayFloatType:
-        """The size of the level the haze reflects from, relative to the body.
-
-        The level where the tangent optical depth is 1, or the surface when the
-        column is thinner than that.
-        """
-        altitude = np.maximum(
-            spec.ref_altitude_px + np.asarray(height) * math.log(max(spec.tau_ref, 1e-300)), 0.0
-        )
-        return cast(float | NDArrayFloatType, 1.0 + altitude / r_mean)
-
-    # The disc: the column runs from the top of the haze down to the surface,
-    # the vertical depth over the effective emission cosine.  The haze reflects
-    # from the level where the tangent column is 1 (the surface, for a thinner
-    # haze), so a thick haze looks like a sphere that size and the solid limb
-    # does not show.  The surface shows through the column's direct
-    # transmission, and the haze's own light joins it, weighted by the
-    # coverage.
-    # The haze's reflectance is that of a plane-parallel slab seen at the
-    # reflecting level's angles whose slant depth along the line of sight is the
-    # line of sight's own depth to the surface, tau_in.  So the single and the
-    # multiple scattering both see the vertical depth tau_in * mu_r, which is
-    # tau_vert_in * mu_r / mu_s (mu_r and mu_s the effective emission cosines at
-    # the reflecting level and at the surface), not tau_vert_in.  The choice is
-    # deliberate: the haze that glows is the haze that hides the surface, and at
-    # the limb tau_in meets the near half of the exponential tangent column the
-    # above-limb band takes, so that column is continuous across the solid limb.
-    # (A detached shell adds to the tangent column only, so a shell reaching down
-    # to the surface still leaves a step of half its own depth there.)  A slab of
-    # depth tau_vert_in at the reflecting angles breaks that join: on
-    # haze_limb_base it darkens the disc's last pixel by 15% sunward and 18% on
-    # the dark side, a step at the limb.  mu_r / mu_s is about 1.08 at the median
-    # of Titan's disc and reaches 4 at the limb, but Titan's column is deep
-    # enough that the two conventions differ by under 0.07% on the committed
-    # Titan scenes and the 16 real-frame twins.
-    if band_in.any():
-        height_in = scale_height_field(
-            structure,
-            scale_height,
-            weight=None if weight is None else weight[band_in],
-            v_ctr=np.broadcast_to(v_ctr, e2.shape)[band_in],
-            u_ctr=np.broadcast_to(u_ctr, e2.shape)[band_in],
-            illum_v=axis_v,
-            illum_u=axis_u,
-        )
-        surface_in = _incidence(band_in, 1.0)
-        tau_vert_in = _vertical_optical_depth(spec, r_mean, height_in)
-        tau_in = tau_vert_in / effective_cosine(surface_in[0], grazing_constant(height_in, r_mean))
-        haze_in, direct_in = _column(
-            tau_in, _incidence(band_in, _reflecting_scale(height_in)), surface_in, height_in
-        )
-        out_box[band_in] *= direct_in
-        _add_covered_haze(out_box, outline_box, band_in, haze_in)
-
-    # Above-limb band: the line of sight grazes the column at the tangent
-    # altitude.  The halo pixels take the whole tangent column and become the
-    # translucent screen the radiance stage composites behind the body, over
-    # whatever lies behind it.  Covered pixels outside the ellipse are surface
-    # seen through the near half of the column, which is what the disc's column
-    # reaches at the limb, and join the opaque paint by their coverage, so the
-    # painted silhouette is exactly the no-atmosphere one.
-    if band_out.any():
-        h_out = (np.sqrt(e2[band_out]) - 1.0) * r_mean
-        # The halo on a pixel the outline covers is seen only through the part
-        # the outline leaves open, which lies above the limb, so it takes the
-        # glow and the dimming at the limb, never those of a column inside it.
-        h_out = np.where(covered[band_out], np.maximum(h_out, 0.0), h_out)
-        height_out = scale_height_field(
-            structure,
-            scale_height,
-            weight=None if weight is None else weight[band_out],
-            v_ctr=np.broadcast_to(v_ctr, e2.shape)[band_out],
-            u_ctr=np.broadcast_to(u_ctr, e2.shape)[band_out],
-            illum_v=axis_v,
-            illum_u=axis_u,
-        )
-        tau_out = tangent_optical_depth(h_out, spec, scale_height=height_out)
-        height_each = np.broadcast_to(np.asarray(height_out, dtype=np.float64), tau_out.shape)
-
-        solid = solid_out[band_out]
-        if solid.any():
-            haze_solid, direct_solid = _column(
-                0.5 * tau_out[solid],
-                _incidence(solid_out, _reflecting_scale(height_each[solid])),
-                _incidence(solid_out, 1.0),
-                height_each[solid],
-            )
-            out_box[solid_out] *= direct_solid
-            _add_covered_haze(out_box, outline_box, solid_out, haze_solid)
-
-        halo = halo_mask[band_out]
-        # The tangent column's near half, in front of the tangent point, is the
-        # column a line of sight just inside the limb crosses on its way to the
-        # surface, and it takes the same angles as the disc does.  The far half's
-        # single scattering reaches the observer through the near half's
-        # transmission, which dims that surface alike, so across the solid limb only
-        # what lies behind the near half changes, and a column thick along that
-        # grazing path hides both.  The far half is seen only where the column is
-        # thin enough to show it, and its light then comes mostly from just behind
-        # the tangent point, where the path runs deepest, so it is lit as the limb
-        # point at the pixel's azimuth is.
-        haze_halo, _direct = _column(
-            tau_out[halo],
-            _incidence(halo_mask, _reflecting_scale(height_each[halo])),
-            _incidence(halo_mask, 1.0),
-            height_each[halo],
-            far_incidence=_gather(halo_mask)[3],
-        )
-        emission[box_v, box_u][halo_mask] = haze_halo
-        # The screen's transmission is exp(-tau) of the tangent column.
-        transmission[box_v, box_u][halo_mask] = np.exp(-np.minimum(tau_out[halo], _MAX_EXP_ARG))
-
-    # The disc-side structure rides on top of the composited haze: an axial
-    # brightness ramp and any clouds, both confined to the painted
-    # silhouette, then a hemispheric brightness scaling of everything --
-    # disc radiance and halo glow alike -- so poleward of the equatorial
-    # blend band the two halves the mirror maps onto each other differ by a
-    # pure scaling.  The floor at 0 that follows catches a pixel a negative
-    # ramp or cloud pushed below 0.
-    # Transmission is opacity, not brightness, and is deliberately left
-    # alone.  The whole block is skipped for a structureless haze: not for
-    # tidiness but because every line of it is per-pixel work the
-    # cold-render budget does not carry.
-    if structure is not None:
-        apply_disc_structure(
-            out_box,
-            structure,
-            coverage=outline_box,
-            v_ctr=v_ctr,
-            u_ctr=u_ctr,
-            r_mean=r_mean,
-            illum_v=axis_v,
-            illum_u=axis_u,
-        )
-        apply_hemispheric_scaling(out_box, structure, weight)
-        np.maximum(out_box, 0.0, out=out_box)
-        emission_box = emission[box_v, box_u]
-        apply_hemispheric_scaling(emission_box, structure, weight)
-        np.maximum(emission_box, 0.0, out=emission_box)
-    return AtmosphereLayers(
-        disc=out,
-        halo=HaloScreen(
-            emission=emission,
-            transmission=transmission,
-            box_v=box_v,
-            box_u=box_u,
-            mask=halo_mask,
-        ),
-    )
-
-
-def _add_covered_haze(
-    out_box: NDArrayFloatType,
-    coverage: NDArrayFloatType,
-    pixels: NDArrayBoolType,
-    haze: NDArrayFloatType,
-) -> None:
-    """Add haze to the coverage-weighted disc radiance at some pixels, in place.
-
-    Each pixel gains its coverage times the haze.  The sum is not capped, so bright
-    haze over a bright disc can pass 1.
-
-    Parameters:
-        out_box: The disc radiance over the haze box, weighted by the coverage.
-        coverage: The fraction of each box pixel the body's outline covers.
-        pixels: The box pixels that take haze.
-        haze: The haze brightness at each of those pixels, in their array order.
-    """
-    out_box[pixels] += coverage[pixels] * haze

@@ -65,7 +65,12 @@ def test_a_bad_camera_value_in_an_override_is_refused(nav_config_with: NavConfig
         (calibrated_camera, 'noise', 'read_noise_dn', 4.0, 'does not read'),
         (calibrated_camera, 'image_quality_thresholds', 'noisy_threshold_if', None, 'must set'),
     ],
-    ids=['raw-needs-saturation', 'raw-refuses-if', 'calibrated-refuses-dn', 'calibrated-needs-if'],
+    ids=[
+        'raw-needs-saturation',
+        'raw-refuses-if',
+        'calibrated-refuses-dn',
+        'calibrated-needs-if',
+    ],
 )
 def test_a_camera_sets_the_keys_its_units_read(
     camera: Any, block_key: str, key: str, value: float | None, message: str
@@ -77,6 +82,14 @@ def test_a_camera_sets_the_keys_its_units_read(
     else:
         raw[block_key][key] = value
     with pytest.raises(SchemaError, match=rf'camera: {block_key}\.{key}: .*{message}'):
+        parse(CameraBlock, raw, source='camera')
+
+
+def test_a_removed_binned_noise_table_is_an_unknown_key() -> None:
+    """The table of noise values by binning is no longer read, so a file that sets it fails."""
+    raw = camera_mapping(raw_camera())
+    raw['noise']['by_binning'] = {2: {'read_noise_dn': 0.4, 'star_flux_dn_per_s_vmag0': 6.0e6}}
+    with pytest.raises(SchemaError, match=re.escape("camera: noise: unknown keys: ['by_binning']")):
         parse(CameraBlock, raw, source='camera')
 
 

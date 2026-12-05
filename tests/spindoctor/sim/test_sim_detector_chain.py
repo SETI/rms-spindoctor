@@ -5,17 +5,16 @@ vidicon DN path, and the ``instrument_defaults`` physical-chain opt-in against t
 disabled floor (a scene with neither an artifacts nor a noise block).
 """
 
-from types import MappingProxyType
 from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, zero_bias
+from tests.spindoctor.sim.scenes import frame_scene, settings_for, typed_scene, zero_bias
 
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.render.detector import chain
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.settings import resolve_render_settings
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 
 
 def _disc(instrument: str, *, size: int = 64, **extra: Any) -> dict[str, Any]:
@@ -38,6 +37,22 @@ def _disc(instrument: str, *, size: int = 64, **extra: Any) -> dict[str, Any]:
     )
     scene.update(extra)
     return scene
+
+
+@pytest.mark.parametrize(
+    ('model', 'points'), [('ccd', chain._CCD_POINTS), ('vidicon', chain._VIDICON_POINTS)]
+)
+def test_each_chain_applies_the_modes_its_model_offers(
+    model: str, points: dict[str, dict[str, Any]]
+) -> None:
+    """A detector chain has an applier for exactly the modes listed for it by the registry."""
+    applied = {name for appliers in points.values() for name in appliers}
+    offered = {
+        name
+        for name, mode in ARTIFACT_MODES.items()
+        if mode.stage == 'detector' and model in mode.detector_models
+    }
+    assert applied == offered
 
 
 def test_calibrated_disc_round_trips_to_if_unity() -> None:
@@ -107,7 +122,9 @@ def test_vidicon_target_saturates_on_its_total_charge(
     frame = SimFrame(
         signal=np.full((64, 64), signal, dtype=np.float64),
         point_e=np.full((64, 64), point_dn, dtype=np.float64),
-        settings=resolve_render_settings(scene),
+        settings=settings_for(scene),
+        scene=typed_scene(scene),
+        grid=RenderGrid((64, 64)),
     )
     chain._apply_vidicon(frame, frame.settings.detector, np.random.default_rng(5))
     assert 0.4 < float((frame.signal < 255.0).mean()) < 0.6
@@ -145,18 +162,6 @@ def test_instrument_defaults_activates_the_physical_chain() -> None:
     assert float(physical[:8, :8].std()) > 0.0
 
 
-def test_instrument_defaults_switch_accepts_any_mapping() -> None:
-    """A read-only artifacts mapping opts into the physical chain as a dict does."""
-    scene = {
-        'instrument': 'coiss_nac',
-        'random_seed': 1,
-        'size_v': 64,
-        'size_u': 64,
-        'artifacts': MappingProxyType({'instrument_defaults': True}),
-    }
-    assert resolve_render_settings(scene).detector.poisson
-
-
 def test_gain_state_selection_changes_dn_scale() -> None:
     """Selecting a lower-gain state raises the DN a given signal reaches."""
     state2, _ = render_scene(_disc('coiss_nac', detector={'gain_state': 2}))
@@ -168,9 +173,7 @@ def test_gain_state_selection_changes_dn_scale() -> None:
 def test_instrument_defaults_turns_on_poisson_and_catalog_bloom() -> None:
     """The physical-chain opt-in resolves shot noise and the camera's bloom on."""
 
-    resolved = resolve_render_settings(
-        _disc('coiss_nac', artifacts={'instrument_defaults': True})
-    ).detector
+    resolved = settings_for(_disc('coiss_nac', artifacts={'instrument_defaults': True})).detector
     assert resolved.poisson is True
     assert resolved.detector_modes['bloom']['bloom_length'] == 4
 
@@ -188,9 +191,7 @@ def test_instrument_defaults_adopt_the_fitted_cosmic_ray_terms(
 ) -> None:
     """Each CCD with a fitted cohort carries its rate, dwell, deposit scale, and spread."""
 
-    resolved = resolve_render_settings(
-        _disc(instrument, artifacts={'instrument_defaults': True})
-    ).detector
+    resolved = settings_for(_disc(instrument, artifacts={'instrument_defaults': True})).detector
     assert (
         resolved.cosmic_ray_events_per_pixel_per_sec,
         resolved.cosmic_ray_readout_dwell_sec,
@@ -202,7 +203,7 @@ def test_instrument_defaults_adopt_the_fitted_cosmic_ray_terms(
 def test_cosmic_ray_scene_value_activates_the_stage() -> None:
     """A scene noise value still turns the cosmic-ray stage on."""
 
-    resolved = resolve_render_settings(
+    resolved = settings_for(
         _disc(
             'gossi',
             artifacts={'instrument_defaults': True},
@@ -215,16 +216,14 @@ def test_cosmic_ray_scene_value_activates_the_stage() -> None:
 def test_cosmic_ray_retained_zero_for_lorri() -> None:
     """The LORRI catalog entry explicitly retains a zero cosmic-ray rate."""
 
-    resolved = resolve_render_settings(
-        _disc('nhlorri', artifacts={'instrument_defaults': True})
-    ).detector
+    resolved = settings_for(_disc('nhlorri', artifacts={'instrument_defaults': True})).detector
     assert resolved.cosmic_ray_events_per_pixel_per_sec == 0.0
 
 
 def test_floor_resolves_poisson_off_and_no_bloom() -> None:
     """Without artifacts or a noise block, shot noise and every mode stay off."""
 
-    resolved = resolve_render_settings(_disc('coiss_nac')).detector
+    resolved = settings_for(_disc('coiss_nac')).detector
     assert resolved.poisson is False
     assert resolved.detector_modes == {}
     # No instrument_defaults: the catalog cosmic-ray rate does not activate.
@@ -234,7 +233,7 @@ def test_floor_resolves_poisson_off_and_no_bloom() -> None:
 def test_explicit_noise_override_beats_instrument_defaults() -> None:
     """noise: {poisson: false} wins over the instrument_defaults opt-in."""
 
-    resolved = resolve_render_settings(
+    resolved = settings_for(
         _disc(
             'coiss_nac',
             artifacts={'instrument_defaults': True},

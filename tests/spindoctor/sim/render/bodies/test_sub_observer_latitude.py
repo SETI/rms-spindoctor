@@ -16,6 +16,7 @@ from tests.spindoctor.sim.scenes import disc_body
 from spindoctor.nav_model.simulated.predicted_body import render_predicted_body
 from spindoctor.sim.render.bodies import haze_geometry
 from spindoctor.sim.render.bodies.render import render_single_body
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
@@ -52,7 +53,9 @@ def _render(**keys: Any) -> tuple[NDArrayFloatType, dict[str, Any]]:
         **keys,
     )
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    _mask, info = render_single_body(img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7)
+    _mask, info = render_single_body(
+        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
+    )
     return img, info
 
 
@@ -124,10 +127,18 @@ def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> N
     )
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     image_mask, _info = render_single_body(
-        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7
+        img,
+        parse_body(body),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(img.shape),
     )
     predicted = render_predicted_body(
-        body, math.radians(120.0), shape_vu=(_SIZE, _SIZE), center_vu=(_CENTER, _CENTER)
+        parse_body(body),
+        math.radians(120.0),
+        shape_vu=(_SIZE, _SIZE),
+        center_vu=(_CENTER, _CENTER),
     )
     np.testing.assert_array_equal(image_mask, predicted.silhouette)
 
@@ -333,5 +344,30 @@ def _render_lit(**keys: Any) -> NDArrayFloatType:
     """
     body = {**disc_body(_CENTER, _CENTER, _RADIUS), **keys}
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    render_single_body(img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7)
+    render_single_body(
+        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
+    )
     return img
+
+
+def test_the_haze_box_gathers_an_edited_mask_afresh() -> None:
+    """A mask edited in place after one gather gathers its new pixels."""
+    geometry = EllipsoidGeometry(
+        semi_a=_RADIUS, semi_b=_RADIUS, semi_c=_RADIUS, cos_lat=1.0, sin_lat=0.0
+    )
+    box = haze_geometry.HazeBox.around(
+        (_SIZE, _SIZE),
+        center_v=_CENTER,
+        center_u=_CENTER,
+        geometry=geometry,
+        rotation_z=0.0,
+        semi_a_outline=_RADIUS,
+        e_outer=1.1,
+        illumination=illumination_vector(illumination_angle=0.0, phase_angle=0.5),
+    )
+    assert box is not None
+    pixels = np.zeros(box.e2.shape, dtype=np.bool_)
+    pixels[0, 0] = True
+    box.gather(pixels)
+    pixels[1, 1] = True
+    assert box.gather(pixels)[2].size == 2

@@ -15,7 +15,7 @@ from spindoctor.sim.render.bodies import relief
 from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.driver import _render_scene_cached, clear_render_caches, render_scene
 from spindoctor.sim.render.optics import psf
-from spindoctor.sim.render.radiance import stars
+from spindoctor.sim.render.radiance import sky, stars
 from spindoctor.sim.scene import validate
 
 # Every cache clear_render_caches drops, by name.
@@ -23,7 +23,7 @@ _CACHES: dict[str, Any] = {
     'scene': _render_scene_cached,
     'validation': validate._validate_scene_json,
     'stars': stars._render_stars_cached,
-    'sky counts': stars._render_sky_counts_cached,
+    'sky counts': sky._render_sky_counts_cached,
     'ellipsoid shapes': body_render._render_ellipsoid_shape_cached,
     'mesh shapes': body_mesh._render_mesh_shape_cached,
     'relief grid': relief._unit_relief_grid,

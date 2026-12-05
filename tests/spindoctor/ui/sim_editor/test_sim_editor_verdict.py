@@ -43,6 +43,8 @@ from tests.spindoctor.ui.sim_editor.sim_editor_waits import (
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor import verdict as verdict_module
 from spindoctor.ui.sim_editor import worker as worker_module
@@ -50,14 +52,21 @@ from spindoctor.ui.sim_editor.frame_status import frame_units_summary
 
 
 @pytest.fixture
-def model(qapp: QApplication) -> Any:
-    """A freshly constructed simulated-image editor model on its default scene."""
+def model(qapp: QApplication, request: pytest.FixtureRequest) -> Any:
+    """A freshly constructed simulated-image editor model on its default scene.
+
+    Its verdict is the test's ``gated`` stand-in when the test takes one.
+    """
+    if 'gated' in request.fixturenames:
+        return CreateSimulatedImageModel(
+            full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=request.getfixturevalue('gated')
+        )
     return CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC)
 
 
 def _wait_for_verdict(model: Any) -> None:
     """Run the Qt event loop until no verdict render is running or waiting."""
-    process_until(lambda: not model._verdict_runner.is_busy)
+    process_until(lambda: not model.display.verdict_runner.is_busy)
 
 
 class _GatedSummary:
@@ -108,24 +117,22 @@ def _no_error_dialog(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def gated(monkeypatch: pytest.MonkeyPatch) -> _GatedSummary:
-    """Replace the worker's render with a gated stand-in."""
-    stand_in = _GatedSummary()
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', stand_in)
-    return stand_in
+def gated() -> _GatedSummary:
+    """A gated stand-in for the verdict's worker render."""
+    return _GatedSummary()
 
 
 def _edit_offset(model: Any, offset_u: float) -> None:
     """Plant ``offset_u``, draw the preview, and start the background renders."""
     model.sim_params['offset_u'] = offset_u
-    model._update_image()
-    model._start_full_renders()
+    model.display.update_image()
+    model.display.start_full_renders()
 
 
 def _shown_summary(model: Any) -> str:
     """The status text of the image on screen, under the scene's instrument."""
     inst_config = resolve_sim_inst_config(DEFAULT_CONFIG, model.sim_params['instrument'])
-    return frame_units_summary(model._current_image, inst_config)
+    return frame_units_summary(model.display.current_image, inst_config)
 
 
 def _set_offscreen_body_scene(model: Any) -> None:
@@ -156,15 +163,33 @@ def _set_offscreen_body_scene(model: Any) -> None:
 def test_units_label_says_the_verdict_is_pending_after_the_preview(model: Any) -> None:
     """The preview's render leaves the units and a pending verdict on the label."""
     _set_offscreen_body_scene(model)
-    model._update_image()
-    assert model._units_label.text() == 'I/F: verdict pending'
+    model.display.update_image()
+    assert model.display.units_label.text() == 'I/F: verdict pending'
 
 
 def test_units_label_reads_the_navigated_frame(model: Any) -> None:
     """The label says blank when the planted offset moves the only body out of the frame."""
     _set_offscreen_body_scene(model)
     render_fully(model)
-    assert '(peak below 0.0001: the navigator classifies it blank)' in model._units_label.text()
+    assert (
+        '(peak below 0.0001: the navigator classifies it blank)' in model.display.units_label.text()
+    )
+
+
+def test_units_label_tooltip_lists_the_render_settings(model: Any) -> None:
+    """After the full render, the label's tooltip lists what the render resolved."""
+    _set_offscreen_body_scene(model)
+    render_fully(model)
+    assert 'Seeds: random_seed' in model.display.units_label.toolTip()
+
+
+def test_units_label_tooltip_describes_the_preview_on_screen(model: Any) -> None:
+    """A preview replacing the full render replaces the tooltip with its own settings."""
+    _set_offscreen_body_scene(model)
+    render_fully(model)
+    model.sim_params['random_seed'] = 8
+    model.display.update_image()
+    assert 'Seeds: random_seed 8' in model.display.units_label.toolTip()
 
 
 def test_a_stale_verdict_never_reaches_the_label(model: Any, gated: _GatedSummary) -> None:
@@ -174,7 +199,7 @@ def test_a_stale_verdict_never_reaches_the_label(model: Any, gated: _GatedSummar
     gated.release(0)
     # The newer request starts only once the stale render has been collected.
     process_until(lambda: len(gated.calls) == 2)
-    assert model._units_label.text() == 'DN: verdict pending'
+    assert model.display.units_label.text() == 'DN: verdict pending'
     gated.release(1)
 
 
@@ -186,7 +211,7 @@ def test_a_verdict_for_a_changed_scene_never_reaches_the_label(
     model.sim_params['offset_u'] = 7.0
     gated.release(0)
     _wait_for_verdict(model)
-    assert model._units_label.text() == 'DN: verdict pending'
+    assert model.display.units_label.text() == 'DN: verdict pending'
 
 
 def test_the_latest_edit_gets_its_verdict(model: Any, gated: _GatedSummary) -> None:
@@ -196,7 +221,7 @@ def test_the_latest_edit_gets_its_verdict(model: Any, gated: _GatedSummary) -> N
     gated.release(0)
     gated.release(1)
     _wait_for_verdict(model)
-    assert model._units_label.text() == 'summary of offset_u 7'
+    assert model.display.units_label.text() == 'summary of offset_u 7'
 
 
 def test_rapid_edits_render_only_the_running_and_the_latest_scene(
@@ -214,6 +239,7 @@ def test_rapid_edits_render_only_the_running_and_the_latest_scene(
 
 def test_the_worker_gets_its_own_copy_of_the_scene(model: Any, gated: _GatedSummary) -> None:
     """Edits to the editor's scene after the request, nested ones included, miss the worker."""
+    model.sim_params['noise'] = {'read_noise_dn': 4.0}
     _edit_offset(model, 5.0)
     model.sim_params['offset_u'] = 9.0
     model.sim_params['noise']['read_noise_dn'] = 77.0
@@ -222,11 +248,7 @@ def test_the_worker_gets_its_own_copy_of_the_scene(model: Any, gated: _GatedSumm
     _wait_for_verdict(model)
     worker_scene = gated.scenes[0]
     assert worker_scene['offset_u'] == 5.0
-    assert worker_scene['noise'] == {
-        'poisson': True,
-        'read_noise_dn': 4.0,
-        'cosmic_ray_events_per_pixel_per_sec': 0.0,
-    }
+    assert worker_scene['noise'] == {'read_noise_dn': 4.0}
 
 
 def test_the_render_runs_off_the_ui_thread(model: Any, gated: _GatedSummary) -> None:
@@ -241,7 +263,7 @@ def test_the_label_is_written_only_on_the_ui_thread(
     model: Any, gated: _GatedSummary, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Every write to the status label happens on the UI thread, the result's included."""
-    label = model._units_label
+    label = model.display.units_label
     writers: list[threading.Thread] = []
     real_set_text = label.setText
 
@@ -257,24 +279,22 @@ def test_the_label_is_written_only_on_the_ui_thread(
     assert {thread.name for thread in writers} == {threading.current_thread().name}
 
 
-def test_a_failed_verdict_render_reaches_the_label(
-    model: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_failed_verdict_render_reaches_the_label(qapp: QApplication) -> None:
     """An exception in the worker's render is reported on the status label."""
     failing = _GatedSummary(error=RuntimeError('verdict boom'))
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', failing)
+    model = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=failing)
     _edit_offset(model, 5.0)
     failing.release(0)
     _wait_for_verdict(model)
-    assert model._units_label.text() == 'verdict render failed: RuntimeError: verdict boom'
+    assert model.display.units_label.text() == 'verdict render failed: RuntimeError: verdict boom'
 
 
 def test_a_failed_verdict_render_prints_its_traceback(
-    model: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    qapp: QApplication, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """An exception in the worker's render is printed to standard error with its traceback."""
     failing = _GatedSummary(error=RuntimeError('verdict boom'))
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', failing)
+    model = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=failing)
     _edit_offset(model, 5.0)
     failing.release(0)
     _wait_for_verdict(model)
@@ -284,16 +304,14 @@ def test_a_failed_verdict_render_prints_its_traceback(
     assert 'RuntimeError: verdict boom' in err
 
 
-def test_a_base_exception_in_the_worker_reaches_the_label(
-    model: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_base_exception_in_the_worker_reaches_the_label(qapp: QApplication) -> None:
     """An exception outside Exception still reports, so the label never goes blank."""
     failing = _GatedSummary(error=SystemExit('worker exit'))
-    monkeypatch.setattr(verdict_module, 'navigated_frame_summary', failing)
+    model = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC, verdict_work=failing)
     _edit_offset(model, 5.0)
     failing.release(0)
     _wait_for_verdict(model)
-    assert model._units_label.text() == 'verdict render failed: SystemExit: worker exit'
+    assert model.display.units_label.text() == 'verdict render failed: SystemExit: worker exit'
 
 
 class _UnstartableThread(threading.Thread):
@@ -311,9 +329,10 @@ def test_a_thread_that_fails_to_start_reaches_the_label(
     monkeypatch.setattr(threading, 'Thread', _UnstartableThread)
     _edit_offset(model, 5.0)
     assert (
-        model._units_label.text() == "verdict render failed: RuntimeError: can't start new thread"
+        model.display.units_label.text()
+        == "verdict render failed: RuntimeError: can't start new thread"
     )
-    assert model._verdict_runner.is_busy is False
+    assert model.display.verdict_runner.is_busy is False
 
 
 def test_a_scene_without_an_offset_starts_no_verdict_render(
@@ -322,80 +341,92 @@ def test_a_scene_without_an_offset_starts_no_verdict_render(
     """An offset-free scene's status text comes from the full render, with no verdict."""
     render_fully(model)
     assert gated.calls == []
-    assert model._units_label.text() == _shown_summary(model)
+    assert model.display.units_label.text() == _shown_summary(model)
 
 
-_ZERO_K_REFUSAL = (
-    'scene would be refused: sim_params: bodies[0].minnaert_k: expected a positive number, got 0.0'
-)
+_HAZE_REFUSAL = 'required unless haze_model is set'
 
 
-def _minnaert_body_tab(model: Any) -> Any:
-    """Add a body under the minnaert law, render the preview, and return its tab."""
-    model._add_body_tab()
-    tab_idx = model._find_tab_by_properties('body', 0)
-    assert tab_idx is not None
-    tab = model._tabs.widget(tab_idx)
-    tab.photometry_group.setChecked(True)
-    tab.photometry_law_combo.setCurrentText('minnaert')
+def _body_panel(model: Any) -> Any:
+    """Add a body, render the preview, and return the body's panel."""
+    model.object_tabs.add_body()
     model._updater.immediate_update()
-    return tab
+    return model.object_tabs.body_panels[0]
 
 
-def _set_minnaert_k(model: Any, tab: Any, value: float) -> None:
-    """Set the Minnaert k spin and redraw, as the debounced update does."""
-    tab.minnaert_k_spin.setValue(value)
+def _set_haze_asymmetry(model: Any, panel: Any, on: bool) -> None:
+    """Set or clear the haze's asymmetry and redraw, as the debounced update does.
+
+    An atmosphere that sets only its asymmetry lacks the column that validation requires.
+    """
+    panel.rows()['atmosphere.g'].set_check.setChecked(on)
+    model._updater.immediate_update()
+
+
+def _move_body(model: Any, panel: Any) -> None:
+    """Set the body's center 40 pixels down and redraw."""
+    row = panel.rows()['center_v']
+    row.set_check.setChecked(True)
+    row.editor.setValue(row.editor.value() + 40.0)
     model._updater.immediate_update()
 
 
 def test_a_refused_scene_keeps_the_last_valid_picture(model: Any) -> None:
     """Edits made while the scene is refused leave the last valid picture on screen."""
-    tab = _minnaert_body_tab(model)
-    valid_picture = model._current_image.copy()
-    _set_minnaert_k(model, tab, 0.0)
+    panel = _body_panel(model)
+    valid_picture = model.display.current_image.copy()
+    _set_haze_asymmetry(model, panel, True)
     # Moving the body would change the picture if the refused scene were drawn.
-    tab.center_v_spin.setValue(tab.center_v_spin.value() + 40.0)
-    model._updater.immediate_update()
-    assert np.array_equal(model._current_image, valid_picture)
+    _move_body(model, panel)
+    assert np.array_equal(model.display.current_image, valid_picture)
 
 
 def test_a_refused_scene_keeps_its_marks_on_the_last_picture(model: Any) -> None:
     """Redrawing while the scene is refused draws the marks of the displayed scene."""
-    tab = _minnaert_body_tab(model)
-    valid_pixmap = model._base_pixmap.toImage()
-    _set_minnaert_k(model, tab, 0.0)
-    tab.center_v_spin.setValue(tab.center_v_spin.value() + 40.0)
-    model._updater.immediate_update()
+    panel = _body_panel(model)
+    valid_pixmap = model.display.base_pixmap.toImage()
+    _set_haze_asymmetry(model, panel, True)
+    _move_body(model, panel)
     # Toggling an overlay redraws from the stored picture without re-rendering.
-    model._display_image()
-    assert model._base_pixmap.toImage() == valid_pixmap
+    model.display.display_image()
+    assert model.display.base_pixmap.toImage() == valid_pixmap
 
 
 def test_the_preview_leaves_out_the_planted_offset(model: Any) -> None:
     """The preview draws the scene without its planted offset and roll."""
-    model._add_body_tab()
+    model.object_tabs.add_body()
     model.sim_params['offset_u'] = 5.0
-    model._update_image()
+    model.display.update_image()
     offset_free, _ = render_scene(model.sim_params, ignore_offset=True, preview=True)
     navigated, _ = render_scene(model.sim_params, ignore_offset=False, preview=True)
-    assert np.array_equal(model._current_image, offset_free)
-    assert not np.array_equal(model._current_image, navigated)
+    assert np.array_equal(model.display.current_image, offset_free)
+    assert not np.array_equal(model.display.current_image, navigated)
 
 
 def test_a_refused_scene_shows_the_reason(model: Any) -> None:
     """A widget edit that makes the scene invalid puts the refusal on the status bar."""
-    tab = _minnaert_body_tab(model)
-    _set_minnaert_k(model, tab, 0.0)
-    assert model._units_label.text() == _ZERO_K_REFUSAL
+    panel = _body_panel(model)
+    _set_haze_asymmetry(model, panel, True)
+    assert _HAZE_REFUSAL in model.display.units_label.text()
+
+
+def test_a_refused_scene_shows_the_reason_in_the_body_panel(model: Any) -> None:
+    """The body's panel shows the refusal line that refers to the body."""
+    panel = _body_panel(model)
+    _set_haze_asymmetry(model, panel, True)
+    assert _HAZE_REFUSAL in panel.refusal.text()
 
 
 def test_fixing_a_refused_scene_renders_the_new_picture(model: Any) -> None:
     """Once an edit makes a refused scene valid again, the preview draws it."""
-    tab = _minnaert_body_tab(model)
-    _set_minnaert_k(model, tab, 0.0)
-    _set_minnaert_k(model, tab, 1.0)
+    panel = _body_panel(model)
+    initial = model.display.current_image.copy()
+    _set_haze_asymmetry(model, panel, True)
+    _move_body(model, panel)
+    _set_haze_asymmetry(model, panel, False)
     expected, _ = render_scene(model.sim_params, ignore_offset=True, preview=True)
-    assert np.array_equal(model._current_image, expected)
+    assert np.array_equal(model.display.current_image, expected)
+    assert not np.array_equal(model.display.current_image, initial)
 
 
 def test_a_refused_scene_with_an_offset_does_not_start_a_verdict(
@@ -405,8 +436,8 @@ def test_a_refused_scene_with_an_offset_does_not_start_a_verdict(
     model.sim_params['unknown_probe_key'] = 1
     _edit_offset(model, 5.0)
     assert gated.calls == []
-    assert model._verdict_runner.is_busy is False
-    assert model._units_label.text() == (
+    assert model.display.verdict_runner.is_busy is False
+    assert model.display.units_label.text() == (
         "scene would be refused: sim_params: unknown keys: ['unknown_probe_key']"
     )
 
@@ -418,8 +449,40 @@ def test_a_refusal_drops_the_running_verdict(model: Any, gated: _GatedSummary) -
     _edit_offset(model, 6.0)
     gated.release(0)
     _wait_for_verdict(model)
-    assert model._units_label.text() == (
+    assert model.display.units_label.text() == (
         "scene would be refused: sim_params: unknown keys: ['unknown_probe_key']"
+    )
+
+
+def _two_overlapping_bodies(model: Any) -> None:
+    """Put two bodies on one center without a range, a scene refused only by the render."""
+    body = {
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 10.0,
+        'semi_b_px': 10.0,
+        'semi_c_px': 10.0,
+        'illumination_angle': 0.0,
+        'phase_angle': 0.0,
+    }
+    model.sim_params.update(
+        {
+            'size_v': 128,
+            'size_u': 128,
+            'bodies': [{**body, 'name': 'BODY1'}, {**body, 'name': 'BODY2'}],
+        }
+    )
+
+
+@pytest.mark.parametrize('redraws', [1, 2])
+def test_a_scene_the_render_refuses_shows_the_refusal(model: Any, redraws: int) -> None:
+    """Each redraw of a scene refused only by the render shows the refusal in the status bar."""
+    _two_overlapping_bodies(model)
+    for _ in range(redraws):
+        model.display.update_image()
+    assert model.display.units_label.text() == (
+        "scene would be refused: objects 'BODY2' and 'BODY1' overlap but do not both carry "
+        'an explicit range_km; set range_km on both to order them'
     )
 
 
@@ -436,7 +499,7 @@ def test_a_preview_that_fails_on_a_valid_scene_opens_the_error_dialog(
     monkeypatch.setattr(
         QMessageBox, 'critical', staticmethod(lambda *args: dialogs.append(args[2]))
     )
-    model._update_image()
+    model.display.update_image()
     assert dialogs == ['Failed to preview the scene:\npreview failed']
 
 
@@ -453,8 +516,25 @@ def test_a_validator_failure_opens_the_error_dialog(
     monkeypatch.setattr(
         QMessageBox, 'critical', staticmethod(lambda *args: dialogs.append(args[2]))
     )
-    model._update_image()
+    model.display.update_image()
     assert dialogs == ['Failed to preview the scene:\nvalidator broke']
+
+
+def test_a_validator_failure_clears_the_panels_refusals(
+    model: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure other than a refusal clears the refusal lines an earlier edit left."""
+    seen: list[Any] = []
+
+    def _fail_validation(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError('validator broke')
+
+    monkeypatch.setattr('spindoctor.ui.sim_editor.render_display.validate_scene', _fail_validation)
+    monkeypatch.setattr(QMessageBox, 'critical', staticmethod(lambda *args: None))
+    for panel in model._scene_panels:
+        monkeypatch.setattr(panel, 'show_refusal', seen.append)
+    model.display.update_image()
+    assert seen == [None] * len(model._scene_panels)
 
 
 def test_clearing_the_offset_drops_the_running_verdict(model: Any, gated: _GatedSummary) -> None:
@@ -463,7 +543,7 @@ def test_clearing_the_offset_drops_the_running_verdict(model: Any, gated: _Gated
     _edit_offset(model, 0.0)
     gated.release(0)
     wait_for_background_renders(model)
-    assert model._units_label.text() == _shown_summary(model)
+    assert model.display.units_label.text() == _shown_summary(model)
 
 
 def test_a_failed_preview_drops_the_running_verdict(
@@ -483,7 +563,7 @@ def test_a_failed_preview_drops_the_running_verdict(
     _edit_offset(model, 6.0)
     gated.release(0)
     _wait_for_verdict(model)
-    assert model._units_label.text() == ''
+    assert model.display.units_label.text() == ''
 
 
 def test_closing_the_editor_drops_the_running_verdict(model: Any, gated: _GatedSummary) -> None:
@@ -492,7 +572,7 @@ def test_closing_the_editor_drops_the_running_verdict(model: Any, gated: _GatedS
     model.close()
     gated.release(0)
     _wait_for_verdict(model)
-    assert model._units_label.text() == 'DN: verdict pending'
+    assert model.display.units_label.text() == 'DN: verdict pending'
 
 
 def test_closing_the_editor_drops_the_waiting_edit(model: Any) -> None:
@@ -522,7 +602,7 @@ def test_deleting_the_editor_mid_render_is_safe(
     monkeypatch.setattr(threading, 'excepthook', lambda args: errors.append(repr(args.exc_value)))
     monkeypatch.setattr(sys, 'excepthook', lambda *args: errors.append(repr(args[1])))
     _edit_offset(model, 5.0)
-    poll_timer = model._verdict_runner._poll
+    poll_timer = model.display.verdict_runner._poll
     sip.delete(model)
     assert sip.isdeleted(poll_timer)
     gated.release(0)
@@ -553,16 +633,15 @@ def slow(sim_params):
     for _ in range(40):
         a = scipy.fft.ifft2(scipy.fft.fft2(a)).real
     return real(sim_params)
-verdict.navigated_frame_summary = slow
-window = CreateSimulatedImageModel()
+window = CreateSimulatedImageModel(verdict_work=slow)
 window.show()
 window.sim_params['offset_u'] = 3.0
-window._update_image()
-window._start_full_renders()
+window.display.update_image()
+window.display.start_full_renders()
 window.sim_params['offset_u'] = 4.0
-window._update_image()
-window._start_full_renders()
-assert window._verdict_runner.is_busy
+window.display.update_image()
+window.display.start_full_renders()
+assert window.display.verdict_runner.is_busy
 QTimer.singleShot(50, window.close)
 sys.exit(app.exec())
 """
@@ -585,3 +664,18 @@ def test_exiting_the_editor_mid_render_exits_cleanly() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stderr[-2000:]
+
+
+def test_units_label_tooltip_leaves_out_the_planted_roll(model: Any) -> None:
+    """The tooltip's frame margin comes from the offset-free render the editor displays."""
+    _set_offscreen_body_scene(model)
+    model.sim_params['offset_rotation_deg'] = 45.0
+    model.sim_params['optics'] = {
+        'smear': [{'dv_px': 20.0, 'du_px': 0.0, 'object_class': 'all'}],
+        'distortion': {'k1': 0.02, 'k2': 0.0},
+    }
+    model.display.update_image()
+    unrolled = {**model.sim_params, 'offset_rotation_deg': 0.0}
+    expected = resolve_render_settings(parse_scene(unrolled), preview=True)
+    assert expected.margin_px != resolve_render_settings(parse_scene(unrolled)).margin_px
+    assert f'frame margin {expected.margin_px} px' in model.display.units_label.toolTip()

@@ -20,8 +20,12 @@ falls inside it.  Any other pixel is evaluated at its center.  On an oversampled
 the box downsample then averages the render-grid pixels into each detector pixel, so a
 boundary is integrated over exactly one detector pixel.
 
-Profiles by kind, in render-grid ring-plane units (``r_e`` is the feature's orbit
-radius at the pixel's longitude, ``r_o`` the orbit radius widened by ``width_px``):
+Each function here reads a feature's radial layout
+(:func:`spindoctor.sim.shared.ring_layout.ring_feature_layout`), built at the
+oversampling factor, which tells the kinds apart and scales their shape keys to the
+render grid.  Profiles by kind, in render-grid ring-plane units (``r_e`` is the
+feature's orbit radius at the pixel's longitude, ``r_o`` the orbit radius widened by
+``width_px``):
 
 - ``ringlet`` and ``gap``: ``tau`` for ``r_e <= r <= r_o``; both ends are sharp.  The
   caller subtracts a gap's profile from the features under it.
@@ -41,20 +45,19 @@ radius at the pixel's longitude, ``r_o`` the orbit radius widened by ``width_px`
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, scene_value
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.sim.shared.ring import RingOrbit, compute_orbit_radii
+from spindoctor.sim.shared.ring_layout import RingFeatureLayout, RingProfile, RingRadius
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
     'FOOTPRINT_HALF_WIDTH_PX',
-    'WAVE_UNDERFLOW_DAMPINGS',
     'FeatureBoundaries',
     'FootprintCells',
     'SlopedBand',
@@ -68,13 +71,6 @@ __all__ = [
 FOOTPRINT_HALF_WIDTH_PX: float = 0.5
 """Half the length of a pixel's radial footprint, in render-grid pixels."""
 
-WAVE_UNDERFLOW_DAMPINGS: float = 750.0
-"""Damping lengths past which a wave train's tau is exactly 0.0.
-
-exp(-x) underflows to exactly 0.0 in float64 before x reaches 750, so the radial
-bound that uses this stays exact rather than approximate.
-"""
-
 
 @dataclass(frozen=True)
 class FeatureBoundaries:
@@ -82,8 +78,8 @@ class FeatureBoundaries:
 
     Parameters:
         inner: The orbit radius ``r_e`` at each longitude.
-        outer: The orbit radius widened by ``width_px`` at each longitude, or None for
-            the kinds that have no width (``edge`` and ``wave``).
+        outer: The radius of a band's outer edge at each longitude, or None for the
+            kinds without a band (``edge`` and ``wave``).
     """
 
     inner: NDArrayFloatType
@@ -114,33 +110,31 @@ class FootprintCells:
 
 
 def feature_boundaries(
-    feature: Mapping[str, Any],
     orbit: RingOrbit,
+    outer_orbit: RingOrbit | None,
     lam: NDArrayFloatType,
     *,
-    os: int,
     epoch: float,
     time: float,
 ) -> FeatureBoundaries:
     """Return a feature's orbit radii at ring-plane longitudes ``lam``.
 
     Parameters:
-        feature: The validated feature mapping.
         orbit: The feature's orbit, scaled to the render grid.
+        outer_orbit: The orbit of a band's outer edge
+            (:func:`~spindoctor.sim.shared.ring_layout.band_outer_orbit`), scaled to the
+            render grid, or None for a kind without a band.
         lam: Ring-plane longitudes from the ascending node, in radians.
-        os: The oversampling factor, which scales ``width_px``.
         epoch: Ring epoch in TDB seconds.
         time: Scene time in TDB seconds.
 
     Returns:
         The radii, in render-grid ring-plane units.
     """
-    kind = str(feature.get('kind'))
     inner = compute_orbit_radii(lam, orbit, epoch=epoch, time=time)
     outer: NDArrayFloatType | None = None
-    if kind in ('ringlet', 'gap', 'ramp'):
-        width = float(scene_value(feature, 'width_px', 0.0)) * os
-        outer = compute_orbit_radii(lam, orbit.widened(width), epoch=epoch, time=time)
+    if outer_orbit is not None:
+        outer = compute_orbit_radii(lam, outer_orbit, epoch=epoch, time=time)
     return FeatureBoundaries(inner=inner, outer=outer)
 
 
@@ -151,12 +145,94 @@ def _outer(bounds: FeatureBoundaries) -> NDArrayFloatType:
     return bounds.outer
 
 
+def _width(layout: RingFeatureLayout) -> float:
+    """Return the width of a banded kind."""
+    if layout.width is None:
+        raise ValueError('a banded ring feature needs its width')
+    return layout.width
+
+
+def _radius(
+    name: RingRadius, layout: RingFeatureLayout, bounds: FeatureBoundaries
+) -> NDArrayFloatType:
+    """Return one of a feature's radii at each longitude of ``bounds``."""
+    if name == 'orbit':
+        return bounds.inner
+    if name == 'widened':
+        return _outer(bounds)
+    end: NDArrayFloatType = bounds.inner + _width(layout)
+    return end
+
+
+def _band_tau(
+    layout: RingFeatureLayout, r: NDArrayFloatType, bounds: FeatureBoundaries
+) -> NDArrayFloatType:
+    """Return a band's optical depth: ``tau`` from the orbit to the widened orbit."""
+    inside = (r >= bounds.inner) & (r <= _outer(bounds))
+    return cast(NDArrayFloatType, np.where(inside, layout.tau, 0.0))
+
+
+def _step_tau(
+    layout: RingFeatureLayout, r: NDArrayFloatType, bounds: FeatureBoundaries
+) -> NDArrayFloatType:
+    """Return an edge's optical depth: ``tau`` on its side of the orbit."""
+    inside = (r <= bounds.inner) if layout.side == 'in' else (r >= bounds.inner)
+    return cast(NDArrayFloatType, np.where(inside, layout.tau, 0.0))
+
+
+def _ramp_tau(
+    layout: RingFeatureLayout, r: NDArrayFloatType, bounds: FeatureBoundaries
+) -> NDArrayFloatType:
+    """Return a ramp's optical depth: linear across its band, sharp at its ``tau`` end."""
+    tau = layout.tau
+    r_edge = bounds.inner
+    x = np.clip((r - r_edge) / _width(layout), 0.0, 1.0)
+    if layout.side == 'out':
+        return cast(NDArrayFloatType, np.where(r <= _outer(bounds), tau * x, 0.0))
+    return cast(NDArrayFloatType, np.where(r >= r_edge, tau * (1.0 - x), 0.0))
+
+
+def _wave_tau(
+    layout: RingFeatureLayout, r: NDArrayFloatType, bounds: FeatureBoundaries
+) -> NDArrayFloatType:
+    """Return a density wave's optical depth: a damped sinusoid outward of its launch."""
+    if layout.wave is None:
+        raise ValueError('a density wave needs its wave shape')
+    r_edge = bounds.inner
+    # Clipping x at zero makes the profile exactly zero inward of the launch
+    # radius (sin(0) = 0) and keeps the envelope from growing without bound there.
+    x = np.subtract(r, r_edge, out=result_array(r, r_edge))
+    np.clip(x, 0.0, None, out=x)
+    # tau * exp(-x / damping) * sin(2 * pi * x / wavelength), built in place: a
+    # wave train reaches over most of an oversampled frame, where each fresh
+    # temporary costs more than its arithmetic.  Every step is the IEEE operation
+    # of that expression, so the profile is unchanged to the last bit.
+    envelope = np.negative(x, out=np.empty_like(x))
+    envelope /= layout.wave.damping
+    np.exp(envelope, out=envelope)
+    envelope *= layout.tau
+    x *= 2.0 * math.pi
+    x /= layout.wave.wavelength
+    np.sin(x, out=x)
+    envelope *= x
+    return ufunc_result(envelope)
+
+
+# One profile function per profile form, so that the kinds are told apart only by the
+# layout's builder table.
+_PROFILE_TAU: dict[
+    RingProfile,
+    Callable[[RingFeatureLayout, NDArrayFloatType, FeatureBoundaries], NDArrayFloatType],
+] = {
+    'band': _band_tau,
+    'step': _step_tau,
+    'ramp': _ramp_tau,
+    'wave': _wave_tau,
+}
+
+
 def feature_tau(
-    feature: Mapping[str, Any],
-    r: NDArrayFloatType,
-    bounds: FeatureBoundaries,
-    *,
-    os: int,
+    layout: RingFeatureLayout, r: NDArrayFloatType, bounds: FeatureBoundaries
 ) -> NDArrayFloatType:
     """Return one feature's optical depth at radii ``r``, with sharp boundaries.
 
@@ -164,99 +240,36 @@ def feature_tau(
     positive here and subtracted by the caller.
 
     Parameters:
-        feature: The validated feature mapping.
+        layout: The feature's radial layout, in render-grid units.
         r: Ring-plane radii in render-grid units, one for each entry of ``bounds``.
         bounds: The feature's orbit radii at the longitudes of ``r``.
-        os: The oversampling factor, which scales the kind's shape keys.
 
     Returns:
         The optical depth at each radius.
-
-    Raises:
-        ValueError: If the feature's kind is not a renderable profile (the validator
-            rejects these; this guards direct callers).
     """
-    kind = str(feature.get('kind'))
-    tau = float(scene_value(feature, 'tau', 0.0))
-    r_edge = bounds.inner
-    if kind in ('ringlet', 'gap'):
-        inside = (r >= r_edge) & (r <= _outer(bounds))
-        return cast(NDArrayFloatType, np.where(inside, tau, 0.0))
-    if kind == 'edge':
-        side = str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['edge']))
-        inside = (r <= r_edge) if side == 'in' else (r >= r_edge)
-        return cast(NDArrayFloatType, np.where(inside, tau, 0.0))
-    if kind == 'ramp':
-        width = float(scene_value(feature, 'width_px', 0.0)) * os
-        side = str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['ramp']))
-        x = np.clip((r - r_edge) / width, 0.0, 1.0)
-        if side == 'out':
-            return cast(NDArrayFloatType, np.where(r <= _outer(bounds), tau * x, 0.0))
-        return cast(NDArrayFloatType, np.where(r >= r_edge, tau * (1.0 - x), 0.0))
-    if kind == 'wave':
-        wavelength = float(scene_value(feature, 'wavelength_px', 0.0)) * os
-        damping = float(scene_value(feature, 'density_wave_damping_px', 0.0)) * os
-        # Clipping x at zero makes the profile exactly zero inward of the launch
-        # radius (sin(0) = 0) and keeps the envelope from growing without bound there.
-        x = np.subtract(r, r_edge, out=result_array(r, r_edge))
-        np.clip(x, 0.0, None, out=x)
-        # tau * exp(-x / damping) * sin(2 * pi * x / wavelength), built in place: a
-        # wave train reaches over most of an oversampled frame, where each fresh
-        # temporary costs more than its arithmetic.  Every step is the IEEE operation
-        # of that expression, so the profile is unchanged to the last bit.
-        envelope = np.negative(x, out=np.empty_like(x))
-        envelope /= damping
-        np.exp(envelope, out=envelope)
-        envelope *= tau
-        x *= 2.0 * math.pi
-        x /= wavelength
-        np.sin(x, out=x)
-        envelope *= x
-        return ufunc_result(envelope)
-    raise ValueError(f'ring feature kind {kind!r} is not renderable')
-
-
-def _ramp_linear_end(
-    feature: Mapping[str, Any], bounds: FeatureBoundaries, *, os: int
-) -> NDArrayFloatType:
-    """Return where a ramp's linear part ends: ``width_px`` outward of its orbit."""
-    width = float(scene_value(feature, 'width_px', 0.0)) * os
-    end: NDArrayFloatType = bounds.inner + width
-    return end
+    return _PROFILE_TAU[layout.profile](layout, r, bounds)
 
 
 def feature_breakpoint_radii(
-    feature: Mapping[str, Any], bounds: FeatureBoundaries, *, os: int
+    layout: RingFeatureLayout, bounds: FeatureBoundaries
 ) -> list[NDArrayFloatType]:
     """Return the radii where a feature's optical depth steps or bends.
 
-    A ramp changes linearly from its orbit radius to ``width_px`` outward of it.  On an
+    A ramp changes linearly from its orbit radius to one width outward of it.  On an
     eccentric orbit the widened orbit that bounds an outward ramp does not sit exactly
-    ``width_px`` out, so an outward ramp either levels off at full tau before its outer
+    one width out, so an outward ramp either levels off at full tau before its outer
     boundary or is cut short by it, and an inward ramp ignores it.
 
     Parameters:
-        feature: The validated feature mapping.
+        layout: The feature's radial layout, in render-grid units.
         bounds: The feature's orbit radii.
-        os: The oversampling factor, which scales ``width_px``.
 
     Returns:
         One array of radii per boundary: both ends of a ringlet or gap; the orbit
         radius, the end of the linear part, and (outward) the outer boundary of a ramp;
         the step of an edge; and none for a wave.
     """
-    kind = str(feature.get('kind'))
-    if kind in ('ringlet', 'gap'):
-        return [bounds.inner, _outer(bounds)]
-    if kind == 'ramp':
-        side = str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['ramp']))
-        linear_end = _ramp_linear_end(feature, bounds, os=os)
-        if side == 'out':
-            return [bounds.inner, linear_end, _outer(bounds)]
-        return [bounds.inner, linear_end]
-    if kind == 'edge':
-        return [bounds.inner]
-    return []
+    return [_radius(name, layout, bounds) for name in layout.breakpoints]
 
 
 @dataclass(frozen=True)
@@ -276,33 +289,28 @@ class SlopedBand:
     rate: float
 
 
-def feature_sloped_band(
-    feature: Mapping[str, Any], bounds: FeatureBoundaries, *, os: int
-) -> SlopedBand | None:
+def feature_sloped_band(layout: RingFeatureLayout, bounds: FeatureBoundaries) -> SlopedBand | None:
     """Return the band in which a feature's optical depth changes with radius.
 
     Parameters:
-        feature: The validated feature mapping.
+        layout: The feature's radial layout, in render-grid units.
         bounds: The feature's orbit radii.
-        os: The oversampling factor, which scales ``width_px``.
 
     Returns:
         A ramp's band, or None for the other kinds.  A ringlet, gap, or edge is
         constant between its boundaries, and a wave is point sampled.
     """
-    if str(feature.get('kind')) != 'ramp':
+    slope = layout.slope
+    if slope is None:
         return None
-    tau = float(scene_value(feature, 'tau', 0.0))
-    width = float(scene_value(feature, 'width_px', 0.0)) * os
-    side = str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['ramp']))
-    linear_end = _ramp_linear_end(feature, bounds, os=os)
-    if side == 'out':
+    linear_end = _radius('linear_end', layout, bounds)
+    if slope.capped:
         return SlopedBand(
             inner=bounds.inner,
             outer=cast(NDArrayFloatType, np.minimum(linear_end, _outer(bounds))),
-            rate=tau / width,
+            rate=slope.rate,
         )
-    return SlopedBand(inner=bounds.inner, outer=linear_end, rate=-tau / width)
+    return SlopedBand(inner=bounds.inner, outer=linear_end, rate=slope.rate)
 
 
 def footprint_cells(

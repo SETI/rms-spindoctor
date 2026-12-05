@@ -44,10 +44,11 @@ from spindoctor.config import (
 from spindoctor.config.program_names import SD_BACKPLANES
 from spindoctor.config.sections_products import PlaneEntry
 from spindoctor.dataset.dataset import ImageFile, ImageFiles
-from spindoctor.obs import Obs, ObsSnapshotInst
+from spindoctor.obs import Obs, ObsSim, ObsSnapshotInst
+from spindoctor.obs.obs_inst_sim import SimTruth
 from spindoctor.support.types import PathLike
 
-from .conftest import HermeticObs, inventory_entry, make_snapshot
+from .conftest import HermeticObs, inventory_entry, make_sim_truth, make_snapshot
 
 SHAPE_VU = (10, 12)
 
@@ -198,17 +199,50 @@ def _roots(root: FCPath) -> tuple[FCPath, FCPath]:
     return nav_root, bp_root
 
 
-def _obs_class_for(obs: Any) -> tuple[type[ObsSnapshotInst], list[dict[str, Any]]]:
+def _obs_class_for(
+    obs: Any, *, sim_truth: SimTruth | None = None
+) -> tuple[type[ObsSnapshotInst], list[dict[str, Any]]]:
     """Build an obs class whose from_file returns a fixed observation.
 
     Parameters:
         obs: The observation (or arbitrary object) from_file should return.
+        sim_truth: A simulated frame's truth record.  When given, the class is a
+            simulated one, whose truth loader returns the observation and this record.
 
     Returns:
         The ObsSnapshotInst subclass and the list that records the keyword
         arguments of every from_file call.
     """
     from_file_calls: list[dict[str, Any]] = []
+
+    if sim_truth is not None:
+        truth = sim_truth
+
+        class _DriverSimObs(ObsSim):
+            """ObsSim whose truth loader records its arguments and returns ``obs``."""
+
+            model_source = 'scene_view'
+
+            @staticmethod
+            def from_file_with_truth(
+                path: PathLike,
+                *,
+                config: Config | None = None,
+                extfov_margin_vu: tuple[int, int] | None = None,
+                **kwargs: Any,
+            ) -> tuple[ObsSim, SimTruth]:
+                """Record the call and return the fixed observation and its truth.
+
+                Parameters:
+                    path: Image file path requested by the driver (recorded).
+                    config: Ignored.
+                    extfov_margin_vu: Extended-FOV margin requested (recorded).
+                    **kwargs: Ignored.
+                """
+                from_file_calls.append({'path': path, 'extfov_margin_vu': extfov_margin_vu})
+                return cast(ObsSim, obs), truth
+
+        return _DriverSimObs, from_file_calls
 
     class _DriverObs(HermeticObs):
         """HermeticObs whose from_file records its arguments and returns ``obs``."""
@@ -250,13 +284,16 @@ def _stub_pipeline(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
     calls: dict[str, list[Any]] = {'bodies': [], 'rings': [], 'merge': [], 'write': []}
     sentinel_master: dict[str, Any] = {'sentinel_plane': np.ones(SHAPE_VU, dtype=np.float32)}
 
-    def fake_bodies(snapshot: Any, config: Any, *, logger: Any) -> dict[str, Any]:
+    def fake_bodies(
+        snapshot: Any, config: Any, *, logger: Any, sim_truth: Any = None
+    ) -> dict[str, Any]:
         """Record the snapshot and return a one-body sentinel bodies_result.
 
         Parameters:
             snapshot: The observation handed to the body stage (recorded).
             config: Ignored.
             logger: Ignored.
+            sim_truth: Ignored.
         """
         calls['bodies'].append(snapshot)
         return {'FAKEBODY': {}}
@@ -306,6 +343,7 @@ def _run(
     metadata: dict[str, Any] | None,
     obs: Any | None = None,
     write_output_files: bool = True,
+    sim_truth: SimTruth | None = None,
 ) -> tuple[Any, list[dict[str, Any]], FCPath, FCPath]:
     """Prepare roots and metadata, run the driver, and return the pieces.
 
@@ -315,6 +353,8 @@ def _run(
         obs: Observation returned by from_file; defaults to a fresh simulated
             HermeticObs.
         write_output_files: Forwarded to the driver.
+        sim_truth: The truth record the simulated driver class returns beside ``obs``;
+            None runs the driver with a class that returns None as the truth.
 
     Returns:
         The observation, the recorded from_file calls, the nav root, and the
@@ -325,7 +365,7 @@ def _run(
     if metadata is not None:
         _write_nav_metadata(nav_root, 'IMG1', metadata)
     snapshot = obs if obs is not None else make_snapshot(shape_vu=SHAPE_VU, simulated=True)
-    obs_class, from_file_calls = _obs_class_for(snapshot)
+    obs_class, from_file_calls = _obs_class_for(snapshot, sim_truth=sim_truth)
     generate_backplanes_image_files(
         obs_class,
         _image_files(root, 'IMG1'),
@@ -711,11 +751,11 @@ EXPECTED_BODY_HDUS = {
 }
 
 
-def _simulated_mimas_snapshot() -> tuple[HermeticObs, np.ndarray]:
+def _simulated_mimas_snapshot() -> tuple[HermeticObs, SimTruth, np.ndarray]:
     """Build a simulated snapshot with one masked body for the end-to-end run.
 
     Returns:
-        The observation and the full-frame boolean MIMAS mask.
+        The observation, its truth record, and the full-frame boolean MIMAS mask.
     """
     mask = np.zeros(SHAPE_VU, dtype=bool)
     mask[2:6, 3:7] = True
@@ -731,13 +771,9 @@ def _simulated_mimas_snapshot() -> tuple[HermeticObs, np.ndarray]:
             v_pixel_size=4.0,
         )
     }
-    snap = make_snapshot(
-        shape_vu=SHAPE_VU,
-        simulated=True,
-        sim_inventory=inventory,
-        sim_body_mask_map={'MIMAS': mask},
-    )
-    return snap, mask
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
+    truth = make_sim_truth(inventory=inventory, body_mask_map={'MIMAS': mask})
+    return snap, truth, mask
 
 
 def test_end_to_end_simulated_image_writes_expected_fits(tmp_path: Path) -> None:
@@ -749,9 +785,9 @@ def test_end_to_end_simulated_image_writes_expected_fits(tmp_path: Path) -> None
     Parameters:
         tmp_path: pytest-provided temporary directory.
     """
-    snap, mask = _simulated_mimas_snapshot()
+    snap, truth, mask = _simulated_mimas_snapshot()
     _, _, _, bp_root = _run(
-        tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap
+        tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap, sim_truth=truth
     )
     fits_path = bp_root / 'IMG1_backplanes.fits'
     assert fits_path.exists()
@@ -773,8 +809,8 @@ def test_end_to_end_simulated_image_applies_offset(tmp_path: Path) -> None:
     Parameters:
         tmp_path: pytest-provided temporary directory.
     """
-    snap, _ = _simulated_mimas_snapshot()
-    _run(tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap)
+    snap, truth, _ = _simulated_mimas_snapshot()
+    _run(tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap, sim_truth=truth)
     assert isinstance(snap.fov, oops.fov.OffsetFOV)
     assert np.asarray(snap.fov.uv_offset.vals)[0] == -2.0
     assert np.asarray(snap.fov.uv_offset.vals)[1] == 1.0
@@ -786,9 +822,9 @@ def test_end_to_end_simulated_image_writes_sidecar(tmp_path: Path) -> None:
     Parameters:
         tmp_path: pytest-provided temporary directory.
     """
-    snap, _ = _simulated_mimas_snapshot()
+    snap, truth, _ = _simulated_mimas_snapshot()
     _, _, _, bp_root = _run(
-        tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap
+        tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap, sim_truth=truth
     )
     sidecar = bp_root / 'IMG1_backplane_metadata.json'
     assert sidecar.exists()

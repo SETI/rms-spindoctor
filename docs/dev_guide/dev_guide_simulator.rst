@@ -37,8 +37,15 @@ The simulator has three equally valid entry points (the "three peers"):
 - the **GUI** ``sd_create_simulated_image`` (the ``spindoctor.ui.sim_editor``
   package), an interactive editor for the same parameters.
 
-Every parameter is reachable from all three; adding a physical effect means
-adding it to the renderer, the scene schema, and a GUI control together. All three
+The Python API and the YAML catalog reach every scene key. The editor has a control
+for every key except the few listed under :ref:`keys without controls
+<sim-editor-keys-without-controls>`, and a
+test sets every one of its controls and checks that the keys written cover the scene's
+field table, so a key added to the field table without a control fails it. A key that
+the scene's camera or its other keys leave unused keeps its control, grayed out. Adding
+a physical effect means adding it to the renderer and to the scene's field table, which
+generates the editor's control for a scalar key; a key of any other type gets a control
+written by hand or a place on that list. All three
 hold a scene to the same rules: every render validates its scene first, whether
 the scene came from a file, a Python dict, or the editor. The editor's fast preview
 and its full render are both such renders. The navigator side -- how a simulated
@@ -59,9 +66,10 @@ each:
 
 - **scene**: the full scene mapping a render reads, with every idealized, truth, and
   test-only key; a scene file holds one.
-- **navigator view**: the filtered copy of the scene the navigator side reads,
-  ``obs.nav_params``, built by :func:`~spindoctor.sim.scene.boundary.build_nav_params`
-  (see :ref:`sim-information-boundary`).
+- **navigator view**: the part of the scene the navigator side reads,
+  ``obs.nav_params``, a :class:`~spindoctor.sim.scene.idealized.NavigatorScene` built by
+  :func:`~spindoctor.sim.scene.boundary.build_nav_params` (see
+  :ref:`sim-information-boundary`).
 - **instrument entry**: one simulated camera's entry in the instrument catalog,
   read from a file under ``sim/instruments/configs/`` (see :ref:`sim-instrument-files`).
 - **navigator block**: the navigator's configuration block that an instrument entry
@@ -122,12 +130,16 @@ relative to ``sim/render/``):
    * - ``pipeline.py``
      - The fixed-order stage registry and ``run_pipeline`` driver.
    * - ``radiance/compose.py``
-     - Composes the noise-free signal image: background stars, catalog stars,
-       and the body/ring stack depth-sorted far to near.
+     - Composes the noise-free signal image in named steps: the pointing error, the
+       background and catalog stars, the placement of the bodies and the ring
+       system, the compositing, the per-class layers for differential smear, and the
+       truth.
    * - ``radiance/compositing.py``
-     - The radiance stage's ring-screen machinery: applies the ring system to
-       the pixels that go into the stack at each depth, and enforces the
-       explicit-``range_km`` depth contract on every overlap.
+     - The radiance stage's compositing step: paints the bodies and the ring system
+       far to near, applies the ring system to the pixels that go into the stack at
+       each depth, enforces the explicit-``range_km`` depth contract on every
+       overlap inside the frame, dims the stars behind the stack, and replays the
+       stack class by class for differential smear.
    * - ``bodies/render.py`` / ``bodies/placement.py``
      - Sends each body to the renderer that draws it, chooses the canvas it is drawn
        on, and moves the drawing into the frame (see :ref:`sim-body-renderer`).
@@ -152,8 +164,9 @@ relative to ``sim/render/``):
        perturbed orbits, projected through the shared opening-angle
        geometry, lit by the single-scattering closed forms, and composited
        as a transmission screen (see :ref:`sim-ring-system`).
-   * - ``radiance/stars.py``
-     - Star and background-star-field renderers.
+   * - ``radiance/stars.py`` / ``radiance/sky.py``
+     - The catalog-star renderer with the point-mass deposit, and the background
+       sky field.
    * - ``optics/stage.py``
      - The optical-path stage: it runs motion smear, residual distortion, the
        whole-scene PSF, ghost reflections, and the stray-light field in a fixed
@@ -171,8 +184,9 @@ relative to ``sim/render/``):
        ``detector_maps.py`` holds the maps that stay the same for a detector in
        every scene (see :ref:`sim-detector-stage`).
    * - ``telemetry/stage.py``
-     - Transmission loss; carries the per-pixel missing-data markers and
-       drives the structured loss modes in their fixed physical order.
+     - Transmission loss: applies every telemetry mode in one loop, in slot
+       order, through its applier in the stage's applier table, then the
+       per-pixel missing-data markers.
    * - ``telemetry/loss.py``
      - The structured telemetry-loss appliers (missing / partial /
        alternating lines, missing blocks, garble, dead pixels, commanded
@@ -188,13 +202,18 @@ relative to ``sim/render/``):
        extracted from the frame truth for adversarial artifact placement.
    * - ``roll.py``
      - Turns a body, and any image-plane vector, by the planted camera roll
-       (see :ref:`the planted roll <sim-planted-roll>`).
+       (see :ref:`the planted roll <sim-planted-roll>`), and holds the render's
+       planted pointing error, which places every body and ring system.
    * - ``bodies/atmosphere.py``
      - The haze-limb layer for atmospheric (Titan-class) bodies: an
        exponential haze column over the disc and above the limb, giving a soft
        limb, a surface dimmed or hidden by the column, a terminator that
        brightens past 90 deg, and a forward-scattering ring of light at high
        phase (see :ref:`sim-atmosphere`).
+   * - ``bodies/haze_columns.py``
+     - The haze columns of that layer over the box around the body: the column
+       down to the surface over the disc, the tangent column above the limb, and
+       the disc-side structure, in that order.
    * - ``bodies/haze_scattering.py``
      - The reflectance of a haze column of finite optical depth, single and
        multiple scattering together, and the effective cosines of grazing
@@ -240,7 +259,7 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        marker, and the extended-FOV margin (see
        :ref:`Instruments <sim-instruments>`).
    * - ``artifact_modes/``
-     - The artifact-mode registry: each mode's stage, parameters, and
+     - The artifact-mode registry: each mode's stage, slot, parameters, and
        implementation status, read by the scene's ``artifacts`` type, both stages,
        and the scene editor (see :ref:`sim-artifact-framework`).  ``params.py``
        says how a mode and its parameters are declared and lists the detector
@@ -312,81 +331,99 @@ navigator view alongside the truth keys.
 The boundary's enforcement has two distinct strengths, and it matters which
 applies where. The *channel* is structural:
 
-- :class:`~spindoctor.obs.obs_inst_sim.ObsSim` exposes the navigator-side
-  models a filtered copy of the scene, the **navigator view** ``obs.nav_params``, built by
-  :func:`spindoctor.sim.scene.boundary.build_nav_params`: every truth key is stripped
-  (the filter is default-deny -- an unclassified or unknown key stays behind),
-  a body's ``nav_override`` mapping is overlaid onto its idealized view and
-  then dropped (the navigator sees what it *believes*, never the true values
-  underneath), and all values are deep copies. A key that ``nav_override`` leaves
-  out keeps the body's own idealized value.
-  Two values inside the truth-side ``detector`` block are published: the readout
-  binning, which the view carries as a top-level ``binning`` key (1 when the
-  scene sets none), and the gain state, as a top-level ``gain_state`` key (None
-  when the scene sets none, which leaves the camera's default state). A real
-  frame's label states its readout mode and gain state, so a real pipeline always
-  knows them. A simulated frame reads its saturation level and its unreliable edge
-  columns from the navigator's camera block for that readout mode and gain state, as
-  a real frame does. The gain state is matched to a listed state by its electrons
-  per DN, within 10%. No other ``detector`` key crosses.
+- :class:`~spindoctor.obs.obs_inst_sim.ObsSim` gives the navigator-side models the
+  **navigator view** ``obs.nav_params``, a
+  :class:`~spindoctor.sim.scene.idealized.NavigatorScene` built from the typed scene by
+  :func:`spindoctor.sim.scene.boundary.build_nav_params`. The view is made of the
+  idealized types alone: each body is an
+  :class:`~spindoctor.sim.scene.idealized.IdealizedBody`, each star an
+  :class:`~spindoctor.sim.scene.idealized.IdealizedStar`, and the ring system an
+  :class:`~spindoctor.sim.scene.idealized_ring.IdealizedRingSystem`, so a field crosses
+  only when its type is idealized, and a truth field is not a name the navigator can
+  reach. Mypy checks every read. A body's ``nav_override`` is overlaid onto its
+  idealized fields (the navigator sees what it *believes*, never the true values
+  underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
+  The view's types are frozen, and its top-level values are deep copies.
+  Three values inside the truth-side ``detector`` block are published: the readout
+  binning, which the view carries as its ``binning`` field (1 when the scene sets
+  none), the gain state, as its ``gain_state`` field (None when the scene sets none,
+  which leaves the camera's default state), and the filter, as its ``filter`` field
+  (None when the scene sets none; the renderer then keeps the instrument entry's
+  nominal surface scale and draws stars at the clear filter's brightness, and the
+  navigator's star limit takes the clear filter's offset of 0).
+  A real frame's label states its readout mode, gain state, and filter, so a real
+  pipeline always knows them. A simulated frame reads its saturation level and its
+  unreliable edge columns from the navigator's camera block for that readout mode and
+  gain state, as a real frame does. The gain state is matched to a listed state by its
+  electrons per DN, within 10%. No other ``detector`` key crosses.
   Nothing reachable *through the navigator view* carries truth.
-- The navigator-side models read **only** ``obs.nav_params``. None of the
+- The navigator-side models read **only** ``obs.nav_params``, and they take only the
+  idealized types. The defaults that both sides apply, such as a body center at the
+  frame center and semi-axis c at the smaller of a and b, are methods of those types.
+  None of the
   renderer's output -- rendered star records, body masks, z-order maps, all
   accumulated on the frame's ``truth`` metadata -- ever crosses.
 - Navigator-side quantities that depend on the detector are derived from the
   emulated instrument's **published** configuration, never from the scene's
   truth-side blocks. The star detection limit
   (:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.star_max_usable_vmag`) is the
-  worked example: it comes from the navigator block, with any idealized
-  ``instrument_config`` overrides merged over it, and is independent
-  of the scene's ``noise`` block, so a scene that plants noise different from
-  the published values gets a detection limit that does not match the scene's
-  noise. The saturation ceiling works the same way: ``detector.saturation_dn`` clips
-  the image, and on a raw-DN camera the navigator masks at its own block's
-  ``noise.saturation_dn`` (a calibrated camera has no saturation mask). That
-  is planted model error, exactly what such a scene is for. On a
-  binned frame the limit reads the zero point and the read noise from that
-  block's ``noise.by_binning`` entry for the frame's binning, which holds the
-  navigator's own values for that readout mode in DN: the zero point, and the read
-  noise of one binned pixel. A block with no entry for the readout mode leaves the
-  limit on its unbinned values. Every raw-DN camera's block has an entry for each
-  binned readout mode the simulator offers (see :ref:`sim-instrument-files` for the
-  tests that hold them to the catalog). The limit takes ``star_psf_sigma`` in native
-  pixels and divides it by the binning, and a core narrower than a pixel counts as
-  one pixel, since the peak pixel can't hold more than the whole star. The limit's
-  noise is at least 1 DN, so a readout mode's read noise below 1 DN gives the same
-  limit as 1 DN. Where a camera's unbinned ``read_noise_dn`` is a placeholder above
-  its published read noise, part of the step from the unbinned limit to the
-  binned one comes from that placeholder; each instrument chapter gives its
-  camera's share. The renderer shrinks the catalog's PSF kernel by the binning
-  too, but a scene's own ``optics.psf`` block, the ``match_navigator`` form
-  included, is in frame pixels and isn't shrunk, so on a binned frame such a
-  scene renders a wider core than the limit assumes. Nothing in the limit reads
-  the simulator's camera tables.
+  worked example. For every camera emulating a real one, the limit is the one a real
+  frame of that camera gets from the navigator block's ``star_photometry`` (see
+  :doc:`dev_guide_config_and_static_data`), with the same inputs as a real frame's
+  label: the exposure, the filter, the readout mode, and the gain state. Raw and
+  calibrated frames of a camera get the same limit, as real ones do. A filter moves
+  the limit by the filter's magnitude offset in the photometry, so a frame through a
+  narrow filter uses only brighter stars. The navigator block's tables
+  are keyed the way the camera's labels spell the readout mode and gain state
+  (``FULL`` and ``29`` for a Cassini frame, for example), and each instrument entry
+  gives that spelling for every binning and gain state it offers, under
+  ``navigator.star_photometry_states`` (see :ref:`sim-instrument-files`). The
+  generic camera's block lacks star photometry, and its limit is the magnitude at
+  which a star's peak pixel falls to twice the block's ``read_noise_dn``: the
+  block's ``star_flux_dn_per_s_vmag0`` times the exposure, spread over a Gaussian
+  core of ``star_psf_sigma`` that counts as at least one pixel, and a noise of at
+  least 1 DN. Either way the limit is independent of the scene's ``noise`` block, so
+  a scene that plants noise different from the published values gets a detection
+  limit that does not match the scene's noise. The saturation ceiling works the same
+  way: ``detector.saturation_dn`` clips the image, and on a raw-DN camera the
+  navigator masks at its own block's ``noise.saturation_dn`` (a calibrated camera
+  skips the saturation mask). That is planted model error, exactly what such a scene is
+  for. The limit never reads the simulator's camera tables.
 - ``tests/spindoctor/sim/test_information_boundary.py`` constructs a scene
   exercising every ``TRUTH_KEYS`` entry and asserts none is reachable through
   the navigator view. This test is the independence guarantee: any change that
   adds a truth key must extend it in the same change (the test iterates the
   frozenset, so an unextended sample table fails loudly).
 
-The *consumer* side of the guarantee is enforced by tests and review, not by
-structure. The full scene -- planted offset included -- still rides the same
-observation object every navigator-side model holds as ``self.obs``:
-:class:`~spindoctor.obs.obs_inst_sim.ObsSim` stores it in truth-side
-attributes (``sim_params``, ``sim_offset_v`` / ``sim_offset_u``, ``sim_time``,
-and the renderer output records ``sim_body_models``, ``sim_inventory``,
-``sim_body_order_near_to_far``, ``sim_body_index_map``,
-``sim_body_mask_map``), each one attribute access away. What stands between
-navigator-side code and those attributes is that the navigator view is the
-only channel current navigator-side code reads, held there by three guards:
-the information-boundary test suite above, the static guard test
-(``tests/spindoctor/sim/test_boundary_static_guard.py``, which walks the AST
-of every module under ``nav_model/``, ``nav_technique/``, and
-``nav_orchestrator/`` and fails on any reference to a truth attribute name,
-and which also holds those modules to the import rule described below),
-and code review. The guarantee is mechanical for the channel and
-mechanical-plus-review for the consumers; the assessment behind this
-phrasing is recorded in ``critiques/archive/SIM_REALISM_CRITIQUE_2026-07-18.md``.
+The *consumer* side is structural too. The observation carries only the navigator
+view of the scene. The full scene, planted offset included, and the
+renderer's records (the per-body inventory, the body masks, the body index map, and
+the bodies' order from nearest to farthest) form a separate truth record,
+:class:`~spindoctor.obs.obs_inst_sim.SimTruth`, which only
+:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file_with_truth` returns, beside the
+observation. :meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file`, the loader
+navigation uses, drops the record, so a navigator-side model, which holds only the
+observation as ``self.obs``, cannot reach it. The backplane stage loads a simulated
+frame with the truth loader and hands the record to the body backplanes and to the
+writer. A test that needs the planted values asks for the record, or reads the scene
+it built.
+
+Three tests keep it that way:
+
+- ``tests/spindoctor/sim/test_information_boundary.py`` loads a frame that uses every
+  truth key the way navigation loads it, builds its models with the production
+  factory, and walks every object reachable from the observation and the models. It
+  fails on an attribute named ``sim_params``, ``sim_offset_v``, or ``sim_offset_u``,
+  on the full scene itself, on any mapping that holds a top-level truth key, and on any
+  object whose type is one of the truth-bearing scene types.
+- The static guard test (``tests/spindoctor/sim/test_boundary_static_guard.py``) walks
+  the AST of every module under ``nav_model/``, ``nav_technique/``, and
+  ``nav_orchestrator/``. It fails on a call of the truth loader and on any use of a
+  ``sim_`` truth attribute name whose value the truth record holds, such as
+  ``sim_params`` or ``sim_inventory``, and it holds those modules to the import rule
+  described below.
+- The same file scans :mod:`spindoctor.obs.obs_inst_sim` and fails if it stores a
+  ``sim_`` attribute at all.
 
 What a simulated image's navigation document records about the observation
 stays on the idealized side too. Its ``instrument`` is ``sim`` and its
@@ -401,10 +438,10 @@ duration or filters that a spacecraft instrument's document records.
 Sharing code is fine; sharing information is not
 ------------------------------------------------
 
-Both sides deliberately call the same geometry helpers --
+Both sides deliberately call the same geometry helpers and the same idealized types --
 :mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
-:mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`, and
-:mod:`spindoctor.sim.shared.stars`.
+:mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`,
+:mod:`spindoctor.sim.shared.ring_layout`, and :mod:`spindoctor.sim.shared.stars`.
 This is not a boundary leak; it is what makes the measurement clean. With
 shared conventions (the coordinate systems, the sign of ``dv``, edge
 rasterization, record defaults) the planted error is the *only* error in a recovery
@@ -417,12 +454,19 @@ shading path uses. The rings and the haze, both on the image side, also take the
 Henyey-Greenstein phase function from that module, so a scattering asymmetry ``g``
 means the same thing in both. The discipline the shared helpers follow: they never
 read the scene and never accept a truth key. Most take explicit geometry
-arguments; the two record parsers
-(:func:`spindoctor.sim.shared.stars.star_record_from_params` and
-:func:`spindoctor.sim.shared.mesh.mesh_spec_from_params`) parse per-object
-mappings restricted to idealized keys, and on the navigator side they only
-ever receive entries that have already passed the boundary filter. Either
-way, truth cannot be smuggled across.
+arguments. The star record builder (:func:`spindoctor.sim.shared.stars.star_record`)
+takes an :class:`~spindoctor.sim.scene.idealized.IdealizedStar` and the orbit builder
+(:func:`spindoctor.sim.shared.ring.ring_orbit`) takes a feature's typed ``orbit``
+block. The ring layout builder
+(:func:`spindoctor.sim.shared.ring_layout.ring_feature_layout`) takes a typed ring
+feature and is the one place where the feature kinds are told apart. It returns the
+feature's radial layout: the width of its band, where its optical depth steps or bends,
+which of its boundaries the navigator fits, and how far its optical depth reaches. Each
+side then reads the layout without asking which kind the feature is, and a kind that is
+added later needs one entry in the builder's table. A body's mesh shape comes from
+:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`. Each side passes its
+own objects: the navigator the idealized ones from its view, and the renderer the
+truth-bearing ones, which extend them. Either way, only idealized fields are read.
 
 An ellipsoid body shows how far the sharing goes. The navigator's predicted-body
 renderer and the image-side ellipsoid renderer both place the body on a pixel grid with
@@ -439,10 +483,15 @@ own limb.
 
 The shared helpers live in :mod:`spindoctor.sim.shared`. A module under
 ``nav_model/``, ``nav_technique/``, or ``nav_orchestrator/`` may import that package
-and :mod:`spindoctor.sim.scene.fields`, the field helpers every scene reader shares,
-and nothing else from the simulator or the scene editor. A module of ``sim/shared/``
-follows the same rule. The simulated observation, which renders the image and builds
-the navigator view, is the one navigator-side module that may import the renderer.
+and the idealized scene types (:mod:`spindoctor.sim.scene.idealized`,
+:mod:`spindoctor.sim.scene.idealized_ring`, and
+:mod:`spindoctor.sim.scene.idealized_camera`); every other module of the simulator
+and of the scene editor is refused. A module of ``sim/shared/`` may also import
+:mod:`spindoctor.sim.scene.fields`, the field helpers every scene reader shares.
+A test imports the idealized types in a fresh process and checks that the renderer's
+modules and the modules of the truth-bearing types stay unloaded. The simulated
+observation, which renders the image and builds the navigator view, is the one
+navigator-side module that may import the renderer.
 The static guard checks these rules by package.
 
 One gap remains: a bug in a shared helper that makes rendered features
@@ -575,24 +624,18 @@ What it cannot do
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
   declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes the shape-mismatch mode. It does not close the haze modes. In
-  ``titan_crescent_horns`` the disc correlation returns a medium-tier success
-  9.30 px wrong and does not flag it spurious, so the veto has nothing to read.
-  In ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
-  7.43 px wrong on 14 of 16 draws. These two, the ring planted-orbit-error lock, and the other
+  closes part of the shape-mismatch mode: at the irregularity sweep's extreme
+  step it declines 1 to 5 of 13 irregular shapes per noise draw, but some of
+  the others still end disc-carried successes 5.4 to 11.7 px wrong at 0.69 to
+  0.92 confidence. It does not close the haze mode: in
+  ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
+  7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own
   fixes land (see the ensemble chapter, :doc:`dev_guide_orchestrator_ensemble`).
 - **Transfer its calibration to real frames by itself.** That path runs
   through the sidecar re-ratchet and a pre-stated transfer criterion (the
   proposed transfer watch in ``util/calibration/CAMPAIGN_20260718.md``), not
   through more simulation.
-- **Guarantee the boundary against future consumers structurally.** The
-  filtered channel is structural, but consumer discipline is enforced by the
-  boundary suite, the static guard test, and review
-  (:ref:`sim-information-boundary`); the full truth still rides the
-  observation object. The assessment of what that enforcement level does and
-  does not guarantee is recorded in
-  ``critiques/archive/SIM_REALISM_CRITIQUE_2026-07-18.md``.
 
 The realism figures behind the accuracy axis live in the simulator report's
 realism section (:doc:`/simulator_report/simulator_report`); the calibration
@@ -681,10 +724,10 @@ planted sky noise measured on real frames.
 
 ``SimFrame`` carries the mutable image state between stages:
 
-- ``signal`` -- the ``(V*os, U*os)`` float64 image. It holds normalized
+- ``signal`` -- the float64 image on the render grid. It holds normalized
   intensive scene units through the radiance and optics stages, where 1 is a
   white disc lit face-on. A limb-brightened law, a bright albedo spot, or a haze
-  can carry it above 1, and so can a point-mass star deposit on the oversampled
+  can carry it above 1, and so can a point-mass star deposit on a fine render
   grid before the PSF spreads it. The detector stage converts it to electrons
   through the exposure and digitizes it to DN in place (the electron unit
   chain).
@@ -694,14 +737,42 @@ planted sky noise measured on real frames.
   Stars deposit in signal units, so this plane stays zeroed.
 - ``settings`` -- what the render does, resolved once before the first stage runs
   (see *Render settings* below). Every stage reads its settings from here.
-- ``oversample`` -- the planes' current oversampling factor: the settings' factor until
-  the downsample stage returns the planes to the detector grid and sets it to 1.
+- ``grid`` -- the render grid the planes are on (see *The render grid* below): the
+  settings' grid until the downsample stage returns the planes to the detector grid and
+  replaces it with the detector grid, whose factor is 1.
 - ``margin`` -- how many render-grid pixels the planes extend past the frame on
   each side (see :ref:`sim-frame-margin`). The downsample stage cuts the frame out
   and sets it to 0.
 - ``truth`` -- renderer output metadata (rendered star records, body masks,
   inventory, z-order maps), describing the frame alone. None of it crosses the
   information boundary.
+
+**The typed scene on the frame.** The frame also carries the typed
+:class:`~spindoctor.sim.scene.truth.Scene` that the driver builds from the scene mapping
+with :func:`~spindoctor.sim.scene.validate.parse_scene`. A stage reads its scene keys
+from the typed scene, so it needs no default of its own for a key the scene leaves out:
+:func:`~spindoctor.sim.scene.declare.declared_value` returns the value the key's
+declaration gives. Every stage reads the typed scene this way. The detector and
+telemetry stages take most of their values from the render settings described below,
+which are resolved from the typed scene. The settings hold each active artifact mode as
+a mapping that carries every key of the mode, filled in from the artifact catalog.
+
+**The render grid.** A scene states every length and position in detector pixels. A
+render with a factor above 1 draws its radiance on a grid that many times finer along
+each axis, and the downsample stage averages each block of render pixels back into one
+detector pixel. The grid is a :class:`~spindoctor.sim.render.stages.RenderGrid`, which
+holds the frame's detector size and the factor and converts between the two grids. The
+radiance and optics stages convert each scene length to render pixels through the grid
+as they read it, and the star renderer and the downsample stage convert the pixel-space
+truth back through the grid's inverse, so no renderer reads the factor to scale a
+length. Positions are pixel corner coordinates on both grids, measured from each grid's
+own corner, so a position converts by the same multiply as a length. Relief and craters
+are laid out on the detector grid, where the body renderer reads the factor only as the
+size of the block it samples. The grid belongs to the frame. The body render calls
+take it as an argument, from the canvas, and the ellipsoid spec describes the body
+alone. The shape caches key on the grid beside the spec. Surface texture and
+transits are shaded together with the relief and craters, so their lengths stay in
+detector pixels too.
 
 **Render settings.** Several settings of a render depend on more than one scene key,
 on the camera's catalog entry, and on the groups of camera defaults the
@@ -714,7 +785,8 @@ on: it decides the ``optics`` group itself and hands the ``noise``, ``cosmic_ray
 and ``detector_artifacts`` groups to the detector parameters (see
 :ref:`sim-artifacts-catalog` for the members of each group). The record holds:
 
-- the oversampling factor. A scene's ``oversample`` key sets it directly. Without that
+- the render grid, with its oversampling factor. A scene's ``oversample`` key sets the
+  factor directly. Without that
   key, a scene with a PSF renders the radiance on a 4x oversampled grid, and the box
   downsample returns it to the detector grid; otherwise the factor is 1. The generic
   camera's catalog entry has no kernel, so a generic scene with the ``optics``
@@ -730,6 +802,15 @@ and ``detector_artifacts`` groups to the detector parameters (see
   :ref:`sim-detector-stage`).
 - the resolved configuration of each telemetry artifact mode the scene sets and its
   camera offers.
+
+The settings record formats itself as lines
+(:meth:`~spindoctor.sim.render.settings.RenderSettings.log_lines`): the instrument entry,
+binning, oversampling, PSF, distortion, detector parameters, the active detector and
+telemetry artifact modes with their configurations, and the seeds. The callers report
+those lines: the observation writes them at debug level in a section of its own, under
+the ``obs`` logging key, and the scene editor shows them in the tooltip of its units
+label. Logging stays with the callers because the render runs both inside navigation
+and outside it, in the editor, the generators, and the tests.
 
 The scene editor asks the same function what a scene will do, such as the ADC ceiling
 of the frame it shows.
@@ -799,10 +880,11 @@ deterministic sorted-key JSON, validates the scene with
 :func:`spindoctor.sim.scene.validate.validate_sim_params`, runs the pipeline on a fresh frame,
 and caches the result on a key built from that JSON. The render cache holds three
 entries (``lru_cache(maxsize=3)``), one each for the scene editor's fast preview, its
-full render, and the frame the navigator reads. The star renderer, the ellipsoid and
-mesh body renderers, the relief field, and the PSF keep small caches of their own, and
-each of their modules has a public function that drops them:
+full render, and the frame that the navigator reads. The star renderer, the background sky, the ellipsoid
+and mesh body renderers, the relief field, and the PSF keep small caches of their own,
+and each of their modules has a public function that drops them:
 :func:`~spindoctor.sim.render.radiance.stars.clear_star_caches`,
+:func:`~spindoctor.sim.render.radiance.sky.clear_sky_caches`,
 :func:`~spindoctor.sim.render.bodies.render.clear_ellipsoid_shape_caches`,
 :func:`~spindoctor.sim.render.bodies.mesh.clear_mesh_shape_caches`,
 :func:`~spindoctor.sim.render.bodies.relief.clear_relief_caches`, and
@@ -993,7 +1075,9 @@ the saturation overlay, and the hit test read the scene behind the picture. A
 right-click leaves the selection empty while that scene differs from the edited one,
 since an object's index in the picture can belong to a different object in the edited
 scene. When a later edit makes the scene valid again, the preview renders as usual. A
-preview that fails on a valid scene opens an error dialog, and so does a validator
+rule checked only by the render, such as two bodies that overlap without both
+carrying ``range_km``, refuses the scene the same way, through the status bar. Any other
+failure of the preview on a valid scene opens an error dialog, and so does a validator
 that fails with an error other than a refusal.
 
 Once a scene passes validation, the editor draws its fast preview (see
@@ -1026,7 +1110,13 @@ exactly the optical effects it wants and leaves the rest at the floor.
    the per-object-class radiance layers are still separable, so the optics
    below form the image of the time-averaged radiance. A single
    ``object_class: all`` entry smears the whole scene; several entries give
-   differential smear, where each class carries its own drift vector.
+   differential smear, where each class carries its own drift vector. When the
+   render's settings call for differential smear
+   (:attr:`~spindoctor.sim.render.settings.RenderSettings.differential_smear`), the
+   radiance stage draws the stars, the bodies, and the rings each into a layer of
+   its own on the frame (:class:`~spindoctor.sim.render.stages.RadianceLayers`).
+   The smear sums the layers back, each smeared by its own vector, and drops them
+   from the frame. A differential smear over a frame without its layers raises.
 2. **Residual distortion** (:mod:`~spindoctor.sim.render.optics.distortion`) warps
    the geometric image by the low-order radial polynomial (``k1``, ``k2`` about
    the optical center) plus an optional seeded non-radial wander -- the field
@@ -1044,8 +1134,12 @@ exactly the optical effects it wants and leaves the rest at the floor.
    a diffuse sky can light every pixel of a frame. A frame lit like that is
    warped whole and gains nothing.
 3. **Whole-scene PSF** (:mod:`~spindoctor.sim.render.optics.psf`) convolves the image
-   by a core-Gaussian-plus-Moffat-wing kernel, so the limb gradient, the
-   ring-edge gradient, and every star shape inherit one profile. The core is
+   by a kernel of a Gaussian core and a wing, so the limb gradient, the
+   ring-edge gradient, and every star shape inherit one profile. Each camera's
+   entry states the wing's form and where its values come from: a Moffat wing, or a
+   power-law wing that is flat inside an inner radius, falls as a power of the
+   radius out to an outer radius, and is zero beyond it. A scene's own
+   ``optics.psf`` block always has a Moffat wing. The core is
    elliptical (``sigma_v`` may differ from ``sigma_u``); ``w`` is exactly the
    fraction of the kernel's energy in the isotropic wing, and each term is
    normalized so the kernel conserves flux. Each instrument entry states
@@ -1578,7 +1672,7 @@ one inherited readout mode and ``distortion_residual: null`` drops the inherited
 residual. The merged entry is then checked as a whole, so removing a required key
 fails. A null removes nothing in an entry without a ``base``, or for a key the base
 doesn't have, so the load fails with a message that gives the key. That includes
-a key nested under a mapping the base lacks, such as a polarizer in a ``filters``
+a key nested under a mapping the base lacks, such as a combination in a ``filters``
 block the base doesn't state. A null list item fails too: a list replaces the
 base's whole list, so an item has nothing to remove. ``aliases`` and
 ``realism_cohort`` belong to one entry only. A base doesn't pass them on, so a
@@ -1634,8 +1728,8 @@ top-level value isn't a mapping. Within an entry, the load fails on:
   file that holds it), or a real cohort camera that two entries both claim (the
   message gives both entries);
 * anything the entry refers to but doesn't define: a default gain state missing
-  from its gain table, a clear filter or polarizer element missing from the
-  filter table, a default downlink table the entry doesn't list, or shape
+  from its gain table, a clear filter missing from the filter table, a default
+  downlink table the entry doesn't list, or shape
   defaults or an ``instrument_defaults`` entry for a mode the entry doesn't
   offer; and a ``generic`` entry without ``detector.calibrated_sky_if``, since
   every entry that doesn't set its own falls back on that value;
@@ -1655,18 +1749,15 @@ top-level value isn't a mapping. Within an entry, the load fails on:
   without a positive activation key; a mode the entry offers, gives shape
   defaults, or turns on although its detector model has no stage for the mode
   (see the detector-stage modes below); an unavailability reason for a mode the
-  entry offers; a filter or polarizer spelled other than canonically; a filter
-  table key that contains a polarizer, which no scene can select because a
-  scene's filter folds each polarizer onto its wheel's clear element before
-  lookup; a ``dark_sky_ceiling_if`` on an entry whose ``data_units`` is
-  ``raw_dn``, since the realism match applies the ceiling only to calibrated
-  frames; and a ``dark_sky_ceiling_if`` in a readout mode, since the realism
+  entry offers; a filter spelled other than canonically; a
+  ``dark_sky_ceiling_if`` on an entry whose ``data_units`` is ``raw_dn``, since
+  the realism match applies the ceiling only to calibrated frames; and a ``dark_sky_ceiling_if`` in a readout mode, since the realism
   match reads the ceiling from the ``detector`` block alone.
 
 Three rules shape what an entry may state. **Canonical filter spelling:** a
 scene's ``detector.filter`` is read element by element, stripped of spaces and
-upper-cased, so the filter table's keys and the polarizer names must already be
-in that form (``CL1+GRN``, ``P120``); the load fails on ``Red`` with a message
+upper-cased, so the filter table's keys must be written in that form
+(``CL1+GRN``, ``P120+GRN``); the load fails on ``Red`` with a message
 that says to write ``RED``. **Contiguous gain states:** the gain states are
 integers that run without a gap from the lowest one. Both ``{2: 28.0}`` and
 ``{0: ..., 1: ..., 2: ..., 3: ...}`` are contiguous. This lets the scene
@@ -1711,19 +1802,19 @@ values::
 Unit tests tie the catalog to the navigator's packaged configuration without the
 simulator reading it at load. Every entry's ``navigator`` section and detector
 must point at a block that exists, so an inherited ``detector`` fails there if the
-entry changes ``section``. Every entry's ``data_units`` must match its block's. A
-navigator block whose ``data_units`` is ``raw_dn`` reads a DN zero point for its
-star limit, so it must state ``star_flux_dn_per_s_vmag0``; without it the
-navigator would take the generic block's value. That value must match the entry's
-star zero point, converted to DN through the default gain state for a CCD, within
-half the place value of the last digit the navigator's config file writes, so
-``3.61e7`` is held to 5e4 and ``0.400`` to 5e-4. The navigator states its own
-value, so a simulator retune does not move what the navigator knows; the test
-fails when the two drift apart by more than the navigator value's rounding.
-Each binned readout mode an entry offers needs its own values in a raw-DN navigator
-block, under ``noise.by_binning``, and their zero point and read noise must match
-the simulator's, converted through the readout mode's gain, within the same
-rounding.
+entry changes ``section``. Every entry's ``data_units`` must match its block's.
+An entry whose block has ``star_photometry`` gives, under
+``navigator.star_photometry_states``, the readout mode and the gain state of every
+binning and gain state that it offers, spelled as keys of the photometry's mode and gain
+tables, and each spelled gain state's electrons per DN must be within 10% of the
+simulator's for that state. A navigator block whose ``data_units`` is ``raw_dn`` and
+that has no ``star_photometry`` must state ``star_flux_dn_per_s_vmag0``. That value must
+match the entry's star zero point, converted to DN through the default gain state for a
+CCD, within half the place value of the last digit the navigator's config file writes,
+so ``1.3e4`` is held to 500. The navigator states its own value, so a simulator retune
+does not move what the navigator knows; the test fails when the two drift apart by more
+than the navigator value's rounding. Only the generic camera's star limit reads these DN
+values; every other camera's limit reads its star photometry.
 
 The keys of an entry, all directly under the instrument's top-level key:
 
@@ -1753,8 +1844,13 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - ``section`` (and ``detector`` for a block with one entry per camera):
        the navigator block that the navigator reads the simulated frame with. It
-       supplies the marker, the saturation ceiling, the star-limit noise, the PSF
+       supplies the marker, the saturation ceiling, the star photometry, the PSF
        sigma, and the thresholds. The navigator reads the frame in this block's units.
+       ``star_photometry_states``, required when the block has ``star_photometry``:
+       for each binning that the entry offers, the readout mode (``mode``) and the key of
+       each gain state (``gain_states``, keyed by the entry's gain state, with ``0``
+       for a camera without gain states), spelled as the photometry's tables spell
+       them.
    * - ``detector_id``
      - no
      - The physical detector, which keys the fixed hot-pixel map and the
@@ -1815,9 +1911,13 @@ The keys of an entry, all directly under the instrument's top-level key:
    * - ``psf``
      - yes
      - ``truncation_px``, the kernel window, and optionally ``kernel``
-       (``sigma_v``, ``sigma_u``, ``w``, ``r0``, ``n`` in native pixels), the
-       kernel that the ``optics`` group applies. Without a kernel the frame
-       renders unblurred unless the scene states ``optics.psf``.
+       (``sigma_v`` and ``sigma_u`` in native pixels, ``w`` the wing's share of the
+       light, and ``wing``), the kernel that the ``optics`` group applies.
+       ``wing`` states its ``form``:
+       ``moffat`` with ``r0`` and ``n``, or ``power_law`` with ``index``,
+       ``r_inner``, and ``r_outer``, the outer radius at most ``truncation_px``.
+       Without a kernel the frame renders unblurred unless the scene states
+       ``optics.psf``.
    * - ``distortion_residual``
      - no
      - ``k1``, ``k2``, and ``nonradial_rms_px``: the distortion left after the
@@ -1843,8 +1943,10 @@ The keys of an entry, all directly under the instrument's top-level key:
      - no
      - ``throughput_e_per_s_per_if`` (electrons per second per native pixel at
        I/F 1.0, by filter combination, spelled canonically), ``clear`` (the
-       combination the star zero point refers to), and optionally
-       ``polarizer_clear`` (the clear element each polarizer folds onto) and
+       combination the star zero point refers to), optionally
+       ``polarizer_clear`` (each polarizer element and the clear element that
+       replaces it, for a camera whose calibration divides a polarizer frame by
+       the clear combination's efficiency), and optionally
        ``passbands`` (the name of a table in ``sim/instruments/passbands/`` of
        each combination's system transmission against wavelength, which a
        wavelength-dependent body property such as Titan's haze weights by the
@@ -1889,8 +1991,8 @@ detector-electronics effect, an archive-processing scar) the operator opts into
 one at a time. The modes are registered once in
 :mod:`spindoctor.sim.artifact_modes` -- the ``ARTIFACT_MODES`` registry
 is their single source of truth. Each :class:`~spindoctor.sim.artifact_modes.params.ArtifactMode`
-fixes the mode's name, its rendering stage (``telemetry`` or ``detector``), its
-parameters, its activation key with that key's meaning for the mode, and a sentence
+fixes the mode's name, its label (the name in words that the sim editor shows as the group's title, derived from the name unless the entry declares one), its rendering stage (``telemetry`` or ``detector``), its
+slot (its position in that stage's application order), its parameters, its activation key with that key's meaning for the mode, and a sentence
 saying what it plants. Each :class:`~spindoctor.sim.artifact_modes.params.ModeParam`
 gives a parameter's type as a schema annotation, such as ``NonNeg``, ``Unit``, or
 ``Literal['drop', 'keep']`` (see :doc:`dev_guide_schema`), its default, and what it
@@ -1980,7 +2082,7 @@ Telemetry-stage modes
 ---------------------
 
 Applied at the detector grid after readout, in the physical order of
-transmission (see :data:`~spindoctor.sim.artifact_modes.STRUCTURED_LOSS_ORDER`).
+transmission (see :data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`).
 Loss modes write the instrument's missing-data marker, its ``noise.marker_value``:
 0 on every shipped instrument. Garble and spikes write *wrong*
 values instead. In the Availability column, ``vgiss_*`` stands for the four Voyager
@@ -2075,16 +2177,19 @@ entries.
      - vgiss_*
      - ``probability``
 
-The telemetry sub-stage order is fixed: lossy compression runs first (a codec
-compresses, then packets drop), then the structured loss loop, then the
-archive-processing scars on the already-loss-bearing frame: the marks a ground
+The telemetry stage applies its modes in one loop, in the order of their slots
+(:data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`). Every telemetry
+applier takes the frame, the mode's resolved configuration, the mode's own random
+stream, and the stage's shared context
+(:class:`~spindoctor.sim.render.telemetry.loss.TelemetryContext`), and the stage
+finds each mode's applier in
+:data:`~spindoctor.sim.render.telemetry.stage.TELEMETRY_APPLIERS`. The commanded
+``truth_window`` holds the first slot: it sets the context's protected rectangle,
+which compression and the block and line losses leave clean. Lossy compression comes
+next (a codec compresses, then packets drop), then the structured losses, then the
+archive-processing scars, applied after the losses: the marks a ground
 pipeline leaves when it removes reseau marks and resamples the frame onto a
-corrected geometry (see :doc:`instruments/voyager_iss`)
-(:data:`~spindoctor.sim.artifact_modes.TELEMETRY_PRE_LOSS_ORDER`,
-``STRUCTURED_LOSS_ORDER``,
-:data:`~spindoctor.sim.artifact_modes.TELEMETRY_POST_LOSS_ORDER`). The
-commanded ``truth_window`` is resolved before the loop and passed to
-``missing_blocks`` as a protected rectangle.
+corrected geometry (see :doc:`instruments/voyager_iss`).
 
 Two loss modes draw the forms that a camera's real frames show. One computes its
 loss from the frame's content, and the other draws it from distributions measured on
@@ -2154,9 +2259,16 @@ Detector-stage modes
 
 Applied inside the detector electron chain, each at the physically right point (the
 readout dark with the dark current, banding in electrons pre-DN, fixed-pattern
-PRNU multiplicative pre-Poisson, serial tail as a post-gain DN undershoot). The
-:data:`~spindoctor.sim.artifact_modes.DETECTOR_MODE_ORDER` fixes only
-which mode's truth record is written first.
+PRNU multiplicative pre-Poisson, serial tail as a post-gain DN undershoot). Each
+chain lists its points, such as the collected light, the charge before shot noise,
+and the digitized DN, with the appliers of the modes that act at each. At each point
+the chain applies its active modes in slot order
+(:data:`~spindoctor.sim.artifact_modes.DETECTOR_MODE_ORDER`), each through its
+applier, which takes the plane, the mode's resolved configuration, the mode's own
+random stream, and the chain's shared context
+(:class:`~spindoctor.sim.render.detector.chain.DetectorContext`). A mode whose
+effect is a setting of a later step, such as ``bloom``'s length for the full-well
+cap, writes it to the context.
 
 Each mode renders only in the chains that have a stage for it, which its
 registry entry lists as
@@ -2386,7 +2498,7 @@ machinery turns "must not be confidently wrong here" into a passing assertion.
 
 **The known-error check.** A small second family inverts the reading. In these scenes
 the measured behavior *is* a wrong offset, for a reason that is understood but
-not yet fixed. There are 26. In 13 of them an ellipsoid body shades with the
+not yet fixed. There are 25. In 13 of them an ellipsoid body shades with the
 default lunar-Lambert law, and the navigator's Lambert template pulls the answer
 toward the Sun (see :ref:`sim-photometric-laws`): ``disc_subpixel_offset``,
 ``low_phase_limb_misconverge``, ``banded_planet_transit``, ``disc_structured_loss``
@@ -2394,18 +2506,13 @@ and its adversarial twin, ``two_moons``, the full-frame discs
 ``coiss_calib_nac_disc``, ``coiss_wac_disc``, ``gossi_disc``, and
 ``vgiss_1_nac_disc``, and the damaged moons ``coiss_nac_lossy_moon``,
 ``gossi_ict_moon``, and ``nhlorri_moon_raw``. These land 0.11 to 0.84 px off. The
-other thirteen:
+other twelve:
 
 - ``orbit_error_ringlet`` plants a radial catalog error. The declared-sigma
   covariance channel demotes its tier, but the bias survives.
 - In ``relief_psf_stray_light``, the disc correlation lands on the maximum of its
   high-pass surface, 0.99 to 1.00 px off, pulled by the relief that the smooth
   template lacks and by the same template bias.
-- In ``planted_rotation_star_field``, the translation is fitted about the corner
-  of the extended field of view rather than the frame center.
-- In ``titan_crescent_horns`` and its noiseless twin, the disc correlation,
-  whose template leaves the haze's ring of light out, locks onto that ring and
-  carries a medium-confidence success 9.30 px wrong.
 - In ``titan_haze_limb``, the disc correlation reads the edge of a haze the
   navigator does not model as the limb and carries a medium-confidence success
   7.0 to 7.4 px wrong.
@@ -2422,6 +2529,16 @@ other thirteen:
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``a_ring_low_opening``, the fit uses both edges of a narrow gap that the
   image resolves only near the ansa.
+- In ``roll_disc``, the moon's limb uncertainty is 5.26 px, above the 3 px that the
+  emission rule allows, so the simulated body model withholds its limb and its disc and
+  emits the blob alone. No technique fits the roll. The fused answer is the blob's, stated
+  with the roll left at 0, and it lands 7.07 to 7.11 px off as a low-confidence success.
+- In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb
+  and disc are withheld, and the limb fit runs on the crescent of the large moon instead.
+  That fit lands 11.0 to 12.3 px off with a roll near 0. The scene sits on the conflict
+  threshold: 18 of 24 draws are conflicted, and the 6 successes are low-confidence and
+  land 3.2 to 4.7 px off. The blob lands 3.3 to 6.8 px off, and the terminator fit, which
+  is not flagged spurious, lands 2.9 to 5.7 px off.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
 answer as correct behavior. So the scene also declares ``known_offset_error_px``
@@ -2499,6 +2616,40 @@ results.
 
 ``test_sim_mixed_defects.py`` navigates each scene once per run and takes about a
 minute on one worker.
+
+.. _sim-camera-roll:
+
+Camera-roll scenes
+------------------
+
+A technique that fits a camera roll states its shift about the boresight, so two
+techniques that see the same roll report the same shift. The ``camera_roll`` scene
+class (``tests/integration/sim_scenes/camera_roll/``) checks that on full-size frames.
+Each scene plants a roll of 1.2 to 1.4 degrees, well inside the camera's limit, turns
+roll fitting on, and puts its content about 300 px or more from the boresight. At that
+distance a roll of 1.3 degrees moves a feature by about 7 px, so a shift stated about
+the wrong point misses by several pixels. Each scene feeds a different kind of
+technique:
+
+- ``roll_limb_terminator``: an elongated moon at 50 degrees phase, whose limb is too
+  uncertain to emit, and a large moon at 130 degrees phase that runs off the frame
+  edge, whose lit crescent feeds ``BodyLimbNav`` and whose terminator feeds
+  ``BodyTerminatorNav``.
+- ``roll_ring_edges``: an inclined ringlet whose two edges are ellipses, so the edge
+  fit constrains both axes and the roll.
+- ``roll_disc``: an elongated moon at 30 degrees phase, built for
+  ``BodyDiscCorrelateNav``. Its limb is too uncertain to emit, and the disc is emitted only
+  beside a limb, so ``BodyBlobNav`` is the only technique that runs.
+- ``roll_sparse_stars``: five stars in one corner of the frame, which drive the
+  two-star path of ``StarUniqueMatchNav`` and then ``StarRefineNav``.
+- ``roll_stars_blob``: seven stars near the boresight, which measure the roll, and a
+  small moon 320 px away, whose ``BodyBlobNav`` does not measure the roll. The navigator
+  converts the blob's shift with the roll that the first pass agreed on.
+
+Each technique's answer in the full run is checked against the planted offset: a
+tolerance where the technique recovers it, and a known-error band where it misses for a
+reason given in the scene's comments. ``test_sim_camera_roll.py`` navigates each scene
+once per run.
 
 .. _sim-floor:
 
@@ -2634,11 +2785,10 @@ imports run one way. The dispatcher imports both renderers and the placement, th
 ellipsoid renderer imports the crater carving, and the mesh renderer imports the
 placement. No body module imports the dispatcher.
 
-**The typed body.** The scene radiance stage parses each ``bodies`` entry into the
-typed body, :class:`~spindoctor.sim.scene.truth_body.Body`
-(:func:`~spindoctor.sim.scene.validate.parse_body`). Under a planted roll the stage
-first turns the entry about the body's own center
-(:func:`~spindoctor.sim.render.roll.roll_body_params`; see
+**The typed body.** The scene radiance stage reads each ``bodies`` entry as the typed
+body, :class:`~spindoctor.sim.scene.truth_body.Body`, which the scene parse built. Under a
+planted roll the stage first turns the body about its own center
+(:func:`~spindoctor.sim.render.roll.roll_body`; see
 :ref:`the planted roll <sim-planted-roll>`), and it hands the roll to the body renderer,
 which turns the crater layout by it. A body that takes Titan's haze by name gets the
 haze in the column's keys
@@ -3408,17 +3558,16 @@ instead. The mesh renderer
 would silently ignore these keys, and a scene that asks for an effect must render
 it or fail loudly. The list is ``MESH_UNSUPPORTED_KEYS`` in
 :mod:`spindoctor.sim.scene.fields`, and ``mesh_unsupported_message`` there
-builds the refusal. The sim editor reads both: on a mesh body it disables every
-control that writes one of these keys, and it shows the refusal as the tooltip
-of that control and of every control and label inside it, so hovering any of
-them explains why it is disabled (see :ref:`sim-gui`).
+builds the refusal. The sim editor reads the list: on a mesh body it grays out
+each of these keys, with the reason in its tooltip, and a key that the body sets
+stays set, with the refusal shown in the body's panel (see :ref:`sim-gui`).
 
 The reverse rule holds too. The validator rejects the three
 mesh-only appearance keys, ``shading``, ``mesh_detail_octaves``, and
 ``pose_scatter``, on an ellipsoid body, including a body that doesn't state a
 ``shape_model``. The ellipsoid renderer would silently ignore them. That list is
 ``ELLIPSOID_UNSUPPORTED_KEYS`` beside ``MESH_UNSUPPORTED_KEYS``. The editor
-keeps their controls in one group, which it disables on an ellipsoid body.
+grays them out on an ellipsoid body, with the mesh's shape and pose keys.
 
 Silhouette ``anti_aliasing`` is consumed at oversample 1 only, on both render
 paths (an oversampled scene already resolves the limb on its own grid).
@@ -3835,19 +3984,16 @@ is the ring of light, which peaks at 0.43 of a white disc lit face-on about 7 px
 above the solid limb. The predicted
 terminator arc is emitted but dropped by its feature reliability before any
 technique runs (its reliability, computed as the SPICE-backed model does and
-capped by ``sin(155 deg)`` = 0.42, scores 0.24 against the 0.30
-``TERMINATOR_ARC`` threshold), and the haze-dragged blob centroid lands 17.4 to
-18.1 px off. The disc correlation, whose hard-limbed template leaves the ring of
-light out, locks onto that ring on every draw, 9.30 px off toward the sun
-against a sigma of 1.06 px, a medium-tier success, and it does not flag that
-answer spurious. So the body-witness veto
-(see :doc:`dev_guide_orchestrator_ensemble`), which declines a frame whose only
-surviving body offset is the centroid beside a spurious geometric fit, has
-nothing to read. The disc correlation sets a medium-confidence success, and the
-scene holds its error, and that error in sigmas, to bands. The noiseless sibling
+capped by ``sin(155 deg)`` = 0.42, scores 0.26 against the 0.30
+``TERMINATOR_ARC`` threshold), and the haze-dragged blob centroid lands 53.70 to
+53.71 px off. About 5% of the disc is lit, under the lit fraction the body model
+needs before it emits a disc feature, so the disc correlation does not run. The limb
+fit runs against the solid limb that the ring of light hides, lands 10.08 to
+10.16 px off, and flags that answer spurious, and the frame fails on every draw, its
+final confidence under the threshold. The noiseless sibling
 ``titan_crescent_horns_noiseless`` -- Poisson and read noise off, the same haze
-and phase geometry -- pins both biases deterministically (blob centroid 17.4 px
-off, disc correlation 9.30 px off), so the ring of light alone drives them. The
+and phase geometry -- pins both biases deterministically (blob centroid 53.71 px
+off, limb fit 10.09 px off), so the ring of light alone drives them. The
 haze evaluation is restricted to the bounding box of the body plus its halo (out
 to a detached shell's reach), so its cost scales with that box rather than the
 frame, and a body without an ``atmosphere`` block renders hard-limbed and
@@ -3985,15 +4131,18 @@ otherwise. The base is the mode-1 precessing ellipse (``a_px``, ``ae_px``,
 ``long_peri_deg``, and ``rate_peri_deg_per_day`` applied across
 ``time - ring_epoch``). Two perturbation families ride on it:
 
-- ``modes`` (m >= 2): resonantly forced radial modes,
-  ``r = a_px - amp_px cos(m (lam - peri_deg))``. An ``m = 2`` mode is the classic
-  two-lobed outer-B-ring edge shape; higher m gives the scalloped
+- ``modes``: radial modes with ``m`` from -90 to 90, each taking
+  ``amp_px cos(m (lam - peri))`` off the ellipse's radius for ``m`` other than 0,
+  and ``amp_px cos(peri)`` at every longitude for ``m = 0``, ``peri`` being
+  ``peri_deg`` turned at the mode's ``pattern_speed_deg_per_day``. The modes'
+  terms add. An ``m = 2`` mode
+  is the classic two-lobed outer-B-ring edge shape; higher m gives the scalloped
   multi-lobed edges of resonantly confined ringlets. The mode longitudes
   live in the ring-plane frame (measured from the ascending node), so the
   lobes foreshorten correctly under an inclined view. A mode's ``peri_deg``
   is its own longitude, apart from mode 1's ``long_peri_deg``, and three
-  things that move or bound mode 1 leave it alone: it stays fixed in time
-  (``rate_peri_deg_per_day`` precesses mode 1 only), the planted
+  things that move or bound mode 1 leave it alone: it turns only at its own
+  pattern speed (``rate_peri_deg_per_day`` precesses mode 1 only), the planted
   ``orbit_error.delta_long_peri_deg`` doesn't shift it, and
   ``declared_orbit_sigma.sigma_long_peri_deg`` doesn't describe it.
 - ``edge_wave``: a satellite edge wave -- the Daphnis/Pan signature -- a
@@ -4011,7 +4160,9 @@ otherwise. The base is the mode-1 precessing ellipse (``a_px``, ``ae_px``,
   the periodic statement of "the wave trails the moon, it does not lead
   it".
 
-Both families are idealized: the navigator predicts the same scalloped,
+An orbit's ``inclination_modes`` are drawn on the image side only (see
+:ref:`sim-ring-system`). Both families above are idealized: the navigator predicts
+the same scalloped,
 wave-perturbed boundaries the renderer draws, and the catalog scenes
 ``mmode_ringlet`` and ``edge_wave_gap`` pin that the planted pointing offset
 is recovered through m-modes and edge waves under inclined projection.
@@ -4100,6 +4251,10 @@ own band instead (see :ref:`sim-expected`).
 
 The instrument chapters list each camera's ring scenes and their measured
 outcomes.
+
+One scene, ``huygens_gap_catalog``, takes its features straight from the ring
+catalog in km through the catalog importer, every radial and inclination mode
+included, and a test holds the scene's features to the importer's output.
 
 These frames take longer to render and navigate than the rest of the catalog,
 most of it in the ring renderer at the oversampling the detector chain's blur
@@ -4392,8 +4547,8 @@ The scene classes (for example ``algorithmic_invariants``,
 ``phase_sweep_regular_body``, ``phase_sweep_irregular_body``, ``range_sweep``,
 ``noise_sweep``, ``multi_body_geometry``, ``regression``, ``artifact_sweep``,
 ``star_confounder``, ``ring_system``, ``expected_fail``, ``full_frame_cameras``,
-``mixed_content``, ``dense_rings``, ``mixed_defects``) scope what each scene is
-testing and are enforced by the structural test. The scene README at
+``mixed_content``, ``dense_rings``, ``mixed_defects``, ``camera_roll``) scope what
+each scene is testing and are enforced by the structural test. The scene README at
 ``tests/integration/sim_scenes/README.txt`` documents the schema alongside the
 code.
 
@@ -4613,8 +4768,9 @@ The bodies, the stars, and the ring system also have sections of their own,
 block is in :ref:`sim-instrument-config`.
 
 ``sky_counts`` (truth) sets the background-sky star field: ``a`` and ``b`` set the
-cumulative count law ``log10 N(<m) = a + b*m`` per square degree, ``density_factor``
-scales the count (1 is mid galactic latitude), and ``diffuse_e_per_px`` adds an
+cumulative count law ``log10 N(<m) = a + b*m`` per square degree (by default the law
+at galactic latitude 30 degrees, see :ref:`the count law <sim-sky-count-law>`),
+``density_factor`` scales the count (1 leaves it unscaled), and ``diffuse_e_per_px`` adds an
 optional flat diffuse-sky floor in the detector's native point-source unit (electrons
 per pixel on a CCD, DN per pixel on the Voyager vidicon). The sky stars are
 contaminants: the navigator receives no catalog for them, and they render through the
@@ -4683,6 +4839,27 @@ irregular-body scenarios use to render a lumpy mesh but predict its smooth
 (ellipsoidal) limit, or to predict the same body at a disagreeing pose. The
 override never moves the center, so the planted offset is still recoverable.
 See :doc:`dev_guide_navigation_models_body_simulated`.
+
+**Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
+``crater_scale_km``, ``albedo_variation``, and ``shape_class_hint``
+(:data:`~spindoctor.sim.scene.idealized.BODY_SHAPE_KEYS`), give a scene body an entry in
+the navigator's body definitions, the ``sky.body_shape`` section. They are catalog facts,
+so they cross the boundary like any idealized key, and a ``nav_override`` may set them. The
+body needs a name, because the section is keyed by upper-case name; a scene that sets one
+on an unnamed body is refused by
+:func:`~spindoctor.sim.scene.rules_body.check_shape_attributes_named`. The scene's
+``shape_class_hint`` type repeats the navigator's, since the observation's import chain
+forbids importing it, and a test holds the two equal.
+:meth:`ObsSim.from_file <spindoctor.obs.obs_inst_sim.ObsSim.from_file>` builds the entry
+with :func:`~spindoctor.sim.instruments.navigator_link.scene_body_shape_config`: one more
+override layer on the configuration the observation holds, carrying only the keys the body
+sets plus ``ellipsoid_rms_residual_basis: estimate`` when it sets the residual. It never
+carries ``radii_km``, ``spice_orbital_residual_km``, or ``min_blob_diameter_px``, which a
+scene cannot set. The navigator builds its models from the observation's configuration, so
+``load_body_shape`` returns the passed values inside that run, and the default
+configuration never sees the body. The renderer ignores these keys; the roughness a frame
+shows comes from the mesh and relief keys. A key left out takes the next tier of the
+lookup, so a body that reuses a cataloged name overrides only the keys it sets.
 
 .. _sim-ring-system:
 
@@ -4754,9 +4931,10 @@ an orbit's ``ae_px`` stays below its ``a_px``, a feature's ``orbit_error`` keeps
 drawn orbit closed, and the spokes' outer radius exceeds their inner one.
 
 **Unset keys.** An optional key that the block leaves out takes the default its
-declaration gives. The renderer, the orbit parser the navigator-side model shares
-(``ring_orbit_from_mapping``), and the sim editor read it through ``scene_value``
-in :mod:`spindoctor.sim.scene.fields`. Each default other than zero is a constant that
+declaration gives. The renderer and the sim editor read it through ``scene_value``
+in :mod:`spindoctor.sim.scene.fields`. The orbit builder shared with the navigator-side
+model (:func:`~spindoctor.sim.shared.ring.ring_orbit`) reads the typed ``orbit``
+block, and the navigator-side model reads its feature's typed fields. Each default other than zero is a constant that
 the declaration and the renderer share, such as
 :data:`~spindoctor.sim.scene.truth_ring.DEFAULT_RING_ALBEDO` or an edge's side from
 ``RING_SIDE_DEFAULTS``.
@@ -4777,7 +4955,8 @@ and ``navigable`` (default false). The kinds and their shape keys:
   ``density_wave_damping_px``: a density-wave train, typically non-navigable
   clutter riding on a sheet.
 
-Every kind requires ``kind``, ``tau``, and an ``orbit`` with ``orbit.a_px``. Each kind is
+Every kind requires ``kind``, ``tau``, and an ``orbit`` with its semimajor axis,
+``orbit.a_px`` or ``orbit.a_km``. Each kind is
 one member of a tagged union on ``kind``, and a member takes only the shape keys its kind
 draws, so a shape key on another kind is an unknown key of that kind. The shape keys
 follow one table, :data:`~spindoctor.sim.scene.idealized_ring.RING_KIND_SHAPE_KEYS`, read
@@ -4786,12 +4965,17 @@ widget the kind rejects, and the widget's tooltip says why. Each widget the kind
 shows the value the renderer will use: the stored value, or for an absent ``side`` the
 kind's default from ``RING_SIDE_DEFAULTS``, which the editor shows without writing it.
 When a switch makes a shape key required and the key is absent, the switch writes the
-starting value for that key. A rejected key fails validation.
+starting value for that key. A rejected key fails validation. A ``one-of`` key belongs
+to the group that places a band's outer edge: a ringlet and a gap set exactly one of
+``width_px``, ``width_km``, and ``outer_orbit``, and a ramp sets exactly one of
+``width_px`` and ``width_km``.
 
 ===========================  ========  ========  ========  ========  ========
 key                          ringlet   gap       edge      ramp      wave
 ===========================  ========  ========  ========  ========  ========
-``width_px``                 required  required  rejected  required  rejected
+``width_px``                 one-of    one-of    rejected  one-of    rejected
+``width_km``                 one-of    one-of    rejected  one-of    rejected
+``outer_orbit``              one-of    one-of    rejected  rejected  rejected
 ``side``                     rejected  rejected  optional  optional  rejected
 ``wavelength_px``            rejected  rejected  rejected  rejected  required
 ``density_wave_damping_px``  rejected  rejected  rejected  rejected  required
@@ -4807,21 +4991,70 @@ overlap, and the would-be annulus is only where tau doubles. A band is a
 The ``orbit`` map is the catalog orbit: the mode-1 precessing ellipse
 (``a_px``, ``ae_px`` (the eccentricity times ``a_px``), ``long_peri_deg``, and
 ``rate_peri_deg_per_day``, applied across the scene-level ``time`` minus
-``ring_epoch``), optional ``modes`` (``{m, amp_px, peri_deg}``:
-``r = a_px - amp_px*cos(m*(lam - peri_deg))``, the resonantly forced edge
-shape, where ``m`` is an integer of at least 2 because mode 1 is the base
-ellipse and ``peri_deg`` is the longitude of one of the mode's ``m``
-pericenters, fixed in time and untouched by the mode-1 ``orbit_error`` and
-``declared_orbit_sigma`` keys), and an optional satellite ``edge_wave``
+``ring_epoch``), optional radial ``modes``
+(``{m, amp_px, peri_deg, pattern_speed_deg_per_day}``:
+each taking ``amp_px*cos(m*(lam - peri))`` off the ellipse's radius, the resonantly
+forced edge shape),
+optional ``inclination_modes`` (``{m, amp_px, node_deg, pattern_speed_deg_per_day}``,
+below), and an optional satellite ``edge_wave``
 (``{amp_px, wavelength_px, edge_wave_damping_deg, lam0_deg}``: a damped
 sinusoid downstream of the perturbing moon's longitude ``lam0_deg``, whose sine
-argument is the arc length along the orbit over ``wavelength_px``). The edge
+argument is the arc length along the orbit over ``wavelength_px``). A radial
+mode's ``m`` is an integer from -90 to 90, and its ``peri`` is ``peri_deg``, the
+longitude of one of the mode's ``abs(m)`` pericenters at the ring epoch, turned at
+``pattern_speed_deg_per_day`` to the scene time. An ``m = 0`` mode is a breathing
+of the whole edge, ``-amp_px*cos(peri)`` at every longitude. A negative ``m`` draws
+the same shape as its positive twin and is accepted as the catalog writes it; the
+pattern speed alone sets the direction the pattern turns. The mode-1 ``orbit_error`` and
+``declared_orbit_sigma`` keys leave a mode's ``peri_deg`` alone. The edge
 wave's ``edge_wave_damping_deg`` and a ``wave`` feature's
 ``density_wave_damping_px`` are both the e-folding length of a damped wave's
 envelope. A ``wave`` feature's envelope decays radially, over ring-plane pixels
 outward of its launch radius. An edge wave's envelope decays in longitude, over
 degrees downstream of its launch longitude, and its ``edge_wave_damping_deg``
 is at most ``360 / pi``, about 114.59 degrees (2 radians).
+
+**Inclination modes.** An orbit's ``inclination_modes`` lift its edge out of the
+ring plane by ``amp_px*sin(m*(lam - node))``, where ``m`` is an integer from 1 to
+90 (1 tilts the edge as a whole) and ``node`` is ``node_deg`` turned at the mode's
+``pattern_speed_deg_per_day``. The renderer draws the height through the radial part
+of its shift in the orthographic projection, to first order
+``height * cot(B) * sin(lam)`` for the observer opening angle ``B``. The navigator-side model leaves inclination
+modes out, as the production ring model does, so they are structure that the image
+holds and the prediction leaves out.
+
+**Lengths in km.** Each ring-plane length that a catalog supplies has a km twin of its
+``_px`` key: ``a_km``, ``ae_km``, a radial or inclination mode's ``amp_km``,
+``width_km``, ``orbit_error``'s ``delta_a_km`` and ``delta_ae_km``, and
+``declared_orbit_sigma``'s ``sigma_a_km`` and ``sigma_ae_km``. A block sets at most
+one key of each pair. The ring system's ``km_per_pixel`` turns km into ring-plane
+pixels, so a system that gives a length in km sets ``km_per_pixel``, and
+``range_km`` with it. An orbit's radial lengths take the unit of its semimajor
+axis, and its ``orbit_error`` takes the same unit. An edge wave's ``amp_px`` and
+``wavelength_px`` stay in ring-plane pixels on either kind of orbit. The projection is
+orthographic in both units: one center, one opening angle, and one scale for the
+whole frame. Fitted to the perspective geometry of real frames, that projection
+leaves about 1.2 px RMS on a narrow-angle frame and 7 to 23 px RMS on close
+wide-angle views of the whole ring system.
+
+**Outer orbits.** A ringlet or a gap can give its outer edge an orbit of its own,
+``outer_orbit``, in place of a width, as the catalog does for a feature whose two
+edges have separate orbit fits. An ``outer_orbit`` takes every key of ``orbit``,
+in the same unit, and its semimajor axis exceeds the inner edge's.
+
+**The catalog importer.**
+:func:`~spindoctor.sim.scene.ring_catalog.catalog_ring_features` writes one planet's
+ring catalog from the navigator configuration as ``ring_system.features`` entries in
+km. A feature with both edges becomes a ringlet or a gap with an ``outer_orbit``, and
+a feature with one edge becomes an ``edge`` on the side that holds ring material.
+Each catalog mode up to 90 becomes an entry of ``modes``, mode 1, breathing modes,
+and negative modes included, and a mode above 90 becomes an inclination mode of
+wavenumber ``mode - 90``. The base orbit's fit residual becomes
+``declared_orbit_sigma.sigma_a_km``. A dated feature is written only when the scene
+time falls within its dates, and the result carries the catalog epoch for the
+scene's ``ring_epoch``. The catalog gives orbits only, so the caller chooses the
+optical depths and the sheets a gap is cut from. The ``dense_rings`` scene
+``huygens_gap_catalog`` is written this way.
 
 **Planted orbit error.** A feature's truth-side ``orbit_error`` map
 (``delta_a_px``, ``delta_ae_px``, ``delta_long_peri_deg``) displaces the
@@ -4885,22 +5118,93 @@ where it can.
 
 A background-sky star field is added by the truth-side top-level ``sky_counts``
 map: star counts are drawn from the cumulative law ``log10 N(<m) = a + b*m`` per
-square degree (interim mid-galactic-latitude values ``a = -3.1``, ``b = 0.34``),
-scaled by the frame's field of view and the ``density_factor`` multiplier, down
-to a faint cutoff, and rendered through the same flux/point-mass path as catalog
-stars. An optional ``diffuse_e_per_px`` adds a flat diffuse-sky floor,
+square degree, scaled by the frame's field of view and the ``density_factor``
+multiplier, down to a faint cutoff, and rendered through the same flux/point-mass
+path as catalog stars. An optional ``diffuse_e_per_px`` adds a flat diffuse-sky floor,
 expressed in the detector's native point-source unit (electrons per pixel on a
 CCD, DN per pixel on the Voyager vidicon, like the plane it adds to). The sky
 stars carry no catalog, so to the navigator they are pure confounders.
+
+.. _sim-sky-count-law:
+
+**The count law.** Star counts depend on galactic latitude: near the plane of the
+Milky Way there are more stars, and the count also rises faster toward faint
+magnitudes. The law of :func:`~spindoctor.sim.scene.truth.sky_counts_law` gives
+``a`` and ``b`` at any latitude. Each grows linearly with ``log10(1 / sin |lat|)``,
+which stops growing within 9.5 degrees of the plane. Its constants,
+:data:`~spindoctor.sim.scene.truth.SKY_COUNTS_LATITUDE_LAW`, are fitted to UCAC4 counts
+of Johnson V from 10 to 16, the range where UCAC4 is complete, on 1500 random
+one-degree patches of sky (``util/sim_realism/sim_realism_sky_counts.py``). A scene
+that leaves ``a`` and ``b`` out gets the law at galactic latitude 30 degrees, the
+median latitude of the sky. A scene that stands for a field at another latitude sets
+both keys from the table:
+
+.. list-table:: The count law by galactic latitude
+   :header-rows: 1
+
+   * - Latitude (degrees)
+     - ``a``
+     - ``b``
+     - Stars per square degree brighter than V 14
+   * - 0 to 9.5
+     - -2.852
+     - 0.411
+     - 786
+   * - 15
+     - -2.700
+     - 0.382
+     - 441
+   * - 20
+     - -2.607
+     - 0.364
+     - 309
+   * - 30 (the default)
+     - -2.480
+     - 0.340
+     - 190
+   * - 45
+     - -2.365
+     - 0.318
+     - 122
+   * - 60
+     - -2.297
+     - 0.305
+     - 94
+   * - 90
+     - -2.249
+     - 0.296
+     - 79
+
+The fit's RMS residual is 0.04 dex over V 10 to 16. Brighter than V 10 the law gives
+too many stars: 1.4 to 2.3 times the Tycho-2 count at V 8. Fainter than V 16, past the
+depth of UCAC4, the law is extrapolated.
+
+The law was checked against the image library's Cassini ISS and LORRI star frames. For
+each frame, the check finds the magnitude at which half of the frame's catalog stars
+are detected, and the part of the frame that is clear of bodies and rings. The law at
+the frame's galactic latitude gives the number of stars brighter than that magnitude
+in that area, and the check divides it by the number of catalog stars detected in the
+frame. The pass criterion was fixed before the comparison: a median ratio within a
+factor of 1.5, and two thirds of the frames within a factor of 2. Of the 21 frames, 12
+gave a pointing that enough of their stars agree on, so their stars could be measured.
+On those 12 the median ratio is 0.99, and 8 of the 12 frames lie within a factor of 2,
+so the check passes, with the second condition met exactly at its limit. The Voyager
+frames were left out of the check, because the simulator's Voyager plate scale is
+under review.
 
 Every star -- catalog or sky -- is a flux-normalized point source: its total
 signal is ``zero_point * 10**(-0.4 * vmag) * exposure_sec`` (the per-instrument
 photometric zero point, in electrons for a CCD or DN for the vidicon; it refers
 to the camera's clear filter, and a scene ``detector.filter`` scales it by that
 filter's throughput over the clear throughput), deposited as a sub-pixel-positioned
-point mass in ``frame.point_e``. Its centroid is exact at oversample 1 and after the
-downsample of a scene the PSF blurs; a scene that asks for oversampling with no PSF
-pulls each star toward its pixel center in the downsample. The whole-scene optics PSF
+point mass in ``frame.point_e``. A scene blurred by a PSF deposits each star
+bilinearly on the render grid, and the PSF blurs the deposit before the downsample. A
+scene without a PSF deposits it bilinearly on the detector grid and spreads each
+detector pixel's share evenly over that pixel's block of render pixels, so the
+downsample returns the deposit of a detector-grid render; a bilinear deposit on the
+finer grid would reach the downsample unblurred and pull each star toward its pixel
+center. Without a PSF a star's centroid is therefore that of the detector-grid
+bilinear deposit, at every oversampling factor. The whole-scene optics PSF
 is the *only* convolution a star receives, so the rendered star profile is the scene
 kernel and its peak follows from the PSF. Pre-spreading a star would convolve it twice
 and widen it by sqrt(2). Sky stars follow the same rule, and the star hit-test
@@ -4910,8 +5214,8 @@ converted floor scenes carry an explicit ``optics.psf`` block.
 
 The faint sky-count integral is truncated at the magnitude where a star's matched-filter
 signal drops to the read-noise floor over its PSF core
-(:func:`spindoctor.sim.render.radiance.stars.faint_sky_cutoff_mag`): fainter draws add nothing
-above the noise. The core counts as at least one pixel, since a core narrower than a
+(:func:`spindoctor.sim.render.radiance.sky.faint_sky_cutoff_mag`): fainter draws stay
+below the noise. The core counts as at least one pixel, since a core narrower than a
 pixel, as in a binned frame, still lands in one. That cutoff is an image-side rendering
 economy and is distinct from the navigator's own published-config detection limit
 (:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.star_max_usable_vmag`), which is derived from
@@ -4997,9 +5301,11 @@ The values come from Cassini raw/CALIB pairs: the CISSCAL efficiency and
 absolute-correction factors in each CALIB label, times a camera constant fitted
 on 12-bit pairs, with measured values for the combinations that 12-bit pairs
 cover. The clear throughputs are 1.45 million e-/s per I/F for the NAC and 13.5
-million for the WAC. A polarizer reads as the clear element of its wheel, as
-CISSCAL treats it. Setting a filter on a camera without a table, or one the
-table doesn't list, is a validation error, and so is setting ``filter``
+million for the WAC. A combination that holds a polarizer has its own entry, at
+its transmission for unpolarized light, and a calibrated frame through one reads
+the surface's I/F times that ratio, as the Cassini products do (see :ref:`the
+Cassini ISS chapter <coiss-filter-throughputs>`). Setting a filter on a camera without a table, or
+one the table doesn't list, is a validation error, and so is setting ``filter``
 together with ``exposure_ref_sec``.
 
 A scene that doesn't name a filter keeps the nominal scale its instrument entry
@@ -5053,7 +5359,7 @@ distortion's non-radial wander shrinks by ``b`` (``k1`` and ``k2`` act on the
 radius normalized to the frame), and the background sky's plate scale grows by
 ``b``. The sky's faint cutoff reads the readout mode's read noise. The navigator
 view states the binning, as a real label does, and its faint-star limit reads the
-readout mode's values from the navigator's own configuration (see
+readout mode's entries of the navigator's star photometry (see
 :ref:`sim-information-boundary`). Positions and sizes the scene states are in
 frame pixels whatever the readout mode. The realism match reads a cohort frame's
 readout mode from its size: a camera's full frame binned by ``b`` is its native
@@ -5186,32 +5492,22 @@ faint cutoff in a scene without a PSF counts a one-pixel core, since that frame 
 unblurred.
 
 ``instrument_config.noise`` may set the keys of the camera block's ``noise`` block:
-``saturation_dn``, ``marker_value``, ``read_noise_dn``,
-``star_flux_dn_per_s_vmag0``, and ``by_binning``. A scene leaves a key out to keep the
+``saturation_dn``, ``marker_value``, ``read_noise_dn``, and
+``star_flux_dn_per_s_vmag0``. A scene leaves a key out to keep the
 navigator block's value, and a scene that wants lost lines marked with NaN sets
-``marker_value`` to ``.nan``. On a binned frame the star limit reads its zero point and
-read noise from the ``noise.by_binning`` entry for the frame's binning. So a binned scene
-that pins
-``instrument_config.noise.read_noise_dn`` or
-``instrument_config.noise.star_flux_dn_per_s_vmag0`` must also pin the same key
-under ``instrument_config.noise.by_binning.<b>``, where ``<b>`` is the binning, and
-validation refuses one that doesn't.
+``marker_value`` to ``.nan``. The generic camera's limit offers only the unbinned readout. Only the
+generic camera's star limit reads ``star_flux_dn_per_s_vmag0`` and ``read_noise_dn``;
+every other camera's limit reads its star photometry, which a scene can't change.
 
 A scene is where values from outside the packaged configuration enter the navigator
 block, so every value a scene sets that the faint-star limit reads has the camera
-block's range. Every read noise is a finite number of at least 0, the unbinned one and
-each binned readout mode's alike. A read noise of 0 is an ideal detector, which the
-limit reads at its 1 DN noise floor. Every zero point is a finite, positive number, and
-so is ``star_psf_sigma``. Each key of ``noise.by_binning`` is a binning factor of at
-least 2, and each entry is a mapping that sets nothing but ``read_noise_dn`` and
-``star_flux_dn_per_s_vmag0``. A key is written as an integer, as YAML reads ``2:``, or
-as a string of digits without a leading zero, since a scene read through JSON carries
-every key as a string; a table that writes one binning both ways is refused. A float
-key such as ``2.0`` is refused, since it would otherwise merge into the navigator's key
-``2``. Validation also refuses a noise value that no frame of the instrument reads: an
-entry for a binning the instrument's readout modes don't offer, and on a
-calibrated-unit camera, whose star limit is a constant that does not read noise
-values, any table and any unbinned ``read_noise_dn`` or ``star_flux_dn_per_s_vmag0``.
+block's range. Every read noise is a finite number of at least 0. A read noise of 0 is an
+ideal detector, which the limit reads at its 1 DN noise floor. Every zero point is a finite, positive number, and
+so is ``star_psf_sigma``.
+
+A scene has no ``noise.by_binning`` key, so validation refuses one as an unknown key.
+Validation also refuses ``read_noise_dn`` and ``star_flux_dn_per_s_vmag0`` on a camera
+whose block has ``star_photometry``, because that camera's limit reads the photometry.
 See :doc:`dev_guide_observations`.
 
 ``instrument_config`` is idealized and crosses the information boundary
@@ -5224,16 +5520,15 @@ author from doing that, so the validator warns instead, with
 sites. It compares each ``noise`` key and each ``detector`` key with the
 ``instrument_config.noise`` key of the same name, and ``optics.psf.sigma_v`` and
 ``sigma_u`` with ``instrument_config.star_psf_sigma``. The shared names are
-``noise.read_noise_dn`` and ``detector.saturation_dn``. On a binned frame it also
-compares each ``noise`` key with the same key under
-``instrument_config.noise.by_binning.<b>`` for the frame's binning ``<b>``, which
-is the value the frame's star limit reads. When the two
+``noise.read_noise_dn`` and ``detector.saturation_dn``. When the two
 are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The
 scene editor carries the list through but doesn't edit it. When an edit
-separates a listed pair, Save Scene removes that path from the list, and the
-status bar reports it.
+separates a listed pair, the path stays in the list, so validation refuses the
+scene: the status bar gives the reason, and Save Scene refuses to write the file
+and shows the reason in its error dialog. The author corrects the list in the
+scene file.
 
 .. _sim-catalog-workflow:
 
@@ -5267,6 +5562,16 @@ change alters rendered output:
     answer where that answer is far off but not flagged spurious. On
     ``planted_rank1_ring_flat`` a band holds the error across the straight
     ring edge, the only direction that scene can measure.
+
+  One draw can land far from all the others for a reason explained by an issue.
+  Measured with the rest, that draw would set the limit for every draw, and a
+  later change that moved the typical error up to it would still pass. The
+  scene's file therefore lists such a draw in the technique's ``outliers``
+  list, by the one seed that sets it, with a ``#`` comment giving the reason.
+  The tolerance or band beside the list is measured over the other draws. The
+  outlier draw is held to a band of its own, measured on that draw with the
+  0.05 px margin, and the truth checks navigate it too, so a fix that brings it
+  back to the rest shows as a change.
 
   The default suite runs the algorithmic invariants and the technique-pinned
   regression tests, which read their limits from the scene files through
@@ -5395,9 +5700,28 @@ live preview. Launch it with:
    sd_create_simulated_image
 
 The editor is the :mod:`spindoctor.ui.sim_editor` package: a single
-``QMainWindow`` (``CreateSimulatedImageModel``) composed from one mixin per
-schema block, so each block's controls -- and any control group a later
-realism addition needs -- live in their own module:
+``QMainWindow`` (``CreateSimulatedImageModel``) composed of scene panels, one per
+scene block. A panel owns its controls, loads them from the scene, and writes its block
+back. For each key left out of the scene, it shows the value that
+``resolve_render_settings`` gives the renderer. It also shows the lines of any refusal
+about its block. The window holds the panels in a list and talks to each only through
+the ``ScenePanel`` protocol. After each panel edit it asks the artifacts panel to gray
+out the modes that
+the scene cannot use, since the camera, the detector model, and the quantization decide
+them. Every block is a panel: the scalar keys at the top level, ``spk_error``,
+``sky_counts``, ``expected``, ``detector``, ``noise``, ``optics``, ``oversample``,
+``artifacts``, each body, each ring feature, the ring system, and each star. Loading a
+scene keeps it as it is, and each panel loads its own keys from it, since the editor
+writes only the keys set by the operator. A new scene sets only the keys that a scene
+requires: ``instrument``, ``size_v``, ``size_u``, and ``random_seed``.
+
+Beside the panels, the window holds four plain objects: ``ObjectTabs`` (the tab bar and
+the object tabs), ``RenderDisplay`` (the picture and its status-bar labels), ``PsfPreview``
+(the PSF inset on the General tab), and ``SceneFiles`` (the scene files). The window keeps
+the edited scene. Each object reads it through a callable, since loading a scene replaces
+it, and each reaches the others only through the callables passed to it by the window: a
+right click on the picture shows the object's tab through one, and a drag reloads the
+object's panel through another.
 
 .. list-table::
    :widths: 30 70
@@ -5406,69 +5730,193 @@ realism addition needs -- live in their own module:
    * - Module
      - Controls / role
    * - ``main_window.py``
-     - Assembles the mixins; owns the cross-cutting scaffolding (data model,
-       render scheduling, window layout).
+     - Composes the scene panels and the four objects; owns the edited scene, the new
+       scene, the window layout, the action buttons, and the visual-aid toggles.
+   * - ``field_control.py``
+     - How one scalar key is edited, read from its field: the control's kind, range,
+       decimals, step, label, and tooltip come from the field's type, validators,
+       editor hint, description, default, and declared ``label``. A row's label is
+       the declared ``label``, else the field's name in words with the unit its name
+       ends in (``read_noise_dn`` reads "Read noise (DN)"; ``editor_label`` in
+       ``spindoctor.sim.scene.declare``), and its tooltip starts with the key. A
+       number holds as many decimals as its hint's ``decimals`` or ``step`` give,
+       else four, and shows its value without trailing zeros, in scientific notation
+       below 0.001. A number whose range spans at most one unit steps by 0.01 unless
+       its hint gives a step. An integer whose check accepts a few values (an
+       artifact mode's ``int_choice``) gets a list of those values, and a list of a
+       fixed number of numbers gets one number control per item, five to a line. A
+       field whose scene key differs from its name, such as an artifact-mode parameter
+       whose key is a Python keyword, is edited under the key held in its metadata
+       (``scene_key`` in ``spindoctor.sim.scene.declare``). A long row puts its
+       control below its label, so a panel fits a narrow tab.
+   * - ``scene_panel.py``
+     - The ``ScenePanel`` protocol and the controls generated from the typed scene's
+       field table. Each scalar field gets a row: a check box that says whether the
+       scene sets the key, and the control described by ``field_control.py``. A key
+       that is written true or left out, which a panel marks as a flag, has the check
+       box alone. A field that holds a typed block gets a nested group whose block the
+       scene carries only while one of its keys is set, or while an empty block loaded from a
+       scene is unedited, since an empty block can override a camera default. A field that
+       holds a list of
+       typed blocks gets an entry list: a group of rows per entry, a button that adds
+       an entry with every key unset, and a button on each entry that removes it. The
+       scene carries the list while it has an entry, and an empty list loaded from a
+       scene stays in the saved scene until the list is edited; removing the last entry
+       leaves the key out. A field that no generated control edits, such as a list of
+       numbers of any length, is listed as an exception for its panel to handle. A panel may give
+       some keys a list of choices read from the scene's camera, and may list keys that
+       the scene does not use, given its camera or its other keys, each with a reason:
+       such a row is grayed out, with the reason in its tooltip, but keeps its check
+       box while the scene sets the key. A panel shows each refusal line about its
+       block, and a panel that asks for it also shows a line about another key whose
+       reason refers to its block, such as a body's range required by ``spk_error``.
+       A required typed block, such as a ring feature's ``orbit``, also gets a nested
+       group. A required key's check box stays checked while the scene uses the key, and
+       a required key that the scene does not use can be cleared. ``limit_row`` narrows
+       a number row's range to a bound set by another key, keeping the value shown.
+       ``BlockPanel`` edits one top-level block, and ``TopLevelPanel`` edits a few
+       scalar keys at the top level of the scene.
+   * - ``detector.py``
+     - The ``detector`` and ``noise`` panels, in the Artifacts tab, every key
+       generated from the field table. An unset key shows the renderer's value: for
+       ``detector``, the camera's value in the scene's readout mode, with the well
+       and the signal scale stated as the frame uses them, so checking either row
+       renders the same frame; for ``noise``, the value that follows the camera's
+       noise and cosmic-ray groups of ``instrument_defaults``. The binning, gain
+       state, downlink table, and filter list the camera's readout modes, the gain
+       states of the selected mode (``Detector.gain_table``), its downlink tables,
+       and its filters. A downlink table or contour step is grayed out while the
+       frame's quantization does not read it (``QUANTIZATION_READERS``, which the
+       validator's rule reads too), and so is a filter or downlink table on a camera
+       that catalogs none. A noise key is grayed out when the scene's chain ignores it:
+       each chain declares the keys that it reads in ``NOISE_KEYS_READ``, beside the
+       chains, and a renderer test checks that changing each key changes a frame
+       exactly when its chain declares it. The reference exposure is grayed out the
+       same way on a chain that ignores it: ``EXPOSURE_REF_READERS``, beside
+       ``NOISE_KEYS_READ``, lists the chains that read it, and a renderer test checks
+       it the same way. A new scene omits both blocks and renders
+       the same as a scene file that leaves them out.
+   * - ``optics.py``
+     - The ``optics`` panel and the ``oversample`` panel, in the Optics tab, every key
+       generated from the field table: the PSF, the residual distortion, and the stray
+       light as nested groups, and the motion smear and the ghosts as entry lists. An
+       unset key shows the value used by the full render: the PSF and the distortion
+       that the render applies (the scene's own, the navigator-matched PSF, or the
+       camera's under the ``optics`` group of ``instrument_defaults``), the frame
+       center for an unset optical or stray-light center, and the full render's
+       oversampling factor (the fast preview always renders at 1). ``match_navigator``
+       is a flag, and while it is set the explicit kernel's keys
+       (``PSF_KERNEL_KEYS``) are grayed out. The stray light's direction is grayed
+       out for the radial model, and its center for the linear model.
    * - ``global_fields.py``
-     - Image size, planted offset and camera roll, exposure, seed, instrument
-       selector, camera-rotation-fit override, midtime, closest planet.
-   * - ``noise.py``
-     - Poisson, read noise, and the cosmic-ray rate (events per pixel per second), on
-       the General tab. The validator
-       accepts every control everywhere, but on the vidicon detector the Poisson and
-       read-noise controls change nothing (its DN-domain read noise comes from
-       ``noise.vidicon``). The cosmic-ray control works everywhere.
-   * - ``optics_tab.py``
-     - The Optics tab: PSF, motion smear, distortion, ghosts, the stray-light
-       panel, oversample, and the spacecraft-ephemeris error group. Each
-       optical sub-block is a checkable group under absent-key discipline.
+     - The General tab's panels, every key generated from the field table: a
+       ``TopLevelPanel`` of the scalar keys at the top level of the scene (``GENERAL_KEYS``,
+       with the cameras of the instrument catalog and the planets as choices), the
+       ``spk_error`` panel, the ``sky_counts`` panel, and the test-only ``expected``
+       panel. An unset noise seed shows the random seed, which the detector noise then
+       follows. The ``spk_error`` displacement keys are grayed out while the reference
+       range is left out, since the displacement scales with it, and the panel also shows
+       the refusal of a body's or the ring system's range, which ``spk_error`` makes
+       required. The ``expected`` panel shows the validator's refusal of a status and
+       tier that disagree. ``PsfPreview`` is the collapsible inset of the camera's star
+       PSF, with its sigma and FWHM, drawn again when the camera changes.
    * - ``artifacts_tab.py``
-     - The Artifacts tab: the instrument-defaults switch and the detector
-       override (every ``detector`` key but the filter) under per-key discipline --
-       an edit writes only its own key, so unedited keys keep tracking the
-       instrument catalog. The downlink table's first choice, ``camera default``, the
-       full well's lowest value, ``camera default``,
-       and the contour step's lowest value, ``default``, each remove their key. With
-       the instrument defaults on, each mode's row shows the values the defaults
-       give the mode.
-   * - ``stray_light.py``
-     - Stray-light amplitude, direction, model, radial center (its panel is
-       hosted in the Optics tab's stray-light group).
-   * - ``background_stars.py``
-     - Background-sky ``sky_counts`` controls (density factor, count-law a and
-       b, diffuse floor) behind a whole-block enable checkbox under absent-key
-       discipline, plus the scene-level ``star_catalog_scatter_px`` control
-       under the same discipline.
-   * - ``expected_outcome.py``
-     - The test-only ``expected`` block: a checkable Expected-outcome group on
-       the General tab (status, confidence tier, status reason).
-   * - ``body_tab.py`` / ``body_appearance.py`` / ``ring_tab.py`` /
-       ``ring_advanced.py`` / ``star_tab.py``
-     - The per-object tabs. The body tab carries geometry, shape model and mesh
-       controls, crater controls, and the navigation-override group
-       (``body_tab.py``); the truth-side appearance groups -- limb relief,
-       photometric law and opposition surge, albedo texture and its spots, disc
-       texture and its storms, transits, and the mesh-only shading / detail /
-       pose-scatter extras (enabled only for a mesh body) -- live in
-       ``body_appearance.py``, each under absent-key discipline. Ring tabs (one
-       per ``ring_system`` feature) carry the feature's kind and kind-specific
-       shape keys, navigability, optical depth, mode-1 catalog orbit, and
-       photometric truth scalars, with the shared projection geometry, phase
-       angle, and physical range on the first feature's tab (``ring_tab.py``);
-       the orbit's m-mode rows and satellite edge-wave group, the planted
-       orbit-error and declared-sigma groups, and the system-level azimuthal
-       (modulation / shadow / spokes) and moonlet-list (with propeller) truth
-       blocks live in ``ring_advanced.py``, under the same absent-key and
-       list-row disciplines. Star tabs carry position, magnitude, PSF, smear,
-       catalog label, and the per-star information-asymmetry controls (navigable
-       flag, catalog error, companion, variable-brightness delta).
+     - The ``artifacts`` panel and the Artifacts tab's layout: the
+       ``instrument_defaults`` groups and the ``adversarial`` flag, the ``detector``
+       and ``noise`` panels, and a mode panel per registered mode, grouped by stage.
+       An unset parameter shows the value used by the renderer
+       (``artifacts_effective_values``): ``resolve_mode_with_catalog`` with the
+       camera's map under the ``detector_artifacts`` group for a detector-stage mode,
+       as the renderer resolves it, then ``unset_render_values`` in
+       ``spindoctor.sim.artifact_modes`` for a key left unset by the scene, the
+       camera, and the registry. That function holds the renderer's own rules, which the
+       renderer calls too: a truncated frame's lines from its fraction, the centered
+       truth and cutout windows, the residual image's offset, a radiation transient's
+       charge at the full well, and a binned frame's gap sizes; any other unset number
+       is 0, except the fixed ``count`` of ``dead_pixels`` and ``dead_columns``, which
+       stays unset so that ``expected_events`` draws the count (a ``count`` of 0 asks
+       for no events and cannot be set beside ``expected_events``). A mode that the scene cannot use is grayed out with the reason
+       (``artifact_mode_reasons``): the camera does not offer it, the detector chain
+       does not render it, or compression cuts on a frame quantized to 8-bit words. So
+       is the camera's detector-artifacts group when it would turn on such a mode. The
+       tab scrolls up and down only. A test compares each unset row with the
+       renderer's resolved configuration on every camera, with and without the camera's
+       detector artifacts.
+   * - ``artifact_mode_rows.py``
+     - One mode's panel: a checkable group whose check box writes an empty map for
+       the mode, holding the generated rows of the mode's parameter type. Setting the
+       fixed ``count`` of ``dead_pixels`` or ``dead_columns`` unsets
+       ``expected_events``, and the reverse. A mode turned on by the camera's detector
+       artifacts says so in its title.
+   * - ``body.py``
+     - A body tab's panel, ``BodyPanel``, which edits one entry of ``bodies``. Its
+       rows are generated from ``Body`` and split over the sub-panels listed in
+       ``BODY_SUB_PANELS``: Shape, Mesh, Surface, Textures, Atmosphere, and Navigator.
+       Spots, storms, transits, and clouds are entry lists, and a transit added with
+       the add button starts with a shadow of the default radius, since a transit needs
+       a moon or a shadow. An unset row shows the value used by the renderer
+       (``body_effective_values``): the name given by the entry's position, the frame
+       center, the smaller of semi-axes a and b, the range given by the position, the
+       named body's published limb roughness, and, under ``nav_override``, the body's
+       own value of each idealized key. ``body_unavailable`` grays out a key that the
+       body does not use: a key or block drawn only for the other shape model, the
+       Minnaert exponent under another law, the haze column under a named
+       ``haze_model``, and the body-shape keys of an unnamed body. A set key stays set
+       when the shape model changes, and the panel shows validation's refusal. The
+       smallest crater radius stays below the largest. A finished rename that would
+       give two bodies one name, on either side of the boundary, is put back with a
+       status-bar message, using the validator's own name check. The semi-axes are
+       required, so their check boxes stay checked.
+   * - ``ring.py``
+     - A ring feature tab's panel, ``RingFeaturePanel``, which edits one entry of
+       ``ring_system.features``, and the ring system's panel, ``RingSystemPanel``, a
+       page of the first feature's tab that edits every other key of ``ring_system``.
+       The feature's rows are generated from ``RingFeature`` and split over the
+       sub-panels listed in ``RING_FEATURE_SUB_PANELS``: Feature, Orbit, and Errors.
+       The Feature page holds the radial shape keys of every kind, each generated from
+       the first kind's member that takes it, and ``ring_feature_unavailable`` grays out
+       a key that the feature's kind does not take, with the kinds that take it. A set
+       key stays set when the kind changes, and the panel shows validation's refusal,
+       so the operator sets a key that the new kind requires. The orbit's modes and the
+       system's moonlets are entry lists. An unset row shows the value used by the
+       renderer: the name given by the entry's position (``RING-FEATURE-1`` for the first
+       feature), the side filled by an edge or a ramp, and the frame center for the
+       system's center. Rows bounded by other keys follow the validator's rules: the
+       eccentric amplitude stays below the semimajor axis, the planted orbit error keeps
+       the drawn semimajor axis positive and the drawn eccentric amplitude below it, and
+       the spokes' inner radius stays below their outer radius. A finished rename that
+       would give two features one name is put back with a status-bar message. The panel
+       compares effective names itself, case-insensitively, so it rejects a duplicate while
+       another field is invalid. With ``spk_error`` set, a ring system without a range
+       shows the refusal on its page and in the ``spk_error`` panel; the editor leaves
+       the range for the operator to set. An added feature sets its name and the keys
+       required by a ringlet, and an added ring system sets only its opening angles.
+       The last feature cannot be deleted while the system holds azimuthal structure or
+       moonlets, since their page is on that feature's tab.
+   * - ``star.py``
+     - A star tab's panel, ``StarPanel``, which edits one entry of ``stars``, every key
+       generated from ``Star``. An unset row shows the value used by the renderer: the
+       name given by the entry's position (``SIM-1`` for the first star), the frame
+       center for the position, and the default PSF window. ``star_position`` reads a
+       star's catalog position for the preview's marks and for a drag. An added star
+       sets only its name.
    * - ``tabs.py``
-     - Object-tab lifecycle (the ``+`` tab, ordering, rebuild).
+     - ``ObjectTabs``: the tab bar, the object tabs, and the warning shown while two
+       bodies share a range. The ``+`` tab offers a new body, ring feature, or
+       star. Adding or deleting an object rebuilds every object tab from the scene,
+       bodies nearest first, ring features in list order, and stars by name, and deletes
+       each replaced panel (``deleteLater``), so the number of live widgets stays at the
+       number shown; a test counts them across rebuilds. Editing a body's range or a
+       star's name retitles and reorders that object's tab and keeps its panel.
    * - ``scene_io.py``
-     - Load / Save Scene (YAML) via :mod:`spindoctor.sim.scene`.
+     - ``SceneFiles``: Load / Save Scene (YAML) via :mod:`spindoctor.sim.scene`. A
+       save writes each value set by the operator as it is; a scene refused by validation
+       is not written, and the error dialog gives the reason.
    * - ``render_display.py``
-     - The picture (fast preview, then full render), its stretch, zoom, and
-       saturation overlay, PNG export, and the status bar's units-and-verdict line
-       and its word for the image on screen.
+     - ``RenderDisplay``: the picture (fast preview, then full render), its stretch,
+       pan, zoom, and saturation overlay, the selection and drag of an object, PNG
+       export, the render scheduling, and the status bar's units-and-verdict line and
+       its word for the image on screen.
    * - ``full_render.py``
      - The full render of the picture, run on a worker thread once the editor is
        idle (see :ref:`sim-editor-verdict-thread`).
@@ -5480,89 +5928,84 @@ realism addition needs -- live in their own module:
        :ref:`sim-editor-verdict-thread`).
    * - ``worker.py``
      - ``LatestRequestRunner``, the worker-thread runner both background renders use.
-   * - ``widgets.py`` / ``base.py``
-     - Shared widget helpers and the mixin-facing protocol.
-   * - ``body_mesh_keys.py``
-     - The editor's side of the mesh rule (see :ref:`sim-mesh-appearance`).
-       Switching a body to ``polyhedral_mesh`` disables every control that
-       writes a key in ``MESH_UNSUPPORTED_KEYS``, with the validator's refusal
-       as the tooltip of that control and of every control and label inside
-       it. It also moves the keys the body carried out of the scene into a
-       stash held for the session, so a mesh body the editor holds or saves
-       never carries a refused key, and the status bar lists the keys moved.
-       Switching the body back to an ellipsoid restores the stashed keys, the
-       controls, and their own tooltips. The same switch moves the body's
-       mesh-only keys (``ELLIPSOID_UNSUPPORTED_KEYS``) into the stash, and
-       switching back to a mesh restores them. A saved scene file doesn't
-       carry the stashed keys. Load Scene clears the stash, and deleting a
-       body drops its entry.
+   * - ``widgets.py``
+     - Shared widget helpers.
 
 The editor and the renderer read the same scene. The renderer draws the preview, and
 the editor's controls show the author what the scene holds. Each control shows the
 value the renderer draws with:
 
-* **Unset keys.** Leaving a key out means "use the default", and the control shows
-  the renderer's default. The tabs take every
-  default from the renderer. They read each optional key through
-  :func:`~spindoctor.sim.scene.fields.scene_value` with the renderer's default: the
-  body tab and its appearance groups take the defaults the scene types declare
-  (:mod:`spindoctor.sim.scene.truth_body`), and the background-sky controls use
-  :data:`~spindoctor.sim.scene.truth.SKY_COUNTS_DEFAULTS`.
+* **Unset keys.** Leaving a key out means "use the default". An unset row shows, grayed
+  out, the value used by the renderer. A panel asks the renderer for a value that the
+  renderer derives, and otherwise shows the default declared by the scene types.
+* **Values the editor cannot know.** A row is blank while its key is unset when the
+  panel cannot say the renderer's value and the scene types declare no default, or
+  when the panel marks the key ``UNKNOWN`` (``scene_panel.py``), as the optics panel
+  does for the PSF keys while the render does not apply a PSF. The row's tooltip says that the
+  renderer works the value out; for an ``expected`` key, it says that the test of the
+  navigated frame does. Examples are a body's ``km_per_pixel``, a haze's ``g2`` and
+  ``detached_px``, and the ``spk_error`` reference range. A row is blank as well when the
+  renderer's number lies outside the control's range, so checking the row cannot write
+  it; the tooltip gives the renderer's number. Examples are the 0 that turns off the
+  ``bloom`` mode's ``bloom_length`` and an unset ``noise_seed`` whose random seed is
+  larger than the largest noise seed. Checking a blank row writes the declared default,
+  or else the control's first or smallest value.
 * **Values outside a control's range.** A control shows the nearest end of its range.
-  For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum.
-* **Bodies whose name, center, or range is unset.** A body whose name is unset shows
-  the name the renderer gives it, from
-  :func:`~spindoctor.sim.scene.fields.default_body_name` (``SIM-BODY-1`` for the first
-  body). A body whose center is unset shows the frame center. A body whose range is
-  unset shows the range the renderer gives it, from
-  :func:`~spindoctor.sim.scene.fields.default_body_range_km` (1 km for the first body),
-  and its range control stays disabled. The renderer refuses to draw two overlapping
-  bodies unless both set a range, so checking **Set range (km)** writes the range the
-  control shows, and the author can make the default explicit without changing it.
-  Clearing the box removes the range. The editor counts an unset range at its default
-  when it picks a range for an added body and when it warns that two bodies share a
-  range.
+  For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum. An
+  integer too large for a Qt spin box, such as a ``random_seed`` of ``2**31``, shows a
+  blank, and the row saves the value as loaded.
+* **Bodies whose name, center, semi-axis c, or range is unset.** An unset name shows
+  the name given by :func:`~spindoctor.sim.scene.fields.default_body_name`
+  (``SIM-BODY-1`` for the first body), an unset center the frame center, an unset
+  ``semi_c_px`` the smaller of ``semi_a_px`` and ``semi_b_px``, and an unset range the
+  range given by :func:`~spindoctor.sim.scene.fields.default_body_range_km` (1 km for
+  the first body). Each follows the keys it derives from at the next redraw. The
+  renderer refuses to draw two overlapping bodies unless both set a range, so checking
+  the range's box writes the range shown, and the author can make the default explicit
+  without changing it. The editor counts an unset range at its default when it picks a
+  range for an added body and when it warns that two bodies share a range. An added
+  body sets its name, a range apart from the other objects, and the two required
+  semi-axes, and leaves every other key out.
 * **The navigation override.** The renderer ignores a body's ``nav_override``, and for
-  an override key that is absent the navigator uses the body's own value.
-  Turning the group on writes an empty override, so the navigator predicts the body
-  with its own shape model, mesh lumpiness, and pose until the author edits one of the
-  group's controls. An edit writes only that control's key, so a key the author has not
-  edited stays unset. While a key is unset, its control shows the body's own value and
-  updates when the author edits that value. Turning the group off removes the override.
-* **Values derived from other keys.** An unset ``semi_c_px`` is drawn as the smaller of
-  ``semi_a_px`` and ``semi_b_px``, and an unset center is the frame center. Their
-  controls update when the author edits a semi-axis or changes the frame size. Neither key is
-  written to the scene until the author edits its own control.
-* **On/off groups.** A group starts turned off when its block, or the key that turns it
-  on, is absent, because the renderer then draws none of it. An empty ring
-  azimuthal sub-block also starts turned off. While a group is off, its controls show
-  the values the editor writes when the group is turned on.
-* **Groups whose default is 0.** The renderer's defaults for the opposition surge's
-  amplitude, the pose scatter's sigma, and the spacecraft-ephemeris reference range are
-  all 0, so a group turned on at its default would change nothing. If the scene leaves
-  one of these blocks out, turning its group on writes a visible starting value instead
-  (0.3, 1 degree, and 1000 km), so the author sees an effect.
-* **The spacecraft-ephemeris reference range.** When the block is in the scene but leaves
-  the range out, its control shows ``unset``, at 0. While it shows ``unset``, the editor
-  leaves the key out of the scene, because the validator refuses an explicit 0 and the
-  renderer reads a missing range as 0. An edit to one of the block's other controls
-  keeps the scene's exact values for the rest, so a range finer than the control can
-  display survives.
+  an override key left out of the scene, the navigator uses the body's own value. Each
+  unset override row on the Navigator page shows that value, and the scene carries the
+  override while one of its keys is set.
+* **On/off groups.** A hand-written group starts turned off when its block, or the key
+  that turns it on, is absent, because the renderer then draws none of it. An empty
+  ring azimuthal sub-block also starts turned off. While a group is off, its controls
+  show the values written by the editor when the group is turned on.
+* **Rows whose default is 0.** The renderer's defaults for the opposition surge's
+  amplitude and the pose scatter's sigma are 0, so a body that sets either at its
+  default draws the same image as one that leaves it out. The body panel has no turn-on
+  box for these blocks; the author sets a nonzero ``amplitude`` or ``sigma_deg`` through
+  its row to see an effect.
+* **The spacecraft-ephemeris reference range.** The renderer reads a missing reference
+  range as 0, which the validator refuses as a written value, so the ``spk_error``
+  panel's displacement rows are grayed out while the range is left out.
 
-The GUI exposes the full scene parameter surface, so any scene that can be
-written by hand in YAML can also be built in the GUI. Two exceptions are
-carried through unedited rather than widget-exposed: the nested
-``instrument_config`` override mapping, and the hand-authored
-known-error check (``known_offset_error_px`` / ``known_offset_error_tol_px``) in
-the expected block. The expected-outcome panel keeps both keys across its enable
-toggle but offers no controls for either; they are baseline-measured values,
-authored in YAML. Scenes
-round-trip through the **Load / Save Scene (YAML)** buttons, so a scene rendered
-in the GUI can be saved as a catalog artifact and a catalog scene can be loaded
-back to edit; ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py``
-asserts the round-trip is loss-free over the full key inventory. The GUI is one
-peer, not the sole control surface; the YAML and the Python API are equally
-authoritative.
+.. _sim-editor-keys-without-controls:
+
+Every key of the scene's field table has an editor control except these, which a
+loaded scene carries through unedited:
+
+* ``instrument_config``, the overrides of the camera's published values, set in YAML
+  only;
+* ``published_equals_truth``, the key paths that a scene declares equal on purpose in
+  its own keys and in ``instrument_config``, set in YAML only;
+* ``expected.techniques``, each navigation technique's expected result keyed by the
+  technique's name, set in YAML only; and
+* ``schema_version`` and ``scene_name``, which the save writes from the file format's
+  version and the file's name.
+
+``test_every_scene_key_has_an_editor_control_that_writes_it`` in
+``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py`` sets every row of
+every panel, turns on every artifact mode, and adds an entry to each entry list, then
+checks that the keys written cover every key of the field table but these. It lists
+the same keys, each with its reason. Scenes round-trip through the **Load / Save Scene
+(YAML)** buttons, so a scene rendered in the GUI can be saved as a catalog artifact and
+a catalog scene can be loaded back to edit, and the same test file checks that the
+round trip keeps every key. The YAML catalog and the Python API are as authoritative
+as the GUI.
 
 .. _sim-editor-verdict-thread:
 
@@ -5576,6 +6019,9 @@ full renders, each a ``LatestRequestRunner`` from ``worker.py`` on its own worke
 thread. ``FullRenderRunner`` in ``full_render.py`` renders the offset-free picture.
 ``VerdictRunner`` in ``verdict.py`` renders the frame the navigator reads (see
 :ref:`Instruments <sim-instruments>`), and only for a scene with a planted offset.
+Each runner takes the function that its worker calls, and the window passes it on from
+its ``full_render_work`` and ``verdict_work`` arguments, so a test gives the window a
+stand-in render.
 
 - **Requests.** A request takes the next generation number and an independent deep
   copy of ``sim_params``. At most one render per runner runs. A request made while
@@ -5595,10 +6041,9 @@ thread. ``FullRenderRunner`` in ``full_render.py`` renders the offset-free pictu
   failure carries no scene, so only the cancel keeps an outdated failure off the
   status bar.
 - **Every scene change redraws.** Because both checks compare scenes, every change
-  to ``sim_params`` must request an update, even one that changes no pixel, such as
-  the midtime or a save that drops a stale ``published_equals_truth`` path. A change
-  that skips the update leaves the picture's scene behind the edited one, so the full
-  render and the verdict are never shown.
+  to ``sim_params`` must request an update, even one that leaves every pixel as it
+  was, such as the midtime. A change that skips the update leaves the picture's scene
+  behind the edited one, so the full render and the verdict are never shown.
 - **What uses the full render.** A saved PNG, the units-and-verdict line, and the
   saturation overlay. Saving while the preview is on screen renders the full image
   of the scene behind the picture on the UI thread first. If that scene is still the
@@ -5843,20 +6288,17 @@ instrument, on seven figures of merit:
    renderer.
 6. **Artifact rates** -- measured rates of lost/interpolated lines and
    single-pixel spikes, with a cross-frame split of spikes into stationary
-   (hot pixels, which recur at fixed detector positions) and transient
-   (cosmic rays), compared against the detector defaults.
+   (hot pixels, which recur at fixed detector positions and stand alone, their
+   frame's other spikes lying farther than 6 px away) and transient (cosmic rays,
+   and spikes with a closer neighbor, which are scene content), compared against
+   the detector defaults.
 7. **Technique diagnostics** -- for a handful of matched real/sim pairs the
    full navigator runs on both frames and the per-technique diagnostics
    (inlier counts, residual scatter, confidences) are tabulated side by
-   side.  The navigator predicts each star's signal without allowing for the
-   frame's filter, and on a simulated calibrated frame it predicts from a fixed
-   placeholder limit.  The star techniques' predicted SNR and brightness margin
-   therefore can't be compared between the real and simulated frames.  Two things
-   have to change before they can be: the prediction has to allow for the filter,
-   and the simulated frame needs a star limit worked out from the camera in place
-   of the placeholder.
-
-   .. The star prediction's filter handling and the placeholder limit are issue 899.
+   side.  The navigator predicts each star's signal from the same star limit on
+   both frames: the camera's star photometry at the frame's exposure, filter,
+   readout mode, and gain state.  So the star techniques' predicted SNR and
+   brightness margin compare the two frames directly.
 
 Matched frames
 --------------

@@ -14,7 +14,8 @@ stars behind the ring attenuate physically.
 
 Radial tau profiles by feature kind (``r_e(lam)`` the feature's perturbed
 orbit radius, ``w`` its radial width ``width_px``, distances in ring-plane
-radial units: the scene's ring-plane pixels times the oversampling factor):
+radial units: the scene's ring-plane pixels converted to render pixels by the render
+grid):
 
 - ``ringlet``: ``tau`` between ``r_e`` and ``r_e + w``.
 - ``gap``: the same band as a tau suppression (subtracts, clipped at zero).
@@ -72,10 +73,9 @@ ramp's clipped fraction, the wave envelope's float64 underflow).  The bounding
 changes rendering cost with feature count, never the rendered values.
 """
 
+import functools
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Any
 
 import numpy as np
 
@@ -98,20 +98,30 @@ from spindoctor.sim.render.rings.footprint import (
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import (
     FOOTPRINT_HALF_WIDTH_PX,
-    WAVE_UNDERFLOW_DAMPINGS,
     feature_boundaries,
     feature_breakpoint_radii,
     feature_sloped_band,
     feature_tau,
 )
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, scene_value
-from spindoctor.sim.scene.idealized_ring import DEFAULT_RING_KM_PER_PIXEL
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit
+from spindoctor.sim.scene.truth_ring import (
+    RingFeatureEntry,
+    RingFeatureOrbitError,
+    RingSystem,
+)
 from spindoctor.sim.shared.ring import (
     RingOrbit,
     ring_los_depth,
-    ring_orbit_from_mapping,
+    ring_orbit,
     ring_plane_from_sky,
     ring_radial_scale,
+)
+from spindoctor.sim.shared.ring_layout import (
+    RingFeatureLayout,
+    band_outer_orbit,
+    ring_feature_layout,
 )
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
@@ -124,7 +134,7 @@ __all__ = [
 
 @dataclass(frozen=True)
 class RingSystemMaps:
-    """Per-pixel maps of a rendered ring system on the (oversampled) grid.
+    """Per-pixel maps of a rendered ring system on the render grid.
 
     Parameters:
         intensity: Emitted ring brightness ``I`` per pixel (normalized signal
@@ -146,14 +156,14 @@ class RingSystemMaps:
 
 def render_ring_system(
     shape: tuple[int, int],
-    ring_system: Mapping[str, Any],
+    ring_system: RingSystem,
     *,
     center_v: float,
     center_u: float,
     node_deg: float,
     time: float = 0.0,
     epoch: float = 0.0,
-    oversample: int = 1,
+    grid: RenderGrid,
     spokes_seed: int = 0,
 ) -> RingSystemMaps:
     """Render a ring system's per-pixel intensity/transmission/depth maps.
@@ -161,21 +171,22 @@ def render_ring_system(
     The caller resolves the sky placement (planted offset, spacecraft-
     ephemeris parallax, camera roll -- a roll rotates the projected pattern,
     which is exactly ``node_deg`` plus the roll angle) and passes the final
-    center and node; orbit radii and widths are detector-pixel scene values
-    scaled to the render grid here.
+    center and node, in render pixels; orbit radii and widths are detector-pixel
+    scene values converted to render pixels here, through the grid.
 
     Parameters:
-        shape: The (oversampled) render-grid shape ``(V*os, U*os)``.
-        ring_system: The validated scene ``ring_system`` mapping.
+        shape: The shape of the planes drawn into, the render grid's frame plus any
+            margin.
+        ring_system: The scene's typed ``ring_system`` block.
         center_v: Ring-system center v on the render grid (offset applied).
         center_u: Ring-system center u on the render grid (offset applied).
         node_deg: Sky position angle of the ascending node, in degrees
             (camera roll already added).
         time: Scene time in TDB seconds (mode-1 pericenter precession).
         epoch: Ring epoch in TDB seconds.
-        oversample: The render-grid oversampling factor; radii and widths
-            scale by it, and the depth map converts back through it so
-            ``depth_km`` is grid-independent.  A pixel footprint is one
+        grid: The render grid.  Radii and widths convert to render pixels through
+            it, and the depth map converts back through it, so ``depth_km`` is the
+            same on every grid.  A pixel footprint is one
             render-grid pixel, so the box downsample to the detector
             integrates each boundary over exactly one detector pixel.
         spokes_seed: Seed for the azimuthal spoke field's realization
@@ -184,15 +195,11 @@ def render_ring_system(
 
     Returns:
         The rendered :class:`RingSystemMaps`.
-
-    Raises:
-        ValueError: If a feature's kind is not a renderable profile (the
-            validator rejects these; this guards direct callers).
     """
     size_u = shape[1]
-    geometry = ring_system.get('geometry') or {}
-    b_obs = float(scene_value(geometry, 'opening_deg_obs', 0.0))
-    b_sun = float(scene_value(geometry, 'opening_deg_sun', 0.0))
+    geometry = ring_system.geometry
+    b_obs = float(geometry.opening_deg_obs)
+    b_sun = float(geometry.opening_deg_sun)
     zero_maps = RingSystemMaps(
         intensity=np.zeros(shape, dtype=np.float64),
         transmission=np.ones(shape, dtype=np.float64),
@@ -202,18 +209,17 @@ def render_ring_system(
     # An exactly edge-on ring plane (either angle) renders nothing.
     if b_obs == 0.0 or b_sun == 0.0:
         return zero_maps
-    features = ring_system.get('features') or []
-    moonlets = ring_system.get('moonlets') or []
+    features = ring_system.features or ()
+    moonlets = list(ring_system.moonlets or ())
     if not features and not moonlets:
         return zero_maps
 
-    os = int(oversample)
     mu = abs(math.sin(math.radians(b_obs)))
     mu0 = abs(math.sin(math.radians(b_sun)))
     lit = (b_obs > 0.0) == (b_sun > 0.0)
-    phase_angle = math.radians(float(scene_value(ring_system, 'phase_deg', 0.0)))
+    phase_angle = math.radians(float(declared_value(ring_system, 'phase_deg')))
 
-    range_km = ring_system.get('range_km')
+    range_km = ring_system.range_km
     r, lam, radial_scale, y = _ring_plane_grid(
         shape,
         center_v=center_v,
@@ -246,6 +252,22 @@ def render_ring_system(
     crossing_pixels: list[NDArrayIntType] = []
     crossing_offsets: list[NDArrayFloatType] = []
     slopes: SlopeMap | None = None
+    km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
+    # An inclination mode's height shows in the orthographic projection as a shift
+    # across the line of nodes, which is a radial shift of height * cot(B) * sin(lam)
+    # in the plane the pixels are mapped to.  The image side draws it; the navigator
+    # side predicts without it, as the production ring model does.
+    height_to_radius = math.cos(math.radians(b_obs)) / math.sin(math.radians(b_obs))
+
+    def prepare(catalog: RingOrbit, feature: RingFeatureEntry) -> RingOrbit:
+        """Take a catalog orbit in ring-plane pixels to the orbit drawn on the grid."""
+        drawn = _orbit_with_error(
+            catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
+        )
+        if drawn.inclination_modes:
+            drawn = replace(drawn, height_to_radius=height_to_radius)
+        return grid.to_render_orbit(drawn)
+
     for feature in features:
         # The catalog orbit with the planted (truth-side) ephemeris error
         # applied on this side only -- the navigator predicts from the
@@ -253,11 +275,20 @@ def render_ring_system(
         # ring-plane longitude, so every orbital angle lives in the
         # ring-plane frame (the node angle entered only the sky projection
         # above).
-        orbit = _orbit_with_error(
-            ring_orbit_from_mapping(feature.get('orbit') or {}), feature.get('orbit_error')
-        ).scaled(float(os))
-        lo, hi = _feature_radial_bounds(feature, orbit, os=os, margin=footprint_margin)
-        placed.append(PlacedFeature(feature=feature, orbit=orbit, lo=lo, hi=hi))
+        orbit = prepare(ring_orbit(feature.orbit, km_per_pixel=km_per_pixel), feature)
+        layout = ring_feature_layout(feature, scale=grid.to_render(1.0), km_per_pixel=km_per_pixel)
+        outer_orbit = band_outer_orbit(
+            feature,
+            orbit,
+            layout,
+            km_per_pixel=km_per_pixel,
+            prepare=functools.partial(prepare, feature=feature),
+        )
+        lo, hi = _feature_radial_bounds(layout, orbit, outer_orbit, margin=footprint_margin)
+        item = PlacedFeature(
+            feature=feature, layout=layout, orbit=orbit, outer_orbit=outer_orbit, lo=lo, hi=hi
+        )
+        placed.append(item)
         slices = _annulus_bbox_slices(
             shape,
             center_v=center_v,
@@ -281,19 +312,19 @@ def render_ring_system(
                 continue
             r_sel = r_sub[sel]
             bounds = feature_boundaries(
-                feature, orbit, lam[sub_v, sub_u][sel], os=os, epoch=epoch, time=time
+                orbit, outer_orbit, lam[sub_v, sub_u][sel], epoch=epoch, time=time
             )
             accumulate_feature(
-                feature,
-                feature_tau(feature, r_sel, bounds, os=os),
+                item,
+                feature_tau(layout, r_sel, bounds),
                 tau=tau_map[sub_v, sub_u],
                 ap_weighted=ap_weighted[sub_v, sub_u],
                 ap_weight=ap_weight[sub_v, sub_u],
                 sel=sel,
                 phase_angle=phase_angle,
             )
-            breakpoints = feature_breakpoint_radii(feature, bounds, os=os)
-            band = feature_sloped_band(feature, bounds, os=os)
+            breakpoints = feature_breakpoint_radii(layout, bounds)
+            band = feature_sloped_band(layout, bounds)
             if not breakpoints and band is None:
                 # A density wave has neither, and it reaches over most of the frame.
                 continue
@@ -311,16 +342,16 @@ def render_ring_system(
                 if slopes is None:
                     slopes = SlopeMap.empty(shape)
                 slopes.add(band, r=r_sel, radial_scale=scale_sel, sel=sel, sub_v=sub_v, sub_u=sub_u)
-    grid = RingGrid(r=r, lam=lam, radial_scale=radial_scale)
+    ring_grid = RingGrid(r=r, lam=lam, radial_scale=radial_scale)
     all_crossings = _concat_int(crossing_pixels)
     split = split_sloped_pixels(
         slopes,
         all_crossings,
         placed,
         moonlets,
-        grid=grid,
+        grid=ring_grid,
         unclipped_tau=tau_map,
-        os=os,
+        render_grid=grid,
         epoch=epoch,
         time=time,
     )
@@ -333,10 +364,10 @@ def render_ring_system(
     # factor is exactly 1.0, and multiplying by it is the identity, so the
     # bounding changes cost, never values.
     for moonlet in moonlets:
-        propeller = moonlet.get('propeller')
-        if not propeller:
+        propeller = moonlet.propeller
+        if propeller is None:
             continue
-        a_m, reach = propeller_radial_reach(moonlet, propeller, os=os)
+        a_m, reach = propeller_radial_reach(moonlet, propeller, grid=grid)
         slices = _annulus_bbox_slices(
             shape,
             center_v=center_v,
@@ -353,7 +384,7 @@ def render_ring_system(
         if not bool(np.any(sel)):
             continue
         factor = propeller_tau_factor(
-            moonlet, propeller, r=r_sub[sel], lam=lam[sub_v, sub_u][sel], os=os
+            moonlet, propeller, r=r_sub[sel], lam=lam[sub_v, sub_u][sel], grid=grid
         )
         tau_view = tau_map[sub_v, sub_u]
         tau_view[sel] = tau_view[sel] * factor
@@ -396,9 +427,9 @@ def render_ring_system(
             split.curved_cells,
             placed=placed,
             moonlets=moonlets,
-            grid=grid,
+            grid=ring_grid,
             photometry=photometry,
-            os=os,
+            render_grid=grid,
             epoch=epoch,
             time=time,
         )
@@ -409,10 +440,10 @@ def render_ring_system(
     # Azimuthal structure (modulation, planet-shadow wedge, seeded spokes)
     # is albedo/illumination structure: it scales the emitted intensity and
     # leaves the optical depth -- and so the transmission -- untouched.
-    azimuthal = ring_system.get('azimuthal')
-    if azimuthal:
+    azimuthal = ring_system.azimuthal
+    if azimuthal is not None:
         intensity *= azimuthal_intensity_factor(
-            azimuthal, r=r, lam=lam, os=os, spokes_seed=spokes_seed
+            azimuthal, r=r, lam=lam, grid=grid, spokes_seed=spokes_seed
         )
 
     # Moonlet discs: opaque point-like bodies at the ring's depth.  Each
@@ -431,12 +462,12 @@ def render_ring_system(
             center_u=center_u,
             b_obs=b_obs,
             node_deg=node_deg,
-            os=os,
+            grid=grid,
         )
         if disc is None:
             continue
         (sub_v, sub_u), coverage = disc
-        amplitude = float(scene_value(moonlet, 'amplitude', 0.0))
+        amplitude = float(moonlet.amplitude)
         intensity[sub_v, sub_u] = intensity[sub_v, sub_u] * (1.0 - coverage) + amplitude * coverage
         transmission[sub_v, sub_u] = transmission[sub_v, sub_u] * (1.0 - coverage)
         mask[sub_v, sub_u] |= coverage > 0.0
@@ -444,10 +475,9 @@ def render_ring_system(
     depth_km: NDArrayFloatType | None = None
     if range_km is not None:
         assert y is not None
-        # dlos is positive toward the observer on the render grid; divide by
-        # the oversampling to return to detector pixels before the km scale.
-        km_per_pixel = float(scene_value(ring_system, 'km_per_pixel', DEFAULT_RING_KM_PER_PIXEL))
-        dlos_km = ring_los_depth(y, opening_deg_obs=b_obs) / float(os) * km_per_pixel
+        # dlos is positive toward the observer on the render grid; the grid
+        # returns it to detector pixels before the km scale.
+        dlos_km = grid.to_detector(ring_los_depth(y, opening_deg_obs=b_obs)) * km_per_pixel
         depth_km = float(range_km) - dlos_km
 
     return RingSystemMaps(
@@ -459,7 +489,7 @@ def render_ring_system(
 
 
 # Grid rows mapped to the ring plane at a time.  A strip's temporaries stay a few
-# megabytes on a 4,000-pixel-wide oversampled grid, where whole-grid temporaries
+# megabytes on a 4,000-pixel-wide render grid, where whole-grid temporaries
 # would each cost a fresh allocation larger than its arithmetic.
 _GRID_STRIP_ROWS = 256
 
@@ -568,31 +598,40 @@ def _concat_float(parts: list[NDArrayFloatType]) -> NDArrayFloatType:
     return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float64)
 
 
-def _orbit_with_error(orbit: RingOrbit, error: Mapping[str, Any] | None) -> RingOrbit:
+def _orbit_with_error(
+    orbit: RingOrbit, error: RingFeatureOrbitError | None, *, unit: RadialUnit, km_per_pixel: float
+) -> RingOrbit:
     """The catalog orbit with the planted per-feature ephemeris error applied.
 
     ``orbit_error`` is a truth key: the render side displaces the drawn
     feature by these deltas while the navigator predicts from the unmodified
     catalog orbit, so features are misplaced relative to the model (and to
     each other) exactly as real ring features are relative to their
-    published orbit solutions.  A negative ``delta_ae_px`` larger than the
-    catalog ``ae_px`` clamps at a circular edge (a negative radial amplitude is
-    not physical).
+    published orbit solutions.  A negative ``delta_ae`` larger than the
+    catalog ``ae`` clamps at a circular edge (a negative radial amplitude is
+    not physical).  The error is in the catalog orbit's unit, and an error in
+    km is turned into ring-plane pixels by the ring system's scale.
 
     Parameters:
-        orbit: The parsed catalog orbit, in detector pixels.
-        error: The feature's ``orbit_error`` mapping, or None.
+        orbit: The parsed catalog orbit, in ring-plane pixels.
+        error: The feature's planted orbit error, or None.
+        unit: The unit of the catalog orbit, which the error shares.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
         The orbit actually rendered.
     """
-    if not error:
+    if error is None:
         return orbit
+    delta_a, delta_ae = error.deltas(unit)
+    if unit == 'km':
+        delta_a /= km_per_pixel
+        delta_ae /= km_per_pixel
     return replace(
         orbit,
-        a=orbit.a + float(scene_value(error, 'delta_a_px', 0.0)),
-        ae=max(0.0, orbit.ae + float(scene_value(error, 'delta_ae_px', 0.0))),
-        long_peri=orbit.long_peri + float(scene_value(error, 'delta_long_peri_deg', 0.0)),
+        a=orbit.a + delta_a,
+        ae=max(0.0, orbit.ae + delta_ae),
+        long_peri=orbit.long_peri + float(declared_value(error, 'delta_long_peri_deg')),
     )
 
 
@@ -614,19 +653,22 @@ def _orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:
     reach = orbit.ae + sum(abs(mode.amp) for mode in orbit.modes)
     if orbit.edge_wave is not None:
         reach += abs(orbit.edge_wave.amp)
+    if orbit.height_to_radius != 0.0:
+        heights = sum(abs(mode.amp) for mode in orbit.inclination_modes)
+        reach += heights * abs(orbit.height_to_radius)
     return orbit.a - reach, orbit.a + reach
 
 
 def _feature_radial_bounds(
-    feature: Mapping[str, Any],
+    layout: RingFeatureLayout,
     orbit: RingOrbit,
+    outer_orbit: RingOrbit | None,
     *,
-    os: int,
     margin: float,
 ) -> tuple[float, float]:
     """The ring-plane radial band outside which a feature's tau is exactly 0.0.
 
-    The orbit's radial bounds widen by the kind's shape extent -- the band
+    The orbit's radial bounds widen by the layout's reach on each side -- the band
     width of a ringlet / gap / ramp, the unbounded side of a one-sided
     edge, and a wave train's decay length out to float64 underflow (beyond
     which its envelope is bitwise zero) -- plus ``margin``, which covers the
@@ -636,30 +678,21 @@ def _feature_radial_bounds(
     underflowed envelope), so restricting evaluation to the band is exact.
 
     Parameters:
-        feature: The validated feature mapping.
+        layout: The feature's radial layout, in render-grid units.
         orbit: The feature's orbit, scaled to the render grid.
-        os: The oversampling factor (scales the shape keys).
+        outer_orbit: The orbit of a band's outer edge, scaled to the render grid, or
+            None for a kind without a band.  A band's outer edge widens the upper bound.
         margin: The pixel-footprint safety margin in render-grid radial units.
 
     Returns:
         ``(lo, hi)`` in render-grid ring-plane units; ``hi`` is ``inf`` for
         an outward-unbounded edge and ``lo`` clips at zero.
     """
-    kind = str(feature.get('kind'))
     lo, hi = _orbit_radial_bounds(orbit)
-    if kind in ('ringlet', 'gap', 'ramp'):
-        hi += float(scene_value(feature, 'width_px', 0.0)) * os
-    elif kind == 'edge':
-        if str(scene_value(feature, 'side', RING_SIDE_DEFAULTS['edge'])) == 'in':
-            lo = -math.inf
-        else:
-            hi = math.inf
-    elif kind == 'wave':
-        hi += (
-            float(scene_value(feature, 'density_wave_damping_px', 0.0))
-            * os
-            * WAVE_UNDERFLOW_DAMPINGS
-        )
+    lo -= layout.inward_reach
+    hi += layout.outward_reach
+    if outer_orbit is not None:
+        hi = max(hi, _orbit_radial_bounds(outer_orbit)[1])
     return max(lo - margin, 0.0), hi + margin
 
 

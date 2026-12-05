@@ -24,8 +24,9 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
 
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.scene.declare import declaration_of, typed_blocks
+from spindoctor.sim.scene.declare import declaration_of, declared_value, typed_blocks
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_optics import OpticsSmear, OpticsStrayLight
 from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.support.types import NDArrayFloatType
 
@@ -186,7 +187,12 @@ _RING_BASE = frame_scene(
                     'ae_px': 1.0,
                     'long_peri_deg': 20.0,
                     'rate_peri_deg_per_day': 15.0,
-                    'modes': [{'m': 3, 'amp_px': 0.8, 'peri_deg': 40.0}],
+                    'modes': [
+                        {'m': 3, 'amp_px': 0.8, 'peri_deg': 40.0, 'pattern_speed_deg_per_day': 30.0}
+                    ],
+                    'inclination_modes': [
+                        {'m': 2, 'amp_px': 0.6, 'node_deg': 50.0, 'pattern_speed_deg_per_day': 20.0}
+                    ],
                     'edge_wave': {
                         'amp_px': 0.8,
                         'wavelength_px': 6.0,
@@ -370,12 +376,28 @@ def _same(first: tuple[NDArrayFloatType, str], second: tuple[NDArrayFloatType, s
     return bool(np.array_equal(first[0], second[0])) and first[1] == second[1]
 
 
+def _with_outer_orbit(scene: dict[str, Any], position: int) -> dict[str, Any]:
+    """A copy of a scene whose band at ``position`` gives its outer edge as an orbit.
+
+    The outer orbit copies the ringlet's full orbit, its modes, inclination modes, and
+    edge wave included, moved outward past the band's own semimajor axis.
+    """
+    features = scene['ring_system']['features']
+    band = copy.deepcopy(features[position])
+    outer = copy.deepcopy(features[0]['orbit'])
+    outer['a_px'] = band['orbit']['a_px'] + band.pop('width_px')
+    band['outer_orbit'] = outer
+    return _with(scene, ('ring_system', 'features', position), band)
+
+
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
     bases = {'bodies': _BODY_BASE, 'ring_system': _RING_BASE, 'artifacts': _ARTIFACTS_BASE}
     scene = bases.get(str(path[0]), _BASE)
     for needed, value in _CONTEXT.get(path, {}).items():
         scene = _with(scene, needed, value)
+    if path[:2] == ('ring_system', 'features') and path[3:4] == ('outer_orbit',):
+        scene = _with_outer_orbit(scene, int(path[2]))
     return scene
 
 
@@ -461,3 +483,24 @@ def test_a_left_out_cloud_center_renders_at_the_body_center() -> None:
     )
     path: Path = ('bodies', 0, 'atmosphere', 'cloud_blobs', 0, 'center_vu')
     _left_out_matches(base, path, [0.0, 0.0], other=[5.0, 4.0])
+
+
+def test_declared_value_returns_a_key_the_scene_sets() -> None:
+    """A key the block sets reads as itself."""
+    assert declared_value(OpticsSmear(dv_px=3.0), 'dv_px') == 3.0
+
+
+def test_declared_value_returns_the_default_of_a_key_left_out() -> None:
+    """A key the block leaves out reads as the default its declaration gives."""
+    assert declared_value(OpticsSmear(), 'object_class') == 'all'
+
+
+def test_declared_value_leaves_a_key_without_one_default_unset() -> None:
+    """A key declared with a meaning but no one default stays None."""
+    assert declared_value(OpticsStrayLight(), 'center_v') is None
+
+
+def test_declared_value_refuses_a_class() -> None:
+    """The reader takes a block, not the block's class."""
+    with pytest.raises(TypeError, match='not a typed scene block'):
+        declared_value(OpticsSmear, 'dv_px')

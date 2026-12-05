@@ -5,6 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import (
+    ROLLED_ARC_BORESIGHT_VU,
+    ROLLED_ARC_OFFSET_VU,
+    ROLLED_ARC_ROLL_RAD,
     ArcPolylineFactory,
     CirclePolylineFactory,
     DiscImageFactory,
@@ -12,9 +15,13 @@ from tests.spindoctor.nav_technique.conftest import (
     HorizontalStepImageFactory,
     NavContextFactory,
     NavFeatureFactory,
+    boresight_ext_vu,
+    rolled_ellipse_arc,
+    rolled_lm_refine,
 )
 
 from spindoctor.nav_orchestrator.nav_context import NavContext
+from spindoctor.nav_technique import nav_technique_ring_edge
 from spindoctor.nav_technique.diagnostics import RingEdgeDiagnostics
 from spindoctor.nav_technique.dt_fitting import CoarseSearchResult
 from spindoctor.nav_technique.nav_technique_ring_edge import (
@@ -851,6 +858,64 @@ def test_ring_edge_nav_3dof_emits_3x3_covariance(
     # up to 3 sigma of the reported rotation uncertainty as the
     # tolerance so tighter sigma estimates also tighten the test.
     assert np.isclose(result.rotation_rad, 0.0, atol=3.0 * result.sigma_rotation_rad)
+
+
+def test_ring_edge_nav_reports_a_rolled_offset_about_the_boresight(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_ring_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A roll fitted about the edge's centroid is reported about the boresight.
+
+    The centroid is 62 px from the boresight, so a 2 deg roll reported about the
+    centroid would miss by about 2 px.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 32.0)
+    vertices, outward = circle_polyline((100.0, 100.0), 32.0, 120)
+    feature = make_ring_feature(
+        'outer', vertices=vertices, outward_normals=outward, is_straight_line=False
+    )
+    boresight = (20.0, 30.0)
+    monkeypatch.setattr(
+        nav_technique_ring_edge,
+        'lm_subpixel_refine',
+        rolled_lm_refine(
+            boresight_vu=boresight_ext_vu(boresight),
+            roll_rad=float(np.deg2rad(2.0)),
+            offset_vu=(1.2, -0.7),
+        ),
+    )
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=boresight
+    )
+    result = RingEdgeNav().navigate([feature], context)
+    assert result.offset_px == pytest.approx((1.2, -0.7), abs=1e-9)
+
+
+def test_ring_edge_nav_seeds_a_rolled_frame_at_the_best_angle(
+    make_ring_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A 4 deg roll that moves the angle-0 seed 15 px off is recovered.
+
+    Seeded at angle 0, the fit is held near the wrong seed and lands about 13 px
+    off with the roll's sign wrong.
+    """
+    image, vertices, outward = rolled_ellipse_arc()
+    feature = make_ring_feature(
+        'edge', vertices=vertices, outward_normals=outward, is_straight_line=False
+    )
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=ROLLED_ARC_BORESIGHT_VU
+    )
+    result = RingEdgeNav().navigate([feature], context)
+    assert result.rotation_rad is not None
+    assert result.sigma_rotation_rad is not None
+    error_px = float(np.hypot(*np.subtract(result.offset_px, ROLLED_ARC_OFFSET_VU)))
+    assert error_px < 0.1
+    assert abs(result.rotation_rad - ROLLED_ARC_ROLL_RAD) < result.sigma_rotation_rad
 
 
 def test_ring_edge_nav_3dof_flat_edge_remains_rank_deficient(
