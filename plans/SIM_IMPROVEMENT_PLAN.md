@@ -138,12 +138,14 @@ fixes.
 **Exit:** changing the signal in one region of a frame leaves the noise elsewhere in that frame
 unchanged (met by #911); validation scenes assert against their planted truth (met by #905's
 truth-check part); a null body key behaves exactly as an absent one on every entry point (met by
-#900, #940, and #958); the realism match fails on a planted regression (arms with the
-regeneration below, done by PR #1034); adding a camera's tables is a YAML edit (met by #876).
+#900, #940, and #958); the realism match failed on a planted regression while it was a gate (armed by the
+regeneration below, done by PR #1034; since 2026-11-28 the match runs on demand and no test or CI
+step reads its record or bands); adding a camera's tables is a YAML edit (met by #876).
 
 The last step of Phase 1 is the realism-record regeneration. **Done (PR #1034, record of
 2026-11-17 on commit ea3c5442):** #989 landed first (PR #1004); the regenerated record arms the
-regression bands of #903 and so meets the "realism match fails on a planted regression" criterion,
+regression bands of #903 and so met the "realism match fails on a planted regression" criterion
+while the match was a gate (it is now an on-demand tool),
 and #961's sweep figures were regenerated in the same pass.
 
 Phase 1b starts now: the realism-record regeneration (with #961) and #989, its prerequisites,
@@ -202,7 +204,7 @@ coverage of a body too large for the frame the seam fix shares.
 row not yet started was #842 with #646: no check compared where a simulated limb's brightness
 gradient peaks with a real limb, and the limb-bias harness measured a simulated ridge half a pixel
 from the deployed one. This phase's exit asks for that check, and the realism match now makes it.
-The rows still open are #1110, #1414 (in progress), #1437, #1461, #1398, and the speed targets of #1127 (now #1182);
+The rows still open are #1110, #1461, #1398, and the speed targets of #1127 (now #1182);
 their order is not yet set. #1163, #1094, and #1115 are done. The two realism limb-comparison rows #1283 and #1284
 and the row that affects no current scene (#1057) are deferred and are in the Deferred section.
 
@@ -398,7 +400,8 @@ budgets can guard the rest; #1070 (in the Deferred section) goes with #1015.
 **Exit:** the issues above are closed. No render module reads the scene dict. The navigator's
 simulated models accept only the idealized types, and `ObsSim` holds no truth attribute. Each stage
 applies its artifact modes in one loop over the registry. No function in the radiance, atmosphere,
-ring, body, or detector-parameter modules is longer than about 100 lines. Every scene key has an
+ring, body, or detector-parameter modules is longer than about 100 lines, apart from the ring
+renderer's split under #1018, which follows #909 in Phase 4 and is not a condition of this exit. Every scene key has an
 editor control generated from its declaration, or a documented exception. Every committed render
 reproduced unchanged through the phase, apart from #1015's and #1074's explained moves.
 
