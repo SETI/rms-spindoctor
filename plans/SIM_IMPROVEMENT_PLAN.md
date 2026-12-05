@@ -204,7 +204,7 @@ coverage of a body too large for the frame the seam fix shares.
 row not yet started was #842 with #646: no check compared where a simulated limb's brightness
 gradient peaks with a real limb, and the limb-bias harness measured a simulated ridge half a pixel
 from the deployed one. This phase's exit asks for that check, and the realism match now makes it.
-The rows still open are #1110, #1461, #1398, and the speed targets of #1127 (now #1182);
+The rows still open are #1110, #1504, #1461, #1398, and the speed targets of #1127 (now #1182);
 their order is not yet set. #1163, #1094, and #1115 are done. The two realism limb-comparison rows #1283 and #1284
 and the row that affects no current scene (#1057) are deferred and are in the Deferred section.
 
@@ -397,7 +397,8 @@ Order: #1024, then #1028, then #1027, then #1026. #1015, #1016, #1018, #1019, an
 any order their own dependencies allow; #310 and #1025 follow #1026. #1066 goes first, so the
 budgets can guard the rest; #1070 (in the Deferred section) goes with #1015.
 
-**Exit:** the issues above are closed. No render module reads the scene dict. The navigator's
+**Exit:** the issues above are closed, apart from the ring renderer split of #1018, which follows #909
+in Phase 4 and is not a condition of this exit. No render module reads the scene dict. The navigator's
 simulated models accept only the idealized types, and `ObsSim` holds no truth attribute. Each stage
 applies its artifact modes in one loop over the registry. No function in the radiance, atmosphere,
 ring, body, or detector-parameter modules is longer than about 100 lines, apart from the ring
