@@ -11,6 +11,7 @@ import scipy.optimize
 from util.star_photometry.star_field import (
     StarCutout,
     _without_outliers,
+    as_psf_kernel,
     clipped_mean,
     fit_kernel_star,
     fit_psf_kernel,
@@ -99,7 +100,7 @@ def test_a_kernel_star_is_the_simulators_render() -> None:
     apply_psf(
         np.zeros_like(plane),
         plane,
-        **KERNEL,
+        kernel=as_psf_kernel(KERNEL),
         truncation_px=TRUNCATION_PX,
         grid=RenderGrid((SIZE, SIZE), OVERSAMPLE),
     )

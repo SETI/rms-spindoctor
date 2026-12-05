@@ -18,10 +18,10 @@ model, and its center for the linear model.
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from spindoctor.sim.instruments.schema import MoffatWing
 from spindoctor.sim.render.settings import RenderSettings, resolve_render_settings
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_optics import (
     DEFAULT_STRAY_LIGHT_MODEL,
@@ -59,8 +59,10 @@ def optics_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
 
     The PSF and the distortion are the ones applied by the render: the scene's own,
     the navigator-matched PSF, or the camera's.  The PSF keys are
-    :data:`~spindoctor.ui.sim_editor.scene_panel.UNKNOWN` while the render does not apply a PSF,
-    and an unset center is the frame center, in pixel-corner coordinates.
+    :data:`~spindoctor.ui.sim_editor.scene_panel.UNKNOWN` while the render does not apply
+    a PSF, and the wing's ``r0`` and ``n`` have a value only while that PSF's wing is a
+    Moffat wing, the form of a scene's own kernel.  An unset center is the frame center,
+    in pixel-corner coordinates.
 
     Parameters:
         scene: A scene mapping.
@@ -78,14 +80,13 @@ def optics_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
     psf = settings.psf
     values['psf'] = UNKNOWN
     if psf is not None:
-        sigma_v = float(declared_value(psf, 'sigma_v'))
         values['psf'] = {
-            'sigma_v': sigma_v,
-            'sigma_u': float(value_or(psf.sigma_u, sigma_v)),
-            'w': float(declared_value(psf, 'w')),
-            'r0': float(declared_value(psf, 'r0')),
-            'n': float(declared_value(psf, 'n')),
+            'sigma_v': float(psf.sigma_v),
+            'sigma_u': float(psf.sigma_u),
+            'w': float(psf.w),
         }
+        if isinstance(psf.wing, MoffatWing):
+            values['psf'] |= {'r0': float(psf.wing.r0), 'n': float(psf.wing.n)}
     distortion = settings.distortion
     if distortion is not None:
         for key in _DISTORTION_DEFAULTED_KEYS:

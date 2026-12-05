@@ -9,7 +9,6 @@ pixels, the instrument PSF kernel shrinks by ``b``, and an uncataloged mode is a
 validation error.
 """
 
-import dataclasses
 from typing import Any
 
 import numpy as np
@@ -21,6 +20,7 @@ from spindoctor.sim.instruments.resolvers import (
     cataloged_binnings,
     resolve_psf_kernel,
 )
+from spindoctor.sim.instruments.schema import MoffatWing, PowerLawWing, PsfKernel
 from spindoctor.sim.render.detector.detector_maps import detector_hot_pixel_map
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.optics.psf import binned_psf_kernel
@@ -190,22 +190,25 @@ def test_the_instrument_psf_shrinks_with_the_binning() -> None:
     scene = _scene('nhlorri', 4, artifacts={'instrument_defaults': True})
     native = resolve_psf_kernel('nhlorri')
     assert native is not None
-    binned = binned_psf_kernel(dataclasses.asdict(native), 4)
-    psf = settings_for(scene).psf
-    assert psf is not None
-    assert dataclasses.asdict(psf) | {'match_navigator': None} == binned | {'match_navigator': None}
+    assert settings_for(scene).psf == binned_psf_kernel(native, 4)
 
 
-def test_binned_psf_kernel_scales_only_the_radii() -> None:
+def test_binned_psf_kernel_scales_only_the_moffat_radii() -> None:
     """The radii divide by the binning; the wing fraction and index don't change."""
-    kernel = {'sigma_v': 1.2, 'sigma_u': 0.8, 'w': 0.1, 'r0': 3.0, 'n': 4.0}
-    assert binned_psf_kernel(kernel, 2) == {
-        'sigma_v': 0.6,
-        'sigma_u': 0.4,
-        'w': 0.1,
-        'r0': 1.5,
-        'n': 4.0,
-    }
+    kernel = PsfKernel(
+        sigma_v=1.2, sigma_u=0.8, w=0.1, wing=MoffatWing(form='moffat', r0=3.0, n=4.0)
+    )
+    assert binned_psf_kernel(kernel, 2) == PsfKernel(
+        sigma_v=0.6, sigma_u=0.4, w=0.1, wing=MoffatWing(form='moffat', r0=1.5, n=4.0)
+    )
+
+
+def test_binned_psf_kernel_scales_only_the_power_law_radii() -> None:
+    """The power-law wing's two radii divide by the binning; its index doesn't change."""
+    wing = PowerLawWing(form='power_law', index=2.5, r_inner=0.5, r_outer=18.0)
+    kernel = PsfKernel(sigma_v=1.2, sigma_u=0.8, w=0.1, wing=wing)
+    binned = PowerLawWing(form='power_law', index=2.5, r_inner=0.25, r_outer=9.0)
+    assert binned_psf_kernel(kernel, 2).wing == binned
 
 
 def test_a_calibrated_frame_keeps_its_i_over_f_when_summed() -> None:

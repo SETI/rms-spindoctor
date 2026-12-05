@@ -40,7 +40,11 @@ gossi:
     # gain state is not confirmed: only 9 clean stars were taken in it.  Longer
     # exposures were left out because their stars smear (#1278).  Radii in native
     # detector pixels.
-    kernel: {sigma_v: 0.36, sigma_u: 0.36, w: 0.25, r0: 2.0, n: 5.0}
+    kernel:
+      sigma_v: 0.36
+      sigma_u: 0.36
+      w: 0.25
+      wing: {form: moffat, r0: 2.0, n: 5.0}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion

@@ -31,7 +31,11 @@ nhlorri:
     # frames test the 1x1 kernel only through the 4x4 rescaling.  Rendered that
     # way the core matches the cohort (EE50 0.50 vs 0.59 binned px) and the wing
     # is too weak (EE80 0.66 vs 1.23; #848).  Radii in native detector pixels.
-    kernel: {sigma_v: 1.13, sigma_u: 0.87, w: 1.2e-2, r0: 2.0, n: 3.0}
+    kernel:
+      sigma_v: 1.13
+      sigma_u: 0.87
+      w: 1.2e-2
+      wing: {form: moffat, r0: 2.0, n: 3.0}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion
