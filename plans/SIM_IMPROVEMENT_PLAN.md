@@ -4,7 +4,7 @@
 
 **Hold (operator, 2026-12-04).** No new simulator issue starts until the operator lifts this hold; work in progress finishes.
 
-**Deferral (operator, 2026-12-01).** The operator deferred everything specific to Voyager, Galileo, or New Horizons LORRI, everything about Titan, the small detector artifact fixes, and the smaller realism refinements. Structure refactors and the editor, documentation, and naming cleanup are kept. Each deferred issue has a row of its own with its text unchanged, and the rows are in the Deferred section at the end, grouped as Titan and haze, one group for each mission, and a last group for generic work; the end of each row's first cell names the phase it came from. The plan has no priority column.
+**Deferral (operator, 2026-12-01).** The operator deferred everything specific to Voyager, Galileo, or New Horizons LORRI, everything about Titan, the small detector artifact fixes, and the smaller realism refinements. Structure refactors and the editor, documentation, and naming cleanup are kept. Each deferred issue has a row of its own with its text carried over and updated as its status changes, and the rows are in the Deferred section at the end, grouped as Titan and haze, one group for each mission, and a last group for generic work; the end of each row's first cell names the phase it came from. The plan has no priority column.
 
 *The order in which to work the simulator issues raised by
 `critiques/SIMULATOR_REALISM_CRITIQUE_2026-11-06.md` and
@@ -234,7 +234,7 @@ and the row that affects no current scene (#1057) are deferred and are in the De
 | #1418 | **Done (PR #1422).** Scenes that sit next to a threshold are held to "never confidently wrong" instead of to one draw's outcome. A scene near a threshold pinned the outcome of a single draw |
 | #1414 | **Done (PR #1438).** A scene's truth row names its outlier draws and measures its band over the others, so one outlier no longer widens the band for every draw. One outlier draw widens a scene's known-error band for every draw. Find a band rule that one outlier cannot widen |
 | #1437 | **Done (PR #1465).** The loss-adversarial tolerance is re-measured over the 24 standard draws and holds on every one. A simulator truth tolerance does not hold on 10 of its 24 draws: the fused tolerance of `star_field_structured_loss_adversarial`. Re-measure the tolerance over the draws |
-| #1461 | **Open; starts after the navigator PR 1459 merges.** The simulated body model gives its disc feature a per-pixel coverage and trims its template only where nearer bodies cover the whole pixel, the simulator half of #1099 (overlapping templates combined by coverage) | With the navigator half alone, overlapping simulated bodies still paint a dark outline in the navigator's combined template; emulated, the mutual-occlusion scenes' u error falls to within 0.02 px. |
+| #1461 | **Open; starts after the navigator PR 1459 merges.** The simulated body model gives its disc feature a per-pixel coverage and trims its template only where nearer bodies cover the whole pixel, the simulator half of #1099 (overlapping templates combined by coverage). With the navigator half alone, overlapping simulated bodies still paint a dark outline in the navigator's combined template; emulated, the mutual-occlusion scenes' u error falls to within 0.02 px. |
 | #1100 | **Done (PR #1141).** The cast-shadow march starts where each pixel's line of sight crosses the surface and counts only terrain between that point and the Sun, ground right at the point that turns from the Sun is shadowed though the smoothed normal faces it, a pixel whose normal faces away is marked shadowed so craters cannot light it, and a normal leaning away is laid just in front of the sky plane; against a brute-force truth on 18 bodies at phases 0 to 150 the renderer darkens no pixel at phase 0 (main 48), lights none of the pixels whose ground turns from the Sun (main 364), shadows none the truth leaves lit (main 3), and misses 19 of the 24,245 cast-shadowed sunward pixels (main 21), and the line-of-sight reading of #1107 had already cut the black pixels of an 80 px disc at 2% relief from 344 to none; against main, `relief_psf_stray_light` darkens 12 pixels by one display level and none of its 16 blob answers moves by more than 0.00002 px, and the two relief gallery images darken where ground turns from the Sun (388 pixels by up to 10 levels and 124 by up to 2). Relief terrain hidden from both the Sun and the camera is drawn as black shadow inside the lit disc, because the cast-shadow march has no visibility test; at phase 0 a 2% relief body has 344 black pixels on an 80 px sphere |
 | #1101 | **Done (PR #1137).** The haze source carries the factor of 1/4, the haze reflects as a finite column by Hapke's isotropic multiple-scattering approximation with the surface seen through the column's direct transmission, and Titan's haze is a body property (`haze_model: titan`) that depends on wavelength: the DISR optical-depth power law, the albedo above 144 km, and two-term Henyey-Greenstein fits to the DISR phase functions from 430 to 1078 nm, averaged over the scene filter's solar-weighted passband from the new Cassini passband tables. The haze hides the surface, and a line of sight past the limb sees the far half of the tangent column through the near half, so a haze thick along the grazing path hides the solid limb (a line-of-sight integration agrees to 0.4%); against seven real Cassini Titan frames in their own filters the disc is 16 to 44% darker and the forward ring 1.5 to 3.0 times fainter, and against Monte Carlo the multiple scattering runs about 22% low (#1191). The Titan scenes are exposed so the haze peak fills the 12-bit range as on real frames at similar phase (3.6 s at 155 deg, 7.3 and 7.5 s near 60 deg) and carry the camera's 12 e- read noise in place of 4 DN, which ends the draw-to-draw flips: on 16 distinct draws each, `titan_haze_limb` went from a medium success 0.03 px off to a medium success 7.35 to 7.55 px off at 6 to 7 sigma (#1190), the crescents from a low-tier 2.87 px to a medium-tier 10.19 px on every draw, the disc correlation locking on the ring of light (#1050), `titan_haze` from 0.04-0.06 to 0.49-0.54 px, and the generic-haze `haze_limb_base` from 0.030 to 1.0 px; the haze sweep checks were re-derived. The haze albedo sweep walks the haze's brightness on a body whose surface is black, so the navigator sees only the haze's own edge: up to albedo 0.3 no draw comes within 1 px (the frame fails or locks 41 to 59 px off), and at albedo 0.6 every draw lands 0.25 to 0.44 px off. Haze over a flattened body takes its emission angle from the surface normal. The simulated haze is about four times too bright: its single-scattering source lacks the factor of 1/4 |
 | #1236 | **Done.** **Affects no render.** The night-side haze tests also read halo pixels above the limb, `AtmosphereSpec`'s optional fields are positional, and three haze and passband modules have no API reference entry |
@@ -284,8 +284,8 @@ navigator's config files only to delete the camera-block keys nothing reads.
 | #1023 | **Done (PR #1138, with #1139).** The instrument entries are the only image-side source of detector physics, a scene's `detector` block sets the ceiling, well, bias, signal scale, and loss rate, the `noise` block holds only noise, the renderer reads the navigator config only for the marker and a scene's matched PSF, and the camera-block keys nothing reads are deleted; no committed render moves. Image-side detector physics comes from two configuration trees, and the noise block holds keys that are not noise | Moves scene keys, and lets a scene plant a mismatch between the true and believed saturation ceilings. It also deletes the camera-block keys nothing reads, the image-side keys it stops reading among them. |
 | #1072 | **Done (PR #1111).** The key, the control, and the fallback seeds are gone, the body renderers require the scene's seed, and the simulator integration tier passes with no committed render or baseline moved. **Affects no current scene.** A body's own `seed` key, and the editor's "Crater seed" control, never change a scene render; remove them and the fallback seeds behind them. A body renderer called directly without a scene seed, as some tests and tools do, then needs a seed passed in, and those direct renders change | Removes a scene key and an editor control before the typed scene declares every key. |
 
-Order: #988 and #1021 first, then #1022, #1017, and #1023, one at a time; #806's naming part (in the Deferred section) and
-#1072 land whenever they are ready.
+Order (all done): #988 and #1021 first, then #1022, #1017, and #1023, one at a time; #806's naming part (in the
+Deferred section) and #1072 landed as they were ready.
 
 Decisions needed before the work starts, asked one at a time: for #1017, whether each pair (banding,
 dark signal, hot pixels) is one effect or two.
@@ -395,7 +395,7 @@ its stars toward pixel centers (no committed scene does); each such move is expl
 
 Order: #1024, then #1028, then #1027, then #1026. #1015, #1016, #1018, #1019, and #1020 follow in
 any order their own dependencies allow; #310 and #1025 follow #1026. #1066 goes first, so the
-budgets can guard the rest; #1070 (in the Deferred section) goes with #1015.
+budgets can guard the rest; #1070 (in the Deferred section) waits on the operator's hold; #1015, which it was to go with, is done.
 
 **Exit:** the issues above are closed, apart from the ring renderer split of #1018, which follows #909
 in Phase 4 and is not a condition of this exit. No render module reads the scene dict. The navigator's
@@ -606,11 +606,11 @@ Code-structure critique items not taken, with the reason for each:
   the schema core is the top-level `spindoctor/schema/` package (#1021), which the navigator config
   shares now that its typing (#1029 and #1032) has landed.
 
-#856, #1000, #957, and #816 can land whenever their fixes are ready.
+#856, #1000, #957, and #816 are done.
 
 ## Track R: real-frame confidence (parallel)
 
-This track's #153 row (its bootstrap and calibration-validation parts) is in the Deferred section (Other); its Part 2 row sits in Phase 6 beside #903. The navigator's #1361 (the real-frame refit of confidence alphas and model-error floors, which
+This track's #153 row (its bootstrap and calibration-validation parts) is in the Deferred section (Other); its Part 2 row sits in Phase 6 beside #903. Part 1 (the bootstrap) was dropped by the operator on 2026-12-02; the calibration-validation part stays deferred. The navigator's #1361 (the real-frame refit of confidence alphas and model-error floors, which
 absorbed #230) comes first and is tracked in the navigator's plan; #153's Part 2 runs beside #903
 and its Part 3 follows #1361 and the transfer check (Phase 6).
 
@@ -657,7 +657,7 @@ Phase 8: alongside, finished last
 
 ## Deferred
 
-The rows below are deferred by the operator. Each moved here from its phase with its text unchanged. They are grouped as Titan and haze, one group for each mission, and a last group for generic and multi-mission work. The end of each row's first cell names the phase the row came from.
+The rows below are deferred by the operator. Each moved here from its phase with its text carried over and updated as its status changed. They are grouped as Titan and haze, one group for each mission, and a last group for generic and multi-mission work. The end of each row's first cell names the phase the row came from.
 
 ### Titan and haze
 
@@ -673,7 +673,7 @@ The rows below are deferred by the operator. Each moved here from its phase with
 | #1192 (was 2) | **Deferred (operator 2026-12-01).** **Affects no current scene.** Only the Cassini cameras have filter passbands, so a Titan haze on a Voyager, Galileo, or New Horizons camera is refused | |
 | #1197 (was 2) | **Deferred (operator 2026-12-01).** **Affects the albedo of every Titan scene, by an amount not yet known.** The Titan haze albedo table is a transcription of Tomasko et al. 2008 Table 2 that has not been checked against the paper, and its notes disagree with its rows | |
 | #794 (was 3) | **Closed, not planned (operator 2026-12-01).** The navigator refits the confidence alphas and floors on real frames (#1361), and the simulator never tunes them. The Titan haze calibration (`cross_sigma_scale` and the `TitanHazeNav` confidence anchors) was fitted on the haze render with the equator seam that #627 (done) removed; rerun the Titan campaign on the shipping render and refit both; the fit also predates the haze's single-scattering factor of 1/4 (#1101), so the refit runs after that fix | |
-| #1070 (was 3b) | **Deferred (operator 2026-12-01).** **Affects no current scene.** The haze layer places its body through the shared ellipsoid projection (with #1015, or just before it) | The haze layer keeps its own copy of the projection and the normals; the grid object is where a projection of a box of the frame belongs. |
+| #1070 (was 3b) | **Deferred (operator 2026-12-01).** **Affects no current scene.** The haze layer places its body through the shared ellipsoid projection (it was to go with #1015, which is done) | The haze layer keeps its own copy of the projection and the normals; the grid object is where a projection of a box of the frame belongs. |
 
 ### Cassini
 
