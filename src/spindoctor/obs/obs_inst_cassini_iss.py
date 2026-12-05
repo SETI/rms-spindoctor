@@ -1,6 +1,5 @@
 import re
 from collections.abc import Mapping
-from datetime import date, datetime
 from fractions import Fraction
 from typing import Any, cast
 
@@ -113,11 +112,12 @@ bundle, and whether the image file was raw or calibrated.
 The values are read from the host's ``dict``, which merges the PDS3 label and the VICAR
 header under the PDS3 names, except the two raw-product keywords of
 ``_RAW_PRODUCT_KEYWORDS``, which are read from the header.  The host gives each value the
-type the label parser gives it, and the two that a metadata document cannot hold are
-written as text and a list (see :func:`_document_value`).  A keyword filling several
-attributes is then split by position: ``EXPECTED_MAXIMUM``, ``FILTER_NAME``,
-``INST_CMPRS_PARAM``, ``INST_CMPRS_RATE``, ``OPTICS_TEMPERATURE`` and ``VALID_MAXIMUM``
-give their values in the label's own order, and each is published as the host gives it.
+type the label parser gives it, except a time, which it gives as the text its source
+writes.  A set is the one value a metadata document cannot hold, and it is written as a
+list (see :func:`_document_value`).  A keyword filling several attributes is then split
+by position: ``EXPECTED_MAXIMUM``, ``FILTER_NAME``, ``INST_CMPRS_PARAM``,
+``INST_CMPRS_RATE``, ``OPTICS_TEMPERATURE`` and ``VALID_MAXIMUM`` give their values in
+the label's own order, and each is published as the host gives it.
 A keyword given as one value fills the first of its attributes and leaves the rest None
 (see :func:`_element`).  Everything else keeps the form the host gives: a number stays a
 number and text stays text.
@@ -190,17 +190,13 @@ def _element(value: Any, index: int) -> Any:
 def _document_value(label: Mapping[str, Any], keyword: str) -> Any:
     """Return a keyword's value from the host's metadata in a form a document can hold.
 
-    The host gives each value the type the label parser gives it.  Two kinds of value
-    have no form in a metadata document, and the parser keeps a written form of each
-    beside the value.  A time, whether a :class:`~datetime.datetime` or a
-    :class:`~datetime.date`, is written as the parser's PDS3 form of it, which the parser
-    keeps under the keyword with ``_fmt`` appended.  A set is written as a list in the
-    label's order, which the parser keeps under the keyword with ``_list`` appended.  A
-    time or a set that the host took from the VICAR header has neither, because the label
-    parser did not read the header.  Then a time is written as the header writes it,
-    ``YYYY-DDDTHH:MM:SS.sss``, but without the final ``Z``; a date is written as
-    ``YYYY-DDD``; and a set is written as a sorted list.  Every other value is returned as
-    it is.
+    The host gives a time as the text its source writes, so a time is returned as it is:
+    in the PDS3 label's form, or, for a time the host took from the VICAR header alone,
+    in the header's form, ``YYYY-DDDTHH:MM:SS.sssZ``.  A set has no form in a metadata
+    document, so it is written as a list in the label's order, which the label parser
+    keeps under the keyword with ``_list`` appended.  A set that the host took from the
+    VICAR header has no such list, because the label parser did not read the header, and
+    is written as a sorted list.  Every other value is returned as it is.
 
     Parameters:
         label: The image's metadata, the host's ``dict``.
@@ -210,12 +206,6 @@ def _document_value(label: Mapping[str, Any], keyword: str) -> Any:
         The value, or None when the metadata does not give the keyword.
     """
     value = label.get(keyword, None)
-    if isinstance(value, datetime):
-        return label.get(
-            f'{keyword}_fmt', f'{value:%Y-%jT%H:%M:%S}.{value.microsecond // 1000:03d}'
-        )
-    if isinstance(value, date):
-        return label.get(f'{keyword}_fmt', f'{value:%Y-%j}')
     if isinstance(value, set | frozenset):
         return label.get(f'{keyword}_list', sorted(value))
     return value
