@@ -1,4 +1,4 @@
-"""NavFeatureSummary — one entry per emitted feature in NavResult.feature_inventory.
+"""NavFeatureSummary -- one entry per emitted feature in NavResult.feature_inventory.
 
 Carries enough information about each NavFeature for the curator to write a
 post-mortem entry into the per-image JSON metadata, including the gate

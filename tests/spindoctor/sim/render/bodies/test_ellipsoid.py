@@ -27,9 +27,10 @@ from spindoctor.sim.render.bodies.ellipsoid import (
 from spindoctor.sim.render.bodies.ellipsoid_grid import limb_band
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
 from spindoctor.sim.render.bodies.render import render_single_body
-from spindoctor.sim.render.bodies.spec import body_spec_from_params
 from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid, render_lambert_ellipsoid
 from spindoctor.support.types import NDArrayFloatType
 
@@ -51,8 +52,10 @@ def _detector(img: NDArrayFloatType, factor: int) -> NDArrayFloatType:
 # Settings at an effectively zero value
 # ----------------------------------------------------------------------------
 
+# The body states the Lambert law, which Minnaert at k = 1 reproduces.
 _ZERO_BODY: dict[str, Any] = {
     'name': 'B',
+    'photometric_law': 'lambert',
     'center_v': 64.3,
     'center_u': 63.6,
     'semi_a_px': 40.0,
@@ -73,8 +76,8 @@ _ZERO_SETTINGS: dict[str, dict[str, Any]] = {
 def _render_body(extra: dict[str, Any]) -> NDArrayFloatType:
     """The zero-test body, plus ``extra`` keys, drawn by the render path at oversample 1."""
     img = np.zeros((128, 128))
-    spec = body_spec_from_params({**_ZERO_BODY, **extra}, index=0)
-    render_single_body(img, spec, 0.0, shift_u=0.0, body_streams_seed=7)
+    spec = parse_body({**_ZERO_BODY, **extra})
+    render_single_body(img, spec, 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape))
     return img
 
 
@@ -107,26 +110,28 @@ _SMALL_ILLUMINATION = 0.7
 # full anti-aliasing, misses the 32 times truth by at most 0.41% and 0.016 px at
 # 4 px, 1.6% and 0.022 px at 8 px, and 0.19% and 0.0016 px at 16 px, all at
 # 90 deg phase.  Shading a body with relief at detector resolution instead missed
-# by 6% and 0.094 px at 4 px, 2.6% at 8 px, and 0.021 px at 16 px.
+# by 6% and 0.094 px at 4 px, 2.6% at 8 px, and 0.021 px at 16 px.  The bounds hold
+# Lambert bodies, so the bodies state that law.
 _SMALL_BOUNDS = {4.0: (0.02, 0.04), 8.0: (0.02, 0.025), 16.0: (0.005, 0.012)}
 
 
 def _small_body(diameter: float, oversample: int, *, relief: float) -> NDArrayFloatType:
     """A small body at 90 deg phase, averaged onto the detector grid."""
     semi = diameter / 2.0 * oversample
+    grid = RenderGrid((_SMALL_SIZE, _SMALL_SIZE), oversample)
     spec = EllipsoidBodySpec(
         semi_a_px=semi,
         semi_b_px=semi,
         semi_c_px=semi,
         illumination_angle=_SMALL_ILLUMINATION,
         phase_angle=math.radians(90.0),
-        oversample=oversample,
         limb_relief_rms=relief,
         relief_seed=3,
+        photometric_law='lambert',
     )
     size = _SMALL_SIZE * oversample
     center = (_SMALL_CENTER[0] * oversample, _SMALL_CENTER[1] * oversample)
-    return _detector(create_ellipsoid_body((size, size), center, spec), oversample)
+    return _detector(create_ellipsoid_body((size, size), center, spec, grid), oversample)
 
 
 @pytest.mark.parametrize('diameter', sorted(_SMALL_BOUNDS))
@@ -241,13 +246,13 @@ def _relief_body(case: dict[str, Any]) -> NDArrayFloatType:
     """A relief case's body, averaged onto the detector grid."""
     oversample, anti_aliasing = (1, 1.0) if case.get('aa') else (4, 0.0)
     scale = oversample
+    grid = RenderGrid((case['size'], case['size']), oversample)
     spec = EllipsoidBodySpec(
         semi_a_px=case['radius'] * scale,
         semi_b_px=case['radius'] * scale,
         semi_c_px=case['radius'] * scale,
         illumination_angle=math.radians(case['sun']),
         phase_angle=math.radians(case['phase']),
-        oversample=oversample,
         anti_aliasing=anti_aliasing,
         limb_relief_rms=case['rms'],
         limb_relief_corr_deg=case['corr'],
@@ -255,7 +260,7 @@ def _relief_body(case: dict[str, Any]) -> NDArrayFloatType:
     )
     size = case['size'] * scale
     center = (size / 2.0 + 0.3 * scale, size / 2.0 - 0.65 * scale)
-    img = create_ellipsoid_body((size, size), center, spec)
+    img = create_ellipsoid_body((size, size), center, spec, grid)
     return _detector(img, scale)
 
 
@@ -335,21 +340,21 @@ def test_albedo_spot_edge_is_sharp_on_the_working_grid() -> None:
     pixel, so no pixel of the working grid blends the two across the spot's edge.
     """
     size, oversample = 64, 4
+    grid = RenderGrid((size, size), oversample)
     smooth = EllipsoidBodySpec(
         semi_a_px=24.0 * oversample,
         semi_b_px=24.0 * oversample,
         semi_c_px=24.0 * oversample,
         illumination_angle=0.6,
         phase_angle=0.4,
-        oversample=oversample,
     )
     spotted = dataclasses.replace(
         smooth, albedo_texture=AlbedoTextureSpec(rms=0.0, spots=((20.0, 80.0, 25.0, 0.5),))
     )
     frame = (size * oversample, size * oversample)
     center = (size * oversample / 2.0 + 1.0, size * oversample / 2.0 - 3.0)
-    plain = create_ellipsoid_body(frame, center, smooth)
-    textured = create_ellipsoid_body(frame, center, spotted)
+    plain = create_ellipsoid_body(frame, center, smooth, grid)
+    textured = create_ellipsoid_body(frame, center, spotted, grid)
     lit = plain > 0.0
     ratio = np.round(textured[lit] / plain[lit], 12)
     assert set(np.unique(ratio).tolist()) == {0.5, 1.0}
@@ -370,20 +375,20 @@ def test_relief_body_smaller_than_a_pixel_renders_its_light(
     grid.
     """
     oversample = 4
+    grid = RenderGrid((16, 16), oversample)
     spec = EllipsoidBodySpec(
         semi_a_px=0.2 * oversample,
         semi_b_px=0.2 * oversample,
         semi_c_px=0.2 * oversample,
         phase_angle=0.3,
-        oversample=oversample,
         limb_relief_rms=0.02,
         relief_seed=4,
     )
     size = 16 * oversample
     center = (size / 2.0, size / 2.0)
-    rendered = render_ellipsoid_body((size, size), center, spec).intensity
+    rendered = render_ellipsoid_body((size, size), center, spec, grid).intensity
     monkeypatch.setattr(ellipsoid, '_lays_detail_on_detector_grid', lambda spec, field: False)
-    reference = render_ellipsoid_body((size, size), center, spec).intensity
+    reference = render_ellipsoid_body((size, size), center, spec, grid).intensity
     assert float(reference.sum()) > 0.0
     assert float(rendered.sum()) == pytest.approx(float(reference.sum()), rel=1e-9)
 
@@ -394,15 +399,23 @@ def test_relief_body_smaller_than_a_pixel_renders_its_light(
 
 
 def test_exact_limb_sample_renders_as_the_predicted_body() -> None:
-    """A smooth body with a working sample exactly on its limb renders as predicted.
+    """A smooth Lambert body with a working sample exactly on its limb renders as predicted.
 
     A radius-2 sphere at (4.5, 4.5) drawn at anti-aliasing 0.75 puts a sample of its
     3 times supersample grid exactly on each of its four axis limbs.  The surface
     there faces sideways, so at 90 deg phase the navigator's predicted body leaves
     the sunward one dark, and so must the renderer.
     """
-    spec = EllipsoidBodySpec(2.0, 2.0, 2.0, phase_angle=math.pi / 2.0, anti_aliasing=0.75)
-    rendered = create_ellipsoid_body((9, 9), (4.5, 4.5), spec)
+    grid = RenderGrid((9, 9))
+    spec = EllipsoidBodySpec(
+        2.0,
+        2.0,
+        2.0,
+        phase_angle=math.pi / 2.0,
+        anti_aliasing=0.75,
+        photometric_law='lambert',
+    )
+    rendered = create_ellipsoid_body((9, 9), (4.5, 4.5), spec, grid)
     projection = project_ellipsoid(
         (9, 9), (4.5, 4.5), 2.0, semi_b_px=2.0, semi_c_px=2.0, anti_aliasing=0.75
     )
@@ -451,7 +464,14 @@ def test_cratered_body_renders_on_a_one_pixel_axis(
         size: The frame dimensions (rows, columns).
         center: The body center (v, u).
     """
+    grid = RenderGrid(size)
     spec = EllipsoidBodySpec(
-        2.0, 2.0, 2.0, crater_fill=0.25, anti_aliasing=1.0, crater_seed=3, phase_angle=0.3
+        2.0,
+        2.0,
+        2.0,
+        crater_fill=0.25,
+        anti_aliasing=1.0,
+        crater_seed=3,
+        phase_angle=0.3,
     )
-    assert float(create_ellipsoid_body(size, center, spec).sum()) > 0.0
+    assert float(create_ellipsoid_body(size, center, spec, grid).sum()) > 0.0

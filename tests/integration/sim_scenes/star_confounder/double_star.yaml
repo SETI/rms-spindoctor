@@ -13,8 +13,9 @@ exposure_sec: 1.0
 # centroids the blend and recovers an offset biased by the photocenter shift,
 # distinct from a planted astrometric error.  The separation and delta-mag are
 # chosen so the bias stays comfortably inside tolerance.
-# Measured recovered-vs-planted error at this geometry: ~0.38 px (the companion
-# photocenter pull); the test tolerance is 0.6 px.
+# Measured recovered-vs-planted error at this geometry, at the camera's 0.4 DN
+# read noise: 0.050 to 0.056 px over 24 draws, what is left of the companion's
+# photocenter pull.  Under a 4 DN read noise the pull left about 0.38 px.
 optics:
   psf:
     match_navigator: true
@@ -23,11 +24,10 @@ stars:
   - name: N1
     v: 100.5
     u: 110.5
-    vmag: 2.5
+    vmag: 5.64
     companion: {sep_px: 2.5, delta_mag: 2.5, angle_deg: 40.0}
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
@@ -37,3 +37,10 @@ expected:
   status: success
   confidence_tier: low
   status_reason: single_star_only
+  techniques:
+    # star_confounder.  double_star's error is what is left of the unresolved companion's
+    # pull on the photocenter: 0.05 px at the camera's read noise, where a 4 DN read
+    # noise left 0.39 px.  lock_single_dense fails on 7 of the 24 draws; its numbers
+    # come from the 17 where it succeeds.
+    fused:
+      tolerance: {error_px: 0.052, worst_px: 0.056, spread_px: 0.006, margin_px: 0.05}

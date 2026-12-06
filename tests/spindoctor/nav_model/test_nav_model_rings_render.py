@@ -36,12 +36,14 @@ from typing import Any, cast
 import numpy as np
 import polymath
 import pytest
+from tests.packaged_sections import config_with_rings, packaged_rings, ring_catalog
 from tests.shims import FakeBackplane, FakeObs, RingBackplaneData, bare_nav_context
 from tests.shims.backplane import RingEdgeBackplane, edge_meshgrid
 
 import spindoctor.nav_model.nav_model_rings as nav_model_rings_module
 import spindoctor.nav_model.ring_visibility as ring_visibility_module
 from spindoctor.annotation import Annotations
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.geometry import RingAnnulusGeometry, RingEdgePolyline
@@ -293,36 +295,25 @@ def _gap_inner(a: float, *, rms: float = 8.0) -> dict[str, Any]:
     }
 
 
-def _ring_config(features: dict[str, Any], *, planet_entry: dict[str, Any] | None = None) -> Config:
+def _ring_config(features: dict[str, Any]) -> Config:
     """Return a ``Config`` whose SATURN ring catalog is exactly ``features``.
 
-    The bundled defaults are loaded first (so every other section keeps its
-    normal values), then ``rings.ring_features`` is replaced wholesale with a
-    single synthetic SATURN entry.
+    Every other section, and every other key of ``rings``, keeps its packaged value;
+    ``sky.rings.ring_features`` holds a single synthetic SATURN catalog.
 
     Parameters:
         features: Per-feature catalog entries keyed by feature name.
-        planet_entry: Optional full replacement for the SATURN planet block
-            (used by the config-validation tests); when given, ``features``
-            is ignored.
     """
-    config = Config()
-    config.read_config()
-    entry: dict[str, Any]
-    if planet_entry is not None:
-        entry = planet_entry
-    else:
-        entry = {
+    catalog = ring_catalog(
+        {
             'epoch': _EPOCH,
             'fade_width_pix': 10.0,
             'min_allowed_fade_width_pix': 2.0,
             'min_feature_pixels': 2.0,
             'features': features,
         }
-    config._config_dict['rings'] = dict(config._config_dict['rings'])
-    config._config_dict['rings']['ring_features'] = {'SATURN': entry}
-    config._update_attrdicts()
-    return config
+    )
+    return config_with_rings(packaged_rings(ring_features={'SATURN': catalog}))
 
 
 def _make_obs(ring_data: RingBackplaneData, *, shape: tuple[int, int] = _SHAPE) -> FakeObs:
@@ -510,7 +501,7 @@ def test_annulus_forced_at_low_resolution(monkeypatch: pytest.MonkeyPatch) -> No
     """Above the per-planet km/px threshold a single RING_ANNULUS is emitted.
 
     A 1500 km/px scene sits far above Saturn's
-    ``feature_emission.ring_annulus`` threshold, so every edge must
+    ``navigation.feature_emission.ring_annulus`` threshold, so every edge must
     collapse into one composite annulus.
     """
     config = _ring_config({'TESTR': _ringlet(80_000.0, 110_000.0)})
@@ -854,91 +845,6 @@ def test_min_res_at_radius_none_for_nonfinite_resolution(
 
 
 # ---------------------------------------------------------------------------
-# _render: config validation
-# ---------------------------------------------------------------------------
-
-
-def _entry_without(*keys: str, **overrides: Any) -> dict[str, Any]:
-    """Return a SATURN planet block with keys removed / overridden.
-
-    Parameters:
-        *keys: Keys deleted from the baseline block.
-        **overrides: Key / value pairs written over the baseline block.
-    """
-    entry: dict[str, Any] = {
-        'epoch': _EPOCH,
-        'fade_width_pix': 10.0,
-        'min_allowed_fade_width_pix': 2.0,
-        'min_feature_pixels': 2.0,
-        'features': {'TESTR': _ringlet(103_000.0, 107_000.0)},
-    }
-    for key in keys:
-        del entry[key]
-    entry.update(overrides)
-    return entry
-
-
-def test_missing_epoch_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A planet block without an epoch fails fast."""
-    config = _ring_config({}, planet_entry=_entry_without('epoch'))
-    model, _obs = _make_model(monkeypatch, _ramp_ring(), config)
-    with pytest.raises(ValueError, match='No epoch configured for planet SATURN'):
-        model.create_model()
-
-
-def test_non_string_epoch_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A non-string epoch fails fast with a type-naming message."""
-    config = _ring_config({}, planet_entry=_entry_without(epoch=12345))
-    model, _obs = _make_model(monkeypatch, _ramp_ring(), config)
-    with pytest.raises(ValueError, match=r'epoch for planet .SATURN. must be a string'):
-        model.create_model()
-
-
-def test_invalid_epoch_string_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An unparseable epoch string fails fast naming the bad value."""
-    config = _ring_config({}, planet_entry=_entry_without(epoch='not a date'))
-    model, _obs = _make_model(monkeypatch, _ramp_ring(), config)
-    with pytest.raises(ValueError, match='is not a valid UTC'):
-        model.create_model()
-
-
-def test_missing_features_key_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A planet block without a features mapping fails fast."""
-    config = _ring_config({}, planet_entry=_entry_without('features'))
-    model, _obs = _make_model(monkeypatch, _ramp_ring(), config)
-    with pytest.raises(ValueError, match='Missing required ring configuration key "features"'):
-        model.create_model()
-
-
-def test_non_dict_features_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A features value that is not a mapping fails fast."""
-    config = _ring_config({}, planet_entry=_entry_without(features=['not', 'a', 'dict']))
-    model, _obs = _make_model(monkeypatch, _ramp_ring(), config)
-    with pytest.raises(ValueError, match=r'"features" for planet .SATURN. must be a dict'):
-        model.create_model()
-
-
-def test_non_dict_feature_entry_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A per-feature entry that is not a mapping fails fast naming the key."""
-    config = _ring_config({'BAD': 'not a dict'})
-    model, _obs = _make_model(monkeypatch, _ramp_ring(), config)
-    with pytest.raises(ValueError, match=r"features.'BAD' must be a dict"):
-        model.create_model()
-
-
-def test_non_dict_planet_entry_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A planet block that is not a mapping fails fast."""
-    config = Config()
-    config.read_config()
-    config._config_dict['rings'] = dict(config._config_dict['rings'])
-    config._config_dict['rings']['ring_features'] = {'SATURN': 'not a dict'}
-    config._update_attrdicts()
-    model, _obs = _make_model(monkeypatch, _ramp_ring(), config)
-    with pytest.raises(ValueError, match=r'entry for planet .SATURN. must be'):
-        model.create_model()
-
-
-# ---------------------------------------------------------------------------
 # instances_for_obs
 # ---------------------------------------------------------------------------
 
@@ -946,20 +852,20 @@ def test_non_dict_planet_entry_raises(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_instances_for_obs_returns_model_for_cataloged_planet() -> None:
     """A planet with a bundled ring catalog gets exactly one model."""
     obs = _make_obs(_ramp_ring())
-    instances = NavModelRings.instances_for_obs(cast(Any, obs))
+    instances = NavModelRings.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG)
     assert [inst.name for inst in instances] == ['rings:SATURN']
 
 
 def test_instances_for_obs_requires_closest_planet() -> None:
     """No closest planet means no ring model."""
     obs = types.SimpleNamespace(closest_planet=None)
-    assert NavModelRings.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelRings.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_requires_extfov_surface() -> None:
     """An obs without the extfov / backplane surface gets no ring model."""
     obs = types.SimpleNamespace(closest_planet='SATURN')
-    assert NavModelRings.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelRings.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_requires_cataloged_planet() -> None:
@@ -970,7 +876,7 @@ def test_instances_for_obs_requires_cataloged_planet() -> None:
         closest_planet='PLUTO',
         ext_bp=_RingBackplane(per_ring={}),
     )
-    assert NavModelRings.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelRings.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 # ---------------------------------------------------------------------------

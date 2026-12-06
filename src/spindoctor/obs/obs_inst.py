@@ -1,10 +1,12 @@
+import math
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar, Literal
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
 from psfmodel import PSF, GaussianPSF
 from starcat import Star
 
 from spindoctor.config import Config
+from spindoctor.config.sections_camera import CameraBlock, StarPhotometry
 from spindoctor.support.types import PathLike
 
 if TYPE_CHECKING:
@@ -56,13 +58,19 @@ class ObsInst(ABC):
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
 
-        self._inst_config: dict[str, Any] | None = None
+        self._camera_block: CameraBlock | None = None
         self.is_simulated: bool = kwargs.get('simulated', False)
 
     @property
-    def inst_config(self) -> dict[str, Any] | None:
-        """Returns the instrument configuration."""
-        return self._inst_config
+    def inst_config(self) -> CameraBlock:
+        """The block of the camera that took this observation.
+
+        Raises:
+            ValueError: If the observation has no camera block.
+        """
+        if self._camera_block is None:
+            raise ValueError('Instrument configuration not set')
+        return self._camera_block
 
     @property
     @abstractmethod
@@ -95,6 +103,21 @@ class ObsInst(ABC):
         """
         return None
 
+    def saturation_level(self) -> float | None:
+        """Return the DN at and above which a pixel of this observation is saturated.
+
+        This generic implementation returns the camera block's ``noise.saturation_dn``,
+        which holds for every frame; an instrument whose full well depends on the frame's
+        readout mode and gain state returns the level of this frame.
+
+        Returns:
+            The level in DN, or None for a camera that has no saturation level.
+
+        Raises:
+            ValueError: If the observation has no camera block.
+        """
+        return self.inst_config.noise.saturation_dn
+
     @staticmethod
     @abstractmethod
     def from_file(
@@ -122,50 +145,177 @@ class ObsInst(ABC):
         """Returns the point spread function (PSF) model appropriate for stars observed
         by this instrument.
 
-        This generic implementation uses the "star_psf_sigma" configuration value and
-        creates a Gaussian PSF with that sigma.
+        The PSF is a Gaussian whose sigma is :meth:`star_psf_sigma`.
 
         Returns:
             A PSF model appropriate for stars observed by this instrument.
+
+        Raises:
+            ValueError: If the observation has no camera block.
         """
 
-        if self._inst_config is None:
-            raise ValueError('Instrument configuration not set')
+        return GaussianPSF(sigma=self.star_psf_sigma())
 
-        sigma = self._inst_config['star_psf_sigma']
-        return GaussianPSF(sigma=sigma)
+    def star_psf_sigma(self) -> float:
+        """Returns the Gaussian sigma, in pixels, of a star in this observation.
+
+        This generic implementation reads the camera block's ``star_psf_sigma``.  An
+        instrument whose star width depends on the camera or the readout mode overrides
+        it.
+
+        Returns:
+            The sigma in pixels of this observation's image.
+
+        Raises:
+            ValueError: If the observation has no camera block.
+        """
+
+        return self.inst_config.star_psf_sigma
+
+    def _star_photometry(self, where: str) -> StarPhotometry:
+        """Return the camera block's ``star_photometry``, refusing a block without one.
+
+        Parameters:
+            where: The key path of the camera block's ``star_photometry``, which a message
+                gives.
+
+        Returns:
+            The camera's star photometry.
+
+        Raises:
+            ValueError: If the observation has no camera block, or its block has no
+                ``star_photometry``.
+        """
+        photometry = self.inst_config.star_photometry
+        if photometry is None:
+            raise ValueError(f'{where} is not set; the star limit and star width read it')
+        return photometry
+
+    def _photometric_star_limit(
+        self,
+        *,
+        texp: float,
+        where: str,
+        gain_state: str,
+        mode: str,
+        filter_name: str | None,
+    ) -> float:
+        """Return the faintest camera magnitude of a catalog star, from the star photometry.
+
+        A star of camera magnitude ``m`` (see :meth:`star_color_term`) deposits
+        ``flux_per_s_vmag0 * 10**(-0.4 * (m +
+        offset)) * t`` in the unit of ``flux_unit``, divided by the gain state's entry
+        for electrons or multiplied by it for DN, where ``offset`` is the filter's
+        magnitude offset (0 when ``filter_name`` is None).  The dimmest visible star
+        deposits ``min_detectable_dn[mode]`` DN, or ``min_detectable_dn[mode][gain_state]``
+        when the mode's entry is a table by gain state, and the limit is its magnitude plus
+        ``search_depth_mag`` (see :class:`~spindoctor.config.sections_camera.StarPhotometry`).
+        Here ``t`` is ``texp`` less the block's ``shutter_offset_sec`` (0 when it gives none).
+
+        Parameters:
+            texp: The commanded exposure in seconds; positive.
+            where: The key path of the camera block's ``star_photometry``, which a message
+                gives.
+            gain_state: The image's gain state, as the ``gain`` table spells it.
+            mode: The image's readout mode, as the mode tables spell it.
+            filter_name: The image's filter, as ``filter_mag_offset`` spells it, or None
+                for a camera whose reader does not read a filter.
+
+        Returns:
+            The limiting magnitude, or ``-inf`` when the exposure does not exceed the shutter
+            offset.
+
+        Raises:
+            ValueError: If the block has no ``star_photometry``, or its tables leave out the
+                image's readout mode, filter, or gain state, or it has no
+                ``filter_mag_offset`` and ``filter_name`` is not None.
+        """
+        photometry = self._star_photometry(where)
+        if mode not in photometry.min_detectable_dn:
+            raise ValueError(f'{where}.min_detectable_dn has no entry for the mode {mode!r}')
+        offset = 0.0
+        if filter_name is not None:
+            offsets = photometry.filter_mag_offset
+            if offsets is None:
+                raise ValueError(f'{where} has no filter_mag_offset, which this camera reads')
+            if filter_name not in offsets:
+                raise ValueError(
+                    f'{where}.filter_mag_offset has no entry for the filter {filter_name!r}'
+                )
+            offset = offsets[filter_name]
+        if gain_state not in photometry.gain:
+            raise ValueError(f'{where}.gain has no entry for the gain state {gain_state!r}')
+        gain = photometry.gain[gain_state]
+        collecting_sec = texp - (photometry.shutter_offset_sec or 0.0)
+        if collecting_sec <= 0.0:
+            return -math.inf
+        signal = photometry.flux_per_s_vmag0 * collecting_sec
+        dn_vmag0 = signal / gain if photometry.flux_unit == 'electrons' else signal * gain
+        # A table by gain state gives every gain state of the gain table.
+        threshold = photometry.min_detectable_dn[mode]
+        if isinstance(threshold, dict):
+            threshold = threshold[gain_state]
+        dimmest_visible = 2.5 * math.log10(dn_vmag0 / threshold)
+        return dimmest_visible - offset + photometry.search_depth_mag
+
+    def _photometric_star_sigma(self, *, where: str, mode: str) -> float:
+        """Return the Gaussian sigma of a star, in pixels, from the star photometry.
+
+        Parameters:
+            where: The key path of the camera block's ``star_photometry``, which a message
+                gives.
+            mode: The image's readout mode, as the mode tables spell it.
+
+        Returns:
+            The ``psf_sigma`` entry of the mode.
+
+        Raises:
+            ValueError: If the block has no ``star_photometry``, or its ``psf_sigma`` leaves
+                out the mode.
+        """
+        widths = self._star_photometry(where).psf_sigma
+        if mode not in widths:
+            raise ValueError(f'{where}.psf_sigma has no entry for the mode {mode!r}')
+        return widths[mode]
+
+    def star_color_term(self) -> float:
+        """Return how a star's color changes its magnitude in this camera's band.
+
+        A star of Johnson V magnitude ``V`` and color ``B - V`` has the camera magnitude
+        ``V + c (B - V)``, where ``c`` is this color term.  The star limits
+        (:meth:`star_min_usable_vmag` and :meth:`star_max_usable_vmag`) are camera
+        magnitudes, and a star's predicted brightness follows its camera magnitude.  This
+        generic implementation returns 0, so the camera magnitude is V; a camera whose
+        star limit comes from its ``star_photometry`` returns that block's color term.
+
+        Returns:
+            The color term, in magnitudes per magnitude of ``B - V``.
+        """
+        return 0.0
 
     def star_psf_size(self, star: Star) -> tuple[int, int]:
         """Returns the size of the point spread function (PSF) to use for a star.
 
-        This generic implementation uses the "star_psf_sizes" configuration value and
-        returns the appropriate value for the star's magnitude.
+        This generic implementation uses the camera's ``star_psf_sizes``: the star takes
+        the first bin, in order of magnitude, whose magnitude it is brighter than, and a
+        star fainter than every bin takes the last.
 
         Parameters:
             star: The star to get the PSF size for.
 
         Returns:
             A tuple of the PSF size (v, u) in pixels.
+
+        Raises:
+            ValueError: If the observation has no camera block.
         """
 
-        if self._inst_config is None:
-            raise ValueError('Instrument configuration not set')
-
-        star_psf_sizes = self._inst_config['star_psf_sizes']
+        star_psf_sizes = self.inst_config.star_psf_sizes
         keys = sorted(star_psf_sizes)
-        if not keys:
-            raise ValueError('star_psf_sizes is empty')
-
-        default_mag = max(keys)
-        selected_mag = default_mag
-        for mag in keys:
-            if star.vmag < mag:
-                selected_mag = mag
-                break
-
-        seq = star_psf_sizes[selected_mag]
-        assert len(seq) == 2, f'star_psf_sizes[{selected_mag}] must have 2 elements, got {seq!r}'
-        return (int(seq[0]), int(seq[1]))
+        # A star reaches the PSF model only once it has a magnitude.
+        vmag = cast(float, star.vmag)
+        selected_mag = next((mag for mag in keys if vmag < mag), keys[-1])
+        return star_psf_sizes[selected_mag]
 
     @abstractmethod
     def star_min_usable_vmag(self) -> float:

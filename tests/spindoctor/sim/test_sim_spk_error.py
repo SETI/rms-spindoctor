@@ -15,7 +15,7 @@ from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, star_entry, ze
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
 
 def _centroid_v(image: np.ndarray, v_slice: slice, u_slice: slice) -> float:
@@ -82,15 +82,17 @@ def test_spk_error_is_absent_from_nav_params() -> None:
         range_km=100000.0,
         spk={'dv_px': 3.0, 'du_px': 1.0, 'reference_range_km': 100000.0},
     )
-    nav = build_nav_params(scene)
-    assert 'spk_error' not in nav
+    nav = build_nav_params(parse_scene(scene))
+    assert not hasattr(nav, 'spk_error')
 
 
 def test_spk_error_requires_range_km_on_bodies() -> None:
     """A body-bearing scene with SPK error must give each body a range_km."""
     scene = frame_scene(
         size=32,
-        bodies=[{'name': 'B', 'center_v': 16.0, 'center_u': 16.0, 'semi_a_px': 4.0}],
+        bodies=[
+            {'name': 'B', 'center_v': 16.0, 'center_u': 16.0, 'semi_a_px': 4.0, 'semi_b_px': 4.0}
+        ],
         spk_error={'dv_px': 1.0, 'du_px': 0.0, 'reference_range_km': 1000.0},
     )
     with pytest.raises(SimSceneValidationError, match='range_km'):

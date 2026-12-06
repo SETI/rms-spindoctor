@@ -18,9 +18,10 @@ from tests.spindoctor.sim.scenes import frame_scene
 
 from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.bodies.mesh import render_single_mesh_body
-from spindoctor.sim.render.bodies.spec import body_spec_from_params
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.boundary import build_nav_params
+from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.sim.shared.mesh import (
     MeshBodyRender,
     make_irregular_mesh,
@@ -121,7 +122,7 @@ def _render_mesh_body(body: dict[str, Any]) -> NDArrayFloatType:
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     render_single_mesh_body(
         img,
-        body_spec_from_params(body, index=0),
+        parse_body(body),
         center_v=_CENTER,
         center_u=_CENTER,
         semi_a_px=_RADIUS,
@@ -132,6 +133,7 @@ def _render_mesh_body(body: dict[str, Any]) -> NDArrayFloatType:
         anti_aliasing=0.0,
         body_streams_seed=99,
         body_index=0,
+        grid=RenderGrid(img.shape),
     )
     return img
 
@@ -139,6 +141,9 @@ def _render_mesh_body(body: dict[str, Any]) -> NDArrayFloatType:
 _MESH_SPHERE: dict[str, Any] = {
     'name': 'LUMP',
     'shape_model': 'polyhedral_mesh',
+    'semi_a_px': _RADIUS,
+    'semi_b_px': _RADIUS,
+    'semi_c_px': _RADIUS,
     'mesh_lumpiness': 0.0,
     'mesh_n_lat': 48,
     'mesh_n_lon': 96,
@@ -218,7 +223,7 @@ def test_pose_scatter_draw_is_returned_with_the_body_info() -> None:
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     _, info = render_single_mesh_body(
         img,
-        body_spec_from_params(body, index=0),
+        parse_body(body),
         center_v=_CENTER,
         center_u=_CENTER,
         semi_a_px=_RADIUS,
@@ -229,6 +234,7 @@ def test_pose_scatter_draw_is_returned_with_the_body_info() -> None:
         anti_aliasing=0.0,
         body_streams_seed=99,
         body_index=0,
+        grid=RenderGrid(img.shape),
     )
     drawn = info['pose_scatter_drawn_deg']
     assert len(drawn) == 3
@@ -253,7 +259,7 @@ def test_navigator_view_is_unmoved_by_pose_scatter_and_shading() -> None:
     plain = _pose_scatter_scene(sigma_deg=0.0)
     dressed = _pose_scatter_scene(sigma_deg=3.0)
     dressed['bodies'][0]['shading'] = 'gouraud'
-    assert build_nav_params(dressed) == build_nav_params(plain)
+    assert build_nav_params(parse_scene(dressed)) == build_nav_params(parse_scene(plain))
 
 
 def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(
@@ -285,10 +291,11 @@ def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(
     img = np.zeros((64, 64), dtype=np.float64)
     body_render.render_single_body(
         img,
-        body_spec_from_params(body_params, index=0),
+        parse_body(body_params),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
+        grid=RenderGrid(img.shape),
     )
     img_os = np.zeros((128, 128), dtype=np.float64)
     scaled = dict(body_params)
@@ -296,11 +303,11 @@ def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(
         scaled[axis_key] = float(cast(float, scaled[axis_key])) * 2
     body_render.render_single_body(
         img_os,
-        body_spec_from_params(scaled, index=0),
+        parse_body(scaled),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
-        oversample=2,
+        grid=RenderGrid((img_os.shape[0] // 2, img_os.shape[1] // 2), 2),
     )
     assert captured[0] == 1.0
     assert captured[1] == 0.0

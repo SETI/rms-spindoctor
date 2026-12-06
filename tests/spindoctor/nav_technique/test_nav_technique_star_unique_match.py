@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
+from typing import Any
 
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import (
+    SATURATED_FIELD_VU,
     DrawGaussianStarFactory,
     NavContextFactory,
     NavFeatureFactory,
+    RetuneFactory,
+    SaturatedStarFieldFactory,
+    boresight_ext_vu,
+    rolled_predicted_vu,
 )
 
 from spindoctor.feature.feature import NavFeature
@@ -101,6 +108,68 @@ def test_star_unique_match_two_star_recovers_planted_offset(
     assert result.confidence <= 0.8 + 1e-12
 
 
+def test_star_unique_match_centers_saturated_stars(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """Stars whose cores are clipped flat recover the planted offset to a thousandth of a pixel.
+
+    A brightness-weighted moment of these clipped cores misses the offset by a few
+    hundredths of a pixel.
+    """
+    planted = (1.43, -0.61)
+    actual = [(c[0] + planted[0], c[1] + planted[1]) for c in SATURATED_FIELD_VU]
+    image, clipped = saturated_star_field((220, 220), actual)
+    features = [
+        make_star_feature(
+            f'star:UCAC4:{i}', predicted_vu=(v - planted[0], u - planted[1]), predicted_snr=60.0
+        )
+        for i, (v, u) in enumerate(actual)
+    ]
+    context = replace(make_nav_context(image), saturation_mask_ext=clipped)
+    result = StarUniqueMatchNav().navigate(features, context)
+    assert math.hypot(result.offset_px[0] - planted[0], result.offset_px[1] - planted[1]) < 0.002
+
+
+def test_the_two_star_covariance_carries_the_model_error_floor(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
+) -> None:
+    """A 0.5 px floor adds 0.25 px^2 to each translation variance of a two-star match."""
+    image = np.zeros((200, 200), dtype=np.float64)
+    draw_gaussian_star(image, (60.0, 60.0), peak_dn=200.0, sigma=1.2)
+    draw_gaussian_star(image, (140.0, 140.0), peak_dn=180.0, sigma=1.2)
+    feat_a = make_star_feature('star:UCAC4:A', predicted_vu=(59.0, 58.5), predicted_snr=60.0)
+    feat_b = make_star_feature('star:UCAC4:B', predicted_vu=(139.0, 138.5), predicted_snr=40.0)
+    retune(StarUniqueMatchNav, model_error_floor_px=0.0)
+    cov_bare = StarUniqueMatchNav().navigate([feat_a, feat_b], make_nav_context(image))
+    retune(StarUniqueMatchNav, model_error_floor_px=0.5)
+    cov_floored = StarUniqueMatchNav().navigate([feat_a, feat_b], make_nav_context(image))
+    np.testing.assert_allclose(
+        cov_floored.covariance_px2 - cov_bare.covariance_px2, 0.25 * np.eye(2), atol=1e-12
+    )
+
+
+def test_the_one_star_covariance_carries_the_model_error_floor(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
+) -> None:
+    """A 0.5 px floor adds 0.25 px^2 to each translation variance of a lone-star match."""
+    image = np.zeros((200, 200), dtype=np.float64)
+    draw_gaussian_star(image, (100.0, 100.0), peak_dn=200.0, sigma=1.2)
+    feature = make_star_feature('star:UCAC4:1', predicted_vu=(98.0, 103.0), predicted_snr=40.0)
+    retune(StarUniqueMatchNav, model_error_floor_px=0.0)
+    cov_bare = StarUniqueMatchNav().navigate([feature], make_nav_context(image)).covariance_px2
+    retune(StarUniqueMatchNav, model_error_floor_px=0.5)
+    cov_floored = StarUniqueMatchNav().navigate([feature], make_nav_context(image)).covariance_px2
+    np.testing.assert_allclose(cov_floored - cov_bare, 0.25 * np.eye(2), atol=1e-12)
+
+
 def test_star_unique_match_one_star_ignores_a_comparable_star_out_of_reach(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
@@ -175,7 +244,8 @@ def test_star_unique_match_marks_at_edge_when_offset_hits_margin(
     feature = make_star_feature('star:UCAC4:edge', predicted_vu=pred_vu, predicted_snr=40.0)
     technique = StarUniqueMatchNav()
     context = make_nav_context(image, extfov_margin_vu=margin)
-    context.obs.inst_config['one_star_ellipse_fraction'] = 1.0  # type: ignore[attr-defined]
+    obs: Any = context.obs
+    obs.inst_config = replace(obs.inst_config, one_star_ellipse_fraction=1.0)
     result = technique.navigate([feature], context)
     assert result.at_edge is True
     assert result.confidence == pytest.approx(0.0)
@@ -186,12 +256,11 @@ def test_star_unique_match_two_star_3dof_recovers_planted_rotation(
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
 ) -> None:
-    """The 2-star Procrustes path recovers a planted rotation around the catalog midpoint.
+    """The 2-star path recovers a roll and reports the offset about the boresight.
 
-    Translation is reported in the catalog frame: the test plants a 1
-    deg rotation between the catalog cohort and the detection cohort,
-    which the 2-star similarity-transform fit must recover within the
-    expected sub-degree tolerance.
+    The fit's translation turns about pixel ``(0, 0)``, and the stars' midpoint is
+    about 140 px from it, so converting from the wrong pivot misses by more than
+    two pixels.
     """
     shape = (200, 200)
     image = np.zeros(shape, dtype=np.float64)
@@ -199,51 +268,30 @@ def test_star_unique_match_two_star_3dof_recovers_planted_rotation(
     actual_b = (140.0, 140.0)
     draw_gaussian_star(image, actual_a, peak_dn=200.0, sigma=1.2)
     draw_gaussian_star(image, actual_b, peak_dn=180.0, sigma=1.2)
-    # Choose catalog predictions such that rotating them by the planted
-    # angle about their midpoint and applying a tiny translation lands
-    # on the detected positions.  Pivot is the midpoint of the catalog
-    # predictions.
     planted_offset = (0.5, 0.5)
     planted_theta = math.radians(1.0)
-    cat_a = (actual_a[0] - planted_offset[0], actual_a[1] - planted_offset[1])
-    cat_b = (actual_b[0] - planted_offset[0], actual_b[1] - planted_offset[1])
-    pivot = (0.5 * (cat_a[0] + cat_b[0]), 0.5 * (cat_a[1] + cat_b[1]))
-    cos_t = math.cos(-planted_theta)
-    sin_t = math.sin(-planted_theta)
-
-    def _rotate(p: tuple[float, float]) -> tuple[float, float]:
-        rv = p[0] - pivot[0]
-        ru = p[1] - pivot[1]
-        return (
-            pivot[0] + cos_t * rv - sin_t * ru,
-            pivot[1] + sin_t * rv + cos_t * ru,
+    boresight = (40.0, 100.0)
+    pred_a, pred_b = (
+        rolled_predicted_vu(
+            actual,
+            boresight_vu=boresight_ext_vu(boresight),
+            roll_rad=planted_theta,
+            offset_vu=planted_offset,
         )
-
-    pred_a = _rotate(cat_a)
-    pred_b = _rotate(cat_b)
+        for actual in (actual_a, actual_b)
+    )
     feat_a = make_star_feature('star:UCAC4:A', predicted_vu=pred_a, predicted_snr=60.0)
     feat_b = make_star_feature('star:UCAC4:B', predicted_vu=pred_b, predicted_snr=40.0)
     technique = StarUniqueMatchNav()
-    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=boresight
+    )
     result = technique.navigate([feat_a, feat_b], context)
     assert result.spurious is False
     assert result.covariance_px2.shape == (3, 3)
     assert result.rotation_rad is not None
     assert result.rotation_rad == pytest.approx(planted_theta, abs=math.radians(0.3))
-    # The Procrustes translation is ``t = det_centroid - R @ cat_centroid``,
-    # which equals ``planted_offset + (pivot - R @ pivot)`` for the test
-    # setup.  When the pivot sits far from the image origin (here at
-    # ~ (100, 100)) that pivot-rotation correction dominates the raw
-    # ``planted_offset`` term, so the assertion compares against the
-    # full expected Procrustes output rather than the planted shift.
-    cos_t = math.cos(planted_theta)
-    sin_t = math.sin(planted_theta)
-    rotated_pivot_v = cos_t * pivot[0] - sin_t * pivot[1]
-    rotated_pivot_u = sin_t * pivot[0] + cos_t * pivot[1]
-    expected_offset_v = planted_offset[0] + (pivot[0] - rotated_pivot_v)
-    expected_offset_u = planted_offset[1] + (pivot[1] - rotated_pivot_u)
-    assert result.offset_px[0] == pytest.approx(expected_offset_v, abs=0.4)
-    assert result.offset_px[1] == pytest.approx(expected_offset_u, abs=0.4)
+    assert result.offset_px == pytest.approx(planted_offset, abs=0.2)
     assert isinstance(result.diagnostics, StarUniqueMatchDiagnostics)
     assert result.diagnostics.mode == 'two_star'
 
@@ -270,6 +318,7 @@ def test_star_unique_match_one_star_3dof_rotation_unobservable(
     assert result.covariance_px2.shape == (3, 3)
     assert result.rotation_rad == 0.0
     assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
+    assert result.abstained_pivot_vu == pytest.approx((99.0, 101.0))
 
 
 def test_star_unique_match_one_star_flags_ambiguous_detection(
@@ -716,41 +765,10 @@ def test_star_unique_match_takes_the_lone_star_ellipse_from_the_camera(
     draw_gaussian_star(image, (150.0, 159.0), peak_dn=200.0, sigma=1.2)
     feature = make_star_feature('star:UCAC4:A', predicted_vu=(150.0, 150.0), predicted_snr=60.0)
     context = make_nav_context(image, extfov_margin_vu=(14, 14))
-    context.obs.inst_config['one_star_ellipse_fraction'] = fraction  # type: ignore[attr-defined]
+    obs: Any = context.obs
+    obs.inst_config = replace(obs.inst_config, one_star_ellipse_fraction=fraction)
     result = StarUniqueMatchNav().navigate([feature], context)
     assert (result.spurious is False) is accepted
-
-
-def test_star_unique_match_requires_the_camera_to_set_a_lone_star_ellipse(
-    make_nav_context: NavContextFactory,
-    make_star_feature: NavFeatureFactory,
-    draw_gaussian_star: DrawGaussianStarFactory,
-) -> None:
-    """A camera that sets no lone-star ellipse fraction is refused, never given a default."""
-    image = np.zeros((200, 200), dtype=np.float64)
-    draw_gaussian_star(image, (100.0, 101.0), peak_dn=200.0, sigma=1.2)
-    feature = make_star_feature('star:UCAC4:A', predicted_vu=(100.0, 100.0), predicted_snr=60.0)
-    context = make_nav_context(image)
-    context.obs.inst_config = {}  # type: ignore[attr-defined]
-    with pytest.raises(ValueError, match='sets no one_star_ellipse_fraction'):
-        StarUniqueMatchNav().navigate([feature], context)
-
-
-@pytest.mark.parametrize('fraction', [0.0, 1.5])
-def test_star_unique_match_refuses_a_lone_star_ellipse_outside_zero_to_one(
-    make_nav_context: NavContextFactory,
-    make_star_feature: NavFeatureFactory,
-    draw_gaussian_star: DrawGaussianStarFactory,
-    fraction: float,
-) -> None:
-    """A fraction outside (0, 1] that bypassed the load (a scene override) is refused."""
-    image = np.zeros((200, 200), dtype=np.float64)
-    draw_gaussian_star(image, (100.0, 101.0), peak_dn=200.0, sigma=1.2)
-    feature = make_star_feature('star:UCAC4:A', predicted_vu=(100.0, 100.0), predicted_snr=60.0)
-    context = make_nav_context(image)
-    context.obs.inst_config['one_star_ellipse_fraction'] = fraction  # type: ignore[attr-defined]
-    with pytest.raises(ValueError, match=r'one_star_ellipse_fraction must lie in \(0, 1\]'):
-        StarUniqueMatchNav().navigate([feature], context)
 
 
 @pytest.mark.parametrize(('offset_vu', 'passes'), [((0.0, 15.0), True), ((15.0, 0.0), False)])
@@ -1016,20 +1034,16 @@ def test_star_unique_match_a_source_votes_only_with_the_peak_the_star_should_sho
     draw_gaussian_star(image, (50.0, 50.0), peak_dn=peak_dn)
     star = make_star_feature('star:UCAC4:0', predicted_vu=(50.0, 50.0), predicted_snr=10.0)
     det = StarUniqueMatchNav()._star_like_detection_at(
-        image, star, (50.0, 50.0), 1.0, search_half_vu=(2.4, 2.4), peak_per_snr=10.0
+        image,
+        star,
+        (50.0, 50.0),
+        1.0,
+        search_half_vu=(2.4, 2.4),
+        peak_per_snr=10.0,
+        missing_mask_ext=np.zeros(image.shape, dtype=bool),
+        saturated_mask_ext=np.zeros(image.shape, dtype=bool),
     )
     assert (det is not None) is found
-
-
-def test_star_unique_match_rejects_a_pair_vote_peak_factor_of_one(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Construction rejects a ``pair_vote_peak_factor`` that is not above 1."""
-    tuning = dict(StarUniqueMatchNav.tuning)
-    tuning['pair_vote_peak_factor'] = 1.0
-    monkeypatch.setattr(StarUniqueMatchNav, 'tuning', tuning)
-    with pytest.raises(ValueError, match='pair_vote_peak_factor must be finite and > 1'):
-        StarUniqueMatchNav()
 
 
 def test_star_unique_match_one_star_region_is_an_ellipse(
@@ -1227,20 +1241,6 @@ def test_star_unique_match_sources_fainter_than_the_stars_do_not_contradict_the_
     assert result.offset_px[1] == pytest.approx(pair_offset[1], abs=0.4)
 
 
-@pytest.mark.parametrize(
-    'key', ['pair_search_sources', 'pair_absent_stars', 'one_star_absent_stars']
-)
-def test_star_unique_match_rejects_a_count_below_one(
-    monkeypatch: pytest.MonkeyPatch, key: str
-) -> None:
-    """Construction rejects a source or absent-star count below 1."""
-    tuning = dict(StarUniqueMatchNav.tuning)
-    tuning[key] = 0
-    monkeypatch.setattr(StarUniqueMatchNav, 'tuning', tuning)
-    with pytest.raises(ValueError, match=f'{key} must be >= 1'):
-        StarUniqueMatchNav()
-
-
 def test_star_unique_match_prefers_the_brighter_of_two_equally_backed_pairs(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
@@ -1327,21 +1327,19 @@ def test_star_unique_match_places_the_other_stars_with_the_fitted_rotation(
     assert 'backed by 5 of 5' in capsys.readouterr().out
 
 
-def _searching(monkeypatch: pytest.MonkeyPatch, n_stars: int) -> None:
+def _searching(retune: RetuneFactory, n_stars: int) -> None:
     """Search ``n_stars`` stars for pairs instead of the configured number."""
-    tuning = dict(StarUniqueMatchNav.tuning)
-    tuning['pair_search_stars'] = n_stars
-    monkeypatch.setattr(StarUniqueMatchNav, 'tuning', tuning)
+    retune(StarUniqueMatchNav, pair_search_stars=n_stars)
 
 
 def test_star_unique_match_absent_stars_must_outnumber_the_stars_found(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
-    monkeypatch: pytest.MonkeyPatch,
+    retune: RetuneFactory,
 ) -> None:
     """Two bright stars absent at the offset do not refute it when two others are found there."""
-    _searching(monkeypatch, 6)
+    _searching(retune, 6)
     rng = np.random.default_rng(31)
     image = rng.normal(0.0, 1.0, (400, 400))
     offset = (2.0, -3.0)
@@ -1367,10 +1365,10 @@ def test_star_unique_match_a_star_found_at_the_offset_outweighs_three_found_else
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
-    monkeypatch: pytest.MonkeyPatch,
+    retune: RetuneFactory,
 ) -> None:
     """Three other stars found elsewhere do not refute a pair a third star is found with."""
-    _searching(monkeypatch, 6)
+    _searching(retune, 6)
     image = np.zeros((500, 500), dtype=np.float64)
     pair_offset = (2.0, -3.0)
     stars = [
@@ -1418,6 +1416,43 @@ def test_star_unique_match_one_absent_star_refutes_a_pair_predicted_in_the_paddi
     ]
     result = StarUniqueMatchNav().navigate(features, make_nav_context(image))
     assert result.spurious is spurious
+
+
+@pytest.mark.parametrize(
+    'seen_preds',
+    [[(60.0, 60.0), (80.0, 220.0)], [(60.0, 60.0)]],
+    ids=['two-star', 'one-star'],
+)
+def test_star_unique_match_stars_put_in_lost_lines_are_not_absent(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+    seen_preds: list[tuple[float, float]],
+) -> None:
+    """Brighter stars the offset puts in lines that were never read do not refute it.
+
+    Rows 200 on are lost and hold 0.0, as the orchestrator fills them.  The two brightest
+    stars are predicted there, and the stars drawn on the read rows give the answer.
+    """
+    rng = np.random.default_rng(43)
+    image = rng.normal(0.0, 1.0, (300, 300))
+    offset = (2.0, -3.0)
+    for pv, pu in seen_preds:
+        draw_gaussian_star(image, (pv + offset[0], pu + offset[1]), peak_dn=80.0)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[200:, :] = True
+    image[missing] = 0.0
+    features = [
+        make_star_feature('star:UCAC4:0', predicted_vu=(250.0, 100.0), predicted_snr=90.0),
+        make_star_feature('star:UCAC4:1', predicted_vu=(240.0, 200.0), predicted_snr=85.0),
+    ] + [
+        make_star_feature(f'star:UCAC4:{k + 2}', predicted_vu=pred, predicted_snr=40.0 - k)
+        for k, pred in enumerate(seen_preds)
+    ]
+    context = replace(make_nav_context(image), missing_data_mask_ext=missing)
+    result = StarUniqueMatchNav().navigate(features, context)
+    assert result.spurious is False
+    assert result.offset_px == pytest.approx(offset, abs=0.4)
 
 
 def test_star_unique_match_a_pair_star_seen_in_another_window_is_not_found_elsewhere(
@@ -1488,3 +1523,38 @@ def test_star_unique_match_a_star_listed_twice_is_one_star(
     result = StarUniqueMatchNav().navigate(features, make_nav_context(image))
     assert result.spurious is False
     assert result.offset_px[1] == pytest.approx(-3.0, abs=0.4)
+
+
+def test_star_unique_match_leaves_a_missing_pixel_out_of_a_saturated_detection(
+    make_star_feature: NavFeatureFactory,
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """A missing pixel beside a clipped core does not pull either detection path."""
+    center = (50.3, 60.6)
+    image, clipped = saturated_star_field((100, 100), [center])
+    image[50, 63] = 3000.0
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[50, 63] = True
+    star = make_star_feature('star:UCAC4:0', predicted_vu=center, predicted_snr=60.0)
+    technique = StarUniqueMatchNav()
+    det = technique._isolated_detection_at(
+        image,
+        star,
+        center,
+        1.0,
+        search_half_vu=(4.0, 4.0),
+        missing_mask_ext=missing,
+        saturated_mask_ext=clipped,
+    )
+    found = technique._star_sources(
+        image,
+        star,
+        1.0,
+        search_half_vu=(4.0, 4.0),
+        missing_mask_ext=missing,
+        saturated_mask_ext=clipped,
+    )
+    assert det is not None
+    assert det == pytest.approx(center, abs=0.01)
+    assert len(found) == 1
+    assert found[0] == pytest.approx(center, abs=0.01)

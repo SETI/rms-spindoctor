@@ -18,7 +18,8 @@ Code map
      - :class:`~spindoctor.dataset.dataset_pds3_voyager_iss.DataSetPDS3VoyagerISS`,
        registered under ``vgiss`` with a ``vgiss_pds3`` alias
    * - Config block
-     - ``voyager_iss`` in ``config_430_inst_vgiss.yaml``, flat
+     - ``voyager_iss`` in ``config_220_instruments_vgiss.yaml``, one block per camera:
+       ``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac``
    * - Sim instrument keys
      - ``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac``
    * - Statistics key
@@ -30,9 +31,9 @@ Code map
      - ``host_voyager.VoyagerISS``, from the ``rms-host-voyager`` package
 
 One instrument key serves two spacecraft and four cameras. Everything that has
-to distinguish them derives the distinction from the image's own label rather
-than from configuration, which is why the frame identities below are computed
-per image.
+to distinguish them derives the distinction from the image's own label, which is
+why the frame identities below are computed per image, and the camera block is
+chosen the same way.
 
 Loading the image
 =================
@@ -60,7 +61,8 @@ factor has no ``if_scale``, and the load raises ``ValueError``. Refusing is
 right here: silently skipping the scaling would produce a frame in the wrong
 units that every threshold downstream would then judge.
 
-Beyond that it reads the flat ``voyager_iss`` config section and resolves the
+Beyond that it reads the camera's block, ``instruments.voyager_iss.vgiss_<digit>_<nac or wac>``,
+chosen by the ``LAB02`` spacecraft digit and the oops detector, and resolves the
 extended-FOV margin from the size-keyed table by ``obs.data.shape[0]``. That
 table has exactly one entry, for size 1000, which is what a geometrically
 corrected product is; an image of any other size raises ``KeyError`` from the
@@ -143,25 +145,20 @@ cost of scanning every requested volume.
 Configuration block
 ===================
 
-One flat section, shared by two spacecraft and four cameras. Nothing in it
-varies per camera.
+One section holding a block for each of the four cameras, ``vgiss_1_nac``,
+``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac``. Each camera's optics and vidicon
+are its own, so each block states every value itself, even where the number is the same
+in all four.
 
-The departure from the common schema is a units mismatch that is worth
-understanding rather than tidying. ``data_units`` is ``calibrated_if``, and the
-``image_quality_thresholds`` are correspondingly ``blank_max_if`` and
-``noisy_threshold_if``. But the ``noise`` block is a raw-DN block:
-``saturation_dn: 255``, ``read_noise_dn``, and ``star_flux_dn_per_s_vmag0`` are
-all DN quantities. The
-DN values describe the detector, which is real; the pipeline navigates the
-scaled I/F product, so ``NavOrchestrator._build_saturation_mask`` returns an
-empty mask for this instrument as for any ``calibrated_if`` input, and
-``saturation_dn`` is never consulted. There is no ``saturation_threshold_if``
-and adding one would not restore the mask: the mask is gated on the units, not
-on the presence of the key. There is no raw product this pipeline can navigate
+``data_units`` is ``calibrated_if``, so the block carries what a calibrated camera
+block carries (see :ref:`config-camera-blocks`): the ``image_quality_thresholds`` are
+``blank_max_if`` and ``noisy_threshold_if``, and the ``noise`` block holds only
+``marker_value: 0``. The pipeline navigates the scaled I/F product, so
+``NavOrchestrator._build_saturation_mask`` returns an empty mask for this instrument as
+for any ``calibrated_if`` input. There is no raw product this pipeline can navigate
 instead.
 
-Placeholder values, carrying inline ``# PLACEHOLDER`` markers:
-``read_noise_dn``, ``blank_max_if``,
+Placeholder values, carrying inline ``# PLACEHOLDER`` markers: ``blank_max_if``,
 ``noisy_threshold_if``, and the ``mag_offset_table`` entry. The ``_sources``
 convention is not used in this file.
 
@@ -174,44 +171,156 @@ and should move with the flag if the flag moves.
 Photometric and PSF calibration
 ===============================
 
-**Limiting magnitude.** The Pogson-ratio form,
-``anchor + log(texp) / log(2.512)``, with a **per-camera anchor** selected from
-the oops detector. Both are **derived rather than measured**, from the
-project's reference anchor of 10.5 magnitudes at a 1 s exposure for a 0.19 m
-aperture, scaled by collecting area and then penalized for the detector:
+**Limiting magnitude.** Photometric, from the ``star_photometry`` of the camera's
+block (see :ref:`config-camera-blocks`). The Voyager calibration works in DN and does
+not convert to electrons, so the rate is in raw DN (``flux_unit: dn``), and the gain
+state's entry multiplies it. A star of V magnitude ``m`` puts
 
-.. code-block:: text
+.. math::
 
-   NAC: 10.5 + 5*log10(0.176/0.19) - 2.0 (vidicon)  ~= 8.3
-   WAC: 10.5 + 5*log10(0.057/0.19) - 2.0 (vidicon)  ~= 5.9
+    \mathrm{DN} = R \cdot 10^{-0.4\,(m + f)} \cdot t_{\mathrm{exp}} \cdot k
 
-The -2.0 vidicon term is there because a vidicon is roughly two magnitudes less
-sensitive than a CCD. Combined with the wide angle camera's small aperture, it
-puts the wide angle anchor at 5.9, which is why star navigation locks on so few
-of these frames. All of it is a nominal-optics estimate pending calibration
-against real star fields. A non-positive exposure time falls back to the
-anchor.
+in the raw frame, where ``R`` is the camera's ``flux_per_s_vmag0`` (raw DN per
+second for a V = 0 star through CLEAR at low gain), ``f`` is the frame's filter's
+``filter_mag_offset``, and ``k`` is the ``gain`` entry of its gain state, its DN
+factor against low gain. A camera's star limit and star width do not depend on the
+readout, so its mode tables have one entry, ``ALL``. The dimmest visible star puts
+``min_detectable_dn`` in the frame, and the limit is that star's magnitude plus the
+camera's ``search_depth_mag``. The navigator's image is in
+I/F, but the limit depends only on the ratio of the rate to ``min_detectable_dn``,
+and those share a scale. The filter and the gain state (``LO GAIN`` or ``HI GAIN``,
+read as ``LOW`` or ``HIGH``) come from the VICAR label's ``LAB03`` record. A frame is
+refused when its label does not give a gain state, or when the camera's tables leave out
+its filter or gain state, and the message gives the key path (for example
+``instruments.voyager_iss.vgiss_2_nac.star_photometry.filter_mag_offset``). A frame whose exposure
+is not positive gets a limit of ``-inf``.
+
+Each of the four cameras searches 2.0 mag past its dimmest visible star. The star
+fields measure the limits below only to within 0.5 to 0.7 mag. The published Voyager
+navigation figure, V 9.5 for the narrow-angle camera in 0.96 s, is 1.6 to 2.3 mag
+deeper than the measured dimmest visible star, so a search of 1 mag would leave out
+stars the camera can show.
+
+.. list-table:: Each camera's values, and its limit at 1 s through CLEAR at low gain
+   :header-rows: 1
+
+   * - Camera
+     - Rate (DN/s)
+     - High-gain factor
+     - ``min_detectable_dn``
+     - Limit at 1 s
+   * - Voyager 1 narrow angle
+     - 4.52e4
+     - 3.92
+     - 64
+     - V 9.1
+   * - Voyager 1 wide angle
+     - 2.84e3
+     - 3.94
+     - 33
+     - V 6.8
+   * - Voyager 2 narrow angle
+     - 6.98e4
+     - 4.24
+     - 64
+     - V 9.6
+   * - Voyager 2 wide angle
+     - 4.73e3
+     - 4.04
+     - 33
+     - V 7.4
+
+The Voyager 2 rates, detection thresholds, and star widths were measured in 2026 on
+star fields of its cruise and encounters, read through the navigator's own reader and
+photometered on the raw vidicon frame, against the catalog stars' Johnson V magnitudes
+(see :doc:`/dev_guide/dev_guide_navigation_models_star`). Each frame's pointing was found from the stars
+alone, by a vote over star and peak pairs refined to a translation and a rotation, and
+a frame was kept when three or more stars, each on its own image peak, agreed within
+1.5 px and the chance of such a cluster anywhere in the 400 px search window was below
+one in a thousand. That kept 38 narrow-angle and 47 wide-angle frames, and one frame
+in three was held out of the fit.
+
+- The narrow-angle rate is the fit of 36 stars, 6.98e4 DN per second (+-0.07 mag). The
+  wide-angle rate rests on 17 bright stars, 4.73e3 DN per second (+-0.23 mag). Fainter
+  wide-angle stars read brighter than that rate predicts, by 0.5 mag at V 8 to 9 and
+  1.2 mag at V 9 to 10, which points to a compressive vidicon response at high signal.
+- ``min_detectable_dn`` is where a detection-probability curve, fitted to the clean
+  stars taken through CLEAR at low gain, reaches 80% of the way from its floor to its
+  plateau: 64 +- 17 DN on the narrow-angle camera and 33 +- 19 DN on the wide-angle
+  camera.
+- Every measured frame is at low gain, so the high-gain factor is the published
+  constant ``g`` of Benesh and Jepsen (1978, Table 4-3) for the camera's serial number.
+- The filter offsets are 2.5 log10 of each camera's solar filter factors (Benesh and
+  Jepsen 1978). A filter or gain state is measured only from 15 or more stars, and only
+  CLEAR at low gain has that many. The 4 narrow-angle VIOLET stars, for example, give
+  1.68 +- 0.24 mag against the 1.34 in use.
+- No camera block gives a ``color_term``, so each camera compares a star's V with its
+  limit. Fitted with the rate, the 33 narrow-angle stars with a measured color give a
+  color term of +0.18 +- 0.19, which cannot be told from zero. Only 3 of the 17
+  wide-angle stars have a measured color: the rest are bright Tycho-2 stars, whose
+  color the catalog reduction does not keep.
+
+Voyager 1 gave only one such frame, too few to fit. Its rates are Voyager 2's for
+the same kind of camera, scaled by the bench sensitivities Benesh and Jepsen (1978)
+measured before launch: the clear, low-gain light-transfer slope in DN per
+foot-lambert-second over the solar conversion factor of each serial number. Voyager
+1's cameras are S/N 07 (narrow angle) and S/N 06 (wide angle), Voyager 2's S/N 05
+and S/N 04, so the narrow-angle rate is scaled by 0.648 and the wide-angle rate by
+0.600. Voyager 1 keeps its own filter factors and high-gain constants, and takes
+Voyager 2's ``min_detectable_dn``. Like Voyager 2's cameras, it has no color term.
+
+On the held-out Voyager 2 frames, the second-faintest star detected lies a median 0.57 mag
+inside the predicted dimmest visible star on the narrow-angle camera, and 0.62 mag
+past it on the wide-angle camera, with broad spreads, so the limit carries about half
+a magnitude of uncertainty.
 
 ``star_min_usable_vmag`` is 0.0: no bright-end cutoff, and saturated stars are
 handled downstream.
 
-**PSF.** ``star_psf_sigma`` is 3.0 and ``star_psf_sizes`` is a single
-``100: [7, 7]``, so every star gets a 7x7 cutout regardless of magnitude and
-regardless of camera.
+**PSF.** Each camera's star sigma is its block's ``star_photometry.psf_sigma``, in pixels
+of the geometrically corrected image. On Voyager 2 it is the median Gaussian sigma of
+stars on frames read out at 5:1: 1.2 px for the narrow-angle camera (53 stars on 15
+frames) and 1.1 px for the wide-angle camera (213 stars on 26 frames). A star's core is
+about 0.8 px, and platform motion elongates a long exposure. The archive's despike step
+cut the cores of some of those stars, which makes them look wider; without them the
+medians are 1.21 px (42 stars) and 1.06 px (149 stars), which round to the same values.
+The Voyager 1 values are a 3.0 px placeholder, since its one frame holds too few stars to
+fit.
+
+**Despiked star cores.** The archive's despike step, which makes the cleaned product
+that the calibrated and GEOMED products are made from, takes the sharp core of a faint
+star for a spike and replaces its brightest pixels with values near the sky. On 83
+Voyager 2 frames, it changed a pixel within 2.5 raw pixels of 23 to 57% of the stars
+peaking 8 to 100 DN above the sky. Such a star reads up to 44% faint, its fitted width
+grows by 0.1 to 0.5 px, and its centroid lands about 0.2 px farther from the star's
+position on the raw product than an intact star's. The navigator still detects nearly
+all of them. Putting the raw core values back into GEOMED left the pointing error the
+same overall: over the 49 frames navigated within 5 px of the raw stars' pointing, the
+median error stayed 0.68 px, with 6 frames better and 6 worse by more than 0.1 px. So
+the navigator uses these stars as they are, and the measurement tools leave them out of
+the star width and the star brightness fits. Each camera block's
+own ``star_psf_sigma``, 3.0 px in all four, is read only by the simulator.
+``star_psf_sizes`` is a single ``100: [7, 7]``, so every star gets a 7x7 cutout regardless
+of magnitude and regardless of camera.
 
 **Magnitude offsets.** ``fallback_combo`` is ``'CL'`` and the table carries one
 entry with a default of 0.0. Both are placeholders.
 
-**Photometric zero point.** ``star_flux_dn_per_s_vmag0`` is 3.0e3, and its
-comment records why the units are DN rather than electrons: a vidicon has no
-electron domain, so it renders point sources directly in DN.
-
-**Recalibrating.** The cohort holds one star frame for this instrument, and the
-geometric resampling the navigated product has been through defeats a kernel
-fit made through it -- eight usable cutouts survive, and the flat-top guard
-leaves only two simulated cutouts to compare against. Recalibration therefore
-needs more star frames, and per-camera anchors need star frames on each camera
-of each spacecraft.
+**Recalibrating.** The measurement tools are in ``util/star_photometry``; its Voyager
+frame selection and the fit are described in its module docstrings. The Voyager
+measurement flags each star whose core the archive's cleaning changed (raw against
+cleaned pixels around the star's position; the despike step is the main cause), and the
+fit leaves flagged stars out of the aperture correction, the star brightness, and the star
+width while keeping them in the detection limit. A star outside the tiepoint mesh has no
+position in the raw image, so it is never flagged and the fit keeps it. Rerun the fit on
+new star fields, on each camera of each spacecraft, and update that camera block's
+``star_photometry`` and its comments together. The simulator's PSF kernels are measured
+on the raw frames instead (see PSF kernel under Simulator model). To measure a camera's
+kernel, run ``util.star_photometry.voyager_iss_star_limits`` over its star frames, then
+run it again with ``--raw-cutouts-from`` on that output, which cuts every pointed
+frame's isolated stars out of the raw product and refits each frame's translation and
+twist on them. Fit the cutouts with ``fit_psf_kernel`` and carry the result to GEOMED
+pixels with ``resampled_kernel``, as that section describes.
 
 Frames, attitude, and rotation fitting
 ======================================
@@ -366,29 +475,30 @@ Simulator model
 ===============
 
 **Instrument keys.** One key for each spacecraft and camera: ``vgiss_1_nac`` and
-``vgiss_1_wac`` for Voyager 1, ``vgiss_2_nac`` and ``vgiss_2_wac`` for Voyager 2.
-The four entries sit in ``src/spindoctor/sim/instruments/configs/vgiss.yaml``.
-Each entry states every value itself and none takes a value from another, because each
-vidicon and telescope is unique. The optical values (the PSF, the residual
-distortion, the plate scale, the star zero point, and the vidicon detector values)
-are per camera. They hold the same numbers in all four entries today, and a
-comment beside each says where the number comes from and that it is not yet
-measured for that camera. The values that do not describe a camera's optics (the
-data units, the navigator link, the readout modes, and the artifact-mode
-availability) are repeated in each entry as well, because a shared parent would
-have to be one of the cameras. Every analysis is per camera too: the realism match,
-the field-of-view distortion, and the rotation each use one camera's frames. No
-simulator entry holds a rotation value today. All four emulate the one ``voyager_iss``
-section of the navigator configuration. The realism match pairs the image
-library's two Voyager 1 wide angle frames with ``vgiss_1_wac`` and its one Voyager 2
-narrow angle frame with ``vgiss_2_nac``; the other two entries have no frame in the
-library. A library sidecar for a Voyager frame gives its spacecraft (``VG1`` or
-``VG2``) beside the mission and the camera, so the match can tell the four cameras
-apart. The entry states ``data_units: calibrated_if``, the units of the
-GEOMED product and of the ``voyager_iss`` block, so a simulated frame is in I/F.
+``vgiss_1_wac`` for Voyager 1, ``vgiss_2_nac`` and ``vgiss_2_wac`` for Voyager 2. The four
+entries sit in ``src/spindoctor/sim/instruments/configs/vgiss.yaml``. Each entry states
+every value itself and none takes a value from another, because each vidicon and telescope
+is unique. The optical values (the PSF, the residual distortion, the plate scale, the star
+zero point, and the vidicon detector values) are per camera. Apart from the Voyager 2
+cameras' star zero points and PSF kernels, they hold the same numbers in all four entries
+today, and a comment beside each says where the number comes from and that it is not yet
+measured for that camera. The values that do not describe a camera's optics (the data
+units, the navigator link, the readout modes, and the artifact-mode availability) are
+repeated in each entry as well, because a shared parent would have to be one of the
+cameras. Every
+analysis is per camera too: the realism match, the field-of-view distortion, and the
+rotation each use one camera's frames. No simulator entry holds a rotation value today.
+Each entry is read with the block of its own camera in the ``voyager_iss`` section of the
+navigator configuration: ``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and
+``vgiss_2_wac``. The realism match pairs the image library's two Voyager 1 wide angle
+frames with ``vgiss_1_wac`` and its one Voyager 2 narrow angle frame with ``vgiss_2_nac``;
+the other two entries have no frame in the library. A library sidecar for a Voyager frame
+gives its spacecraft (``VG1`` or ``VG2``) beside the mission and the camera, so the match
+can tell the four cameras apart. The entry states ``data_units: calibrated_if``, the units
+of the GEOMED product and of each camera's block, so a simulated frame is in I/F.
 
 **Realism match.** The match compares each camera with its own library frames
-(the 2026-11-23 record in ``tests/integration/realism_results/``). The two
+(the 2026-11-26 record in ``util/sim_realism/realism_results/``). The two
 entries without a library frame have no row.
 
 * ``vgiss_1_wac``, two Saturn frames. The simulated sky noise is 3.1e-3 I/F
@@ -402,11 +512,10 @@ entries without a library frame have no row.
   level above the floor is 7.3e-3 against 2.1e-2 I/F (W1/IQR 1.8), and the noise
   at signal is 3.0e-3 against 9.0e-3 I/F (W1/IQR 4.4). The realism match's star
   cutouts are its own, separate from the kernel fit's under PSF kernel below: the
-  real frame gives 6 (EE50 median 1.26 px), and its matched frame holds the
-  field's catalog stars, but none yields a usable simulated cutout, so the match
-  leaves the PSF unconstrained. On the real frame the star-field fit locks at
-  0.94 on 7 of 11 predicted stars. On the matched frame it predicts 5 and locks
-  at 0.6, a wide-offset lock on 3 inliers.
+  real frame gives 6 (EE50 median 1.27 px), and its matched frame, which holds the
+  field's catalog stars, gives 4 (0.93 px). One frame pair leaves the PSF
+  unconstrained. On the real frame the star-field fit locks at
+  0.95 on 7 of 18 predicted stars, and on the matched frame at 0.95 on 9 of 14.
 
 The simulated values are nearly the same for both cameras, because their entries
 hold the same numbers. The real frames differ: the narrow angle frame's sky is
@@ -415,12 +524,234 @@ like for like. The real frames are resampled, which correlates neighboring
 pixels, so the paired-difference estimate reads their noise about a third low,
 and the matched scenes don't turn on the simulator's resampling mode.
 
-**PSF kernel.** ``{sigma_v: 0.85, sigma_u: 0.85, w: 1.2e-2, r0: 2.0, n: 3.0}``,
-a **retained interim estimate**. The cohort's one star frame gives eight usable
-cutouts with a 50% encircled-energy radius of 1.22 pixels, but the geometric
-resampling cannot be inverted well enough to constrain a kernel through it --
-the flat-top guard leaves two simulated cutouts to compare against -- and the
-Voyager references publish no FWHM to fall back on.
+**Star zero points.** The Voyager 2 zero points are measured on each camera's own
+star frames. Each frame is pointed by its own stars, and each star's raw DN is
+read on the archive's cleaned product. Through the clear filter, a magnitude-0 star
+gives 8.7e4 raw DN per second on the narrow angle camera and 4.6e3 on the wide
+angle camera. The narrow angle value comes from faint stars, where the vidicon
+responds linearly. Brighter stars read low, because the vidicon compresses at
+high signal: on C1205021 the two brightest Pleiades stars peak at 190 and 140 DN
+and hold about two thirds of what the linear rate predicts. The wide angle value
+comes from stars of magnitude 2 to 7, the stars its frames navigate on. Fainter
+stars read brighter for their magnitude, but part of that is the catalog's own
+error at magnitudes 8 to 9, so the wide angle camera's rate for faint stars is
+not settled. The simulated vidicon is linear up to its full scale, so a bright
+simulated star reads brighter than a real one, up to the full scale, where it
+clips. The Voyager 1 cameras keep the
+3.0e3 estimate from the published limiting magnitudes, since no Voyager 1 star
+frame has been measured.
+
+Each rate is a sum over raw pixels, and the simulator spreads it over GEOMED pixels. The
+archive's resample keeps each pixel's DN, so a real star holds about 1.36 times its raw
+sum on the GEOMED grid, and a simulated star is drawn about a third of a magnitude faint
+against it. On the wide angle camera the 6-pixel aperture the rate was measured in also
+misses part of the light the measured wing spreads (see the open item on restating the
+star zero points on the GEOMED grid).
+
+The simulator's vidicon chain works in raw DN, and it converts DN to I/F at 127.5
+DN per unit I/F at every exposure. The archive's calibration depends on the
+exposure and the filter: at 0.48 s through the clear filter it maps about 30 raw
+DN to I/F 1 on the narrow angle camera and about 150 on the wide angle camera. So
+a simulated narrow angle star at that exposure has the real star's raw DN but
+reads about four times fainter in I/F, while a wide angle star reads about the
+same.
+
+**PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on real
+frames, and includes the blur of the archive's resampling to the GEOMED grid:
+
+* ``vgiss_2_nac``: ``{sigma_v: 0.946, sigma_u: 0.946, w: 0.089, r0: 2.331, n: 3.0}``.
+* ``vgiss_2_wac``: ``{sigma_v: 0.948, sigma_u: 0.948, w: 0.649, r0: 2.344, n: 5.0}``.
+
+The two Voyager 1 entries keep the estimate ``{sigma_v: 0.85, sigma_u: 0.85, w: 1.2e-2,
+r0: 2.0, n: 3.0}``. Of the Voyager 1 frames the measurement tried, the pointing fix
+locks on 5 of 543 narrow angle frames, which hold one usable star, and on none of 130
+wide angle frames. Neither camera has enough stars to fit, and a Voyager 2 kernel would
+describe another camera's optics, so the estimate stays.
+
+*Frames and stars.* The frames are the star-limit measurement's (see Photometric and
+PSF calibration), each pointed by its own stars on the GEOMED product. Each star is
+carried to the raw geometry through the frame's ``*_GEOMA.TAB`` tiepoints and cut out of
+the ``*_RAW.IMG`` product: 8-bit DN, 800 by 800, before any resampling. The cleaned,
+calibrated, and GEOMED products can't be used, because the archive's despike step
+treats a sharp star core as a spike. Of the Voyager 2 stars that peak 15 to 60 DN above
+the sky, 64% have a pixel within 2.5 raw pixels of their center changed in the cleaned
+product, and 45% of those that peak 60 to 100 DN. In a sample of 40 stars that peak 15
+to 100 DN, the brightest pixel itself changed on 15 of 21 stars at 15 to 30 DN, 4 of 9 at
+30 to 60 DN, and 3 of 10 at 60 to 100 DN, often to a value near the sky. Pixels within 3.5
+raw pixels of a reseau mark are left out, and so is a star within 6 pixels of one. A
+star is used when no catalog star less than 3 magnitudes fainter lies within 14 raw
+pixels, it peaks 15 to 100 DN above the sky, and its cutout is at least 85% valid. Each
+frame's translation and twist are fitted to its own stars' centers (the translation
+alone on a frame with fewer than three stars), and a star more than 1 raw pixel from
+that fit is dropped.
+
+*Exposure and smear.* On the narrow angle camera only the Pleiades frames are used.
+Its frames of moons and planets track their target, and their stars are up to 2.8
+times longer than wide, most of them more than twice, in a direction that changes
+between targets. On the Pleiades frames at 0.96 and 1.44 s the stars are 1.4 times
+longer than wide, 12 degrees from the lines' direction. On the wide angle camera the
+stars are 1.2 to 1.7 times longer than wide, about 41 degrees from the lines, on frames
+from 0.18 to 15.36 s and from 1979 to 1989, so the elongation belongs to the camera
+rather than to the exposure; the one 61 s frame, whose stars point other ways, is left
+out. The round kernel draws neither elongation (see the open item on drawing Voyager
+stars elongated).
+
+*Fit.* The fit is ``fit_psf_kernel`` in ``util/star_photometry/star_field.py``, which
+draws each star as the simulator renders it, in raw pixels, with the wing's ``r0`` and
+``n`` held. The wing form is chosen on a grid of ``r0`` 0.5 to 3 raw pixels and ``n``
+2.5 to 5. A grid point replaces the catalog's form, ``r0`` 2 and ``n`` 3, only when it
+beats the next best point by more than one in chi-square after the difference is divided
+by the fit's reduced chi-square, which allows for a model that misfits the stars. On the
+wide angle camera ``r0`` 2 and ``n`` 5 beats the next point, ``r0`` 1 and ``n`` 3, by
+160 in chi-square, or 127 after the division, over 153,139 degrees of freedom, so it is
+used. On the narrow angle camera the best point, ``r0`` 3 and ``n`` 4, beats the
+catalog's form by 1.0, or 0.6 after the division, over 8,572 degrees of freedom, so the
+catalog's form stays. There a wing of about 0.1 is detected, since a Gaussian alone fits
+worse by 234 in chi-square, but its form is not.
+
+.. list-table::
+   :header-rows: 1
+
+   * -
+     - Narrow angle
+     - Wide angle
+   * - Star images, stars, frames
+     - 12, 6, 6 (``VGISS_8210``, 1989)
+     - 215, 57, 43 (1979 to 1989)
+   * - Wing form, raw pixels
+     - ``r0`` 2, ``n`` 3
+     - ``r0`` 2, ``n`` 5
+   * - Core sigma and wing fraction, raw pixels
+     - 0.679 +- 0.002, 0.093 +- 0.019
+     - 0.643 +- 0.003, 0.604 +- 0.006
+   * - Reduced chi-square: fit, perfect model, Gaussian alone
+     - 1.61, 1.0, 1.64
+     - 1.26, 1.0, 1.34
+   * - Over the grid: reduced chi-square, core sigma
+     - 1.615 to 1.618, 0.674 to 0.689
+     - 1.262 to 1.276, 0.64 to 1.05
+
+The perfect-model value refits copies of the same stars drawn with the fitted kernel
+and the stars' own sky noise and rounding. Neither camera's stars fit this round form
+to their noise. On the wide angle camera the core and the wing trade off against each
+other along the grid, so the core sigma depends on the wing form chosen. The formal
+errors understate what moves between subsets of the stars, below.
+
+*To GEOMED pixels.* The simulator renders the GEOMED grid, and the real frames the
+navigator reads are GEOMED products, so the kernel carries the archive's resampling.
+``resampled_kernel`` in ``util/star_photometry/star_psf_summary.py`` takes the raw
+kernel spread over a raw pixel, stretches it by the tiepoints' GEOMED pixels per raw
+pixel, blurs it with the response of the archive's bilinear interpolation, and fits the
+kernel that, spread over a GEOMED pixel, draws the same light. ``r0`` is stretched with
+the grid and ``n`` kept. The stretch is the median over the stars, 1.165 on the narrow
+angle camera and 1.172 on the wide angle camera. It varies over the field, from 1.16 at
+the center to about 1.20 most of the way to the corners and 1.3 in the corners
+themselves. Over the stars the fit uses, the single factor holds to 3% for all the
+narrow angle stars and for 91% of the wide angle stars (see the open item on using the
+measured GEOMED stretch). The fitted kernel matches its target to 0.3% (narrow angle)
+and 0.4% (wide angle) of the peak. Without the interpolation's blur the GEOMED kernel
+would be sigma 0.812 and ``w`` 0.091 (narrow angle) and sigma 0.778 and ``w`` 0.608
+(wide angle). The blur widens the core by about 0.13 and 0.17 pixel.
+
+*Checks.* A star's core sigma grows with its brightness on both cameras. Fitted in bins
+of peak DN with the wing fraction held at the camera's fitted value, the core sigma in
+raw pixels runs:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Peak above the sky (DN)
+     - Narrow angle: images, stars, sigma, reduced chi-square
+     - Wide angle: images, stars, sigma, reduced chi-square
+   * - 15 to 30
+     - 4, 2, 0.58, 1.20
+     - 119, 46, 0.48, 1.14
+   * - 30 to 60
+     - 4, 3, 0.65, 1.40
+     - 58, 30, 0.58, 1.34
+   * - 60 to 100
+     - 4, 3, 0.69, 2.26
+     - 38, 14, 0.70, 1.67
+   * - 100 to 150
+     - 3, 3, 0.85, 6.0
+     - 22, 8, 0.92, 2.25
+   * - 150 to 255
+     - 9, 5, 0.97, 12.5
+     - 15, 6, 1.35, 4.6
+
+The two brightest bins fit poorly and rest on few stars, so their sigmas show the trend
+and do not measure a kernel. On the wide angle camera the encircled energy runs the
+other way: the faint stars spread more of their light. The real stars that peak 15 to
+30 DN hold 80% of their light within 4.6 raw pixels, against 2.1 for those that peak 60
+to 100 DN. The faint stars are 119 of the 215 images, so the far light the wing draws
+comes mostly from them. Copies of the 15 to 30 DN stars drawn with the wider kernel of
+the 30 to 60 DN stars refit to that wider kernel, so the narrow faint cores are not an
+effect of the rounding. The fit uses stars that peak 15 to 100 DN above the sky. The
+simulated vidicon draws every star with the one kernel, so a simulated bright star has
+a narrower core than a real one.
+
+With the wing fraction held, the fainter and brighter halves of the fitted stars give a
+core sigma of 0.60 and 0.69 raw pixels on the narrow angle camera and 0.48 and 0.66 on
+the wide angle camera. On the wide angle camera the stars in the inner and outer halves
+of the field give 0.67 and 0.60.
+
+*Encircled energy.* EE50 and EE80 are the radii holding half and 80% of a star's light
+within 8 pixels, the median over the stars. In raw pixels, with each kernel star drawn
+at a real star's center, flux, and background, with its sky noise and 8-bit rounding:
+
+.. list-table::
+   :header-rows: 1
+
+   * -
+     - Narrow angle EE50, EE80
+     - Wide angle EE50, EE80
+   * - Real stars (scatter)
+     - 0.74 (0.16), 1.28 (0.37)
+     - 1.18 (0.43), 3.42 (2.47)
+   * - Raw kernel, drawn like the stars
+     - 0.77, 1.34
+     - 1.10, 2.43
+   * - Raw kernel, noise-free
+     - 0.74, 1.24
+     - 1.02, 1.98
+
+In GEOMED pixels, against the same stars on the GEOMED product, three ways: the set
+kernel drawn the way the simulator records a frame, on the GEOMED grid with the raw sky
+noise and rounding; a kernel of the same wing form fitted directly to the GEOMED stars,
+drawn the same way; and the raw kernel drawn like the stars and resampled through the
+frame's tiepoints with bilinear interpolation, which is how the archive resamples (on
+C1205021 the calibrated product resampled this way differs from the GEOMED product by 10
+rms, where the GEOMED sky is about 320 and the brightest star reaches 29,700).
+
+.. list-table::
+   :header-rows: 1
+
+   * -
+     - Narrow angle EE50, EE80
+     - Wide angle EE50, EE80
+   * - Real GEOMED stars (scatter)
+     - 1.06 (0.13), 1.78 (0.28)
+     - 1.46 (0.25), 2.71 (0.68)
+   * - Set kernel, as the simulator draws it
+     - 1.11, 1.92
+     - 1.45, 2.87
+   * - Kernel fitted to the GEOMED stars, as the simulator draws it
+     - 1.15, 2.02
+     - 1.51, 2.89
+   * - Raw kernel through the resample
+     - 1.07, 1.77
+     - 1.39, 2.72
+   * - Estimate it replaces, as the simulator draws it
+     - 0.97, 1.78
+     - 0.99, 1.79
+
+The kernel fitted directly to the GEOMED stars is sigma 0.982 and ``w`` 0.067, with a
+reduced chi-square of 2.18, on the narrow angle camera, and sigma 1.077 and ``w`` 0.630,
+with 1.65, on the wide angle camera. Its core is wider than the set kernel's, by 0.04 and
+0.13 pixel, and its stars carry the despike damage, which flattens a faint core, while
+the raw stars do not (see the open item on modeling the archive despike). The set kernel
+draws stars within 0.06 pixel of the real GEOMED stars' EE50 on both cameras, and within
+0.17 pixel of their EE80.
 
 **Distortion residuals.**
 ``{k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}``. The non-radial wander
@@ -485,9 +816,16 @@ catalog rate is a retained zero. The cohort
 measures a 3.5e-5 transient fraction, mostly interpolated away by the
 reseau-anchored resampling, so it can't say how many hits the target took.
 
-**Realism-match status.** The PSF is unverified and unverifiable through the
-resampling with the frames held locally. The distortion is measured, but on
-one of the four cameras.
+**Realism-match status.** The Voyager 2 PSF kernels are fitted to real stars on
+the raw frames and carried through the archive's resample (see PSF kernel above); the
+Voyager 1 kernels are not measured. The distortion is measured, but on one of the four
+cameras.
+
+**Body statistics.** The cohort's Voyager frames show their moons at most a few pixels
+across, and the photometric-law study leaves out moons under 10 px across (see
+:ref:`sim-realism-law-study`), so their moons do not enter it. For these cameras the
+body statistics (the limb peak, the rise width, the disc profile, and the law) are
+unchecked.
 
 Image library and test coverage
 ===============================
@@ -515,29 +853,99 @@ the correction already furnished. Its two offset tests fail on this frame,
 because the corrected records are not where the host looks (see "Frame
 evaluation" above).
 
+**Simulator guard scenes.** The ``full_frame_cameras`` scene class (see
+:ref:`sim-full-frame-cameras`) holds one scene for each of the four cameras, each
+at the full 1000 px GEOMED frame with the camera's vidicon chain. Each follows a
+real frame of its camera, which its comments cite, and holds what that frame
+navigates on: a moon, Saturn, or stars. The offsets are 32 to 49 px, the size of
+the image library's Voyager offsets, and point in four different directions. The
+Voyager 2 scenes plant each camera's measured mean twist. No Voyager 1 twist is
+measured, so the two Voyager 1 scenes plant a placeholder roll of 0.023 degrees,
+the size of the frame-to-frame twist scatter on the Voyager 2 cameras (0.28
+pixels at the corner). Both Voyager 1 scenes plant the same value because
+rotation is grouped per spacecraft. The only measurement points the other way:
+the mean twists of the two Voyager 2 cameras differ (0.030 and 0.358 degrees), so a
+measured Voyager 1 twist may differ between the two cameras by far more than the
+placeholder. Roll fitting stays off, as the cameras ship.
+
+The simulated frames are in I/F, and the exposure does not change a simulated
+body's brightness. Each body's normal albedo sets its brightness from its real
+frame: the brightest 1% of the simulated disc matches the brightest 1% of the real
+one, both measured in I/F above the sky. The moon, shaded with the default
+lunar-Lambert law, takes 0.357 and peaks near I/F 0.44, where the real disc peaks
+near 0.5. Saturn takes 0.357, and its ring albedos are scaled with it, so each ring
+keeps its brightness relative to the disc.
+
+- ``vgiss_1_nac_disc``: a moon 197 px across at a phase of 32 degrees, after a
+  Voyager 1 frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.26 to
+  0.84 px off over 24 draws, at medium confidence, from the disc correlation, the
+  limb fit, and the blob together. It lands toward the Sun, where the navigator's
+  Lambert template meets the lunar-Lambert surface (see
+  :ref:`sim-photometric-laws`). On a Lambert surface it lands 0.04 to 0.58 px off.
+- ``vgiss_1_wac_saturn``: Saturn about 95 px across with its rings at an opening
+  of 8.6 degrees, after two library frames at 7.68 s, offset 32 px. The scale,
+  the ring radii, and the ring brightness follow the real frame, and the planet's
+  disc follows the real frame's flatter limb with a Minnaert law. The real frames
+  navigate on the planet, and the navigator models the rings only as an annulus,
+  which it flags spurious, so the scene marks no ring navigable. As on the real
+  frame, the disc correlation passes its quality threshold and the limb fit
+  runs. Over 24 draws the answer lands 0.13 to 0.60 px off, at medium
+  confidence.
+- ``vgiss_2_nac_star_field``: the Pleiades field of the library frame C1205021 at
+  0.48 s, offset 49 px. With the camera's measured star zero point, the star-field
+  fit locks on 6 or 7 of 13 predicted stars at confidence 0.93, as on the real
+  frame, and the answer lands 0.02 to 0.26 px off over 24 draws, at medium or high
+  confidence. The two brightest stars peak at 175 and 119 DN above the sky, near
+  the 167 and 115 raw DN of the real frame. The simulated vidicon does not compress
+  them, and the camera's kernel, which carries the resample's blur, lowers their
+  peaks.
+- ``vgiss_2_wac_star_field``: a Scorpius field at 0.48 s, after a frame of the
+  twist measurement, offset 35 px. Its brightest star, beta1 Scorpii at V 2.6, has
+  a V 4.5 companion, beta2 Scorpii, 1.1 px away. The pair peaks 24 DN above the
+  simulated sky, against the real frame's 44. In a 6-pixel raw aperture the real
+  pair holds 0.47 magnitude more than the camera's star zero point gives it, and
+  the simulator spreads the zero point's raw-pixel flux over GEOMED pixels, where
+  a real star holds about 1.36 times its raw sum (see the open item on restating
+  the star zero points on the GEOMED grid). The twist of +0.358 degrees moves the
+  stars the navigator measures by 0.07 to 3.2 px, and their mean position by 1.6
+  px, so the answer lands 1.0 to 1.4 px off over 24 draws. Without the twist it
+  lands 0.16 px off.
+
+The two scenes with a disc are the slowest in the class. Each takes about a
+minute to render and navigate on a quiet machine and two to three minutes on a
+busy one, because the disc correlation searches the camera's 400 px window. The
+star fields take a few seconds.
+
 **Unit tests.** ``tests/spindoctor/inst/test_inst_voyager_iss.py`` covers the
 I/F scaling by the host's factor alone and the refusal of a product lacking an
-I/F factor; the spacecraft digit; the per-camera limiting-magnitude anchors; the
-per-spacecraft metadata LIDs; and the published clock counts: fractional
-leading units with no midtime count, with no start count when the label was
-not read.
+I/F factor; the spacecraft digit; each camera's star limit at 1 s through CLEAR at low
+gain and its shifts with exposure, gain state, and filter, ``-inf`` for a non-positive
+exposure, the refusal of a filter that the camera's block lacks and of a label without
+a gain state, each camera's star sigma; the per-spacecraft metadata LIDs; and the
+published clock counts: fractional leading units with no midtime count, with no start
+count when the label was not read.
 
 PDS4 hooks
 ==========
 
-Not supported. Two hooks are implemented --
-``pds4_bundle_template_dir``, which falls back to ``voyager_iss_1.0``, and
-``pds4_bundle_name``, which falls back to
-``voyager_iss_backplanes_rsfrench2027`` -- and every remaining hook raises
-``NotImplementedError``. Neither the template directory nor a ``pds4.vgiss``
-configuration entry is shipped; the configuration file carries the entry as a
-commented-out stub.
+Not supported. The dataset leaves ``PDS4_CONFIG_KEY`` as None, so
+``sd_create_bundle`` refuses it before it runs a pass, and the loader refuses a ``pds4``
+entry written for it. Every PDS4 hook raises ``NotImplementedError``.
 
-Making bundles work here means implementing ``pds4_bundle_path_for_image``,
-``pds4_path_stub``, ``pds4_lid_part_to_image_name``, the four LID and LIDVID
-builders and ``pds4_template_variables``, and adding a template directory. It
-also means deciding whether one bundle covers both spacecraft or each gets its
-own.
+To make bundles here:
+
+* add a template directory;
+* set ``PDS4_CONFIG_KEY``, and add a ``pds4`` entry under that key;
+* implement ``pds4_bundle_template_dir``, ``pds4_bundle_name``, ``pds4_bundle_version``,
+  ``pds4_information_model_version``, and ``pds4_schemas``, which read the entry;
+* implement ``pds4_required_templates``, which names the templates and files each
+  pass takes from the template directory, and ``pds4_user_guide_file_name``, which
+  names the bundle's user guide in it; and
+* implement ``pds4_bundle_path_for_image``, ``pds4_path_stub``,
+  ``pds4_lid_part_to_image_name``, the four LID and LIDVID builders, and
+  ``pds4_template_variables``.
+
+It also means deciding whether one bundle covers both spacecraft or each gets its own.
 
 Backplanes, mosaics, and statistics
 ===================================
@@ -551,27 +959,48 @@ approximation at all: the navigated attitude was constant to begin with.
 **Mosaics.** Nothing instrument-specific.
 
 **Statistics.** Nothing particular.
-:func:`~spindoctor.cli.stats.report_sections.resolve_offset_limit` reads
-``voyager_iss.extfov_margin_vu`` from the flat section and indexes the
-size-keyed table with the recorded image height, so a database row with no
-recorded shape, or one recording a height other than 1000, resolves to an
+:func:`~spindoctor.cli.stats.report_sections.resolve_offset_limit` cannot
+tell from a record which spacecraft took the image, so it selects the
+``extfov_margin_vu`` entry for the recorded image height in each of the
+four camera blocks and gives a limit only when all four agree. A database
+row with no recorded shape, one recording a height other than 1000, or an
+override that gives one camera a different margin resolves to an
 explanatory string instead of a limit. The report's image-name rule is
 ``stem.split('_', 1)[0]``, so ``C1234567_GEOMED`` reduces to ``C1234567``.
 
 Open items
 ==========
 
-* Every value marked ``# PLACEHOLDER`` in ``config_430_inst_vgiss.yaml``:
-  ``read_noise_dn``, ``blank_max_if``,
-  ``noisy_threshold_if``, and the ``mag_offset_table`` entry.
+* Every value marked ``# PLACEHOLDER`` in ``config_220_instruments_vgiss.yaml``:
+  ``blank_max_if``, ``noisy_threshold_if``, and the ``mag_offset_table`` entry.
 * ``fit_camera_rotation`` is off for cost against a measurement that says it
   should be on. Revisiting it means both speeding the rotation search and
   accepting the loss of corrected C-kernels for this instrument, or recording
   the rotation pivot so the two can coexist.
-* Both limiting-magnitude anchors are nominal-optics derivations rather than
-  measurements, and the cohort holds one star frame.
-* The four simulator cameras carry the same distortion block and PSF kernel
-  numbers, although each camera's optics are its own.
+* The Voyager 1 star limits are scaled from Voyager 2 by bench sensitivities, and
+  the Voyager 1 star sigma is a placeholder: only one Voyager 1 star frame gave a
+  pointing fix.
+* The wide-angle rate rests on 13 bright stars, and fainter stars read brighter than
+  it predicts.
+* The four simulator cameras carry the same distortion block, although each camera's
+  optics are its own, and the two Voyager 1 cameras carry the estimated PSF kernel.
+* Draw Voyager stars elongated as the real ones are. The simulator's Voyager kernels
+  are round and do not depend on brightness. Real Voyager 2 stars are 1.4 (narrow
+  angle) and 1.2 to 1.7 (wide angle) times longer than wide, and a star's core sigma
+  grows with its peak brightness.
+* Restate the Voyager star zero points on the GEOMED grid. The rates are raw-pixel sums
+  the simulator spreads over GEOMED pixels, where a real star holds about 1.36 times its
+  raw sum, and the wide angle aperture misses part of the wing.
+* Model the archive despike that damages Voyager star cores. The cleaned, calibrated,
+  and GEOMED products carry it, and simulated stars have undamaged cores.
+* Use the measured GEOMED stretch in the Voyager entries. The entries scale raw lengths
+  to the GEOMED grid by 1.25, where the tiepoints give 1.165 to 1.172 at the center,
+  rising toward the corners.
+* The Voyager 1 simulator cameras keep an estimated star zero point, and the
+  simulator converts vidicon DN to I/F at one scale for every exposure and
+  filter, so for equal raw DN a simulated star's I/F is the real one's times
+  the archive's scale divided by the simulator's (about 30 / 127.5 for the
+  narrow angle camera at 0.48 s through the clear filter).
 * The simulator's calibrated sky residual is one constant, 0.0118 I/F, where the
   real GEOMED sky level varies about 50x between frames.
 * The Voyager 1 cameras have no twist or distortion measurement: no frame of

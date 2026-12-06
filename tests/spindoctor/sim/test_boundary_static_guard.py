@@ -1,49 +1,49 @@
 """Static guard: navigator-side code never references a truth attribute name.
 
-The information boundary's filtered channel (``obs.nav_params``) is structural,
-but the full scene truth still rides the observation object as plain
-attributes (``obs.sim_params``, the planted ``sim_offset_v`` / ``sim_offset_u``,
-and the renderer's output records) -- one attribute access away from any
-navigator-side model's ``self.obs``.  This module is the mechanical consumer
-guard: it walks the AST of every module under ``spindoctor.nav_model``,
-``spindoctor.nav_technique``, and ``spindoctor.nav_orchestrator`` and fails if
-any of them references a truth-bearing attribute name, either as an attribute
-access (``obs.sim_params``) or as a bare string literal (``getattr(obs,
+The information boundary is structural on both sides: the observation carries only
+the filtered navigator view (``obs.nav_params``), and the full scene and the
+renderer's records are a separate ``SimTruth`` that only
+``ObsSim.from_file_with_truth`` returns, never stored on the observation
+(``tests/spindoctor/sim/test_information_boundary.py`` walks the observation and its
+models to prove it).  This module is the mechanical guard that keeps it so: it walks
+the AST of every module under ``spindoctor.nav_model``,
+``spindoctor.nav_technique``, and ``spindoctor.nav_orchestrator`` and fails if any of
+them references a denied name, either as an attribute access
+(``ObsSim.from_file_with_truth``) or as a bare string literal (``getattr(obs,
 'sim_params')``, ``vars(obs)['sim_params']``).
 
-The deny-list is every ``sim_``-prefixed attribute ``ObsSim.from_file`` stores
-on the snapshot, plus the historical ``sim_star_list`` name so it cannot
-return; a completeness test parses ``obs_inst_sim.py`` so a new truth
-attribute added there without a deny-list extension fails here, not silently.
+The deny-list is the truth loader's name and every ``sim_``-prefixed attribute the
+observation once carried, the historical ``sim_star_list`` among them, so none can
+return; a test parses ``obs_inst_sim.py`` so a ``sim_`` attribute stored there again
+fails here, not silently.
 
-A second scan covers the ``atmosphere`` block's key names.  That block is a
-single atomic entry of the schema's truth inventory, so the structural
-boundary test can only prove the block does not cross; it cannot prove that
-no navigator-side module reaches for a key inside it by name through some
-other channel.  Scanning for the key names closes that gap, and it is the
-haze navigator that makes it worth closing: a simulated Titan model reads the
-body's idealized geometry and must never read the haze that geometry is a
-deliberate mismatch for.
+A second scan makes the boundary follow the package layout.  A module of a
+navigator-side package imports from ``spindoctor.sim`` only the shared conventions
+(``spindoctor.sim.shared``) and the idealized scene types
+(``spindoctor.sim.scene.idealized``, ``spindoctor.sim.scene.idealized_ring``, and
+``spindoctor.sim.scene.idealized_camera``), and it imports from the scene editor
+(``spindoctor.ui.sim_editor``) not at all.  The renderer, the truth-bearing scene types,
+the scene rules, the simulated instrument catalog, and the artifact-mode registry are
+all refused.  The navigator's models take the navigator view as those idealized types, so
+a truth field is not a name they can reach, and mypy checks it; this scan keeps a
+navigator-side module from importing a truth type to get around them.  That is why the
+truth key names themselves are not scanned for.  A module of ``sim/shared/`` may also
+import ``spindoctor.sim.scene.fields``, so the shared conventions never pull in the
+renderer, the truth types, the scene rules, or the editor either.
 
-A third scan makes the boundary follow the package layout.  The neutral simulator
-modules are ``spindoctor.sim.shared`` and ``spindoctor.sim.scene.fields``.  A module of
-a navigator-side package imports nothing else from ``spindoctor.sim`` or from the scene
-editor (``spindoctor.ui.sim_editor``): not the renderer, not the scene rules, and not
-the simulated instrument catalog or the artifact-mode registry, which describe how the
-image side renders a frame (a navigator-side model reads what the navigator would know
-from its own config).  Neither does a module of
-``sim/shared/``, so the shared conventions never pull in the renderer, the scene rules,
-or the editor.
-
-A fourth scan covers the simulated observation (``obs/obs_inst_sim.py``), the bridge
+A third scan covers the simulated observation (``obs/obs_inst_sim.py``), the bridge
 that renders the image and builds ``nav_params``.  It may import the renderer, but its
 star limit is navigator-side, so it imports neither ``spindoctor.sim.instruments`` nor
 ``spindoctor.sim.artifact_modes`` except as ``_ALLOWED_IMAGE_SIDE_IMPORTS`` sanctions.
 
-A fifth scan covers the renderer (``sim/render/``), the image side.  It takes a camera's
+A fourth scan covers the renderer (``sim/render/``), the image side.  It takes a camera's
 physics from the instrument entries, so it doesn't import ``spindoctor.config``, and from
 ``navigator_link`` it imports only the matches of ``_NAVIGATOR_MATCHES``: the values a
 frame has to share with the navigator.
+
+A fifth scan covers the scene package (``sim/scene/``).  The scene's types own every
+key, and the renderer reads them, so no scene module imports the renderer
+(``spindoctor.sim.render``).
 
 Legitimate exceptions, should one ever exist, go in ``_ALLOWED_REFERENCES``:
 a mapping from ``(module path relative to the spindoctor package, name)`` to a
@@ -52,19 +52,24 @@ module has a sanctioned reason to name a truth attribute.
 """
 
 import ast
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 import spindoctor
-from spindoctor.sim.scene.rules_body import ATMOSPHERE_KEYS
 
-# Truth-bearing attribute names stored on the simulated observation by
-# ObsSim.from_file (src/spindoctor/obs/obs_inst_sim.py), plus the historical
-# sim_star_list attribute (removed from the observation; denied so a future
-# change cannot quietly reintroduce a consumer).
+# The loader that returns a simulated frame's truth record
+# (src/spindoctor/obs/obs_inst_sim.py), and the truth-bearing attributes the
+# simulated observation once carried (sim_star_list first, the rest until #310
+# moved them into the truth record), denied so a future change cannot quietly
+# reintroduce a consumer.
 TRUTH_ATTRIBUTE_DENYLIST: frozenset[str] = frozenset(
     {
+        'from_file_with_truth',
         'sim_params',
         'sim_offset_v',
         'sim_offset_u',
@@ -76,15 +81,6 @@ TRUTH_ATTRIBUTE_DENYLIST: frozenset[str] = frozenset(
         'sim_body_mask_map',
         'sim_star_list',
     }
-)
-
-# Key names of the body ``atmosphere`` truth block, minus the single-letter
-# Henyey-Greenstein key: one character is not a distinctive enough token to
-# scan for (any ``.g`` attribute or ``'g'`` literal anywhere in navigator code
-# would trip it), and the multi-character keys beside it already make an
-# atmosphere-reading module impossible to write without a hit.
-ATMOSPHERE_TRUTH_KEY_NAMES: frozenset[str] = frozenset(
-    key for key in ATMOSPHERE_KEYS if len(key) > 1
 )
 
 # Navigator-side packages the guard scans, relative to the spindoctor package.
@@ -106,10 +102,18 @@ _IMAGE_SIDE_MODULES: tuple[str, ...] = (
 
 # The simulator's packages, the scene editor among them.
 _SIMULATOR_PACKAGES: tuple[str, ...] = ('spindoctor.sim', 'spindoctor.ui.sim_editor')
-# The simulator modules both sides may import.  The modules of the navigator packages
-# and of the shared directory below (relative to the spindoctor package) may import
-# nothing else from the simulator's packages.
-_NEUTRAL_SIM_MODULES: tuple[str, ...] = ('spindoctor.sim.shared', 'spindoctor.sim.scene.fields')
+# The simulator modules the navigator packages may import: the shared conventions and
+# the idealized scene types.
+_NAVIGATOR_SIM_MODULES: tuple[str, ...] = (
+    'spindoctor.sim.shared',
+    'spindoctor.sim.scene.idealized',
+    'spindoctor.sim.scene.idealized_ring',
+    'spindoctor.sim.scene.idealized_ring_orbit',
+    'spindoctor.sim.scene.idealized_camera',
+)
+# The simulator modules the shared directory below (relative to the spindoctor package)
+# may import: the navigator's, and the field helpers.
+_SHARED_SIM_MODULES: tuple[str, ...] = (*_NAVIGATOR_SIM_MODULES, 'spindoctor.sim.scene.fields')
 _SHARED_DIR = 'sim/shared'
 
 # Navigator-side modules outside the navigator packages whose image-side imports the
@@ -130,6 +134,9 @@ _ALLOWED_IMAGE_SIDE_IMPORTS: dict[tuple[str, str], str] = {
 _NAVIGATOR_MATCHES: frozenset[str] = frozenset({'navigator_marker', 'navigator_matched_psf'})
 _NAVIGATOR_LINK = 'spindoctor.sim.instruments.navigator_link'
 _RENDER_DIR = 'sim/render'
+
+# The scene package, relative to the spindoctor package.
+_SCENE_DIR = 'sim/scene'
 
 
 def _within(module: str, packages: tuple[str, ...]) -> bool:
@@ -183,16 +190,19 @@ def _image_side_imports(source: str, *, package: str) -> list[tuple[int, str]]:
     return imports
 
 
-def _non_neutral_sim_imports(source: str, *, package: str) -> list[tuple[int, str]]:
+def _non_neutral_sim_imports(
+    source: str, *, package: str, neutral: tuple[str, ...] = _NAVIGATOR_SIM_MODULES
+) -> list[tuple[int, str]]:
     """Return each import of a simulator or editor module other than the neutral modules.
 
     A ``from`` import passes when the module it reads from is neutral, or when the name
-    it imports is a neutral module, as in ``from spindoctor.sim.scene import fields``.
+    it imports is a neutral module, as in ``from spindoctor.sim.scene import idealized``.
 
     Parameters:
         source: Python source text to scan.
         package: The dotted package the source's module belongs to, against which
             a relative import resolves.
+        neutral: The simulator modules the source may import.
 
     Returns:
         List of ``(line number, module)`` tuples, one per imported name; a name read
@@ -204,7 +214,7 @@ def _non_neutral_sim_imports(source: str, *, package: str) -> list[tuple[int, st
             targets = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom):
             module = _imported_module(node, package=package)
-            if _within(module, _NEUTRAL_SIM_MODULES):
+            if _within(module, neutral):
                 continue
             targets = [f'{module}.{alias.name}' for alias in node.names]
         else:
@@ -212,7 +222,7 @@ def _non_neutral_sim_imports(source: str, *, package: str) -> list[tuple[int, st
         imports.extend(
             (node.lineno, target)
             for target in targets
-            if _within(target, _SIMULATOR_PACKAGES) and not _within(target, _NEUTRAL_SIM_MODULES)
+            if _within(target, _SIMULATOR_PACKAGES) and not _within(target, neutral)
         )
     return imports
 
@@ -268,26 +278,29 @@ def _package_violations(
     return violations
 
 
-def test_denylist_covers_every_obs_sim_truth_attribute() -> None:
-    """Every sim_* attribute ObsSim stores on the snapshot is on the deny-list.
+def test_obs_sim_stores_no_sim_attribute() -> None:
+    """ObsSim never assigns a ``sim_`` attribute.
 
-    Parses ``obs_inst_sim.py`` and collects the attribute names assigned onto
-    the snapshot with the ``sim_`` prefix, so adding a truth attribute there
-    without extending the deny-list fails here.
+    Parses ``obs_inst_sim.py`` and collects the attribute names it assigns with the
+    ``sim_`` prefix.  The scene's truth goes in the truth record, so a truth attribute
+    stored on the observation again fails here.
     """
     source = (_PACKAGE_ROOT / 'obs' / 'obs_inst_sim.py').read_text(encoding='utf-8')
     stored: set[str] = set()
     for node in ast.walk(ast.parse(source)):
-        if not isinstance(node, ast.Assign):
-            continue
-        for target in node.targets:
+        targets = (
+            node.targets
+            if isinstance(node, ast.Assign)
+            else [node.target]
+            if isinstance(node, ast.AnnAssign)
+            else []
+        )
+        for target in targets:
             if isinstance(target, ast.Attribute) and target.attr.startswith('sim_'):
                 stored.add(target.attr)
-    assert stored
-    missing = stored - TRUTH_ATTRIBUTE_DENYLIST
-    assert not missing, (
-        f'ObsSim stores truth attribute(s) {sorted(missing)} not covered by the '
-        f'static guard deny-list; extend TRUTH_ATTRIBUTE_DENYLIST in the same change'
+    assert not stored, (
+        f"ObsSim stores attribute(s) {sorted(stored)}; a simulated frame's truth "
+        f'belongs in its SimTruth record, never on the observation'
     )
 
 
@@ -299,24 +312,6 @@ def test_navigator_package_references_no_truth_attribute(package: str) -> None:
         'navigator-side code references simulated-scene truth attributes '
         '(read obs.nav_params instead, or add an _ALLOWED_REFERENCES entry '
         'with a justification):\n' + '\n'.join(violations)
-    )
-
-
-@pytest.mark.parametrize('package', _NAVIGATOR_PACKAGES)
-def test_navigator_package_mentions_no_atmosphere_truth_key(package: str) -> None:
-    """No navigator-side module mentions a key of the haze truth block.
-
-    The structural boundary filter drops the whole ``atmosphere`` mapping,
-    so a navigator-side read of one of its keys can only come from some
-    other channel -- and would be a leak the atomic-block test cannot see.
-    """
-    violations = _package_violations(
-        package, denied=ATMOSPHERE_TRUTH_KEY_NAMES, label='atmosphere truth key'
-    )
-    assert not violations, (
-        'navigator-side code mentions simulated-scene haze truth keys (the haze '
-        'is nature, and the predicted geometry is a deliberate mismatch for '
-        'it):\n' + '\n'.join(violations)
     )
 
 
@@ -370,15 +365,15 @@ def test_import_guard_flags_a_relative_import() -> None:
     assert imports == [(1, 'spindoctor.sim.artifact_modes')]
 
 
-def _non_neutral_violations(directory: str) -> list[str]:
-    """Return each non-neutral simulator import of the modules in ``directory``."""
+def _non_neutral_violations(directory: str, *, neutral: tuple[str, ...]) -> list[str]:
+    """Return each simulator import of the modules in ``directory`` outside ``neutral``."""
     violations: list[str] = []
     for path in sorted((_PACKAGE_ROOT / directory).rglob('*.py')):
         rel = path.relative_to(_PACKAGE_ROOT).as_posix()
         violations.extend(
             f'{rel}:{lineno}: imports {module}'
             for lineno, module in _non_neutral_sim_imports(
-                path.read_text(encoding='utf-8'), package=_module_package(path)
+                path.read_text(encoding='utf-8'), package=_module_package(path), neutral=neutral
             )
         )
     return violations
@@ -386,20 +381,21 @@ def _non_neutral_violations(directory: str) -> list[str]:
 
 @pytest.mark.parametrize('package', _NAVIGATOR_PACKAGES)
 def test_navigator_package_imports_only_neutral_simulator_modules(package: str) -> None:
-    """A navigator-side module imports only sim.shared and sim.scene.fields."""
-    violations = _non_neutral_violations(package)
+    """A navigator-side module imports only sim.shared and the idealized scene types."""
+    violations = _non_neutral_violations(package, neutral=_NAVIGATOR_SIM_MODULES)
     assert not violations, (
         'navigator-side code imports a simulator or scene-editor module other than '
-        'spindoctor.sim.shared and spindoctor.sim.scene.fields:\n' + '\n'.join(violations)
+        'spindoctor.sim.shared and the idealized scene types:\n' + '\n'.join(violations)
     )
 
 
 def test_shared_modules_import_only_neutral_simulator_modules() -> None:
-    """A module of sim/shared imports only sim.shared and sim.scene.fields."""
-    violations = _non_neutral_violations(_SHARED_DIR)
+    """A module of sim/shared imports only sim.shared, the idealized types, and fields."""
+    violations = _non_neutral_violations(_SHARED_DIR, neutral=_SHARED_SIM_MODULES)
     assert not violations, (
         'a sim/shared module imports a simulator or scene-editor module other than '
-        'spindoctor.sim.shared and spindoctor.sim.scene.fields:\n' + '\n'.join(violations)
+        'spindoctor.sim.shared, the idealized scene types, and spindoctor.sim.scene.fields:\n'
+        + '\n'.join(violations)
     )
 
 
@@ -411,38 +407,47 @@ def test_neutral_guard_flags_a_render_import_in_a_simulated_model() -> None:
     assert imports == [(1, 'spindoctor.sim.render.driver')]
 
 
+def test_neutral_guard_flags_a_truth_type_import_in_a_simulated_model() -> None:
+    """The neutral-import scanner flags a simulated model importing a truth scene type."""
+    imports = _non_neutral_sim_imports(
+        'from spindoctor.sim.scene.truth_body import Body\n',
+        package='spindoctor.nav_model.simulated',
+    )
+    assert imports == [(1, 'spindoctor.sim.scene.truth_body.Body')]
+
+
 def test_neutral_guard_flags_a_scene_rules_import_in_a_shared_module() -> None:
     """The neutral-import scanner flags a shared module importing scene rules."""
     imports = _non_neutral_sim_imports(
-        'from ..scene.rules_body import ATMOSPHERE_KEYS\n', package='spindoctor.sim.shared'
+        'from ..scene.truth_atmosphere import ATMOSPHERE_KEYS\n',
+        package='spindoctor.sim.shared',
+        neutral=_SHARED_SIM_MODULES,
     )
-    assert imports == [(1, 'spindoctor.sim.scene.rules_body.ATMOSPHERE_KEYS')]
+    assert imports == [(1, 'spindoctor.sim.scene.truth_atmosphere.ATMOSPHERE_KEYS')]
 
 
 def test_neutral_guard_flags_an_editor_import_in_a_shared_module() -> None:
     """The neutral-import scanner flags a shared module importing the scene editor."""
     imports = _non_neutral_sim_imports(
-        'from spindoctor.ui import sim_editor\n', package='spindoctor.sim.shared'
+        'from spindoctor.ui import sim_editor\n',
+        package='spindoctor.sim.shared',
+        neutral=_SHARED_SIM_MODULES,
     )
     assert imports == [(1, 'spindoctor.ui.sim_editor')]
-
-
-def test_atmosphere_guard_covers_the_structure_keys() -> None:
-    """The scanned name set includes every symmetry-breaking structure key.
-
-    The single-letter phase-asymmetry key is deliberately excluded (see the
-    deny-set comment); every key that describes structure is long enough to
-    scan for, so none may be dropped silently.
-    """
-    from spindoctor.sim.render.bodies.haze import HAZE_STRUCTURE_KEYS
-
-    assert HAZE_STRUCTURE_KEYS <= ATMOSPHERE_TRUTH_KEY_NAMES
 
 
 def test_guard_flags_an_attribute_access() -> None:
     """The scanner detects a direct truth-attribute access."""
     references = _truth_references('def f(obs):\n    return obs.sim_params\n', filename='probe.py')
     assert references == [('probe.py', 2, 'sim_params')]
+
+
+def test_guard_flags_a_call_of_the_truth_loader() -> None:
+    """The scanner detects a navigator-side call that would load a frame's truth."""
+    references = _truth_references(
+        'def f(obs):\n    return ObsSim.from_file_with_truth(obs.abspath)\n', filename='probe.py'
+    )
+    assert references == [('probe.py', 2, 'from_file_with_truth')]
 
 
 def test_guard_flags_a_string_literal_evasion() -> None:
@@ -511,3 +516,91 @@ def test_the_navigator_config_scan_flags_the_block_and_passes_a_match() -> None:
         (1, f'{_NAVIGATOR_LINK}.resolve_sim_inst_config'),
         (2, 'spindoctor.config.DEFAULT_CONFIG'),
     ]
+
+
+def _render_imports(source: str, *, package: str) -> list[tuple[int, str]]:
+    """Return each import of a renderer module in ``source``.
+
+    Parameters:
+        source: Python source text to scan.
+        package: The dotted package the source's module belongs to, against which
+            a relative import resolves.
+
+    Returns:
+        List of ``(line number, module)`` tuples, one per imported renderer name.
+    """
+    imports: list[tuple[int, str]] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            targets = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            module = _imported_module(node, package=package)
+            targets = [f'{module}.{alias.name}' for alias in node.names]
+        else:
+            continue
+        imports.extend(
+            (node.lineno, target)
+            for target in targets
+            if _within(target, ('spindoctor.sim.render',))
+        )
+    return imports
+
+
+def test_no_scene_module_imports_the_renderer() -> None:
+    """No module of the scene package imports the renderer."""
+    importing = [
+        path.relative_to(_PACKAGE_ROOT).as_posix()
+        for path in sorted((_PACKAGE_ROOT / _SCENE_DIR).rglob('*.py'))
+        if _render_imports(path.read_text(encoding='utf-8'), package=_module_package(path))
+    ]
+    assert importing == []
+
+
+def test_the_renderer_import_scan_flags_a_relative_import() -> None:
+    """The scanner flags a scene module reading the renderer through a relative import."""
+    imports = _render_imports(
+        'from ..render.detector import sqrt_lut\n', package='spindoctor.sim.scene'
+    )
+    assert imports == [(1, 'spindoctor.sim.render.detector.sqrt_lut')]
+
+
+def _modules_loaded_by(module: str) -> list[str]:
+    """Return the spindoctor modules that importing ``module`` loads, in a fresh process.
+
+    Parameters:
+        module: The dotted name of the module to import.
+
+    Returns:
+        The names of the loaded modules under ``spindoctor``.
+    """
+    program = (
+        f'import json, sys, {module}\n'
+        "print(json.dumps(sorted(m for m in sys.modules if m.startswith('spindoctor'))))\n"
+    )
+    env = dict(os.environ)
+    src_dir = str(_PACKAGE_ROOT.parent)
+    existing = env.get('PYTHONPATH')
+    env['PYTHONPATH'] = f'{src_dir}{os.pathsep}{existing}' if existing else src_dir
+    completed = subprocess.run(
+        [sys.executable, '-c', program], capture_output=True, text=True, check=True, env=env
+    )
+    loaded: list[str] = json.loads(completed.stdout)
+    return loaded
+
+
+def test_the_idealized_types_load_no_renderer_module() -> None:
+    """Importing the idealized scene types leaves every module of the renderer unloaded.
+
+    The import guard reads import statements, so it cannot see a module that an import
+    loads indirectly; this imports the types in a fresh process and reads what loaded.
+    """
+    loaded = _modules_loaded_by('spindoctor.sim.scene.idealized')
+    rendering = [name for name in loaded if _within(name, ('spindoctor.sim.render',))]
+    assert not rendering, f'importing the idealized types loads {rendering}'
+
+
+def test_the_idealized_types_load_no_truth_type_module() -> None:
+    """Importing the idealized scene types leaves every truth-type module unloaded."""
+    loaded = _modules_loaded_by('spindoctor.sim.scene.idealized')
+    truth = [name for name in loaded if name.startswith('spindoctor.sim.scene.truth')]
+    assert not truth, f'importing the idealized types loads {truth}'

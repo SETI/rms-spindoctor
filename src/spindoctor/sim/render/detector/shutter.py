@@ -1,7 +1,9 @@
 """Effects of how an exposure starts and stops.
 
-A focal-plane shutter exposes some lines longer than others.  A frame-transfer camera,
-which has no shutter, keeps collecting light while the image shifts.
+A focal-plane shutter exposes some lines longer than others.  A shutter whose blades
+travel along the lines opens for less than the commanded exposure, by an offset that
+depends on the sample.  A frame-transfer camera, which has no shutter, keeps collecting
+light while the image shifts.
 """
 
 from __future__ import annotations
@@ -12,7 +14,31 @@ import numpy as np
 
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['apply_frame_transfer_smear', 'apply_shutter_shading']
+__all__ = ['apply_frame_transfer_smear', 'apply_shutter_offset', 'apply_shutter_shading']
+
+
+def apply_shutter_offset(
+    light: NDArrayFloatType, *, integration_sec: float, offset_sec: NDArrayFloatType
+) -> None:
+    """Scale the light each column collected to the time its shutter was open, in place.
+
+    ``light`` holds what the frame collects over ``integration_sec``.  Each column
+    keeps the share ``(integration_sec - offset) / integration_sec`` of it.  A column
+    whose offset is as long as the integration time or longer collects no light, and
+    so does every column when the integration time is not positive.  (Scene validation
+    refuses a scene whose exposure is no longer than its camera's offset.)
+
+    Parameters:
+        light: The collected light, one column per entry of ``offset_sec``, modified in
+            place.
+        integration_sec: The time ``light`` was collected over, in seconds.
+        offset_sec: The shutter offset of each column, in seconds.
+    """
+    if integration_sec <= 0.0:
+        light[:] = 0.0
+        return
+    open_sec = np.maximum(integration_sec - offset_sec, 0.0)
+    light *= (open_sec / integration_sec)[np.newaxis, :]
 
 
 def apply_shutter_shading(
@@ -70,7 +96,8 @@ def apply_frame_transfer_smear(
         electrons: The electron image, modified in place.
         t_scrub_sec: Pre-exposure scrub time (seconds).
         t_transfer_sec: Post-exposure transfer time (seconds).
-        exposure_sec: The scene exposure (seconds).
+        exposure_sec: The time the frame integrates (seconds): the scene exposure plus
+            the camera's extra integration time.
 
     Returns:
         The realized smear summary for the truth record.

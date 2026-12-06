@@ -4,10 +4,9 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_scene, frame_scene, quiet_noise
+from tests.spindoctor.sim.scenes import disc_scene, frame_scene, quiet_noise, settings_for
 
 from spindoctor.sim.render.detector.bias import add_bias_structure
-from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.render.driver import render_scene
 
 # A bias structure of the pedestal alone.
@@ -53,9 +52,9 @@ def test_bias_structure_records_the_pedestal_it_draws() -> None:
 
 def test_a_calibrated_cassini_product_has_no_bias_structure() -> None:
     """The instrument defaults of a calibrated Cassini camera leave the bias structure off."""
-    dp = resolve_detector_params(
+    dp = settings_for(
         disc_scene('coiss_calib_nac', artifacts={'instrument_defaults': True})
-    )
+    ).detector
     assert 'bias_structure' not in dp.detector_modes
 
 
@@ -106,6 +105,6 @@ def test_the_vidicon_chain_draws_the_bias_structure() -> None:
         'vgiss_1_nac', quiet, bias_dn=100.0, row_gradient_dn=20.0, col_gradient_dn=0.0
     )
     img, _ = render_scene(scene)
-    rise_if = 20.0 / (resolve_detector_params(scene).calibration_scale_dn_per_s_per_if * 0.1)
+    rise_if = 20.0 / (settings_for(scene).detector.calibration_scale_dn_per_s_per_if * 0.1)
     rows = img.mean(axis=1)
     assert float(rows[-1] - rows[0]) == pytest.approx(rise_if)

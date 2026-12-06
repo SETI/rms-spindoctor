@@ -38,12 +38,14 @@ ring_system:
       radius_px: 1.5
       amplitude: 0.5
       propeller: {length_deg: 25.0, width_px: 3.0, contrast: -0.7}
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: -0.8
 offset_u: -1.1
 offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: high
+  techniques:
+    fused:
+      tolerance: {error_px: 0.013, worst_px: 0.014, spread_px: 0.002, margin_px: 0.05}

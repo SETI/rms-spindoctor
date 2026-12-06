@@ -2,11 +2,22 @@
 
 The renderer shades body discs with a scene-selected law --
 Lambert, Lommel-Seeliger, Minnaert(k), or a lunar-Lambert blend -- plus an
-optional opposition-surge factor.  The law is a truth key: the navigator's
-predicted-body model always shades with Lambert
-(:func:`spindoctor.sim.shared.ellipsoid.lambert_from_normals`), so a
-non-Lambert scene plants a photometric mismatch that moves the terminator
-and the limb-darkening profile by a known amount.
+optional opposition-surge factor.  A body that leaves the law out shades with
+:data:`~spindoctor.sim.scene.truth_body.DEFAULT_PHOTOMETRIC_LAW`, lunar-Lambert with
+McEwen's blend.  Real Cassini frames of Saturn's icy moons follow that law: over 27
+discs at phases from 1.5 to 136 degrees, the blend fitted to each real disc differs from
+McEwen's curve by an rms of 0.15 and a mean under 0.001, and the law reproduces both the
+brightness across the disc and the position of the limb's brightness gradient peak.  A
+Lambert disc is too dark toward the sunlit limb at low phase: on discs under 100 px
+across below 60 degrees, its gradient peak sits 0.53 px inside the silhouette, where the
+real limbs' sits 0.06 px inside and the default law's 0.01 px.
+
+The law is a truth key: the navigator's predicted-body model always shades with
+Lambert (:func:`spindoctor.sim.shared.ellipsoid.lambert_from_normals`), so a scene
+that renders any other law, the default included, plants a photometric mismatch that
+moves the terminator and the limb-darkening profile by a known amount.  Above about
+104 degrees phase McEwen's blend reaches 0 and the default law is Lambert, so there
+the default plants no mismatch.
 
 All laws are normalized to 1 at disc center under head-on illumination
 (``mu = mu0 = 1``) and expressed in ``mu0 = cos(incidence)`` and
@@ -26,7 +37,7 @@ surface normal's z component.  Forms:
   + (1 - L(alpha)) * mu0`` with the McEwen (1991) cubic blend
   ``L(alpha) = 1 - 0.019 * a + 2.42e-4 * a**2 - 1.46e-6 * a**3``
   (a = phase in degrees), clipped to [0, 1]: pure Lommel-Seeliger at
-  alpha = 0, pure Lambert once the cubic reaches 0 (~119 deg).
+  alpha = 0, pure Lambert once the cubic reaches 0 (~104 deg).
 
 A law's value may exceed 1, and the body stages carry it uncapped to the
 detector, which saturates at its full well as a real camera does.
@@ -39,6 +50,9 @@ darker by ``1 / (1 + amplitude)``.
 
 None of the laws has a night-side term, so the night side of the visible
 hemisphere renders black, as does the far hemisphere.
+
+:func:`scale_by_normal_albedo` scales a body's shaded surface by its normal albedo,
+the surface's I/F when lit and viewed head-on at zero phase, where every law is 1.
 """
 
 import math
@@ -46,21 +60,25 @@ from typing import cast
 
 import numpy as np
 
+from spindoctor.sim.scene.fields import value_or
+from spindoctor.sim.scene.truth_body import (
+    DEFAULT_NORMAL_ALBEDO,
+    DEFAULT_PHOTOMETRIC_LAW,
+    PHOTOMETRIC_LAWS,
+    Body,
+)
+from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'MINNAERT_CEILING',
-    'PHOTOMETRIC_LAWS',
     'incidence_cosines',
+    'lunar_lambert_blend',
+    'scale_by_normal_albedo',
     'shade_surface',
     'surge_factor',
 ]
-
-# The scene-selectable law vocabulary (schema-validated).
-PHOTOMETRIC_LAWS: frozenset[str] = frozenset(
-    {'lambert', 'lommel_seeliger', 'minnaert', 'lunar_lambert'}
-)
 
 MINNAERT_CEILING = 2.0
 """The largest value the Minnaert law takes: the Lommel-Seeliger law's limb value."""
@@ -95,7 +113,23 @@ def incidence_cosines(
     illum_v, illum_u, illum_z = illumination_vector(
         illumination_angle=illumination_angle, phase_angle=phase_angle
     )
-    return cast(NDArrayFloatType, normal_v * illum_v + normal_u * illum_u + normal_z * illum_z)
+    normals = (normal_v, normal_u, normal_z)
+    if not any(isinstance(normal, np.ndarray) for normal in normals) or (
+        len({np.result_type(normal, 1.0) for normal in normals}) > 1
+    ):
+        # Scalar normals, or normals of mixed types: the plain expression, which keeps
+        # their type.  With a float32 v and u and a float64 z, it rounds v's and u's
+        # terms and their sum in float32, which a sum built in float64 would not.
+        return cast(NDArrayFloatType, normal_v * illum_v + normal_u * illum_u + normal_z * illum_z)
+    # v * illum_v + u * illum_u + z * illum_z, summed in place in that order, which
+    # gives the same bits, shape, and type as the plain expression with two fewer
+    # temporaries.
+    cos_i = np.multiply(normal_v, illum_v, out=result_array(normal_v, normal_u, normal_z))
+    term = np.multiply(normal_u, illum_u, out=np.empty_like(cos_i))
+    cos_i += term
+    np.multiply(normal_z, illum_z, out=term)
+    cos_i += term
+    return ufunc_result(cos_i)
 
 
 def surge_factor(phase_angle: float, *, amplitude: float, width_deg: float) -> float:
@@ -122,7 +156,7 @@ def shade_surface(
     cos_incidence: NDArrayFloatType,
     cos_emission: NDArrayFloatType,
     *,
-    law: str = 'lambert',
+    law: str = DEFAULT_PHOTOMETRIC_LAW,
     phase_angle: float = 0.0,
     minnaert_k: float = 0.5,
     surge_amplitude: float = 0.0,
@@ -133,7 +167,7 @@ def shade_surface(
     Parameters:
         cos_incidence: ``mu0`` per pixel (negative values are night side).
         cos_emission: ``mu`` per pixel; > 0 marks the visible hemisphere.
-        law: One of :data:`PHOTOMETRIC_LAWS`.
+        law: One of :data:`~spindoctor.sim.scene.truth_body.PHOTOMETRIC_LAWS`.
         phase_angle: Phase angle in radians (drives the lunar-Lambert blend
             and the opposition surge).
         minnaert_k: Minnaert exponent (used by ``law='minnaert'`` only).
@@ -153,38 +187,79 @@ def shade_surface(
             f'unknown photometric law {law!r}; expected one of {sorted(PHOTOMETRIC_LAWS)}'
         )
 
-    visible = cos_emission > 0.0
+    visible = np.greater(cos_emission, 0.0)
     mu0 = np.clip(cos_incidence, 0.0, 1.0)
-    mu = np.clip(cos_emission, 0.0, 1.0)
 
     if law == 'lambert':
         intensity = mu0
-    elif law == 'lommel_seeliger':
-        intensity = _lommel_seeliger(mu0, mu)
-    elif law == 'minnaert':
-        with np.errstate(divide='ignore', invalid='ignore', over='ignore'):
-            intensity = np.where(mu > 0.0, mu0**minnaert_k * mu ** (minnaert_k - 1.0), 0.0)
-        intensity = np.minimum(np.nan_to_num(intensity, nan=0.0), MINNAERT_CEILING)
-    else:  # lunar_lambert
-        blend = _lunar_lambert_blend(phase_angle)
-        intensity = blend * _lommel_seeliger(mu0, mu) + (1.0 - blend) * mu0
+    else:
+        mu = np.clip(cos_emission, 0.0, 1.0)
+        if law == 'lommel_seeliger':
+            intensity = _lommel_seeliger(mu0, mu)
+        elif law == 'minnaert':
+            with np.errstate(divide='ignore', invalid='ignore', over='ignore'):
+                intensity = np.where(mu > 0.0, mu0**minnaert_k * mu ** (minnaert_k - 1.0), 0.0)
+            intensity = np.minimum(np.nan_to_num(intensity, nan=0.0), MINNAERT_CEILING)
+        else:  # lunar_lambert
+            blend = lunar_lambert_blend(phase_angle)
+            intensity = blend * _lommel_seeliger(mu0, mu) + (1.0 - blend) * mu0
 
-    intensity = intensity * surge_factor(
-        phase_angle, amplitude=surge_amplitude, width_deg=surge_width_deg
+    # where(visible, intensity * surge, 0), which this matches to the last bit, and in
+    # shape and type.  The intensity is a new array this call made, read nowhere after,
+    # so it is built there when it has the result's shape; else in a new array.
+    shaded = intensity
+    if not isinstance(intensity, np.ndarray) or intensity.shape != np.broadcast_shapes(
+        intensity.shape, visible.shape
+    ):
+        shaded = result_array(intensity, visible)
+    np.multiply(
+        intensity,
+        surge_factor(phase_angle, amplitude=surge_amplitude, width_deg=surge_width_deg),
+        out=shaded,
     )
-    return cast(NDArrayFloatType, np.where(visible, intensity, 0.0))
+    np.copyto(shaded, 0.0, where=np.logical_not(visible))
+    return shaded
 
 
 def _lommel_seeliger(mu0: NDArrayFloatType, mu: NDArrayFloatType) -> NDArrayFloatType:
     """The Lommel-Seeliger term ``2 * mu0 / (mu0 + mu)``, 0 where degenerate."""
     denominator = mu0 + mu
+    # where(denominator > 0, 2 * mu0 / denominator, 0) with NaN set to 0, in place on
+    # this call's own arrays, which gives the same bits as the plain expression.
+    value = np.multiply(2.0, mu0, out=result_array(mu0, mu))
     with np.errstate(divide='ignore', invalid='ignore'):
-        value = np.where(denominator > 0.0, 2.0 * mu0 / denominator, 0.0)
-    return cast(NDArrayFloatType, np.nan_to_num(value, nan=0.0))
+        np.divide(value, denominator, out=value)
+    np.copyto(value, 0.0, where=np.logical_not(np.greater(denominator, 0.0)))
+    return cast(NDArrayFloatType, np.nan_to_num(value, copy=False, nan=0.0))
 
 
-def _lunar_lambert_blend(phase_angle: float) -> float:
-    """The McEwen cubic blend L(alpha), clipped to [0, 1]."""
+def lunar_lambert_blend(phase_angle: float) -> float:
+    """McEwen's blend L(alpha) at a phase angle, clipped to [0, 1].
+
+    Parameters:
+        phase_angle: Phase angle in radians.
+
+    Returns:
+        The Lommel-Seeliger share of the lunar-Lambert law at that phase.
+    """
     alpha_deg = abs(math.degrees(phase_angle))
     blend = 1.0 + _LL_A * alpha_deg + _LL_B * alpha_deg**2 + _LL_C * alpha_deg**3
     return float(min(1.0, max(0.0, blend)))
+
+
+def scale_by_normal_albedo(intensity: NDArrayFloatType, body: Body) -> NDArrayFloatType:
+    """A body's shaded surface scaled by its normal albedo.
+
+    Parameters:
+        intensity: The surface as the photometric law shades it, 1 where the surface
+            is lit and viewed head-on at zero phase.  It is only read.
+        body: The body (its ``normal_albedo`` is read).
+
+    Returns:
+        ``intensity`` itself when the normal albedo is 1, so a body that leaves the key
+        out renders bit for bit as an unscaled one; otherwise a new array.
+    """
+    normal_albedo = value_or(body.normal_albedo, DEFAULT_NORMAL_ALBEDO)
+    if normal_albedo == 1.0:
+        return intensity
+    return np.asarray(intensity * normal_albedo, dtype=np.float64)

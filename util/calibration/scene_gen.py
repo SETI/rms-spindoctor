@@ -80,7 +80,7 @@ FAMILIES = (
 )
 
 # Body identities the campaign draws from, with mean radius and published
-# ellipsoid RMS residual pulled live from config_220_body_shape.yaml (so
+# ellipsoid RMS residual pulled live from config_140_sky_body_shape.yaml (so
 # the campaign always matches the shipped table).  A regular moon renders
 # as a smooth ellipsoid, which the navigator predicts exactly apart from
 # the truth axes it draws.  An irregular moon renders as a polyhedral mesh
@@ -98,16 +98,19 @@ _IRREGULAR_BODIES = ('HYPERION', 'PHOEBE', 'JANUS', 'EPIMETHEUS')
 
 
 def _body_catalog() -> dict[str, tuple[float, float]]:
-    """Return ``{name: (mean_radius_km, rms_residual_km)}`` from config_220."""
+    """Return ``{name: (mean_radius_km, rms_residual_km)}`` from config_140."""
     from spindoctor.config import DEFAULT_CONFIG
 
     catalog: dict[str, tuple[float, float]] = {}
     for name in _REGULAR_BODIES + _IRREGULAR_BODIES:
-        entry = DEFAULT_CONFIG.body_shape[name]
-        radii = entry['radii_km']
+        entry = DEFAULT_CONFIG.sky.body_shape[name]
+        assert entry.radii_km is not None, f'body_shape.{name} does not set radii_km'
+        assert entry.ellipsoid_rms_residual_km is not None, (
+            f'body_shape.{name} does not set ellipsoid_rms_residual_km'
+        )
         catalog[name] = (
-            sum(float(r) for r in radii) / len(radii),
-            float(entry['ellipsoid_rms_residual_km']),
+            sum(entry.radii_km) / len(entry.radii_km),
+            entry.ellipsoid_rms_residual_km,
         )
     return catalog
 
@@ -159,8 +162,10 @@ def _base(rng: random.Random, *, size: int) -> dict[str, Any]:
 # against a renderer regime no catalog scene uses.  Each body draws only
 # the axes its shape model renders: the ellipsoid takes the photometric,
 # surge, relief, and albedo axes, and the mesh takes the relief, shading,
-# and pose-scatter axes.
-_BODY_NONLAMBERT_FRAC = 0.40  # ellipsoid: photometric_law lommel_seeliger / minnaert
+# and pose-scatter axes.  An ellipsoid that states no law shades with the
+# scene default, lunar-Lambert, so the clean class carries the
+# photometric mismatch a real icy moon presents (#842).
+_BODY_NONLAMBERT_FRAC = 0.40  # ellipsoid: states lommel_seeliger or minnaert
 _BODY_MINNAERT_FRAC = 0.15  # of which: minnaert with a drawn k
 _BODY_SURGE_FRAC = 0.25  # ellipsoid: opposition_surge (matters at low phase)
 _BODY_LIMB_RELIEF_FRAC = 0.40  # both: limb_relief_rms / limb_relief_corr_deg
@@ -249,7 +254,7 @@ def _catalog_body(
 ) -> dict[str, Any]:
     """A named catalog moon drawn at its apparent radius.
 
-    Draws the identity from the config_220-backed catalog (regular vs irregular per
+    Draws the identity from the config_140-backed catalog (regular vs irregular per
     ``irregular_fraction``).  Semi-axis a is ``radius``, so the body is ``2 * radius``
     across.  ``km_per_pixel`` is the catalog mean radius over the drawn body's mean
     radius in pixels, the arithmetic mean of its three semi-axes (the same mean the
@@ -831,9 +836,9 @@ def gen_star_unique(rng: random.Random) -> dict[str, Any]:
     return params
 
 
-# Titan family: the apparent-size range, phase range, and haze column the
-# planted-truth campaign draws (util/titan_truth/scene_gen.py), narrowed
-# only where this campaign's purpose differs.  The planted offset comes from
+# Titan family: the apparent-size range, phase range, and haze the planted-truth
+# campaign draws (util/titan_truth/scene_gen.py, with Titan's published haze),
+# narrowed only where this campaign's purpose differs.  The planted offset comes from
 # the shared ``_base`` draw, so Titan rows sit in the same pointing-error
 # regime as every other family and the fitted confidence is comparable
 # across techniques.
@@ -862,12 +867,9 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
     center = _TITAN_FRAME_PX / 2.0
     r_solid_px = rng.uniform(_TITAN_MIN_SOLID_RADIUS_PX, _TITAN_MAX_SOLID_RADIUS_PX)
     illumination_deg = rng.uniform(0.0, 360.0)
-    atmosphere: dict[str, Any] = {
-        'scale_height_px': r_solid_px * rng.uniform(0.08, 0.18),
-        'tau_ref': rng.uniform(2.0, 5.0),
-        'ref_altitude_px': r_solid_px * rng.uniform(0.02, 0.10),
-        'g': rng.uniform(0.2, 0.7),
-    }
+    # Titan's published haze, an opaque column that hides the surface; this campaign
+    # does not sweep the haze column as an axis, so no explicit column keys are drawn.
+    atmosphere: dict[str, Any] = {'haze_model': 'titan'}
     if rng.random() < _TITAN_CLOUD_FRAC:
         blobs = []
         for _ in range(rng.randint(1, 4)):

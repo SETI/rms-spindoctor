@@ -1,6 +1,6 @@
 """DAOPHOT-style star detection helpers.
 
-The orchestrator never calls this module — predicted-from-catalog star
+The orchestrator never calls this module -- predicted-from-catalog star
 features are emitted by ``NavModelStars.to_features`` directly.  The
 detector exists so a downstream technique (``StarRefineNav`` etc.) can
 sweep the image for centroidable stars when the catalog match is
@@ -18,8 +18,9 @@ The pipeline is the canonical DAOPHOT sequence in three stages:
    detection threshold (``k * image_noise_sigma`` after matched
    filtering).
 3. **Centroid + cuts.**  Fit a Gaussian to a small box around each
-   maximum.  Stars hitting the saturation DN switch to an annular
-   moment because the Gaussian fit blows up.  Hot pixels and
+   maximum.  Stars hitting the saturation DN are centered by a fit that
+   leaves out their clipped pixels (:func:`centroid_saturated`, which the
+   star techniques share).  Hot pixels and
    asymmetric stars are rejected via classic DAOPHOT sharpness /
    roundness criteria.
 
@@ -35,6 +36,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.ndimage import correlate, maximum_filter
+from scipy.optimize import least_squares
+from scipy.special import erf
 
 from spindoctor.nav_model.stars.predicted_snr import psf_sigma_px
 
@@ -230,53 +233,127 @@ def centroid_gaussian_fit(
     return cv, cu
 
 
-def centroid_saturated(
-    box: NDArrayFloatType,
-    *,
-    full_well_dn: float,
-    half_width_inner: int,
-    half_width_outer: int,
-) -> tuple[float, float]:
-    """Return a saturated-star centroid via an annular brightness moment.
+_SATURATED_FIT_PARAMS = 6
+"""Free parameters of the saturated-star fit: center (2), widths (2), flux, background."""
 
-    Saturated cores have wrong DN values; the only reliable centroid
-    information is in the annulus around the saturated core where the
-    PSF wings are still linear.  This routine computes the
-    brightness-weighted moment of pixels whose DN is below
-    ``full_well_dn`` and whose distance from the box center lies in
-    ``[half_width_inner, half_width_outer]``.
+_SATURATED_FIT_MIN_SIGMA_PX = 0.05
+"""Smallest Gaussian width the saturated-star fit may reach, which keeps it finite."""
+
+
+def _pixel_integrated_gaussian(
+    shape: tuple[int, ...], params: NDArrayFloatType
+) -> NDArrayFloatType:
+    """Return an elliptical Gaussian integrated over each pixel, plus a background.
 
     Parameters:
-        box: Square detection box, ``(2N+1, 2N+1)``.
-        full_well_dn: Saturation DN; pixels at this value are excluded
-            from the moment.
-        half_width_inner: Inner radius of the annulus (in pixels).
-        half_width_outer: Outer radius of the annulus (in pixels).
+        shape: ``(rows, cols)`` of the box.
+        params: ``(v, u, sigma_v, sigma_u, flux, background)``; pixel ``(i, j)`` covers
+            ``[i - 0.5, i + 0.5]`` by ``[j - 0.5, j + 0.5]``.
 
     Returns:
-        ``(dv, du)`` offset in pixels from the center of ``box``.
+        The model box.
     """
-    if half_width_inner < 0 or half_width_outer <= half_width_inner:
-        raise ValueError(
-            'expected 0 <= half_width_inner < half_width_outer; got '
-            f'inner={half_width_inner}, outer={half_width_outer}'
-        )
-    if box.ndim != 2 or box.shape[0] != box.shape[1] or box.shape[0] % 2 == 0:
-        raise ValueError(f'centroid box must be square odd; got shape {box.shape}')
-    n = (box.shape[0] - 1) // 2
-    coords = np.arange(-n, n + 1, dtype=np.float64)
-    vv, uu = np.meshgrid(coords, coords, indexing='ij')
-    radius = np.sqrt(vv * vv + uu * uu)
-    valid = (radius >= half_width_inner) & (radius <= half_width_outer)
-    valid &= box < full_well_dn
-    weights = np.where(valid, np.clip(box - float(np.median(box)), 0.0, None), 0.0)
-    total = float(np.sum(weights))
+    center_v, center_u, sigma_v, sigma_u, flux, background = (float(p) for p in params)
+    edges_v = (np.arange(shape[0] + 1, dtype=np.float64) - 0.5 - center_v) / sigma_v
+    edges_u = (np.arange(shape[1] + 1, dtype=np.float64) - 0.5 - center_u) / sigma_u
+    share_v = np.diff(erf(edges_v / math.sqrt(2.0))) / 2.0
+    share_u = np.diff(erf(edges_u / math.sqrt(2.0))) / 2.0
+    model: NDArrayFloatType = flux * share_v[:, None] * share_u[None, :] + background
+    return model
+
+
+def centroid_saturated(
+    box: NDArrayFloatType,
+    clipped: NDArrayBoolType,
+    *,
+    psf_sigma_px: float,
+    ignored: NDArrayBoolType | None,
+    max_core_px: int,
+) -> tuple[float, float] | None:
+    """Return a saturated star's centroid from a fit that leaves out its clipped pixels.
+
+    A saturated star's core is cut flat at the saturation level.  Its pixels show where
+    the core is but not how bright it is, and a brightness-weighted moment of the box is
+    pulled by which pixels happen to clip, by a few hundredths of a pixel that change
+    with where the star falls inside its pixel.  The pixels around the core still follow
+    the point-spread function, so this fits a Gaussian integrated over each pixel, with
+    its own width along each axis, plus a constant background, to the pixels that did
+    not clip.  A clipped pixel only bounds the fit from below: the model may rise above
+    its value but not fall below it.  The widths start at ``psf_sigma_px`` and are free,
+    so a star wider or narrower than the nominal point-spread function, or smeared along
+    an axis, is still centered by its symmetry.
+
+    A clipped run as long as ``max_core_px`` along either axis is a column bleed, where
+    charge past the full well has moved along the column into the clipped pixels and the
+    unclipped ones beside them, or a streak.  No point-spread function describes the
+    pixels around it, so it is left to the caller.
+
+    Parameters:
+        box: The pixels around the star, any rectangle.
+        clipped: ``True`` where a pixel of ``box`` is saturated.
+        psf_sigma_px: The nominal Gaussian sigma of a star, in pixels, where the fit
+            starts.
+        ignored: ``True`` where a pixel of ``box`` is left out of the fit (a missing
+            pixel); ``None`` when none is.
+        max_core_px: The shortest clipped extent, along either axis, of a bleed or a
+            streak.
+
+    Returns:
+        The ``(v, u)`` center in the box's pixel indices (pixel centers at integers), or
+        ``None`` when the clipped pixels are a bleed or a streak, ``psf_sigma_px`` is below
+        the fit's width floor (the fit could not start inside its bounds), fewer unclipped
+        pixels than the fit has free parameters remain, the fit fails, or its center leaves
+        the box.
+    """
+    rows_clipped = np.flatnonzero(clipped.any(axis=1))
+    cols_clipped = np.flatnonzero(clipped.any(axis=0))
+    if rows_clipped.size and (
+        rows_clipped[-1] - rows_clipped[0] + 1 >= max_core_px
+        or cols_clipped[-1] - cols_clipped[0] + 1 >= max_core_px
+    ):
+        return None
+    data = np.asarray(box, np.float64)
+    used = np.ones(data.shape, dtype=bool) if ignored is None else ~ignored
+    free = used & ~clipped
+    bound = used & clipped
+    if int(free.sum()) <= _SATURATED_FIT_PARAMS:
+        return None
+    background = float(np.median(data[free]))
+    light = np.where(used, np.clip(data - background, 0.0, None), 0.0)
+    total = float(light.sum())
     if total <= 0.0:
-        return 0.0, 0.0
-    return (
-        float(np.sum(vv * weights) / total),
-        float(np.sum(uu * weights) / total),
+        return None
+    rows, cols = data.shape
+    vs = np.arange(rows, dtype=np.float64)
+    us = np.arange(cols, dtype=np.float64)
+    floor = _SATURATED_FIT_MIN_SIGMA_PX
+    if psf_sigma_px < floor:
+        return None
+    start = np.array(
+        [
+            float(np.sum(vs[:, None] * light) / total),
+            float(np.sum(us[None, :] * light) / total),
+            psf_sigma_px,
+            psf_sigma_px,
+            total,
+            background,
+        ]
     )
+    lower = np.array([-0.5, -0.5, floor, floor, 0.0, -np.inf])
+    upper = np.array([rows - 0.5, cols - 0.5, np.inf, np.inf, np.inf, np.inf])
+
+    def residuals(params: NDArrayFloatType) -> NDArrayFloatType:
+        diff = _pixel_integrated_gaussian(data.shape, params) - data
+        out: NDArrayFloatType = np.concatenate((diff[free], np.minimum(diff[bound], 0.0)))
+        return out
+
+    fit = least_squares(residuals, start, bounds=(lower, upper), x_scale='jac')
+    if not fit.success:
+        return None
+    center_v, center_u = float(fit.x[0]), float(fit.x[1])
+    if not (-0.5 < center_v < rows - 0.5 and -0.5 < center_u < cols - 0.5):
+        return None
+    return center_v, center_u
 
 
 def _sharpness_roundness(
@@ -369,9 +446,10 @@ def detect_sources(
 
     1. Matched-filter the image against ``smear_kernel``.
     2. Find local maxima above ``detection_sigma * image_noise_sigma``.
-    3. For each maximum, fit a Gaussian centroid (or annular moment when
-       saturated), compute DAOPHOT sharpness/roundness, and pass the
-       result through ``apply_shape_cuts``.
+    3. For each maximum, take the fit of :func:`centroid_saturated` when the
+       box holds a pixel at ``full_well_dn`` and the fit finds a center, and a
+       moment centroid otherwise, compute DAOPHOT sharpness/roundness, and
+       pass the result through ``apply_shape_cuts``.
 
     Parameters:
         image: 2-D float input array.
@@ -420,16 +498,19 @@ def detect_sources(
         if v_min < 0 or u_min < 0 or v_max > rows or u_max > cols:
             continue
         box = image[v_min:v_max, u_min:u_max]
-        saturated = bool(np.any(box >= full_well_dn))
-        if saturated:
-            dv, du = centroid_saturated(
-                box,
-                full_well_dn=full_well_dn,
-                half_width_inner=box_half - 1,
-                half_width_outer=box_half,
+        clipped = box >= full_well_dn
+        saturated = bool(clipped.any())
+        center = (
+            centroid_saturated(
+                box, clipped, psf_sigma_px=sigma_psf, ignored=None, max_core_px=2 * box_half + 1
             )
-        else:
+            if saturated
+            else None
+        )
+        if center is None:
             dv, du = centroid_gaussian_fit(box)
+        else:
+            dv, du = center[0] - box_half, center[1] - box_half
         sharp, round_ = _sharpness_roundness(box)
         if not apply_shape_cuts(sharp, round_):
             continue

@@ -15,9 +15,17 @@ bodies:
     semi_c_px: 43.0
     illumination_angle: 18.0
     phase_angle: 30.0
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
+expected:
+  status: success
+  techniques:
+    # The ellipsoid invariant scenes shade with the default lunar-Lambert law, and the
+    # navigator's Lambert template biases its body techniques on them (#1110).  The
+    # disc correlation, which carries the fused answer, and the limb fit land toward
+    # the Sun; the blob centroid lands away from it.
+    fused:
+      known_error: {smallest: 0.361, largest: 0.362, margin: 0.05, low: 0.311, high: 0.412}

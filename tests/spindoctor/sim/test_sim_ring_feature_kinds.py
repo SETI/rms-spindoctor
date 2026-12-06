@@ -10,23 +10,31 @@ orbit model), and the edge / ramp / wave radial tau profiles.
 """
 
 import math
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import ring_system_block
+from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block
 
-from spindoctor.sim.render.rings.render import render_ring_system
+from spindoctor.schema import parse
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.shared.ring import (
     RingEdgeWave,
     RingOrbit,
     RingOrbitMode,
     compute_edge_wave_dr,
     compute_orbit_radii,
-    ring_orbit_from_mapping,
+    ring_orbit,
     ring_sky_from_plane,
 )
 from spindoctor.support.types import NDArrayFloatType
+
+
+def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
+    """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'), km_per_pixel=1.0)
 
 
 def _lam_grid(n: int = 720) -> NDArrayFloatType:
@@ -69,7 +77,7 @@ def test_m_mode_perturbs_the_mode_1_ellipse() -> None:
 
 def test_orbit_mapping_parses_modes_and_edge_wave() -> None:
     """The shared parser reads the idealized orbit block with its defaults."""
-    orbit = ring_orbit_from_mapping(
+    orbit = _ring_orbit(
         {
             'a_px': 40.0,
             'modes': [{'m': 2, 'amp_px': 1.5, 'peri_deg': 70.0}],
@@ -91,7 +99,7 @@ def test_orbit_mapping_parses_modes_and_edge_wave() -> None:
 
 def test_scaled_orbit_scales_radial_quantities_only() -> None:
     """Oversampling scales radii and radial amplitudes; angles are untouched."""
-    orbit = ring_orbit_from_mapping(
+    orbit = _ring_orbit(
         {
             'a_px': 40.0,
             'ae_px': 2.0,
@@ -218,12 +226,13 @@ def _system(features: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
 
 def _tau_map(features: list[dict[str, Any]], **extra: Any) -> NDArrayFloatType:
     """Render face-on and recover the composed tau map from the transmission."""
-    maps = render_ring_system(
+    maps = render_ring_mapping(
         (_SIZE, _SIZE),
         _system(features, **extra),
         center_v=_CENTER,
         center_u=_CENTER,
         node_deg=0.0,
+        grid=RenderGrid((_SIZE, _SIZE)),
     )
     # Face-on: mu = 1, so tau = -ln(T) exactly.
     return np.asarray(-np.log(maps.transmission))
@@ -444,7 +453,7 @@ def test_m_mode_peri_lives_in_the_ring_plane_frame() -> None:
         'width_px': width,
         'orbit': {'a_px': a, 'modes': [{'m': 2, 'amp_px': amp, 'peri_deg': peri}]},
     }
-    maps = render_ring_system(
+    maps = render_ring_mapping(
         (_SIZE, _SIZE),
         ring_system_block(
             _CENTER,
@@ -457,6 +466,7 @@ def test_m_mode_peri_lives_in_the_ring_plane_frame() -> None:
         center_v=_CENTER,
         center_u=_CENTER,
         node_deg=node,
+        grid=RenderGrid((_SIZE, _SIZE)),
     )
     tau_map = np.asarray(-np.log(maps.transmission)) * math.sin(math.radians(b_obs))
     for lam_deg in (0.0, 45.0, 110.0, 200.0, 300.0):

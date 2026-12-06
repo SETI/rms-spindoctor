@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import shutil
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pdslogger
 import pytest
@@ -16,20 +17,64 @@ from spindoctor.config import (
     DEFAULT_CONFIG,
     IMAGE_LOGGER,
     MAIN_LOGGER,
+    Config,
     set_log_levels,
     set_strict_scope,
     strict_scope_override,
 )
 from spindoctor.config.log_scope import _reset_reported_call_sites
+from spindoctor.schema import Layer
+from tests.packaged_sections import (
+    TEST_OVERRIDE_LABEL,
+    NavConfigWith,
+    preserved_technique_settings,
+    replace_in_group,
+)
 
 if TYPE_CHECKING:
     from tests.mini_nav_results.cohort import WrittenCohorts
+
+# Test processes run Qt headless unless QT_QPA_PLATFORM is already set, so a test outside
+# the UI directories that reaches Qt (a manual navigation pass, say) needs no display server.
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 
 @pytest.fixture(autouse=True)
 def config_fixture() -> None:
     """Load bundled default config before each test if not already loaded."""
     DEFAULT_CONFIG.ensure_loaded()
+
+
+@pytest.fixture
+def nav_config_with() -> Iterator[NavConfigWith]:
+    """Build configurations whose files are the packaged ones with an override merged over.
+
+    The fixture is a function: it takes an override, written as a user override file
+    would write it, and returns a configuration already loaded from the packaged files
+    with the override merged over them, so a refused override raises at the call.  A
+    message gives the override's source as :data:`tests.packaged_sections.TEST_OVERRIDE_LABEL`.
+    Loading a configuration assigns each technique class its settings, so the fixture puts
+    them back after the test.
+
+    Yields:
+        The function.
+    """
+
+    def load(overrides: Mapping[str, Any]) -> Config:
+        """Return a loaded configuration with ``overrides`` merged over the packaged files.
+
+        Parameters:
+            overrides: The override.
+
+        Returns:
+            The configuration.
+        """
+        config = Config(overrides=[Layer(overrides, TEST_OVERRIDE_LABEL)])
+        config.read_config()
+        return config
+
+    with preserved_technique_settings():
+        yield load
 
 
 USER_CONFIG_NAME = 'nav_default_config.yaml'
@@ -135,8 +180,16 @@ def no_ambient_results_index(
     # override file, or by one that ran before the working directory moved --
     # outlives it: the merge is into a process-global configuration and nothing
     # takes it back out.
-    monkeypatch.delitem(DEFAULT_CONFIG.environment, 'results_index_db', raising=False)
-    monkeypatch.delitem(DEFAULT_CONFIG.environment, 'nav_results_root', raising=False)
+    sections = DEFAULT_CONFIG._nav_config
+    if sections is not None:
+        environment = dataclasses.replace(
+            sections.deployment.environment, results_index_db=None, nav_results_root=None
+        )
+        # Not restored afterwards: a later test gets the same clearing, and putting
+        # the old sections back could undo a configuration the test installed.
+        DEFAULT_CONFIG._nav_config = replace_in_group(
+            sections, 'deployment', environment=environment
+        )
     yield
     left_behind = sorted(entry.name for entry in directory_naming_no_index.iterdir())
     for entry in directory_naming_no_index.iterdir():

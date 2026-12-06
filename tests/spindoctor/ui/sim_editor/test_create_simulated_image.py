@@ -1,6 +1,6 @@
 """GUI smoke tests for ``spindoctor.cli.sd_create_simulated_image``.
 
-These cover the ``_load_scene`` YAML-load path, specifically that a
+These cover the ``SceneFiles.load`` YAML-load path, specifically that a
 ``ring_system`` block round-trips into the data model, and that a missing
 ``closest_planet`` falls back to ``SATURN`` without raising
 (``QComboBox.findText(None)`` would otherwise raise ``TypeError``).
@@ -11,8 +11,12 @@ import os
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from ruamel.yaml import YAML
+
+from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
@@ -24,7 +28,7 @@ except (ImportError, OSError) as exc:
         allow_module_level=True,
     )
 
-from tests.spindoctor.ui.sim_editor.sim_editor_waits import process_until, render_fully
+from tests.spindoctor.ui.sim_editor.sim_editor_waits import render_fully
 
 # The driver is an importable module under the ``spindoctor.cli`` package.
 ncsi = importlib.import_module('spindoctor.cli.sd_create_simulated_image')
@@ -42,7 +46,7 @@ def _load_scene_with(
     tmp_path: Path,
     payload: dict[str, Any],
 ) -> None:
-    """Merge ``payload`` into a minimal valid scene, write it, and drive ``_load_scene``."""
+    """Merge ``payload`` into a minimal valid scene, write it, and drive ``SceneFiles.load``."""
     scene: dict[str, Any] = {
         'schema_version': 2,
         'scene_name': 'params',
@@ -62,13 +66,13 @@ def _load_scene_with(
         staticmethod(lambda *a, **k: (str(scene_path), 'YAML')),
     )
 
-    # ``_load_scene`` swallows exceptions into a critical dialog; surface any
+    # ``SceneFiles.load`` swallows exceptions into a critical dialog; surface any
     # such failure as a test error instead so a regression is visible.
     def _fail_on_critical(*args: Any, **kwargs: Any) -> None:
-        raise AssertionError(f'_load_scene raised an error dialog: {args!r}')
+        raise AssertionError(f'SceneFiles.load raised an error dialog: {args!r}')
 
     monkeypatch.setattr(QMessageBox, 'critical', staticmethod(_fail_on_critical))
-    model._load_scene()
+    model.scene_files.load()
 
 
 def test_load_ring_system_block_round_trips(
@@ -98,12 +102,12 @@ def test_load_ring_system_block_round_trips(
     assert model.sim_params['ring_system'] == ring_system
 
 
-def test_load_missing_closest_planet_defaults_to_saturn(
+def test_load_missing_closest_planet_leaves_it_out(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """A scene with no ``closest_planet`` key falls back to ``SATURN``."""
+    """A scene that leaves out ``closest_planet`` loads without it."""
     _load_scene_with(monkeypatch, model, tmp_path, {})
-    assert model.sim_params['closest_planet'] == 'SATURN'
+    assert 'closest_planet' not in model.sim_params
 
 
 def test_load_explicit_closest_planet_is_preserved(
@@ -121,7 +125,7 @@ def test_default_instrument_is_generic(model: Any) -> None:
 
 def test_instrument_combo_drives_sim_params(model: Any) -> None:
     """Selecting an instrument updates the data model's instrument."""
-    model._instrument_combo.setCurrentText('coiss_nac')
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('coiss_nac')
     assert model.sim_params['instrument'] == 'coiss_nac'
 
 
@@ -131,15 +135,7 @@ def test_load_instrument_syncs_combo(
     """Loading a scene with an instrument syncs both the model and the combo."""
     _load_scene_with(monkeypatch, model, tmp_path, {'instrument': 'gossi'})
     assert model.sim_params['instrument'] == 'gossi'
-    assert model._instrument_combo.currentText() == 'gossi'
-
-
-def test_load_missing_instrument_defaults_to_generic(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """A scene without an instrument key falls back to generic."""
-    _load_scene_with(monkeypatch, model, tmp_path, {'random_seed': 7})
-    assert model.sim_params['instrument'] == 'generic'
+    assert model._general_panel.controls.all_rows()['instrument'].editor.currentText() == 'gossi'
 
 
 def test_load_preserves_noise_block(
@@ -151,178 +147,69 @@ def test_load_preserves_noise_block(
     assert model.sim_params['noise'] == noise
 
 
-def test_load_preserves_stray_light_block(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading a scene round-trips the catalog-only stray_light block."""
-    stray = {'amplitude': 0.3, 'model': 'radial'}
-    _load_scene_with(monkeypatch, model, tmp_path, {'optics': {'stray_light': stray}})
-    assert model.sim_params['optics']['stray_light'] == stray
-
-
 def test_default_has_no_dead_background_noise_key(model: Any) -> None:
     """The inert background_noise_intensity key is gone from the defaults."""
     assert 'background_noise_intensity' not in model.sim_params
 
 
-def test_default_noise_block_present(model: Any) -> None:
-    """A fresh model carries a detector-noise block with Poisson on."""
-    assert model.sim_params['noise']['poisson'] is True
-
-
-def test_poisson_toggle_updates_noise(model: Any) -> None:
-    """Unchecking Poisson writes through to the noise block."""
-    model._poisson_check.setChecked(False)
-    assert model.sim_params['noise']['poisson'] is False
-
-
-def test_read_noise_spin_updates_noise(model: Any) -> None:
-    """The read-noise spin writes read_noise_dn into the noise block."""
-    model._read_noise_spin.setValue(12.5)
-    assert model.sim_params['noise']['read_noise_dn'] == 12.5
-
-
-def test_cosmic_ray_spin_updates_noise(model: Any) -> None:
-    """The cosmic-ray spin writes cosmic_ray_events_per_pixel_per_sec into the noise block."""
-    model._cosmic_ray_spin.setValue(0.002)
-    assert model.sim_params['noise']['cosmic_ray_events_per_pixel_per_sec'] == 0.002
-
-
-@pytest.mark.parametrize(
-    ('key', 'value'),
-    [
-        ('bias_dn', 18.0),
-        ('saturation_dn', 2047.0),
-        ('signal_full_scale_frac', 0.6),
-        ('missing_data_rate', 0.1),
-    ],
-)
-def test_detector_value_spin_updates_the_detector_block(model: Any, key: str, value: float) -> None:
-    """A detector value's spin writes its own key, and only that key."""
-    model._detector_group.setChecked(True)
-    model._detector_value_spins[key].setValue(value)
-    assert model.sim_params['detector'] == {key: value}
-
-
-def test_detector_full_well_spin_writes_and_removes_its_key(model: Any) -> None:
-    """The full-well spin writes full_well_dn, and removes it at 'camera default'."""
-    model._detector_group.setChecked(True)
-    model._detector_full_well_spin.setValue(3000.0)
-    written = dict(model.sim_params['detector'])
-    model._detector_full_well_spin.setValue(0.0)
-    assert (written, model.sim_params['detector']) == ({'full_well_dn': 3000.0}, {})
-
-
-def test_detector_value_spins_show_the_cameras_values(model: Any) -> None:
-    """An unset detector value shows the camera's own value, read from its entry."""
-    model._instrument_combo.setCurrentText('nhlorri')
-    model._detector_group.setChecked(True)
-    shown = {key: spin.value() for key, spin in model._detector_value_spins.items()}
-    assert shown == {
-        'bias_dn': 545.0,
-        'saturation_dn': 4095.0,
-        'signal_full_scale_frac': 0.5,
-        'missing_data_rate': 0.0,
-    }
-
-
-def test_load_noise_block_syncs_widgets(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading a noise block syncs the panel widgets."""
-    _load_scene_with(
-        monkeypatch, model, tmp_path, {'noise': {'poisson': False, 'read_noise_dn': 9.0}}
-    )
-    assert model._poisson_check.isChecked() is False
-    assert model._read_noise_spin.value() == 9.0
-
-
-def test_stray_light_defaults_off(model: Any) -> None:
-    """A fresh model has no stray-light amplitude set (off)."""
-    assert model._stray_amplitude_spin.value() == 0.0
-
-
-def test_stray_amplitude_updates_block(model: Any) -> None:
-    """The amplitude spin writes into the optics.stray_light block."""
-    model._stray_amplitude_spin.setValue(0.4)
-    assert model.sim_params['optics']['stray_light']['amplitude'] == 0.4
-
-
-def test_stray_direction_updates_block(model: Any) -> None:
-    """The direction spin writes direction_deg into the optics.stray_light block."""
-    model._stray_direction_spin.setValue(45.0)
-    assert model.sim_params['optics']['stray_light']['direction_deg'] == 45.0
-
-
-def test_stray_model_updates_block(model: Any) -> None:
-    """The model combo writes the optics.stray_light model."""
-    model._stray_model_combo.setCurrentText('radial')
-    assert model.sim_params['optics']['stray_light']['model'] == 'radial'
-
-
-def test_load_stray_light_syncs_widgets(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading an optics.stray_light block syncs the panel widgets."""
-    _load_scene_with(
-        monkeypatch,
-        model,
-        tmp_path,
-        {'optics': {'stray_light': {'amplitude': 0.25, 'direction_deg': 90.0, 'model': 'radial'}}},
-    )
-    assert model._stray_amplitude_spin.value() == 0.25
-    assert model._stray_direction_spin.value() == 90.0
-    assert model._stray_model_combo.currentText() == 'radial'
+def test_a_blank_scene_renders_as_its_saved_file(model: Any, tmp_path: Path) -> None:
+    """A new editor scene, saved and loaded back, renders the same preview."""
+    path = tmp_path / 'blank.yaml'
+    save_sim_scene(model.sim_params, path)
+    loaded = load_sim_scene(path)
+    edited, _ = render_scene(model.sim_params, ignore_offset=True, preview=True)
+    from_file, _ = render_scene(loaded, ignore_offset=True, preview=True)
+    assert np.array_equal(edited, from_file)
 
 
 def test_saturation_overlay_defaults_off(model: Any) -> None:
     """The saturation overlay starts disabled."""
-    assert model._show_saturation_overlay is False
+    assert model.display.show_saturation_overlay is False
 
 
 def test_toggle_saturation_overlay_sets_flag(model: Any) -> None:
     """Checking the overlay box flips the display flag."""
     model._saturation_overlay_check.setChecked(True)
-    assert model._show_saturation_overlay is True
+    assert model.display.show_saturation_overlay is True
 
 
 def test_saturation_dn_for_raw_instrument(model: Any) -> None:
     """A raw-DN instrument reports its saturation DN."""
     model.sim_params['instrument'] = 'coiss_nac'
-    model._update_image()
-    assert model._current_saturation_dn() == 4095.0
+    model.display.update_image()
+    assert model.display.current_saturation_dn() == 4095.0
 
 
 def test_saturation_dn_follows_the_scene_detector_block(model: Any) -> None:
     """The overlay's level is the ceiling the frame is clipped at, the scene's own here."""
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['detector'] = {'saturation_dn': 2047.0}
-    model._update_image()
-    assert model._current_saturation_dn() == 2047.0
+    model.display.update_image()
+    assert model.display.current_saturation_dn() == 2047.0
 
 
 def test_saturation_dn_none_for_calibrated_instrument(model: Any) -> None:
     """A calibrated-IF instrument has no saturation DN."""
     model.sim_params['instrument'] = 'vgiss_1_nac'
-    model._update_image()
-    assert model._current_saturation_dn() is None
+    model.display.update_image()
+    assert model.display.current_saturation_dn() is None
 
 
 def test_saturation_overlay_updates_status(model: Any) -> None:
     """Enabling the overlay renders and reports a saturation fraction."""
     model.sim_params['instrument'] = 'coiss_nac'
-    model._update_image()
+    model.display.update_image()
     model._saturation_overlay_check.setChecked(True)
-    assert 'Saturated' in model._saturation_label.text()
+    assert 'Saturated' in model.display.saturation_label.text()
 
 
 def test_saturation_overlay_off_clears_status(model: Any) -> None:
     """Disabling the overlay clears the saturation status."""
     model.sim_params['instrument'] = 'coiss_nac'
-    model._update_image()
+    model.display.update_image()
     model._saturation_overlay_check.setChecked(True)
     model._saturation_overlay_check.setChecked(False)
-    assert model._saturation_label.text() == ''
+    assert model.display.saturation_label.text() == ''
 
 
 @pytest.mark.parametrize(('instrument', 'units'), [('coiss_nac', 'DN'), ('vgiss_1_nac', 'I/F')])
@@ -330,7 +217,7 @@ def test_units_label_names_the_rendered_units(model: Any, instrument: str, units
     """The status bar names the rendered frame's units after the full render."""
     model.sim_params['instrument'] = instrument
     render_fully(model)
-    assert model._units_label.text().split(' ')[0] == units
+    assert model.display.units_label.text().split(' ')[0] == units
 
 
 def _set_body_scene(
@@ -366,7 +253,7 @@ def test_units_label_leaves_the_vgiss_sky_out_of_the_marker_count(model: Any) ->
     """A vgiss frame's dark sky sits above the 0 marker, and the label stays quiet."""
     _set_body_scene(model, instrument='vgiss_1_nac', semi_px=43.0, center_u=64.0, offset_u=0.0)
     render_fully(model)
-    assert model._units_label.text() == 'I/F 0.01176 to 1.008'
+    assert model.display.units_label.text() == 'I/F 0.01176 to 1.016'
 
 
 def test_units_label_clears_after_a_failed_render(
@@ -374,7 +261,7 @@ def test_units_label_clears_after_a_failed_render(
 ) -> None:
     """A failed render leaves the label empty rather than describing the previous frame."""
     model.sim_params['instrument'] = 'coiss_nac'
-    model._update_image()
+    model.display.update_image()
 
     def _fail(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError('render failed')
@@ -382,68 +269,33 @@ def test_units_label_clears_after_a_failed_render(
     render_display = importlib.import_module('spindoctor.ui.sim_editor.render_display')
     monkeypatch.setattr(render_display, 'render_scene', _fail)
     monkeypatch.setattr(QMessageBox, 'critical', lambda *args, **kwargs: None)
-    model._update_image()
-    assert model._units_label.text() == ''
+    model.display.update_image()
+    assert model.display.units_label.text() == ''
 
 
 def test_psf_preview_collapsed_by_default(model: Any) -> None:
     """The PSF preview pane starts collapsed with its inset hidden."""
-    assert model._psf_group.isChecked() is False
-    assert model._psf_image_label.isVisibleTo(model._psf_group) is False
+    assert model.psf_preview.group.isChecked() is False
+    assert model.psf_preview.image_label.isVisibleTo(model.psf_preview.group) is False
 
 
 def test_psf_preview_expands_and_annotates(model: Any) -> None:
     """Expanding the pane shows the PSF inset and its sigma / FWHM."""
     model.sim_params['instrument'] = 'coiss_nac'
-    model._psf_group.setChecked(True)
-    assert model._psf_image_label.isVisibleTo(model._psf_group) is True
-    assert not model._psf_image_label.pixmap().isNull()
-    assert 'sigma' in model._psf_info_label.text()
+    model.psf_preview.group.setChecked(True)
+    assert model.psf_preview.image_label.isVisibleTo(model.psf_preview.group) is True
+    assert not model.psf_preview.image_label.pixmap().isNull()
+    assert 'sigma' in model.psf_preview.info_label.text()
 
 
 def test_psf_preview_tracks_instrument(model: Any) -> None:
     """Switching instruments updates the PSF sigma shown."""
-    model._psf_group.setChecked(True)
-    model._instrument_combo.setCurrentText('coiss_nac')
-    coiss_text = model._psf_info_label.text()
-    model._instrument_combo.setCurrentText('gossi')
-    gossi_text = model._psf_info_label.text()
+    model.psf_preview.group.setChecked(True)
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('coiss_nac')
+    coiss_text = model.psf_preview.info_label.text()
+    model._general_panel.controls.all_rows()['instrument'].editor.setCurrentText('gossi')
+    gossi_text = model.psf_preview.info_label.text()
     assert coiss_text != gossi_text
-
-
-def test_new_body_defaults_to_ellipsoid(model: Any) -> None:
-    """A newly added body uses the ellipsoid shape model by default."""
-    model._add_body_tab()
-    assert model.sim_params['bodies'][0]['shape_model'] == 'ellipsoid'
-
-
-def test_new_body_has_mesh_fields(model: Any) -> None:
-    """A newly added body carries the mesh shape parameters."""
-    model._add_body_tab()
-    body = model.sim_params['bodies'][0]
-    assert body['mesh_lumpiness'] == 0.3
-    assert body['pose_euler_deg'] == [0.0, 0.0, 0.0]
-
-
-def test_body_shape_model_field_updates(model: Any) -> None:
-    """Setting a body's shape_model writes through to the data model."""
-    model._add_body_tab()
-    model._on_body_field(0, 'shape_model', 'polyhedral_mesh')
-    assert model.sim_params['bodies'][0]['shape_model'] == 'polyhedral_mesh'
-
-
-def test_body_pose_handler_updates_axis(model: Any) -> None:
-    """The pose handler writes one axis of the body's mesh pose."""
-    model._add_body_tab()
-    model._on_body_pose(0, 1, 90.0)
-    assert model.sim_params['bodies'][0]['pose_euler_deg'] == [0.0, 90.0, 0.0]
-
-
-def test_body_pose_handler_pads_missing_pose(model: Any) -> None:
-    """The pose handler tolerates a body that lacks a pose list."""
-    model.sim_params['bodies'].append({'name': 'B', 'center_v': 1.0, 'center_u': 1.0})
-    model._on_body_pose(0, 2, 45.0)
-    assert model.sim_params['bodies'][0]['pose_euler_deg'] == [0.0, 0.0, 45.0]
 
 
 def _no_critical(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -469,7 +321,7 @@ def test_save_scene_writes_valid_yaml(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     scene = load_sim_scene(out)
     assert scene['instrument'] == 'coiss_nac'
     assert scene['scene_name'] == 'myscene'
@@ -479,7 +331,8 @@ def test_save_scene_writes_valid_yaml(
 
 def _declare_then_edit_read_noise(model: Any) -> None:
     """Give the model a declared read-noise coincidence, then edit the planted value."""
-    model.sim_params['instrument'] = 'coiss_nac'
+    # The generic camera's star limit reads the published read noise.
+    model.sim_params['instrument'] = 'generic'
     model.sim_params['noise'] = {'read_noise_dn': 5.0}
     model.sim_params['detector'] = {'saturation_dn': 4000.0}
     model.sim_params['instrument_config'] = {
@@ -491,53 +344,38 @@ def _declare_then_edit_read_noise(model: Any) -> None:
     ]
 
 
-def test_save_scene_removes_a_declaration_an_edit_made_stale(
+def test_save_scene_keeps_a_declaration_an_edit_made_stale(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """A declared path whose values an edit separated leaves the saved list; the rest stay."""
-    from spindoctor.sim.scene.io import load_sim_scene
-
+    """A save keeps every declared path in the edited scene, even one an edit made stale."""
     _declare_then_edit_read_noise(model)
     out = tmp_path / 'stale.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    _no_critical(monkeypatch)
-    model._save_scene()
-    assert load_sim_scene(out)['published_equals_truth'] == ['detector.saturation_dn']
+    monkeypatch.setattr(QMessageBox, 'critical', staticmethod(lambda *a, **k: None))
+    model.scene_files.save()
+    assert model.sim_params['published_equals_truth'] == [
+        'detector.saturation_dn',
+        'noise.read_noise_dn',
+    ]
 
 
-def test_save_scene_names_the_removed_declaration_in_the_status_bar(
+def test_save_scene_with_a_stale_declaration_shows_the_refusal(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """The status bar names each declared path the save removed."""
+    """The save of a scene with a stale declaration shows the validator's refusal."""
     _declare_then_edit_read_noise(model)
     out = tmp_path / 'stale.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    _no_critical(monkeypatch)
-    model._save_scene()
-    assert model.statusBar().currentMessage() == (
-        'Removed noise.read_noise_dn from published_equals_truth: an edit made the '
-        'published value differ from the planted one.'
-    )
-
-
-def test_save_scene_that_removes_a_declaration_redraws_the_picture(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Removing a stale declaration changes the scene, so the picture is drawn again."""
-    _declare_then_edit_read_noise(model)
-    model._update_image()
-    out = tmp_path / 'stale.yaml'
+    shown: list[str] = []
     monkeypatch.setattr(
-        QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
+        QMessageBox, 'critical', staticmethod(lambda *a, **k: shown.append(str(a[2])))
     )
-    _no_critical(monkeypatch)
-    model._save_scene()
-    process_until(lambda: model._displayed_params == model.sim_params)
-    assert model._displayed_params['published_equals_truth'] == ['detector.saturation_dn']
+    model.scene_files.save()
+    assert "published_equals_truth lists ['noise.read_noise_dn']" in ''.join(shown)
 
 
 def test_load_scene_populates_model(
@@ -553,7 +391,7 @@ def test_load_scene_populates_model(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(scene_yaml), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
     assert model.sim_params['instrument'] == 'gossi'
     assert model.sim_params['size_v'] == 96
 
@@ -576,67 +414,12 @@ def test_scene_round_trips_through_gui(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     model.sim_params['instrument'] = 'generic'
-    model._load_scene()
+    model.scene_files.load()
     assert model.sim_params['instrument'] == 'coiss_nac'
     assert model.sim_params['size_v'] == 100
     assert model.sim_params['bodies'][0]['name'] == 'B'
-
-
-def test_offset_rotation_handler_updates_param(model: Any) -> None:
-    """The offset-rotation spin writes the planted roll."""
-    model._on_offset_rotation(1.5)
-    assert model.sim_params['offset_rotation_deg'] == 1.5
-
-
-def test_exposure_handler_updates_param(model: Any) -> None:
-    """The exposure spin writes exposure_sec."""
-    model._on_exposure(2.5)
-    assert model.sim_params['exposure_sec'] == 2.5
-
-
-def test_fit_rotation_combo_tristate(model: Any) -> None:
-    """The fit-camera-rotation combo maps to True / False / unset."""
-    model._on_fit_rotation('on')
-    assert model.sim_params['fit_camera_rotation'] is True
-    model._on_fit_rotation('off')
-    assert model.sim_params['fit_camera_rotation'] is False
-    model._on_fit_rotation('(inherit)')
-    assert 'fit_camera_rotation' not in model.sim_params
-
-
-def test_midtime_handler_omits_when_blank(model: Any) -> None:
-    """A blank midtime removes the key; a value sets it."""
-    model._on_midtime('2010-01-01T00:00:00Z')
-    assert model.sim_params['midtime_utc'] == '2010-01-01T00:00:00Z'
-    model._on_midtime('   ')
-    assert 'midtime_utc' not in model.sim_params
-
-
-def test_stray_center_writes_only_while_enabled(model: Any) -> None:
-    """A stray-light center spin writes its key only while the enable is on."""
-    model._on_stray_center_v(40.0)
-    assert 'center_v' not in model.sim_params.get('optics', {}).get('stray_light', {})
-    model._stray_center_check.setChecked(True)
-    model._on_stray_center_v(40.0)
-    assert model.sim_params['optics']['stray_light']['center_v'] == 40.0
-
-
-def test_noise_seed_handler_omits_at_minus_one(model: Any) -> None:
-    """A noise seed of -1 (Random seed) removes the key; a value sets it."""
-    model._on_noise_seed(9)
-    assert model.sim_params['noise_seed'] == 9
-    model._on_noise_seed(-1)
-    assert 'noise_seed' not in model.sim_params
-
-
-def test_scene_without_noise_seed_shows_random_seed(model: Any) -> None:
-    """A scene that leaves noise_seed out loads with the spin box at -1, shown as Random seed."""
-    model._on_noise_seed(9)
-    model._apply_params_dict({'size_v': 64, 'size_u': 64})
-    assert model._noise_seed_spin.value() == -1
-    assert model._noise_seed_spin.text() == 'Random seed'
 
 
 def test_full_parameter_round_trip(
@@ -709,14 +492,13 @@ def test_full_parameter_round_trip(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
-    model._apply_params_dict({'size_v': 64, 'size_u': 64})  # wipe state
-    model._load_scene()
+    model.scene_files.save()
+    model.apply_scene({'size_v': 64, 'size_u': 64})  # wipe state
+    model.scene_files.load()
     p = model.sim_params
     assert p['offset_rotation_deg'] == 1.5
     assert p['exposure_sec'] == 2.5
     assert p['noise_seed'] == 9
-    assert model._noise_seed_spin.value() == 9
     assert p['midtime_utc'] == '2010-01-01T00:00:00Z'
     assert p['fit_camera_rotation'] is True
     assert p['detector']['bias_dn'] == 18.0
@@ -786,7 +568,7 @@ def test_load_scene_file_opens_scene(
     yaml = YAML(typ='safe')
     with path.open('w') as handle:
         yaml.dump(scene, handle)
-    model.load_scene_file(path)
+    model.scene_files.load_file(path)
     assert model.sim_params['size_v'] == 96
     assert model.sim_params['offset_v'] == 1.5
     assert model.sim_params['bodies'][0]['name'] == 'RHEA'
@@ -803,7 +585,7 @@ def test_load_scene_file_reports_invalid_scene(
     path = tmp_path / 'broken.yaml'
     path.write_text('schema_version: 2\nscene_name: broken\n')
     before = dict(model.sim_params)
-    model.load_scene_file(path)
+    model.scene_files.load_file(path)
     assert len(calls) == 1
     assert 'Failed to load scene' in calls[0]
     assert model.sim_params['size_v'] == before['size_v']

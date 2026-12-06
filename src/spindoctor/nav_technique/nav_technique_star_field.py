@@ -1,11 +1,11 @@
-"""``StarFieldFromCatalogNav`` — multi-star RANSAC pattern matcher.
+"""``StarFieldFromCatalogNav`` -- multi-star RANSAC pattern matcher.
 
 The technique is the long-pole prior-free star fit: it makes no assumption
 about which detection corresponds to which catalog star, and recovers a
 2-D translation purely from the *geometry* of bright sources in the image
 matched against the predicted catalog field.
 
-Algorithm — four sub-pieces:
+Algorithm -- four sub-pieces:
 
 1. **Source detection.**  The image is matched-filtered against a
    small Gaussian PSF kernel; pixels that are local maxima above
@@ -29,8 +29,8 @@ Algorithm — four sub-pieces:
 3. **RANSAC.**  Each (detection-triplet, catalog-triplet) candidate is
    scored by counting detection-to-catalog inliers under the
    translation it implies.  Candidates are iterated in deterministic
-   order — sorted first by hash distance ascending, then by sorted
-   ``(idx_A, idx_B, idx_C)`` ascending — so the matcher's choice of
+   order -- sorted first by hash distance ascending, then by sorted
+   ``(idx_A, idx_B, idx_C)`` ascending -- so the matcher's choice of
    winner is fully reproducible (Cardinal Principle 3, Part 3
    §"Determinism in RANSAC").
 4. **Verification.**  With the best transform's inlier set, the
@@ -38,25 +38,32 @@ Algorithm — four sub-pieces:
    least squares; the per-axis variance of the surviving residuals
    becomes the reported covariance.
 
-Phase 8 ships translation-only fitting; the
-``fit_camera_rotation`` rotation upgrade arrives in Phase 9.
+When the camera's turn is fitted (``fit_camera_rotation``), a turn moves
+stars far from the boresight by more than the inlier tolerance, so no
+stage tests a shift alone: the agreement cohort scans turns up to
+``max_rotation_deg``, each triplet candidate proposes the rigid fit of
+its three stars, the wide-offset seeds rest on two anchor pairings, and
+every candidate whose turn reaches ``max_rotation_deg`` is passed over.
+The verification step then fits a turn and a shift together.
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, ClassVar, Protocol, cast, runtime_checkable
 
 import numpy as np
 from scipy.ndimage import maximum_filter
 from scipy.optimize import linear_sum_assignment
+from scipy.spatial import cKDTree
+from scipy.stats import poisson
 
 from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
-from spindoctor.nav_model.stars.detection import matched_filter_image
+from spindoctor.nav_model.stars.detection import centroid_saturated, matched_filter_image
 from spindoctor.nav_technique._star_helpers import (
     SimilarityFit,
     brightness_margin_mag,
@@ -78,14 +85,16 @@ from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
     ROTATION_UNOBSERVABLE_VARIANCE,
     NavTechnique,
+    boresight_extfov_vu,
     embed_rotation_unobservable,
-    load_model_error_floor,
     log_confidence_breakdown,
     search_window_for_obs,
+    shift_about_pivot,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
+from spindoctor.nav_technique.technique_tuning import StarFieldTuning
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from psfmodel import PSF
@@ -120,13 +129,6 @@ comparisons.  ``1e-6`` admits numerical jitter on near-degenerate
 real-detection triplets while still catching the geometric
 degeneracy.
 """
-
-
-# All numeric tunables for this technique live in
-# ``config_files/config_510_techniques.yaml`` under
-# ``techniques.StarFieldFromCatalogNav.tuning``.  Missing-key access in
-# ``__init__`` is a KeyError so a config typo fails fast at process
-# startup.
 
 
 @dataclass(frozen=True)
@@ -182,6 +184,47 @@ def _star_photometry_saturated(feature: NavFeature) -> bool:
     return isinstance(flags, StarFlags) and flags.photometry_saturated
 
 
+def _seen_at_some_offset(
+    feature: NavFeature, read_mask_ext: NDArrayBoolType, margin_vu: tuple[int, int]
+) -> bool:
+    """Return whether some offset in the search window puts a star on a read pixel.
+
+    A star whose predicted position, moved by every offset up to the extended-FOV
+    margin, lands only on missing pixels or padding cannot be seen at all, so it can be
+    neither an anchor nor an inlier.
+
+    Parameters:
+        feature: The STAR feature.
+        read_mask_ext: ``True`` where a sensor pixel was read (not missing).
+        margin_vu: The ``(margin_v, margin_u)`` search window in pixels.
+
+    Returns:
+        True when the window around the predicted pixel holds a read pixel.
+    """
+    v, u = predicted_vu(feature)
+    v_pix, u_pix = round(v), round(u)
+    h, w = read_mask_ext.shape
+    v_lo, v_hi = max(v_pix - margin_vu[0], 0), max(min(v_pix + margin_vu[0] + 1, h), 0)
+    u_lo, u_hi = max(u_pix - margin_vu[1], 0), max(min(u_pix + margin_vu[1] + 1, w), 0)
+    return bool(read_mask_ext[v_lo:v_hi, u_lo:u_hi].any())
+
+
+def _predicted_on_missing(feature: NavFeature, missing_mask_ext: NDArrayBoolType) -> bool:
+    """Return whether a star's predicted pixel is a missing pixel.
+
+    Parameters:
+        feature: The STAR feature.
+        missing_mask_ext: ``True`` where a sensor pixel is missing.
+
+    Returns:
+        True when the predicted pixel lies in the image and is missing.
+    """
+    v, u = predicted_vu(feature)
+    v_pix, u_pix = round(v), round(u)
+    h, w = missing_mask_ext.shape
+    return 0 <= v_pix < h and 0 <= u_pix < w and bool(missing_mask_ext[v_pix, u_pix])
+
+
 def _binomial_upper_tail(n_trials: int, p_success: float, k_min: int) -> float:
     """Return ``P(X >= k_min)`` for ``X ~ Binomial(n_trials, p_success)``.
 
@@ -213,6 +256,7 @@ def _wide_offset_false_lock_expectation(
     *,
     n_inliers: int,
     n_seeds: int,
+    n_anchor_inliers: int,
     n_catalog: int,
     n_detected: int,
     tolerance_px: float,
@@ -224,12 +268,14 @@ def _wide_offset_false_lock_expectation(
     uniformly over the image, a single catalog star coincides with some
     detection within ``tolerance_px`` of a fixed offset with probability
     ``p = n_detected * pi * tolerance_px**2 / image_area_px2``.  Each
-    bright-anchor seed contributes one guaranteed inlier (the anchor pair)
-    plus ``Binomial(n_catalog - 1, p)`` chance inliers among the remaining
-    catalog stars, so a seed reaches ``n_inliers`` total with probability
-    ``P(Binom(n_catalog - 1, p) >= n_inliers - 1)``.  Multiplying by the
-    ``n_seeds`` distinct seed offsets gives the expected count of chance
-    locks -- the quantity the acceptance budget bounds.
+    bright-anchor seed contributes ``n_anchor_inliers`` guaranteed inliers
+    (its anchor pairs: one for a shift, two for a turn and a shift) plus
+    ``Binomial(n_catalog - n_anchor_inliers, p)`` chance inliers among the
+    remaining catalog stars, so a seed reaches ``n_inliers`` total with
+    probability ``P(Binom(n_catalog - n_anchor_inliers, p) >= n_inliers -
+    n_anchor_inliers)``.  Multiplying by the ``n_seeds`` distinct seeds
+    gives the expected count of chance locks -- the quantity the acceptance
+    budget bounds.
 
     This is what lets a sparse field lock on three inliers where the
     triplet RANSAC needs six: the RANSAC evaluates thousands of triplet
@@ -240,7 +286,8 @@ def _wide_offset_false_lock_expectation(
 
     Parameters:
         n_inliers: Inlier count of the candidate lock.
-        n_seeds: Number of distinct bright-anchor seed offsets evaluated.
+        n_seeds: Number of distinct bright-anchor seeds evaluated.
+        n_anchor_inliers: Number of anchor pairs each seed rests on, 1 or 2.
         n_catalog: Number of predicted catalog stars.
         n_detected: Number of detected image sources.
         tolerance_px: Inlier match radius in pixels.
@@ -248,12 +295,13 @@ def _wide_offset_false_lock_expectation(
             denominator).
 
     Returns:
-        Expected number of chance locks of at least ``n_inliers`` inliers.
+        Expected number of chance locks of at least ``n_inliers`` inliers;
+        zero when ``n_catalog`` is no more than ``n_anchor_inliers``.
     """
-    if n_inliers <= 0 or n_seeds <= 0 or n_catalog <= 1 or image_area_px2 <= 0.0:
+    if n_inliers <= 0 or n_seeds <= 0 or n_catalog <= n_anchor_inliers or image_area_px2 <= 0.0:
         return 0.0
     p_star = n_detected * math.pi * tolerance_px * tolerance_px / image_area_px2
-    tail = _binomial_upper_tail(n_catalog - 1, p_star, n_inliers - 1)
+    tail = _binomial_upper_tail(n_catalog - n_anchor_inliers, p_star, n_inliers - n_anchor_inliers)
     return float(n_seeds) * tail
 
 
@@ -264,12 +312,13 @@ def _detect_image_sources(
     sigma_px: float,
     detection_sigma: float,
     centroid_box_half_px: int,
-    max_sources: int,
     isolation_inner_px: int,
     isolation_outer_px: int,
     isolation_max_ratio: float,
+    saturated_mask: NDArrayBoolType | None,
+    missing_mask: NDArrayBoolType,
 ) -> list[_DetectedSource]:
-    """Detect bright isolated point sources in ``image`` and return the brightest set.
+    """Detect isolated point sources in ``image``, brightest first.
 
     Four-stage pipeline:
 
@@ -289,12 +338,15 @@ def _detect_image_sources(
        bright ring is a local maximum brighter than any star, and the
        ``max_sources`` brightest detections are all ring.
     4. For each surviving peak, fit a brightness-weighted moment in a
-       small box around the peak to pull a sub-pixel centroid.
+       small box around the peak to pull a sub-pixel centroid.  A box that
+       holds a saturated pixel (``saturated_mask``) is centered instead by
+       the fit of :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`,
+       which fits the unclipped pixels and bounds the fit below at the clipped ones; a
+       bleed or streak as long as the box, and a peak the fit does not center, keep the
+       moment.
 
     Detections are ranked by ``(peak_dn descending, v ascending,
-    u ascending)`` and the first ``max_sources`` are returned -- the
-    triplet matcher is M^3 in the input count, so 30 is the typical
-    cap (Part 3 §"Determinism in RANSAC").
+    u ascending)``; :func:`_matcher_cohort` chooses those the matcher takes.
 
     Parameters:
         image: 2-D float input.
@@ -304,11 +356,14 @@ def _detect_image_sources(
             ``image_noise_sigma``.
         centroid_box_half_px: Half-width of the centroid box (and of
             the local-max window).
-        max_sources: Maximum number of detections to return.
         isolation_inner_px: Inner radius of the isolation annulus (px).
         isolation_outer_px: Outer radius of the isolation annulus (px).
         isolation_max_ratio: Largest allowed ratio of the annulus maximum's
             excess over the annulus mean to the peak's excess over it.
+        saturated_mask: ``True`` where a pixel of ``image`` is saturated; ``None`` when
+            none is.
+        missing_mask: ``True`` where a pixel of ``image`` is missing; the saturated-star fit
+            leaves those pixels out.
 
     Returns:
         List of ``_DetectedSource`` records, ordered by brightness
@@ -339,6 +394,19 @@ def _detect_image_sources(
         v_hi = min(h, v_i + centroid_box_half_px + 1)
         u_hi = min(w, u_i + centroid_box_half_px + 1)
         box = image[v_lo:v_hi, u_lo:u_hi].astype(np.float64)
+        clipped = None if saturated_mask is None else saturated_mask[v_lo:v_hi, u_lo:u_hi]
+        if clipped is not None and clipped.any():
+            center = centroid_saturated(
+                box,
+                clipped,
+                psf_sigma_px=sigma_px,
+                ignored=missing_mask[v_lo:v_hi, u_lo:u_hi],
+                max_core_px=kernel_size,
+            )
+            if center is not None:
+                peak = float(response[v_i, u_i])
+                out.append(_DetectedSource(v=v_lo + center[0], u=u_lo + center[1], peak_dn=peak))
+                continue
         bg = float(np.median(box))
         weights = np.clip(box - bg, 0.0, None)
         total = float(weights.sum())
@@ -350,7 +418,222 @@ def _detect_image_sources(
         cu = float(np.sum(us[None, :] * weights) / total)
         out.append(_DetectedSource(v=cv, u=cu, peak_dn=float(response[v_i, u_i])))
     out.sort(key=lambda s: (-s.peak_dn, s.v, s.u))
-    return out[:max_sources]
+    return out
+
+
+def _chance_agreement_floor(
+    n_pairs: int, *, window_area_px2: float, tolerance_px: float, false_lock_budget: float
+) -> int:
+    """Return the fewest agreeing catalog stars that chance does not give a source.
+
+    A pair is a detection inside a catalog star's search window, and its offset is the
+    detection's position less the star's prediction.  Under the null that the detections
+    fall uniformly over the frame, the pairs' offsets fall uniformly over the window, so
+    the other offsets within ``tolerance_px`` of one pair's offset number
+    ``Poisson(lam)`` with ``lam = (n_pairs - 1) * pi * tolerance_px**2 /
+    window_area_px2``.  The floor is the smallest ``k`` of at least 2 for which the
+    expected number of pairs with ``k - 1`` or more such neighbors,
+    ``n_pairs * P(Poisson(lam) >= k - 1)``, is no more than ``false_lock_budget``.
+    Counting pairs rather than distinct catalog stars makes the floor conservative.
+
+    Parameters:
+        n_pairs: The number of (detection, catalog star) pairs within the search window.
+        window_area_px2: The area in square pixels of the window of offsets.
+        tolerance_px: The radius in pixels within which two offsets agree.
+        false_lock_budget: The largest expected number of pairs reaching the floor by
+            chance.
+
+    Returns:
+        The floor, at least 2.
+    """
+    lam = max(n_pairs - 1, 0) * math.pi * tolerance_px * tolerance_px / window_area_px2
+    k = 2
+    while n_pairs * float(poisson.sf(k - 2, lam)) > false_lock_budget:
+        k += 1
+    return k
+
+
+def _turned_about(
+    points: NDArrayFloatType, rotation_rad: float, pivot_vu: tuple[float, float]
+) -> NDArrayFloatType:
+    """Return ``(N, 2)`` ``(v, u)`` points turned by an angle about a pivot.
+
+    Parameters:
+        points: The ``(N, 2)`` points.
+        rotation_rad: The angle in radians, from ``+v`` toward ``+u``.
+        pivot_vu: The ``(v, u)`` point that stays where it is.
+
+    Returns:
+        The turned points, ``pivot + R (points - pivot)``.
+    """
+    pivot = np.asarray(pivot_vu, np.float64)[None, :]
+    turned = pivot + (points - pivot) @ _rotation(rotation_rad).T
+    return cast(NDArrayFloatType, turned)
+
+
+def _rotation(rotation_rad: float) -> NDArrayFloatType:
+    """Return the ``(v, u)`` rotation matrix for an angle from ``+v`` toward ``+u``."""
+    cos_t, sin_t = math.cos(rotation_rad), math.sin(rotation_rad)
+    return np.array([[cos_t, -sin_t], [sin_t, cos_t]], np.float64)
+
+
+def _agreement_angles(
+    cat_points: NDArrayFloatType, max_rotation_rad: float, *, tolerance_px: float
+) -> list[float]:
+    """Return the turns of the catalog at which :func:`_matcher_cohort` counts agreement.
+
+    The scan is even across ``+-max_rotation_rad`` and includes zero.  Its step is
+    ``tolerance_px / (2 * r_max)``, with ``r_max`` the farthest catalog star from the
+    catalog's centroid: two stars are at most ``2 * r_max`` apart, so a turn of half a
+    step moves one of them by no more than half the tolerance against the other, and
+    every turn in the range lies within that of a scanned angle.
+
+    Parameters:
+        cat_points: ``(N_cat, 2)`` predicted ``(v, u)`` positions of the catalog stars.
+        max_rotation_rad: The largest turn in radians; zero or less scans zero alone.
+        tolerance_px: The radius in pixels within which two offsets agree.
+
+    Returns:
+        The angles in radians, ascending.
+    """
+    if max_rotation_rad <= 0.0 or cat_points.shape[0] < 2:
+        return [0.0]
+    spread = cat_points - cat_points.mean(axis=0)[None, :]
+    r_max = float(np.max(np.hypot(spread[:, 0], spread[:, 1])))
+    if r_max <= 0.0:
+        return [0.0]
+    n_half = math.ceil(max_rotation_rad / (tolerance_px / (2.0 * r_max)))
+    return [float(a) for a in np.linspace(-max_rotation_rad, max_rotation_rad, 2 * n_half + 1)]
+
+
+def _translation_agreement(
+    det_points: NDArrayFloatType,
+    cat_points: NDArrayFloatType,
+    *,
+    margin_vu: tuple[int, int],
+    tolerance_px: float,
+) -> tuple[NDArrayIntType, int]:
+    """Return each detection's agreement with the catalog under shifts alone.
+
+    Each detection is paired with every catalog star in whose search window it lies, at
+    the offset that would put the star on it.  A detection's agreement is the largest
+    number of distinct catalog stars paired within ``tolerance_px`` of one of its offsets,
+    itself included.
+
+    Parameters:
+        det_points: ``(N_det, 2)`` detection ``(v, u)`` positions.
+        cat_points: ``(N_cat, 2)`` predicted ``(v, u)`` positions of the catalog stars.
+        margin_vu: The ``(margin_v, margin_u)`` search window in pixels.
+        tolerance_px: The radius in pixels within which two offsets agree.
+
+    Returns:
+        A tuple of the ``(N_det,)`` agreements and the number of pairs.
+    """
+    margin = np.asarray(margin_vu, np.float64)
+    pair_det: list[int] = []
+    pair_cat: list[int] = []
+    pair_offsets: list[NDArrayFloatType] = []
+    for j, cat_point in enumerate(cat_points):
+        offsets = det_points - cat_point[None, :]
+        inside = np.flatnonzero(np.all(np.abs(offsets) <= margin[None, :], axis=1))
+        pair_det.extend(int(i) for i in inside)
+        pair_cat.extend([j] * len(inside))
+        pair_offsets.append(offsets[inside])
+    agreement = np.zeros(det_points.shape[0], np.int64)
+    if pair_det:
+        offsets_arr = np.concatenate(pair_offsets)
+        for k, near in enumerate(cKDTree(offsets_arr).query_ball_point(offsets_arr, tolerance_px)):
+            n_agree = len({pair_cat[m] for m in near})
+            agreement[pair_det[k]] = max(agreement[pair_det[k]], n_agree)
+    return agreement, len(pair_det)
+
+
+def _matcher_cohort(
+    detected: list[_DetectedSource],
+    cat_points: NDArrayFloatType,
+    *,
+    margin_vu: tuple[int, int],
+    tolerance_px: float,
+    max_sources: int,
+    false_lock_budget: float,
+    smear_px: float,
+    max_rotation_rad: float,
+    pivot_vu: tuple[float, float],
+) -> tuple[list[_DetectedSource], int]:
+    """Return the detections the matcher takes and how many of them agree beyond chance.
+
+    A raw frame's cosmic rays and hot pixels can outnumber and outshine its stars, and a
+    hit whose charge spreads over a star's width has a star's shape, so the brightest
+    ``max_sources`` detections may not include a single star.  What a hit cannot share is
+    the stars' agreement with the catalog.  Each detection is paired with every catalog
+    star in whose search window it lies, at the offset that would put the star on it; a
+    detection's agreement is the largest number of distinct catalog stars paired within
+    ``tolerance_px`` of one of its offsets, itself included.  At the true offset every
+    detected catalog star agrees with every other, while a hit agrees only by chance.
+
+    A detection whose agreement reaches :func:`_chance_agreement_floor` is taken first,
+    most agreeing first and then brightest; the remaining places go to the brightest
+    other detections.  With ``max_sources`` or fewer detections, or none agreeing beyond
+    chance, the cohort is the brightest ``max_sources``.  Agreement is a pure-translation
+    test with the tolerance of the matcher's inlier test, so it holds only for stars that
+    are points at that tolerance.  A star smeared longer than the tolerance's diameter
+    breaks into several detections along its trail, each agreeing at its own offset, and
+    the matcher would then fit one end of the trails; with that smear the cohort is the
+    brightest ``max_sources`` as well.
+
+    With ``max_rotation_rad`` above zero the field may also be turned, so a pair's offset
+    changes across the field and a shift alone cannot bring far-apart stars into
+    agreement.  The catalog is then turned about ``pivot_vu`` by each angle of a scan of
+    ``+-max_rotation_rad`` (:func:`_agreement_angles`), agreement is counted at each angle
+    as above, and a detection's agreement is its largest over the angles.  The scan's
+    angles are so many trials, so the chance floor is computed with ``false_lock_budget``
+    shared among them and with the most pairs any angle had.
+
+    Parameters:
+        detected: Every detection, brightest first, as :func:`_detect_image_sources`
+            returns them.
+        cat_points: ``(N_cat, 2)`` predicted ``(v, u)`` positions of the catalog stars the
+            matcher takes.
+        margin_vu: The ``(margin_v, margin_u)`` search window in pixels.
+        tolerance_px: The radius in pixels within which two offsets agree.
+        max_sources: The most detections the matcher takes.
+        false_lock_budget: The largest expected number of pairs whose agreement reaches
+            the floor by chance.
+        smear_px: The stars' expected smear length in pixels.
+        max_rotation_rad: The largest turn of the field, in radians; zero when no turn
+            is fitted.
+        pivot_vu: The ``(v, u)`` point the catalog is turned about.
+
+    Returns:
+        A tuple of the cohort, brightest first, and the number of its detections that
+        agree beyond chance.
+    """
+    if len(detected) <= max_sources or smear_px > 2.0 * tolerance_px:
+        return detected[:max_sources], 0
+    det_points = np.asarray([(s.v, s.u) for s in detected], np.float64)
+    angles = _agreement_angles(cat_points, max_rotation_rad, tolerance_px=tolerance_px)
+    agreement = np.zeros(len(detected), np.int64)
+    n_pairs = 0
+    for angle in angles:
+        turned = cat_points if angle == 0.0 else _turned_about(cat_points, angle, pivot_vu)
+        angle_agreement, angle_pairs = _translation_agreement(
+            det_points, turned, margin_vu=margin_vu, tolerance_px=tolerance_px
+        )
+        agreement = np.maximum(agreement, angle_agreement)
+        n_pairs = max(n_pairs, angle_pairs)
+    floor = _chance_agreement_floor(
+        n_pairs,
+        window_area_px2=float((2 * margin_vu[0] + 1) * (2 * margin_vu[1] + 1)),
+        tolerance_px=tolerance_px,
+        false_lock_budget=false_lock_budget / len(angles),
+    )
+    agreeing = sorted(
+        (i for i in range(len(detected)) if agreement[i] >= floor),
+        key=lambda i: (-int(agreement[i]), i),
+    )[:max_sources]
+    others = [i for i in range(len(detected)) if agreement[i] < floor]
+    chosen = sorted(agreeing + others[: max_sources - len(agreeing)])
+    return [detected[i] for i in chosen], len(agreeing)
 
 
 def _triplet_hash(
@@ -392,7 +675,7 @@ def _triplet_hash(
     d_bc = math.hypot(bc_v, bc_u)
     if d_ab <= 0.0 or d_ac <= 0.0:
         return None
-    # Collinear-but-distinct triplets produce ``theta = 0`` or ``pi`` —
+    # Collinear-but-distinct triplets produce ``theta = 0`` or ``pi`` --
     # a hash that can match any other 0-or-pi hash regardless of scale,
     # which is a false-match trap for the RANSAC matcher.  Reject when
     # the 2-D cross product magnitude (``d_ab * d_ac * |sin(theta)|``)
@@ -501,7 +784,7 @@ def _hash_distance_sq(
 
     ``ratio_weight`` scales the two ratio components and
     ``angle_weight`` scales the angle component.  Both default to 1.0
-    in the YAML — radians and dimensionless ratios end up roughly
+    in the YAML -- radians and dimensionless ratios end up roughly
     comparable in magnitude over the typical triplet shapes.
     """
     dr1 = h1[0] - h2[0]
@@ -644,10 +927,12 @@ class StarFieldFromCatalogNav(NavTechnique):
 
     Class attributes:
         accepts_feature_types: ``frozenset({STAR})``.
-        requires_prior: ``False`` — runs in pass 1.
+        requires_prior: ``False`` -- runs in pass 1.
     """
 
     name = 'StarFieldFromCatalogNav'
+    Tuning = StarFieldTuning
+    tuning: ClassVar[StarFieldTuning]
     accepts_feature_types = frozenset({NavFeatureType.STAR})
     requires_prior = False
     confidence_attributes = frozenset(
@@ -662,115 +947,20 @@ class StarFieldFromCatalogNav(NavTechnique):
     )
 
     def __init__(self, *, config: Config | None = None) -> None:
+        """Load the configuration, which sets the technique's tuning.
+
+        Parameters:
+            config: Optional ``Config`` override; ``None`` uses
+                ``DEFAULT_CONFIG``.
+        """
         super().__init__(config=config)
-        self.config.read_config()  # ensure cls.tuning is populated
-        self._max_sources = int(self.tuning['max_sources'])
-        self._detection_sigma = float(self.tuning['detection_sigma'])
-        self._psf_sigma_px = float(self.tuning['psf_sigma_px'])
-        self._centroid_box_half_px = int(self.tuning['centroid_box_half_px'])
-        self._isolation_inner_px = int(self.tuning['source_isolation_inner_px'])
-        self._isolation_outer_px = int(self.tuning['source_isolation_outer_px'])
-        self._isolation_max_ratio = float(self.tuning['source_isolation_max_ratio'])
-        self._hash_match_tolerance = float(self.tuning['hash_match_tolerance'])
-        self._hash_ratio_weight = float(self.tuning['hash_ratio_weight'])
-        self._hash_angle_weight = float(self.tuning['hash_angle_weight'])
-        self._inlier_tolerance_px = float(self.tuning['inlier_tolerance_px'])
-        self._min_inliers = int(self.tuning['pattern_match_min_inliers'])
-        self._at_edge_tolerance_px = float(self.tuning['at_edge_tolerance_px'])
-        self._rotation_at_edge_fraction = float(self.tuning['rotation_at_edge_fraction'])
-        # Roll / translation separability floor (deg).  Below this a fitted
-        # rotation is not separable from a pure translation (see the
-        # camera-roll separability analysis in docs/simulator_report) and is
-        # reported as unobservable; see config_510_techniques.yaml.
-        self._rotation_separability_floor_deg = float(
-            self.tuning['rotation_separability_floor_deg']
-        )
-        # Uncalibrated model-error variance floor (px); added in quadrature to
-        # the reported covariance diagonal.  Default 0.0 -> no-op.  See
-        # ORCH-001 / config_510_techniques.yaml.
-        self._model_error_floor_px = load_model_error_floor(self.tuning, self.name)
-        # Wide-offset asterism matching for sparse few-bright-star fields
-        # (see config_510_techniques.yaml and ``_wide_offset_asterism_match``).
-        self._wide_offset_enabled = bool(int(self.tuning['wide_offset_enabled']))
-        self._wide_offset_min_inliers = int(self.tuning['wide_offset_min_inliers'])
-        self._wide_offset_anchor_catalog = int(self.tuning['wide_offset_anchor_catalog'])
-        self._wide_offset_anchor_detections = int(self.tuning['wide_offset_anchor_detections'])
-        self._wide_offset_false_lock_budget = float(self.tuning['wide_offset_false_lock_budget'])
-        self._wide_offset_max_residual_rms_px = float(
-            self.tuning['wide_offset_max_residual_rms_px']
-        )
-        self._wide_offset_confidence_cap = float(self.tuning['wide_offset_confidence_cap'])
-        # Single-bright-star wide-offset acquisition (see
-        # config_510_techniques.yaml and ``_wide_offset_one_star_match``).
-        self._wide_offset_one_star_enabled = bool(int(self.tuning['wide_offset_one_star_enabled']))
-        self._wide_offset_one_star_catalog_margin_mag = float(
-            self.tuning['wide_offset_one_star_catalog_margin_mag']
-        )
-        self._wide_offset_one_star_detection_margin_ratio = float(
-            self.tuning['wide_offset_one_star_detection_margin_ratio']
-        )
-        self._wide_offset_one_star_confidence_cap = float(
-            self.tuning['wide_offset_one_star_confidence_cap']
-        )
-        # PSF-fit re-centroiding of matched inliers (see config_510_techniques.yaml).
-        self._psf_refine_enabled = bool(int(self.tuning['psf_refine_enabled']))
-        self._psf_refine_box_px = int(self.tuning['psf_refine_box_px'])
-        self._psf_refine_search_limit_px = float(self.tuning['psf_refine_search_limit_px'])
-        self._psf_refine_snr_max = float(self.tuning['psf_refine_snr_max'])
-        if self._psf_refine_box_px % 2 == 0:
-            raise ValueError(f'psf_refine_box_px must be odd; got {self._psf_refine_box_px}')
-        if self._min_inliers < 3:
-            raise ValueError(
-                f'pattern_match_min_inliers must be >= 3 (the matcher needs at '
-                f'least one triplet per side); got {self._min_inliers}'
-            )
-        if self._max_sources < 3:
-            raise ValueError(f'max_sources must be >= 3; got {self._max_sources}')
-        if self._wide_offset_min_inliers < 3:
-            raise ValueError(
-                f'wide_offset_min_inliers must be >= 3 (two stars cannot cross-'
-                f'check a rigid translation); got {self._wide_offset_min_inliers}'
-            )
-        if self._wide_offset_anchor_catalog < 1:
-            raise ValueError(
-                f'wide_offset_anchor_catalog must be >= 1; got {self._wide_offset_anchor_catalog}'
-            )
-        if self._wide_offset_anchor_detections < 1:
-            raise ValueError(
-                f'wide_offset_anchor_detections must be >= 1; '
-                f'got {self._wide_offset_anchor_detections}'
-            )
-        if self._wide_offset_false_lock_budget <= 0.0:
-            raise ValueError(
-                f'wide_offset_false_lock_budget must be > 0; '
-                f'got {self._wide_offset_false_lock_budget}'
-            )
-        if not 0.0 <= self._wide_offset_confidence_cap <= 1.0:
-            raise ValueError(
-                f'wide_offset_confidence_cap must lie in [0, 1]; '
-                f'got {self._wide_offset_confidence_cap}'
-            )
-        if self._wide_offset_one_star_catalog_margin_mag <= 0.0:
-            raise ValueError(
-                f'wide_offset_one_star_catalog_margin_mag must be > 0; '
-                f'got {self._wide_offset_one_star_catalog_margin_mag}'
-            )
-        if self._wide_offset_one_star_detection_margin_ratio < 1.0:
-            raise ValueError(
-                f'wide_offset_one_star_detection_margin_ratio must be >= 1; '
-                f'got {self._wide_offset_one_star_detection_margin_ratio}'
-            )
-        if not 0.0 <= self._wide_offset_one_star_confidence_cap <= 1.0:
-            raise ValueError(
-                f'wide_offset_one_star_confidence_cap must lie in [0, 1]; '
-                f'got {self._wide_offset_one_star_confidence_cap}'
-            )
+        self.config.read_config()
 
     def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
         """Report feasibility based on the predictable-star cohort.
 
         Reads only feature metadata; never any pixels.  Feasible when
-        at least three usable STAR features are in the input set —
+        at least three usable STAR features are in the input set --
         below that the matcher cannot form a single triplet.
         """
         usable = usable_stars(features)
@@ -802,7 +992,22 @@ class StarFieldFromCatalogNav(NavTechnique):
                 len(usable),
                 len(features),
             )
-            ranked_catalog = sorted(usable, key=predicted_snr, reverse=True)[: self._max_sources]
+            # A star no offset in the search window puts on a read sensor pixel
+            # cannot be seen, so it is left out of the catalog budget, the
+            # false-lock trial count, and the catalog count of the confidence.
+            read_mask = np.asarray(context.sensor_mask_ext, bool) & ~np.asarray(
+                context.missing_data_mask_ext, bool
+            )
+            margin_vu = search_window_for_obs(context)
+            seeable = [f for f in usable if _seen_at_some_offset(f, read_mask, margin_vu)]
+            if len(seeable) < len(usable):
+                self.logger.info(
+                    'Left out %d star(s) that no offset puts on a read pixel',
+                    len(usable) - len(seeable),
+                )
+            ranked_catalog = sorted(seeable, key=predicted_snr, reverse=True)[
+                : self.tuning.max_sources
+            ]
             n_catalog_predicted = len(ranked_catalog)
             if n_catalog_predicted < 3:
                 return self._fail(
@@ -820,25 +1025,45 @@ class StarFieldFromCatalogNav(NavTechnique):
             image_ext = np.asarray(context.image_ext, np.float64)
             noise_sigma = float(max(context.image_noise_sigma, 1e-9))
             # Every star of one frame smears alike; the median serves them all.
+            smear_px = float(np.median([smear_length_px(f) for f in usable]))
             isolation_inner_px, isolation_outer_px = isolation_radii(
-                self._isolation_inner_px,
-                self._isolation_outer_px,
-                float(np.median([smear_length_px(f) for f in usable])),
+                self.tuning.source_isolation_inner_px,
+                self.tuning.source_isolation_outer_px,
+                smear_px,
             )
             detected = _detect_image_sources(
                 image_ext,
                 image_noise_sigma=noise_sigma,
-                sigma_px=self._psf_sigma_px,
-                detection_sigma=self._detection_sigma,
-                centroid_box_half_px=self._centroid_box_half_px,
-                max_sources=self._max_sources,
+                sigma_px=self.tuning.psf_sigma_px,
+                detection_sigma=self.tuning.detection_sigma,
+                centroid_box_half_px=self.tuning.centroid_box_half_px,
                 isolation_inner_px=isolation_inner_px,
                 isolation_outer_px=isolation_outer_px,
-                isolation_max_ratio=self._isolation_max_ratio,
+                isolation_max_ratio=self.tuning.source_isolation_max_ratio,
+                saturated_mask=np.asarray(context.saturation_mask_ext, bool),
+                missing_mask=np.asarray(context.missing_data_mask_ext, bool),
+            )
+            n_all_sources = len(detected)
+            brightest = detected[: self.tuning.max_sources]
+            max_rotation_rad = self._max_rotation_rad(context)
+            detected, n_agreeing = _matcher_cohort(
+                detected,
+                np.asarray([predicted_vu(f) for f in ranked_catalog], np.float64),
+                margin_vu=margin_vu,
+                tolerance_px=self.tuning.inlier_tolerance_px,
+                max_sources=self.tuning.max_sources,
+                false_lock_budget=self.tuning.agreement_false_lock_budget,
+                smear_px=smear_px,
+                max_rotation_rad=max_rotation_rad,
+                # Without a turn the pivot is unused; the boresight is read only when needed.
+                pivot_vu=boresight_extfov_vu(context) if max_rotation_rad > 0.0 else (0.0, 0.0),
             )
             n_detected_sources = len(detected)
             self.logger.info(
-                'Detected %d source(s); using up to %d catalog stars',
+                'Detected %d source(s), %d chosen for agreement with the catalog beyond chance; '
+                'matching %d of them against up to %d catalog stars',
+                n_all_sources,
+                n_agreeing,
                 n_detected_sources,
                 n_catalog_predicted,
             )
@@ -858,6 +1083,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             return self._match_and_fit(
                 features=features,
                 detected=detected,
+                brightest=brightest,
                 ranked_catalog=ranked_catalog,
                 context=context,
                 n_detected_sources=n_detected_sources,
@@ -875,7 +1101,10 @@ class StarFieldFromCatalogNav(NavTechnique):
         detections.  An undersampled PSF fit, however, carries a fixed
         sub-pixel-phase bias floor, so a detection bright enough that its moment
         noise already sits below that floor keeps the moment.  The brightness
-        test is a per-detection integrated SNR over the fit box.
+        test is a per-detection integrated SNR over the fit box.  A detection whose
+        fit box holds a saturated pixel also keeps its centroid, which is the fit of
+        :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`: a PSF fit
+        over a clipped core is biased.
 
         Detections whose fit fails (off the edge, too few good pixels, no
         convergence) silently fall back to the moment centroid.
@@ -896,10 +1125,14 @@ class StarFieldFromCatalogNav(NavTechnique):
         psf = obs.star_psf()
         image = np.asarray(context.image_ext, np.float64)
         noise_sigma = float(max(context.image_noise_sigma, 1e-9))
-        box = self._psf_refine_box_px
+        box = self.tuning.psf_refine_box_px
         half = box // 2
-        search_limit = (self._psf_refine_search_limit_px, self._psf_refine_search_limit_px)
+        search_limit = (
+            self.tuning.psf_refine_search_limit_px,
+            self.tuning.psf_refine_search_limit_px,
+        )
         h, w = image.shape
+        saturated = np.asarray(context.saturation_mask_ext, bool)
         refined = det_inliers.copy()
         n_refined = 0
         for i, (v, u) in enumerate(det_inliers):
@@ -907,7 +1140,12 @@ class StarFieldFromCatalogNav(NavTechnique):
             u_pix = round(float(u))
             if not (half <= v_pix < h - half and half <= u_pix < w - half):
                 continue
-            if self._box_snr(image, v_pix, u_pix, half, noise_sigma) > self._psf_refine_snr_max:
+            if saturated[v_pix - half : v_pix + half + 1, u_pix - half : u_pix + half + 1].any():
+                continue  # clipped core: the PSF fit would model an intact one
+            if (
+                self._box_snr(image, v_pix, u_pix, half, noise_sigma)
+                > self.tuning.psf_refine_snr_max
+            ):
                 continue  # bright: moment beats the PSF fit's bias floor
             try:
                 result = psf.find_position(
@@ -955,12 +1193,18 @@ class StarFieldFromCatalogNav(NavTechnique):
         *,
         features: list[NavFeature],
         detected: list[_DetectedSource],
+        brightest: list[_DetectedSource],
         ranked_catalog: list[NavFeature],
         context: NavContext,
         n_detected_sources: int,
         n_catalog_predicted: int,
     ) -> NavTechniqueResult:
-        """RANSAC + Tukey-biweight verification on the prepared cohorts."""
+        """RANSAC + Tukey-biweight verification on the prepared cohorts.
+
+        ``detected`` is the triplet matcher's cohort and ``brightest`` the brightest
+        ``max_sources`` detections, which the wide-offset fallbacks take; the two are the
+        same list unless agreement with the catalog chose part of the cohort.
+        """
         det_points = [(s.v, s.u) for s in detected]
         det_points_arr = np.asarray(det_points, np.float64)
         det_brightness_rank = list(range(n_detected_sources))  # already sorted
@@ -969,7 +1213,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         cat_brightness_rank = list(range(n_catalog_predicted))  # already sorted by SNR
         det_triplets = _enumerate_triplets(det_points, det_brightness_rank)
         cat_triplets = _enumerate_triplets(cat_points, cat_brightness_rank)
-        if not det_triplets or not cat_triplets:
+        if not cat_triplets:
             return self._fail(
                 features=features,
                 reason='no_valid_triplets_after_canonicalisation',
@@ -982,24 +1226,30 @@ class StarFieldFromCatalogNav(NavTechnique):
                 ),
                 fit_rotation=bool(context.fit_camera_rotation),
             )
-        candidates = self._enumerate_candidates(det_triplets, cat_triplets)
-        n_triplets_evaluated = len(candidates)
-        self.logger.debug(
-            '%d detection triplet(s) and %d catalog triplet(s) -> %d hash-distance candidates',
-            len(det_triplets),
-            len(cat_triplets),
-            n_triplets_evaluated,
-        )
-        best = self._score_candidates(
-            candidates=candidates,
-            cat_triplets=cat_triplets,
-            det_points_arr=det_points_arr,
-            cat_points_arr=cat_points_arr,
-        )
+        # The cohort can lack a valid triplet (all collinear) while the brightest
+        # detections do; the wide-offset fallback below then still has its sources.
+        best: tuple[int, list[tuple[int, int]], tuple[float, float]] | None = None
+        n_triplets_evaluated = 0
+        if det_triplets:
+            candidates = self._enumerate_candidates(det_triplets, cat_triplets)
+            n_triplets_evaluated = len(candidates)
+            self.logger.debug(
+                '%d detection triplet(s) and %d catalog triplet(s) -> %d hash-distance candidates',
+                len(det_triplets),
+                len(cat_triplets),
+                n_triplets_evaluated,
+            )
+            best = self._score_candidates(
+                candidates=candidates,
+                cat_triplets=cat_triplets,
+                det_points_arr=det_points_arr,
+                cat_points_arr=cat_points_arr,
+                max_rotation_rad=self._max_rotation_rad(context),
+            )
         wide_offset_lock = False
         one_star_lock = False
         wide_offset_expectation = 0.0
-        if best is None or best[0] < self._min_inliers:
+        if best is None or best[0] < self.tuning.pattern_match_min_inliers:
             # The triplet RANSAC could not reach its strong-evidence floor.
             # Sparse few-bright-star fields with a large unknown offset land
             # here routinely (the faint remainder is undetectable, so no
@@ -1007,8 +1257,11 @@ class StarFieldFromCatalogNav(NavTechnique):
             # matcher, which seeds a translation from a handful of trusted
             # bright-anchor pairings and accepts a lower inlier count only
             # when the chance-alignment significance clears the false-lock
-            # budget.
-            det_dn = np.asarray([s.peak_dn for s in detected], np.float64)
+            # budget.  Its chance model counts on a few seeds among sources chosen
+            # by brightness alone, so it takes the brightest detections even when
+            # agreement with the catalog chose the triplet matcher's.
+            det_points_arr = np.asarray([(s.v, s.u) for s in brightest], np.float64)
+            det_dn = np.asarray([s.peak_dn for s in brightest], np.float64)
             image_shape = np.asarray(context.image_ext).shape
             image_area = float(image_shape[0] * image_shape[1])
             wide = self._wide_offset_asterism_match(
@@ -1038,7 +1291,8 @@ class StarFieldFromCatalogNav(NavTechnique):
                 return self._fail(
                     features=features,
                     reason=(
-                        f'too_few_inliers ({n_inliers} < min {self._min_inliers}) and no '
+                        f'too_few_inliers ({n_inliers} < min '
+                        f'{self.tuning.pattern_match_min_inliers}) and no '
                         f'wide-offset asterism lock cleared the false-lock budget'
                     ),
                     diagnostics=StarFieldDiagnostics(
@@ -1057,14 +1311,16 @@ class StarFieldFromCatalogNav(NavTechnique):
         n_inliers, correspondences, _coarse_offset = best
         det_inliers: NDArrayFloatType = det_points_arr[[d for d, _ in correspondences]]
         cat_inliers = cat_points_arr[[c for _, c in correspondences]]
-        if self._psf_refine_enabled:
+        if self.tuning.psf_refine_enabled:
             det_inliers = self._psf_refine_positions(det_inliers, context)
         fit_rotation = bool(context.fit_camera_rotation)
+        catalog_centroid_vu = (0.0, 0.0)
         if fit_rotation:
             sim_fit, weights = self._similarity_refit(det_inliers, cat_inliers)
             offset_vu = sim_fit.translation_vu
             residuals = sim_fit.residuals_vu
             rotation_rad: float | None = float(sim_fit.rotation_rad)
+            catalog_centroid_vu = sim_fit.pivot_vu
         else:
             offset_vu, weights, residuals = self._tukey_refit(det_inliers, cat_inliers)
             rotation_rad = None
@@ -1086,7 +1342,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         # flag) so no downstream consumer reads a confident near-zero roll.
         rotation_below_floor = fit_rotation and (
             rotation_rad is not None
-            and abs(rotation_rad) < math.radians(self._rotation_separability_floor_deg)
+            and abs(rotation_rad) < math.radians(self.tuning.rotation_separability_floor_deg)
         )
         if rotation_below_floor:
             cov[2, 2] = ROTATION_UNOBSERVABLE_VARIANCE
@@ -1094,7 +1350,17 @@ class StarFieldFromCatalogNav(NavTechnique):
                 'Fitted rotation %.4f deg is below the %.2f deg separability floor; '
                 'reporting rotation as unobservable',
                 math.degrees(rotation_rad if rotation_rad is not None else 0.0),
-                self._rotation_separability_floor_deg,
+                self.tuning.rotation_separability_floor_deg,
+            )
+        if rotation_rad is not None:
+            # The fit's translation turns about pixel (0, 0).  About the weighted
+            # catalog centroid it is how far the stars moved, which the search window
+            # bounds, and it is where the covariance is stated, so it is restated there.
+            offset_vu = shift_about_pivot(
+                offset_vu,
+                rotation_rad,
+                from_pivot_vu=(0.0, 0.0),
+                to_pivot_vu=catalog_centroid_vu,
             )
         diagnostics = StarFieldDiagnostics(
             n_inliers=n_inliers,
@@ -1110,11 +1376,11 @@ class StarFieldFromCatalogNav(NavTechnique):
         max_rotation_rad = math.radians(context.max_rotation_deg)
         rotation_at_edge = fit_rotation and (
             rotation_rad is not None
-            and abs(rotation_rad) >= self._rotation_at_edge_fraction * max_rotation_rad
+            and abs(rotation_rad) >= self.tuning.rotation_at_edge_fraction * max_rotation_rad
         )
         at_edge = (
-            abs(offset_vu[0]) >= margin_v - self._at_edge_tolerance_px
-            or abs(offset_vu[1]) >= margin_u - self._at_edge_tolerance_px
+            abs(offset_vu[0]) >= margin_v - self.tuning.at_edge_tolerance_px
+            or abs(offset_vu[1]) >= margin_u - self.tuning.at_edge_tolerance_px
             or rotation_at_edge
         )
         confidence = self._evaluate_confidence(
@@ -1129,9 +1395,9 @@ class StarFieldFromCatalogNav(NavTechnique):
             # A one-star lock has no corroborating inlier at all and is
             # capped lower still.
             cap = (
-                self._wide_offset_one_star_confidence_cap
+                self.tuning.wide_offset_one_star_confidence_cap
                 if one_star_lock
-                else self._wide_offset_confidence_cap
+                else self.tuning.wide_offset_confidence_cap
             )
             capped = min(confidence, cap)
             if capped < confidence:
@@ -1163,6 +1429,14 @@ class StarFieldFromCatalogNav(NavTechnique):
             )
         else:
             sigma_rotation_rad = None
+        if rotation_rad is not None:
+            offset_vu, cov = self._offset_about_boresight(
+                offset_vu,
+                cov,
+                rotation_rad=rotation_rad,
+                pivot_vu=catalog_centroid_vu,
+                context=context,
+            )
         return NavTechniqueResult(
             technique_name=self.name,
             feature_ids=consumed_ids,
@@ -1174,6 +1448,8 @@ class StarFieldFromCatalogNav(NavTechnique):
             diagnostics=diagnostics,
             rotation_rad=rotation_rad,
             sigma_rotation_rad=sigma_rotation_rad,
+            # A one-star lock cannot measure a roll; its shift is the star's.
+            abstained_pivot_vu=catalog_centroid_vu if fit_rotation and one_star_lock else None,
         )
 
     def _enumerate_candidates(
@@ -1186,7 +1462,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         Each detection triplet is matched against every catalog triplet
         whose hash-distance falls within ``hash_match_tolerance``.  The
         candidate list is sorted by ``(hash_dist_sq, sorted
-        detection-source indices ascending, catalog-triplet index)`` —
+        detection-source indices ascending, catalog-triplet index)`` --
         per plans/archive/AUTONAV_PLAN_2026-06-19.md §33 the sorted-ascending detection tuple
         ``(min, mid, max)`` is the canonical tie-breaker, not the
         geometric apex-first ``(a, b, c)`` order, because the
@@ -1194,7 +1470,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         canonicalisation and yields bit-identical iteration across two
         back-to-back invocations on the same obs (Cardinal Principle 3).
         """
-        tol_sq = self._hash_match_tolerance * self._hash_match_tolerance
+        tol_sq = self.tuning.hash_match_tolerance * self.tuning.hash_match_tolerance
         out: list[tuple[float, int, int, int, int, int, int, int]] = []
         for det in det_triplets:
             sorted_indices = sorted([det.idx_a, det.idx_b, det.idx_c])
@@ -1203,8 +1479,8 @@ class StarFieldFromCatalogNav(NavTechnique):
                 dist_sq = _hash_distance_sq(
                     det.hash_v,
                     cat.hash_v,
-                    ratio_weight=self._hash_ratio_weight,
-                    angle_weight=self._hash_angle_weight,
+                    ratio_weight=self.tuning.hash_ratio_weight,
+                    angle_weight=self.tuning.hash_angle_weight,
                 )
                 if dist_sq <= tol_sq:
                     out.append(
@@ -1229,6 +1505,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         cat_triplets: list[_Triplet],
         det_points_arr: NDArrayFloatType,
         cat_points_arr: NDArrayFloatType,
+        max_rotation_rad: float,
     ) -> tuple[int, list[tuple[int, int]], tuple[float, float]] | None:
         """Score every candidate; return the (n_inliers, correspondences, offset) winner.
 
@@ -1238,21 +1515,54 @@ class StarFieldFromCatalogNav(NavTechnique):
         one-to-one assignment under that translation.  The first
         candidate (in sorted order) that ties the best inlier count
         wins, which matches the deterministic-iteration contract.
+
+        With ``max_rotation_rad`` above zero the candidate instead proposes the turn and
+        translation of a rigid fit of the catalog triplet to the detection triplet
+        (:func:`similarity_transform_fit`), so a turned field keeps its far stars in
+        tolerance.  A candidate whose turn is ``max_rotation_rad`` or more is passed over,
+        and inliers are counted against the catalog moved by the fit.  The offset
+        returned is then the fit's translation about pixel ``(0, 0)``.
+
+        Parameters:
+            candidates: The hash-distance candidates, in the order
+                :meth:`_enumerate_candidates` returns them.
+            cat_triplets: The catalog triplets the candidates index.
+            det_points_arr: ``(N_det, 2)`` detection ``(v, u)`` positions.
+            cat_points_arr: ``(N_cat, 2)`` predicted catalog ``(v, u)`` positions.
+            max_rotation_rad: The largest turn in radians; zero when no turn is fitted.
+
+        Returns:
+            The winning ``(n_inliers, correspondences, offset)``, or ``None`` when every
+            candidate is passed over or there are none.
         """
         best: tuple[int, list[tuple[int, int]], tuple[float, float]] | None = None
         for _dist_sq, _lo, _mid, _hi, det_a, det_b, det_c, cat_pos in candidates:
             cat = cat_triplets[cat_pos]
-            offset = _triplet_centroid_offset(
-                det_points_arr,
-                cat_points_arr,
-                det_indices=(det_a, det_b, det_c),
-                cat_indices=(cat.idx_a, cat.idx_b, cat.idx_c),
-            )
+            det_indices = (det_a, det_b, det_c)
+            cat_indices = (cat.idx_a, cat.idx_b, cat.idx_c)
+            if max_rotation_rad > 0.0:
+                fit = similarity_transform_fit(
+                    det_points_arr[list(det_indices)],
+                    cat_points_arr[list(cat_indices)],
+                    np.ones(3, np.float64),
+                )
+                if abs(fit.rotation_rad) >= max_rotation_rad:
+                    continue
+                offset = fit.translation_vu
+                moved = _turned_about(cat_points_arr, fit.rotation_rad, (0.0, 0.0))
+            else:
+                offset = _triplet_centroid_offset(
+                    det_points_arr,
+                    cat_points_arr,
+                    det_indices=det_indices,
+                    cat_indices=cat_indices,
+                )
+                moved = cat_points_arr
             n_inliers, pairs = _optimal_inlier_assignment(
                 det_points_arr,
-                cat_points_arr,
+                moved,
                 offset_vu=offset,
-                tolerance_px=self._inlier_tolerance_px,
+                tolerance_px=self.tuning.inlier_tolerance_px,
             )
             if best is None or n_inliers > best[0]:
                 best = (n_inliers, pairs, offset)
@@ -1284,6 +1594,15 @@ class StarFieldFromCatalogNav(NavTechnique):
         expectation below ``wide_offset_false_lock_budget``
         (see :func:`_wide_offset_false_lock_expectation`).
 
+        When the camera's turn is fitted, one anchor pairing cannot place stars far
+        from it, so each seed instead rests on two pairings, which fix a turn below
+        ``max_rotation_deg`` as well as the shift (:meth:`_turned_anchor_seeds`).
+        Inliers and the residual RMS are then counted against the catalog moved by the
+        seed's turn and shift, and the chance model credits each seed with its two
+        anchors.  With a single trusted catalog anchor no pair can be formed, and the
+        seeds are shifts from that anchor as when no turn is fitted, which still lock a
+        field whose turn moves its stars less than the inlier tolerance.
+
         Parameters:
             det_points_arr: ``(N_det, 2)`` detection ``(v, u)`` positions.
             det_dn: ``(N_det,)`` detection matched-filter peak amplitudes
@@ -1300,20 +1619,32 @@ class StarFieldFromCatalogNav(NavTechnique):
             A :class:`_WideOffsetMatch` when a lock cleared every guard, else
             ``None``.
         """
-        if not self._wide_offset_enabled:
+        if not self.tuning.wide_offset_enabled:
             return None
         n_det = int(det_points_arr.shape[0])
         n_cat = int(cat_points_arr.shape[0])
-        if n_det < self._wide_offset_min_inliers or n_cat < self._wide_offset_min_inliers:
+        if (
+            n_det < self.tuning.wide_offset_min_inliers
+            or n_cat < self.tuning.wide_offset_min_inliers
+        ):
             return None
         # Trusted bright catalog anchors: the brightest stars whose corrected
         # magnitude is trustworthy (#284 photometry_saturated == False), so a
         # bright-pair seed rests on a real brightness ordering rather than a
         # saturated lower bound.  ``ranked_catalog`` is sorted by predicted
-        # SNR descending, so the first survivors are the brightest.
-        anchor_cat = [j for j in range(n_cat) if not _star_photometry_saturated(ranked_catalog[j])][
-            : self._wide_offset_anchor_catalog
-        ]
+        # SNR descending, so the first survivors are the brightest.  A star
+        # predicted on a missing pixel may be invisible at the true offset, and
+        # pairing it with a detection then seeds a wrong offset, so the stars
+        # predicted on other pixels come first.  Each group has its own cap: a
+        # bright star predicted on a missing pixel can still be read at the true
+        # offset, and fainter stars predicted on read pixels must not crowd it out.
+        missing = np.asarray(context.missing_data_mask_ext, bool)
+        trusted = [j for j in range(n_cat) if not _star_photometry_saturated(ranked_catalog[j])]
+        on_missing = [_predicted_on_missing(ranked_catalog[j], missing) for j in trusted]
+        cap = self.tuning.wide_offset_anchor_catalog
+        anchor_cat = [j for j, m in zip(trusted, on_missing, strict=True) if not m][:cap] + [
+            j for j, m in zip(trusted, on_missing, strict=True) if m
+        ][:cap]
         if not anchor_cat:
             self.logger.debug('Wide-offset: no photometry-trusted bright catalog anchor; skipping')
             return None
@@ -1324,32 +1655,49 @@ class StarFieldFromCatalogNav(NavTechnique):
         # reproducible across numpy versions (Cardinal Principle 3).
         anchor_det = [
             int(i)
-            for i in np.argsort(-det_dn, kind='stable')[: self._wide_offset_anchor_detections]
+            for i in np.argsort(-det_dn, kind='stable')[: self.tuning.wide_offset_anchor_detections]
         ]
         margin_v, margin_u = search_window_for_obs(context)
-        seeds: list[tuple[float, float]] = []
-        for j in anchor_cat:
-            for i in anchor_det:
-                off = (
-                    float(det_points_arr[i, 0] - cat_points_arr[j, 0]),
-                    float(det_points_arr[i, 1] - cat_points_arr[j, 1]),
-                )
-                if abs(off[0]) <= margin_v and abs(off[1]) <= margin_u:
-                    seeds.append(off)
+        max_rotation_rad = self._max_rotation_rad(context)
+        # A turn needs two catalog anchors; with one, the seeds are shifts as without a turn.
+        turned_seeds = max_rotation_rad > 0.0 and len(anchor_cat) >= 2
+        seeds: list[tuple[float, tuple[float, float]]] = []
+        if turned_seeds:
+            seeds = self._turned_anchor_seeds(
+                det_points_arr,
+                cat_points_arr,
+                anchor_det=anchor_det,
+                anchor_cat=anchor_cat,
+                max_rotation_rad=max_rotation_rad,
+                boresight_vu=boresight_extfov_vu(context),
+                margin_vu=(margin_v, margin_u),
+            )
+        else:
+            for j in anchor_cat:
+                for i in anchor_det:
+                    off = (
+                        float(det_points_arr[i, 0] - cat_points_arr[j, 0]),
+                        float(det_points_arr[i, 1] - cat_points_arr[j, 1]),
+                    )
+                    if abs(off[0]) <= margin_v and abs(off[1]) <= margin_u:
+                        seeds.append((0.0, off))
         if not seeds:
             return None
         best: tuple[int, list[tuple[int, int]], tuple[float, float], float] | None = None
-        for off in seeds:
+        for angle, off in seeds:
+            moved = (
+                cat_points_arr if angle == 0.0 else _turned_about(cat_points_arr, angle, (0.0, 0.0))
+            )
             n_inliers, pairs = _optimal_inlier_assignment(
                 det_points_arr,
-                cat_points_arr,
+                moved,
                 offset_vu=off,
-                tolerance_px=self._inlier_tolerance_px,
+                tolerance_px=self.tuning.inlier_tolerance_px,
             )
-            if n_inliers < self._wide_offset_min_inliers:
+            if n_inliers < self.tuning.wide_offset_min_inliers:
                 continue
             resid = det_points_arr[[d for d, _ in pairs]] - (
-                cat_points_arr[[c for _, c in pairs]] + np.asarray(off, np.float64)[None, :]
+                moved[[c for _, c in pairs]] + np.asarray(off, np.float64)[None, :]
             )
             rms = float(np.sqrt(np.mean(np.sum(resid * resid, axis=1))))
             if best is None or n_inliers > best[0] or (n_inliers == best[0] and rms < best[3]):
@@ -1357,13 +1705,13 @@ class StarFieldFromCatalogNav(NavTechnique):
         if best is None:
             return None
         n_best, pairs, off, rms = best
-        if rms > self._wide_offset_max_residual_rms_px:
+        if rms > self.tuning.wide_offset_max_residual_rms_px:
             self.logger.info(
                 'Wide-offset: best %d-inlier lock residual RMS %.3f px exceeds '
                 'max %.3f px; rejecting',
                 n_best,
                 rms,
-                self._wide_offset_max_residual_rms_px,
+                self.tuning.wide_offset_max_residual_rms_px,
             )
             return None
         if not anchor_cat_set & {c for _, c in pairs}:
@@ -1373,22 +1721,25 @@ class StarFieldFromCatalogNav(NavTechnique):
                 n_best,
             )
             return None
-        n_unique_seeds = len({(round(o[0], 1), round(o[1], 1)) for o in seeds})
+        n_unique_seeds = len(
+            {(round(math.degrees(a), 2), round(o[0], 1), round(o[1], 1)) for a, o in seeds}
+        )
         expectation = _wide_offset_false_lock_expectation(
             n_inliers=n_best,
             n_seeds=n_unique_seeds,
+            n_anchor_inliers=2 if turned_seeds else 1,
             n_catalog=n_cat,
             n_detected=n_det,
-            tolerance_px=self._inlier_tolerance_px,
+            tolerance_px=self.tuning.inlier_tolerance_px,
             image_area_px2=image_area,
         )
-        if expectation > self._wide_offset_false_lock_budget:
+        if expectation > self.tuning.wide_offset_false_lock_budget:
             self.logger.info(
                 'Wide-offset: %d-inlier lock false-lock expectation %.3e exceeds '
                 'budget %.3e; rejecting',
                 n_best,
                 expectation,
-                self._wide_offset_false_lock_budget,
+                self.tuning.wide_offset_false_lock_budget,
             )
             return None
         self.logger.info(
@@ -1407,6 +1758,79 @@ class StarFieldFromCatalogNav(NavTechnique):
             n_seeds=n_unique_seeds,
             is_one_star=False,
         )
+
+    @staticmethod
+    def _max_rotation_rad(context: NavContext) -> float:
+        """Return the largest turn the matcher may find, in radians; zero without turn fitting.
+
+        Parameters:
+            context: Per-image NavContext.
+
+        Returns:
+            ``max_rotation_deg`` in radians when ``fit_camera_rotation`` is on, else 0.
+        """
+        if not context.fit_camera_rotation:
+            return 0.0
+        return math.radians(context.max_rotation_deg)
+
+    def _turned_anchor_seeds(
+        self,
+        det_points_arr: NDArrayFloatType,
+        cat_points_arr: NDArrayFloatType,
+        *,
+        anchor_det: list[int],
+        anchor_cat: list[int],
+        max_rotation_rad: float,
+        boresight_vu: tuple[float, float],
+        margin_vu: tuple[int, int],
+    ) -> list[tuple[float, tuple[float, float]]]:
+        """Return the turn-and-shift seeds two anchor pairings make.
+
+        Two catalog anchors paired with two detection anchors fix a turn as well as a
+        shift.  Each pair of catalog anchors is tried against each ordered pair of
+        detection anchors by a rigid fit (:func:`similarity_transform_fit`).  A seed is
+        kept when both anchors land within ``inlier_tolerance_px`` of their detections,
+        its turn is less than ``max_rotation_rad``, and its shift about the boresight is
+        inside the search window.
+
+        Parameters:
+            det_points_arr: ``(N_det, 2)`` detection ``(v, u)`` positions.
+            cat_points_arr: ``(N_cat, 2)`` predicted catalog ``(v, u)`` positions.
+            anchor_det: Indices of the detection anchors, brightest first.
+            anchor_cat: Indices of the catalog anchors, brightest first.
+            max_rotation_rad: The largest turn in radians.
+            boresight_vu: The boresight ``(v, u)`` in the extended frame.
+            margin_vu: The ``(margin_v, margin_u)`` search window in pixels.
+
+        Returns:
+            Each seed as ``(rotation_rad, translation_vu)``, the translation about pixel
+            ``(0, 0)``, in the order tried.
+        """
+        tolerance_px = self.tuning.inlier_tolerance_px
+        seeds: list[tuple[float, tuple[float, float]]] = []
+        for j_index, j1 in enumerate(anchor_cat):
+            for j2 in anchor_cat[j_index + 1 :]:
+                for i1 in anchor_det:
+                    for i2 in anchor_det:
+                        if i1 == i2:
+                            continue
+                        fit = similarity_transform_fit(
+                            det_points_arr[[i1, i2]],
+                            cat_points_arr[[j1, j2]],
+                            np.ones(2, np.float64),
+                        )
+                        misfit = float(np.max(np.hypot(*fit.residuals_vu.T)))
+                        if misfit > tolerance_px or abs(fit.rotation_rad) >= max_rotation_rad:
+                            continue
+                        shift = shift_about_pivot(
+                            fit.translation_vu,
+                            fit.rotation_rad,
+                            from_pivot_vu=(0.0, 0.0),
+                            to_pivot_vu=boresight_vu,
+                        )
+                        if abs(shift[0]) <= margin_vu[0] and abs(shift[1]) <= margin_vu[1]:
+                            seeds.append((fit.rotation_rad, fit.translation_vu))
+        return seeds
 
     def _wide_offset_one_star_match(
         self,
@@ -1448,7 +1872,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             A single-inlier :class:`_WideOffsetMatch` when the anchor pairing
             is unambiguous and inside the search window, else ``None``.
         """
-        if not self._wide_offset_one_star_enabled:
+        if not self.tuning.wide_offset_one_star_enabled:
             return None
         n_det = int(det_points_arr.shape[0])
         n_cat = int(cat_points_arr.shape[0])
@@ -1462,11 +1886,11 @@ class StarFieldFromCatalogNav(NavTechnique):
             return None
         next_cat_snr = predicted_snr(ranked_catalog[1]) if n_cat > 1 else 0.0
         cat_margin_mag = brightness_margin_mag(predicted_snr(ranked_catalog[0]), next_cat_snr)
-        if cat_margin_mag < self._wide_offset_one_star_catalog_margin_mag:
+        if cat_margin_mag < self.tuning.wide_offset_one_star_catalog_margin_mag:
             self.logger.debug(
                 'One-star: catalog anchor margin %.3f mag below floor %.3f; skipping',
                 cat_margin_mag,
-                self._wide_offset_one_star_catalog_margin_mag,
+                self.tuning.wide_offset_one_star_catalog_margin_mag,
             )
             return None
         # The detection anchor is the brightest peak; it must be uniquely
@@ -1476,12 +1900,12 @@ class StarFieldFromCatalogNav(NavTechnique):
         dn_top = float(det_dn[det_i])
         dn_next = float(det_dn[int(order[1])]) if n_det > 1 else 0.0
         det_ratio = math.inf if dn_next <= 0.0 else dn_top / dn_next
-        if det_ratio < self._wide_offset_one_star_detection_margin_ratio:
+        if det_ratio < self.tuning.wide_offset_one_star_detection_margin_ratio:
             self.logger.info(
                 'One-star: brightest detection peak ratio %.3f below floor %.3f; '
                 'rejecting (not uniquely dominant)',
                 det_ratio,
-                self._wide_offset_one_star_detection_margin_ratio,
+                self.tuning.wide_offset_one_star_detection_margin_ratio,
             )
             return None
         off = (
@@ -1529,7 +1953,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         distances0 = np.hypot(residuals0[:, 0], residuals0[:, 1])
         scale = float(np.median(distances0)) if distances0.size > 0 else 0.0
         if scale <= 0.0:
-            # Perfect fit — no scatter — biweight weights are unity by
+            # Perfect fit -- no scatter -- biweight weights are unity by
             # construction (every residual is zero).
             return offset0, weights0, residuals0
         scaled = distances0 / scale
@@ -1555,7 +1979,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         weights total zero.
 
         Returns:
-            ``(SimilarityFit, weights)`` — the converged fit plus the
+            ``(SimilarityFit, weights)`` -- the converged fit plus the
             per-correspondence weights used in the final iteration.
         """
         n = det_inliers.shape[0]
@@ -1604,7 +2028,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         chi2_nu_v = float(np.sum(weights * residuals[:, 0] ** 2)) / dof
         chi2_nu_u = float(np.sum(weights * residuals[:, 1] ** 2)) / dof
         floor = 1.0 / total
-        model_error = self._model_error_floor_px * self._model_error_floor_px
+        model_error = self.tuning.model_error_floor_px * self.tuning.model_error_floor_px
         cov_v = max(chi2_nu_v / total, floor) + model_error
         cov_u = max(chi2_nu_u / total, floor) + model_error
         return np.diag([cov_v, cov_u]).astype(np.float64)
@@ -1640,13 +2064,13 @@ class StarFieldFromCatalogNav(NavTechnique):
 
             var_axis = max(sum_i w_i r_axis_i**2 / max(N - 3, 1), 1.0)
 
-        floored at 1 px**2 — the same positive-definite floor the
-        translation block applies — so a noise-free fit cannot report
+        floored at 1 px**2 -- the same positive-definite floor the
+        translation block applies -- so a noise-free fit cannot report
         a degenerate rotation variance.  This is exact for anisotropic
         residuals (``var_v != var_u``); in the isotropic limit it
         reduces to the classic lever-arm form
         ``chi2_nu_residual / sum_i w_i * |cat_i - cc|**2``.
-        Cross-terms are zero — with the rotation taken about the
+        Cross-terms are zero -- with the rotation taken about the
         weighted catalog centroid the translation and rotation
         parameters of a Procrustes fit are uncorrelated.  Whenever the
         catalog spread is too small to constrain rotation (numerically

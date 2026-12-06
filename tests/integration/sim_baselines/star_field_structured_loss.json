@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8003663489866139,
-  "confidence_rank": "medium",
-  "offset_du_px": -0.5951903329077621,
-  "offset_dv_px": 1.4954741530581277,
+  "confidence": 0.9451711533438563,
+  "confidence_rank": "high",
+  "offset_du_px": -0.6098503408251071,
+  "offset_dv_px": 1.4295790644185773,
   "scene_name": "star_field_structured_loss",
   "status": "success"
 }

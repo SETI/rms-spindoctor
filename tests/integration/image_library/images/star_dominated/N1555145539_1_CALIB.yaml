@@ -1,0 +1,58 @@
+schema_version: 1
+mission: COISS
+camera: NAC
+image_id: N1555145539_1_CALIB
+image_datetime_utc: '2007-04-13T08:18:40.302'
+exposure_time_sec: 0.68
+filter_combo: CL1+CL2
+image_url: pds3://calibrated/COISS_2xxx/COISS_2031/data/1555090699_1555229867/N1555145539_1_CALIB.IMG
+scene_tags:
+- star_dominated
+ground_truth:
+  offset_dv_px: 4.5251
+  offset_du_px: -11.9600
+  offset_uncertainty_px: 1.0
+  source: operator_verified
+  operator: rfrench
+  verified_date: 2026-07-13
+  ui_version: spindoctor 0.1.dev63 (cohort review batch 005)
+  notes: |
+    one_bright_star_no_body exemplar from cohort-curation review batch 005
+    (seq 018; Stage A metadata scan seed 20260708).
+    Selection: exactly one detectable catalog star in the FOV
+    (n_detectable=1, brightest VMAG 9.28, next candidates fainter than the
+    detectability limit), no body or ring; CL1+CL2, texp 0.68 s, year 2007.
+    The star is UCAC4 84577140 (VMAG 9.28, F8) near the top edge of the frame.
+    Operator verified the overlay alignment at the proposed offset during
+    batch review (vote y, 2026-07-13).
+    Pipeline at review and at sidecar time: status=success, confidence=0.50,
+    rank=medium, StarUniqueMatchNav (4.0251, -12.46) conf 0.429 and
+    StarRefineNav (4.0251, -12.46) conf 0.50 (single-inlier refine cap).
+
+    The expected pins follow the seed-20260718 recalibration (attribution basis util/calibration/CAMPAIGN_20260718.md). The primary is StarUniqueMatchNav: the one-star match rides its 0.70 cap above the single-inlier refine 0.50 cap.
+
+    Re-pinned 2026-10-31 (operator decision): confidence_tier
+    medium -> low. The offset is unchanged or closer to truth;
+    the answer rests on a single star, and a one-star answer is
+    capped at low.
+
+    Re-pinned 2026-11-28 (operator decision, PR #1304):
+    confidence_tier low -> high and primary_technique
+    StarUniqueMatchNav -> StarRefineNav. Cassini now has a photometric
+    star limit measured on tour star fields, which predicts more stars
+    in this frame than the old rule of thumb did; the star techniques
+    now lead the answer, which stays within tolerance (0.01 px in v
+    and 0.00 px in u from truth).
+
+    Moved 2026-11-28 (PR #1304) from one_bright_star_no_body to
+    star_dominated: the measured limit predicts 16 usable stars, and
+    the refine matches 7 of them, so the answer no longer rests on one
+    star and the one-star tier cap does not apply.
+
+expected:
+  status: success
+  confidence_tier: high
+  primary_technique: StarRefineNav
+  techniques_must_run:
+  - StarUniqueMatchNav
+  techniques_must_skip: []

@@ -15,9 +15,10 @@ The per-tab widget-state tests (absent-key discipline, per-key edits) live in
 ``test_sim_editor_tabs``.  Qt runs headless (offscreen platform).
 """
 
+import dataclasses
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, get_type_hints
 
 import pytest
 
@@ -31,9 +32,14 @@ except (ImportError, OSError) as exc:
         allow_module_level=True,
     )
 
-from spindoctor.sim.scene.boundary import _ALLOWED_KEYS
+from tests.spindoctor.sim.scenes import settings_for
+
+from spindoctor.sim.scene.boundary import TOP_LEVEL_KEYS
+from spindoctor.sim.scene.declare import scene_key, typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor.scene_panel import EntryList, FieldRow
 
 # A v2 scene exercising the full current key inventory: every top-level key,
 # and every per-object idealized and truth key across two bodies (one per
@@ -104,13 +110,13 @@ _FULL_SCENE: dict[str, Any] = {
         'instrument_defaults': True,
         'adversarial': True,
         # One telemetry structured loss and two detector modes, all available on
-        # coiss_nac, so the round-trip exercises the generated mode rows, not only
+        # coiss_nac, so the round-trip exercises the generated mode panels, not only
         # the two switches.
         'missing_lines': {'expected_events': 2.0, 'contiguous_run': True},
         'banding': {'probability': 0.5, 'amplitude': 3.0},
         'bloom': {'probability': 1.0},
     },
-    'instrument_config': {'inherit': 'coiss_nac'},
+    'instrument_config': {'star_psf_sigma': 1.3},
     # The full body key inventory is split across the two render paths it
     # belongs to: the mesh body carries the mesh-appearance keys (relief,
     # shading, detail, pose scatter), and the ellipsoid body carries the
@@ -165,6 +171,7 @@ _FULL_SCENE: dict[str, Any] = {
             'crater_relief_scale': 0.6,
             'photometric_law': 'minnaert',
             'minnaert_k': 0.6,
+            'normal_albedo': 0.45,
             'opposition_surge': {'amplitude': 0.4, 'width_deg': 5.0},
             'albedo_texture': {
                 'rms': 0.05,
@@ -273,7 +280,6 @@ _FULL_SCENE: dict[str, Any] = {
             'move_v': 1.0,
             'move_u': -2.0,
             'psf_size': [11, 11],
-            'psf_sigma': 1.2,
         },
         {
             # A non-navigable confounder star carrying every truth-side star key:
@@ -326,22 +332,22 @@ def test_full_inventory_round_trip_preserves_other_blocks(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
+    model.scene_files.load()
 
     # Edit exactly one field through the editor's data model (drives _on_random_seed).
-    model._random_seed_spin.setValue(2024)
+    model._general_panel.controls.all_rows()['random_seed'].editor.setValue(2024)
     assert model.sim_params['random_seed'] == 2024
 
     out = tmp_path / 'edited.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     resaved = load_sim_scene(out)
 
     # The edited field changed; nothing else did.
     assert resaved['random_seed'] == 2024
-    for key in _ALLOWED_KEYS - {'schema_version', 'scene_name', 'random_seed'}:
+    for key in TOP_LEVEL_KEYS - {'schema_version', 'scene_name', 'random_seed'}:
         assert resaved.get(key) == original.get(key), f'block {key!r} did not survive'
 
 
@@ -357,14 +363,14 @@ def test_full_inventory_edit_is_the_only_change(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
-    model._random_seed_spin.setValue(2024)
+    model.scene_files.load()
+    model._general_panel.controls.all_rows()['random_seed'].editor.setValue(2024)
 
     out = tmp_path / 'edited.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     resaved = load_sim_scene(out)
 
     assert resaved['bodies'] == original['bodies']
@@ -379,25 +385,25 @@ def test_gui_authored_scene_save_load_idempotent(
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
-    model._add_body_tab()
-    model._add_ring_tab()
-    model._add_star_tab()  # GUI-added star carries a list psf_size
+    model.object_tabs.add_body()
+    model.object_tabs.add_ring()
+    model.object_tabs.add_star()
 
     file1 = tmp_path / 'gui1.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(file1), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     loaded1 = load_sim_scene(file1)
 
     # Feed the loaded scene back through the editor and re-save.
-    model._apply_params_dict(loaded1)
+    model.apply_scene(loaded1)
     file2 = tmp_path / 'gui2.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(file2), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     loaded2 = load_sim_scene(file2)
 
     assert _comparable(loaded1) == _comparable(loaded2)
@@ -406,125 +412,20 @@ def test_gui_authored_scene_save_load_idempotent(
 def test_gui_added_star_scene_saves_without_error(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """Saving a scene with a GUI-added star succeeds and preserves psf_size."""
+    """Saving a scene with a GUI-added star succeeds and writes only the star's name."""
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
-    model._add_star_tab()
+    model.object_tabs.add_star()
 
     out = tmp_path / 'star.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     loaded = load_sim_scene(out)
-    assert loaded['stars'][0]['psf_size'] == [11, 11]
-
-
-def test_match_navigator_survives_save_and_load(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Saving persists the authored match-navigator form and never mutates it.
-
-    The renderer resolves the navigator-matched PSF only when it builds the
-    kernel, so both the live editor state and the file keep the authored form
-    and the checkbox is still set after a reload.
-    """
-    model.sim_params['instrument'] = 'coiss_wac'
-    model._psf_optics_group.setChecked(True)
-    model._psf_match_nav_check.setChecked(True)
-
-    out = tmp_path / 'floor.yaml'
-    monkeypatch.setattr(
-        QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._save_scene()
-    # Saving does not rewrite the live editor state.
-    assert model.sim_params['optics']['psf'] == {'match_navigator': True}
-    saved = load_sim_scene(out)
-    assert saved['optics']['psf'] == {'match_navigator': True}
-
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
-    )
-    model._load_scene()
-    assert model.sim_params['optics']['psf'] == {'match_navigator': True}
-    assert model._psf_match_nav_check.isChecked() is True
-
-
-def test_psf_sigma_u_widget_defaults_to_sigma_v(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """A PSF block omitting sigma_u displays the renderer's default (sigma_v)."""
-    scene = {
-        'instrument': 'coiss_nac',
-        'size_v': 64,
-        'size_u': 64,
-        'random_seed': 1,
-        'optics': {'psf': {'sigma_v': 1.3}},
-    }
-    src = tmp_path / 'psf.yaml'
-    save_sim_scene(scene, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    assert model._psf_sigma_u_spin.value() == 1.3
-
-
-def test_partial_distortion_edit_leaves_center_u_absent(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """A k1 edit on a partial {k1, center_v} block never backfills center_u."""
-    scene = {
-        'instrument': 'coiss_nac',
-        'size_v': 64,
-        'size_u': 64,
-        'random_seed': 1,
-        'optics': {'distortion': {'k1': 0.01, 'center_v': 40.0}},
-    }
-    src = tmp_path / 'partial_distortion.yaml'
-    save_sim_scene(scene, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    model._distortion_k1_spin.setValue(0.02)
-    assert 'center_u' not in model.sim_params['optics']['distortion']
-
-    out = tmp_path / 'partial_distortion_edited.yaml'
-    monkeypatch.setattr(
-        QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
-    )
-    model._save_scene()
-    resaved = load_sim_scene(out)
-    assert resaved['optics']['distortion'] == {'k1': 0.02, 'center_v': 40.0}
-
-
-def test_partial_distortion_center_u_displays_frame_center(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """The center-u spin shows the effective default (frame center) when absent."""
-    scene = {
-        'instrument': 'coiss_nac',
-        'size_v': 64,
-        'size_u': 64,
-        'random_seed': 1,
-        'optics': {'distortion': {'k1': 0.01, 'center_v': 40.0}},
-    }
-    src = tmp_path / 'partial_distortion.yaml'
-    save_sim_scene(scene, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    assert model._distortion_center_v_spin.value() == 40.0
-    assert model._distortion_center_u_spin.value() == 32.0
+    assert loaded['stars'][0] == {'name': 'Star1'}
 
 
 def test_ring_spk_error_scene_authors_and_validates(
@@ -532,36 +433,35 @@ def test_ring_spk_error_scene_authors_and_validates(
 ) -> None:
     """A ring + spk_error scene authored through the editor saves cleanly.
 
-    spk_error requires range_km on the ring system; the first feature tab's
-    physical-range control makes the key authorable (absent unless set).
+    spk_error requires range_km on the ring system, which the ring system's page sets.
     """
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
-    model._add_ring_tab()
-    tab_idx = model._find_tab_by_properties('ring', 0)
-    assert tab_idx is not None
-    ring_tab = model._tabs.widget(tab_idx)
-    ring_tab.range_km_check.click()
-    ring_tab.range_km_spin.setValue(2.0e6)
+    model.object_tabs.add_ring()
+    range_km = model.object_tabs.ring_system_panel.controls.rows['range_km']
+    range_km.set_check.setChecked(True)
+    range_km.editor.setValue(2.0e6)
     assert model.sim_params['ring_system']['range_km'] == 2.0e6
-    model._spk_error_group.setChecked(True)
+    reference = model._spk_error_panel.controls.rows['reference_range_km']
+    reference.set_check.setChecked(True)
+    reference.editor.setValue(1000.0)
 
     out = tmp_path / 'ring_spk.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     loaded = load_sim_scene(out)
     assert loaded['ring_system']['range_km'] == 2.0e6
-    assert loaded['spk_error']['reference_range_km'] > 0.0
+    assert loaded['spk_error']['reference_range_km'] == 1000.0
 
 
 def test_partial_detector_scene_edit_preserves_authored_keys(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """Nudging one detector spin keeps an authored quantization key intact."""
+    """Setting one detector key keeps an authored quantization key intact."""
     scene = {
         'instrument': 'coiss_nac',
         'size_v': 64,
@@ -575,14 +475,16 @@ def test_partial_detector_scene_edit_preserves_authored_keys(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
-    model._detector_gain_state_spin.setValue(3)
+    model.scene_files.load()
+    row = model._detector_panel.controls.rows['gain_state']
+    row.set_check.setChecked(True)
+    row.editor.setCurrentText('3')
 
     out = tmp_path / 'partial_edited.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     resaved = load_sim_scene(out)
     assert resaved['detector'] == {'quantization': 'sqrt_lut', 'gain_state': 3}
 
@@ -590,7 +492,7 @@ def test_partial_detector_scene_edit_preserves_authored_keys(
 def test_vgiss_scene_stays_vidicon_through_an_edit(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """Editing a vgiss detector spin never backfills a ccd detector_model."""
+    """Editing a vgiss detector key never backfills a ccd detector_model."""
     scene = {
         'instrument': 'vgiss_1_nac',
         'size_v': 64,
@@ -604,59 +506,25 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
-    # The widgets display the vgiss detector defaults for unauthored keys.
-    assert model._detector_model_combo.currentText() == 'vidicon'
-    model._detector_exposure_ref_spin.setValue(3.0)
+    model.scene_files.load()
+    # The unset rows show the vgiss camera's values.
+    panel = model._detector_panel
+    panel.show_effective(model.sim_params)
+    assert panel.controls.rows['detector_model'].editor.currentText() == 'vidicon'
+    panel.controls.rows['exposure_ref_sec'].editor.setValue(3.0)
 
     out = tmp_path / 'vgiss_edited.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     resaved = load_sim_scene(out)
     assert resaved['detector'] == {'exposure_ref_sec': 3.0}
 
-    from spindoctor.sim.render.detector.params import resolve_detector_params
-
-    assert resolve_detector_params(resaved).detector_model == 'vidicon'
+    assert settings_for(resaved).detector.detector_model == 'vidicon'
 
 
-def test_load_full_optics_syncs_group_states(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Loading the full-inventory scene checks every optics/artifacts group."""
-    src = tmp_path / 'full.yaml'
-    save_sim_scene(_FULL_SCENE, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    assert model._psf_optics_group.isChecked() is True
-    assert len(model._smear_rows) == 2
-    assert model._ghosts_group.isChecked() is True
-    assert model._spk_error_group.isChecked() is True
-    assert model._detector_group.isChecked() is True
-    assert model._instrument_defaults_check.isChecked() is True
-
-
-def test_load_then_disable_optics_clears_blocks(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """A loaded sub-block can be disabled back to absence after sync."""
-    src = tmp_path / 'full.yaml'
-    save_sim_scene(_FULL_SCENE, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    model._detector_group.setChecked(False)
-    assert 'detector' not in model.sim_params
-
-
-def test_load_full_scene_syncs_mode_rows(
+def test_load_full_scene_syncs_mode_panels(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
     """Loading the full-inventory scene checks its adversarial switch and modes."""
@@ -666,33 +534,38 @@ def test_load_full_scene_syncs_mode_rows(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
-    assert model._adversarial_check.isChecked() is True
-    assert model._mode_rows['missing_lines'].group.isChecked() is True
-    assert model._mode_rows['banding'].group.isChecked() is True
-    assert model._mode_rows['bloom'].group.isChecked() is True
-    expected_events = model._mode_rows['missing_lines']._scalar_widgets['expected_events'].value()
-    assert expected_events == 2.0
+    model.scene_files.load()
+    panel = model._artifacts_panel
+    assert panel.adversarial.is_set() is True
+    assert panel.modes['missing_lines'].is_set() is True
+    assert panel.modes['banding'].is_set() is True
+    assert panel.modes['bloom'].is_set() is True
+    row = panel.modes['missing_lines'].controls.rows['expected_events']
+    assert row.is_set() is True
+    assert row.value() == 2.0
 
 
 def test_gui_authored_mode_scene_validates(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
-    """A scene authored through the mode rows saves and reloads cleanly."""
+    """A scene authored through the mode panels saves and reloads cleanly."""
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
-    row = model._mode_rows['missing_lines']
-    row.group.setChecked(True)
-    row._scalar_widgets['expected_events'].setValue(2.0)
-    model._adversarial_check.setChecked(True)
+    panel = model._artifacts_panel
+    mode = panel.modes['missing_lines']
+    mode.group.setChecked(True)
+    row = mode.controls.rows['expected_events']
+    row.set_check.setChecked(True)
+    row.editor.setValue(2.0)
+    panel.adversarial.set_check.setChecked(True)
 
     out = tmp_path / 'modes.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._save_scene()
+    model.scene_files.save()
     loaded = load_sim_scene(out)
     assert loaded['artifacts']['missing_lines'] == {'expected_events': 2.0}
     assert loaded['artifacts']['adversarial'] is True
@@ -714,15 +587,15 @@ def test_scene_without_sky_counts_does_not_gain_it(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
-    assert model._sky_counts_check.isChecked() is False
+    model.scene_files.load()
+    assert model._sky_counts_panel.controls.block() == {}
     assert 'sky_counts' not in model.sim_params
 
     out = tmp_path / 'no_sky_resaved.yaml'
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
     )
-    model._save_scene()
+    model.scene_files.save()
     resaved = load_sim_scene(out)
     assert 'sky_counts' not in resaved
 
@@ -737,10 +610,12 @@ def test_load_scene_with_sky_counts_checks_group(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
-    assert model._sky_counts_check.isChecked() is True
-    assert model._sky_density_spin.value() == 8.0
-    assert model._sky_diffuse_spin.value() == 2.5
+    model.scene_files.load()
+    rows = model._sky_counts_panel.controls.all_rows()
+    assert rows['density_factor'].value() == 8.0
+    assert rows['diffuse_e_per_px'].value() == 2.5
+    assert rows['density_factor'].editor.value() == 8.0
+    assert rows['diffuse_e_per_px'].editor.value() == 2.5
 
 
 def test_load_full_scene_syncs_star_asymmetry_controls(
@@ -753,64 +628,10 @@ def test_load_full_scene_syncs_star_asymmetry_controls(
         QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
     )
     _no_critical(monkeypatch)
-    model._load_scene()
-    assert model._star_scatter_check.isChecked() is True
-    assert model._star_scatter_spin.value() == 0.4
-    assert model._expected_group.isChecked() is True
-    assert model._expected_status_combo.currentText() == 'success'
-    assert model._expected_tier_combo.currentText() == 'high'
-
-
-def test_load_full_scene_syncs_confounder_star_tab(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """The confounder star's tab reflects its planted truth keys after load."""
-    src = tmp_path / 'full.yaml'
-    save_sim_scene(_FULL_SCENE, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    # S2 is the non-navigable confounder; find its tab by name.
-    s2_index = next(i for i, s in enumerate(model.sim_params['stars']) if s['name'] == 'S2')
-    tab_idx = model._find_tab_by_properties('star', s2_index)
-    assert tab_idx is not None
-    tab = model._tabs.widget(tab_idx)
-    assert tab.navigable_check.isChecked() is False
-    assert tab.catalog_error_check.isChecked() is True
-    assert tab.companion_group.isChecked() is True
-    assert tab.delta_mag_check.isChecked() is True
-
-
-def test_load_full_scene_syncs_ring_advanced_groups(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """The first ring tab reflects the orbit-perturbation and truth blocks after load."""
-    src = tmp_path / 'full.yaml'
-    save_sim_scene(_FULL_SCENE, src)
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._load_scene()
-    tab_idx = model._find_tab_by_properties('ring', 0)
-    assert tab_idx is not None
-    tab = model._tabs.widget(tab_idx)
-    assert len(tab.mode_rows) == 1
-    assert tab.mode_rows[0].m_spin.value() == 2
-    assert tab.edge_wave_group.isChecked() is True
-    assert tab.edge_wave_damp_spin.value() == 30.0
-    assert tab.orbit_error_group.isChecked() is True
-    assert tab.orbit_error_a_spin.value() == 1.0
-    assert tab.orbit_sigma_group.isChecked() is True
-    assert tab.azimuthal_modulation_group.isChecked() is True
-    assert tab.modulation_phase_spin.value() == 30.0
-    assert tab.azimuthal_shadow_group.isChecked() is True
-    assert tab.azimuthal_spokes_group.isChecked() is True
-    assert tab.moonlets_group.isChecked() is True
-    assert len(tab.moonlet_rows) == 1
-    assert tab.moonlet_rows[0].propeller_group.isChecked() is True
+    model.scene_files.load()
+    assert model._general_panel.controls.all_rows()['star_catalog_scatter_px'].value() == 0.4
+    assert model._general_panel.controls.all_rows()['star_catalog_scatter_px'].editor.value() == 0.4
+    assert model._expected_panel.controls.block() == model.sim_params['expected']
 
 
 def _key_paths(value: Any, prefix: str = '') -> set[str]:
@@ -831,93 +652,89 @@ def _key_paths(value: Any, prefix: str = '') -> set[str]:
     return paths
 
 
-def test_gui_authored_ring_system_reaches_every_schema_key(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
-) -> None:
-    """Every ring_system schema key is authorable through the editor's widgets.
+def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
+    """Collect every key a typed block declares, at any depth, as a dotted path.
 
-    Authors a three-feature ring system purely through widget handlers (a
-    ringlet carrying every orbit perturbation and error block, a wave train,
-    and an in-side ramp, plus every system-level truth block), saves it, and
-    asserts the loaded scene's dotted key paths cover the schema's full
-    ring_system inventory.
+    A list of blocks contributes its entries' keys without an index component, and a
+    tagged union of blocks contributes the keys of every member, as :func:`_key_paths`
+    reads a scene.
     """
-    # The block / geometry / feature inventories come from the schema's
-    # boundary classification (rules_ring re-uses the same sets), so
-    # a key added to the schema alone reaches this coverage assertion.
-    from spindoctor.sim.scene.boundary import (
-        _RING_FEATURE_KEYS,
-        _RING_SYSTEM_GEOMETRY_KEYS,
-        _RING_SYSTEM_KEYS,
-    )
-    from spindoctor.sim.scene.rules_ring import (
-        _RING_AZIMUTHAL_KEYS,
-        _RING_EDGE_WAVE_KEYS,
-        _RING_FEATURE_ORBIT_KEYS,
-        _RING_MODULATION_KEYS,
-        _RING_MOONLET_KEYS,
-        _RING_ORBIT_ERROR_KEYS,
-        _RING_ORBIT_MODE_KEYS,
-        _RING_ORBIT_SIGMA_KEYS,
-        _RING_PROPELLER_KEYS,
-        _RING_SHADOW_KEYS,
-        _RING_SPOKES_KEYS,
-    )
+    paths: set[str] = set()
+    hints = get_type_hints(cls, include_extras=True)
+    for item in dataclasses.fields(cls):
+        path = f'{prefix}.{scene_key(item)}' if prefix else scene_key(item)
+        paths.add(path)
+        for record in typed_blocks(hints[item.name]).records:
+            paths |= _type_key_paths(record, path)
+    return paths
 
-    model.sim_params['instrument'] = 'coiss_nac'
-    model.sim_params['size_v'] = 128
-    model.sim_params['size_u'] = 128
-    model._add_ring_tab()
-    tab = model._tabs.widget(model._find_tab_by_properties('ring', 0))
-    # Feature 0 (ringlet): every per-feature block.
-    tab.edge_wave_group.setChecked(True)
-    tab.orbit_error_group.setChecked(True)
-    tab.orbit_sigma_group.setChecked(True)
-    model._on_ring_add_mode(0)
-    # Photometric truth scalars and the system scalars write on change, so
-    # drive their handlers off the widget defaults.
-    model._on_ring_field(0, 'albedo', 0.6)
-    model._on_ring_field(0, 'phase_g', -0.2)
-    model._on_ring_system_field('phase_deg', 40.0)
-    model._on_ring_system_field('km_per_pixel', 100.0)
-    # System-level: range, truth clutter, and a moonlet with a propeller.
-    tab.range_km_check.click()
-    tab.azimuthal_modulation_group.setChecked(True)
-    tab.azimuthal_shadow_group.setChecked(True)
-    tab.azimuthal_spokes_group.setChecked(True)
-    tab.moonlets_group.setChecked(True)
-    model._on_ring_add_moonlet()
-    tab.moonlet_rows[0].propeller_group.setChecked(True)
-    # Features 1 and 2 cover the remaining kind-specific shape keys.
-    model._add_ring_tab()
-    model._on_ring_kind(1, 'wave')
-    model._add_ring_tab()
-    model._on_ring_kind(2, 'ramp')
-    ramp_tab = model._tabs.widget(model._find_tab_by_properties('ring', 2))
-    ramp_tab.side_combo.setCurrentText('in')
 
-    out = tmp_path / 'ring_full.yaml'
-    monkeypatch.setattr(
-        QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(out), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model._save_scene()
-    loaded = load_sim_scene(out)
+#: The scene keys without an editor control, each with the reason; the developer guide
+#: lists the same keys.  A key listed here covers every key under it.
+_KEYS_WITHOUT_CONTROLS = {
+    # Overrides of the camera's published values, set in YAML only.
+    'instrument_config': 'set in YAML only',
+    # Key paths declared equal on purpose in the scene and in instrument_config, which
+    # is set in YAML only.
+    'published_equals_truth': 'set in YAML only',
+    # Each navigation technique's expected result, keyed by technique name.
+    'expected.techniques': 'set in YAML only',
+    # Written by the save: the scene file's format version and its file name.
+    'schema_version': 'written by the save',
+    'scene_name': 'written by the save',
+}
 
-    authored = _key_paths(loaded['ring_system'])
-    expected: set[str] = set(_RING_SYSTEM_KEYS)
-    expected |= {f'geometry.{key}' for key in _RING_SYSTEM_GEOMETRY_KEYS}
-    expected |= {f'features.{key}' for key in _RING_FEATURE_KEYS}
-    expected |= {f'features.orbit.{key}' for key in _RING_FEATURE_ORBIT_KEYS}
-    expected |= {f'features.orbit.modes.{key}' for key in _RING_ORBIT_MODE_KEYS}
-    expected |= {f'features.orbit.edge_wave.{key}' for key in _RING_EDGE_WAVE_KEYS}
-    expected |= {f'features.orbit_error.{key}' for key in _RING_ORBIT_ERROR_KEYS}
-    expected |= {f'features.declared_orbit_sigma.{key}' for key in _RING_ORBIT_SIGMA_KEYS}
-    expected |= {f'azimuthal.{key}' for key in _RING_AZIMUTHAL_KEYS}
-    expected |= {f'azimuthal.modulation.{key}' for key in _RING_MODULATION_KEYS}
-    expected |= {f'azimuthal.shadow.{key}' for key in _RING_SHADOW_KEYS}
-    expected |= {f'azimuthal.spokes.{key}' for key in _RING_SPOKES_KEYS}
-    expected |= {f'moonlets.{key}' for key in _RING_MOONLET_KEYS}
-    expected |= {f'moonlets.propeller.{key}' for key in _RING_PROPELLER_KEYS}
-    missing = expected - authored
-    assert not missing, f'ring_system keys not reachable from the editor: {sorted(missing)}'
+
+def _set_every_key(panel: Any) -> None:
+    """Give each empty entry list of a panel an entry, then set every key of its rows.
+
+    A row is set even while it is grayed out: a key is grayed only while the scene's
+    camera or its other keys leave it unused, and its control writes it all the same.
+    """
+    while empty := [
+        entries for entries in panel.widget.findChildren(EntryList) if not entries.entry_controls
+    ]:
+        for entries in empty:
+            entries.add_button.click()
+    for row in panel.widget.findChildren(FieldRow):
+        if not row.is_set():
+            row.set_check.setChecked(True)
+
+
+def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> None:
+    """Every key of the scene's field table is written by one of the editor's controls,
+    except the keys listed without controls.
+
+    This inventories the controls and their writers.  It sets each row directly, so it
+    does not show that a control is enabled for the operator in this scene.
+
+    The scene has a body, a ring feature, and a star.  Every artifact mode and camera
+    default group is turned on, and every row of every panel is set, with an entry added
+    to each entry list.  A mode whose fixed count replaces its expected events keeps one
+    of the two, so the other is set afterward and both writes count.  A key added to the
+    field table without a control makes the test fail.
+    """
+    model.apply_scene({'instrument': 'coiss_nac', 'size_v': 128, 'size_u': 128, 'random_seed': 1})
+    model.object_tabs.add_body()
+    model.object_tabs.add_ring()
+    model.object_tabs.add_star()
+    artifacts = model._artifacts_panel
+    for check in artifacts.default_group_checks.values():
+        check.setChecked(True)
+    artifacts.adversarial.set_check.setChecked(True)
+    for mode in artifacts.modes.values():
+        mode.group.setChecked(True)
+    for panel in model._all_panels():
+        _set_every_key(panel)
+    authored = _key_paths(model.sim_params)
+    for mode in artifacts.modes.values():
+        mode.controls.rows[mode.mode.activation].set_check.setChecked(True)
+    authored |= _key_paths(model.sim_params)
+    declared = _type_key_paths(Scene)
+    exempt = {
+        path
+        for path in declared
+        if any(path == key or path.startswith(f'{key}.') for key in _KEYS_WITHOUT_CONTROLS)
+    }
+    missing = declared - authored - exempt
+    assert not missing, f'scene keys not reachable from the editor: {sorted(missing)}'

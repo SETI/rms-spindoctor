@@ -10,12 +10,20 @@ pixels even after the render caches are cleared.
 from typing import Any
 
 import numpy as np
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, quiet_noise, star_entry, zero_bias
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    quiet_noise,
+    settings_for,
+    star_entry,
+    typed_scene,
+    zero_bias,
+)
 
 from spindoctor.sim.instruments.navigator_link import navigator_marker
-from spindoctor.sim.render.detector import chain, resolve_detector_params
+from spindoctor.sim.render.detector import chain
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
 from spindoctor.sim.seeds import derive_effect_seed
 
@@ -43,6 +51,8 @@ def _scene() -> dict[str, Any]:
         'semi_b_px': 12.0,
         'semi_c_px': 12.0,
         'crater_fill': 0.3,
+        # The body is fully lit, where craters show only under the Lambert law.
+        'photometric_law': 'lambert',
     }
     return frame_scene(
         instrument='generic', seed=42, sky_counts={'density_factor': 500.0}, bodies=[body]
@@ -150,11 +160,14 @@ def test_full_stack_render_is_byte_identical_across_cache_clears() -> None:
     assert np.array_equal(img_a, img_b)
 
 
-def _flat_frame(value: float) -> SimFrame:
-    """A 48 x 48 detector-grid frame whose signal plane holds ``value`` everywhere."""
+def _flat_frame(value: float, params: dict[str, Any]) -> SimFrame:
+    """A 48 x 48 detector-grid frame of ``params`` whose signal holds ``value`` everywhere."""
     return SimFrame(
         signal=np.full((48, 48), value, dtype=np.float64),
         point_e=np.zeros((48, 48), dtype=np.float64),
+        settings=settings_for(params),
+        scene=typed_scene(params),
+        grid=RenderGrid((48, 48)),
     )
 
 
@@ -166,12 +179,12 @@ def test_detector_noise_draws_from_the_detector_stream() -> None:
         'exposure_sec': 1.0,
         'noise': {'poisson': True, 'read_noise_dn': 5.0},
     }
-    staged = _flat_frame(0.3)
-    chain.apply_detector(staged, params=params)
-    expected = _flat_frame(0.3)
+    staged = _flat_frame(0.3, params)
+    chain.apply_detector(staged)
+    expected = _flat_frame(0.3, params)
     chain._apply_ccd(
         expected,
-        resolve_detector_params(params),
+        expected.settings.detector,
         np.random.default_rng(derive_effect_seed(11, 'detector')),
     )
     assert np.array_equal(staged.signal, expected.signal)
@@ -185,28 +198,26 @@ def test_vidicon_noise_draws_from_the_detector_stream() -> None:
         'exposure_sec': 1.0,
         'noise': {'vidicon': {'read_noise_line_dn': 1.5, 'read_noise_pixel_dn': 3.0}},
     }
-    staged = _flat_frame(0.3)
-    chain.apply_detector(staged, params=params)
-    dp = resolve_detector_params(params)
-    expected = _flat_frame(0.3)
+    staged = _flat_frame(0.3, params)
+    chain.apply_detector(staged)
+    expected = _flat_frame(0.3, params)
+    dp = expected.settings.detector
     chain._apply_vidicon(expected, dp, np.random.default_rng(derive_effect_seed(11, 'detector')))
     # vgiss renders calibrated I/F, so the stage ends with the calibration inverse.
-    chain._apply_calibration_inverse(expected, dp, marker=navigator_marker(params))
+    chain._apply_calibration_inverse(expected, dp, marker=navigator_marker(typed_scene(params)))
     assert np.array_equal(staged.signal, expected.signal)
 
 
 def test_missing_data_losses_draw_from_the_telemetry_stream() -> None:
     """The per-pixel missing-data losses come from the stream ``telemetry``."""
     rate = 0.3
-    frame = _flat_frame(50.0)
-    apply_telemetry(
-        frame,
-        params={
-            'instrument': 'generic',
-            'random_seed': 11,
-            'detector': {'missing_data_rate': rate},
-        },
-    )
+    params: dict[str, Any] = {
+        'instrument': 'generic',
+        'random_seed': 11,
+        'detector': {'missing_data_rate': rate},
+    }
+    frame = _flat_frame(50.0, params)
+    apply_telemetry(frame)
     draws = np.random.default_rng(derive_effect_seed(11, 'telemetry')).random(size=(48, 48))
     assert np.array_equal(frame.signal != 50.0, draws < rate)
 
@@ -239,12 +250,12 @@ def test_noise_seed_reseeds_the_detector_stream_under_its_own_name() -> None:
         'exposure_sec': 1.0,
         'noise': {'poisson': True, 'read_noise_dn': 5.0},
     }
-    staged = _flat_frame(0.3)
-    chain.apply_detector(staged, params=params)
-    expected = _flat_frame(0.3)
+    staged = _flat_frame(0.3, params)
+    chain.apply_detector(staged)
+    expected = _flat_frame(0.3, params)
     chain._apply_ccd(
         expected,
-        resolve_detector_params(params),
+        expected.settings.detector,
         np.random.default_rng(derive_effect_seed(23, 'detector')),
     )
     assert np.array_equal(staged.signal, expected.signal)
@@ -270,7 +281,7 @@ _FIXED_PATTERN_STREAMS = frozenset(
 
 def _follows_noise_seed(params: dict[str, Any], name: str) -> bool:
     """Return True when the detector stream ``name`` draws from the scene's noise_seed."""
-    drawn = chain._stream_rng(resolve_detector_params(params), name).integers(0, 2**62, size=4)
+    drawn = chain._stream_rng(settings_for(params).detector, name).integers(0, 2**62, size=4)
     seed = derive_effect_seed(params['noise_seed'], f'detector/{name}')
     expected = np.random.default_rng(seed).integers(0, 2**62, size=4)
     return bool(np.array_equal(drawn, expected))
@@ -338,5 +349,5 @@ def test_noise_seed_leaves_each_mode_activation_in_place() -> None:
         for name in ('fixed_pattern', 'readout_dark', 'banding', 'bias_structure', 'bloom')
     }
     scene = frame_scene(seed=3, artifacts=modes)
-    reseeded = resolve_detector_params({**scene, 'noise_seed': 23})
-    assert reseeded.detector_modes == resolve_detector_params(scene).detector_modes
+    reseeded = settings_for({**scene, 'noise_seed': 23}).detector
+    assert reseeded.detector_modes == settings_for(scene).detector.detector_modes

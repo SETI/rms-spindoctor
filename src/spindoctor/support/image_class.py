@@ -3,16 +3,24 @@
 Before it navigates an image, the navigator sorts it into one of four classes
 and refuses the first three:
 
-- ``blank``: the brightest sensor pixel is below the blank limit;
-- ``fully_overexposed``: more than the allowed share of sensor pixels is at or
+- ``blank``: no sensor pixel was read, or the brightest one that was is below the
+  blank limit;
+- ``fully_overexposed``: more than the allowed share of sensor pixels was read at or
   above the saturation threshold;
-- ``mostly_missing_data``: more than the allowed share of sensor pixels carries
-  the missing-data marker;
+- ``mostly_missing_data``: outside the unread lines, more than the allowed share
+  of sensor pixels carries the missing-data marker;
 - ``clean``: anything else.
+
+A line is a row of the image, and it is unread when every one of its sensor pixels
+carries the marker, as when a readout stops early or the lines are lost on the way to
+the ground.  The lines that were read out hold good data, so the unread lines never
+refuse a frame, and only the other missing pixels count against the missing-pixel
+limit.  A missing pixel never counts as saturated, whatever its marker.
 
 The checks run in that order, so a dark frame whose marker is ``0`` is blank
 rather than missing data.  This module holds that decision and the reading of
-its thresholds from a per-instrument config block, so the navigator's image
+its thresholds from a camera block
+(:class:`~spindoctor.config.sections_camera.CameraBlock`), so the navigator's image
 classifier and the simulated-image editor's verdict make it the same way.  It
 imports neither the navigator packages nor the simulator.
 
@@ -23,12 +31,12 @@ is infinite and no finite pixel counts as saturated.
 """
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal, cast
 
 import numpy as np
 
+from spindoctor.config.sections_camera import CameraBlock
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -40,7 +48,6 @@ __all__ = [
     'measure_image_quality',
     'missing_data_marker',
     'missing_data_mask',
-    'required_finite_float',
 ]
 
 
@@ -59,180 +66,94 @@ class ImageQualityThresholds:
             treated as missing data (instrument-specific dropout marker).
         max_saturation_frac_clean: Above this fraction of saturated pixels
             the image is ``fully_overexposed``.
-        max_missing_frac_clean: Above this fraction of missing pixels the
-            image is ``mostly_missing_data``.
-        partial_dropout_min_frac: Above this missing fraction (and at or
-            below ``max_missing_frac_clean``) the ``partial_dropout`` advisory
-            flag is set on the result.
+        max_missing_frac_clean: Above this fraction of missing pixels outside
+            the unread lines the image is ``mostly_missing_data``.
+        partial_dropout_min_frac: Above this fraction of missing pixels, unread
+            lines included, a clean image carries the ``partial_dropout`` advisory
+            flag.
         blank_max_dn: If the image's max DN is below this, the image is
             ``blank``.
         noisy_threshold: Above this MAD-noise sigma, the ``noisy`` flag is
             raised (image stays ``clean``).
     """
 
-    saturation_threshold_dn: float = 4095.0
-    missing_data_marker_dn: float = 0.0
-    max_saturation_frac_clean: float = 0.80
-    max_missing_frac_clean: float = 0.30
-    partial_dropout_min_frac: float = 0.05
-    blank_max_dn: float = 5.0
-    noisy_threshold: float = 10.0
+    saturation_threshold_dn: float
+    missing_data_marker_dn: float
+    max_saturation_frac_clean: float
+    max_missing_frac_clean: float
+    partial_dropout_min_frac: float
+    blank_max_dn: float
+    noisy_threshold: float
 
 
 @dataclass(frozen=True)
 class ImageQualityStatistics:
-    """The three sensor-pixel measurements the decision reads.
+    """The sensor-pixel measurements the decision reads.
 
     Parameters:
-        max_dn: The brightest finite sensor pixel, or ``0.0`` when none is finite.
-        saturation_frac: Fraction of sensor pixels at or above the saturation
+        max_dn: The brightest finite sensor pixel that was read, or ``0.0`` when none
+            is.
+        saturation_frac: Fraction of sensor pixels read at or above the saturation
             threshold.
         missing_frac: Fraction of sensor pixels carrying the missing-data marker.
+        unread_line_frac: Fraction of the sensor's lines on which every sensor pixel
+            carries the marker.
+        scattered_missing_frac: Fraction of sensor pixels that carry the marker and
+            lie outside the unread lines.
     """
 
     max_dn: float
     saturation_frac: float
     missing_frac: float
+    unread_line_frac: float
+    scattered_missing_frac: float
 
 
-def _coerce_marker(value: Any) -> float:
-    """Read a ``noise.marker_value`` entry as a float, ``NaN`` permitted."""
-    if value is None:
-        return math.nan
-    if isinstance(value, str):
-        if value.strip().lower() == 'nan':
-            return math.nan
-        raise ValueError(f'noise.marker_value string {value!r} must be "NaN" or numeric')
-    return float(value)
-
-
-def required_finite_float(block: Mapping[str, Any], key: str, *, location: str) -> float:
-    """Read a required finite numeric field from a config mapping.
+def missing_data_marker(camera: CameraBlock) -> float:
+    """Return the missing-data marker of a camera block.
 
     Parameters:
-        block: The config mapping.
-        key: The field to read.
-        location: The mapping's path, for the error message.
+        camera: The camera block.
 
     Returns:
-        The value as a float.
-
-    Raises:
-        ValueError: If the key is missing, or its value is not a number (a bool
-            is refused) or is not finite.
+        The block's ``noise.marker_value``, possibly NaN.
     """
-    if key not in block:
-        raise ValueError(f'{location} missing required field {key!r}')
-    value = block[key]
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f'{location}.{key} must be numeric; got {type(value).__name__}={value!r}')
-    coerced = float(value)
-    if not math.isfinite(coerced):
-        raise ValueError(f'{location}.{key} must be a finite numeric value; got {value!r}')
-    return coerced
+    return camera.noise.marker()
 
 
-def _data_units(inst_config: Mapping[str, Any]) -> str:
-    """Return a block's ``data_units``, refusing anything but the two known kinds."""
-    data_units = inst_config.get('data_units')
-    if not isinstance(data_units, str) or data_units not in ('raw_dn', 'calibrated_if'):
-        raise ValueError(
-            'instrument config missing required field data_units '
-            f"(must be 'raw_dn' or 'calibrated_if'); got {data_units!r}"
-        )
-    return data_units
+def image_quality_thresholds(camera: CameraBlock) -> ImageQualityThresholds:
+    """Read the classifier's thresholds from a camera block.
 
-
-def _noise_block(inst_config: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    """Return a block's ``noise`` mapping, or ``None`` when it has none."""
-    noise = inst_config.get('noise')
-    if noise is not None and not isinstance(noise, Mapping):
-        raise TypeError(
-            f'instrument config noise block must be a mapping; got {type(noise).__name__}'
-        )
-    return noise
-
-
-def missing_data_marker(inst_config: Mapping[str, Any]) -> float:
-    """Return the missing-data marker of a per-instrument config block.
-
-    A number in ``noise.marker_value`` is taken as is, and the string ``'NaN'``
-    (any case) or ``None`` is NaN.  An absent key, or an absent ``noise`` block,
-    means ``0`` for a ``raw_dn`` block and NaN for a ``calibrated_if`` one.
+    A ``raw_dn`` block gives its blank, noise, and saturation limits in DN.  A
+    ``calibrated_if`` block gives its blank and noise limits in I/F, and its saturation
+    threshold is infinite.  The marker is the block's ``noise.marker_value``, and the
+    other limits are the block's own.
 
     Parameters:
-        inst_config: A per-instrument config block.
-
-    Returns:
-        The marker value, possibly NaN.
-
-    Raises:
-        ValueError: If ``data_units`` is not ``raw_dn`` or ``calibrated_if``, or
-            ``noise.marker_value`` is a string other than ``'NaN'``.
-        TypeError: If the ``noise`` entry is not a mapping.
-    """
-    raw_dn = _data_units(inst_config) == 'raw_dn'
-    noise = _noise_block(inst_config) or {}
-    return _coerce_marker(noise.get('marker_value', 0 if raw_dn else None))
-
-
-def image_quality_thresholds(inst_config: Mapping[str, Any]) -> ImageQualityThresholds:
-    """Read the classifier's thresholds from a per-instrument config block.
-
-    A ``raw_dn`` block must set ``image_quality_thresholds.saturation_threshold_dn``,
-    ``blank_max_dn``, and ``noisy_threshold_dn``.  A ``calibrated_if`` block must set
-    ``blank_max_if`` and ``noisy_threshold_if`` and must not set
-    ``saturation_threshold_if``; its saturation threshold is infinite.  Either kind
-    may set ``max_overexposed_frac_clean`` (default 0.80), ``max_missing_frac_clean``
-    (default 0.30), and ``partial_dropout_min_frac`` (default 0.05).  The marker comes
-    from :func:`missing_data_marker`.
-
-    Parameters:
-        inst_config: A per-instrument config block.
+        camera: The camera block.
 
     Returns:
         The thresholds, in DN for a ``raw_dn`` block and in I/F for a
         ``calibrated_if`` one.
-
-    Raises:
-        ValueError: If ``data_units`` is not recognized, the
-            ``image_quality_thresholds`` block is missing, a required field is
-            missing or not a finite number, or a ``calibrated_if`` block sets
-            ``saturation_threshold_if``.
-        TypeError: If the ``noise`` entry is not a mapping.
     """
-    data_units = _data_units(inst_config)
-    iqt_block = inst_config.get('image_quality_thresholds')
-    if not isinstance(iqt_block, Mapping):
-        raise ValueError(
-            'instrument config missing required image_quality_thresholds block '
-            f'(or block is not a mapping); got {type(iqt_block).__name__}'
-        )
-    marker = missing_data_marker(inst_config)
-    location = 'image_quality_thresholds'
-    if data_units == 'raw_dn':
-        saturation = required_finite_float(iqt_block, 'saturation_threshold_dn', location=location)
-        suffix = 'dn'
+    limits = camera.image_quality_thresholds
+    # The camera block sets every limit its units read, so none of these is None.
+    if camera.data_units == 'raw_dn':
+        blank = limits.blank_max_dn
+        noisy = limits.noisy_threshold_dn
+        saturation = limits.saturation_threshold_dn
     else:
-        if 'saturation_threshold_if' in iqt_block:
-            raise ValueError(
-                'calibrated_if instrument must not declare '
-                'image_quality_thresholds.saturation_threshold_if; the '
-                'saturation gate is off for calibrated images because I/F '
-                'depends on exposure / filter / gain (see Phase 10 §F)'
-            )
+        blank = limits.blank_max_if
+        noisy = limits.noisy_threshold_if
         saturation = math.inf
-        suffix = 'if'
     return ImageQualityThresholds(
-        saturation_threshold_dn=saturation,
-        missing_data_marker_dn=marker,
-        max_saturation_frac_clean=float(iqt_block.get('max_overexposed_frac_clean', 0.80)),
-        max_missing_frac_clean=float(iqt_block.get('max_missing_frac_clean', 0.30)),
-        partial_dropout_min_frac=float(iqt_block.get('partial_dropout_min_frac', 0.05)),
-        blank_max_dn=required_finite_float(iqt_block, f'blank_max_{suffix}', location=location),
-        noisy_threshold=required_finite_float(
-            iqt_block, f'noisy_threshold_{suffix}', location=location
-        ),
+        saturation_threshold_dn=cast(float, saturation),
+        missing_data_marker_dn=camera.noise.marker(),
+        max_saturation_frac_clean=limits.max_overexposed_frac_clean,
+        max_missing_frac_clean=limits.max_missing_frac_clean,
+        partial_dropout_min_frac=limits.partial_dropout_min_frac,
+        blank_max_dn=cast(float, blank),
+        noisy_threshold=cast(float, noisy),
     )
 
 
@@ -254,36 +175,57 @@ def missing_data_mask(image: NDArrayFloatType, marker: float) -> NDArrayBoolType
 
 
 def measure_image_quality(
-    sensor: NDArrayFloatType,
+    image: NDArrayFloatType,
     thresholds: ImageQualityThresholds,
     *,
-    missing_frac: float | None = None,
+    sensor_mask: NDArrayBoolType | None = None,
+    missing_mask: NDArrayBoolType | None = None,
 ) -> ImageQualityStatistics:
-    """Measure the brightest pixel and the saturated and missing shares of the sensor.
+    """Measure the peak, the saturated and missing shares, and the unread lines.
+
+    A line is a row of ``image``.  It counts as one of the sensor's lines when it has at
+    least one sensor pixel, and as unread when every one of its sensor pixels is
+    missing.
 
     Parameters:
-        sensor: The sensor pixels, in any shape (extended-FOV padding excluded).
+        image: The 2-D pixel array.
         thresholds: The instrument's thresholds.
-        missing_frac: The missing-data share when the caller already knows it, for
-            example because it replaced the marked pixels before this call.  When
-            ``None`` the share is counted from ``thresholds.missing_data_marker_dn``.
+        sensor_mask: The sensor pixels, of the same shape as ``image``, which leaves the
+            extended-FOV padding out.  When ``None`` every pixel is a sensor pixel.
+        missing_mask: The missing pixels, of the same shape as ``image``, when the
+            caller already knows them, for example because it replaced the marked
+            pixels before this call.  When ``None`` they are the pixels carrying
+            ``thresholds.missing_data_marker_dn``.  Only the sensor pixels of the mask
+            are read.
 
     Returns:
         The measurements.
     """
-    n_total = max(sensor.size, 1)
-    saturation_frac = float((sensor >= thresholds.saturation_threshold_dn).sum()) / n_total
-    if missing_frac is None:
-        missing = missing_data_mask(sensor, thresholds.missing_data_marker_dn)
-        missing_frac = float(missing.sum()) / n_total
-    # ``np.nanmax`` ignores NaN markers that survive in the sensor pixels; with no
-    # finite pixel the peak is 0.0, so the frame is blank.
-    if sensor.size > 0 and np.isfinite(sensor).any():
-        max_dn = float(np.nanmax(sensor))
-    else:
-        max_dn = 0.0
+    if sensor_mask is None:
+        sensor_mask = np.ones(image.shape, dtype=bool)
+    if missing_mask is None:
+        missing_mask = missing_data_mask(image, thresholds.missing_data_marker_dn)
+    sensor_missing = missing_mask & sensor_mask
+    n_total = max(int(sensor_mask.sum()), 1)
+    # The saturated share and the peak are taken over the pixels that were read, so a
+    # marker at or above the saturation threshold is not saturation.
+    read = image[sensor_mask & ~missing_mask]
+    saturation_frac = float((read >= thresholds.saturation_threshold_dn).sum()) / n_total
+    missing_frac = float(sensor_missing.sum()) / n_total
+    sensor_lines = sensor_mask.any(axis=1)
+    unread_lines = sensor_lines & (sensor_missing == sensor_mask).all(axis=1)
+    n_lines = max(int(sensor_lines.sum()), 1)
+    n_unread = int(unread_lines.sum())
+    scattered = float(sensor_missing[~unread_lines].sum()) / n_total
+    # With no finite pixel read the peak is 0.0.
+    finite = read[np.isfinite(read)]
+    max_dn = float(finite.max()) if finite.size > 0 else 0.0
     return ImageQualityStatistics(
-        max_dn=max_dn, saturation_frac=saturation_frac, missing_frac=missing_frac
+        max_dn=max_dn,
+        saturation_frac=saturation_frac,
+        missing_frac=missing_frac,
+        unread_line_frac=n_unread / n_lines,
+        scattered_missing_frac=scattered,
     )
 
 
@@ -292,10 +234,12 @@ def decide_image_class(
 ) -> ImageQualityClass:
     """Return the image class the measurements and thresholds decide.
 
-    The checks run in a fixed order: below the blank limit is ``blank``; else more
-    than the allowed saturated share is ``fully_overexposed``; else more than the
-    allowed missing share is ``mostly_missing_data``; else ``clean``.  A share
-    exactly at its limit is allowed.
+    The checks run in a fixed order: an image with no sensor pixel read, or with its
+    peak below the blank limit, is ``blank``; else more than the allowed saturated share
+    is ``fully_overexposed``; else more than the allowed share of missing pixels outside
+    the unread lines is ``mostly_missing_data``; else ``clean``.  A share exactly at its
+    limit is allowed.  Unread lines never refuse an image by themselves: the techniques
+    judge whether the lines that were read hold enough to navigate on.
 
     Parameters:
         statistics: The sensor measurements (see :func:`measure_image_quality`).
@@ -304,10 +248,12 @@ def decide_image_class(
     Returns:
         The image class.
     """
-    if statistics.max_dn < thresholds.blank_max_dn:
+    # Every sensor pixel missing reads as a share of exactly 1.0, since the count of
+    # missing pixels then equals the count of sensor pixels.
+    if statistics.missing_frac >= 1.0 or statistics.max_dn < thresholds.blank_max_dn:
         return 'blank'
     if statistics.saturation_frac > thresholds.max_saturation_frac_clean:
         return 'fully_overexposed'
-    if statistics.missing_frac > thresholds.max_missing_frac_clean:
+    if statistics.scattered_missing_frac > thresholds.max_missing_frac_clean:
         return 'mostly_missing_data'
     return 'clean'

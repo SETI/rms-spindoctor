@@ -41,7 +41,7 @@ spindoctor.nav_technique
    :undoc-members:
    :show-inheritance:
 
-.. automodule:: spindoctor.nav_technique.dt_tuning
+.. automodule:: spindoctor.nav_technique.technique_tuning
    :members:
    :undoc-members:
    :show-inheritance:

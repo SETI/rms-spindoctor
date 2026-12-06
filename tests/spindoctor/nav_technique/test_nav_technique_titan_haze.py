@@ -99,7 +99,7 @@ def test_technique_runs_without_a_prior() -> None:
 
 
 def test_confidence_spec_loads_from_config() -> None:
-    """The confidence spec comes from config_510, not from hardcoded terms."""
+    """The confidence spec comes from config_300, not from hardcoded terms."""
     technique = TitanHazeNav()
     assert technique.confidence_spec is not None
 
@@ -110,11 +110,6 @@ def test_confidence_terms_are_declared_attributes() -> None:
     assert technique.confidence_spec is not None
     referenced = {term.feature for term in technique.confidence_spec.terms}
     assert referenced <= TitanHazeNav.confidence_attributes
-
-
-def test_model_error_floor_is_loaded() -> None:
-    """The covariance model-error floor is a configured tunable."""
-    assert TitanHazeNav.tuning['model_error_floor_px'] > 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -286,6 +281,7 @@ def test_rotation_fitting_instrument_gets_a_rank_deficient_covariance(
     )
     result = TitanHazeNav().navigate([feature], context)
     assert result.covariance_px2.shape == (3, 3)
+    assert result.abstained_pivot_vu == pytest.approx(CENTER_VU)
 
 
 # ---------------------------------------------------------------------------

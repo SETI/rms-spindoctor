@@ -18,17 +18,37 @@ optics:
     match_navigator: true
 bodies: []
 stars:
-  - {name: S1, v: 40.5, u: 50.5, vmag: 3.3}
-  - {name: S2, v: 160.5, u: 150.5, vmag: 3.3}
-  - {name: S3, v: 70.5, u: 165.5, vmag: 3.3}
-  - {name: S4, v: 150.5, u: 55.5, vmag: 3.3}
-  - {name: S5, v: 50.5, u: 120.5, vmag: 3.3}
-  - {name: S6, v: 150.5, u: 100.5, vmag: 3.3}
-  - {name: S7, v: 112.5, u: 172.5, vmag: 3.3}
-  - {name: S8, v: 88.5, u: 38.5, vmag: 3.3}
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+  - {name: S1, v: 40.5, u: 50.5, vmag: 6.44}
+  - {name: S2, v: 160.5, u: 150.5, vmag: 6.44}
+  - {name: S3, v: 70.5, u: 165.5, vmag: 6.44}
+  - {name: S4, v: 150.5, u: 55.5, vmag: 6.44}
+  - {name: S5, v: 50.5, u: 120.5, vmag: 6.44}
+  - {name: S6, v: 150.5, u: 100.5, vmag: 6.44}
+  - {name: S7, v: 112.5, u: 172.5, vmag: 6.44}
+  - {name: S8, v: 88.5, u: 38.5, vmag: 6.44}
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 0.41
 offset_u: -0.33
 offset_rotation_deg: 0.0
+expected:
+  status: success
+  techniques:
+    # multi_body_geometry.  two_moons carries a known error in its expected block
+    # (#1110).
+    # mutual_event.  All three scenes carry a known error in their expected blocks
+    # instead.  In mutual_deep the far body's crescent, which the disc template leaves
+    # out, pulls the disc correlation off (#1050).  In mutual_grazing and mutual_half
+    # the composite disc template keeps a dark outline at the near body's limb, which
+    # the image does not have (#1099).  Both bodies also shade lunar-Lambert, and the
+    # Lambert template's bias (#1110) adds to those pulls: the fused answers land
+    # 0.45 px, 0.33 px, and 0.35 px off, toward the Sun.
+    # regression, fused answer.  banded_planet_transit, disc_subpixel_offset,
+    # low_phase_limb_misconverge, and relief_psf_stray_light carry a known error in
+    # their expected blocks instead (#1110, and #1050 for the relief).
+    fused:
+      tolerance: {error_px: 0.001, worst_px: 0.002, spread_px: 0.001, margin_px: 0.05}
+    # regression, one technique navigated alone.  disc_subpixel_offset's disc
+    # correlation carries a known error instead (see KNOWN_ERRORS).
+    StarFieldFromCatalogNav:
+      tolerance: {error_px: 0.001, worst_px: 0.002, spread_px: 0.002, margin_px: 0.05}

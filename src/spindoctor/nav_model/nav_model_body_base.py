@@ -2,7 +2,7 @@
 
 ``NavModelBodyBase`` carries the limb-mask helper and the body-label
 annotation pipeline shared between every concrete body NavModel.  It is
-abstract — registered subclasses (``NavModelBodySimulated`` today, plus
+abstract -- registered subclasses (``NavModelBodySimulated`` today, plus
 the real-scene body model when it lands) inherit the helpers and supply
 the per-image rendering.
 
@@ -146,7 +146,7 @@ class NavModelBodyBase(NavModel):
 
     def _blob_max_overflow_fraction(self) -> float:
         """Return the configured maximum overflow fraction for BODY_BLOB emission."""
-        return self._config.bodies.blob_max_overflow_fraction
+        return self._config.sky.bodies.blob_max_overflow_fraction
 
     def _blob_overflow_ok(self) -> bool:
         """Return True when the silhouette overflow permits BODY_BLOB emission.
@@ -463,7 +463,7 @@ class NavModelBodyBase(NavModel):
         """
         obs = self._obs
         body_name = self._body_name
-        body_config = self._config.bodies
+        body_config = self._config.sky.bodies
 
         text_loc: list[TextLocInfo] = []
         v_center_extfov = v_center + obs.extfov_margin_v

@@ -12,10 +12,14 @@ from pathlib import Path
 
 import julian
 import pytest
+from tests.packaged_sections import NavConfigWith
 from tests.spindoctor.cli.pds4.conftest import make_image_file, navigated_document
 
 from spindoctor.config import DEFAULT_CONFIG, Config
-from spindoctor.dataset.dataset_pds3_cassini_iss import DataSetPDS3CassiniISSSaturn
+from spindoctor.dataset.dataset_pds3_cassini_iss import (
+    DataSetPDS3CassiniISS,
+    DataSetPDS3CassiniISSSaturn,
+)
 
 # ---------------------------------------------------------------------------
 # Real Cassini dataset: LID/LIDVID construction and template tree
@@ -41,12 +45,9 @@ def test_cassini_data_lid_canonical_form(tmp_path: Path) -> None:
     assert lid == 'urn:nasa:pds:cassini_iss_saturn_backplanes_rsfrench2027:data:1454725799n'
 
 
-def test_cassini_lidvid_version_field(tmp_path: Path) -> None:
+def test_cassini_lidvid_version_field(tmp_path: Path, nav_config_with: NavConfigWith) -> None:
     """A LIDVID is its LID at the version the configuration gives the bundle."""
-    override = tmp_path / 'override.yaml'
-    override.write_text("pds4:\n  coiss_saturn:\n    bundle_version: '2.5'\n", encoding='utf-8')
-    config = Config()
-    config.update_config(override)
+    config = nav_config_with({'products': {'pds4': {'coiss_saturn': {'bundle_version': '2.5'}}}})
     dataset = _cassini_dataset(tmp_path, config=config)
     lid = dataset.pds4_image_name_to_data_lid('N1454725799')
     lidvid = dataset.pds4_image_name_to_data_lidvid('N1454725799')
@@ -175,7 +176,7 @@ def test_cassini_shipped_configuration_sets_the_bundle_version() -> None:
     ``version_id`` pattern allows, ``[0-9]+.[0-9]+``, since a YAML number standing in for
     it would lose a version such as 1.10.
     """
-    version = DEFAULT_CONFIG.pds4['coiss_saturn']['bundle_version']
+    version = DEFAULT_CONFIG.products.pds4.bundle('coiss_saturn').bundle_version
     assert re.fullmatch(r'[0-9]+\.[0-9]+', version) is not None
 
 
@@ -191,33 +192,34 @@ def test_cassini_default_template_dir_is_shipped_package_data(tmp_path: Path) ->
     assert (template_dir / 'global_bodies_index.lblx').is_file()
 
 
-def test_cassini_config_overrides_template_dir_and_bundle_name(tmp_path: Path) -> None:
+def test_cassini_config_overrides_template_dir_and_bundle_name(
+    tmp_path: Path, nav_config_with: NavConfigWith
+) -> None:
     """config pds4.<dataset>.template_dir/bundle_name override the shipped values."""
-    override = tmp_path / 'override.yaml'
-    override.write_text(
-        'pds4:\n'
-        '  coiss_saturn:\n'
-        '    template_dir: /absolute/custom/templates\n'
-        '    bundle_name: custom_bundle_name\n',
-        encoding='utf-8',
+    config = nav_config_with(
+        {
+            'products': {
+                'pds4': {
+                    'coiss_saturn': {
+                        'template_dir': '/absolute/custom/templates',
+                        'bundle_name': 'custom_bundle_name',
+                    }
+                }
+            }
+        }
     )
-    config = Config()
-    config.update_config(override)
     dataset = _cassini_dataset(tmp_path, config=config)
     assert dataset.pds4_bundle_template_dir() == '/absolute/custom/templates'
     assert dataset.pds4_bundle_name() == 'custom_bundle_name'
 
 
 def test_cassini_relative_template_dir_override_resolves_under_templates(
-    tmp_path: Path,
+    tmp_path: Path, nav_config_with: NavConfigWith
 ) -> None:
     """A bare-name template_dir override resolves under the packaged templates dir."""
-    override = tmp_path / 'override.yaml'
-    override.write_text(
-        'pds4:\n  coiss_saturn:\n    template_dir: my_custom_set\n', encoding='utf-8'
+    config = nav_config_with(
+        {'products': {'pds4': {'coiss_saturn': {'template_dir': 'my_custom_set'}}}}
     )
-    config = Config()
-    config.update_config(override)
     dataset = _cassini_dataset(tmp_path, config=config)
     template_dir = Path(dataset.pds4_bundle_template_dir())
     assert template_dir.name == 'my_custom_set'
@@ -310,3 +312,9 @@ def test_cassini_lid_charset_is_pds4_legal(tmp_path: Path) -> None:
     lid = dataset.pds4_image_name_to_data_lid('N1454725799_1.IMG')
     assert lid == lid.lower()
     assert re.fullmatch(r'urn:nasa:pds(:[a-z0-9_-]+)+', lid) is not None
+
+
+def test_the_undivided_cassini_dataset_makes_no_bundle() -> None:
+    """The dataset that spans the whole mission does not make a bundle."""
+    with pytest.raises(NotImplementedError, match='not supported for this dataset'):
+        DataSetPDS3CassiniISS().pds4_bundle_name()

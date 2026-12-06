@@ -1,4 +1,4 @@
-"""NavTechniqueResult — the per-technique output consumed by the ensemble."""
+"""NavTechniqueResult -- the per-technique output consumed by the ensemble."""
 
 import math
 from dataclasses import dataclass
@@ -24,6 +24,9 @@ class NavTechniqueResult:
             a ``list`` is accepted and converted in ``__post_init__``.
         offset_px: ``(dv, du)`` translational offset.  Convention: predicted
             position ``(v, u)`` means actual position is ``(v + dv, u + du)``.
+            With a fitted rotation the offset comes first and the turn about
+            the boresight ``B`` after it: a point predicted at ``x`` is found at
+            ``B + R (x - B + d)``, whatever pivot the technique fitted about.
         covariance_px2: 2x2 (or 3x3 with rotation) covariance matrix in
             pixel^2 (or pixel^2 / radian^2) units.
         confidence: Self-assessed [0, 1] calibrated confidence score.
@@ -45,6 +48,12 @@ class NavTechniqueResult:
             pass-2 run.  The ensemble treats such a result as
             conditionally dependent on these techniques: it may refine
             their offset but not corroborate it.
+        abstained_pivot_vu: Set only by a technique that reports angle ``0.0``
+            without fitting one while rotation fitting is on: the point,
+            extended frame, pixel centric, its shift was measured at.  Under a
+            roll that shift is in the boresight convention only at the
+            boresight, so the orchestrator converts it with the angle pass 1
+            agreed on before the final ensemble.  ``None`` otherwise.
     """
 
     technique_name: str
@@ -59,6 +68,7 @@ class NavTechniqueResult:
     sigma_rotation_rad: float | None = None
     source_bodies: frozenset[str] = frozenset()
     prior_source_techniques: frozenset[str] = frozenset()
+    abstained_pivot_vu: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
         """Validate covariance shape and freeze the array."""

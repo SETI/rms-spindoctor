@@ -40,6 +40,7 @@ from spindoctor.nav_model.stars.conflicts import mark_body_and_ring_conflicts
 from spindoctor.nav_model.stars.predicted_snr import (
     SCLASS_TO_B_MINUS_V,
     psf_sigma_px,
+    star_camera_mag,
 )
 from spindoctor.nav_model.stars.smeared_psf import compute_smear_vector_px, smear_length_px
 from spindoctor.obs import ObsSnapshotInst
@@ -59,19 +60,22 @@ from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 __all__ = [
     'SCLASS_TO_B_MINUS_V',
     'NavModelStars',
+    'star_short_info',
+    'star_summary',
 ]
 
 # Effective-SNR constants for the magnitude-margin reliability shape.
 #
 # The star gate is purely magnitude based: the catalog reduction and this
-# model drop any star fainter than ``obs.star_max_usable_vmag()``.  The
+# model drop any star whose camera magnitude (``star_camera_mag``) is fainter
+# than ``obs.star_max_usable_vmag()``.  The
 # CRLB-covariance and reliability helpers still want an SNR-like quantity,
 # so we synthesize one from how far below the limiting magnitude the star
 # sits.  A star exactly at the limit gets ``snr_eff == SNR_REF``; every
 # extra magnitude of headroom multiplies the effective SNR by one Pogson
 # ratio (``2.512``), matching the flux ratio per magnitude.
 #
-# ``SNR_REF`` is set to 8.0 — just below the reliability sigmoid center
+# ``SNR_REF`` is set to 8.0 -- just below the reliability sigmoid center
 # (snr=10) so a star at the very edge of usability lands near the steep
 # part of the curve (reliability ~0.34) rather than saturating it, while a
 # star a few magnitudes brighter saturates the curve toward 1.0.
@@ -107,20 +111,17 @@ class NavModelStars(NavModel):
         config: Config | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
-        self._stars_config = self._config.stars
+        self._stars_config = self._config.sky.stars
         self._stars: list[MutableStar] = []
         self._smear_vu: tuple[float, float] = (0.0, 0.0)
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return one star NavModel per observation.
 
         Parameters:
             obs: Observation snapshot.
-            config: Configuration passed to the constructed instance.  None
-                uses ``DEFAULT_CONFIG``.
+            config: Configuration passed to the constructed instance.
 
         Returns:
             ``[NavModelStars('stars', obs)]``.
@@ -138,7 +139,7 @@ class NavModelStars(NavModel):
         Steps:
 
         1. Compute the per-image smear vector via ``compute_smear_vector_px``.
-        2. Reduce all configured catalogs through ``reduce_catalogs`` —
+        2. Reduce all configured catalogs through ``reduce_catalogs`` --
            pulls per-bin chunks, dedupes against precedence, marks
            visual overlaps.
         3. Mark body and ring conflicts via ``mark_body_and_ring_conflicts``.
@@ -155,7 +156,7 @@ class NavModelStars(NavModel):
             self._smear_vu = compute_smear_vector_px(self.obs)
             mark_body_and_ring_conflicts(self.obs, self._config, self._stars)
             self._metadata['star_count'] = len(self._stars)
-            self._metadata['stars'] = [_star_summary(star) for star in self._stars]
+            self._metadata['stars'] = [star_summary(star) for star in self._stars]
             body_conflicts = sum(1 for s in self._stars if (s.conflicts or '').startswith('BODY'))
             ring_conflicts = sum(1 for s in self._stars if (s.conflicts or '').startswith('RING'))
             smear_len = math.hypot(self._smear_vu[0], self._smear_vu[1])
@@ -174,7 +175,7 @@ class NavModelStars(NavModel):
             )
             self._logger.info('Final star list (total %d):', len(self._stars))
             for star in self._stars:
-                self._logger.info('  %s', _star_short_info(star))
+                self._logger.info('  %s', star_short_info(star))
             end_time = now_dt()
             self._metadata['end_time'] = end_time.isoformat()
             self._metadata['elapsed_time_sec'] = (end_time - start_time).total_seconds()
@@ -186,8 +187,8 @@ class NavModelStars(NavModel):
         Stars with body or ring conflicts are emitted with the matching
         ``in_body_silhouette`` / ``in_saturation_or_cosmic_mask`` flags
         set; the reliability gate decides whether to keep them.  Stars
-        fainter than ``obs.star_max_usable_vmag()`` (or with no catalog
-        magnitude) are skipped.  Detectability is expressed through a
+        whose camera magnitude is fainter than ``obs.star_max_usable_vmag()``
+        (or with no catalog magnitude) are skipped.  Detectability is expressed through a
         magnitude-margin-derived effective SNR rather than a DN-based
         photometric SNR, so the gate carries no dependence on any
         DN-to-image-unit scale.
@@ -203,27 +204,29 @@ class NavModelStars(NavModel):
 
     def _emit_features(self, context: NavContext) -> list[NavFeature]:
         if not self._stars:
-            self._logger.info('Catalog is empty — emitting no features')
+            self._logger.info('Catalog is empty -- emitting no features')
             return []
         psf = self.obs.star_psf()
         sigma_psf = psf_sigma_px(psf)
         image_noise_sigma = float(context.image_noise_sigma)
         if image_noise_sigma <= 0.0:
             self._logger.info(
-                'Image noise sigma is non-positive (%.3f) — emitting no features',
+                'Image noise sigma is non-positive (%.3f) -- emitting no features',
                 image_noise_sigma,
             )
             return []
         mag_limit = float(self.obs.star_max_usable_vmag())
+        color_term = self.obs.star_color_term()
         min_snr = self._stars_config.min_predicted_snr
         max_smear = self._stars_config.max_smear
         mag_offset_value = _resolve_mag_offset(self.obs)
         self._logger.debug(
-            'image_noise_sigma = %.3g, star_max_usable_vmag = %.3f, '
+            'image_noise_sigma = %.3g, star_max_usable_vmag = %.3f, color_term = %.3f, '
             'sigma_psf = %.3f px, mag_offset = %.3f, '
             'min_predicted_snr = %.2f, max_smear = %.2f px',
             image_noise_sigma,
             mag_limit,
+            color_term,
             sigma_psf,
             mag_offset_value,
             min_snr,
@@ -237,14 +240,18 @@ class NavModelStars(NavModel):
         in_ring_count = 0
         for star in self._stars:
             # Magnitude gate: drop stars with no catalog magnitude and stars
-            # fainter than the per-image limiting magnitude.  This is mostly
-            # redundant with the catalog reduction's magnitude cap, but it
-            # keeps the model self-contained and handles ``vmag is None``.  A
-            # ``photometry_saturated`` star is exempt from the faint cut: its
-            # magnitude is an untrusted, too-faint saturated reading, so it
-            # must not be rejected on that reading.
+            # whose camera magnitude is fainter than the per-image limiting
+            # magnitude.  This is mostly redundant with the catalog reduction's
+            # magnitude cap, but it keeps the model self-contained and handles
+            # ``vmag is None``.  A ``photometry_saturated`` star is exempt from
+            # the faint cut: its magnitude is an untrusted, too-faint saturated
+            # reading, so it must not be rejected on that reading.
             is_saturated = bool(star.photometry_saturated)
-            if star.vmag is None or (float(star.vmag) > mag_limit and not is_saturated):
+            if star.vmag is None:
+                skipped_faint += 1
+                continue
+            camera_mag = star_camera_mag(star, color_term)
+            if camera_mag > mag_limit and not is_saturated:
                 skipped_faint += 1
                 continue
             # Magnitude-margin-derived effective SNR: how far the star sits
@@ -254,13 +261,13 @@ class NavModelStars(NavModel):
             # saturated star's recorded magnitude is a lower bound on
             # brightness, so it is treated as at least as bright as the
             # limiting magnitude without fabricating a specific brighter value.
-            eff_vmag = float(star.vmag)
+            eff_mag = camera_mag
             if is_saturated:
-                eff_vmag = min(eff_vmag, mag_limit)
-            snr_eff = SNR_REF * (2.512 ** (mag_limit - eff_vmag))
+                eff_mag = min(eff_mag, mag_limit)
+            snr_eff = SNR_REF * (2.512 ** (mag_limit - eff_mag))
             snr_eff = max(snr_eff, SNR_FLOOR)
             smear_len = smear_length_px(star.move_v, star.move_u)
-            # Per the design's "max_smear" gate — stars with a smear longer
+            # Per the design's "max_smear" gate -- stars with a smear longer
             # than the per-instrument cap are unfittable even with the
             # smear-aware kernel, so we drop them from the feature list
             # rather than emit a structurally-broken feature.
@@ -444,35 +451,10 @@ class NavModelStars(NavModel):
 def _resolve_mag_offset(obs: ObsSnapshotInst) -> float:
     """Return the per-camera-per-filter magnitude offset for a navigation.
 
-    Reads ``obs.inst_config.mag_offset.{fallback_combo, mag_offset_table}``
-    populated by ``ObsInst.from_file``.  When no per-instrument
-    ``mag_offset`` block is configured (test fixtures, simulated obs
-    that skip the ``from_file`` path), the offset is ``0.0`` — the
-    legacy hard-coded value.
-
-    The resolved offset is read from
-    ``mag_offset_table[fallback_combo]['default']``; the per-color-bin
-    sub-keys are reserved for phase-10 calibration.
+    The offset is the camera block's ``mag_offset_table`` entry for its
+    ``fallback_combo``.
     """
-    inst_config = getattr(obs, 'inst_config', None)
-    if inst_config is None:
-        return 0.0
-    block = inst_config.get('mag_offset')
-    if not block:
-        return 0.0
-    fallback = block.get('fallback_combo')
-    table = block.get('mag_offset_table') or {}
-    entry = table.get(fallback) if fallback is not None else None
-    if entry is None and table:
-        entry = next(iter(table.values()), None)
-    if entry is None:
-        return 0.0
-    if isinstance(entry, (int, float)) and not isinstance(entry, bool):
-        return float(entry)
-    if isinstance(entry, dict):
-        default = entry.get('default', 0.0)
-        return float(default) if isinstance(default, (int, float)) else 0.0
-    return 0.0
+    return obs.inst_config.mag_offset.offset()
 
 
 def _safe_mask_lookup(
@@ -551,7 +533,7 @@ def _snr_reason_score(snr: float, min_snr: float) -> float:
 
     Parameters:
         snr: Effective magnitude-margin SNR.
-        min_snr: Configured floor (``stars.min_predicted_snr``); 0
+        min_snr: Configured floor (``sky.stars.min_predicted_snr``); 0
             when unset.
 
     Returns:
@@ -590,7 +572,7 @@ def _reliability_from_snr(
     """
     if in_body or in_ring or in_saturation:
         return 0.0
-    # Sigmoid centered near snr=10 with a span of ~5 — stars at snr=20 are
+    # Sigmoid centered near snr=10 with a span of ~5 -- stars at snr=20 are
     # saturated to ~1, stars at snr=5 are around 0.27.  Coefficients are
     # the calibration starting point; phase-5 fitting will refine them.
     z = 0.2 * (snr - 10.0)
@@ -604,7 +586,7 @@ def _star_feature_id(star: MutableStar) -> str:
     return f'star:{cat}:{uid}'
 
 
-def _star_short_info(star: MutableStar) -> str:
+def star_short_info(star: MutableStar) -> str:
     """Return a one-line text summary of a star, suitable for INFO logging.
 
     The line keeps the shape operators grep for.  ``U`` and ``V`` are the
@@ -622,13 +604,13 @@ def _star_short_info(star: MutableStar) -> str:
         f'VMAG {(-1.0 if star.vmag is None else star.vmag):6.3f} '
         f'JBMAG {jb:6.3f} '
         f'JVMAG {jv:6.3f} '
-        f'SCLASS {clean_sclass(star.spectral_class or ""):>3s} '
+        f'SCLASS {clean_sclass(star.spectral_class or None):>3s} '
         f'TEMP {temp:6.0f} '
         f'CONFLICT {star.conflicts}'
     )
 
 
-def _star_summary(star: MutableStar) -> dict[str, Any]:
+def star_summary(star: MutableStar) -> dict[str, Any]:
     """Return a compact JSON-friendly summary of a star (for metadata).
 
     ``u`` and ``v`` are the star's position in pixel-corner coordinates in the

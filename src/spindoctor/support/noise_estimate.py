@@ -15,6 +15,28 @@ is dominated by structure (for example rings filling the frame) it measures the
 bright-to-dark spread rather than the noise and overestimates sigma by orders
 of magnitude, which in turn pushes the edge-detection threshold above every
 real gradient and empties the distance transform.
+
+A response whose nine input pixels all hold one value is left out.  Its value is
+exactly 0 whatever the noise, so it says nothing about the noise.  Such
+neighborhoods come from fill rather than sensor data: the zero-filled lines of a
+truncated readout, a saturated region, the border a geometric correction leaves.
+When fill covers more than half the frame, a median over all responses is 0 and
+so is the estimate, although the rest of the frame is noisy.  On quantized data
+whose noise is below one count, chance runs of identical counts are left out as
+well, so the estimate there is of the order of one count.
+
+The same rule leaves out a background that is exactly constant, which fill alone
+cannot be told apart from.  On a frame whose sky is constant apart from a few
+cosmic rays or stars, the only responses left are the ones that touch those
+pixels; they are the whole sample rather than a minority, and their median
+absolute deviation scales with the brightest pixel.  So when fewer than a tenth of
+the responses hold more than one value, the noise is too far below the data's
+resolution to measure, and the estimate is the count floor: the value
+whole-number data give when their noise is below one count.  Data that are not
+whole numbers have no count to resolve, and there the estimate is 0.  Fill lines,
+such as the unread lines of a truncated readout, do not count toward the tenth: a
+line of one value that the varying lines rarely hold is fill, while the lines of a
+constant sky hold the value the lines through a cosmic ray hold almost everywhere.
 """
 
 import numpy as np
@@ -35,6 +57,50 @@ __all__ = [
 # content does not inflate the estimate.
 _LAPLACIAN_NORM = 6.0
 
+# On whole-number data whose noise is below one count, a response holding more
+# than one value mostly holds a single pixel one count off its neighbors, of
+# either sign: responses of +-1 (corners), -+2 (edges), and +-4 (center), whose
+# median is 0 and median absolute value 2.  That fixes the estimate there at
+# 1.4826 * 2 / 6, the floor returned when too few responses can be measured.
+_COUNT_FLOOR_SIGMA = 1.4826 * 2.0 / _LAPLACIAN_NORM
+
+# The fraction of responses holding more than one value below which the noise is
+# not measured.  On whole-number data with Gaussian noise of sigma s counts, a
+# tenth of the 3x3 neighborhoods hold more than one value at s = 0.2; below
+# that the estimate of a clean frame is already the count floor, so the floor
+# costs nothing there and removes the dependence on cosmic rays and stars.
+_MIN_INFORMATIVE_FRAC = 0.1
+
+
+def _fill_lines(img: NDArrayFloatType, sensor_mask: NDArrayBoolType | None) -> NDArrayBoolType:
+    """Return, for each line of the image, whether it is fill.
+
+    A fill line holds one value over all its sensor pixels, and the lines that vary
+    rarely hold that value (on fewer than half their sensor pixels).  The unread lines
+    of a truncated readout are fill: the read lines around them hold data, not the
+    fill value.  The lines of an exactly constant sky are not: the lines a cosmic ray
+    or star crosses hold the sky value almost everywhere.
+
+    Parameters:
+        img: 2-D float64 image.
+        sensor_mask: ``True`` for sensor pixels, or ``None`` when every pixel is one.
+
+    Returns:
+        A boolean array with one entry per line (row) of ``img``.
+    """
+    sensor = np.isfinite(img) if sensor_mask is None else sensor_mask & np.isfinite(img)
+    low = np.where(sensor, img, np.inf).min(axis=1)
+    high = np.where(sensor, img, -np.inf).max(axis=1)
+    constant = sensor.any(axis=1) & (low == high)
+    varying_values = img[sensor & ~constant[:, None]]
+    fill = np.zeros(img.shape[0], bool)
+    if varying_values.size == 0:
+        return fill
+    for value in np.unique(low[constant]):
+        if np.count_nonzero(varying_values == value) < 0.5 * varying_values.size:
+            fill |= constant & (low == value)
+    return fill
+
 
 def estimate_image_noise_sigma(
     image: NDArrayFloatType, sensor_mask: NDArrayBoolType | None = None
@@ -45,7 +111,12 @@ def estimate_image_noise_sigma(
     (Laplacian) response, divided by 6.  The second difference cancels smooth
     brightness structure so the value reflects pixel-to-pixel noise rather than
     scene content, and the MAD rejects the minority of pixels on sharp edges or
-    cosmic rays.
+    cosmic rays.  A response whose 3x3 neighborhood holds a single value is left
+    out, so fill covering most of the frame cannot drive the estimate to 0.  When
+    fewer than a tenth of the responses hold more than one value (responses on fill
+    lines do not count), the estimate is the count floor (about
+    0.494) for whole-number data and 0 otherwise, so a constant background with a
+    few cosmic rays does not take its value from them.
 
     Parameters:
         image: 2-D float input array.
@@ -90,8 +161,22 @@ def estimate_image_noise_sigma(
         + 4.0 * img[1:-1, 1:-1]
     )
 
+    # A neighborhood of nine identical values is fill, and its response is 0
+    # whatever the noise; leave it out.  A neighborhood touching a NaN is never
+    # flagged here (NaN compares unequal), and its NaN response is dropped below.
+    low = img[:-2, :-2].copy()
+    high = low.copy()
+    for dv in range(3):
+        for du in range(3):
+            window = img[dv : dv + img.shape[0] - 2, du : du + img.shape[1] - 2]
+            np.minimum(low, window, out=low)
+            np.maximum(high, window, out=high)
+    informative = low != high
+
+    # A second difference touching a NaN missing-data marker is NaN, so only
+    # finite responses count.
+    usable = np.isfinite(response)
     if sensor_mask is None:
-        samples = response.ravel()
         fallback = img.ravel()
     else:
         m = sensor_mask
@@ -106,18 +191,30 @@ def estimate_image_noise_sigma(
             & m[2:, 1:-1]
             & m[2:, 2:]
         )
-        samples = response[interior_valid]
+        usable &= interior_valid
         fallback = img[sensor_mask].ravel()
 
-    # A second difference touching a NaN missing-data marker is NaN, so drop
-    # non-finite responses.  If none survive (no fully-finite 3x3 neighborhood,
-    # e.g. an image that is almost entirely markers), fall back to a global MAD
-    # over the finite sensor pixels rather than failing.
-    finite = samples[np.isfinite(samples)]
-    if finite.size == 0:
+    # With no fully-finite 3x3 neighborhood (an image almost entirely markers),
+    # fall back to a global MAD over the finite sensor pixels rather than failing.
+    n_usable = int(np.count_nonzero(usable))
+    if n_usable == 0:
         return float(mad_std(fallback))
 
-    return float(mad_std(finite) / _LAPLACIAN_NORM)
+    # When too few responses hold more than one value, the rest are a constant
+    # background or fill, and what is left touches cosmic rays and stars; their
+    # spread is not the noise.  Return the count floor for whole-number data, and
+    # 0 for data that have no count to resolve.  Responses centered on fill lines,
+    # such as the unread lines of a truncated readout, do not count toward the
+    # total (see _fill_lines).
+    counted = usable & ~_fill_lines(img, sensor_mask)[1:-1, None]
+    n_counted = int(np.count_nonzero(counted))
+    n_informative = int(np.count_nonzero(counted & informative))
+    samples = response[usable & informative]
+    if n_informative == 0 or n_informative < _MIN_INFORMATIVE_FRAC * n_counted:
+        values = fallback[np.isfinite(fallback)]
+        return _COUNT_FLOOR_SIGMA if bool(np.all(values == np.round(values))) else 0.0
+
+    return float(mad_std(samples) / _LAPLACIAN_NORM)
 
 
 NOISE_CLIP_SIGMA: float = 3.0

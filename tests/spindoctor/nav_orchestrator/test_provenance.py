@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from tests.packaged_sections import NavConfigWith
 
 from spindoctor.config import Config
 from spindoctor.nav_orchestrator.provenance import (
@@ -33,11 +34,11 @@ def test_provenance_carries_kernels_and_hashes() -> None:
         image_et=1.0,
         pipeline_run_iso8601='2026-04-26T12:00:00Z',
         spice_kernels=('a.bsp', 'b.tpc'),
-        static_data_hashes={'config_220_body_shape.yaml': 'deadbeef'},
+        static_data_hashes={'config_140_sky_body_shape.yaml': 'deadbeef'},
     )
     assert prov.spice_kernels == ('a.bsp', 'b.tpc')
     assert prov.spice_kernel_count == 2
-    assert prov.static_data_hashes['config_220_body_shape.yaml'] == 'deadbeef'
+    assert prov.static_data_hashes['config_140_sky_body_shape.yaml'] == 'deadbeef'
 
 
 def test_provenance_static_data_hashes_is_immutable() -> None:
@@ -80,14 +81,14 @@ def test_collect_provenance_metadata_returns_dataclass() -> None:
 
 
 def test_collect_provenance_metadata_hashes_static_data_yamls() -> None:
-    """The hash dict covers config_220_body_shape.yaml and the inst configs."""
+    """The hash dict covers config_140_sky_body_shape.yaml and the inst configs."""
     meta = collect_provenance_metadata()
     names = set(meta.static_data_hashes.keys())
     # Every shipped 4N0 instrument block plus the body-shape catalog
     # must appear; ring catalogs (3N0) are also static data.
-    assert 'config_220_body_shape.yaml' in names
-    assert 'config_400_inst_coiss.yaml' in names
-    assert 'config_310_saturn_rings.yaml' in names
+    assert 'config_140_sky_body_shape.yaml' in names
+    assert 'config_205_instruments_coiss.yaml' in names
+    assert 'config_171_sky_rings_saturn.yaml' in names
     # SHA-256 hex digest is 64 chars.
     for digest in meta.static_data_hashes.values():
         assert len(digest) == 64
@@ -180,19 +181,17 @@ def test_resolved_config_hash_identical_for_identical_inputs() -> None:
     assert a.resolved_config_hash() == b.resolved_config_hash()
 
 
-def test_resolved_config_hash_changes_with_override_content(tmp_path: Path) -> None:
+def test_resolved_config_hash_changes_with_override_content(
+    nav_config_with: NavConfigWith,
+) -> None:
     """An override that changes resolved content changes the hash."""
-    base = Config()
-    override = tmp_path / 'override.yaml'
-    override.write_text('stars:\n  max_stars: 12345\n', encoding='utf-8')
-    modified = Config()
-    modified.update_config(override)
-    assert modified.resolved_config_hash() != base.resolved_config_hash()
+    modified = nav_config_with({'sky': {'stars': {'max_stars': 12345}}})
+    assert modified.resolved_config_hash() != Config().resolved_config_hash()
 
 
 def test_resolved_config_hash_ignores_override_provenance_not_content(tmp_path: Path) -> None:
     """Two override files with identical content produce identical hashes."""
-    text = 'stars:\n  max_stars: 12345\n'
+    text = 'sky:\n  stars:\n    max_stars: 12345\n'
     first = tmp_path / 'first.yaml'
     second = tmp_path / 'second.yaml'
     first.write_text(text, encoding='utf-8')
@@ -208,8 +207,8 @@ def test_override_paths_recorded_in_application_order(tmp_path: Path) -> None:
     """User override files are recorded in the order they were applied."""
     first = tmp_path / 'z_first.yaml'
     second = tmp_path / 'a_second.yaml'
-    first.write_text('stars:\n  max_stars: 111\n', encoding='utf-8')
-    second.write_text('stars:\n  max_stars: 222\n', encoding='utf-8')
+    first.write_text('sky:\n  stars:\n    max_stars: 111\n', encoding='utf-8')
+    second.write_text('sky:\n  stars:\n    max_stars: 222\n', encoding='utf-8')
     config = Config()
     config.update_config(first)
     config.update_config(second)
@@ -226,7 +225,7 @@ def test_override_paths_empty_for_bundled_defaults() -> None:
 def test_collect_provenance_metadata_records_overrides(tmp_path: Path) -> None:
     """The applied override list flows into the collected metadata."""
     override = tmp_path / 'override.yaml'
-    override.write_text('stars:\n  max_stars: 777\n', encoding='utf-8')
+    override.write_text('sky:\n  stars:\n    max_stars: 777\n', encoding='utf-8')
     config = Config()
     config.update_config(override)
     meta = collect_provenance_metadata(config)
@@ -249,7 +248,7 @@ def test_static_data_hashes_skips_unreadable_files(
     real_read_bytes = pathlib.Path.read_bytes
 
     def fake_read_bytes(self: pathlib.Path) -> bytes:
-        if self.name == 'config_400_inst_coiss.yaml':
+        if self.name == 'config_205_instruments_coiss.yaml':
             raise PermissionError(f'simulated permission denied for {self.name}')
         return real_read_bytes(self)
 
@@ -260,11 +259,11 @@ def test_static_data_hashes_skips_unreadable_files(
     provenance_mod._resolve_static_data_hashes.cache_clear()
     try:
         hashes = provenance_mod._resolve_static_data_hashes()
-        assert 'config_400_inst_coiss.yaml' not in hashes
+        assert 'config_205_instruments_coiss.yaml' not in hashes
         # Other static-data files still hash successfully.
-        assert 'config_220_body_shape.yaml' in hashes
+        assert 'config_140_sky_body_shape.yaml' in hashes
         out = capsys.readouterr().out
-        assert 'config_400_inst_coiss.yaml' in out
+        assert 'config_205_instruments_coiss.yaml' in out
         assert 'simulated permission denied' in out
     finally:
         provenance_mod._resolve_static_data_hashes.cache_clear()

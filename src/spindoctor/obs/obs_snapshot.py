@@ -7,7 +7,7 @@ from filecache import FCPath
 from oops import Meshgrid
 from oops.backplane import Backplane
 from oops.observation import Snapshot
-from polymath import Matrix3
+from polymath import Matrix3, Vector3
 
 from spindoctor.config import Config
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -357,6 +357,25 @@ class ObsSnapshot(Obs, Snapshot):
         return self._extfov_margin_vu[1]
 
     @property
+    def boresight_vu(self) -> tuple[float, float]:
+        """The image position of the camera's optical axis, the pivot of a fitted rotation.
+
+        The optical axis is the +Z axis of the camera frame.  Its image position is
+        what the field of view maps that direction to, ``fov.uv_from_los(+Z)``, so a
+        field of view that models distortion places it with the distortion included.
+        It need not be the middle of the array.
+
+        A technique that fits a camera rotation states its offset about this point:
+        a feature predicted at ``x`` is found at ``B + R (x - B + d)``, with ``B`` the
+        boresight, ``R`` the fitted rotation, and ``d`` the reported offset.
+
+        Returns:
+            ``(v, u)`` in the nominal (unpadded) frame, pixel corner.
+        """
+        uv = np.asarray(self.fov.uv_from_los(Vector3.ZAXIS).vals, dtype=np.float64)
+        return (float(uv[1]), float(uv[0]))
+
+    @property
     def extdata(self) -> NDArrayFloatType:
         return self._extdata
 
@@ -570,7 +589,7 @@ class ObsSnapshot(Obs, Snapshot):
             offset exceeds the extfov margin in either axis, the requested slice is
             partly outside the extfov; the in-bounds portion is copied from ``array``
             and the out-of-bounds portion is zero-filled (or ``False`` for boolean
-            input). This is the right semantic for overlay / model arrays — pixels
+            input). This is the right semantic for overlay / model arrays -- pixels
             outside the extfov simply have no predicted content there.
         """
 

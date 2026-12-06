@@ -13,7 +13,7 @@ exposure_sec: 1.0
 # transform.  Two curved arcs constrain the offset in both axes, so the
 # planted offset is recovered.  tau = 2 renders the band at ~0.16 of full
 # scale through the single-scattering photometry (the closed-form
-# saturation limit for the default albedo is ~0.166), far above the 4 DN
+# saturation limit for the default albedo is ~0.166), far above the 0.4 DN
 # read noise.  Recovery is asserted on the RingEdgeNav per-technique
 # result; the fused ensemble outcome is pinned by the scene baseline.
 bodies: []
@@ -31,9 +31,13 @@ ring_system:
       width_px: 25.0
       navigable: true
       orbit: {a_px: 60.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
+expected:
+  status: success
+  techniques:
+    RingEdgeNav:
+      tolerance: {error_px: 0.030, worst_px: 0.032, spread_px: 0.002, margin_px: 0.05}

@@ -41,12 +41,15 @@ ring_system:
           wavelength_px: 10.0
           edge_wave_damping_deg: 34.37746770784939
           lam0_deg: 45.0
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.2
 offset_u: -0.9
 offset_rotation_deg: 0.0
 expected:
   status: success
   confidence_tier: high
+  techniques:
+    # ring_system.  orbit_error_ringlet carries a known error in its expected block.
+    fused:
+      tolerance: {error_px: 0.009, worst_px: 0.011, spread_px: 0.003, margin_px: 0.05}

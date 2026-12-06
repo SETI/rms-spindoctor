@@ -1,13 +1,18 @@
 """YAML-backed configuration for SpinDoctor.
 
-Reads the packaged configuration files in filename order, then any user override
-files, and merges them with :func:`spindoctor.schema.layers.merge` under
+:func:`load_nav_config` reads the packaged configuration files in filename order, then
+any user override files, then any overrides held in memory, and merges them with
+:func:`spindoctor.schema.layers.merge` under
 :attr:`~spindoctor.schema.layers.NullPolicy.REFUSE`: mappings merge key by key, any
-other value replaces the earlier one whole, and a null in any file is refused.  The
-typed sections (:mod:`spindoctor.config.sections`) are parsed into frozen dataclasses
-each time a configuration is installed.  The other sections are exposed as
-:class:`spindoctor.support.attrdict.AttrDict` for attribute-style access.  The
-:class:`Config` class is the main public entry.
+other value replaces the earlier one whole, and a null in any layer is refused.  It then
+parses the whole merged configuration into one
+:class:`~spindoctor.config.sections.NavConfig`, so an unknown key in any section, and a
+top-level key that is not one of the five groups, are refused when the
+configuration loads.
+
+:class:`Config` holds the current :class:`~spindoctor.config.sections.NavConfig` and the
+overrides it was built from.  Each of its properties returns one of the five groups
+of that object.  :data:`DEFAULT_CONFIG` is the configuration the programs share.
 """
 
 from __future__ import annotations
@@ -15,13 +20,13 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from spindoctor.config.sections_camera import CameraBlock, camera_sections
 from spindoctor.schema import (
     Issue,
-    KeyPath,
     Layer,
     NullPolicy,
     SchemaError,
@@ -30,139 +35,178 @@ from spindoctor.schema import (
     parse,
     read_layer,
 )
-from spindoctor.support.attrdict import AttrDict
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
-    from spindoctor.config.logging_keys import LoggingSection
-    from spindoctor.config.sections import OrchestratorSection, TypedSections
-    from spindoctor.config.sections_models import (
-        BodiesSection,
-        FeatureEmissionSection,
-        StarsSection,
-        TitanSection,
+    from spindoctor.config.sections import (
+        DeploymentGroup,
+        InstrumentsGroup,
+        NavConfig,
+        NavigationGroup,
+        ProductsGroup,
+        SkyGroup,
     )
-    from spindoctor.nav_technique.confidence_config import TechniquesSection
 
 _PACKAGED_CONFIG_DIR = Path(__file__).resolve().parent.parent / 'config_files'
 """The directory of the packaged configuration files, merged in filename order."""
 
-_CAMERA_MARKER_KEY = 'data_units'
-"""Key every camera block of the instrument configuration declares."""
-
-_ONE_STAR_ELLIPSE_KEY = 'one_star_ellipse_fraction'
-"""Camera key: the fraction of the offset window inside which a lone star is believed."""
-
 _PACKAGED_LABEL = 'the packaged configuration'
 """The source a message gives for a packaged value when no file is recorded for it."""
 
-_MERGED_LABEL = 'the merged configuration'
-"""The label of the configuration as it stands when an override is merged over it."""
+CONFIG_GROUPS = ('deployment', 'sky', 'instruments', 'navigation', 'products')
+"""The top-level groups of the configuration, each holding the sections of one concern."""
 
 
-def _typed_sections_type() -> type[TypedSections]:
-    """Return the type the typed sections of a configuration are parsed into.
+def _nav_config_type(
+    config_dict: Mapping[str, Any], known_cameras: frozenset[str]
+) -> type[NavConfig]:
+    """Return the type a merged configuration is parsed into.
 
     The section types import modules that import this package, so the import waits
-    until a configuration is installed, by which time this package has loaded.
+    until a configuration is loaded, by which time this package has loaded.
+
+    Parameters:
+        config_dict: The merged configuration.
+        known_cameras: The camera sections of the packaged configuration.
 
     Returns:
-        The type :func:`~spindoctor.config.sections.typed_sections_type` returns.
+        The type :func:`~spindoctor.config.sections.nav_config_type` returns.
     """
-    from spindoctor.config.sections import typed_sections_type
+    from spindoctor.config.sections import nav_config_type
 
-    return typed_sections_type()
+    return nav_config_type(config_dict, known_cameras=known_cameras)
 
 
-def _configure_techniques(sections: TypedSections) -> None:
+def _configure_techniques(nav_config: NavConfig) -> None:
     """Assign each shipped technique class its confidence formula and tuning.
 
     Parameters:
-        sections: The typed sections of the configuration being installed.
+        nav_config: The configuration being installed.
     """
     from spindoctor.nav_technique.confidence_config import shipped_techniques
 
     for technique in shipped_techniques():
-        block = sections.techniques.block(technique)
+        block = nav_config.navigation.techniques.block(technique)
         technique.confidence_spec = block.confidence_spec()
         technique.tuning = block.technique_tuning()
 
 
-def _parse_typed_sections(
-    config_dict: Mapping[str, Any], origins: Mapping[KeyPath, str], *, source: str
-) -> tuple[TypedSections, dict[KeyPath, str]]:
-    """Parse the typed sections of a merged configuration.
+def _replaced_sections(
+    packaged: Mapping[Any, Any], override: Mapping[Any, Any], label: str, prefix: str
+) -> list[Issue]:
+    """Return an issue for each key of an override that replaces a packaged mapping.
 
     Parameters:
-        config_dict: The merged configuration.
-        origins: The label of the file that set each value, keyed by key path, in the
-            order the files merged.  Values of other sections may be included.
-        source: The label a message gives for a value that ``origins`` does not
-            cover.
+        packaged: The packaged mapping at this level, merged.
+        override: The override's mapping at the same level.
+        label: The override's label.
+        prefix: The dotted key path of this level, ending in a dot; empty at the top.
 
     Returns:
-        The typed sections, and the entries of ``origins`` that lie inside them.
-
-    Raises:
-        SchemaError: Listing every problem in the typed sections, each line in the
-            form ``file: key.path: message``.
+        One issue for each key that the packaged mapping gives as a mapping and the
+        override gives as anything else but a null.
     """
-    sections_type = _typed_sections_type()
-    keys = {item.name for item in dataclasses.fields(sections_type)}
-    raw = {key: value for key, value in config_dict.items() if key in keys}
-    kept = {path: label for path, label in origins.items() if path[0] in keys}
-    return parse(sections_type, raw, source=source, origins=kept), kept
-
-
-def _refuse_replaced_sections(merged: Mapping[Any, Any], layer: Layer) -> None:
-    """Refuse an override that gives a section as anything but a mapping.
-
-    A section is a top-level key whose value in the merged configuration is a
-    mapping.  The merge would let a scalar or a list replace it whole, which would
-    leave every reader of the section to fail on its own.  A null is left to the
-    merge, which refuses every null.
-
-    Parameters:
-        merged: The configuration merged so far.
-        layer: The override about to be merged over it.
-
-    Raises:
-        SchemaError: Naming the file and each section it gives as something else.
-    """
-    issues = [
+    return [
         Issue(
-            layer.label,
-            str(key),
-            f'expected a mapping, since {key} is a section of the configuration; '
+            label,
+            f'{prefix}{key}',
+            f'expected a mapping, since {prefix}{key} is a section of the configuration; '
             f'got {describe_value(value)}',
         )
-        for key, value in layer.data.items()
+        for key, value in override.items()
         if value is not None
-        and isinstance(merged.get(key), dict)
+        and isinstance(packaged.get(key), dict)
         and not isinstance(value, Mapping)
     ]
+
+
+def _refuse_replaced_sections(packaged: Mapping[Any, Any], layer: Layer) -> None:
+    """Refuse an override that gives a group or a section as anything but a mapping.
+
+    A group is a top-level key of :data:`CONFIG_GROUPS`, and a section is a key of a
+    group whose value in the packaged configuration is a mapping.  The merge would let a
+    scalar or a list replace it whole, which would leave a camera section to be refused as
+    an unknown key rather than as a value of the wrong type.  A null is left to the merge,
+    which refuses every null.
+
+    Parameters:
+        packaged: The packaged configuration, merged.
+        layer: An override to be merged over it.
+
+    Raises:
+        SchemaError: If the override gives a group or a section as something else, with
+            one line for each, which gives the override's label and the key path.
+    """
+    issues = _replaced_sections(packaged, layer.data, layer.label, '')
+    for group in CONFIG_GROUPS:
+        packaged_group = packaged.get(group)
+        override_group = layer.data.get(group)
+        if isinstance(packaged_group, dict) and isinstance(override_group, Mapping):
+            issues += _replaced_sections(packaged_group, override_group, layer.label, f'{group}.')
     if issues:
         raise SchemaError(issues)
 
 
-HASH_EXCLUDED_SECTIONS = frozenset({'environment', 'logging', 'results_tree'})
-"""Sections left out of :meth:`Config.resolved_config_hash`.
+def load_nav_config(
+    paths: Iterable[str | Path] = (), *, overrides: Iterable[Layer] = ()
+) -> NavConfig:
+    """Read, merge, and parse the navigator configuration.
 
-A configuration section belongs here when it cannot change what the pipeline
-computes.  ``logging`` decides what is written down about a run, never what
-the run concludes, so two results that differ only in it were produced by the
-same configuration and should compare as such.  ``environment`` holds
-deployment locations -- where the holdings are read from, where results are
-written, which database indexes them -- and moving a directory does not change
-a single number the pipeline produces, so a digest that shifted when it moved
-would answer its own question wrongly.  ``results_tree`` says how many requests
-a pass over a results tree makes at once, which decides how long the pass takes
-and nothing about what any document in it says.
+    The packaged files merge first, in filename order, then each file of ``paths``, then
+    each layer of ``overrides``, each over the ones before it.  Every key beginning with
+    an underscore is dropped as its file is read, so a file can carry notes, such as
+    ``_sources`` citations, beside its values.  The whole merged configuration is then
+    parsed.  Each call reads the files again and builds a new object, and nothing else
+    changes: the technique classes take their settings only when a :class:`Config`
+    installs the result.
 
-Named explicitly rather than inferred, so that a section added later has to be
-a deliberate choice rather than inheriting one.  Adding a section here changes
-every future digest, and results either side of that change compare as
-differently configured -- which is the cost this set exists to stop paying
-repeatedly.
+    Parameters:
+        paths: User override files, in the order they merge.  A message gives each one
+            as written here.
+        overrides: Overrides held in memory, merged after the files; a message gives
+            each one by its label.
+
+    Returns:
+        The parsed configuration.
+
+    Raises:
+        FileNotFoundError: If a file of ``paths`` does not exist.
+        SchemaError: If a file is not a YAML mapping, a layer holds a null or gives a
+            section as anything but a mapping, or the merged configuration breaks its
+            schema, as with an unknown key or section, a value of the wrong type or out
+            of range, or a technique block that refers to a diagnostic attribute its
+            technique does not declare.  Each line of the message gives the file that set
+            the value, and the key path.
+    """
+    packaged = [read_layer(path) for path in sorted(_PACKAGED_CONFIG_DIR.glob('*.yaml'))]
+    layers = [*(read_layer(Path(path), label=str(path)) for path in paths), *overrides]
+    base = merge(packaged, nulls=NullPolicy.REFUSE)
+    for layer in layers:
+        _refuse_replaced_sections(base.data, layer)
+    merged = merge([*packaged, *layers], nulls=NullPolicy.REFUSE)
+    known_cameras = frozenset(
+        name for name, _ in camera_sections(base.data.get('instruments', {}), known=frozenset())
+    )
+    nav_config_type = _nav_config_type(merged.data, known_cameras)
+    source = layers[-1].label if layers else _PACKAGED_LABEL
+    return parse(nav_config_type, merged.data, source=source, origins=merged.origins)
+
+
+HASH_EXCLUDED_GROUPS = frozenset({'deployment'})
+"""Top-level groups left out of :meth:`Config.resolved_config_hash`.
+
+A group belongs here when nothing in it can change what the pipeline computes.  The
+``deployment`` group's ``logging`` section decides what is written down about a run, never
+what the run concludes.  Its ``environment`` section holds deployment locations -- where
+the holdings are read from, where results are written, which database indexes them -- and
+moving a directory does not change a single number the pipeline produces.  Its
+``results_tree`` section says how many requests a pass over a results tree makes at once,
+which decides how long the pass takes and nothing about what any document in it says.  Its
+font directory decides how annotation text looks.  Two results that differ only in this
+group were produced by the same configuration and compare as such.
+
+Named explicitly rather than inferred, so that a group added later has to be a deliberate
+choice.  Adding one here changes every future digest, and results either side of that
+change compare as differently configured.
 """
 
 
@@ -175,74 +219,46 @@ def _stringify_keys(value: Any) -> Any:
     integer keys such as image sizes and PSF-size thresholds).
 
     Parameters:
-        value: A YAML-parsed value (mapping, list, or scalar).
+        value: A mapping, list, tuple, or scalar.
 
     Returns:
-        ``value`` with every mapping key converted to its ``str`` form;
-        lists are walked element-wise and scalars pass through unchanged.
+        ``value`` with every mapping key converted to its ``str`` form; lists and tuples
+        are walked element-wise and scalars pass through unchanged.
     """
 
     if isinstance(value, dict):
         return {str(k): _stringify_keys(v) for k, v in value.items()}
-    if isinstance(value, list):
+    if isinstance(value, list | tuple):
         return [_stringify_keys(v) for v in value]
     return value
 
 
-def _camera_blocks(config_dict: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
-    """Return every camera block of a configuration with its dotted path.
+class Config:
+    """The navigator configuration a program reads, and the overrides it was built from.
 
-    A camera block is a mapping that declares ``data_units``: a top-level section for a
-    single camera, or a mapping one level inside a section that holds several cameras.
+    It holds the current :class:`~spindoctor.config.sections.NavConfig`, which
+    :func:`load_nav_config` builds, and reads the packaged files the first time a section
+    is asked for.  Installing a configuration also assigns each shipped technique class
+    its confidence formula and tuning.
 
     Parameters:
-        config_dict: The merged configuration.
-
-    Returns:
-        ``(path, block)`` for each camera block, in the configuration's order.
-    """
-    blocks: list[tuple[str, dict[str, Any]]] = []
-    for name, section in config_dict.items():
-        if not isinstance(section, dict):
-            continue
-        if _CAMERA_MARKER_KEY in section:
-            blocks.append((str(name), section))
-            continue
-        for camera, block in section.items():
-            if isinstance(block, dict) and _CAMERA_MARKER_KEY in block:
-                blocks.append((f'{name}.{camera}', block))
-    return blocks
-
-
-class Config:
-    """Manages configuration settings for the navigation system.
-
-    This class handles loading, updating, and accessing configuration settings from YAML files.
-    It provides access to various configuration sections through properties and methods.
+        overrides: Overrides held in memory, merged over the packaged files each time
+            the configuration is read, and before any file :meth:`update_config` merges.
     """
 
-    def __init__(self) -> None:
-        """Initializes a new Config instance with empty configuration containers."""
+    def __init__(self, *, overrides: Iterable[Layer] = ()) -> None:
+        """Make a configuration that reads nothing until a section is asked for."""
 
-        self._config_dict: dict[str, Any] = {}
-        self._category_cache: dict[str, AttrDict] = {}
-        self._override_paths: list[str] = []
-        self._sections: TypedSections | None = None
-        self._typed_origins: dict[KeyPath, str] = {}
-        self._config_environment: dict[str, Any] = AttrDict({})
-        self._config_general: dict[str, Any] = AttrDict({})
-        self._config_offset: dict[str, Any] = AttrDict({})
-        self._config_body_shape: dict[str, Any] = AttrDict({})
-        self._config_rings: dict[str, Any] = AttrDict({})
-        self._config_backplanes: dict[str, Any] = AttrDict({})
-        self._config_pds4: dict[str, Any] = AttrDict({})
-        self._config_results_tree: dict[str, Any] = AttrDict({})
+        self._base_overrides: tuple[Layer, ...] = tuple(overrides)
+        self._overrides: tuple[Layer, ...] = self._base_overrides
+        self._override_paths: tuple[str, ...] = ()
+        self._nav_config: NavConfig | None = None
 
     @property
     def is_loaded(self) -> bool:
-        """Whether merged YAML is present (after ``read_config`` / ``update_config``)."""
+        """Whether a configuration is installed (after ``read_config`` / ``update_config``)."""
 
-        return bool(self._config_dict)
+        return self._nav_config is not None
 
     def ensure_loaded(self) -> None:
         """Load bundled default YAML if not already loaded.
@@ -253,134 +269,54 @@ class Config:
 
         self.read_config()
 
-    def _update_attrdicts(self) -> None:
-        """Updates all attribute dictionaries from the main configuration dictionary.
+    def _install(self, overrides: tuple[Layer, ...], override_paths: tuple[str, ...]) -> NavConfig:
+        """Load a configuration from a set of overrides, and keep it only if it passes.
 
-        Converts dictionary sections to AttrDict instances for convenient attribute-style access.
-        """
-
-        # The config was (re)loaded; drop any cached per-category AttrDicts so
-        # category() rebuilds them from the fresh dict (mirrors the named
-        # section properties below being reassigned here).
-        self._category_cache = {}
-        self._config_environment = AttrDict(self._config_dict.get('environment', {}))
-        self._config_general = AttrDict(self._config_dict.get('general', {}))
-        self._config_offset = AttrDict(self._config_dict.get('offset', {}))
-        self._config_body_shape = AttrDict(self._config_dict.get('body_shape', {}))
-        self._config_rings = AttrDict(self._config_dict.get('rings', {}))
-        self._config_backplanes = AttrDict(self._config_dict.get('backplanes', {}))
-        self._config_pds4 = AttrDict(self._config_dict.get('pds4', {}))
-        self._config_results_tree = AttrDict(self._config_dict.get('results_tree', {}))
-
-    def _install(
-        self,
-        candidate: dict[str, Any],
-        override_paths: list[str],
-        *,
-        origins: Mapping[KeyPath, str],
-        source: str,
-    ) -> None:
-        """Parse and validate a merged configuration, and keep it only if it passes.
-
-        A refused candidate leaves the configuration, its typed sections, and
+        A refused configuration leaves the configuration, the techniques' settings, and
         :attr:`override_paths` as they were.
 
         Parameters:
-            candidate: The merged configuration to keep.
-            override_paths: The override files it includes, in order.
-            origins: The label of the file that set each value of the typed sections,
-                keyed by key path, in the order the files merged.
-            source: The label a message gives for a value that ``origins`` does not
-                cover.
+            overrides: The overrides to merge over the packaged files, in order.
+            override_paths: The override files among them, in order.
+
+        Returns:
+            The configuration installed.
 
         Raises:
-            SchemaError: If a typed section breaks its schema.
-            ValueError: If the candidate fails :meth:`_validate`.
+            SchemaError: As :func:`load_nav_config` raises it.
         """
-        sections, typed_origins = _parse_typed_sections(candidate, origins, source=source)
-        self._validate(candidate)
-        self._config_dict = candidate
+        nav_config = load_nav_config(overrides=overrides)
+        self._nav_config = nav_config
+        self._overrides = overrides
         self._override_paths = override_paths
-        self._sections = sections
-        self._typed_origins = typed_origins
-        self._update_attrdicts()
-        _configure_techniques(sections)
+        _configure_techniques(nav_config)
+        return nav_config
 
     def read_config(self, *, reread: bool = False) -> None:
         """Read the packaged configuration files, unless they have been read already.
 
-        The files merge in filename order.  Every key beginning with an underscore is
-        dropped as its file is read, so a file can carry notes, such as ``_sources``
-        citations, beside its values.  A reread starts again from the packaged files
-        alone, so it drops every override applied since.
+        A reread starts again from the packaged files and the overrides given when the
+        configuration was made, so it drops every file merged since.
 
         Parameters:
             reread: Whether to read the files again if the configuration is loaded.
 
         Raises:
-            SchemaError: If a file is not a YAML mapping, or holds a null, or if a
-                typed section breaks its schema, as with a technique block that names
-                a diagnostic attribute its technique does not declare.
-            ValueError: If a camera block sets no ``one_star_ellipse_fraction`` within
-                ``(0, 1]``.  Validation runs once per ``read_config`` invocation.
+            SchemaError: As :func:`load_nav_config` raises it.
         """
 
-        if not reread and self._config_dict:
-            return
-
-        layers = [read_layer(path) for path in sorted(_PACKAGED_CONFIG_DIR.glob('*.yaml'))]
-        merged = merge(layers, nulls=NullPolicy.REFUSE)
-        self._install(merged.data, [], origins=merged.origins, source=_PACKAGED_LABEL)
-
-    @staticmethod
-    def _validate(config_dict: dict[str, Any]) -> None:
-        """Apply every load-time check to a merged configuration.
-
-        Both paths that load a configuration (:meth:`read_config` and
-        :meth:`update_config`) call this one method, so neither can skip a check the
-        other applies.
-
-        Parameters:
-            config_dict: The merged configuration.
-        """
-        Config._validate_camera_blocks(config_dict)
-
-    @staticmethod
-    def _validate_camera_blocks(config_dict: dict[str, Any]) -> None:
-        """Require every camera block to set a lone-star ellipse fraction in ``(0, 1]``.
-
-        ``one_star_ellipse_fraction`` is a property of the camera, so no technique-level
-        value stands in for a camera that sets none.  A fraction of 0 would admit every
-        lone star's offset and one above 1 would reach past the offset window, so a
-        fraction outside ``(0, 1]`` is refused when the configuration is loaded.
-
-        Parameters:
-            config_dict: The merged configuration.
-
-        Raises:
-            ValueError: If a camera block sets no fraction, or one that is not a number
-                within ``(0, 1]``; the message names the block and the key.
-        """
-        for path, block in _camera_blocks(config_dict):
-            if _ONE_STAR_ELLIPSE_KEY not in block:
-                raise ValueError(f'{path} sets no {_ONE_STAR_ELLIPSE_KEY}')
-            value = block[_ONE_STAR_ELLIPSE_KEY]
-            is_number = isinstance(value, int | float) and not isinstance(value, bool)
-            # The chained comparison is False for NaN, so a NaN is refused with the rest.
-            if not is_number or not 0.0 < float(value) <= 1.0:
-                raise ValueError(
-                    f'{path}.{_ONE_STAR_ELLIPSE_KEY} must lie in (0, 1]; got {value!r}'
-                )
+        if reread or self._nav_config is None:
+            self._install(self._base_overrides, ())
 
     def update_config(self, config_path: str | Path) -> None:
         """Merge a user override file over the configuration.
 
-        The packaged files are read first if they have not been.  The merged
-        configuration is then parsed and validated again, and each shipped technique is
-        assigned the confidence formula and tuning it sets, so per-technique overrides
-        take effect.  A refused override, whatever the reason, leaves the
-        configuration, the techniques' settings, and :attr:`override_paths` as they
-        were.
+        The file is read once and kept, and the configuration is loaded again from the
+        packaged files and every override merged so far, then this one.  Each shipped
+        technique is assigned the confidence formula and tuning the result sets, so
+        per-technique overrides take effect.  A refused override, whatever the reason,
+        leaves the configuration, the techniques' settings, and :attr:`override_paths` as
+        they were.
 
         Parameters:
             config_path: The override file.  Error messages and :attr:`override_paths`
@@ -388,60 +324,43 @@ class Config:
 
         Raises:
             FileNotFoundError: If the file does not exist.
-            SchemaError: If the file is not a YAML mapping, holds a null, or gives a
-                section as anything but a mapping, or if a typed section of the merged
-                result breaks its schema, as with an unknown key or a value of the
-                wrong type or out of range; each line of the message gives the file
-                that set the value and the key path.
-            ValueError: If the merged configuration fails the validation
-                :meth:`read_config` applies.
+            SchemaError: As :func:`load_nav_config` raises it.
         """
 
         self.read_config()
         layer = read_layer(Path(config_path), label=str(config_path))
-        _refuse_replaced_sections(self._config_dict, layer)
-        # Only the sections the override names are merged again, and the candidate
-        # shares the rest with the configuration as it stands, so the cost follows the
-        # size of the override and never the number of overrides before it.
-        named = {key: self._config_dict[key] for key in layer.data if key in self._config_dict}
-        merged = merge([Layer(named, _MERGED_LABEL), layer], nulls=NullPolicy.REFUSE)
-        candidate = {**self._config_dict, **merged.data}
-        # A value the override leaves alone keeps the file recorded for it before.
-        origins = {
-            path: label for path, label in self._typed_origins.items() if path[0] not in named
-        }
-        origins.update(
-            (path, self._typed_origins.get(path, label) if label == _MERGED_LABEL else label)
-            for path, label in merged.origins.items()
-        )
-        self._install(
-            candidate,
-            [*self._override_paths, str(config_path)],
-            origins=origins,
-            source=str(config_path),
-        )
+        self._install((*self._overrides, layer), (*self._override_paths, str(config_path)))
 
     @property
     def override_paths(self) -> tuple[str, ...]:
         """The user override files applied by :meth:`update_config`, in order.
 
-        The packaged files are not overrides and never appear here.  Each path is
-        given as it was passed to :meth:`update_config`.
+        The packaged files are not overrides and never appear here, and neither do the
+        overrides held in memory.  Each path is given as it was passed to
+        :meth:`update_config`.
         """
 
-        return tuple(self._override_paths)
+        return self._override_paths
+
+    @property
+    def nav_config(self) -> NavConfig:
+        """Returns the current configuration, reading the packaged files first if need be."""
+
+        nav_config = self._nav_config
+        if nav_config is None:
+            nav_config = self._install(self._base_overrides, ())
+        return nav_config
 
     def resolved_config_hash(self) -> str:
         """Return a stable sha256 hex digest of the fully-resolved config.
 
-        The merged config dict (bundled defaults plus every applied
-        override) is serialized deterministically -- mapping keys are
-        stringified and sorted, list order is preserved -- and hashed, so
-        two configs with identical resolved content produce identical
-        digests regardless of load order or comment/whitespace changes in
-        the source YAML files.
+        The parsed configuration (bundled defaults plus every applied override) is
+        serialized deterministically -- mapping keys are stringified and sorted, list
+        order is preserved -- and hashed, so two configs with identical resolved
+        content produce identical digests regardless of load order or
+        comment/whitespace changes in the source YAML files.
 
-        Sections in :data:`HASH_EXCLUDED_SECTIONS` are left out, because this
+        The groups in :data:`HASH_EXCLUDED_GROUPS` are left out, because this
         digest answers "was this result produced by the same configuration",
         and a setting that cannot change a result would answer it wrongly.
         Raising one component's log level to look into a technique would
@@ -452,11 +371,10 @@ class Config:
             64-character sha256 hex digest of the resolved config content.
         """
 
-        self.read_config()
         hashed = {
             key: value
-            for key, value in self._config_dict.items()
-            if key not in HASH_EXCLUDED_SECTIONS
+            for key, value in dataclasses.asdict(self.nav_config).items()
+            if key not in HASH_EXCLUDED_GROUPS
         }
         canonical = json.dumps(
             _stringify_keys(hashed),
@@ -466,54 +384,49 @@ class Config:
         )
         return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
 
-    def category(self, category: str) -> AttrDict:
-        """Returns the configuration settings for the specified category.
+    @property
+    def deployment(self) -> DeploymentGroup:
+        """Returns the deployment group: locations, logging, results-tree tuning, and fonts.
 
-        The result is cached per category and rebuilt on config reload (see
-        ``_update_attrdicts``), matching the caching semantics of the named
-        section properties.  Config is treated read-only; mutating the returned
-        AttrDict is not supported.
+        Its ``environment`` section says where a deployment keeps its files.  The packaged
+        file leaves every location unset, so a location is None unless an override sets
+        it.  The helpers in :mod:`spindoctor.config.config_helper` define the usual order
+        for a location: the command line, then here, then an environment variable.
         """
 
-        self.read_config()
-        cached = self._category_cache.get(category)
-        if cached is None:
-            cached = AttrDict(self._config_dict.get(category, {}))
-            self._category_cache[category] = cached
-        return cached
+        return self.nav_config.deployment
 
     @property
-    def general(self) -> Any:
-        """Returns the general configuration settings."""
+    def instruments(self) -> InstrumentsGroup:
+        """Returns the instruments group: one section for each camera section of the files.
 
-        self.read_config()
-        return self._config_general
-
-    @property
-    def environment(self) -> Any:
-        """Returns the environment configuration settings."""
-
-        self.read_config()
-        return self._config_environment
-
-    @property
-    def logging(self) -> LoggingSection:
-        """Returns the logging section: the levels and terminal sinks of the two loggers.
-
-        Holds the per-logger defaults (``main``, ``image``), the per-module
-        override categories (``techniques``, ``models``, ``other``), the
-        ``strict_scope`` switch, and per-program overrides under ``programs``.
-        The section is parsed when the configuration is installed, so every key and
-        level has been checked.
+        Read a camera's block with :meth:`camera_block`.
         """
 
-        return self._typed_sections().logging
+        return self.nav_config.instruments
+
+    @property
+    def products(self) -> ProductsGroup:
+        """Returns the products group: the backplanes and the PDS4 bundles.
+
+        Its ``pds4`` section's
+        :meth:`~spindoctor.config.sections_products.Pds4Section.bundle` method gives one
+        bundle's entry.
+        """
+
+        return self.nav_config.products
+
+    @property
+    def sky(self) -> SkyGroup:
+        """Returns the sky group: the planets, satellites, bodies, rings, Titan, and stars."""
+
+        return self.nav_config.sky
 
     @property
     def planets(self) -> list[str]:
         """Returns the SPICE names of the configured planets."""
 
-        return list(self._typed_sections().planets)
+        return list(self.nav_config.sky.planets)
 
     def satellites(self, planet: str) -> list[str]:
         """Returns the list of satellites for the specified planet.
@@ -522,125 +435,66 @@ class Config:
             planet: The name of the planet to get satellites for, in any case.
 
         Returns:
-            A list of satellite names for the specified planet; empty for a planet the
-            ``satellites`` section leaves out.
+            A list of satellite names for the specified planet; empty for a planet
+            ``sky.satellites`` leaves out.
         """
 
-        return list(self._typed_sections().satellites.get(planet.upper(), ()))
+        return list(self.nav_config.sky.satellites.get(planet.upper(), ()))
 
-    @property
-    def offset(self) -> Any:
-        """Returns the offset configuration settings."""
+    def camera_block(self, section: str, camera: str | None = None) -> CameraBlock:
+        """Returns one camera's block.
 
-        self.read_config()
-        return self._config_offset
-
-    @property
-    def bodies(self) -> BodiesSection:
-        """Returns the ``bodies`` section: how a body is rendered, gated, and labeled."""
-
-        return self._typed_sections().bodies
-
-    @property
-    def body_shape(self) -> Any:
-        """Returns the per-body shape catalog (``config_220_body_shape.yaml``).
-
-        Each entry is keyed by SPICE body name (e.g. ``MIMAS``) and exposes
-        ``radii_km``, ``ellipsoid_rms_residual_km``, ``crater_scale_km``,
-        ``albedo_variation``, and ``shape_class_hint``.
-        Missing-body lookups return ``None`` from ``AttrDict.get``; downstream
-        code applies the conservative fallback (10% radius default,
-        reliability cap 0.3).
-        """
-
-        self.read_config()
-        return self._config_body_shape
-
-    @property
-    def rings(self) -> Any:
-        """Returns the planetary rings configuration settings."""
-
-        self.read_config()
-        return self._config_rings
-
-    @property
-    def stars(self) -> StarsSection:
-        """Returns the ``stars`` section: the catalogs, their reduction, and conflicts."""
-
-        return self._typed_sections().stars
-
-    @property
-    def titan(self) -> TitanSection:
-        """Returns the ``titan`` section: the haze envelope, its feature, and its fit."""
-
-        return self._typed_sections().titan
-
-    @property
-    def feature_emission(self) -> FeatureEmissionSection:
-        """Returns the ``feature_emission`` section: which features the ring model emits."""
-
-        return self._typed_sections().feature_emission
-
-    @property
-    def orchestrator(self) -> OrchestratorSection:
-        """Returns the orchestrator section: the ensemble and the reliability gate.
-
-        The section is parsed when the configuration is installed, so every value has
-        been checked against its type and range.
-        """
-
-        return self._typed_sections().orchestrator
-
-    def _typed_sections(self) -> TypedSections:
-        """Return the typed sections, reading the packaged files first if need be.
+        Parameters:
+            section: The section that holds the camera's block, as the files name it.
+            camera: The camera's name inside a section that holds several cameras; None
+                for a section that is one camera's block.
 
         Returns:
-            The sections parsed when the configuration was installed.
+            The camera's block.
 
         Raises:
-            RuntimeError: If the configuration is read but holds no parsed sections.
+            KeyError: If ``section`` is not a camera section of the configuration, does
+                not hold a camera named ``camera``, or is one camera's block and
+                ``camera`` is given.
         """
 
-        self.read_config()
-        if self._sections is None:
-            raise RuntimeError('the configuration is read but holds no parsed sections')
-        return self._sections
+        return self.nav_config.camera_block(section, camera)
+
+    def camera_names(self, section: str) -> tuple[str | None, ...]:
+        """Returns the names of the cameras a camera section holds.
+
+        Parameters:
+            section: The camera section, as the files name it.
+
+        Returns:
+            Each camera's name, in the files' order, for a section that holds several
+            cameras; ``(None,)`` for a section that is one camera's block.  Each name is
+            what :meth:`camera_block` takes as ``camera``.
+
+        Raises:
+            KeyError: If ``section`` is not a camera section of the configuration.
+        """
+
+        instruments = self.nav_config.instruments
+        if section not in instruments.CAMERA_SECTIONS:
+            raise KeyError(f'{section!r} is not a camera section of the configuration')
+        value: CameraBlock | dict[str, CameraBlock] = getattr(instruments, section)
+        if isinstance(value, CameraBlock):
+            return (None,)
+        return tuple(value)
 
     @property
-    def techniques(self) -> TechniquesSection:
-        """Returns the techniques section: each technique's confidence formula and tuning.
+    def navigation(self) -> NavigationGroup:
+        """Returns the navigation group: the techniques, feature emission, and orchestrator.
 
-        The section is parsed when the configuration is installed.  Its
+        The ``techniques`` section is parsed when the configuration loads.  Its
         :meth:`~spindoctor.nav_technique.confidence_config.TechniquesSection.block`
-        method gives one technique's block.
+        method gives one technique's block.  The ``orchestrator`` section holds the
+        ensemble and the reliability gate, and the ``feature_emission`` section says
+        which features the ring model emits.
         """
 
-        return self._typed_sections().techniques
-
-    @property
-    def results_tree(self) -> Any:
-        """Returns how much of a pass over a results tree runs at once.
-
-        :func:`~spindoctor.config.get_results_tree_tuning` is what reads this
-        section into a :class:`~spindoctor.nav_records.TreeTuning`.
-        """
-
-        self.read_config()
-        return self._config_results_tree
-
-    @property
-    def backplanes(self) -> Any:
-        """Returns backplanes configuration, including bodies, rings, and target LIDs."""
-
-        self.read_config()
-        return self._config_backplanes
-
-    @property
-    def pds4(self) -> Any:
-        """Returns PDS4 bundle generation configuration."""
-
-        self.read_config()
-        return self._config_pds4
+        return self.nav_config.navigation
 
 
 DEFAULT_CONFIG = Config()

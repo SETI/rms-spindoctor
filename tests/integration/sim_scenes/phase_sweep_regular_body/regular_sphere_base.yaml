@@ -9,7 +9,7 @@ exposure_sec: 1.0
 # It is the base scene the T3 single-variable sweeps drive: the noise sweep
 # varies ``noise.read_noise_dn``, the phase sweep varies ``bodies.0.phase_angle``,
 # and the range sweep shrinks ``bodies.0.semi_{a,b,c}_px`` together.  At its base
-# value (semi-axes 45, so 90 px across, phase 30, read-noise 4) it navigates by
+# value (semi-axes 45, so 90 px across, phase 30, read noise 0.4 DN) it navigates by
 # the disc correlation and recovers the planted offset exactly.
 bodies:
   - name: RHEA
@@ -20,9 +20,11 @@ bodies:
     semi_c_px: 45.0
     illumination_angle: 25.0
     phase_angle: 30.0
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+    # The sweeps this scene drives each vary one setting, so the body shades with
+    # the navigator's own Lambert law and the floor carries no photometric mismatch.
+    photometric_law: lambert
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.5
 offset_u: -0.5
 offset_rotation_deg: 0.0

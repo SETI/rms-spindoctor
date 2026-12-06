@@ -89,6 +89,18 @@ A saved PNG image always comes from the full render. If you save an image while 
 preview is on screen, the editor draws the full render first, which can take a few
 seconds on a full-size frame, and then shows it in place of the preview.
 
+On a Linux machine that has run heavy jobs for weeks, a full render can take much
+longer than it should, because the kernel spends the time rearranging memory. If renders
+are slow, ask whoever administers the machine to set the kernel's huge-page ``defrag``
+setting to ``defer``, or start the program with the environment variable
+``NUMPY_MADVISE_HUGEPAGE=0`` set, which needs no administrator:
+
+.. code-block:: bash
+
+   NUMPY_MADVISE_HUGEPAGE=0 sd_create_simulated_image /path/to/scene.yaml
+
+The developer guide's :ref:`thp-defrag` section gives the details.
+
 On screen, the status bar's units and verdict wait for the full render too, and so does
 the saturation overlay. Until it arrives, the status bar says the verdict is pending,
 and the saturation overlay says it is waiting for the full render. If the full render
@@ -105,21 +117,142 @@ before it starts the full render. The default is 1 second.
 
    sd_create_simulated_image --full-render-delay 2.5 /path/to/scene.yaml
 
-On a ``polyhedral_mesh`` body the editor disables the controls for the appearance keys a
-mesh doesn't support, because the scene file would refuse them: atmosphere, photometric
-law, opposition surge, albedo texture, disc texture, transits, and the crater controls.
-Each disabled control's tooltip says why. When you switch a body's ``shape_model`` to
-``polyhedral_mesh``, the editor moves the values a mesh refuses out of the scene, and the
-status bar lists them. Switching back puts them back during the same session. A scene
-saved in between doesn't carry them.
+Each body has a tab of its own, with a page for each part of the body: Shape, Mesh,
+Surface, Textures, Atmosphere, and Navigator. Each setting has a checkbox that says
+whether the scene sets it. While the box is clear, the setting is left out of the scene,
+and its control shows, grayed out, the value used by the simulator. Checking the box
+writes that value, and clearing it removes the setting again. When the editor cannot
+tell which value the simulator will use, such as a body's kilometers per pixel or a
+haze's second asymmetry term, the control is blank while the box is clear, and its
+tooltip says that the simulator works the value out. A control is blank as well when
+the simulator's value lies outside the values that the control can write, such as the
+zero length that turns a bloom off, and its tooltip gives the simulator's value. This
+holds in every tab. Checking the box of a blank row writes the setting's default, or else
+the control's smallest value. A body's two semi-axes are always set. A new body sets its name, its range, and its semi-axes, and leaves every
+other setting out.
 
-Each control shows the value the simulator draws the frame with. If the scene leaves a
-setting out, its control shows the default. Some controls sit in a group that turns on
-and off as a whole, such as a body's atmosphere or opposition surge. If the scene leaves
-out such a group, the group starts turned off. If the scene does not set a body's name,
-the editor shows the name the simulator gives it, such as ``SIM-BODY-1`` for the first
-body in the list. If the scene does not set a body's center, the editor shows the center
-of the frame.
+Each control shows the value used by the simulator to draw the frame. If the scene does not
+set a body's name, the editor shows the name given to it by the simulator, such as
+``SIM-BODY-1`` for the first body in the list. If the scene does not set a body's
+center, the editor shows the center of the frame. Semi-axis c shows the smaller of the
+other two, and the range shows the body's place in the list, counting from 1. If the
+scene does not set a body's limb roughness, the editor shows the roughness given by that
+body's name. On the Navigator page, each setting left out of the
+navigator's override shows the body's own value, which the navigator uses in its place.
+
+A setting that the body does not use is grayed out, and its tooltip says why. On a
+``polyhedral_mesh`` body, these are the settings that a mesh does not draw: the atmosphere,
+the scattering law, the opposition surge, the textures, the transits, and the craters.
+On an ellipsoid body, they are the mesh settings. The Minnaert exponent is grayed out
+under any other scattering law, and the haze's own settings are grayed out while the
+atmosphere asks for a published haze. A setting that the scene sets stays set when you
+switch the body between an ellipsoid and a mesh, and the tab shows why the scene is
+refused until you clear it.
+
+Spots, storms, transits, and clouds are lists, with a button that adds an entry and a
+button on each entry that removes it. A transit needs a moon disc or a shadow, so a new
+transit starts with a shadow of the default size. While both crater radii are set,
+the editor keeps the smallest below the largest to the precision it shows, so two radii
+that round to the same shown value can still cross, and the scene is then refused.
+Clearing the smallest radius makes the scene use its default, and if that default is
+not below the largest radius, the scene is refused until you change one of them. When you finish typing a body's name, the editor
+puts the old name back if another body has the new name, compared without regard to case,
+and says so in the status bar.
+
+A real moon's limb is lined with hills and crater rims too small for the camera to
+resolve, which soften the edge of its disc. An ellipsoid body named after a moon or
+dwarf planet whose limb roughness has been published takes that roughness: Mimas,
+Enceladus, Tethys, Dione, Rhea, Iapetus, Pluto, and Charon. Any other body has a sharp
+limb unless the scene sets ``limb_roughness_rms``, and a scene that sets it keeps its
+own value. The values come from the body definitions the navigator also uses, and the
+developer guide says how.
+
+The key gives the root-mean-square (RMS) height of that unresolved terrain as a fraction
+of the body's radius. It runs from 0 to 0.01, and 0 turns the softening off. For example,
+this body's hills have an RMS height of 0.2 percent of its radius:
+
+.. code-block:: yaml
+
+   bodies:
+     - name: Mimas
+       semi_a_px: 200
+       semi_b_px: 200
+       limb_roughness_rms: 0.002
+
+Only ellipsoid bodies use the key. A body whose shape model is a polyhedral mesh
+refuses it, because the mesh already carries its own relief.
+
+Each ring feature has a tab of its own, with three pages: Feature, Orbit, and Errors.
+The first feature's tab has a fourth page, Ring system, for the settings shared by every
+feature: the ring plane's geometry, its range and scale, the phase angle, the azimuthal
+structure, and the moonlets. The Feature page lists the radial profile settings of
+every kind of feature. The ones that the feature's kind does not take are grayed out,
+and the tooltip lists the kinds that take them. A setting stays set when you change the
+kind, and the tab shows why the scene is refused until you clear it. If the new kind needs a
+setting that the scene leaves out, such as a wave train's wavelength, the tab shows that
+too until you set it. A new feature is a ringlet with its name, optical depth, width,
+and semimajor axis, and a new ring system sets only its two opening angles. The last
+feature cannot be deleted while the ring system has azimuthal structure or moonlets,
+because their page is on that feature's tab.
+
+If the scene does not set a feature's name, the editor shows the name given to it by the
+simulator, such as ``RING-FEATURE-1`` for the first feature. An edge or a ramp shows the
+side that it fills by default, and the ring system's center shows the center of the
+frame. The orbit's modes and the moonlets are lists, with a button that adds an entry
+and a button on each entry that removes it. A group for an optional block, such as the
+brightness modulation or the edge wave, has a Remove block button that leaves the whole
+block out of the scene. The eccentricity term always stays below
+the semimajor axis. A planted orbit error always leaves the drawn orbit with a positive
+semimajor axis and an eccentricity term below it. The spokes' inner radius always stays
+below their outer radius. A feature's name is checked against
+the other features when you finish typing it, as a body's is.
+
+With a spacecraft ephemeris error in the scene, the ring system needs a range. The
+editor leaves the range for you to set: until you check its box on the Ring system page,
+that page and the ephemeris error group show why the scene is refused.
+
+Each star has a tab of its own. If the scene does not set a star's name, the editor
+shows the name given to it by the simulator, such as ``SIM-1`` for the first star, and a
+star without a position shows the center of the frame. A new star sets only its name.
+
+The camera's own defaults
+=========================
+
+Each camera in the simulator's instrument catalog carries measured values for its
+optics, its detector noise, the cosmic rays that strike it, and the detector defects
+every one of its frames shows. A scene leaves all of them off unless its ``artifacts``
+section turns them on with ``instrument_defaults``, so a scene that sets nothing renders
+a clean frame.
+
+``instrument_defaults: true`` turns on every group, and a list turns on only the groups
+in it:
+
+``optics``
+   The camera's point-spread function and its residual lens distortion.
+
+``noise``
+   Shot noise, read noise, and dark current, plus the calibration's residual patterns
+   and the vidicon's read noise on the cameras that have them.
+
+``cosmic_rays``
+   Cosmic-ray hits at the camera's rate, with the camera's charge and spread per hit.
+
+``detector_artifacts``
+   The detector defects every frame of the camera shows, such as hot pixels and column
+   bloom. Planting defects in a scene, below, says how they combine with the defects a
+   scene plants itself.
+
+.. code-block:: yaml
+
+   artifacts:
+     instrument_defaults: [noise]
+
+A value the scene sets itself always replaces the camera's. A scene with
+``instrument_defaults: [noise]`` and ``noise: {read_noise_dn: 4.0}`` gets the camera's
+shot noise and dark current, with a read noise of 4 DN. A group name the simulator
+doesn't know, an empty list, or a group named twice is refused when the scene is loaded.
+In the editor, the Artifacts tab has one checkbox per group, and checking all four
+writes ``true``.
 
 Units of a simulated frame
 ==========================
@@ -137,35 +270,117 @@ reads 0, as it does in the real products.
 
 An I/F frame spans roughly 0 to 1, where a DN frame of the same scene can reach
 4095, so a display or threshold scaled for counts shows an I/F frame as black.
-With ``instrument_defaults`` on, read noise moves the dark sky about. On a
+With the camera's noise turned on, read noise moves the dark sky about. On a
 calibrated Cassini frame it scatters around 0, and more than a quarter of the
 pixels of a disc scene sit slightly below 0, as on the real frames. On a Voyager
 frame it stays above 0 on all but about 7 pixels in 100,000, as the real Voyager
 sky stays above 0. The editor's status bar shows the units and value range of each
 render.
 
-The status bar also warns when the navigator would refuse a render: when more than
-30% of its pixels are lost, or when the frame would read as blank, as an empty
-calibrated Cassini frame does. It reads the frame the navigator sees, with the scene's
-planted offset applied, so its verdict can differ from what the picture shows. When
-the scene plants an offset, the editor draws that frame in the background too, at the
-same time as the full render. Each preview sets the status bar to the units followed by
-"verdict pending", and the verdict fills in once the background renders finish. The
-preview redraws a moment after you stop changing a value. Until then, the status bar
-still describes the scene as it was before the change.
+The status bar also warns when the navigator would refuse a render: when more than 30%
+of its pixels are lost on the lines that were read out, or when the frame would read as
+blank, as an empty calibrated Cassini frame does. A line that lost every one of its
+pixels does not count toward the 30%. The status bar reads the frame the navigator
+sees, with the scene's planted offset applied, so its verdict can differ from what the
+picture shows. When the scene plants an offset, the editor draws that frame in the
+background too, at the same time as the full render. Each preview sets the status bar
+to the units followed by "verdict pending", and the verdict fills in once the
+background renders finish. The preview redraws a moment after you stop changing a
+value. Until then, the status bar still describes the scene as it was before the
+change.
 
 Before each redraw the editor checks the scene by the same rules it uses to load a
 scene file. An edit can leave the scene unfinished for a moment, such as when two
-bodies share a name while you retype one, or when a value is out of range. If the scene
-would be refused, the last valid picture stays on screen. The status bar shows the
-reason in place of a verdict, whether or not the scene plants an offset. Until then
-you cannot drag an object on the picture, because it shows the earlier scene;
-the object's tab still edits it. Once an edit makes the scene valid again, the preview
-redraws as usual.
+bodies share a name while you retype one, or when a value is out of range. A few rules
+are checked only while the scene is drawn, such as two bodies that overlap without a
+range to say which is in front. If the scene would be refused, the last valid picture
+stays on screen. The status bar shows the reason in place of a verdict, whether or not
+the scene plants an offset. Until then you cannot drag an object on the picture,
+because it shows the earlier scene; the object's tab still edits it. Once an edit
+makes the scene valid again, the preview redraws as usual.
 
-The random pixel loss (the missing-data rate, in the Artifacts tab's detector override)
-and the cosmic-ray rate (on the General tab) work on every camera. The detector override
-also sets the image's saturation level. On a camera that delivers raw counts the
+The Artifacts tab's detector group and detector noise group have a row for each
+detector and noise setting. Each row's label gives the setting in words with its unit,
+and its tooltip gives the name the scene file uses. A row's check box says whether the
+scene sets the value. While the box is unchecked, the setting is left out of the scene,
+and the row shows, grayed, the value used by the simulator, such as the camera's own
+gain state, or its read noise when the camera's noise is turned on. Checking the box
+puts that value in the scene, and unchecking it takes the setting out again. A new
+scene leaves every detector and noise setting out, as a scene file without those
+sections does. Numbers drop their trailing zeros, and a very small rate reads in
+scientific notation, such as ``2e-5``, which you can also type.
+
+The gain state, binning, downlink table, and filter rows list the camera's own choices:
+its gain states in the chosen readout mode, its readout modes, its downlink tables, and
+its filters. A row whose setting the scene's camera does not use is grayed out, and its
+tooltip says why. A noise setting that the camera's detector ignores is grayed out, such
+as shot noise on a vidicon camera, and so is the reference exposure on a vidicon camera,
+whose signal does not scale with the exposure. The same holds for a filter or downlink table on a
+camera that has none, and for a downlink table or contour step that the scene's
+quantization does not read.
+If an edit breaks a rule that ties two settings together, such as a filter and a
+reference exposure set at once, the group shows the reason below its rows.
+
+The Optics tab works the same way. Its optics group has a row for each setting of the
+point-spread function, the residual distortion, and the stray light, and a list each
+for the motion smear and the ghost reflections. Add entry adds an entry whose settings
+are all left out, and Remove entry takes an entry out. An unchecked row shows the value
+used by the full render: the camera's point-spread function and distortion when the
+camera's optics are turned on, and the frame center for an optical center or a
+stray-light center. The row that matches the navigator's point-spread function has a
+check box alone, and while it is checked the rows of the explicit point-spread function
+are grayed out. The stray light's direction is grayed out when the stray light is a
+radial bump, and its center when it is a linear ramp. The render sampling group sets
+the full render's oversampling factor; the fast preview is always drawn without
+oversampling.
+
+The General tab works the same way. Its frame group has a row for each setting of the
+whole frame: the camera, the frame size, the exposure, the planted pointing offset and
+roll, the seeds, the star catalog scatter, the camera-rotation fit, the midtime, the
+closest planet, and the two times used by the rings. A scene must set the camera, the
+frame size, and the random seed, so their check boxes stay checked. While the noise seed
+is unchecked, its row shows the random seed, which the detector noise then follows. A
+random seed above 2147483647, the largest noise seed, leaves both rows blank, and the
+scene keeps it as written. The background sky group and the expected outcome group work
+the same way. The expected
+outcome is read only by the tests, and its group shows the reason when the status and
+the confidence tier disagree. A new scene sets only the camera, the frame size, and the
+random seed. Loading a scene file keeps the scene as it is: a setting left out of the
+file stays out until you check its row. A few settings are set in the scene file only:
+the overrides of the camera's published values, the list of values that a scene
+declares equal to them on purpose, and each navigation technique's expected result. A
+loaded scene keeps them as written.
+
+The General tab's spacecraft ephemeris error group plants an error in the spacecraft's
+position, which moves each body and the ring system by parallax. Its displacement rows
+are grayed out until the reference range is set, because the displacement is zero
+without it. The error needs a range for every body and for the ring system, and the
+group shows the reason when one is missing.
+
+The Artifacts tab also has a group for each defect (see the next section), under the
+telemetry and detector stages that draw them. Each group is titled with the defect's name in
+words, such as "Hot pixels", and its tooltip begins with the scene key. A defect's check box says whether the
+scene adds the defect's configuration. Checking the box adds the configuration with all of its settings left out,
+and each setting then has a row that works like the detector group's. The defect appears in
+the image only when its activation setting (an expected count, a rate, a probability, or a pixel
+fraction) is positive, unless the camera's detector artifacts turn the defect on, so set that
+row after you check the box. For dead pixels and dead columns, a positive fixed count also
+activates the defect, without an expected count. An unchecked row
+shows the value used by the simulator: the camera's own value, such as its hot-pixel
+charge, or the value that follows from another setting, such as the number of lines cut
+by a truncated frame's fraction, or a window centered in the frame. Dead pixels and dead
+columns take either a fixed count or an expected count, and checking one of the two rows
+clears the other. A defect that the scene's camera or detector cannot draw is grayed
+out, and its tooltip says why. While the scene plants such a defect, its check box stays
+available, so you can take it out. When the camera's detector artifacts are turned on,
+each defect that the camera turns on says so in its title, and the camera's detector
+artifacts check box is grayed out when the camera would turn on a defect that the
+scene's detector cannot draw. The tab scrolls up and down only, and its groups fit the
+width of the window.
+
+The random pixel loss (the missing-data rate, in the detector group) and the cosmic-ray
+rate (in the detector noise group) work on every camera. The detector group also sets
+the image's saturation level. On a camera that delivers raw counts the
 navigator keeps using the camera's own level, so a scene can show how navigation copes
 with a detector that saturates early. A calibrated frame has no saturation level for the
 navigator to use.
@@ -206,11 +421,11 @@ Dead pixels and dead columns can also be given as a fixed ``count`` in place of
 ``expected_events``. An entry sets one of the two keys, never both. Every key defaults
 to 0, and an entry whose key, or whose ``count``, is 0 doesn't plant anything.
 
-With ``instrument_defaults`` on, the defects that every frame of the camera shows are
-turned on for you: hot pixels, banding, the readout dark, the bias structure, and
-column bloom on a raw Cassini camera, for example. An entry such as ``hot_pixels: {}``
-then plants the camera's own hot pixels, and a value you set in the entry replaces the
-camera's value for that key alone. Setting the entry's key to 0, as in
+With the ``detector_artifacts`` group turned on, the defects that every frame of the
+camera shows are turned on for you: hot pixels, banding, the readout dark, the bias
+structure, and column bloom on a raw Cassini camera, for example. An entry such as
+``hot_pixels: {}`` then plants the camera's own hot pixels, and a value you set in the
+entry replaces the camera's value for that key alone. Setting the entry's key to 0, as in
 ``banding: {probability: 0}``, turns that defect off.
 
 .. code-block:: yaml
@@ -228,12 +443,55 @@ each one is available on, and the key each one takes.
 Some defects arise in one kind of detector only. Hot pixels, column bloom, and
 radiation hits, among others, are CCD defects, and the limb bend and the prior-frame
 ghost are vidicon defects. If a scene asks for a defect its detector can't produce, the
-scene is refused when it is loaded. It is also refused if ``instrument_defaults`` would
-turn on one of its camera's defects that the scene's chosen ``detector_model`` can't
-produce. In the editor, if the scene's camera doesn't offer a defect or its detector
-can't produce it, the defect's entry is disabled, and its tooltip says why. If the
-scene already includes that defect, its entry stays enabled so that you can turn it
-off. The editor won't save the scene until you do.
+scene is refused when it is loaded. It is also refused if the ``detector_artifacts``
+group would turn on one of its camera's defects that the scene's chosen
+``detector_model`` can't produce. In the editor, if the scene's camera doesn't offer a
+defect or its detector can't produce it, the defect's entry is disabled, and its tooltip
+says why. If the scene already includes that defect, its entry stays enabled so that you
+can turn it off. The editor won't save the scene until you do.
+
+A body of your own
+==================
+
+A scene can define a body that no catalog knows, such as a made-up, very rough test
+body. The navigator keeps a table of what it knows about each cataloged body's shape,
+and a scene gives its own body an entry in that table by setting up to four keys on the
+body. The body needs a ``name``, because the table is looked up by name.
+The navigator looks the entry up under the body's own name, or under the name set in
+the body's ``nav_override`` when that changes it.
+
+``ellipsoid_rms_residual_km``
+   How far the body's limb strays from a smooth ellipsoid, in kilometers, as an RMS
+   value. A larger value makes the navigator trust the limb less.
+
+``crater_scale_km``
+   The size of the craters and other relief on the limb, in kilometers.
+
+``albedo_variation``
+   How much the brightness varies across the disc, as a fraction from 0 to 1.
+
+``shape_class_hint``
+   The body's coarse shape: ``regular``, ``irregular``, ``highly_irregular``, or
+   ``unknown``.
+
+A key you leave out takes the navigator's usual value for that body. The keys change what
+the navigator believes about the body, and the drawn body stays as the rest of the scene
+describes it, so give the body the roughness you want to see with the mesh keys. The
+entry holds for that one run and nothing else. A body's ``nav_override`` can set these
+keys too, to give the navigator values that differ from the body's own.
+
+.. code-block:: yaml
+
+   bodies:
+     - name: ROUGHY
+       shape_model: polyhedral_mesh
+       mesh_lumpiness: 0.5
+       semi_a_px: 40
+       semi_b_px: 40
+       ellipsoid_rms_residual_km: 12.0
+       crater_scale_km: 3.0
+       albedo_variation: 0.4
+       shape_class_hint: highly_irregular
 
 Rings in a scene
 ================

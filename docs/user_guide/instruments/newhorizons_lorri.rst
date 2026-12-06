@@ -19,9 +19,9 @@ Pipeline support
   (see :doc:`/user_guide/user_guide_ck_kernels`).
 * **Backplanes** -- supported.
 * **Mosaics** -- supported, body and ring.
-* **PDS4 bundles** -- not supported. The dataset defines a bundle name and a
-  label template directory, but the remaining hooks are unimplemented and the
-  configuration entry is a commented-out stub.
+* **PDS4 bundles** -- not supported. ``sd_create_bundle``
+  (:doc:`/user_guide/user_guide_pds4_bundle`) stops with a message saying that the
+  dataset does not produce PDS4 bundles.
 * **Simulator** -- supported, under the instrument key ``nhlorri``.
 * **Statistics** -- supported.
 
@@ -123,6 +123,16 @@ classified noisy. An image is no longer clean once more than 30% of its pixels
 are missing or more than 80% are overexposed.
 
 **Corrections applied at load.** None beyond what the host reader does.
+
+**Stars.** The faintest catalog star the navigator looks for depends on the exposure
+and the binning mode, and on the star's color: the camera has no filter and sees red
+stars brighter than their V magnitude says. At 1 s a star of the Sun's color is reached
+at magnitude 14.6 on an unbinned frame and 15.4 on a frame binned four by four, and a
+red star of B-V 1.5 about half a magnitude deeper. Each factor of ten in exposure
+reaches 2.5 magnitudes deeper. The navigator expects a star's light to spread with a
+Gaussian sigma of 0.9 pixels on an unbinned frame and 0.45 pixels on a binned one. Both were measured on
+cruise and Pluto-approach star fields, on frames where the stars alone fixed the
+pointing.
 
 **Provisional values.** The blank and noisy thresholds, the full-well figure,
 the expected-noise and read-noise figures, and the magnitude-offset table are
@@ -286,6 +296,8 @@ Known limitations
   value.
 * The blank and noisy thresholds and the full-well figure are placeholders, so
   the blank and noisy classifications are provisional.
+* On a long binned exposure the faintest star the navigator looks for is deeper than
+  the star catalog is complete, so some stars on the frame have no catalog entry.
 * The simulator's point-spread function for this instrument is a published
   estimate for unbinned frames; the curated image cohort's frames are binned
   four by four and cannot constrain it, and no per-readout-mode kernel exists.

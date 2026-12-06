@@ -54,12 +54,14 @@ Scene classes
                                 star scattered off catalog, or a lone star drowned
                                 in clutter); each carries an ``expected`` block
                                 asserted by the sim expected-outcome machinery
-  full_frame_cameras          - one realistic frame per camera it covers (not
-                                every cataloged camera has one): the
-                                camera's real frame size, its detector chain on,
-                                a realistic exposure, a pointing error the size
-                                real frames carry, and the camera's measured
-                                twist with roll fitting off as the cameras ship;
+  full_frame_cameras          - realistic frames from every cataloged flight
+                                camera, each at the camera's real frame size,
+                                with its detector chain on, a realistic
+                                exposure, a pointing error the size real frames
+                                carry, and the camera's measured twist (or,
+                                where none is measured, a placeholder its
+                                instrument chapter states) with roll fitting
+                                off as the cameras ship;
                                 its own test module navigates each scene once
                                 and applies all of its checks
   mixed_content               - two kinds of navigable content on one realistic
@@ -94,6 +96,17 @@ Scene classes
                                 combination real frames of that camera carry;
                                 its own test module navigates each scene once
                                 and applies all of its checks
+  camera_roll                 - full-size frames that plant a camera roll of
+                                a degree or so with roll fitting on, the
+                                content 300 px or more from the boresight so
+                                that an offset stated about the wrong point
+                                misses by several pixels: a lit limb and a
+                                terminator, a ring with edges in two
+                                directions, a body disc, a sparse star field,
+                                and stars with a small body whose technique
+                                does not measure the roll; its own test module
+                                navigates each scene once and checks each
+                                technique's answer in that full run
 
 Pixel convention
 ----------------
@@ -197,8 +210,9 @@ out.
                                      features render as
                                      confounders the navigator never learns), a
                                      catalog orbit (a_px, ae_px, long_peri_deg,
-                                     rate_peri_deg_per_day, m >= 2 modes,
-                                     edge_wave), an idealized
+                                     rate_peri_deg_per_day, radial modes,
+                                     inclination modes, edge_wave), an
+                                     outer_orbit for a band, an idealized
                                      declared_orbit_sigma, and truth-side
                                      orbit_error / albedo / phase_g -- the
                                      planted ephemeris error displaces only the
@@ -290,7 +304,7 @@ out.
   spk_error        (mapping, opt)    planted spacecraft-ephemeris parallax: dv_px, du_px,
                                      reference_range_km (needs range_km on each body
                                      and on the ring_system)
-  instrument_config (mapping, opt)   per-instrument config overrides deep-merged over
+  instrument_config (mapping, opt)   per-instrument config overrides merged over
                                      the named instrument's block (star_psf_sigma,
                                      noise.*, extfov_margin_vu, ...).  Omit to inherit
                                      everything; override individual keys to pin them
@@ -299,11 +313,21 @@ out.
                                      later camera-config change cannot shift the
                                      scene.  The block is what the navigator believes
                                      about the camera; the detector and noise blocks
-                                     set the image.  noise takes only the keys the
-                                     navigator reads (saturation_dn, marker_value,
-                                     read_noise_dn, star_flux_dn_per_s_vmag0,
-                                     by_binning).  A scene can't set data_units here;
-                                     the instrument's entry decides the frame's units.
+                                     set the image.  Each mapping merges key by key and
+                                     any other value replaces the block's.  A
+                                     source_image_filter whose kind differs from the
+                                     block's replaces the whole filter, so it must set
+                                     every key that kind needs; the same kind, or no
+                                     kind, changes keys of the block's filter.  Each
+                                     key takes the camera block's own type and range.
+                                     noise takes only the keys the navigator reads
+                                     (saturation_dn, marker_value, read_noise_dn,
+                                     star_flux_dn_per_s_vmag0).  Only the
+                                     generic camera reads the last two; a
+                                     scene for any other camera leaves them
+                                     out.  A scene can't set data_units here;
+                                     the instrument's entry
+                                     decides the frame's units.
   published_equals_truth (list, opt) truth paths (noise.read_noise_dn,
                                      optics.psf.sigma_v, ...) that instrument_config
                                      repeats on purpose.  Without it, a planted
@@ -403,22 +427,36 @@ The appearance keys are truth, which the navigator never sees:
                        most 0.1 (default 0, no relief)
   limb_relief_corr_deg the relief's correlation length, in degrees of surface
                        arc (default 15)
-  photometric_law      lambert (the default), lommel_seeliger, minnaert, or
-                       lunar_lambert
+  photometric_law      lunar_lambert (the default), lambert, lommel_seeliger,
+                       or minnaert.  The default blends Lommel-Seeliger and
+                       Lambert by McEwen's curve in the phase angle, so above
+                       about 104 deg it is Lambert.  A body takes another law
+                       by stating it.  The navigator's template is Lambert, so
+                       a scene that must match it states lambert, as the
+                       model-mismatch floors and the sphere scenes the
+                       phase, range, disc, blob, noise, and missing-lines
+                       sweeps start from do (the limb sweep's base keeps the
+                       default); at zero phase craters and relief slopes
+                       show only under lambert
   minnaert_k           the Minnaert exponent, a number (default 0.5)
+  normal_albedo        the surface's I/F when lit and viewed head-on at zero
+                       phase, a positive number that multiplies the law
+                       (default 1, a white surface; a haze layer's glow does
+                       not take it)
   shading             (polyhedral_mesh) flat (the default) or gouraud
   opposition_surge, albedo_texture, disc_texture, transits, atmosphere, and
   pose_scatter are blocks; the developer guide's simulator chapter describes
   each of their keys.
 
-A polyhedral_mesh body refuses each of thirteen keys, which the mesh renderer
+A polyhedral_mesh body refuses each of fourteen keys, which the mesh renderer
 would silently ignore: the ellipsoid-only appearance keys atmosphere,
 photometric_law, minnaert_k, opposition_surge, albedo_texture, disc_texture,
 transits, crater_fill, crater_min_radius, crater_max_radius,
-crater_power_law_exponent, and crater_relief_scale, and sub_observer_lat_deg,
+crater_power_law_exponent, crater_relief_scale, and limb_roughness_rms, and
+sub_observer_lat_deg,
 since a mesh body is turned by its pose_euler_deg instead. A mesh body's
-appearance keys are shading, limb_relief_rms, limb_relief_corr_deg,
-mesh_detail_octaves, and pose_scatter. The scene editor disables the controls
+appearance keys are shading, normal_albedo, limb_relief_rms,
+limb_relief_corr_deg, mesh_detail_octaves, and pose_scatter. The scene editor disables the controls
 for the refused keys on a mesh body. Switching a body to polyhedral_mesh in the
 editor moves the refused keys it carries out of the scene, and the status bar
 names them; switching it back to ellipsoid in the same session restores them,
@@ -460,11 +498,12 @@ the key's name says what the number means:
                                      rate modes: the expected number of events
                                      per second, drawn Poisson and uncapped.
                                      bright_dark_pairs expects this times
-                                     exposure_sec.  radiation_transients
-                                     expects this times environment_factor *
-                                     (exposure_sec + readout_dwell_sec): it
-                                     collects hits during the readout dwell
-                                     too
+                                     the integration time (exposure_sec plus
+                                     the camera's extra integration time).
+                                     radiation_transients expects this times
+                                     environment_factor * (integration time
+                                     + readout_dwell_sec): it collects hits
+                                     during the readout dwell too
   probability      (float in [0, 1]) every other mode except hot_pixels: the
                                      per-frame probability the mode fires at
                                      all (1.0 = always).  alternating_lines,
@@ -514,13 +553,21 @@ plane from the ascending node.
   features[]            width_px, side, wavelength_px,
                         density_wave_damping_px (the shape keys; see the
                         table below), tau, albedo, phase_g
-  features[].orbit      a_px (the semimajor axis, required), ae_px (the
-                        eccentricity times a_px), long_peri_deg,
+  features[].orbit      a_px (the semimajor axis; it or a_km is required),
+                        ae_px (the eccentricity times a_px), long_peri_deg,
                         rate_peri_deg_per_day
-  orbit.modes[]         m (an integer of at least 2: mode 1 is the base
-                        ellipse), amp_px, peri_deg (the longitude of one of
-                        the mode's m pericenters); the edge radius is
-                        a_px - amp_px * cos(m * (lam - peri_deg))
+  orbit.modes[]         m (an integer from -90 to 90; 0 is a breathing mode),
+                        amp_px, peri_deg (the longitude of one of the mode's
+                        m pericenters at the ring epoch),
+                        pattern_speed_deg_per_day (the rate peri_deg turns);
+                        each mode takes amp_px * cos(m * (lam - peri))
+                        off the ellipse's radius, or amp_px * cos(peri)
+                        for m = 0, and the modes' terms add
+  orbit.inclination_modes[]
+                        m (an integer from 1 to 90), amp_px, node_deg,
+                        pattern_speed_deg_per_day; the edge's height above
+                        the plane is amp_px * sin(m * (lam - node)), drawn
+                        on the image side only
   orbit.edge_wave       amp_px, wavelength_px (an arc length along the orbit),
                         edge_wave_damping_deg (at most 360/pi, about
                         114.59), lam0_deg (the launch longitude)
@@ -535,7 +582,7 @@ plane from the ascending node.
                         and a propeller {length_deg, width_px, contrast}
 
 A mode's peri_deg is its own longitude, apart from mode 1's long_peri_deg.  It
-stays fixed in time (rate_peri_deg_per_day precesses mode 1 only),
+turns only at its own pattern speed (rate_peri_deg_per_day precesses mode 1 only),
 orbit_error.delta_long_peri_deg doesn't shift it, and
 declared_orbit_sigma.sigma_long_peri_deg doesn't describe it.
 
@@ -545,13 +592,26 @@ envelope.  A wave feature's envelope decays radially, over ring-plane pixels
 outward of its launch radius.  An edge wave's envelope decays in longitude,
 over degrees downstream of its launch longitude.
 
+Each catalog length has a km twin of its _px key (a_km, ae_km, amp_km,
+width_km, delta_a_km, delta_ae_km, sigma_a_km, and sigma_ae_km), and a block
+sets at most one key of each pair.  The ring system's km_per_pixel turns km into
+ring-plane pixels, so a system with a length in km sets km_per_pixel and
+range_km.  An orbit's radial lengths take the unit of its semimajor axis, and
+so does its orbit_error; an edge wave's amp_px and wavelength_px stay in
+ring-plane pixels on either kind of orbit.  A band's outer_orbit takes every key of orbit, in the
+same unit, with a larger semimajor axis.
+
 Each kind of feature takes its own radial shape keys.  Every kind requires kind,
-tau, and an orbit with orbit.a_px.  The validator rejects a shape key on a kind
+tau, and an orbit with orbit.a_px or orbit.a_km.  The validator rejects a shape key on a kind
 that does not take it, so a stray key cannot silently author a different
-feature.
+feature.  A one-of key places a band's outer edge: a ringlet and a gap set
+exactly one of width_px, width_km, and outer_orbit, and a ramp sets exactly one
+of width_px and width_km.
 
   key                      ringlet   gap       edge      ramp      wave
-  width_px                 required  required  rejected  required  rejected
+  width_px                 one-of    one-of    rejected  one-of    rejected
+  width_km                 one-of    one-of    rejected  one-of    rejected
+  outer_orbit              one-of    one-of    rejected  rejected  rejected
   side                     rejected  rejected  optional  optional  rejected
   wavelength_px            rejected  rejected  rejected  rejected  required
   density_wave_damping_px  rejected  rejected  rejected  rejected  required

@@ -176,6 +176,10 @@ image origin, the two cannot be compared, so neither a wider distortion cohort
 (#561) nor any decision to enable fitting again rests on solid ground. Do the
 convention first.
 
+Disc part done in the #126 PR: `BodyDiscCorrelateNav` still searches about the
+body center and converts only its reported offset to the field-of-view center,
+`d = R^T (s - (R - I)(P - C))`. The other techniques remain open.
+
 ### #561 — the distortion cohorts sample too little
 
 Per-instrument twist verdicts come from cohorts that vary from 225 images over
@@ -669,8 +673,13 @@ Stars:
 - **#785** — WAC star answers near the extended-FOV margin are zeroed by the
   `at_edge` rule though the star windows reach farther, refusing whole
   observations the stars answer (one window per camera is #830).
-- **#787** — the star model emits no features when its noise estimate is 0;
-  five of eleven such frames were navigable on stars.
+- **#787** (#1244) — the star model emits no features when its noise estimate
+  is 0; five of eleven such frames were navigable on stars.
+- **#1269** (this PR's work: `rf_nav_1275_anchors_noise`) — the noise
+  estimate left out an exactly constant background along with fill, so on a
+  frame constant apart from a few cosmic rays it scaled with their
+  brightness. Below a tenth of informative responses it is now the count
+  floor (0.494 for whole-number data, 0 otherwise).
 - **#852** — StarRefineNav gives a clipped star the largest weight although
   its centroid is the least reliable; #754 handles a flat clipped core in
   raw frames, not a calibrated one.
@@ -777,9 +786,126 @@ where they differ).
   PSF-blurred image; investigate blur-matching the model
   (`nav_model_body.py`) at high resolution. Investigation first: measure
   whether it actually moves offsets on library close-flyby frames.
-- **#130** — per-instrument star limiting magnitudes measured from real
-  star fields (a small campaign over the library's star classes;
-  coordinate with #233's measured-SNR work — same frames, same tooling).
+- **#130** (done for Galileo SSI, Voyager ISS and New Horizons LORRI,
+  2026-11-25; Cassini ISS in this PR, with #1257) — per-instrument star
+  limiting magnitudes measured from real star fields. Each of the four
+  instruments now computes a photometric limit from the generic
+  `star_photometry` sub-block of each camera's typed camera block (#1029;
+  `voyager_iss` split into one block per camera), measured with
+  `util/star_photometry` on star fields whose pointing the stars alone fix.
+- **#342** (done, 2026-11-25, with #130) — `star_psf_sigma` was a 3.0
+  placeholder on Galileo, Voyager and LORRI. The measured sigmas live in
+  each camera block's `star_photometry.psf_sigma`, per readout mode on
+  Galileo and per binning mode on LORRI; Voyager 1's stays a marked placeholder (three measurable frames).
+- **#1321** (this PR) — the archive's despike step cuts the cores of faint
+  Voyager stars, which the navigator finds on GEOMED. Measured on 83
+  Voyager 2 frames with the raw cores put back into GEOMED: the pointing
+  error does not change overall (median 0.68 px over 49 frames, 6 better
+  and 6 worse by more than 0.1 px), so the navigator is unchanged. A cut
+  star reads up to 44% faint and fits 0.1-0.5 px wider, so
+  `util/star_photometry` now flags such stars (`core_cleaned`) and leaves
+  them out of the aperture correction, the zero point, and the PSF summary.
+  #1263 and #1311 get this by rerunning the tools.
+- **#1210** (this PR, with #1257) — UCAC4 stars at V 8-9 keep magnitudes
+  0.5-0.9 mag too faint after the catalog reduction's correction, which
+  stops at V 8.0; found by the #130 measurement on all three cameras. The
+  correction now reaches UCAC4 aperture magnitude 10.0.
+- **#1257** (this PR) — UCAC4 stars used the aperture magnitude as Johnson
+  V. They now take APASS V, else V from 2MASS J - K, else the aperture
+  magnitude plus the mean offset, and the #130 star photometry is refitted
+  against the new magnitudes. Each camera's `star_photometry` gains a
+  measured `color_term` (camera magnitude V + c (B - V)), which the star
+  limit, the predicted DN, and the effective SNR read. Cassini ISS is
+  measured here too (650 tour star fields), replacing its exposure-only
+  limit, and `min_detectable_dn` may give a table by gain state, which
+  Cassini and Galileo now use.
+- **#1295** — APASS V and B-V carry most of LORRI's remaining star
+  zero-point scatter; found by #1257.
+- **#1296** — the star-limit fit leaves out UCAC4 stars brighter than V 9.5,
+  which the reduction now corrects; found by #1257.
+- **#1297** (this PR's work: `rf_nav_1310_star_list`) — star overlap
+  marking compares magnitudes with a signed difference; found by the
+  CodeRabbit CLI on #1257.
+- **#1310** (this PR's work: `rf_nav_1310_star_list`) — saturation
+  candidates past the star limit stay in the star list after the bright-end
+  correction; found in #1304's review.
+- **#1408** (this PR's work: `rf_nav_1408_obs_config`) — **Done in this PR.** The
+  navigator's models read the observation's own configuration; found by the
+  simulator session.
+- **#1298** — LORRI 1X1 frames lose star answers with the joint color term;
+  found by #1257's comparison.
+- **#1299** — the Cassini star limit ignores the extra noise of long
+  exposures; found by #1257's Cassini measurement.
+- **#1300** — the star-limit fit reads narrow filters' offsets too bright;
+  found by #1257's Cassini measurement.
+- **#1302** (this PR) — **Done in this PR.** Cassini moon frames
+  (N1669606966_1, N1597846115_2) disagreed with their library truths once
+  #1257's Cassini limit predicted stars in them. The first reading was a
+  false lone-star match; the stars refuted it. Both frames' stars sit on
+  image sources at the star answer and on empty sky at the recorded truth.
+  The operator approved moving both truths to the stars' offset, so neither
+  frame is an expected failure, and N1597846115_2 left #867's list.
+- **#1303** — the Cassini methane-filter star field N1461997416_1 loses its
+  stars under the narrow-filter limit (library expected failure); found by
+  #1257's Cassini limit.
+- **#1312** (this PR) — **Done in this PR.** A lone-star match on Calypso's
+  limb became the primary technique on N1644757096_1 (library expected
+  failure); found by #1257's Cassini limit. A lone source must now stand on
+  an even background (clear sky, or a background spread at most
+  `one_star_max_background_spread` of its peak); the frame passes, and no
+  other answer on 803 frames with independent star fixes moves.
+- **#1270** (this PR) — the star-photometry tools' noise floor took its
+  quantization step from the gap to an outlier the clipping had rejected.
+- **#1271** (this PR) — the star-photometry pointing vote refined only its
+  best-ranked tier and paired stars with peaks outside the search window.
+- **#1272** (this PR) — the star-limit fit wrote undefined values as bare
+  `NaN` tokens and reported an unconverged completeness fit as a value.
+- **#1337** (this PR) — **Done in this PR.** A star whose core reaches the
+  saturation level is centered, in all three star techniques, by an attempt
+  at a Gaussian fit to its unclipped pixels that takes each clipped pixel as
+  a lower bound and leaves missing pixels out, in place of the moment, which
+  clipping biased by a few hundredths of a pixel. A flagged core keeps the
+  moment when the clipped pixels run as long as the box, the nominal width is
+  below the fit's floor, too few unclipped pixels remain, or the fit fails or
+  leaves the box. Real Cassini frames clip at the 4095 DN converter ceiling
+  at 12 and 29 e/DN, so the camera blocks' 4095 DN stands. With the
+  simulator's full wells set from real frames (merged), the simulated narrow
+  angle sweeps clip at 4095 DN and show the fit: the bright field recovers
+  to a median 0.0012 px (0.075 px with the moment) and the dim field to
+  0.0009 px (0.009 px). Nine simulator baselines and the planted-rotation
+  scene's known-error bands move with it. The 95 e/DN flag levels are set in
+  #1350.
+- **#1350** (this PR) — **Done in this PR.** The Cassini saturation flag reads
+  the frame's own level. A camera block's `noise.saturation_by_state` table,
+  keyed by readout mode and gain state, lowers the 4095 DN ceiling where the
+  full well comes first: 1500 DN for narrow angle and 1150 DN for wide angle
+  full frames at 95 e/DN, set from 125 and 153 sampled real frames with the
+  evidence beside the values. A camera's `unreliable_edge_columns` table takes
+  the first and last column of a summed frame out of the sensor mask, since
+  they read 1.4 to 1.8 times their neighbor.
+- **#1232** (this PR) — a capped single-star answer lowered a shared star
+  witness's confidence. A unique match now leaves the witness's confidence
+  mean when a fit to more stars that it did not seed agrees within
+  `unique_match_settled_sigma` (1.5); no offset moves, 130 of 803 answers
+  rise to high (none more than 0.88 px from its fix), four library sidecars
+  are re-pinned to high, and 14 simulator baselines and two scene tiers are
+  regenerated in this PR, reviewed by the simulator session.
+- **#1327** (this PR) — the Cassini star photometry depended on its own
+  color term: the measurement kept each frame's catalog list by camera
+  magnitude, and one NAC frame whose list reached the star budget carried
+  the fitted color term. The lists are now kept by V, a frame at the budget
+  is left out of the fit, the fit reports frame-resampled uncertainties,
+  and the Cassini values are refitted.
+- **#1334** (partly this PR: each measurement record holds its frame's
+  galactic latitude, and the Cassini zero point leaves out frames within
+  5 degrees of the galactic plane) — the star photometry fit takes crowded,
+  dust-reddened galactic-plane frames at face value. Open: a crowding flag
+  measured from the image, and the developer-guide note on reddened stars.
+  New Horizons LORRI (198 of its 342 frames with a pointing fix lie within
+  5 degrees of the plane) and Voyager would move under the same rule.
+- **#1211** — the Galileo 1990 cruise star frames read 0.4-1.7 mag fainter
+  than the 1992 frames at the same settings; the star limit uses the 1992
+  scale until this is explained.
 - **#239** — implement the sub-5 px body policy the operator settled on
   (expected-failure curation); the open work is the targeted diameter-
   filtered cohort scan for a qualifying single-body frame.
@@ -794,6 +920,64 @@ where they differ).
 - **#579** — the logged star-smear summary projects one sky direction, the
   frame center, so it reads zero on a rolling frame where the smear is
   largest at the corners. A log line, not a navigation input.
+- **#1207** (done: the context carries the missing-data mask, and the star
+  refinement and the blob leave lost pixels out and drop a star or blob
+  whose lost pixels would move a model of it by more than a fifth of the
+  technique's model-error sigma, 2026-11-26) — `StarRefineNav` and
+  `BodyBlobNav` centroided lost lines as zero-valued data. #1164, the disc
+  correlation's form of the same fault, is still open and can read the same
+  mask.
+- **#1245** (this PR's work: `rf_nav_1245_unread_star_lines`) — the star
+  unique match counted predicted stars that an offset puts in lines a
+  truncated readout never read as absent, and let them vote against a pair.
+  Such a star is now counted neither way unless found. #1249 (navigate
+  truncated readouts whose read lines hold features) follows it.
+- **#1275** (this PR's work: `rf_nav_1275_anchors_noise`) —
+  `StarFieldFromCatalogNav`'s wide-offset fallback takes its anchors from
+  the brightest catalog stars, which on a truncated readout can all fall in
+  the unread lines (N1849746145); found by #1245. A star no offset puts on a
+  read pixel now leaves the catalog, and the anchors prefer stars predicted
+  on read pixels.
+- **#1249** (this PR's work: `rf_nav_1249_truncated_readouts`) — the image
+  classifier refused every frame with more than 30% of its pixels missing,
+  so a truncated readout was refused however much the lines it read out
+  held. The lines on which every pixel is missing now never refuse a frame
+  by themselves (operator 2026-11-28: the techniques judge whether the lines
+  read out hold a star pattern, a body, or a ring); only the other missing
+  pixels count against `max_missing_frac_clean`.
+- **#1279** — the classifier's background gradient score, the ring annulus
+  correlation, the body model's detection SNR, the Titan haze fit, and the
+  star field's source detection still read the filled unread lines as data;
+  found by #1249.
+- **#1280** (done: closed, because #1249 removed the read-out limit it was
+  to measure, operator 2026-11-28) — Galileo SSI, Voyager ISS, and New
+  Horizons LORRI set `min_read_line_frac` to 0.70 until a sample of their
+  truncated frames measures it; found by #1249.
+- **#1281** — on N1719311354, a truncated F ring frame, `RingEdgeNav`
+  answers 1.5 px from a 19-star consensus at medium tier and outweighs the
+  one star read out; found by #1249.
+- **#1251** (this PR's work: `rf_nav_1251_missing_pixels`) — the noise
+  estimate, the cosmic-ray mask, and the gradient and edge distance-transform
+  images read the filled missing pixels as data, so a boundary between read
+  and lost lines was an edge the DT techniques could fit. All three now leave
+  the missing pixels out, and no edge lies on a missing pixel.
+- **#1253** (this PR's work: `rf_nav_1251_missing_pixels`) — the star
+  refinement's detection read each missing pixel near a star as the 25th
+  percentile of the whole region, which beside a bright ring or limb is
+  brighter than the star's own sky. Each missing pixel now reads as the 25th
+  percentile of the present pixels in its own centroid box.
+- **#1325** (this PR's work: `rf_nav_1251_missing_pixels`) — the image-quality
+  check counted a marker at or above the saturation threshold as saturation,
+  and with a blank limit of 0 let a frame with no pixel read pass as clean.
+  The saturated share now counts read pixels only, and a frame with no pixel
+  read is blank.
+- **#1146** (this PR's work: `rf_nav_1146_star_field_raw_hits`) — on raw
+  star fields `StarFieldFromCatalogNav` matched only its 30 brightest
+  detections, and cosmic-ray hits and hot pixels, as wide as a star, filled
+  them. With more detections than `max_sources`, those agreeing with the
+  catalog at one offset beyond chance now enter first. Overlaps #764, whose
+  fix in the frozen #766 sets aside peaks sharper than a star; #764 stays
+  with that stack.
 - **#836 / #994** — the star model sometimes emits one catalog star twice
   under one feature ID (#836, 23 of 1986 F ring and spokes frames). #994 is
   a likely cause: the catalog reduction queries magnitude bins whose ends
@@ -854,6 +1038,21 @@ where they differ).
     and its raw-versus-gradient choice flips, under a 1e-8 s time change;
     find the comparison sitting on a tie. Its `ncc_peak` field holds the
     PSR, which the name does not say.
+  - **#1044** (this PR's work: `rf_nav_1044_disc_auto_mode`) — in auto mode
+    a pass that found no peak (quality -inf, offset (0, 0), not at the edge)
+    beat a pass whose peak sat at the search window's edge, so the
+    correlation reported no peak although one mode had found one. Finding a
+    peak is now the first tier of the choice.
+  - **#1050** (this PR's work: `rf_nav_1044_disc_auto_mode`) — bright
+    structure the disc template leaves out (a far body's crescent, rings,
+    saturation spill) pulls the disc refinement. Masking it out of the
+    refinement made the answers worse on real and simulated frames, so the
+    final pass now measures the pull instead: it refines the winner again with
+    the light beyond 2 px of the template replaced by the sky level, and adds
+    the move in quadrature to the disc's sigma (`outside_light_shift_px`).
+    The answer itself is unchanged. The haze-crescent locks
+    (`titan_crescent_horns`, 10.2 px) are whole-pixel locks the probe cannot
+    reach.
 - **#824** — a `calibrated_if` camera block that omits `noise.marker_value`
   defaults to NaN, but every real calibrated product the navigator reads
   (Cassini CALIB, Voyager GEOMED) marks missing pixels with 0; comments
@@ -966,8 +1165,13 @@ where they differ).
   window rather than by where the limb can be (#403), the flat arc-residual
   cap that behaves as a size-dependent gate (#404), the uncharacterized
   extreme-phase edge (#401), and opaque-ring masking that refuses frames
-  visible through the C ring or the gaps (#402). The ensemble has never been
-  exercised on the oblique covariance the fit reports (#400). Two
+  visible through the C ring or the gaps (#402). Tests now pin the
+  ensemble's merge, agreement test, and tier on the oblique covariance the
+  fit reports (#400, in review); the merge keeps the ellipse's orientation
+  and the Mahalanobis test respects it, and by the operator's decision of
+  2026-11-26 the tier reads the fused ellipse's major semi-axis rather than
+  the larger image-axis sigma, so it no longer depends on the ellipse's tilt
+  (no library tier moves). Two
   extensions are filed: a haze-radius table accumulated from production
   fitted radii, which would pin the radius and remove the dominant
   along-track error (#397), and a correlation refinement stage on the
@@ -1491,9 +1695,11 @@ asserts the generated half matches the registries.
   names. `NavTechnique.name` and every name in results and metadata stay
   as they are, and no rename shim is kept: an old block name in an
   override is refused as an unknown key. Applied for the DT family
-  (`body_limb`, `body_terminator`, `ring_edge`); the correlation and
-  centroid family and the star and haze family follow with their #1032
-  PRs, and #411 closes with the last of them.
+  (`body_limb`, `body_terminator`, `ring_edge`), the correlation and
+  centroid family (`body_disc_correlate`, `body_blob`, `ring_annulus`),
+  and the star and haze family (`star_field_from_catalog`, `star_refine`,
+  `star_unique_match`, `titan_haze`); every technique block is renamed,
+  and #411 closes with the last family's PR.
 - **#427** — the config top-level namespace mixes domain objects, pipeline
   stages, instruments, output products, and infrastructure on no stated
   axis, with `general` as the catch-all. Lifting `logging` out of `general`
@@ -1511,7 +1717,11 @@ asserts the generated half matches the registries.
   simulator only and changes no navigator config. Deferred by the
   operator on 2026-11-17 with #1029 (the navigator camera blocks) and
   #1032 (every other section, and deleting the packaged keys nothing
-  reads); resumed on 2026-11-23, starting with #1032.
+  reads); resumed on 2026-11-23, starting with #1032. The operator ruled on
+  the layout on 2026-11-27: five groups (`deployment`, `sky`, `instruments`,
+  `navigation`, `products`), `general` and `offset` dissolved, file prefixes by
+  group, and old paths refused with no shims. Done (2026-11-29) in one PR on
+  branch `rf_nav_427_config_groups`, which also does #712.
 - **#141 / #142** — dedup the CLI driver preamble and cloud-task loop;
   fix the dropped `extra_params` and the ImageFiles cardinality
   disagreement.
@@ -1543,9 +1753,17 @@ asserts the generated half matches the registries.
   at zero rotation, each rotation sample is scored by one correlation,
   and the full pyramid runs again only at a nonzero winner
   (5.7-12x faster; the winning angle can differ from the old grid's,
-  see PR #1042). Accuracy part open as #1040 (the
-  sampled score misses a planted roll); turning rotation on for Voyager
-  stays an operator decision.
+  see PR #1042). Done with #1040 (rotation search): a scan of 11
+  angles on quarter-size surfaces, then a joint refinement of rotation
+  and shift to the NCC's maximum (at full resolution within one scan
+  step of the quarter-size answer), then one single-mode pyramid at the
+  refined angle;
+  recovers planted 0.4 and 2.0 deg rolls to 0.02 deg. #1040 stays open
+  for its 0.05 px offset criterion: the disc pyramid lands 0.21-0.24 px
+  from the planted offset at the true roll and at zero roll alike, so the
+  floor is the simulated disc against the predicted one, not rotation.
+  Turning rotation on for Voyager and Galileo stays an operator
+  decision (#744).
 - **#118** — config validation system: schema per section, unknown-key
   rejection, type/range checks at load
   (`src/spindoctor/config/config.py`); pairs well with #176's
@@ -1580,7 +1798,7 @@ asserts the generated half matches the registries.
     `from_mapping` methods and the 18 `DEFAULT_*` copies deleted, the 16
     ensemble scalars, `DEFAULT_TIER_THRESHOLDS`, and
     `DEFAULT_RELIABILITY_THRESHOLDS`)
-  - [ ] technique confidence and tuning, two or three PRs by family,
+  - [x] technique confidence and tuning, two or three PRs by family,
     each renaming its families' blocks to snake_case (#411; operator,
     2026-11-23)
     - [x] the shared machinery and the DT family (done: the `techniques`
@@ -1595,10 +1813,28 @@ asserts the generated half matches the registries.
       `load_technique_tuning`, and `validate_registered_confidence_specs`
       deleted; the families not yet typed keep their class-named blocks
       and a mapping of numbers for their tuning)
-    - [ ] the correlation and centroid family (`BodyDiscCorrelateNav`,
+    - [x] the correlation and centroid family (`BodyDiscCorrelateNav`,
       `BodyBlobNav`, `RingAnnulusNav`), with `load_ncc_covariance_tuning`
-    - [ ] the star family and `TitanHazeNav`; `load_model_error_floor`
+      (done: `NCCCovarianceTuning` is the schema type of the three
+      covariance terms; `RingAnnulusNav`'s `Tuning` is that type,
+      `BodyDiscTuning` extends it, and `BodyBlobTuning` declares the two
+      terms it reads; their blocks are `body_disc_correlate`, `body_blob`,
+      and `ring_annulus`; `load_ncc_covariance_tuning` and its three
+      0.0 fallbacks deleted; `load_model_error_floor` stays for the star
+      family and `TitanHazeNav`)
+    - [x] the star family and `TitanHazeNav`; `load_model_error_floor`
       and the mapping form of a technique's tuning go with the last family
+      (done: `StarUniqueMatchNav`, `StarRefineNav`, and
+      `StarFieldFromCatalogNav` declare `Tuning` types on a shared
+      `StarTuning` in `star_tuning.py`, and `TitanHazeNav` declares
+      `TitanHazeTuning`; their blocks are `star_unique_match`,
+      `star_refine`, `star_field_from_catalog`, and `titan_haze`; the
+      range checks their constructors made by hand are field types, and
+      the PSF-fit box's oddness is a rule; the three int flags are
+      booleans; `load_model_error_floor` deleted, since every packaged
+      floor is one scalar per technique; `UntypedTuning`, the class-name
+      block key, and `NavTechnique`'s untyped `Tuning` and `tuning`
+      defaults deleted)
   - [x] the logging section (done: parsed at load into `LoggingSection`,
     with each `programs` block a `ProgramLogging`; module keys checked
     against the technique and model registries and `OTHER_LOG_KEYS`,
@@ -1615,16 +1851,80 @@ asserts the generated half matches the registries.
     `feature_emission.ring_annulus.planets` that is not in `planets` is
     refused, and so is a `bodies.geometric_albedo` key not in upper case;
     it also made the FOV distortion tool's star cap take effect, #1176)
-  - [ ] `rings` with the ring catalogs, and `body_shape` (step 6b)
-  - [ ] `general`, `environment`, `offset`, `results_tree`, `backplanes`,
-    and `pds4`
-  - [ ] #1029: the camera blocks, after the simulator's #1023 and #1024;
-    no earlier step waits for it
-  - [ ] `load_nav_config`, `AttrDict` off the config path, and one test
-    fixture for config overrides; #118 and #1001 close here. Until this
-    step parses the whole tree, a top-level section nothing types (for
-    example the deleted `fuzzy_satellites`) is still accepted silently in
-    an override
+  - [x] `rings` with the ring catalogs (done: step 6b, split from
+    `body_shape`; parsed at load into `RingsSection`, each planet's
+    catalog a `RingCatalog` of `RingFeatureEntry` features whose edges
+    are tuples of `RingModeEntry`; an entry that sets `a` is the base
+    orbit and any other is a perturbation, since the Saturn catalog holds
+    a mode-1 perturbation and `mode` alone cannot tag them;
+    `RingFeature.from_config` (now `from_entry`), its parsing helpers,
+    `validate_no_date_overlaps`, `_require_positive_finite_planet_scalar`,
+    the render-time epoch checks, and the hand-written checks of
+    `RingBaseOrbitMode`, `RingPerturbationMode`, `RingEdgeData`,
+    `RingFeature`, `RingFeatureFilter`, and `RingsRenderContext` on catalog
+    values deleted; a `rings.ring_features` planet not in `planets` is
+    refused)
+  - [x] `body_shape` (done: step 6b's second part; parsed at load into
+    a mapping of `BodyShapeEntry`, every key `X | None = None` so an
+    absent key still takes the next tier; `shape_class_hint` is a
+    `Literal`; `load_body_shape` reads the typed entry, and its
+    `_yaml_entry_for` and `_YAML_FIELDS` deleted; the upper-case body
+    rule moved from `BodiesSection` into `TypedSections`, covering
+    `bodies.geometric_albedo` and `body_shape` with one message; the
+    unread `albedo_mean` is not a key; `spice_orbital_residual_km` and
+    `min_blob_diameter_px` are keys, as the old loader read them, so #766's
+    `spice_orbital_residual_km` entries load as they are)
+  - [x] `general`, `environment`, `offset`, and `results_tree` (done:
+    parsed at load into `GeneralSection`, `EnvironmentSection` (every key
+    optional, a packaged file that sets none), `OffsetSection`, and `TreeTuning`;
+    `get_results_tree_tuning`, its unknown-key check, `TreeTuning`'s five
+    defaults, and the literal copies of the upsample factor 128 in three
+    modules deleted; the tree readers take the tuning as a required
+    argument; the flag, then config, then environment-variable order
+    unchanged)
+  - [x] #1029: the five real camera blocks (done: each camera block parses
+    into one generic `CameraBlock` in `config/sections_camera.py`, with
+    nested `Noise`, `BinnedNoise`, `QualityThresholds`, `MagOffset`, and a
+    source-image filter tagged by `kind`; the camera sections are found by
+    `data_units` and each becomes a `TypedSections` field, read through
+    `Config.camera_block`; a key the camera's `data_units` does not read
+    is refused, and Voyager ISS's three unread DN noise keys deleted;
+    `partial_dropout_min_frac` became a key of each camera's
+    `image_quality_thresholds`, and `noise.marker_value` a `FloatOrNan`,
+    a finite-or-NaN float added to the schema core;
+    `Config._validate_camera_blocks`, `Config._validate`, the literal
+    fallbacks of `instrument_settings_from_obs`, `_resolve_mag_offset`,
+    and the source-image filter, the threshold defaults of
+    `ImageQualityThresholds`, `required_finite_float`, and the readers'
+    own range checks deleted; the simulator's `sim` block stays untyped
+    at load until the simulator types it with the same type, and is
+    parsed through `as_camera_block` where the navigator reads it)
+  - [x] `backplanes` and `pds4`, the second half of the step above (done:
+    parsed at load into `BackplanesSection` and a `Pds4Section` whose
+    fields come from each registered dataset class's `PDS4_CONFIG_KEY`, in
+    `config/sections_products.py`; a lower-case `target_lids` key, a
+    wrapped index range given one end, and a `pds4` entry under a key no
+    dataset gives are refused at load; the read-site `method`/`units`
+    checks, the getattr-with-default reads, the `str()`/`float()` casts,
+    Cassini's `_dataset_name_for_pds4_config` and
+    `_default_pds4_template_dir`, and the Voyager, Galileo, and LORRI
+    `pds4_bundle_template_dir`/`pds4_bundle_name` fallbacks deleted)
+  - [x] `load_nav_config`, `AttrDict` off the config path, and one test
+    fixture for config overrides; #118 and #1001 close here (done:
+    `load_nav_config(paths, *, overrides)` reads, merges, and parses the
+    whole tree into one `NavConfig`, `TypedSections` renamed, so an
+    unknown top-level section such as the deleted `fuzzy_satellites` is
+    refused at load with its file; `Config` holds the current `NavConfig`
+    and its override layers, and `category()`, the raw merged dictionary,
+    and `AttrDict` itself deleted, nothing else having used it, so #552
+    and #39 concern a deleted class; `resolved_config_hash` hashes the
+    parsed configuration; the `nav_config_with` fixture layers an
+    in-memory override over the packaged files, the test sites that wrote
+    an override file moved onto it, and the six section helpers at the
+    `tests/` root merged into `tests/packaged_sections.py` with one cached
+    loader, #1267's test-helper part; #1267's source part merged `dt_tuning.py`,
+    `correlation_tuning.py`, and `star_tuning.py` into `technique_tuning.py`, and
+    `sections_body_shape.py` into `sections_models.py`)
 
 ## Track E — Test and documentation debt
 
@@ -1743,6 +2043,8 @@ asserts the generated half matches the registries.
   that makes real results trees.
 - **#525** — 29 test modules exceed the 1000-line module cap the rulebook
   sets for source (counted 2026-11-17).
+- **#1336** — split `nav_model/stars/catalog.py`, which passed the 1000-line module cap,
+  into the `catalog` package of helpers, query, and reduce modules. Done in this PR; no behavior change.
 - **#473** — the test suite claims Windows support while using POSIX-only
   constructs. Decide which is true and make the suite match it.
 - **#530** — Cassini fixture clock seconds do not follow from their epochs,
@@ -1794,7 +2096,7 @@ CI and test infrastructure:
   scans two volumes rather than 91). Done: CI no longer sets
   `PDS3_HOLDINGS_DIR`, so the tests marked `REQUIRES_PDS3_HOLDINGS` skip
   there and run locally against a local holdings tree.
-- **#832** — CI test jobs have hung for six hours and segfaulted in a PyQt6
+- **#832** (this PR's work: `rf_nav_832_ci_qt`) — CI test jobs have hung for six hours and segfaulted in a PyQt6
   editor test, on code that passes on every other Python version of the
   same commit. Check whether the Qt tests run headless, and whether a
   per-test timeout should make a hang fail in minutes and name the test.
@@ -1813,6 +2115,25 @@ CI and test infrastructure:
   `REQUIRES_PDS3_HOLDINGS`, because #820's fix stopped setting
   `PDS3_HOLDINGS_DIR` there and the live archive was their only source.
   Run them in CI again once a more reliable holdings source exists.
+- **#1194** (this PR's work: `rf_nav_1194_qt_fixture`) — the Qt fixture
+  test failed now and then in full parallel runs. The cause: a manual
+  navigation pass built a `QApplication` when the process had none and
+  dropped it on return, so the manual-navigation tests destroyed one, and
+  the UI fixture later built a second in the same worker. The pass now
+  keeps its application until the process exits. #144 (QApplication
+  lifetime) still covers the dialog's and the backplane viewer's copies of
+  the old pattern.
+- **#1343** (this PR's work: `rf_nav_1343_shutter_offset_limit`) — the
+  Cassini star limit used the commanded exposure, so on short frames it was
+  too faint by 2.5 log10(t / (t - offset)), 0.84 mag at 5 ms on the NAC. The
+  camera blocks' `star_photometry` now carries `shutter_offset_sec`, the mean
+  over the detector of CISSCAL's total offset (2.6946 ms NAC, 2.0692 ms WAC),
+  and the limit uses the exposure less it.
+- **#1401** (this PR's work: `rf_nav_limb_residuals`) — the body-shape table's
+  `ellipsoid_rms_residual_km` for Enceladus, Tethys, Dione, and Rhea were rounded
+  readings of Thomas et al. 2007 Fig. 8, and Pluto's and Charon's were estimates.
+  They now carry the sourced readings (0.44, 1.25, 0.59, 1.00, 1.57, and 1.70 km),
+  each with its citation updated.
 
 Documentation bugs:
 
@@ -1843,10 +2164,11 @@ same change.
 - **Voyager ISS:** #19 — star navigation broken; overlaps the per-camera
   Voyager distortion split (#355) and limiting-magnitude (#130) work, so
   schedule together. Rotation fitting is off: its cost is fixed (#126,
-  done), and turning it on waits on its accuracy (#1040) and an
+  done) and its accuracy mostly (#1040), and turning it on waits on an
   operator decision.
 - **Galileo SSI:** #18 — star navigation broken (same cluster).
-- **New Horizons LORRI:** #2 — PSF sigma calibration; #138 — decide and
+- **New Horizons LORRI:** #2 — PSF sigma calibration (done with #130 and
+  #342, 2026-11-25: 0.9 px unbinned, 0.45 px binned); #138 — decide and
   enforce the `_eng` product policy; #33 (deferred) — new instrument
   kernel.
 - **Ring models:** #82 Jupiter, #81 Uranus, #83 Neptune — extend the

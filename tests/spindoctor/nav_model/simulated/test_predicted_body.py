@@ -9,20 +9,24 @@ import math
 from typing import Any
 
 import numpy as np
+import pytest
 
 from spindoctor.nav_model.simulated.predicted_body import (
+    BODY_PEDESTAL,
+    UNLIT_BODY_BRIGHTNESS,
     predicted_silhouette,
     predicted_silhouette_bbox,
     render_predicted_body,
 )
+from spindoctor.sim.scene.idealized import IdealizedBody
 
 _SHAPE_VU = (200, 240)
 _MARGIN_VU = (30, 20)
 
 
-def _mesh_body(**overrides: Any) -> dict[str, Any]:
+def _mesh_body(**overrides: Any) -> IdealizedBody:
     """A lumpy mesh body off the frame center, at a fractional center."""
-    return {
+    params: dict[str, Any] = {
         'name': 'MOON',
         'shape_model': 'polyhedral_mesh',
         'mesh_lumpiness': 0.45,
@@ -36,6 +40,7 @@ def _mesh_body(**overrides: Any) -> dict[str, Any]:
         'phase_angle': 45.0,
         **overrides,
     }
+    return IdealizedBody(**params)
 
 
 def test_extended_silhouette_keeps_the_sub_pixel_center() -> None:
@@ -79,14 +84,14 @@ def test_bbox_of_a_planet_beside_the_frame_stops_at_the_extended_frame() -> None
     at column 99.5, so it covers every row of the extended frame and every column
     from the start of the margin to column 99.
     """
-    planet = {
-        'name': 'PLANET',
-        'center_v': 100.0,
-        'center_u': -1400.5,
-        'semi_a_px': 1500.0,
-        'semi_b_px': 1500.0,
-        'semi_c_px': 1500.0,
-    }
+    planet = IdealizedBody(
+        name='PLANET',
+        center_v=100.0,
+        center_u=-1400.5,
+        semi_a_px=1500.0,
+        semi_b_px=1500.0,
+        semi_c_px=1500.0,
+    )
     bbox = predicted_silhouette_bbox(planet, _SHAPE_VU, margin_vu=_MARGIN_VU)
     assert bbox == (-_MARGIN_VU[0], _SHAPE_VU[0] + _MARGIN_VU[0] - 1, -_MARGIN_VU[1], 99)
 
@@ -94,7 +99,8 @@ def test_bbox_of_a_planet_beside_the_frame_stops_at_the_extended_frame() -> None
 def test_silhouette_covers_the_night_side() -> None:
     """At 150 deg phase the predicted silhouette is the outline a face-on light shows.
 
-    The predicted night side renders 0, so the silhouette must come from the outline.
+    The night side carries only the pedestal, so the silhouette must come from the
+    outline and not from the brightness.
     """
     body = _mesh_body(shape_model='ellipsoid')
     center_vu = (90.7, 130.3)
@@ -103,3 +109,27 @@ def test_silhouette_covers_the_night_side() -> None:
     )
     face_on = render_predicted_body(body, 0.0, shape_vu=_SHAPE_VU, center_vu=center_vu)
     assert np.array_equal(crescent.silhouette, face_on.image > 0.0)
+
+
+def test_night_side_carries_the_pedestal() -> None:
+    """The night side is the 0.05 pedestal, under a lit maximum of 1.05 and above 0 sky."""
+    body = _mesh_body(shape_model='ellipsoid')
+    crescent = render_predicted_body(
+        body, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
+    )
+    night = crescent.silhouette & ~crescent.lit
+    assert night.any()
+    assert float(crescent.image[night].min()) == pytest.approx(BODY_PEDESTAL)
+    assert float(np.median(crescent.image[night])) == pytest.approx(BODY_PEDESTAL)
+    assert float(crescent.image.max()) <= 1.0 + BODY_PEDESTAL
+    assert float(crescent.image[~crescent.silhouette].max()) == 0.0
+
+
+def test_body_with_no_lit_pixel_is_flat() -> None:
+    """A body entirely on its night side is a flat 0.01 on the silhouette, as in production."""
+    body = _mesh_body(shape_model='ellipsoid')
+    dark = render_predicted_body(
+        body, math.radians(179.9), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
+    )
+    assert not dark.lit.any()
+    assert np.all(dark.image[dark.silhouette] == UNLIT_BODY_BRIGHTNESS)

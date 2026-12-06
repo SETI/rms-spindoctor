@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pytest
+from scipy.special import erf
 
 if TYPE_CHECKING:
     from psfmodel import PSF
@@ -131,26 +132,6 @@ def test_centroid_gaussian_fit_rejects_non_square_box() -> None:
         centroid_gaussian_fit(box)
 
 
-def test_centroid_saturated_uses_annular_moment() -> None:
-    """Saturated cores fall back to an annular brightness moment."""
-    box = np.zeros((5, 5), dtype=np.float64)
-    # Saturated center + lit annulus on the right side.
-    box[2, 2] = 4096.0
-    box[2, 3] = 1000.0
-    box[1, 3] = 500.0
-    box[3, 3] = 500.0
-    dv, du = centroid_saturated(box, full_well_dn=4095.0, half_width_inner=1, half_width_outer=2)
-    assert dv == pytest.approx(0.0, abs=1e-6)
-    assert du > 0.0
-
-
-def test_centroid_saturated_rejects_inverted_annulus() -> None:
-    """``half_width_inner >= half_width_outer`` raises ``ValueError``."""
-    box = np.zeros((5, 5), dtype=np.float64)
-    with pytest.raises(ValueError, match='expected 0 <= half_width_inner'):
-        centroid_saturated(box, full_well_dn=4095.0, half_width_inner=2, half_width_outer=2)
-
-
 def test_apply_shape_cuts_keeps_clean_detection() -> None:
     """A typical PSF detection (sharp ~0.5, round ~0) passes the default cuts."""
     assert apply_shape_cuts(0.5, 0.0)
@@ -231,21 +212,6 @@ def test_centroid_gaussian_fit_returns_zero_when_box_is_below_background() -> No
     assert centroid_gaussian_fit(box) == (0.0, 0.0)
 
 
-def test_centroid_saturated_returns_zero_when_annulus_below_background() -> None:
-    """A saturated box with no annular signal returns ``(0, 0)``."""
-    box = np.full((5, 5), 100.0, dtype=np.float64)
-    box[2, 2] = 5000.0  # saturated center, no annular signal
-    out = centroid_saturated(box, full_well_dn=4095.0, half_width_inner=1, half_width_outer=2)
-    assert out == (0.0, 0.0)
-
-
-def test_centroid_saturated_rejects_even_sided_box() -> None:
-    """A 4x4 box raises ``ValueError`` mentioning the shape."""
-    box = np.zeros((4, 4), dtype=np.float64)
-    with pytest.raises(ValueError, match='must be square odd'):
-        centroid_saturated(box, full_well_dn=4095.0, half_width_inner=0, half_width_outer=2)
-
-
 def test_psf_sigma_falls_back_to_fwhm_when_no_sigma_attribute() -> None:
     """``detect_sources`` uses ``psf.fwhm()`` when ``psf.sigma`` is absent."""
 
@@ -309,3 +275,69 @@ def test_sharpness_roundness_rejects_non_square_box() -> None:
 def test_marginal_variance_returns_zero_for_uniform_profile() -> None:
     """A uniform profile has zero unmasked weight; the helper returns 0."""
     assert _marginal_variance(np.full(5, 100.0)) == 0.0
+
+
+def _clipped_star(
+    center_vu: tuple[float, float], *, sigma_vu: tuple[float, float]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return a 7x7 box holding a saturated star, integrated over each pixel, and its clip.
+
+    The star carries 3e5 DN over a 20 DN background and is clipped at 3,687 DN, so its
+    core is a flat top of several pixels.
+    """
+    edges = np.arange(8, dtype=np.float64) - 0.5
+    share_v = np.diff(erf((edges - center_vu[0]) / (np.sqrt(2.0) * sigma_vu[0]))) / 2.0
+    share_u = np.diff(erf((edges - center_vu[1]) / (np.sqrt(2.0) * sigma_vu[1]))) / 2.0
+    box = np.minimum(3.0e5 * share_v[:, None] * share_u[None, :] + 20.0, 3687.0)
+    return box, box >= 3687.0
+
+
+def test_centroid_saturated_centers_a_clipped_star() -> None:
+    """The fit centers a star whose core is clipped flat."""
+    box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
+    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7)
+    assert center is not None
+    assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.002
+
+
+def test_centroid_saturated_leaves_a_below_floor_width_to_the_caller() -> None:
+    """A nominal width under the fit's width floor cannot start the fit, so no center."""
+    box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
+    assert centroid_saturated(box, clipped, psf_sigma_px=0.04, ignored=None, max_core_px=7) is None
+
+
+def test_centroid_saturated_centers_a_star_wider_along_one_axis() -> None:
+    """A star smeared along one axis is centered, the fit finding its widths."""
+    box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 1.1))
+    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7)
+    assert center is not None
+    assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.002
+
+
+def test_centroid_saturated_leaves_out_ignored_pixels() -> None:
+    """An ignored pixel is left out of the fit, whatever value it holds."""
+    box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
+    box[1, 5] = 10_000.0
+    ignored = np.zeros(box.shape, dtype=bool)
+    ignored[1, 5] = True
+    center = centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=ignored, max_core_px=7)
+    assert center is not None
+    assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.002
+
+
+def test_centroid_saturated_needs_more_unclipped_pixels_than_parameters() -> None:
+    """A box with only six unclipped pixels, one per fitted parameter, has no center."""
+    box = np.full((3, 3), 3687.0)
+    clipped = np.ones(box.shape, dtype=bool)
+    clipped[0, :] = False
+    clipped[2, :] = False
+    box[~clipped] = 100.0
+    assert centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7) is None
+
+
+def test_centroid_saturated_leaves_a_bleed_to_the_caller() -> None:
+    """A clipped run as long as ``max_core_px`` is a bleed, which the fit does not center."""
+    box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
+    box[:, 3] = 3687.0
+    clipped[:, 3] = True
+    assert centroid_saturated(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7) is None

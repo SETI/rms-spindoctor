@@ -33,7 +33,7 @@ from spindoctor.nav_technique._star_helpers import (
     similarity_transform_fit,
 )
 from spindoctor.nav_technique.nav_technique import ROTATION_UNOBSERVABLE_VARIANCE
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'PairChoice',
@@ -42,6 +42,7 @@ __all__ = [
     'absent_stars',
     'build_star_covariance',
     'choose_pair',
+    'on_even_background',
     'pair_brightness',
     'pair_hypotheses',
     'peak_per_snr',
@@ -55,6 +56,15 @@ __all__ = [
     'two_star_covariance',
     'two_star_covariance_3dof',
 ]
+
+_BACKGROUND_RING_PX = 3
+"""Outer radius (px) beyond a source's box of the ring that sets its local background."""
+
+_CLEAR_SKY_MAX_SPREAD_SIGMAS = 2.0
+"""Largest robust spread, in image noise sigmas, of pixels that are clear sky."""
+
+_IQR_PER_SIGMA = 1.349
+"""Interquartile range of Gaussian noise, in units of its standard deviation."""
 
 
 @dataclass(frozen=True)
@@ -95,6 +105,45 @@ class TwoStarAssignment:
             sin_t * pv + cos_t * pu + self.offset_vu[1],
         )
 
+    def agrees_with(
+        self,
+        other: TwoStarAssignment,
+        points_vu: list[tuple[float, float]],
+        *,
+        tolerance_px: float,
+    ) -> bool:
+        """Return whether two solutions put the given points within a tolerance of each other.
+
+        Without a rotation in either, a solution moves every point by its offset, so the
+        two agree when their offsets are within ``tolerance_px``.  With one, the offset is
+        the translation that follows a rotation about pixel ``(0, 0)``: two solutions
+        whose rotations differ can share an offset and still place the stars far apart,
+        and two whose rotations differ slightly can place every star alike with offsets
+        far apart.  They agree then when each point is placed (:meth:`place`) within
+        ``tolerance_px`` by both.
+
+        Parameters:
+            other: The other solution.
+            points_vu: The predicted ``(v, u)`` positions to compare the solutions at, the
+                searched stars'.
+            tolerance_px: Distance within which two placements are one.
+
+        Returns:
+            True when the solutions agree.
+        """
+        if self.rotation_rad is None and other.rotation_rad is None:
+            return (
+                math.hypot(
+                    self.offset_vu[0] - other.offset_vu[0], self.offset_vu[1] - other.offset_vu[1]
+                )
+                <= tolerance_px
+            )
+        for point in points_vu:
+            mine, theirs = self.place(point), other.place(point)
+            if math.hypot(mine[0] - theirs[0], mine[1] - theirs[1]) > tolerance_px:
+                return False
+        return True
+
 
 @dataclass(frozen=True)
 class PairHypothesis:
@@ -124,26 +173,29 @@ def pair_hypotheses(
     sources: list[list[tuple[float, float]]],
     *,
     max_residual_px: float,
-    fit_rotation: bool,
+    max_rotation_rad: float | None,
 ) -> list[PairHypothesis]:
     """Return every cross-checked pair of sources, the best supported first.
 
     For every pair of stars, every source in the first star's window is tried against
     every source in the second star's, each assigned to its own star; two sources less
     than ``SAME_SOURCE_PX`` apart are one source and are not paired.  A pair passes when
-    its residual is within ``max_residual_px``.  Its support counts the stars, among all
-    those searched, with a source within twice ``max_residual_px`` of where the pair's
-    solution puts them (:meth:`TwoStarAssignment.place`), so the true offset gathers every
-    star whose source was found while a coincidence between two unrelated sources gathers
-    few.  Pairs are ordered by support, most first; then by spread, so that of the pairs a
-    set of agreeing stars forms, the one nearest all of them comes first; then by the
-    sources' ranks and the stars' order.
+    its residual is within ``max_residual_px`` and, when a rotation is fitted, its rotation
+    is less than ``max_rotation_rad``, the largest the camera allows any fit.  Its support
+    counts the stars, among all those searched, with a source within twice
+    ``max_residual_px`` of where the pair's solution puts them
+    (:meth:`TwoStarAssignment.place`), so the true offset gathers every star whose source
+    was found while a coincidence between two unrelated sources gathers few.  Pairs are
+    ordered by support, most first; then by spread, so that of the pairs a set of agreeing
+    stars forms, the one nearest all of them comes first; then by the sources' ranks and
+    the stars' order.
 
     Parameters:
         predictions: Each searched star's predicted ``(v, u)``, brightest first.
         sources: Each searched star's sources, strongest first.
         max_residual_px: Largest residual a pair may have.
-        fit_rotation: Whether to fit a rotation as well as a translation.
+        max_rotation_rad: Rotation in radians a pair must stay below, or ``None`` to fit
+            a translation alone.
 
     Returns:
         The passing pairs, best first; empty when none passes.
@@ -156,9 +208,19 @@ def pair_hypotheses(
                 if math.hypot(det_a[0] - det_b[0], det_a[1] - det_b[1]) < SAME_SOURCE_PX:
                     continue
                 solved = solve_assigned_pair(
-                    det_a, det_b, predictions[i], predictions[j], fit_rotation=fit_rotation
+                    det_a,
+                    det_b,
+                    predictions[i],
+                    predictions[j],
+                    fit_rotation=max_rotation_rad is not None,
                 )
                 if solved.residual_px > max_residual_px:
+                    continue
+                if (
+                    max_rotation_rad is not None
+                    and solved.rotation_rad is not None
+                    and abs(solved.rotation_rad) >= max_rotation_rad
+                ):
                     continue
                 support = 0
                 spread = 0.0
@@ -371,7 +433,7 @@ def source_peak(
     """Return a source's brightest pixel above the local background.
 
     The brightest pixel is taken over the ``(2 * box_half_px + 1)`` box centered on the
-    pixel holding ``center_vu``, and the background is the median of the ring of pixels 1
+    pixel holding ``center_vu``, and the background is the median of the ring of pixels 2
     to 3 px outside the box.  The ring median ignores another source covering less than
     half the ring.  Stars in one frame share a point-spread function and smear, so their
     peaks scale with their catalog fluxes; a sum over the box would follow the flux more
@@ -386,18 +448,108 @@ def source_peak(
         The background-subtracted peak, at least ``0.0``; ``0.0`` when the box and its
         ring do not fit inside the image.
     """
-    outer = box_half_px + 3
+    box_and_ring = _box_and_ring(image_ext, center_vu, box_half_px=box_half_px)
+    if box_and_ring is None:
+        return 0.0
+    box, ring = box_and_ring
+    return max(float(box.max()) - float(np.median(ring)), 0.0)
+
+
+def on_even_background(
+    image_ext: NDArrayFloatType,
+    center_vu: tuple[float, float],
+    *,
+    peak: float,
+    max_spread_ratio: float,
+    noise_sigma: float,
+    box_half_px: int,
+) -> bool:
+    """Return whether a source stands on a background even enough to tell a star from it.
+
+    The background is the ring :func:`source_peak` takes it from, and its spread is the
+    ring's interquartile range divided by 1.349, the standard deviation of Gaussian noise
+    with that range.  The background is even when the ring is clear sky, its spread at
+    most twice the image noise (the bound :func:`absent_stars` applies), or when its
+    spread is at most ``max_spread_ratio`` times the source's peak.  On sky the ring
+    varies only by the noise, and a smeared star's own trail crosses it twice, too few
+    pixels to move the quartiles.  On the edge of a body or any other extended light the
+    ring steps from the sky to that light, and while each side covers more than a quarter
+    of the ring the interquartile range is the whole step.  The median absolute
+    deviation would read the step as flat as soon as one side covered more than half.
+
+    Parameters:
+        image_ext: 2-D extfov image array.
+        center_vu: ``(v, u)`` center of the source, such as a detection centroid.
+        peak: The source's peak above its local background (:func:`source_peak`).
+        max_spread_ratio: Largest ratio of the ring's spread to ``peak`` off clear sky.
+        noise_sigma: Image noise sigma.
+        box_half_px: Half-width of the box :func:`source_peak` searches.
+
+    Returns:
+        Whether the background is even; ``True`` when the box and its ring do not fit
+        inside the image.
+    """
+    box_and_ring = _box_and_ring(image_ext, center_vu, box_half_px=box_half_px)
+    if box_and_ring is None:
+        return True
+    q1, q3 = np.percentile(box_and_ring[1], [25.0, 75.0])
+    spread = float(q3 - q1) / _IQR_PER_SIGMA
+    return spread <= max(_CLEAR_SKY_MAX_SPREAD_SIGMAS * noise_sigma, max_spread_ratio * peak)
+
+
+def _box_and_ring(
+    image_ext: NDArrayFloatType, center_vu: tuple[float, float], *, box_half_px: int
+) -> tuple[NDArrayFloatType, NDArrayFloatType] | None:
+    """Return the pixels of a source's box and of the ring that sets its background.
+
+    Parameters:
+        image_ext: 2-D extfov image array.
+        center_vu: ``(v, u)`` center of the source; the box is centered on the pixel
+            holding it.
+        box_half_px: Half-width of the box.
+
+    Returns:
+        ``(box, ring)`` as flat arrays: the ``(2 * box_half_px + 1)`` box, and the pixels
+        2 to 3 px outside it.  ``None`` when they do not fit inside the image.
+    """
+    outer = box_half_px + _BACKGROUND_RING_PX
     v_c, u_c = round(center_vu[0]), round(center_vu[1])
     rows, cols = image_ext.shape
     if not (outer <= v_c < rows - outer and outer <= u_c < cols - outer):
-        return 0.0
+        return None
     patch = np.asarray(
         image_ext[v_c - outer : v_c + outer + 1, u_c - outer : u_c + outer + 1], np.float64
     )
     steps = np.abs(np.arange(-outer, outer + 1))
     dist = np.maximum(steps[:, None], steps[None, :])
-    background = float(np.median(patch[dist > box_half_px + 1]))
-    return max(float(patch[dist <= box_half_px].max()) - background, 0.0)
+    return patch[dist <= box_half_px], patch[dist > box_half_px + 1]
+
+
+def _unread_at(
+    missing_mask_ext: NDArrayBoolType, center_vu: tuple[float, float], *, box_half_px: int
+) -> bool:
+    """Return whether a missing pixel lies where :func:`source_peak` would read a source.
+
+    Those pixels are the box centered on the pixel holding ``center_vu`` and the ring of
+    pixels around it that sets the background, ``box_half_px + 3`` px each way.  The part
+    of that square outside the image is not looked at.
+
+    Parameters:
+        missing_mask_ext: ``True`` where a pixel of the extended field of view is missing.
+        center_vu: ``(v, u)`` position of the source.
+        box_half_px: Half-width of the box :func:`source_peak` searches.
+
+    Returns:
+        True when at least one of those pixels is missing.
+    """
+    reach = box_half_px + _BACKGROUND_RING_PX
+    v_c, u_c = round(center_vu[0]), round(center_vu[1])
+    return bool(
+        missing_mask_ext[
+            max(v_c - reach, 0) : max(v_c + reach + 1, 0),
+            max(u_c - reach, 0) : max(u_c + reach + 1, 0),
+        ].any()
+    )
 
 
 def photometry_saturated(feature: NavFeature) -> bool:
@@ -460,6 +612,8 @@ def third_star_votes(
     detect: Callable[[NavFeature], tuple[float, float] | None],
     detect_near: Callable[[NavFeature, tuple[float, float]], tuple[float, float] | None],
     tolerance_px: float,
+    missing_mask_ext: NDArrayBoolType,
+    box_half_px: int,
 ) -> tuple[int, int]:
     """Return how many other stars agree and disagree with a solution.
 
@@ -467,11 +621,14 @@ def third_star_votes(
     prediction; a detection there within ``tolerance_px`` of that position agrees,
     whatever else the star's own search window holds.  Otherwise the star is searched for
     around its own prediction with ``detect``: a detection within ``tolerance_px`` of where
-    the solution puts the star agrees, any other detection disagrees, and a star that
-    yields no detection casts no vote.  A brighter source elsewhere in a star's window,
-    such as a cosmic-ray hit, therefore outvotes the star only when the star is not where
-    the solution puts it.  Overlapping windows can return
-    one source for several stars; a disagreeing detection within ``SAME_SOURCE_PX`` of
+    the solution puts the star agrees, any other detection disagrees, and a star that is
+    not detected does not vote.  A detection elsewhere does not disagree when a
+    missing pixel lies where :func:`source_peak` would read the star at the solution
+    (:func:`_unread_at`): the star may sit in those pixels unseen, so a source elsewhere
+    in its window says nothing against the solution.  A brighter source elsewhere in a
+    star's window, such as a cosmic-ray hit, therefore outvotes the star only when the
+    star is not where the solution puts it.  Overlapping windows can return one source for
+    several stars; a disagreeing detection within ``SAME_SOURCE_PX`` of
     one already counted is that source again and is not counted twice.
 
     Parameters:
@@ -482,6 +639,8 @@ def third_star_votes(
         detect_near: Returns the detection centroid for a star searched around the given
             ``(v, u)`` position, or ``None``.
         tolerance_px: Largest offset difference that agrees.
+        missing_mask_ext: ``True`` where a pixel of the extended field of view is missing.
+        box_half_px: Half-width of the box :func:`source_peak` searches.
 
     Returns:
         ``(agree, disagree)`` counts.
@@ -502,6 +661,8 @@ def third_star_votes(
             continue
         if math.hypot(det[0] - target[0], det[1] - target[1]) <= tolerance_px:
             agree += 1
+        elif _unread_at(missing_mask_ext, target, box_half_px=box_half_px):
+            continue
         elif all(
             math.hypot(det[0] - seen[0], det[1] - seen[1]) >= SAME_SOURCE_PX for seen in disagreeing
         ):
@@ -573,18 +734,21 @@ def absent_stars(
     margin_vu: tuple[int, int],
     noise_sigma: float,
     box_half_px: int,
+    missing_mask_ext: NDArrayBoolType,
 ) -> int:
     """Count the stars a solution puts on clear sky in the image where nothing is seen.
 
     A star counts when it is at least as bright (predicted SNR) as ``faint_snr``, the
     fainter of two stars already found at the solution, so it should be seen at least as
     well; its catalog magnitude is not a saturated lower bound; where ``place`` puts its
-    prediction lies inside the image, not the extended field of view's padding; the pixels
-    around that position are clear sky, their robust spread at most twice the image noise,
-    so a ring, a limb, or a bright neighbor that could hide the star rules it out; and the
-    brightest pixel of the box there stands above its local background
-    (:func:`source_peak`) by less than its expected peak, ``peak_per_snr`` times its
-    predicted SNR, divided by ``peak_factor``.
+    prediction lies inside the image, not the extended field of view's padding; every
+    pixel the test below reads there (the box and the ring of :func:`source_peak`) holds
+    a measurement, none of them missing (:func:`_unread_at`), so a star in or beside
+    lines that were never read out is not judged; the pixels around that position are
+    clear sky, their robust spread at most twice the image noise, so a ring, a limb, or a
+    bright neighbor that could hide the star rules it out; and the brightest pixel of the
+    box there stands above its local background (:func:`source_peak`) by less than its
+    expected peak, ``peak_per_snr`` times its predicted SNR, divided by ``peak_factor``.
 
     Parameters:
         image_ext: 2-D extfov image array.
@@ -597,6 +761,7 @@ def absent_stars(
         margin_vu: ``(v, u)`` padding of the extended field of view, in pixels.
         noise_sigma: Image noise sigma.
         box_half_px: Half-width of the box :func:`source_peak` searches.
+        missing_mask_ext: ``True`` where a pixel of the extended field of view is missing.
 
     Returns:
         The number of absent stars.
@@ -604,7 +769,7 @@ def absent_stars(
     if peak_per_snr is None:
         return 0
     rows, cols = image_ext.shape
-    reach = box_half_px + 3
+    reach = box_half_px + _BACKGROUND_RING_PX
     count = 0
     for star in stars:
         snr = predicted_snr(star)
@@ -617,9 +782,11 @@ def absent_stars(
             and margin_vu[1] + reach <= u < cols - margin_vu[1] - reach
         ):
             continue
+        if _unread_at(missing_mask_ext, target, box_half_px=box_half_px):
+            continue
         patch = np.asarray(image_ext[v - reach : v + reach + 1, u - reach : u + reach + 1])
         spread = 1.4826 * float(np.median(np.abs(patch - np.median(patch))))
-        if spread > 2.0 * noise_sigma:
+        if spread > _CLEAR_SKY_MAX_SPREAD_SIGMAS * noise_sigma:
             continue
         seen = source_peak(image_ext, (v, u), box_half_px=box_half_px)
         if seen * peak_factor < peak_per_snr * snr:
@@ -687,6 +854,7 @@ def refute_pair(
     contradiction_stars: int,
     absent_stars_needed: int,
     box_half_px: int,
+    missing_mask_ext: NDArrayBoolType,
 ) -> str | None:
     """Return why the other searched stars refute a pair's offset, or None when they do not.
 
@@ -705,6 +873,10 @@ def refute_pair(
       carries both in.  Each absent star is at least as bright as the pair's fainter star
       and lies on clear sky in the image, so it should be seen.
 
+    A star the pair puts on or beside missing pixels, and that is not found there, is
+    counted neither way: it is not absent, and a source elsewhere in its window does not
+    vote against the pair.
+
     Parameters:
         image_ext: 2-D extfov image array.
         hyp: The pair.
@@ -721,6 +893,7 @@ def refute_pair(
         contradiction_stars: Distinct sources elsewhere that refute an unsupported offset.
         absent_stars_needed: Absent stars that refute an offset.
         box_half_px: Half-width of the box :func:`source_peak` searches.
+        missing_mask_ext: ``True`` where a pixel of the extended field of view is missing.
 
     Returns:
         The reason, or ``None``.
@@ -753,6 +926,8 @@ def refute_pair(
         ),
         detect_near=lambda star, target: detect_star_like_at(star, target, tolerance_vu, scale),
         tolerance_px=tolerance_px,
+        missing_mask_ext=missing_mask_ext,
+        box_half_px=box_half_px,
     )
     if agree == 0 and disagree >= contradiction_stars:
         return (
@@ -769,6 +944,7 @@ def refute_pair(
         margin_vu=margin_vu,
         noise_sigma=noise_sigma,
         box_half_px=box_half_px,
+        missing_mask_ext=missing_mask_ext,
     )
     needed = (
         1
@@ -804,27 +980,31 @@ def choose_pair(
     *,
     refute: Callable[[PairHypothesis], str | None],
     brightness: Callable[[PairHypothesis], float | None],
+    predictions: list[tuple[float, float]],
     tolerance_px: float,
     rival_factor: float,
 ) -> PairChoice:
     """Judge cross-checked pairs, best supported first, and choose one.
 
-    Pairs are taken in the order :func:`pair_hypotheses` returns them.  A pair within
-    ``tolerance_px`` of an offset already judged (a surviving pair's or a refuted one's) is
-    that offset again and is skipped.  Otherwise ``refute`` judges it; a refuted offset
-    sets aside every later pair near it, since the other stars speak to the offset rather
-    than to the pair.  Judging stops at the first pair less supported than the first
-    survivor.  Of the survivors, all equally supported, the brightest per unit of predicted
-    SNR is chosen: a ghost image of each star or a coincidence among faint sources shows
-    far less light.  Every other survivor within ``rival_factor`` of that brightness, or
-    whose brightness is unknown (as is the chosen one's, making every other a rival), is a
-    rival.
+    Pairs are taken in the order :func:`pair_hypotheses` returns them.  A pair whose
+    solution agrees within ``tolerance_px`` with one already judged (a surviving pair's or
+    a refuted one's) at every star in ``predictions``
+    (:meth:`TwoStarAssignment.agrees_with`) is that solution again and is skipped.
+    Otherwise ``refute`` judges it; a refuted solution sets aside every later pair that
+    agrees with it, since the other stars speak to the solution rather than to the pair.
+    Judging stops at the first pair less supported than the first survivor.  Of the
+    survivors, all equally supported, the brightest per unit of predicted SNR is chosen: a
+    ghost image of each star or a coincidence among faint sources shows far less light.
+    Every other survivor within ``rival_factor`` of that brightness, or whose brightness is
+    unknown (as is the chosen one's, making every other a rival), is a rival.
 
     Parameters:
         hypotheses: The pairs, best supported first.
         refute: Returns why a pair's offset is refuted, or ``None``.
         brightness: Returns a pair's peak per unit of predicted SNR, or ``None``.
-        tolerance_px: Distance within which two offsets are one.
+        predictions: The searched stars' predicted ``(v, u)``, where two solutions are
+            compared.
+        tolerance_px: Distance within which two placements are one.
         rival_factor: Brightness factor within which a survivor is a rival.
 
     Returns:
@@ -832,23 +1012,23 @@ def choose_pair(
     """
     reasons: list[str] = []
     survivors: list[PairHypothesis] = []
-    refuted: list[tuple[float, float]] = []
+    refuted: list[TwoStarAssignment] = []
 
-    def near(hyp: PairHypothesis, offsets: list[tuple[float, float]]) -> bool:
+    def near(hyp: PairHypothesis, solutions: list[TwoStarAssignment]) -> bool:
         return any(
-            math.hypot(hyp.solved.offset_vu[0] - v, hyp.solved.offset_vu[1] - u) <= tolerance_px
-            for v, u in offsets
+            hyp.solved.agrees_with(other, predictions, tolerance_px=tolerance_px)
+            for other in solutions
         )
 
     for hyp in hypotheses:
         if survivors and hyp.support < survivors[0].support:
             break
-        if near(hyp, [c.solved.offset_vu for c in survivors]) or near(hyp, refuted):
+        if near(hyp, [c.solved for c in survivors]) or near(hyp, refuted):
             continue
         reason = refute(hyp)
         if reason is not None:
             reasons.append(reason)
-            refuted.append(hyp.solved.offset_vu)
+            refuted.append(hyp.solved)
             continue
         survivors.append(hyp)
     if not survivors:

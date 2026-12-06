@@ -32,7 +32,7 @@ __all__ = [
 ]
 
 
-# Mission-string mapping — keys are class names of the supported obs subclasses.
+# Mission-string mapping -- keys are class names of the supported obs subclasses.
 # Mission codes match the dataset names in
 # :mod:`spindoctor.dataset` (``coiss`` / ``vgiss`` / ``gossi`` / ``nhlorri``)
 # upper-cased, so a sidecar's ``mission`` is unambiguous against a CLI
@@ -120,7 +120,7 @@ def compute_image_url(obs: Any, config: Any = None) -> str:
 
     When the image, as the caller named it, lives under a known PDS3
     holdings root (resolved from ``PDS3_HOLDINGS_DIR`` first, then
-    ``config.environment.pds3_holdings_root``), the URL is rewritten to
+    ``config.deployment.environment.pds3_holdings_root``), the URL is rewritten to
     the opaque ``pds3://<relative-path>`` form the regression test
     re-resolves at load time.  Otherwise the image's own absolute path or
     URL is returned so the operator at least sees what was navigated.
@@ -128,7 +128,7 @@ def compute_image_url(obs: Any, config: Any = None) -> str:
     Parameters:
         obs: Observation snapshot; ``obs.image_url`` is the image as the caller named it.
         config: Optional ``Config`` override for the
-            ``environment.pds3_holdings_root`` fallback.
+            ``deployment.environment.pds3_holdings_root`` fallback.
 
     Returns:
         Either ``'pds3://<relative-path>'`` or the raw absolute path
@@ -138,6 +138,7 @@ def compute_image_url(obs: Any, config: Any = None) -> str:
     if not image_url:
         return ''
     image_url = str(image_url)
+    # The dataset code reads the configuration before the variable; see #612.
     holdings_root = _resolve_pds3_holdings_root(config)
     if holdings_root:
         rel = _relative_to_holdings(image_url, holdings_root)
@@ -149,10 +150,9 @@ def compute_image_url(obs: Any, config: Any = None) -> str:
 def _resolve_pds3_holdings_root(config: Any) -> str:
     """Return the configured PDS3 holdings root or ``''`` if unknown.
 
-    Order matches :class:`spindoctor.dataset.dataset_pds3.DataSetPDS3`:
-    ``PDS3_HOLDINGS_DIR`` env var, then
-    ``config.environment.pds3_holdings_root``.  Missing or empty
-    configurations yield ``''``.
+    The ``PDS3_HOLDINGS_DIR`` environment variable wins, then
+    ``config.deployment.environment.pds3_holdings_root``.  An unset or empty root
+    yields ``''``.
     """
     env_root = os.environ.get('PDS3_HOLDINGS_DIR')
     if env_root:
@@ -164,11 +164,7 @@ def _resolve_pds3_holdings_root(config: Any) -> str:
             config = DEFAULT_CONFIG
         except Exception:  # pragma: no cover - bootstrap sandbox
             return ''
-    try:
-        environment = config.environment
-    except Exception:  # pragma: no cover - partial-config sandbox
-        return ''
-    cfg_root = getattr(environment, 'pds3_holdings_root', None)
+    cfg_root = config.deployment.environment.pds3_holdings_root
     if not cfg_root:
         return ''
     return str(cfg_root).rstrip('/')
@@ -209,8 +205,8 @@ def build_sidecar_yaml(
 
     When ``constraint_normal_angle_deg`` is set (the operator navigated
     with the constrained-drag mode on a rank-1 scene), the ground truth
-    carries a ``constraint`` block — ``offset_along_normal_px`` computed
-    from the saved 2-D offset so the two stay consistent by construction —
+    carries a ``constraint`` block -- ``offset_along_normal_px`` computed
+    from the saved 2-D offset so the two stay consistent by construction --
     and ``expected`` pins ``status_reason: rank_1_only``.
     """
     op_name = operator or os.environ.get('USER') or 'unknown'

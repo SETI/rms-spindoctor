@@ -20,6 +20,7 @@ import pytest
 from tests.shims import bare_nav_context
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.nav_model.nav_model import NavModel
@@ -78,7 +79,7 @@ def _ring_system() -> dict[str, Any]:
 
 
 _SCENES: dict[str, Callable[[], dict[str, Any]]] = {
-    'star': lambda: _scene(stars=[star_entry(_STATED, _STATED, 2.0, psf_sigma=2.0)]),
+    'star': lambda: _scene(stars=[star_entry(_STATED, _STATED, 2.0)]),
     'body': lambda: _scene(bodies=[_sphere()]),
     'titan': lambda: _scene(bodies=[_titan()]),
     'ringlet': lambda: _scene(ring_system=_ring_system()),
@@ -110,10 +111,11 @@ def test_a_stated_corner_position_renders_on_its_pixel(kind: str) -> None:
 def _models(kind: str, obs: ObsSim) -> list[NavModel]:
     """The simulated navigation models a scene of ``kind`` builds."""
     if kind == 'body':
-        return [NavModelBodySimulated('body', obs, 'BODY', obs.nav_params['bodies'][0])]
+        assert obs.nav_params.bodies is not None
+        return [NavModelBodySimulated('body', obs, 'BODY', obs.nav_params.bodies[0])]
     if kind == 'titan':
-        return NavModelTitanSimulated.instances_for_obs(obs)
-    return NavModelRingsSimulated.instances_for_obs(obs)
+        return NavModelTitanSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    return NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
 
 
 _PAYLOADS: list[tuple[str, NavFeatureType]] = [

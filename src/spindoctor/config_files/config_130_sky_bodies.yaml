@@ -1,0 +1,66 @@
+sky:
+  bodies:
+    # Titan gets no shape-based body model: its opaque haze hides the surface,
+    # so ellipsoid limb / terminator / disc navigation is systematically wrong.
+    # Titan is a hardcoded special case (the TITAN_BODY_NAME constant in
+    # nav_model_body); NavModelTitan records a no-result for it instead.
+    min_bounding_box_area: 9
+    oversample_edge_limit: 512
+    oversample_maximum: 2
+    # Maximum overflow fraction (share of the rendered silhouette lying outside the
+    # sensor) at which a body still emits BODY_BLOB, whether as its only feature or
+    # as the witness beside a limb.  The predicted lit-weighted centroid is taken
+    # over the whole rendered silhouette, but the image has no pixels outside the
+    # sensor, so the measured centroid of an overflowing body is displaced from the
+    # predicted one before any pointing error.  For a uniformly lit disc cut by one
+    # straight frame edge, with the cut-off segment holding fraction f of the
+    # silhouette, the displacement is f / (1 - f) times the segment-centroid
+    # distance, which is 0.047 R at f = 0.05 and 0.055 R at f = 0.06.  BodyBlobNav's
+    # covariance budgets 0.05 R for all centroid bias (model_error_size_frac in
+    # config_300_navigation_techniques.yaml), so beyond f = 0.05 the clipping bias alone
+    # exceeds the uncertainty the blob reports and its offset is not a measurement
+    # of the body's position.  Re-derive this value if that fraction changes.
+    # Image library at derivation: every blob-led answer has overflow 0.000 and
+    # the largest overflow on a blob within its sigma of truth is 0.009
+    # (N1637475277_1, Enceladus); the blobs at 0.216-0.587 overflow are 29-132 px
+    # off (N1484593951_2 Rhea, N1716186428_1 Tethys, N1816644691_1 Dione,
+    # N1483174087_1 Iapetus).
+    blob_max_overflow_fraction: 0.05
+    geometric_albedo:
+      SATURN: 0.342
+      PAN: 0.5
+      DAPHNIS: 0.5
+      ATLAS: 0.8
+      PROMETHEUS: 0.5
+      PANDORA: 0.7
+      EPIMETHEUS: 0.8
+      JANUS: 0.9
+      MIMAS: 0.6
+      ENCELADUS: 1.0
+      TETHYS: 0.8
+      TELESTO: 1.0
+      CALYPSO: 1.0
+      DIONE: 0.7
+      HELENE: 0.7
+      RHEA: 0.7
+      TITAN: 0.22
+      HYPERION: 0.3
+      IAPETUS: 0.275
+      PHOEBE: 0.08
+    use_lambert: true
+    use_albedo: false
+    # Details of labels placed on bodies
+    label_mask_enlarge: 10  # Number of pixels around a body to avoid for label placement
+    label_limb_color: [255, 0, 0]  # Red
+    label_font: liberation2/LiberationMono-Bold.ttf
+    label_font_size: 18
+    # 512: 18
+    label_font_color: [255, 0, 0]  # Red
+    # label_font_color: [255, 255, 0]  # Yellow
+    label_horiz_gap: 7  # Horizontal gap between limb and head of arrow (left/right)
+    label_vert_gap: 5   # Vertical gap between limb and head of arrow (top/bottom)
+    label_scan_v: 1     # (px) granularity in V when scanning a limb for label places
+    label_grid_v: 10    # (px) coarse V grid for labeling a body if everything else fails
+    label_grid_u: 10    # (px) coarse U grid for the same fallback
+    # Details of outline around bodies
+    outline_thicken: 0  # (px) half-width the body outline overlay is thickened by

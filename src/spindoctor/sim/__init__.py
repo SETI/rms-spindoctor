@@ -12,8 +12,6 @@ navigator's recovery of the planted pointing can be measured.  Its subpackages a
   the navigator-side simulated models both use.
 - :mod:`spindoctor.sim.render`: the image side, which renders a validated scene
   into an image.
-- :mod:`spindoctor.sim.realism`: the statistics that compare simulated frames with
-  real ones.
 
 Three modules sit beside them: :mod:`spindoctor.sim.artifact_modes` (the
 artifact-mode registry), :mod:`spindoctor.sim.seeds` (seed derivation for the
@@ -21,8 +19,10 @@ randomized effects), and :mod:`spindoctor.sim.png_export` (PNG export).
 
 This package imports nothing and declares no ``__all__``.  Python runs a package's
 ``__init__`` before any of its submodules, so a re-export here would load the image
-side whenever navigator-side code imports :mod:`spindoctor.sim.shared` or
-:mod:`spindoctor.sim.scene.fields`, the only simulator modules navigator-side code
-may import.  The ``__init__`` of each package on the way to those modules imports
-nothing for the same reason.
+side whenever navigator-side code imports :mod:`spindoctor.sim.shared` or the
+idealized scene types (:mod:`spindoctor.sim.scene.idealized`,
+:mod:`spindoctor.sim.scene.idealized_ring`, and
+:mod:`spindoctor.sim.scene.idealized_camera`), the only simulator modules
+navigator-side code may import.  For the same reason, the ``__init__`` of each package
+on the way to those modules holds only its docstring.
 """

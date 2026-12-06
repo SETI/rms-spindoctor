@@ -31,7 +31,7 @@ Feasibility fails when every offered ``RING_EDGE`` is empty (a ring system entir
 extended FOV or below the per-pixel resolution threshold).
 
 Which scenes reach this technique is decided upstream, by the rings model's per-planet
-km/px threshold (``feature_emission.ring_annulus.planets.SATURN.kmpp_threshold``): for
+km/px threshold (``navigation.feature_emission.ring_annulus.planets.SATURN.kmpp_threshold``): for
 Saturn, only scenes finer than 25 km/px radial resolution emit ``RING_EDGE`` features at
 all, and everything at or above that routes to the
 :doc:`annulus composite <dev_guide_techniques_ring_annulus>` instead. The routing is
@@ -91,7 +91,11 @@ the fit otherwise. Edges within ``coarse_sensor_margin_px`` of the sensor bounda
 out of both scores: the step from the image onto the zero-padded margin of the extended
 frame is usually the strongest edge present, and a ring edge running near the frame border
 would otherwise lock onto it. A fit is marked spurious when the plain match fraction at
-the chosen shift is below ``spurious_min_coarse_peak_fraction``.
+the chosen shift is below ``spurious_min_coarse_peak_fraction``. When rotation is fit, the
+whole choice is made at each angle of a grid within the rotation limit, with the model
+turned about its vertex centroid, and the seed with the highest match fraction, within its
+counting noise, supplies both the angle and the shift; see the rotation seed in
+:doc:`dev_guide_techniques_dt_fitting`.
 
 Keeping the overlap seed whenever it sits on comparably strong edges is deliberate. On a
 straight or nearly straight edge the strength score is almost flat along the edge, so its
@@ -263,7 +267,7 @@ a dilation the fit largely does not absorb, and the geometry then self-limits th
 **The severity is operator-tunable.** Treating the catalog RMS as a fully coherent
 whole-edge displacement is a deliberately conservative assumption, not a measurement: the
 RMS is an orbit-fit residual that also contains longitude-varying resonant wander, which
-does not displace an edge coherently. ``rings.orbit_radial_sigma_correlated_fraction``
+does not displace an edge coherently. ``sky.rings.orbit_radial_sigma_correlated_fraction``
 (default ``1.0``) scales the coherent term, so the assumption can be ratcheted without a
 code change while the principled fix -- decomposing the catalog modes and pricing only the
 m=0 part coherently -- remains unimplemented.
@@ -341,8 +345,8 @@ flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_
 Configuration
 =============
 
-All tunables for this technique live in ``techniques.ring_edge.tuning`` in
-``src/spindoctor/config_files/config_510_techniques.yaml``. The schema core parses them
+All tunables for this technique live in ``navigation.techniques.ring_edge.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. The schema core parses them
 into :class:`~spindoctor.nav_technique.nav_technique_ring_edge.RingEdgeTuning` when the
 configuration loads, so each value's type and range are checked there, and the technique
 reads them as ``self.tuning.<key>``. Each value lives in the YAML only; the values given
@@ -453,14 +457,14 @@ Per-instrument overrides
 ------------------------
 
 The keys above are global; per-instrument YAML files in
-``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not override any of them.
+``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not override any of them.
 
 Confidence formula
 ------------------
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence`. The formula spec is
-``techniques.ring_edge`` and consumes attributes off
+``navigation.techniques.ring_edge`` and consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.RingEdgeDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
 
@@ -561,7 +565,9 @@ Call path traced through
    for the strongest alignment, and keep the overlap seed unless its edge-strength score
    falls below ``coarse_strength_keep_ratio`` of the strongest.
 4. Read :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` and set the
-   rotation pivot to the centroid of the concatenated vertices when rotation is fit.
+   rotation pivot to the centroid of the concatenated vertices when rotation is fit. The
+   offset the technique reports is converted from that pivot to the boresight (see
+   :doc:`dev_guide_rotation`).
 5. Call :func:`~spindoctor.nav_technique.dt_fitting.lm_subpixel_refine` and capture the converged
    :class:`~spindoctor.nav_technique.dt_fitting.LMRefineResult`.
 6. Detect the rank-1 condition: every consumed ``RING_EDGE`` flagged

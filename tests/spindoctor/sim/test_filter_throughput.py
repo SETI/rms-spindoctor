@@ -12,19 +12,26 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, quiet_noise, star_entry, zero_bias
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    quiet_noise,
+    settings_for,
+    star_entry,
+    zero_bias,
+)
 
+from spindoctor.sim.instruments.passbands import PASSBAND_DIR
 from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
     canonical_filter,
+    cataloged_filters,
     filter_star_flux_scale,
+    resolve_calibration_polarizer_factor,
     resolve_filter_throughput,
+    resolve_shutter_offset_sec,
 )
-from spindoctor.sim.render.detector.params import (
-    DetectorParamError,
-    calibration_map,
-    resolve_detector_params,
-)
+from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -58,22 +65,54 @@ def _body(**overrides: Any) -> dict[str, Any]:
 # ---- The catalog ----
 
 
-@pytest.mark.parametrize(
-    ('instrument', 'written', 'canonical'),
-    [
-        ('coiss_nac', 'CL1+CL2', 'CL1+CL2'),
-        ('coiss_nac', ' p120 + grn ', 'CL1+GRN'),
-        ('coiss_nac', 'IRP0+CB3', 'CL1+CB3'),
-        ('coiss_wac', 'CB2+IRP90', 'CB2+CL2'),
-        ('coiss_calib_wac', 'MT2+IRP0', 'MT2+CL2'),
-    ],
-    ids=['clear', 'nac-polarizer-lowercase', 'nac-ir-polarizer', 'wac-polarizer', 'calib-alias'],
-)
-def test_a_polarizer_reads_as_the_clear_element_of_its_wheel(
-    instrument: str, written: str, canonical: str
+def test_a_filter_is_read_stripped_and_upper_cased() -> None:
+    """Spelling is folded to upper case, and a polarizer stays in its place."""
+    assert canonical_filter('coiss_nac', ' p120 + grn ') == 'P120+GRN'
+
+
+# The clear element each polarizer replaces in its wheel.
+_POLARIZER_CLEAR = {
+    'coiss_nac': {'P0': 'CL1', 'P60': 'CL1', 'P120': 'CL1', 'IRP0': 'CL1'},
+    'coiss_wac': {'IRP0': 'CL2', 'IRP90': 'CL2'},
+}
+
+
+def _column(table: str, name: str) -> np.ndarray:
+    """One column of a committed passband table."""
+    lines = (PASSBAND_DIR / f'{table}.csv').read_text().splitlines()
+    index = lines[0].split(',').index(name)
+    return np.array([float(line.split(',')[index]) for line in lines[1:]])
+
+
+def _sunlight(instrument: str, filter_name: str) -> float:
+    """The solar-weighted sum of a combination's passband column."""
+    solar = _column('solar_flux', 'photons_per_cm2_s_angstrom')
+    return float(np.sum(_column(instrument, filter_name) * solar))
+
+
+@pytest.mark.parametrize('instrument', sorted(_POLARIZER_CLEAR))
+def test_a_polarizer_passes_its_unpolarized_share_of_the_clear_combination(
+    instrument: str,
 ) -> None:
-    """Spelling is folded to upper case and a polarizer to its wheel's clear element."""
-    assert canonical_filter(instrument, written) == canonical
+    """Each polarizer entry is its clear combination's entry times the passband ratio.
+
+    The passband column of a polarizer combination is the mean of CISSCAL's parallel and
+    perpendicular tables, so the ratio is the polarizer's transmission for unpolarized
+    sunlight.  The entries are rounded to three significant figures.
+    """
+    polarizers = _POLARIZER_CLEAR[instrument]
+    mismatched = []
+    for combination in cataloged_filters(instrument):
+        elements = combination.split('+')
+        if not any(element in polarizers for element in elements):
+            continue
+        clear = '+'.join(polarizers.get(element, element) for element in elements)
+        expected = resolve_filter_throughput(instrument, clear) * (
+            _sunlight(instrument, combination) / _sunlight(instrument, clear)
+        )
+        if resolve_filter_throughput(instrument, combination) != pytest.approx(expected, rel=0.005):
+            mismatched.append(combination)
+    assert mismatched == []
 
 
 def test_a_calibrated_camera_shares_its_raw_camera_table() -> None:
@@ -115,7 +154,7 @@ def test_the_star_scale_is_the_throughput_over_the_clear_throughput(
 
 def test_an_unnamed_filter_keeps_the_catalog_reference_exposure() -> None:
     """A scene without a filter resolves the scale it always had."""
-    assert resolve_detector_params(_scene('coiss_nac')).exposure_ref_sec == 1.0
+    assert settings_for(_scene('coiss_nac')).detector.exposure_ref_sec == 1.0
 
 
 @pytest.mark.parametrize(
@@ -130,35 +169,58 @@ def test_an_unnamed_filter_keeps_the_catalog_reference_exposure() -> None:
 def test_a_filter_sets_the_calibrated_divisor_from_its_throughput(
     instrument: str, filter_name: str, binning: int
 ) -> None:
-    """DN per I/F is throughput / gain x exposure x the binned pixel count."""
-    dp = resolve_detector_params(
+    """DN per I/F is throughput / gain x open-shutter time x the binned pixel count."""
+    dp = settings_for(
         _scene(instrument, detector={'filter': filter_name, 'binning': binning})
-    )
-    cal = calibration_map(dp)
+    ).detector
+    cal = calibration_map(dp, size_u=64)
     assert cal is not None
     throughput = resolve_filter_throughput(instrument, filter_name)
-    expected = throughput / dp.gain_e_per_dn * 0.01 * binning**2
+    offset = resolve_shutter_offset_sec(instrument, size_u=64, binning=binning)
+    assert offset is not None
+    expected = throughput / dp.gain_e_per_dn * (0.01 - offset) * binning**2
     assert cal.dn_per_if == pytest.approx(expected)
 
 
-def test_a_filter_and_a_reference_exposure_are_refused_together_at_render() -> None:
-    """Both keys set the signal scale, so the resolver refuses the pair."""
-    scene = _scene('coiss_nac', detector={'filter': 'CL1+CL2', 'exposure_ref_sec': 1.0})
-    with pytest.raises(DetectorParamError, match='set one of them'):
-        resolve_detector_params(scene)
+def test_a_polarizer_frame_calibrates_to_the_polarizer_share_of_the_clear_if() -> None:
+    """CISSCAL divides P60+GRN by CL1+GRN's efficiency, so the I/F is 0.32 of the surface's."""
+    clear, _ = render_scene(
+        _scene('coiss_calib_nac', detector={'filter': 'CL1+GRN'}, bodies=[_body()])
+    )
+    polarized, _ = render_scene(
+        _scene('coiss_calib_nac', detector={'filter': 'P60+GRN'}, bodies=[_body()])
+    )
+    share = resolve_filter_throughput('coiss_nac', 'P60+GRN') / _NAC_GREEN
+    assert float(polarized.sum()) / float(clear.sum()) == pytest.approx(share, rel=0.01)
 
 
-def test_a_filter_with_the_vidicon_model_is_refused_at_render() -> None:
-    """The vidicon DN path has no reference exposure for a filter to set."""
-    scene = _scene('coiss_nac', detector={'filter': 'CL1+CL2', 'detector_model': 'vidicon'})
-    with pytest.raises(DetectorParamError, match='vidicon DN path'):
-        resolve_detector_params(scene)
+def test_a_raw_polarizer_frame_holds_the_polarizer_throughput() -> None:
+    """The calibration factor leaves the electrons alone: raw DN follow the polarizer entry."""
+    clear, _ = render_scene(_scene('coiss_nac', detector={'filter': 'CL1+GRN'}, bodies=[_body()]))
+    polarized, _ = render_scene(
+        _scene('coiss_nac', detector={'filter': 'P60+GRN'}, bodies=[_body()])
+    )
+    share = resolve_filter_throughput('coiss_nac', 'P60+GRN') / _NAC_GREEN
+    assert float(polarized.sum()) / float(clear.sum()) == pytest.approx(share, rel=0.01)
 
 
-def test_an_uncataloged_filter_is_refused_at_render() -> None:
-    """The resolver refuses a filter the camera does not catalog."""
-    with pytest.raises(DetectorParamError, match="'gossi' has no filter table"):
-        resolve_detector_params(_scene('gossi', detector={'filter': 'GRN'}))
+@pytest.mark.parametrize(
+    'filter_name', [None, 'CL1+GRN', 'cl1 + cl2'], ids=['none', 'grn', 'clear']
+)
+def test_a_calibrated_frame_without_a_polarizer_keeps_its_own_divisor(
+    filter_name: str | None,
+) -> None:
+    """Without a polarizer the calibration factor is 1: the divisor is the combination's own."""
+    assert resolve_calibration_polarizer_factor('coiss_calib_nac', filter_name) == 1.0
+
+
+def test_the_calibration_factor_is_the_polarizer_over_its_clear_throughput() -> None:
+    """P60+GRN reads its own entry over CL1+GRN's, for either spelling of the camera."""
+    expected = resolve_filter_throughput('coiss_nac', 'P60+GRN') / _NAC_GREEN
+    for instrument in ('coiss_nac', 'coiss_calib_nac'):
+        assert resolve_calibration_polarizer_factor(instrument, 'P60+GRN') == pytest.approx(
+            expected
+        )
 
 
 # ---- Validation ----
@@ -173,16 +235,16 @@ def test_an_uncataloged_filter_is_refused_at_render() -> None:
             {'filter': 'CLEAR'},
             r"detector\.filter: sim instrument 'vgiss_1_nac' has no",
         ),
-        ('coiss_nac', {'filter': 3}, r'detector\.filter must be a string'),
+        ('coiss_nac', {'filter': 3}, r'detector\.filter: expected a string'),
         (
             'coiss_nac',
             {'filter': 'CL1+CL2', 'exposure_ref_sec': 2.0},
-            r'detector\.filter and detector\.exposure_ref_sec both set',
+            r'detector\.filter: filter and exposure_ref_sec both set',
         ),
         (
             'coiss_nac',
             {'filter': 'CL1+CL2', 'detector_model': 'vidicon'},
-            r'detector\.filter sets the CCD signal scale',
+            r'detector\.filter: filter sets the CCD signal scale',
         ),
     ],
     ids=['uncataloged', 'no-table', 'not-a-string', 'with-exposure-ref', 'with-vidicon'],
@@ -207,8 +269,12 @@ def test_the_validator_accepts_a_cataloged_filter() -> None:
 # star exposure that gives the star enough DN to hold the ratio to 1%.
 _FILTER_RENDER_CASES = pytest.mark.parametrize(
     ('instrument', 'filter_name', 'body_exposure', 'star_exposure'),
-    [('coiss_nac', 'CL1+GRN', 0.01, 0.1), ('coiss_wac', 'CL1+RED', 0.001, 1.0)],
-    ids=['nac', 'wac'],
+    [
+        ('coiss_nac', 'CL1+GRN', 0.01, 0.1),
+        ('coiss_nac', 'P60+GRN', 0.01, 1.0),
+        ('coiss_wac', 'CL1+RED', 0.003, 1.0),
+    ],
+    ids=['nac', 'nac-polarizer', 'wac'],
 )
 
 
@@ -256,7 +322,7 @@ def test_a_star_dims_by_the_throughput_ratio(
     instrument: str, filter_name: str, body_exposure: float, star_exposure: float
 ) -> None:
     """A star's total DN through a filter is the clear total times the throughput ratio."""
-    stars = [star_entry(32.0, 32.0, 4.0)]
+    stars = [star_entry(32.0, 32.0, 7.2)]
     exposure = star_exposure
     clear, _ = render_scene(
         _scene(instrument, detector={'filter': 'CL1+CL2'}, stars=stars, exposure_sec=exposure)

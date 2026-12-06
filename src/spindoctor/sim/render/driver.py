@@ -37,16 +37,19 @@ import json
 from functools import lru_cache
 from typing import Any
 
+from spindoctor.schema import parse
 from spindoctor.sim.render.bodies.mesh import clear_mesh_shape_caches
 from spindoctor.sim.render.bodies.relief import clear_relief_caches
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches
 from spindoctor.sim.render.optics.distortion import clear_distortion_caches
 from spindoctor.sim.render.optics.psf import clear_psf_caches
-from spindoctor.sim.render.optics.stage import effective_psf, optics_margin_px
 from spindoctor.sim.render.pipeline import run_pipeline
+from spindoctor.sim.render.radiance.sky import clear_sky_caches
 from spindoctor.sim.render.radiance.stars import clear_star_caches
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.sim.scene.boundary import PLANTED_POINTING_KEYS
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import clear_validation_cache, validate_scene
 from spindoctor.support.types import NDArrayFloatType
 
@@ -61,6 +64,7 @@ def clear_render_caches() -> None:
     _render_scene_cached.cache_clear()
     clear_validation_cache()
     clear_star_caches()
+    clear_sky_caches()
     clear_ellipsoid_shape_caches()
     clear_mesh_shape_caches()
     clear_relief_caches()
@@ -85,49 +89,17 @@ def _render_scene_cached(
         # The editor's display: render the unshifted, unrolled geometry.
         for key in PLANTED_POINTING_KEYS:
             sim_params[key] = 0.0
-    size_v = int(sim_params['size_v'])
-    size_u = int(sim_params['size_u'])
-
-    # A whole-scene PSF is applied on an oversampled radiance grid so limb, ring
-    # edge, and star profiles carry sub-detector-pixel structure into the
-    # convolution; the box downsample after optics returns to the detector grid.
-    # A scene with no PSF renders at oversample 1 (identical to a frame with no
-    # sub-pixel optics to resolve).  The editor's fast preview always renders at
-    # oversample 1: drawing on a grid 4 times finer in each direction costs 16
-    # times the pixels, for detail its display can't show.
-    oversample = 1 if preview else resolve_oversample(sim_params)
-    # The radiance is drawn past the frame edge as far as the optics carry light
-    # into the frame; the downsample stage cuts the frame back out.
-    frame = new_sim_frame(
-        size_v,
-        size_u,
-        oversample=oversample,
-        preview=preview,
-        margin_px=optics_margin_px(sim_params, oversample=oversample, preview=preview),
-    )
-    run_pipeline(frame, sim_params)
+    # The settings are resolved once, here, and every stage reads them from the frame.
+    # The editor's fast preview always renders at oversample 1: drawing on a grid 4
+    # times finer in each direction costs 16 times the pixels, for detail its display
+    # can't show.  The radiance is drawn past the frame edge as far as the optics carry
+    # light into the frame; the downsample stage cuts the frame back out.
+    # The scene was validated before it reached here, so only its typed form is built.
+    scene = parse(Scene, sim_params, source='sim_params')
+    settings = resolve_render_settings(scene, preview=preview)
+    frame = new_sim_frame(settings=settings, scene=scene)
+    run_pipeline(frame)
     return frame.signal, frame.truth
-
-
-def resolve_oversample(sim_params: dict[str, Any]) -> int:
-    """Return the radiance oversampling factor for a scene.
-
-    An explicit ``oversample`` key wins.  Otherwise a scene the optics stage blurs
-    with a PSF (:func:`~spindoctor.sim.render.optics.stage.effective_psf`) oversamples
-    4x so the convolution resolves sub-pixel edge structure.  A scene with no PSF
-    renders on the detector grid at oversample 1, which includes a scene that turns
-    on ``instrument_defaults`` for a camera whose catalog entry states no kernel.
-
-    Parameters:
-        sim_params: The full scene mapping.
-
-    Returns:
-        The oversampling factor (a positive integer >= 1).
-    """
-    explicit = sim_params.get('oversample')
-    if explicit is not None:
-        return max(1, int(explicit))
-    return 4 if effective_psf(sim_params) is not None else 1
 
 
 def render_scene(

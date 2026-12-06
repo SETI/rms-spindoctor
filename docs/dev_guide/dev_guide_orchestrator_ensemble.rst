@@ -9,7 +9,11 @@ Overview
 per-technique :class:`~spindoctor.nav_technique.technique_result.NavTechniqueResult` into a
 single :class:`~spindoctor.nav_orchestrator.nav_result.NavResult`. The orchestrator invokes the
 ensemble twice per image: once after pass 1 (to derive the pass-2 prior) and once on the
-union of pass-1 and pass-2 results (to produce the final answer). The reconciliation
+union of pass-1 and pass-2 results (to produce the final answer). On a camera that fits a
+roll, the orchestrator has already restated the shift of every result that could not
+measure one about the boresight, with the angle the other techniques agreed on, so the
+ensemble compares offsets that all mean the same thing (see :doc:`dev_guide_rotation`).
+The reconciliation
 has five steps: spurious results are dropped, at-edge results are dropped unless
 removing them empties the set, the surviving results are grouped by Mahalanobis-distance
 agreement, the highest summed-confidence group wins, and the within-group results are
@@ -203,6 +207,29 @@ over them, without the agreement boost one measurement does not earn -- so colla
 set can lower its tier and never raise it. Taking the representative's own confidence
 instead lets the most confident view of one measurement set the tier alone: on five
 library frames whose offsets did not move it lifted the tier from medium to high.
+
+One kind of member leaves that mean. The confidence of a
+:class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`
+result, capped at 0.8, measures whether its one or two stars are the right ones. When
+another member of the set measured those stars and more, was not seeded by the match, and
+lies within ``unique_match_settled_sigma`` (1.5) of it, that fit has answered the
+question, and the match leaves the mean (``_is_settled_unique_match``). Left in, the
+match's tight centroid bound carried 68 to 81 percent of the weight on correct star fields
+and held them below high. The settling fit must be independent of the match: a refine the
+match seeded searched where the match put the stars, and on a pair matched to the wrong
+stars it finds stars there too. On 803 frames with independent star fixes, 33 answers lie
+more than 2 px from their fixes; letting a seeded refine settle the match lifted six of
+them, up to 21 px wrong, to a confidence of 0.85 or more, with only the sigma limit
+keeping them below high. Only the unique match leaves the mean. A refine on fewer stars
+stays, since its confidence measures how well its own stars fit: in the simulator scene
+with a planted camera roll, where the star fit takes up the roll about the wrong center,
+that refine's low confidence is the one sign of the 5 px error. The 1.5 sigma limit comes
+from the 531 unique matches with an independent fit on those frames and the simulator
+scenes: 5 percent of those within it lie more than 1 px from the fix, against 29 percent
+of those between 1.5 and 2 sigma. With the limit, every offset stays where it was, 130
+answers rise from medium to high, none of them more than 0.88 px from its fix, and no
+answer more than 2 px off reaches a confidence of 0.85.
+
 The full consensus membership is reported on
 :attr:`~spindoctor.nav_orchestrator.nav_result.NavResult.consensus_techniques` for
 transparency, while the resolved set of independent witnesses drives the
@@ -231,7 +258,8 @@ combined confidence so the JSON sidecar reflects the conflict's severity.
 Step 8 — confidence-rank assignment
 -----------------------------------
 
-The fused confidence and the per-axis sigma are mapped to a five-bucket rank
+The fused confidence and the major semi-axis of the fused error ellipse (the square root
+of the largest eigenvalue of the translation covariance) are mapped to a five-bucket rank
 (``'high'`` / ``'medium'`` / ``'low'`` / ``'conflicted'`` / ``'failed'``) by
 :func:`~spindoctor.nav_orchestrator.ensemble.derive_confidence_rank` against the per-rank
 ``min_confidence`` / ``max_sigma_px`` thresholds. Below the ``min_confidence`` floor the
@@ -265,7 +293,7 @@ score:
   all star techniques is capped at ``'medium'`` when they matched two stars or fewer, or
   when every one of them is a single-star solution. Two stars are the least that checks
   itself, and nothing checks the pair: a unique-match pair caps its own confidence for
-  that reason, and a refine that consumed the same two stars is no second witness
+  that reason, and a refine that consumed the same two stars is not a second witness
   however sharp its own sigma and confidence. Before this cap, a one-star match whose
   refine kept two inliers reached ``'high'`` on the refine's confidence alone (frame
   ``N1492074698``, among 16 such answers in the F ring movies set aside for tuning and
@@ -276,6 +304,37 @@ than a measurement. The one-star match and the refine of its star collapse to th
 whose covariance is the tighter by a factor of about ten thousand, so the blended
 confidence is the refine's, and a one-inlier refine's confidence is held at its
 ``single_inlier_confidence_cap`` of 0.5.
+
+Oblique error ellipses
+----------------------
+
+Most techniques report a covariance that is close to a circle, or long along one image
+axis. :class:`~spindoctor.nav_technique.nav_technique_titan_haze.TitanHazeNav` reports a
+long, tilted ellipse: about 0.36 px across the symmetry axis and 1.02 px along it, turned
+into ``(dv, du)`` by the symmetry-axis angle, which changes from frame to frame with the
+sun direction. The tests in ``tests/spindoctor/nav_orchestrator/test_ensemble_anisotropic.py``
+check each step that reads such an ellipse against a closed-form answer.
+
+- **Merge.** Step 6 adds full information matrices, cross terms included, so a tilted
+  ellipse fused with a circle keeps its axes. The fused variance along each axis is the
+  inverse of the summed information along it, and the offset moves toward each witness by
+  that witness's share of the information along each axis separately. Two equal ellipses
+  at right angles fuse to a circle. A rotation the haze fit cannot observe is quarantined
+  as a sentinel and leaves the tilted translation block intact.
+- **Agreement.** The Mahalanobis test in Step 3 sums the two full covariances, so it
+  measures a disagreement in the ellipse's own metric. Against a 0.1 px star fix, a 2 px
+  disagreement along the haze fit's long axis is 1.95 standard deviations and groups,
+  while the same 2 px across its short axis is 5.35 and does not. The pixel floor is a
+  plain distance and applies equally in every direction, so under the default 5 px floor
+  both disagreements group. Against that star fix the Mahalanobis test accepts at most
+  about 2.05 px in any direction, which is inside the floor, so the floor alone decides
+  whether the two group.
+- **Tier.** Step 8 compares the major semi-axis of the fused ellipse, the square root of
+  the largest eigenvalue of the translation covariance, with ``max_sigma_px``, so a
+  tilted ellipse earns the same tier at every angle. The haze fit fused with a 0.6 px
+  star fix gives a 0.52 px by 0.31 px ellipse, which is ``'medium'`` at every angle. A
+  frame with the haze fit alone is ``'medium'`` at best, because its major semi-axis is
+  1.02 px.
 
 
 Confident-wrong results: what the tiers price and what they cannot
@@ -377,7 +436,7 @@ a regression test, and each also shows where the veto's coverage ends:
   extreme mesh-vs-ellipsoid shape mismatch (``mesh_lumpiness`` 0.7, a
   non-ellipsoidal relief of 8.75% of the radius RMS) the disc correlation and
   the limb fit lock onto the mismatched model. Over mesh seeds 0 to 12 the
-  veto fires on 3 to 7 of the 13 shapes, depending on the noise draw, and
+  veto fires on 1 to 5 of the 13 shapes, depending on the noise draw, and
   reports each one ``conflicted``, with the status reason
   ``body_shape_lock_suspect``. On such a shape the pose-free blob, which does
   not chase the shape, sits pixels from the consensus, and its separation clears
@@ -388,26 +447,24 @@ a regression test, and each also shows where the veto's coverage ends:
   each other, and the veto plays no part. On the remaining shapes the blob
   either carries the result itself at low confidence or is displaced together
   with the lock, so the disagreement the veto reads never appears. One shape
-  ends a success 8.1 px off, carried by the limb fit, on 7 of 25 noise draws, at
-  0.92 confidence. That wrong result is a known gap, held by a strict
-  expected-failure test until the veto catches it. The sweep's own walk uses a
-  typical shape (``mesh_seed`` 4, chosen by its silhouette mismatch): on the
-  scene's own draw the veto declines its extreme step. Over 25 noise draws it
-  declines that step on 5, and on the other 20 the step is a 0.40-confidence
-  success 5.3 px off, carried by the blob. Its clean (zero-relief) step recovers
+  ends a success 11.7 px off at 0.91 confidence on every one of 25 noise draws,
+  and two others end successes 5.4 and 6.4 px off at 0.69 confidence on 12 of
+  them, each carried by the disc correlation. Those wrong results are a known
+  gap, held by a strict expected-failure test until the veto catches them. The
+  sweep's own walk uses a typical shape (``mesh_seed`` 4, chosen by its
+  silhouette mismatch). On every one of 25 noise draws its extreme step is a
+  0.40-confidence success 4.7 px off, carried by the blob. Its clean
+  (zero-relief) step recovers
   the planted offset sub-pixel and stays a success, so the veto doesn't blanket
   the walk.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
-  its noiseless twin) -- a 155-degree haze crescent drags the blob centroid to
-  a ~25 px wrong offset. A spurious disc correlation would leave the blob as the
-  lone survivor, and the collapsed-regime veto would decline the frame. Here the
-  disc correlation is pulled 3.0 px off by the ring of light its template leaves
-  out, and it doesn't flag that answer spurious. The blob is dropped from the fuse
-  as a fallback, and neither veto applies. At 155 degrees the blob is past half
-  phase, where the shape-lock check does not trust it. The collapsed-regime check
-  applies only when the disc correlation flags itself spurious, and here it does
-  not. The frame ends a low-confidence success 3.0 px wrong, and the scene holds
-  that error to a band.
+  its noiseless twin) -- a 155-degree haze crescent drags the blob centroid
+  53.70 to 53.71 px off. At 155 degrees about 5% of the disc is lit, so the navigator
+  withholds the disc feature, and the frame is left to the limb fit and the blob.
+  The limb fit flags itself spurious, the blob is past half phase,
+  where the shape-lock check does not trust it, and the frame fails with the
+  status reason ``final_confidence_below_threshold`` on every noise draw, so the
+  scene expects that failure.
 
 The witness is a defense against a geometric lock, not a cure for the blob's
 own bias: past half phase the centroid is itself crescent- and haze-biased, so
@@ -479,10 +536,10 @@ Configuration
 =============
 
 Tunables live on :class:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig`, which is the
-``orchestrator.ensemble`` configuration section. The configuration parses the section into
+``navigation.orchestrator.ensemble`` configuration section. The configuration parses the section into
 this type when it loads (see :ref:`config-typed-sections`), so a value of the wrong type or
 out of range is refused there. No tunable has a default in code: every value lives in
-``config_540_orchestrator.yaml``, and the values given below are the packaged ones. A
+``config_320_navigation_orchestrator.yaml``, and the values given below are the packaged ones. A
 tier's sigma bound is optional, and a tier that leaves it out has no bound. The
 orchestrator takes the section from the configuration it is given, and a test that needs
 other values builds a variant with :func:`dataclasses.replace`.
@@ -495,6 +552,10 @@ other values builds a variant with :func:`dataclasses.replace`.
 - :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.shared_feature_agreement_px`
   — float, packaged value ``1.5``. Translation distance within which two results that
   consumed a common feature agree; such a pair is judged by this alone (see Step 3).
+- :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.unique_match_settled_sigma`
+  — float, packaged value ``1.5``. Mahalanobis distance within which a fit to more stars,
+  not seeded by a unique match that shares its stars, settles that match, which then
+  leaves the shared-star confidence mean (see Step 5).
 - :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.agreement_gap` — float,
   packaged value ``0.5``. Minimum summed-confidence gap between best and runner-up groups
   before declaring a conflict. Applied as an absolute gap when the runner-up has a quorum;
@@ -529,9 +590,10 @@ other values builds a variant with :func:`dataclasses.replace`.
   packaged value ``1.0e-9``. Cutoff for :func:`scipy.linalg.pinvh`.
 - :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.max_allowed_rotation_deg` —
   float, packaged value ``5.0``. Small-angle bound on a 3-DoF result's rotation magnitude.
-  Every contributing technique clamps its rotation fit to this bound, so a result arriving
-  outside it is an upstream programming error and raises
-  :class:`~spindoctor.support.exceptions.NavContractError`.
+  The orchestrator reports any result whose angle reaches the camera's
+  ``max_rotation_deg`` as spurious before the ensemble sees it (see
+  :doc:`dev_guide_rotation`), so a result arriving outside this bound is an upstream
+  programming error and raises :class:`~spindoctor.support.exceptions.NavContractError`.
 - :attr:`~spindoctor.nav_orchestrator.ensemble.EnsembleConfig.body_witness_shape_lock_max_phase_deg`
   — float, packaged value ``60.0``. Phase ceiling below which the pose-free centroid is
   treated as a trustworthy position witness for the shape-lock veto; past it the

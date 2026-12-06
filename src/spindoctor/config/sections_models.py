@@ -1,6 +1,6 @@
 """The typed configuration sections the navigation models read.
 
-Five top-level sections of the navigator configuration are parsed here:
+Six top-level sections of the navigator configuration are parsed here:
 
 - ``bodies`` (:class:`BodiesSection`): how a body is rendered, when it emits a blob,
   and how its label is placed.
@@ -9,11 +9,20 @@ Five top-level sections of the navigator configuration are parsed here:
 - ``titan`` (:class:`TitanSection`): the haze envelope of a body whose atmosphere hides
   its surface, the reliability its feature reports, and the haze fit's tunables.
 - ``satellites``: each planet's satellites, keyed by the planet's SPICE name.
+- ``body_shape`` (:class:`BodyShapeEntry`): the body-shape table, one entry per body,
+  keyed by the body's SPICE name in upper case.  Its values are static data taken from
+  published shape fits, and each one carries a citation in the entry's ``_sources``
+  mapping, which the loader drops before the section is parsed.  Every key of an entry
+  is optional; a key left out is read as None, and
+  :func:`~spindoctor.nav_model.body_shape.load_body_shape` takes that value from the
+  next tier, the body's built-in profile or the generic profile.
 - ``feature_emission`` (:class:`FeatureEmissionSection`): when the ring model emits one
   annulus in place of the edges it would trace.
 
 A mapping keyed by planet must name only planets of the ``planets`` section.  That rule
-reads two sections, so :class:`~spindoctor.config.sections.TypedSections` checks it.
+reads two sections, so :class:`~spindoctor.config.sections.NavConfig` checks it.  It
+also checks that each key of ``sky.bodies.geometric_albedo`` is in upper case, under the
+rule it applies to the ``body_shape`` section.
 
 Every field without a default is a key whose value lives in the packaged YAML only.
 """
@@ -40,10 +49,13 @@ from spindoctor.schema import (
 
 __all__ = [
     'BodiesSection',
+    'BodyShapeEntry',
     'FeatureEmissionSection',
+    'ResidualBasis',
     'RingAnnulusEmission',
     'RingAnnulusEmissionOverride',
     'RingAnnulusEmissionTable',
+    'ShapeClass',
     'StarsSection',
     'TitanAnnotation',
     'TitanNavigation',
@@ -58,6 +70,50 @@ Rgb = tuple[Channel, Channel, Channel]
 AnnulusKm = tuple[NonNeg, NonNeg]
 #: A star catalog the star model can read.
 StarCatalog = Literal['ucac4', 'tycho2', 'ybsc']
+
+
+#: A body's coarse shape class, from a regular ellipsoid to a highly irregular body.
+ShapeClass = Literal['regular', 'irregular', 'highly_irregular', 'unknown']
+
+#: How a body's ellipsoid residual was obtained: a published limb fit, the IAU table, or an
+#: estimate.
+ResidualBasis = Literal['limb_fit', 'iau_table', 'estimate']
+
+
+@dataclass(frozen=True)
+class BodyShapeEntry:
+    """One body's entry in the body-shape table; a key left out uses the next tier.
+
+    Parameters:
+        radii_km: The body's triaxial ellipsoid, ``[a, b, c]`` in km.  The navigator
+            takes its radii from SPICE; the calibration tooling reads these.
+        ellipsoid_rms_residual_km: The RMS deviation, in km, of the body's limb from the
+            best-fit ellipsoid.
+        ellipsoid_rms_residual_basis: How ``ellipsoid_rms_residual_km`` was obtained, read
+            by the simulator; no navigator code reads it.  ``limb_fit`` is a published
+            limb-fit residual whose method is stated.  ``iau_table`` is the "RMS deviation
+            from ellipsoid" column of the IAU WGCCRE report, which does not say how each
+            value was measured.  ``estimate`` is a stated order-of-magnitude estimate.
+        crater_scale_km: The characteristic limb relief, in km, from craters and
+            topography beyond the ellipsoid.
+        albedo_variation: The fractional brightness variation across the disc.
+        spice_orbital_residual_km: The SPK ephemeris uncertainty, in km, projected to the
+            limb plane.
+        min_blob_diameter_px: The predicted disc diameter, in pixels, below which a blob
+            is preferred over an unresolved limb.
+        shape_class_hint: The body's coarse shape class.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    radii_km: tuple[Positive, Positive, Positive] | None = None
+    ellipsoid_rms_residual_km: NonNeg | None = None
+    ellipsoid_rms_residual_basis: ResidualBasis | None = None
+    crater_scale_km: NonNeg | None = None
+    albedo_variation: Unit | None = None
+    spice_orbital_residual_km: NonNeg | None = None
+    min_blob_diameter_px: Positive | None = None
+    shape_class_hint: ShapeClass | None = None
 
 
 def _check_annulus(annulus: AnnulusKm, *, at: tuple[str | int, ...]) -> None:
@@ -132,16 +188,6 @@ class BodiesSection:
     label_grid_u: PositiveInt
     outline_thicken: NonNegInt
 
-    def __post_init__(self) -> None:
-        """Refuse a ``geometric_albedo`` key that is not in upper case, as SPICE spells it."""
-        for body in self.geometric_albedo:
-            if body != body.upper():
-                raise RuleError(
-                    f'{body!r} is not in upper case; a body is written in upper case, as '
-                    'SPICE spells it',
-                    at=('geometric_albedo', body),
-                )
-
 
 @dataclass(frozen=True)
 class StarsSection:
@@ -208,7 +254,7 @@ class StarsSection:
 
 @dataclass(frozen=True)
 class TitanNavigation:
-    """The ``titan.navigation`` block: the haze feature's gates and the fit's tunables.
+    """The ``sky.titan.navigation`` block: the haze feature's gates and the fit's tunables.
 
     Parameters:
         min_envelope_diameter_px: The envelope diameter, in pixels, below which the
@@ -260,7 +306,7 @@ class TitanNavigation:
 
 @dataclass(frozen=True)
 class TitanAnnotation:
-    """The ``titan.annotation`` block: how the haze feature is drawn in the overlay.
+    """The ``sky.titan.annotation`` block: how the haze feature is drawn in the overlay.
 
     Parameters:
         gated_dot_spacing: The sample spacing that dots the curves of a feature below
@@ -327,7 +373,7 @@ class RingAnnulusEmissionOverride:
 
 @dataclass(frozen=True)
 class RingAnnulusEmissionTable:
-    """The ``feature_emission.ring_annulus`` block: the default and each planet's.
+    """The ``navigation.feature_emission.ring_annulus`` block: the default and each planet's.
 
     Parameters:
         default: The settings of a planet with no entry, and of each key an entry

@@ -1,0 +1,129 @@
+schema_version: 2
+scene_name: vgiss_1_wac_saturn
+instrument: vgiss_1_wac
+size_v: 1000
+size_u: 1000
+random_seed: 7
+exposure_sec: 7.68
+# A Voyager 1 wide angle GEOMED frame of Saturn on approach, modeled on the
+# library frames C3446143 and C3448723 (VGISS_6108, CH4_JS, 7.68 s).  At the
+# SPICE range of 21.7 million km the navigator's camera model gives 58.73 urad
+# per pixel, 1,274.4 km/px, so the planet is 94.6 px across (47.29 px
+# equatorial radius, as measured on C3446143), seen at a phase of 13 deg with
+# the real ring openings: 8.6 deg to the spacecraft and 3.6 deg to the Sun.  The
+# C, B, and A rings run from their inner edges (74,658, 92,000, and 122,170 km)
+# outward by their widths, so the Cassini division falls at 92.3 to 95.9 px, as
+# on the real frame.  The ring plane and the planet's equator lie about 59 deg
+# from the frame's u axis, as in C3446143.  instrument_defaults turns on the
+# camera's vidicon chain: the line and pixel read noise, the banding, and the
+# PSF and distortion residual.
+#
+# The real frames navigate on the planet's disc and limb.  Their navigator
+# models the rings only as an annulus, which it flags spurious, and fits no
+# ring edge, so the scene marks no ring navigable.  The rings are drawn and the
+# navigator does not model them.
+#
+# Brightness follows C3446143.  The real B ring reads about 0.36 of the disc
+# and the C ring 0.15 to 0.25 of it; the ring albedos (C 0.286, B 0.714, A
+# 0.643) give 0.15, 0.39, and 0.35 of the simulated disc at this opening.  The
+# real methane-band disc is much flatter toward the lit limb than a Lambert disc.
+# Normalized to the disc's peak, its profiles along the equator and the polar
+# axis fit a Minnaert disc of k 0.75 best taken together (rms 0.05 and 0.11,
+# against 0.07 and 0.19 for Lambert; k 0.8 fits the equator a little better
+# and the polar axis worse, and k 0.7 fits both a little worse), so the planet
+# takes that law.  A Voyager frame renders in I/F, and the simulator's vidicon DN
+# scale has no exposure term (#907), so the exposure does not change the
+# planet.  The planet's normal albedo of 0.357 puts the brightest 1% of its
+# disc where the real frame's is, 0.36 I/F above the sky, measured on both
+# frames as in vgiss_1_nac_disc, and the ring albedos are scaled with it, so
+# each ring keeps its fraction of the disc.  At a normal albedo of 1, with ring
+# albedos of 0.8, 2.0, and 1.8, the disc peaked near I/F 1.0, almost three
+# times the real one.
+#
+# Not drawn: the real frames sit in the image library's scattered-light class,
+# but their sky glow is faint, 0.005 to 0.008 I/F across C3446143 against a
+# disc peak of 0.33, and the scene does not draw it.  No ring shadow falls on
+# the planet (#896).
+#
+# The planted offset, 31.7 px down and left, matches the library frames' 28.8
+# and 33.4 px, which point up and left.  No Voyager 1 twist is measured, since
+# no Voyager 1 star frame locks.  The roll, +0.0227 deg (0.28 px at the
+# corner), is a placeholder: the size of the frame-to-frame twist scatter on
+# both Voyager 2 cameras.  Both Voyager 1 scenes plant it, because rotation is
+# grouped per spacecraft (operator ruling, 2026-11-23).  The only measurement
+# points the other way: the two Voyager 2 cameras' mean twists differ, +0.030
+# and +0.358 deg, so a measured Voyager 1 value may differ between the cameras
+# by far more than the placeholder.  Roll fitting is off, as the camera ships.
+#
+# As on the real frame, the disc correlation passes its quality threshold and
+# the limb fit runs beside it.  Over 24 distinct draws the disc correlation
+# lands 0.15 to 0.63 px off and the limb fit 0.08 to 0.50 px, and the fused
+# answer lands 0.13 to 0.60 px off at medium tier (confidence 0.80 to 0.99),
+# within 0.83 of its reported sigmas.  The blob lands 0.39 to 1.00 px off.  The
+# navigator's predicted disc is a Lambert disc, since the photometric law is a
+# truth key, so the correlation of a Minnaert disc lands farther off than the
+# 0.2 px of a Lambert one.
+artifacts:
+  instrument_defaults: true
+bodies:
+  - name: SATURN
+    center_v: 540.0
+    center_u: 520.0
+    semi_a_px: 42.66
+    semi_b_px: 47.29
+    semi_c_px: 47.29
+    sub_observer_lat_deg: -8.64
+    rotation_z: 58.6
+    illumination_angle: 250.0
+    phase_angle: 13.0
+    range_km: 21700000.0
+    photometric_law: minnaert
+    minnaert_k: 0.75
+    normal_albedo: 0.357
+ring_system:
+  range_km: 21700000.0
+  km_per_pixel: 1274.4
+  phase_deg: 13.0
+  geometry:
+    center_v: 540.0
+    center_u: 520.0
+    opening_deg_obs: 8.64
+    opening_deg_sun: 3.63
+    node_deg: -58.6
+  features:
+    - name: C_RING
+      kind: ringlet
+      tau: 0.1
+      albedo: 0.286
+      width_px: 13.61
+      orbit: {a_px: 58.58, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+    - name: B_RING
+      kind: ringlet
+      tau: 1.5
+      albedo: 0.714
+      width_px: 20.07
+      orbit: {a_px: 72.19, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+    - name: A_RING
+      kind: ringlet
+      tau: 0.6
+      albedo: 0.643
+      width_px: 11.46
+      orbit: {a_px: 95.86, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+offset_v: 19.63
+offset_u: -24.87
+offset_rotation_deg: 0.0227
+expected:
+  status: success
+  techniques:
+    # full_frame_cameras, Voyager.  These rows are measured on all 24 draws, the 16
+    # random_seed draws and the 8 noise_seed draws, which are distinct here.  In
+    # vgiss_2_wac_star_field the +0.358 deg twist moves the mean position of the stars
+    # it measures by 1.6 px, and the answer lands 1.0 to 1.4 px off; without the twist
+    # it lands 0.16 px off, so a lost twist passes this tolerance and fails the
+    # baseline.  The other three twists move their answers by 0.08 px at most.
+    # vgiss_1_wac_saturn's error is the disc correlation's and the limb fit's: the
+    # navigator's Lambert prediction finds the scene's Minnaert disc 0.15 to 0.63 px off.
+    # vgiss_1_nac_disc shades lunar-Lambert and carries a known error in its expected
+    # block (#1110).
+    fused:
+      tolerance: {error_px: 0.291, worst_px: 0.601, spread_px: 0.467, margin_px: 0.13}

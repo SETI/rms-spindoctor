@@ -8,6 +8,8 @@ scattered-light gradient (R3), and two results that consumed a common feature
 
 # R1 / R2 / R3 / R4 correspond to issues #222, #317, #339, #623 respectively.
 
+import dataclasses
+
 import numpy as np
 import pytest
 
@@ -32,6 +34,7 @@ from spindoctor.nav_technique.diagnostics import (
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 
 RCOND = 1.0e-9
+SETTLED_SIGMA = 1.5
 
 
 def _classifier(*, gradient: float | None = None) -> NavImageClassifierResult:
@@ -39,6 +42,7 @@ def _classifier(*, gradient: float | None = None) -> NavImageClassifierResult:
         image_class='clean',
         saturation_frac=0.0,
         missing_frac=0.0,
+        unread_line_frac=0.0,
         noise_sigma=1.0,
         max_dn=10.0,
         background_gradient_score=gradient,
@@ -390,5 +394,119 @@ def test_a_ring_collapse_keeps_its_representatives_confidence() -> None:
         cov=np.eye(2, dtype=np.float64) * 4.0,
         diagnostics=RingAnnulusDiagnostics(),
     )
-    blended = blend_collapsed_confidence([edge], [[edge, annulus]], rcond=RCOND)
+    blended = blend_collapsed_confidence(
+        [edge], [[edge, annulus]], settled_sigma=SETTLED_SIGMA, rcond=RCOND
+    )
     assert blended[0].confidence == pytest.approx(0.9)
+
+
+def _three_star_refine() -> NavTechniqueResult:
+    return _result(
+        technique_name='StarRefineNav',
+        cov=np.eye(2, dtype=np.float64) * 0.1,
+        confidence=0.95,
+        diagnostics=StarRefineDiagnostics(n_stars_used=3),
+        feature_ids=('star:a', 'star:b', 'star:c'),
+    )
+
+
+def _two_star_match(
+    *, offset: tuple[float, float] = (0.1, 0.0), feature_ids: tuple[str, ...] = ('star:a', 'star:b')
+) -> NavTechniqueResult:
+    return _result(
+        technique_name='StarUniqueMatchNav',
+        offset=offset,
+        cov=np.eye(2, dtype=np.float64) * 0.05,
+        confidence=0.8,
+        diagnostics=StarUniqueMatchDiagnostics(mode='two_star'),
+        feature_ids=feature_ids,
+    )
+
+
+def _blend_of(representative: NavTechniqueResult, member: NavTechniqueResult) -> float:
+    blended = blend_collapsed_confidence(
+        [representative],
+        [[representative, member]],
+        settled_sigma=SETTLED_SIGMA,
+        rcond=RCOND,
+    )
+    return blended[0].confidence
+
+
+# The precision-weighted mean of the refine (0.95, precision 1 / 0.1) and the
+# match (0.8, precision 1 / 0.05) when the match stays in the blend.
+_BLEND_WITH_MATCH = (10.0 * 0.95 + 20.0 * 0.8) / 30.0
+
+
+def test_a_unique_match_the_fit_settles_leaves_the_blend() -> None:
+    """A two-star match that a fit to more stars puts in the same place is evidence for it."""
+    assert _blend_of(_three_star_refine(), _two_star_match()) == pytest.approx(0.95)
+
+
+def test_a_unique_match_beyond_the_settled_sigma_stays_in_the_blend() -> None:
+    """A match 1.8 sigma from the fit is not settled by it, and its doubt counts."""
+    match = _two_star_match(offset=(0.7, 0.0))
+    assert _blend_of(_three_star_refine(), match) == pytest.approx(_BLEND_WITH_MATCH)
+
+
+def test_a_fit_the_match_seeded_does_not_settle_it() -> None:
+    """A refine that searched where the match put the stars is no second opinion."""
+    refine = dataclasses.replace(
+        _three_star_refine(), prior_source_techniques=frozenset({'StarUniqueMatchNav'})
+    )
+    assert _blend_of(refine, _two_star_match()) == pytest.approx(_BLEND_WITH_MATCH)
+
+
+def test_an_independent_member_settles_a_match_for_a_seeded_representative() -> None:
+    """The fit that settles the match need not be the one that represents the set."""
+    refine = dataclasses.replace(
+        _three_star_refine(),
+        feature_ids=('star:a', 'star:b', 'star:c', 'star:d'),
+        prior_source_techniques=frozenset({'StarUniqueMatchNav'}),
+    )
+    field = _result(
+        technique_name='StarFieldFromCatalogNav',
+        cov=np.eye(2, dtype=np.float64) * 0.1,
+        confidence=0.9,
+        diagnostics=StarFieldDiagnostics(n_inliers=3),
+        feature_ids=('star:a', 'star:b', 'star:c'),
+    )
+    blended = blend_collapsed_confidence(
+        [refine],
+        [[refine, field, _two_star_match()]],
+        settled_sigma=SETTLED_SIGMA,
+        rcond=RCOND,
+    )
+    assert blended[0].confidence == pytest.approx((0.95 + 0.9) / 2.0)
+
+
+def test_a_unique_match_on_a_star_the_fit_missed_stays_in_the_blend() -> None:
+    """The fit cannot settle a star it did not measure."""
+    match = _two_star_match(feature_ids=('star:a', 'star:d'))
+    assert _blend_of(_three_star_refine(), match) == pytest.approx(_BLEND_WITH_MATCH)
+
+
+def test_a_unique_match_on_the_fits_own_stars_stays_in_the_blend() -> None:
+    """A fit to the same two stars is no cross-check of the pair."""
+    refine = dataclasses.replace(_three_star_refine(), feature_ids=('star:a', 'star:b'))
+    assert _blend_of(refine, _two_star_match()) == pytest.approx(_BLEND_WITH_MATCH)
+
+
+def test_a_fewer_star_refine_stays_in_the_blend() -> None:
+    """Only a unique match leaves: a refine's confidence measures its own fit."""
+    field = _result(
+        technique_name='StarFieldFromCatalogNav',
+        cov=np.eye(2, dtype=np.float64) * 0.1,
+        confidence=0.95,
+        diagnostics=StarFieldDiagnostics(n_inliers=3),
+        feature_ids=('star:a', 'star:b', 'star:c'),
+    )
+    refine = _result(
+        technique_name='StarRefineNav',
+        offset=(0.1, 0.0),
+        cov=np.eye(2, dtype=np.float64) * 0.1,
+        confidence=0.35,
+        diagnostics=StarRefineDiagnostics(n_stars_used=2),
+        feature_ids=('star:a', 'star:b'),
+    )
+    assert _blend_of(field, refine) == pytest.approx((0.95 + 0.35) / 2.0)

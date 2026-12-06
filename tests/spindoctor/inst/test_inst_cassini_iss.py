@@ -1,5 +1,7 @@
 """Tests for ``spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS``."""
 
+import dataclasses
+import math
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
@@ -14,6 +16,7 @@ from tests.config import (
     URL_CASSINI_ISS_CRUISE_01,
     URL_CASSINI_ISS_RHEA_01,
 )
+from tests.packaged_sections import packaged_camera
 from tests.spindoctor.host_stand_ins import HostCall, host_snapshot, place_planets_without_kernels
 from tests.spindoctor.inst.conftest import (
     VicarLabelStandIn,
@@ -23,6 +26,7 @@ from tests.spindoctor.inst.conftest import (
 from tests.spindoctor.public_metadata_cassini_iss import CASSINI_ISS_PUBLIC_METADATA
 
 import spindoctor.obs.obs_inst_cassini_iss as obstcoiss
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs.obs_inst_cassini_iss import (
     _LABEL_METADATA,
     ObsCassiniISS,
@@ -432,18 +436,7 @@ def test_cassini_iss_calib_filename_selects_calib_inst_config() -> None:
     CALIB image as ``blank`` (max I/F < 1.0 against the 5.0 DN floor).
     """
     obs = obstcoiss.ObsCassiniISS.from_file(URL_CASSINI_ISS_RHEA_01)
-    assert obs.inst_config is not None
-    assert obs.inst_config['data_units'] == 'calibrated_if'
-    # Calibrated_if blocks expose the I/F-keyed thresholds, not DN-keyed
-    # ones.  Saturation is intentionally NOT keyed in I/F (Phase 10 §F):
-    # calibration is exposure-/filter-/gain-dependent, so a single I/F
-    # threshold cannot identify physically saturated pixels.  The
-    # orchestrator leaves the per-pixel saturation mask empty for
-    # calibrated_if input.
-    iqt = obs.inst_config['image_quality_thresholds']
-    assert 'saturation_threshold_if' not in iqt
-    assert 'blank_max_if' in iqt
-    assert 'noisy_threshold_if' in iqt
+    assert obs.inst_config == DEFAULT_CONFIG.camera_block('cassini_iss_calib', 'wac')
 
 
 @REQUIRES_EXTERNAL_DATA
@@ -920,3 +913,166 @@ def test_the_reader_hands_the_host_the_label_and_its_options(
         (FCPath(label),),
         {'fast_distortion': True, 'return_all_planets': True},
     )
+
+
+def _star_obs(
+    *,
+    filter2: str = 'CL2',
+    texp: float = 1.0,
+    gain_mode: int | None = 2,
+    mode: str = 'FULL',
+    section: str = 'cassini_iss',
+    **block_changes: Any,
+) -> ObsCassiniISS:
+    """Build a bare narrow angle observation carrying what the star limit reads.
+
+    The host's gain mode 2 is the 29 e/DN gain state.  The observation carries the packaged
+    camera block of ``section``, with any fields given in ``block_changes`` changed.
+    """
+    return bare_observation(
+        ObsCassiniISS,
+        VicarLabelStandIn(INSTRUMENT_MODE_ID=mode),
+        detector='NAC',
+        filter1='CL1',
+        filter2=filter2,
+        gain_mode=gain_mode,
+        texp=texp,
+        _config=DEFAULT_CONFIG,
+        _camera_block=packaged_camera(section, 'nac', **block_changes),
+    )
+
+
+@pytest.mark.parametrize(('mode', 'expected'), [('FULL', 13.826), ('SUM2', 12.948)])
+def test_clear_one_second_limit_is_each_readout_modes_calibrated_value(
+    mode: str, expected: float
+) -> None:
+    """At 1 s through CL1+CL2 at 29 e/DN each readout mode reaches its own limit.
+
+    1.393e8 e-/s over 30.27 e-/DN puts 4.60e6 DN/s in the image for a star of camera
+    magnitude 0, so the dimmest visible star of a full frame, 34.0 DN, is at camera
+    magnitude 12.83, and of a 2x2 summed frame, 76.3 DN, at 11.95.  The shutter offset of
+    2.6946 ms leaves the star 0.9973 s of light, which lowers each limit by 0.003.
+    """
+    assert _star_obs(mode=mode).star_max_usable_vmag() == pytest.approx(expected, abs=0.001)
+
+
+def test_the_calibrated_image_reads_its_own_blocks_star_photometry() -> None:
+    """A calibrated image's limit comes from the calibrated block, which is refused without it."""
+    with pytest.raises(ValueError, match=r'cassini_iss_calib\.nac\.star_photometry is not set'):
+        _star_obs(section='cassini_iss_calib', star_photometry=None).star_max_usable_vmag()
+
+
+def test_the_cassini_color_term_is_the_camera_blocks() -> None:
+    """The camera's color term is its block's measured -0.44."""
+    assert _star_obs().star_color_term() == pytest.approx(-0.44)
+
+
+def test_the_gain_mode_selects_the_gain_state() -> None:
+    """Gain mode 3 is the 12 e/DN state: 13.27 e-/DN and a dimmest visible star of 76.7 DN."""
+    shift = _star_obs(gain_mode=3).star_max_usable_vmag() - _star_obs().star_max_usable_vmag()
+    assert shift == pytest.approx(2.5 * math.log10((30.27 / 13.27) * (34.0 / 76.7)), abs=1e-9)
+
+
+def test_a_filter_pair_brightens_the_limit_by_its_magnitude_offset() -> None:
+    """CL1+GRN passes less sunlight than CL1+CL2; its offset brightens the limit."""
+    shift = _star_obs(filter2='GRN').star_max_usable_vmag() - _star_obs().star_max_usable_vmag()
+    assert shift == pytest.approx(-1.33, abs=1e-9)
+
+
+def test_a_short_exposure_collects_light_for_the_exposure_less_the_shutter_offset() -> None:
+    """At 5 ms the limit is 2.5 log10(5 / 2.3054) mag, 0.84 mag lower than without an offset."""
+    photometry = packaged_camera('cassini_iss', 'nac').star_photometry
+    assert photometry is not None
+    bare = dataclasses.replace(photometry, shutter_offset_sec=0.0)
+    shift = (
+        _star_obs(texp=0.005).star_max_usable_vmag()
+        - _star_obs(texp=0.005, star_photometry=bare).star_max_usable_vmag()
+    )
+    assert shift == pytest.approx(2.5 * math.log10((0.005 - 0.0026946) / 0.005), abs=1e-9)
+
+
+def test_an_exposure_within_the_shutter_offset_admits_no_cassini_star() -> None:
+    """An exposure of 2.6 ms, shorter than the 2.6946 ms offset, gets a limit of -inf."""
+    assert _star_obs(texp=0.0026).star_max_usable_vmag() == -math.inf
+
+
+def test_a_non_positive_exposure_admits_no_cassini_star() -> None:
+    """A zero-length exposure gets a limit of -inf."""
+    assert _star_obs(texp=0.0).star_max_usable_vmag() == -math.inf
+
+
+def test_a_label_without_a_known_readout_mode_is_refused() -> None:
+    """An INSTRUMENT_MODE_ID outside FULL, SUM2, and SUM4 appears in the error."""
+    with pytest.raises(
+        ValueError,
+        match="ISS label does not give a known readout mode: INSTRUMENT_MODE_ID is 'SUM8'",
+    ):
+        _star_obs(mode='SUM8').star_max_usable_vmag()
+
+
+def test_an_unknown_gain_mode_is_refused() -> None:
+    """A gain mode the host could not read appears in the error."""
+    with pytest.raises(ValueError, match='ISS label does not give a known gain state: None'):
+        _star_obs(gain_mode=None).star_max_usable_vmag()
+
+
+def test_an_unknown_gain_state_saturates_at_the_adc_ceiling_and_warns(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A label without a gain state gives the camera's one level and logs a warning."""
+    assert _star_obs(gain_mode=None).saturation_level() == 4095.0
+    assert 'gain state' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ('mode', 'gain_mode', 'expected'),
+    [
+        ('FULL', 1, 1500.0),
+        ('FULL', 2, 4095.0),
+        ('FULL', 0, 4095.0),
+        ('SUM2', 1, 4095.0),
+        ('SUM4', 0, 4095.0),
+    ],
+)
+def test_only_the_full_frame_at_95_electrons_per_dn_saturates_below_the_adc(
+    mode: str, gain_mode: int, expected: float
+) -> None:
+    """A full frame at 95 e-/DN clips at 1500 DN; every other state at the 4095 DN ceiling."""
+    assert _star_obs(mode=mode, gain_mode=gain_mode).saturation_level() == expected
+
+
+def test_the_wide_angle_full_frame_at_95_electrons_per_dn_has_its_own_level() -> None:
+    """The wide angle camera's full well is lower than the narrow angle camera's."""
+    obs = _star_obs(mode='FULL', gain_mode=1)
+    obs.detector = 'WAC'
+    obs._camera_block = packaged_camera('cassini_iss', 'wac')
+    assert obs.saturation_level() == 1150.0
+
+
+def _edge_obs(mode: str) -> ObsCassiniISS:
+    """Build a bare observation of a 6 x 8 frame inside a margin of 1 row and 2 columns."""
+    obs = _star_obs(mode=mode)
+    obs._extdata = np.zeros((8, 12))
+    obs._extfov_margin_vu = (1, 2)
+    obs._data_shape_vu = (6, 8)
+    return obs
+
+
+@pytest.mark.parametrize('mode', ['SUM2', 'SUM4'])
+def test_the_first_and_last_columns_of_a_summed_frame_are_not_sensor_data(mode: str) -> None:
+    """A summed frame's edge columns are False in the mask; the rest of the frame is True."""
+    mask = _edge_obs(mode).extfov_data_sensor_mask()
+    assert mask.sum() == 6 * 6
+    assert not mask[:, 2].any()
+    assert not mask[:, 9].any()
+
+
+def test_a_full_frame_keeps_every_column() -> None:
+    """A full frame's mask covers the whole frame."""
+    assert _edge_obs('FULL').extfov_data_sensor_mask().sum() == 6 * 8
+
+
+@pytest.mark.parametrize(('mode', 'expected'), [('FULL', 0.54), ('SUM2', 0.39), ('SUM4', 0.32)])
+def test_the_cassini_star_width_is_each_readout_modes_own(mode: str, expected: float) -> None:
+    """The star PSF has the sigma of the frame's readout mode, in its own pixels."""
+    assert _star_obs(mode=mode).star_psf_sigma() == pytest.approx(expected, abs=1e-12)

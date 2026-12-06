@@ -10,9 +10,6 @@ The pipeline hands each stage only the frame and the scene.  Each stage seeds it
 random streams by name from the scene seed (see :mod:`spindoctor.sim.render.stages`).
 """
 
-from collections.abc import Mapping
-from typing import Any
-
 from spindoctor.sim.render.detector import apply_detector
 from spindoctor.sim.render.optics.stage import apply_optics
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
@@ -31,13 +28,11 @@ STAGES: tuple[Stage, ...] = (
 )
 
 
-def run_pipeline(frame: SimFrame, params: Mapping[str, Any]) -> None:
+def run_pipeline(frame: SimFrame) -> None:
     """Run every stage over ``frame`` in the fixed order, mutating it in place.
 
     Parameters:
-        frame: The frame to render into.
-        params: The full scene ``sim_params`` mapping (already stripped of
-            the planted offset when rendering a GUI preview).
+        frame: The frame to render into, which carries its typed scene.
     """
     for stage in STAGES:
-        stage(frame, params=params)
+        stage(frame)

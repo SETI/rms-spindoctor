@@ -85,7 +85,7 @@ the analytic geometry alone.  It stays hard-coded on purpose -- it is a
 numerical-conditioning guard of the same kind as
 :data:`_RANK1_NULL_RELATIVE_THRESHOLD` and ``DEFAULT_PINVH_RCOND``, not a
 physics knob.  The physics lever is
-``rings.orbit_radial_sigma_correlated_fraction``.
+``sky.rings.orbit_radial_sigma_correlated_fraction``.
 """
 
 
@@ -101,7 +101,7 @@ def _is_rank_1(covariance: NDArrayFloatType) -> bool:
     """Return True when the covariance is rank-deficient in its translation block.
 
     For both 2x2 (translation-only) and 3x3 (translation + rotation) inputs
-    the test runs on the top-left 2x2 block — flat-ring rank-deficiency is
+    the test runs on the top-left 2x2 block -- flat-ring rank-deficiency is
     a property of the translation parameterization, regardless of whether
     rotation is fit.  Uses the same scale-independent test as the ensemble
     combine: the ratio of the smallest absolute eigenvalue to the largest
@@ -393,11 +393,17 @@ def _orbit_inflated_covariance(
     What this actually changes, stated plainly: for ``||g|| <= 1`` the added
     term's MAJOR eigenvalue is exactly ``sigma**2`` whatever direction ``g``
     points (``|g|**2 + (1 - |g|**2) = 1``), and only its minor eigenvalue,
-    ``sigma**2 (1 - ||g||**2)``, depends on the geometry.  Since the tier gate
-    reads ``max(sigma_dv, sigma_du)``, within that regime the derived
-    direction cannot by itself change a tier outcome -- the behavioral change
-    against the earlier dominant-eigenvector construction is the ISOTROPIC
-    FLOOR it puts under the minor axis, which is what stops a demotable frame
+    ``sigma**2 (1 - ||g||**2)``, depends on the geometry.  The tier gate reads the
+    major semi-axis of the error ellipse, so for this result standing alone, on a zero
+    or isotropic input covariance, the derived direction cannot change a tier outcome
+    within that regime.  Fused with another technique's anisotropic covariance it can:
+    the fused major semi-axis depends on how ``g`` lines up with that witness's axes.
+    On an
+    anisotropic input it can, because the term adds most to whichever input axis
+    ``g`` lies along: ``diag(4, 0.01)`` with ``sigma = 1`` and a unit ``g`` gives a
+    major semi-axis of ``sqrt(5)`` along the first axis and 2 along the second.  The
+    behavioral change against the earlier dominant-eigenvector construction is the
+    ISOTROPIC FLOOR it puts under the minor axis, which is what stops a demotable frame
     slipping through on an un-widened perpendicular axis.  The derived
     magnitude does move the major axis once ``||g||`` exceeds 1 (a partially
     covered arc, where the fit overshoots), and there the blend is purely
@@ -439,7 +445,7 @@ def _rank1_projected_covariance(
     per-axis sigma that would poison the tier check.
 
     The normal orientation is the dominant eigenvector of the per-vertex
-    normals' outer-product sum, which is polarity-sign-independent — the
+    normals' outer-product sum, which is polarity-sign-independent -- the
     aggregated edges' normals point in opposite senses (a gap's inner and
     outer edges), so a plain mean could cancel.
 

@@ -11,6 +11,7 @@ from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import BodyDiscFlags
 from spindoctor.feature.geometry import BodyDiscGeometry
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 
 def _make_body(
@@ -112,6 +113,53 @@ def test_compose_input_order_does_not_matter() -> None:
     img1, _ = compose_template_features([far, near], (10, 10))
     img2, _ = compose_template_features([near, far], (10, 10))
     assert np.array_equal(img1, img2)
+
+
+def _limb_overlap_composite() -> tuple[NDArrayFloatType, NDArrayBoolType]:
+    """Compose a nearer body's limb row over a farther body whose template is 0.8.
+
+    The nearer body's template is a single row of three pixels: one it half
+    covers, one it covers whole, and one it does not touch.  Its light is 0.6
+    where it covers a pixel, and a template holds that light averaged over the
+    pixel, so the half-covered pixel holds 0.3.
+    """
+    far = _make_body(
+        feature_id='body_disc:far',
+        bbox=(0, 0, 4, 4),
+        template_value=0.8,
+        subject_range_km=1000.0,
+    )
+    near_shape = _make_body(
+        feature_id='body_disc:near',
+        bbox=(1, 1, 2, 4),
+        template_value=0.0,
+        subject_range_km=10.0,
+    )
+    near = dataclasses.replace(
+        near_shape,
+        template_img=np.array([[0.3, 0.6, 0.0]]),
+        template_mask=np.array([[True, True, False]]),
+        template_coverage=np.array([[0.5, 1.0, 0.0]]),
+    )
+    return compose_template_features([far, near], (10, 10))
+
+
+def test_compose_half_covered_limb_pixel_keeps_half_the_farther_body() -> None:
+    """A pixel the nearer body half covers holds its template plus half the farther one's."""
+    image, _ = _limb_overlap_composite()
+    assert image[1, 1] == pytest.approx(0.3 + 0.5 * 0.8)
+
+
+def test_compose_fully_covered_pixel_holds_only_the_nearer_body() -> None:
+    """A pixel the nearer body covers whole holds only the nearer body's template."""
+    image, _ = _limb_overlap_composite()
+    assert image[1, 2] == pytest.approx(0.6)
+
+
+def test_compose_untouched_pixel_holds_only_the_farther_body() -> None:
+    """A pixel inside the nearer body's box that it does not touch keeps the farther body."""
+    image, _ = _limb_overlap_composite()
+    assert image[1, 3] == pytest.approx(0.8)
 
 
 def test_compose_skips_features_without_templates() -> None:

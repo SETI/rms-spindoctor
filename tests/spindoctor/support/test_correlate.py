@@ -21,15 +21,19 @@ from spindoctor.support.correlate import (
     _correlate_from_spectra,
     _crop_circular,
     _masked_ncc_bidir,
+    _padded_ncc_surface,
     _residual_correlation_area,
     gradient_magnitude,
     masked_ncc,
     matched_filter_covariance,
     navigate_single_scale_kpeaks,
     navigate_with_pyramid_kpeaks,
+    ncc_at_shift,
     nms_topk,
     peak_to_runner_up_ratio,
     psr_metric,
+    replace_outside_light,
+    sensor_gradient_magnitude,
 )
 from spindoctor.support.image import normalize_array, pad_top_left
 from spindoctor.support.misc import mad_std
@@ -376,6 +380,7 @@ class TestSingleScale:
         assert sorted(result) == [
             'all_candidates',
             'offset',
+            'peak_quality',
             'peak_val',
             'peak_vu',
             'quality',
@@ -469,7 +474,7 @@ class TestWinnerCovariance:
         """Every listed candidate has its offset and scores but no covariance."""
         result = _multi_star_single_scale(logger=None)
         assert {frozenset(c) for c in result['all_candidates']} == {
-            frozenset({'offset', 'quality', 'peak_val', 'rc'})
+            frozenset({'offset', 'quality', 'peak_quality', 'peak_val', 'rc'})
         }
 
     def test_covariance_false_measures_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1326,6 +1331,7 @@ def _stub_quality_sequence(
         evaluation = {
             'offset': (float(len(returned)), 0.0),
             'quality': quality,
+            'peak_quality': quality,
             'peak_val': 0.5,
             'rc': kwargs['rc'],
         }
@@ -1418,6 +1424,52 @@ class TestNanQualityRanking:
         """In the same tier, two NaN qualities keep the gradient result."""
         assert self._auto_mode_choice(monkeypatch, float('nan'), float('nan')) is True
 
+    @staticmethod
+    def _auto_mode_with_overruled_raw(
+        monkeypatch: pytest.MonkeyPatch, *, overruled_is_spurious: bool
+    ) -> bool:
+        """Run auto mode where raw wins on quality but its prior was overruled.
+
+        Parameters:
+            monkeypatch: The pytest monkeypatch fixture, used to stub the two passes.
+            overruled_is_spurious: The caller's ``prior_overruled_is_spurious`` setting.
+
+        Returns:
+            Whether auto mode kept the gradient result.
+        """
+        auto_pyramid = correlate_module.navigate_with_pyramid_kpeaks
+
+        def _mode_result(*_args: Any, use_gradient: bool, **_kwargs: Any) -> dict[str, Any]:
+            return {
+                'quality': 5.0 if use_gradient else 9.0,
+                'spurious': False,
+                'at_edge': False,
+                'prior_overruled': not use_gradient,
+            }
+
+        monkeypatch.setattr(correlate_module, 'navigate_with_pyramid_kpeaks', _mode_result)
+        model = np.zeros((8, 8))
+        result = auto_pyramid(
+            model,
+            model,
+            np.ones((8, 8), dtype=bool),
+            use_gradient='auto',
+            prior_overruled_is_spurious=overruled_is_spurious,
+        )
+        return bool(result['used_gradient'])
+
+    def test_auto_mode_prefers_a_clean_gradient_when_overruled_counts(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A caller that treats an overruled prior as spurious gets the clean mode."""
+        assert self._auto_mode_with_overruled_raw(monkeypatch, overruled_is_spurious=True) is True
+
+    def test_auto_mode_ignores_an_overruled_prior_by_default(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without the setting, quality alone separates two non-spurious results."""
+        assert self._auto_mode_with_overruled_raw(monkeypatch, overruled_is_spurious=False) is False
+
     def test_peak_to_runner_up_ratio_skips_a_nan_runner_up(self) -> None:
         """A NaN runner-up is skipped in favor of the next finite one."""
         ratio = peak_to_runner_up_ratio(
@@ -1429,3 +1481,198 @@ class TestNanQualityRanking:
         """A NaN runner-up with no finite one after it gives the lone-peak ratio."""
         ratio = peak_to_runner_up_ratio([(8.0, 0.0, 0.0), (float('nan'), 1.0, 1.0)])
         assert ratio == 1.0
+
+
+def test_auto_mode_prefers_an_edge_peak_to_no_peak(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An empty raw pass loses to a gradient peak at the window edge."""
+    auto_pyramid = correlate_module.navigate_with_pyramid_kpeaks
+
+    def _mode_result(*_args: Any, use_gradient: bool, **_kwargs: Any) -> dict[str, Any]:
+        if use_gradient:
+            return {'quality': 9.0, 'spurious': True, 'at_edge': True}
+        return {'quality': -np.inf, 'spurious': True, 'at_edge': False}
+
+    monkeypatch.setattr(correlate_module, 'navigate_with_pyramid_kpeaks', _mode_result)
+    model = np.zeros((8, 8))
+    result = auto_pyramid(model, model, np.ones((8, 8), dtype=bool), use_gradient='auto')
+    assert result['quality'] == 9.0
+
+
+def _replaced_row() -> NDArrayFloatType:
+    """Replace the light beyond 2 px of a one-pixel footprint shifted to column 10.
+
+    The image is ``10 * column`` along a 1 x 30 row, the mask marks column 7, and the
+    shift is 3 columns, so the footprint is column 10.  The sky band is the 3 px
+    beyond the margin on each side: columns 5 to 7 and 13 to 15.
+
+    Returns:
+        The replaced row.
+    """
+    image = 10.0 * np.arange(30, dtype=np.float64)[np.newaxis, :]
+    mask = np.zeros((1, 30), dtype=bool)
+    mask[0, 7] = True
+    replaced = replace_outside_light(
+        image, mask, (0, 3), data_mask=None, margin_px=2.0, sky_band_px=3.0
+    )
+    row: NDArrayFloatType = replaced[0]
+    return row
+
+
+def test_replace_outside_light_keeps_the_pixels_within_the_margin() -> None:
+    """Columns 8 to 12, within 2 px of the footprint, keep their values."""
+    assert list(_replaced_row()[8:13]) == [80.0, 90.0, 100.0, 110.0, 120.0]
+
+
+def test_replace_outside_light_fills_the_rest_with_the_band_median() -> None:
+    """Every other column takes the median of columns 5 to 7 and 13 to 15."""
+    row = _replaced_row()
+    assert set(np.concatenate([row[:8], row[13:]])) == {100.0}
+
+
+def test_replace_outside_light_counts_footprint_beyond_the_image_edge() -> None:
+    """A footprint pixel past the image edge still keeps the pixels within the margin."""
+    image = np.full((10, 10), 5.0)
+    image[9, 9] = 500.0
+    mask = np.zeros((10, 20), dtype=bool)
+    mask[0, 8] = True
+    mask[9, 10] = True
+    replaced = replace_outside_light(
+        image, mask, (0, 0), data_mask=None, margin_px=2.0, sky_band_px=3.0
+    )
+    assert replaced[9, 9] == 500.0
+
+
+def test_replace_outside_light_leaves_the_unsensed_pixels_alone() -> None:
+    """Pixels outside the data mask keep their padding values, not the sky level."""
+    image = np.full((1, 30), 10.0)
+    image[0, 20:] = 0.0
+    data_mask = np.ones((1, 30), dtype=bool)
+    data_mask[0, 20:] = False
+    mask = np.zeros((1, 30), dtype=bool)
+    mask[0, 5] = True
+    replaced = replace_outside_light(
+        image, mask, (0, 0), data_mask=data_mask, margin_px=2.0, sky_band_px=3.0
+    )
+    assert list(replaced[0, 20:]) == [0.0] * 10
+
+
+# =========================================================================
+# Gradient measured from sensor data alone
+# =========================================================================
+
+
+def _flat_sensor_frame() -> tuple[NDArrayFloatType, NDArrayBoolType]:
+    """Return a frame of 20 DN inside a 10 x 10 sensor and zero in its margin."""
+    data_mask = np.zeros((16, 16), dtype=bool)
+    data_mask[3:13, 3:13] = True
+    return np.where(data_mask, 20.0, 0.0), data_mask
+
+
+def test_sensor_gradient_magnitude_leaves_out_the_sensor_edge_step() -> None:
+    """A flat sensor has no gradient once the step down to the margin is left out."""
+    image, data_mask = _flat_sensor_frame()
+    grad, _ = sensor_gradient_magnitude(image, data_mask)
+    assert float(grad.max()) == 0.0
+
+
+def test_sensor_gradient_magnitude_shrinks_the_data_mask_by_one_pixel() -> None:
+    """The returned mask holds only pixels whose Sobel kernel reads sensor alone."""
+    image, data_mask = _flat_sensor_frame()
+    _, measured = sensor_gradient_magnitude(image, data_mask)
+    assert measured is not None
+    assert int(measured.sum()) == 64
+
+
+def test_ncc_at_shift_matches_the_masked_ncc_surface() -> None:
+    """The single-shift NCC equals the bidirectional surface at that shift."""
+    rng = np.random.default_rng(1055)
+    image = gaussian_filter(rng.normal(size=(40, 40)), 1.5)
+    model = gaussian_filter(rng.normal(size=(40, 40)), 1.5)
+    mask = np.zeros(model.shape, dtype=bool)
+    mask[10:30, 12:28] = True
+    data_mask = np.ones(image.shape, dtype=bool)
+    data_mask[:, 34:] = False
+    image = np.where(data_mask, image, 0.0)
+    corr = _padded_ncc_surface(image, model, mask, data_mask=data_mask).corr
+    expected = float(corr[3 % corr.shape[0], -4 % corr.shape[1]])
+    assert ncc_at_shift(image, model, mask, (3, -4), data_mask=data_mask) == pytest.approx(
+        expected, abs=1e-9
+    )
+
+
+# =========================================================================
+# A final pass the coarse levels' prior overrules
+# =========================================================================
+
+
+def _pyramid_with_final_candidates(
+    monkeypatch: pytest.MonkeyPatch, runner_up_offset: tuple[float, float]
+) -> dict[str, Any]:
+    """Run the pyramid on stubbed scales whose final runner-up outscores the winner.
+
+    Every level answers ``(10, 0)``.  The final pass's winner sits there with a
+    quality of 7 before the prior penalty, and its runner-up sits at
+    ``runner_up_offset`` with 12 before the penalty, which the penalty pushed below
+    the winner.
+
+    Parameters:
+        monkeypatch: The pytest monkeypatch fixture, used to stub each scale.
+        runner_up_offset: Where the stronger, penalized runner-up sits.
+
+    Returns:
+        The pyramid's result.
+    """
+    winner = {'offset': (10.0, 0.0), 'quality': 7.0, 'peak_quality': 7.0, 'peak_val': 0.5}
+    runner_up = {
+        'offset': runner_up_offset,
+        'quality': 5.0,
+        'peak_quality': 12.0,
+        'peak_val': 0.5,
+    }
+
+    def _scale(**kwargs: Any) -> dict[str, Any]:
+        # The level's downsampling factor, so that every level answers (10, 0) at
+        # full resolution.
+        factor = 64 // kwargs['image'].shape[0]
+        return {
+            **winner,
+            'offset': (10.0 / factor, 0.0),
+            'peak_vu': (10, 0),
+            'all_candidates': [winner, runner_up],
+            'cov': np.eye(2),
+            'sigma_xy': (1.0, 1.0),
+        }
+
+    monkeypatch.setattr(correlate_module, 'navigate_single_scale_kpeaks', _scale)
+    image = np.zeros((64, 64))
+    return navigate_with_pyramid_kpeaks(
+        image=image,
+        model=image,
+        mask=np.ones(image.shape, dtype=bool),
+        consistency_tol=3.0,
+        max_offset_vu=(30, 30),
+    )
+
+
+def test_pyramid_flags_a_stronger_peak_the_prior_overruled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stronger final peak beyond the consistency tolerance sets prior_overruled."""
+    result = _pyramid_with_final_candidates(monkeypatch, (0.0, 0.0))
+    assert result['prior_overruled'] is True
+
+
+def test_pyramid_leaves_spurious_to_its_caller_when_the_prior_overruled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A prior overruled does not itself mark the pyramid's result spurious."""
+    result = _pyramid_with_final_candidates(monkeypatch, (0.0, 0.0))
+    assert result['spurious'] is False
+
+
+def test_pyramid_keeps_a_stronger_peak_within_the_consistency_tolerance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stronger final peak within the consistency tolerance is the same answer."""
+    result = _pyramid_with_final_candidates(monkeypatch, (12.0, 0.0))
+    assert result['prior_overruled'] is False

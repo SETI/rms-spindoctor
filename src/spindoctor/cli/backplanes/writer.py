@@ -15,7 +15,8 @@ from spindoctor.cli.backplanes.backplanes_rings import (
 from spindoctor.cli.backplanes.merge import body_naif_id
 from spindoctor.cli.backplanes.statistics import PlaneStatistics, longitude_step, plane_statistics
 from spindoctor.config import IMAGE_LOGGER, Config
-from spindoctor.obs import ObsSim, ObsSnapshotInst
+from spindoctor.obs import ObsSnapshotInst
+from spindoctor.obs.obs_inst_sim import SimTruth
 from spindoctor.support.file import json_as_string
 from spindoctor.support.types import NDArrayBoolType
 
@@ -105,6 +106,7 @@ def write_fits(
     bodies_result: dict[str, Any],
     rings_result: dict[str, Any] | None = None,
     logger: PdsLogger = IMAGE_LOGGER,
+    sim_truth: SimTruth | None = None,
 ) -> None:
     """Write FITS file and backplane metadata JSON using FCPath.
 
@@ -136,6 +138,9 @@ def write_fits(
             ``incidence_angle``, beside the ring statistics as ``backplanes``.  None
             leaves the block empty.
         logger: Logger for diagnostic messages.
+        sim_truth: The truth record of a simulated frame, given for a simulated frame
+            and only for one.  Its renderer inventory takes the place of the SPICE
+            inventory.
     """
 
     hdus: list[fits.ImageHDU | fits.PrimaryHDU] = []
@@ -148,18 +153,17 @@ def write_fits(
         id_hdu = fits.ImageHDU(data=body_id_map.astype('int32'), name=BODY_ID_MAP_HDU_NAME)
         hdus.append(id_hdu)
 
-    # Backplane arrays
-    units_map: dict[str, str] = {}
-    # Try to pull declared units from config
-    for bp in getattr(config.backplanes, 'bodies', []):
-        units_map[bp['name']] = bp.get('units', '')
-    for rp in getattr(config.backplanes, 'rings', []):
-        if rp['name'] != 'distance':  # not written as a master backplane type
-            units_map[rp['name']] = rp.get('units', '')
+    # The planes each statistic is taken from, in the configuration's order, with the
+    # units each declares.  The ring distance is not written as a master backplane type.
+    body_units = {bp.name: bp.units for bp in config.products.backplanes.bodies}
+    ring_units = {
+        rp.name: rp.units for rp in config.products.backplanes.rings if rp.name != 'distance'
+    }
+    units_map = body_units | ring_units
 
     # Filter out backplanes with no valid pixels (unclaimed pixels carry the
     # configured masked value; non-finite values never count as valid)
-    masked_value = float(config.backplanes.masked_value)
+    masked_value = config.products.backplanes.masked_value
     filtered_master = {
         k: v for k, v in master_by_type.items() if np.any((v != masked_value) & np.isfinite(v))
     }
@@ -186,8 +190,8 @@ def write_fits(
 
     # Get inventory information for all bodies
     # TODO Clean this up
-    if snapshot.is_simulated:
-        inv = cast(ObsSim, snapshot).sim_inventory
+    if sim_truth is not None:
+        inv = sim_truth.inventory
     else:
         closest_planet = snapshot.closest_planet
         if closest_planet:
@@ -196,14 +200,6 @@ def write_fits(
             inv = cast(dict[str, Any], snapshot.inventory(body_list, return_type='full'))
         else:
             inv = {}
-
-    # The planes each statistic is taken from, in the configuration's order
-    body_units = {bp['name']: bp['units'] for bp in getattr(config.backplanes, 'bodies', [])}
-    ring_units = {
-        rp['name']: rp['units']
-        for rp in getattr(config.backplanes, 'rings', [])
-        if rp['name'] != 'distance'
-    }
 
     # Each body's statistics and inventory information
     for body_name in bodies_result:

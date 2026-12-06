@@ -10,12 +10,12 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_scene, frame_scene
+from tests.spindoctor.sim.scenes import disc_scene, frame_scene, settings_for
 
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.instruments.resolvers import resolve_calibrated_sky_if
-from spindoctor.sim.render.detector.params import resolve_detector_params
+from spindoctor.sim.instruments.resolvers import instrument_default_modes, resolve_calibrated_sky_if
+from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -58,15 +58,44 @@ def test_the_calibration_keeps_delivered_pixels_off_the_navigators_marker() -> N
     assert int((img == sky).sum()) == 0
 
 
+def test_a_calibration_with_a_divisor_per_column_maps_the_columns_it_is_given() -> None:
+    """Values from columns 2 and 0 map back to DN through those columns' divisors."""
+    calibration = CalibrationMap(
+        dn_per_if=np.array([1.0, 2.0, 4.0]), bias_dn=0.0, dark_dn=0.0, sky_if=0.0
+    )
+    dn = calibration.to_dn(np.array([1.0, 1.0]), columns=np.array([2, 0]))
+    assert dn.tolist() == [4.0, 1.0]
+
+
 def test_a_scene_full_well_replaces_the_ccd_well_through_the_gain() -> None:
     """On the CCD chain a full well of 3000 DN is 3000 gains of electrons."""
-    dp = resolve_detector_params(disc_scene('coiss_nac', detector={'full_well_dn': 3000.0}))
+    dp = settings_for(disc_scene('coiss_nac', detector={'full_well_dn': 3000.0})).detector
     assert dp.full_well_e == 3000.0 * dp.gain_e_per_dn
+
+
+def test_a_ccd_frame_takes_the_nominal_surface_scale_of_its_entry() -> None:
+    """Without a scene override, a signal of 1.0 deposits the entry's declared charge."""
+    dp = settings_for(disc_scene('coiss_nac')).detector
+    assert dp.signal_full_scale_e == 55.0e3
+
+
+def test_a_scene_full_well_leaves_an_unclipped_surface_unchanged() -> None:
+    """The well sets only where pixels clip: a deeper well renders a dim disc alike."""
+    plain, _ = render_scene(disc_scene('coiss_nac'))
+    deep, _ = render_scene(disc_scene('coiss_nac', detector={'full_well_dn': 4000.0}))
+    np.testing.assert_array_equal(deep, plain)
+
+
+def test_a_scene_signal_fraction_takes_that_fraction_of_the_well() -> None:
+    """A scene's signal_full_scale_frac takes its fraction of the well on a CCD camera."""
+    scene = disc_scene('coiss_nac', detector={'signal_full_scale_frac': 0.4})
+    dp = settings_for(scene).detector
+    assert dp.signal_full_scale_e == pytest.approx(0.4 * dp.full_well_e)
 
 
 def test_a_scene_full_well_replaces_the_vidicon_full_scale() -> None:
     """On the vidicon chain the full well is the DN full scale."""
-    dp = resolve_detector_params(disc_scene('vgiss_1_nac', detector={'full_well_dn': 200.0}))
+    dp = settings_for(disc_scene('vgiss_1_nac', detector={'full_well_dn': 200.0})).detector
     assert dp.full_well_dn == 200.0
 
 
@@ -93,7 +122,9 @@ def test_a_detector_value_in_the_noise_block_is_refused(key: str) -> None:
 def test_a_zero_ceiling_or_well_is_refused(key: str) -> None:
     """The ADC ceiling and the full well must be positive."""
     scene = disc_scene('coiss_nac', detector={key: 0.0})
-    with pytest.raises(SimSceneValidationError, match=rf'detector\.{key} must be a positive'):
+    with pytest.raises(
+        SimSceneValidationError, match=rf'detector\.{key}: expected a positive number'
+    ):
         validate_sim_params(scene)
 
 
@@ -107,7 +138,7 @@ def test_a_full_well_override_of_the_navigator_block_is_refused() -> None:
 
 def test_an_instrument_default_mode_renders_with_the_cameras_shape() -> None:
     """A mode the instrument defaults turn on takes the camera's shape defaults."""
-    dp = resolve_detector_params(disc_scene('gossi', artifacts={'instrument_defaults': True}))
+    dp = settings_for(disc_scene('gossi', artifacts={'instrument_defaults': True})).detector
     assert dp.detector_modes['banding'] == {
         'probability': 1.0,
         'amplitude': 65.0,
@@ -124,21 +155,79 @@ def test_an_instrument_default_mode_renders_with_the_cameras_shape() -> None:
 
 def test_a_scene_changes_one_key_of_an_instrument_default_mode() -> None:
     """A key the scene sets replaces the camera's value and leaves the mode on."""
-    dp = resolve_detector_params(
+    dp = settings_for(
         disc_scene('gossi', artifacts={'instrument_defaults': True, 'banding': {'amplitude': 9.0}})
-    )
+    ).detector
     cfg = dp.detector_modes['banding']
     assert (cfg['amplitude'], cfg['period_px']) == (9.0, 42.0)
 
 
 def test_a_scene_turns_an_instrument_default_mode_off() -> None:
     """An activation key of 0 turns off a mode the instrument defaults turn on."""
-    dp = resolve_detector_params(
+    dp = settings_for(
         disc_scene(
             'gossi', artifacts={'instrument_defaults': True, 'banding': {'probability': 0.0}}
         )
-    )
+    ).detector
     assert 'banding' not in dp.detector_modes
+
+
+def _nac_detector(groups: list[str], **extra: Any) -> Any:
+    """The resolved detector of a coiss_nac disc whose instrument_defaults lists ``groups``."""
+    scene = disc_scene('coiss_nac', artifacts={'instrument_defaults': groups}, **extra)
+    return settings_for(scene).detector
+
+
+def test_the_noise_group_gives_the_cameras_read_noise() -> None:
+    """The noise group alone gives the camera's 12 e- read noise."""
+    assert _nac_detector(['noise']).read_noise_e == 12.0
+
+
+def test_the_noise_group_turns_on_shot_noise() -> None:
+    """The noise group alone turns on Poisson shot noise."""
+    assert _nac_detector(['noise']).poisson is True
+
+
+def test_the_noise_group_gives_the_cameras_dark_current() -> None:
+    """The noise group alone gives the camera's 5 e-/s dark current."""
+    assert _nac_detector(['noise']).dark_current_e_per_sec == 5.0
+
+
+def test_the_noise_group_leaves_cosmic_rays_off() -> None:
+    """The noise group alone plants no cosmic rays."""
+    assert _nac_detector(['noise']).cosmic_ray_events_per_pixel_per_sec == 0.0
+
+
+def test_the_noise_group_turns_on_no_detector_mode() -> None:
+    """The noise group alone turns on none of the modes the camera lists."""
+    assert _nac_detector(['noise']).detector_modes == {}
+
+
+def test_a_scene_noise_key_wins_over_the_noise_group() -> None:
+    """A read noise the scene sets replaces the camera's under the noise group."""
+    detector = _nac_detector(['noise'], noise={'read_noise_dn': 4.0})
+    assert detector.read_noise_e == 4.0 * detector.gain_e_per_dn
+
+
+def test_the_cosmic_rays_group_gives_the_cameras_rate() -> None:
+    """The cosmic_rays group alone gives the camera's cosmic-ray rate."""
+    assert _nac_detector(['cosmic_rays']).cosmic_ray_events_per_pixel_per_sec == 2.0e-5
+
+
+def test_the_cosmic_rays_group_leaves_the_read_noise_off() -> None:
+    """The cosmic_rays group alone gives no read noise."""
+    assert _nac_detector(['cosmic_rays']).read_noise_e == 0.0
+
+
+def test_the_detector_artifacts_group_turns_on_the_cameras_modes() -> None:
+    """The detector_artifacts group alone turns on the modes the camera lists."""
+    detector = _nac_detector(['detector_artifacts'])
+    assert sorted(detector.detector_modes) == sorted(instrument_default_modes('coiss_nac'))
+
+
+def test_the_detector_artifacts_group_leaves_shot_noise_off() -> None:
+    """The detector_artifacts group alone turns on no shot noise."""
+    assert _nac_detector(['detector_artifacts']).poisson is False
 
 
 def test_detector_mode_records_truth() -> None:
@@ -215,7 +304,7 @@ _DEFAULT_MODES: dict[str, dict[str, dict[str, Any]]] = {
 def test_each_camera_turns_on_its_own_modes(instrument: str) -> None:
     """The instrument defaults turn on exactly the camera's modes, at the camera's values."""
     expected = _DEFAULT_MODES[instrument]
-    dp = resolve_detector_params(disc_scene(instrument, artifacts={'instrument_defaults': True}))
+    dp = settings_for(disc_scene(instrument, artifacts={'instrument_defaults': True})).detector
     shown = {
         name: {key: cfg[key] for key in expected.get(name, {})}
         for name, cfg in dp.detector_modes.items()

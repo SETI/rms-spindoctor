@@ -1,26 +1,32 @@
-"""Validation tests for ``config_220_body_shape.yaml`` citations.
+"""Validation tests for ``config_140_sky_body_shape.yaml`` citations.
 
 Per Part 0 §74 of the design plan: every body in the body-shape catalog
 must carry a complete ``_sources`` mapping; every field, set or left out,
 must have a non-empty citation; ``PLACEHOLDER`` is allowed only for a field
 the entry leaves out; the strings ``TODO`` / ``FIXME`` / ``XXX`` are
-forbidden anywhere in the citation text.
+forbidden anywhere in the citation text.  The packaged table also parses
+into its type once the citations are dropped.
 """
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 from ruamel.yaml import YAML
+from tests.packaged_sections import TEST_OVERRIDE_LABEL, NavConfigWith
+
+from spindoctor.config import Config
+from spindoctor.schema import SchemaError
 
 _BODY_SHAPE_PATH = (
     Path(__file__).resolve().parents[3]
     / 'src'
     / 'spindoctor'
     / 'config_files'
-    / 'config_220_body_shape.yaml'
+    / 'config_140_sky_body_shape.yaml'
 )
 """Path to the shipped body-shape catalog YAML."""
 
@@ -45,8 +51,8 @@ def _load_raw_yaml() -> dict[str, Any]:
     yaml = YAML(typ='safe')
     with open(_BODY_SHAPE_PATH, encoding='utf-8') as f:
         loaded = yaml.load(f) or {}
-    body_shape = loaded.get('body_shape')
-    assert isinstance(body_shape, dict), 'config_220_body_shape.yaml must contain body_shape:'
+    body_shape = (loaded.get('sky') or {}).get('body_shape')
+    assert isinstance(body_shape, dict), 'config_140_sky_body_shape.yaml must hold sky.body_shape'
     return body_shape
 
 
@@ -102,13 +108,18 @@ def test_placeholder_only_for_a_field_left_out() -> None:
                 )
 
 
-def test_loader_strips_underscore_keys() -> None:
-    """The runtime ``Config`` loader drops every ``_sources`` block."""
-    pytest.importorskip('spindoctor.config')
-    from spindoctor.config import Config
+def test_packaged_body_shape_section_parses() -> None:
+    """The packaged table parses, with an entry for every body in the file.
 
-    config = Config()
-    config.read_config()
-    body_shape = config.body_shape
-    assert 'MIMAS' in body_shape
-    assert '_sources' not in body_shape['MIMAS']
+    An entry refuses a key its type does not declare, so the table parses only because
+    the loader drops every ``_sources`` block first.
+    """
+    assert sorted(Config().sky.body_shape) == sorted(_load_raw_yaml())
+
+
+def test_an_unknown_residual_basis_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A residual basis outside the three classes is refused, with its path in the message."""
+    override = {'sky': {'body_shape': {'MIMAS': {'ellipsoid_rms_residual_basis': 'guess'}}}}
+    expected = f'{TEST_OVERRIDE_LABEL}: sky.body_shape.MIMAS.ellipsoid_rms_residual_basis'
+    with pytest.raises(SchemaError, match=re.escape(expected)):
+        nav_config_with(override)

@@ -253,7 +253,7 @@ three held on real-frame evidence rather than on the simulator's tighter numbers
 
 One consequence of the along-track floor is worth stating plainly: ``hypot(1.00, 0.20)`` is
 1.02 px against the ``high`` confidence tier's ``max_sigma_px`` of 0.5 in
-``config_540_orchestrator.yaml``, so a frame whose only content is a hazy body caps at the
+``config_320_navigation_orchestrator.yaml``, so a frame whose only content is a hazy body caps at the
 ``medium`` tier however good the fit. The cap comes from the configured floor. The floor
 is set conservatively because a single quasi-circular feature's along-track coordinate is
 partly degenerate with a free radius.
@@ -262,17 +262,18 @@ Configuration
 =============
 
 Unlike the other techniques, the haze fit's numeric tunables live with the body they describe,
-in ``titan.navigation`` in ``src/spindoctor/config_files/config_060_titan.yaml``; only the
-covariance floor and the confidence coefficients live in
-``techniques.TitanHazeNav`` in ``config_510_techniques.yaml``. The
+in ``sky.titan.navigation`` in ``src/spindoctor/config_files/config_150_sky_titan.yaml``; only the
+covariance floor (``model_error_floor_px``, the one key of the technique's ``tuning``) and
+the confidence coefficients live in ``navigation.techniques.titan_haze`` in
+``config_300_navigation_techniques.yaml``. The
 :doc:`model page <dev_guide_navigation_models_titan>` documents the emission-side keys
-(``titan.navigation`` scalars plus ``titan.atmosphere_height``); the two fit blocks are here.
+(``sky.titan.navigation`` scalars plus ``sky.titan.atmosphere_height``); the two fit blocks are here.
 Each block is parsed at load straight into the fitting library's parameter dataclass,
 :class:`~spindoctor.nav_technique.titan_fitting.SymmetryFitParams` or
 :class:`~spindoctor.nav_technique.titan_fitting.ArcFitParams`, whose fields give each key's
 type and range.
 
-``titan.navigation.symmetry`` -- the cross-track scan:
+``sky.titan.navigation.symmetry`` -- the cross-track scan:
 
 .. list-table::
    :header-rows: 1
@@ -315,7 +316,7 @@ type and range.
      - ``0.30``
      - Lower clamp on the reported cross-track sigma.
 
-``titan.navigation.arc`` -- the along-track circle fit:
+``sky.titan.navigation.arc`` -- the along-track circle fit:
 
 .. list-table::
    :header-rows: 1
@@ -386,7 +387,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared sigmoid
 combination; see :doc:`dev_guide_techniques_confidence` for the per-term arithmetic. The spec is
-``techniques.TitanHazeNav`` in ``config_510_techniques.yaml`` and consumes attributes off
+``navigation.techniques.titan_haze`` in ``config_300_navigation_techniques.yaml`` and consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.TitanHazeDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
 
@@ -573,8 +574,8 @@ Call path traced through
    :func:`~spindoctor.nav_technique.nav_technique.search_window_for_obs` and take their scalar
    maximum: the two fit components live in the rotated frame, where per-axis image margins
    cannot be applied cleanly.
-3. Take the two frozen parameter dataclasses from ``titan.navigation.symmetry`` and
-   ``titan.navigation.arc``, zeroing the angle-refinement range when the feature reports a
+3. Take the two frozen parameter dataclasses from ``sky.titan.navigation.symmetry`` and
+   ``sky.titan.navigation.arc``, zeroing the angle-refinement range when the feature reports a
    degenerate axis.
 4. Run :func:`~spindoctor.nav_technique.titan_fitting.fit_titan_center` over
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` -- the raw extended

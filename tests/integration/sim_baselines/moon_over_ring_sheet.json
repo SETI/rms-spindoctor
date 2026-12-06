@@ -1,8 +1,8 @@
 {
-  "confidence": 0.17016931164126742,
-  "confidence_rank": "conflicted",
-  "offset_du_px": -9.8671875,
-  "offset_dv_px": 14.4296875,
+  "confidence": 0.693,
+  "confidence_rank": "medium",
+  "offset_du_px": -9.591473492906784,
+  "offset_dv_px": 14.28868883953647,
   "scene_name": "moon_over_ring_sheet",
-  "status": "conflicted"
+  "status": "success"
 }

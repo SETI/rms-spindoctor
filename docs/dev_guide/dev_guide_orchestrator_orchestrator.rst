@@ -59,7 +59,7 @@ Pipeline stages
    :meth:`~spindoctor.nav_model.nav_model.NavModel.to_features` is invoked; an exception is
    logged and the model contributes zero features.
 4. **Reliability gate.**  The per-feature reliability gate (the configuration's
-   ``orchestrator.reliability_gate`` section, a
+   ``navigation.orchestrator.reliability_gate`` section, a
    :class:`~spindoctor.feature.reliability.FeatureReliabilityGate`) drops features whose
    per-feature ``reliability`` score falls below the per-type floor.
 5. **Pass 1.**  Run the registered techniques with
@@ -68,7 +68,11 @@ Pipeline stages
    surviving feature set and whose ``is_feasible`` reports feasible. Primary-tier
    techniques run first; fallback-tier techniques then run, skipping any technique whose
    source body already has a non-spurious primary result, so a fallback runs only when
-   the primary fails on that body.
+   the primary fails on that body. A result whose fitted angle is at or past the camera's
+   ``max_rotation_deg`` is reported as spurious here (see :doc:`dev_guide_rotation`).
+   When the techniques that fitted a roll agree on an angle, convert the shift of every
+   pass-1 result that could not measure one with that angle, so that the ensemble
+   compares offsets all stated about the boresight.
 6. **Pass-1 ensemble.**  Reconcile the pass-1 results via
    :func:`~spindoctor.nav_orchestrator.ensemble.ensemble`. A ``'success'`` ensemble's
    offset and covariance become the pass-2 prior; a ``'conflicted'`` ensemble installs no
@@ -77,8 +81,11 @@ Pipeline stages
    :class:`~spindoctor.nav_orchestrator.nav_result.NavResult` immediately.
 7. **Pass 2.**  Run every prior-required technique with the pass-2 context (a copy of the
    pass-1 context with the prior offset attached via
-   :meth:`~spindoctor.nav_orchestrator.nav_context.NavContext.with_prior`).
-8. **Final ensemble.**  Reconcile the union of pass-1 and pass-2 results into the final
+   :meth:`~spindoctor.nav_orchestrator.nav_context.NavContext.with_prior`). When pass 1
+   agreed on an angle, the context carries that angle too.
+8. **Final ensemble.**  When pass 1 agreed on an angle, first convert the shift of every
+   pass-2 result that could not measure a roll with it (see :doc:`dev_guide_rotation`).
+   Then reconcile the union of pass-1 and pass-2 results into the final
    :class:`~spindoctor.nav_orchestrator.nav_result.NavResult`.
 
 Exception-sandbox discipline
@@ -135,7 +142,7 @@ Configuration
 =============
 
 The orchestrator's runtime knobs come from three places: per-instrument YAML
-(``config_4N0_inst_*.yaml`` via
+(``config_2NN_instruments_*.yaml`` via
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`), construction-time
 overrides on the constructor, and the per-image
 :class:`~spindoctor.nav_orchestrator.nav_context.NavContext`'s default values.
@@ -294,17 +301,16 @@ Examples
     :attr:`~spindoctor.nav_orchestrator.nav_result.NavResult.status` ``'success'`` against the
     operator-verified offset :math:`(\Delta v, \Delta u) = (11.0, 29.5)` px.
 
-``one_bright_star_no_body`` (Cassini ISS WAC, image ``W1449079117_1``)
-    Single bright star (Vega) in an otherwise empty FOV. The orchestrator's pass-1
+``star_dominated`` (Cassini ISS WAC, image ``W1449079117_1``)
+    Vega and two fainter stars in an otherwise empty FOV. The orchestrator's pass-1
     :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`
-    produces a 1-star prior; pass 2 runs
+    matches Vega and one of the fainter stars and produces a 2-star prior; pass 2 runs
     :class:`~spindoctor.nav_technique.nav_technique_star_refine.StarRefineNav` against that
-    prior, polishes the offset, and returns it with
-    :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.confidence` capped at
-    0.5 by the single-inlier post-sigmoid cap. The final ensemble fuses both technique
-    results and reports
-    :attr:`~spindoctor.nav_orchestrator.nav_result.NavResult.status` ``'success'`` against the
-    operator-verified offset :math:`(\Delta v, \Delta u) = (3.06, -0.02)` px.
+    prior, which finds all three stars and polishes the offset. The final ensemble fuses
+    both technique results and reports
+    :attr:`~spindoctor.nav_orchestrator.nav_result.NavResult.status` ``'success'`` at the
+    medium tier, within 0.25 px of the operator-verified offset
+    :math:`(\Delta v, \Delta u) = (3.56, 0.48)` px.
 
 ``star_dominated`` (Cassini ISS WAC, image ``W1580760393_1``)
     Dense star field with no body in FOV. Pass 1 runs

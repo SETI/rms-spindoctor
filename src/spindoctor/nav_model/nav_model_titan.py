@@ -49,7 +49,7 @@ from spindoctor.annotation import (
     AnnotationTextInfo,
     TextLocInfo,
 )
-from spindoctor.config import DEFAULT_CONFIG, Config
+from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature, NavReliabilityBreakdown
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import TitanHazeFlags
@@ -81,7 +81,7 @@ Deliberately a constant rather than a configuration key: half a pixel is
 the largest step that leaves no gaps in a solid curve at any orientation,
 so this is the rasterizer's correctness invariant, not a preference.  A
 larger configured value would silently break the solid-versus-dotted
-distinction the ``titan.annotation`` keys rely on.
+distinction the ``sky.titan.annotation`` keys rely on.
 """
 
 
@@ -145,7 +145,7 @@ def titan_haze_reliability(
 
     Parameters:
         geometry: The observation-derived haze geometry.
-        config: Configuration supplying the ``titan.navigation`` thresholds
+        config: Configuration supplying the ``sky.titan.navigation`` thresholds
             and the reliability sigmoid's midpoint and scale.
 
     Returns:
@@ -153,7 +153,7 @@ def titan_haze_reliability(
         ``[0, 1]`` and ``breakdown`` carries the envelope diameter and the
         occluded fraction that produced it.
     """
-    nav_config = config.titan.navigation
+    nav_config = config.sky.titan.navigation
     diameter_px = 2.0 * geometry.r_env_px
     occluded = geometry.occluded_fraction
     breakdown = NavReliabilityBreakdown(
@@ -185,7 +185,7 @@ def build_titan_feature(
     Parameters:
         geometry: The observation-derived haze geometry.
         source_model: Name of the emitting NavModel.
-        config: Configuration supplying the ``titan.navigation`` thresholds
+        config: Configuration supplying the ``sky.titan.navigation`` thresholds
             and the surface-window filter list.
 
     Returns:
@@ -194,7 +194,7 @@ def build_titan_feature(
         breakdown.
     """
     reliability, breakdown = titan_haze_reliability(geometry, config=config)
-    nav_config = config.titan.navigation
+    nav_config = config.sky.titan.navigation
     surface_window_filters = {name.upper() for name in nav_config.surface_window_filters}
     return NavFeature(
         feature_id=f'titan_limb:{TITAN_BODY_NAME}',
@@ -489,22 +489,18 @@ class NavModelTitan(NavModel):
         self._geometry: TitanGeometryInputs | None = None
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Return one instance when Titan is inside the extfov, else none.
 
         Parameters:
             obs: Observation snapshot.
             config: Configuration whose satellite catalog decides whether
-                Titan is in the mission set.  ``None`` uses ``DEFAULT_CONFIG``.
+                Titan is in the mission set.
 
         Returns:
             A single ``NavModelTitan`` when Titan is present in the extfov,
             otherwise an empty list.
         """
-        if config is None:
-            config = DEFAULT_CONFIG
         in_extfov = bodies_in_extfov(obs, config=config)
         out: list[NavModel] = []
         for body_name, entry in in_extfov:
@@ -617,9 +613,9 @@ class NavModelTitan(NavModel):
         """
         geometry = self.geometry_inputs
         feature = build_titan_feature(geometry, source_model=self.name, config=self._config)
-        kept, _gated = self._config.orchestrator.reliability_gate.apply([feature])
+        kept, _gated = self._config.navigation.orchestrator.reliability_gate.apply([feature])
         usable = len(kept) > 0
-        titan_config = self._config.titan
+        titan_config = self._config.sky.titan
         overlay = haze_overlay(
             geometry,
             sector_half_angle_deg=titan_config.navigation.arc.sector_half_angle_deg,
@@ -639,12 +635,12 @@ class NavModelTitan(NavModel):
             Annotation(
                 self.obs,
                 overlay,
-                self._config.bodies.label_limb_color,
-                thicken_overlay=self._config.bodies.outline_thicken,
+                self._config.sky.bodies.label_limb_color,
+                thicken_overlay=self._config.sky.bodies.outline_thicken,
                 avoid_mask=_disc_mask(
                     geometry.extfov_shape_vu,
                     geometry.predicted_center_vu,
-                    geometry.r_env_px + self._config.bodies.label_mask_enlarge,
+                    geometry.r_env_px + self._config.sky.bodies.label_mask_enlarge,
                 ),
                 text_info=self._label(geometry, usable=usable),
                 config=self._config,
@@ -665,7 +661,7 @@ class NavModelTitan(NavModel):
         Returns:
             The label and its candidate placements, in extfov coordinates.
         """
-        body_config = self._config.bodies
+        body_config = self._config.sky.bodies
         v_center, u_center = geometry.predicted_center_vu
         gap = geometry.r_env_px
         text_loc = [

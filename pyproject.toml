@@ -32,7 +32,7 @@ dependencies = [
   "rms-polymath>=2.1.1",
   "rms-psfmodel",
   "rms-oops @ git+https://github.com/SETI/rms-oops.git@rf_261124_host_contract",
-  "rms-starcat>=1.0.1",
+  "rms-starcat>=1.3.0",
   "ruamel.yaml",
   "scipy",
   "sqlalchemy>=2.1",
@@ -70,6 +70,7 @@ dev = [
   "pytest",
   "pytest-cov",
   "pytest-profiling",
+  "pytest-timeout",
   "pytest-xdist",
   "ruff",
   # The Cassini ISS label tests read a VICAR label directly, which is the only
@@ -169,6 +170,13 @@ pythonpath = [
   "src"
 ]
 testpaths = ["tests"]
+# A test that outlasts this fails and names itself, with every thread's stack; a hang
+# would otherwise hold a CI job to the six-hour limit.  The thread method ends the process
+# from a timer thread, so it catches a hang in native code that releases the GIL, which a
+# signal would never interrupt; native code that holds the GIL still blocks it, and the
+# CI job limit ends that one.
+timeout = 900
+timeout_method = "thread"
 addopts = ["--strict-markers", "--strict-config", "-m", "not integration and not postgres"]
 filterwarnings = [
   "error",
@@ -227,7 +235,9 @@ regex = "[a-zA-Z]+"
 # metadata fixtures under the stats results tree.  The PDS4 schemas are a
 # cached, verbatim copy of the NASA information model, typos and all; fixing
 # one would mean the cache no longer matches what `validate` checks against.
-skip = "*/.git/*,*/_build/*,*/venv/*,*/*.egg-info/*,*.lock,*.png,*.fits,*.img,*.lbl,*/tests/integration/sim_baselines/*,*/tests/integration/baselines/*,*/tests/integration/realism_results/*,*/experiments/backplanes/*.json,*/pds4/check/schemas/*"
+# The build writes `_version.py` from the commit hash, so a hash fragment such as
+# `daa` would otherwise fail the gate with no tracked file changed.
+skip = "*_version.py,*/.git/*,*/_build/*,*/venv/*,*/*.egg-info/*,*.lock,*.png,*.fits,*.img,*.lbl,*/tests/integration/sim_baselines/*,*/tests/integration/baselines/*,*/util/sim_realism/realism_results/*,*/experiments/backplanes/*.json,*/pds4/check/schemas/*,*render_identity/*.json"
 # Words the dictionaries flag that are right here.  Each is a term of art, an
 # identifier, or a spelling both dictionaries accept -- not an exception granted
 # to avoid a fix.
@@ -281,6 +291,13 @@ extend-ignore = ["N802", "N803", "N806", "PT011", "SIM105", "SIM108"]
 "src/spindoctor/cli/sd_*.py" = ["E402"]
 # Sphinx reads ``copyright`` from conf by name (builtin shadowing is unavoidable).
 "docs/conf.py" = ["A001"]
+
+[tool.ruff.lint.flake8-bugbear]
+# A typed scene field is declared by a call that builds its dataclass field.
+extend-immutable-calls = [
+  "spindoctor.sim.scene.declare.optional",
+  "spindoctor.sim.scene.declare.required",
+]
 
 [tool.ruff.format]
 quote-style = "single"

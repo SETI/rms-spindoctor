@@ -1,4 +1,4 @@
-"""NavResult — full in-memory output of a single navigation.
+"""NavResult -- full in-memory output of a single navigation.
 
 Carries the headline (offset ± uncertainty + simple rank) plus full
 diagnostic information about every technique that ran, every feature that
@@ -121,7 +121,7 @@ class NavResult:
             consensus subset), in input order.  Empty on failure.  The
             orchestrator uses this to stamp pass-2 results with the
             techniques that seeded their prior.
-        feature_inventory: Per-feature summary entries — what was
+        feature_inventory: Per-feature summary entries -- what was
             extracted, what survived the gate, and why.
         image_classifier: The image-quality classifier's verdict.
         model_metadata: Per-NavModel diagnostic dicts keyed by model name.

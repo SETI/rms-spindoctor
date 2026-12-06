@@ -59,7 +59,7 @@ Choosing a results index
 Every index-backed program resolves its URL the same way, in this order:
 
 1. the ``--results-index-db URL`` command-line option;
-2. the ``environment.results_index_db`` configuration variable;
+2. the ``deployment.environment.results_index_db`` configuration variable;
 3. the ``NAV_RESULTS_INDEX_DB`` environment variable.
 
 The literal value ``none`` at any level means "no results index", and overrides a URL
@@ -213,12 +213,13 @@ is on.
 
 .. code-block:: yaml
 
-   results_tree:
-     walk_threads: 32
-     walk_directories_at_once: 256
-     retrieve_threads: 64
-     retrieve_batch_size: 1024
-     ingest_commit_batches: 2
+   deployment:
+     results_tree:
+       walk_threads: 32
+       walk_directories_at_once: 256
+       retrieve_threads: 64
+       retrieve_batch_size: 1024
+       ingest_commit_batches: 2
 
 The section applies to every program that reads a results tree, not only to
 ``sd_results_index``. A statistics report or a C-kernel run over a tree reads the tree
@@ -236,10 +237,11 @@ once, and past that point extra requests queue, or the service refuses them,
 and the pass gets slower rather than faster.
 
 **A value is refused if no pass can run at it.** The refusal comes when the configuration
-is loaded, before the program has written anything, and the message says which setting is
-wrong. Three kinds of value are refused: a count that is not a positive whole number, a
-setting name the section does not have, and a round of work smaller than the pool it
-feeds, which would leave threads idle at every setting rather than merely running slowly.
+is loaded, before the program has written anything, and the message gives the file and
+the setting. Three kinds of value are refused: a count that is not a positive whole
+number, a setting name the section does not have, and a round of work smaller than the
+pool it feeds, which would leave threads idle at every setting rather than merely running
+slowly.
 
 The settings
 ~~~~~~~~~~~~
@@ -409,7 +411,7 @@ one root.
 
 **The roots are navigation-results roots**, resolved the way every other
 program resolves one: ``--nav-results-root`` (repeatable), then the
-``environment.nav_results_root`` configuration variable, then the
+``deployment.environment.nav_results_root`` configuration variable, then the
 ``NAV_RESULTS_ROOT`` environment variable. Each row records the root it came
 from and its path under that root, and every consumer looks a row up by that
 pair. Pointing ingest at a subdirectory of a results root would produce

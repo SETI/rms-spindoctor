@@ -7,17 +7,21 @@ from typing import Any
 import pdslogger
 import pytest
 from filecache import FCPath
+from tests.packaged_sections import (
+    NavConfigWith,
+    configure_tree_tuning,
+    packaged_tree_tuning,
+)
 from tests.spindoctor.conftest import metadata_document
 from tests.spindoctor.dataset.conftest import coiss_filespecs, install_fake_index
 
 from spindoctor.cli.results_index import ingest_metadata_files
-from spindoctor.config import Config
 from spindoctor.dataset import dataset_pds3 as dataset_pds3_module
 from spindoctor.dataset.dataset_pds3 import DataSetPDS3
 from spindoctor.dataset.dataset_pds3_cassini_iss import DataSetPDS3CassiniISS
 from spindoctor.dataset.dataset_pds3_galileo_ssi import DataSetPDS3GalileoSSI
 from spindoctor.dataset.results_filter import ResultsFilter, SelectionError
-from spindoctor.nav_records import TreeTuning, UnlistableDirectoryError
+from spindoctor.nav_records import UnlistableDirectoryError
 from spindoctor.results_index import open_index
 
 
@@ -194,7 +198,10 @@ def _ingest_results_tree(results_root: Path, index_path: Path) -> str:
     engine = open_index(url, create=True)
     try:
         ingest_metadata_files(
-            engine, [results_root.as_posix()], logger=pdslogger.NullLogger(), tuning=TreeTuning()
+            engine,
+            [results_root.as_posix()],
+            logger=pdslogger.NullLogger(),
+            tuning=packaged_tree_tuning(),
         )
     finally:
         engine.dispose()
@@ -828,6 +835,7 @@ def test_results_scan_propagates_non_missing_oserror(
             str(tmp_path),
             has_offset_file=True,
             logger=pdslogger.NullLogger(),
+            tuning=packaged_tree_tuning(),
         )
 
 
@@ -857,6 +865,7 @@ def test_results_scan_passes_over_a_volume_with_no_results_directory(tmp_path: P
         str(tmp_path),
         has_offset_file=True,
         logger=pdslogger.NullLogger(),
+        tuning=packaged_tree_tuning(),
     )
 
     assert results_filter.passes('COISS_2002/data/1000000100_1000000102/N1000000100_1_CALIB')
@@ -1172,7 +1181,7 @@ def test_the_enumeration_hands_the_filter_the_tuning_the_configuration_names(
     """
     _install_two_camera_index(ds, monkeypatch)
     results_root, url = _indexed_tree_and_late_document(tmp_path)
-    configured = TreeTuning(walk_threads=3, walk_directories_at_once=3)
+    configured = packaged_tree_tuning(walk_threads=3, walk_directories_at_once=3)
     handed: list[Any] = []
 
     class Recording(ResultsFilter):
@@ -1188,7 +1197,7 @@ def test_the_enumeration_hands_the_filter_the_tuning_the_configuration_names(
             handed.append(kwargs.get('tuning'))
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr(dataset_pds3_module, 'get_results_tree_tuning', lambda config: configured)
+    configure_tree_tuning(monkeypatch, ds.config, configured)
     monkeypatch.setattr(dataset_pds3_module, 'ResultsFilter', Recording)
     list(
         ds.yield_image_files_index(
@@ -1201,22 +1210,8 @@ def test_the_enumeration_hands_the_filter_the_tuning_the_configuration_names(
     assert handed == [configured]
 
 
-def _named_config(tmp_path: Path, holdings_root: str) -> Config:
-    """Return a configuration whose environment block names one holdings root.
-
-    Parameters:
-        tmp_path: Directory the override file is written into.
-        holdings_root: The root the configuration names.
-
-    Returns:
-        The configuration, with the shipped defaults under the override.
-    """
-    override = tmp_path / 'holdings.yaml'
-    override.write_text(f'environment:\n  pds3_holdings_root: {holdings_root}\n', encoding='utf-8')
-    config = Config()
-    config.read_config()
-    config.update_config(str(override))
-    return config
+_CONFIGURED_ROOT = {'deployment': {'environment': {'pds3_holdings_root': '/configured/holdings'}}}
+"""An override whose environment section sets one holdings root."""
 
 
 def _enumerated_image_url(
@@ -1276,11 +1271,11 @@ def test_the_exported_root_is_read_when_no_option_names_one(
 
 
 def test_the_root_named_on_the_command_line_beats_the_configured_one(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
 ) -> None:
     """The configuration is the level between the two, and loses to the command line."""
     monkeypatch.delenv('PDS3_HOLDINGS_DIR', raising=False)
-    ds = DataSetPDS3CassiniISS(config=_named_config(tmp_path, '/configured/holdings'))
+    ds = DataSetPDS3CassiniISS(config=nav_config_with(_CONFIGURED_ROOT))
 
     url = _enumerated_image_url(ds, monkeypatch, '--pds3-holdings-root', '/typed/holdings')
 
@@ -1288,11 +1283,11 @@ def test_the_root_named_on_the_command_line_beats_the_configured_one(
 
 
 def test_the_configured_root_is_read_when_no_option_names_one(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
 ) -> None:
     """The control for that one."""
     monkeypatch.delenv('PDS3_HOLDINGS_DIR', raising=False)
-    ds = DataSetPDS3CassiniISS(config=_named_config(tmp_path, '/configured/holdings'))
+    ds = DataSetPDS3CassiniISS(config=nav_config_with(_CONFIGURED_ROOT))
 
     url = _enumerated_image_url(ds, monkeypatch)
 
@@ -1300,7 +1295,7 @@ def test_the_configured_root_is_read_when_no_option_names_one(
 
 
 def test_the_configured_root_is_read_over_the_exported_one(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, nav_config_with: NavConfigWith
 ) -> None:
     """The bottom two rungs, which the command line is above rather than between.
 
@@ -1309,7 +1304,7 @@ def test_the_configured_root_is_read_over_the_exported_one(
     must not silently redirect it.
     """
     monkeypatch.setenv('PDS3_HOLDINGS_DIR', '/exported/holdings')
-    ds = DataSetPDS3CassiniISS(config=_named_config(tmp_path, '/configured/holdings'))
+    ds = DataSetPDS3CassiniISS(config=nav_config_with(_CONFIGURED_ROOT))
 
     url = _enumerated_image_url(ds, monkeypatch)
 

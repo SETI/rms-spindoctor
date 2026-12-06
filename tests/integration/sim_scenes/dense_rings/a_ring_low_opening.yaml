@@ -10,7 +10,7 @@ exposure_sec: 1.0
 # only about the cataloged edges.
 #
 # The features are those of a_ring_edge_f_ring.  The cataloged edges, all
-# from config_310_saturn_rings.yaml and all navigable: the Encke gap,
+# from config_171_sky_rings_saturn.yaml and all navigable: the Encke gap,
 # 133,423.24 to 133,744.84 km; the Keeler gap, 136,484.91 to 136,522.087
 # km; and the A ring's outer edge at 136,770.41 km.  Drawn but not known to
 # the navigator: the F ring at 140,224 km with its strands and envelope,
@@ -42,17 +42,26 @@ exposure_sec: 1.0
 # production ring model would keep this one too, since it judges a feature
 # by the finest radial resolution in the frame.  So the fit uses two edges
 # the image does not resolve over most of their length (#1152).  The
-# measurement covers the committed seed and random_seed 101, 202, ...,
-# 1515: 16 distinct draws.  noise_seed 101 to 808 repeats random_seed 101
-# to 808 exactly, because the random seed draws only the detector noise
-# here.  The error is 0.832 to 0.874 px and 15.9 to 18.0 sigma, at medium
-# tier on every draw.  The band puts each end max(0.05 px, a fifth of the
-# spread) outside the measured range: [0.782, 0.924] px.
+# measurement covers the committed seed, random_seed 101, 202, ...,
+# 1515, and noise_seed 2101 to 2808: 24 distinct draws (the random seed draws only the
+# detector noise here, so the noise seeds do not repeat it).
+#
+# Re-measured (2026-12-03) on the same 24 draws with the NAC's fitted power-law
+# PSF wing (#1306): 0.908 to 0.994 px and 18.7 to 20.0 sigma, at medium tier on
+# every draw (0.832 to 0.874 px and 15.9 to 18.0 sigma with the cohort-fitted
+# kernel).  The band puts each end max(0.05 px, a fifth of the spread) outside the
+# measured range: [0.857, 1.045] px.
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 0.853
-  known_offset_error_tol_px: 0.071
+  known_offset_error_px: 0.951
+  known_offset_error_tol_px: 0.094
+  techniques:
+    # At a ring opening of 2.5 degrees the Keeler gap is resolved only near the ansa,
+    # and fitting its two edges puts the answer 0.91 to 0.99 px off at 18.7 to 20.0
+    # times the reported sigma (#1152).
+    fused:
+      sigma_band: {smallest: 18.671, largest: 20.018, margin: 0.2694, low: 18.401, high: 20.288}
 artifacts:
   instrument_defaults: true
 bodies: []

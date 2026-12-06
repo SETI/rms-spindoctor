@@ -8,16 +8,19 @@ would otherwise reach SPICE: the per-image body inventory, the full-frame
 ``oops.Backplane``, and the configuration object.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 import oops
 from oops.observation import Snapshot
+from tests.packaged_sections import packaged_backplanes
 
 from spindoctor.config import Config
+from spindoctor.config.sections_products import PlaneEntry
 from spindoctor.obs import Obs, ObsSnapshotInst
+from spindoctor.obs.obs_inst_sim import SimTruth
 from spindoctor.support.types import PathLike
 
 MASKED_VALUE = -999.0
@@ -45,11 +48,6 @@ class HermeticObs(ObsSnapshotInst):
     # Every concrete observation class must set this.  The backplane code under
     # test builds no navigation models, so nothing reads it here.
     model_source = 'spice'
-
-    sim_inventory: dict[str, Any]
-    sim_body_mask_map: dict[str, Any]
-    sim_body_order_near_to_far: list[str]
-    sim_body_index_map: Any
 
     def __init__(
         self,
@@ -125,10 +123,6 @@ def make_snapshot(
     shape_vu: tuple[int, int] = (10, 12),
     closest_planet: str | None = 'SATURN',
     simulated: bool = False,
-    sim_inventory: dict[str, Any] | None = None,
-    sim_body_mask_map: dict[str, Any] | None = None,
-    sim_body_order_near_to_far: list[str] | None = None,
-    sim_body_index_map: Any = None,
     canned_inventory: dict[str, Any] | None = None,
 ) -> HermeticObs:
     """Build a hermetic snapshot observation with zero-filled image data.
@@ -138,10 +132,6 @@ def make_snapshot(
         closest_planet: Planet name stated as the closest planet (None for a
             no-planet observation).
         simulated: Whether the observation reports ``is_simulated``.
-        sim_inventory: Simulated per-body inventory dict.
-        sim_body_mask_map: Simulated body-name to full-frame boolean mask map.
-        sim_body_order_near_to_far: Simulated body names ordered near to far.
-        sim_body_index_map: Simulated full-frame per-pixel body index map.
         canned_inventory: Inventory dict served by ``HermeticObs.inventory``.
 
     Returns:
@@ -169,13 +159,34 @@ def make_snapshot(
         extfov_margin_vu=(0, 0),
         simulated=simulated,
     )
-    obs.sim_inventory = sim_inventory if sim_inventory is not None else {}
-    obs.sim_body_mask_map = sim_body_mask_map if sim_body_mask_map is not None else {}
-    obs.sim_body_order_near_to_far = (
-        sim_body_order_near_to_far if sim_body_order_near_to_far is not None else []
-    )
-    obs.sim_body_index_map = sim_body_index_map
     return obs
+
+
+def make_sim_truth(
+    *,
+    inventory: dict[str, Any] | None = None,
+    body_mask_map: dict[str, Any] | None = None,
+    body_order_near_to_far: list[str] | None = None,
+    body_index_map: Any = None,
+) -> SimTruth:
+    """Build the truth record of a simulated frame, as the backplane stage reads it.
+
+    Parameters:
+        inventory: Per-body inventory dict; None omits it.
+        body_mask_map: Body-name to full-frame boolean mask map; None omits it.
+        body_order_near_to_far: Body names ordered near to far; None omits it.
+        body_index_map: Full-frame per-pixel body index map, or None.
+
+    Returns:
+        The truth record, with an empty scene, which the backplane stage never reads.
+    """
+    return SimTruth(
+        scene={},
+        inventory=inventory if inventory is not None else {},
+        body_order_near_to_far=body_order_near_to_far if body_order_near_to_far else [],
+        body_index_map=body_index_map,
+        body_mask_map=body_mask_map if body_mask_map is not None else {},
+    )
 
 
 def inventory_entry(
@@ -333,34 +344,29 @@ def make_fake_body_backplane_cls(values_fn: BodyValuesFn) -> type:
 class FakeBackplanesConfig:
     """Duck-typed ``Config`` stand-in exposing only what the backplane modules read.
 
-    ``backplanes`` is a namespace whose ``bodies`` / ``rings`` attributes exist only
-    when configured, matching the modules' getattr-with-default access pattern.
-    Satellite queries are recorded on ``satellites_calls``.
+    ``products.backplanes`` is the packaged section with the given planes.  Satellite queries
+    are answered from a table of the test's own planets, and recorded on
+    ``satellites_calls``.
     """
 
     def __init__(
         self,
         *,
-        bodies: list[dict[str, Any]] | None = None,
-        rings: list[dict[str, Any]] | None = None,
+        bodies: Sequence[PlaneEntry] = (),
+        rings: Sequence[PlaneEntry] = (),
         satellites: dict[str, list[str]] | None = None,
-        masked_value: float = MASKED_VALUE,
     ) -> None:
         """Build the fake config.
 
         Parameters:
-            bodies: ``backplanes.bodies`` entry list, or None to omit the attribute.
-            rings: ``backplanes.rings`` entry list, or None to omit the attribute.
+            bodies: ``backplanes.bodies``.
+            rings: ``backplanes.rings``.
             satellites: Planet name to satellite-name-list map for
                 :meth:`satellites`.
-            masked_value: ``backplanes.masked_value``, the value a pixel carries
-                where the backplane has no valid measurement.
         """
-        self.backplanes = SimpleNamespace(masked_value=masked_value)
-        if bodies is not None:
-            self.backplanes.bodies = bodies
-        if rings is not None:
-            self.backplanes.rings = rings
+        self.products = SimpleNamespace(
+            backplanes=packaged_backplanes(bodies=tuple(bodies), rings=tuple(rings))
+        )
         self._satellites = satellites if satellites is not None else {}
         self.satellites_calls: list[str] = []
 

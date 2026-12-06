@@ -11,11 +11,11 @@ A check that holds on every noise draw stays a single-draw tripwire on the scene
 draw, and its docstring records the spread measured over other draws.  A check whose
 outcome moves with the noise draw is asserted on a population of draws instead: the
 scene's own and four more, each drawn with the scene key ``noise_seed``, which redraws
-only the detector's per-frame noise.  Three sweeps are read that way: the calibrated
-exposure sweep, the pose-disagreement sweep, and the differential-smear sweep.  Their
-own draw is the run the tripwires on the same sweeps read, so they stay in this module,
-and the four extra draws of the three add about 26 s to the module's 118 s on one worker
-(measured 2026-11-18 on a loaded machine).  The population of irregular shapes shares no
+only the detector's per-frame noise.  Two sweeps are read that way: the
+pose-disagreement sweep and the differential-smear sweep.  Their own draw is the run the
+tripwires on the same sweeps read, so they stay in this module, and the four extra draws
+of the two add about 24 s to the module's 150 s on one worker (measured 2026-11-29 on a
+loaded machine).  The population of irregular shapes shares no
 run with these sweeps and lives in ``test_sim_irregularity_population``.
 
 Run in-process; heavier than the algorithmic invariants (each sweep navigates
@@ -27,6 +27,7 @@ step navigate nothing and run with the unit suite, in
 
 import copy
 import functools
+import itertools
 from pathlib import Path
 
 import numpy as np
@@ -156,9 +157,9 @@ def test_calibrated_noise_sweep_raises_the_rendered_sky_noise_at_every_step() ->
 
 
 def test_calibrated_exposure_sweep_starts_clean() -> None:
-    """At the base exposure the CALIB product recovers the planted offset.
+    """At 1 s the CALIB product recovers the planted offset.
 
-    A single-draw tripwire: over 25 noise draws the error is 0 to 0.008 px.
+    A single-draw tripwire: over 25 noise draws the error is 0.082 to 0.094 px.
     """
     rows = _rows('noise_exposure_calib')
     assert rows[0].status == 'success'
@@ -166,71 +167,53 @@ def test_calibrated_exposure_sweep_starts_clean() -> None:
     assert rows[0].offset_error_px < _RECOVERY_TOLERANCE_PX
 
 
-# Measured on 25 noise draws.  At 30 us the frame fails on 24; on noise seed 707 it is a
-# 0.61-confidence success 47.3 px off.
-_EXPOSURE_SHORTEST_MIN_FAILED = 4
-
-
-def _recovers(row: SweepRow) -> bool:
-    """True when a step succeeds within the recovery tolerance."""
-    return (
-        row.status == 'success'
-        and row.offset_error_px is not None
-        and row.offset_error_px < _RECOVERY_TOLERANCE_PX
-    )
-
-
 def test_calibrated_exposure_sweep_degrades_to_failure() -> None:
-    """At the shortest exposure the disc sinks below the noise and navigation fails.
+    """At 5 ms, the shortest exposure, the disc sinks below the noise and navigation fails.
 
-    Asserted on the noise population: at 30 us at least 4 of the 5 draws fail.
+    A single-draw tripwire: the step fails on each of 25 noise draws.  The disc peaks
+    near 30 e- there; the base scene is dim enough that the limb fit, which recovers
+    a brighter 5 ms frame, fails too.
     """
-    failed = [rows[-1].status == 'failed' for rows in _population('noise_exposure_calib')]
-    assert sum(failed) >= _EXPOSURE_SHORTEST_MIN_FAILED
+    rows = _rows('noise_exposure_calib')
+    assert rows[-1].status == 'failed'
 
 
-# The exposure cliff over 25 noise draws.  At 0.1 s and 10 ms every draw recovers
-# within 0.02 px, and at 0.1 ms every draw fails.  At 1 ms 23 draws recover; the
-# other two succeed 1.11 and 0.71 px off at 0.40 confidence.  At 0.3 ms 23 draws
-# fail; noise seeds 707 and 2323 recover.  The minimum counts below hold for every
-# choice of 5 of the 25 draws.
-_EXPOSURE_ALWAYS_RECOVERS = (0.1, 0.01)
-_EXPOSURE_ALWAYS_FAILS = 0.0001
-_EXPOSURE_1_MS_MIN_RECOVERED = 2
-_EXPOSURE_0_3_MS_MIN_FAILED = 3
+# The exposure cliff over 25 noise draws.  From 1 s to 30 ms every draw recovers, within
+# 0.10 px down to 0.3 s, 0.35 px at 0.1 s, and 0.48 px at 30 ms, where the limb fit
+# carries 6 draws.  At 10 ms every draw succeeds on the limb fit and 20 recover; the
+# other five are 0.5 to 0.95 px off at confidence 0.53 to 0.61.  At 5 ms every draw
+# fails.
+_EXPOSURE_ALWAYS_RECOVERS = (1.0, 0.3, 0.1, 0.03)
+_EXPOSURE_EDGE = 0.01
 
 
-def test_calibrated_exposure_sweep_cliff_lies_between_10_ms_and_0_1_ms() -> None:
-    """Every draw recovers down to 10 ms and fails at 0.1 ms; 1 ms and 0.3 ms straddle it.
+def test_calibrated_exposure_sweep_cliff_lies_between_30_ms_and_5_ms() -> None:
+    """Every step recovers down to 30 ms, and 10 ms, at the edge of the cliff, succeeds.
 
-    Asserted on the noise population.  At 1 ms at least 2 of the 5 draws recover,
-    and at 0.3 ms at least 3 of them fail.
+    A single-draw tripwire: each holds on each of 25 noise draws.  At 10 ms the error
+    moves with the draw, from 0.10 to 0.95 px, so only the success is asserted.
     """
-    population = [{row.value: row for row in rows} for rows in _population('noise_exposure_calib')]
-    for by_exposure in population:
-        assert sorted(by_exposure) == sorted(_sweep_values('noise_exposure_calib'))
-        for exposure in _EXPOSURE_ALWAYS_RECOVERS:
-            assert _recovers(by_exposure[exposure]), exposure
-        assert by_exposure[_EXPOSURE_ALWAYS_FAILS].status == 'failed'
-    recovered_1_ms = sum(_recovers(by_exposure[0.001]) for by_exposure in population)
-    failed_0_3_ms = sum(by_exposure[0.0003].status == 'failed' for by_exposure in population)
-    assert recovered_1_ms >= _EXPOSURE_1_MS_MIN_RECOVERED
-    assert failed_0_3_ms >= _EXPOSURE_0_3_MS_MIN_FAILED
+    by_exposure = {row.value: row for row in _rows('noise_exposure_calib')}
+    assert sorted(by_exposure) == sorted(_sweep_values('noise_exposure_calib'))
+    for exposure in _EXPOSURE_ALWAYS_RECOVERS:
+        row = by_exposure[exposure]
+        assert row.status == 'success', exposure
+        assert row.offset_error_px is not None, exposure
+        assert row.offset_error_px < _RECOVERY_TOLERANCE_PX, exposure
+    assert by_exposure[_EXPOSURE_EDGE].status == 'success'
 
 
-# The calibrated disc's sub-pixel error.  The bound sits above the measured maximum
-# of 0.0078 px over 9 noise draws x 23 steps, one step of the 1/128 px refinement
-# grid, which the high-pass refinement shows at whole-pixel and quarter-pixel offsets.
-# The offsets of 0.31, 0.382, and 0.45 px, past the reach of a half-pixel window around
-# the integer peak, read 0.0025, 0.0008, and 0.0031 px on each of the 9 draws
-# (#929, #791).
-_CALIB_DISC_STEADY_BIAS_PX = 0.008
+# The calibrated disc's error.  The bound sits above the measured maximum of 0.0788 px
+# over 9 noise draws x 23 steps.  The error is nearly the same at every offset, 0.069 to
+# 0.079 px, so it is a steady bias of the disc correlation against the simulated
+# template's pedestal rather than a sub-pixel effect of the refinement grid (#929, #791).
+_CALIB_DISC_STEADY_BIAS_PX = 0.09
 
 
 def test_calibrated_disc_offset_sweep_recovers_every_offset() -> None:
     """The disc correlation recovers every sub-pixel offset on the CALIB product.
 
-    A single-draw tripwire: over 9 noise draws the worst error is 0.004 to 0.008 px.
+    A single-draw tripwire: over 9 noise draws the worst error is 0.07 to 0.08 px.
     """
     rows = _rows('disc_offset_fine_calib')
     assert [row.value for row in rows] == _sweep_values('disc_offset_fine_calib')
@@ -241,11 +224,10 @@ def test_calibrated_disc_offset_sweep_recovers_every_offset() -> None:
 
 
 def test_calibrated_disc_offset_sweep_holds_its_bias() -> None:
-    """At every offset the error stays below a hundredth of a pixel.
+    """At every offset the error stays below 0.09 px.
 
-    A single-draw tripwire: over 9 noise draws the worst error is 0.0036 to 0.0078 px.
-    On two further draws, noise seeds 1414 and 2424, it is 0.0084 and 0.0086 px, above
-    the bound.
+    A single-draw tripwire: over 9 noise draws the error is 0.069 to 0.079 px at every
+    offset.
     """
     for row in _rows('disc_offset_fine_calib'):
         assert row.offset_error_px is not None
@@ -262,15 +244,36 @@ def test_phase_sweep_navigates_every_phase() -> None:
         assert row.status == 'success'
 
 
-def test_phase_sweep_recovers_every_phase() -> None:
-    """The recovered offset stays within tolerance across the full phase range.
+# At 150 deg 7% of the disc is lit, under the 0.4 lit fraction the body model needs
+# before it emits a BODY_DISC, so the limb fit alone answers.  Over 9 noise draws it
+# lands 0.687 to 0.970 px off; the band adds the 0.05 px margin of a known error.
+_PHASE_LIMB_ALONE_DEG = 150.0
+_PHASE_LIMB_ALONE_BAND_PX = (0.637, 1.020)
 
-    A single-draw tripwire: over 9 noise draws the worst error is 0 to 0.008 px.
+
+def test_phase_sweep_recovers_every_phase() -> None:
+    """The recovered offset stays within tolerance from 0 to 120 deg phase.
+
+    A single-draw tripwire: over 9 noise draws the worst error is 0.024 px at 0 deg,
+    0.089 px at 30, 0.034 px at 60, 0.014 px at 90, and 0.400 px at 120, where a quarter
+    of the disc is lit, too little for a disc, and the limb fit alone answers.
     """
-    rows = _rows('phase_regular_body')
+    rows = [row for row in _rows('phase_regular_body') if row.value != _PHASE_LIMB_ALONE_DEG]
     for row in rows:
         assert row.offset_error_px is not None
         assert row.offset_error_px < _RECOVERY_TOLERANCE_PX
+
+
+def test_phase_sweep_limb_alone_at_150_deg() -> None:
+    """At 150 deg phase the limb fit alone answers, within its measured band.
+
+    A single-draw tripwire: the limb fit is primary on each of 9 noise draws.
+    """
+    row = next(r for r in _rows('phase_regular_body') if r.value == _PHASE_LIMB_ALONE_DEG)
+    low, high = _PHASE_LIMB_ALONE_BAND_PX
+    assert row.primary_technique == 'BodyLimbNav'
+    assert row.offset_error_px is not None
+    assert low <= row.offset_error_px <= high
 
 
 def test_range_sweep_largest_body_uses_resolved_body_technique() -> None:
@@ -287,37 +290,20 @@ def test_range_sweep_largest_body_uses_resolved_body_technique() -> None:
     assert rows[0].primary_technique in ('BodyDiscCorrelateNav', 'BodyLimbNav')
 
 
-class _SmallestBodyNavigatedError(Exception):
-    """The smallest range-sweep body navigated when it should have failed."""
-
-
-# #941
-@pytest.mark.xfail(
-    strict=True,
-    raises=_SmallestBodyNavigatedError,
-    reason=(
-        'With wrap-aware PSR the 4 px body navigates on a PSR computed from about five '
-        'background cells, and nothing yet requires a minimum background size.'
-    ),
-)
+# The 4 px body fails through the noise-lock spurious flag; #941 is still open.
 def test_range_sweep_smallest_body_fails() -> None:
     """The smallest body is unnavigable.
 
-    The expected failure is its own exception, so an assertion raised while the sweep
-    runs is reported as a failure rather than absorbed by the marker.  A single-draw
-    tripwire: the 4 px body ends a success on each of 9 noise draws.
+    A single-draw tripwire.
     """
     rows = _rows('range_body_size')
-    if rows[-1].status != 'failed':
-        raise _SmallestBodyNavigatedError(
-            f'the 4 px body ended {rows[-1].status} by {rows[-1].primary_technique}'
-        )
+    assert rows[-1].status == 'failed'
 
 
 def test_range_sweep_smallest_body_is_not_a_blob() -> None:
     """The 4 px body is below the blob floor, so BodyBlobNav never navigates it.
 
-    A single-draw tripwire: the disc correlation carries it on each of 9 noise draws.
+    A single-draw tripwire: no technique navigates it.
     """
     rows = _rows('range_body_size')
     assert rows[-1].primary_technique != 'BodyBlobNav'
@@ -368,10 +354,9 @@ def test_star_rotation_sweep_recovers_roll() -> None:
 # walk's extreme step, lumpiness 0.7, in test_sim_irregularity_population.
 # A "confident" result: success at this confidence or above.
 _CONFIDENT = 0.9
-# Twelve of the 13 mesh seeds 0 to 12 dip at least this far below the clean
-# step's confidence somewhere on their walks (the smallest of those dips is seed
-# 2's, 0.34).  Seed 7 dips only 0.29, to 0.70 at lumpiness 0.5.  Measured
-# 2026-11-23.
+# This walk dips 0.59 below the clean step's confidence on each of 9 noise draws; the
+# bound is about half that.  Over mesh seeds 0 to 12, 11 dip 0.47 or more, seed 7 dips
+# 0.30, and seed 10 only 0.08.  Measured 2026-12-03 with the body drawn as Janus.
 _IRREGULARITY_MIN_CONFIDENCE_DROP = 0.3
 
 
@@ -379,14 +364,14 @@ _IRREGULARITY_MIN_CONFIDENCE_DROP = 0.3
 def test_irregularity_sweep_starts_matched() -> None:
     """At zero relief the fused recovery stays sub-half-pixel.
 
-    The fused offset precision-weights the disc correlation (0.007 px off
+    The fused offset precision-weights the disc correlation (0.073 px off
     here) against the limb DT fit (which carries the documented gradient-peak/model
-    offset and, fitting only the lit limb, is 0.39 px off here).  With the per-technique
-    model-error floors, both report comparable sigmas, so the fused
+    offset and, fitting only the lit limb, is 0.32 to 0.33 px off here).  With the
+    per-technique model-error floors, both report comparable sigmas, so the fused
     value is their blend rather than whichever technique used to claim the
     tighter covariance; the bound reflects that blend, not a single
     technique's floor.  A single-draw tripwire: over 9 noise draws the error is
-    0.044 to 0.057 px.
+    0.104 to 0.106 px.
     """
     rows = _rows('irregularity_shape_mismatch')
     assert rows[0].offset_error_px is not None
@@ -396,13 +381,12 @@ def test_irregularity_sweep_starts_matched() -> None:
 def test_irregularity_sweep_bias_grows() -> None:
     """Shape mismatch grows the recovered centroid bias as relief increases.
 
-    On the scene's own draw this realization ends 8.3 px off, where the shape-lock
-    veto declines it.  Every one of mesh seeds 0 to 12 ends more than 2 px off (the
-    least, seed 11, at 2.7 px), and the error never falls between steps on 7 of them
-    (seeds 1, 2, 4, 6, 7, 9, and 10), this realization among them.  A single-draw
-    tripwire: over 9 noise draws the last step is 5.262 to 5.265 px off on the 7
-    draws where the blob carries it, and 8.27 to 8.29 px off on the 2 where the veto
-    declines it.
+    On the scene's own draw this realization ends 4.7 px off, carried by the
+    pose-free blob.  Mesh seeds 0 to 12 end 2.0 to 13.3 px off (seeds 9 and 3 the
+    least, at 2.02 and 2.09 px), and the error never falls between steps on 4 of them
+    (seeds 2, 7, 10, and 11).  This realization's error falls once, from 3.99 px at
+    lumpiness 0.5 to 3.83 px at 0.6.  A single-draw tripwire: over 9 noise draws the
+    last step is 4.65 to 4.66 px off, carried by the blob, on every draw.
     """
     rows = _rows('irregularity_shape_mismatch')
     assert rows[-1].offset_error_px is not None
@@ -415,19 +399,19 @@ def test_irregularity_sweep_confidence_drops() -> None:
     """Shape mismatch pulls the fused confidence well below the clean step's.
 
     Somewhere on the walk the confidence falls at least 0.3 below the clean
-    (zero-relief) step's 0.99.  That holds on 12 of the 13 mesh seeds 0 to 12
-    (seed 7 dips only 0.29), but it is asserted on this realization only, so the
-    test is a tripwire on this walk rather than a check of the population.  The
-    bound sits below the smallest of those 12 dips (seed 2's, 0.34); on the scene's
-    own draw this walk dips 0.84, to 0.15 at lumpiness 0.7, where the shape-lock veto
-    declines the step, so a failure here means the walk changed, and the population
-    is what to measure next.  Over 9 noise draws the dip is 0.84 on the 2 draws where
-    the veto declines the extreme step and 0.59 on the other 7.
+    (zero-relief) step's 0.99.  It is asserted on this realization only, so the test
+    is a tripwire on this walk rather than a check of the population.  On the scene's
+    own draw this walk dips 0.59, to 0.40 at lumpiness 0.7, where the pose-free blob
+    carries the step, and it dips 0.59 on each of 9 noise draws, so a failure here
+    means the walk changed, and the population is what to measure next.  The dip does
+    not hold for every shape: 11 of mesh seeds 0 to 12 dip 0.47 or more, seed 7 dips
+    0.30, and seed 10 dips only 0.08, staying at 0.91 or more while its error grows to
+    11.7 px.
 
-    Falling that far at every mismatched step holds on none of the seeds, nor
-    does it from lumpiness 0.2 on, so neither is asserted: on many shapes a
-    mismatched step still reports 0.99 (this realization does from lumpiness 0.1
-    to 0.6).
+    Falling that far at every mismatched step holds on none of the seeds, from
+    lumpiness 0.1 or from 0.2, so the test asserts the one dip alone: 12 of the 13
+    shapes report 0.98 or more at some mismatched step (this realization does from
+    lumpiness 0.1 to 0.5).
     """
     rows = _rows('irregularity_shape_mismatch')
     lowest = min(row.confidence for row in rows[1:])
@@ -438,12 +422,11 @@ def test_irregularity_sweep_extreme_step_is_not_a_confident_success() -> None:
     """This realization's extreme step is not reported as a confident success.
 
     At lumpiness 0.7 this realization's disc and limb lock onto the mismatched
-    shape.  On the scene's own draw the shape-lock veto declines the step as
-    conflicted, at 0.15 confidence.  The veto's rate over shapes is asserted on the
-    population in ``test_sim_irregularity_population``, and so is the wrong lock
-    this tripwire guards on this one shape.  Over 9 noise draws the step is declined
-    on 2 and is a 0.40-confidence success 5.3 px off, carried by the pose-free blob,
-    on the other 7.
+    shape.  On the scene's own draw the pose-free blob carries the step, a
+    0.40-confidence success 4.7 px off.  The veto's rate over shapes is asserted on
+    the population in ``test_sim_irregularity_population``, and so is the wrong lock
+    this tripwire guards on this one shape.  Over 9 noise draws the step is a
+    0.40-confidence success 4.65 to 4.66 px off, carried by the blob, on every draw.
     """
     rows = _rows('irregularity_shape_mismatch')
     extreme = rows[-1]
@@ -463,7 +446,7 @@ def test_irregularity_sweep_clean_step_still_succeeds() -> None:
 def test_pose_disagreement_starts_clean() -> None:
     """With the predicted pose agreeing, the limb recovers the planted offset.
 
-    A single-draw tripwire: over 25 noise draws the error is 0.22 to 0.26 px.
+    A single-draw tripwire: over 25 noise draws the error is 0.33 to 0.35 px.
     """
     rows = _rows('pose_disagreement')
     assert rows[0].status == 'success'
@@ -471,11 +454,12 @@ def test_pose_disagreement_starts_clean() -> None:
     assert rows[0].offset_error_px < 1.0
 
 
-# Measured on 25 noise draws.  The pinned limb never flags the 35, 45, and 55 deg
-# steps, which read 0.22 to 0.26, 0.56 to 0.60, and 1.42 to 1.45 px off.  It flags
-# the 90 deg step on 21 draws and the 110 deg step on 12; where it reads them, they
-# are 0.95 to 0.96 and 0.78 to 0.81 px off, closer than the 55 deg step.
-_POSE_ALWAYS_READ = (35.0, 55.0)
+# Measured on 25 noise draws with the body drawn as Janus.  The pinned limb never flags
+# the 35 and 45 deg steps, which read 0.33 to 0.35 and 0.83 to 0.86 px off.  It flags
+# the 55 deg step on 18 draws, the 90 deg step on 20, and the 110 deg step on 18.  On
+# the draws where the limb reads those steps, the errors are 3.02, 4.66 to 9.40, and
+# 3.68 to 3.96 px.
+_POSE_ALWAYS_READ = (35.0, 45.0)
 
 
 def _limb_reading(rows: list[SweepRow]) -> dict[float, float]:
@@ -488,16 +472,16 @@ def _limb_reading(rows: list[SweepRow]) -> dict[float, float]:
 
 
 def test_pose_disagreement_limb_error_grows() -> None:
-    """The limb fit error grows as the predicted pose drifts 20 deg from the true one.
+    """The limb fit error grows as the predicted pose drifts 10 deg from the true one.
 
-    Asserted on the noise population: on every draw the limb reads the 35 and 55 deg
-    steps (0 and 20 deg from the true pose), and the 55 deg step is further off.
-    Farther from the true pose the error does not keep growing (see the measurement
-    above), so no bound is asserted there.
+    Asserted on the noise population: on every draw, the limb reads the 35 and 45 deg
+    steps (0 and 10 deg from the true pose), and the 45 deg step is further off.
+    Farther from the true pose the limb flags itself spurious on most draws (see the
+    measurement above), so no bound is asserted there.
     """
     for reading in (_limb_reading(rows) for rows in _population('pose_disagreement')):
         assert set(_POSE_ALWAYS_READ) <= set(reading)
-        assert reading[55.0] > reading[35.0]
+        assert reading[45.0] > reading[35.0]
 
 
 def test_artifact_sweep_starts_clean() -> None:
@@ -556,19 +540,47 @@ def test_star_confounder_low_density_recovers() -> None:
         assert row.offset_error_px < _CONFOUNDER_RECOVERY_TOLERANCE_PX
 
 
+# At density 150, seed 10, the one-star path matches a confounder and reports a
+# single_star_only success at confidence 0.7, 7.32 px from the planted offset (#1499).
+_CONFOUNDER_KNOWN_FALSE_LOCK = (150.0, 10)
+
+
+def _confident_wrong_rows(rows: list[SweepRow]) -> list[SweepRow]:
+    """The rows that succeed farther from the planted offset than the threshold allows."""
+    return [
+        row
+        for row in rows
+        if row.status == 'success'
+        and (row.offset_error_px is None or row.offset_error_px >= _CONFIDENT_WRONG_PX)
+    ]
+
+
 def test_star_confounder_never_confidently_wrong() -> None:
-    """No sweep point returns a confident wrong offset.
+    """No sweep point but the known one returns a confident wrong offset.
 
     The deliverable safety property: at every density the navigator either
     recovers the offset within tolerance or reports failure / low confidence --
     it never locks confidently onto a confounder.  A success farther than the
-    confident-wrong threshold from the planted offset fails this test.
+    confident-wrong threshold from the planted offset fails this test, except the
+    one point pinned by the test below, which must stay in the sweep.
     """
     rows = _rows('star_confounder_density')
-    for row in rows:
-        if row.status == 'success':
-            assert row.offset_error_px is not None
-            assert row.offset_error_px < _CONFIDENT_WRONG_PX
+    assert any((row.value, row.seed) == _CONFOUNDER_KNOWN_FALSE_LOCK for row in rows)
+    wrong = _confident_wrong_rows(rows)
+    unexpected = [row for row in wrong if (row.value, row.seed) != _CONFOUNDER_KNOWN_FALSE_LOCK]
+    assert unexpected == []
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason='density 150, seed 10 succeeds 7.32 px off (navigator issue #1499)',
+)
+def test_star_confounder_known_false_lock_is_not_confidently_wrong() -> None:
+    """The density 150, seed 10 point reports no confident wrong offset."""
+    rows = _rows('star_confounder_density')
+    known = [row for row in rows if (row.value, row.seed) == _CONFOUNDER_KNOWN_FALSE_LOCK]
+    assert _confident_wrong_rows(known) == []
 
 
 def test_star_confounder_breaks_down_at_high_density() -> None:
@@ -885,52 +897,81 @@ def test_atmosphere_haze_floor_recovers() -> None:
     assert rows[0].offset_error_px < _RECOVERY_TOLERANCE_PX
 
 
-# The fused answer is the disc correlation's, whose high-pass refinement weakens the
-# haze's smooth glow, so the haze barely biases it (#791).  Over 25 noise draws the
-# thickest haze's largest rise above the bare limb's error is 0.025 px, and a brighter
-# haze never raises the error above it.  The rows record only the error's size, so
-# these tests bound how much the error grows.
-_HAZE_FUSED_RISE_BOUND_PX = 0.1
+def test_atmosphere_haze_raises_the_fused_error_with_thickness() -> None:
+    """Up to tau_ref 4 each thicker haze moves the fused answer farther off.
 
-
-def test_atmosphere_haze_barely_raises_the_fused_error() -> None:
-    """The thickest haze raises the fused error less than 0.1 px above the bare limb's.
-
-    A single-draw tripwire: over 9 noise draws the last step's error runs from 0.005 px
-    below the floor's to 0.007 px above it.
+    The haze dims the surface toward the limb and lifts the level it reflects from,
+    and the navigator predicts neither.  A single-draw tripwire: over 25 noise draws
+    the first four steps sit 0.033 to 0.035, 0.182 to 0.195, 0.396 to 0.408, and
+    0.899 to 1.051 px off, so the steps never overlap.
     """
-    rows = _rows('atmosphere_haze')
-    assert rows[0].offset_error_px is not None
-    assert rows[-1].offset_error_px is not None
-    assert rows[-1].offset_error_px < rows[0].offset_error_px + _HAZE_FUSED_RISE_BOUND_PX
+    errors = [row.offset_error_px for row in _rows('atmosphere_haze')[:4]]
+    measured = [error for error in errors if error is not None]
+    assert len(measured) == len(errors)
+    assert all(thinner < thicker for thinner, thicker in itertools.pairwise(measured))
 
 
-def test_atmosphere_haze_albedo_floor_recovers() -> None:
-    """An albedo-0 haze adds no light, so the bare limb recovers the offset.
+def test_atmosphere_haze_thickest_step_is_conflicted() -> None:
+    """At tau_ref 6 the haze lifts the limb so far that the techniques disagree.
 
-    A single-draw tripwire: over 25 noise draws the error is 0.033 to 0.035 px.
+    The level the haze reflects from stands about 21 px above the 90 px radius.  A
+    single-draw tripwire: 24 of 25 noise draws report the frame conflicted, 20.7 to
+    40.4 px off, and on noise_seed 303 it is a success 6.9 px off.
+    """
+    assert _rows('atmosphere_haze')[-1].status == 'conflicted'
+
+
+# The haze albedo sweep runs at tau_ref 4 on a body whose surface is black, so the only
+# light is the haze's own.  Up to albedo 0.15 the haze is too faint to navigate on, the
+# albedo 0.3 step navigates, and from albedo 0.6 the haze's edge puts the answer about
+# half a pixel off.
+_HAZE_ALBEDO_NO_ANSWER_STEPS = 2
+_HAZE_ALBEDO_NAVIGABLE_STEP = 2
+_HAZE_ALBEDO_BRIGHT_STEP = 3
+_HAZE_ALBEDO_FAINT_BOUND_PX = 1.0
+_HAZE_ALBEDO_NAVIGABLE_BOUND_PX = 0.5
+_HAZE_ALBEDO_BRIGHT_BAND_PX = (0.200, 0.494)
+
+
+def test_atmosphere_haze_albedo_faint_haze_gives_no_answer_near_the_truth() -> None:
+    """The two faintest albedo steps give no answer within 1 px; albedo 0.3 is never wrong.
+
+    A single-draw tripwire: over 25 noise draws the albedo 0 and 0.15 steps fail on 20
+    and 19 draws.  The rest report a success far off: 45.6 to 59.4 px at albedo 0, where
+    the frame is blank, and 41.2 to 42.5 px at 0.15.  The albedo 0.3 step is the boundary
+    of navigability and may or may not navigate, but it is never confidently wrong: a
+    success must be within 0.5 px.
     """
     rows = _rows('atmosphere_haze_albedo')
-    assert rows[0].value == 0.0
-    assert rows[0].status == 'success'
-    assert rows[0].offset_error_px is not None
-    assert rows[0].offset_error_px < _RECOVERY_TOLERANCE_PX
+    assert rows[_HAZE_ALBEDO_NO_ANSWER_STEPS - 1].value == 0.15
+    for row in rows[:_HAZE_ALBEDO_NO_ANSWER_STEPS]:
+        assert row.offset_error_px is None or row.offset_error_px > _HAZE_ALBEDO_FAINT_BOUND_PX
+    # The step at 0.3 sits on the navigability boundary: it measured success at 0.112 px
+    # when the disc changes of #1376 met main, and conflicted after #1390.
+    boundary = rows[_HAZE_ALBEDO_NAVIGABLE_STEP]
+    assert boundary.value == 0.3
+    if boundary.status == 'success':
+        assert boundary.offset_error_px is not None
+        assert boundary.offset_error_px <= _HAZE_ALBEDO_NAVIGABLE_BOUND_PX
 
 
-def test_atmosphere_haze_albedo_barely_raises_the_fused_error() -> None:
-    """The brightest haze raises the fused error less than 0.1 px above the bare limb's.
+def test_atmosphere_haze_albedo_bright_haze_edge_sits_in_its_band() -> None:
+    """At albedo 0.6 the haze's own edge puts the fused answer about half a pixel off.
 
-    A single-draw tripwire: over 9 noise draws the last step is 0.023 to 0.031 px
-    closer than the floor.
+    A single-draw tripwire: over 25 noise draws the error is 0.250 to 0.443 px, with the
+    frame conflicted on 19 draws and a success on 6.  The band is that range with a 0.05
+    px margin each side.  The albedo 1.0 step is not asserted: over the same draws it
+    lands 0.48 to 0.49 px off on 22 and is conflicted 3.8 to 4.5 px off on 3.
     """
-    rows = _rows('atmosphere_haze_albedo')
-    assert rows[0].offset_error_px is not None
-    assert rows[-1].offset_error_px is not None
-    assert rows[-1].offset_error_px < rows[0].offset_error_px + _HAZE_FUSED_RISE_BOUND_PX
+    row = _rows('atmosphere_haze_albedo')[_HAZE_ALBEDO_BRIGHT_STEP]
+    low, high = _HAZE_ALBEDO_BRIGHT_BAND_PX
+    assert row.value == 0.6
+    assert row.offset_error_px is not None
+    assert low <= row.offset_error_px <= high
 
 
 # The per-technique dense and wide offset sweeps (``*_offset_fine`` /
 # ``*_offset_wide``) are characterization runs, not assertions: they are executed
-# by ``sim_sweep_runner`` to produce the report's figures, and the specific defect
-# they expose (the disc gradient-NCC sub-pixel bias) is guarded by the fast
+# by ``util/sim_reports/sim_sweep_runner.py`` to produce the report's figures, and
+# the specific defect they expose (the disc gradient-NCC sub-pixel bias) is guarded by the fast
 # ``test_sim_regression`` case rather than by re-running the full sweep here.

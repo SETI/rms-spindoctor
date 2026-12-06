@@ -19,9 +19,9 @@ Pipeline support
   `Corrected-pointing C-kernels`_.
 * **Backplanes** -- supported.
 * **Mosaics** -- supported, body and ring.
-* **PDS4 bundles** -- not supported. The dataset defines a bundle name and a
-  label template directory, but the remaining hooks are unimplemented and the
-  configuration entry is a commented-out stub.
+* **PDS4 bundles** -- not supported. ``sd_create_bundle``
+  (:doc:`/user_guide/user_guide_pds4_bundle`) stops with a message saying that the
+  dataset does not produce PDS4 bundles.
 * **Simulator** -- supported, under the instrument key ``gossi``.
 * **Statistics** -- supported.
 
@@ -125,6 +125,22 @@ classified noisy. An image is no longer clean once more than 30% of its pixels
 are missing or more than 80% are overexposed.
 
 **Corrections applied at load.** None beyond what the host reader does.
+
+**Stars.** The faintest catalog star the navigator looks for depends on the
+exposure, the filter, the gain state, and whether the frame was read out in full or
+in 2x2 summation, and on the star's color: the camera sees red stars brighter than
+their V magnitude says. At 1 s through the clear filter a full frame reaches a star of
+the Sun's color at magnitude 12.1 at the 10K gain state and 11.8 at 100K, and a summed
+frame reaches magnitude 13.9 at 10K. A red star of B-V 1.5 is reached 0.35 magnitudes
+deeper again. Each factor of ten in exposure reaches 2.5 magnitudes deeper, and the
+other filters reach 2 to 6 magnitudes less deep than the clear one. The navigator
+expects a star's light to spread with a Gaussian sigma of 0.65 pixels on a full frame
+and 0.40 pixels on a summed frame. The star widths, how bright a star of each color
+reads through the clear filter at the 10K and 100K gain states, and the faintest signal
+the camera shows at those gain states were measured on the 1990 and 1992 cruise star
+fields, on frames where the stars alone fixed the pointing. The other filters and gain states follow from published calibration
+values (Klaasen 1993 and Klaasen et al. 1999), because too few of the stars in those
+fields were taken through them to measure.
 
 **Provisional values.** The blank and noisy thresholds, the expected-noise and
 read-noise figures, and the magnitude-offset table are all placeholders
@@ -248,9 +264,19 @@ Known limitations
   against a model that is that far off.
 * The blank and noisy thresholds are placeholders, so the blank and noisy
   classifications are provisional.
-* The simulator's point-spread function for this instrument is an unverified
-  published estimate: the curated image cohort holds no star frames, so nothing
-  independent has constrained it.
+* The 1990 cruise star frames record stars 0.4 to 1.7 magnitudes fainter than the
+  1992 frames at the same settings, and the cause is not known. The star limit follows
+  the 1992 frames, so on a 1990 frame the navigator looks for stars somewhat fainter
+  than the frame shows.
+* By default the simulator draws stars with this camera's point-spread function as
+  measured on the 1992 star frames of 0.1 s or less. Three quarters of a star's light
+  falls in a core with a sigma of 0.36 pixels on a full frame, and the rest in a wider
+  halo. The core is well measured. How the halo falls off is not, and a real star
+  spreads more of its light beyond a pixel from its center than a simulated star does.
+* On the one 1992 star sequence measured, camera motion smears stars by 0.7 to 2
+  pixels at 0.2 s and by 1 to 10 pixels at 0.8 s. The simulator does not draw that
+  smear, so in a simulated frame of those lengths a star is sharper than in a real
+  one.
 
 References
 ==========

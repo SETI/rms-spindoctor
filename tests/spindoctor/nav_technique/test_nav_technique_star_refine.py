@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import dataclasses
 import math
 
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import (
+    SATURATED_FIELD_VU,
     DrawGaussianStarFactory,
     NavContextFactory,
     NavFeatureFactory,
+    SaturatedStarFieldFactory,
+    boresight_ext_vu,
+    rolled_predicted_vu,
 )
 
 from spindoctor.nav_orchestrator.nav_context import NavContext
@@ -19,6 +24,7 @@ from spindoctor.nav_technique.nav_technique import (
     NavTechnique,
 )
 from spindoctor.nav_technique.nav_technique_star_refine import StarRefineNav
+from spindoctor.nav_technique.technique_result import NavTechniqueResult
 
 
 def _attach_prior(context: NavContext, *, prior_offset_px: tuple[float, float]) -> NavContext:
@@ -66,6 +72,31 @@ def test_star_refine_recovers_residual_correction(
     assert result.offset_px[1] == pytest.approx(true_offset[1], abs=0.5)
     assert isinstance(result.diagnostics, StarRefineDiagnostics)
     assert result.diagnostics.n_stars_used == 3
+
+
+def test_star_refine_centers_saturated_stars(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """Stars whose cores are clipped flat recover the planted offset to a thousandth of a pixel.
+
+    A brightness-weighted moment of these clipped cores misses the offset by a few
+    hundredths of a pixel.
+    """
+    planted = (1.43, -0.61)
+    actual = [(c[0] + planted[0], c[1] + planted[1]) for c in SATURATED_FIELD_VU]
+    image, clipped = saturated_star_field((220, 220), actual)
+    features = [
+        make_star_feature(
+            f'star:UCAC4:{i}', predicted_vu=(v - planted[0], u - planted[1]), predicted_snr=60.0
+        )
+        for i, (v, u) in enumerate(actual)
+    ]
+    context = dataclasses.replace(make_nav_context(image), saturation_mask_ext=clipped)
+    context = _attach_prior(context, prior_offset_px=(1.0, -1.0))
+    result = StarRefineNav().navigate(features, context)
+    assert math.hypot(result.offset_px[0] - planted[0], result.offset_px[1] - planted[1]) < 0.002
 
 
 def test_star_refine_drops_outlier_star(
@@ -132,13 +163,14 @@ def test_star_refine_caps_single_inlier_confidence(
 ) -> None:
     """A 1-inlier refine on a near-perfect prior is capped at the configured ceiling.
 
-    Pin the contract by reading the cap value from
-    ``StarRefineNav.tuning`` rather than hard-coding 0.5.  A 1-inlier
+    Pin the contract by reading the cap value from the technique's
+    tuning rather than hard-coding 0.5.  A 1-inlier
     refine carries no independent cross-check, so its confidence must
     not exceed ``single_inlier_confidence_cap`` even when the
     underlying sigmoid would give a higher number.
     """
-    cap = float(StarRefineNav.tuning['single_inlier_confidence_cap'])
+    technique = StarRefineNav()
+    cap = technique.tuning.single_inlier_confidence_cap
     shape = (220, 220)
     image = np.zeros(shape, dtype=np.float64)
     actual = (110.0, 130.0)
@@ -146,7 +178,6 @@ def test_star_refine_caps_single_inlier_confidence(
     true_offset = (1.0, 1.0)
     pred = (actual[0] - true_offset[0], actual[1] - true_offset[1])
     feature = make_star_feature('star:UCAC4:lone', predicted_vu=pred, predicted_snr=40.0)
-    technique = StarRefineNav()
     context = make_nav_context(image)
     context = _attach_prior(context, prior_offset_px=true_offset)
     result = technique.navigate([feature], context)
@@ -194,20 +225,6 @@ def test_star_refine_skips_single_inlier_cap_log_for_multi_inlier(
     assert 'Single-inlier refine' not in captured.out
 
 
-def test_star_refine_rejects_invalid_single_inlier_cap() -> None:
-    """Construction rejects ``single_inlier_confidence_cap`` outside [0, 1]."""
-    technique_class = StarRefineNav
-    bad_tuning = dict(technique_class.tuning)
-    bad_tuning['single_inlier_confidence_cap'] = 1.5
-    original_tuning = technique_class.tuning
-    try:
-        technique_class.tuning = bad_tuning
-        with pytest.raises(ValueError, match='single_inlier_confidence_cap'):
-            technique_class()
-    finally:
-        technique_class.tuning = original_tuning
-
-
 def test_star_refine_infeasible_on_empty_input() -> None:
     """``is_feasible([])`` reports infeasibility."""
     technique = StarRefineNav()
@@ -226,7 +243,11 @@ def test_star_refine_3dof_recovers_planted_rotation_with_two_inliers(
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
 ) -> None:
-    """Two refined inliers under fit_camera_rotation recover a small rotation."""
+    """Two refined inliers recover a roll and report the offset about the boresight.
+
+    The stars' midpoint is about 140 px from pixel ``(0, 0)``, so converting from
+    the wrong pivot misses by several pixels.
+    """
     shape = (200, 200)
     image = np.zeros(shape, dtype=np.float64)
     actual_a = (60.0, 60.0)
@@ -234,36 +255,81 @@ def test_star_refine_3dof_recovers_planted_rotation_with_two_inliers(
     draw_gaussian_star(image, actual_a, peak_dn=200.0, sigma=1.2)
     draw_gaussian_star(image, actual_b, peak_dn=180.0, sigma=1.2)
     prior = (0.5, -0.5)
-    planted_theta = math.radians(0.6)
-    pivot = (
-        0.5 * (actual_a[0] + actual_b[0]) - prior[0],
-        0.5 * (actual_a[1] + actual_b[1]) - prior[1],
-    )
-    cos_t = math.cos(-planted_theta)
-    sin_t = math.sin(-planted_theta)
-
-    def _rotate_back(p: tuple[float, float]) -> tuple[float, float]:
-        rv = p[0] - pivot[0]
-        ru = p[1] - pivot[1]
-        return (
-            pivot[0] + cos_t * rv - sin_t * ru,
-            pivot[1] + sin_t * rv + cos_t * ru,
+    planted_offset = (0.8, -0.3)
+    planted_theta = math.radians(1.5)
+    boresight = (40.0, 100.0)
+    preds = [
+        rolled_predicted_vu(
+            actual,
+            boresight_vu=boresight_ext_vu(boresight),
+            roll_rad=planted_theta,
+            offset_vu=planted_offset,
         )
-
-    pred_a = _rotate_back((actual_a[0] - prior[0], actual_a[1] - prior[1]))
-    pred_b = _rotate_back((actual_b[0] - prior[0], actual_b[1] - prior[1]))
+        for actual in (actual_a, actual_b)
+    ]
     features = [
-        make_star_feature('star:UCAC4:A', predicted_vu=pred_a, predicted_snr=40.0),
-        make_star_feature('star:UCAC4:B', predicted_vu=pred_b, predicted_snr=40.0),
+        make_star_feature('star:UCAC4:A', predicted_vu=preds[0], predicted_snr=40.0),
+        make_star_feature('star:UCAC4:B', predicted_vu=preds[1], predicted_snr=40.0),
     ]
     technique = StarRefineNav()
-    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=boresight
+    )
     context = _attach_prior(context, prior_offset_px=prior)
     result = technique.navigate(features, context)
     assert result.covariance_px2.shape == (3, 3)
+    assert result.offset_px == pytest.approx(planted_offset, abs=0.1)
     assert result.rotation_rad is not None
     assert result.rotation_rad == pytest.approx(planted_theta, abs=math.radians(0.3))
     assert result.sigma_rotation_rad is not None
+
+
+def test_star_refine_expects_the_stars_turned_by_the_agreed_roll(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """With the pass-1 roll the refine finds stars a prior offset alone misses.
+
+    The stars sit about 140 px from the boresight, so a 3 deg roll moves each about
+    7 px from where the prior offset alone puts it, outside the refine window.
+    Turned by the agreed angle about the boresight, every star is in its window, and
+    the fit reports the total angle.
+    """
+    shape = (300, 300)
+    image = np.zeros(shape, dtype=np.float64)
+    actuals = [(50.0, 50.0), (250.0, 60.0), (240.0, 250.0), (60.0, 240.0)]
+    for actual in actuals:
+        draw_gaussian_star(image, actual, peak_dn=200.0, sigma=1.2)
+    planted_offset = (0.8, -0.3)
+    planted_theta = math.radians(3.0)
+    boresight = (118.0, 118.0)
+    features = [
+        make_star_feature(
+            f'star:UCAC4:{index}',
+            predicted_vu=rolled_predicted_vu(
+                actual,
+                boresight_vu=boresight_ext_vu(boresight),
+                roll_rad=planted_theta,
+                offset_vu=planted_offset,
+            ),
+            predicted_snr=40.0,
+        )
+        for index, actual in enumerate(actuals)
+    ]
+    context = make_nav_context(
+        image, fit_camera_rotation=True, max_rotation_deg=5.0, boresight_vu=boresight
+    )
+    context = context.with_prior(
+        offset_px=(0.5, -0.5),
+        covariance_px2=np.eye(2, dtype=np.float64),
+        rotation_rad=planted_theta - math.radians(0.1),
+    )
+    result = StarRefineNav().navigate(features, context)
+    assert result.spurious is False
+    assert result.feature_ids == tuple(f.feature_id for f in features)
+    assert result.offset_px == pytest.approx(planted_offset, abs=0.1)
+    assert result.rotation_rad == pytest.approx(planted_theta, abs=math.radians(0.02))
 
 
 def test_star_refine_3dof_single_inlier_unobservable(
@@ -286,6 +352,7 @@ def test_star_refine_3dof_single_inlier_unobservable(
     assert result.covariance_px2.shape == (3, 3)
     assert result.rotation_rad == 0.0
     assert result.covariance_px2[2, 2] == pytest.approx(ROTATION_UNOBSERVABLE_VARIANCE)
+    assert result.abstained_pivot_vu == pytest.approx(pred)
 
 
 def test_star_refine_measures_a_star_past_a_brighter_spike_in_its_window(
@@ -348,3 +415,166 @@ def test_star_refine_drops_a_star_whose_window_is_outshone_from_outside(
     result = StarRefineNav().navigate(features, context)
     assert isinstance(result.diagnostics, StarRefineDiagnostics)
     assert result.diagnostics.n_stars_used == 3
+
+
+_LOST_LINES_STARS = ((60.0, 70.0), (160.0, 130.0), (110.0, 170.0))
+_LOST_LINES_OFFSET = (3.0, -2.0)
+
+
+def _refine_lost_pixels(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    image: np.ndarray,
+    missing: np.ndarray,
+) -> NavTechniqueResult:
+    """Refine the three stars of ``_LOST_LINES_STARS`` after ``missing`` is set to 0.0.
+
+    Parameters:
+        make_nav_context: Builds the navigation context.
+        make_star_feature: Builds the star features.
+        image: The frame with the stars drawn; it is changed in place.
+        missing: ``True`` where a pixel is lost.
+
+    Returns:
+        The refinement's result.
+    """
+    image[missing] = 0.0
+    features = [
+        make_star_feature(
+            f'star:UCAC4:{i}',
+            predicted_vu=(v - _LOST_LINES_OFFSET[0], u - _LOST_LINES_OFFSET[1]),
+            predicted_snr=30.0,
+        )
+        for i, (v, u) in enumerate(_LOST_LINES_STARS)
+    ]
+    context = dataclasses.replace(make_nav_context(image), missing_data_mask_ext=missing)
+    context = _attach_prior(context, prior_offset_px=_LOST_LINES_OFFSET)
+    return StarRefineNav().navigate(features, context)
+
+
+def _refine_with_lost_lines(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+    lost_rows: range,
+) -> NavTechniqueResult:
+    """Refine three stars on a 100 DN sky whose ``lost_rows`` read 0.0 and are missing.
+
+    Parameters:
+        make_nav_context: Builds the navigation context.
+        make_star_feature: Builds the star features.
+        draw_gaussian_star: Draws the stars.
+        lost_rows: The rows lost from the frame.
+
+    Returns:
+        The refinement's result.
+    """
+    image = np.full((220, 220), 100.0, dtype=np.float64)
+    for center in _LOST_LINES_STARS:
+        draw_gaussian_star(image, center, peak_dn=200.0, sigma=0.6)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[lost_rows, :] = True
+    return _refine_lost_pixels(make_nav_context, make_star_feature, image, missing)
+
+
+def test_star_refine_drops_a_star_that_lost_half_its_lines(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A narrow star whose lower half is lost is dropped, not centroided on its upper half.
+
+    Its centroid moves up, away from the lost lines, where the light mirrored through it
+    from the lost half is faint; the lost lines touching its brightest pixel drop it.
+    """
+    result = _refine_with_lost_lines(
+        make_nav_context, make_star_feature, draw_gaussian_star, range(60, 67)
+    )
+    assert isinstance(result.diagnostics, StarRefineDiagnostics)
+    assert result.diagnostics.n_stars_used == 2
+
+
+def test_star_refine_lost_lines_beyond_a_star_leave_it_in_place(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Lines lost beyond a star's centroid box leave the refined offset where it was."""
+    clean = _refine_with_lost_lines(
+        make_nav_context, make_star_feature, draw_gaussian_star, range(0)
+    )
+    lost = _refine_with_lost_lines(
+        make_nav_context, make_star_feature, draw_gaussian_star, range(64, 71)
+    )
+    assert lost.offset_px == pytest.approx(clean.offset_px, abs=1e-9)
+
+
+def test_star_refine_a_missing_pixel_brighter_than_the_box_adds_no_light(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A lost pixel the detection reads as 400 DN leaves a centroid on 100 DN sky in place.
+
+    Each star sits on a 100 DN patch inside 400 DN sky, so the detection gives the lost
+    pixel three columns from the first star 400 DN, 300 DN above its box's background.
+    Counted in the centroid, that light would pull the star 0.13 px toward the lost pixel.
+    """
+    image = np.full((220, 220), 400.0, dtype=np.float64)
+    for v, u in _LOST_LINES_STARS:
+        image[int(v) - 5 : int(v) + 6, int(u) - 5 : int(u) + 6] = 100.0
+        draw_gaussian_star(image, (v, u), peak_dn=3000.0, sigma=0.6)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[60, 73] = True
+    result = _refine_lost_pixels(make_nav_context, make_star_feature, image, missing)
+    assert result.offset_px == pytest.approx(_LOST_LINES_OFFSET, abs=0.005)
+
+
+def test_star_refine_a_lost_line_in_a_dark_patch_leaves_the_detection_as_it_was(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A line lost across a faint star's dark patch leaves the star refused, as without it.
+
+    Each star sits on an 11-pixel 100 DN patch inside 250 DN sky.  The first, 100 DN, is
+    refused when no line is lost: the bright sky at the edge of its window outshines it.
+    Read as the surroundings' 250 DN, a line lost three rows below it is a bright streak
+    across its patch that the detection locks onto, and the star is measured.
+    """
+    image = np.full((220, 220), 250.0, dtype=np.float64)
+    for v, u in _LOST_LINES_STARS:
+        image[int(v) - 5 : int(v) + 6, int(u) - 5 : int(u) + 6] = 100.0
+    draw_gaussian_star(image, _LOST_LINES_STARS[0], peak_dn=100.0, sigma=0.6)
+    for center in _LOST_LINES_STARS[1:]:
+        draw_gaussian_star(image, center, peak_dn=500.0, sigma=0.6)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[63, :] = True
+    result = _refine_lost_pixels(make_nav_context, make_star_feature, image, missing)
+    assert isinstance(result.diagnostics, StarRefineDiagnostics)
+    assert result.diagnostics.n_stars_used == 2
+    assert result.feature_ids == ('star:UCAC4:1', 'star:UCAC4:2')
+
+
+def test_star_refine_drops_a_saturated_star_whose_core_runs_into_lost_lines(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A clipped core cut short by a lost line is dropped, not centroided on what is left.
+
+    The first star is a clipped core nine rows long.  With its last row lost, the eight
+    rows left are still long enough to measure, and their centroid lies half a pixel from
+    the star's center, outside the centroid box that the lost row borders.
+    """
+    image = np.full((220, 220), 100.0, dtype=np.float64)
+    for center in _LOST_LINES_STARS[1:]:
+        draw_gaussian_star(image, center, peak_dn=200.0, sigma=0.6)
+    image[56:65, 70] = 4095.0
+    image[56:65, 69] = 1500.0
+    image[56:65, 71] = 1500.0
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[64, :] = True
+    result = _refine_lost_pixels(make_nav_context, make_star_feature, image, missing)
+    assert isinstance(result.diagnostics, StarRefineDiagnostics)
+    assert result.diagnostics.n_stars_used == 2

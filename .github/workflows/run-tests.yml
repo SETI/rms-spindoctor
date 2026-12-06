@@ -4,6 +4,7 @@ run-name: Run Tests triggered by ${{ github.ref_type }} ${{ github.ref_name }} o
 on:
   workflow_dispatch:
   pull_request:
+  merge_group:
   push:
     branches: [ main ]
   schedule:
@@ -13,6 +14,7 @@ jobs:
   lint:
     name: Lint rms-spindoctor
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -53,6 +55,8 @@ jobs:
   test:
     name: Test rms-spindoctor
     runs-on: ${{ matrix.os }}
+    # Runs take 10 to 30 minutes; a hung job ends here, not at GitHub's six-hour limit (#832).
+    timeout-minutes: 60
     strategy:
       matrix:
         os: [ubuntu-latest]
@@ -82,6 +86,14 @@ jobs:
           python -m pip install -e ".[dev]"
 
       - name: Test with coverage
+        env:
+          # The Qt tests need no display server; the thread pins keep four workers from
+          # oversubscribing the runner's cores.
+          QT_QPA_PLATFORM: offscreen
+          OMP_NUM_THREADS: 1
+          OPENBLAS_NUM_THREADS: 1
+          MKL_NUM_THREADS: 1
+          NUMEXPR_NUM_THREADS: 1
         run: |
           # PDS3_HOLDINGS_DIR / PDS4_HOLDINGS_DIR are deliberately NOT set: the
           # live archive times out under the suite's parallel load and fails
@@ -112,22 +124,20 @@ jobs:
           # server.
           # The integration tests marked sim_integration are the exception: they
           # render and navigate simulated frames alone (the simulator baselines,
-          # sweeps, expected outcomes, and the render and gallery currency
-          # checks), so this job runs them.  The simulator performance budgets
+          # sweeps, expected outcomes, and the render currency check), so this job runs them.  The simulator performance budgets
           # are integration-only, because they need a quiet host.
-          python -m pytest --cov --cov-report=xml -n auto --dist=loadfile \
+          python -m pytest --cov --cov-report=xml -n 4 --dist=loadfile \
             -m "(not integration or sim_integration) and not postgres"
 
-      # When a render or gallery currency check fails, the fresh renders it
-      # compared against show what CI produced, for review or to diff locally:
-      # the regenerated galleries, and each stale render-diff scene.
+      # When the render currency check fails, the fresh renders it compared
+      # against show what CI produced, for review or to diff locally: each stale
+      # render-diff scene.
       - name: Upload fresh simulator renders
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: sim-renders-${{ matrix.python-version }}
           path: |
-            /tmp/pytest-of-*/pytest-*/popen-*/sim_doc_images*/
             /tmp/pytest-of-*/pytest-*/popen-*/sim_render_diffs*/
           if-no-files-found: ignore
           retention-days: 7

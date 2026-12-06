@@ -1,26 +1,42 @@
 """Field helpers every reader of a sim scene shares.
 
-The renderer, the validator, the scene editor, and the navigator-side simulated
-models all read scene keys through these helpers, so they agree on what a key
-means: :func:`scene_value` reads an optional key or its default,
-:func:`scene_binning` reads the readout binning, and
-:func:`default_body_name` and :func:`default_body_range_km` give the name and range
-a body takes when its entry leaves them out.  The tables here say which shape keys
-each ring feature kind takes (:data:`RING_KIND_SHAPE_KEYS`) and which side an edge
-or ramp fills by default (:data:`RING_SIDE_DEFAULTS`), which body keys only one
-shape model consumes (:data:`MESH_UNSUPPORTED_KEYS`,
-:data:`ELLIPSOID_UNSUPPORTED_KEYS`) with the sentences that refuse them, and what
-each ring-plane length and angle key holds (:data:`RING_KEY_DESCRIPTIONS`).
+The renderer, the validator, the scene editor, the shared helpers, and the idealized
+scene types all read scene keys through these helpers, so they agree on what a key
+means: :func:`scene_value` reads an optional key or its default, :func:`value_or`
+does the same for a field of a typed block, and :func:`default_body_name`,
+:func:`default_body_range_km`, and :func:`default_limb_roughness_rms` give the name,
+range, and limb roughness a body takes when its entry leaves them out.  The roughness
+comes from the navigator's body-shape table, for a body with a published limb fit.
+The tables here say which side an edge or ramp fills by default
+(:data:`RING_SIDE_DEFAULTS`), which body keys only one shape model consumes
+(:data:`MESH_UNSUPPORTED_KEYS`, :data:`ELLIPSOID_UNSUPPORTED_KEYS`) with the sentences
+that refuse them, and what each ring-plane length and angle key holds
+(:data:`RING_KEY_DESCRIPTIONS`).
 
-The module imports nothing from the simulator, so navigator-side code may import
-it; :mod:`spindoctor.sim` explains the rule.
+The module imports only the configuration from the rest of SpinDoctor, so the idealized
+scene types and the shared helpers may import it; :mod:`spindoctor.sim` explains the
+rule.
 """
 
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import Any, TypeVar
+
+from spindoctor.config import DEFAULT_CONFIG, Config
+
+T = TypeVar('T')
+
+#: The readout binning of a scene that leaves ``detector.binning`` out: the native
+#: readout, one native pixel per frame pixel.
+DEFAULT_BINNING = 1
+
+# The largest limb-roughness RMS (a fraction of the body radius) a scene may
+# command.  The roughness is terrain too fine to resolve along the limb, so it
+# belongs well below the resolved relief's range: the Saturnian moons' limbs
+# measure 0.0009 to 0.0026 of their radii.
+MAX_LIMB_ROUGHNESS_RMS = 0.01
 
 # Body keys the polyhedral-mesh render path does not consume: the ellipsoid
-# renderer's crater carving, photometric laws, and
+# renderer's crater carving, photometric laws, limb roughness, and
 # surface texture, the ellipsoid-frame atmosphere halo (whose geometry is
 # built from rotation_z / sub_observer_lat_deg around the ellipse, which a mesh's
 # arbitrary Euler pose and lumpy limb do not follow), and the ellipsoid's
@@ -43,6 +59,7 @@ MESH_UNSUPPORTED_KEYS: tuple[str, ...] = (
     'crater_max_radius',
     'crater_power_law_exponent',
     'crater_relief_scale',
+    'limb_roughness_rms',
     'sub_observer_lat_deg',
 )
 
@@ -52,9 +69,7 @@ def mesh_unsupported_message(keys: Iterable[str]) -> str:
 
     The scene validator raises it, prefixed with the scene source and the body's
     label, when a ``polyhedral_mesh`` body gives keys from
-    :data:`MESH_UNSUPPORTED_KEYS` a value; the sim editor shows it as the
-    tooltip of each control it disables on a mesh body, and of every control
-    inside one, so the two say the same thing.
+    :data:`MESH_UNSUPPORTED_KEYS` a value.
 
     Parameters:
         keys: The refused keys to name; the sentence lists them sorted.
@@ -106,23 +121,26 @@ def ellipsoid_unsupported_message(keys: Iterable[str]) -> str:
     )
 
 
-# Which radial shape keys each feature kind takes: 'required', 'optional', or
-# absent from the kind's map, which means the validator rejects the key on
-# that kind (a stray shape key would silently author a different feature).
-# The validator, the sim editor's kind switch, and the per-kind tables in the
-# developer guide and the scene README all follow this one table.
-RING_SHAPE_KEYS: tuple[str, ...] = ('width_px', 'side', 'wavelength_px', 'density_wave_damping_px')
-RING_KIND_SHAPE_KEYS: dict[str, dict[str, str]] = {
-    'ringlet': {'width_px': 'required'},
-    'gap': {'width_px': 'required'},
-    'edge': {'side': 'optional'},
-    'ramp': {'width_px': 'required', 'side': 'optional'},
-    'wave': {'wavelength_px': 'required', 'density_wave_damping_px': 'required'},
-}
 # The 'side' an edge or ramp takes when the key is absent.  An edge's default
 # 'in' fills every radius inward of its orbit (the sheet bounded by its outer
 # edge); a ramp's default 'out' rises outward from zero at its orbit.
 RING_SIDE_DEFAULTS: dict[str, str] = {'edge': 'in', 'ramp': 'out'}
+
+
+def value_or(value: T | None, default: T) -> T:
+    """Read a field of a typed scene block, or its default when the scene leaves it out.
+
+    A typed block holds None for a key the scene leaves out, and the renderer reads such
+    a field here with the default its declaration gives.
+
+    Parameters:
+        value: The field's value, or None.
+        default: The value an absent key takes.
+
+    Returns:
+        ``value``, or ``default`` when it is None.
+    """
+    return default if value is None else value
 
 
 def scene_value(block: Mapping[str, Any], key: str, default: Any) -> Any:
@@ -175,39 +193,53 @@ def default_body_range_km(index: int) -> float:
     return float(index + 1)
 
 
-def scene_binning(params: Mapping[str, Any]) -> int:
-    """The binning factor a scene's ``detector`` block selects, 1 by default.
+def default_limb_roughness_rms(name: str | None, config: Config | None = None) -> float:
+    """The limb roughness an ellipsoid body takes when its entry leaves the key out.
+
+    A body named after an entry of the navigator's body-shape table, compared without
+    regard to case, takes that entry's ``ellipsoid_rms_residual_km`` divided by the mean
+    of its ``radii_km``, when the entry's residual basis is ``limb_fit`` and its shape
+    class is not irregular (an irregular body is drawn as a mesh, which refuses the key).
+    A residual over :data:`MAX_LIMB_ROUGHNESS_RMS` is capped there, the most the scene
+    key accepts.  Any other body is smooth: the table's other bases (an IAU table column
+    and a stated estimate) are not measured limb fits.  The table's entry is read as it
+    stands, never the navigator's built-in fallbacks.  The renderer and the scene editor
+    both read the default here.
 
     Parameters:
-        params: The full scene mapping.
+        name: The body's ``name`` key, or None when the entry leaves it out.
+        config: The navigator configuration to read; defaults to ``DEFAULT_CONFIG``.
 
     Returns:
-        The stated ``detector.binning``, or 1 when the scene leaves the block or the
-        key out.
-
-    Raises:
-        ValueError: If ``detector.binning`` is set to anything but an integer (a bool
-            counts as neither).  Validation refuses such a scene first; the check
-            keeps a scene that skips validation from truncating a fraction to a mode.
+        The roughness as a fraction of the mean radius, or 0.0.
     """
-    detector = params.get('detector') or {}
-    binning = detector.get('binning') if isinstance(detector, Mapping) else None
-    if binning is None:
-        return 1
-    if isinstance(binning, bool) or not isinstance(binning, int):
-        raise ValueError(f'detector.binning must be an integer, got {binning!r}')
-    return binning
+    if name is None:
+        return 0.0
+    table = (DEFAULT_CONFIG if config is None else config).sky.body_shape
+    entry = table.get(name.upper())
+    if (
+        entry is None
+        or entry.ellipsoid_rms_residual_basis != 'limb_fit'
+        or entry.ellipsoid_rms_residual_km is None
+        or entry.radii_km is None
+        or entry.shape_class_hint in ('irregular', 'highly_irregular')
+    ):
+        return 0.0
+    rough = float(entry.ellipsoid_rms_residual_km) / (sum(entry.radii_km) / 3.0)
+    return min(rough, MAX_LIMB_ROUGHNESS_RMS)
 
 
 # What each ring-plane length and angle key the sim editor's tooltips describe
 # holds, per block.  Each of these keys names its unit.  A ring-plane pixel is
 # a distance in the ring plane in detector pixels: it projects to that many
 # image pixels along the line of nodes, and is foreshortened by sin(B) across
-# it.  Block paths drop list indices ('ring_system.features' covers every
-# feature entry).
+# it.  A length given in km is that many ring-plane pixels times the ring
+# system's km_per_pixel.  Block paths drop list indices ('ring_system.features'
+# covers every feature entry).
 RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
     'ring_system.features': {
         'width_px': 'the radial width, in ring-plane pixels',
+        'width_km': 'the radial width, in km',
         'wavelength_px': "the 'wave' train's radial wavelength, in ring-plane pixels",
         'density_wave_damping_px': (
             "the 'wave' train's radial e-folding length, in ring-plane pixels"
@@ -215,15 +247,34 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
     },
     'ring_system.features.orbit': {
         'a_px': 'the semimajor axis, in ring-plane pixels',
+        'a_km': 'the semimajor axis, in km',
         'ae_px': 'the eccentricity times the semimajor axis, in ring-plane pixels',
+        'ae_km': 'the eccentricity times the semimajor axis, in km',
         'long_peri_deg': 'the pericenter longitude, in degrees from the ascending node',
         'rate_peri_deg_per_day': 'the pericenter precession rate, in degrees per day',
     },
     'ring_system.features.orbit.modes': {
         'amp_px': 'the radial amplitude, in ring-plane pixels',
+        'amp_km': 'the radial amplitude, in km',
         'peri_deg': (
-            "the longitude of one of the mode's m pericenters, in degrees from the "
-            'ascending node; it stays fixed in time'
+            "the longitude of one of the mode's abs(m) pericenters at the ring epoch, in degrees "
+            'from the ascending node; for m = 0 it is the phase of the breathing, and at 0 '
+            'the edge is at its smallest radius'
+        ),
+        'pattern_speed_deg_per_day': (
+            "the rate at which the mode's pericenter longitude turns, or for m = 0 the rate "
+            'at which the breathing phase advances, in degrees per day'
+        ),
+    },
+    'ring_system.features.orbit.inclination_modes': {
+        'amp_px': 'the vertical amplitude, in ring-plane pixels',
+        'amp_km': 'the vertical amplitude, in km',
+        'node_deg': (
+            "the longitude of one of the mode's m ascending nodes at the ring epoch, in "
+            'degrees from the ascending node of the ring plane'
+        ),
+        'pattern_speed_deg_per_day': (
+            "the rate at which the mode's node longitude turns, in degrees per day"
         ),
     },
     'ring_system.features.orbit.edge_wave': {
@@ -270,3 +321,26 @@ def ring_key_description(block: str, key: str) -> str:
     if key not in descriptions:
         raise KeyError(f'{block}.{key} is not in RING_KEY_DESCRIPTIONS')
     return descriptions[key]
+
+
+def ring_key_sentence(block: str, key: str, *, more: str = '') -> str:
+    """What a ring key holds, as a sentence, followed by more sentences if given.
+
+    The typed ring blocks declare these keys with this sentence, so the scene schema
+    reference and the editor's tooltip say the same thing.
+
+    Parameters:
+        block: A block path that is a key of :data:`RING_KEY_DESCRIPTIONS`.
+        key: A key the table describes in that block.
+        more: Sentences to follow the description, or an empty string.
+
+    Returns:
+        The description with its first letter capitalized and a period added, such as
+        ``'The semimajor axis, in ring-plane pixels.'``, then ``more``.
+
+    Raises:
+        KeyError: If the table doesn't describe ``key`` in ``block``.
+    """
+    text = ring_key_description(block, key)
+    sentence = f'{text[0].upper()}{text[1:]}.'
+    return f'{sentence} {more}' if more else sentence

@@ -36,7 +36,7 @@ Everything this model reads comes from the navigator view (``nav_params``): the 
 its image-plane axes, its pixel scale, its phase, and its illumination direction -- catalog
 geometry a real pipeline would read from SPICE. The ``atmosphere`` block that gives the rendered
 body its soft haze limb is truth and is never read here. The envelope radius comes from the same
-configured ``titan.atmosphere_height`` the real model uses, so the predicted envelope is a
+configured ``sky.titan.atmosphere_height`` the real model uses, so the predicted envelope is a
 deliberate approximation of the rendered haze exactly as it is on a real frame, and the free
 radius of the arc fit is what absorbs the difference.
 
@@ -140,7 +140,8 @@ Examples
 
 The ``titan_haze`` base scene (``tests/integration/sim_scenes/atmosphere/titan_haze.yaml``) is
 the reference case: a body named ``TITAN`` at 60 degrees phase with a rendered haze whose
-optical limb sits a few pixels above the solid radius, driving the standing dense and wide
+optical limb sits about 6 px above the solid radius, Titan's published haze at that scale,
+driving the standing dense and wide
 offset sweeps for
 :class:`~spindoctor.nav_technique.nav_technique_titan_haze.TitanHazeNav`.
 

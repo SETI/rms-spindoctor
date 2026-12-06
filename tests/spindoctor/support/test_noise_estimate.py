@@ -38,6 +38,66 @@ def test_estimate_image_noise_sigma_uses_sensor_mask() -> None:
     assert abs(sigma - 1.0) < 0.1
 
 
+def test_estimate_image_noise_sigma_ignores_fill_over_most_of_frame() -> None:
+    """Zero-filled lines covering 90% of the frame leave the estimate at the noise."""
+    rng = np.random.default_rng(seed=46)
+    image = np.zeros((256, 256), np.float64)
+    image[:25] = rng.standard_normal(size=(25, 256))  # lines read out before truncation
+    sigma = estimate_image_noise_sigma(image)
+    assert abs(sigma - 1.0) < 0.1
+
+
+@pytest.mark.parametrize('with_mask', [False, True], ids=['no_mask', 'all_true_mask'])
+def test_estimate_image_noise_sigma_impulse_on_constant_background(with_mask: bool) -> None:
+    """A lone bright pixel on a constant whole-number background gives the count floor.
+
+    The floor is the estimate whole-number data give when their noise is below one count:
+    responses of +-1, -+2, and +-4 counts, whose median absolute value is 2.
+    """
+    image = np.zeros((64, 64), np.float64)
+    image[30, 30] = 100.0
+    mask = np.ones(image.shape, bool) if with_mask else None
+    sigma = estimate_image_noise_sigma(image, sensor_mask=mask)
+    assert sigma == pytest.approx(1.4826 * 2.0 / 6.0)
+
+
+def test_estimate_image_noise_sigma_impulses_along_one_line_give_count_floor() -> None:
+    """Bright pixels lined up along one line of a constant background give the count floor."""
+    image = np.zeros((256, 256), np.float64)
+    image[128, 20:201:20] = 100.0
+    sigma = estimate_image_noise_sigma(image)
+    assert sigma == pytest.approx(1.4826 * 2.0 / 6.0)
+
+
+def test_estimate_image_noise_sigma_read_boundary_responses_do_not_defeat_floor() -> None:
+    """Responses at the edge of the read lines do not count as informative.
+
+    Rows 0-14 read 7, the rest are fill, and one impulse sits in the read lines.  The
+    responses on the boundary between the two are zero and sit on fill lines, so they
+    must leave the count floor in force.
+    """
+    image = np.zeros((64, 64), np.float64)
+    image[:15] = 7.0
+    image[7, 30] = 100.0
+    sigma = estimate_image_noise_sigma(image)
+    assert sigma == pytest.approx(1.4826 * 2.0 / 6.0)
+
+
+def test_estimate_image_noise_sigma_constant_frame_gives_count_floor() -> None:
+    """A frame of one whole-number value gives the count floor."""
+    image = np.full((64, 64), 7.0)
+    sigma = estimate_image_noise_sigma(image)
+    assert sigma == pytest.approx(1.4826 * 2.0 / 6.0)
+
+
+def test_estimate_image_noise_sigma_impulse_on_fractional_background_is_zero() -> None:
+    """A lone bright pixel on a constant background of fractional values gives 0."""
+    image = np.full((64, 64), 0.25)
+    image[30, 30] = 100.5
+    sigma = estimate_image_noise_sigma(image)
+    assert sigma == 0.0
+
+
 def test_estimate_image_noise_sigma_rejects_empty_mask() -> None:
     """An all-False sensor mask raises ValueError."""
     image = np.zeros((4, 4), np.float64)

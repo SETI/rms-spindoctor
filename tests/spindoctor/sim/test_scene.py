@@ -8,9 +8,7 @@ from typing import Any
 import pytest
 
 from spindoctor.sim.scene.boundary import (
-    _ALLOWED_KEYS,
     _OBJECT_BLOCKS,
-    TOP_LEVEL_IDEALIZED_KEYS,
     TOP_LEVEL_TEST_ONLY_KEYS,
     TOP_LEVEL_TRUTH_KEYS,
     TRUTH_KEYS,
@@ -29,7 +27,15 @@ def _sim_params() -> dict[str, Any]:
         'instrument': 'coiss_nac',
         'offset_v': 3.0,
         'offset_u': -2.0,
-        'bodies': [{'name': 'RHEA', 'center_v': 64.0, 'center_u': 64.0, 'semi_a_px': 40.0}],
+        'bodies': [
+            {
+                'name': 'RHEA',
+                'center_v': 64.0,
+                'center_u': 64.0,
+                'semi_a_px': 40.0,
+                'semi_b_px': 40.0,
+            }
+        ],
         'noise': {'poisson': True, 'read_noise_dn': 4.0},
         'sky_counts': {'density_factor': 12.0},
     }
@@ -86,7 +92,7 @@ def test_load_rejects_unknown_key(tmp_path: Path) -> None:
         'schema_version: 2\nscene_name: typo\ninstrument: coiss_nac\n'
         'size_v: 64\nsize_u: 64\nrandom_seed: 1\nwobble: 5\n'
     )
-    with pytest.raises(SimSceneValidationError, match='unknown scene keys'):
+    with pytest.raises(SimSceneValidationError, match=re.escape("unknown keys: ['wobble']")):
         load_sim_scene(path)
 
 
@@ -108,7 +114,7 @@ def test_load_rejects_inf_positive_number(tmp_path: Path) -> None:
         'schema_version: 2\nscene_name: infexp\ninstrument: coiss_nac\n'
         'size_v: 64\nsize_u: 64\nrandom_seed: 1\nexposure_sec: .inf\n'
     )
-    with pytest.raises(SimSceneValidationError, match='exposure_sec must be finite'):
+    with pytest.raises(SimSceneValidationError, match='exposure_sec: expected a finite number'):
         load_sim_scene(path)
 
 
@@ -120,7 +126,9 @@ def test_load_rejects_inf_nonnegative_number(tmp_path: Path) -> None:
         'size_v: 64\nsize_u: 64\nrandom_seed: 1\n'
         'noise:\n  read_noise_dn: .inf\n'
     )
-    with pytest.raises(SimSceneValidationError, match='read_noise_dn must be finite'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'noise\.read_noise_dn: expected a finite number'
+    ):
         load_sim_scene(path)
 
 
@@ -128,7 +136,7 @@ def test_validate_sim_params_rejects_nan_positive_number() -> None:
     """NaN on a positive-number key fails validation."""
     params = _sim_params()
     params['exposure_sec'] = float('nan')
-    with pytest.raises(SimSceneValidationError, match='exposure_sec must be finite'):
+    with pytest.raises(SimSceneValidationError, match='exposure_sec: expected a finite number'):
         validate_sim_params(params)
 
 
@@ -136,10 +144,7 @@ def test_validate_sim_params_rejects_scene_data_units() -> None:
     """A scene's instrument_config can't set data_units, even to the entry's own units."""
     params = _sim_params()
     params['instrument_config'] = {'data_units': 'raw_dn'}
-    message = (
-        r"sim_params: instrument_config: a scene can't set data_units\. Choose an "
-        r'instrument whose entry renders the units you want\.$'
-    )
+    message = r"sim_params: instrument_config: unknown keys: \['data_units'\]$"
     with pytest.raises(SimSceneValidationError, match=message):
         validate_sim_params(params)
 
@@ -151,7 +156,7 @@ def test_load_rejects_schema_version_1(tmp_path: Path) -> None:
         'schema_version: 1\nscene_name: v1\ninstrument: coiss_nac\n'
         'size_v: 64\nsize_u: 64\nrandom_seed: 1\n'
     )
-    with pytest.raises(SimSceneValidationError, match='schema_version must be 2'):
+    with pytest.raises(SimSceneValidationError, match='schema_version: expected 2'):
         load_sim_scene(path)
 
 
@@ -203,7 +208,9 @@ def test_validate_sim_params_refuses_limb_relief_rms_above_the_cap() -> None:
     """A relief RMS just above 10% of the radius fails validation, stating the limit."""
     params = _sim_params()
     params['bodies'][0]['limb_relief_rms'] = 0.1001
-    with pytest.raises(SimSceneValidationError, match=r'limb_relief_rms .*at most 0\.1;'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'limb_relief_rms: expected a number in \[0, 0\.1\]'
+    ):
         validate_sim_params(params)
 
 
@@ -219,7 +226,9 @@ def test_validate_sim_params_bounds_relief_corr_from_below(corr_deg: float, acce
     if accepted:
         assert validate_sim_params(params) is params
         return
-    with pytest.raises(SimSceneValidationError, match=r'limb_relief_corr_deg .*at least 1\.0'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'limb_relief_corr_deg: expected a number of at least 1,'
+    ):
         validate_sim_params(params)
 
 
@@ -392,7 +401,8 @@ def test_validate_sim_params_refuses_a_sub_observer_latitude_past_the_pole() -> 
     params = _sim_params()
     params['bodies'][0]['sub_observer_lat_deg'] = 91.0
     with pytest.raises(
-        SimSceneValidationError, match=re.escape('sub_observer_lat_deg must lie in [-90, 90]')
+        SimSceneValidationError,
+        match=re.escape('sub_observer_lat_deg: expected a number in [-90, 90]'),
     ):
         validate_sim_params(params)
 
@@ -408,7 +418,9 @@ def test_validate_sim_params_rejects_truth_key_in_nav_override() -> None:
     """nav_override may only carry idealized body keys (believed geometry)."""
     params = _sim_params()
     params['bodies'][0]['nav_override'] = {'crater_fill': 0.0}
-    with pytest.raises(SimSceneValidationError, match='nav_override may only override'):
+    with pytest.raises(
+        SimSceneValidationError, match=r"nav_override: unknown keys: \['crater_fill'\]"
+    ):
         validate_sim_params(params)
 
 
@@ -423,7 +435,9 @@ def test_validate_sim_params_rejects_empty_psf_block() -> None:
     """A present optics.psf block without a core width fails at validation."""
     params = _sim_params()
     params['optics'] = {'psf': {}}
-    with pytest.raises(SimSceneValidationError, match=r'optics\.psf needs sigma_v'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'optics\.psf\.sigma_v: an explicit kernel needs sigma_v'
+    ):
         validate_sim_params(params)
 
 
@@ -431,7 +445,9 @@ def test_validate_sim_params_rejects_psf_without_sigma_v() -> None:
     """Wing-only PSF parameters without sigma_v fail at validation."""
     params = _sim_params()
     params['optics'] = {'psf': {'w': 0.1, 'r0': 2.0, 'n': 3.0}}
-    with pytest.raises(SimSceneValidationError, match=r'optics\.psf needs sigma_v'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'optics\.psf\.sigma_v: an explicit kernel needs sigma_v'
+    ):
         validate_sim_params(params)
 
 
@@ -439,7 +455,10 @@ def test_validate_sim_params_rejects_false_match_navigator() -> None:
     """match_navigator: false authors a kernel-less block and fails."""
     params = _sim_params()
     params['optics'] = {'psf': {'match_navigator': False}}
-    with pytest.raises(SimSceneValidationError, match='match_navigator must be true'):
+    with pytest.raises(
+        SimSceneValidationError,
+        match='match_navigator: a false value describes a PSF block with no kernel',
+    ):
         validate_sim_params(params)
 
 
@@ -462,7 +481,9 @@ def test_validate_sim_params_rejects_zero_crater_max_radius() -> None:
     params = _sim_params()
     params['bodies'][0]['crater_fill'] = 0.2
     params['bodies'][0]['crater_max_radius'] = 0
-    with pytest.raises(SimSceneValidationError, match='crater_max_radius must be a positive'):
+    with pytest.raises(
+        SimSceneValidationError, match='crater_max_radius: expected a positive number'
+    ):
         validate_sim_params(params)
 
 
@@ -470,7 +491,9 @@ def test_validate_sim_params_rejects_zero_crater_min_radius() -> None:
     """A zero crater_min_radius fails at validation."""
     params = _sim_params()
     params['bodies'][0]['crater_min_radius'] = 0.0
-    with pytest.raises(SimSceneValidationError, match='crater_min_radius must be a positive'):
+    with pytest.raises(
+        SimSceneValidationError, match='crater_min_radius: expected a positive number'
+    ):
         validate_sim_params(params)
 
 
@@ -503,7 +526,9 @@ def test_validate_sim_params_rejects_crater_power_law_exponent_at_one() -> None:
     """crater_power_law_exponent <= 1 fails with the normalizability message."""
     params = _sim_params()
     params['bodies'][0]['crater_power_law_exponent'] = 1.0
-    with pytest.raises(SimSceneValidationError, match='must exceed 1'):
+    with pytest.raises(
+        SimSceneValidationError, match='crater_power_law_exponent: expected a number greater than 1'
+    ):
         validate_sim_params(params)
 
 
@@ -617,7 +642,7 @@ def test_validate_sim_params_rejects_a_negative_tau_ref() -> None:
     params = _sim_params()
     params['bodies'][0]['atmosphere'] = {'scale_height_px': 4.0, 'tau_ref': -0.5}
     with pytest.raises(
-        SimSceneValidationError, match=r'atmosphere\.tau_ref must be a non-negative number'
+        SimSceneValidationError, match=r'atmosphere\.tau_ref: expected a non-negative number'
     ):
         validate_sim_params(params)
 
@@ -626,7 +651,9 @@ def test_validate_sim_params_refuses_a_noise_seed_that_is_not_an_integer() -> No
     """A noise_seed must be an integer, as random_seed must."""
     params = _sim_params()
     params['noise_seed'] = 1.5
-    with pytest.raises(SimSceneValidationError, match='noise_seed must be an integer'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'noise_seed: expected an integer, got float 1\.5'
+    ):
         validate_sim_params(params)
 
 
@@ -636,7 +663,9 @@ def test_validate_sim_params_refuses_a_noise_seed_outside_the_editor_range(value
     and above the largest value the editor's control can show."""
     params = _sim_params()
     params['noise_seed'] = value
-    with pytest.raises(SimSceneValidationError, match='noise_seed must be an integer from 0 to'):
+    with pytest.raises(
+        SimSceneValidationError, match='noise_seed: expected an integer from 0 to 2147483647'
+    ):
         validate_sim_params(params)
 
 
@@ -655,7 +684,10 @@ def test_default_body_name_counts_from_one() -> None:
 def test_validate_sim_params_rejects_duplicate_body_names() -> None:
     """Two bodies with the same name fail (name-keyed truth would collide)."""
     params = _sim_params()
-    params['bodies'] = [{'name': 'RHEA', 'semi_a_px': 20.0}, {'name': 'RHEA', 'semi_a_px': 10.0}]
+    params['bodies'] = [
+        {'name': 'RHEA', 'semi_a_px': 20.0, 'semi_b_px': 20.0},
+        {'name': 'RHEA', 'semi_a_px': 10.0, 'semi_b_px': 10.0},
+    ]
     with pytest.raises(SimSceneValidationError, match="share the effective name 'RHEA'"):
         validate_sim_params(params)
 
@@ -663,7 +695,10 @@ def test_validate_sim_params_rejects_duplicate_body_names() -> None:
 def test_validate_sim_params_rejects_case_colliding_body_names() -> None:
     """Body names collide case-insensitively (truth keys are upper-cased)."""
     params = _sim_params()
-    params['bodies'] = [{'name': 'Rhea', 'semi_a_px': 20.0}, {'name': 'RHEA', 'semi_a_px': 10.0}]
+    params['bodies'] = [
+        {'name': 'Rhea', 'semi_a_px': 20.0, 'semi_b_px': 20.0},
+        {'name': 'RHEA', 'semi_a_px': 10.0, 'semi_b_px': 10.0},
+    ]
     with pytest.raises(SimSceneValidationError, match='share the effective name'):
         validate_sim_params(params)
 
@@ -671,7 +706,10 @@ def test_validate_sim_params_rejects_case_colliding_body_names() -> None:
 def test_validate_sim_params_rejects_body_name_colliding_with_default() -> None:
     """An explicit name colliding with an unnamed body's positional default fails."""
     params = _sim_params()
-    params['bodies'] = [{'semi_a_px': 20.0}, {'name': 'SIM-BODY-1', 'semi_a_px': 10.0}]
+    params['bodies'] = [
+        {'semi_a_px': 20.0, 'semi_b_px': 20.0},
+        {'name': 'SIM-BODY-1', 'semi_a_px': 10.0, 'semi_b_px': 10.0},
+    ]
     with pytest.raises(SimSceneValidationError, match="share the effective name 'SIM-BODY-1'"):
         validate_sim_params(params)
 
@@ -679,7 +717,10 @@ def test_validate_sim_params_rejects_body_name_colliding_with_default() -> None:
 def test_validate_sim_params_accepts_distinct_body_names() -> None:
     """Distinctly named (and defaulted) bodies validate."""
     params = _sim_params()
-    params['bodies'] = [{'name': 'RHEA', 'semi_a_px': 20.0}, {'semi_a_px': 10.0}]
+    params['bodies'] = [
+        {'name': 'RHEA', 'semi_a_px': 20.0, 'semi_b_px': 20.0},
+        {'semi_a_px': 10.0, 'semi_b_px': 10.0},
+    ]
     assert validate_sim_params(params) is params
 
 
@@ -730,20 +771,12 @@ def test_ring_system_round_trips_through_yaml(tmp_path: Path) -> None:
     assert scene['ring_system'] == params['ring_system']
 
 
-def test_validate_sim_params_rejects_unknown_ring_system_key() -> None:
-    """An unmodeled ring_system key fails validation."""
-    params = _ring_system_params()
-    params['ring_system']['spokes'] = {}
-    with pytest.raises(SimSceneValidationError, match=r'ring_system.*spokes'):
-        validate_sim_params(params)
-
-
 def test_validate_sim_params_rejects_duplicate_ring_feature_names() -> None:
     """Two ring features with the same name fail (name-keyed consumers collide)."""
     params = _ring_system_params()
     second = dict(params['ring_system']['features'][0])
     params['ring_system']['features'].append(second)
-    with pytest.raises(SimSceneValidationError, match="share the effective name 'F1'"):
+    with pytest.raises(SimSceneValidationError, match="shares the effective name 'F1'"):
         validate_sim_params(params)
 
 
@@ -755,7 +788,7 @@ def test_validate_sim_params_rejects_ring_feature_name_colliding_with_default() 
     second = dict(params['ring_system']['features'][0])
     second['name'] = 'RING-FEATURE-1'
     params['ring_system']['features'] = [first, second]
-    with pytest.raises(SimSceneValidationError, match="share the effective name 'RING-FEATURE-1'"):
+    with pytest.raises(SimSceneValidationError, match="shares the effective name 'RING-FEATURE-1'"):
         validate_sim_params(params)
 
 
@@ -772,7 +805,7 @@ def test_validate_sim_params_rejects_ring_orbit_ae_at_a() -> None:
     """orbit.ae_px >= orbit.a_px fails at validation, not deep in the edge math."""
     params = _ring_system_params()
     params['ring_system']['features'][0]['orbit']['ae_px'] = 40.0
-    with pytest.raises(SimSceneValidationError, match=r'ae_px must be less than orbit\.a_px'):
+    with pytest.raises(SimSceneValidationError, match=r'orbit\.ae_px: must be less than a_px'):
         validate_sim_params(params)
 
 
@@ -812,43 +845,13 @@ def test_validate_sim_params_accepts_bounded_orbit_error() -> None:
     assert validate_sim_params(params) is params
 
 
-def test_validate_sim_params_requires_ring_system_geometry() -> None:
-    """A ring_system without its shared geometry block fails."""
-    params = _ring_system_params()
-    del params['ring_system']['geometry']
-    with pytest.raises(SimSceneValidationError, match='geometry is required'):
-        validate_sim_params(params)
-
-
-def test_validate_sim_params_rejects_unknown_ring_system_geometry_key() -> None:
-    """An unmodeled geometry key fails validation."""
-    params = _ring_system_params()
-    params['ring_system']['geometry']['tilt_deg'] = 5.0
-    with pytest.raises(SimSceneValidationError, match=r'geometry.*tilt_deg'):
-        validate_sim_params(params)
-
-
-def test_validate_sim_params_requires_both_opening_angles() -> None:
-    """Both opening angles are required (no silent face-on default)."""
-    params = _ring_system_params()
-    del params['ring_system']['geometry']['opening_deg_sun']
-    with pytest.raises(SimSceneValidationError, match='opening_deg_sun is required'):
-        validate_sim_params(params)
-
-
 def test_validate_sim_params_rejects_out_of_range_opening() -> None:
     """Opening angles live in (-90, 90]."""
     params = _ring_system_params()
     params['ring_system']['geometry']['opening_deg_obs'] = -90.0
-    with pytest.raises(SimSceneValidationError, match=r'opening_deg_obs must lie in \(-90, 90\]'):
-        validate_sim_params(params)
-
-
-def test_validate_sim_params_rejects_unknown_ring_feature_key() -> None:
-    """An unmodeled feature key fails validation."""
-    params = _ring_system_params()
-    params['ring_system']['features'][0]['contrast'] = 5.0
-    with pytest.raises(SimSceneValidationError, match=r'features\[0\].*contrast'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'opening_deg_obs: expected a number in \(-90, 90\]'
+    ):
         validate_sim_params(params)
 
 
@@ -856,16 +859,7 @@ def test_validate_sim_params_rejects_unknown_ring_feature_kind() -> None:
     """A kind outside the vocabulary fails with the choices listed."""
     params = _ring_system_params()
     params['ring_system']['features'][0]['kind'] = 'sheet'
-    with pytest.raises(SimSceneValidationError, match=r'kind must be one of.*sheet'):
-        validate_sim_params(params)
-
-
-@pytest.mark.parametrize('key', ['tau', 'width_px'])
-def test_validate_sim_params_requires_ring_feature_scalars(key: str) -> None:
-    """tau (every kind) and width_px (the banded kinds) are required."""
-    params = _ring_system_params()
-    del params['ring_system']['features'][0][key]
-    with pytest.raises(SimSceneValidationError, match=f'{key} is required'):
+    with pytest.raises(SimSceneValidationError, match=r"kind: 'sheet' is not one of"):
         validate_sim_params(params)
 
 
@@ -904,50 +898,6 @@ def test_validate_sim_params_accepts_edge_ramp_wave_kinds() -> None:
     assert validate_sim_params(params) is params
 
 
-def test_validate_sim_params_rejects_width_on_an_edge() -> None:
-    """A one-sided edge has no radial width; a stray width_px fails loudly."""
-    params = _ring_system_params()
-    params['ring_system']['features'] = [dict(_edge_feature(), width_px=5.0)]
-    with pytest.raises(SimSceneValidationError, match=r"width_px is not allowed for kind 'edge'"):
-        validate_sim_params(params)
-
-
-def test_validate_sim_params_rejects_side_on_a_ringlet() -> None:
-    """side belongs to the one-sided kinds only."""
-    params = _ring_system_params()
-    params['ring_system']['features'][0]['side'] = 'in'
-    with pytest.raises(SimSceneValidationError, match=r"side is not allowed for kind 'ringlet'"):
-        validate_sim_params(params)
-
-
-def test_validate_sim_params_rejects_bad_side_vocabulary() -> None:
-    """side must be 'in' or 'out'."""
-    params = _ring_system_params()
-    params['ring_system']['features'] = [dict(_edge_feature(), side='left')]
-    with pytest.raises(SimSceneValidationError, match=r"side must be 'in' or 'out'"):
-        validate_sim_params(params)
-
-
-@pytest.mark.parametrize('key', ['wavelength_px', 'density_wave_damping_px'])
-def test_validate_sim_params_requires_wave_train_keys(key: str) -> None:
-    """A wave feature needs both its radial train parameters."""
-    params = _ring_system_params()
-    feature = _wave_feature()
-    del feature[key]
-    params['ring_system']['features'] = [feature]
-    with pytest.raises(SimSceneValidationError, match=f"{key} is required for kind 'wave'"):
-        validate_sim_params(params)
-
-
-@pytest.mark.parametrize('key', ['wavelength_px', 'density_wave_damping_px'])
-def test_validate_sim_params_rejects_wave_keys_on_other_kinds(key: str) -> None:
-    """The wave-train keys are rejected on kinds that ignore them."""
-    params = _ring_system_params()
-    params['ring_system']['features'][0][key] = 5.0
-    with pytest.raises(SimSceneValidationError, match=f'{key} is not allowed for kind'):
-        validate_sim_params(params)
-
-
 def test_validate_sim_params_accepts_orbit_modes_and_edge_wave() -> None:
     """An orbit with m-modes and an edge wave validates."""
     params = _ring_system_params()
@@ -965,42 +915,6 @@ def test_validate_sim_params_accepts_orbit_modes_and_edge_wave() -> None:
         },
     }
     assert validate_sim_params(params) is params
-
-
-def test_validate_sim_params_rejects_mode_1_in_modes_list() -> None:
-    """The modes list carries m >= 2 only (mode 1 is the base ellipse)."""
-    params = _ring_system_params()
-    params['ring_system']['features'][0]['orbit']['modes'] = [
-        {'m': 1, 'amp_px': 1.0, 'peri_deg': 0.0}
-    ]
-    with pytest.raises(SimSceneValidationError, match=r'modes\[0\]\.m must be an integer >= 2'):
-        validate_sim_params(params)
-
-
-def test_validate_sim_params_rejects_unknown_mode_key() -> None:
-    """An unmodeled m-mode key fails validation."""
-    params = _ring_system_params()
-    params['ring_system']['features'][0]['orbit']['modes'] = [
-        {'m': 2, 'amp_px': 1.0, 'peri_deg': 0.0, 'rate': 1.0}
-    ]
-    with pytest.raises(SimSceneValidationError, match=r'modes\[0\].*rate'):
-        validate_sim_params(params)
-
-
-@pytest.mark.parametrize('key', ['wavelength_px', 'edge_wave_damping_deg'])
-def test_validate_sim_params_requires_edge_wave_scales(key: str) -> None:
-    """An edge wave needs its wavelength and damping constants."""
-    params = _ring_system_params()
-    wave = {
-        'amp_px': 1.0,
-        'wavelength_px': 8.0,
-        'edge_wave_damping_deg': 30.0,
-        'lam0_deg': 90.0,
-    }
-    del wave[key]
-    params['ring_system']['features'][0]['orbit']['edge_wave'] = wave
-    with pytest.raises(SimSceneValidationError, match=f'edge_wave.{key} is required'):
-        validate_sim_params(params)
 
 
 def test_validate_sim_params_accepts_edge_wave_damp_at_the_cap() -> None:
@@ -1026,30 +940,8 @@ def test_validate_sim_params_rejects_edge_wave_damp_above_the_cap() -> None:
     }
     with pytest.raises(
         SimSceneValidationError,
-        match=r'edge_wave_damping_deg must be <= 360/pi, about 114\.59 degrees',
+        match=r'edge_wave_damping_deg: expected a number in \(0, 114\.592\]',
     ):
-        validate_sim_params(params)
-
-
-def test_validate_sim_params_rejects_unknown_edge_wave_key() -> None:
-    """An unmodeled edge-wave key fails validation."""
-    params = _ring_system_params()
-    params['ring_system']['features'][0]['orbit']['edge_wave'] = {
-        'amp_px': 1.0,
-        'wavelength_px': 8.0,
-        'edge_wave_damping_deg': 30.0,
-        'lam0_deg': 90.0,
-        'phase': 1.0,
-    }
-    with pytest.raises(SimSceneValidationError, match=r'edge_wave.*phase'):
-        validate_sim_params(params)
-
-
-def test_validate_sim_params_requires_ring_feature_orbit() -> None:
-    """The catalog orbit map (with a_px) is required on every feature."""
-    params = _ring_system_params()
-    del params['ring_system']['features'][0]['orbit']
-    with pytest.raises(SimSceneValidationError, match='orbit is required'):
         validate_sim_params(params)
 
 
@@ -1057,7 +949,7 @@ def test_validate_sim_params_rejects_out_of_range_phase_g() -> None:
     """The Henyey-Greenstein asymmetry parameter lives strictly inside (-1, 1)."""
     params = _ring_system_params()
     params['ring_system']['features'][0]['phase_g'] = 1.0
-    with pytest.raises(SimSceneValidationError, match=r'phase_g must lie in \(-1, 1\)'):
+    with pytest.raises(SimSceneValidationError, match=r'phase_g: expected a number in \(-1, 1\)'):
         validate_sim_params(params)
 
 
@@ -1065,17 +957,20 @@ def test_spk_error_requires_ring_system_range_km() -> None:
     """A scene planting spacecraft-ephemeris error must range its ring system."""
     params = _ring_system_params()
     params['spk_error'] = {'dv_px': 1.0, 'du_px': 0.0, 'reference_range_km': 1.0e5}
-    with pytest.raises(SimSceneValidationError, match='ring_system needs range_km'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'ring_system\.range_km: required when spk_error is set'
+    ):
         validate_sim_params(params)
 
 
-def test_every_top_level_key_is_classified() -> None:
-    """Every allowed top-level key has exactly one of the three boundary classes."""
-    classified = TOP_LEVEL_IDEALIZED_KEYS | TOP_LEVEL_TRUTH_KEYS | TOP_LEVEL_TEST_ONLY_KEYS
-    assert classified == _ALLOWED_KEYS
-    assert not TOP_LEVEL_IDEALIZED_KEYS & TOP_LEVEL_TRUTH_KEYS
-    assert not TOP_LEVEL_IDEALIZED_KEYS & TOP_LEVEL_TEST_ONLY_KEYS
-    assert not TOP_LEVEL_TRUTH_KEYS & TOP_LEVEL_TEST_ONLY_KEYS
+def test_spk_error_requires_every_body_range_km() -> None:
+    """A scene planting spacecraft-ephemeris error must range each of its bodies."""
+    params = _sim_params()
+    params['spk_error'] = {'dv_px': 1.0, 'du_px': 0.0, 'reference_range_km': 1.0e5}
+    with pytest.raises(
+        SimSceneValidationError, match=r'bodies\[0\]\.range_km: required when spk_error is set'
+    ):
+        validate_sim_params(params)
 
 
 def test_test_only_keys_are_not_truth_keys() -> None:

@@ -24,8 +24,8 @@ def apply_saturation(
     ``bloom_length`` pixels each way, conserving the total excess, before every
     pixel is capped at the full well.  A saturated star therefore blooms into a
     vertical streak the way it does on cameras with column bleed, and the capped
-    pixels read ``full_well_e / gain`` DN after conversion (below the ADC clip on
-    an antiblooming-free camera such as Cassini's NAC).
+    pixels read ``full_well_e / gain`` DN after conversion, or the ADC clip where
+    that comes first, as it does on Cassini's cameras at 12 and 29 e-/DN.
 
     Parameters:
         electrons: The electron image, modified in place.

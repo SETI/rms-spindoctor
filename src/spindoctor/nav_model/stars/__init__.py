@@ -3,15 +3,15 @@
 The package is organized as a small set of helper modules around a thin
 orchestrator class:
 
-- ``catalog`` — multi-catalog reduction, stellar aberration, proper
+- ``catalog`` -- multi-catalog reduction, stellar aberration, proper
   motion, FOV projection, dedup.
-- ``conflicts`` — body and ring occlusion checks for catalog stars.
-- ``predicted_snr`` — per-star integrated-SNR estimate plus the
+- ``conflicts`` -- body and ring occlusion checks for catalog stars.
+- ``predicted_snr`` -- per-star integrated-SNR estimate plus the
   ``SCLASS_TO_B_MINUS_V`` spectral-class color lookup.
-- ``smeared_psf`` — smear-aware PSF rendering and per-image smear vector.
-- ``detection`` — DAOPHOT-style source detection (matched filter,
+- ``smeared_psf`` -- smear-aware PSF rendering and per-image smear vector.
+- ``detection`` -- DAOPHOT-style source detection (matched filter,
   centroid fit, shape cuts) used by downstream techniques.
-- ``nav_model_stars`` — ``NavModelStars`` orchestrator implementing the
+- ``nav_model_stars`` -- ``NavModelStars`` orchestrator implementing the
   ``NavModel`` ABC.
 """
 
@@ -43,6 +43,7 @@ from spindoctor.nav_model.stars.predicted_snr import (
     predicted_snr,
     psf_aperture_pixels,
     psf_sigma_px,
+    star_camera_mag,
 )
 from spindoctor.nav_model.stars.saturation import (
     UCAC4_SATURATION_VMAG_LIMIT,
@@ -86,5 +87,6 @@ __all__ = [
     'render_smeared_psf',
     'select_radec_list',
     'smear_length_px',
+    'star_camera_mag',
     'stars_in_extfov',
 ]

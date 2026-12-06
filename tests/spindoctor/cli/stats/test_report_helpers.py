@@ -8,6 +8,7 @@ one column value is rendered into a CSV cell.
 from typing import Any
 
 import pytest
+from tests.packaged_sections import NavConfigWith
 
 from spindoctor.cli.stats.report_common import count_pct, image_name_from_filename
 from spindoctor.cli.stats.report_sections import _csv_value, resolve_offset_limit
@@ -136,6 +137,34 @@ def test_resolve_offset_limit_missing_size_entry() -> None:
     """A size with no margin entry reports the failure instead of guessing."""
     result = resolve_offset_limit('vgiss', 'C3250013_GEOMED.IMG', 1024)
     assert 'no extfov_margin_vu entry for image size 1024' in str(result)
+
+
+def test_resolve_offset_limit_needs_one_margin_for_a_camera_the_record_omits(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """Cameras of one section with different margins leave the limit unresolved."""
+    config = nav_config_with(
+        {'instruments': {'voyager_iss': {'vgiss_1_wac': {'extfov_margin_vu': {1000: [300, 300]}}}}}
+    )
+    result = resolve_offset_limit('vgiss', 'C3250013_GEOMED.IMG', 1000, config=config)
+    assert 'cameras have different extfov_margin_vu' in str(result)
+
+
+def test_resolve_offset_limit_compares_only_the_recorded_size(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """Cameras that differ only at another image size still resolve the limit."""
+    config = nav_config_with(
+        {
+            'instruments': {
+                'voyager_iss': {
+                    'vgiss_1_wac': {'extfov_margin_vu': {1000: [400, 400], 800: [300, 300]}}
+                }
+            }
+        }
+    )
+    result = resolve_offset_limit('vgiss', 'C3250013_GEOMED.IMG', 1000, config=config)
+    assert result == (400.0, 400.0)
 
 
 # ---------------------------------------------------------------------------

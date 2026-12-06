@@ -1,0 +1,268 @@
+"""The rules that check a scene's camera, and its ``detector`` and ``artifacts`` blocks.
+
+The typed scene checks every key on its own and the rules inside one block
+(:mod:`spindoctor.sim.scene.truth_detector` and
+:mod:`spindoctor.sim.scene.truth_artifacts`).  The rules here read the instrument
+catalog as well: the scene's camera must be cataloged, and so must the gain state,
+readout mode, filter, and downlink table its ``detector`` block selects.  A key that
+the frame's quantization never reads is refused, and so is a downlink table that
+decodes above the frame's ADC ceiling.  So is an exposure no longer than the camera's
+shutter offset, which would leave part of the frame without light.  Each artifact mode the
+scene sets must be offered by the camera and rendered by the frame's detector chain, and
+so must each mode the ``detector_artifacts`` group of ``instrument_defaults`` turns on.
+
+:func:`spindoctor.sim.scene.validate.parse_scene` runs :func:`check_scene_camera`
+after the typed scene is built.
+"""
+
+from __future__ import annotations
+
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES
+from spindoctor.sim.artifact_modes.params import ArtifactMode
+from spindoctor.sim.instruments.catalog import instrument_entry, load_instrument_catalog
+from spindoctor.sim.instruments.resolvers import (
+    FilterCatalogError,
+    cataloged_binnings,
+    downlink_table_names,
+    instrument_default_modes,
+    mode_available,
+    mode_unavailable_message,
+    resolve_detector_defaults,
+    resolve_downlink_table,
+    resolve_filter_throughput,
+    resolve_shutter_offset_sec,
+)
+from spindoctor.sim.instruments.schema_detector import Detector
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.fields import DEFAULT_BINNING
+from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
+from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_artifacts import artifacts_mode_maps, instrument_default_groups
+from spindoctor.sim.scene.truth_detector import QUANTIZATION_READERS, DetectorOverride
+
+__all__ = ['EIGHT_BIT_QUANTIZATIONS', 'check_scene_camera']
+
+#: The quantization modes that downlink 8-bit words.  The lossless compressor's pair
+#: budget was measured on 12-bit frames only, so compression truncation refuses these.
+EIGHT_BIT_QUANTIZATIONS: frozenset[str] = frozenset({'8bit', 'ls8b', 'sqrt_lut', 'contour_8bit'})
+
+
+def check_scene_camera(scene: Scene, *, source: str) -> None:
+    """Check a scene's camera, and its ``detector`` and ``artifacts`` blocks.
+
+    Parameters:
+        scene: The typed scene.
+        source: The label that begins each error message.
+
+    Raises:
+        SimSceneValidationError: If the catalog has no such camera; if the
+            ``detector`` block selects a gain state, readout mode, filter, or
+            downlink table the camera does not catalog, or sets a key that the
+            frame's quantization never reads; if the frame's downlink table
+            decodes above its ADC ceiling; if the exposure is no longer than the
+            camera's shutter offset in some column of the frame; or if the scene sets, or
+            the ``detector_artifacts`` group of ``instrument_defaults`` turns on, an
+            artifact mode the camera does not offer or the frame's detector chain never
+            renders.
+    """
+    instrument = scene.instrument
+    allowed = load_instrument_catalog().allowed_names()
+    if instrument not in allowed:
+        raise SimSceneValidationError(
+            f'{source}: instrument {instrument!r} is not one of {sorted(allowed)}'
+        )
+    detector = scene.detector or DetectorOverride()
+    _check_cataloged(detector, instrument=instrument, source=source)
+    defaults = resolve_detector_defaults(instrument, detector.binning or DEFAULT_BINNING)
+    _check_gain_state(detector, defaults, instrument=instrument, source=source)
+    _check_quantization_keys_used(detector, defaults, source=source)
+    _check_downlink_table_ceiling(detector, defaults, instrument=instrument, source=source)
+    _check_exposure_outlasts_shutter_offset(scene, detector, defaults, source=source)
+    if scene.artifacts is not None:
+        _check_artifacts(scene, detector, defaults, source=source)
+
+
+def _check_artifacts(
+    scene: Scene, detector: DetectorOverride, defaults: Detector, *, source: str
+) -> None:
+    """Refuse an artifact mode the camera does not offer or the frame never renders.
+
+    A mode the scene sets must be offered by the camera, which the camera's entry says,
+    and rendered by the frame's detector chain, the block's ``detector_model`` else the
+    camera's.  So must each mode the ``detector_artifacts`` group of
+    ``instrument_defaults`` turns on, since a scene that overrides ``detector_model`` can
+    select a chain without that mode's stage.  The lossless compressor's cuts need a
+    frame of 12-bit words.
+
+    Parameters:
+        scene: The typed scene, which sets ``artifacts``.
+        detector: The scene's ``detector`` block, or an empty one.
+        defaults: The camera's detector values in the selected readout mode.
+        source: The label that begins each error message.
+
+    Raises:
+        SimSceneValidationError: On the first such mode.
+    """
+    instrument = scene.instrument
+    model = detector.detector_model or defaults.detector_model
+    modes = artifacts_mode_maps(scene.artifacts)
+    for name in modes:
+        if not mode_available(name, instrument):
+            raise SimSceneValidationError(f'{source}: {mode_unavailable_message(name, instrument)}')
+        mode = ARTIFACT_MODES[name]
+        if model not in mode.detector_models:
+            raise SimSceneValidationError(
+                f'{source}: artifact mode {name!r} renders only in the {_chain_names(mode)} '
+                f'detector chain; this scene renders with detector_model {model}'
+            )
+    if 'detector_artifacts' in instrument_default_groups(
+        getattr(scene.artifacts, 'instrument_defaults', None)
+    ):
+        for name in sorted(instrument_default_modes(instrument)):
+            mode = ARTIFACT_MODES[name]
+            if model not in mode.detector_models:
+                raise SimSceneValidationError(
+                    f'{source}: the detector_artifacts group of '
+                    f'artifacts.instrument_defaults turns on artifact mode {name!r}, which '
+                    f'renders only in the {_chain_names(mode)} detector chain; this scene '
+                    f'renders with detector_model {model}; drop the group or the '
+                    f'detector_model override'
+                )
+    quantization = detector.quantization or defaults.quantization
+    if 'compression_truncated_lines' in modes and quantization in EIGHT_BIT_QUANTIZATIONS:
+        # The compressor's budget of one uncompressed line per pair was measured on 12-bit
+        # frames, packed in 16-bit words; no measurement gives an 8-bit frame's budget.
+        raise SimSceneValidationError(
+            f'{source}: artifacts.compression_truncated_lines models a compressor whose '
+            f'budget was measured on 12-bit frames; this scene quantizes with '
+            f'{quantization!r}, which downlinks 8-bit words; drop the mode or quantize '
+            f'with exact'
+        )
+
+
+def _chain_names(mode: ArtifactMode) -> str:
+    """The detector chains that render ``mode``, joined for a message."""
+    return ' and '.join(sorted(mode.detector_models))
+
+
+def _check_cataloged(detector: DetectorOverride, *, instrument: str, source: str) -> None:
+    """Refuse a readout mode, filter, or downlink table the camera lacks."""
+    if detector.binning is not None:
+        available = cataloged_binnings(instrument)
+        if detector.binning not in available:
+            raise SimSceneValidationError(
+                f'{source}: detector.binning {detector.binning} is not a cataloged readout '
+                f'mode of instrument {instrument!r}; available binnings: {list(available)}'
+            )
+    if detector.filter is not None:
+        try:
+            resolve_filter_throughput(instrument, detector.filter)
+        except FilterCatalogError as exc:
+            raise SimSceneValidationError(f'{source}: detector.filter: {exc}') from exc
+    if detector.downlink_table is not None:
+        tables = downlink_table_names(instrument)
+        if detector.downlink_table not in tables:
+            raise SimSceneValidationError(
+                f'{source}: detector.downlink_table {detector.downlink_table!r} is not listed '
+                f'for instrument {instrument!r}; available tables: {list(tables)}'
+            )
+
+
+def _check_gain_state(
+    detector: DetectorOverride, defaults: Detector, *, instrument: str, source: str
+) -> None:
+    """Refuse a gain state that the selected readout mode does not catalog.
+
+    A readout mode may state its own gain table, and the renderer reads the selected
+    mode's, so the state is checked against the table ``defaults`` holds.
+    """
+    if detector.gain_state is None:
+        return
+    table = defaults.gain_table
+    if detector.gain_state not in table:
+        raise SimSceneValidationError(
+            f'{source}: detector.gain_state {detector.gain_state} is not cataloged for '
+            f'instrument {instrument!r}; available states: {sorted(table)}'
+        )
+
+
+def _check_quantization_keys_used(
+    detector: DetectorOverride, defaults: Detector, *, source: str
+) -> None:
+    """Refuse a detector key that the frame's quantization never reads.
+
+    Only the ``sqrt_lut`` quantization decodes through ``downlink_table``, and only
+    ``contour_8bit`` posterizes to ``contour_step``.  The frame's quantization is the
+    block's own, else the camera's for the selected readout mode, which ``defaults``
+    holds.
+    """
+    quantization = detector.quantization or defaults.quantization
+    for key, reader in QUANTIZATION_READERS.items():
+        value = getattr(detector, key)
+        if value is not None and quantization != reader:
+            raise SimSceneValidationError(
+                f'{source}: detector.{key} {value!r} has no effect: only the {reader} '
+                f'quantization reads it, and this scene quantizes with {quantization!r}; set '
+                f'detector.quantization: {reader}, or drop the key'
+            )
+
+
+def _check_downlink_table_ceiling(
+    detector: DetectorOverride, defaults: Detector, *, instrument: str, source: str
+) -> None:
+    """Refuse a companded frame whose downlink table decodes above the ADC ceiling.
+
+    The rule is the table's own, which the detector stage applies too:
+    :meth:`~spindoctor.sim.instruments.schema.DownlinkTable.check_ceiling`.  The
+    ceiling is the block's ``saturation_dn``, else the camera's.  Only the ``sqrt_lut``
+    quantization decodes through a table.  ``defaults`` holds the camera's values in the
+    selected readout mode.
+    """
+    if (detector.quantization or defaults.quantization) != 'sqrt_lut':
+        return
+    table = resolve_downlink_table(instrument, detector.downlink_table)
+    if table is None:
+        return
+    saturation_dn = detector.saturation_dn or defaults.saturation_dn
+    try:
+        table.check_ceiling(saturation_dn)
+    except ValueError as exc:
+        raise SimSceneValidationError(
+            f'{source}: detector.saturation_dn {saturation_dn:g}: {exc}; raise the ceiling '
+            f'or choose another downlink table'
+        ) from exc
+
+
+def _check_exposure_outlasts_shutter_offset(
+    scene: Scene, detector: DetectorOverride, defaults: Detector, *, source: str
+) -> None:
+    """Refuse a frame the shutter offset cannot describe.
+
+    A frame wider than the detector has columns past its edge, which the offset cannot
+    place.  An exposure no longer than the offset in some column means that column's
+    shutter would never open, so it would collect no light, and its calibrated value
+    would divide by a time that is not positive.  The vidicon chain does not take an
+    offset.  ``defaults`` holds the camera's values in the selected readout mode.
+    """
+    if (detector.detector_model or defaults.detector_model) != 'ccd':
+        return
+    binning = detector.binning or DEFAULT_BINNING
+    offset = resolve_shutter_offset_sec(scene.instrument, size_u=scene.size_u, binning=binning)
+    if offset is None:
+        return
+    native_size_px = instrument_entry(scene.instrument).native_frame_size_px
+    if native_size_px is not None and scene.size_u * binning > native_size_px:
+        raise SimSceneValidationError(
+            f'{source}: size_u {scene.size_u} at binning {binning} spans '
+            f'{scene.size_u * binning} native pixels, wider than the {native_size_px} of '
+            f'instrument {scene.instrument!r}, whose shutter offset is stated only across '
+            f'the detector'
+        )
+    exposure_sec = DEFAULT_EXPOSURE_SEC if scene.exposure_sec is None else scene.exposure_sec
+    longest = float(offset.max())
+    if exposure_sec <= longest:
+        raise SimSceneValidationError(
+            f'{source}: exposure_sec {exposure_sec:g} is not longer than the shutter offset '
+            f'of instrument {scene.instrument!r}, which reaches {longest:.6f} s on this '
+            f'frame, so part of the frame would collect no light'
+        )

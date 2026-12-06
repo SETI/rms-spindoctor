@@ -132,8 +132,8 @@ Restrictions and assumptions
   template (every annulus off-frame) collapses the NCC to a constant; the spurious gate
   flags the result.
 - The upstream rings model decides whether to emit ``RING_ANNULUS`` or ``RING_EDGE`` features per
-  the per-planet ``feature_emission.ring_annulus`` block in
-  ``config_510_techniques.yaml`` — the technique only sees the path the model chose.
+  the per-planet ``navigation.feature_emission.ring_annulus`` block in
+  ``config_300_navigation_techniques.yaml`` — the technique only sees the path the model chose.
 
 Sources of uncertainty
 ----------------------
@@ -144,9 +144,9 @@ model-error terms added in quadrature, following the same derivation as
 content on unit-std-normalized surfaces (amplitude-invariant, inflated by the residual
 correlation area), and a ``localization_uncertainty_scale * consistency`` localization-spread
 term plus a ``model_error_floor_px`` absolute floor carry the template model error that
-dominates the true registration error. The ring annulus size (``model_error_size_frac``)
-term is disabled by default because the ring bulk error does not track the annulus radial
-span.
+dominates the true registration error. The size term (``model_error_size_frac``, a
+fraction of the largest bounding-box dimension of the annulus templates) is set to zero in
+the packaged configuration because the ring bulk error does not track that size.
 
 Radial orbit-uncertainty channel
 ---------------------------------
@@ -186,21 +186,28 @@ levels as :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.s
 Configuration
 =============
 
-The technique's only per-technique ``tuning`` knobs in ``config_510_techniques.yaml`` are the
-covariance model-error terms (the shared pyramid-NCC machinery owns the numeric thresholds for
-peak quality, consistency, and top-k count):
+The technique's only ``tuning`` keys, in ``navigation.techniques.ring_annulus.tuning`` in
+``config_300_navigation_techniques.yaml``, are the covariance model-error terms. The shared pyramid-NCC
+machinery owns the numeric thresholds for peak quality, consistency, and top-k count. When
+the configuration loads, the schema core parses the keys into
+:class:`~spindoctor.nav_technique.technique_tuning.NCCCovarianceTuning`, which checks each
+value's type and range. None of them has a default in the code, so the values below are the
+ones in the packaged file.
 
-- ``localization_uncertainty_scale`` — float, default ``1.0`` (dimensionless). Multiplies the
-  inter-pyramid-level peak migration (``consistency``, px) into an added translation sigma.
-- ``model_error_size_frac`` — float, default ``0.0`` (fraction of the annulus radial span);
-  disabled because the ring bulk error does not track span.
-- ``model_error_floor_px`` — float, default ``0.13`` px. Absolute floor added in quadrature.
+- ``localization_uncertainty_scale`` — float, packaged value ``1.0`` (dimensionless).
+  Multiplies the inter-pyramid-level peak migration (``consistency``, px) into an added
+  translation sigma.
+- ``model_error_size_frac`` — float, packaged value ``0.0`` (fraction of the largest
+  bounding-box dimension of the annulus templates). It is zero because the ring bulk error
+  does not track that size.
+- ``model_error_floor_px`` — float, packaged value ``0.13`` px. Absolute floor added in
+  quadrature.
 
 Feature-emission tunables (per-planet)
 --------------------------------------
 
 The upstream rings model decides whether to emit ``RING_ANNULUS`` or ``RING_EDGE`` features based on
-``feature_emission.ring_annulus`` in ``src/spindoctor/config_files/config_510_techniques.yaml``.
+``navigation.feature_emission.ring_annulus`` in ``src/spindoctor/config_files/config_300_navigation_techniques.yaml``.
 Two tests route an edge to the annulus template. The system-level test is inclusive:
 ``km_per_pixel_radial >= kmpp_threshold`` forces every surviving edge in the scene into the
 composite, so a scene exactly at the threshold is annulus-class. Below the threshold a per-edge
@@ -235,36 +242,36 @@ which neither technique is validated (the edge path re-locked on all three; the 
 near-missed twice and failed once), so the threshold stops where the evidence stops. The
 threshold is Saturn-measured only; the other planets' entries keep geometric values.
 
-- ``feature_emission.ring_annulus.default.max_radial_px`` — float, default ``5.0`` px.
+- ``navigation.feature_emission.ring_annulus.default.max_radial_px`` — float, default ``5.0`` px.
   Maximum per-edge polyline radial extent below which the rings model emits a ``RING_ANNULUS``
   template instead of per-edge polylines. Tested per polyline; fires when a single ring edge
   has compressed below this width.
-- ``feature_emission.ring_annulus.default.kmpp_threshold`` — float, default ``1000.0`` km/px.
+- ``navigation.feature_emission.ring_annulus.default.kmpp_threshold`` — float, default ``1000.0`` km/px.
   Ring-radial km/px threshold above which the entire ring system is annulus-class
   regardless of any per-polyline metric.
-- ``feature_emission.ring_annulus.planets.SATURN.max_radial_px`` — float, default
+- ``navigation.feature_emission.ring_annulus.planets.SATURN.max_radial_px`` — float, default
   ``5.0`` px.
-- ``feature_emission.ring_annulus.planets.SATURN.kmpp_threshold`` — float, default
+- ``navigation.feature_emission.ring_annulus.planets.SATURN.kmpp_threshold`` — float, default
   ``25.0`` km/px. Measured routing threshold: at or above 25 km/px the whole Saturn
   system is annulus-class; the per-edge fit receives only sub-25 km/px scenes.
-- ``feature_emission.ring_annulus.planets.JUPITER.max_radial_px`` — float, default
+- ``navigation.feature_emission.ring_annulus.planets.JUPITER.max_radial_px`` — float, default
   ``5.0`` px.
-- ``feature_emission.ring_annulus.planets.JUPITER.kmpp_threshold`` — float, default
+- ``navigation.feature_emission.ring_annulus.planets.JUPITER.kmpp_threshold`` — float, default
   ``200.0`` km/px. Jupiter's main ring is ~10x narrower than Saturn's, so the kmpp
   threshold is correspondingly tighter.
-- ``feature_emission.ring_annulus.planets.URANUS.max_radial_px`` — float, default
+- ``navigation.feature_emission.ring_annulus.planets.URANUS.max_radial_px`` — float, default
   ``5.0`` px.
-- ``feature_emission.ring_annulus.planets.URANUS.kmpp_threshold`` — float, default
+- ``navigation.feature_emission.ring_annulus.planets.URANUS.kmpp_threshold`` — float, default
   ``300.0`` km/px.
-- ``feature_emission.ring_annulus.planets.NEPTUNE.max_radial_px`` — float, default
+- ``navigation.feature_emission.ring_annulus.planets.NEPTUNE.max_radial_px`` — float, default
   ``5.0`` px.
-- ``feature_emission.ring_annulus.planets.NEPTUNE.kmpp_threshold`` — float, default
+- ``navigation.feature_emission.ring_annulus.planets.NEPTUNE.kmpp_threshold`` — float, default
   ``500.0`` km/px.
 
 Per-instrument overrides
 ------------------------
 
-Per-instrument YAML files in ``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not
+Per-instrument YAML files in ``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not
 override any ``feature_emission`` keys. The search-window margin used by the
 at-edge test comes from the per-instrument
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`.
@@ -274,7 +281,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence`. The formula spec is
-``techniques.RingAnnulusNav`` in the same YAML file and consumes attributes off
+``navigation.techniques.ring_annulus`` in the same YAML file and consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.RingAnnulusDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
@@ -381,7 +388,11 @@ Call path traced through
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` is true the
    technique embeds the (2, 2) translation block in a (3, 3) covariance via
    :func:`~spindoctor.nav_technique.nav_technique.embed_rotation_unobservable` and reports the
-   rotation as unobservable.
+   rotation as unobservable. It then records as
+   :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`
+   the centroid of the template pixels that the measured offset moves onto read sensor
+   pixels, the pixels the correlation read, and leaves it unset when no template pixel
+   lands on one.
 6. Apply the at-edge tests against the search-window axis bounds.
 7. Build a :class:`~spindoctor.nav_technique.diagnostics.RingAnnulusDiagnostics`, evaluate the
    confidence spec via :func:`~spindoctor.nav_technique.confidence.evaluate_sigmoid_combination`,

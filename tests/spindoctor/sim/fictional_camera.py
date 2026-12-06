@@ -1,9 +1,11 @@
-"""A fictional simulated camera, added as one instrument entry in a copy of the catalog.
+"""Test camera entries, added as one instrument entry in a copy of the catalog.
 
-It serves the tests that show a camera needs nothing but its instrument entry.  It has a
-filter table with a clear filter, a binned readout mode beside a native frame
-size, two downlink tables (one parametric, one tabulated), three gain states, and
-an artifact mode it does not offer, with the reason.
+``CAMERA_ENTRY`` is a complete entry the catalog tests change one passage of at a time
+(``camera_config``, ``camera_with``).  The fictional camera serves the tests that show a
+camera needs nothing but its instrument entry.  It has a filter table with a clear
+filter, a binned readout mode beside a native frame size, two downlink tables (one
+parametric, one tabulated), three gain states, and an artifact mode it does not offer,
+with the reason.
 """
 
 import shutil
@@ -12,7 +14,15 @@ from pathlib import Path
 
 from spindoctor.sim.instruments.catalog import INSTRUMENT_CONFIG_DIR
 
-__all__ = ['FICTIONAL_CAMERA', 'FICTIONAL_CAMERA_NAME', 'catalog_dir_with', 'keyed']
+__all__ = [
+    'CAMERA_ENTRY',
+    'FICTIONAL_CAMERA',
+    'FICTIONAL_CAMERA_NAME',
+    'camera_config',
+    'camera_with',
+    'catalog_dir_with',
+    'keyed',
+]
 
 # The fictional camera's instrument name, which is its entry's top-level key.
 FICTIONAL_CAMERA_NAME = 'fictional_cam'
@@ -31,6 +41,50 @@ def keyed(name: str, entry: str) -> str:
     return f'{name}:\n' + textwrap.indent(entry, '  ')
 
 
+# A complete camera entry, written out so each case changes one thing in it.
+CAMERA_ENTRY = """\
+data_units: raw_dn
+navigator:
+  section: sim
+detector:
+  detector_model: ccd
+  full_well_e: 5000.0
+  signal_full_scale_e: 2500.0
+  exposure_ref_sec: 1.0
+  gain_e_per_dn_by_state: {0: 2.0}
+  default_gain_state: 0
+  read_noise_e: 3.0
+  bias_dn: 10.0
+  saturation_dn: 4095.0
+  full_well_dn: 4095.0
+  signal_full_scale_frac: 0.5
+  missing_data_rate: 0.0
+  dark_current_e_per_sec: 0.0
+  cosmic_ray_events_per_pixel_per_sec: 0.0
+  quantization: exact
+readout_modes:
+  1: {}
+star_flux:
+  e_per_s_vmag0: 1.0e+5
+sky_pixel_scale_arcsec: 2.5
+psf:
+  truncation_px: 16
+artifact_modes:
+  offered: [missing_lines]
+"""
+
+
+def camera_config(entry: str) -> str:
+    """A config file holding ``entry`` as the instrument ``cam``."""
+    return keyed('cam', entry)
+
+
+def camera_with(old: str, new: str) -> str:
+    """The test camera with one passage replaced."""
+    assert old in CAMERA_ENTRY
+    return CAMERA_ENTRY.replace(old, new)
+
+
 # The fictional camera's config file, holding its one entry.
 FICTIONAL_CAMERA = keyed(
     FICTIONAL_CAMERA_NAME,
@@ -42,6 +96,7 @@ native_frame_size_px: 64
 detector:
   detector_model: ccd
   full_well_e: 20000.0
+  signal_full_scale_e: 5000.0
   exposure_ref_sec: 1.0
   gain_e_per_dn_by_state: {0: 8.0, 1: 4.0, 2: 2.0}
   default_gain_state: 1

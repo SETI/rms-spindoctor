@@ -12,8 +12,6 @@
 - :mod:`spindoctor.sim.render.bodies.ellipsoid_relief`: the ellipsoid renderer's
   relief normals and cast shadows.
 - :mod:`spindoctor.sim.render.bodies.mesh`: the polyhedral-mesh renderer.
-- :mod:`spindoctor.sim.render.bodies.spec`: the typed, frozen form of one scene
-  ``bodies`` entry.
 - :mod:`spindoctor.sim.render.bodies.texture`: multiplicative surface textures.
 - :mod:`spindoctor.sim.render.bodies.relief`: the limb and terminator topography
   field.
@@ -21,6 +19,8 @@
   meets the topography.
 - :mod:`spindoctor.sim.render.bodies.photometry`: the surface-scattering laws.
 - :mod:`spindoctor.sim.render.bodies.atmosphere`: the haze layer of a haze-limb body.
+- :mod:`spindoctor.sim.render.bodies.haze_columns`: the haze columns of that layer,
+  evaluated pixel by pixel over the box around the body.
 - :mod:`spindoctor.sim.render.bodies.haze`: the structure that breaks a haze
   layer's symmetry.
 - :mod:`spindoctor.sim.render.bodies.translate`: sub-pixel translation of a

@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 from tests.shims import FakeObs
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import RingAnnulusFlags, RingEdgeFlags
 from spindoctor.feature.geometry import RingAnnulusGeometry, RingEdgePolyline
@@ -166,7 +167,7 @@ def test_to_features_emits_annulus_when_kmpp_above_planet_threshold(
 
     Even when the per-edge polyline's radial extent would otherwise
     classify as a RING_EDGE, the planet-specific kmpp threshold
-    (``feature_emission.ring_annulus.planets.SATURN.kmpp_threshold = 25``)
+    (``navigation.feature_emission.ring_annulus.planets.SATURN.kmpp_threshold = 25``)
     forces annulus emission for the entire ring system.
     """
     model = _build_rings(
@@ -363,7 +364,7 @@ def test_instances_for_obs_returns_no_models_without_extdata_shape() -> None:
     class _BareObs:
         closest_planet = 'SATURN'
 
-    instances = NavModelRings.instances_for_obs(cast(Any, _BareObs()))
+    instances = NavModelRings.instances_for_obs(cast(Any, _BareObs()), config=DEFAULT_CONFIG)
     assert instances == []
 
 
@@ -386,6 +387,6 @@ def test_to_features_rms_less_feature_uses_config_default_orbit_sigma(
     features = model.to_features(cast(Any, None))
     assert isinstance(features[0].geometry, RingEdgePolyline)
     DEFAULT_CONFIG.read_config()
-    default_km = float(DEFAULT_CONFIG.rings['default_orbit_radial_sigma_km'])
+    default_km = DEFAULT_CONFIG.sky.rings.default_orbit_radial_sigma_km
     assert default_km == pytest.approx(2.0)
     assert features[0].geometry.sigma_orbit_radial_px == pytest.approx(default_km / 5.0)

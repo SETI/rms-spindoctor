@@ -19,14 +19,13 @@ Pipeline support
   (see :doc:`/user_guide/user_guide_ck_kernels`).
 * **Backplanes** -- supported.
 * **Mosaics** -- supported, body and ring.
-* **PDS4 bundles** -- supported for the Saturn dataset. The dataset class
-  implements every PDS4 hook, and the shipped label templates and configuration
-  entry cover ``coiss_saturn``. ``coiss_cruise`` points to a template directory
-  that is not shipped, so a cruise bundle needs that directory supplied before
-  it will build. The Saturn bundle's labels identify Saturn, each satellite the
-  configuration lists for it, and Saturn's main rings, whose PDS4 context
-  product is ``Saturn Rings``; the shipped targets table has an entry for every
-  one. A data label states no ring geometry: for the rings it gives only the
+* **PDS4 bundles** -- supported for the Saturn dataset, ``coiss_saturn``, whose label
+  templates and bundle configuration ship with the package. The package ships neither
+  for the cruise dataset; to bundle it, you supply both (see
+  :doc:`/user_guide/user_guide_pds4_bundle`). The Saturn bundle's labels identify
+  Saturn, each satellite the configuration lists for it, and Saturn's main rings, whose
+  PDS4 context product is ``Saturn Rings``; the shipped targets table has an entry for
+  every one. A data label states no ring geometry: for the rings it gives only the
   target, and the image's ring ranges are in the global rings index table. A
   Saturn image whose backplanes cover none of these is left out of the bundle:
   a frame of stars alone, of a satellite the configuration does not list, or of
@@ -130,7 +129,11 @@ camera.
 **Units.** Calibrated frames are in I/F; raw frames are in DN.
 
 **Saturation.** The raw block declares a 4095 DN ceiling, the 12-bit ADC
-limit. The calibrated block declares **no saturation threshold at all**, and
+limit, and lowers it for full frames at 95 electrons per DN, whose pixels fill
+before the converter does: a pixel at or above 1500 DN on the narrow angle
+camera, or 1150 DN on the wide angle camera, counts as saturated. The first and
+last column of a frame summed 2x2 or 4x4 read high on their own, so the
+navigator does not read them. The calibrated block declares **no saturation threshold at all**, and
 that is deliberate: the calibration pipeline applies an exposure-, filter-, and
 gain-dependent scaling, so no single I/F constant identifies the physically
 saturated DN ceiling. The consequence for a user is concrete -- on a
@@ -148,12 +151,61 @@ alike: a missing pixel reads exactly 0.
 **Classification thresholds.** An image whose data stays below the blank
 threshold is classified blank and not navigated; one whose noise estimate
 exceeds the noisy threshold is classified noisy. The raw block uses 5.0 DN and
-10.0 DN; the calibrated block uses 1.0e-4 and 0.005 in I/F. An image is no
-longer clean once more than 30% of its pixels are missing or more than 80% are
+10.0 DN; the calibrated block uses 1.0e-4 and 0.005 in I/F. An image is
+no longer clean once more than 30% of its pixels are missing or more than 80% are
 overexposed.
 
 **Corrections applied at load.** None beyond what the host reader does. The
 data array is used as the archive supplies it.
+
+**Stars.** The faintest catalog star the navigator looks for depends on the exposure,
+the filter pair, the gain state, and whether the frame was summed on the chip, and on
+the star's color: both cameras see red stars brighter than their V magnitude says. At
+1 s through the two clear filters at 29 electrons per DN a full narrow angle frame
+reaches a star of the Sun's color at magnitude 14.1, and a full wide angle frame at
+magnitude 10.0. Because of the shutter's timing, light reaches the detector for less
+than the commanded exposure: about 2.7 ms less on the narrow angle camera and 2.1 ms
+less on the wide angle camera. Each factor of ten in that shortened exposure reaches
+2.5 magnitudes deeper; the difference from the commanded exposure matters only for
+exposures of a few tens of milliseconds or less. Every other filter pair reaches less
+deep by the share of sunlight it passes. The navigator expects a star's light to spread
+with a Gaussian sigma of 0.54 pixels on a full narrow angle frame and 0.77 pixels on a
+full wide angle frame, and less on a summed frame. How
+bright a star of each color reads through the clear filters, the gain states, and the
+faintest signal each camera shows at each gain state and summation were measured on
+star fields from 2004 to 2017, on frames where the stars alone fixed the pointing. The
+other filter pairs follow from the archive's calibration software: too few stars were
+measured through most of them, and through the narrow ones only stars that happened to
+read bright passed the measurement, which would make those filters look clearer than
+they are.
+
+**Shutter offset.** The shutter stays open for a little less than the commanded exposure,
+so each pixel collects light for the exposure less a shutter offset of 2 to 3 ms. The
+offset depends on the pixel's sample, because the shutter blades travel along the lines.
+The archive's calibration software, CISSCAL, divides each pixel by the exposure less its
+offset. The offset is the sample's value in the software's shutter-offset file plus a
+constant, which the software writes into the calibrated label as ``EXPOSURE_OFFSET``. The
+simulator uses the files CISSCAL reads at optics temperatures from -5 to +25 C, which
+cover all but a few hundred frames of the Saturn tour: ``nacfm_so_p5.img`` and
+``wacfm_so_p5.img``, from the ``calib/offset`` directory of the COISS_0011 volume.
+
+* On the narrow angle camera the file runs from +0.14 ms at the first sample to -0.19 ms
+  at the last, and the constant is 2.75 ms, so the offset runs from 2.89 ms to 2.56 ms.
+* On the wide angle camera the file runs from -0.53 ms at the first sample to -0.64 ms
+  near sample 866, and the constant is 2.67 ms, so the offset runs from 2.14 ms to
+  2.03 ms.
+
+The navigator's star limit uses the exposure less the offset averaged across the
+columns: 2.69 ms on the narrow angle camera and 2.07 ms on the wide angle camera. At
+5 ms that makes the narrow angle limit 0.84 magnitudes brighter than the commanded
+exposure gives, at 10 ms 0.34, and at 50 ms 0.06. A frame whose exposure does not exceed
+the offset has no star limit and no star is expected on it.
+
+A simulated frame collects light for the exposure less the offset of each column, and a
+simulated calibrated frame divides by the same time. At 5 ms a frame collects about half
+the light the commanded exposure suggests, and above 0.3 s the difference is under 1%.
+The simulator refuses a scene whose exposure does not exceed the largest offset on its
+frame.
 
 **Provisional values.** The calibrated block's blank and noisy thresholds, the
 expected-noise and read-noise figures in the raw block, and the
@@ -655,8 +707,11 @@ Known limitations
   the blank and noisy classifications are provisional.
 * A BOTSIM wide angle frame receives no corrected segment whenever its narrow
   angle partner writes one. Its pixel offset in the metadata is unaffected.
-* PDS4 bundles are shipped for the Saturn dataset only; the cruise dataset
-  points to a label template directory that is not part of the distribution.
+* The package ships PDS4 label templates and bundle configuration for the Saturn
+  dataset only. To bundle the cruise dataset, you supply both.
+* The faintest signal each camera shows was measured on exposures of 46 seconds or
+  less. Longer exposures carry several times the noise, so on such a frame the
+  navigator looks for stars fainter than the frame shows.
 
 References
 ==========

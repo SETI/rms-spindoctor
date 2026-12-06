@@ -10,6 +10,7 @@ Qt runs headless (offscreen platform).
 
 import os
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +39,7 @@ from tests.spindoctor.ui.sim_editor.sim_editor_waits import (
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor import full_render as full_render_module
-from spindoctor.ui.sim_editor.full_render import FullRender
+from spindoctor.ui.sim_editor.full_render import FullRender, render_full_frame
 from spindoctor.ui.sim_editor.main_window import build_arg_parser
 from spindoctor.ui.sim_editor.render_display import _dn_to_display_uint8
 
@@ -83,13 +84,29 @@ def _set_scene(model: Any) -> None:
     )
 
 
-@pytest.fixture
-def model(qapp: QApplication) -> Any:
-    """An editor on the small Cassini scene, showing its fast preview."""
-    window = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC)
+def _editor(work: Callable[[dict[str, Any]], FullRender] = render_full_frame) -> Any:
+    """An editor on the small Cassini scene, showing its fast preview.
+
+    Parameters:
+        work: The function called by the full render's worker thread.
+    """
+    window = CreateSimulatedImageModel(full_render_delay_sec=NEVER_IDLE_SEC, full_render_work=work)
     _set_scene(window)
-    window._update_image()
+    window.display.update_image()
     return window
+
+
+@pytest.fixture
+def model(qapp: QApplication, request: pytest.FixtureRequest) -> Any:
+    """An editor on the small Cassini scene, showing its fast preview.
+
+    Its full render is the test's ``gated`` or ``failing`` stand-in when the test takes one.
+    """
+    work: Callable[[dict[str, Any]], FullRender] = render_full_frame
+    for name in ('gated', 'failing'):
+        if name in request.fixturenames:
+            work = request.getfixturevalue(name)
+    return _editor(work)
 
 
 class _GatedFullRender:
@@ -109,7 +126,7 @@ class _GatedFullRender:
         self._lock = threading.Lock()
         self._error = error
         self._result = result
-        self._real = full_render_module.render_full_frame
+        self._real = render_full_frame
 
     def __call__(self, sim_params: dict[str, Any]) -> FullRender:
         """Record the call, wait for its gate, then render or raise."""
@@ -132,24 +149,20 @@ class _GatedFullRender:
 
 
 @pytest.fixture
-def gated(monkeypatch: pytest.MonkeyPatch) -> _GatedFullRender:
-    """Replace the worker's full render with a gated stand-in."""
-    stand_in = _GatedFullRender()
-    monkeypatch.setattr(full_render_module, 'render_full_frame', stand_in)
-    return stand_in
+def gated() -> _GatedFullRender:
+    """A gated stand-in for the worker's full render."""
+    return _GatedFullRender()
 
 
 @pytest.fixture
-def failing(monkeypatch: pytest.MonkeyPatch) -> _GatedFullRender:
-    """Replace the worker's full render with a gated stand-in that fails."""
-    stand_in = _GatedFullRender(error=RuntimeError('full boom'))
-    monkeypatch.setattr(full_render_module, 'render_full_frame', stand_in)
-    return stand_in
+def failing() -> _GatedFullRender:
+    """A gated stand-in for the worker's full render that fails."""
+    return _GatedFullRender(error=RuntimeError('full boom'))
 
 
 def _fail_full_render(model: Any, failing: _GatedFullRender) -> None:
     """Start the full render of the editor's scene and let it fail."""
-    model._start_full_renders()
+    model.display.start_full_renders()
     failing.release(0)
     wait_for_background_renders(model)
 
@@ -159,7 +172,7 @@ def _save_png(model: Any, monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
     monkeypatch.setattr(
         QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(path), 'PNG'))
     )
-    model._save_image()
+    model.display.save_image()
 
 
 def _preview(model: Any) -> Any:
@@ -176,20 +189,20 @@ def _full(model: Any) -> Any:
 
 def test_an_edit_shows_the_fast_preview(model: Any) -> None:
     """An edit puts the simulator's fast preview of the scene on screen."""
-    assert np.array_equal(model._current_image, _preview(model))
+    assert np.array_equal(model.display.current_image, _preview(model))
 
 
 def test_the_status_bar_says_the_preview_is_on_screen(model: Any) -> None:
     """After an edit, the status bar says the image is the fast preview."""
-    assert model._image_kind_label.text() == 'Fast preview'
+    assert model.display.image_kind_label.text() == 'Fast preview'
 
 
 def test_the_status_bar_says_the_full_render_is_running(
     model: Any, gated: _GatedFullRender
 ) -> None:
     """While the full render runs, the status bar says so beside the preview."""
-    model._start_full_renders()
-    assert model._image_kind_label.text() == 'Fast preview (full render running)'
+    model.display.start_full_renders()
+    assert model.display.image_kind_label.text() == 'Fast preview (full render running)'
     gated.release(0)
     wait_for_background_renders(model)
 
@@ -197,13 +210,13 @@ def test_the_status_bar_says_the_full_render_is_running(
 def test_the_full_render_replaces_the_preview(model: Any) -> None:
     """A finished full render of the unchanged scene replaces the preview."""
     render_fully(model)
-    assert np.array_equal(model._current_image, _full(model))
+    assert np.array_equal(model.display.current_image, _full(model))
 
 
 def test_the_status_bar_says_the_full_render_is_on_screen(model: Any) -> None:
     """Once the full render replaces the preview, the status bar says so."""
     render_fully(model)
-    assert model._image_kind_label.text() == 'Full render'
+    assert model.display.image_kind_label.text() == 'Full render'
 
 
 def test_a_failed_full_render_reaches_the_status_bar(
@@ -211,21 +224,21 @@ def test_a_failed_full_render_reaches_the_status_bar(
 ) -> None:
     """A failed full render leaves the preview on screen and says why."""
     _fail_full_render(model, failing)
-    assert model._image_kind_label.text() == (
+    assert model.display.image_kind_label.text() == (
         'Fast preview (full render failed: RuntimeError: full boom)'
     )
     assert 'Full render failed' in capsys.readouterr().err
 
 
-def test_a_long_full_render_failure_is_shortened(
-    model: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_long_full_render_failure_is_shortened(qapp: QApplication) -> None:
     """The status bar shows only the start of a long failure message's first line."""
     failing = _GatedFullRender(error=RuntimeError('x' * 200 + '\nsecond line'))
-    monkeypatch.setattr(full_render_module, 'render_full_frame', failing)
+    model = _editor(failing)
     _fail_full_render(model, failing)
     shortened = 'RuntimeError: ' + 'x' * 63 + '...'
-    assert model._image_kind_label.text() == f'Fast preview (full render failed: {shortened})'
+    assert (
+        model.display.image_kind_label.text() == f'Fast preview (full render failed: {shortened})'
+    )
 
 
 def test_a_failed_units_summary_is_a_failed_full_render(
@@ -237,9 +250,9 @@ def test_a_failed_units_summary_is_a_failed_full_render(
         raise ValueError('bad threshold')
 
     monkeypatch.setattr(full_render_module, 'frame_units_summary', _boom)
-    model._start_full_renders()
+    model.display.start_full_renders()
     wait_for_background_renders(model)
-    assert model._image_kind_label.text() == (
+    assert model.display.image_kind_label.text() == (
         'Fast preview (full render failed: ValueError: bad threshold)'
     )
 
@@ -249,7 +262,7 @@ def test_a_failed_full_render_leaves_no_pending_verdict(
 ) -> None:
     """Without a planted offset, the units line stops waiting once the full render fails."""
     _fail_full_render(model, failing)
-    assert model._units_label.text() == 'DN: no verdict, the full render failed'
+    assert model.display.units_label.text() == 'DN: no verdict, the full render failed'
 
 
 def test_a_failed_full_render_ends_the_saturation_wait(
@@ -258,51 +271,51 @@ def test_a_failed_full_render_ends_the_saturation_wait(
     """The saturation overlay stops waiting once the full render fails."""
     model._saturation_overlay_check.setChecked(True)
     _fail_full_render(model, failing)
-    assert model._saturation_label.text() == 'Saturated: unknown, the full render failed'
+    assert model.display.saturation_label.text() == 'Saturated: unknown, the full render failed'
 
 
 def test_an_edit_discards_a_running_full_render(model: Any, gated: _GatedFullRender) -> None:
     """A full render started before an edit never replaces the edit's preview."""
-    model._start_full_renders()
+    model.display.start_full_renders()
     model.sim_params['bodies'][0]['center_u'] = 40.2
-    model._update_image()
+    model.display.update_image()
     gated.release(0)
     wait_for_background_renders(model)
-    assert np.array_equal(model._current_image, _preview(model))
+    assert np.array_equal(model.display.current_image, _preview(model))
 
 
 def test_an_edit_drops_the_failure_of_a_running_full_render(
     model: Any, failing: _GatedFullRender
 ) -> None:
     """A full render started before an edit doesn't report its failure after the edit."""
-    model._start_full_renders()
+    model.display.start_full_renders()
     model.sim_params['bodies'][0]['center_u'] = 40.2
-    model._update_image()
+    model.display.update_image()
     failing.release(0)
     wait_for_background_renders(model)
-    assert model._image_kind_label.text() == 'Fast preview'
+    assert model.display.image_kind_label.text() == 'Fast preview'
 
 
 def test_a_refused_edit_drops_the_failure_of_a_running_full_render(
     model: Any, failing: _GatedFullRender
 ) -> None:
     """A full render started before a refused edit doesn't report its failure after it."""
-    model._start_full_renders()
+    model.display.start_full_renders()
     model.sim_params['bodies'][0]['minnaert_k'] = 0.0
-    model._update_image()
+    model.display.update_image()
     failing.release(0)
     wait_for_background_renders(model)
-    assert model._image_kind_label.text() == 'Fast preview'
+    assert model.display.image_kind_label.text() == 'Fast preview'
 
 
 def test_a_full_render_of_a_changed_scene_is_not_shown(model: Any, gated: _GatedFullRender) -> None:
     """A full render finishing after an edit, before the edit's preview, is not shown."""
-    preview = model._current_image.copy()
-    model._start_full_renders()
+    preview = model.display.current_image.copy()
+    model.display.start_full_renders()
     model.sim_params['bodies'][0]['center_u'] = 40.2
     gated.release(0)
     wait_for_background_renders(model)
-    assert np.array_equal(model._current_image, preview)
+    assert np.array_equal(model.display.current_image, preview)
 
 
 def test_no_full_render_starts_before_an_edit_is_previewed(
@@ -310,8 +323,8 @@ def test_no_full_render_starts_before_an_edit_is_previewed(
 ) -> None:
     """If the idle timer fires before an edit's preview, no full render starts."""
     model.sim_params['bodies'][0]['center_u'] = 40.2
-    model._start_full_renders()
-    assert model._full_render_runner.is_busy is False
+    model.display.start_full_renders()
+    assert model.display.full_render_runner.is_busy is False
 
 
 def test_the_idle_timer_starts_the_full_render(qapp: QApplication) -> None:
@@ -319,8 +332,8 @@ def test_the_idle_timer_starts_the_full_render(qapp: QApplication) -> None:
     window: Any = CreateSimulatedImageModel(full_render_delay_sec=0.0)
     _set_scene(window)
     window._updater.immediate_update()
-    process_until(lambda: window._image_kind_label.text() == 'Full render')
-    assert np.array_equal(window._current_image, _full(window))
+    process_until(lambda: window.display.image_kind_label.text() == 'Full render')
+    assert np.array_equal(window.display.current_image, _full(window))
 
 
 def test_editing_the_midtime_still_ends_on_the_full_render(qapp: QApplication) -> None:
@@ -332,15 +345,18 @@ def test_editing_the_midtime_still_ends_on_the_full_render(qapp: QApplication) -
     window: Any = CreateSimulatedImageModel(full_render_delay_sec=0.0)
     _set_scene(window)
     window._updater.immediate_update()
-    window._midtime_edit.setText('2005-01-01T00:00:00')
-    process_until(lambda: window._image_kind_label.text() == 'Full render')
-    assert window._displayed_params == window.sim_params
+    row = window._general_panel.controls.all_rows()['midtime_utc']
+    row.set_check.click()
+    row.editor.setText('2005-01-01T00:00:00')
+    row.editor.editingFinished.emit()
+    process_until(lambda: window.display.image_kind_label.text() == 'Full render')
+    assert window.display.displayed_params == window.sim_params
 
 
 def test_the_saturation_overlay_waits_for_the_full_render(model: Any) -> None:
     """While the preview is on screen, the saturation overlay says it is waiting."""
     model._saturation_overlay_check.setChecked(True)
-    assert model._saturation_label.text() == 'Saturated: waiting for the full render'
+    assert model.display.saturation_label.text() == 'Saturated: waiting for the full render'
 
 
 def test_saving_writes_the_full_render(
@@ -359,7 +375,7 @@ def test_saving_shows_the_full_render_it_draws(
 ) -> None:
     """The full render a save draws while the preview is on screen replaces the preview."""
     _save_png(model, monkeypatch, tmp_path / 'saved.png')
-    assert model._image_kind_label.text() == 'Full render'
+    assert model.display.image_kind_label.text() == 'Full render'
 
 
 def test_no_full_render_starts_after_a_save_drew_it(
@@ -367,23 +383,23 @@ def test_no_full_render_starts_after_a_save_drew_it(
 ) -> None:
     """Once a save has drawn the full render, the idle timer starts no second one."""
     _save_png(model, monkeypatch, tmp_path / 'saved.png')
-    model._start_full_renders()
-    assert model._full_render_runner.is_busy is False
+    model.display.start_full_renders()
+    assert model.display.full_render_runner.is_busy is False
 
 
 def test_saving_drops_the_running_full_render(
-    model: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A background full render still running when a save draws one is never shown."""
     blank = _GatedFullRender(
         result=FullRender(image=np.zeros((64, 64)), meta={}, units_summary='DN 0 to 0')
     )
-    monkeypatch.setattr(full_render_module, 'render_full_frame', blank)
-    model._start_full_renders()
+    model = _editor(blank)
+    model.display.start_full_renders()
     _save_png(model, monkeypatch, tmp_path / 'saved.png')
     blank.release(0)
     wait_for_background_renders(model)
-    assert np.array_equal(model._current_image, _full(model))
+    assert np.array_equal(model.display.current_image, _full(model))
 
 
 def test_the_full_render_delay_option_parses_seconds() -> None:

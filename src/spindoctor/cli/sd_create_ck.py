@@ -73,7 +73,6 @@ from spindoctor.config import (
     build_run_logging,
     get_nav_results_root,
     get_results_index_db_url,
-    get_results_tree_tuning,
     load_default_and_user_config,
 )
 from spindoctor.config.program_names import SD_CREATE_CK
@@ -83,7 +82,7 @@ from spindoctor.support.misc import log_run_environment
 
 PROGRAM_NAME = SD_CREATE_CK
 """Program identity: names the main log directory and the
-``logging.programs`` configuration block for this program."""
+``deployment.logging.programs`` configuration block for this program."""
 
 BACKEND = 'ck'
 """The per-image log subtree this program writes under."""
@@ -155,7 +154,7 @@ def parse_args(command_list: list[str]) -> argparse.Namespace:
         metavar='URL',
         help="""Connection URL of the results index written by sd_results_index (a
         sqlite: URL naming a local path, or a postgresql+psycopg: URL naming a
-        server); overrides the environment.results_index_db configuration variable
+        server); overrides the deployment.environment.results_index_db configuration variable
         and NAV_RESULTS_INDEX_DB. The run then reads the whole mission's navigation
         records in bulk instead of one file per image. Pass --results-index-db none to
         read the files even where an index is configured. Without an index the
@@ -732,7 +731,7 @@ def main() -> None:
 
     nav_results_root = FileCache(None).new_path(get_nav_results_root(arguments, DEFAULT_CONFIG))
     results_index_db_url = get_results_index_db_url(arguments, DEFAULT_CONFIG)
-    tuning = get_results_tree_tuning(DEFAULT_CONFIG)
+    tuning = DEFAULT_CONFIG.deployment.results_tree
     # Resolved to absolute, both of them, because the meta-kernel names the
     # kernels it furnishes by these paths and SPICE resolves a relative name
     # against the *consumer's* working directory.  A meta-kernel written with

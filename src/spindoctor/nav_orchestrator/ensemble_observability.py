@@ -22,6 +22,7 @@ from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'mahalanobis_distance',
+    'major_semi_axis_px',
     'mixed_scale_pinvh',
     'observable_basis',
     'observable_intersection_basis',
@@ -49,8 +50,8 @@ def mixed_scale_pinvh(mat: NDArrayFloatType, *, rcond: float) -> NDArrayFloatTyp
     truncates the well-constrained 0.04 px^2 axes and the fused offset
     silently collapses to zero along them.  Sentinel axes are axis-aligned
     with zero cross-terms by construction, so they are detected by row
-    norm — at or above ``UNOBSERVABLE_VARIANCE_FLOOR`` (covariance side)
-    or positive and at or below its reciprocal (information side) — and
+    norm -- at or above ``UNOBSERVABLE_VARIANCE_FLOOR`` (covariance side)
+    or positive and at or below its reciprocal (information side) -- and
     inverted independently as ``1 / diag``; the remaining block gets an
     ordinary Moore-Penrose ``pinvh``, which the information-form merge's
     minimum-norm / orthogonal-projection semantics rely on (a merely
@@ -107,11 +108,31 @@ def positional_precision(cov: NDArrayFloatType, *, rcond: float) -> float:
     return float(np.trace(info_xy))
 
 
+def major_semi_axis_px(cov: NDArrayFloatType) -> float:
+    """Return the major semi-axis of a covariance's 1-sigma translation error ellipse.
+
+    The square root of the largest eigenvalue of the translation block ``cov[:2, :2]``:
+    the 1-sigma uncertainty in the direction where it is largest.  It does not change
+    when the ellipse turns in the image, as the larger of the two image-axis sigmas
+    does: for a tilted ellipse that value falls short of the major semi-axis, by up to
+    a factor of ``sqrt(2)`` at 45 degrees.  Any rotation axis is ignored.
+
+    Parameters:
+        cov: Covariance, ``(2, 2)`` or ``(3, 3)``; only the leading ``2 x 2``
+            translation block is read.
+
+    Returns:
+        The major semi-axis in pixels.
+    """
+    block = np.asarray(cov, np.float64)[:2, :2]
+    return float(math.sqrt(max(float(np.linalg.eigvalsh(block)[-1]), 0.0)))
+
+
 def observable_basis(cov: NDArrayFloatType) -> NDArrayFloatType:
     """Orthonormal basis (as columns) of a covariance's observable subspace.
 
     A direction is unobservable when it is either a sentinel axis (a
-    diagonal variance at or above ``UNOBSERVABLE_VARIANCE_FLOOR`` — the
+    diagonal variance at or above ``UNOBSERVABLE_VARIANCE_FLOOR`` -- the
     sentinels are axis-aligned by construction) or a Moore-Penrose null
     of the remaining block (a relative eigenvalue of the
     correlation-form matrix below ``NULL_RELATIVE_THRESHOLD``, so the
@@ -179,8 +200,8 @@ def mahalanobis_distance(
 
     Measured only in the intersection of the two estimates' observable
     subspaces.  A direction one estimate cannot observe
-    carries junk in its parameter vector — the LM/centroid machinery
-    reports *something* there — so differencing it against an estimate
+    carries junk in its parameter vector -- the LM/centroid machinery
+    reports *something* there -- so differencing it against an estimate
     that does observe it manufactures disagreement out of nothing (the
     flat-ring rank-1 result against a full-rank blob), and differencing
     it against another junk value is meaningless either way.  Estimates

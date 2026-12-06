@@ -5,7 +5,7 @@ time.  The orchestrator runs this gate between extraction and technique
 invocation; gated-out features are recorded in the feature inventory with
 their rejection reason but are not passed to any technique.
 
-The thresholds are the ``orchestrator.reliability_gate`` configuration section,
+The thresholds are the ``navigation.orchestrator.reliability_gate`` configuration section,
 one per feature type, which the configuration parses into a
 :class:`FeatureReliabilityGate` when it loads.
 """
@@ -39,7 +39,7 @@ class GatedFeatureRecord:
 class FeatureReliabilityGate:
     """Stateless gate filtering features by per-type reliability threshold.
 
-    This is the ``orchestrator.reliability_gate`` configuration section.  It has one
+    This is the ``navigation.orchestrator.reliability_gate`` configuration section.  It has one
     field for each :class:`~spindoctor.feature.feature_type.NavFeatureType` member,
     named after the member, so every feature type has a threshold.  A feature whose
     reliability is below its type's threshold is gated out.

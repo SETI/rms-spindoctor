@@ -8,7 +8,7 @@ applies the recorded pointing (the corrected C-matrix when the record carries a
 usable one, else the navigated ``(dv, du)`` offset via ``OffsetFOV``, else
 nothing, with a warning), and hands the per-source results to the merge and the
 writer.  The configured backplane list in
-``config_900_backplanes.yaml`` must name real ``oops.Backplane`` methods and declare
+``config_400_products_backplanes.yaml`` must name real ``oops.Backplane`` methods and declare
 angle units in radians.
 """
 
@@ -42,42 +42,30 @@ from spindoctor.config import (
     set_log_levels,
 )
 from spindoctor.config.program_names import SD_BACKPLANES
+from spindoctor.config.sections_products import PlaneEntry
 from spindoctor.dataset.dataset import ImageFile, ImageFiles
-from spindoctor.obs import Obs, ObsSnapshotInst
+from spindoctor.obs import Obs, ObsSim, ObsSnapshotInst
+from spindoctor.obs.obs_inst_sim import SimTruth
 from spindoctor.support.types import PathLike
 
-from .conftest import HermeticObs, inventory_entry, make_snapshot
+from .conftest import HermeticObs, inventory_entry, make_sim_truth, make_snapshot
 
 SHAPE_VU = (10, 12)
 
 
 # ---------------------------------------------------------------------------
-# Configuration contract (config_900_backplanes.yaml)
+# Configuration contract (config_400_products_backplanes.yaml)
 # ---------------------------------------------------------------------------
 
 
-def _config_entries(kind: str) -> list[dict[str, Any]]:
+def _config_entries(kind: str) -> tuple[PlaneEntry, ...]:
     """Return the shipping backplane entries of the given kind.
 
     Parameters:
         kind: Either 'bodies' or 'rings'.
     """
-    return cast('list[dict[str, Any]]', getattr(DEFAULT_CONFIG.backplanes, kind))
-
-
-@pytest.mark.parametrize('kind', ['bodies', 'rings'])
-def test_default_config_entries_have_required_fields(kind: str) -> None:
-    """Every shipping backplane entry declares name, method, and units.
-
-    Parameters:
-        kind: The config list under test ('bodies' or 'rings').
-    """
-    entries = _config_entries(kind)
-    assert len(entries) > 0
-    for entry in entries:
-        assert entry.get('name'), f'{kind} entry missing name: {entry}'
-        assert entry.get('method'), f'{kind} entry missing method: {entry}'
-        assert entry.get('units'), f'{kind} entry missing units: {entry}'
+    backplanes = DEFAULT_CONFIG.products.backplanes
+    return backplanes.bodies if kind == 'bodies' else backplanes.rings
 
 
 @pytest.mark.parametrize('kind', ['bodies', 'rings'])
@@ -91,9 +79,9 @@ def test_default_config_methods_exist_on_oops_backplane(kind: str) -> None:
         kind: The config list under test ('bodies' or 'rings').
     """
     for entry in _config_entries(kind):
-        method = entry['method']
+        method = entry.method
         assert callable(getattr(Backplane, method, None)), (
-            f'{kind} backplane {entry["name"]} names unknown oops method {method}'
+            f'{kind} backplane {entry.name} asks for unknown oops method {method}'
         )
 
 
@@ -106,9 +94,9 @@ def test_default_config_angle_backplanes_declare_radians() -> None:
     angle_names = {'body_longitude', 'body_latitude', 'ring_longitude'}
     for kind in ('bodies', 'rings'):
         for entry in _config_entries(kind):
-            name = entry['name']
+            name = entry.name
             if name.endswith('_angle') or name in angle_names:
-                assert entry['units'] == 'rad', f'{name} must declare rad units'
+                assert entry.units == 'rad', f'{name} must declare rad units'
 
 
 @pytest.mark.parametrize('kind', ['bodies', 'rings'])
@@ -133,9 +121,9 @@ def test_default_config_declares_only_measures_the_statistics_know(kind: str) ->
     """
     known = {'rad', 'deg', 'km'}
     for entry in _config_entries(kind):
-        measure = entry['units'].partition('/')[0]
+        measure = entry.units.partition('/')[0]
         assert measure in known, (
-            f'{entry["name"]} declares {entry["units"]}, a measure the statistics do not know'
+            f'{entry.name} declares {entry.units}, a measure the statistics do not know'
         )
 
 
@@ -154,9 +142,9 @@ def test_default_config_declares_only_units_the_index_tables_can_write(kind: str
         kind: The config list under test ('bodies' or 'rings').
     """
     unformatted = [
-        f'{entry["name"]}: {entry["units"]}'
+        f'{entry.name}: {entry.units}'
         for entry in _config_entries(kind)
-        if statistics_units(entry['units']) not in INDEX_VALUE_FORMATS
+        if statistics_units(entry.units) not in INDEX_VALUE_FORMATS
     ]
     assert unformatted == []
 
@@ -211,17 +199,50 @@ def _roots(root: FCPath) -> tuple[FCPath, FCPath]:
     return nav_root, bp_root
 
 
-def _obs_class_for(obs: Any) -> tuple[type[ObsSnapshotInst], list[dict[str, Any]]]:
+def _obs_class_for(
+    obs: Any, *, sim_truth: SimTruth | None = None
+) -> tuple[type[ObsSnapshotInst], list[dict[str, Any]]]:
     """Build an obs class whose from_file returns a fixed observation.
 
     Parameters:
         obs: The observation (or arbitrary object) from_file should return.
+        sim_truth: A simulated frame's truth record.  When given, the class is a
+            simulated one, whose truth loader returns the observation and this record.
 
     Returns:
         The ObsSnapshotInst subclass and the list that records the keyword
         arguments of every from_file call.
     """
     from_file_calls: list[dict[str, Any]] = []
+
+    if sim_truth is not None:
+        truth = sim_truth
+
+        class _DriverSimObs(ObsSim):
+            """ObsSim whose truth loader records its arguments and returns ``obs``."""
+
+            model_source = 'scene_view'
+
+            @staticmethod
+            def from_file_with_truth(
+                path: PathLike,
+                *,
+                config: Config | None = None,
+                extfov_margin_vu: tuple[int, int] | None = None,
+                **kwargs: Any,
+            ) -> tuple[ObsSim, SimTruth]:
+                """Record the call and return the fixed observation and its truth.
+
+                Parameters:
+                    path: Image file path requested by the driver (recorded).
+                    config: Ignored.
+                    extfov_margin_vu: Extended-FOV margin requested (recorded).
+                    **kwargs: Ignored.
+                """
+                from_file_calls.append({'path': path, 'extfov_margin_vu': extfov_margin_vu})
+                return cast(ObsSim, obs), truth
+
+        return _DriverSimObs, from_file_calls
 
     class _DriverObs(HermeticObs):
         """HermeticObs whose from_file records its arguments and returns ``obs``."""
@@ -263,13 +284,16 @@ def _stub_pipeline(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
     calls: dict[str, list[Any]] = {'bodies': [], 'rings': [], 'merge': [], 'write': []}
     sentinel_master: dict[str, Any] = {'sentinel_plane': np.ones(SHAPE_VU, dtype=np.float32)}
 
-    def fake_bodies(snapshot: Any, config: Any, *, logger: Any) -> dict[str, Any]:
+    def fake_bodies(
+        snapshot: Any, config: Any, *, logger: Any, sim_truth: Any = None
+    ) -> dict[str, Any]:
         """Record the snapshot and return a one-body sentinel bodies_result.
 
         Parameters:
             snapshot: The observation handed to the body stage (recorded).
             config: Ignored.
             logger: Ignored.
+            sim_truth: Ignored.
         """
         calls['bodies'].append(snapshot)
         return {'FAKEBODY': {}}
@@ -319,6 +343,7 @@ def _run(
     metadata: dict[str, Any] | None,
     obs: Any | None = None,
     write_output_files: bool = True,
+    sim_truth: SimTruth | None = None,
 ) -> tuple[Any, list[dict[str, Any]], FCPath, FCPath]:
     """Prepare roots and metadata, run the driver, and return the pieces.
 
@@ -328,6 +353,8 @@ def _run(
         obs: Observation returned by from_file; defaults to a fresh simulated
             HermeticObs.
         write_output_files: Forwarded to the driver.
+        sim_truth: The truth record the simulated driver class returns beside ``obs``;
+            None runs the driver with a class that returns None as the truth.
 
     Returns:
         The observation, the recorded from_file calls, the nav root, and the
@@ -338,7 +365,7 @@ def _run(
     if metadata is not None:
         _write_nav_metadata(nav_root, 'IMG1', metadata)
     snapshot = obs if obs is not None else make_snapshot(shape_vu=SHAPE_VU, simulated=True)
-    obs_class, from_file_calls = _obs_class_for(snapshot)
+    obs_class, from_file_calls = _obs_class_for(snapshot, sim_truth=sim_truth)
     generate_backplanes_image_files(
         obs_class,
         _image_files(root, 'IMG1'),
@@ -724,11 +751,11 @@ EXPECTED_BODY_HDUS = {
 }
 
 
-def _simulated_mimas_snapshot() -> tuple[HermeticObs, np.ndarray]:
+def _simulated_mimas_snapshot() -> tuple[HermeticObs, SimTruth, np.ndarray]:
     """Build a simulated snapshot with one masked body for the end-to-end run.
 
     Returns:
-        The observation and the full-frame boolean MIMAS mask.
+        The observation, its truth record, and the full-frame boolean MIMAS mask.
     """
     mask = np.zeros(SHAPE_VU, dtype=bool)
     mask[2:6, 3:7] = True
@@ -744,27 +771,23 @@ def _simulated_mimas_snapshot() -> tuple[HermeticObs, np.ndarray]:
             v_pixel_size=4.0,
         )
     }
-    snap = make_snapshot(
-        shape_vu=SHAPE_VU,
-        simulated=True,
-        sim_inventory=inventory,
-        sim_body_mask_map={'MIMAS': mask},
-    )
-    return snap, mask
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
+    truth = make_sim_truth(inventory=inventory, body_mask_map={'MIMAS': mask})
+    return snap, truth, mask
 
 
 def test_end_to_end_simulated_image_writes_expected_fits(tmp_path: Path) -> None:
     """A full driver run on a simulated image produces the documented FITS layout.
 
-    Uses the shipping config_900_backplanes.yaml body list, the real per-source,
+    Uses the shipping config_400_products_backplanes.yaml body list, the real per-source,
     merge, and writer stages, and no SPICE beyond the built-in body-name table.
 
     Parameters:
         tmp_path: pytest-provided temporary directory.
     """
-    snap, mask = _simulated_mimas_snapshot()
+    snap, truth, mask = _simulated_mimas_snapshot()
     _, _, _, bp_root = _run(
-        tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap
+        tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap, sim_truth=truth
     )
     fits_path = bp_root / 'IMG1_backplanes.fits'
     assert fits_path.exists()
@@ -786,8 +809,8 @@ def test_end_to_end_simulated_image_applies_offset(tmp_path: Path) -> None:
     Parameters:
         tmp_path: pytest-provided temporary directory.
     """
-    snap, _ = _simulated_mimas_snapshot()
-    _run(tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap)
+    snap, truth, _ = _simulated_mimas_snapshot()
+    _run(tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap, sim_truth=truth)
     assert isinstance(snap.fov, oops.fov.OffsetFOV)
     assert np.asarray(snap.fov.uv_offset.vals)[0] == -2.0
     assert np.asarray(snap.fov.uv_offset.vals)[1] == 1.0
@@ -799,15 +822,15 @@ def test_end_to_end_simulated_image_writes_sidecar(tmp_path: Path) -> None:
     Parameters:
         tmp_path: pytest-provided temporary directory.
     """
-    snap, _ = _simulated_mimas_snapshot()
+    snap, truth, _ = _simulated_mimas_snapshot()
     _, _, _, bp_root = _run(
-        tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap
+        tmp_path, metadata={'status': 'success', 'offset': [1.0, -2.0]}, obs=snap, sim_truth=truth
     )
     sidecar = bp_root / 'IMG1_backplane_metadata.json'
     assert sidecar.exists()
     metadata = json.loads(sidecar.read_text())
     body = metadata['bodies']['MIMAS']
-    assert set(body['backplanes']) == {e['name'] for e in _config_entries('bodies')}
+    assert set(body['backplanes']) == {e.name for e in _config_entries('bodies')}
     assert body['center_uv'] == [3.5, 4.5]
     assert body['center_range'] == 500000.0
 

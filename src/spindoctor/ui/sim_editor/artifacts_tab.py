@@ -1,652 +1,491 @@
-"""Artifacts tab for the simulated-image editor.
+"""The ``artifacts`` block's scene panel and the editor's Artifacts tab.
 
-Authors the scene-level ``artifacts`` block: the ``instrument_defaults`` switch,
-the ``adversarial`` switch, the ``detector`` override, and one generated row per
-artifact mode in the registry.  ``instrument_defaults`` opts the whole scene into
-the emulated camera's physical signal chain at catalog values (PSF, distortion
-residual, shot noise, dark / hot / bloom / banding / bias); ``adversarial`` biases
-each enabled mode's stochastic placement onto the navigation features.
+:class:`ArtifactsPanel` edits the scene's ``artifacts`` block: the ``instrument_defaults``
+switch, the ``adversarial`` switch, and one
+:class:`~spindoctor.ui.sim_editor.artifact_mode_rows.ModePanel` per mode of the
+artifact-mode registry, grouped by the stage that renders it.  ``instrument_defaults``
+has one check box per group of the emulated camera's cataloged defaults (optics, noise,
+cosmic rays, and detector artifacts): every group checked writes ``true``, some write the
+list of their names, and with every group unchecked the key is left out.
+``adversarial`` places each enabled mode's events on the navigation features.  The panel
+writes only what the operator sets: an unchecked switch or mode leaves its key out of the
+scene, an enabled mode starts as an empty map, and each parameter key appears once its
+row is set.
 
-The mode rows are not hand-coded: each is generated from an
-:class:`~spindoctor.sim.artifact_modes.ArtifactMode` (see
-:mod:`spindoctor.ui.sim_editor.artifact_mode_rows`), so a registered mode gains
-an editor row with no change here.  The whole tab keeps one discipline: an
-unchecked switch or mode leaves its key absent, an enabled mode starts as an
-empty map, and every parameter key -- including the detector override's -- appears
-only once its widget is edited, so keys the operator never touched track the
-instrument's detector defaults.  If the scene's instrument doesn't offer a mode,
-or the scene's detector chain can't render it, the mode's row is disabled, and its
-tooltip says why.  If the scene already includes such a mode, its row stays enabled
-until the author turns the mode off.  The rows refresh when the instrument, the
-detector model, or the binning changes.
+Each unset parameter shows the value used by the renderer for it
+(:func:`artifacts_effective_values`).  A mode that the scene cannot use, given its camera,
+its detector chain, or its quantization, is grayed out with the reason
+(:func:`artifact_mode_reasons`), and so is the camera's detector-artifacts group when it
+would turn on a mode that the scene's detector chain does not render.
 
-The detector group is a checkable override for every ``detector`` key but the filter.
-It too writes only the keys the author edits, so a vgiss scene stays vidicon without
-ever writing ``detector_model``.  Choosing 'camera default' for the downlink table
-removes the key, so the camera's default table applies, and stepping the full well down
-to 'camera default' or the contour step down to 'default' removes that key.
+:func:`build_artifacts_tab` lays out the tab: the switches, the ``detector`` and
+``noise`` panels (:mod:`spindoctor.ui.sim_editor.detector`), and the modes.  The tab
+scrolls up and down only, and its groups stretch to the tab's width.
 """
 
-from functools import partial
-from typing import Any, NamedTuple
+import dataclasses
+import functools
+import typing
+from collections.abc import Callable, Mapping
+from typing import Any
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QCheckBox,
-    QComboBox,
-    QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
+    QLabel,
     QScrollArea,
-    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
-from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODELS, QUANTIZATION_MODES
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES, FrameFacts, unset_render_values
+from spindoctor.sim.artifact_modes.params import mode_scene_map
 from spindoctor.sim.instruments.resolvers import (
     cataloged_binnings,
-    downlink_table_names,
+    instrument_default_modes,
+    mode_available,
+    mode_unavailable_message,
     resolve_detector_defaults,
     resolve_detector_model,
+    resolve_mode_with_catalog,
 )
-from spindoctor.sim.instruments.schema_detector import Detector
-from spindoctor.sim.render.detector.quantization import DEFAULT_CONTOUR_STEP
-from spindoctor.sim.render.optics.stage import instrument_defaults_on
-from spindoctor.ui.sim_editor.artifact_mode_rows import ModeRow
-from spindoctor.ui.sim_editor.base import SimEditorBase
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.rules_detector import EIGHT_BIT_QUANTIZATIONS
+from spindoctor.sim.scene.truth_artifacts import (
+    INSTRUMENT_DEFAULT_GROUPS,
+    Artifacts,
+    artifacts_mode_maps,
+    instrument_default_groups,
+)
+from spindoctor.sim.scene.validate import validate_scene
+from spindoctor.ui.sim_editor.artifact_mode_rows import ModePanel
+from spindoctor.ui.sim_editor.field_control import field_control
+from spindoctor.ui.sim_editor.scene_panel import BlockPanel, FieldRow
 
-# The rendering stages the mode rows are grouped under, in tab order.
+__all__ = [
+    'ArtifactsPanel',
+    'artifact_mode_reasons',
+    'artifacts_effective_values',
+    'build_artifacts_tab',
+]
+
+# The label and tooltip of each group of camera defaults named by ``instrument_defaults``.
+_DEFAULT_GROUP_WIDGETS: dict[str, tuple[str, str]] = {
+    'optics': (
+        'Camera optics:',
+        "Render with the camera's cataloged PSF kernel and distortion residual.",
+    ),
+    'noise': (
+        'Camera noise:',
+        "Render with the camera's shot noise, read noise, dark current, calibration "
+        'residuals, and vidicon read noise.',
+    ),
+    'cosmic_rays': (
+        'Camera cosmic rays:',
+        "Render with the camera's cosmic-ray rate, readout dwell, deposit, and spread.",
+    ),
+    'detector_artifacts': (
+        'Camera detector artifacts:',
+        'Turn on the detector artifact modes listed by the camera entry, such as hot '
+        "pixels, banding, and bloom, at the camera's values.",
+    ),
+}
+
+# The rendering stages that the mode groups sit under, in tab order.
 _STAGE_TITLES: tuple[tuple[str, str], ...] = (
     ('telemetry', 'Telemetry-stage modes'),
     ('detector', 'Detector-stage modes'),
 )
 
-# The downlink-table choice that leaves ``detector.downlink_table`` out of the scene.
-_CAMERA_DEFAULT_TABLE = 'camera default'
 
+def artifacts_effective_values(scene: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The value used by the renderer for each parameter of each artifact mode.
 
-class _ValueSpin(NamedTuple):
-    """One detector key a plain number box edits.
+    A parameter set by the scene keeps its value.  Any other takes the camera's value or
+    the registry default, as the renderer resolves it, and a parameter left unset by both
+    takes the value computed by the renderer
+    (:func:`~spindoctor.sim.artifact_modes.unset_render_values`).  A detector-stage mode
+    reads the camera's map for it under the ``detector_artifacts`` group, and a
+    telemetry-stage mode reads only the camera's shape defaults, as the renderer does.
 
     Parameters:
-        key: The ``detector`` key.
-        label: The row's label.
-        value_range: The smallest and largest value the box takes.
-        decimals: The decimals the box shows.
-        step: The box's step.
-        tooltip: What the key does.
+        scene: A scene mapping.
+
+    Returns:
+        Each mode's parameter values, keyed by mode name; empty when validation refuses
+        the scene.
+    """
+    try:
+        typed = validate_scene(dict(scene))
+    except SimSceneValidationError:
+        return {}
+    settings = resolve_render_settings(typed, preview=True)
+    detector = settings.detector
+    frame = FrameFacts(
+        size_v=int(typed.size_v),
+        size_u=int(typed.size_u),
+        binning=int(detector.binning),
+        full_well_e=float(detector.full_well_e),
+    )
+    artifacts = typed.artifacts
+    sets = artifacts_mode_maps(artifacts) if artifacts is not None else {}
+    groups = instrument_default_groups(getattr(artifacts, 'instrument_defaults', None))
+    camera_modes = 'detector_artifacts' in groups
+    values: dict[str, dict[str, Any]] = {}
+    for name, mode in ARTIFACT_MODES.items():
+        cfg = resolve_mode_with_catalog(
+            name,
+            mode_scene_map(sets[name]) if name in sets else {},
+            settings.instrument,
+            detector_artifacts=camera_modes and mode.stage == 'detector',
+        )
+        values[name] = unset_render_values(name, cfg, frame)
+    return values
+
+
+def _unused_mode_keys(scene: Mapping[str, Any]) -> dict[str, dict[str, str]]:
+    """The mode keys that the scene's frame ignores, each with the reason, by mode name.
+
+    A frame read out unbinned ignores ``downlink_gaps.summed_size_percentiles``.
+    """
+    detector = scene.get('detector')
+    binning = detector.get('binning') if isinstance(detector, Mapping) else None
+    if binning not in (None, 1):
+        return {}
+    return {
+        'downlink_gaps': {
+            'summed_size_percentiles': 'Only a binned frame reads this key, and this '
+            'scene reads out at binning 1.'
+        }
+    }
+
+
+def artifact_mode_reasons(scene: Mapping[str, Any]) -> dict[str, str]:
+    """Why the scene cannot use each artifact mode that it cannot use.
+
+    A mode cannot be used when the scene's camera does not offer it, when the scene's
+    detector chain does not render it, or, for ``compression_truncated_lines``, when the
+    scene quantizes to 8-bit words.  The scene need not pass validation, and a scene whose
+    camera or readout mode is not cataloged gives an empty mapping.  A quantization that is
+    not a string leaves out only the 8-bit test.
+
+    Parameters:
+        scene: A scene mapping.
+
+    Returns:
+        The reason for each such mode, keyed by mode name.
+    """
+    instrument = scene.get('instrument')
+    detector = scene.get('detector')
+    block = detector if isinstance(detector, Mapping) else {}
+    try:
+        model = resolve_detector_model(instrument, block)
+        binning = block.get('binning')
+        if binning is not None and binning not in cataloged_binnings(instrument):
+            return {}
+        defaults = resolve_detector_defaults(instrument, 1 if binning is None else binning)
+    except (ValueError, TypeError, KeyError):
+        return {}
+    quantization = block.get('quantization') or defaults.quantization
+    reasons: dict[str, str] = {}
+    for name, mode in ARTIFACT_MODES.items():
+        if not mode_available(name, instrument):
+            reasons[name] = mode_unavailable_message(name, instrument)
+        elif model not in mode.detector_models:
+            chains = ' and '.join(sorted(mode.detector_models))
+            reasons[name] = (
+                f'Only the {chains} detector chain renders this mode, and this scene '
+                f'renders with the {model} chain.'
+            )
+        elif (
+            name == 'compression_truncated_lines'
+            and isinstance(quantization, str)
+            and quantization in EIGHT_BIT_QUANTIZATIONS
+        ):
+            reasons[name] = (
+                'This mode models a compressor measured on 12-bit frames, and this scene '
+                f'quantizes with {quantization}, which downlinks 8-bit words.'
+            )
+    return reasons
+
+
+def _camera_modes(scene: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The detector artifact modes listed by the scene's camera, empty for a camera that
+    is unknown or not a string."""
+    try:
+        return instrument_default_modes(scene.get('instrument'))
+    except (ValueError, TypeError):
+        return {}
+
+
+def _instrument_default_value(value: Any) -> frozenset[str]:
+    """The groups named by a loaded ``instrument_defaults`` value, or an empty set for a
+    value of another type, which validation reports."""
+    if value is None or isinstance(value, bool):
+        return instrument_default_groups(value)
+    if isinstance(value, (list, tuple)) and all(isinstance(name, str) for name in value):
+        return instrument_default_groups(value)
+    return frozenset()
+
+
+class ArtifactsPanel:
+    """The scene panel of the ``artifacts`` block.
+
+    Parameters:
+        scene: Returns the scene being edited.
+        on_edit: Called with the panel after each edit of its controls.
     """
 
-    key: str
-    label: str
-    value_range: tuple[float, float]
-    decimals: int
-    step: float
-    tooltip: str
+    key = 'artifacts'
 
+    def __init__(
+        self,
+        *,
+        scene: Callable[[], dict[str, Any]],
+        on_edit: Callable[['ArtifactsPanel'], None],
+    ) -> None:
+        """Build the switches, one mode panel per registered mode, and the refusal line."""
+        self._scene = scene
+        self._on_edit = on_edit
+        #: The group of the two switches, which the tab places above the detector panel.
+        self.switches = QGroupBox('Artifacts')
+        form = QFormLayout(self.switches)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        #: The check box of each group of camera defaults.
+        self.default_group_checks: dict[str, QCheckBox] = {}
+        for name in INSTRUMENT_DEFAULT_GROUPS:
+            label, tip = _DEFAULT_GROUP_WIDGETS[name]
+            check = QCheckBox()
+            check.setToolTip(tip)
+            check.toggled.connect(self._on_default_group)
+            form.addRow(label, check)
+            self.default_group_checks[name] = check
+        # The instrument_defaults value loaded from the scene, kept exactly until the
+        # operator edits a group.
+        self._loaded_defaults: Any = None
+        hints = typing.get_type_hints(typing.cast(type, Artifacts), include_extras=True)
+        item = {field.name: field for field in dataclasses.fields(typing.cast(Any, Artifacts))}
+        control = field_control(item['adversarial'], hints['adversarial'])
+        assert control is not None
+        #: The ``adversarial`` switch, written true or left out.
+        self.adversarial = FieldRow(dataclasses.replace(control, kind='flag'))
+        self.adversarial.edited.connect(self._on_adversarial_edit)
+        form.addRow(self.adversarial.label, self.adversarial)
 
-# The number boxes that show the scene's value, or else the camera's.
-_VALUE_SPINS: tuple[_ValueSpin, ...] = (
-    _ValueSpin(
-        key='bias_dn',
-        label='Bias (DN):',
-        value_range=(0.0, 10000.0),
-        decimals=2,
-        step=1.0,
-        tooltip='Additive bias pedestal in DN (lifts dark sky off zero). The calibration '
-        'of a calibrated frame subtracts it again.',
-    ),
-    _ValueSpin(
-        key='saturation_dn',
-        label='Saturation (DN):',
-        value_range=(1.0, 1.0e6),
-        decimals=2,
-        step=1.0,
-        tooltip="The ADC ceiling the frame is clipped at. The navigator still reads the camera's "
-        'own ceiling.',
-    ),
-    _ValueSpin(
-        key='signal_full_scale_frac',
-        label='Signal full-scale frac:',
-        value_range=(0.001, 10.0),
-        decimals=3,
-        step=0.05,
-        tooltip='Signal of 1.0 maps to this fraction of the full well.',
-    ),
-    _ValueSpin(
-        key='missing_data_rate',
-        label='Missing data rate:',
-        value_range=(0.0, 1.0),
-        decimals=3,
-        step=0.005,
-        tooltip="Fraction of pixels lost at random, each set to the instrument's missing-data "
-        'marker (0 on every shipped instrument).',
-    ),
-)
-
-
-class ArtifactsTabMixin(SimEditorBase):
-    """Builds and handles the Artifacts tab."""
-
-    def _build_artifacts_tab(self) -> QWidget:
-        """Build the scrollable Artifacts tab and return its container widget."""
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.addWidget(self._build_artifacts_switch_group())
-        layout.addWidget(self._build_detector_group())
-        self._mode_rows = {}
+        #: The panel of each mode, keyed by mode name.
+        self.modes: dict[str, ModePanel] = {}
+        self._widget = QWidget()
+        layout = QVBoxLayout(self._widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        #: The lines of a refusal that concern the block, hidden while there are none.
+        self.refusal = QLabel()
+        self.refusal.setWordWrap(True)
+        self.refusal.setStyleSheet('color: #c62828;')
+        self.refusal.hide()
+        layout.addWidget(self.refusal)
         for stage, title in _STAGE_TITLES:
-            layout.addWidget(self._build_mode_stage_group(stage, title))
-        self._refresh_artifact_mode_availability()
-        layout.addStretch()
+            group = QGroupBox(title)
+            stage_layout = QVBoxLayout(group)
+            for mode in ARTIFACT_MODES.values():
+                if mode.stage != stage:
+                    continue
+                panel = ModePanel(mode, on_edit=functools.partial(self._on_mode_edit, mode.name))
+                for row in panel.controls.all_rows().values():
+                    row.before_set = self._refresh
+                stage_layout.addWidget(panel.group)
+                self.modes[mode.name] = panel
+            layout.addWidget(group)
+        # The loaded block's keys that the panel does not edit, kept as loaded, and the
+        # order of the loaded keys, which a save keeps.
+        self._unowned: dict[str, Any] = {}
+        self._loaded_order: list[str] = []
+        # Whether the scene loaded an explicit empty block, which a save keeps until the
+        # operator edits the block.
+        self._loaded_empty = False
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(content)
-        self._artifacts_tab = scroll
-        return scroll
+    @property
+    def widget(self) -> QWidget:
+        """The mode groups and the refusal line, which the tab places below the noise panel."""
+        return self._widget
 
-    # ---- Instrument-defaults and adversarial switches ----
+    def _notify(self) -> None:
+        """Pass an edit of the block on, after which a save stops keeping a loaded empty block."""
+        self._loaded_empty = False
+        self._on_edit(self)
 
-    def _build_artifacts_switch_group(self) -> QGroupBox:
-        """Build the physical-signal-chain opt-in and adversarial-placement group."""
-        group = QGroupBox('Artifacts')
-        form = QFormLayout(group)
-        self._instrument_defaults_check = QCheckBox()
-        self._instrument_defaults_check.setToolTip(
-            "Turn on the emulated camera's physical signal chain at catalog "
-            'values (PSF, distortion residual, shot noise, dark / hot / bloom '
-            '/ banding / bias noise).'
-        )
-        self._instrument_defaults_check.setChecked(instrument_defaults_on(self.sim_params))
-        form.addRow('Instrument defaults:', self._instrument_defaults_check)
-        self._instrument_defaults_check.toggled.connect(self._on_instrument_defaults)
+    def _on_adversarial_edit(self) -> None:
+        """Drop the loaded false once the operator edits the switch."""
+        self._unowned.pop('adversarial', None)
+        self._notify()
 
-        self._adversarial_check = QCheckBox()
-        self._adversarial_check.setToolTip(
-            "Bias every enabled mode's stochastic placement onto the navigation "
-            'features (worst-case placement); uniform when off.'
-        )
-        self._adversarial_check.setChecked(self._adversarial_on())
-        form.addRow('Adversarial placement:', self._adversarial_check)
-        self._adversarial_check.toggled.connect(self._on_adversarial)
-        return group
+    def _on_mode_edit(self, name: str) -> None:
+        """Drop the value loaded for a mode that is not a map once the operator edits the mode."""
+        self._unowned.pop(name, None)
+        self._notify()
 
-    def _adversarial_on(self) -> bool:
-        """Whether the scene requests adversarial artifact placement."""
-        artifacts = self.sim_params.get('artifacts')
-        return isinstance(artifacts, dict) and bool(artifacts.get('adversarial', False))
+    def _groups_on(self) -> frozenset[str]:
+        """The groups of camera defaults whose check boxes are checked."""
+        checks = self.default_group_checks
+        return frozenset(name for name, check in checks.items() if check.isChecked())
 
-    def _instrument_defaults_on(self) -> bool:
-        """Whether the scene turns the instrument defaults on."""
-        return instrument_defaults_on(self.sim_params)
+    def _on_default_group(self, _checked: bool) -> None:
+        """Replace the loaded ``instrument_defaults`` value with the checked groups."""
+        self._loaded_defaults = None
+        self._notify()
 
-    def _on_instrument_defaults(self, checked: bool) -> None:
-        """Set or clear the instrument-defaults switch, keeping other keys.
+    def _refresh(self) -> None:
+        """Show the renderer's values for the scene as it is now, if validation accepts it."""
+        scene = self._scene()
+        try:
+            validate_scene(scene)
+        except SimSceneValidationError:
+            return
+        self.show_effective(scene)
 
-        The mode rows show the values the switch supplies, so they are refreshed.
+    def load(self, scene: Mapping[str, Any]) -> None:
+        """Show the scene's ``artifacts`` block in the controls."""
+        raw = scene.get(self.key)
+        block: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
+        self._loaded_order = list(block)
+        self._loaded_empty = isinstance(raw, Mapping) and not raw
+        self._loaded_defaults = block.get('instrument_defaults')
+        on = _instrument_default_value(self._loaded_defaults)
+        for name, check in self.default_group_checks.items():
+            check.blockSignals(True)
+            check.setChecked(name in on)
+            check.blockSignals(False)
+        # A loaded false stays in the unowned keys and shows as off until the operator
+        # edits the switch.
+        adversarial = block.get('adversarial')
+        self.adversarial.load(None if adversarial is False else adversarial)
+        owned = {'instrument_defaults'}
+        if adversarial is not False:
+            owned.add('adversarial')
+        for name, panel in self.modes.items():
+            values = block.get(name)
+            if isinstance(values, Mapping):
+                panel.load(values)
+                owned.add(name)
+            else:
+                panel.load(None)
+        self._unowned = {key: value for key, value in block.items() if key not in owned}
+        self.show_availability(scene)
+
+    def save(self, scene: dict[str, Any]) -> None:
+        """Write the block into the scene, or remove it when it is empty.
+
+        The keys keep the order in which the scene loaded them, and a new key follows.
         """
-        self._set_artifacts_switch('instrument_defaults', checked)
-        self._refresh_artifact_mode_availability()
-
-    def _on_adversarial(self, checked: bool) -> None:
-        """Set or clear the adversarial switch, keeping other keys."""
-        self._set_artifacts_switch('adversarial', checked)
-
-    # ---- artifacts-block helpers (the absent-key discipline) ----
-
-    def _artifacts_block(self) -> dict[str, Any]:
-        """Return the artifacts block, inserting an empty one if absent."""
-        block = self.sim_params.get('artifacts')
-        if not isinstance(block, dict):
-            block = {}
-            self.sim_params['artifacts'] = block
-        return block
-
-    def _prune_artifacts(self) -> None:
-        """Drop the artifacts block entirely once it holds no keys."""
-        block = self.sim_params.get('artifacts')
-        if isinstance(block, dict) and not block:
-            self.sim_params.pop('artifacts', None)
-
-    def _set_artifacts_switch(self, key: str, on: bool) -> None:
-        """Write a boolean switch key, or remove it (unchecked = absent)."""
-        if self._syncing:
-            return
-        if on:
-            self._artifacts_block()[key] = True
+        block = dict(self._unowned)
+        defaults: Any = self._loaded_defaults
+        if defaults is None:
+            on = self._groups_on()
+            if len(on) == len(INSTRUMENT_DEFAULT_GROUPS):
+                defaults = True
+            elif on:
+                defaults = [name for name in INSTRUMENT_DEFAULT_GROUPS if name in on]
+        if defaults is not None:
+            block['instrument_defaults'] = defaults
+        adversarial = self.adversarial.value()
+        if adversarial is not None:
+            block['adversarial'] = adversarial
+        for name, panel in self.modes.items():
+            values = panel.block()
+            if values is not None:
+                block[name] = values
+        ordered = {key: block[key] for key in self._loaded_order if key in block}
+        ordered.update(block)
+        if ordered or self._loaded_empty:
+            scene[self.key] = ordered
         else:
-            block = self.sim_params.get('artifacts')
-            if isinstance(block, dict):
-                block.pop(key, None)
-            self._prune_artifacts()
-        self._updater.request_update()
+            scene.pop(self.key, None)
 
-    def _mode_map(self, mode_name: str) -> dict[str, Any] | None:
-        """Return a mode's scene map, or None when its key is absent."""
-        block = self.sim_params.get('artifacts')
-        if isinstance(block, dict):
-            mode_map = block.get(mode_name)
-            if isinstance(mode_map, dict):
-                return mode_map
-        return None
+    def show_effective(self, scene: Mapping[str, Any]) -> None:
+        """Show the renderer's value of each unset parameter, and which modes and keys the
+        scene cannot use."""
+        values = artifacts_effective_values(scene)
+        for name, panel in self.modes.items():
+            panel.show_unset(values.get(name, {}))
+        self.show_availability(scene)
 
-    def _set_mode_enabled(self, mode_name: str, on: bool) -> None:
-        """Insert an empty mode map, or remove the mode key entirely."""
-        if self._syncing:
-            return
-        if on:
-            block = self._artifacts_block()
-            if not isinstance(block.get(mode_name), dict):
-                block[mode_name] = {}
-        else:
-            existing = self.sim_params.get('artifacts')
-            if isinstance(existing, dict):
-                existing.pop(mode_name, None)
-            self._prune_artifacts()
-        self._updater.request_update()
+    def show_availability(self, scene: Mapping[str, Any]) -> None:
+        """Gray out each mode that the scene cannot use, and the detector-artifacts group
+        when it turns on such a mode.
 
-    def _set_mode_param(self, mode_name: str, param_name: str, value: Any) -> None:
-        """Write one parameter key into an enabled mode's map."""
-        if self._syncing:
-            return
-        mode_map = self._mode_map(mode_name)
-        if mode_map is None:
-            return
-        mode_map[param_name] = value
-        self._updater.request_update()
-
-    def _remove_mode_param(self, mode_name: str, param_name: str) -> None:
-        """Remove one parameter key from an enabled mode's map."""
-        if self._syncing:
-            return
-        mode_map = self._mode_map(mode_name)
-        if mode_map is None:
-            return
-        mode_map.pop(param_name, None)
-        self._updater.request_update()
-
-    # ---- Mode rows ----
-
-    def _build_mode_stage_group(self, stage: str, title: str) -> QGroupBox:
-        """Build the group of generated mode rows for one rendering stage."""
-        group = QGroupBox(title)
-        layout = QVBoxLayout(group)
-        for mode in ARTIFACT_MODES.values():
-            if mode.stage != stage:
-                continue
-            row = ModeRow(mode, self)
-            self._mode_rows[mode.name] = row
-            layout.addWidget(row.group)
-        return group
-
-    def _refresh_artifact_mode_availability(self) -> None:
-        """Enable or disable each mode row for the scene's instrument and detector model.
-
-        The detector model is the one the scene renders with: its own
-        ``detector.detector_model``, else the camera's default in the scene's
-        readout mode, as the detector resolver reads it.  If the scene already
-        includes a mode and the mode then becomes unavailable, as on an instrument
-        change, the scene keeps it and scene validation reports it.  The mode's row
-        stays enabled until the author turns the mode off.
-        """
-        instrument = self.sim_params.get('instrument')
-        detector = self.sim_params.get('detector')
-        model = resolve_detector_model(instrument, detector if isinstance(detector, dict) else None)
-        for row in self._mode_rows.values():
-            row.apply_availability(instrument, model)
-
-    # ---- Detector override group ----
-
-    def _detector_defaults(self, binning: int) -> Detector:
-        """The selected instrument's detector defaults in one readout mode.
-
-        Where the readout mode sets a key, its value replaces the native one, as
-        the detector resolver merges them, so a readout mode with its own default
-        gain state or quantization shows that default.
+        The scene need not pass validation, so a camera or binning change grays the modes
+        and the keys at once.
 
         Parameters:
-            binning: The scene's readout-mode binning.
+            scene: A scene mapping.
         """
-        return resolve_detector_defaults(self.sim_params.get('instrument'), binning)
+        reasons = artifact_mode_reasons(scene)
+        keys = _unused_mode_keys(scene)
+        camera_modes = _camera_modes(scene)
+        group_on = 'detector_artifacts' in self._groups_on()
+        for name, panel in self.modes.items():
+            panel.show_availability(
+                reasons.get(name),
+                camera_default=group_on and name in camera_modes,
+                keys=keys.get(name, {}),
+            )
+        blocked = sorted(name for name in camera_modes if name in reasons)
+        check = self.default_group_checks['detector_artifacts']
+        tip = _DEFAULT_GROUP_WIDGETS['detector_artifacts'][1]
+        if blocked:
+            tip = (
+                'The camera entry lists modes that this scene cannot use: '
+                f'{", ".join(blocked)}.\n\n{tip}'
+            )
+        check.setToolTip(tip)
+        check.setEnabled(not blocked or check.isChecked())
 
-    def _detector_block(self) -> dict[str, Any]:
-        """The scene's ``detector`` block, or an empty mapping when the scene has none."""
-        detector = self.sim_params.get('detector')
-        return dict(detector) if isinstance(detector, dict) else {}
+    def show_refusal(self, error: SimSceneValidationError | None) -> None:
+        """Show each line of a refusal about the ``artifacts`` block or an artifact mode.
 
-    def _build_detector_group(self) -> QGroupBox:
-        """Build the detector-override group (per-key discipline)."""
-        group = QGroupBox('Detector override')
-        group.setCheckable(True)
-        form = QFormLayout(group)
-        detector = self.sim_params.get('detector')
-
-        # The spin's range follows the instrument's cataloged gain states; see
-        # _set_gain_state_range.
-        self._detector_gain_state_spin = QSpinBox()
-        self._detector_gain_state_spin.setToolTip(
-            "Electron-chain gain state; the range spans the instrument's cataloged "
-            'states. Written to the scene only when edited.'
-        )
-        form.addRow('Gain state:', self._detector_gain_state_spin)
-
-        self._detector_binning_combo = QComboBox()
-        self._detector_binning_combo.setToolTip(
-            'Readout-mode binning: each frame pixel sums a b-by-b block of native pixels. '
-            "Lists the instrument's cataloged modes. Written to the scene only when edited."
-        )
-        form.addRow('Binning:', self._detector_binning_combo)
-
-        self._detector_model_combo = QComboBox()
-        self._detector_model_combo.addItems(list(DETECTOR_MODELS))
-        self._detector_model_combo.setToolTip(
-            'ccd electron chain or vidicon DN chain. Written to the scene only when edited.'
-        )
-        form.addRow('Detector model:', self._detector_model_combo)
-
-        self._detector_value_spins = {}
-        for value_spin in _VALUE_SPINS:
-            spin = QDoubleSpinBox()
-            spin.setDecimals(value_spin.decimals)
-            spin.setRange(*value_spin.value_range)
-            spin.setSingleStep(value_spin.step)
-            spin.setToolTip(f'{value_spin.tooltip} Written to the scene only when edited.')
-            form.addRow(value_spin.label, spin)
-            self._detector_value_spins[value_spin.key] = spin
-
-        self._detector_full_well_spin = QDoubleSpinBox()
-        self._detector_full_well_spin.setRange(0.0, 1.0e6)
-        self._detector_full_well_spin.setDecimals(2)
-        self._detector_full_well_spin.setSpecialValueText('camera default')
-        self._detector_full_well_spin.setToolTip(
-            'The full well of a native pixel, in DN. Written to the scene only when edited.'
-        )
-        form.addRow('Full well (DN):', self._detector_full_well_spin)
-
-        self._detector_exposure_ref_spin = QDoubleSpinBox()
-        self._detector_exposure_ref_spin.setRange(0.001, 10000.0)
-        self._detector_exposure_ref_spin.setDecimals(4)
-        self._detector_exposure_ref_spin.setSingleStep(0.1)
-        self._detector_exposure_ref_spin.setToolTip(
-            'Exposure (sec) the signal full-scale fraction references. '
-            'Written to the scene only when edited.'
-        )
-        form.addRow('Exposure ref (sec):', self._detector_exposure_ref_spin)
-
-        self._detector_quantization_combo = QComboBox()
-        self._detector_quantization_combo.addItems(list(QUANTIZATION_MODES))
-        self._detector_quantization_combo.setToolTip(
-            'ADC quantization sub-mode. Written to the scene only when edited.'
-        )
-        form.addRow('Quantization:', self._detector_quantization_combo)
-
-        self._detector_downlink_combo = QComboBox()
-        self._detector_downlink_combo.setToolTip(
-            'The table the sqrt_lut quantization decodes through. '
-            f"Choose '{_CAMERA_DEFAULT_TABLE}' to use the camera's own table. "
-            'Written to the scene only when edited.'
-        )
-        form.addRow('Downlink table:', self._detector_downlink_combo)
-
-        self._detector_contour_step_spin = QSpinBox()
-        self._detector_contour_step_spin.setRange(0, 255)
-        self._detector_contour_step_spin.setSpecialValueText(f'default ({DEFAULT_CONTOUR_STEP})')
-        self._detector_contour_step_spin.setToolTip(
-            'The DN step the contour_8bit quantization posterizes to. '
-            'Written to the scene only when edited.'
-        )
-        form.addRow('Contour step (DN):', self._detector_contour_step_spin)
-
-        self._detector_group = group
-        self._set_detector_widget_values()
-        group.setChecked(isinstance(detector, dict))
-        # Connect after the initial values so the build does not write.
-        self._detector_gain_state_spin.valueChanged.connect(self._on_detector_gain_state)
-        self._detector_binning_combo.currentTextChanged.connect(self._on_detector_binning)
-        for key, spin in self._detector_value_spins.items():
-            spin.valueChanged.connect(partial(self._on_detector_value, key))
-        self._detector_full_well_spin.valueChanged.connect(self._on_detector_full_well)
-        self._detector_exposure_ref_spin.valueChanged.connect(self._on_detector_exposure_ref)
-        self._detector_model_combo.currentTextChanged.connect(self._on_detector_model)
-        self._detector_quantization_combo.currentTextChanged.connect(self._on_detector_quantization)
-        self._detector_downlink_combo.currentIndexChanged.connect(self._on_detector_downlink_table)
-        self._detector_contour_step_spin.valueChanged.connect(self._on_detector_contour_step)
-        group.toggled.connect(self._on_detector_group_toggled)
-        return group
-
-    def _set_detector_widget_values(self) -> None:
-        """Show each detector key's scene value, or the instrument's detector default.
-
-        Only display state: nothing is written back to ``sim_params``, so a
-        key the operator never edits stays absent and keeps tracking the
-        detector defaults.
+        The modes follow the scene's camera and detector chain even while the scene is
+        refused, so a camera change grays the modes that the new camera cannot use.
         """
-        binning = int(self._detector_block().get('binning', 1))
-        self._set_binning_choices(binning)
-        self._show_readout_mode_values(binning)
-        self._set_downlink_table_choices()
-        self._detector_full_well_spin.setValue(
-            float(self._detector_block().get('full_well_dn', 0.0))
-        )
-        self._detector_contour_step_spin.setValue(
-            int(self._detector_block().get('contour_step', 0))
-        )
+        lines: list[str] = []
+        if error is not None:
+            scene = self._scene()
+            self.show_availability(scene)
+            for line in str(error).splitlines():
+                _, _, rest = line.partition(': ')
+                about_block = rest.partition(':')[0] == self.key or rest.startswith('artifacts ')
+                if about_block or 'artifacts.' in rest or 'artifact mode' in rest:
+                    lines.append(rest)
+        self.refusal.setText('\n'.join(lines))
+        self.refusal.setVisible(bool(lines))
 
-    def _show_readout_mode_values(self, binning: int) -> None:
-        """Show each detector key other than the binning, under one readout mode.
 
-        If the scene sets a key, its widget shows the scene's value; otherwise the
-        widget shows the instrument's default in that readout mode.  Only display
-        state.
+def build_artifacts_tab(
+    artifacts: ArtifactsPanel, detector: BlockPanel, noise: BlockPanel
+) -> QScrollArea:
+    """Lay out the Artifacts tab: the switches, the detector and noise panels, and the modes.
 
-        Parameters:
-            binning: The readout-mode binning the defaults come from.
-        """
-        block = self._detector_block()
-        detector_defaults = self._detector_defaults(binning)
-        gain_state = int(block.get('gain_state', detector_defaults.default_gain_state or 0))
-        self._set_gain_state_range(detector_defaults, gain_state)
-        self._detector_gain_state_spin.setValue(gain_state)
-        model = str(block.get('detector_model', detector_defaults.detector_model))
-        model_index = self._detector_model_combo.findText(model)
-        if model_index >= 0:
-            self._detector_model_combo.setCurrentIndex(model_index)
-        for key, spin in self._detector_value_spins.items():
-            spin.setValue(float(block.get(key, getattr(detector_defaults, key))))
-        self._detector_exposure_ref_spin.setValue(
-            float(block.get('exposure_ref_sec', detector_defaults.exposure_ref_sec))
-        )
-        quantization = str(block.get('quantization', detector_defaults.quantization))
-        quantization_index = self._detector_quantization_combo.findText(quantization)
-        if quantization_index >= 0:
-            self._detector_quantization_combo.setCurrentIndex(quantization_index)
+    The tab scrolls up and down only, so each group stretches to the tab's width and no
+    wider.
 
-    def _set_gain_state_range(self, detector_defaults: Detector, gain_state: int) -> None:
-        """Span the gain-state spin over the instrument's cataloged states.
+    Parameters:
+        artifacts: The ``artifacts`` panel.
+        detector: The ``detector`` panel.
+        noise: The ``noise`` panel.
 
-        The catalog requires an instrument's gain states to be contiguous
-        integers, so the range from the lowest to the highest holds exactly the
-        cataloged states.  If the scene's state lies outside it, the range widens
-        to hold it, so the widget shows what the scene says and validation reports
-        it.  If the instrument has no gain table (a vidicon), its single state is 0.
-
-        Parameters:
-            detector_defaults: The instrument's detector defaults.
-            gain_state: The state the spin is about to show.
-        """
-        states = {*(detector_defaults.gain_e_per_dn_by_state or {0: 1.0}), gain_state}
-        self._detector_gain_state_spin.setRange(min(states), max(states))
-
-    def _set_binning_choices(self, binning: int) -> None:
-        """List the instrument's cataloged binnings and select ``binning``.
-
-        A scene binning the instrument doesn't catalog is listed too, so the
-        widget shows what the scene says and validation reports it.
-        """
-        choices = list(cataloged_binnings(self.sim_params.get('instrument')))
-        if binning not in choices:
-            choices.append(binning)
-        self._detector_binning_combo.clear()
-        self._detector_binning_combo.addItems([str(choice) for choice in sorted(choices)])
-        self._detector_binning_combo.setCurrentText(str(binning))
-
-    def _set_downlink_table_choices(self) -> None:
-        """List the instrument's downlink tables and select the scene's.
-
-        The first choice stands for an absent key and is selected when the scene sets
-        no table.  If the scene sets a table the instrument doesn't list, that table is
-        listed too, so the widget shows what the scene says and validation reports it.
-        """
-        selected = self._detector_block().get('downlink_table')
-        choices = list(downlink_table_names(self.sim_params.get('instrument')))
-        if selected is not None and str(selected) not in choices:
-            choices.append(str(selected))
-        combo = self._detector_downlink_combo
-        combo.clear()
-        combo.addItems([_CAMERA_DEFAULT_TABLE, *choices])
-        combo.setCurrentIndex(0 if selected is None else choices.index(str(selected)) + 1)
-
-    def _refresh_detector_defaults(self) -> None:
-        """Refresh the displayed detector defaults after an instrument change.
-
-        Restores the caller's _syncing state on exit, so a refresh nested
-        inside a wider sync never re-enables widget writes early.
-        """
-        was_syncing = self._syncing
-        self._syncing = True
-        try:
-            self._set_detector_widget_values()
-        finally:
-            self._syncing = was_syncing
-
-    def _set_detector_key(self, key: str, value: Any) -> None:
-        """Write one detector key, preserving every other authored key."""
-        if self._syncing or not self._detector_group.isChecked():
-            return
-        detector = self.sim_params.get('detector')
-        if not isinstance(detector, dict):
-            detector = {}
-            self.sim_params['detector'] = detector
-        detector[key] = value
-        self._updater.request_update()
-
-    def _remove_detector_key(self, key: str) -> None:
-        """Remove one detector key, preserving every other authored key."""
-        if self._syncing or not self._detector_group.isChecked():
-            return
-        detector = self.sim_params.get('detector')
-        if isinstance(detector, dict) and key in detector:
-            del detector[key]
-            self._updater.request_update()
-
-    def _on_detector_group_toggled(self, on: bool) -> None:
-        """Insert an empty detector block, or remove the block entirely.
-
-        The block starts empty so unedited keys stay absent (the detector
-        defaults keep applying); each widget edit then writes only its key.
-        Turning the group on shows the new block's values, so no widget keeps
-        an edit the removed block held.
-        """
-        if self._syncing:
-            return
-        if on:
-            if not isinstance(self.sim_params.get('detector'), dict):
-                self.sim_params['detector'] = {}
-            self._refresh_detector_defaults()
-        else:
-            self.sim_params.pop('detector', None)
-        self._refresh_artifact_mode_availability()
-        self._updater.request_update()
-
-    def _on_detector_gain_state(self, value: int) -> None:
-        """Write the gain state on a spin edit."""
-        self._set_detector_key('gain_state', int(value))
-
-    def _on_detector_binning(self, text: str) -> None:
-        """Write the readout-mode binning on a selection, then show that mode's defaults.
-
-        Every other key's display is refreshed, so an unedited gain state or
-        quantization shows what the scene renders with in the new mode.  The mode
-        rows follow the detector model of the new readout mode.
-        """
-        if not text or self._syncing:
-            return
-        self._set_detector_key('binning', int(text))
-        self._syncing = True
-        try:
-            self._show_readout_mode_values(int(self._detector_block().get('binning', 1)))
-        finally:
-            self._syncing = False
-        self._refresh_artifact_mode_availability()
-
-    def _on_detector_value(self, key: str, value: float) -> None:
-        """Write a plain detector value on a spin edit."""
-        self._set_detector_key(key, float(value))
-
-    def _on_detector_full_well(self, value: float) -> None:
-        """Write the full well, or remove it at the spin's 'camera default' value."""
-        if value > 0.0:
-            self._set_detector_key('full_well_dn', float(value))
-        else:
-            self._remove_detector_key('full_well_dn')
-
-    def _on_detector_exposure_ref(self, value: float) -> None:
-        """Write the reference exposure on a spin edit."""
-        self._set_detector_key('exposure_ref_sec', float(value))
-
-    def _on_detector_model(self, text: str) -> None:
-        """Write the detector model on a combo edit, then refresh the mode rows.
-
-        If the new model's chain can't render a mode, the mode's row is disabled;
-        if it can, the row is enabled again.
-        """
-        self._set_detector_key('detector_model', text or 'ccd')
-        self._refresh_artifact_mode_availability()
-
-    def _on_detector_quantization(self, text: str) -> None:
-        """Write the quantization sub-mode on a combo edit."""
-        self._set_detector_key('quantization', text or 'exact')
-
-    def _on_detector_downlink_table(self, index: int) -> None:
-        """Write the downlink table on a selection, or remove it on the first choice.
-
-        Removing the key lets the author drop a table once the scene no longer
-        quantizes with ``sqrt_lut``, without clearing the whole detector block.  The
-        choices are then rebuilt, so a table the instrument doesn't list is no longer
-        offered.
-        """
-        if index < 0 or self._syncing:
-            return
-        if index == 0:
-            self._remove_detector_key('downlink_table')
-            self._syncing = True
-            try:
-                self._set_downlink_table_choices()
-            finally:
-                self._syncing = False
-        else:
-            self._set_detector_key('downlink_table', self._detector_downlink_combo.itemText(index))
-
-    def _on_detector_contour_step(self, value: int) -> None:
-        """Write the contour step, or remove it at the spin's 'default' value."""
-        if value > 0:
-            self._set_detector_key('contour_step', int(value))
-        else:
-            self._remove_detector_key('contour_step')
-
-    # ---- Scene-load sync ----
-
-    def _sync_artifacts_from_params(self) -> None:
-        """Rebuild every Artifacts-tab widget from the current sim_params."""
-        self._syncing = True
-        try:
-            self._instrument_defaults_check.setChecked(instrument_defaults_on(self.sim_params))
-            self._adversarial_check.setChecked(self._adversarial_on())
-            self._set_detector_widget_values()
-            self._detector_group.setChecked(isinstance(self.sim_params.get('detector'), dict))
-            for row in self._mode_rows.values():
-                row.sync()
-        finally:
-            self._syncing = False
-        self._refresh_artifact_mode_availability()
+    Returns:
+        The tab's scroll area.
+    """
+    content = QWidget()
+    layout = QVBoxLayout(content)
+    layout.addWidget(artifacts.switches)
+    layout.addWidget(detector.widget)
+    layout.addWidget(noise.widget)
+    layout.addWidget(artifacts.widget)
+    layout.addStretch()
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    scroll.setWidget(content)
+    return scroll

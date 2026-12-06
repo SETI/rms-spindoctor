@@ -44,6 +44,9 @@ class BodyDiscDiagnostics:
         used_gradient: True if gradient mode was selected by ``auto``.
         body_count: Number of BODY_DISC features fused into the combined
             template.
+        outside_light_shift_px: How far in pixels the answer moved when the light
+            far from the template was replaced by the sky level; added in quadrature
+            to the translation sigma.
     """
 
     ncc_peak: float = 0.0
@@ -52,6 +55,7 @@ class BodyDiscDiagnostics:
     consistency_ratio: float = 0.0
     used_gradient: bool = False
     body_count: int = 0
+    outside_light_shift_px: float = 0.0
     CURATOR_FIELDS: ClassVar[dict[str, str | None]] = {
         'ncc_peak': 'ncc_peak',
         'peak_to_runner_up_ratio': 'peak_to_runner_up_ratio',
@@ -59,6 +63,7 @@ class BodyDiscDiagnostics:
         'consistency_ratio': 'consistency_ratio',
         'used_gradient': 'used_gradient',
         'body_count': 'body_count',
+        'outside_light_shift_px': 'outside_light_shift_px',
     }
 
 

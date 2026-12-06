@@ -162,17 +162,22 @@ reported sigma. Three shared corrections restore calibration:
     :func:`~spindoctor.nav_technique.nav_technique.add_model_error_floor`
     adds a configured ``model_error_floor_px**2`` to the translation
     diagonal in quadrature. Each technique reads its own floor from its
-    ``tuning`` block: a technique whose tuning is typed declares
-    ``model_error_floor_px`` as a field of its tuning type, and the others read
-    it with :func:`~spindoctor.nav_technique.nav_technique.load_model_error_floor`;
+    ``tuning`` block, where its tuning type declares ``model_error_floor_px``;
     the shipped values were fitted so that the 2-sigma coverage of the
     reported sigmas matches planted-truth recovery on the simulation
-    campaign (the provenance notes live alongside the values in
-    ``config_510_techniques.yaml``).
+    campaign. The star unique match floor was measured on real star fields
+    instead, against each frame's independent multi-star pointing fix. Of
+    379 answers, the seven that matched the wrong stars were left out, and
+    the floor was chosen on two thirds of the frames (250 answers) so that
+    no more of them lie beyond a Mahalanobis distance of 3 than a two-axis
+    Gaussian predicts; the other 122 were held out as the check. The floor
+    says nothing about an answer that matched the wrong stars. The
+    provenance notes live alongside the values in
+    ``config_300_navigation_techniques.yaml``.
 
 **Size-scaled NCC terms.**
     The correlation techniques additionally carry
-    :class:`~spindoctor.nav_technique.nav_technique.NCCCovarianceTuning`:
+    :class:`~spindoctor.nav_technique.technique_tuning.NCCCovarianceTuning`:
     a size-proportional silhouette-error term (``model_error_size_frac``
     times the template extent -- a coherent shape mismatch displaces the
     peak by a roughly fixed fraction of the extent) and a
@@ -202,8 +207,13 @@ Each member's information matrix is the pseudo-inverse of its covariance;
 summing information and re-inverting yields both the fused offset and the
 fused covariance, cross terms included. A 3-DoF group's rotation angle is
 combined on the circle (precision-weighted circular mean) rather than as a
-plain coordinate; the fused covariance itself still comes from the full
-information-form merge. The combine assumes its members are independent
+plain coordinate. Each angle is weighted by the inverse of the angle variance
+its technique reports, the covariance's angle diagonal. The shift-angle cross
+terms stay out of the weights: an offset stated about the boresight correlates
+its shift with its angle through the lever arm from the technique's own pivot,
+and counting that would let a feature far from the boresight outweigh one near
+it that knows the angle just as well. The fused covariance itself still comes
+from the full information-form merge. The combine assumes its members are independent
 estimators; the resolution step that drops or collapses correlated members
 before the merge (so shared error sources are not double counted, which
 would over-tighten the fused covariance) is specified in
@@ -225,8 +235,8 @@ From the fused covariance the result derives:
 - :attr:`~spindoctor.nav_orchestrator.nav_result.NavResult.sigma_rotation_rad`
   -- from the rotation diagonal, when rotation was fitted;
 - the ``confidence_rank`` tier, whose ``max_sigma_px`` requirement is
-  checked against the larger per-axis sigma (the
-  ``orchestrator.ensemble.tier_thresholds`` configuration): a result can be
+  checked against the major semi-axis of the translation error ellipse (the
+  ``navigation.orchestrator.ensemble.tier_thresholds`` configuration): a result can be
   confident but too imprecise to earn a tier
   (``final_sigma_above_threshold``).
 

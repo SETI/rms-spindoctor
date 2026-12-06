@@ -23,35 +23,32 @@ optics:
     match_navigator: true
 bodies: []
 stars:
-  - {name: F1, v: 55.5, u: 70.5, vmag: 3.0}
-  - {name: F2, v: 145.5, u: 130.5, vmag: 3.0}
-  - {name: F3, v: 70.5, u: 145.5, vmag: 3.0}
-  - {name: F4, v: 130.5, u: 55.5, vmag: 3.0}
-  - {name: F5, v: 50.5, u: 110.5, vmag: 3.0}
-  - {name: F6, v: 150.5, u: 90.5, vmag: 3.0}
-  - {name: F7, v: 112.5, u: 152.5, vmag: 3.0}
-  - {name: F8, v: 88.5, u: 48.5, vmag: 3.0}
-  - {name: F9, v: 155.5, u: 140.5, vmag: 3.0}
-  - {name: F10, v: 45.5, u: 60.5, vmag: 3.0}
-  - {name: F11, v: 140.5, u: 115.5, vmag: 3.0}
-  - {name: F12, v: 60.5, u: 85.5, vmag: 3.0}
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+  - {name: F1, v: 55.5, u: 70.5, vmag: 6.14}
+  - {name: F2, v: 145.5, u: 130.5, vmag: 6.14}
+  - {name: F3, v: 70.5, u: 145.5, vmag: 6.14}
+  - {name: F4, v: 130.5, u: 55.5, vmag: 6.14}
+  - {name: F5, v: 50.5, u: 110.5, vmag: 6.14}
+  - {name: F6, v: 150.5, u: 90.5, vmag: 6.14}
+  - {name: F7, v: 112.5, u: 152.5, vmag: 6.14}
+  - {name: F8, v: 88.5, u: 48.5, vmag: 6.14}
+  - {name: F9, v: 155.5, u: 140.5, vmag: 6.14}
+  - {name: F10, v: 45.5, u: 60.5, vmag: 6.14}
+  - {name: F11, v: 140.5, u: 115.5, vmag: 6.14}
+  - {name: F12, v: 60.5, u: 85.5, vmag: 6.14}
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 1.37
-# Known error: the fused translation is (5.01, -4.06) px, 4.97 px from the
-# planted (1.43, -0.61).  The roll is fitted about the corner of the extended
-# field of view, but the renderer turns the stars about the boresight (#434).
-# Over 16 noise seeds (the committed one and 101, 202, ..., 1515) the error runs
-# 4.967 to 4.975 px, a spread of 0.008 px.  Each end of the band sits a margin
-# of max(0.05 px, a fifth of the spread) outside, giving [4.917, 5.026] px.  A
-# fix to the rotation center drops the error out of the band, and the scene
-# fails until the check is retired.  test_sim_algorithmic_invariants checks the
-# recovered roll itself.
+# The fused translation recovers the planted (1.43, -0.61).  The roll is fitted about
+# the boresight, the same pivot the renderer turns the stars about, so the offset is
+# reported about the boresight and carries no error from the roll.
+# Over 24 draws (the committed seed, random_seed and noise_seed) the error runs 0.000 to
+# 0.001 px, and the fused error stays under 0.01 sigma.  test_sim_algorithmic_invariants
+# checks the recovered roll itself.
 expected:
   status: success
-  confidence_tier: medium
-  known_offset_error_px: 4.9715
-  known_offset_error_tol_px: 0.0545
+  confidence_tier: high
+  techniques:
+    fused:
+      tolerance: {error_px: 0.001, worst_px: 0.002, spread_px: 0.001, margin_px: 0.05}

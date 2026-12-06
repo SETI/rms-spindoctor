@@ -8,12 +8,13 @@ editor asks for it at the same moment as the full render of the picture, once th
 user has stopped editing, and the verdict line fills in when it finishes.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from PyQt6.QtCore import QObject
 
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
+from spindoctor.sim.instruments.navigator_link import scene_camera_block
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.ui.sim_editor.frame_status import frame_units_summary
 from spindoctor.ui.sim_editor.worker import LatestRequestRunner
@@ -41,28 +42,8 @@ def navigated_frame_summary(sim_params: dict[str, Any]) -> str:
         SimSceneValidationError: If the scene fails validation.
     """
     image, _ = render_scene(sim_params, ignore_offset=False)
-    inst_config = resolve_sim_inst_config(
-        DEFAULT_CONFIG,
-        sim_params.get('instrument'),
-        sim_params.get('instrument_config'),
-    )
+    inst_config = scene_camera_block(DEFAULT_CONFIG, sim_params)
     return frame_units_summary(image, inst_config)
-
-
-def _summarize(sim_params: dict[str, Any]) -> str:
-    """Call :func:`navigated_frame_summary` for the worker.
-
-    The runner holds this wrapper rather than the function itself, so a test can
-    replace :func:`navigated_frame_summary` in this module and the worker calls the
-    replacement.
-
-    Parameters:
-        sim_params: The worker's copy of the scene.
-
-    Returns:
-        The navigated frame's status text.
-    """
-    return navigated_frame_summary(sim_params)
 
 
 class VerdictRunner(LatestRequestRunner):
@@ -71,10 +52,17 @@ class VerdictRunner(LatestRequestRunner):
     ``ready`` carries the request's scene and the status text.
     """
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        parent: QObject | None = None,
+        *,
+        work: Callable[[dict[str, Any]], str] = navigated_frame_summary,
+    ) -> None:
         """Create an idle runner.
 
         Parameters:
             parent: The owning Qt object (the editor window).
+            work: The function that renders the worker's copy of the scene as the
+                navigator reads it and describes the frame.
         """
-        super().__init__(parent, work=_summarize, description='Navigated-frame verdict render')
+        super().__init__(parent, work=work, description='Navigated-frame verdict render')

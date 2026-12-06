@@ -1,0 +1,51 @@
+schema_version: 1
+image_id: W1449079117_1_CALIB
+mission: COISS            # COISS | VGISS | GOSSI | NHLORRI
+camera: WAC              # NAC | WAC | SSI | NA | WA | LORRI
+filter_combo: 'CL1+RED'          # canonicalized: filters sorted, '+'-joined
+image_url: 'pds3://calibrated/COISS_1xxx/COISS_1009/data/1449071343_1449079877/W1449079117_1_CALIB.IMG'
+
+scene_tags:
+  - star_dominated                     # First tag is the primary class;
+                                       # must match the directory the
+                                       # sidecar lives in.
+
+ground_truth:
+  offset_dv_px: 3.5579
+  offset_du_px: 0.4812
+  offset_uncertainty_px: 1.0           # 1sigma marginal; tighten
+                                       # for bright stars / sharp limbs.
+  source: operator_verified
+  operator: rfrench
+  verified_date: 2026-04-30
+  ui_version: 'spindoctor 0.1.dev25'
+  notes: |
+    Single star (Vega) in FOV.
+    RED filter.
+    The single-inlier tier cap holds this one-star, no-cross-check solution at success/medium (fused (2.577, -0.332), confidence 0.502); the operator confirmed Vega sits in its predicted box.
+
+    Re-pinned 2026-10-31 (operator decision): confidence_tier
+    medium -> low. The offset is unchanged or closer to truth;
+    the answer rests on a single star, and a one-star answer is
+    capped at low.
+
+    Re-pinned 2026-11-28 (operator decision, PR #1304):
+    confidence_tier low -> medium and primary_technique
+    StarUniqueMatchNav -> StarRefineNav. Cassini now has a photometric
+    star limit measured on tour star fields, which predicts more stars
+    in this frame than the old rule of thumb did; the star techniques
+    now lead the answer, which stays within tolerance (0.23 px in v
+    and 0.11 px in u from truth).
+
+    Moved 2026-11-28 (PR #1304) from one_bright_star_no_body to
+    star_dominated: the measured limit predicts 3 usable stars, Vega
+    and two fainter ones, and the refine matches all 3, so the answer
+    no longer rests on one star and the one-star tier cap does not
+    apply.
+
+expected:
+  status: success                           # success | failed | conflicted
+  confidence_tier: medium             # high | medium | low | failed
+  primary_technique: StarRefineNav  # e.g. BodyLimbNav
+  techniques_must_run: [StarUniqueMatchNav]
+  techniques_must_skip: []

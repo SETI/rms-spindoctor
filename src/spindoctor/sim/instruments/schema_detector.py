@@ -3,9 +3,14 @@
 An entry's ``detector`` block (:class:`Detector`) holds the values of its detector
 chain, and each of its ``readout_modes`` (:class:`ReadoutMode`) holds the detector
 values one binning changes.  A readout mode may state any detector key except the
-three that belong to the detector as a whole, and each key it leaves out keeps the
+four that belong to the detector as a whole, and each key it leaves out keeps the
 unbinned value.  :meth:`Detector.with_readout_mode` merges one over the other.  The
 rest of an entry's schema is in :mod:`spindoctor.sim.instruments.schema`.
+
+Each detector value has one type, declared here, such as :data:`BiasDn`.  The
+detector block, a readout mode, and a scene's ``detector`` and ``noise`` blocks
+(:mod:`spindoctor.sim.scene.truth_detector`) all type the value with it, so the
+value has one range wherever it is written.
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Annotated, Any
 
+import numpy as np
 from pydantic import AfterValidator
 
 from spindoctor.schema import (
@@ -27,19 +33,37 @@ from spindoctor.schema import (
     Unit,
 )
 from spindoctor.schema.errors import RangeError
-from spindoctor.sim.artifact_modes import DetectorModel, QuantizationMode
+from spindoctor.sim.artifact_modes.params import DetectorModel, QuantizationMode
 
 __all__ = [
+    'BiasDn',
+    'CalibrationColumnResidualE',
+    'CalibrationPixelResidualE',
+    'CosmicRayAmplitudeE',
+    'CosmicRayEventsPerPixelPerSec',
+    'CosmicRayReadoutDwellSec',
+    'CosmicRaySpreadPx',
+    'DarkCurrentEPerSec',
     'Detector',
+    'ExposureRefSec',
+    'FullWellDn',
+    'GainState',
     'GainTable',
+    'MissingDataRate',
+    'ReadNoiseLineDn',
+    'ReadNoisePixelDn',
     'ReadoutMode',
     'ReadoutModes',
+    'SaturationDn',
+    'ShutterOffsetSec',
+    'SignalFullScaleFrac',
     'VidiconChain',
 ]
 
 # The electron-chain keys a CCD entry carries.
 _CCD_REQUIRED: tuple[str, ...] = (
     'full_well_e',
+    'signal_full_scale_e',
     'gain_e_per_dn_by_state',
     'default_gain_state',
     'read_noise_e',
@@ -47,8 +71,18 @@ _CCD_REQUIRED: tuple[str, ...] = (
 )
 
 # The detector keys a readout mode cannot change: a readout mode bins the same
-# detector, so its model and its vidicon chain are the unbinned mode's.
-_READOUT_FIXED_KEYS: tuple[str, ...] = ('detector_model', 'vidicon')
+# detector, so its model, its vidicon chain, and its exposure timing are the
+# unbinned mode's.
+_READOUT_FIXED_KEYS: tuple[str, ...] = (
+    'detector_model',
+    'vidicon',
+    'extra_integration_sec',
+    'shutter_offset_sec',
+)
+
+# The number of evenly spaced points across the detector at which a shutter offset's
+# range is checked.
+_SHUTTER_OFFSET_CHECK_POINTS = 1025
 
 
 def _non_negative_key(value: int) -> int:
@@ -88,6 +122,81 @@ def _has_unbinned_mode(modes: dict[int, Any]) -> dict[int, Any]:
     return modes
 
 
+#: The reference exposure, in seconds, at which a signal of 1.0 fills the scaled well.
+ExposureRefSec = Positive
+#: The bias pedestal, in DN.
+BiasDn = NonNeg
+#: The ADC ceiling, in DN, at which the frame is clipped.
+SaturationDn = Positive
+#: The DN full scale of the vidicon chain, or a CCD pixel's full well in DN.
+FullWellDn = Positive
+#: The fraction of the well that a signal of 1.0 fills at the reference exposure.
+SignalFullScaleFrac = Positive
+#: The fraction of the pixels lost at random in the downlink.
+MissingDataRate = Unit
+# The cosmic-ray rate, the cosmic-ray spread, and the dark current each type a camera
+# value, stated per native pixel, and a scene value, stated per frame pixel, so a
+# binned frame reads the two in different units.  Their range is only "not negative",
+# which fits both; a tighter physical bound would fit only one of them.
+#: The expected cosmic-ray events per pixel per second.
+CosmicRayEventsPerPixelPerSec = NonNeg
+#: The time, in seconds, the frame sits exposed to cosmic rays during readout.
+CosmicRayReadoutDwellSec = NonNeg
+#: The smallest charge a cosmic ray deposits, in electrons.
+CosmicRayAmplitudeE = NonNeg
+#: The sigma, in pixels, of a cosmic-ray hit's diffusion.
+CosmicRaySpreadPx = NonNeg
+#: The dark current, in electrons per second.
+DarkCurrentEPerSec = NonNeg
+#: The calibration's residual column pattern, in electrons.
+CalibrationColumnResidualE = NonNeg
+#: The calibration's residual per-pixel noise, in electrons.
+CalibrationPixelResidualE = NonNeg
+#: The vidicon's per-line read noise, in DN.
+ReadNoiseLineDn = NonNeg
+#: The vidicon's per-pixel read noise, in DN.
+ReadNoisePixelDn = NonNeg
+#: An electron-chain gain state.
+GainState = NonNegInt
+
+
+def _extra_integration_range(value: float) -> float:
+    """Return an extra integration time if it lies in [0, 0.1) seconds, else raise.
+
+    A camera's timing slack is a few milliseconds at most, so the bound refuses
+    such a value written in milliseconds.
+    """
+    if not 0.0 <= value < 0.1:
+        raise RangeError('a number of seconds in [0, 0.1)')
+    return value
+
+
+#: The time, in seconds, a detector collects light beyond the commanded exposure.
+ExtraIntegrationSec = Annotated[Float, AfterValidator(_extra_integration_range)]
+
+
+def _shutter_offset_range(coefficients: list[float]) -> list[float]:
+    """Return a shutter offset's coefficients if the offset lies in [0, 0.1) s, else raise.
+
+    The offset is checked at evenly spaced points from one edge of the detector to
+    the other.  A shutter's offset is a few milliseconds at most, so the bound refuses
+    one written in milliseconds.
+    """
+    if len(coefficients) == 0:
+        raise RangeError('at least one coefficient')
+    x = np.linspace(0.0, 1.0, _SHUTTER_OFFSET_CHECK_POINTS)
+    offset = np.polynomial.polynomial.polyval(x, coefficients)
+    if float(offset.min()) < 0.0 or float(offset.max()) >= 0.1:
+        raise RangeError('coefficients of an offset in [0, 0.1) seconds across the detector')
+    return coefficients
+
+
+#: The time, in seconds, by which a shutter's exposure falls short of the commanded
+#: one, as polynomial coefficients in ascending powers of a native sample's position
+#: across the detector, ``sample / (native_frame_size_px - 1)``.
+ShutterOffsetSec = Annotated[list[Float], AfterValidator(_shutter_offset_range)]
+
+
 #: A gain table: electrons per DN, keyed by gain state.  The states are non-negative
 #: integers that run without a gap from the lowest one.
 GainTable = Annotated[
@@ -107,8 +216,8 @@ class VidiconChain:
 
     __pydantic_config__ = SCHEMA_CONFIG
 
-    read_noise_line_dn: NonNeg
-    read_noise_pixel_dn: NonNeg
+    read_noise_line_dn: ReadNoiseLineDn
+    read_noise_pixel_dn: ReadNoisePixelDn
 
 
 @dataclass(frozen=True)
@@ -116,9 +225,9 @@ class Detector:
     """An entry's detector block: the values of its detector chain.
 
     Every entry states the first nine keys.  A CCD entry also states its electron
-    chain: the full well, gain table, default gain state, read noise, and dark
-    current.  A vidicon entry states its ``vidicon`` chain.  The other keys are
-    optional.
+    chain: the full well, nominal surface scale, gain table, default gain state, read
+    noise, and dark current.  A vidicon entry states its ``vidicon`` chain.  The other
+    keys are optional.
 
     Parameters:
         detector_model: The chain the detector stage renders with.
@@ -130,15 +239,33 @@ class Detector:
             ADC ceiling here, which only a scene that renders the camera through the
             vidicon chain reads.
         signal_full_scale_frac: The fraction of the well that a signal of 1.0 fills at
-            the reference exposure.
+            the reference exposure, on the vidicon chain.  The CCD chain reads
+            ``signal_full_scale_e`` instead, so a CCD entry's value is read only by a
+            scene that renders the camera through the vidicon chain.
         missing_data_rate: The fraction of the pixels lost at random in the downlink.
         quantization: How the frame is quantized to DN.
         cosmic_ray_events_per_pixel_per_sec: The cosmic-ray rate.
-        full_well_e: The full well, in electrons.
+        full_well_e: The full well, in electrons.  It sets where a pixel clips and
+            nothing else.
+        signal_full_scale_e: The nominal surface scale of the CCD chain: the
+            electrons a native pixel collects over the reference exposure from a
+            signal of 1.0, in a scene that does not set a filter.
         gain_e_per_dn_by_state: Electrons per DN, keyed by gain state.
         default_gain_state: The gain state a scene gets when it sets none.
         read_noise_e: The read noise, in electrons.
         dark_current_e_per_sec: The dark current, in electrons per second.
+        extra_integration_sec: The time, in seconds, the detector collects light
+            beyond the commanded exposure; zero for a detector that states none.
+            Everything a frame collects over its exposure collects over the two
+            together.  Only a CCD may state it, since a vidicon's signal does not
+            scale with the exposure.
+        shutter_offset_sec: The time, in seconds, by which the shutter's exposure
+            falls short of the commanded one, as polynomial coefficients in
+            ascending powers of a native sample's position across the detector,
+            ``sample / (native_frame_size_px - 1)``; None for a detector that
+            states none.  The light each column collects follows the exposure less
+            its offset, and the dark current and radiation hits do not.  Only a CCD
+            may state it.
         cosmic_ray_readout_dwell_sec: The time, in seconds, the frame sits exposed
             to cosmic rays during readout.
         cosmic_ray_amplitude_e: The smallest charge a cosmic ray deposits, in
@@ -157,30 +284,36 @@ class Detector:
     __pydantic_config__ = SCHEMA_CONFIG
 
     detector_model: DetectorModel
-    exposure_ref_sec: Positive
-    bias_dn: NonNeg
-    saturation_dn: Positive
-    full_well_dn: Positive
-    signal_full_scale_frac: Positive
-    missing_data_rate: Unit
+    exposure_ref_sec: ExposureRefSec
+    bias_dn: BiasDn
+    saturation_dn: SaturationDn
+    full_well_dn: FullWellDn
+    signal_full_scale_frac: SignalFullScaleFrac
+    missing_data_rate: MissingDataRate
     quantization: QuantizationMode
-    cosmic_ray_events_per_pixel_per_sec: NonNeg
+    cosmic_ray_events_per_pixel_per_sec: CosmicRayEventsPerPixelPerSec
     full_well_e: Positive | None = None
+    signal_full_scale_e: Positive | None = None
     gain_e_per_dn_by_state: GainTable | None = None
-    default_gain_state: NonNegInt | None = None
+    default_gain_state: GainState | None = None
     read_noise_e: NonNeg | None = None
-    dark_current_e_per_sec: NonNeg | None = None
-    cosmic_ray_readout_dwell_sec: NonNeg | None = None
-    cosmic_ray_amplitude_e: NonNeg | None = None
-    cosmic_ray_spread_px: NonNeg | None = None
+    dark_current_e_per_sec: DarkCurrentEPerSec | None = None
+    extra_integration_sec: ExtraIntegrationSec = 0.0
+    shutter_offset_sec: ShutterOffsetSec | None = None
+    cosmic_ray_readout_dwell_sec: CosmicRayReadoutDwellSec | None = None
+    cosmic_ray_amplitude_e: CosmicRayAmplitudeE | None = None
+    cosmic_ray_spread_px: CosmicRaySpreadPx | None = None
     calibrated_sky_if: Float | None = None
     dark_sky_ceiling_if: Positive | None = None
-    calibration_column_residual_e: NonNeg | None = None
-    calibration_pixel_residual_e: NonNeg | None = None
+    calibration_column_residual_e: CalibrationColumnResidualE | None = None
+    calibration_pixel_residual_e: CalibrationPixelResidualE | None = None
     vidicon: VidiconChain | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a detector without its model's keys, or a default state not cataloged."""
+        """Refuse a detector without its model's keys, or with a key its model cannot use.
+
+        A detector is also refused when its default gain state is not cataloged.
+        """
         model = self.detector_model
         required = _CCD_REQUIRED if model == 'ccd' else ('vidicon',)
         missing = sorted(key for key in required if getattr(self, key) is None)
@@ -196,6 +329,20 @@ class Detector:
                 at='vidicon',
                 reads=('vidicon', 'detector_model'),
             )
+        if model == 'vidicon' and self.extra_integration_sec != 0.0:
+            raise RuleError(
+                'a vidicon detector does not scale its signal by the exposure, so it '
+                'cannot take an extra integration time',
+                at='extra_integration_sec',
+                reads=('extra_integration_sec', 'detector_model'),
+            )
+        if model == 'vidicon' and self.shutter_offset_sec is not None:
+            raise RuleError(
+                'a vidicon detector does not scale its signal by the exposure, so it '
+                'cannot take a shutter offset',
+                at='shutter_offset_sec',
+                reads=('shutter_offset_sec', 'detector_model'),
+            )
         table = self.gain_e_per_dn_by_state or {}
         state = self.default_gain_state
         if state is not None and state not in table:
@@ -204,6 +351,15 @@ class Detector:
                 at='default_gain_state',
                 reads=('default_gain_state', ('gain_e_per_dn_by_state', state)),
             )
+
+    @property
+    def gain_table(self) -> dict[int, float]:
+        """The gain of each state offered by the chain, in electrons per DN.
+
+        A camera without a gain table, such as a vidicon, whose chain is in DN, offers
+        the one state 0 at unit gain.
+        """
+        return dict(self.gain_e_per_dn_by_state or {0: 1.0})
 
     def with_readout_mode(self, mode: ReadoutMode) -> Detector:
         """The detector's values in one readout mode.
@@ -225,9 +381,9 @@ class ReadoutMode:
     A b-by-b block of native pixels reads out as one pixel.  Each field is a
     :class:`Detector` key, optional, and the keys the mode leaves out keep the
     unbinned values.  A readout mode bins the same detector, so it cannot change
-    ``detector_model`` or the ``vidicon`` chain, and the realism match reads the
-    dark-sky ceiling from the detector block alone, so it cannot set
-    ``dark_sky_ceiling_if``.
+    ``detector_model``, the ``vidicon`` chain, ``extra_integration_sec``, or
+    ``shutter_offset_sec``, and the realism match reads the dark-sky ceiling from the
+    detector block alone, so it cannot set ``dark_sky_ceiling_if``.
 
     Parameters:
         detector_model: Refused when set.
@@ -240,10 +396,13 @@ class ReadoutMode:
         quantization: As :class:`Detector`.
         cosmic_ray_events_per_pixel_per_sec: As :class:`Detector`.
         full_well_e: As :class:`Detector`.
+        signal_full_scale_e: As :class:`Detector`.
         gain_e_per_dn_by_state: As :class:`Detector`.
         default_gain_state: As :class:`Detector`.
         read_noise_e: As :class:`Detector`.
         dark_current_e_per_sec: As :class:`Detector`.
+        extra_integration_sec: Refused when set.
+        shutter_offset_sec: Refused when set.
         cosmic_ray_readout_dwell_sec: As :class:`Detector`.
         cosmic_ray_amplitude_e: As :class:`Detector`.
         cosmic_ray_spread_px: As :class:`Detector`.
@@ -257,26 +416,29 @@ class ReadoutMode:
     __pydantic_config__ = SCHEMA_CONFIG
 
     detector_model: DetectorModel | None = None
-    exposure_ref_sec: Positive | None = None
-    bias_dn: NonNeg | None = None
-    saturation_dn: Positive | None = None
-    full_well_dn: Positive | None = None
-    signal_full_scale_frac: Positive | None = None
-    missing_data_rate: Unit | None = None
+    exposure_ref_sec: ExposureRefSec | None = None
+    bias_dn: BiasDn | None = None
+    saturation_dn: SaturationDn | None = None
+    full_well_dn: FullWellDn | None = None
+    signal_full_scale_frac: SignalFullScaleFrac | None = None
+    missing_data_rate: MissingDataRate | None = None
     quantization: QuantizationMode | None = None
-    cosmic_ray_events_per_pixel_per_sec: NonNeg | None = None
+    cosmic_ray_events_per_pixel_per_sec: CosmicRayEventsPerPixelPerSec | None = None
     full_well_e: Positive | None = None
+    signal_full_scale_e: Positive | None = None
     gain_e_per_dn_by_state: GainTable | None = None
-    default_gain_state: NonNegInt | None = None
+    default_gain_state: GainState | None = None
     read_noise_e: NonNeg | None = None
-    dark_current_e_per_sec: NonNeg | None = None
-    cosmic_ray_readout_dwell_sec: NonNeg | None = None
-    cosmic_ray_amplitude_e: NonNeg | None = None
-    cosmic_ray_spread_px: NonNeg | None = None
+    dark_current_e_per_sec: DarkCurrentEPerSec | None = None
+    extra_integration_sec: ExtraIntegrationSec | None = None
+    shutter_offset_sec: ShutterOffsetSec | None = None
+    cosmic_ray_readout_dwell_sec: CosmicRayReadoutDwellSec | None = None
+    cosmic_ray_amplitude_e: CosmicRayAmplitudeE | None = None
+    cosmic_ray_spread_px: CosmicRaySpreadPx | None = None
     calibrated_sky_if: Float | None = None
     dark_sky_ceiling_if: Positive | None = None
-    calibration_column_residual_e: NonNeg | None = None
-    calibration_pixel_residual_e: NonNeg | None = None
+    calibration_column_residual_e: CalibrationColumnResidualE | None = None
+    calibration_pixel_residual_e: CalibrationPixelResidualE | None = None
     vidicon: VidiconChain | None = None
 
     def __post_init__(self) -> None:

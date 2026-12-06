@@ -14,27 +14,42 @@ exposure_sec: 1.2
 # frames of this class show body and star answers 0.8 to 1.8 px apart, and the
 # result-combining step has to reconcile them.
 #
-# BodyDiscCorrelateNav and BodyLimbNav land 1.81 to 1.84 px off on every draw, which
-# is the planted error, and are held to bands on it, so the scene fails if the error
-# stops reaching them.  With spk_error removed they land 0.03 px and 0.09 to 0.10 px
-# off.
+# The scene renders through the real frame's P60+GRN at the real frame's 1.2 s.  The
+# polarizer passes 0.323 of the sunlight that CL1+GRN passes, and the simulator draws
+# the stars from the zero point measured on real frames (#1294) times that filter's
+# throughput.  Dione's normal_albedo, 0.402, is the real disc's median calibrated I/F
+# over the lunar-Lambert law's value, 0.130, counting the pixels where the Sun and the
+# camera are both within about 73 deg of overhead, as the realism match measures it,
+# divided by that 0.323: CISSCAL divides a polarizer frame by the clear combination's
+# efficiency, so the real frame's calibrated I/F carries the polarizer's factor (#1315).
+# The real frame is an 8-bit table frame.  Decoded through the table, its lit disc
+# reads a median of 1,810 DN above the sky and its brightest 1% 3,420 DN, and its
+# brightest code is 236 of 255.  The simulated disc reads a median of 1,731 DN and its
+# brightest 1% 2,527 DN, and no pixel reaches the 4,095 DN clip.
 #
-# The stars navigate on their own.  StarFieldFromCatalogNav finds too few stars on
-# every draw (#1146), but StarUniqueMatchNav answers on 13 of the 16 draws, 0.04 to
-# 0.24 px off, and StarRefineNav, which starts from the body's pass-1 answer, lands
-# 0.01 to 0.11 px off and gives the same answer on every draw with spk_error removed.
-# With the body removed the committed draw navigates on the stars alone, 0.02 px off.
+# The body techniques answer the pointing plus the planted error.  BodyDiscCorrelateNav
+# lands 1.74 to 1.75 px off and BodyLimbNav 1.82 to 1.84 px off on every draw,
+# unflagged, and both are held to bands there.  With spk_error removed they land 0.17 px
+# off on the committed draw, outside their bands, so the scene still fails if the
+# error stops reaching them.  BodyBlobNav lands 1.84 to 1.85 px off.
+#
+# The stars navigate on their own.  StarFieldFromCatalogNav lands 0.005 to 0.060 px
+# off on every draw; StarUniqueMatchNav lands 0.45 px off or less on every draw, and
+# StarRefineNav, which starts from the body's pass-1 answer, 0.006 to 0.16 px off, with
+# the same answer on the committed draw as with spk_error removed.
 #
 # The fused answer combines the star answers with the body's, so it lands between
-# them, 0.16 to 0.26 px from the truth over the 16 draws in the direction of the
-# body's error, within 0.9 of its reported sigmas.  With spk_error removed it lands
-# 0.01 to 0.10 px off.  The tolerance, 0.32 px, sits far below the 1.81 px of a
-# body-only answer, so a fused answer that drops the stars fails.
+# them, 0.11 to 0.26 px from the truth over the 24 draws, at high tier (confidence
+# 0.929 to 0.938), within 0.9 of its reported sigmas.  With spk_error removed it lands
+# 0.06 px off on the committed draw.  The tolerance, 0.32 px, sits far below the 1.7 to
+# 1.8 px of a body-only answer, so a fused answer that drops the stars fails.
 #
 # The pointing error is the size real NAC frames carry, pointing up and to the right,
 # and the twist is the NAC's measured 0.0115 degrees, unfit, as the camera ships.
 artifacts:
   instrument_defaults: true
+detector:
+  filter: P60+GRN
 spk_error:
   dv_px: 1.13
   du_px: -1.41
@@ -48,6 +63,7 @@ bodies:
     semi_c_px: 70.0
     illumination_angle: 120.0
     phase_angle: 50.0
+    normal_albedo: 0.402
     range_km: 600000.0
 stars:
   - {name: S01, v: 132.3, u: 211.7, vmag: 8.37}
@@ -61,3 +77,25 @@ stars:
 offset_v: -11.63
 offset_u: 21.27
 offset_rotation_deg: 0.0115
+expected:
+  status: success
+  techniques:
+    fused:
+      tolerance: {error_px: 0.155, worst_px: 0.262, spread_px: 0.154, margin_px: 0.06}
+    # mixed_content, one technique read from the fused run.  StarRefineNav starts from
+    # the body's pass-1 answer, which carries the planted 1.81 px error, and still lands
+    # within 0.16 px of the truth, with the same answer on the committed draw as with the
+    # planted error removed.  This row holds the star side of the scene: a refinement that
+    # followed its start would land near 1.8 px off and fail here, while the fused
+    # tolerance alone would pass one that followed it part way.
+    StarRefineNav:
+      tolerance: {error_px: 0.056, worst_px: 0.160, spread_px: 0.153, margin_px: 0.05}
+    # These two are wrong by design.  The scene plants a spacecraft-ephemeris error
+    # (spk_error) that moves the body 1.81 px from where the pointing puts it, and the
+    # body techniques answer the pointing plus that error.  Without the planted error
+    # both land 0.17 px off on the committed draw, outside their bands, so the scene
+    # still fails if the planted error stops reaching the body techniques.
+    BodyDiscCorrelateNav:
+      known_error: {smallest: 1.742, largest: 1.753, margin: 0.05, low: 1.691, high: 1.803}
+    BodyLimbNav:
+      known_error: {smallest: 1.824, largest: 1.843, margin: 0.05, low: 1.773, high: 1.893}

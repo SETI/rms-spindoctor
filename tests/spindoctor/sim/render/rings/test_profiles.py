@@ -4,7 +4,7 @@ import math
 from typing import Any
 
 import numpy as np
-import pytest
+from tests.spindoctor.sim.scenes import typed_ring_feature
 
 from spindoctor.sim.render.rings.profiles import (
     FeatureBoundaries,
@@ -15,23 +15,37 @@ from spindoctor.sim.render.rings.profiles import (
     feature_tau,
     footprint_cells,
 )
-from spindoctor.sim.shared.ring import ring_orbit_from_mapping
+from spindoctor.sim.scene.truth_ring import RingFeatureEntry
+from spindoctor.sim.shared.ring import ring_orbit
+from spindoctor.sim.shared.ring_layout import (
+    RingFeatureLayout,
+    band_outer_orbit,
+    ring_feature_layout,
+)
 
 
-def _feature(kind: str, **keys: Any) -> dict[str, Any]:
+def _feature(kind: str, **keys: Any) -> RingFeatureEntry:
     """A feature of ``kind`` with tau 2 at orbit radius 10 px, plus ``keys``."""
     feature: dict[str, Any] = {'kind': kind, 'tau': 2.0, 'orbit': {'a_px': 10.0}}
     feature.update(keys)
-    return feature
+    return typed_ring_feature(feature)
 
 
-def _bounds(feature: dict[str, Any], count: int, lam: float = 0.0) -> FeatureBoundaries:
+def _layout(feature: RingFeatureEntry) -> RingFeatureLayout:
+    """The feature's layout at an oversampling factor of 1."""
+    return ring_feature_layout(feature, scale=1.0, km_per_pixel=1.0)
+
+
+def _bounds(feature: RingFeatureEntry, count: int, lam: float = 0.0) -> FeatureBoundaries:
     """The feature's radii at ``count`` longitudes of ``lam`` radians."""
-    orbit = ring_orbit_from_mapping(feature['orbit'])
-    return feature_boundaries(feature, orbit, np.full(count, lam), os=1, epoch=0.0, time=0.0)
+    orbit = ring_orbit(feature.orbit, km_per_pixel=1.0)
+    outer = band_outer_orbit(
+        feature, orbit, _layout(feature), km_per_pixel=1.0, prepare=lambda o: o
+    )
+    return feature_boundaries(orbit, outer, np.full(count, lam), epoch=0.0, time=0.0)
 
 
-def _eccentric_ramp(side: str) -> dict[str, Any]:
+def _eccentric_ramp(side: str) -> RingFeatureEntry:
     """A 4 px ramp on an orbit with ``a`` 10 px and ``ae`` 5 px.
 
     A quarter turn from pericenter its orbit radius is 7.5 px, its linear part ends at
@@ -53,7 +67,7 @@ def _cells(
         np.array(offsets, dtype=np.float64),
         sloped_pixels=np.array(sloped or [], dtype=np.int64),
         curved_pixels=np.array(curved or [], dtype=np.int64),
-        curved_cells=4,
+        curved_cells=np.full(len(curved or []), 4, dtype=np.int64),
     )
 
 
@@ -104,7 +118,7 @@ def test_ringlet_profile_is_sharp_at_both_ends() -> None:
     """A ringlet carries its full tau up to each edge and nothing past it."""
     feature = _feature('ringlet', width_px=5.0)
     radii = np.array([9.999, 10.0, 15.0, 15.001])
-    tau = feature_tau(feature, radii, _bounds(feature, radii.size), os=1)
+    tau = feature_tau(_layout(feature), radii, _bounds(feature, radii.size))
     np.testing.assert_array_equal(tau, [0.0, 2.0, 2.0, 0.0])
 
 
@@ -112,34 +126,34 @@ def test_ramp_profile_steps_only_at_its_tau_end() -> None:
     """An outward ramp rises linearly and drops straight to zero past its outer end."""
     feature = _feature('ramp', width_px=4.0, side='out')
     radii = np.array([11.0, 14.0, 14.001])
-    tau = feature_tau(feature, radii, _bounds(feature, radii.size), os=1)
+    tau = feature_tau(_layout(feature), radii, _bounds(feature, radii.size))
     np.testing.assert_allclose(tau, [0.5, 2.0, 0.0], atol=1e-15)
 
 
 def test_outward_ramp_breaks_where_it_bends_levels_off_and_steps() -> None:
     """An eccentric outward ramp breaks at its orbit, its linear end, and its outer edge."""
     feature = _eccentric_ramp('out')
-    breaks = feature_breakpoint_radii(feature, _bounds(feature, 1, math.pi / 2.0), os=1)
+    breaks = feature_breakpoint_radii(_layout(feature), _bounds(feature, 1, math.pi / 2.0))
     np.testing.assert_allclose(np.concatenate(breaks), [7.5, 11.5, 14.0 - 25.0 / 14.0])
 
 
 def test_inward_ramp_breaks_at_its_step_and_its_linear_end() -> None:
     """An inward ramp breaks at its orbit and its linear end, never at the widened orbit."""
     feature = _eccentric_ramp('in')
-    breaks = feature_breakpoint_radii(feature, _bounds(feature, 1, math.pi / 2.0), os=1)
+    breaks = feature_breakpoint_radii(_layout(feature), _bounds(feature, 1, math.pi / 2.0))
     np.testing.assert_allclose(np.concatenate(breaks), [7.5, 11.5])
 
 
 def test_wave_has_no_boundary() -> None:
     """A density wave is continuous at its launch radius."""
     feature = _feature('wave', wavelength_px=4.0, density_wave_damping_px=8.0)
-    assert feature_breakpoint_radii(feature, _bounds(feature, 1), os=1) == []
+    assert feature_breakpoint_radii(_layout(feature), _bounds(feature, 1)) == []
 
 
 def test_ramp_slopes_across_its_band() -> None:
     """A ramp's optical depth changes between its inner and outer radii."""
     feature = _feature('ramp', width_px=4.0)
-    band = feature_sloped_band(feature, _bounds(feature, 1), os=1)
+    band = feature_sloped_band(_layout(feature), _bounds(feature, 1))
     assert band is not None
     np.testing.assert_allclose([band.inner[0], band.outer[0], band.rate], [10.0, 14.0, 0.5])
 
@@ -147,7 +161,7 @@ def test_ramp_slopes_across_its_band() -> None:
 def test_eccentric_ramp_slopes_only_up_to_its_linear_end() -> None:
     """An eccentric outward ramp's sloped band ends at its linear end, before its edge."""
     feature = _eccentric_ramp('out')
-    band = feature_sloped_band(feature, _bounds(feature, 1, math.pi / 2.0), os=1)
+    band = feature_sloped_band(_layout(feature), _bounds(feature, 1, math.pi / 2.0))
     assert band is not None
     np.testing.assert_allclose(band.outer, [11.5])
 
@@ -155,11 +169,4 @@ def test_eccentric_ramp_slopes_only_up_to_its_linear_end() -> None:
 def test_constant_kinds_have_no_sloped_band() -> None:
     """A ringlet's optical depth is constant between its edges."""
     feature = _feature('ringlet', width_px=4.0)
-    assert feature_sloped_band(feature, _bounds(feature, 1), os=1) is None
-
-
-def test_unknown_kind_is_not_renderable() -> None:
-    """A kind outside the profile set raises with the kind in the message."""
-    feature = _feature('spiral')
-    with pytest.raises(ValueError, match="kind 'spiral' is not renderable"):
-        feature_tau(feature, np.array([10.0]), _bounds(feature, 1), os=1)
+    assert feature_sloped_band(_layout(feature), _bounds(feature, 1)) is None

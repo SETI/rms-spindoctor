@@ -12,11 +12,12 @@ confined to the simulated body mask.
 import os
 import subprocess
 import sys
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import numpy.ma as ma
 import pytest
+from tests.packaged_sections import plane_entry
 
 from spindoctor.cli.backplanes import backplanes_bodies as bodies_mod
 from spindoctor.cli.backplanes.backplanes_bodies import (
@@ -24,7 +25,8 @@ from spindoctor.cli.backplanes.backplanes_bodies import (
     create_body_backplanes,
 )
 from spindoctor.config import IMAGE_LOGGER
-from spindoctor.obs import ObsSim
+from spindoctor.config.sections_products import PlaneEntry
+from spindoctor.obs.obs_inst_sim import SimTruth
 
 from .conftest import (
     MASKED_VALUE,
@@ -32,15 +34,16 @@ from .conftest import (
     HermeticObs,
     inventory_entry,
     make_fake_body_backplane_cls,
+    make_sim_truth,
     make_snapshot,
 )
 
 SHAPE_VU = (8, 10)
 
-LAT_CFG = {'name': 'body_latitude', 'method': 'latitude', 'units': 'rad'}
+LAT_CFG = plane_entry('body_latitude', 'rad', method='latitude')
 
 
-def _bodies_config(entries: list[dict[str, Any]] | None = None) -> FakeBackplanesConfig:
+def _bodies_config(entries: list[PlaneEntry] | None = None) -> FakeBackplanesConfig:
     """Build a fake config with the given (or default) body backplane entries.
 
     Parameters:
@@ -49,22 +52,19 @@ def _bodies_config(entries: list[dict[str, Any]] | None = None) -> FakeBackplane
     return FakeBackplanesConfig(bodies=entries if entries is not None else [LAT_CFG])
 
 
-def _sim_snapshot_with_moon_a() -> tuple[HermeticObs, np.ndarray]:
+def _sim_snapshot_with_moon_a() -> tuple[HermeticObs, SimTruth, np.ndarray]:
     """Build a simulated snapshot containing one masked body, MOON_A.
 
     Returns:
-        The observation and the full-frame boolean MOON_A mask (v 2..3, u 3..5).
+        The observation, its truth record, and the full-frame boolean MOON_A mask
+        (v 2..3, u 3..5).
     """
     mask = np.zeros(SHAPE_VU, dtype=bool)
     mask[2:4, 3:6] = True
     inventory = {'MOON_A': inventory_entry(u_min=3, u_max=5, v_min=2, v_max=3, body_range=500000.0)}
-    snap = make_snapshot(
-        shape_vu=SHAPE_VU,
-        simulated=True,
-        sim_inventory=inventory,
-        sim_body_mask_map={'MOON_A': mask},
-    )
-    return snap, mask
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
+    truth = make_sim_truth(inventory=inventory, body_mask_map={'MOON_A': mask})
+    return snap, truth, mask
 
 
 # ---------------------------------------------------------------------------
@@ -74,8 +74,10 @@ def _sim_snapshot_with_moon_a() -> tuple[HermeticObs, np.ndarray]:
 
 def test_simulated_body_values_confined_to_body_mask() -> None:
     """Simulated backplane values appear only inside the simulated body mask."""
-    snap, mask = _sim_snapshot_with_moon_a()
-    result = create_body_backplanes(snap, _bodies_config().as_config(), logger=IMAGE_LOGGER)
+    snap, truth, mask = _sim_snapshot_with_moon_a()
+    result = create_body_backplanes(
+        snap, _bodies_config().as_config(), logger=IMAGE_LOGGER, sim_truth=truth
+    )
     arr = result['MOON_A']['arrays']['body_latitude']
     assert arr.shape == SHAPE_VU
     assert np.all(arr[mask] > 0.0)
@@ -84,15 +86,19 @@ def test_simulated_body_values_confined_to_body_mask() -> None:
 
 def test_simulated_body_mask_matches_sim_mask() -> None:
     """The returned validity mask equals the simulated body mask."""
-    snap, mask = _sim_snapshot_with_moon_a()
-    result = create_body_backplanes(snap, _bodies_config().as_config(), logger=IMAGE_LOGGER)
+    snap, truth, mask = _sim_snapshot_with_moon_a()
+    result = create_body_backplanes(
+        snap, _bodies_config().as_config(), logger=IMAGE_LOGGER, sim_truth=truth
+    )
     np.testing.assert_array_equal(result['MOON_A']['masks']['body_latitude'], mask)
 
 
 def test_simulated_body_value_is_constant_in_range() -> None:
     """The synthesized value is a single constant between 1 and 100."""
-    snap, mask = _sim_snapshot_with_moon_a()
-    result = create_body_backplanes(snap, _bodies_config().as_config(), logger=IMAGE_LOGGER)
+    snap, truth, mask = _sim_snapshot_with_moon_a()
+    result = create_body_backplanes(
+        snap, _bodies_config().as_config(), logger=IMAGE_LOGGER, sim_truth=truth
+    )
     values = np.unique(result['MOON_A']['arrays']['body_latitude'][mask])
     assert len(values) == 1
     assert 1.0 <= float(values[0]) <= 100.0
@@ -100,10 +106,10 @@ def test_simulated_body_value_is_constant_in_range() -> None:
 
 def test_simulated_body_value_deterministic_within_process() -> None:
     """The synthesized value is reproducible for the same body/backplane names."""
-    snap, _ = _sim_snapshot_with_moon_a()
+    snap, truth, _ = _sim_snapshot_with_moon_a()
     config = _bodies_config().as_config()
-    first = create_body_backplanes(snap, config, logger=IMAGE_LOGGER)
-    second = create_body_backplanes(snap, config, logger=IMAGE_LOGGER)
+    first = create_body_backplanes(snap, config, logger=IMAGE_LOGGER, sim_truth=truth)
+    second = create_body_backplanes(snap, config, logger=IMAGE_LOGGER, sim_truth=truth)
     val_first = first['MOON_A']['arrays']['body_latitude'][2, 3]
     val_second = second['MOON_A']['arrays']['body_latitude'][2, 3]
     assert val_first == val_second
@@ -118,12 +124,12 @@ from spindoctor.cli.backplanes.backplanes_bodies import _create_simulated_body_b
 
 snapshot = SimpleNamespace(
     data=np.zeros((8, 10), dtype=np.float32),
-    sim_body_mask_map={},
-    sim_body_order_near_to_far=[],
-    sim_body_index_map=None,
-    config=SimpleNamespace(backplanes=SimpleNamespace(masked_value=-999.0)),
+    config=SimpleNamespace(products=SimpleNamespace(backplanes=SimpleNamespace(masked_value=-999.0))),
 )
-full, _ = _create_simulated_body_backplane(snapshot, 'MOON_A', 'body_latitude', 2, 3, 3, 5)
+truth = SimpleNamespace(body_mask_map={}, body_order_near_to_far=[], body_index_map=None)
+full, _ = _create_simulated_body_backplane(
+    snapshot, 'MOON_A', 'body_latitude', 2, 3, 3, 5, sim_truth=truth
+)
 print(repr(float(full[2, 3])))
 """
 
@@ -138,8 +144,10 @@ def test_simulated_body_value_deterministic_across_processes() -> None:
     stub snapshot and must agree with each other and with the value produced
     in this process for the same MOON_A / body_latitude inputs.
     """
-    snap, _ = _sim_snapshot_with_moon_a()
-    result = create_body_backplanes(snap, _bodies_config().as_config(), logger=IMAGE_LOGGER)
+    snap, truth, _ = _sim_snapshot_with_moon_a()
+    result = create_body_backplanes(
+        snap, _bodies_config().as_config(), logger=IMAGE_LOGGER, sim_truth=truth
+    )
     in_process = float(result['MOON_A']['arrays']['body_latitude'][2, 3])
     values = []
     for seed in ('1', '2', '3'):
@@ -159,8 +167,10 @@ def test_simulated_body_value_deterministic_across_processes() -> None:
 
 def test_simulated_body_distance_from_inventory_range() -> None:
     """The per-body merge distance is the inventory range."""
-    snap, _ = _sim_snapshot_with_moon_a()
-    result = create_body_backplanes(snap, _bodies_config().as_config(), logger=IMAGE_LOGGER)
+    snap, truth, _ = _sim_snapshot_with_moon_a()
+    result = create_body_backplanes(
+        snap, _bodies_config().as_config(), logger=IMAGE_LOGGER, sim_truth=truth
+    )
     assert result['MOON_A']['distance'] == 500000.0
 
 
@@ -171,13 +181,11 @@ def test_bodies_ordered_by_increasing_range() -> None:
         'FARBODY': inventory_entry(u_min=0, u_max=2, v_min=0, v_max=2, body_range=9.0e5),
         'NEARBODY': inventory_entry(u_min=4, u_max=6, v_min=4, v_max=6, body_range=1.0e5),
     }
-    snap = make_snapshot(
-        shape_vu=SHAPE_VU,
-        simulated=True,
-        sim_inventory=inventory,
-        sim_body_mask_map={'FARBODY': mask, 'NEARBODY': mask},
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
+    truth = make_sim_truth(inventory=inventory, body_mask_map={'FARBODY': mask, 'NEARBODY': mask})
+    result = create_body_backplanes(
+        snap, _bodies_config().as_config(), logger=IMAGE_LOGGER, sim_truth=truth
     )
-    result = create_body_backplanes(snap, _bodies_config().as_config(), logger=IMAGE_LOGGER)
     assert list(result) == ['NEARBODY', 'FARBODY']
 
 
@@ -187,13 +195,11 @@ def test_body_outside_fov_contributes_nothing() -> None:
     inventory = {
         'MOON_A': inventory_entry(u_min=-20, u_max=-10, v_min=2, v_max=3, body_range=1.0e5)
     }
-    snap = make_snapshot(
-        shape_vu=SHAPE_VU,
-        simulated=True,
-        sim_inventory=inventory,
-        sim_body_mask_map={'MOON_A': mask},
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
+    truth = make_sim_truth(inventory=inventory, body_mask_map={'MOON_A': mask})
+    result = create_body_backplanes(
+        snap, _bodies_config().as_config(), logger=IMAGE_LOGGER, sim_truth=truth
     )
-    result = create_body_backplanes(snap, _bodies_config().as_config(), logger=IMAGE_LOGGER)
     assert result == {}
 
 
@@ -201,46 +207,15 @@ def test_body_bounding_box_clipped_into_sensor() -> None:
     """A bounding box extending beyond the frame is clipped before evaluation."""
     mask = np.ones(SHAPE_VU, dtype=bool)
     inventory = {'MOON_A': inventory_entry(u_min=-2, u_max=4, v_min=3, v_max=9, body_range=1.0e5)}
-    snap = make_snapshot(
-        shape_vu=SHAPE_VU,
-        simulated=True,
-        sim_inventory=inventory,
-        sim_body_mask_map={'MOON_A': mask},
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
+    truth = make_sim_truth(inventory=inventory, body_mask_map={'MOON_A': mask})
+    result = create_body_backplanes(
+        snap, _bodies_config().as_config(), logger=IMAGE_LOGGER, sim_truth=truth
     )
-    result = create_body_backplanes(snap, _bodies_config().as_config(), logger=IMAGE_LOGGER)
     arr = result['MOON_A']['arrays']['body_latitude']
     assert np.all(arr[3:8, 0:5] > 0.0)
     assert np.all(arr[0:3, :] == MASKED_VALUE)
     assert np.all(arr[:, 5:] == MASKED_VALUE)
-
-
-# ---------------------------------------------------------------------------
-# Configuration errors
-# ---------------------------------------------------------------------------
-
-
-def test_missing_bodies_config_section_raises() -> None:
-    """A config without backplanes.bodies is rejected."""
-    snap, _ = _sim_snapshot_with_moon_a()
-    config = FakeBackplanesConfig(rings=[])
-    with pytest.raises(ValueError, match='no bodies section'):
-        create_body_backplanes(snap, config.as_config(), logger=IMAGE_LOGGER)
-
-
-def test_body_entry_missing_method_raises() -> None:
-    """A body backplane entry without a method is rejected."""
-    snap, _ = _sim_snapshot_with_moon_a()
-    config = _bodies_config([{'name': 'body_latitude', 'units': 'rad'}])
-    with pytest.raises(ValueError, match='"method" is required'):
-        create_body_backplanes(snap, config.as_config(), logger=IMAGE_LOGGER)
-
-
-def test_body_entry_missing_units_raises() -> None:
-    """A body backplane entry without units is rejected."""
-    snap, _ = _sim_snapshot_with_moon_a()
-    config = _bodies_config([{'name': 'body_latitude', 'method': 'latitude'}])
-    with pytest.raises(ValueError, match='"units" is required'):
-        create_body_backplanes(snap, config.as_config(), logger=IMAGE_LOGGER)
 
 
 # ---------------------------------------------------------------------------
@@ -361,9 +336,10 @@ def test_simulated_backplane_mask_map_lookup_is_case_insensitive() -> None:
     """A lower-case body name matches its upper-case mask-map entry."""
     mask = np.zeros(SHAPE_VU, dtype=bool)
     mask[2:4, 3:6] = True
-    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True, sim_body_mask_map={'MOON_A': mask})
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
+    truth = make_sim_truth(body_mask_map={'MOON_A': mask})
     full, full_mask = _create_simulated_body_backplane(
-        cast(ObsSim, snap), 'moon_a', 'body_latitude', 2, 3, 3, 5
+        snap, 'moon_a', 'body_latitude', 2, 3, 3, 5, sim_truth=truth
     )
     assert np.all(full[mask] > 0.0)
     assert np.all(full_mask == mask)
@@ -374,14 +350,10 @@ def test_simulated_backplane_index_map_fallback() -> None:
     index_map = np.zeros(SHAPE_VU, dtype=np.int32)
     index_map[2, 3] = 2
     index_map[3, 4] = 1
-    snap = make_snapshot(
-        shape_vu=SHAPE_VU,
-        simulated=True,
-        sim_body_order_near_to_far=['ALPHA', 'BETA'],
-        sim_body_index_map=index_map,
-    )
+    snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
+    truth = make_sim_truth(body_order_near_to_far=['ALPHA', 'BETA'], body_index_map=index_map)
     full, full_mask = _create_simulated_body_backplane(
-        cast(ObsSim, snap), 'BETA', 'body_latitude', 2, 4, 3, 5
+        snap, 'BETA', 'body_latitude', 2, 4, 3, 5, sim_truth=truth
     )
     assert full[2, 3] > 0.0
     assert full[3, 4] == MASKED_VALUE
@@ -392,8 +364,9 @@ def test_simulated_backplane_index_map_fallback() -> None:
 def test_simulated_backplane_rect_fallback_fills_whole_box() -> None:
     """A body absent from every sim structure falls back to filling the rectangle."""
     snap = make_snapshot(shape_vu=SHAPE_VU, simulated=True)
+    truth = make_sim_truth()
     full, full_mask = _create_simulated_body_backplane(
-        cast(ObsSim, snap), 'UNKNOWN', 'body_latitude', 2, 3, 3, 5
+        snap, 'UNKNOWN', 'body_latitude', 2, 3, 3, 5, sim_truth=truth
     )
     assert np.all(full[2:4, 3:6] > 0.0)
     assert np.all(full_mask[2:4, 3:6])

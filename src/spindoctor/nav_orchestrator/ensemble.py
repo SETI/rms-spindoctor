@@ -1,4 +1,4 @@
-"""Ensemble — reconcile per-technique results into a single NavResult.
+"""Ensemble -- reconcile per-technique results into a single NavResult.
 
 The ensemble is the single point in the pipeline where multiple per-technique
 estimates become one offset.  The steps are:
@@ -78,6 +78,7 @@ from spindoctor.nav_orchestrator.ensemble_independence import (
     resolve_independent_estimators,
 )
 from spindoctor.nav_orchestrator.ensemble_observability import (
+    major_semi_axis_px,
     mixed_scale_pinvh,
     observable_basis,
     positional_precision,
@@ -113,7 +114,8 @@ class TierThreshold:
     Parameters:
         min_confidence: The least combined confidence the tier accepts, in ``[0, 1]``.
         max_sigma_px: The largest 1-sigma localization uncertainty the tier accepts,
-            in pixels, compared with ``max(sigma_dv, sigma_du)``.  None, the value when
+            in pixels, compared with the major semi-axis of the fused error ellipse.  None,
+            the value when
             the key is left out, sets no sigma requirement.
     """
 
@@ -152,9 +154,9 @@ class TierThresholds:
 class EnsembleConfig:
     """Tunable parameters of the ensemble combine.
 
-    This is the ``orchestrator.ensemble`` configuration section, which the
+    This is the ``navigation.orchestrator.ensemble`` configuration section, which the
     configuration parses into this type when it loads.  Every value lives in the
-    packaged ``config_540_orchestrator.yaml``.
+    packaged ``config_320_navigation_orchestrator.yaml``.
 
     Parameters:
         agreement_sigma: Mahalanobis-distance threshold for grouping.
@@ -176,6 +178,10 @@ class EnsembleConfig:
             ``agreement_pixel_floor``: two results that found the same
             detection of a shared feature agree to the centroid precision, and
             two that did not have disagreed about which detection it is.
+        unique_match_settled_sigma: Mahalanobis distance within which a fit to
+            more stars, not seeded by a ``StarUniqueMatchNav`` result that shares
+            its stars, settles that match, which then leaves the shared-feature
+            set's confidence blend (see ``blend_collapsed_confidence``).
         agreement_gap: Minimum summed-confidence gap between best and
             runner-up groups before declaring a conflict.  Applied as an
             absolute gap when the runner-up has a quorum (two or more
@@ -241,6 +247,7 @@ class EnsembleConfig:
     agreement_sigma: NonNeg
     agreement_pixel_floor: NonNeg
     shared_feature_agreement_px: NonNeg
+    unique_match_settled_sigma: NonNeg
     agreement_gap: NonNeg
     disagreement_penalty: Unit
     conflicted_confidence_multiplier: Unit
@@ -420,8 +427,8 @@ class _CombinedEstimate:
             matching the input parameter dimensionality.
         is_rank_deficient: True when the *translation block* of the
             combined covariance has an unobservable direction (a null or
-            sentinel axis).  An unobservable rotation alone — every
-            contributing technique reporting the rotation sentinel — does
+            sentinel axis).  An unobservable rotation alone -- every
+            contributing technique reporting the rotation sentinel -- does
             not make the translation fix rank-deficient.
     """
 
@@ -448,14 +455,14 @@ def _combine_precision_weighted(
     plain Euclidean coordinate (which would wrap incorrectly near
     ``+-pi``); instead it is combined on the circle as the precision-weighted
     circular mean ``atan2(sum_i w_i sin theta_i, sum_i w_i cos theta_i)``,
-    with ``w_i`` the rotation-component information ``pinvh(Sigma_i)[2, 2]``.
+    with ``w_i`` the marginal angle information ``1 / Sigma_i[2, 2]``.
     The translation components and the full combined covariance are produced
     exactly as before by the information-form merge.
 
     Parameters:
         group: Non-empty list of agreeing results.  Every member must
             share the same parameter dimensionality (all 2-DoF or all
-            3-DoF — :func:`_agreement_groups` already enforces this).
+            3-DoF -- :func:`_agreement_groups` already enforces this).
         rcond: rcond for ``pinvh``.
         max_allowed_rotation_deg: Small-angle bound; each 3-DoF input's
             ``rotation_rad`` magnitude must stay strictly below this many
@@ -492,9 +499,9 @@ def _combine_precision_weighted(
         mu = result_param_vector(res)
         if cov.shape[0] == 3:
             theta = float(mu[2])
-            # Small-angle assumption: every contributing technique clamps its
-            # rotation fit to +-max_rotation_deg, so a result arriving outside
-            # that bound is an upstream programming error, not data the
+            # Small-angle assumption: the orchestrator reports any result whose
+            # angle reaches the camera's max_rotation_deg as spurious, so a result
+            # arriving outside this bound is an upstream programming error, not data the
             # circular-mean combine should silently absorb.  Raised as
             # NavContractError (not a bare assert) so the check survives
             # python -O and is never swallowed as an ordinary technique
@@ -504,20 +511,16 @@ def _combine_precision_weighted(
                     f'{res.technique_name}: rotation {math.degrees(theta):.3f} deg '
                     f'violates small-angle bound +-{max_allowed_rotation_deg:.3f} deg'
                 )
-            # Rotation weight: the scalar rotation-information element
-            # ``info[2, 2]`` only.  The circular mean needs one scalar weight
-            # per angle, so the rotation-translation cross-information
-            # ``info[:2, 2]`` (which the information-form translation merge
-            # below does retain) cannot enter this average.  Dropping it
-            # approximates each input's rotation as independent of its
-            # translation, i.e. it uses the conditional rotation information
-            # instead of the marginal ``1 / Sigma[2, 2]``; under the
-            # small-angle clamp enforced above the rotations differ by at
-            # most a few degrees, so the reweighting error this introduces
-            # in the combined angle is far below the reported rotation
-            # sigma.  The combined covariance itself is exact: it comes from
-            # the full information-form merge, cross-terms included.
-            w_theta = float(info[2, 2])
+            # Rotation weight: the marginal angle information ``1 / Sigma[2, 2]``,
+            # the inverse of the angle variance the technique reports.  The
+            # conditional information ``info[2, 2]`` would also count how well
+            # the angle is known once the shift is fixed, and an offset stated
+            # about the boresight correlates its shift with its angle through
+            # the lever arm from the technique's own pivot to the boresight.  A
+            # feature far from the boresight would then outweigh one near it at
+            # the same angle sigma.  The combined covariance itself is exact: it
+            # comes from the full information-form merge, cross-terms included.
+            w_theta = 1.0 / float(cov[2, 2])
             rot_w_sin += w_theta * math.sin(theta)
             rot_w_cos += w_theta * math.cos(theta)
         if info_sum is None:
@@ -607,7 +610,7 @@ def _combine_confidence(
     significant_threshold = 0.1 * max(weights)
     # The agreement boost reflects independent corroboration, so a
     # prior-descendant whose seeding technique is in the group does not
-    # count toward it (issue #222) — its agreement re-observes its own seed.  Its
+    # count toward it (issue #222) -- its agreement re-observes its own seed.  Its
     # precision still participates in the weighted average.
     corroborating = set(corroborating_members(group))
     n_significant = sum(
@@ -629,30 +632,32 @@ def _combine_confidence(
 def derive_confidence_rank(
     *,
     confidence: float,
-    sigma_px: tuple[float, float] | None,
+    sigma_major_px: float | None,
     tier_thresholds: TierThresholds,
 ) -> ConfidenceRank:
     """Derive the five-bucket confidence rank from confidence + sigma.
 
-    ``max_sigma_px`` compares ``max(sigma_dv, sigma_du)`` only.
+    ``max_sigma_px`` compares the major semi-axis of the 1-sigma error ellipse
+    (:func:`~spindoctor.nav_orchestrator.ensemble_observability.major_semi_axis_px`),
+    the uncertainty in the direction where it is largest, so a tilted ellipse earns the
+    same tier at every angle in the image.
     ``high`` / ``medium`` / ``low`` tiers require both confidence and sigma
     constraints; ``conflicted`` and ``failed`` are status-driven and not
     chosen here.
 
     Parameters:
         confidence: Combined confidence in ``[0, 1]``.
-        sigma_px: Per-axis 1sigma marginal uncertainty (use ``None`` to mean
-            "unknown / not applicable").
+        sigma_major_px: Major semi-axis of the 1-sigma error ellipse in pixels (use
+            ``None`` to mean "unknown / not applicable").
         tier_thresholds: The requirements of each tier, normally the
-            ``tier_thresholds`` of the configuration's ``orchestrator.ensemble``
+            ``tier_thresholds`` of the configuration's ``navigation.orchestrator.ensemble``
             section.
 
     Returns:
         ``'high'``, ``'medium'``, or ``'low'`` if any tier matches; else
         ``'failed'``.
     """
-    max_sigma = max(sigma_px) if sigma_px is not None else None
-    if max_sigma is None:
+    if sigma_major_px is None:
         # No covariance was supplied, so every sigma-constrained tier
         # (high / medium) is unreachable and the result can only earn the
         # best sigma-free tier (low).  Surface this: a missing covariance is
@@ -660,14 +665,16 @@ def derive_confidence_rank(
         # legitimately unconstrained fit, and would otherwise cap the rank
         # silently.
         IMAGE_LOGGER.warning(
-            'derive_confidence_rank: sigma_px is None (no covariance); '
+            'derive_confidence_rank: sigma_major_px is None (no covariance); '
             'sigma-constrained tiers are unreachable and the rank caps at the '
             'best sigma-free tier'
         )
     for rank, tier in tier_thresholds.in_order():
         if confidence < tier.min_confidence:
             continue
-        if tier.max_sigma_px is not None and (max_sigma is None or max_sigma > tier.max_sigma_px):
+        if tier.max_sigma_px is not None and (
+            sigma_major_px is None or sigma_major_px > tier.max_sigma_px
+        ):
             continue
         return rank
     return 'failed'
@@ -692,13 +699,13 @@ def ensemble(
         image_classifier: Image-quality classifier verdict.
         provenance: Reproducibility envelope.
         config: The ensemble's tunables, normally the configuration's
-            ``orchestrator.ensemble`` section.
+            ``navigation.orchestrator.ensemble`` section.
         model_metadata: Optional per-NavModel diagnostic dict map.
         annotations: Optional pre-built annotation collection from the
             orchestrator's ``_collect_annotations`` pass.
 
     Returns:
-        A single NavResult — ok / conflicted / failed.
+        A single NavResult -- ok / conflicted / failed.
     """
     md = model_metadata if model_metadata is not None else {}
     ann = annotations if annotations is not None else Annotations()
@@ -773,7 +780,10 @@ def ensemble(
         rcond=config.pinvh_rcond,
     )
     combine_set = blend_collapsed_confidence(
-        resolution.estimators, resolution.collapsed_groups, rcond=config.pinvh_rcond
+        resolution.estimators,
+        resolution.collapsed_groups,
+        settled_sigma=config.unique_match_settled_sigma,
+        rcond=config.pinvh_rcond,
     )
     for dropped in resolution.dropped_descendants:
         IMAGE_LOGGER.info(
@@ -814,7 +824,7 @@ def ensemble(
             apply_disagreement_penalty=apply_disagreement_penalty,
         )
     except ValueError:
-        # Total weight zero — offset unobservable in every contributing
+        # Total weight zero -- offset unobservable in every contributing
         # input.
         IMAGE_LOGGER.info(
             'Combined precision-weighted offset is unobservable: every input '
@@ -976,10 +986,11 @@ def ensemble(
     cov = combined.covariance_px2
     sigma_dv = float(math.sqrt(max(cov[0, 0], 0.0)))
     sigma_du = float(math.sqrt(max(cov[1, 1], 0.0)))
+    sigma_major_px = major_semi_axis_px(cov)
     sigma_along_unobservable_px = float('inf') if combined.is_rank_deficient else None
     rank = derive_confidence_rank(
         confidence=combined_confidence,
-        sigma_px=(sigma_dv, sigma_du),
+        sigma_major_px=sigma_major_px,
         tier_thresholds=config.tier_thresholds,
     )
     if rank == 'high' and combined.is_rank_deficient:
@@ -1052,12 +1063,12 @@ def ensemble(
             failed_reason = NavStatusReason.FINAL_CONFIDENCE_BELOW_THRESHOLD
         IMAGE_LOGGER.info(
             'No tier earned (%s): combined confidence %.3f, sigma (dv, du) = '
-            '(%.3f, %.3f) px (max %.3f); tier thresholds = %s',
+            '(%.3f, %.3f) px (major semi-axis %.3f); tier thresholds = %s',
             failed_reason.value,
             combined_confidence,
             sigma_dv,
             sigma_du,
-            max(sigma_dv, sigma_du),
+            sigma_major_px,
             asdict(config.tier_thresholds),
         )
         return NavResult.failed(

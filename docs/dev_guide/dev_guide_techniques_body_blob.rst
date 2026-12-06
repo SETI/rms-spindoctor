@@ -98,6 +98,29 @@ model (see :doc:`dev_guide_navigation_models_body`); the per-blob residual is
 
     r_{i} = \bar{x}_{\mathrm{obs},\,i} - \bar{x}_{\mathrm{pred},\,i}.
 
+Lost lines
+----------
+
+A frame that lost lines in transmission carries the instrument's missing-data marker in
+them. The orchestrator fills those pixels with 0.0 and marks them in
+:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`. The
+technique leaves them out of the frame's background and sky-noise estimate, where 0.0
+would pull the background below the sky, and out of the lit pixels the centroid is taken
+over.
+
+Leaving them out cannot restore the light that fell on them. Lines lost across one side of
+a disc take that side's light away, and the centroid of what is left moves toward the other
+side. So after the centroid is taken, the technique places a model of the body's predicted
+lit silhouette where the box was measured: the Lambertian crescent of the coarse
+acquisition when the body's direction toward the Sun is known, and a filled disc otherwise.
+The model covers the pixels whose centers the silhouette covers at the body's predicted
+center, to the fraction of a pixel, so a row or column that the body itself leaves dark
+carries none of the model's light. It then measures how far leaving the missing pixels out moves the model's centroid. A blob
+whose model moves more than ``max_missing_shift_frac`` of its predicted radius is dropped,
+and the technique reports a no-signal failure when every blob is dropped. Lost lines
+through the middle of a disc, or ones that cross it symmetrically, move the model little and
+leave the blob in the fit.
+
 Per-blob weight
 ---------------
 
@@ -207,16 +230,26 @@ gate forces confidence to zero.
 Configuration
 =============
 
-All numeric tunables for this technique live in ``techniques.BodyBlobNav.tuning`` in
-``src/spindoctor/config_files/config_510_techniques.yaml``.
+All tunables for this technique live in ``navigation.techniques.body_blob.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. When the configuration loads,
+the schema core parses them into
+:class:`~spindoctor.nav_technique.technique_tuning.BodyBlobTuning`, which checks each
+value's type and range. The technique reads them as ``self.tuning.<key>``. None of them
+has a default in the code, so the values below are the ones in the packaged file.
 
-- ``at_edge_tolerance_px`` — float, default ``1.0`` px. A converged offset whose absolute
-  distance from any search-window axis bound falls within this tolerance is flagged
-  :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
-- ``model_error_size_frac`` — float, default ``0.05`` (fraction of the body radius). The
-  size-scaled centroid-model-error term (see "Joint covariance"). ``0.0`` disables it.
-- ``model_error_floor_px`` — float, default ``0.1`` px. Absolute size-independent floor added
-  in quadrature. ``0.0`` disables it.
+- ``at_edge_tolerance_px`` — float, packaged value ``1.0`` px. A converged offset whose
+  absolute distance from any search-window axis bound falls within this tolerance is
+  flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
+- ``model_error_size_frac`` — float, packaged value ``0.05`` (fraction of the body
+  radius). The size-scaled centroid-model-error term (see "Joint covariance"). ``0.0``
+  disables it.
+- ``model_error_floor_px`` — float, packaged value ``0.1`` px. Absolute size-independent
+  floor added in quadrature. ``0.0`` disables it.
+- ``max_missing_shift_frac`` — float, packaged value ``0.01`` (fraction of the body
+  radius). A blob is dropped when leaving its missing pixels out would move the centroid
+  of its predicted lit silhouette by more than this (see "Lost lines"). The value is a
+  fifth of ``model_error_size_frac``: a bias that size raises the centroid error the
+  covariance already allows by 2%, since :math:`\sqrt{0.05^2 + 0.01^2} = 1.02 \times 0.05`.
 
 The remaining numeric thresholds (the per-blob CRLB scaling constants, the noise-floor
 detection threshold) are derived from the per-image
@@ -227,7 +260,7 @@ Per-instrument overrides
 ------------------------
 
 The ``at_edge_tolerance_px`` knob is global; per-instrument YAML files in
-``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not override it. The
+``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not override it. The
 search-window margin used by the at-edge test comes from the per-instrument
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`.
 
@@ -236,7 +269,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence` for the per-term arithmetic.
-The formula spec is ``techniques.BodyBlobNav`` in the same YAML file and consumes attributes
+The formula spec is ``navigation.techniques.body_blob`` in the same YAML file and consumes attributes
 off :class:`~spindoctor.nav_technique.diagnostics.BodyBlobDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
 
@@ -386,7 +419,7 @@ attribute each contribution at audit time.
 Examples
 ========
 
-``below_resolution_body`` (Cassini ISS NAC, image ``N1777325846_1``)
+``stars_plus_body`` (Cassini ISS NAC, image ``N1777325846_1``)
     Mimas approximately 20 px in diameter in the lower left, at phase angle 72 degrees. The
     body model emits a single ``BODY_BLOB`` feature (the per-pixel ellipsoid uncertainty exceeds
     :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MAX_UNCERTAINTY_PX` so ``LIMB_ARC`` is

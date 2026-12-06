@@ -163,12 +163,16 @@ inventory. For each body:
 5. Record the body's NAIF ID and the per-backplane min/max for the
    sidecar JSON.
 
-Simulated bodies (when ``snapshot.is_simulated``) take the
+A simulated frame's backplanes come from its truth record,
+:class:`~spindoctor.obs.obs_inst_sim.SimTruth`, which the stage loads with
+:meth:`~spindoctor.obs.obs_inst_sim.ObsSim.from_file_with_truth` and hands to the body
+backplanes and to the writer as ``sim_truth``. The record's renderer inventory takes the
+place of the SPICE inventory, and each simulated body takes the
 ``_create_simulated_body_backplane`` path: the per-pixel array is a
 synthesized constant within the simulated body's mask
-(``snapshot.sim_body_mask_map[body_name]`` if present, otherwise the body
-slot in ``snapshot.sim_body_index_map`` matched against
-``snapshot.sim_body_order_near_to_far``). Simulation produces deterministic
+(``sim_truth.body_mask_map[body_name]`` if present, otherwise the body
+slot in ``sim_truth.body_index_map`` matched against
+``sim_truth.body_order_near_to_far``). Simulation produces deterministic
 fake NAIF IDs so the merge step does not crash when a simulated body has
 no SPICE entry.
 
@@ -213,8 +217,8 @@ line of sight); the per-backplane values from that source are copied
 into the master arrays. Pixels with no finite distance from any source
 carry the masked value.
 
-The masked value is ``backplanes.masked_value`` in
-``config_900_backplanes.yaml``, ``-999.0`` as shipped. It sits outside the
+The masked value is ``products.backplanes.masked_value`` in
+``config_400_products_backplanes.yaml``, ``-999.0`` as shipped. It sits outside the
 range of every plane written, so one comparison -- ``!= masked_value`` --
 identifies the measured pixels of any plane, and the PDS4 label declares it
 as the array's missing constant. ``BODY_ID_MAP`` is the exception: it is the
@@ -340,16 +344,20 @@ Configuration
 =============
 
 The configurable backplane list lives in
-``src/spindoctor/config_files/config_900_backplanes.yaml`` under the ``backplanes``
-section (exposed as ``config.backplanes``). The full YAML schema and the
-shipping defaults are documented at :doc:`/user_guide/user_guide_backplanes`; this
+``src/spindoctor/config_files/config_400_products_backplanes.yaml`` under the ``backplanes``
+section. When the configuration loads, the section is parsed into a
+:class:`~spindoctor.config.sections_products.BackplanesSection`, exposed as
+``config.products.backplanes``, and each plane into a
+:class:`~spindoctor.config.sections_products.PlaneEntry`. The loader refuses a plane
+that lacks a ``name``, ``method``, ``units``, or ``index``. The full YAML schema and
+the shipping defaults are documented at :doc:`/user_guide/user_guide_backplanes`; this
 section covers the developer-facing parts of the contract.
 
 - ``method`` resolves against :class:`oops.backplane.Backplane` by name at
-  evaluation time. There is no compile-time check on the YAML; a typo
-  surfaces only when the body or rings step calls the missing method on a
-  real image. Confirm method names against the ``oops`` source before
-  adding an entry.
+  evaluation time. The loader checks only that it is a string, so a misspelled method
+  goes unnoticed until the body or rings step calls it on a real image. A test confirms
+  that every shipped ``method`` is a method of the class. Check a new one against the
+  ``oops`` source before you add it.
 - The body / rings dispatch is a hard split: ``backplanes.bodies`` entries
   are evaluated against the per-body meshgrid and merged with body
   ``distance``; ``backplanes.rings`` entries are evaluated against the
@@ -363,7 +371,7 @@ section covers the developer-facing parts of the contract.
 
 Per-instrument overrides are not exposed — every instrument gets the same
 backplane set. An instrument-specific backplane would require a per-
-instrument ``backplanes`` block in ``config_4N0_inst_*.yaml`` plus a
+instrument ``backplanes`` block in ``config_2NN_instruments_*.yaml`` plus a
 config-merge hook in :func:`~spindoctor.cli.backplanes.backplanes.generate_backplanes_image_files`
 to splice it onto the global list.
 
@@ -393,10 +401,10 @@ Adding a backplane
 
 1. Pick the source (body or rings) and the corresponding ``oops``
    :class:`~oops.backplane.Backplane` method to call. Verify the
-   method exists by reading the ``oops`` source — there is no
-   compile-time check on the YAML name.
+   method exists by reading the ``oops`` source; the loader does not check
+   the name against the class.
 2. Append a ``{name, method, units, index}`` entry to the matching list in
-   ``config_900_backplanes.yaml``. Pick a ``name`` that scans well as a FITS HDU name
+   ``config_400_products_backplanes.yaml``. Pick a ``name`` that scans well as a FITS HDU name
    (uppercase or snake_case, no spaces). ``units`` describes the array, which for an
    angular plane means radians; the statistics are converted from it, per the units
    section above. The ``index`` block gives the names of the two columns that the PDS4

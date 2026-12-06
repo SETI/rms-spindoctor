@@ -59,7 +59,6 @@ from spindoctor.config import (
     DEFAULT_CONFIG,
     get_nav_results_root,
     get_results_index_db_url,
-    get_results_tree_tuning,
     load_default_and_user_config,
 )
 from spindoctor.nav_records import (
@@ -721,7 +720,7 @@ def _add_arguments(parser: argparse.ArgumentParser) -> None:
         metavar='URL',
         help='Connection URL of the results index written by sd_results_index '
         '(a sqlite: URL naming a local path, or a postgresql+psycopg: URL); '
-        'overrides the environment.results_index_db configuration variable and '
+        'overrides the deployment.environment.results_index_db configuration variable and '
         'NAV_RESULTS_INDEX_DB. Without one the navigation results tree is read '
         'instead, one document per image. Pass --results-index-db none to read the '
         'tree even where an index is configured',
@@ -877,9 +876,7 @@ def main_report(cmdline: list[str] | None = None) -> int:
         _to_stderr(str(exc))
         return 1
     if url is None:
-        # Resolved once here; the configuration was validated when it was
-        # loaded, so this cannot refuse.
-        return _report_over_a_tree(arguments, parser, get_results_tree_tuning(DEFAULT_CONFIG))
+        return _report_over_a_tree(arguments, parser, DEFAULT_CONFIG.deployment.results_tree)
     return _report_from_an_index(url, arguments, parser)
 
 

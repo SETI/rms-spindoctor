@@ -10,29 +10,32 @@ The registry / validation surface is exercised alongside, since the two are one
 contract: a mode is available on an instrument, or it is not.
 """
 
+import dataclasses
 from typing import Any
 
 import numpy as np
 import pytest
 from tests.spindoctor.sim.artifact_counts import planted_artifact_counts
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
-
-from spindoctor.sim.artifact_modes import (
-    ARTIFACT_MODES,
-    MODE_KEYS,
-    STRUCTURED_LOSS_ORDER,
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    settings_for,
+    telemetry_context,
+    typed_scene,
 )
+
+from spindoctor.sim import artifact_modes
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES, MODE_KEYS, TELEMETRY_MODE_ORDER
 from spindoctor.sim.instruments.resolvers import mode_available
 from spindoctor.sim.render.detector.params import (
     CalibrationMap,
     calibration_map,
-    resolve_detector_params,
 )
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.feature_loci import FeatureLoci, choose_pixels, extract_feature_loci
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.loss import apply_line_garble, apply_pixel_spikes
-from spindoctor.sim.render.telemetry.stage import apply_telemetry
+from spindoctor.sim.render.telemetry.stage import TELEMETRY_APPLIERS, apply_telemetry
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.support.types import NDArrayFloatType
@@ -43,11 +46,16 @@ _SIZE = 64
 def _frame(
     *, fill: float = 1.0, truth: dict[str, Any] | None = None, size: int = _SIZE
 ) -> SimFrame:
-    """A detector-grid frame filled with a constant DN, plus optional truth."""
+    """A detector-grid frame of a bare generic scene, filled with a constant DN.
+
+    :func:`_render` gives the frame the settings of the scene it renders.
+    """
     return SimFrame(
         signal=np.full((size, size), fill, dtype=np.float64),
         point_e=np.zeros((size, size), dtype=np.float64),
-        oversample=1,
+        settings=settings_for({'instrument': 'generic', 'random_seed': 7}),
+        scene=typed_scene({'instrument': 'generic', 'random_seed': 7}),
+        grid=RenderGrid((size, size)),
         truth=truth or {},
     )
 
@@ -56,10 +64,10 @@ def _render(
     frame: SimFrame, artifacts: dict[str, Any], *, seed: int = 7, instrument: str = 'generic'
 ) -> dict[str, Any]:
     """Apply the telemetry stage with an artifacts block; return its truth record."""
-    apply_telemetry(
-        frame,
-        params={'instrument': instrument, 'random_seed': seed, 'artifacts': artifacts},
-    )
+    params = {'instrument': instrument, 'random_seed': seed, 'artifacts': artifacts}
+    frame.settings = settings_for(params)
+    frame.scene = typed_scene(params)
+    apply_telemetry(frame)
     record: dict[str, Any] = frame.truth.get('artifacts', {})
     return record
 
@@ -75,29 +83,28 @@ def _body_truth(v0: int, v1: int, u0: int, u1: int) -> dict[str, Any]:
 
 
 def test_registry_covers_every_mode_key() -> None:
-    """The registry holds exactly 29 mode keys."""
-    assert len(MODE_KEYS) == 29
+    """The registry holds exactly 31 mode keys."""
+    assert len(MODE_KEYS) == 31
 
 
-def test_structured_loss_order_covers_the_loss_modes() -> None:
-    """The loss order holds exactly the telemetry loss modes.
+def test_every_telemetry_mode_has_an_applier() -> None:
+    """The telemetry stage's applier table holds exactly the registry's telemetry modes."""
+    telemetry_modes = {name for name, mode in ARTIFACT_MODES.items() if mode.stage == 'telemetry'}
+    assert set(TELEMETRY_APPLIERS) == telemetry_modes
 
-    The truth window is a protective carve-out, and the compression and GEOMED
-    archive-scar modes flank the loss loop in their own sub-stages, so none of
-    those belong in the structured-loss order.
-    """
-    from spindoctor.sim.artifact_modes import (
-        TELEMETRY_POST_LOSS_ORDER,
-        TELEMETRY_PRE_LOSS_ORDER,
-    )
 
-    telemetry_modes = {
-        name
-        for name, mode in ARTIFACT_MODES.items()
-        if mode.implemented and mode.stage == 'telemetry' and name != 'truth_window'
-    }
-    flanking = set(TELEMETRY_PRE_LOSS_ORDER) | set(TELEMETRY_POST_LOSS_ORDER)
-    assert set(STRUCTURED_LOSS_ORDER) == telemetry_modes - flanking
+def test_telemetry_order_follows_the_slots() -> None:
+    """The telemetry order lists the stage's modes by slot, the truth window first."""
+    slots = [ARTIFACT_MODES[name].slot for name in TELEMETRY_MODE_ORDER]
+    assert slots == sorted(slots)
+
+
+def test_a_slot_two_modes_share_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stage order refuses two modes that declare the same slot."""
+    twin = dataclasses.replace(ARTIFACT_MODES['missing_lines'], name='twin_lines')
+    monkeypatch.setitem(ARTIFACT_MODES, 'twin_lines', twin)
+    with pytest.raises(ValueError, match='two telemetry artifact modes share a slot'):
+        artifact_modes._stage_order('telemetry')
 
 
 def test_generic_instrument_accepts_every_mode() -> None:
@@ -189,10 +196,8 @@ def test_partial_lines_two_column_frame_truncates_without_error() -> None:
     record = apply_partial_lines(
         signal,
         {'expected_events': 8.0, 'max_surviving_segments': 2},
-        marker_dn=0.0,
-        rng=np.random.default_rng(3),
-        loci=loci,
-        adversarial=False,
+        np.random.default_rng(3),
+        telemetry_context(marker_dn=0.0, loci=loci, adversarial=False),
     )
     assert record['cuts']
     for cut in record['cuts']:
@@ -416,7 +421,8 @@ def test_pixel_spikes_flip_pixels_without_zeroing() -> None:
 def _vgiss_calibration() -> CalibrationMap:
     """The DN-to-I/F map of a vgiss frame, which renders calibrated I/F."""
     calibration = calibration_map(
-        resolve_detector_params({'instrument': 'vgiss_1_nac', 'random_seed': 42})
+        settings_for({'instrument': 'vgiss_1_nac', 'random_seed': 42}).detector,
+        size_u=_SIZE,
     )
     assert calibration is not None
     return calibration
@@ -536,12 +542,14 @@ def test_a_calibrated_bitflip_onto_the_marker_moves_off_it() -> None:
     record = apply_pixel_spikes(
         signal,
         {'expected_events': 200.0, 'amplitude': 'bitflip'},
-        marker_dn=0.0,
-        dn_ceiling=255.0,
-        calibration=CalibrationMap(dn_per_if=1.0, bias_dn=0.0, dark_dn=0.0, sky_if=0.0),
-        rng=np.random.default_rng(5),
-        loci=loci,
-        adversarial=False,
+        np.random.default_rng(5),
+        telemetry_context(
+            marker_dn=0.0,
+            dn_ceiling=255.0,
+            calibration=CalibrationMap(dn_per_if=1.0, bias_dn=0.0, dark_dn=0.0, sky_if=0.0),
+            loci=loci,
+            adversarial=False,
+        ),
     )
     spiked = np.array([signal[v, u] for v, u in record['pixels']])
     assert np.any(spiked < 1e-300)
@@ -561,15 +569,10 @@ def test_garbage_stays_inside_the_word_when_the_frame_peaks_above_it(mode: str) 
         pixel_v=np.empty(0, dtype=np.int64),
         pixel_u=np.empty(0, dtype=np.int64),
     )
-    common: dict[str, Any] = {
-        'marker_dn': 0.0,
-        'dn_ceiling': 255.0,
-        'rng': np.random.default_rng(6),
-        'loci': loci,
-        'adversarial': False,
-    }
+    rng = np.random.default_rng(6)
+    ctx = telemetry_context(dn_ceiling=255.0, loci=loci)
     if mode == 'line_garble':
-        record = apply_line_garble(signal, {'expected_events': 20.0}, **common)
+        record = apply_line_garble(signal, {'expected_events': 20.0}, rng, ctx)
         drawn = [
             float(value)
             for line in record['lines']
@@ -577,7 +580,7 @@ def test_garbage_stays_inside_the_word_when_the_frame_peaks_above_it(mode: str) 
         ]
     else:
         record = apply_pixel_spikes(
-            signal, {'expected_events': 200.0, 'amplitude': 'uniform'}, **common
+            signal, {'expected_events': 200.0, 'amplitude': 'uniform'}, rng, ctx
         )
         drawn = [float(signal[v, u]) for v, u in record['pixels']]
     assert drawn
@@ -591,18 +594,6 @@ def test_12bit_line_garble_keeps_the_deep_word() -> None:
     assert record['line_garble']['lines']
     assert float(frame.signal.max()) > 255.0
     assert float(frame.signal.max()) <= 4095.0
-
-
-def test_unavailable_loss_mode_via_dict_path_is_skipped() -> None:
-    """A mode unavailable on the instrument is skipped even without validation.
-
-    Scenes that reach the telemetry stage as raw dicts bypass the scene
-    validator, so the loss loop itself must honor the registry availability.
-    """
-    frame = _frame(fill=200.0)
-    record = _render(frame, {'pixel_spikes': {'expected_events': 50.0}}, instrument='coiss_nac')
-    assert 'pixel_spikes' not in record
-    assert np.all(frame.signal == 200.0)
 
 
 def test_dead_pixels_fixed_count_sets_low_response() -> None:
@@ -846,8 +837,8 @@ def test_compression_dct_changes_the_frame_and_is_blockwise() -> None:
     record = apply_compression_dct(
         signal,
         {'probability': 1.0, 'scale_factor': 40.0, 'block': 8},
-        rng=np.random.default_rng(1),
-        protect=None,
+        np.random.default_rng(1),
+        telemetry_context(protect=None),
     )
     assert record['active'] is True
     assert not np.array_equal(signal, before)
@@ -864,8 +855,8 @@ def test_compression_dct_leaves_the_truth_window_clean() -> None:
     apply_compression_dct(
         signal,
         {'probability': 1.0, 'scale_factor': 40.0, 'block': 8},
-        rng=np.random.default_rng(1),
-        protect=protect,
+        np.random.default_rng(1),
+        telemetry_context(protect=protect),
     )
     assert np.array_equal(signal[16:32, 16:32], saved)
 
@@ -880,8 +871,8 @@ def test_compression_dct_disabled_at_zero_probability() -> None:
     record = apply_compression_dct(
         signal,
         {'probability': 0.0, 'scale_factor': 40.0, 'block': 8},
-        rng=np.random.default_rng(1),
-        protect=None,
+        np.random.default_rng(1),
+        telemetry_context(protect=None),
     )
     assert record['active'] is False
     assert np.array_equal(signal, before)
@@ -900,7 +891,8 @@ def test_resample_texture_blank_border_zeroes_the_edge() -> None:
             'blank_border_px': 3,
             'missing_line_interp': False,
         },
-        rng=np.random.default_rng(1),
+        np.random.default_rng(1),
+        telemetry_context(),
     )
     assert record['active'] is True
     assert np.all(signal[:3, :] == 0.0)
@@ -917,7 +909,8 @@ def test_resample_texture_disabled_at_zero_probability() -> None:
     record = apply_resample_texture(
         signal,
         {'probability': 0.0, 'warp_amp_px': 0.3, 'blank_border_px': 3, 'missing_line_interp': True},
-        rng=np.random.default_rng(1),
+        np.random.default_rng(1),
+        telemetry_context(),
     )
     assert record['active'] is False
     assert np.array_equal(signal, before)

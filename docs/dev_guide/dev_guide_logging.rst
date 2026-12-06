@@ -155,6 +155,9 @@ A class whose derived key would be wrong declares ``log_key`` instead, and a
 family that should share one key declares it once on their base;
 ``log_key`` is inherited, both at run time and in the set of keys the
 configuration will accept.
+Every observation is one such family: the observation base class declares ``obs``, the
+key of its load section, so all of an observation's log sections follow the ``obs``
+level.
 
 Adding a technique or model therefore adds a configuration key automatically.
 Adding a function-shaped component means adding its key to ``OTHER_LOG_KEYS``
@@ -170,7 +173,7 @@ components: the registered techniques, the registered models, or ``OTHER_LOG_KEY
 A key under ``programs`` is checked against the program identities. A level is read
 in any case and kept in upper case. An unknown key or level, in the packaged files
 or in an override, is refused as the file loads, with the file and the key path, as
-in ``override.yaml: logging.techniques.titan_hazey: ...``.
+in ``override.yaml: deployment.logging.techniques.titan_hazey: ...``.
 
 The two registries fill up as the technique and model packages are imported. The
 section imports both packages itself when it checks a module key, and no module loads
@@ -188,7 +191,7 @@ that names either is refused as an unknown key.
 Every dispatch module that has a logger declares ``PROGRAM_NAME`` from
 :mod:`spindoctor.config.program_names`. ``PROGRAM_NAME`` gives the program's
 main log directory its name and selects the program's block under
-``logging.programs``. A program without one has no way to be configured
+``deployment.logging.programs``. A program without one has no way to be configured
 separately and no place to put its main log.
 
 Anything that degrades a result goes to both
@@ -227,7 +230,7 @@ The scope rule
 An image-role component that logs when no image scope is open is a bug. The
 record is routed to the main logger so it is never lost, and a warning gives the
 call site, deduplicated so a loop cannot flood the log. Under
-``logging.strict_scope`` it raises instead.
+``deployment.logging.strict_scope`` it raises instead.
 
 There is no legitimate case for it in production code: a component logging
 about one image should be running inside that image's section, and one whose

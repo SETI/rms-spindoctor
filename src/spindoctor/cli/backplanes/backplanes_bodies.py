@@ -7,7 +7,8 @@ from oops.backplane import Backplane
 from pdslogger import PdsLogger
 
 from spindoctor.config import Config
-from spindoctor.obs import ObsSim, ObsSnapshotInst
+from spindoctor.obs import ObsSnapshotInst
+from spindoctor.obs.obs_inst_sim import SimTruth
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 
 BODY_LONGITUDE = 'body_longitude'
@@ -19,13 +20,15 @@ pixels cover.
 
 
 def _create_simulated_body_backplane(
-    snapshot: ObsSim,
+    snapshot: ObsSnapshotInst,
     body_name: str,
     backplane_name: str,
     v0: int,
     v1: int,
     u0: int,
     u1: int,
+    *,
+    sim_truth: SimTruth,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Create a simulated backplane array and mask for a body.
 
@@ -37,6 +40,8 @@ def _create_simulated_body_backplane(
         v1: Maximum v coordinate (inclusive).
         u0: Minimum u coordinate (inclusive).
         u1: Maximum u coordinate (inclusive).
+        sim_truth: The frame's truth record, whose rendered body masks give the pixels
+            the body shows in.
 
     Returns:
         A tuple containing (full_array, full_mask) where full_array is the
@@ -44,7 +49,7 @@ def _create_simulated_body_backplane(
         corresponding boolean mask.
     """
 
-    masked_value = float(snapshot.config.backplanes.masked_value)
+    masked_value = snapshot.config.products.backplanes.masked_value
     full = np.full(snapshot.data.shape, masked_value, dtype=np.float32)
     full_mask = np.zeros(snapshot.data.shape, dtype=bool)
     # hashlib, not hash(): str hashing is salted per interpreter run and the
@@ -55,16 +60,16 @@ def _create_simulated_body_backplane(
     val = float(rng.uniform(1.0, 100.0))
     sub_mask = None
     # Prefer body mask map if available
-    mask_map = snapshot.sim_body_mask_map
+    mask_map = sim_truth.body_mask_map
     mask = mask_map.get(str(body_name).upper(), None)
     if mask is not None:
         sub_mask = mask[v0 : v1 + 1, u0 : u1 + 1].astype(bool)
     if sub_mask is None:
         try:
             # Build robust name list for matching
-            order_names = [str(n).upper() for n in snapshot.sim_body_order_near_to_far]
+            order_names = [str(n).upper() for n in sim_truth.body_order_near_to_far]
             body_idx = order_names.index(str(body_name).upper()) + 1
-            sim_map = snapshot.sim_body_index_map
+            sim_map = sim_truth.body_index_map
             if sim_map is None:
                 raise ValueError('the scene rendered no body index map')
             sub_mask = sim_map[v0 : v1 + 1, u0 : u1 + 1] == body_idx
@@ -97,7 +102,11 @@ def backplane_body_names(planet: str, config: Config) -> list[str]:
 
 
 def create_body_backplanes(
-    snapshot: ObsSnapshotInst, config: Config, *, logger: PdsLogger
+    snapshot: ObsSnapshotInst,
+    config: Config,
+    *,
+    logger: PdsLogger,
+    sim_truth: SimTruth | None = None,
 ) -> dict[str, Any]:
     """Create configured body backplanes embedded in full-frame arrays.
 
@@ -105,6 +114,9 @@ def create_body_backplanes(
         snapshot: The observation snapshot.
         config: The configuration.
         logger: The logger.
+        sim_truth: The truth record of a simulated frame, given for a simulated frame
+            and only for one.  Its renderer inventory and body masks take the place of
+            the SPICE inventory and the backplane geometry.
 
     Returns:
         A dictionary keyed by body name containing the body backplanes as a dictionary with
@@ -118,16 +130,15 @@ def create_body_backplanes(
         each pixel shows.
     """
 
-    masked_value = float(config.backplanes.masked_value)
+    masked_value = config.products.backplanes.masked_value
 
     # maps body_name -> arrays/masks/distance
     # per_body is ordered by increasing distance
     result: dict[str, Any] = {}
 
     # Build inventory and candidate body list
-    if snapshot.is_simulated:
-        # Guaranteed present for simulated bodies
-        inv = cast(ObsSim, snapshot).sim_inventory
+    if sim_truth is not None:
+        inv = sim_truth.inventory
     else:
         closest_planet = snapshot.closest_planet
         if closest_planet is None:
@@ -143,13 +154,6 @@ def create_body_backplanes(
         (name, inv[name]) for name in candidate_names if snapshot.inventory_body_in_fov(inv[name])
     ]
     bodies_by_range.sort(key=lambda x: x[1]['range'])
-
-    # Configured backplanes for bodies
-    # Each entry consists of "name", "method", and "units"
-    # If "method" is not provided, it defaults to the same as "name"
-    bodies_cfg = getattr(config.backplanes, 'bodies', None)
-    if bodies_cfg is None:
-        raise ValueError('Configuration has no bodies section for backplanes')
 
     # For each body, create a restricted meshgrid and evaluate configured backplanes
     for body_name, inv_info in bodies_by_range:
@@ -177,20 +181,15 @@ def create_body_backplanes(
         per_type_arrays: dict[str, np.ndarray] = {}
         per_type_masks: dict[str, np.ndarray] = {}
 
-        for bp_cfg in bodies_cfg:
-            bp_name = bp_cfg['name']
-            method = bp_cfg.get('method')
-            if method is None:
-                raise ValueError(f'Body backplane "method" is required: {bp_name}')
-            units = bp_cfg.get('units')
-            if units is None:
-                raise ValueError(f'Body backplane "units" is required: {bp_name}')
+        for bp_cfg in config.products.backplanes.bodies:
+            bp_name = bp_cfg.name
+            method = bp_cfg.method
 
             logger.debug(f'{body_name}: Creating body backplane {bp_name}')
             # Evaluate backplane for this body
-            if snapshot.is_simulated:
+            if sim_truth is not None:
                 full, full_mask = _create_simulated_body_backplane(
-                    cast(ObsSim, snapshot), body_name, bp_name, v0, v1, u0, u1
+                    snapshot, body_name, bp_name, v0, v1, u0, u1, sim_truth=sim_truth
                 )
 
             else:

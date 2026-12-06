@@ -1,4 +1,4 @@
-"""NavOrchestrator — top-level driver for autonomous navigation.
+"""NavOrchestrator -- top-level driver for autonomous navigation.
 
 The orchestrator turns one observation into one ``NavResult``:
 
@@ -6,7 +6,9 @@ The orchestrator turns one observation into one ``NavResult``:
 2. Iterate registered ``NavModel`` instances and gather features and
    annotations from each.
 3. Apply the ``FeatureReliabilityGate`` to drop bad-data features.
-4. Run every feasible prior-free technique on the surviving features.
+4. Run every feasible prior-free technique on the surviving features.  When the
+   techniques that fit a roll agree on an angle, restate the shift of every one that
+   could not about the boresight with it.
 5. Combine pass-1 results via the ``ensemble`` function to derive a prior.
 6. Run prior-required techniques against the derived prior.
 7. Combine the union of pass-1 and pass-2 results via ``ensemble``.
@@ -19,6 +21,7 @@ models or techniques run for debugging (``only_models='body:MIMAS'``,
 from __future__ import annotations
 
 import dataclasses
+import math
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
@@ -27,6 +30,7 @@ import numpy as np
 
 from spindoctor.annotation import Annotations
 from spindoctor.config import MAIN_LOGGER, Config, logged_section
+from spindoctor.config.sections_camera import BandpassFilter, SourceImageFilter
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
@@ -42,6 +46,7 @@ from spindoctor.nav_orchestrator.image_classifier_result import (
 from spindoctor.nav_orchestrator.image_derivatives import (
     ImageDerivativesConfig,
     compute_all_image_derivatives,
+    fill_missing_pixels,
 )
 from spindoctor.nav_orchestrator.instrument_config import (
     InstrumentSettings,
@@ -56,7 +61,10 @@ from spindoctor.nav_orchestrator.provenance import (
 from spindoctor.nav_orchestrator.status_reason_info import STATUS_REASON_INFO_TEMPLATE
 from spindoctor.nav_technique.nav_technique import (
     NavTechnique,
+    boresight_extfov_vu,
+    convert_abstained_shift,
     filter_technique_names,
+    refuse_rotation_at_limit,
     technique_tier,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
@@ -238,6 +246,50 @@ def _feature_source_bodies(feature: NavFeature) -> frozenset[str]:
     return frozenset({feature.body_name}) if feature.body_name else frozenset()
 
 
+def _agreed_rotation_rad(
+    pass1_results: list[NavTechniqueResult], max_rotation_deg: float
+) -> float | None:
+    """Return the roll the pass-1 solvers agree on, or ``None`` when they measured none.
+
+    A solver is a result that is not spurious and fitted an angle: it reports
+    ``rotation_rad`` with a ``(3, 3)`` covariance and has no ``abstained_pivot_vu``.
+    As in the ensemble, an at-edge result counts only when every result that is not
+    spurious is at the edge, so the angle comes from the evidence the ensemble keeps.
+    The solvers' angles combine as an inverse-variance weighted mean, each weighted by
+    the inverse of its angle variance, the covariance's ``[2, 2]`` entry.  The combined
+    angle counts as agreed only when its 1-sigma uncertainty, the inverse square root
+    of the summed weights, is smaller than the camera's ``max_rotation_deg``.  A result
+    that reports angle ``0.0`` with the unobservable sentinel carries almost no weight,
+    so on its own it does not make an angle agreed.
+
+    Parameters:
+        pass1_results: The pass-1 technique results.
+        max_rotation_deg: The camera's ``max_rotation_deg``.
+
+    Returns:
+        The agreed angle in radians, or ``None``.
+    """
+    viable = [r for r in pass1_results if not r.spurious]
+    interior = [r for r in viable if not r.at_edge]
+    total_weight = 0.0
+    weighted_sum = 0.0
+    for result in interior or viable:
+        if (
+            result.rotation_rad is None
+            or result.abstained_pivot_vu is not None
+            or result.covariance_px2.shape != (3, 3)
+        ):
+            continue
+        weight = 1.0 / float(result.covariance_px2[2, 2])
+        total_weight += weight
+        weighted_sum += weight * result.rotation_rad
+    if total_weight == 0.0:
+        return None
+    if 1.0 / math.sqrt(total_weight) >= math.radians(max_rotation_deg):
+        return None
+    return weighted_sum / total_weight
+
+
 def _bodies_with_non_spurious_primary(
     results: list[NavTechniqueResult],
 ) -> frozenset[str]:
@@ -290,13 +342,13 @@ class NavOrchestrator(NavBase):
             models=_ModelRegistry(models=models).filter_by_glob(only_models)
         )
         self._only_techniques = only_techniques
-        self._ensemble_config = self.config.orchestrator.ensemble
+        self._ensemble_config = self.config.navigation.orchestrator.ensemble
         # ``image_quality_thresholds`` overrides the per-instrument config
         # block when supplied; otherwise the orchestrator builds the
         # thresholds from ``obs.inst_config`` per image.
         self._explicit_thresholds = image_quality_thresholds
         self._image_derivatives_config = image_derivatives_config or ImageDerivativesConfig()
-        self._gate = self.config.orchestrator.reliability_gate
+        self._gate = self.config.navigation.orchestrator.reliability_gate
         self._spindoctor_version = spindoctor_version
 
     def prepare(
@@ -312,7 +364,7 @@ class NavOrchestrator(NavBase):
         registered NavModel's ``create_model``, extracts features,
         builds the feature inventory, snapshots per-model metadata, and
         merges annotations.  Hard-failure image classes are logged but
-        **not** short-circuited — the caller (manual-nav dialog,
+        **not** short-circuited -- the caller (manual-nav dialog,
         debugger) decides what to do on a blank or saturated frame.
 
         A NavModel that raises propagates here rather than being converted:
@@ -327,7 +379,7 @@ class NavOrchestrator(NavBase):
                 kept features and ``feature_inventory`` records the
                 gate verdict for both kept and gated entries.  When
                 ``False`` every emitted feature is returned (with
-                ``feature_inventory`` marking each as un-gated) — used
+                ``feature_inventory`` marking each as un-gated) -- used
                 by the manual-nav dialog, where the operator overrides
                 the autonomous reliability decision.
         """
@@ -604,7 +656,7 @@ class NavOrchestrator(NavBase):
                 model_metadata=model_metadata,
                 annotations=annotations,
             )
-        # Pass 1 — prior-free techniques.  Primaries run first so the
+        # Pass 1 -- prior-free techniques.  Primaries run first so the
         # fallback pass can skip techniques whose source body already
         # has a non-spurious primary result; that matches the
         # "fallback runs only when the primary fails" semantic
@@ -634,6 +686,14 @@ class NavOrchestrator(NavBase):
                 model_metadata=model_metadata,
                 annotations=annotations,
             )
+        # A technique that cannot measure a roll measured its shift at its own feature.
+        # Convert it with the angle the solvers agree on before pass 1 compares the
+        # shifts, so that every result states its offset about the boresight.
+        agreed_rotation_rad = _agreed_rotation_rad(pass1_results, context.max_rotation_deg)
+        if agreed_rotation_rad is not None:
+            pass1_results = self._convert_abstained_shifts(
+                pass1_results, agreed_rotation_rad, context, pass_name='Pass 1'
+            )
         pass1_ensemble = ensemble(
             pass1_results,
             feature_inventory=feature_inventory,
@@ -653,7 +713,7 @@ class NavOrchestrator(NavBase):
                 pass1_ensemble.offset_px[1],
                 pass1_ensemble.confidence,
             )
-        # Pass 2 — prior-required techniques refine on the pass-1 prior.  Only
+        # Pass 2 -- prior-required techniques refine on the pass-1 prior.  Only
         # a 'success' pass-1 ensemble seeds the prior: a 'conflicted' result is
         # an explicitly untrustworthy "best group" offset, and installing it
         # would lock pass-2 toward one arbitrary mode instead of letting pass-2
@@ -667,6 +727,7 @@ class NavOrchestrator(NavBase):
             pass2_context = context.with_prior(
                 offset_px=pass1_ensemble.offset_px,
                 covariance_px2=pass1_ensemble.covariance_px2,
+                rotation_rad=agreed_rotation_rad,
             )
             prior_sources = frozenset(pass1_ensemble.consensus_techniques)
         else:
@@ -687,9 +748,15 @@ class NavOrchestrator(NavBase):
                 len(pass2_results),
                 ', '.join(sorted(prior_sources)),
             )
+        if agreed_rotation_rad is not None and pass2_results:
+            # A pass-2 result that could not fit a roll is converted with the same angle.
+            pass2_results = self._convert_abstained_shifts(
+                pass2_results, agreed_rotation_rad, context, pass_name='Pass 2'
+            )
+        all_results = pass1_results + pass2_results
         # Final ensemble over the union of both passes' results.
         final = ensemble(
-            pass1_results + pass2_results,
+            all_results,
             feature_inventory=feature_inventory,
             image_classifier=image_classifier,
             provenance=provenance,
@@ -701,16 +768,49 @@ class NavOrchestrator(NavBase):
         self._log_status_reason(final.status_reason)
         return final
 
+    def _convert_abstained_shifts(
+        self,
+        results: list[NavTechniqueResult],
+        rotation_rad: float,
+        context: NavContext,
+        *,
+        pass_name: str,
+    ) -> list[NavTechniqueResult]:
+        """Convert every result that could not fit a roll with the agreed angle.
+
+        Each such result is restated about the boresight with
+        :func:`~spindoctor.nav_technique.nav_technique.convert_abstained_shift`; the
+        others come back unchanged.
+
+        Parameters:
+            results: Technique results from one pass.
+            rotation_rad: The angle the pass-1 solvers agree on, in radians.
+            context: Per-image NavContext.
+            pass_name: The pass the results come from, for the log line.
+
+        Returns:
+            The results, in their order, with the abstainers converted.
+        """
+        boresight = boresight_extfov_vu(context)
+        self._logger.info(
+            '%s: converting the shifts of techniques that did not fit a roll with the '
+            'agreed angle %.4f deg',
+            pass_name,
+            math.degrees(rotation_rad),
+        )
+        return [convert_abstained_shift(r, rotation_rad, boresight) for r in results]
+
     def _log_classifier_verdict(self, classifier: NavImageClassifierResult) -> None:
         """Emit the per-image image-quality classifier verdict at INFO."""
         self._logger.info(
             'Image classifier: class=%s, max_dn=%.4g, noise_sigma=%.3g, '
-            'saturation_frac=%.3f, missing_frac=%.3f',
+            'saturation_frac=%.3f, missing_frac=%.3f, unread_line_frac=%.3f',
             classifier.image_class,
             classifier.max_dn,
             classifier.noise_sigma,
             classifier.saturation_frac,
             classifier.missing_frac,
+            classifier.unread_line_frac,
         )
         if classifier.flags:
             self._logger.info('Image classifier flags: %s', list(classifier.flags))
@@ -1085,7 +1185,7 @@ class NavOrchestrator(NavBase):
         gets a per-technique DEBUG line reporting why it was skipped
         (name filter, no accepted feature type available, infeasible
         with the technique's own rejection reason) or, when feasible,
-        how many features it would consume — the per-technique
+        how many features it would consume -- the per-technique
         feasibility breakdown an engineer needs to answer "why didn't
         technique X run on image Y" from the log alone.
 
@@ -1182,7 +1282,7 @@ class NavOrchestrator(NavBase):
             )
             subset = [f for f in available_features if f.feature_type in cls.accepts_feature_types]
             try:
-                results.append(technique.navigate(subset, context))
+                result = technique.navigate(subset, context)
             except NavContractError:
                 self._logger.exception(
                     'CONTRACT VIOLATION in NavTechnique %s.navigate; re-raising',
@@ -1197,6 +1297,16 @@ class NavOrchestrator(NavBase):
                     component,
                 )
                 raise NavInternalError(component, exc) from exc
+            refused = refuse_rotation_at_limit(result, context.max_rotation_deg)
+            if refused is not result:
+                self._logger.info(
+                    '%s fitted a roll of %.3f deg, at or past the %.3f deg limit; '
+                    'reporting it as spurious',
+                    cls.name,
+                    math.degrees(result.rotation_rad or 0.0),
+                    context.max_rotation_deg,
+                )
+            results.append(refused)
         return results
 
     def _make_context(
@@ -1211,6 +1321,9 @@ class NavOrchestrator(NavBase):
         regardless of the per-instrument ``extfov_margin_vu``.
         """
         settings = instrument_settings_from_obs(obs)
+        # The frame's own level: an instrument whose full well depends on the readout mode
+        # and gain state gives it, and the others give their one level (#1350).
+        settings = dataclasses.replace(settings, saturation_dn=obs.saturation_level())
         raw_image = obs.extdata.astype('float64')
         sensor_mask = obs.extfov_data_sensor_mask()
         # Sanitize the missing-data sentinel before any finite-only
@@ -1222,23 +1335,28 @@ class NavOrchestrator(NavBase):
         # contract.  ``missing_mask`` is computed for both the ``==
         # marker`` case and the ``isnan(marker)`` case, then the matching
         # pixels are replaced with a finite fill (0.0) so the gradient /
-        # noise path always sees finite data.  The *true* missing fraction
-        # is threaded into the classifier so missing/dropout detection
-        # still fires for calibrated images.
+        # noise path always sees finite data.  The mask itself is threaded
+        # into the classifier so missing/dropout detection still fires for
+        # calibrated images and the unread lines of a truncated readout are
+        # found, and the sensor part of the mask rides on the context so a
+        # technique can leave the filled pixels out of its measurement (#1207).
         missing_mask = missing_data_mask(raw_image, settings.marker_value)
         if missing_mask.any():
             raw_image = np.where(missing_mask, 0.0, raw_image)
         sensor_missing = missing_mask & sensor_mask
-        n_sensor = int(sensor_mask.sum())
-        missing_frac = float(sensor_missing.sum()) / float(max(n_sensor, 1))
-        image, pre_filter = self._apply_source_image_filter(raw_image, obs)
+        image, pre_filter = self._apply_source_image_filter(
+            raw_image,
+            settings.source_image_filter,
+            missing_mask=sensor_missing,
+            sensor_mask=sensor_mask,
+        )
         # The classifier and the saturation mask read the *raw* image, not the
         # source-image-filtered ``image``: their absolute-DN gates (blank /
         # saturation / overexposed, and the full-well saturation mask) are
         # physical properties of the sensor data and become meaningless after a
         # DC-removing filter such as BANDPASS_DOG (a near-full-well region comes
         # out near zero post-DoG).  ``raw_image`` is already NaN-free (markers
-        # were filled above), and the true missing fraction is supplied
+        # were filled above), and the true missing mask is supplied
         # explicitly so the NaN sentinel still drives ``mostly_missing_data`` /
         # ``partial_dropout``.  (With every shipped source_image_filter disabled
         # today, ``image is raw_image`` and this is a no-op.)
@@ -1248,17 +1366,30 @@ class NavOrchestrator(NavBase):
             else settings.thresholds
         )
         classifier = NavImageClassifier(thresholds=classifier_thresholds)
-        classifier_result = classifier.classify(raw_image, sensor_mask, missing_frac=missing_frac)
+        classifier_result = classifier.classify(raw_image, sensor_mask, missing_mask=missing_mask)
         sat_mask = self._build_saturation_mask(raw_image, sensor_mask, settings)
         # Cosmic-ray detection and the derivative DT threshold operate on the
         # *filtered* working ``image``, so their noise sigma is estimated from
         # that image (not the raw classifier sigma) to stay self-consistent with
         # the gradients the DT techniques actually fit.  A near-zero estimate is
         # clamped to a tiny value so the CR mask is well-defined on near-blank
-        # inputs.
-        noise_sigma = estimate_image_noise_sigma(image, sensor_mask)
+        # inputs.  The missing pixels are fill, so the noise estimate,
+        # the CR mask, and the derivatives all leave them out (#1251); a frame
+        # with no pixel read has a noise sigma of 0.
+        read_mask = sensor_mask & ~sensor_missing
+        noise_sigma = estimate_image_noise_sigma(image, read_mask) if read_mask.any() else 0.0
         cr_noise_sigma = max(noise_sigma, 1e-6)
-        cr_mask = cosmic_ray_mask(image, image_noise_sigma=cr_noise_sigma)
+        cr_mask = cosmic_ray_mask(
+            image, image_noise_sigma=cr_noise_sigma, missing_mask=sensor_missing
+        )
+        # A pixel the sensor mask excludes inside the frame (the unreliable edge columns
+        # of a summed frame) is not read, so the smoothing treats it as a missing pixel
+        # and fills it from the read pixels, as it fills the missing ones.
+        frame = np.zeros(sensor_mask.shape, dtype=bool)
+        margin_v, margin_u = obs.extfov_margin_vu
+        data_v, data_u = obs.data_shape_vu
+        frame[margin_v : margin_v + data_v, margin_u : margin_u + data_u] = True
+        unread = sensor_missing | (frame & ~sensor_mask)
         # Single-pass derivative computation: one gaussian + sobel pair
         # produces gradient magnitude, edge DT, and the signed gradient
         # vector image together rather than doing the heavy smoothing
@@ -1267,6 +1398,8 @@ class NavOrchestrator(NavBase):
             image,
             noise_sigma,
             config=self._image_derivatives_config,
+            missing_mask=unread,
+            sensor_mask=sensor_mask,
         )
         context = NavContext(
             obs=obs,
@@ -1275,6 +1408,7 @@ class NavOrchestrator(NavBase):
             image_noise_sigma=noise_sigma,
             saturation_mask_ext=sat_mask,
             cosmic_ray_mask_ext=cr_mask,
+            missing_data_mask_ext=sensor_missing,
             image_classifier=classifier_result,
             provenance=provenance,
             image_gradient_ext=gradient_ext,
@@ -1296,53 +1430,61 @@ class NavOrchestrator(NavBase):
 
         For raw-DN instruments the mask is ``image >= saturation_dn``.
         For calibrated-IF instruments the saturation gate is intentionally
-        off — the calibrated I/F values that survive the CALIB pipeline
+        off -- the calibrated I/F values that survive the CALIB pipeline
         depend on exposure, filter, and gain, so a single threshold
         cannot identify which raw pixels were saturated before
         calibration.  The orchestrator therefore returns an empty mask
         without any logging; operators who need saturation flags on a
-        Cassini scene must navigate the corresponding raw frame.
+        Cassini scene must navigate the corresponding raw frame.  A pixel the sensor
+        mask excludes is never flagged.
         """
         if settings.saturation_dn is not None:
-            return saturation_mask(image, full_well_dn=settings.saturation_dn)
+            flagged: np.ndarray = saturation_mask(image, full_well_dn=settings.saturation_dn)
+            masked: np.ndarray = flagged & sensor_mask
+            return masked
         return np.zeros(image.shape, dtype=bool)
 
+    @staticmethod
     def _apply_source_image_filter(
-        self, image: np.ndarray, obs: ObsSnapshotInst
+        image: np.ndarray,
+        block: SourceImageFilter,
+        *,
+        missing_mask: np.ndarray,
+        sensor_mask: np.ndarray,
     ) -> tuple[np.ndarray, NavFilterSpec | None]:
-        """Apply the per-instrument source-image filter (when enabled).
+        """Apply the camera's source-image filter when it is enabled.
 
-        Returns the filtered image and the ``NavFilterSpec`` that produced
-        it (so :class:`NavContext.pre_filter_applied` records what ran).
-        When the per-instrument ``source_image_filter`` block is missing,
-        disabled, or set to ``NONE`` the image is returned unchanged and
-        the spec is ``None``.
+        The missing pixels hold only fill, and a filter wider than a pixel would carry
+        it into the read pixels around them.  So the filter reads a copy in which they
+        are filled from the read pixels by :func:`fill_missing_pixels`, and in the
+        filtered image they are 0.0 again, as in an image that is not filtered.
+
+        Parameters:
+            image: The image to filter.
+            block: The camera's ``source_image_filter`` block.
+            missing_mask: ``True`` where a sensor pixel is missing, of the same shape as
+                ``image``.
+            sensor_mask: ``True`` where a pixel holds sensor data, of the same shape as
+                ``image``.
+
+        Returns:
+            The filtered image and the ``NavFilterSpec`` that produced it (so
+            :class:`NavContext.pre_filter_applied` records what ran).  When the filter
+            is disabled the image is returned unchanged and the spec is ``None``.
         """
-        inst_config = getattr(obs, 'inst_config', None)
-        if inst_config is None:
+        if not block.enabled:
             return image, None
-        block = inst_config.get('source_image_filter')
-        if not block or not bool(block.get('enabled', False)):
-            return image, None
-        kind_str = str(block.get('kind', 'NONE')).upper()
-        try:
-            kind = NavFilterKind[kind_str]
-        except KeyError:
-            self._logger.warning(
-                'unknown source_image_filter.kind %r; skipping pre-filter', kind_str
+        kind = NavFilterKind[block.kind]
+        if isinstance(block, BandpassFilter):
+            spec = NavFilterSpec(
+                kind=kind, bandpass_cutoffs_px=(block.lo_sigma_px, block.hi_sigma_px)
             )
-            return image, None
-        if kind is NavFilterKind.NONE:
-            return image, None
-        if kind is NavFilterKind.BANDPASS_DOG:
-            lo = float(block.get('lo_sigma_px', 0.0))
-            hi = float(block.get('hi_sigma_px', 0.0))
-            spec = NavFilterSpec(kind=kind, bandpass_cutoffs_px=(lo, hi))
         else:
-            sigma = float(block.get('sigma_px', 1.0))
-            spec = NavFilterSpec(kind=kind, sigma_xy=(sigma, sigma))
-        filtered = apply_filter(image, spec)
-        return filtered, spec
+            spec = NavFilterSpec(kind=kind, sigma_xy=(block.sigma_px, block.sigma_px))
+        if not missing_mask.any():
+            return apply_filter(image, spec), spec
+        filled = fill_missing_pixels(image, missing_mask, sensor_mask=sensor_mask)
+        return np.where(missing_mask, 0.0, apply_filter(filled, spec)), spec
 
     def _make_provenance(self, obs: ObsSnapshotInst) -> Provenance:
         """Build the per-image Provenance envelope.

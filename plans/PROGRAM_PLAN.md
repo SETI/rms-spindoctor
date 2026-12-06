@@ -84,7 +84,7 @@ The host session owns this phase.
 | #1165 | 5 Minor |  |  | Run the dataset tests in CI again once a reliable holdings source exists (after #1117; needs a holdings source more reliable than the live archive) |
 | #832 | 3 Important | yes |  | CI jobs hang for six hours or segfault in Qt tests (the simulator's #1123 removed the segfault; the per-test timeout stays open) |
 | #744 | 3 Important | yes |  | Two Galileo truths record the rotation-fitted answer (operator decision) |
-| #867 | 3 Important | yes |  | Re-verify three truths the image stars contradict (operator check) |
+| #867 | 3 Important | yes |  | Re-verify two truths the image stars contradict (**done**: both re-pinned to their stars, awaiting the operator at merge; a third, `N1597846115_2`, was re-pinned in the #1302 PR) |
 | #338 | 3 Important | yes |  | Highly-irregular exclusion discards a good terminator fit (operator decision) |
 | #547 | 3 Important |  |  | Written-product comparison runs against no frame |
 | #516 | 4 Useful |  |  | A root-ownership test that cannot fail |
@@ -130,10 +130,10 @@ The host session owns this phase.
 | #791 | 2 Essential | yes | **Done (PR #1053)** | Disc refinement stops at its half-pixel window |
 | #483 | 3 Important | yes |  | Re-pin the frames moved by the shift-equivariance fix (operator decision; after #791) |
 | #1044 | 3 Important | yes |  | Auto mode prefers a pass that found no peak |
-| #1048 | 3 Important | yes |  | Gradient correlation reads the sensor margin |
+| #1048 | 3 Important | yes | PR #1376 open | Gradient correlation reads the sensor margin |
 | #1061 | 2 Essential | yes |  | Flag answers that stop at the refinement window edge |
-| #1055 | 3 Important | yes |  | Disc locks 145 px off on an Iapetus frame |
-| #1065 | 3 Important | yes |  | Noise lock reported as a success on a dark frame |
+| #1055 | 3 Important | yes | PR #1376 open | Disc locks 145 px off on an Iapetus frame |
+| #1065 | 3 Important | yes | PR #1376 open | Noise lock reported as a success on a dark frame |
 | #1050 | 3 Important | yes |  | Unmodeled bright structure pulls the disc correlation (also in the simulator plan) |
 | #482 | 3 Important |  |  | Disc misses by up to 1 px on a weak axis |
 | #997 | 3 Important |  |  | A constant brightness offset can reject every shift |
@@ -601,7 +601,7 @@ Phases 4a to 4c hold the seven PRs frozen on 2026-11-06 (#766, #773, #774, #779,
 | Issue | Decision | Phase |
 |---|---|---|
 | #744 | Truth of the two Galileo library frames | 1 |
-| #867 | Three library truths the image stars contradict | 1 |
+| #867 | Two library truths the image stars contradict (**done**, both re-pinned; a third, `N1597846115_2`, **done** in the #1302 PR) | 1 |
 | #338 | Terminator fits on highly irregular bodies | 1 |
 | #483 | The re-pins, after #791 | 3 |
 | #880 | Which stars judge a lone star's absent-star test | 4a |

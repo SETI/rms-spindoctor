@@ -22,11 +22,14 @@ ground_truth:
     Pipeline at curation: status=success, confidence=0.936, rank=high, techniques=['StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'], per-technique offsets={"StarFieldFromCatalogNav": [-49.0337, -1.8331], "StarUniqueMatchNav": [0.0, 0.0], "StarRefineNav": [-49.2965, -1.7568]}.
     Operator comment: many stars
 
-    The expected pins follow the seed-20260718 recalibration (attribution basis util/calibration/CAMPAIGN_20260718.md). The tier is high: the star-field lock scores high, matching this frame's recorded rank=high from the batch-006 curation run. The primary is StarRefineNav: a multi-star refine (uncapped, confidence >0.50) is the highest-confidence contributor, and the single-inlier 0.50 confidence cap does not apply to multi-star refines.
+    The expected pins follow the seed-20260718 recalibration (attribution basis util/calibration/CAMPAIGN_20260718.md).
+    The tier is high. The single-star technique matched two of the stars the field fit measured, and the field fit, which the single-star answer did not seed, puts them in the same place, so the single-star doubt about which stars it found is settled and its capped confidence leaves the shared-star blend. The answer is correct.
+    The primary is StarFieldFromCatalogNav: with the measured narrow PSF, the shared-star blend weights it above StarRefineNav. The answer is correct.
+# Tier restored to high when a settled unique match left the blend (#1232).
 expected:
   status: success
   confidence_tier: high
-  primary_technique: StarRefineNav
+  primary_technique: StarFieldFromCatalogNav
   techniques_must_run:
   - StarFieldFromCatalogNav
   techniques_must_skip: []

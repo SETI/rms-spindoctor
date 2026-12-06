@@ -27,6 +27,7 @@ from spindoctor.sim.render.bodies.ellipsoid_grid import silhouette_mask
 from spindoctor.sim.render.bodies.photometry import incidence_cosines
 from spindoctor.sim.render.bodies.relief import ReliefField, cast_shadows, synthesize_relief_field
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.shared.ellipsoid import EllipsoidProjection, project_ellipsoid
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -37,6 +38,10 @@ _CORR_DEG = 15.0
 # level, which leaves room for a pixel the anti-aliasing shares with the lit side.
 _LIT_LEVEL = 0.002
 _NIGHT_LEVEL = 0.0005
+_LIMB_GRID = RenderGrid((64, 64), 4)
+_TERMINATOR_GRID = RenderGrid((80, 80), 4)
+_MOON_GRID = RenderGrid((256, 256))
+_LAMBERT_DISC_GRID = RenderGrid((200, 200))
 
 
 def _limb_spec(*, rms: float, seed: int) -> EllipsoidBodySpec:
@@ -50,7 +55,6 @@ def _limb_spec(*, rms: float, seed: int) -> EllipsoidBodySpec:
         semi_b_px=80.0,
         semi_c_px=80.0,
         photometric_law='lommel_seeliger',
-        oversample=4,
         limb_relief_rms=rms,
         limb_relief_corr_deg=_CORR_DEG,
         relief_seed=seed,
@@ -87,7 +91,7 @@ def test_limb_lands_on_the_relief_outline(rms: float) -> None:
     size = 256
     mask = (
         render_ellipsoid_body(
-            (size, size), (size / 2.0, size / 2.0), _limb_spec(rms=rms, seed=seed)
+            (size, size), (size / 2.0, size / 2.0), _limb_spec(rms=rms, seed=seed), _LIMB_GRID
         ).silhouette
         > 0.0
     )
@@ -114,7 +118,7 @@ def test_rendered_limb_rms_tracks_the_commanded_value() -> None:
     size = 256
     mask = (
         render_ellipsoid_body(
-            (size, size), (size / 2.0, size / 2.0), _limb_spec(rms=_RMS, seed=seed)
+            (size, size), (size / 2.0, size / 2.0), _limb_spec(rms=_RMS, seed=seed), _LIMB_GRID
         ).silhouette
         > 0.0
     )
@@ -132,7 +136,6 @@ def _terminator_spec(*, rms: float) -> EllipsoidBodySpec:
         semi_c_px=120.0,
         illumination_angle=math.radians(90.0),
         phase_angle=math.radians(100.0),
-        oversample=4,
         limb_relief_rms=rms,
         limb_relief_corr_deg=_CORR_DEG,
         relief_seed=5,
@@ -156,10 +159,10 @@ def test_terminator_is_ragged_with_excursions_at_the_terminator() -> None:
     """
     size = 320
     smooth = render_ellipsoid_body(
-        (size, size), (size / 2.0, size / 2.0), _terminator_spec(rms=0.0)
+        (size, size), (size / 2.0, size / 2.0), _terminator_spec(rms=0.0), _TERMINATOR_GRID
     )
     ragged = render_ellipsoid_body(
-        (size, size), (size / 2.0, size / 2.0), _terminator_spec(rms=_RMS)
+        (size, size), (size / 2.0, size / 2.0), _terminator_spec(rms=_RMS), _TERMINATOR_GRID
     )
     both = (smooth.silhouette > 0.0) & (ragged.silhouette > 0.0)
     lit_smooth = both & (smooth.intensity > _LIT_LEVEL)
@@ -237,8 +240,8 @@ def test_relief_darkens_no_pixel_above_the_slope_band(seed: int) -> None:
     spec = _moon_spec(seed)
     smooth_spec = _moon_spec(seed, rms=0.0)
     center = (size / 2.0, size / 2.0)
-    smooth = create_ellipsoid_body((size, size), center, smooth_spec)
-    ragged = create_ellipsoid_body((size, size), center, spec)
+    smooth = create_ellipsoid_body((size, size), center, smooth_spec, _MOON_GRID)
+    ragged = create_ellipsoid_body((size, size), center, spec, _MOON_GRID)
     elevation = _sun_elevation_deg(size, semi_axes=(85.0, 84.0), spec=spec)
     v, u = np.mgrid[0:size, 0:size].astype(float) + 0.5 - size / 2.0
     inner = np.hypot(v / 85.0, u / 84.0) < 0.85
@@ -366,6 +369,7 @@ def _lambert_relief_disc(
         limb_relief_rms=rms,
         limb_relief_corr_deg=corr_deg,
         relief_seed=3,
+        photometric_law='lambert',
         sub_observer_lat=sub_observer_lat,
     )
     grid = project_ellipsoid(
@@ -389,9 +393,12 @@ def test_relief_normals_shade_a_lambert_disc() -> None:
     more than 0.03, it moves it the same way.
     """
     spec, grid, field = _lambert_relief_disc(rms=_RMS, corr_deg=_CORR_DEG)
-    ragged = create_ellipsoid_body((200, 200), (100.0, 100.0), spec)
+    ragged = create_ellipsoid_body((200, 200), (100.0, 100.0), spec, _LAMBERT_DISC_GRID)
     smooth = create_ellipsoid_body(
-        (200, 200), (100.0, 100.0), EllipsoidBodySpec(**{**spec.__dict__, 'limb_relief_rms': 0.0})
+        (200, 200),
+        (100.0, 100.0),
+        EllipsoidBodySpec(**{**spec.__dict__, 'limb_relief_rms': 0.0}),
+        _LAMBERT_DISC_GRID,
     )
     near = grid.ellipse_dist_sq < 0.8
     points = _first_surface_points(field, grid.v_rot[near] / 75.0, grid.u_rot[near] / 75.0)
@@ -513,7 +520,7 @@ def test_a_relief_body_at_phase_0_has_no_dark_pixel() -> None:
     """
     size = 256
     spec = _limb_spec(rms=0.05, seed=42)
-    body = render_ellipsoid_body((size, size), (size / 2.0, size / 2.0), spec)
+    body = render_ellipsoid_body((size, size), (size / 2.0, size / 2.0), spec, _LIMB_GRID)
     covered = body.silhouette >= 1.0
     assert float(body.intensity[covered].min()) > 0.99
 
@@ -587,6 +594,7 @@ def test_craters_light_no_pixel_whose_relief_normal_faces_away_from_the_sun() ->
     body covers whose relief normal faces away from the sun renders black.  Left
     unshadowed, 108 of those pixels were turned toward the sun by the craters.
     """
+    render_grid = RenderGrid((182, 182))
     spec = EllipsoidBodySpec(
         semi_a_px=70.0,
         semi_b_px=70.0,
@@ -603,7 +611,7 @@ def test_craters_light_no_pixel_whose_relief_normal_faces_away_from_the_sun() ->
     )
     size = 182
     center = (size / 2.0, size / 2.0)
-    body = render_ellipsoid_body((size, size), center, spec)
+    body = render_ellipsoid_body((size, size), center, spec, render_grid)
     grid = project_ellipsoid((size, size), center, 70.0, semi_b_px=70.0, semi_c_px=70.0)
     covered = body.silhouette >= 1.0
     shading = _relief_shading(grid, spec, synthesize_relief_field(0.05, 8.0, 4), covered)
@@ -692,18 +700,11 @@ def test_relief_rms_zero_reproduces_the_relief_free_render_bit_identically() -> 
         assert np.array_equal(absent, zero)
 
 
-def test_explicit_lambert_law_reproduces_the_default_bit_identically() -> None:
-    """photometric_law 'lambert' and an absent key take the same render path."""
-    absent, _ = render_scene(_body_scene(oversample=None, body_extra={}))
-    explicit, _ = render_scene(
-        _body_scene(oversample=None, body_extra={'photometric_law': 'lambert'})
-    )
-    assert np.array_equal(absent, explicit)
-
-
 def test_non_lambert_law_changes_the_disc() -> None:
     """A non-Lambert law renders a different disc profile than Lambert."""
-    lambert, _ = render_scene(_body_scene(oversample=None, body_extra={}))
+    lambert, _ = render_scene(
+        _body_scene(oversample=None, body_extra={'photometric_law': 'lambert'})
+    )
     minnaert, _ = render_scene(
         _body_scene(oversample=None, body_extra={'photometric_law': 'minnaert'})
     )
@@ -712,26 +713,25 @@ def test_non_lambert_law_changes_the_disc() -> None:
 
 def test_opposition_surge_scales_the_disc_by_the_documented_factor() -> None:
     """The surge dims a high-phase disc by (1 + A exp(-a/w)) / (1 + A)."""
+    render_grid = RenderGrid((80, 80), 2)
     spec = EllipsoidBodySpec(
         semi_a_px=60.0,
         semi_b_px=60.0,
         semi_c_px=60.0,
         illumination_angle=math.radians(30.0),
         phase_angle=math.radians(70.0),
-        oversample=2,
     )
-    plain = create_ellipsoid_body((160, 160), (80.0, 80.0), spec)
+    plain = create_ellipsoid_body((160, 160), (80.0, 80.0), spec, render_grid)
     surged_spec = EllipsoidBodySpec(
         semi_a_px=60.0,
         semi_b_px=60.0,
         semi_c_px=60.0,
         illumination_angle=math.radians(30.0),
         phase_angle=math.radians(70.0),
-        oversample=2,
         surge_amplitude=1.0,
         surge_width_deg=6.0,
     )
-    surged = create_ellipsoid_body((160, 160), (80.0, 80.0), surged_spec)
+    surged = create_ellipsoid_body((160, 160), (80.0, 80.0), surged_spec, render_grid)
     factor = (1.0 + math.exp(-70.0 / 6.0)) / 2.0
     interior = (plain > 0.1) & (plain < 0.99)
     assert interior.any()

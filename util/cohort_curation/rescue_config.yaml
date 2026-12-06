@@ -3,12 +3,12 @@
 # NOT for production navigation - confidence values are meaningless
 # under these settings; only the offsets (verified by eye) matter.
 techniques:
-  BodyDiscCorrelateNav:
+  body_disc_correlate:
     alpha0: 0.5
     tuning:
       consistency_max_px: 40.0
       consistency_max_fraction_of_diameter: 0.25
-  BodyBlobNav:
+  body_blob:
     alpha0: 0.5
   body_limb:
     tuning:
@@ -28,11 +28,11 @@ techniques:
       spurious_dt_floor_px: 30.0
       spurious_min_inliers: 3
       spurious_min_inlier_fraction: 0.05
-  StarUniqueMatchNav:
+  star_unique_match:
     alpha0: 1.0
-  StarRefineNav:
+  star_refine:
     alpha0: 1.0
-  StarFieldFromCatalogNav:
+  star_field_from_catalog:
     alpha0: 0.5
 orchestrator:
   ensemble:

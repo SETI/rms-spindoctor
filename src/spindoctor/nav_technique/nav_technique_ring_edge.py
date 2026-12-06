@@ -1,9 +1,9 @@
-"""``RingEdgeNav`` — translation fit from ring-edge polylines.
+"""``RingEdgeNav`` -- translation fit from ring-edge polylines.
 
 Consumes every ``RING_EDGE`` feature in the input set and produces a
 single combined translation by minimizing the joint distance-transform
 cost.  When every input ring edge is flagged ``is_straight_line`` the
-combined Jacobian is rank-deficient — all parallel ring edges share a
+combined Jacobian is rank-deficient -- all parallel ring edges share a
 single ring-plane normal, so the along-edge axis is unobservable.  The
 returned covariance is rank-1 in that case; the ensemble
 combine fuses it with any orthogonal-axis result (a star, body limb,
@@ -33,10 +33,10 @@ from spindoctor.nav_technique.dt_fitting import (
     build_polyline_mask,
     coarse_edge_strength_search_scored,
     coarse_ncc_search_scored,
+    coarse_search_over_rotation,
     edge_strength_score,
     lm_subpixel_refine,
 )
-from spindoctor.nav_technique.dt_tuning import DTTuning
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
     NavTechnique,
@@ -62,6 +62,7 @@ from spindoctor.nav_technique.ring_edge_stats import (
     _per_edge_rms_summed,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
+from spindoctor.nav_technique.technique_tuning import DTTuning
 from spindoctor.schema import SCHEMA_CONFIG, Bool, NonNeg, NonNegInt, Positive, Unit
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -168,7 +169,7 @@ class RingEdgeNav(NavTechnique):
 
     Class attributes:
         accepts_feature_types: ``frozenset({RING_EDGE})``.
-        requires_prior: ``False`` — the technique runs in pass 1.
+        requires_prior: ``False`` -- the technique runs in pass 1.
     """
 
     name = 'RingEdgeNav'
@@ -237,7 +238,7 @@ class RingEdgeNav(NavTechnique):
             features: Feature list filtered to the technique's accepted
                 types.
             context: Per-image NavContext.  Must carry
-                ``image_edge_dt_ext`` and ``image_gradient_vu_ext`` —
+                ``image_edge_dt_ext`` and ``image_gradient_vu_ext`` --
                 both populated by the orchestrator's ``_make_context``.
 
         Returns:
@@ -304,17 +305,35 @@ class RingEdgeNav(NavTechnique):
                 if self.tuning.coarse_sensor_margin_px > 0
                 else context.sensor_mask_ext
             )
-            coarse = self._coarse_seed(
-                edge_mask,
-                gradient_vu,
-                vertices,
-                polarity_normals,
-                (margin_v, margin_u),
-                valid_mask=sensor_interior,
-            )
-            coarse_dv, coarse_du = coarse.offset_vu
+            # With rotation fitted, the seed is also chosen over the model
+            # turned about ``pivot_vu`` to each angle of a grid within the
+            # limit (see BodyLimbNav); otherwise it is chosen once, at angle 0.
             fit_rotation = bool(context.fit_camera_rotation)
             pivot_vu = (float(vertices[:, 0].mean()), float(vertices[:, 1].mean()))
+            coarse = coarse_search_over_rotation(
+                vertices,
+                polarity_normals,
+                pivot_vu,
+                max_rotation_rad=math.radians(context.max_rotation_deg) if fit_rotation else 0.0,
+                shape_vu=edge_mask.shape,
+                search=lambda seed_vertices, seed_normals: self._coarse_seed(
+                    edge_mask,
+                    gradient_vu,
+                    seed_vertices,
+                    seed_normals,
+                    (margin_v, margin_u),
+                    valid_mask=sensor_interior,
+                ),
+            )
+            coarse_dv, coarse_du = coarse.offset_vu
+            if fit_rotation:
+                self.logger.debug(
+                    'Coarse seed (%d, %d) at rotation %+.4f deg, match fraction %.3f',
+                    coarse_dv,
+                    coarse_du,
+                    math.degrees(coarse.rotation_rad),
+                    coarse.score,
+                )
             pivot_distance = (
                 rotation_pivot_distance_px(pivot_vu, edge_dt.shape[:2]) if fit_rotation else 0.0
             )
@@ -325,6 +344,7 @@ class RingEdgeNav(NavTechnique):
                 image_edge_dt=edge_dt,
                 image_gradient_vu=gradient_vu,
                 initial_offset_vu=(float(coarse_dv), float(coarse_du)),
+                initial_rotation_rad=coarse.rotation_rad,
                 use_polarity=False,
                 fit_rotation=fit_rotation,
                 pivot_vu=pivot_vu if fit_rotation else None,
@@ -347,7 +367,7 @@ class RingEdgeNav(NavTechnique):
                 # slide to the search-window boundary along it (Tikhonov is
                 # off by default).  Gating per axis would hard-zero a
                 # perfectly valid normal-component fix; gate on the
-                # observable component instead — at-edge along the normal
+                # observable component instead -- at-edge along the normal
                 # means the *measurement* is pinned at the window limit.
                 n_hat = _aggregate_normal_orientation(polarity_normals)
                 offset_along_normal = abs(dv_final * n_hat[0] + du_final * n_hat[1])
@@ -565,7 +585,20 @@ class RingEdgeNav(NavTechnique):
                 rotation_rad = None
                 sigma_rotation_rad = None
             covariance = np.asarray(covariance, np.float64)
+            # Rank deficiency is a property of the fit, so it is judged before the
+            # angle's uncertainty is carried into the shift.
             is_rank_1 = _is_rank_1(covariance) or every_straight
+            offset_px = (float(dv_final), float(du_final))
+            if rotation_rad is not None:
+                # The offset about the boresight is a shift of the model before the
+                # turn, so the model's own normals below describe its axes.
+                offset_px, covariance = self._offset_about_boresight(
+                    offset_px,
+                    covariance,
+                    rotation_rad=rotation_rad,
+                    pivot_vu=pivot_vu,
+                    context=context,
+                )
             if is_rank_1:
                 # Enforce the rank-1 contract on the reported covariance.
                 # On an all-straight scene the along-edge (tangent) offset
@@ -573,7 +606,7 @@ class RingEdgeNav(NavTechnique):
                 # covariance often comes back numerically tight along the
                 # tangent anyway: the model polyline's *ends* anchor the
                 # along-edge coordinate against wherever the detected edge
-                # happens to enter and leave the frame — a false
+                # happens to enter and leave the frame -- a false
                 # constraint.  Rebuild the translation covariance as the
                 # LM's marginal variance along the aggregate edge normal
                 # with the tangent variance exactly zero (the Moore-Penrose
@@ -688,7 +721,7 @@ class RingEdgeNav(NavTechnique):
             return NavTechniqueResult(
                 technique_name=self.name,
                 feature_ids=tuple(feature_ids),
-                offset_px=(float(dv_final), float(du_final)),
+                offset_px=offset_px,
                 covariance_px2=covariance,
                 confidence=float(confidence),
                 spurious=bool(spurious),
@@ -798,7 +831,7 @@ def aggregate_edge_normal_angle_deg(features: list[NavFeature]) -> float | None:
     """Return the dominant edge-normal orientation of an all-straight scene.
 
     The angle is in degrees in the ``(v, u)`` frame, measured from ``+v``
-    toward ``+u`` (the unit normal is ``(cos, sin)``) — the same convention
+    toward ``+u`` (the unit normal is ``(cos, sin)``) -- the same convention
     as the sidecar schema's ``ground_truth.constraint.normal_angle_deg``.
     The orientation is the dominant eigenvector of the per-vertex normals'
     outer-product sum, so it is independent of each edge's polarity sign.
@@ -809,7 +842,7 @@ def aggregate_edge_normal_angle_deg(features: list[NavFeature]) -> float | None:
     Returns:
         The orientation in degrees, normalized to ``(-90, 90]``, or ``None``
         unless at least one ring-edge polyline is present and every one is
-        straight — the constraint direction is only meaningful for a rank-1
+        straight -- the constraint direction is only meaningful for a rank-1
         scene.
     """
     _vertices, normals, _sigmas, ids, every_straight = _aggregate_ring_edges(features)

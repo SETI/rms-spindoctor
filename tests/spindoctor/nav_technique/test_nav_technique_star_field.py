@@ -10,9 +10,14 @@ import numpy as np
 import pytest
 from psfmodel import GaussianPSF
 from tests.spindoctor.nav_technique.conftest import (
+    SATURATED_FIELD_VU,
     DrawGaussianStarFactory,
     NavContextFactory,
     NavFeatureFactory,
+    RetuneFactory,
+    SaturatedStarFieldFactory,
+    boresight_ext_vu,
+    rolled_predicted_vu,
 )
 
 from spindoctor.feature.feature import NavFeature
@@ -21,11 +26,15 @@ from spindoctor.nav_technique.diagnostics import StarFieldDiagnostics
 from spindoctor.nav_technique.nav_technique import ROTATION_UNOBSERVABLE_VARIANCE, NavTechnique
 from spindoctor.nav_technique.nav_technique_star_field import (
     StarFieldFromCatalogNav,
+    _agreement_angles,
     _binomial_upper_tail,
     _canonical_triplet_order,
+    _chance_agreement_floor,
     _detect_image_sources,
+    _DetectedSource,
     _enumerate_triplets,
     _hash_distance_sq,
+    _matcher_cohort,
     _optimal_inlier_assignment,
     _solve_translation,
     _star_photometry_saturated,
@@ -104,10 +113,11 @@ def test_detect_image_sources_finds_planted_stars(
         sigma_px=1.2,
         detection_sigma=4.0,
         centroid_box_half_px=3,
-        max_sources=30,
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert len(detected) == 3
     detected_centers = sorted((s.v, s.u) for s in detected)
@@ -117,31 +127,75 @@ def test_detect_image_sources_finds_planted_stars(
         assert got[1] == pytest.approx(want[1], abs=0.01)
 
 
-def test_detect_image_sources_caps_at_max_sources(
-    draw_gaussian_star: DrawGaussianStarFactory,
-) -> None:
-    """``max_sources`` keeps the brightest peaks first."""
-    image = _star_field_image(
-        [(50.0, 50.0), (100.0, 100.0), (150.0, 150.0), (200.0, 200.0)],
-        draw=draw_gaussian_star,
-        peak_dn=200.0,
-    )
-    # Plant a fainter fifth peak — it must rank below the four brighter
-    # ones and get dropped when max_sources=4.
-    draw_gaussian_star(image, (250.0, 250.0), peak_dn=80.0, sigma=1.2)
-    detected = _detect_image_sources(
-        image,
-        image_noise_sigma=1.0,
-        sigma_px=1.2,
-        detection_sigma=4.0,
-        centroid_box_half_px=3,
+def test_matcher_cohort_is_the_brightest_without_agreement_beyond_chance() -> None:
+    """With no detection agreeing with the catalog beyond chance, the brightest are taken."""
+    detected = [_DetectedSource(v=40.0 * i, u=7.0 * i, peak_dn=100.0 - i) for i in range(6)]
+    cohort, n_agreeing = _matcher_cohort(
+        detected,
+        np.asarray([[500.0, 500.0], [600.0, 300.0], [700.0, 100.0]]),
+        margin_vu=(20, 20),
+        tolerance_px=2.0,
         max_sources=4,
-        isolation_inner_px=4,
-        isolation_outer_px=6,
-        isolation_max_ratio=0.5,
+        false_lock_budget=0.01,
+        smear_px=0.0,
+        max_rotation_rad=0.0,
+        pivot_vu=(0.0, 0.0),
     )
-    assert len(detected) == 4
-    assert all(s.peak_dn >= detected[-1].peak_dn for s in detected)
+    assert cohort == detected[:4]
+    assert n_agreeing == 0
+
+
+@pytest.mark.parametrize(
+    ('smear_px', 'n_expected', 'takes_stars'), [(4.0, 5, True), (4.5, 0, False)]
+)
+def test_matcher_cohort_takes_agreement_only_for_point_stars(
+    smear_px: float, n_expected: int, takes_stars: bool
+) -> None:
+    """Agreement chooses the cohort only while the smear stays within the tolerance's diameter.
+
+    Five faint detections sit on five catalog stars at one offset and five brighter hits
+    lie outside every search window.  Smeared to 4 px, twice the 2 px tolerance, the stars
+    still count as points and the five agreeing detections are taken; smeared further, a
+    star's detections would agree along its trail, so the brightest are taken instead.
+
+    Parameters:
+        smear_px: The stars' expected smear length in pixels.
+        n_expected: The number of agreeing detections the cohort should report.
+        takes_stars: Whether the cohort is the five agreeing detections (else the hits).
+    """
+    cat = np.asarray(
+        [[100.0, 100.0], [200.0, 150.0], [150.0, 300.0], [300.0, 300.0], [50.0, 250.0]]
+    )
+    hits = [_DetectedSource(v=900.0 + 9.0 * i, u=900.0, peak_dn=500.0 - i) for i in range(5)]
+    stars = [_DetectedSource(v=v + 5.0, u=u + 5.0, peak_dn=50.0) for v, u in cat]
+    cohort, n_agreeing = _matcher_cohort(
+        hits + stars,
+        cat,
+        margin_vu=(20, 20),
+        tolerance_px=2.0,
+        max_sources=5,
+        false_lock_budget=0.01,
+        smear_px=smear_px,
+        max_rotation_rad=0.0,
+        pivot_vu=(0.0, 0.0),
+    )
+    assert n_agreeing == n_expected
+    assert cohort == (stars if takes_stars else hits)
+
+
+def test_chance_agreement_floor_matches_the_poisson_tail() -> None:
+    """The floor is the first count whose chance tail fits the budget.
+
+    With 101 pairs over a window that puts 0.1 other pairs within the tolerance of each,
+    101 pairs times ``P(Poisson(0.1) >= 3)`` is 0.0156, over the 0.01 budget, and times
+    ``P(Poisson(0.1) >= 4)`` is 0.0004, so five agreeing stars (four besides one's own)
+    is the floor.
+    """
+    window_area = 100 * math.pi * 2.0**2 / 0.1
+    floor = _chance_agreement_floor(
+        101, window_area_px2=window_area, tolerance_px=2.0, false_lock_budget=0.01
+    )
+    assert floor == 5
 
 
 def test_detect_image_sources_returns_empty_when_blank() -> None:
@@ -153,10 +207,11 @@ def test_detect_image_sources_returns_empty_when_blank() -> None:
         sigma_px=1.2,
         detection_sigma=4.0,
         centroid_box_half_px=3,
-        max_sources=30,
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert detected == []
 
@@ -182,10 +237,11 @@ def test_detect_image_sources_ranks_a_star_above_a_brighter_ridge(
         sigma_px=1.2,
         detection_sigma=4.0,
         centroid_box_half_px=3,
-        max_sources=30,
         isolation_inner_px=4,
         isolation_outer_px=6,
         isolation_max_ratio=0.5,
+        saturated_mask=None,
+        missing_mask=np.zeros(image.shape, dtype=bool),
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(40.0, abs=0.01)
@@ -467,6 +523,150 @@ def test_star_field_recovers_planted_offset(
     assert result.diagnostics.n_inliers >= 6
 
 
+def test_star_field_matches_stars_outshone_by_hits_of_their_width(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Stars fainter than more hits than the matcher takes are still matched.
+
+    Forty hits as wide as a star and five times as bright stand for a raw frame's
+    cosmic rays, whose charge spreads over a star's width, so neither shape nor
+    brightness tells them from the stars.  Only the stars agree with the catalog
+    at one offset.
+
+    Parameters:
+        make_nav_context: Builds a populated NavContext around an image.
+        make_star_feature: Builds a STAR feature.
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    centers = [
+        (60.0, 80.0),
+        (110.0, 130.0),
+        (180.0, 90.0),
+        (220.0, 200.0),
+        (90.0, 240.0),
+        (250.0, 70.0),
+        (320.0, 300.0),
+        (300.0, 160.0),
+    ]
+    image = _star_field_image(centers, draw=draw_gaussian_star, shape=(400, 400), peak_dn=60.0)
+    rng = np.random.default_rng(1146)
+    taken = list(centers)
+    while len(taken) < len(centers) + 40:
+        hit = (float(rng.integers(10, 390)), float(rng.integers(10, 390)))
+        if all(math.hypot(hit[0] - v, hit[1] - u) > 12.0 for v, u in taken):
+            taken.append(hit)
+            draw_gaussian_star(image, hit, peak_dn=300.0, sigma=1.2)
+    planted = (6.0, -4.0)
+    features = _make_star_field_features(centers, make_feature=make_star_feature, offset=planted)
+    result = StarFieldFromCatalogNav().navigate(
+        features, make_nav_context(image, extfov_margin_vu=(32, 32))
+    )
+    assert result.spurious is False
+    assert result.offset_px[0] == pytest.approx(planted[0], abs=0.1)
+    assert result.offset_px[1] == pytest.approx(planted[1], abs=0.1)
+
+
+def test_wide_offset_fallback_takes_the_brightest_detections(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """The wide-offset fallback ignores the sources agreement put in the triplet cohort.
+
+    Four stars agree with the catalog, too few for the triplet matcher, and only the
+    brightest is among the 30 brightest sources.  The fallback's chance model holds for
+    sources chosen by brightness alone, so it finds one inlier among those and refuses.
+
+    Parameters:
+        make_nav_context: Builds a populated NavContext around an image.
+        make_star_feature: Builds a STAR feature.
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    centers = [(80.0, 90.0), (300.0, 120.0), (150.0, 310.0), (320.0, 300.0)]
+    image = np.zeros((400, 400), dtype=np.float64)
+    for i, center in enumerate(centers):
+        draw_gaussian_star(image, center, peak_dn=400.0 if i == 0 else 60.0, sigma=1.2)
+    rng = np.random.default_rng(764)
+    taken = list(centers)
+    while len(taken) < len(centers) + 40:
+        hit = (float(rng.integers(10, 390)), float(rng.integers(10, 390)))
+        if all(math.hypot(hit[0] - v, hit[1] - u) > 12.0 for v, u in taken):
+            taken.append(hit)
+            draw_gaussian_star(image, hit, peak_dn=200.0, sigma=1.2)
+    features = _make_star_field_features(
+        centers, make_feature=make_star_feature, offset=(20.0, -30.0)
+    )
+    result = StarFieldFromCatalogNav().navigate(
+        features, make_nav_context(image, extfov_margin_vu=(60, 60))
+    )
+    assert result.spurious is True
+
+
+def test_wide_offset_fallback_runs_when_the_cohort_has_no_triplet(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cohort with no valid triplet still reaches the fallback on the brightest sources.
+
+    The cohort is four collinear detections, so it has no triplet, while the catalog and
+    the brightest detections do.
+
+    Parameters:
+        make_nav_context: Builds a populated NavContext around an image.
+        make_star_feature: Builds a STAR feature.
+        monkeypatch: Replaces the fallback with a recorder that never finds a lock.
+    """
+    calls: list[int] = []
+
+    def fake_wide(self: StarFieldFromCatalogNav, **kwargs: object) -> None:
+        calls.append(len(cast(np.ndarray, kwargs['det_points_arr'])))
+
+    monkeypatch.setattr(StarFieldFromCatalogNav, '_wide_offset_asterism_match', fake_wide)
+    technique = StarFieldFromCatalogNav()
+    features = _make_star_field_features(
+        [(80.0, 90.0), (300.0, 120.0), (150.0, 310.0), (320.0, 300.0)],
+        make_feature=make_star_feature,
+        offset=(0.0, 0.0),
+    )
+    line = [_DetectedSource(v=50.0 + 20.0 * i, u=50.0, peak_dn=10.0) for i in range(4)]
+    spread = [
+        _DetectedSource(v=v, u=u, peak_dn=100.0)
+        for v, u in [(80.0, 90.0), (300.0, 120.0), (150.0, 310.0)]
+    ]
+    technique._match_and_fit(
+        features=features,
+        detected=line,
+        brightest=spread,
+        ranked_catalog=features,
+        context=make_nav_context(np.zeros((400, 400), dtype=np.float64)),
+        n_detected_sources=len(line),
+        n_catalog_predicted=len(features),
+    )
+    assert calls == [3]
+
+
+def test_star_field_centers_saturated_stars(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """Stars whose cores are clipped flat recover the planted offset to a thousandth of a pixel.
+
+    A brightness-weighted moment of these clipped cores misses the offset by a few
+    hundredths of a pixel.
+    """
+    planted = (1.43, -0.61)
+    actual = [(c[0] + planted[0], c[1] + planted[1]) for c in SATURATED_FIELD_VU]
+    image, clipped = saturated_star_field((220, 220), actual)
+    features = _make_star_field_features(actual, make_feature=make_star_feature, offset=planted)
+    context = replace(make_nav_context(image), saturation_mask_ext=clipped)
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert math.hypot(result.offset_px[0] - planted[0], result.offset_px[1] - planted[1]) < 0.002
+
+
 @pytest.mark.parametrize(('smear_px', 'recovers'), [(8.5, True), (0.0, False)])
 def test_star_field_isolates_smeared_stars_at_their_smear(
     make_nav_context: NavContextFactory,
@@ -609,62 +809,6 @@ def test_star_field_registered_with_navtechnique_registry() -> None:
     assert StarFieldFromCatalogNav in NavTechnique._registry
 
 
-def test_star_field_min_inliers_less_than_three_raises() -> None:
-    """Construction rejects a ``pattern_match_min_inliers`` below 3."""
-    technique_class = StarFieldFromCatalogNav
-    bad_tuning = dict(technique_class.tuning)
-    bad_tuning['pattern_match_min_inliers'] = 2
-    original_tuning = technique_class.tuning
-    try:
-        technique_class.tuning = bad_tuning
-        with pytest.raises(ValueError, match='pattern_match_min_inliers'):
-            technique_class()
-    finally:
-        technique_class.tuning = original_tuning
-
-
-def test_wide_offset_one_star_catalog_margin_not_positive_raises() -> None:
-    """Construction rejects a non-positive ``wide_offset_one_star_catalog_margin_mag``."""
-    technique_class = StarFieldFromCatalogNav
-    bad_tuning = dict(technique_class.tuning)
-    bad_tuning['wide_offset_one_star_catalog_margin_mag'] = 0.0
-    original_tuning = technique_class.tuning
-    try:
-        technique_class.tuning = bad_tuning
-        with pytest.raises(ValueError, match='wide_offset_one_star_catalog_margin_mag'):
-            technique_class()
-    finally:
-        technique_class.tuning = original_tuning
-
-
-def test_wide_offset_one_star_detection_ratio_below_one_raises() -> None:
-    """Construction rejects a ``wide_offset_one_star_detection_margin_ratio`` below 1."""
-    technique_class = StarFieldFromCatalogNav
-    bad_tuning = dict(technique_class.tuning)
-    bad_tuning['wide_offset_one_star_detection_margin_ratio'] = 0.9
-    original_tuning = technique_class.tuning
-    try:
-        technique_class.tuning = bad_tuning
-        with pytest.raises(ValueError, match='wide_offset_one_star_detection_margin_ratio'):
-            technique_class()
-    finally:
-        technique_class.tuning = original_tuning
-
-
-def test_wide_offset_one_star_confidence_cap_out_of_range_raises() -> None:
-    """Construction rejects a ``wide_offset_one_star_confidence_cap`` outside [0, 1]."""
-    technique_class = StarFieldFromCatalogNav
-    bad_tuning = dict(technique_class.tuning)
-    bad_tuning['wide_offset_one_star_confidence_cap'] = 1.5
-    original_tuning = technique_class.tuning
-    try:
-        technique_class.tuning = bad_tuning
-        with pytest.raises(ValueError, match='wide_offset_one_star_confidence_cap'):
-            technique_class()
-    finally:
-        technique_class.tuning = original_tuning
-
-
 # ---------------------------------------------------------------------------
 # PSF-fit inlier refinement.
 # ---------------------------------------------------------------------------
@@ -723,6 +867,7 @@ def test_box_snr_increases_with_source_brightness() -> None:
 
 def test_psf_refine_corrects_seeded_centroid_error(
     make_nav_context: NavContextFactory,
+    retune: RetuneFactory,
 ) -> None:
     """PSF refinement pulls a deliberately-offset centroid back onto the star.
 
@@ -735,8 +880,8 @@ def test_psf_refine_corrects_seeded_centroid_error(
     image = np.full((60, 60), 20.0, dtype=np.float64)
     _render_eval_rect_star(image, true_center, peak_dn=150.0, sigma=1.0)
     context = replace(make_nav_context(image), obs=_PSFProviderObs(1.0))
+    retune(StarFieldFromCatalogNav, psf_refine_snr_max=1.0e18)  # refine whatever the SNR
     technique = StarFieldFromCatalogNav()
-    technique._psf_refine_snr_max = 1.0e18  # force refinement regardless of SNR
     seeded = np.array([[true_center[0] + 0.4, true_center[1] - 0.3]], dtype=np.float64)
     refined = technique._psf_refine_positions(seeded, context)
     assert refined[0, 0] == pytest.approx(true_center[0], abs=0.05)
@@ -745,14 +890,35 @@ def test_psf_refine_corrects_seeded_centroid_error(
 
 def test_psf_refine_keeps_moment_for_bright_source(
     make_nav_context: NavContextFactory,
+    retune: RetuneFactory,
 ) -> None:
     """A source above the SNR ceiling keeps its moment centroid unchanged."""
     image = np.full((60, 60), 20.0, dtype=np.float64)
     _render_eval_rect_star(image, (30.4, 30.6), peak_dn=150.0, sigma=1.0)
     context = replace(make_nav_context(image), obs=_PSFProviderObs(1.0))
+    retune(StarFieldFromCatalogNav, psf_refine_snr_max=0.0)  # every detection is "bright"
     technique = StarFieldFromCatalogNav()
-    technique._psf_refine_snr_max = 0.0  # every detection counts as "bright"
     seeded = np.array([[30.8, 30.3]], dtype=np.float64)
+    refined = technique._psf_refine_positions(seeded, context)
+    assert np.array_equal(refined, seeded)
+
+
+def test_psf_refine_keeps_centroid_of_saturated_star(
+    make_nav_context: NavContextFactory,
+    retune: RetuneFactory,
+) -> None:
+    """A detection whose fit box holds a saturated pixel keeps its centroid."""
+    true_center = (30.37, 30.62)
+    image = np.full((60, 60), 20.0, dtype=np.float64)
+    _render_eval_rect_star(image, true_center, peak_dn=150.0, sigma=1.0)
+    saturation_mask = np.zeros(image.shape, dtype=bool)
+    saturation_mask[30, 31] = True
+    context = replace(
+        make_nav_context(image), obs=_PSFProviderObs(1.0), saturation_mask_ext=saturation_mask
+    )
+    retune(StarFieldFromCatalogNav, psf_refine_snr_max=1.0e18)  # refine whatever the SNR
+    technique = StarFieldFromCatalogNav()
+    seeded = np.array([[true_center[0] + 0.4, true_center[1] - 0.3]], dtype=np.float64)
     refined = technique._psf_refine_positions(seeded, context)
     assert np.array_equal(refined, seeded)
 
@@ -774,43 +940,43 @@ def test_psf_refine_noop_when_obs_lacks_star_psf(
 # 3-DoF (Procrustes / similarity-transform) tests.
 # ---------------------------------------------------------------------------
 
+_ROLLED_FIELD_BORESIGHT_VU = (100.0, 170.0)
+"""The boresight of the rolled star field, nominal frame, pixel corner, off the middle."""
 
-def _rotate_about(
-    points: list[tuple[float, float]],
-    pivot: tuple[float, float],
-    theta_rad: float,
-) -> list[tuple[float, float]]:
-    """Rotate ``points`` about ``pivot`` by ``theta_rad``.
+_ROLLED_FIELD_CENTERS = (
+    (80.0, 90.0),
+    (170.0, 200.0),
+    (200.0, 70.0),
+    (90.0, 240.0),
+    (250.0, 130.0),
+    (60.0, 60.0),
+    (260.0, 250.0),
+)
+"""Where the rolled star field's stars are drawn, extended frame."""
 
-    Parameters:
-        points: Sequence of ``(v, u)`` pixel coordinates to rotate.
-        pivot: ``(v, u)`` pivot in the same coordinate frame as
-            ``points``.  The rotation is applied about this point with
-            no translation.
-        theta_rad: Rotation angle in radians, counter-clockwise in the
-            image-frame ``(v, u)`` axes (``v`` increasing downward,
-            ``u`` increasing rightward) — i.e. the standard rotation
-            matrix ``[[cos, -sin], [sin, cos]]`` applied to the
-            ``(v, u)`` offset from the pivot.
+_FAR_FIELD_BORESIGHT_VU = (318.0, 318.0)
+"""The boresight of the far star field, nominal frame, pixel corner: its 700 px middle."""
 
-    Returns:
-        New list of ``(v, u)`` tuples, one per input point, in the
-        same order as ``points``.
-    """
-    cos_t = math.cos(theta_rad)
-    sin_t = math.sin(theta_rad)
-    pv, pu = pivot
-    rotated: list[tuple[float, float]] = []
-    for v, u in points:
-        rv = v - pv
-        ru = u - pu
-        rotated.append(
-            (
-                pv + cos_t * rv - sin_t * ru,
-                pu + sin_t * rv + cos_t * ru,
-            )
-        )
-    return rotated
+_FAR_FIELD_CENTERS = tuple(
+    (
+        boresight_ext_vu(_FAR_FIELD_BORESIGHT_VU)[0] + radius * math.sin(math.radians(angle)),
+        boresight_ext_vu(_FAR_FIELD_BORESIGHT_VU)[1] + radius * math.cos(math.radians(angle)),
+    )
+    for radius, angle in [
+        (300.0, 10.0),
+        (290.0, 55.0),
+        (310.0, 100.0),
+        (295.0, 160.0),
+        (305.0, 200.0),
+        (285.0, 250.0),
+        (300.0, 290.0),
+        (310.0, 330.0),
+    ]
+)
+"""Eight stars drawn 285 to 310 px from the far field's boresight, at uneven angles."""
+
+_FAR_FIELD_THETA = math.radians(1.5)
+"""The far field's planted turn, which moves each of its stars by about 8 px."""
 
 
 def _rotated_star_field_fixture(
@@ -819,42 +985,39 @@ def _rotated_star_field_fixture(
     make_feature: NavFeatureFactory,
     planted_offset: tuple[float, float],
     planted_theta: float,
+    centers: tuple[tuple[float, float], ...] = _ROLLED_FIELD_CENTERS,
+    shape: tuple[int, int] = (320, 320),
+    boresight_vu: tuple[float, float] = _ROLLED_FIELD_BORESIGHT_VU,
 ) -> tuple[np.ndarray, list[NavFeature]]:
     """Build an image + catalog features for a planted rotation + translation.
 
-    The detection-frame star centers are rotated back into the catalog frame
-    about the (shifted) field centroid, so the technique should report
-    ``(planted_offset, planted_theta)`` as the similarity transform that maps
-    catalog to detection.
+    Each star predicted at ``x`` is drawn at ``B + R (x - B + d)``, with ``B`` the
+    boresight, so the technique should report ``(planted_offset, planted_theta)``.  With
+    the default stars and boresight the catalog centroid is about 220 px from pixel
+    ``(0, 0)``, so converting from the wrong pivot misses by several pixels.
 
     Parameters:
         draw: Gaussian-star renderer fixture.
         make_feature: STAR-feature factory fixture.
         planted_offset: Planted ``(dv, du)`` translation in pixels.
         planted_theta: Planted camera roll in radians.
+        centers: Where the stars are drawn, extended frame, pixel centric.
+        shape: The extended image's shape.
+        boresight_vu: The boresight, nominal frame, pixel corner.
 
     Returns:
         ``(image, features)`` ready for ``StarFieldFromCatalogNav.navigate``.
     """
-    centers = [
-        (80.0, 90.0),
-        (170.0, 200.0),
-        (200.0, 70.0),
-        (90.0, 240.0),
-        (250.0, 130.0),
-        (60.0, 60.0),
-        (260.0, 250.0),
+    image = _star_field_image(list(centers), draw=draw, shape=shape)
+    catalog_centers = [
+        rolled_predicted_vu(
+            center,
+            boresight_vu=boresight_ext_vu(boresight_vu),
+            roll_rad=planted_theta,
+            offset_vu=planted_offset,
+        )
+        for center in centers
     ]
-    image = _star_field_image(centers, draw=draw, shape=(320, 320))
-    pivot = (
-        sum(c[0] for c in centers) / len(centers),
-        sum(c[1] for c in centers) / len(centers),
-    )
-    catalog_centers = _rotate_about(
-        [(c[0] - planted_offset[0], c[1] - planted_offset[1]) for c in centers],
-        pivot=(pivot[0] - planted_offset[0], pivot[1] - planted_offset[1]),
-        theta_rad=-planted_theta,
-    )
     snrs = [40.0 - 0.5 * i for i in range(len(catalog_centers))]
     features: list[NavFeature] = [
         make_feature(
@@ -871,6 +1034,7 @@ def test_star_field_3dof_recovers_planted_rotation(
     draw_gaussian_star: DrawGaussianStarFactory,
     make_star_feature: NavFeatureFactory,
     make_nav_context: NavContextFactory,
+    retune: RetuneFactory,
 ) -> None:
     """An above-floor planted rotation + translation is recovered normally."""
     # 1.0 deg is above the 0.75 deg roll/translation separability floor, so
@@ -882,16 +1046,22 @@ def test_star_field_3dof_recovers_planted_rotation(
         planted_offset=(1.5, -2.0),
         planted_theta=planted_theta,
     )
-    technique = StarFieldFromCatalogNav()
     # 1.0 deg of roll displaces the outermost stars by ~2.5 px relative to a
     # candidate triplet's pure-translation transform; widen the RANSAC inlier
     # tolerance so the rotation-induced residual does not evict inliers
     # before the Procrustes refit absorbs it.
-    technique._inlier_tolerance_px = 4.0
-    context = make_nav_context(image, fit_camera_rotation=True, max_rotation_deg=5.0)
+    retune(StarFieldFromCatalogNav, inlier_tolerance_px=4.0)
+    technique = StarFieldFromCatalogNav()
+    context = make_nav_context(
+        image,
+        fit_camera_rotation=True,
+        max_rotation_deg=5.0,
+        boresight_vu=_ROLLED_FIELD_BORESIGHT_VU,
+    )
     result = technique.navigate(features, context)
     assert result.spurious is False
     assert result.covariance_px2.shape == (3, 3)
+    assert result.offset_px == pytest.approx((1.5, -2.0), abs=0.1)
     assert result.rotation_rad is not None
     assert result.rotation_rad == pytest.approx(planted_theta, abs=math.radians(0.2))
     assert result.sigma_rotation_rad is not None
@@ -964,6 +1134,185 @@ def test_star_field_3dof_zero_rotation_path_remains_close_to_planted_offset(
     assert result.diagnostics.rotation_below_separability_floor is True
 
 
+@pytest.mark.parametrize(
+    ('n_stars', 'wide_offset_lock'),
+    [(8, False), (5, True)],
+    ids=['triplet_match', 'wide_offset_seeds'],
+)
+def test_star_field_matches_a_field_turned_far_from_the_boresight(
+    draw_gaussian_star: DrawGaussianStarFactory,
+    make_star_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+    n_stars: int,
+    wide_offset_lock: bool,
+) -> None:
+    """A field turned 1.5 deg with its stars 300 px out is matched at the 2 px tolerance.
+
+    The turn moves each star about 8 px, four times the inlier tolerance, so a shift alone
+    finds none of them.  Eight stars reach the triplet matcher's six inliers; five do not,
+    and the wide-offset seeds of two anchor pairings lock instead.
+
+    Parameters:
+        n_stars: How many of the far field's stars are drawn and predicted.
+        wide_offset_lock: Whether the lock should come from the wide-offset seeds.
+    """
+    image, features = _rotated_star_field_fixture(
+        draw=draw_gaussian_star,
+        make_feature=make_star_feature,
+        planted_offset=(1.5, -2.0),
+        planted_theta=_FAR_FIELD_THETA,
+        centers=_FAR_FIELD_CENTERS[:n_stars],
+        shape=(700, 700),
+        boresight_vu=_FAR_FIELD_BORESIGHT_VU,
+    )
+    context = make_nav_context(
+        image,
+        fit_camera_rotation=True,
+        max_rotation_deg=5.0,
+        boresight_vu=_FAR_FIELD_BORESIGHT_VU,
+    )
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert result.spurious is False
+    assert isinstance(result.diagnostics, StarFieldDiagnostics)
+    assert result.diagnostics.n_inliers == n_stars
+    assert result.diagnostics.wide_offset_lock is wide_offset_lock
+    assert result.offset_px == pytest.approx((1.5, -2.0), abs=0.05)
+    assert result.rotation_rad == pytest.approx(_FAR_FIELD_THETA, abs=math.radians(0.01))
+
+
+def test_star_field_passes_over_a_turn_beyond_max_rotation(
+    draw_gaussian_star: DrawGaussianStarFactory,
+    make_star_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A field turned past ``max_rotation_deg`` is not matched, at that turn or any other."""
+    image, features = _rotated_star_field_fixture(
+        draw=draw_gaussian_star,
+        make_feature=make_star_feature,
+        planted_offset=(1.5, -2.0),
+        planted_theta=_FAR_FIELD_THETA,
+        centers=_FAR_FIELD_CENTERS,
+        shape=(700, 700),
+        boresight_vu=_FAR_FIELD_BORESIGHT_VU,
+    )
+    context = make_nav_context(
+        image,
+        fit_camera_rotation=True,
+        max_rotation_deg=1.0,
+        boresight_vu=_FAR_FIELD_BORESIGHT_VU,
+    )
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert result.spurious is True
+    assert isinstance(result.diagnostics, StarFieldDiagnostics)
+    assert result.diagnostics.n_inliers < 6
+
+
+def test_star_field_seeds_shifts_from_a_single_trusted_anchor_under_turn_fitting(
+    draw_gaussian_star: DrawGaussianStarFactory,
+    make_star_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """With turn fitting on and one trusted catalog anchor, a sparse field still locks.
+
+    Four of five stars carry untrusted photometry, so no anchor pair can fix a turn; the
+    unturned field locks on shifts from the one trusted anchor.
+    """
+    image, features = _rotated_star_field_fixture(
+        draw=draw_gaussian_star,
+        make_feature=make_star_feature,
+        planted_offset=(1.5, -2.0),
+        planted_theta=0.0,
+        centers=_ROLLED_FIELD_CENTERS[:5],
+    )
+    features = features[:1] + [
+        replace(f, flags=replace(cast(StarFlags, f.flags), photometry_saturated=True))
+        for f in features[1:]
+    ]
+    context = make_nav_context(
+        image, fit_camera_rotation=True, boresight_vu=_ROLLED_FIELD_BORESIGHT_VU
+    )
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert isinstance(result.diagnostics, StarFieldDiagnostics)
+    assert result.diagnostics.wide_offset_lock is True
+    assert result.offset_px == pytest.approx((1.5, -2.0), abs=0.05)
+
+
+@pytest.mark.parametrize(
+    ('max_rotation_deg', 'n_expected', 'takes_stars'), [(0.0, 0, False), (5.0, 5, True)]
+)
+def test_matcher_cohort_finds_agreement_in_a_turned_field(
+    max_rotation_deg: float, n_expected: int, takes_stars: bool
+) -> None:
+    """Agreement in a field turned 1.5 deg is found only when turns are scanned.
+
+    Five faint detections sit on five catalog stars 300 px from the pivot, turned 1.5 deg
+    about it, so they disagree by up to 15 px under a shift alone; five brighter hits lie
+    outside every search window.
+
+    Parameters:
+        max_rotation_deg: The largest turn scanned, in degrees.
+        n_expected: The number of agreeing detections the cohort should report.
+        takes_stars: Whether the cohort is the five agreeing detections (else the hits).
+    """
+    pivot = (500.0, 500.0)
+    cat = np.asarray(
+        [
+            (pivot[0] + 300.0 * math.sin(a), pivot[1] + 300.0 * math.cos(a))
+            for a in np.radians([20.0, 95.0, 170.0, 230.0, 310.0])
+        ]
+    )
+    cos_t, sin_t = math.cos(_FAR_FIELD_THETA), math.sin(_FAR_FIELD_THETA)
+    turned = (
+        np.asarray(pivot)
+        + (cat - np.asarray(pivot)) @ np.asarray([[cos_t, -sin_t], [sin_t, cos_t]]).T
+    )
+    hits = [_DetectedSource(v=1500.0 + 9.0 * i, u=1500.0, peak_dn=500.0 - i) for i in range(5)]
+    stars = [_DetectedSource(v=v + 5.0, u=u + 5.0, peak_dn=50.0) for v, u in turned]
+    cohort, n_agreeing = _matcher_cohort(
+        hits + stars,
+        cat,
+        margin_vu=(20, 20),
+        tolerance_px=2.0,
+        max_sources=5,
+        false_lock_budget=0.01,
+        smear_px=0.0,
+        max_rotation_rad=math.radians(max_rotation_deg),
+        pivot_vu=pivot,
+    )
+    assert n_agreeing == n_expected
+    assert cohort == (stars if takes_stars else hits)
+
+
+def test_agreement_angles_step_keeps_far_stars_within_half_the_tolerance() -> None:
+    """The scan is symmetric about zero with a step of the tolerance over twice ``r_max``.
+
+    Two stars 100 px from their centroid give ``r_max = 100``, so a 2 px tolerance makes
+    a step of 0.01 rad, and 0.05 rad takes five steps on each side.
+    """
+    angles = _agreement_angles(np.asarray([[0.0, 0.0], [0.0, 200.0]]), 0.05, tolerance_px=2.0)
+    assert angles == pytest.approx([0.01 * k for k in range(-5, 6)])
+
+
+def test_wide_offset_expectation_credits_two_anchors_to_a_turned_seed() -> None:
+    """A seed resting on two anchor pairs leaves only the other stars to chance.
+
+    With four catalog stars and four inliers, the two stars beyond the anchors must both
+    coincide, so the expectation is the seed count times ``p**2``.
+    """
+    area = 1000.0 * 1000.0
+    p_star = 30 * math.pi * 2.0**2 / area
+    expectation = _wide_offset_false_lock_expectation(
+        n_inliers=4,
+        n_seeds=10,
+        n_anchor_inliers=2,
+        n_catalog=4,
+        n_detected=30,
+        tolerance_px=2.0,
+        image_area_px2=area,
+    )
+    assert expectation == pytest.approx(10 * p_star**2)
+
+
 def test_build_covariance_two_point_reduced_chi_square() -> None:
     """Translation-only covariance matches the analytic reduced-chi-square mean.
 
@@ -1002,19 +1351,21 @@ def test_build_covariance_n_point_reduced_chi_square() -> None:
     assert cov[1, 1] == pytest.approx(0.25, abs=1e-9)
 
 
-def test_build_covariance_model_error_floor_inflates_by_square() -> None:
+def test_build_covariance_model_error_floor_inflates_by_square(
+    retune: RetuneFactory,
+) -> None:
     """ORCH-001: model_error_floor_px>0 adds exactly its square to the diagonal.
 
     Reuses the two-point fixture (var 0.75/axis with no floor).  Setting
     model_error_floor_px = 2.0 adds 2.0**2 = 4.0 -> 4.75 on each axis;
     the off-diagonal stays zero.
     """
-    technique = StarFieldFromCatalogNav()
     weights = np.array([1.0, 3.0], dtype=np.float64)
     residuals = np.array([[-1.5, -1.5], [0.5, 0.5]], dtype=np.float64)
-    base = technique._build_covariance(weights=weights, residuals=residuals)
-    technique._model_error_floor_px = 2.0
-    floored = technique._build_covariance(weights=weights, residuals=residuals)
+    retune(StarFieldFromCatalogNav, model_error_floor_px=0.0)
+    base = StarFieldFromCatalogNav()._build_covariance(weights=weights, residuals=residuals)
+    retune(StarFieldFromCatalogNav, model_error_floor_px=2.0)
+    floored = StarFieldFromCatalogNav()._build_covariance(weights=weights, residuals=residuals)
     assert floored[0, 0] == pytest.approx(4.75, abs=1e-9)
     assert floored[1, 1] == pytest.approx(4.75, abs=1e-9)
     assert floored[0, 0] - base[0, 0] == pytest.approx(4.0, abs=1e-9)
@@ -1192,6 +1543,7 @@ def test_wide_offset_expectation_three_inliers_is_significant() -> None:
     expectation = _wide_offset_false_lock_expectation(
         n_inliers=3,
         n_seeds=15,
+        n_anchor_inliers=1,
         n_catalog=18,
         n_detected=30,
         tolerance_px=2.0,
@@ -1205,6 +1557,7 @@ def test_wide_offset_expectation_two_inliers_exceeds_budget() -> None:
     expectation = _wide_offset_false_lock_expectation(
         n_inliers=2,
         n_seeds=15,
+        n_anchor_inliers=1,
         n_catalog=18,
         n_detected=30,
         tolerance_px=2.0,
@@ -1217,6 +1570,7 @@ def test_wide_offset_expectation_grows_with_seed_count() -> None:
     """More seed trials raises the chance-lock expectation monotonically."""
     few = _wide_offset_false_lock_expectation(
         n_seeds=5,
+        n_anchor_inliers=1,
         n_inliers=3,
         n_catalog=18,
         n_detected=30,
@@ -1225,6 +1579,7 @@ def test_wide_offset_expectation_grows_with_seed_count() -> None:
     )
     many = _wide_offset_false_lock_expectation(
         n_seeds=50,
+        n_anchor_inliers=1,
         n_inliers=3,
         n_catalog=18,
         n_detected=30,
@@ -1240,6 +1595,7 @@ def test_wide_offset_expectation_degenerate_inputs_are_zero() -> None:
         _wide_offset_false_lock_expectation(
             n_inliers=0,
             n_seeds=5,
+            n_anchor_inliers=1,
             n_catalog=18,
             n_detected=30,
             tolerance_px=2.0,
@@ -1251,6 +1607,7 @@ def test_wide_offset_expectation_degenerate_inputs_are_zero() -> None:
         _wide_offset_false_lock_expectation(
             n_inliers=3,
             n_seeds=5,
+            n_anchor_inliers=1,
             n_catalog=1,
             n_detected=30,
             tolerance_px=2.0,
@@ -1333,7 +1690,7 @@ def test_wide_offset_lock_confidence_is_capped(
     technique = StarFieldFromCatalogNav()
     context = make_nav_context(image, extfov_margin_vu=(150, 150))
     result = technique.navigate(features, context)
-    assert result.confidence <= technique._wide_offset_confidence_cap + 1e-9
+    assert result.confidence <= technique.tuning.wide_offset_confidence_cap + 1e-9
 
 
 def test_wide_offset_lock_expectation_recorded(
@@ -1350,7 +1707,7 @@ def test_wide_offset_lock_expectation_recorded(
     result = technique.navigate(features, context)
     assert isinstance(result.diagnostics, StarFieldDiagnostics)
     exp = result.diagnostics.wide_offset_false_lock_expectation
-    assert 0.0 < exp <= technique._wide_offset_false_lock_budget
+    assert 0.0 < exp <= technique.tuning.wide_offset_false_lock_budget
 
 
 def test_dense_field_uses_strong_tier_not_wide_offset(
@@ -1426,6 +1783,99 @@ def test_wide_offset_rejects_incoherent_field(
     assert result.spurious is True
 
 
+def test_wide_offset_anchors_on_read_lines_when_brightest_are_unread(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """The three brightest stars predicted in unread lines leave the anchors to the rest."""
+    planted = (40.0, -50.0)
+    seen = [(70.0, 90.0), (110.0, 210.0), (160.0, 330.0)]
+    image = _star_field_image(seen, draw=draw_gaussian_star, shape=(400, 400), peak_dn=400.0)
+    missing = np.zeros(image.shape, bool)
+    missing[200:] = True
+    # Predicted in the unread lines, where the image holds nothing, but near enough to
+    # the read lines that some offsets would put them there.
+    unseen = [(260.0, 120.0), (320.0, 260.0), (370.0, 180.0)]
+    features = _make_star_field_features(
+        unseen + seen,
+        make_feature=make_star_feature,
+        offset=planted,
+        snrs=[400.0, 300.0, 200.0, 40.0, 30.0, 20.0],
+    )
+    technique = StarFieldFromCatalogNav()
+    context = replace(
+        make_nav_context(image, extfov_margin_vu=(150, 150)), missing_data_mask_ext=missing
+    )
+    result = technique.navigate(features, context)
+    assert result.offset_px[0] == pytest.approx(planted[0], abs=0.5)
+    assert result.offset_px[1] == pytest.approx(planted[1], abs=0.5)
+
+
+def test_wide_offset_anchors_include_bright_stars_predicted_on_missing_rows(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Three bright stars predicted in unread lines still anchor when they are read."""
+    planted = (-150.0, 0.0)
+    seen = [(140.0, 120.0), (170.0, 260.0), (195.0, 180.0)]
+    image = _star_field_image(seen, draw=draw_gaussian_star, shape=(400, 400), peak_dn=400.0)
+    missing = np.zeros(image.shape, bool)
+    missing[200:] = True
+    # At the planted offset these land beyond the top of the frame, so they are not seen.
+    off_frame = [(-50.0, 60.0), (-30.0, 300.0), (-10.0, 200.0)]
+    features = _make_star_field_features(
+        seen + off_frame,
+        make_feature=make_star_feature,
+        offset=planted,
+        snrs=[400.0, 300.0, 200.0, 40.0, 30.0, 20.0],
+    )
+    technique = StarFieldFromCatalogNav()
+    context = replace(
+        make_nav_context(image, extfov_margin_vu=(150, 150)), missing_data_mask_ext=missing
+    )
+    result = technique.navigate(features, context)
+    assert result.offset_px[0] == pytest.approx(planted[0], abs=0.5)
+    assert result.offset_px[1] == pytest.approx(planted[1], abs=0.5)
+
+
+def test_star_field_leaves_out_stars_no_offset_puts_on_read_pixels(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A star whose whole search window is unread does not count as a catalog star."""
+    centers = [
+        (60.0, 80.0),
+        (110.0, 130.0),
+        (180.0, 90.0),
+        (220.0, 200.0),
+        (90.0, 240.0),
+        (250.0, 70.0),
+    ]
+    image = _star_field_image(centers, draw=draw_gaussian_star, shape=(400, 320))
+    missing = np.zeros(image.shape, bool)
+    missing[300:] = True
+    planted = (3.0, -2.5)
+    technique = StarFieldFromCatalogNav()
+    # More unreachable stars than the catalog budget, all brighter than the readable ones.
+    n_unread = technique.tuning.max_sources + 1
+    unread = [(340.0 + 0.5 * i, 20.0 + 9.0 * i) for i in range(n_unread)]
+    features = _make_star_field_features(
+        [*unread, *centers],
+        make_feature=make_star_feature,
+        offset=planted,
+        snrs=[400.0 - i for i in range(n_unread)] + [40.0 - i for i in range(len(centers))],
+    )
+    context = replace(
+        make_nav_context(image, extfov_margin_vu=(32, 32)), missing_data_mask_ext=missing
+    )
+    result = technique.navigate(features, context)
+    assert isinstance(result.diagnostics, StarFieldDiagnostics)
+    assert result.diagnostics.n_catalog_predicted == len(centers)
+
+
 def _one_star_wide_field(
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
@@ -1461,12 +1911,13 @@ def test_one_star_wide_offset_lock_recovers_offset(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
 ) -> None:
     """A single uniquely-bright star locks a wide offset when enabled."""
     planted = (60.0, 80.0)
     image, features = _one_star_wide_field(make_star_feature, draw_gaussian_star, offset=planted)
+    retune(StarFieldFromCatalogNav, wide_offset_one_star_enabled=True)
     technique = StarFieldFromCatalogNav()
-    technique._wide_offset_one_star_enabled = True
     context = make_nav_context(image, extfov_margin_vu=(150, 150))
     result = technique.navigate(features, context)
     assert result.spurious is False
@@ -1477,33 +1928,51 @@ def test_one_star_wide_offset_lock_recovers_offset(
     assert result.offset_px[1] == pytest.approx(planted[1], abs=0.5)
 
 
+def test_one_star_wide_offset_lock_states_its_shift_at_the_star_when_rotation_is_fitted(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
+) -> None:
+    """A one-star lock cannot measure a roll, so it records the star as its pivot."""
+    image, features = _one_star_wide_field(
+        make_star_feature, draw_gaussian_star, offset=(60.0, 80.0)
+    )
+    retune(StarFieldFromCatalogNav, wide_offset_one_star_enabled=True)
+    context = make_nav_context(image, extfov_margin_vu=(150, 150), fit_camera_rotation=True)
+    result = StarFieldFromCatalogNav().navigate(features, context)
+    assert result.abstained_pivot_vu == pytest.approx((40.0, 50.0))
+
+
 def test_one_star_wide_offset_lock_confidence_capped_low(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
 ) -> None:
     """A one-star lock is capped below the >=3-inlier wide-offset cap."""
     image, features = _one_star_wide_field(
         make_star_feature, draw_gaussian_star, offset=(60.0, 80.0)
     )
+    retune(StarFieldFromCatalogNav, wide_offset_one_star_enabled=True)
     technique = StarFieldFromCatalogNav()
-    technique._wide_offset_one_star_enabled = True
     context = make_nav_context(image, extfov_margin_vu=(150, 150))
     result = technique.navigate(features, context)
-    assert result.confidence <= technique._wide_offset_one_star_confidence_cap + 1e-9
+    assert result.confidence <= technique.tuning.wide_offset_one_star_confidence_cap + 1e-9
 
 
-def test_one_star_wide_offset_disabled_by_default(
+def test_one_star_wide_offset_disabled_leaves_the_field_failed(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
 ) -> None:
-    """With the one-star lock off (the default), the same field stays failed."""
+    """With the one-star lock off, the same field stays failed."""
     image, features = _one_star_wide_field(
         make_star_feature, draw_gaussian_star, offset=(60.0, 80.0)
     )
+    retune(StarFieldFromCatalogNav, wide_offset_one_star_enabled=False)
     technique = StarFieldFromCatalogNav()
-    assert technique._wide_offset_one_star_enabled is False
     context = make_nav_context(image, extfov_margin_vu=(150, 150))
     result = technique.navigate(features, context)
     assert result.spurious is True
@@ -1513,6 +1982,7 @@ def test_one_star_wide_offset_rejects_non_unique_detection(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
 ) -> None:
     """A field with two comparably bright peaks fails the detection-margin gate.
 
@@ -1523,8 +1993,8 @@ def test_one_star_wide_offset_rejects_non_unique_detection(
     image, features = _one_star_wide_field(
         make_star_feature, draw_gaussian_star, offset=(60.0, 80.0), second_detection_dn=400.0
     )
+    retune(StarFieldFromCatalogNav, wide_offset_one_star_enabled=True)
     technique = StarFieldFromCatalogNav()
-    technique._wide_offset_one_star_enabled = True
     context = make_nav_context(image, extfov_margin_vu=(150, 150))
     result = technique.navigate(features, context)
     assert result.spurious is True
@@ -1534,6 +2004,7 @@ def test_one_star_wide_offset_rejects_untrusted_anchor(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
 ) -> None:
     """A photometry-saturated brightest catalog anchor is not one-star locked."""
     image, features = _one_star_wide_field(
@@ -1542,8 +2013,8 @@ def test_one_star_wide_offset_rejects_untrusted_anchor(
     features[0] = replace(
         features[0], flags=replace(cast(StarFlags, features[0].flags), photometry_saturated=True)
     )
+    retune(StarFieldFromCatalogNav, wide_offset_one_star_enabled=True)
     technique = StarFieldFromCatalogNav()
-    technique._wide_offset_one_star_enabled = True
     context = make_nav_context(image, extfov_margin_vu=(150, 150))
     result = technique.navigate(features, context)
     assert result.spurious is True
@@ -1553,13 +2024,40 @@ def test_wide_offset_disabled_falls_through_to_spurious(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
+    retune: RetuneFactory,
 ) -> None:
     """With the fallback disabled a sub-floor field returns spurious."""
     image, features = _wide_offset_field(
         make_star_feature, draw_gaussian_star, offset=(45.0, -55.0), n_stars=3
     )
+    retune(StarFieldFromCatalogNav, wide_offset_enabled=False)
     technique = StarFieldFromCatalogNav()
-    technique._wide_offset_enabled = False
     context = make_nav_context(image, extfov_margin_vu=(150, 150))
     result = technique.navigate(features, context)
     assert result.spurious is True
+
+
+def test_detect_image_sources_leaves_a_missing_pixel_out_of_the_saturated_fit(
+    saturated_star_field: SaturatedStarFieldFactory,
+) -> None:
+    """A missing pixel beside a clipped core, whatever its stored value, does not pull the fit."""
+    center = (50.3, 60.6)
+    image, clipped = saturated_star_field((100, 100), [center])
+    image[50, 63] = 3000.0
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[50, 63] = True
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=0.5,
+        saturated_mask=clipped,
+        missing_mask=missing,
+    )
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(center[0], abs=0.01)
+    assert detected[0].u == pytest.approx(center[1], abs=0.01)

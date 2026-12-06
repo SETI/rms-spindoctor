@@ -11,14 +11,14 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, zero_bias
+from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, settings_for, zero_bias
 
 from spindoctor.sim.render.detector.dark import (
     add_dark_current,
     add_readout_dark,
     readout_dark_profile,
 )
-from spindoctor.sim.render.detector.params import resolve_detector_params
+from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
 
 _SIZE = 64
@@ -99,7 +99,7 @@ def test_a_raw_frame_ramps_from_zero_to_the_readout_dark(exposure_sec: float) ->
     """Row means rise linearly to amplitude / gain at the last line, at any exposure."""
     scene = _readout_scene('coiss_nac', {'amplitude': 300.0}, exposure_sec=exposure_sec)
     img, _ = render_scene(scene)
-    gain = resolve_detector_params(scene).gain_e_per_dn
+    gain = settings_for(scene).detector.gain_e_per_dn
     expected = 300.0 / gain * np.linspace(0.0, 1.0, 128)
     assert float(np.abs(img.mean(axis=1) - expected).max()) <= 0.5
 
@@ -114,9 +114,9 @@ def test_a_binned_pixel_sums_its_native_pixels_readout_dark() -> None:
 
 def test_the_instrument_defaults_supply_the_measured_readout_dark() -> None:
     """Under instrument_defaults the Cassini NAC shows its measured 55 electrons."""
-    dp = resolve_detector_params(
+    dp = settings_for(
         frame_scene(instrument='coiss_nac', artifacts={'instrument_defaults': True})
-    )
+    ).detector
     assert dp.detector_modes['readout_dark']['amplitude'] == 55.0
 
 
@@ -124,7 +124,7 @@ def test_a_calibrated_vidicon_frame_keeps_its_readout_dark() -> None:
     """The vidicon's readout dark is what its calibrated product keeps."""
     scene = _readout_scene('vgiss_1_nac', {'amplitude': 40.0}, detector={'quantization': 'exact'})
     img, _ = render_scene(scene)
-    dp = resolve_detector_params(scene)
+    dp = settings_for(scene).detector
     rise_if = 40.0 / (dp.calibration_scale_dn_per_s_per_if * 0.1)
     assert float(img[-1].mean() - img[0].mean()) == pytest.approx(rise_if, rel=0.02)
 
@@ -134,9 +134,11 @@ def test_a_calibrated_product_removes_the_readout_dark() -> None:
     scene = _readout_scene('coiss_calib_nac', {'amplitude': 300.0})
     img, _ = render_scene(scene)
     row_means = img.mean(axis=1)
-    # One DN at this exposure bounds the rounding of the ramp before it is removed.
-    dp = resolve_detector_params(scene)
-    step_if = 1.0 / (dp.calibration_scale_dn_per_s_per_if * 0.1)
+    # One DN in the column exposed the shortest bounds the rounding of the ramp before it
+    # is removed.
+    calibration = calibration_map(settings_for(scene).detector, size_u=img.shape[1])
+    assert calibration is not None
+    step_if = 1.0 / float(np.min(calibration.dn_per_if))
     assert float(row_means.max() - row_means.min()) <= step_if
 
 
@@ -146,10 +148,14 @@ def test_a_calibrated_product_keeps_the_enhanced_columns() -> None:
     img, truth = render_scene(scene)
     enhanced = truth['artifacts']['readout_dark']['enhanced_columns']
     plain = [u for u in range(64) if u not in enhanced]
-    dp = resolve_detector_params(scene)
-    step_if = 1.0 / (dp.calibration_scale_dn_per_s_per_if * 0.1)
+    dp = settings_for(scene).detector
+    calibration = calibration_map(dp, size_u=img.shape[1])
+    assert calibration is not None
+    # Each enhanced column keeps its extra charge, divided by that column's own open time.
+    divisor = np.asarray(calibration.dn_per_if)[enhanced]
+    expected = float((600.0 / dp.gain_e_per_dn / divisor).mean())
     excess = float(img[-1, enhanced].mean() - img[-1, plain].mean())
-    assert excess == pytest.approx(600.0 / dp.gain_e_per_dn * step_if, rel=0.05)
+    assert excess == pytest.approx(expected, rel=1e-6)
 
 
 def test_the_readout_dark_carries_shot_noise() -> None:

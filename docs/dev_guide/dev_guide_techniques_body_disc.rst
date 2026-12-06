@@ -7,9 +7,9 @@ Overview
 
 :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` recovers a single
 translation by full-disc normalized cross-correlation against a composite template fused
-from every offered ``BODY_DISC`` feature. Per-body templates are Z-buffer painted into a single
-postage stamp (the closer body's pixels overwrite the farther body's), the result is run
-through the shared pyramid-NCC machinery in :mod:`spindoctor.support.correlate`, and the chosen
+from every offered ``BODY_DISC`` feature. Per-body templates are painted into a single
+postage stamp (where two bodies overlap, the closer body hides as much of each pixel as it
+covers), the result is run through the shared pyramid-NCC machinery in :mod:`spindoctor.support.correlate`, and the chosen
 peak is returned with a Cramer-Rao-lower-bound covariance derived from the local correlation
 curvature. Multi-body composites improve the peak's signal-to-noise as roughly
 :math:`\sqrt{N}` for ``N`` bodies and remove the "swap moon assignments" mode-failure that
@@ -23,18 +23,33 @@ Theory
 ======
 
 The technique fits a per-image translation by maximizing the normalized cross-correlation
-between the composite template and the observed image. It supports an optional in-plane
-rotation parameter that runs an outer NCC pyramid over a rotation schedule.
+between the composite template and the observed image. It does not measure the camera's
+roll (see "Camera roll").
+
+.. _body-disc-composite:
 
 Composite template construction
 -------------------------------
 
 When more than one body emits a ``BODY_DISC`` feature, the per-body templates are fused into a
-single composite by Z-buffer paint: at each pixel covered by more than one body's bounding
-box, the closer body's template value (and the closer body's mask True) overwrite the
-farther body's, so an in-front body occludes an in-behind body in the composite. The fused
-template carries one combined bounding box, one fused brightness image, and one fused mask;
-the orchestrator's
+single composite, painted from the farthest body to the closest. Each template pixel holds the
+body's light averaged over the pixel's area, and the feature's ``template_coverage`` gives the
+fraction :math:`c` of the pixel that lies inside the body's outline. Painting a body with
+template value :math:`t` over the composite :math:`T` built so far sets each of its pixels to
+
+.. math::
+
+   T \leftarrow t + (1 - c)\,T.
+
+A pixel the closer body covers whole holds only its light. A limb pixel it half covers holds
+its template plus half of the farther body's light. A pixel the closer body does not touch
+keeps the farther body's value. The rule treats the farther body's light as spread evenly over
+the pixel, which matches the camera wherever the farther body fills the pixel. Where both
+bodies' edges cross the same pixel, the coverages cannot say which parts of the pixel each body
+covers, so the blend there is an approximation. A feature without a coverage covers its
+masked pixels whole and overwrites them. The fused mask is the union of the per-body masks.
+The fused template carries one combined bounding box, one fused brightness image, and one
+fused mask; the
 :func:`~spindoctor.feature.composition.compose_template_features` helper does the work.
 
 Cost function
@@ -163,16 +178,36 @@ solution rises from 1.64 to 2.03 px. The three that get worse are all saturated 
 than 1.7 px off with either refinement. On the other 66 frames the median distance moves
 from 0.47 to 0.49 px.
 
+**Outside-light probe.** The technique does not remove that pull from its answer. Masking
+the light out of the refinement was tried three ways, and none brought the answers closer
+to the truth overall. Replacing the image beyond 2 px of the template with the sky level
+moved the mutual event N1487595731 from 0.50 to 0.81 px off and a simulated mutual event
+from 0.51 to 0.74 px off. Windowing the filtered image around the template pulled answers
+toward the whole-pixel peak, by up to 0.46 px on simulated frames with nothing beside the
+limb. Leaving out only the bright pixels beside the limb helped some simulated frames and
+hurt five of the real ones. The technique measures the pull instead and
+widens its uncertainty by it. After the final pass picks its winner, it refines that
+winner once more on a copy of the image in which every pixel farther than
+``outside_light_margin_px`` (2 px) from the shifted template takes the sky level, the
+median of the sensor pixels in the next ``outside_light_sky_band_px`` (5 px). The distance
+the answer moves is recorded as ``outside_light_shift_px`` and added in quadrature to the
+sigma on each axis (see "Sources of uncertainty"). Pixels outside the sensor data keep their
+values. When no sensor pixel lies in the sky band, the sky level is 0.0. The light within
+the margin stays in the copy, so the move is a sensitivity measurement: it shows how much
+the answer depends on the light far from the template, and it is not a bound on the error.
+On 43 real disc frames with star or operator
+truth, it was 0.016 to 0.11 px on 33 and 0.20 to 1.41 px on the other 10. Those 10 hold
+the mutual event N1487595731 (0.76 px), a distant Cassini view of Saturn and its rings
+(0.39 px), two Voyager frames of Saturn in scattered light (0.20 px), and six answers the
+technique already flags as spurious. On the simulated
+scenes whose only light is the modeled bodies it was 0.000 to 0.035 px. The probe costs
+one more high-pass spectrum per final pass.
+
 **Cost.** The high-pass spectrum replaces the raw one on the final pass, so the added work
 per correlation is two Gaussian filters of the padded surfaces and one 3x3 quadratic fit
 per candidate peak: about 0.14 s per final pass on a 1100 px extended frame, where the
 whole correlation takes about 8.5 s. In ``auto`` mode both the raw and the gradient
-pyramids run a final pass, so the estimate is about 0.27 s per image. Rotation fitting
-scores its trial angles with a single correlation each, which neither refines nor builds a
-high-pass spectrum (see "Rotation-aware schedule"). Only its full pyramids run a final
-pass: the one on the unrotated template, and the one at the best angle when that angle is
-not zero. Each runs in both modes, so rotation fitting adds about 0.27 s more per image of
-that size, and nothing when the best angle is zero.
+pyramids run a final pass, so the estimate is about 0.27 s per image.
 
 Mode selection (auto / raw / gradient)
 --------------------------------------
@@ -181,12 +216,22 @@ The shared NCC pyramid evaluates the correlation in two modes — raw image vs. 
 and gradient image vs. gradient template. In ``auto`` mode it runs both and keeps the
 better result, deciding in this order:
 
-1. A non-spurious result beats a spurious one.
-2. A peak inside the search window beats a peak at its edge.
-3. The higher quality wins. Raw mode wins a tie.
+1. A mode that found a peak beats a mode that found none. A mode with no peak reports a
+   zero offset away from the window's edge, so without this rule its empty answer would
+   beat a real peak at the edge.
+2. A non-spurious result beats a spurious one.
+3. A peak inside the search window beats a peak at its edge.
+4. The higher quality wins. Raw mode wins a tie.
 
 A quality that cannot be computed loses to any quality that can. If neither mode's quality
 can be computed, gradient mode is kept.
+
+The disc technique asks the pyramid to count a result whose prior was overruled as spurious
+in step 1 (the ``prior_overruled_is_spurious`` option; see "Search strategy"). It discards
+such a result, so a mode whose answer it would discard loses to a mode whose answer it keeps,
+even when the discarded one has the higher quality. The result's own ``spurious`` value is
+not changed, and a caller that does not ask, such as the ring annulus technique, ranks the
+modes as before.
 
 Raw mode wins on a smooth, Lambert-shaded disc that fills the FOV, because the brightness
 of each pixel helps fix the alignment. Gradient mode wins when only the limb edge carries
@@ -205,58 +250,95 @@ chosen peak across pyramid levels.
 
 The PSR compares the peak with the correlation values farther than a guard radius from it.
 On a very small body, every valid shift can lie inside that radius, and then the PSR
-cannot be computed. Such a peak is flagged spurious. The technique compares peaks,
-rotation samples, and the raw and gradient results by quality. In each of these
+cannot be computed. Such a peak is flagged spurious. The technique compares peaks
+and the raw and gradient results by quality. In each of these
 comparisons, a peak whose PSR cannot be computed ranks below every peak whose PSR can.
 
-Rotation-aware schedule
------------------------
+Each level after the coarsest takes the coarser level's answer as a prior and subtracts a
+penalty from each candidate's quality in proportion to its distance from that answer. The
+penalty keeps a stray full-resolution peak from taking over, but it can also hold the
+final pass on a wrong coarse answer while the full-resolution surface peaks somewhere
+else. So the final pass compares its candidates' qualities before the penalty as well.
+When a candidate farther from the winner than the consistency tolerance has the higher
+quality before the penalty, the full-resolution surface and the coarse levels prefer
+different answers, and the disc technique flags its answer spurious. A long exposure of
+Iapetus shows the case: the coarse levels laid the template's limb on the saturated
+boundary between the moon's bright and dark terrain, 145 px from the body. The
+full-resolution gradient surface peaked on the body, with a PSR of 12.2 against the
+winner's 7.4, but the penalty for the 145 px distance kept the winner.
 
-When the per-instrument camera-rotation flag is on, the technique first runs the full NCC
-pyramid on the unrotated template, in both raw and gradient modes, exactly as it does with
-rotation off. The mode that pyramid picks is then used for every trial angle. At each
-trial angle, the technique rotates the template about the body-centroid pivot and scores
-it with a single full-resolution correlation in that mode
-(:func:`~spindoctor.support.correlate.ncc_peak_quality`). The score is the PSR of the
-strongest whole-pixel peak inside the search window. It does not include the pyramid's
-distance penalty or its choice among candidate peaks. The angles come in three rounds:
+Gradient mode reads the image's Sobel gradient only where the 3x3 kernel lies wholly on the
+sensor. At the sensor's boundary the kernel reads the zero-filled margin, so the gradient
+there measures the step from the sensor's background down to zero, which is not an edge in the
+scene. On a frame whose background sits above zero, that step draws a bright frame around
+the sensor, and on a frame with almost no signal it is the strongest structure left, so a
+template's limb locks onto it at the shift that lays the limb along the sensor's edge. The
+gradient is set to zero wherever the kernel reaches past the sensor, and the correlation
+leaves those pixels out.
 
-1. The first round tries 11 angles spanning :math:`\pm \mathrm{max\_rotation\_deg}`.
-2. The second round tries five angles 0.5 deg apart, centered on the best of the 11.
-3. The third round tries three angles 0.25 deg apart, centered on the best of the five.
+Leaving out cosmic-ray hits
+---------------------------
 
-Every angle is clamped to :math:`\pm \mathrm{max\_rotation\_deg}`, and an angle tried in
-an earlier round is not scored again. The full pyramid, in both modes, then runs once more
-at the best of the last three angles, and its answer is the one reported. When the best
-angle is zero, the first pyramid's answer is reported.
+The correlation reads every sensor pixel, cosmic-ray hits included. On a dark frame a hit
+is far brighter than the body, and its gradient is brighter than any limb, so a template
+laid across one or two hits can make a peak that passes the quality test while the body's
+light is somewhere else. After the pyramid, the technique measures the correlation at the
+winning whole-pixel shift twice, in the mode that won: once over every sensor pixel, and
+once with the pixels the navigator flags as cosmic-ray hits left out. A peak that keeps
+less than ``min_peak_kept_without_hits`` of its correlation rests on the hits and is
+flagged spurious.
 
-A trial angle costs one full-resolution correlation. The full pyramid in both modes costs
-four full-resolution correlations, four smaller ones, and the sub-pixel refinement of up
-to 32 candidate peaks. The search therefore costs about as much as two
-translation-only fits plus at most 19 correlations, or one translation-only fit plus the
-correlations when the best angle is zero.
+The flags cover less of a track than the track occupies. The detector flags a pixel that
+exceeds its 3x3 median, so on a track two or more pixels wide the median is as bright as
+the track and only its ends are flagged: of a track three pixels and 30 long, four pixels.
+So before the second measurement, the flagged pixels are grown along the track they belong
+to (:func:`~spindoctor.support.image_quality.grow_cosmic_ray_hits`). A bright region is
+the connected pixels that exceed the background by ``hit_growth_floor_sigma`` noise
+sigmas. In a region that holds a flagged pixel, every connected pixel at least
+``hit_growth_fraction`` as far above the background as the region's brightest flagged
+pixel is added. This is the hysteresis growth that LACosmic uses for the same purpose. A
+region larger than ``hit_growth_max_region_px`` pixels is a body and is not grown. The
+growth follows a track, which is far brighter than its surroundings, and stops at body
+pixels below the fraction of the track's peak. Body pixels that touch a track and reach
+that fraction are grown with it, and only the region-size limit bounds that growth. The
+simulator's tracks are mostly one pixel wide, and the detector flags nearly all of their
+pixels, which is why the check already refused them before the growth existed.
 
-This ranking can choose a different angle than running the full pyramid at every angle
-would. A full pyramid scores an angle by the quality of the candidate peak it picks, after
-subtracting 0.25 times that peak's distance from the coarser levels' answer, and it
-chooses the raw or gradient mode anew at each angle. The trial-angle score leaves out the
-candidate choice, the distance penalty, and the per-angle mode choice. The two scores can
-differ by more than neighboring angles' scores differ from each other, so the two
-rankings do not always agree on the best angle.
+The hits are not simply left out of the correlation itself, because the flags mark more
+than hits. They mark any pixel that stands above the median of its 3x3 neighborhood by
+five times the frame's noise, and the frame's noise is measured mostly on dark sky. On a
+bright body that rule marks the body's own texture: on one Iapetus frame it marks about
+7,900 of the body's 39,000 pixels. Leaving those out of the search would change answers on
+bright frames for no gain. Measured at one shift, the flags are harmless there: on that
+frame the correlation at the body rises from 0.45 to 0.58 without them. On simulated dark
+frames, a peak on hits keeps 6% to 20% of its correlation.
 
-The final pyramid at the best angle also runs in both modes and keeps the better one. So
-the mode it reports, and the quality that goes with it, can differ from the mode that
-ranked the angles.
+Camera roll
+-----------
 
-The technique returns the (dv, du, theta) triple from that final pyramid, with a 3x3
-covariance. The translation block of that covariance is the matched-filter
-covariance (plus model-error terms) from the chosen rotation. The technique reports its
-rotation as unobservable. The NCC-peak quality is a PSR or PMR separation ratio rather
-than a log-likelihood. It therefore does not carry calibrated Fisher information about
-rotation, and the rotation diagonal holds the
-:data:`~spindoctor.nav_technique.nav_technique.ROTATION_UNOBSERVABLE_VARIANCE` sentinel. The
-ensemble's ``pinvh`` combine maps that to a near-zero rotation contribution, so the disc
-technique constrains translation while abstaining on rotation.
+The technique measures a shift and never an angle. When the per-instrument
+camera-rotation flag is on, it runs the same correlation it runs with the flag off, and
+its result carries an angle of 0 with the
+:data:`~spindoctor.nav_technique.nav_technique.ROTATION_UNOBSERVABLE_VARIANCE` sentinel.
+Under a roll, the correlation's shift is the motion of the template as a whole, which is
+the motion of the mean of the bodies' predicted centers. A body takes part in the
+correlation only where it shows in the composite template and the measured offset moves
+it onto a read pixel. A body hidden whole behind nearer bodies, or moved wholly onto
+unread pixels, is left out of the mean; a body that shows only in the partly covered
+pixels at a nearer body's limb stays in. When no body shows on a read pixel, every center
+is kept. The result records that point as
+:attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`,
+and the orchestrator turns the shift into an offset about the boresight with the angle the
+other techniques agree on (see :doc:`dev_guide_rotation`).
+
+A single disc carries almost no information about the roll. A round body looks nearly
+the same at every angle, and what does change as it turns (the terminator and the
+shading) is what the template predicts least well. When the angle was fitted to the
+disc, it came within 0.1 degrees of the roll measured from stars on only 5 of 20 real
+Cassini frames. Discs about half lit did better than full or gibbous ones, 4 of 8 against
+1 of 12, and the angle's own uncertainty did not tell the good frames from the bad. Two or
+more discs well apart do fix the roll: on the two frames with two discs, the fitted angle
+was 0.017 and 0.040 degrees off. The technique leaves the angle out for them as well.
 
 Restrictions and assumptions
 ----------------------------
@@ -272,14 +354,11 @@ Restrictions and assumptions
   ``BODY_DISC`` emission gates upstream
   (:doc:`dev_guide_navigation_models_body`) ensure each contributing body has a sharp,
   high-contrast template.
-- The rotation-aware schedule assumes the rotation pivot is well-defined. When every
-  consumed body has a degenerate centroid (single-pixel bodies) the pivot collapses to the
-  image center.
 
 Sources of uncertainty
 ----------------------
 
-The reported covariance is a matched-filter (peak-curvature) statistical term plus three
+The reported covariance is a matched-filter (peak-curvature) statistical term plus four
 model-error terms added in quadrature on the translation diagonal.
 
 The statistical term is ``sigma_n**2 * inv(sum grad M grad M^T)``, evaluated on the aligned
@@ -294,7 +373,7 @@ samples.
 
 On a well-matched template that statistical term is far smaller than the true registration
 error, which is dominated by silhouette / photometric model error rather than photon noise.
-Three model-error terms restore calibration so the reported sigma **tracks** the error across
+Four model-error terms restore calibration so the reported sigma **tracks** the error across
 body size and resolution instead of pinning to a constant floor:
 
 - a **localization-spread** term ``(localization_uncertainty_scale * consistency)**2``, where
@@ -304,12 +383,15 @@ body size and resolution instead of pinning to a constant floor:
   mismatch displaces the peak by a roughly fixed fraction of the body's extent, so a large
   body's uncertainty is larger in absolute pixels than a small body's;
 - an absolute ``model_error_floor_px`` floor for the size-independent residual (pointing,
-  camera distortion, sub-pixel interpolation).
+  camera distortion, sub-pixel interpolation);
+- an **outside-light** term ``outside_light_shift_px**2``, the distance the answer moves
+  when the light far from the template is replaced by the sky level (see "Outside-light
+  probe" above). Light the template leaves out pulls the refinement, and this move is a
+  sensitivity measurement of that pull, not a bound on it.
 
-The covariance still does not model the Z-buffer compositing bias when bodies are
+The covariance still does not model the compositing bias when bodies are
 near-occluding. When the chosen peak sits within the at-edge tolerance of any axis bound,
-or when the rotation parameter is at the configured fraction of its cap, the result is
-flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
+the result is flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
 hard-zero gate forces confidence to zero. The pyramid-consistency check flags peaks that
 drift across levels as
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
@@ -317,30 +399,44 @@ drift across levels as
 Configuration
 =============
 
-All numeric tunables for this technique live in ``techniques.BodyDiscCorrelateNav.tuning``
-in ``src/spindoctor/config_files/config_510_techniques.yaml``.
+All tunables for this technique live in ``navigation.techniques.body_disc_correlate.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. When the configuration loads,
+the schema core parses them into
+:class:`~spindoctor.nav_technique.technique_tuning.BodyDiscTuning`, which checks each
+value's type and range. The technique reads them as ``self.tuning.<key>``. The last three
+keys below are the covariance terms this technique shares with the ring-annulus technique
+(:class:`~spindoctor.nav_technique.technique_tuning.NCCCovarianceTuning`). None of them
+has a default in the code, so the values below are the ones in the packaged file.
 
-- ``rotation_at_edge_fraction`` — float, default ``0.95`` (dimensionless). When
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` is true, the
-  converged rotation magnitude trips
-  :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` once it crosses
-  this fraction of the per-image
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.max_rotation_deg` cap.
-- ``consistency_max_fraction_of_diameter`` / ``consistency_max_px`` — floats, defaults
-  ``0.025`` / ``4.0`` px. Diameter-scaled and absolute floors on the accepted pyramid-level
-  peak migration; the applied spurious cap is the larger of the two.
-- ``refine_lowpass_sigma_px`` — float, default ``1.0`` px. Gaussian low-pass applied to both
-  surfaces in the full-resolution sub-pixel refine (see "Sub-pixel refinement band-limit").
-  Removes the sharp-edge cross-power aliasing that otherwise leaves a ~0.03 px (up to ~0.1 px
-  at the worst two-axis phase) sub-pixel-phase S-curve in the recovered offset; ``0.0``
-  disables it and restores that bias.
-- ``localization_uncertainty_scale`` — float, default ``1.0`` (dimensionless). Multiplies the
-  inter-pyramid-level peak migration (``consistency``, px) into an added translation sigma (see
-  "Sources of uncertainty"). ``0.0`` disables it.
-- ``model_error_size_frac`` — float, default ``0.005`` (fraction of the body diameter). The
-  silhouette model error as a fraction of the body's ext-FOV extent. ``0.0`` disables it.
-- ``model_error_floor_px`` — float, default ``0.05`` px. Absolute size-independent floor added
-  in quadrature. ``0.0`` disables it.
+- ``consistency_max_fraction_of_diameter`` / ``consistency_max_px`` — floats, packaged
+  values ``0.025`` / ``4.0`` px. Diameter-scaled and absolute floors on the accepted
+  pyramid-level peak migration; the applied spurious cap is the larger of the two.
+- ``refine_lowpass_sigma_px`` — float, packaged value ``1.0`` px. Gaussian low-pass applied
+  to both surfaces in the full-resolution sub-pixel refine (see "Sub-pixel refinement
+  band-limit"). Removes the sharp-edge cross-power aliasing that otherwise leaves a
+  ~0.03 px (up to ~0.1 px at the worst two-axis phase) sub-pixel-phase S-curve in the
+  recovered offset; ``0.0`` disables it and restores that bias.
+- ``outside_light_margin_px`` / ``outside_light_sky_band_px`` — floats, packaged values
+  ``2.0`` / ``5.0`` px. The outside-light probe replaces every pixel farther than the
+  margin from the shifted template with the median of the band beyond it (see
+  "Outside-light probe").
+- ``min_peak_kept_without_hits`` — float, packaged value ``0.5`` (dimensionless). The
+  smallest fraction of the winning peak's correlation that must remain when the pixels
+  flagged as cosmic-ray hits are left out (see "Leaving out cosmic-ray hits").
+- ``hit_growth_floor_sigma`` — float, packaged value ``5.0`` (noise sigmas). The smallest
+  excess over the background of a pixel that a flagged hit can be grown into.
+- ``hit_growth_fraction`` — float, packaged value ``0.5`` (dimensionless). The fraction of the
+  brightest flagged excess in a bright region that a pixel needs to be grown into.
+- ``hit_growth_max_region_px`` — integer, packaged value ``400`` (pixels). The largest bright
+  region whose flags are grown; a larger region is a body.
+- ``localization_uncertainty_scale`` — float, packaged value ``1.0`` (dimensionless).
+  Multiplies the inter-pyramid-level peak migration (``consistency``, px) into an added
+  translation sigma (see "Sources of uncertainty"). ``0.0`` disables it.
+- ``model_error_size_frac`` — float, packaged value ``0.005`` (fraction of the body
+  diameter). The silhouette model error as a fraction of the body's ext-FOV extent.
+  ``0.0`` disables it.
+- ``model_error_floor_px`` — float, packaged value ``0.05`` px. Absolute size-independent
+  floor added in quadrature. ``0.0`` disables it.
 
 The remaining numeric thresholds (NCC peak quality, consistency tolerance, top-k count) are
 shared across every pyramid-NCC technique and live as module-level constants in
@@ -349,8 +445,8 @@ shared across every pyramid-NCC technique and live as module-level constants in
 Per-instrument overrides
 ------------------------
 
-The per-instrument YAML files in ``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not
-override ``rotation_at_edge_fraction``. The search-window margin used by the
+The per-instrument YAML files in ``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not
+override this technique's tuning. The search-window margin used by the
 at-edge test comes from the per-instrument
 :class:`~spindoctor.nav_orchestrator.instrument_config.InstrumentSettings`.
 
@@ -359,7 +455,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence`. The formula spec is
-``techniques.BodyDiscCorrelateNav`` and consumes attributes off
+``navigation.techniques.body_disc_correlate`` and consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
@@ -399,7 +495,7 @@ Source files:
   :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` and the rotation
   / template-rotate / composite helpers.
 - ``src/spindoctor/feature/composition.py`` —
-  :func:`~spindoctor.feature.composition.compose_template_features`, the Z-buffer paint helper
+  :func:`~spindoctor.feature.composition.compose_template_features`, the paint helper
   that fuses per-body templates into a single composite.
 - ``src/spindoctor/support/correlate.py`` —
   :func:`~spindoctor.support.correlate.navigate_with_pyramid_kpeaks`, the shared pyramid-NCC entry
@@ -449,6 +545,12 @@ Diagnostics
   ``auto`` mode picked the gradient pass. Diagnostic only; not in the confidence formula.
 - :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.body_count` — number of
   ``BODY_DISC`` features fused.
+- :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.outside_light_shift_px` —
+  how far the answer moved when the light far from the template was replaced by the sky
+  level. Added in quadrature to the translation sigma; not in the confidence formula.
+  When the final pass finds a peak, this is the measured move. When it finds none, the
+  technique records 0.0, so a recorded 0.0 does not tell a measured zero from a missing
+  measurement.
 
 Call path
 ---------
@@ -463,35 +565,28 @@ Call path traced through
    single bounding box, brightness image, and mask.
 3. Read the search-window margin off the observation via
    :func:`~spindoctor.nav_technique.nav_technique.search_window_for_obs`.
-4. Result-shape branches on
+4. Run :func:`~spindoctor.support.correlate.navigate_with_pyramid_kpeaks` once on the
+   composite. The pyramid returns the chosen peak's ``(dv, du)``, the 2x2 CRLB covariance,
+   ``quality``, ``consistency``, ``spurious``, ``at_edge``, ``used_gradient``, and the
+   top-``k`` peak telemetry. The technique adds the model-error terms to that covariance.
+   The result's shape depends on
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`:
 
-   - **No rotation fit.**  Run :func:`~spindoctor.support.correlate.navigate_with_pyramid_kpeaks`
-     once on the unrotated composite. The pyramid returns the chosen peak's
-     ``(dv, du)``, the 2x2 CRLB covariance, ``quality``, ``consistency``, ``spurious``,
-     ``at_edge``, ``used_gradient``, and the top-``k`` peak telemetry.
+   - **No rotation fit.**
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.rotation_rad` and
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.sigma_rotation_rad` are
      ``None``; the (2, 2) covariance is reported.
-   - **Rotation fit.**  Run the private rotation search described under the
-     rotation-aware schedule above: the full NCC pyramid on the unrotated template picks
-     the correlation mode; 11 rotation samples, then 5 centered on the best of those, then
-     3 centered on the best of the 5, each scored by one correlation in that mode; then the
-     full NCC pyramid at the best of the last 3, or the first pyramid's result when the
-     best angle is zero. That pyramid gives the (dv, du) estimate and a 2x2 CRLB
-     covariance from the winning rotation's correlation curvature. The technique adds the
-     model-error terms to that covariance, takes theta from the search, and returns the
-     (dv, du, theta) triple with a 3x3 covariance whose translation block is the adjusted
-     2x2 covariance. The rotation diagonal is always the rotation-unobservable sentinel.
-     The PSR/PMR-style peak quality is not a log-likelihood, so its curvature across the
-     rotation samples does not carry Fisher information about rotation, and there is no
-     calibrated way to turn that curvature into a variance. The disc technique
-     contributes a translation estimate while abstaining on rotation (the theory section
-     above discusses why).
+   - **Rotation fit.** The angle is left out (see "Camera roll"):
+     :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.rotation_rad` is
+     ``0.0``, the (3, 3) covariance carries the rotation-unobservable sentinel, and
+     :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`
+     is the mean of the predicted centers of the bodies that show in the composite on read
+     pixels.
 
-5. Apply the at-edge tests against the search-window axis bounds and the rotation cap, and
+5. Apply the at-edge tests against the search-window axis bounds, and
    the spurious tests using the pyramid wrapper's ``spurious`` and ``consistency``
-   readouts.
+   readouts, and the cosmic-ray test at the pyramid's winning whole-pixel peak
+   (``peak_vu``).
 6. Build a :class:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics` from the pyramid
    wrapper's quality / consistency / used-gradient / runner-up-ratio readouts plus the
    composite body count, evaluate the confidence spec via
@@ -507,8 +602,8 @@ attribute each contribution at audit time.
 Examples
 ========
 
-``body_full_fov`` (Cassini ISS NAC, image ``N1572105349_1``)
-    Dione fills the FOV at predicted disc diameter approximately 155 px. The body model
+``stars_plus_body`` (Cassini ISS NAC, image ``N1572105349_1``)
+    Dione, at predicted disc diameter approximately 155 px, among field stars. The body model
     emits a ``BODY_DISC`` feature; the technique converges to (9.17, -17.01) px against the
     operator-verified ground truth :math:`(\Delta v, \Delta u) = (8.68, -17.37)` px (within
     0.5 px of true). The pyramid wrapper's ``consistency`` reports 2.78 px disagreement
@@ -527,8 +622,8 @@ Examples
 ``multi_body`` (Cassini ISS NAC, image ``N1487595731_1``)
     Dione and Rhea both visible and overlapping at phase angle approximately 90 degrees.
     The body model emits two ``BODY_DISC`` features;
-    :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` Z-buffer paints
-    them into a composite (the closer body's pixels overwriting the farther body's) and the
+    :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav` paints
+    them into a composite (the closer body covering the farther one) and the
     pyramid NCC converges to (6.76, -17.71) px against the operator-verified ground truth
     :math:`(\Delta v, \Delta u) = (7.03, -18.42)` px. The composite's joint geometric
     constraint sharpens the peak relative to a per-body solo correlation; the multi-body

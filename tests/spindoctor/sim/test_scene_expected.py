@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -111,4 +113,210 @@ def test_validate_sim_params_rejects_nonpositive_known_error() -> None:
         'known_offset_error_tol_px': 1.0,
     }
     with pytest.raises(SimSceneValidationError, match=r'known_offset_error_px'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_accepts_threshold_adjacent_block() -> None:
+    """A block with only a success error limit and a tier floor validates."""
+    params = _sim_params()
+    params['expected'] = {'max_success_error_px': 0.5, 'accurate_from_tier': 'medium'}
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_threshold_adjacent_with_status() -> None:
+    """A threshold-adjacent block accepts any status, so it cannot also pin one."""
+    params = _sim_params()
+    params['expected'] = {'status': 'success', 'max_success_error_px': 0.5}
+    with pytest.raises(SimSceneValidationError, match=r'cannot pin status'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_tier_floor_without_limit() -> None:
+    """A tier floor needs the error limit it qualifies."""
+    params = _sim_params()
+    params['expected'] = {'status': 'success', 'accurate_from_tier': 'high'}
+    with pytest.raises(SimSceneValidationError, match=r'max_success_error_px'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_expected_without_status_or_limit() -> None:
+    """A block that names neither a status nor a threshold limit fails validation."""
+    params = _sim_params()
+    params['expected'] = {'status_reason': 'no_feasible_techniques'}
+    with pytest.raises(SimSceneValidationError, match=r'expected.status'):
+        validate_sim_params(params)
+
+
+_TOLERANCE = {'error_px': 0.01, 'worst_px': 0.05, 'spread_px': 0.04, 'margin_px': 0.05}
+_BAND = {'smallest': 1.0, 'largest': 1.2, 'margin': 0.05, 'low': 0.95, 'high': 1.25}
+
+
+def test_validate_sim_params_accepts_technique_bands() -> None:
+    """Per-technique bands and the rank-1 band validate in the expected block."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {'tolerance': _TOLERANCE, 'sigma_band': _BAND},
+            'BodyBlobNav': {'known_error': _BAND},
+        },
+        'rank1_normal_error': _BAND,
+    }
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_unknown_band_key() -> None:
+    """A key a band does not declare is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': {**_TOLERANCE, 'worst': 1.0}}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'worst'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_null_band_value() -> None:
+    """A null in a band is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'known_error': {**_BAND, 'low': None}}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'low'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_missing_band_value() -> None:
+    """A band that leaves out one of its numbers is refused."""
+    params = _sim_params()
+    band = {k: v for k, v in _BAND.items() if k != 'high'}
+    params['expected'] = {'status': 'success', 'rank1_normal_error': band}
+    with pytest.raises(SimSceneValidationError, match=r'high'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_tolerance_with_known_error() -> None:
+    """A technique that declares both a tolerance and a known-error band is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'BodyBlobNav': {'tolerance': _TOLERANCE, 'known_error': _BAND}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'BodyBlobNav.*both tolerance'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_sigma_band_off_fused() -> None:
+    """A sigma band under a technique other than fused is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'BodyBlobNav': {'sigma_band': _BAND}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'BodyBlobNav.*fused entry alone'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_accepts_outlier_draws() -> None:
+    """A row may list outlier draws, each by one seed, beside its tolerance or band."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {
+                'tolerance': _TOLERANCE,
+                'outliers': [{'noise_seed': 2202, 'known_error': _BAND}],
+            },
+            'BodyBlobNav': {
+                'known_error': _BAND,
+                'outliers': [{'random_seed': 505, 'known_error': _BAND}],
+            },
+        },
+    }
+    assert validate_sim_params(params) is params
+
+
+def test_validate_sim_params_rejects_outlier_named_by_both_seeds() -> None:
+    """An outlier draw named by both random_seed and noise_seed is refused."""
+    params = _sim_params()
+    outlier = {'random_seed': 505, 'noise_seed': 2202, 'known_error': _BAND}
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': _TOLERANCE, 'outliers': [outlier]}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'exactly one of random_seed and noise_seed'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outlier_named_by_no_seed() -> None:
+    """An outlier draw named by neither seed is refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': _TOLERANCE, 'outliers': [{'known_error': _BAND}]}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'exactly one of random_seed and noise_seed'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_null_outlier_seed() -> None:
+    """A null seed on an outlier draw is refused rather than read as absent."""
+    params = _sim_params()
+    outlier = {'random_seed': None, 'noise_seed': 2202, 'known_error': _BAND}
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {'fused': {'tolerance': _TOLERANCE, 'outliers': [outlier]}},
+    }
+    with pytest.raises(SimSceneValidationError, match=r'random_seed'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outliers_without_a_band() -> None:
+    """Outlier draws without a tolerance or known-error band beside them are refused."""
+    params = _sim_params()
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {'sigma_band': _BAND, 'outliers': [{'noise_seed': 2202, 'known_error': _BAND}]}
+        },
+    }
+    with pytest.raises(SimSceneValidationError, match=r'fused.*lists outlier draws without'):
+        validate_sim_params(params)
+
+
+def _own_draw_outlier_params(
+    outlier: dict[str, int], *, noise_seed: int | None = None
+) -> dict[str, Any]:
+    """Return scene parameters (random_seed 7) whose fused row lists an outlier."""
+    params = _sim_params()
+    if noise_seed is not None:
+        params['noise_seed'] = noise_seed
+    params['expected'] = {
+        'status': 'success',
+        'techniques': {
+            'fused': {'tolerance': _TOLERANCE, 'outliers': [{**outlier, 'known_error': _BAND}]}
+        },
+    }
+    return params
+
+
+def test_validate_sim_params_rejects_outlier_on_own_random_seed() -> None:
+    """An outlier on the scene's own random_seed is refused."""
+    params = _own_draw_outlier_params({'random_seed': 7})
+    with pytest.raises(SimSceneValidationError, match=r'random_seed 7 is the scene.s own draw'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outlier_on_own_noise_seed() -> None:
+    """An outlier on the scene's own noise_seed is refused."""
+    params = _own_draw_outlier_params({'noise_seed': 2202}, noise_seed=2202)
+    with pytest.raises(SimSceneValidationError, match=r'noise_seed 2202 is the scene.s own draw'):
+        validate_sim_params(params)
+
+
+def test_validate_sim_params_rejects_outlier_noise_seed_on_own_random_seed() -> None:
+    """Without a noise_seed the noise follows random_seed, so that noise_seed is refused."""
+    params = _own_draw_outlier_params({'noise_seed': 7})
+    with pytest.raises(SimSceneValidationError, match=r'noise_seed 7 is the scene.s own draw'):
         validate_sim_params(params)

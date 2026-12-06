@@ -1,0 +1,50 @@
+schema_version: 2
+scene_name: roll_disc
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 1.5
+# A planted roll on an elongated moon at 30 deg phase, built for BodyDiscCorrelateNav.  The
+# moon's center sits 304 px from the boresight, where the roll moves it by 7.6 px.  Its
+# outline is an ellipse with axes in the ratio 0.74, so turning it about its own center
+# changes it.  The simulated body model emits a limb by the rule of the catalog-driven
+# model: the lit limb needs at least 30 vertices and a limb uncertainty of at most 3 px,
+# the catalog ellipsoid residual divided by the scale at the limb.  HYPERION's lit limb
+# has 268 vertices, but its residual of 10 km at 1.9 km/px is 5.26 px.  The limb is
+# withheld, and the disc, which is emitted only beside a limb, is withheld with it.  Only
+# the blob remains, so no technique fits the roll.
+artifacts:
+  instrument_defaults: true
+fit_camera_rotation: true
+bodies:
+  - name: HYPERION
+    center_v: 720.0
+    center_u: 290.0
+    semi_a_px: 70.0
+    semi_b_px: 95.0
+    semi_c_px: 57.0
+    rotation_z: -30.0
+    illumination_angle: 60.0
+    phase_angle: 30.0
+    normal_albedo: 0.3
+    range_km: 300000.0
+    km_per_pixel: 1.9
+offset_v: -1.62
+offset_u: 2.83
+offset_rotation_deg: 1.43
+# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
+# 2101 to 2808).  Every draw gives the same outcome, a low-confidence success from
+# BodyBlobNav alone, whose known error is held to a band with a margin of max(0.05 px, a
+# fifth of its spread):
+# - BodyBlobNav does not report an angle, and no technique fits one, so the fused answer is
+#   stated with the roll left at 0 (1.43 deg short of the planted one).  It lands 7.07 to
+#   7.11 px off, 1.57 to 1.58 sigmas of its reported covariance, at confidence 0.40.
+expected:
+  status: success
+  confidence_tier: low
+  known_offset_error_px: 7.0895
+  known_offset_error_tol_px: 0.0665
+  techniques:
+    BodyBlobNav:
+      known_error: {smallest: 7.074, largest: 7.106, margin: 0.05, low: 7.023, high: 7.156}

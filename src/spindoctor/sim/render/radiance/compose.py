@@ -8,8 +8,10 @@ body masks, inventory, z-order maps) is accumulated into ``frame.truth`` for the
 renderer's output metadata.
 
 Stars are point sources: each deposits its total flux
-(``zero_point * 10**(-0.4 * vmag) * exposure_sec``) as a sub-pixel point mass in
-the detector-native point-source plane (electrons for a CCD, DN for the
+(``zero_point * 10**(-0.4 * vmag)`` times the integration time: the exposure plus
+the camera's extra integration time, from
+:func:`~spindoctor.sim.instruments.resolvers.resolve_integration_sec`) as a sub-pixel
+point mass in the detector-native point-source plane (electrons for a CCD, DN for the
 vidicon), so the whole-scene optics PSF is the star's only convolution.  The
 background sky draws its counts from a cumulative star-count law and renders them
 through the same flux/point-mass path.
@@ -37,12 +39,13 @@ nearest it, so a star just outside a limb loses the share that falls on a pixel
 the limb covers; an oversampled render resolves the limb, and the star, on a finer
 grid.
 
-The ring-screen machinery and the depth-ambiguity checks behind every stacking
-decision live in the sibling :mod:`spindoctor.sim.render.radiance.compositing`.
+The compositing step, with the ring-screen machinery and the depth-ambiguity checks
+behind every stacking decision, lives in the sibling
+:mod:`spindoctor.sim.render.radiance.compositing`.
 """
 
 import dataclasses
-from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -51,41 +54,105 @@ from scipy import ndimage
 from spindoctor.sim.instruments.resolvers import (
     filter_star_flux_scale,
     resolve_detector_defaults,
+    resolve_integration_sec,
     resolve_sky_pixel_scale_arcsec,
     resolve_star_flux_zero_point,
 )
-from spindoctor.sim.render.bodies.atmosphere import HaloScreen
-from spindoctor.sim.render.bodies.placement import BodyCoverage
-from spindoctor.sim.render.bodies.render import render_single_body
-from spindoctor.sim.render.bodies.spec import BodySpec, body_spec_from_params
-from spindoctor.sim.render.optics.stage import effective_psf
+from spindoctor.sim.render.bodies.render import resolve_scene_body, scaled_body
 from spindoctor.sim.render.radiance.compositing import (
-    ScreenOp,
-    apply_screen_op,
-    check_depth_ambiguity,
-    check_halo_ambiguity,
-    check_ring_system_ambiguity,
-    ring_screen_op,
+    Composite,
+    PlacedBody,
+    bodies_and_rings_layers,
+    composite_stack,
+    occlude_point_sources,
 )
-from spindoctor.sim.render.radiance.stars import (
-    SKY_COUNTS_DEFAULTS,
-    faint_sky_cutoff_mag,
-    render_sky_counts,
-    render_stars,
-)
+from spindoctor.sim.render.radiance.sky import faint_sky_cutoff_mag, render_sky_counts
+from spindoctor.sim.render.radiance.stars import render_stars
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
-from spindoctor.sim.render.roll import boresight_shift, roll_body_params
-from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.fields import default_body_range_km, scene_binning, scene_value
+from spindoctor.sim.render.roll import Pointing, roll_body, scene_pointing
+from spindoctor.sim.render.stages import RadianceLayers, RenderGrid, SimFrame
+from spindoctor.sim.scene.declare import declared_value, set_mapping
+from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, value_or
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.sim.shared.stars import DEFAULT_PSF_SIZE
 from spindoctor.support.stable_math import stable_hypot
-from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
+from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
 
 __all__ = ['compose_scene_radiance', 'sky_star_faint_cutoff_mag']
 
 
-def _star_zero_point(params: Mapping[str, Any]) -> tuple[float, str]:
+@dataclass(frozen=True)
+class _RadianceStreams:
+    """The seeds of the radiance stage's random streams.
+
+    Parameters:
+        background_stars: The background sky's realization.
+        bodies: Every body's streams.
+        catalog_scatter: The per-star catalog position scatter.
+        ring_spokes: The ring system's spoke field.
+    """
+
+    background_stars: int
+    bodies: int
+    catalog_scatter: int
+    ring_spokes: int
+
+
+def _radiance_streams(scene: Scene) -> _RadianceStreams:
+    """Derive the radiance stage's stream seeds from the scene seed.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The seeds.
+    """
+    random_seed = int(scene.random_seed)
+    # Sub-effect stream names follow the established 'scene_radiance/<effect>'
+    # convention and are frozen once committed scenes draw from them: renaming
+    # one (including 'scene_radiance/background_stars') would reseed its stream
+    # and change every scene that uses it.  Ring-system randomized effects
+    # derive 'scene_radiance/ring_system/<effect>' streams; the spoke field is
+    # the only one today.  The bodies' streams keep the 'scene_radiance/craters'
+    # name although they also seed each body's relief, albedo noise, and mesh
+    # pose scatter.
+    return _RadianceStreams(
+        background_stars=derive_effect_seed(random_seed, 'scene_radiance/background_stars'),
+        bodies=derive_effect_seed(random_seed, 'scene_radiance/craters'),
+        catalog_scatter=derive_effect_seed(random_seed, 'scene_radiance/catalog_scatter'),
+        ring_spokes=derive_effect_seed(random_seed, 'scene_radiance/ring_system/spokes'),
+    )
+
+
+def _scene_filter(scene: Scene) -> str | None:
+    """The scene's ``detector.filter``, or None for the clear filter.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The filter name.
+    """
+    if scene.detector is None or scene.detector.filter is None:
+        return None
+    return str(scene.detector.filter)
+
+
+def _scene_binning(scene: Scene) -> int:
+    """The scene's readout binning.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The stated ``detector.binning``, else the unbinned readout.
+    """
+    if scene.detector is None or scene.detector.binning is None:
+        return DEFAULT_BINNING
+    return int(scene.detector.binning)
+
+
+def _star_zero_point(scene: Scene) -> tuple[float, str]:
     """The scene's star photometric zero point and its unit domain.
 
     The camera's zero point refers to its clear filter; a scene
@@ -93,16 +160,15 @@ def _star_zero_point(params: Mapping[str, Any]) -> tuple[float, str]:
     throughput, so stars dim with the extended signal.
 
     Parameters:
-        params: The full scene mapping.
+        scene: The typed scene.
 
     Returns:
         A ``(zero_point, domain)`` pair, as
         :func:`~spindoctor.sim.instruments.resolvers.resolve_star_flux_zero_point`.
     """
-    instrument = params.get('instrument')
+    instrument = scene.instrument
     zero_point, domain = resolve_star_flux_zero_point(instrument)
-    filter_name = (params.get('detector') or {}).get('filter')
-    scale = filter_star_flux_scale(instrument, None if filter_name is None else str(filter_name))
+    scale = filter_star_flux_scale(instrument, _scene_filter(scene))
     return zero_point * scale, domain
 
 
@@ -133,649 +199,352 @@ def _nominal_read_noise(instrument: str | None, domain: str, *, binning: int) ->
     return detector_defaults.read_noise_e
 
 
-def compose_scene_radiance(frame: SimFrame, *, params: Mapping[str, Any]) -> None:
+def compose_scene_radiance(frame: SimFrame) -> None:
     """Compose the scene's noise-free radiance into the frame in place.
+
+    The stage runs its sub-steps in order: the pointing error, the point sources (the
+    background sky and the catalog stars), the placement of the bodies and the ring
+    system, the compositing of both far to near, the dimming of the point sources
+    behind them, the per-class layers when the settings call for differential smear,
+    and the truth.
 
     Parameters:
         frame: The frame whose signal plane is composed in place; its
             ``truth`` dict receives the renderer output metadata (``stars``,
             ``bodies``, ``ring_features``, ``inventory``, ``star_info``,
             ``body_masks``, ``ring_masks``, ``order_near_to_far``,
-            ``body_index_map``, ``body_mask_map``, ``body_occlusion``).  On the
-            scene editor's fast preview frame (``frame.preview``), each body's limb
-            is drawn without anti-aliasing supersampling.  The scene is drawn across
-            the frame's margin as well as the frame; the truth describes the frame
-            alone, its per-pixel arrays cut to the frame.
-        params: The full scene mapping.
+            ``body_index_map``, ``body_mask_map``, ``body_occlusion``), and its
+            ``layers`` receive the per-class radiance when the frame's settings call
+            for differential smear.  On the scene editor's fast preview (the frame's
+            ``settings.preview``), each body's limb is drawn without anti-aliasing
+            supersampling.  The scene is drawn across the frame's margin as well as
+            the frame; the truth describes the frame alone, its per-pixel arrays cut
+            to the frame.
+
+    Raises:
+        spindoctor.sim.scene.errors.SimSceneValidationError: If two objects overlap
+            inside the frame and either lacks an explicit ``range_km``.  The frame may
+            be partly painted by then, so a caller discards it.
     """
-    img = frame.signal
-    point_e = frame.point_e
-    # The planes extend ``margin`` pixels past the frame on each side.  Positions
-    # stay frame positions, and each renderer is told the margin and paints into
-    # it too; the per-pixel truth is cut to the frame at the end.
-    size_v, size_u = img.shape
-    margin = frame.margin
-    frame_box = frame.frame_box
-    frame_size_v, frame_size_u = frame.frame_shape
-    # The signal plane is the oversampled grid (V*os, U*os).  Every pixel-space
-    # quantity below (offsets, centers, radii, PSF sigmas, anti-aliasing widths)
-    # is scaled by ``os`` so the radiance renders at the oversampled resolution;
-    # the box downsample after optics returns it to the detector grid.  At
-    # ``os == 1`` every scale factor is an exact multiply-by-one, so a scene
-    # with no PSF (which renders at ``os == 1`` unless it sets ``oversample``)
-    # renders identically to a detector-grid render.
-    os = int(frame.oversample)
-    random_seed = int(params['random_seed'])
-    # Sub-effect stream names follow the established 'scene_radiance/<effect>'
-    # convention and are frozen once committed scenes draw from them: renaming
-    # one (including 'scene_radiance/background_stars') would reseed its stream
-    # and change every scene that uses it.  Ring-system randomized effects
-    # derive 'scene_radiance/ring_system/<effect>' streams; the spoke field is
-    # the only one today.  The bodies' streams keep the 'scene_radiance/craters'
-    # name although they also seed each body's relief, albedo noise, and mesh
-    # pose scatter.
-    background_stars_seed = derive_effect_seed(random_seed, 'scene_radiance/background_stars')
-    body_streams_seed = derive_effect_seed(random_seed, 'scene_radiance/craters')
-    catalog_scatter_seed = derive_effect_seed(random_seed, 'scene_radiance/catalog_scatter')
-    ring_spokes_seed = derive_effect_seed(random_seed, 'scene_radiance/ring_system/spokes')
-    # Scene-level per-star position-scatter sigma (detector pixels), scaled to
-    # the oversampled render grid alongside the other star pixel quantities.
-    catalog_scatter_px = float(params.get('star_catalog_scatter_px', 0.0)) * os
+    streams = _radiance_streams(frame.scene)
+    # The planes are on the frame's render grid and extend ``margin`` pixels past
+    # the frame on each side.  Every scene length (offsets, centers, radii, PSF
+    # sigmas, anti-aliasing widths) converts to render pixels through the grid, and
+    # the box downsample after optics returns the image to the detector grid.
+    # Positions stay frame positions, and each renderer is told the margin and
+    # paints into it too.
+    pointing = scene_pointing(frame.scene, frame.grid)
+    star_list, star_info = _render_point_sources(
+        frame.point_e, frame, pointing=pointing, streams=streams
+    )
+    bodies = _place_bodies(frame, pointing)
+    # The ring system is rendered before the bodies are painted so that its pixels
+    # can go into the stack at their own depth, between the bodies.
+    ring_maps = _place_ring_system(frame, pointing, spokes_seed=streams.ring_spokes)
+    differential = frame.settings.differential_smear
+    composite = composite_stack(
+        frame,
+        bodies,
+        ring_maps,
+        pointing=pointing,
+        body_streams_seed=streams.bodies,
+        keep_steps=differential,
+    )
+    occlude_point_sources(frame.point_e, composite)
+    if differential:
+        frame.layers = _radiance_layers(frame, composite, pointing=pointing, streams=streams)
+    _record_truth(frame, bodies, composite, star_list=star_list, star_info=star_info)
 
-    # Camera roll about the boresight (the frame center after the planted offset),
-    # suppressed in GUI preview mode alongside the offset.  Every star (sky stars
-    # included), body, and ring system turns about the frame center and then moves
-    # by this one shift, the offset turned by the roll, so none can take another
-    # order (#1157).
-    offset_rotation_deg = float(params.get('offset_rotation_deg', 0.0))
-    planted = (float(params.get('offset_v', 0.0)) * os, float(params.get('offset_u', 0.0)) * os)
-    shift_v, shift_u = boresight_shift(*planted, roll_deg=offset_rotation_deg)
 
-    # A planted spacecraft-ephemeris error displaces bodies and rings by
-    # parallax (1/range), computed at full precision on the oversampled grid.
-    spk_error = params.get('spk_error') or {}
+def _render_point_sources(
+    plane: NDArrayFloatType,
+    frame: SimFrame,
+    *,
+    pointing: Pointing,
+    streams: _RadianceStreams,
+) -> tuple[list[MutableStar], list[dict[str, Any]]]:
+    """Deposit the background sky and the catalog stars into a point-source plane.
 
-    # Stars are point sources deposited into the point-source plane; the scene
-    # PSF (an explicit optics.psf block, the navigator-matched form, or the
-    # instrument-defaults kernel) is their only convolution.  With no PSF a star
-    # is its bilinear deposit, at most 2 x 2 pixels at oversample 1 (the
-    # undersampled limit); the recorded sigma is then 0.0 -- the actual
-    # rendered extent of an unconvolved deposit.  Recording
-    # the navigator's configured sigma here instead would falsely mark the
-    # scene as PSF-matched in the truth metadata, hiding a real
-    # render-vs-navigate mismatch from any floor-integrity check that reads it.
-    scene_psf = effective_psf(params)
-    if scene_psf is not None:
-        sigma_v_psf = float(scene_psf['sigma_v'])
-        rendered_sigma_det = max(sigma_v_psf, float(scene_value(scene_psf, 'sigma_u', sigma_v_psf)))
-    else:
-        rendered_sigma_det = 0.0
-    rendered_sigma = rendered_sigma_det * os
+    Stars are point sources; the render's PSF (an explicit optics.psf block, the
+    navigator-matched form, or the instrument-defaults kernel) is their only
+    convolution.  Without a PSF a star is its bilinear deposit, at most 2 x 2 pixels at
+    oversample 1 (the undersampled limit), and the recorded sigma is then 0.0, the
+    rendered extent of an unconvolved deposit.  Recording the navigator's configured
+    sigma instead would falsely mark the scene as PSF-matched in the truth metadata,
+    hiding a real render-versus-navigate mismatch from any floor-integrity check that
+    reads it.  The photometric zero point and its unit domain (electrons for a CCD, DN
+    for the vidicon) set the flux each star deposits.
 
-    # The photometric zero point and its unit domain (electrons for a CCD, DN for
-    # the vidicon) drive the flux each star deposits into the point-source plane.
-    zero_point, flux_domain = _star_zero_point(params)
-    exposure_sec = float(params.get('exposure_sec', 1.0))
+    Parameters:
+        plane: The point-source plane on the frame's grid, deposited into in place.
+        frame: The frame, which carries the scene, the settings, and the margin.
+        pointing: The render's pointing error; the roll turns every star about the
+            frame center and the boresight shift moves it.
+        streams: The stage's stream seeds.
 
-    stars_params = params.get('stars', [])
-    bodies_params = params.get('bodies', [])
-
-    # Star positions and smear vectors are pixel-space, so they scale with the
-    # oversampling factor for rendering; at os == 1 the copy is numerically
-    # identical to the scene's stars.
-    stars_params_scaled = [_scale_star_params(sp, os) for sp in stars_params]
-
+    Returns:
+        The rendered star records and the star hit-test entries.
+    """
+    scene = frame.scene
+    psf_sigma = frame.settings.psf_sigma
     _render_sky(
-        point_e,
-        params,
-        os=os,
-        seed=background_stars_seed,
-        margin=margin,
-        shift=(shift_v, shift_u),
+        plane,
+        scene,
+        psf_sigma=psf_sigma,
+        grid=frame.grid,
+        seed=streams.background_stars,
+        margin=frame.margin,
+        shift=(pointing.shift_v, pointing.shift_u),
     )
-
-    point_e, sim_star_list, star_info = render_stars(
-        point_e,
-        stars_params_scaled,
-        shift_v,
-        shift_u=shift_u,
+    zero_point, _domain = _star_zero_point(scene)
+    _plane, star_list, star_info = render_stars(
+        plane,
+        scene.stars or (),
+        pointing.shift_v,
+        shift_u=pointing.shift_u,
         zero_point=zero_point,
-        exposure_sec=exposure_sec,
-        rendered_sigma=rendered_sigma,
-        rotation_deg=offset_rotation_deg,
-        oversample=os,
-        catalog_scatter_px=catalog_scatter_px,
-        catalog_scatter_seed=catalog_scatter_seed,
-        margin=margin,
+        exposure_sec=resolve_integration_sec(scene),
+        psf_sigma=psf_sigma,
+        grid=frame.grid,
+        rotation_deg=pointing.roll_deg,
+        # The scene's per-star position-scatter sigma, in detector pixels; the star
+        # renderer converts it to the render grid with the other star lengths.
+        catalog_scatter_px=float(declared_value(scene, 'star_catalog_scatter_px')),
+        catalog_scatter_seed=streams.catalog_scatter,
+        margin=frame.margin,
     )
-    del flux_domain
+    return star_list, star_info
 
-    # The camera roll and the planted spacecraft-ephemeris parallax are both
-    # detector-space displacements; geometry is built in detector coordinates
-    # about the detector center, then multiplied by ``os`` for the oversampled
-    # render.  The parallax of an object at physical range R km is the planted
-    # image-plane error scaled by reference_range_km / R (near objects move
-    # more than far ones); stars carry no such shift.
-    roll_cos = float(np.cos(np.radians(offset_rotation_deg)))
-    roll_sin = float(np.sin(np.radians(offset_rotation_deg)))
-    det_center_v = (frame_size_v / os) / 2.0
-    det_center_u = (frame_size_u / os) / 2.0
-    spk_dv = float(scene_value(spk_error, 'dv_px', 0.0))
-    spk_du = float(scene_value(spk_error, 'du_px', 0.0))
-    spk_ref_range = float(scene_value(spk_error, 'reference_range_km', 0.0))
 
-    def _spk_shift(range_km: float) -> tuple[float, float]:
-        """Parallax displacement in detector pixels for a body/ring range."""
-        if not spk_error or range_km <= 0.0:
-            return 0.0, 0.0
-        factor = spk_ref_range / range_km
-        return spk_dv * factor, spk_du * factor
+def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
+    """Place every scene body on the render grid.
 
-    # Process bodies: parse each into its typed spec (every default applied),
-    # assign default ranges, apply parallax and the
-    # camera roll, and scale centers and axes to the oversampled grid.  A roll
-    # rotates each body's center about the frame center (the renderer's shift
-    # then makes it a turn about the boresight) and turns the body about its own
-    # center by the same angle (its orientation, the direction its
-    # light comes from, and everything placed on it), so the rolled body is the
-    # unrolled one turned with the frame, as the stars are; the body NavModel
-    # predicts the unrolled geometry.  Each body also keeps a scene mapping with
-    # the values it is drawn with (its center before the shift) for the truth.
-    bodies_with_ranges: list[tuple[BodySpec, dict[str, Any]]] = []
-    explicit_ranges: list[bool] = []
-    for body_number, scene_body in enumerate(bodies_params):
-        body_params = (
+    Each body is resolved into its typed form with its default range, and the
+    pointing error places its center (see
+    :meth:`~spindoctor.sim.render.roll.Pointing.place`).  The roll also turns the body
+    about its own center by the same angle (its orientation, the direction its light
+    comes from, and everything placed on it), so the rolled body is the unrolled one
+    turned with the frame, as the stars are; the body NavModel predicts the unrolled
+    geometry.  Each body also keeps a scene mapping with its drawn values for the
+    truth.
+
+    Parameters:
+        frame: The frame, which carries the scene, the grid, and the settings.
+        pointing: The render's pointing error.
+
+    Returns:
+        The placed bodies, in scene order.
+    """
+    scene = frame.scene
+    grid = frame.grid
+    filter_name = _scene_filter(scene)
+    placed: list[PlacedBody] = []
+    for body_number, scene_body in enumerate(scene.bodies or ()):
+        body = resolve_scene_body(
             scene_body
-            if offset_rotation_deg == 0.0
-            else roll_body_params(scene_body, roll_deg=offset_rotation_deg)
+            if pointing.roll_deg == 0.0
+            else roll_body(scene_body, roll_deg=pointing.roll_deg),
+            index=body_number,
+            instrument=scene.instrument,
+            filter_name=filter_name,
         )
-        spec = body_spec_from_params(body_params, index=body_number)
-        explicit_ranges.append(spec.range_km is not None)
-        # The positional default name and range are applied once here, so
-        # every name-keyed consumer (render order, masks, inventory) sees the
-        # same identity and two unnamed bodies cannot collide.
-        range_km = default_body_range_km(body_number) if spec.range_km is None else spec.range_km
-        truth_params = dict(body_params)
-        truth_params['name'] = spec.name
+        truth_params = set_mapping(body)
+        # The positional default range is applied once here, so every name-keyed
+        # consumer (render order, masks, inventory) sees the same identity.
+        range_km = default_body_range_km(body_number) if body.range_km is None else body.range_km
         truth_params['range_km'] = range_km
-        cv = det_center_v if spec.center_v is None else spec.center_v
-        cu = det_center_u if spec.center_u is None else spec.center_u
-        sdv, sdu = _spk_shift(range_km)
-        cv += sdv
-        cu += sdu
-        if offset_rotation_deg != 0.0:
-            rv = cv - det_center_v
-            ru = cu - det_center_u
-            cv = det_center_v + roll_cos * rv - roll_sin * ru
-            cu = det_center_u + roll_sin * rv + roll_cos * ru
+        render_cv, render_cu = pointing.place(
+            pointing.center_v if body.center_v is None else body.center_v,
+            pointing.center_u if body.center_u is None else body.center_u,
+            range_km=range_km,
+        )
         # The recorded center is where the body is drawn: its stated center turned
         # about the frame center, then moved by the planted offset turned by the roll.
-        truth_params['center_v'] = cv * os + shift_v
-        truth_params['center_u'] = cu * os + shift_u
+        truth_params['center_v'] = render_cv + pointing.shift_v
+        truth_params['center_u'] = render_cu + pointing.shift_u
         for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
-            axis_val = body_params.get(axis_key)
+            axis_val = getattr(body, axis_key, None)
             if axis_val is not None:
-                truth_params[axis_key] = float(axis_val) * os
-        render_spec = dataclasses.replace(
-            spec,
-            center_v=cv * os,
-            center_u=cu * os,
-            semi_a_px=spec.semi_a_px * os,
-            semi_b_px=spec.semi_b_px * os,
-            semi_c_px=spec.semi_c_px * os,
+                truth_params[axis_key] = grid.to_render(float(axis_val))
+        render_body = scaled_body(
+            body,
+            center_v=render_cv,
+            center_u=render_cu,
             range_km=range_km,
-            roll_deg=offset_rotation_deg,
-            # The editor's fast preview draws each limb without supersampling.
-            # At the default setting the limb is drawn on a grid 4 times finer in
-            # each direction, which costs most of a preview's time.
-            anti_aliasing=0.0 if frame.preview else spec.anti_aliasing,
+            grid=grid,
+            preview=frame.settings.preview,
         )
-        bodies_with_ranges.append((render_spec, truth_params))
-
-    # Order the bodies far to near.  The ordering key is the physical
-    # 'range_km' -- there is no hint-unit fallback.  A body without one
-    # keeps the positional default (index + 1) that the truth metadata
-    # contract materializes; that default is only a deterministic
-    # placement, never a depth claim: the paint loop below raises when
-    # bodies without an explicit range_km actually overlap, so an
-    # ambiguous stack is a scene-authoring error, not a guess.
-    render_items: list[tuple[tuple[float, int], BodySpec, dict[str, Any], int, bool]] = []
-    for idx, ((body_spec, truth_params), explicit) in enumerate(
-        zip(bodies_with_ranges, explicit_ranges, strict=True)
-    ):
-        assert body_spec.range_km is not None
-        render_items.append(((body_spec.range_km, idx), body_spec, truth_params, idx, explicit))
-
-    # Sort all items far to near.  The key is (range_km, list index), so
-    # bodies at exactly equal ranges tie-break deterministically by their
-    # scene-list position: the reversed sort paints the higher index first,
-    # making the EARLIER-listed body the nearer one (it paints last and
-    # wins overlapped pixels) -- consistent with order_near_to_far below,
-    # whose stable ascending sort also places the earlier-listed body
-    # nearer at equal ranges.
-    render_items.sort(key=lambda x: x[0], reverse=True)
-
-    # Render in range order (far to near)
-    time = float(params.get('time', 0.0))
-    epoch = float(params.get('ring_epoch', 0.0))
-
-    # Track body data for final metadata
-    body_models_dict: dict[str, dict[str, Any]] = {}
-    # Store body masks by original index, not render order
-    body_mask_map_by_idx: dict[int, NDArrayBoolType] = {}
-    body_mask_map_dict: dict[str, NDArrayBoolType] = {}
-    inventory_dict: dict[str, dict[str, float]] = {}
-    body_index_map: NDArrayIntType = np.zeros((size_v, size_u), dtype=np.int32)
-    # Bodies in render (far-to-near) order, for the mutual-event occlusion truth.
-    rendered_bodies: list[tuple[str, NDArrayBoolType]] = []
-
-    # Build order_near_to_far for bodies (needed for body_index_map)
-    sorted_bodies_by_range = sorted(bodies_with_ranges, key=lambda x: x[1]['range_km'])
-    order_near_to_far = [body_spec.name.upper() for body_spec, _ in sorted_bodies_by_range]
-
-    # Painted-so-far tracking for the depth-ambiguity check: overlapping
-    # bodies must ALL carry an explicit scene range_km, or their stacking
-    # would be a silent guess.  Halos take the same treatment after the
-    # paint loop: a halo composites against its neighbors by range_km, so
-    # a halo that reaches another body, another halo, or the ring system
-    # without explicit ranges on both sides is the same silent guess.
-    painted_items: list[tuple[str, NDArrayBoolType, bool]] = []
-    ring_system_params = params.get('ring_system')
-    has_ring_system = isinstance(ring_system_params, Mapping)
-    # The ring system is rendered before the bodies so that its pixels can go
-    # into the stack at their own depth, between the bodies.
-    ring_maps: RingSystemMaps | None = None
-    if has_ring_system:
-        assert isinstance(ring_system_params, Mapping)
-        ring_maps = _resolve_ring_system_maps(
-            ring_system_params,
-            (size_v, size_u),
-            det_center_v=det_center_v,
-            det_center_u=det_center_u,
-            # The margin moves the frame's first pixel into the planes.
-            shift_v=shift_v + margin,
-            shift_u=shift_u + margin,
-            roll_deg=offset_rotation_deg,
-            spk_shift=_spk_shift,
-            time=time,
-            epoch=epoch,
-            os=os,
-            spokes_seed=ring_spokes_seed,
+        placed.append(
+            PlacedBody(
+                index=body_number,
+                body=render_body,
+                truth=truth_params,
+                explicit_range=body.range_km is not None,
+            )
         )
-    # Per-pixel observer distance of the nearest body touching each pixel, for
-    # the ring-mask truth; built only when the scene has a ring system.
-    body_depth_map: NDArrayFloatType | None = (
-        np.full((size_v, size_u), np.inf, dtype=np.float64) if has_ring_system else None
+    return placed
+
+
+def _place_ring_system(
+    frame: SimFrame, pointing: Pointing, *, spokes_seed: int
+) -> RingSystemMaps | None:
+    """Place the ring system on the render grid and render its per-pixel maps.
+
+    The pointing error places the system's center as it places a body's, the
+    parallax taken at the system's range (see
+    :meth:`~spindoctor.sim.render.roll.Pointing.place`), and the roll adds to the node
+    angle, which turns the whole projected pattern.
+
+    Parameters:
+        frame: The frame, which carries the scene, the grid, and the margin.
+        pointing: The render's pointing error.
+        spokes_seed: The spoke field's realization sub-seed.
+
+    Returns:
+        The rendered maps, or None for a scene without a ring system.
+    """
+    scene = frame.scene
+    ring_system = scene.ring_system
+    if ring_system is None:
+        return None
+    geometry = ring_system.geometry
+    node_deg = float(declared_value(geometry, 'node_deg'))
+    if pointing.roll_deg != 0.0:
+        node_deg += pointing.roll_deg
+    range_km = ring_system.range_km
+    render_center_v, render_center_u = pointing.place(
+        float(value_or(geometry.center_v, pointing.center_v)),
+        float(value_or(geometry.center_u, pointing.center_u)),
+        range_km=None if range_km is None else float(range_km),
     )
-    # The ring pixels not yet composited.  A ring system with a range goes into
-    # the stack pixel by pixel at its own depth: its pixels at or beyond a
-    # body's range go in before that body, so the body covers them by its
-    # coverage.  A ring system without one has no depth relation to the bodies
-    # and goes in last, over everything.
-    ring_pending: NDArrayBoolType | None = None if ring_maps is None else ring_maps.mask.copy()
-    # The compositing steps in order, for the per-class layers: a ring screen,
-    # or the index into render_items of a body (with its halo).  Each ring
-    # screen holds a full-frame mask, so the steps are kept only when the scene
-    # needs the layers.
-    needs_layers = _optics_needs_layers(params)
-    stack_steps: list[ScreenOp | int] = []
-    # Atmospheric bodies' halo screens, collected in render (far-to-near) order
-    # for the star attenuation; the parallel check list carries each halo's body
-    # name and whether that body's range_km is explicit, for the halo-ambiguity
-    # checks.
-    halo_screens: list[HaloScreen] = []
-    halo_check_items: list[tuple[str, bool, HaloScreen]] = []
-    # The fraction of each pixel no body covers.  Starlight is scaled by it, so
-    # a star behind a limb keeps the share of its light that falls on the part
-    # of each pixel the limb leaves open.
-    star_transmission: NDArrayFloatType | None = (
-        np.ones((size_v, size_u), dtype=np.float64) if render_items else None
+    # The margin moves the frame's first pixel into the planes.
+    margin = frame.margin
+    return render_ring_system(
+        frame.signal.shape,
+        ring_system,
+        center_v=render_center_v + (pointing.shift_v + margin),
+        center_u=render_center_u + (pointing.shift_u + margin),
+        node_deg=node_deg,
+        time=float(declared_value(scene, 'time')),
+        epoch=float(declared_value(scene, 'ring_epoch')),
+        grid=frame.grid,
+        spokes_seed=spokes_seed,
     )
 
-    for step_index, (sort_key, item_spec, item_truth, orig_idx, explicit_depth) in enumerate(
-        render_items
-    ):
-        if ring_maps is not None and ring_maps.depth_km is not None:
-            assert ring_pending is not None
-            behind = ring_pending & (ring_maps.depth_km >= sort_key[0])
-            if behind.any():
-                ring_op = ring_screen_op(ring_maps, behind)
-                apply_screen_op(img, ring_op)
-                if needs_layers:
-                    stack_steps.append(ring_op)
-                ring_pending &= ~behind
-        body_mask, body_info = render_single_body(
-            img,
-            item_spec,
-            shift_v,
-            shift_u=shift_u,
-            body_streams_seed=body_streams_seed,
-            body_index=orig_idx,
-            oversample=os,
-            margin=margin,
-        )
-        if needs_layers:
-            stack_steps.append(step_index)
-        # Store mask by original index for proper ordering
-        body_mask_map_by_idx[orig_idx] = body_mask
-        body_mask_map_dict[body_info['name']] = body_mask
-        # A mesh body's drawn pose scatter joins its render truth.
-        drawn = body_info.get('pose_scatter_drawn_deg')
-        body_models_dict[body_info['name']] = (
-            item_truth if drawn is None else {**item_truth, 'pose_scatter_drawn_deg': drawn}
-        )
-        inventory_dict[body_info['name']] = body_info['inventory']
-        rendered_bodies.append((body_info['name'], body_mask))
-        # Index into near-to-far order is 1-based
-        near_index = order_near_to_far.index(body_info['name']) + 1
-        body_index_map[body_mask] = near_index
-        if body_depth_map is not None:
-            # Painting runs far to near, so the last writer per pixel is
-            # the nearest body.
-            body_depth_map[body_mask] = sort_key[0]
-        if star_transmission is not None:
-            coverage: BodyCoverage = body_info['coverage']
-            star_transmission[coverage.box_v, coverage.box_u] *= coverage.transmission
-        halo = body_info.get('halo')
-        # The depth checks look at the frame alone, so whether a scene is valid
-        # does not depend on how far its optics carry light.
-        if halo is not None:
-            halo_screens.append(halo)
-            halo_check_items.append(
-                (body_info['name'], explicit_depth, _halo_in_frame(halo, frame_box))
-            )
-        frame_mask = body_mask[frame_box]
-        check_depth_ambiguity(painted_items, body_info['name'], frame_mask, explicit_depth)
-        painted_items.append((body_info['name'], frame_mask, explicit_depth))
 
-    # Halo-ambiguity check over the completed paint: a halo composites
-    # against everything it covers by range_km, so its overlaps demand the
-    # same explicit depths the opaque overlaps do.
-    check_halo_ambiguity(painted_items, halo_check_items)
+def _radiance_layers(
+    frame: SimFrame,
+    composite: Composite,
+    *,
+    pointing: Pointing,
+    streams: _RadianceStreams,
+) -> RadianceLayers:
+    """Draw the radiance of each class of object by itself, for differential smear.
 
-    # Build body_masks in original order (matching bodies_params)
-    body_masks: list[NDArrayBoolType] = []
-    for idx in range(len(bodies_with_ranges)):
-        if idx in body_mask_map_by_idx:
-            body_masks.append(body_mask_map_by_idx[idx])
-        else:
-            # Should not happen, but create empty mask if missing
-            body_masks.append(np.zeros((size_v, size_u), dtype=np.bool_))
+    Each layer is drawn with the composite's geometry and depth order, so its
+    occlusion matches the composite.  The star layer must be pixel-identical to the
+    point-source plane (same scatter sigma and seed included): differential smear
+    replaces the point-source plane with this layer, so a difference here would undo
+    the matching effect for smeared-star scenes.
 
-    # The ring pixels nearer than every body, or all of a ring system without a
-    # range, composite last.  The ring-mask truth is the ring pixels in front of
-    # the nearest body touching each pixel.
-    ring_apply: NDArrayBoolType | None = None
-    if ring_maps is not None:
-        assert isinstance(ring_system_params, Mapping)
-        assert ring_pending is not None
-        check_ring_system_ambiguity(
-            painted_items,
-            halo_check_items,
-            ring_maps.mask[frame_box],
-            ring_explicit=ring_system_params.get('range_km') is not None,
-        )
-        if ring_pending.any():
-            ring_op = ring_screen_op(ring_maps, ring_pending)
-            apply_screen_op(img, ring_op)
-            if needs_layers:
-                stack_steps.append(ring_op)
-        if ring_maps.depth_km is None:
-            # No depth relation exists; the ambiguity check above proved the
-            # system overlaps nothing painted, so it screens only the sky.
-            ring_apply = ring_maps.mask
-        else:
-            assert body_depth_map is not None
-            ring_apply = ring_maps.mask & (ring_maps.depth_km < body_depth_map)
+    Parameters:
+        frame: The frame, whose planes give the layers' grid and margin.
+        composite: The composite's record, with its steps kept.
+        pointing: The render's pointing error.
+        streams: The stage's stream seeds.
 
-    # Point sources sit at infinity, behind everything: every translucent
-    # screen (ring, halo) attenuates them wherever it carries optical depth,
-    # and each body scales them by the fraction of each pixel it leaves open.
-    if ring_maps is not None and ring_maps.mask.any():
-        point_e *= ring_maps.transmission
-    for halo_screen in halo_screens:
-        box = (halo_screen.box_v, halo_screen.box_u)
-        point_e[box] *= halo_screen.transmission[box]
-    if star_transmission is not None:
-        point_e *= star_transmission
+    Returns:
+        The per-class layers.
+    """
+    stars_layer = np.zeros(frame.signal.shape, dtype=np.float64)
+    _render_point_sources(stars_layer, frame, pointing=pointing, streams=streams)
+    occlude_point_sources(stars_layer, composite)
+    bodies_layer, rings_layer = bodies_and_rings_layers(
+        frame, composite, pointing=pointing, body_streams_seed=streams.bodies
+    )
+    return RadianceLayers(stars=stars_layer, bodies=bodies_layer, rings=rings_layer)
 
-    # Differential smear blurs each object class by its own motion, so it needs
-    # the per-class radiance in isolation.  Capture the star, body, and ring
-    # layers only when the scene asks for it, rendered with the same scaled
-    # geometry and z-order as the composite so occlusion is consistent.  The star
-    # layer lives in the point-source (electron / DN) domain like the composite
-    # ``point_e``; the body and ring layers are intensive-signal layers.
-    if needs_layers:
-        stars_layer = np.zeros((size_v, size_u), dtype=np.float64)
-        _render_sky(
-            stars_layer,
-            params,
-            os=os,
-            seed=background_stars_seed,
-            margin=margin,
-            shift=(shift_v, shift_u),
-        )
-        # The layer must be pixel-identical to the primary deposit above (same
-        # scatter sigma and seed included): differential smear REPLACES the
-        # point-source plane with this layer, so any argument omitted here
-        # silently undoes the corresponding effect for smeared-star scenes.
-        render_stars(
-            stars_layer,
-            stars_params_scaled,
-            shift_v,
-            shift_u=shift_u,
-            zero_point=zero_point,
-            exposure_sec=exposure_sec,
-            rendered_sigma=rendered_sigma,
-            rotation_deg=offset_rotation_deg,
-            oversample=os,
-            catalog_scatter_px=catalog_scatter_px,
-            catalog_scatter_seed=catalog_scatter_seed,
-            margin=margin,
-        )
-        # The star layer carries the same occlusion the primary point-source
-        # plane received (ring and halo transmission, then the bodies).
-        if ring_maps is not None and ring_maps.mask.any():
-            stars_layer *= ring_maps.transmission
-        for halo_screen in halo_screens:
-            box = (halo_screen.box_v, halo_screen.box_u)
-            stars_layer[box] *= halo_screen.transmission[box]
-        if star_transmission is not None:
-            stars_layer *= star_transmission
-        bodies_layer, rings_layer = _bodies_and_rings_layers(
-            (size_v, size_u),
-            stack_steps,
-            render_items,
-            shift_v=shift_v,
-            shift_u=shift_u,
-            body_streams_seed=body_streams_seed,
-            os=os,
-            margin=margin,
-        )
-        frame.truth['radiance_layers'] = {
-            'stars': stars_layer,
-            'bodies': bodies_layer,
-            'rings': rings_layer,
-        }
 
-    # Ring-system scene truth: the per-feature applied orbit error (the
-    # planted ephemeris misplacement the navigator must absorb) alongside
-    # each feature's identity and navigability, for the recovery harnesses.
-    ring_feature_truth: list[dict[str, Any]] = []
-    if has_ring_system:
-        assert isinstance(ring_system_params, Mapping)
-        for feature in ring_system_params.get('features') or []:
-            ring_feature_truth.append(
-                {
-                    'name': feature.get('name'),
-                    'kind': feature.get('kind'),
-                    'navigable': bool(feature.get('navigable', False)),
-                    'orbit_error': dict(feature.get('orbit_error') or {}),
-                }
-            )
+def _record_truth(
+    frame: SimFrame,
+    bodies: list[PlacedBody],
+    composite: Composite,
+    *,
+    star_list: list[MutableStar],
+    star_info: list[dict[str, Any]],
+) -> None:
+    """Record the frame's truth metadata, its per-pixel arrays cut to the frame.
 
+    Parameters:
+        frame: The frame whose truth is updated in place.
+        bodies: The placed bodies, in scene order.
+        composite: The composite's record.
+        star_list: The rendered star records.
+        star_info: The star hit-test entries.
+    """
+    frame_box = frame.frame_box
     # The ring system's visibly composited pixels, as the single entry of
     # the ring-mask truth list (the adversarial feature loci and the GUI's
     # click mapping consume it).
     ring_masks: list[NDArrayBoolType] = []
+    ring_apply = composite.ring_apply
     if ring_apply is not None and ring_apply[frame_box].any():
         ring_masks.append(_in_frame(ring_apply, frame_box))
-
     frame.truth.update(
         {
-            'stars': sim_star_list,
-            'bodies': body_models_dict,
-            'ring_features': ring_feature_truth,
-            'inventory': inventory_dict,
+            'stars': star_list,
+            'bodies': composite.body_truth,
+            'ring_features': _ring_feature_truth(frame.scene),
+            'inventory': composite.inventory,
             'star_info': star_info,
-            'body_masks': [_in_frame(mask, frame_box) for mask in body_masks],
+            'body_masks': [_in_frame(composite.masks[body.index], frame_box) for body in bodies],
             'ring_masks': ring_masks,
-            'order_near_to_far': order_near_to_far,
-            'body_index_map': _in_frame(body_index_map, frame_box),
+            'order_near_to_far': composite.order_near_to_far,
+            'body_index_map': _in_frame(composite.index_map, frame_box),
             'body_mask_map': {
-                name: _in_frame(mask, frame_box) for name, mask in body_mask_map_dict.items()
+                name: _in_frame(mask, frame_box) for name, mask in composite.rendered
             },
             'body_occlusion': _body_occlusion_truth(
-                [(name, mask[frame_box]) for name, mask in rendered_bodies]
+                [(name, mask[frame_box]) for name, mask in composite.rendered]
             ),
         }
     )
 
 
-def _bodies_and_rings_layers(
-    shape: tuple[int, int],
-    stack_steps: list[ScreenOp | int],
-    render_items: list[tuple[tuple[float, int], BodySpec, dict[str, Any], int, bool]],
-    *,
-    shift_v: float,
-    shift_u: float,
-    body_streams_seed: int,
-    os: int,
-    margin: int,
-) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-    """Replay the composite's stack class by class into a bodies and a rings layer.
+def _ring_feature_truth(scene: Scene) -> list[dict[str, Any]]:
+    """The ring-system feature truth: each feature's identity, navigability, and error.
 
-    The steps replay in the composite's order.  Ring emission belongs to the rings
-    layer and each body's light and halo glow to the bodies layer, while what each
-    step lets through from behind it dims both layers, so the two layers sum to the
-    composite.
+    The per-feature applied orbit error is the planted ephemeris misplacement the
+    navigator must absorb, recorded for the recovery harnesses.
 
     Parameters:
-        shape: The rows and columns of the render grid, the frame and its margin.
-        stack_steps: The composite's steps in order: a ring screen, or the index
-            into ``render_items`` of a body.
-        render_items: The bodies in render (far-to-near) order, as the radiance
-            stage sorts them: sort key, render spec, truth, scene index, and
-            whether the range is explicit.
-        shift_v: The planted offset v turned by the roll, on the render grid.
-        shift_u: The planted offset u turned by the roll, on the render grid.
-        body_streams_seed: The scene's seed for every body's random streams.
-        os: The oversampling factor.
-        margin: How many pixels the layers extend past the frame on each side.
+        scene: The typed scene.
 
     Returns:
-        The bodies layer and the rings layer.
+        One entry per ring feature; empty for a scene without a ring system.
     """
-    bodies_layer = np.zeros(shape, dtype=np.float64)
-    rings_layer = np.zeros(shape, dtype=np.float64)
-    for step in stack_steps:
-        if isinstance(step, ScreenOp):
-            bodies_view = bodies_layer[step.box_v, step.box_u]
-            rings_view = rings_layer[step.box_v, step.box_u]
-            bodies_view[step.mask] *= step.transmission[step.mask]
-            rings_view[step.mask] = (
-                step.intensity[step.mask] + step.transmission[step.mask] * rings_view[step.mask]
-            )
-            continue
-        _sort_key, item_spec, _item_truth, orig_idx, _explicit = render_items[step]
-        _mask, body_info = render_single_body(
-            bodies_layer,
-            item_spec,
-            shift_v,
-            shift_u=shift_u,
-            body_streams_seed=body_streams_seed,
-            body_index=orig_idx,
-            oversample=os,
-            margin=margin,
+    if scene.ring_system is None:
+        return []
+    truth: list[dict[str, Any]] = []
+    for feature in scene.ring_system.features or ():
+        error = feature.orbit_error
+        truth.append(
+            {
+                'name': feature.name,
+                'kind': feature.kind,
+                'navigable': bool(declared_value(feature, 'navigable')),
+                'orbit_error': (
+                    {}
+                    if error is None
+                    else {
+                        item.name: getattr(error, item.name)
+                        for item in dataclasses.fields(error)
+                        if getattr(error, item.name) is not None
+                    }
+                ),
+            }
         )
-        halo: HaloScreen | None = body_info.get('halo')
-        if halo is not None:
-            rings_view = rings_layer[halo.box_v, halo.box_u]
-            rings_view[halo.mask] *= halo.transmission[halo.box_v, halo.box_u][halo.mask]
-        coverage: BodyCoverage = body_info['coverage']
-        rings_layer[coverage.box_v, coverage.box_u] *= coverage.transmission
-    return bodies_layer, rings_layer
-
-
-def _resolve_ring_system_maps(
-    ring_system: Mapping[str, Any],
-    shape: tuple[int, int],
-    *,
-    det_center_v: float,
-    det_center_u: float,
-    shift_v: float,
-    shift_u: float,
-    roll_deg: float,
-    spk_shift: Callable[[float], tuple[float, float]],
-    time: float,
-    epoch: float,
-    os: int,
-    spokes_seed: int,
-) -> RingSystemMaps:
-    """Place the ring system on the sky and render its per-pixel maps.
-
-    Resolves the block's sky placement the way the body loop does: the
-    spacecraft-ephemeris parallax displaces the center by ``1/range_km``, a
-    camera roll rotates the center about the frame center and adds to the node
-    angle (rolling the whole projected pattern), and the planted offset turned by
-    the roll translates it, which makes the roll a turn about the boresight.
-
-    Parameters:
-        ring_system: The validated scene ``ring_system`` mapping.
-        shape: The oversampled render-grid shape.
-        det_center_v: Detector-frame center v (the roll pivot and default
-            ring center), in detector pixels.
-        det_center_u: Detector-frame center u, in detector pixels.
-        shift_v: The planted offset v turned by the roll, on the oversampled grid.
-        shift_u: The planted offset u turned by the roll, on the oversampled grid.
-        roll_deg: Planted camera-roll angle in degrees.
-        spk_shift: The scene's parallax function (detector pixels per range).
-        time: Scene time in TDB seconds.
-        epoch: Ring epoch in TDB seconds.
-        os: The oversampling factor.
-        spokes_seed: The spoke field's realization sub-seed.
-
-    Returns:
-        The rendered :class:`RingSystemMaps`.
-    """
-    geometry = ring_system.get('geometry') or {}
-    center_v = float(scene_value(geometry, 'center_v', det_center_v))
-    center_u = float(scene_value(geometry, 'center_u', det_center_u))
-    node_deg = float(scene_value(geometry, 'node_deg', 0.0))
-    range_km = ring_system.get('range_km')
-    if range_km is not None:
-        parallax_v, parallax_u = spk_shift(float(range_km))
-        center_v += parallax_v
-        center_u += parallax_u
-    if roll_deg != 0.0:
-        roll_cos = float(np.cos(np.radians(roll_deg)))
-        roll_sin = float(np.sin(np.radians(roll_deg)))
-        rel_v = center_v - det_center_v
-        rel_u = center_u - det_center_u
-        center_v = det_center_v + roll_cos * rel_v - roll_sin * rel_u
-        center_u = det_center_u + roll_sin * rel_v + roll_cos * rel_u
-        node_deg += roll_deg
-    return render_ring_system(
-        shape,
-        ring_system,
-        center_v=center_v * os + shift_v,
-        center_u=center_u * os + shift_u,
-        node_deg=node_deg,
-        time=time,
-        epoch=epoch,
-        oversample=os,
-        spokes_seed=spokes_seed,
-    )
+    return truth
 
 
 def _body_occlusion_truth(
@@ -833,39 +602,33 @@ def _body_occlusion_truth(
     return occlusion
 
 
-def sky_star_faint_cutoff_mag(params: Mapping[str, Any]) -> float:
+def sky_star_faint_cutoff_mag(scene: Scene, *, psf_sigma: float) -> float:
     """The faint magnitude at which a scene's background sky stars stop.
 
     The cutoff is where a star's total flux equals the camera's nominal read noise over
     the star's PSF core
-    (:func:`~spindoctor.sim.render.radiance.stars.faint_sky_cutoff_mag`).  The flux
+    (:func:`~spindoctor.sim.render.radiance.sky.faint_sky_cutoff_mag`).  The flux
     comes from the camera's star zero point, scaled by the scene filter's throughput,
-    and the scene exposure.  The core's sigma is the wider axis of the scene's PSF
-    (:func:`~spindoctor.sim.render.optics.stage.effective_psf`), or, for a scene
-    without one, zero, since the frame is unblurred, which gives the one-pixel core.  The
-    core covers ``2 pi sigma**2`` pixels, and at least one.  The read noise is the
-    camera's published value for the scene's readout mode, whether or not the scene
-    enables read noise, and at least 1 (electron, or DN on the vidicon).
+    and the frame's integration time.  The core's sigma is the render's PSF sigma, zero
+    for an unblurred frame, which gives the one-pixel core.  The core covers
+    ``2 pi sigma**2`` pixels, and at least one.  The read noise is the camera's
+    published value for the scene's readout mode, whether or not the scene enables read
+    noise, and at least 1 (electron, or DN on the vidicon).
 
     Parameters:
-        params: The full scene mapping.
+        scene: The typed scene.
+        psf_sigma: The render's PSF sigma
+            (:attr:`~spindoctor.sim.render.settings.RenderSettings.psf_sigma`).
 
     Returns:
         The faint cutoff magnitude.
     """
-    instrument = params.get('instrument')
-    zero_point, domain = _star_zero_point(params)
-    binning = scene_binning(params)
-    scene_psf = effective_psf(params)
-    if scene_psf is not None:
-        sigma_v_psf = float(scene_psf['sigma_v'])
-        psf_sigma = max(sigma_v_psf, float(scene_value(scene_psf, 'sigma_u', sigma_v_psf)))
-    else:
-        # An unblurred frame deposits a star in one pixel: the one-pixel core.
-        psf_sigma = 0.0
+    instrument = scene.instrument
+    zero_point, domain = _star_zero_point(scene)
+    binning = _scene_binning(scene)
     return faint_sky_cutoff_mag(
         zero_point=zero_point,
-        exposure_sec=float(params.get('exposure_sec', 1.0)),
+        exposure_sec=resolve_integration_sec(scene),
         read_noise=_nominal_read_noise(instrument, domain, binning=binning),
         psf_sigma=psf_sigma,
     )
@@ -873,9 +636,10 @@ def sky_star_faint_cutoff_mag(params: Mapping[str, Any]) -> float:
 
 def _render_sky(
     plane: NDArrayFloatType,
-    params: Mapping[str, Any],
+    scene: Scene,
     *,
-    os: int,
+    psf_sigma: float,
+    grid: RenderGrid,
     seed: int,
     margin: int,
     shift: tuple[float, float],
@@ -889,40 +653,38 @@ def _render_sky(
     shift then moves it, as for every other object.
 
     Parameters:
-        plane: The oversampled point-source plane to deposit into.
-        params: The full scene mapping.
-        os: The oversampling factor.
+        plane: The render grid's point-source plane to deposit into.
+        scene: The typed scene.
+        psf_sigma: The render's PSF sigma in detector pixels.
+        grid: The render grid of ``plane``.
         seed: The sky realization sub-seed.
         margin: How many pixels the plane extends past the frame on each side.
         shift: The planted offset turned by the roll, ``(v, u)`` on the render grid
             (see :func:`~spindoctor.sim.render.roll.boresight_shift`), so the roll
             turns the field about the boresight.
     """
-    sky = params.get('sky_counts')
-    if not isinstance(sky, Mapping):
+    sky = scene.sky_counts
+    if sky is None:
         return
-    instrument = params.get('instrument')
-    zero_point, _ = _star_zero_point(params)
-    exposure_sec = float(params.get('exposure_sec', 1.0))
-    cutoff = sky_star_faint_cutoff_mag(params)
+    instrument = scene.instrument
+    zero_point, _ = _star_zero_point(scene)
+    integration_sec = resolve_integration_sec(scene)
+    cutoff = sky_star_faint_cutoff_mag(scene, psf_sigma=psf_sigma)
     render_sky_counts(
         plane,
         seed=seed,
-        a=float(scene_value(sky, 'a', SKY_COUNTS_DEFAULTS['a'])),
-        b=float(scene_value(sky, 'b', SKY_COUNTS_DEFAULTS['b'])),
-        density_factor=float(
-            scene_value(sky, 'density_factor', SKY_COUNTS_DEFAULTS['density_factor'])
-        ),
+        a=float(declared_value(sky, 'a')),
+        b=float(declared_value(sky, 'b')),
+        density_factor=float(declared_value(sky, 'density_factor')),
         # A binned frame pixel spans binning native pixels on a side.
-        pixel_scale_arcsec=resolve_sky_pixel_scale_arcsec(instrument) * scene_binning(params),
+        pixel_scale_arcsec=resolve_sky_pixel_scale_arcsec(instrument) * _scene_binning(scene),
         faint_cutoff_mag=cutoff,
         zero_point=zero_point,
-        exposure_sec=exposure_sec,
-        diffuse_flux_per_px=float(
-            scene_value(sky, 'diffuse_e_per_px', SKY_COUNTS_DEFAULTS['diffuse_e_per_px'])
-        ),
-        oversample=os,
-        rotation_deg=float(params.get('offset_rotation_deg', 0.0)),
+        exposure_sec=integration_sec,
+        diffuse_flux_per_px=float(declared_value(sky, 'diffuse_e_per_px')),
+        grid=grid,
+        psf_sigma=psf_sigma,
+        rotation_deg=float(declared_value(scene, 'offset_rotation_deg')),
         margin=margin,
         shift_v=shift[0],
         shift_u=shift[1],
@@ -940,91 +702,3 @@ def _in_frame(array: Any, frame_box: tuple[slice, slice]) -> Any:
         The frame's pixels, as an array of their own.
     """
     return np.ascontiguousarray(array[frame_box])
-
-
-def _halo_in_frame(halo: HaloScreen, frame_box: tuple[slice, slice]) -> HaloScreen:
-    """The frame's part of a halo screen drawn over the frame and its margin.
-
-    Parameters:
-        halo: The halo screen over the frame and its margin.
-        frame_box: The rows and columns of the screen's planes that hold the frame.
-
-    Returns:
-        The screen over the frame alone, its box clipped to the frame.
-    """
-    rows, cols = frame_box
-    box_v = slice(
-        min(max(halo.box_v.start, rows.start), rows.stop),
-        max(min(halo.box_v.stop, rows.stop), rows.start),
-    )
-    box_u = slice(
-        min(max(halo.box_u.start, cols.start), cols.stop),
-        max(min(halo.box_u.stop, cols.stop), cols.start),
-    )
-    mask = halo.mask[
-        box_v.start - halo.box_v.start : box_v.stop - halo.box_v.start,
-        box_u.start - halo.box_u.start : box_u.stop - halo.box_u.start,
-    ]
-    return HaloScreen(
-        emission=halo.emission[frame_box],
-        transmission=halo.transmission[frame_box],
-        box_v=slice(box_v.start - rows.start, box_v.stop - rows.start),
-        box_u=slice(box_u.start - cols.start, box_u.stop - cols.start),
-        mask=mask,
-    )
-
-
-def _optics_needs_layers(params: Mapping[str, Any]) -> bool:
-    """True when the scene's optics require per-class radiance layers.
-
-    Differential smear (a smear entry addressing a single object class rather
-    than the whole scene) is the only effect that needs the classes separated.
-
-    Parameters:
-        params: The full scene mapping.
-
-    Returns:
-        Whether the radiance stage should capture per-class layers.
-    """
-    optics = params.get('optics')
-    if not isinstance(optics, dict):
-        return False
-    smear = optics.get('smear') or []
-    return any(entry.get('object_class', 'all') != 'all' for entry in smear)
-
-
-def _scale_star_params(star_params: dict[str, Any], os: int) -> dict[str, Any]:
-    """Scale a star's pixel-space fields to the oversampled render grid.
-
-    Catalog position, per-star PSF width, smear vector, PSF fitting-window size
-    (the record builder's default is materialized so it scales like an explicit
-    entry), the planted catalog-error displacement, and the companion separation
-    are all pixel-space, so they scale with the oversampling factor.  The
-    position scales by the same plain multiply as the rest because a scene
-    states it as a pixel corner -- measured from the grid's own corner
-    -- and uv 0 is the corner on either grid.  At ``os == 1`` every scaled value
-    equals its input value.
-
-    Parameters:
-        star_params: One scene star entry.
-        os: The oversampling factor.
-
-    Returns:
-        A scaled copy of the star entry.
-    """
-    scaled = dict(star_params)
-    for key in ('v', 'u', 'psf_sigma', 'move_v', 'move_u', 'catalog_error_v', 'catalog_error_u'):
-        if star_params.get(key) is not None:
-            scaled[key] = float(star_params[key]) * os
-    # The record builder's default window is materialized here so a defaulted
-    # entry scales exactly like an explicit one: the downsample stage divides
-    # every record's psf_size by os, which would otherwise shrink a defaulted
-    # window to (11 // os, 11 // os) detector pixels.
-    psf_size = scene_value(star_params, 'psf_size', DEFAULT_PSF_SIZE)
-    scaled['psf_size'] = [int(psf_size[0]) * os, int(psf_size[1]) * os]
-    companion = star_params.get('companion')
-    if isinstance(companion, dict) and companion.get('sep_px') is not None:
-        scaled_companion = dict(companion)
-        scaled_companion['sep_px'] = float(companion['sep_px']) * os
-        scaled['companion'] = scaled_companion
-    return scaled

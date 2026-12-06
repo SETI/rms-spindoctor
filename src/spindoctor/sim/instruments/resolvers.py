@@ -17,19 +17,25 @@ raises :class:`ValueError` if the catalog doesn't hold the name.
 combination the frame was shot through, written as the product label writes it,
 with the elements joined by ``+`` (for example ``'CL1+CL2'`` for a two-wheel
 camera).  Each instrument's entry catalogs its combinations under ``filters``,
-along with the clear combination its star zero point refers to and the clear
-element each polarizer folds onto.  The catalog value is the electrons per second
+along with the clear combination its star zero point refers to; a combination that
+holds a polarizer is cataloged under its own key, at its transmission for
+unpolarized light.  The catalog value is the electrons per second
 one native pixel collects from a surface at I/F 1.0, so the detector chain renders
 a signal of 1.0 at that rate and the calibrated products divide by the same scale.
-If a scene sets no filter, it keeps the nominal scale its detector entry derives
-(``signal_full_scale_frac * full_well_e / exposure_ref_sec``).  The throughput is
+A camera whose calibration divides a polarizer frame by its clear counterpart's
+efficiency pairs each polarizer with the clear element, and its calibrated frames
+carry the throughput ratio (:func:`resolve_calibration_polarizer_factor`).
+If a scene does not set a filter, it keeps the nominal scale its detector entry declares
+(``signal_full_scale_e / exposure_ref_sec``).  The throughput is
 the only filter-dependent quantity the simulator models: haze, body photometry,
 star color, and the PSF render the same for every filter.
 """
 
 import copy
-from collections.abc import Mapping
-from typing import Any
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.catalog import (
@@ -46,6 +52,11 @@ from spindoctor.sim.instruments.schema import (
     mode_table_maps,
 )
 from spindoctor.sim.instruments.schema_detector import Detector, ReadoutMode
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.support.types import NDArrayFloatType
+
+if TYPE_CHECKING:
+    from spindoctor.sim.scene.truth import Scene
 
 __all__ = [
     'FilterCatalogError',
@@ -53,12 +64,14 @@ __all__ = [
     'canonical_filter',
     'cataloged_binnings',
     'cataloged_filters',
+    'default_downlink_table_name',
     'downlink_table_names',
     'filter_star_flux_scale',
     'instrument_default_modes',
     'mode_available',
     'mode_unavailable_message',
     'resolve_calibrated_sky_if',
+    'resolve_calibration_polarizer_factor',
     'resolve_dark_sky_ceiling_if',
     'resolve_data_units',
     'resolve_detector_defaults',
@@ -68,21 +81,26 @@ __all__ = [
     'resolve_distortion_residual',
     'resolve_downlink_table',
     'resolve_filter_throughput',
+    'resolve_integration_sec',
     'resolve_mode_with_catalog',
     'resolve_native_frame_size_px',
     'resolve_psf_kernel',
     'resolve_psf_truncation_px',
     'resolve_readout_mode',
+    'resolve_shutter_offset_sec',
     'resolve_sky_pixel_scale_arcsec',
     'resolve_star_flux_zero_point',
+    'shutter_offset_profile',
 ]
 
-# The *missing-data* loss modes default to 0 even under ``instrument_defaults`` --
+# The *missing-data* loss modes default to 0 under every group of
+# ``instrument_defaults`` --
 # choosing an instrument selects a signal chain and plants no transmission defects --
 # so they are planted only by scenes that configure them explicitly.  Cosmic rays
 # are different: radiation on the detector is environment physics, so each CCD
 # instrument's detector entry carries a ``cosmic_ray_events_per_pixel_per_sec``
-# that is either cohort-measured or an explicit retained zero with its reason.
+# that is either cohort-measured or an explicit retained zero with its reason, which
+# the ``cosmic_rays`` group turns on.
 
 
 def resolve_data_units(instrument: str | None) -> str:
@@ -280,6 +298,22 @@ def downlink_table_names(instrument: str | None) -> tuple[str, ...]:
     return () if tables is None else tuple(sorted(tables.tables))
 
 
+def default_downlink_table_name(instrument: str | None) -> str | None:
+    """The table the ``sqrt_lut`` quantization decodes through when a scene picks none.
+
+    Parameters:
+        instrument: The sim instrument name, an alias, or ``None``.
+
+    Returns:
+        The default table's name; None for an instrument that lists no tables.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    tables = instrument_entry(instrument).downlink_tables
+    return None if tables is None else tables.default
+
+
 def resolve_downlink_table(instrument: str | None, name: str | None) -> DownlinkTable | None:
     """The downlink table the ``sqrt_lut`` quantization decodes a frame through.
 
@@ -301,7 +335,7 @@ def resolve_downlink_table(instrument: str | None, name: str | None) -> Downlink
         if name is None:
             return None
         raise ValueError(f'sim instrument {instrument!r} lists no downlink tables; got {name!r}')
-    chosen = tables.default if name is None else name
+    chosen = default_downlink_table_name(instrument) if name is None else name
     if chosen not in tables.tables:
         raise ValueError(
             f'downlink table {chosen!r} is not listed for sim instrument {instrument!r}; '
@@ -357,7 +391,7 @@ def mode_unavailable_message(mode_name: str, instrument: str | None) -> str:
 
 
 def instrument_default_modes(instrument: str | None) -> dict[str, dict[str, Any]]:
-    """The detector-stage modes ``instrument_defaults`` turns on for an instrument.
+    """The detector-stage modes the ``detector_artifacts`` group turns on for a camera.
 
     Parameters:
         instrument: The sim instrument name, an alias, or ``None``.
@@ -496,6 +530,103 @@ def resolve_detector_defaults(instrument: str | None, binning: int) -> Detector:
     return native.with_readout_mode(resolve_readout_mode(instrument, binning))
 
 
+def resolve_integration_sec(scene: 'Scene') -> float:
+    """Return how long a scene's frame collects light.
+
+    A CCD collects for the commanded ``exposure_sec`` plus its entry's
+    ``extra_integration_sec``, which is zero for a detector that states none and
+    the same in every readout mode.  The light, the dark current, and the radiation
+    hits all follow this time, and the frame-transfer smear's share of each column
+    falls as it grows.  A calibration divides by the commanded exposure, the only
+    one a frame's label gives.  A camera with a shutter offset
+    (:func:`resolve_shutter_offset_sec`) takes it off each column's light and off
+    the exposure its calibration divides by.  A scene rendered through the vidicon
+    chain collects for its exposure alone, since that chain's signal does not scale
+    with the exposure.
+
+    Parameters:
+        scene: The typed scene, whose ``instrument``, ``exposure_sec`` (1 s when absent),
+            and ``detector`` block it reads.
+
+    Returns:
+        The integration time, in seconds.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    instrument = scene.instrument
+    exposure_sec = float(declared_value(scene, 'exposure_sec'))
+    detector = scene.detector
+    if detector is not None and detector.detector_model is not None:
+        model = str(detector.detector_model)
+    else:
+        binning = 1 if detector is None or detector.binning is None else detector.binning
+        model = resolve_detector_defaults(instrument, binning).detector_model
+    if model != 'ccd':
+        return exposure_sec
+    return exposure_sec + instrument_entry(instrument).detector.extra_integration_sec
+
+
+def shutter_offset_profile(
+    coefficients: Sequence[float], *, size_u: int, binning: int, native_size_px: int
+) -> NDArrayFloatType:
+    """The shutter offset of each column of a frame, in seconds.
+
+    The offset is a polynomial in a native sample's position across the detector,
+    ``sample / (native_size_px - 1)``, with ``coefficients`` in ascending powers.  A
+    frame column takes the offset at the center of the ``binning`` native samples it
+    sums.  A frame narrower than the detector sits at its center, and a column past
+    the detector's edge takes the edge's offset.
+
+    Parameters:
+        coefficients: The polynomial's coefficients, in seconds, in ascending powers.
+        size_u: The frame's width in frame pixels.
+        binning: The native pixels a frame pixel spans on a side.
+        native_size_px: The detector's width in native pixels.
+
+    Returns:
+        The offset of each column, of length ``size_u``.
+    """
+    first = (native_size_px - size_u * binning) / 2.0
+    centers = first + (np.arange(size_u) + 0.5) * binning - 0.5
+    position = np.clip(centers / (native_size_px - 1), 0.0, 1.0)
+    profile: NDArrayFloatType = np.polynomial.polynomial.polyval(position, coefficients)
+    return profile
+
+
+def resolve_shutter_offset_sec(
+    instrument: str | None, *, size_u: int, binning: int
+) -> NDArrayFloatType | None:
+    """Return the shutter offset of each column of a frame on a camera.
+
+    A camera whose entry states ``detector.shutter_offset_sec`` opens its shutter for
+    less than the commanded exposure, by an offset that varies across the detector
+    (:func:`shutter_offset_profile`).  Each column's light collects for the exposure
+    less its offset, and a calibrated frame divides by the exposure less it.  A
+    readout mode cannot change the offset.
+
+    Parameters:
+        instrument: The sim instrument name, an alias, or ``None``.
+        size_u: The frame's width in frame pixels.
+        binning: The frame's binning factor.
+
+    Returns:
+        The offset of each column, in seconds, or None for a camera that states none.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    entry = instrument_entry(instrument)
+    coefficients = entry.detector.shutter_offset_sec
+    if coefficients is None:
+        return None
+    # The catalog refuses a shutter offset on an entry that does not state a native size.
+    assert entry.native_frame_size_px is not None
+    return shutter_offset_profile(
+        coefficients, size_u=size_u, binning=binning, native_size_px=entry.native_frame_size_px
+    )
+
+
 def resolve_detector_model(instrument: str | None, detector: Mapping[str, Any] | None) -> str:
     """The detector model a scene renders with, read as the detector resolver reads it.
 
@@ -508,7 +639,7 @@ def resolve_detector_model(instrument: str | None, detector: Mapping[str, Any] |
 
     Returns:
         The detector model, one of
-        :data:`~spindoctor.sim.artifact_modes.DETECTOR_MODELS`.
+        :data:`~spindoctor.sim.artifact_modes.params.DETECTOR_MODELS`.
 
     Raises:
         ValueError: If the instrument is not in the catalog.
@@ -527,32 +658,34 @@ def resolve_mode_with_catalog(
     scene_cfg: Mapping[str, Any],
     instrument: str | None,
     *,
-    instrument_defaults: bool = False,
+    detector_artifacts: bool = False,
 ) -> dict[str, Any]:
     """Resolve an artifact mode's parameters with the per-instrument catalog.
 
     Each parameter takes the scene's value if the scene sets one.  Otherwise it takes,
     in this order, the value in the instrument's ``artifact_modes.instrument_defaults``
-    map for the mode when ``instrument_defaults`` is on, the instrument's shape default
+    map for the mode when the scene's ``instrument_defaults`` turns on the
+    ``detector_artifacts`` group, the instrument's shape default
     (``artifact_modes.shape_defaults``), or the registry default.  A mode's activation
     key (``expected_events``, ``expected_events_per_sec``, ``probability``, or
     ``pixel_fraction``) and the fixed-count alternative ``count`` are never read from
     the shape defaults, and the catalog refuses a shape default that sets either.  A
-    mode is therefore active only when the scene sets its activation key, or when
-    ``instrument_defaults`` is on and the instrument lists the mode.
+    mode is therefore active only when the scene sets its activation key, or when the
+    group is on and the instrument lists the mode.
 
     Parameters:
         mode_name: A registered artifact-mode name.
         scene_cfg: The scene's map for the mode (already validated), empty when the
             scene does not set the mode.
         instrument: The sim instrument name, for the catalog lookup.
-        instrument_defaults: Whether the scene turns the instrument defaults on.
+        detector_artifacts: Whether the scene turns on the camera's
+            ``detector_artifacts`` group.
 
     Returns:
         A fresh dict carrying every parameter at its resolved value.
     """
     catalog = dict(instrument_entry(instrument).shape_default_map(mode_name))
-    if instrument_defaults:
+    if detector_artifacts:
         catalog.update(instrument_default_modes(instrument).get(mode_name, {}))
     resolved: dict[str, Any] = {}
     for param in ARTIFACT_MODES[mode_name].params:
@@ -585,14 +718,11 @@ def _require_filters(instrument: str | None) -> Filters:
 
 
 def canonical_filter(instrument: str | None, filter_name: str) -> str:
-    """Fold a filter combination onto its cataloged spelling.
+    """Return a filter combination in its cataloged spelling.
 
     Each ``+``-separated element is stripped of surrounding whitespace and
-    upper-cased, and a polarizer listed in the instrument's ``filters.polarizer_clear``
-    becomes the clear element of its wheel, so ``'p120+grn'`` reads as
-    ``'CL1+GRN'`` on a camera whose ``P120`` folds onto ``CL1``.  The catalog
-    refuses a filter table or polarizer spelled any other way, since no scene
-    spelling could reach it.
+    upper-cased, so ``' p120 + grn '`` reads as ``'P120+GRN'``.  The catalog refuses
+    a filter table key spelled any other way, since no scene spelling could reach it.
 
     Parameters:
         instrument: The sim instrument name.
@@ -604,10 +734,8 @@ def canonical_filter(instrument: str | None, filter_name: str) -> str:
     Raises:
         ValueError: If the instrument is not in the catalog.
     """
-    filters = instrument_entry(instrument).filters
-    polarizers = {} if filters is None else filters.polarizer_clear
-    elements = canonical_filter_elements(filter_name)
-    return '+'.join(polarizers.get(element, element) for element in elements)
+    instrument_entry(instrument)
+    return '+'.join(canonical_filter_elements(filter_name))
 
 
 def cataloged_filters(instrument: str | None) -> tuple[str, ...]:
@@ -651,6 +779,33 @@ def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float
             f'available filters: {sorted(table)}'
         )
     return table[canonical]
+
+
+def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: str | None) -> float:
+    """Return the factor a camera's calibration leaves on a polarizer frame's I/F.
+
+    A camera whose entry sets ``filters.polarizer_clear`` divides a polarizer frame by
+    the efficiency of the combination with the clear element in the polarizer's place.
+    The frame's electrons follow the polarizer combination's own throughput, so its
+    calibrated I/F is the surface's I/F times the ratio of the two throughputs.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The scene's ``detector.filter``, or ``None``.
+
+    Returns:
+        1.0 when the scene leaves the filter unset, the combination lacks a polarizer, or the
+        camera calibrates every frame by its own combination; else the throughput ratio.
+
+    Raises:
+        FilterCatalogError: As :func:`resolve_filter_throughput`.
+    """
+    if filter_name is None:
+        return 1.0
+    filters = _require_filters(instrument)
+    throughput = resolve_filter_throughput(instrument, filter_name)
+    clear = filters.clear_counterpart(canonical_filter(instrument, filter_name))
+    return throughput / resolve_filter_throughput(instrument, clear)
 
 
 def filter_star_flux_scale(instrument: str | None, filter_name: str | None) -> float:

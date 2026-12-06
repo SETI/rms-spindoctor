@@ -32,8 +32,7 @@ from psfmodel import GaussianPSF
 from util.fov_distortion.decompose import FrameDecomposition, decompose_frame
 
 from spindoctor.config import DEFAULT_CONFIG, Config
-from spindoctor.config.sections_models import StarsSection
-from spindoctor.nav_model.nav_model import build_models_for_obs
+from spindoctor.config.sections import SkyGroup
 from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
 from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
 from spindoctor.obs import inst_name_to_obs_class
@@ -215,12 +214,14 @@ class _StarCapConfig:
             max_stars: The most stars the star reduction keeps.
         """
         self._config = config
-        self._stars = dataclasses.replace(config.stars, max_stars=max_stars)
+        self._sky = dataclasses.replace(
+            config.sky, stars=dataclasses.replace(config.sky.stars, max_stars=max_stars)
+        )
 
     @property
-    def stars(self) -> StarsSection:
-        """The star settings with the cap applied."""
-        return self._stars
+    def sky(self) -> SkyGroup:
+        """The sky settings, with the star cap applied."""
+        return self._sky
 
     def __getattr__(self, name: str) -> Any:
         """Every other setting of the wrapped configuration."""
@@ -241,7 +242,7 @@ def measure_frame(
         inst_id: Instrument id used to select the observation class.
         params: Detection / rejection parameters; defaults if omitted.
         config: Configuration; ``DEFAULT_CONFIG`` if omitted.  The models read it
-            through a view whose ``stars.max_stars`` is ``params.max_stars``, so a
+            through a view whose ``sky.stars.max_stars`` is ``params.max_stars``, so a
             shared config is left unchanged.
 
     Returns:
@@ -290,11 +291,10 @@ def measure_frame(
 
     # The models take a Config and read many of its sections, so the view is cast to
     # one; it answers every attribute through the wrapped Config.
-    models = build_models_for_obs(
-        obs, config=cast(Config, _StarCapConfig(config, max_stars=params.max_stars))
-    )
+    capped = cast(Config, _StarCapConfig(config, max_stars=params.max_stars))
+    models = NavModelStars.instances_for_obs(obs, config=capped)
     star_models = [m for m in models if isinstance(m, NavModelStars)]
-    result = NavOrchestrator(models, only_models='stars').navigate(obs)
+    result = NavOrchestrator(models, config=capped, only_models='stars').navigate(obs)
     if result.offset_px is None:
         return FrameMeasurement(
             image_name=image_name,

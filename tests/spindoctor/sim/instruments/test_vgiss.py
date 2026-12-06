@@ -1,0 +1,161 @@
+"""The Voyager ISS entries of the simulated-instrument catalog.
+
+The four cameras are separate instruments that each state every optical key, and each
+Voyager 2 camera's kernel is its recorded fit to real stars.
+"""
+
+from typing import Any
+
+import pytest
+from ruamel.yaml import YAML
+from tests.spindoctor.sim.scenes import frame_scene
+
+from spindoctor.sim.instruments.catalog import (
+    INSTRUMENT_CONFIG_DIR,
+    load_instrument_catalog,
+)
+from spindoctor.sim.instruments.resolvers import (
+    resolve_psf_kernel,
+)
+from spindoctor.sim.instruments.schema import MoffatWing
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.validate import validate_sim_params
+
+
+def test_vgiss_states_why_it_has_no_fixed_pattern() -> None:
+    """A vgiss scene that sets fixed_pattern fails with the reason the vgiss entry states."""
+    scene = frame_scene(
+        instrument='vgiss_1_nac', size=32, artifacts={'fixed_pattern': {'probability': 1.0}}
+    )
+    with pytest.raises(
+        SimSceneValidationError, match=r'vidicon DN chain has no fixed-pattern stage'
+    ):
+        validate_sim_params(scene)
+
+
+_VOYAGER_CAMERAS = ('vgiss_1_nac', 'vgiss_1_wac', 'vgiss_2_nac', 'vgiss_2_wac')
+
+
+def test_each_voyager_camera_is_an_instrument() -> None:
+    """The four Voyager cameras are in the catalog, each with its own entry."""
+    names = set(load_instrument_catalog().instrument_names())
+    assert set(_VOYAGER_CAMERAS) <= names
+
+
+@pytest.mark.parametrize(
+    ('name', 'detector'),
+    [
+        ('vgiss_1_nac', 'vgiss_1_nac'),
+        ('vgiss_1_wac', 'vgiss_1_wac'),
+        ('vgiss_2_nac', 'vgiss_2_nac'),
+        ('vgiss_2_wac', 'vgiss_2_wac'),
+    ],
+)
+def test_each_voyager_camera_emulates_its_own_navigator_block(name: str, detector: str) -> None:
+    """Every Voyager camera points at the voyager_iss block of its own camera."""
+    navigator = load_instrument_catalog().entry(name).navigator
+    assert navigator.section == 'voyager_iss'
+    assert navigator.detector == detector
+
+
+# The optical keys of a Voyager camera, as paths into its own entry: the PSF, the residual
+# distortion, the plate scale, the star zero point, and the vidicon values.
+_VOYAGER_OPTICAL_KEYS = (
+    ('psf', 'kernel'),
+    ('psf', 'truncation_px'),
+    ('distortion_residual',),
+    ('sky_pixel_scale_arcsec',),
+    ('star_flux', 'dn_per_s_vmag0'),
+    ('detector', 'vidicon', 'read_noise_line_dn'),
+    ('detector', 'vidicon', 'read_noise_pixel_dn'),
+    ('detector', 'exposure_ref_sec'),
+    ('detector', 'bias_dn'),
+    ('detector', 'saturation_dn'),
+    ('detector', 'full_well_dn'),
+    ('detector', 'signal_full_scale_frac'),
+    ('detector', 'quantization'),
+    ('detector', 'calibrated_sky_if'),
+    ('artifact_modes', 'shape_defaults', 'banding'),
+    ('artifact_modes', 'shape_defaults', 'beam_bend'),
+    ('artifact_modes', 'shape_defaults', 'residual_image'),
+    ('artifact_modes', 'shape_defaults', 'readout_dark'),
+    ('artifact_modes', 'shape_defaults', 'reseau_scars'),
+    ('artifact_modes', 'shape_defaults', 'resample_texture'),
+)
+
+
+@pytest.mark.parametrize('name', _VOYAGER_CAMERAS)
+def test_each_voyager_camera_states_every_optical_key_itself(name: str) -> None:
+    """A Voyager entry inherits nothing: it has no base and states each optical key."""
+    raw = YAML(typ='safe').load((INSTRUMENT_CONFIG_DIR / 'vgiss.yaml').read_text())
+    entry = raw[name]
+    assert 'base' not in entry
+    missing = []
+    for path in _VOYAGER_OPTICAL_KEYS:
+        node: Any = entry
+        for key in path:
+            node = node.get(key) if isinstance(node, dict) else None
+        if node is None:
+            missing.append('.'.join(path))
+    assert missing == []
+
+
+def test_the_bare_vgiss_name_is_not_an_instrument() -> None:
+    """A scene that writes the family name instead of a camera fails."""
+    with pytest.raises(ValueError, match=r'vgiss'):
+        load_instrument_catalog().entry('vgiss')
+
+
+# Each Voyager 2 camera's kernel is its fit to real stars on RAW frames (#1259), carried
+# to GEOMED pixels through the archive's resample, bilinear blur included: the core sigma
+# and the wing fraction with their formal errors, and the wing's r0 and n, which the fit
+# holds (r0 is 2 raw pixels in GEOMED pixels).  The narrow angle fit uses 12 images of 6
+# stars, the wide angle fit 215 images of 57 stars.
+_VGISS_2_NAC_FIT_SIGMA_PX, _VGISS_2_NAC_FIT_SIGMA_ERR_PX = 0.946, 0.003
+
+
+_VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.089, 0.019
+
+
+_VGISS_2_NAC_FIT_R0_PX, _VGISS_2_NAC_FIT_N = 2.331, 3.0
+
+
+_VGISS_2_WAC_FIT_SIGMA_PX, _VGISS_2_WAC_FIT_SIGMA_ERR_PX = 0.948, 0.004
+
+
+_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.649, 0.006
+
+
+_VGISS_2_WAC_FIT_R0_PX, _VGISS_2_WAC_FIT_N = 2.344, 5.0
+
+
+def test_the_voyager_2_narrow_angle_kernel_is_its_fit_to_real_stars() -> None:
+    """The Voyager 2 narrow angle kernel is its fit to real stars, within the errors."""
+    kernel = resolve_psf_kernel('vgiss_2_nac')
+    assert kernel is not None
+    assert kernel.sigma_v == pytest.approx(
+        _VGISS_2_NAC_FIT_SIGMA_PX, abs=_VGISS_2_NAC_FIT_SIGMA_ERR_PX
+    )
+    assert kernel.sigma_u == kernel.sigma_v
+    assert kernel.w == pytest.approx(_VGISS_2_NAC_FIT_W, abs=_VGISS_2_NAC_FIT_W_ERR)
+    assert kernel.wing == MoffatWing(form='moffat', r0=_VGISS_2_NAC_FIT_R0_PX, n=_VGISS_2_NAC_FIT_N)
+
+
+def test_the_voyager_2_wide_angle_kernel_is_its_fit_to_real_stars() -> None:
+    """The Voyager 2 wide angle kernel is its fit to real stars, within the errors."""
+    kernel = resolve_psf_kernel('vgiss_2_wac')
+    assert kernel is not None
+    assert kernel.sigma_v == pytest.approx(
+        _VGISS_2_WAC_FIT_SIGMA_PX, abs=_VGISS_2_WAC_FIT_SIGMA_ERR_PX
+    )
+    assert kernel.sigma_u == kernel.sigma_v
+    assert kernel.w == pytest.approx(_VGISS_2_WAC_FIT_W, abs=_VGISS_2_WAC_FIT_W_ERR)
+    assert kernel.wing == MoffatWing(form='moffat', r0=_VGISS_2_WAC_FIT_R0_PX, n=_VGISS_2_WAC_FIT_N)
+
+
+@pytest.mark.parametrize('name', ['vgiss_1_nac', 'vgiss_1_wac'])
+def test_each_voyager_1_kernel_has_a_moffat_wing(name: str) -> None:
+    """The Voyager 1 entries state a Moffat wing until their own stars are measured."""
+    kernel = resolve_psf_kernel(name)
+    assert kernel is not None
+    assert kernel.wing == MoffatWing(form='moffat', r0=2.0, n=3.0)

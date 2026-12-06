@@ -23,11 +23,12 @@ import numpy as np
 import pytest
 from scipy import special
 
-from spindoctor.sim.render.bodies import relief_sight
+from spindoctor.sim.render.bodies import relief, relief_sight
 from spindoctor.sim.render.bodies.ellipsoid_grid import silhouette_mask
 from spindoctor.sim.render.bodies.relief import (
     ReliefField,
     cast_shadows,
+    clear_relief_caches,
     synthesize_relief_field,
     turned_from_sun,
 )
@@ -384,6 +385,27 @@ def test_the_outline_departs_from_the_equator_slice_at_high_rms() -> None:
     phi = np.arange(n) * (2.0 * np.pi / n)
     gap = field.outline_delta(phi) - field.grid[n // 2]
     assert float(np.sqrt(np.mean(gap**2))) > 0.3 * field.rms
+
+
+def test_a_turned_outline_is_built_once_per_view() -> None:
+    """A second request for the same field and view reads the cached outline."""
+    clear_relief_caches()
+    phi = np.linspace(0.0, 6.0, 50)
+    view = (0.5, math.sqrt(0.75))
+    first = synthesize_relief_field(0.014, 15.0, 3).outline_delta(phi, view=view)
+    misses = relief._cached_turned_outline.cache_info().misses
+    second = synthesize_relief_field(0.014, 15.0, 3).outline_delta(phi, view=view)
+    assert relief._cached_turned_outline.cache_info().misses == misses
+    np.testing.assert_array_equal(first, second)
+
+
+def test_a_turned_outline_is_rebuilt_for_another_view() -> None:
+    """A different view is a different outline."""
+    clear_relief_caches()
+    field = synthesize_relief_field(0.014, 15.0, 3)
+    field.outline_delta(np.zeros(1), view=(0.5, math.sqrt(0.75)))
+    field.outline_delta(np.zeros(1), view=(0.6, 0.8))
+    assert relief._cached_turned_outline.cache_info().misses == 2
 
 
 def test_an_albedo_field_draws_no_outline() -> None:

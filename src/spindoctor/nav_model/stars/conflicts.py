@@ -1,7 +1,7 @@
 """Body and ring conflict marking for star records.
 
 A star whose predicted pixel falls inside the silhouette of a body, or
-inside a known opaque ring annulus, cannot be detected — the body or
+inside a known opaque ring annulus, cannot be detected -- the body or
 ring overrides its signal.  ``mark_body_and_ring_conflicts`` walks every
 star in the reduced list and, for each one, builds a tiny ``oops``
 backplane around the predicted position and queries the body intercept
@@ -147,11 +147,11 @@ def mark_body_and_ring_conflicts(
        ``config.satellites``.  Any intercept marks the star with
        ``conflicts = 'BODY: <body>'`` and short-circuits the ring check.
 
-    2. **Ring annulus occlusion.**  When ``stars.ring_occlusion_enabled``
+    2. **Ring annulus occlusion.**  When ``sky.stars.ring_occlusion_enabled``
        is True and the closest-planet has annuli configured, the same
        meshgrid is queried for ``ring_radius`` and each valid pixel's
        radius is tested against the annuli.  When at least
-       ``stars.ring_occlusion_min_opaque_fraction`` of the valid window
+       ``sky.stars.ring_occlusion_min_opaque_fraction`` of the valid window
        pixels are opaque, the star is marked with
        ``conflicts = 'RING: <planet>'``.
 
@@ -163,7 +163,7 @@ def mark_body_and_ring_conflicts(
         config: Project ``Config``.
         stars: Star list to mutate in place.
     """
-    stars_config = config.stars
+    stars_config = config.sky.stars
     body_list = _conflict_body_list(obs, config)
     for star in stars:
         if star.conflicts:

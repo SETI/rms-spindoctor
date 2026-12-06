@@ -1,0 +1,71 @@
+schema_version: 2
+scene_name: roll_limb_terminator
+instrument: coiss_nac
+size_v: 1024
+size_u: 1024
+random_seed: 7
+exposure_sec: 1.0
+# A planted roll on two moons far from the boresight, for the edge fits.  JANUS, at 50 deg
+# phase with its center 304 px from the boresight, has an outline that is an ellipse with
+# axes in the ratio 0.75.  Its lit limb has 366 vertices, but the catalog ellipsoid
+# residual of 3.5 km at 0.7 km/px is 5.0 px of limb uncertainty, above the 3 px that the
+# emission rule allows, so the simulated body model withholds its limb and its disc and
+# emits the blob and a terminator.  TETHYS, at 130 deg phase, runs off the left edge of
+# the frame: 37.6% of its outline lies outside, so the model withholds its blob, and only
+# 17.6% of its silhouette is lit and in view, so it withholds the disc.  Its lit limb has 552 vertices and an
+# uncertainty of 0.47 px (1.25 km at 2.65 km/px), so it emits that limb, a crescent on the
+# right side that reaches 243 px into the frame, and a terminator that reaches 168 px into
+# the frame, about 390 px from the boresight.
+artifacts:
+  instrument_defaults: true
+fit_camera_rotation: true
+bodies:
+  - name: JANUS
+    center_v: 300.0
+    center_u: 730.0
+    semi_a_px: 109.0
+    semi_b_px: 145.0
+    semi_c_px: 132.1
+    rotation_z: 25.0
+    illumination_angle: 235.0
+    phase_angle: 50.0
+    normal_albedo: 0.71
+    range_km: 117000.0
+    km_per_pixel: 0.7
+  - name: TETHYS
+    center_v: 700.0
+    center_u: 40.0
+    semi_a_px: 198.6
+    semi_b_px: 203.2
+    semi_c_px: 199.4
+    illumination_angle: 90.0
+    phase_angle: 130.0
+    normal_albedo: 1.23
+    range_km: 440000.0
+    km_per_pixel: 2.65
+offset_v: 2.37
+offset_u: -1.84
+offset_rotation_deg: 1.31
+# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
+# 2101 to 2808).  The scene sits on the conflict threshold: 18 draws, the committed one
+# among them, are conflicted_techniques, and 6 (random_seed 404, 1111, 1212, and 1515,
+# noise_seed 2202 and 2303) are low-confidence successes.  A success must stay within the
+# top of the fused error measured over those 6, 3.19 to 4.71 px plus a margin of
+# max(0.05 px, a fifth of the spread).  Each technique's known error is held to a band
+# with the same margin rule:
+# - BodyLimbNav fits the crescent of TETHYS.  It fits a roll of -0.07 to 0.08 deg where
+#   1.31 deg was planted, and lands 11.01 to 12.26 px off on every draw.  On a
+#   conflicted draw the fused answer is its answer.
+# - BodyBlobNav on JANUS is converted with the limb's roll and lands 3.29 to 6.82 px off.
+# - BodyTerminatorNav is not flagged spurious on any draw and lands 2.89 to 5.75 px off.
+# - A success lands 3.19 to 4.71 px off, 1.46 to 2.15 sigmas of its reported covariance,
+#   at confidence 0.84 to 0.86.
+expected:
+  max_success_error_px: 5.01
+  techniques:
+    BodyLimbNav:
+      known_error: {smallest: 11.009, largest: 12.258, margin: 0.2497, low: 10.759, high: 12.508}
+    BodyBlobNav:
+      known_error: {smallest: 3.294, largest: 6.816, margin: 0.7045, low: 2.589, high: 7.521}
+    BodyTerminatorNav:
+      known_error: {smallest: 2.885, largest: 5.746, margin: 0.5723, low: 2.312, high: 6.319}

@@ -356,8 +356,8 @@ per-type threshold are emitted as
 :class:`~spindoctor.feature.reliability.GatedFeatureRecord` instances carrying a
 stable ``reason`` string; everything else passes through unmodified.
 
-The gate is the ``orchestrator.reliability_gate`` section of the configuration,
-whose values live in ``config_540_orchestrator.yaml``. The configuration parses
+The gate is the ``navigation.orchestrator.reliability_gate`` section of the configuration,
+whose values live in ``config_320_navigation_orchestrator.yaml``. The configuration parses
 the section when it loads (see :ref:`config-typed-sections`), so every feature
 type has a threshold, each threshold is a finite number in :math:`[0, 1]`, and a
 key that is not the name of a feature type is refused. The orchestrator takes the gate from

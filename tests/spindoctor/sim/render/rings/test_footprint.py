@@ -1,14 +1,41 @@
 """How ring pixels are sorted for integration, and that batching changes no value."""
 
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import ring_system_block
+from tests.spindoctor.sim.scenes import (
+    ring_system_block,
+    typed_moonlet,
+    typed_ring_feature,
+    typed_ring_system,
+)
 
+from spindoctor.schema import parse
 from spindoctor.sim.render.rings import footprint as footprint_module
-from spindoctor.sim.render.rings.footprint import RingGrid, SlopeMap, split_sloped_pixels
+from spindoctor.sim.render.rings.footprint import (
+    CURVED_CELLS,
+    PlacedFeature,
+    RingGrid,
+    SlopeMap,
+    split_sloped_pixels,
+)
 from spindoctor.sim.render.rings.render import render_ring_system
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
+from spindoctor.sim.scene.truth_ring import RingSystem
+from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
+from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
+
+
+def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
+    """The orbit that a feature's ``orbit`` mapping gives, as the renderer reads it."""
+    return ring_orbit(parse(RingFeatureOrbit, mapping, source='test'), km_per_pixel=1.0)
+
+
+# The render grid of the footprint tests, which measure lengths in detector pixels.
+_GRID = RenderGrid((1, 1))
 
 
 def _orbit(a_px: float) -> dict[str, float]:
@@ -26,11 +53,14 @@ def test_propeller_lobe_inside_a_footprint_curves_the_pixel() -> None:
     slopes = SlopeMap.empty((1, 1))
     slopes.mask[0, 0] = True
     grid = RingGrid(r=np.array([[100.45]]), lam=np.array([[0.0]]), radial_scale=np.array([[1.0]]))
-    moonlet = {
-        'a_px': 100.0,
-        'lam_deg': 0.0,
-        'propeller': {'length_deg': 10.0, 'width_px': 0.01, 'contrast': -0.5},
-    }
+    moonlet = typed_moonlet(
+        {
+            'a_px': 100.0,
+            'lam_deg': 0.0,
+            'amplitude': 0.0,
+            'propeller': {'length_deg': 10.0, 'width_px': 0.01, 'contrast': -0.5},
+        }
+    )
     split = split_sloped_pixels(
         slopes,
         np.zeros(0, dtype=np.int64),
@@ -38,12 +68,12 @@ def test_propeller_lobe_inside_a_footprint_curves_the_pixel() -> None:
         [moonlet],
         grid=grid,
         unclipped_tau=np.zeros((1, 1)),
-        os=1,
+        render_grid=_GRID,
     )
     assert split.curved_pixels.tolist() == [0]
 
 
-def _busy_system() -> dict[str, Any]:
+def _busy_system() -> RingSystem:
     """Narrow ringlets, a ramp, and a propeller over the ramp, inclined and rotated."""
     features: list[dict[str, Any]] = [
         {'kind': 'ringlet', 'tau': 1.0, 'width_px': 0.7, 'orbit': _orbit(12.0 + 2.5 * i)}
@@ -64,15 +94,105 @@ def _busy_system() -> dict[str, Any]:
             'propeller': {'length_deg': 20.0, 'width_px': 1.0, 'contrast': 2.0},
         }
     ]
-    return system
+    return typed_ring_system(system)
 
 
 def test_cell_batches_change_no_pixel(monkeypatch: pytest.MonkeyPatch) -> None:
     """Integrating the cut and curved pixels one pixel's cells at a time is bit-identical."""
     system = _busy_system()
-    whole = render_ring_system((64, 64), system, center_v=32.0, center_u=32.0, node_deg=25.0)
+    whole = render_ring_system(
+        (64, 64), system, center_v=32.0, center_u=32.0, node_deg=25.0, grid=RenderGrid((64, 64))
+    )
     monkeypatch.setattr(footprint_module, '_CELL_BATCH', 1)
-    batched = render_ring_system((64, 64), system, center_v=32.0, center_u=32.0, node_deg=25.0)
+    batched = render_ring_system(
+        (64, 64), system, center_v=32.0, center_u=32.0, node_deg=25.0, grid=RenderGrid((64, 64))
+    )
     np.testing.assert_array_equal(batched.intensity, whole.intensity)
     np.testing.assert_array_equal(batched.transmission, whole.transmission)
     np.testing.assert_array_equal(batched.mask, whole.mask)
+
+
+def _wave_cells(wavelength_px: float, tau: float) -> int:
+    """The cells per segment a wave of this wavelength and tau gets over one sloped pixel."""
+    feature = typed_ring_feature(
+        {
+            'kind': 'wave',
+            'tau': tau,
+            'wavelength_px': wavelength_px,
+            'density_wave_damping_px': 1000.0,
+            'orbit': _orbit(10.0),
+        }
+    )
+    orbit = _ring_orbit(_orbit(10.0))
+    layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=1.0)
+    outer = band_outer_orbit(feature, orbit, layout, km_per_pixel=1.0, prepare=lambda o: o)
+    placed = [
+        PlacedFeature(
+            feature=feature, layout=layout, orbit=orbit, outer_orbit=outer, lo=0.0, hi=1.0e6
+        )
+    ]
+    slopes = SlopeMap.empty((1, 1))
+    slopes.mask[0, 0] = True
+    grid = RingGrid(r=np.array([[50.0]]), lam=np.array([[0.0]]), radial_scale=np.array([[1.0]]))
+    split = split_sloped_pixels(
+        slopes,
+        np.zeros(0, dtype=np.int64),
+        placed,
+        [],
+        grid=grid,
+        unclipped_tau=np.zeros((1, 1)),
+        render_grid=_GRID,
+    )
+    return int(split.curved_cells[0])
+
+
+def test_a_wave_that_bends_little_takes_one_cell() -> None:
+    """A long, faint wave is within tolerance as a line across the pixel."""
+    assert _wave_cells(400.0, 0.001) == 1
+
+
+def test_a_wave_that_bends_sharply_takes_the_most_cells() -> None:
+    """A wave a few pixels long needs every cell the curved path has."""
+    assert _wave_cells(4.0, 1.0) == CURVED_CELLS
+
+
+def test_a_wave_between_those_takes_some_cells() -> None:
+    """A wave of moderate bend takes more than one cell and fewer than the most."""
+    assert 1 < _wave_cells(30.0, 0.5) < CURVED_CELLS
+
+
+def test_a_footprint_holding_a_wave_launch_takes_the_most_cells() -> None:
+    """A faint, long wave still takes every cell where its launch falls in the pixel."""
+    feature = typed_ring_feature(
+        {
+            'kind': 'wave',
+            'tau': 1.0,
+            'wavelength_px': 1000.0,
+            'density_wave_damping_px': 10000.0,
+            'orbit': _orbit(10.0),
+        }
+    )
+    orbit = _ring_orbit(_orbit(10.0))
+    layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=1.0)
+    outer = band_outer_orbit(feature, orbit, layout, km_per_pixel=1.0, prepare=lambda o: o)
+    placed = [
+        PlacedFeature(
+            feature=feature, layout=layout, orbit=orbit, outer_orbit=outer, lo=0.0, hi=1.0e9
+        )
+    ]
+    slopes = SlopeMap.empty((1, 2))
+    slopes.mask[0, :] = True
+    grid = RingGrid(
+        r=np.array([[9.7, 5.0]]), lam=np.array([[0.0, 0.0]]), radial_scale=np.ones((1, 2))
+    )
+    split = split_sloped_pixels(
+        slopes,
+        np.zeros(0, dtype=np.int64),
+        placed,
+        [],
+        grid=grid,
+        unclipped_tau=np.zeros((1, 2)),
+        render_grid=_GRID,
+    )
+    assert split.curved_cells[0] == CURVED_CELLS
+    assert split.curved_cells[1] == 1

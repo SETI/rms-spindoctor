@@ -1,7 +1,7 @@
 """Canonical program identities for the SpinDoctor command-line programs.
 
 A program identity names one program for two purposes: it is the directory the
-program's main log is written under, and it is the key a ``logging.programs``
+program's main log is written under, and it is the key a ``deployment.logging.programs``
 configuration block is looked up by.  Both come from the same constant so the
 two can never drift apart.
 
@@ -34,4 +34,4 @@ PROGRAM_NAMES = frozenset(
         SD_RESULTS_INDEX,
     }
 )
-"""Every valid program identity, used to validate ``logging.programs`` keys."""
+"""Every valid program identity, used to validate ``deployment.logging.programs`` keys."""

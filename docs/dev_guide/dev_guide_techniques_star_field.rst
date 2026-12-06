@@ -64,8 +64,43 @@ flat; a ridge along a ring or a limb runs through the annulus at nearly the peak
 and is refused. Both radii move out by half the frame's median expected star smear, so a
 star streaked by the spacecraft's motion does not cross its own annulus. A
 brightness-weighted moment around each kept peak gives the sub-pixel centroid, and up to
-``max_sources`` brightest detections feed the hash-space search; the catalog side is
-similarly capped.
+``max_sources`` detections feed the hash-space search; the catalog side is capped at the
+``max_sources`` brightest stars. Before the cap, the matcher leaves out every catalog star that no offset
+within the extended-FOV margin would put on a sensor pixel that was read. Deep in the unread
+lines of a truncated readout, such a star cannot be seen, so it does not count among the
+``max_sources`` catalog stars, in the catalog count of the false-lock expectation, or in
+the catalog count of the confidence.
+
+With more detections than ``max_sources``, the matcher does not simply take the brightest.
+Cosmic-ray hits and hot pixels can outnumber and outshine a raw frame's stars, and a hit
+whose charge spreads over a star's width has a star's shape, so no brightness or sharpness
+test separates them. What a hit lacks is agreement with the catalog.
+:func:`~spindoctor.nav_technique.nav_technique_star_field._matcher_cohort` pairs every
+detection with every catalog star in whose search window it lies, at the offset that would
+put the star on it. A detection's agreement is the largest number of distinct catalog
+stars with a pair within ``inlier_tolerance_px`` of one of its offsets, its own included.
+At the true offset every detected catalog star agrees with every other; a hit agrees only
+by chance. The chance level comes from a Poisson model of uniformly scattered offsets:
+:func:`~spindoctor.nav_technique.nav_technique_star_field._chance_agreement_floor` returns
+the fewest agreeing stars for which the expected number of pairs that reach it by chance
+is at most ``agreement_false_lock_budget``. Detections at or above that floor are taken
+first, most agreeing first, and the brightest other detections fill the remaining places.
+When no detection reaches the floor, the matcher keeps the brightest ``max_sources``, as
+it does whenever there are no more detections than that. The agreement test is a pure translation
+with the inlier tolerance, the same model the triplet search scores its candidates with
+(`When the camera's turn is fitted`_ describes a field that may also turn).
+It treats each star as a point and applies only while the stars' expected smear length
+is at most twice ``inlier_tolerance_px``. A longer trail breaks into several detections,
+each agreeing with the other trails at its own offset, and the matcher then fits one end
+of the trails: on a frame whose stars smear 14 px, it locked 8 px from the
+reference pointing at confidence 0.95. With a longer smear the matcher keeps the
+brightest ``max_sources``.
+
+The simulated raw Cassini NAC star field shows the effect. Its 458 isolated detections
+include 17 of its 18 stars, and only one of them is among the 30 brightest, so the matcher
+found 1 inlier and refused every draw. Each of the 17 stars agrees with all 17, no hit
+with more than 2, and the floor is 5, so the matcher now takes all 17 stars and answers
+within 0.1 px of the planted offset.
 
 The isolation test is what lets the matcher see the stars on a frame crossed by a bright
 ring. On 16 F ring frames of ``ISS_006RI_LPHRLFMOV001_PRIME`` examined in detail, every
@@ -93,9 +128,11 @@ catalog vertices and three detection vertices.
 RANSAC inlier validation
 ------------------------
 
-Each candidate correspondence proposes a similarity transform (rotation, translation, and an
-implied unit scale). The matcher applies the proposed transform to every catalog star and
-counts how many predicted positions land within ``inlier_tolerance_px`` of a detection. The
+Each candidate correspondence proposes a translation, the shift between the centroids of its
+two triangles. When the camera's turn is fitted it proposes a rotation as well
+(`When the camera's turn is fitted`_). The matcher applies the proposed transform to every
+catalog star and counts how many predicted positions land within ``inlier_tolerance_px`` of a
+detection. The
 detection-to-catalog inliers within the tolerance ball are the maximum-cardinality one-to-one
 assignment (solved with :func:`scipy.optimize.linear_sum_assignment`), so the count is exact
 and independent of detection ordering rather than a greedy nearest-available match that could
@@ -116,7 +153,18 @@ inliers.
 The fallback does not lower the evidence bar; it lowers the trial count. It seeds a
 translation only from bright-anchor pairings -- the brightest ``wide_offset_anchor_catalog``
 photometry-trusted catalog stars against the brightest ``wide_offset_anchor_detections``
-detections -- rather than from thousands of triplet hypotheses. For each seed offset it
+detections -- rather than from thousands of triplet hypotheses. On a truncated readout the
+brightest predicted stars can all lie in the lines that were never read, and pairing them
+with detections would seed only wrong offsets. So the anchors are the brightest
+``wide_offset_anchor_catalog`` stars whose predicted pixel is not missing, followed by the
+brightest ``wide_offset_anchor_catalog`` stars whose predicted pixel is missing. The second
+group has its own cap because a bright star predicted on a missing pixel can still land on
+a read pixel at the true offset, and fainter stars predicted on read pixels must not crowd
+it out. The fallback always takes the
+brightest ``max_sources`` detections, even when agreement with the catalog chose the
+triplet matcher's: its false-lock expectation counts on sources chosen by brightness
+alone, and sources chosen for their agreement would make a chance alignment look like
+evidence. For each seed offset it
 solves the same maximum-cardinality one-to-one assignment used by the RANSAC and keeps the
 seed with the most inliers (ties broken by the tighter residual RMS). Because the anchor pair
 coincides exactly at its own seed offset, it is always one inlier, so a candidate reaching
@@ -191,16 +239,52 @@ off, pending an image-library false-lock sweep against the SPICE holdings the un
 reach; enabling it is a per-instrument configuration choice once that sweep confirms the
 whole-library false-lock rate stays flat.
 
+When the camera's turn is fitted
+--------------------------------
+
+When the camera's ``fit_camera_rotation`` flag is on, the field may be turned about the
+boresight as well as shifted. A turn of 1.5° moves a star 300 px from the boresight by
+about 8 px, four times the 2 px inlier tolerance. Stars on opposite sides of the field
+move in opposite directions, so no single shift brings them all within the tolerance.
+Each stage of the search therefore allows a turn of up to ``max_rotation_deg``, and passes
+over any candidate whose turn reaches it, as every other technique's fit does:
+
+- The agreement count turns the catalog about the boresight by each angle of a scan
+  across ``±max_rotation_deg`` and keeps each detection's best count over the angles. The
+  step between angles is the inlier tolerance divided by twice the distance from the
+  catalog's centroid to its farthest star, so a turn of half a step moves any star at most
+  half the tolerance against another. Each angle is a separate chance to agree by
+  coincidence, so the false-lock budget is shared among the angles when the chance floor
+  is computed.
+- Each triplet candidate proposes the rigid fit, a rotation and a translation, of its
+  three catalog stars to its three detections. Inliers are counted against the whole
+  catalog moved by that fit.
+- A wide-offset seed rests on two anchor pairings: two catalog anchors paired with two
+  detection anchors fix the turn as well as the shift. A seed is kept when both anchors
+  fit within the inlier tolerance and its shift about the boresight lies inside the search
+  window. Three catalog anchors and six detection anchors make 90 pairings to try: three
+  pairs of catalog anchors, each against 30 ordered pairs of detections. A pairing that
+  fails these checks never becomes a seed, so only the distinct seeds kept count as
+  trials. Each seed then brings two anchor inliers, so a seed reaches :math:`k` inliers
+  with probability :math:`P(\mathrm{Binom}(N_{\text{cat}} - 2,\, p) \ge k - 2)`, and the
+  expected number of chance locks multiplies that by the number of distinct seeds kept.
+  When only one catalog star is trusted as an anchor, no pair can be formed, and the seeds
+  are shifts from that star as when the turn is not fitted. They still lock a field whose
+  turn moves its stars less than the inlier tolerance.
+
+With the turn not fitted, every stage works as the sections above describe.
+
 PSF-fit inlier refinement
 -------------------------
 
-The detection centroid that pins each source is a brightness-weighted moment: unbiased, but
-only noise-limited, so on a faint field its per-star scatter dominates the field offset.
-Once the inlier correspondences are fixed, each matched inlier is re-centroided to drive that
-scatter down. Two estimators are available per star and they trade off with brightness:
+The detection centroid that pins each source is a brightness-weighted moment: unbiased on an
+intact core (a saturated core biases it, as described below), but only noise-limited, so on
+a faint field its per-star scatter dominates the field offset. Once the inlier
+correspondences are fixed, each matched inlier is re-centroided to drive that scatter down.
+Two estimators are available per star and they trade off with brightness:
 
-- The **brightness-weighted moment** is unbiased; its error falls roughly as
-  :math:`1/\mathrm{SNR}` as the star brightens.
+- The **brightness-weighted moment** is unbiased on an unsaturated star; its error falls
+  roughly as :math:`1/\mathrm{SNR}` as the star brightens.
 - A **maximum-likelihood PSF fit** (``obs.star_psf().find_position`` against the instrument's
   modeled point-spread function) reaches the minimum variance and so wins decisively when
   the star is faint. An undersampled PSF, however, carries a fixed sub-pixel-phase bias floor
@@ -219,11 +303,75 @@ whose fit fails (too close to the image edge, too few good pixels, no convergenc
 falls back to its moment centroid. The whole step is gated by ``psf_refine_enabled`` and the
 obs supplying a ``star_psf()``; without either it is a no-op and the moment centroids stand.
 
-The observation that drives this is brightness-dependent: a dim field (vmag 3-4) improves its
-recovered-offset median from ~0.052 px (moment-only) to ~0.023 px, while a bright field
-(vmag 0-0.8) recovers to ~0.005 px on the moment alone -- where forcing the PSF fit would
-instead *raise* the error to ~0.056 px by exposing the bias floor. See the simulator
-performance report's star-field centroiding section for the dim-vs-bright sweep.
+The payoff depends on brightness. On the simulated Cassini NAC star field of the dense
+offset sweeps, with every star moved to a box SNR of 15 to 29 (vmag 9.14-10.14), the PSF
+fit refines all six inliers and the recovered-offset median falls from 0.013 px
+(moment-only) to 0.009 px; at a box SNR of 7 to 15 (vmag 10.14-11.14) it falls from
+0.031 px to 0.022 px. The sweep's own dim field (vmag 6.14-7.14, box SNR 87 to 129) sits
+above the ceiling, so its stars keep the moment, where forcing the PSF fit would *raise*
+the error, except its two brightest, which reach the converter's limit. The dim field
+recovers its offset to a median 0.0009 px (0.0004 to 0.0018 px) and the bright field
+(vmag 3.14-3.94), every star of which reaches that limit, to 0.0012 px (0.0002 to
+0.0028 px). `Saturated stars`_ below describes how the stars at the limit are measured.
+
+.. _dev_guide_star_field_saturated_stars:
+
+Saturated stars
+---------------
+
+A star bright enough to fill its pixels past the saturation level has its core cut flat.
+The brightness-weighted moment of a flat core is pulled by which pixels happen to clip, by
+a few hundredths of a pixel that change with where the star falls inside its pixel. On the
+bright sweep field, whose six stars all clip, the moment misses the planted offset by a
+median 0.059 px. The PSF fit does worse, 0.106 px, because it models an intact core.
+
+So every star technique centers a star whose box holds a pixel of
+:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.saturation_mask_ext` with
+:func:`~spindoctor.nav_model.stars.detection.centroid_saturated`. It fits a Gaussian,
+integrated over each pixel and with its own width along each axis, plus a constant
+background, to the pixels of the box that did not clip, and leaves out the pixels the
+missing-data mask marks, whatever values they hold. A clipped pixel bounds the fit
+from below only, since the star there is at least as bright as the clip. The widths start
+at the technique's ``psf_sigma_px`` and are free: with the width held at its nominal value,
+a star 30% wider than that is missed by 0.03 to 0.06 px, and with the widths free by about
+0.001 px. Here the box is the one the source was found in; ``StarUniqueMatchNav`` and
+``StarRefineNav`` fit their re-centered box. The PSF refinement skips a star whose
+refinement box holds a saturated pixel, whatever its SNR, so it leaves the fitted
+centroid in place.
+
+Six kinds of box keep the moment. A box without a saturated pixel does, so an
+unsaturated star is measured as before. So does a box whose clipped pixels run as long as
+the box along either axis (``2 * centroid_box_half_px + 1``): that is a column bleed,
+where charge past the full well has moved along the column into the clipped pixels and
+the unclipped ones beside them, or a streak, and no point-spread function describes the
+pixels around it. On the simulated Galileo field ``gossi_star_field_short_exposure``,
+fitting a star bled over 12 rows put the fused offset 0.19 px from the planted one,
+against 0.043 px with the moment over its whole core. The fit also fails to return a center, so
+the moment stands, when the technique's ``psf_sigma_px`` is below the fit's width floor of
+0.05 px, when the box has at most six unclipped pixels left after its missing pixels are
+left out (the fit's six free parameters), when the fit does not converge, and when the
+fitted center leaves the box.
+
+The mask holds the raw image's pixels at or above the camera's ``noise.saturation_dn``.
+A calibrated (I/F) camera has none, so its saturated stars keep the moment. A plateau that
+dips below the level, as noise added after the clip makes it, leaves pixels unflagged
+that the fit then reads as measurements; the level must sit at or below the lowest
+clipped value. Where the converter clips first, every clipped pixel reads its exact
+ceiling. Where the full well clips first, below a level set at the converter's ceiling,
+the clipped pixels go unflagged and the star keeps the moment; each instrument chapter
+gives where its cameras clip.
+
+The simulated narrow angle camera clips at the converter's 4,095 DN at gain state 2, the
+level the navigator flags, so the sweeps above exercise the fit. With the moment alone the
+bright field recovered to a median 0.075 px and the dim field to 0.009 px; the fit brings
+them to 0.0012 px and 0.0009 px.
+
+On 83 Cassini frames with an independent pointing fix from the star-photometry run
+(``util/star_photometry``), each saturated star's centroid was compared with where the
+frame's unsaturated, isolated stars put it. On 1,871 wide angle stars the median residual
+fell from 0.055 px with the moment to 0.038 px with the fit, and 68% of the stars moved
+closer. On 141 narrow angle stars, whose reference pointing scatters more (0.20 px per
+star against 0.12 px), it fell from 0.096 px to 0.083 px.
 
 Inlier refit
 ------------
@@ -235,9 +383,10 @@ at the conventional 4.685 breakdown constant produces the final offset. When
 :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` is on, the
 same two-pass Tukey reweighting drives a Procrustes / Kabsch similarity fit instead. In both
 branches the weights are Tukey biweight values seeded from the unweighted pass — never
-per-star inverse-trace covariance weights. The translation read off the fit is the reported
-offset; the rotation, when fitted, is the converged angle about the catalog-side weighted
-centroid.
+per-star inverse-trace covariance weights. Without rotation the translation read off the fit
+is the reported offset. With rotation the fit turns about pixel ``(0, 0)``, and its
+translation is converted to the boresight before it is reported (see
+:doc:`dev_guide_rotation`). The angle is the same about every pivot.
 
 Per-axis covariance
 -------------------
@@ -291,123 +440,145 @@ gate forces confidence to zero. When the inlier count falls below
 Configuration
 =============
 
-All numeric tunables for this technique live in ``techniques.StarFieldFromCatalogNav.tuning``
-in ``src/spindoctor/config_files/config_510_techniques.yaml``.
+The technique's ``tuning`` keys live in ``navigation.techniques.star_field_from_catalog.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. When the configuration loads,
+the schema core parses them into
+:class:`~spindoctor.nav_technique.technique_tuning.StarFieldTuning` and refuses a value of the
+wrong type or out of range. None of them has a default in the code, so the values below
+are the ones in the packaged file.
 
-- ``max_sources`` — int, default ``30`` (count). Maximum number of brightest detected
-  sources / brightest catalog stars per side feeding the matcher. Triplet count is
-  :math:`O(M^{3})`, so 30 keeps the candidate list bounded at ~27,000 triplets per side.
-- ``detection_sigma`` — float, default ``4.0`` (dimensionless). Detection-threshold
+- ``max_sources`` — int, packaged value ``30`` (count). Maximum number of
+  detected sources / brightest catalog stars per side feeding the matcher. Triplet count
+  is :math:`O(M^{3})`, so 30 keeps the candidate list bounded at ~27,000 triplets per
+  side.
+- ``agreement_false_lock_budget`` — float, packaged value ``0.01`` (expected count). The
+  largest expected number of chance pairs of a detection and a catalog star that reach the
+  agreement floor. A detection at or above the floor enters the matcher ahead of brighter
+  ones; see Source detection.
+- ``detection_sigma`` — float, packaged value ``4.0`` (dimensionless). Detection-threshold
   multiplier on the per-image noise sigma; matched-filter peaks above this threshold are
   candidate detections.
-- ``psf_sigma_px`` — float, default ``1.0`` px. Gaussian PSF sigma for the matched-filter
-  kernel. Matches the typical ungroomed star PSF; per-instrument overrides may tighten or
-  loosen this once the integration library exercises the full instrument set.
-- ``centroid_box_half_px`` — int, default ``3`` px. Half-width of the brightness-weighted
-  moment box around each accepted peak.
-- ``source_isolation_inner_px`` — int, default ``4`` px. Inner radius of the annulus over
-  which a candidate source's isolation is measured.
-- ``source_isolation_outer_px`` — int, default ``6`` px. Outer radius of that annulus.
-- ``source_isolation_max_ratio`` — float, default ``0.5`` (dimensionless). Largest allowed
-  excess of the annulus maximum over the annulus mean, as a fraction of the candidate's
-  own height above that mean. The matched-filter response to a star of sigma 1 px is
-  under 2 percent of its peak at 4 px, so a star's ratio is set by the noise; a ridge's is
-  close to 1.
-- ``hash_match_tolerance`` — float, default ``0.05`` (dimensionless). Match radius in the
-  (ratio, ratio, angle_rad) hash space; weighted Euclidean. Empirical default for centroid
-  sigma ~0.1 px against typical triplet scales.
-- ``hash_ratio_weight`` — float, default ``1.0`` (dimensionless). Per-axis weight on the
-  ratio dimensions in the hash distance metric.
-- ``hash_angle_weight`` — float, default ``1.0`` (dimensionless). Per-axis weight on the
-  angle dimension in the hash distance metric.
-- ``inlier_tolerance_px`` — float, default ``2.0`` px. Maximum residual for a
+- ``psf_sigma_px`` — float, packaged value ``1.0`` px. Gaussian PSF sigma for the
+  matched-filter kernel. Matches the typical ungroomed star PSF; per-instrument overrides
+  may tighten or loosen this once the integration library exercises the full instrument
+  set.
+- ``centroid_box_half_px`` — int, packaged value ``3`` px. Half-width of the
+  brightness-weighted moment box around each accepted peak.
+- ``source_isolation_inner_px`` — int, packaged value ``4`` px. Inner radius of the
+  annulus over which a candidate source's isolation is measured.
+- ``source_isolation_outer_px`` — int, packaged value ``6`` px. Outer radius of that
+  annulus; the inner radius may not exceed it.
+- ``source_isolation_max_ratio`` — float, packaged value ``0.5`` (dimensionless). Largest
+  allowed excess of the annulus maximum over the annulus mean, as a fraction of the
+  candidate's own height above that mean. The matched-filter response to a star of sigma 1
+  px is under 2 percent of its peak at 4 px, so a star's ratio is set by the noise; a
+  ridge's is close to 1.
+- ``hash_match_tolerance`` — float, packaged value ``0.05`` (dimensionless). Match radius
+  in the (ratio, ratio, angle_rad) hash space; weighted Euclidean. An empirical value for
+  centroid sigma ~0.1 px against typical triplet scales.
+- ``hash_ratio_weight`` — float, packaged value ``1.0`` (dimensionless). Per-axis weight
+  on the ratio dimensions in the hash distance metric.
+- ``hash_angle_weight`` — float, packaged value ``1.0`` (dimensionless). Per-axis weight
+  on the angle dimension in the hash distance metric.
+- ``inlier_tolerance_px`` — float, packaged value ``2.0`` px. Maximum residual for a
   detection-to-catalog correspondence to count as an inlier under a candidate similarity
   transform.
-- ``pattern_match_min_inliers`` — int, default ``6`` (count). Minimum inlier count for the
-  strong-tier triplet RANSAC to accept a transform; below this the technique tries the
-  wide-offset asterism fallback before returning spurious. The floor is 6 because the RANSAC
-  evaluates thousands of triplet seeds, so a three-inlier coincidence is reachable by chance;
-  six inliers is the level at which a lock over that many trials is statistically decisive.
-  Must be at least 3 (the matcher needs at least one triplet per side).
-- ``wide_offset_enabled`` — int flag, default ``1``. ``1`` enables the wide-offset asterism
-  fallback for sparse few-bright-star fields; ``0`` keeps the strong-tier RANSAC only.
-- ``wide_offset_min_inliers`` — int, default ``3`` (count). Minimum inlier count for a
-  wide-offset lock. Validated to be at least 3 at load time: two stars cannot cross-check a
-  rigid translation, so at least one corroborating star beyond the anchor pair is required.
-- ``wide_offset_anchor_catalog`` — int, default ``3`` (count). Number of brightest
-  photometry-trusted catalog stars used as seed anchors. A ``photometry_saturated`` star is
-  skipped as an anchor (its brightness ordering is uncertain) but can still be a corroborating
-  inlier.
-- ``wide_offset_anchor_detections`` — int, default ``6`` (count). Number of brightest
-  detections paired against each catalog anchor to form the seed offsets. The product with
-  ``wide_offset_anchor_catalog`` bounds the seed (trial) count entering the false-lock model.
-- ``wide_offset_false_lock_budget`` — float, default ``0.01`` (expected count). Maximum
-  expected number of chance locks (of the achieved inlier count, over the evaluated
-  bright-anchor seeds) under a uniform-random-detection null; a candidate is accepted only
-  when its computed expectation falls at or below this. A genuine three-inlier anchor lock on
-  a sparse field sits several orders of magnitude below it, while a two-inlier lock sits above
-  it and is rejected.
-- ``wide_offset_max_residual_rms_px`` — float, default ``1.5`` px. Maximum inlier residual RMS
-  for a wide-offset lock. A lock whose corroborating inliers sit near the match-tolerance edge
-  is a scattered near-chance alignment, not a rigid asterism; genuine locks cluster well
-  inside the tolerance.
-- ``wide_offset_confidence_cap`` — float, default ``0.6`` (dimensionless, in ``[0, 1]``).
-  Post-formula confidence cap for a wide-offset lock. Fewer corroborating stars than a
-  strong-tier match means the result cannot claim the high tier on its own; it must still
-  reach the ensemble's minimum confidence to navigate. 0.6 lands a clean lock in the
-  medium / low tier.
-- ``wide_offset_one_star_enabled`` — int flag, default ``0``. ``1`` enables the
-  single-bright-star wide-offset acquisition (a one-inlier lock from a uniquely-bright anchor
-  pair); ``0`` disables it. Off by default pending an image-library false-lock sweep.
-- ``wide_offset_one_star_catalog_margin_mag`` — float, default ``1.0`` mag. Minimum
+- ``pattern_match_min_inliers`` — int, packaged value ``6`` (count). Minimum inlier count
+  for the strong-tier triplet RANSAC to accept a transform; below this the technique tries
+  the wide-offset asterism fallback before returning spurious. The floor is 6 because the
+  RANSAC evaluates thousands of triplet seeds, so a three-inlier coincidence is reachable
+  by chance; six inliers is the level at which a lock over that many trials is
+  statistically decisive. Must be at least 3 (the matcher needs at least one triplet per
+  side).
+- ``wide_offset_enabled`` — boolean, packaged value ``true``. Whether the wide-offset
+  asterism fallback for sparse few-bright-star fields runs; ``false`` keeps the
+  strong-tier RANSAC only.
+- ``wide_offset_min_inliers`` — int, packaged value ``3`` (count). Minimum inlier count
+  for a wide-offset lock. Validated to be at least 3 at load time: two stars cannot
+  cross-check a rigid translation, so at least one corroborating star beyond the anchor
+  pair is required.
+- ``wide_offset_anchor_catalog`` — int, packaged value ``3`` (count). Number of brightest
+  photometry-trusted catalog stars used as seed anchors. A ``photometry_saturated`` star
+  is skipped as an anchor (its brightness ordering is uncertain) but can still be a
+  corroborating inlier.
+- ``wide_offset_anchor_detections`` — int, packaged value ``6`` (count). Number of
+  brightest detections paired against the catalog anchors to form the seeds. Without a
+  fitted turn, each catalog anchor paired with each of these detections is one seed
+  offset, so the seed (trial) count entering the false-lock model is at most the product
+  of the two anchor counts. With a fitted turn, each pair of catalog anchors is fitted to
+  each ordered pair of these detections instead (`When the camera's turn is fitted`_).
+- ``wide_offset_false_lock_budget`` — float, packaged value ``0.01`` (expected count).
+  Maximum expected number of chance locks (of the achieved inlier count, over the
+  evaluated bright-anchor seeds) under a uniform-random-detection null; a candidate is
+  accepted only when its computed expectation falls at or below this. A genuine
+  three-inlier anchor lock on a sparse field sits several orders of magnitude below it,
+  while a two-inlier lock sits above it and is rejected.
+- ``wide_offset_max_residual_rms_px`` — float, packaged value ``1.5`` px. Maximum inlier
+  residual RMS for a wide-offset lock. A lock whose corroborating inliers sit near the
+  match-tolerance edge is a scattered near-chance alignment, not a rigid asterism; genuine
+  locks cluster well inside the tolerance.
+- ``wide_offset_confidence_cap`` — float, packaged value ``0.6`` (dimensionless, in
+  ``[0, 1]``). Post-formula confidence cap for a wide-offset lock. Fewer corroborating
+  stars than a strong-tier match means the result cannot claim the high tier on its own;
+  it must still reach the ensemble's minimum confidence to navigate. 0.6 lands a clean
+  lock in the medium / low tier.
+- ``wide_offset_one_star_enabled`` — boolean, packaged value ``false``. Whether the
+  single-bright-star wide-offset acquisition (a one-inlier lock from a uniquely-bright
+  anchor pair) runs. It is off in the packaged configuration until an image-library
+  false-lock sweep has been run.
+- ``wide_offset_one_star_catalog_margin_mag`` — float, packaged value ``1.0`` mag. Minimum
   predicted-brightness margin of the catalog anchor over the next predictable star for a
   one-star lock; a smaller margin leaves more than one plausible anchor, so the pairing is
   ambiguous and the lock is refused.
-- ``wide_offset_one_star_detection_margin_ratio`` — float, default ``3.0`` (dimensionless).
-  Minimum peak-DN ratio of the brightest detection to the next for a one-star lock; below this
-  the dominant peak is not uniquely bright and the lock is refused.
-- ``wide_offset_one_star_confidence_cap`` — float, default ``0.4`` (dimensionless, in
-  ``[0, 1]``). Post-formula confidence cap for a one-star lock. A single uncorroborated anchor
-  pairing sits below even the ``>= 3``-inlier wide-offset cap; 0.4 lands a clean one-star lock
-  in the low tier.
-- ``at_edge_tolerance_px`` — float, default ``1.0`` px. A converged offset whose absolute
-  distance from any search-window axis bound falls within this tolerance is flagged
-  :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
-- ``rotation_at_edge_fraction`` — float, default ``0.95`` (dimensionless). When
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` is true, the
-  converged rotation magnitude trips
-  :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` once it crosses
-  this fraction of the per-image
+- ``wide_offset_one_star_detection_margin_ratio`` — float, packaged value ``3.0``
+  (dimensionless). Minimum peak-DN ratio of the brightest detection to the next for a
+  one-star lock; below this the dominant peak is not uniquely bright and the lock is
+  refused.
+- ``wide_offset_one_star_confidence_cap`` — float, packaged value ``0.4`` (dimensionless,
+  in ``[0, 1]``). Post-formula confidence cap for a one-star lock. A single uncorroborated
+  anchor pairing sits below even the ``>= 3``-inlier wide-offset cap; 0.4 lands a clean
+  one-star lock in the low tier.
+- ``at_edge_tolerance_px`` — float, packaged value ``1.0`` px. A converged offset whose
+  absolute distance from any search-window axis bound falls within this tolerance is
+  flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
+- ``rotation_at_edge_fraction`` — float, packaged value ``0.95`` (dimensionless). When
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation` is true,
+  the converged rotation magnitude trips
+  :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` once it
+  crosses this fraction of the per-image
   :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.max_rotation_deg` cap.
-- ``rotation_separability_floor_deg`` — float, default ``0.75`` deg. Roll/translation
-  separability floor: the camera-roll analysis in the simulator performance report shows
-  the matcher cannot separate a roll below ~0.75 deg from a pure translation, so a fitted
-  rotation magnitude below this floor is reported with the rotation-unobservable sentinel
-  variance and the
+- ``rotation_separability_floor_deg`` — float, packaged value ``0.75`` deg.
+  Roll/translation separability floor: the camera-roll analysis in the simulator
+  performance report shows the matcher cannot separate a roll below ~0.75 deg from a pure
+  translation, so a fitted rotation magnitude below this floor is reported with the
+  rotation-unobservable sentinel variance and the
   :attr:`~spindoctor.nav_technique.diagnostics.StarFieldDiagnostics.rotation_below_separability_floor`
   diagnostics flag instead of a confident near-zero value.
-- ``model_error_floor_px`` — float, default ``0.0`` px. Uncalibrated model-error floor,
-  added in quadrature to the reported covariance diagonal
+- ``model_error_floor_px`` — float, packaged value ``0.0`` px. Uncalibrated model-error
+  floor, added in quadrature to the reported covariance diagonal
   (``reported_cov = CRLB-form (+) model_error_floor_px**2``). Captures the SPICE pointing
   residual and body-shape error that the pattern-match residual scatter does not. The
-  default 0.0 is a no-op pending an integration-library calibration sweep.
-- ``psf_refine_enabled`` — int flag, default ``1``. ``1`` enables the PSF-fit re-centroiding
-  of matched inliers; ``0`` keeps the brightness-weighted moment centroid everywhere.
-- ``psf_refine_box_px`` — int, default ``11`` px (odd). Square box side for the PSF fit and
-  the integrated-SNR estimate around each inlier.
-- ``psf_refine_search_limit_px`` — float, default ``2.0`` px. Maximum search distance from
-  the moment centroid for the PSF fit; the moment is already within a pixel of truth.
-- ``psf_refine_snr_max`` — float, default ``30.0`` (dimensionless). Integrated-SNR ceiling
-  for the moment/PSF crossover: an inlier whose box SNR exceeds this keeps its moment
-  centroid (its noise has already fallen below the PSF fit's sub-pixel-phase bias floor);
-  fainter inliers are refined with the PSF fit. The default is tuned to the field-level
-  crossover on a nominal background; elevated read noise or a stray-light gradient pulls the
-  optimum down toward ~16-21 (see the simulator performance report).
+  packaged 0.0 adds nothing until an integration-library calibration sweep sets it.
+- ``psf_refine_enabled`` — boolean, packaged value ``true``. Whether matched inliers are
+  re-centroided by a PSF fit; ``false`` keeps the brightness-weighted moment centroid
+  everywhere.
+- ``psf_refine_box_px`` — int, packaged value ``11`` px. Square box side for the PSF fit
+  and the integrated-SNR estimate around each inlier. An even side, which lacks a center
+  pixel, is refused at load.
+- ``psf_refine_search_limit_px`` — float, packaged value ``2.0`` px. Maximum search
+  distance from the moment centroid for the PSF fit; the moment is already within a pixel
+  of truth.
+- ``psf_refine_snr_max`` — float, packaged value ``30.0`` (dimensionless). Integrated-SNR
+  ceiling for the moment/PSF crossover: an inlier whose box SNR exceeds this keeps its
+  moment centroid (its noise has already fallen below the PSF fit's sub-pixel-phase bias
+  floor); fainter inliers are refined with the PSF fit. The packaged value is tuned to the
+  field-level crossover on a nominal background; elevated read noise or a stray-light
+  gradient pulls the optimum down toward ~16-21 (see the simulator performance report).
 
 Per-instrument overrides
 ------------------------
 
-Per-instrument YAML files in ``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not
+Per-instrument YAML files in ``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not
 override any of these knobs.
 
 Confidence formula
@@ -415,7 +586,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence`. Spec is
-``techniques.StarFieldFromCatalogNav``; consumes attributes off
+``navigation.techniques.star_field_from_catalog``; consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.StarFieldDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
@@ -533,7 +704,9 @@ Call path traced through
    :attr:`~spindoctor.feature.feature.NavFeature.flags`.
 2. Run the matched-filter detection over
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` to find the brightest
-   sources. Cap the catalog and detection cohorts at ``max_sources`` each.
+   sources. Cap the catalog cohort at its ``max_sources`` brightest stars and the
+   detection cohort at ``max_sources`` detections, those agreeing with the catalog beyond
+   chance first.
 3. Compute every catalog and detection triplet's (ratio, ratio, angle) hash. Scan every
    detection-triplet / catalog-triplet pair and keep all candidates whose weighted hash
    distance falls within ``hash_match_tolerance``, sorted for deterministic iteration.
@@ -554,12 +727,14 @@ Call path traced through
    ``psf_refine_snr_max`` integrated-SNR ceiling, replace its moment centroid with a
    maximum-likelihood PSF fit (``obs.star_psf().find_position``, half-pixel-corrected);
    brighter inliers and failed fits keep the moment. Skipped entirely when
-   ``psf_refine_enabled`` is ``0`` or the obs exposes no ``star_psf()``.
+   ``psf_refine_enabled`` is ``false`` or the obs exposes no ``star_psf()``.
 6. Refit on the (refined) inlier correspondences: with ``fit_camera_rotation`` false a
    Tukey-biweight-reweighted mean translation (an unweighted pass seeds the residual scale,
    then one biweight-reweighted pass); with it true, the same two-pass Tukey reweighting
-   drives a Procrustes / Kabsch fit via ``similarity_transform_fit``. The translation is
-   the reported offset.
+   drives a Procrustes / Kabsch fit via ``similarity_transform_fit``. Without rotation the
+   translation is the reported offset. With rotation the translation is restated about
+   the weighted catalog centroid, the search-window test reads it there, and it is
+   converted to the boresight before it is reported (see :doc:`dev_guide_rotation`).
 7. Result-shape branches on
    :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.fit_camera_rotation`:
 

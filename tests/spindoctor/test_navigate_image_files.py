@@ -26,9 +26,11 @@ import pytest
 from filecache import FCPath
 from oops.host import HostFormatError
 from PIL import Image
+from tests.packaged_sections import raw_camera
 from tests.spindoctor.host_stand_ins import HostCall, host_snapshot, place_planets_without_kernels
 
 from spindoctor.annotation import Annotation, Annotations
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.dataset.dataset import ImageFile, ImageFiles
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.nav_orchestrator.image_classifier_result import NavImageClassifierResult
@@ -52,6 +54,7 @@ class _FakeSnapshot:
     """Minimal stand-in for ObsSnapshotInst used by the driver tests."""
 
     model_source = 'spice'
+    config = DEFAULT_CONFIG
 
     def __init__(
         self,
@@ -82,8 +85,11 @@ class _FakeSnapshot:
         # fake uses zero extfov margin so ``extdata`` is the same shape
         # as ``data``.
         self.extdata = self.data
+        self.data_shape_vu = self.data.shape
+        self.extfov_margin_vu = (0, 0)
         self._sensor_mask = np.ones(self.data.shape, bool)
         self.midtime = midtime
+        self.inst_config = raw_camera()
         # Stands in for ObsInst.camera, written to observation.camera.
         self.camera = 'NAC'
         # Stands in for ObsInst.shutter_mode, written to
@@ -118,6 +124,10 @@ class _FakeSnapshot:
             'filters': ('CL1',),
             'exposure_time': 0.05,
         }
+
+    def saturation_level(self) -> float | None:
+        """Return the camera block's saturation level, as an observation of one level does."""
+        return self.inst_config.noise.saturation_dn
 
     def extfov_data_sensor_mask(self) -> np.ndarray:
         """Report every pixel of the extended FOV as live sensor.
@@ -828,6 +838,7 @@ def _make_render_result(
         image_class='clean',
         saturation_frac=0.0,
         missing_frac=0.0,
+        unread_line_frac=0.0,
         noise_sigma=1.0,
         max_dn=10.0,
     )

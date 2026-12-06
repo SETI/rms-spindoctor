@@ -2,15 +2,18 @@
 
 The camera's PSF blurs the entire composed radiance image, so the limb
 gradient, the ring-edge gradient, and every star shape inherit one profile.
-The kernel is a core Gaussian plus a Moffat wing::
+The kernel is a core Gaussian plus a wing::
 
-    K(r) = (1 - w) * G_norm(r; sigma_v, sigma_u) + w * M_norm(r; r0, n)
+    K(r) = (1 - w) * G_norm(r; sigma_v, sigma_u) + w * W_norm(r)
 
+Each camera's entry states the wing's form.  A Moffat wing is
+``(1 + (r / r0)**2) ** (-n / 2)``.  A power-law wing is ``r**-index`` between
+``r_inner`` and ``r_outer``, flat inside ``r_inner`` and zero beyond ``r_outer``.
 Each term is separately normalized to unit sum over the truncation window, so
 ``w`` is exactly the fraction of the kernel's energy in the wing and the whole
 kernel conserves flux.  The Gaussian core is elliptical (``sigma_v`` may differ
-from ``sigma_u``); the Moffat wing is isotropic.  All radii are in detector
-pixels; the kernel is sampled on the oversampled render grid, and the whole
+from ``sigma_u``); the wing is isotropic.  All radii are in detector
+pixels; the kernel is sampled on the render grid, and the whole
 convolution runs there before the box downsample.
 
 A plane is usually zero away from the bodies, rings, and stars.  The blur
@@ -25,13 +28,16 @@ widened by the kernel.  When those areas would add up to at least the frame's
 area widened the same way, the plane is blurred in one piece.
 """
 
-from collections.abc import Mapping
+import dataclasses
 from functools import lru_cache
 
 import numpy as np
+from scipy import fft as sp_fft
 from scipy.signal import fftconvolve
 
+from spindoctor.sim.instruments.schema import MoffatWing, PsfKernel, PsfWing
 from spindoctor.sim.render.optics.lit_clusters import cluster_crop, find_lit_clusters
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -39,51 +45,60 @@ __all__ = [
     'binned_psf_kernel',
     'clear_psf_caches',
     'psf_kernel',
+    'wing_profile',
 ]
 
 
-@lru_cache(maxsize=8)
-def psf_kernel(
-    sigma_v: float,
-    sigma_u: float,
-    w: float,
-    r0: float,
-    n: float,
-    *,
-    truncation_px: int,
-    oversample: int,
-) -> NDArrayFloatType:
-    """Build the core-plus-wing PSF kernel on the oversampled grid.
+def wing_profile(wing: PsfWing, r_det: NDArrayFloatType) -> NDArrayFloatType:
+    """The wing's unnormalized level at each radius.
 
     Parameters:
-        sigma_v: Gaussian core sigma along v, in detector pixels.
-        sigma_u: Gaussian core sigma along u, in detector pixels.
-        w: Wing energy fraction in [0, 1] (the Moffat term's total weight).
-        r0: Moffat core radius in detector pixels.
-        n: Moffat index.
-        truncation_px: Kernel half-width in detector pixels.
-        oversample: Oversampling factor of the render grid.
+        wing: The wing's form and parameters, radii in detector pixels.
+        r_det: The radii, in detector pixels.
 
     Returns:
-        A ``(2*truncation_px*os + 1)`` square kernel summing to 1.0.
+        The wing's level at each radius, 1 at the center.
     """
-    radius_os = int(truncation_px) * int(oversample)
-    offsets = np.arange(-radius_os, radius_os + 1, dtype=np.float64)
-    dv_os, du_os = np.meshgrid(offsets, offsets, indexing='ij')
-    # The kernel is sampled on the oversampled grid but parameterized in
-    # detector pixels, so convert each subsample offset back to detector units.
-    dv_det = dv_os / oversample
-    du_det = du_os / oversample
+    if isinstance(wing, MoffatWing):
+        moffat: NDArrayFloatType = (1.0 + (r_det / wing.r0) ** 2) ** (-wing.n / 2.0)
+        return moffat
+    # Flat inside r_inner, r**-index out to r_outer, and zero beyond it.
+    falling = (np.maximum(r_det, wing.r_inner) / wing.r_inner) ** (-wing.index)
+    power: NDArrayFloatType = np.where(r_det <= wing.r_outer, falling, 0.0)
+    return power
+
+
+@lru_cache(maxsize=8)
+def psf_kernel(kernel: PsfKernel, *, truncation_px: int, grid: RenderGrid) -> NDArrayFloatType:
+    """Build the core-plus-wing PSF kernel on the render grid.
+
+    Parameters:
+        kernel: The kernel, radii in detector pixels.
+        truncation_px: Kernel half-width in detector pixels.
+        grid: The render grid the kernel is sampled on.
+
+    Returns:
+        A square kernel summing to 1.0, ``truncation_px`` detector pixels converted to
+        render pixels on each side of its center.
+    """
+    sigma_v, sigma_u, w = float(kernel.sigma_v), float(kernel.sigma_u), float(kernel.w)
+    radius = grid.to_render_count(truncation_px)
+    offsets = np.arange(-radius, radius + 1, dtype=np.float64)
+    dv_render, du_render = np.meshgrid(offsets, offsets, indexing='ij')
+    # The kernel is sampled on the render grid but parameterized in detector
+    # pixels, so each render-pixel offset converts back to detector units.
+    dv_det = grid.to_detector(dv_render)
+    du_det = grid.to_detector(du_render)
 
     gaussian = np.exp(-0.5 * ((dv_det / sigma_v) ** 2 + (du_det / sigma_u) ** 2))
     gaussian /= gaussian.sum()
 
     r_det = np.sqrt(dv_det**2 + du_det**2)
-    moffat = (1.0 + (r_det / r0) ** 2) ** (-n / 2.0)
-    moffat /= moffat.sum()
+    wing = wing_profile(kernel.wing, r_det)
+    wing /= wing.sum()
 
-    kernel: NDArrayFloatType = (1.0 - w) * gaussian + w * moffat
-    return kernel
+    image: NDArrayFloatType = (1.0 - w) * gaussian + w * wing
+    return image
 
 
 def clear_psf_caches() -> None:
@@ -95,13 +110,9 @@ def apply_psf(
     signal: NDArrayFloatType,
     point_e: NDArrayFloatType,
     *,
-    sigma_v: float,
-    sigma_u: float,
-    w: float,
-    r0: float,
-    n: float,
+    kernel: PsfKernel,
     truncation_px: int,
-    oversample: int,
+    grid: RenderGrid,
 ) -> None:
     """Convolve the signal and point-source planes with the PSF kernel in place.
 
@@ -111,27 +122,51 @@ def apply_psf(
     docstring describes.
 
     Parameters:
-        signal: The oversampled intensive-signal plane, modified in place.
-        point_e: The oversampled point-source plane, modified in place.
-        sigma_v: Gaussian core sigma along v, in detector pixels.
-        sigma_u: Gaussian core sigma along u, in detector pixels.
-        w: Wing energy fraction in [0, 1].
-        r0: Moffat core radius in detector pixels.
-        n: Moffat index.
+        signal: The intensive-signal plane on the render grid, modified in place.
+        point_e: The point-source plane on the render grid, modified in place.
+        kernel: The kernel, radii in detector pixels.
         truncation_px: Kernel half-width in detector pixels.
-        oversample: Oversampling factor of the render grid.
+        grid: The render grid the planes are on.
     """
-    kernel = psf_kernel(
-        float(sigma_v),
-        float(sigma_u),
-        float(w),
-        float(r0),
-        float(n),
-        truncation_px=int(truncation_px),
-        oversample=int(oversample),
-    )
-    _blur_plane(signal, kernel)
-    _blur_plane(point_e, kernel)
+    image = psf_kernel(kernel, truncation_px=int(truncation_px), grid=grid)
+    _blur_plane(signal, image)
+    _blur_plane(point_e, image)
+
+
+def _full_convolution(image: NDArrayFloatType, kernel: NDArrayFloatType) -> NDArrayFloatType:
+    """The full linear convolution of an image with a kernel, by FFT.
+
+    These are the steps ``scipy.signal.fftconvolve`` takes for two real 2-D arrays,
+    so the result is the same to the last bit, without its copies: the spectra are
+    multiplied in place when the product keeps the image spectrum's type, the inverse
+    transform may reuse the product's memory, and the result is a view of the inverse
+    transform.  On an oversampled frame each of those copies costs about as much as a
+    transform.  An image or kernel one pixel wide or tall goes to ``fftconvolve``
+    itself, which transforms only the axes along which both are longer than one
+    pixel, and multiplies when there are none.
+
+    Parameters:
+        image: The image.
+        kernel: The kernel.
+
+    Returns:
+        The ``(rows + kernel rows - 1, columns + kernel columns - 1)`` convolution.
+    """
+    if 1 in image.shape or 1 in kernel.shape:
+        whole: NDArrayFloatType = fftconvolve(image, kernel)
+        return whole
+    shape = [image.shape[axis] + kernel.shape[axis] - 1 for axis in (0, 1)]
+    fshape = [sp_fft.next_fast_len(size, True) for size in shape]
+    spectrum = sp_fft.rfftn(image, fshape, axes=[0, 1])
+    kernel_spectrum = sp_fft.rfftn(kernel, fshape, axes=[0, 1])
+    if spectrum.dtype == np.result_type(spectrum, kernel_spectrum):
+        spectrum *= kernel_spectrum
+    else:
+        # A float32 image's spectrum is complex64; fftconvolve multiplies it by the
+        # float64 kernel's in complex128, and so does this.
+        spectrum = spectrum * kernel_spectrum
+    full: NDArrayFloatType = sp_fft.irfftn(spectrum, fshape, axes=[0, 1], overwrite_x=True)
+    return full[: shape[0], : shape[1]]
 
 
 def _blur_plane(plane: NDArrayFloatType, kernel: NDArrayFloatType) -> None:
@@ -152,12 +187,17 @@ def _blur_plane(plane: NDArrayFloatType, kernel: NDArrayFloatType) -> None:
         (v.stop - v.start + 2 * half) * (u.stop - u.start + 2 * half) for v, u in clusters.boxes
     )
     if cluster_area >= (size_v + 2 * half) * (size_u + 2 * half):
-        plane[:] = fftconvolve(plane, kernel, mode='same')
+        # The 'same' convolution is the full one less ``half`` on every side.
+        plane[:] = _full_convolution(plane, kernel)[half : half + size_v, half : half + size_u]
         return
-    source = plane.copy()
+    # Every crop is blurred before the plane is written, so each reads the plane as it
+    # was, without a copy of the whole plane.
+    blurs = [
+        _full_convolution(cluster_crop(clusters, plane, index, rows, cols), kernel)
+        for index, (rows, cols) in enumerate(clusters.boxes)
+    ]
     plane[:] = 0.0
-    for index, (rows, cols) in enumerate(clusters.boxes):
-        blurred = fftconvolve(cluster_crop(clusters, source, index, rows, cols), kernel)
+    for (rows, cols), blurred in zip(clusters.boxes, blurs, strict=True):
         # The full convolution's first sample sits ``half`` pixels before the
         # crop; clip it to the frame.
         out_v = slice(max(rows.start - half, 0), min(rows.stop + half, size_v))
@@ -170,23 +210,32 @@ def _blur_plane(plane: NDArrayFloatType, kernel: NDArrayFloatType) -> None:
         ]
 
 
-def binned_psf_kernel(kernel: Mapping[str, float], binning: int) -> dict[str, float]:
+def binned_psf_kernel(kernel: PsfKernel, binning: int) -> PsfKernel:
     """A native PSF kernel restated in pixels binned by ``binning``.
 
-    The radii (``sigma_v``, ``sigma_u``, ``r0``) shrink by the factor; the wing
-    energy fraction ``w`` and the wing index ``n`` are dimensionless.  The
-    binned pixel's own b-by-b box is the render grid's pixel integration, so
-    it needs no term here.
+    The radii (the core's sigmas and the wing's radii) shrink by the factor; the wing
+    energy fraction ``w`` and the wing's index are dimensionless.  The binned pixel's
+    own b-by-b box is the render grid's pixel integration, so the kernel leaves it out.
 
     Parameters:
         kernel: The native kernel, radii in native pixels.
         binning: The binning factor.
 
     Returns:
-        A new kernel mapping in binned pixels.
+        The kernel in binned pixels.
     """
-    scaled = dict(kernel)
-    for radius in ('sigma_v', 'sigma_u', 'r0'):
-        if radius in scaled:
-            scaled[radius] = float(scaled[radius]) / binning
-    return scaled
+    wing: PsfWing
+    if isinstance(kernel.wing, MoffatWing):
+        wing = dataclasses.replace(kernel.wing, r0=kernel.wing.r0 / binning)
+    else:
+        wing = dataclasses.replace(
+            kernel.wing,
+            r_inner=kernel.wing.r_inner / binning,
+            r_outer=kernel.wing.r_outer / binning,
+        )
+    return dataclasses.replace(
+        kernel,
+        sigma_v=kernel.sigma_v / binning,
+        sigma_u=kernel.sigma_u / binning,
+        wing=wing,
+    )

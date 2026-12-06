@@ -2,16 +2,18 @@
 
 Renders a body from operator-supplied geometric parameters (center, axes,
 rotation, lighting) rather than from SPICE.  Used by the simulated-image
-GUI to compose synthetic test scenes; the rendered body becomes a
-``BODY_DISC`` ``NavFeature`` that the standard pipeline can navigate
-against.  A well-resolved low-phase body also emits a ``LIMB_ARC``, and a
-body at appreciable phase emits a ``TERMINATOR_ARC``; both arcs are built by
-:mod:`spindoctor.nav_model.simulated.body_arcs`, which describes how they
-match the SPICE-backed ``NavModelBody``.
+GUI to compose synthetic test scenes; the rendered body becomes the features
+that the standard pipeline navigates against.  A body whose lit
+limb is long and precise enough emits a ``LIMB_ARC``, joined by a ``BODY_DISC``
+when enough of the disc is lit and in view, and a body at appreciable phase emits a
+``TERMINATOR_ARC``; both arcs are built by
+:mod:`spindoctor.nav_model.simulated.body_arcs`, which describes how they match the
+SPICE-backed ``NavModelBody``.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from typing import TYPE_CHECKING, Any
 
@@ -25,7 +27,11 @@ from spindoctor.feature.flags import BodyDiscFlags
 from spindoctor.feature.geometry import BodyDiscGeometry
 from spindoctor.nav_model.body_shape import load_body_shape
 from spindoctor.nav_model.nav_model import NavModel
-from spindoctor.nav_model.nav_model_body import BODY_DISC_MAX_OVERFLOW_FRACTION, TITAN_BODY_NAME
+from spindoctor.nav_model.nav_model_body import (
+    BODY_DISC_MAX_OVERFLOW_FRACTION,
+    BODY_DISC_MIN_VISIBLE_LIT_FRACTION,
+    TITAN_BODY_NAME,
+)
 from spindoctor.nav_model.nav_model_body_base import BODY_BLOB_MIN_DIAMETER_PX, NavModelBodyBase
 from spindoctor.nav_model.simulated.body_arcs import (
     BodyArcInputs,
@@ -35,12 +41,12 @@ from spindoctor.nav_model.simulated.body_arcs import (
 from spindoctor.nav_model.simulated.predicted_body import (
     PredictedBody,
     predicted_canvas_px,
-    predicted_center_vu,
     predicted_reach_px,
     predicted_silhouette,
     render_predicted_body,
 )
 from spindoctor.obs import ObsSnapshotInst
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX, containing_pixel
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.time import now_dt
@@ -73,6 +79,33 @@ def _silhouette_diameter_px(body_mask: NDArrayBoolType) -> float:
     v_extent = float(v_indices[-1] - v_indices[0] + 1)
     u_extent = float(u_indices[-1] - u_indices[0] + 1)
     return max(v_extent, u_extent)
+
+
+def _km_per_pixel_at_limb(nav_body: IdealizedBody, body_name: str, config: Config) -> float:
+    """The simulated body's physical scale at the limb, in km per pixel.
+
+    The SPICE-backed body model reads the scale from the observation's geometry.  A
+    simulated body takes the scene's ``km_per_pixel`` when the scene states it.
+    Otherwise a body that is listed in the navigator's body-shape table with
+    ``radii_km`` stands for that body at its drawn size: the scale is the mean of its
+    radii over the mean of its semi-axes in pixels.  Any other body lacks a physical
+    size, and the scale is 0.
+
+    Parameters:
+        nav_body: The body's entry in the navigator view.
+        body_name: The upper-case body name that keys the body-shape table.
+        config: Configuration holding the body-shape table.
+
+    Returns:
+        The scale in km per pixel, or 0 when the body lacks a physical size.
+    """
+    if nav_body.km_per_pixel is not None:
+        return float(nav_body.km_per_pixel)
+    entry = config.sky.body_shape.get(body_name)
+    if entry is None or entry.radii_km is None:
+        return 0.0
+    semi_axes_px = nav_body.semi_axes_px()
+    return (sum(entry.radii_km) / len(entry.radii_km)) / (sum(semi_axes_px) / len(semi_axes_px))
 
 
 def _tight_bbox_extfov(
@@ -124,9 +157,8 @@ class NavModelBodySimulated(NavModelBodyBase):
 
     Attributes:
         apply_limb_emission_gates: When ``True`` (the default) the LIMB_ARC
-            is emitted only for a well-resolved, low-phase body (the
-            navigation-policy gates of
-            :func:`~spindoctor.nav_model.simulated.body_arcs.build_limb_arc_feature`).
+            is emitted by the SPICE-backed body model's emission rule
+            (:func:`~spindoctor.nav_model.simulated.body_arcs.limb_arc_allowed`).
             Measurement callers (the realism match) set this to ``False``:
             the silhouette geometry exists regardless of whether a limb fit
             would be reliable, so the gates-off path skips those gates and
@@ -138,30 +170,13 @@ class NavModelBodySimulated(NavModelBodyBase):
         obs: Observation containing image geometry (used for output shapes
             and extfov margins).
         body_name: Logical body name used in metadata and labels.
-        nav_body: One body's entry in the navigator view, from the
-            ``obs.nav_params['bodies']`` list, which carries no
-            truth keys.  Expected keys:
-
-            - ``name``
-            - ``center_v``, ``center_u`` (pixel coordinates of the center)
-            - ``range_km`` (km; subject distance, defaults to inf)
-            - ``semi_a_px``, ``semi_b_px``, ``semi_c_px`` (pixels; the
-              ellipsoid's semi-axes)
-            - ``rotation_z`` (deg; rotation about the line of sight)
-            - ``sub_observer_lat_deg`` (deg; latitude of the sub-observer point,
-              positive when the north pole, along semi-axis a, tips toward the
-              observer)
-            - ``illumination_angle`` (deg)
-            - ``phase_angle`` (deg)
-
-            Built by ``instances_for_obs``, the entry has no crater or
-            anti-aliasing keys, since they are truth.  A direct caller may
-            pass them; they are ignored, and anti-aliasing is always maximal
-            here.
+        nav_body: One body of the navigator view, from ``obs.nav_params.bodies``.  Its
+            type holds only idealized fields: the center, range (the subject
+            distance, infinite when unset), semi-axes, pose, and lighting.
+            Anti-aliasing is always maximal here.
         config: Optional ``Config`` override.
-        sibling_bodies: Idealized parameter dicts of the OTHER bodies in the
-            same scene (from the same filtered ``nav_params['bodies']`` list
-            this body came from).  A sibling with an explicitly nearer
+        sibling_bodies: The OTHER bodies of the same navigator view (from the same
+            ``nav_params.bodies`` this body came from).  A sibling with an explicitly nearer
             ``range_km`` occludes this body's predicted limb / terminator
             arcs: occluded vertices are dropped from the emitted polylines
             and the visible-arc fractions report the loss, mirroring how the
@@ -175,16 +190,16 @@ class NavModelBodySimulated(NavModelBodyBase):
         name: str,
         obs: ObsSnapshotInst,
         body_name: str,
-        nav_body: dict[str, Any],
+        nav_body: IdealizedBody,
         *,
         config: Config | None = None,
-        sibling_bodies: list[dict[str, Any]] | None = None,
+        sibling_bodies: list[IdealizedBody] | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
         self.apply_limb_emission_gates: bool = True
         self._body_name = body_name.upper()
-        self._nav_body: dict[str, Any] = dict(nav_body)
-        self._sibling_bodies: list[dict[str, Any]] = [dict(s) for s in sibling_bodies or []]
+        self._nav_body = nav_body
+        self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
         self._model_img: NDArrayFloatType | None = None
         self._body_mask: NDArrayBoolType | None = None
         self._occluder_mask: NDArrayBoolType | None = None
@@ -194,16 +209,15 @@ class NavModelBodySimulated(NavModelBodyBase):
         self._subject_range_km: float = float('inf')
         self._bbox_extfov_vu: tuple[int, int, int, int] = (0, 0, 0, 0)
         self._overflow_fraction: float = 1.0
+        self._visible_lit_fraction: float = 0.0
         self._arc_inputs: BodyArcInputs | None = None
 
     @classmethod
-    def instances_for_obs(
-        cls, obs: ObsSnapshotInst, *, config: Config | None = None
-    ) -> list[NavModel]:
+    def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
         """Build one simulated body model per body of a simulated obs.
 
         Reads the per-body entries of the navigator view
-        (``obs.nav_params['bodies']``) -- never the full scene, whose truth
+        (``obs.nav_params.bodies``) -- never the full scene, whose truth
         keys stay behind the information boundary.
 
         A scene body may carry a ``nav_override`` mapping: the renderer draws
@@ -230,29 +244,28 @@ class NavModelBodySimulated(NavModelBodyBase):
 
         Parameters:
             obs: Observation snapshot.
-            config: Configuration passed to the constructed instances.  None
-                uses ``DEFAULT_CONFIG``.
+            config: Configuration passed to the constructed instances.
 
         Returns:
             One ``NavModelBodySimulated`` per non-Titan body in the sim
             scene.
         """
         nav_params = getattr(obs, 'nav_params', None)
-        if not isinstance(nav_params, dict):
+        if not isinstance(nav_params, NavigatorScene):
             return []
-        bodies = [bp for bp in nav_params.get('bodies', []) if isinstance(bp, dict)]
+        bodies = nav_params.bodies or ()
         out: list[NavModel] = []
-        for index, body_params in enumerate(bodies):
-            body_name = str(body_params.get('name', 'SIM-BODY'))
+        for index, body in enumerate(bodies):
+            body_name = body.name_at(index)
             if body_name.upper() == TITAN_BODY_NAME:
                 continue
-            siblings = [dict(bp) for j, bp in enumerate(bodies) if j != index]
+            siblings = [other for j, other in enumerate(bodies) if j != index]
             out.append(
                 cls(
                     f'body_sim:{body_name}',
                     obs,
                     body_name,
-                    dict(body_params),
+                    body,
                     config=config,
                     sibling_bodies=siblings,
                 )
@@ -281,7 +294,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         *,
         size: tuple[int, int] | None = None,
         center: tuple[float, float] | None = None,
-        params: dict[str, Any] | None = None,
+        params: IdealizedBody | None = None,
     ) -> PredictedBody:
         """Render a body's data-coordinate image and silhouette at the given phase angle.
 
@@ -302,8 +315,8 @@ class NavModelBodySimulated(NavModelBodyBase):
                 puts a body that states no center at the center of the
                 observation's data shape whatever canvas is given.  Every
                 caller that passes a canvas passes its center too.
-            params: Optional body-parameter dict to render instead of this
-                model's own ``nav_body``.  The overflow fraction renders a
+            params: Optional body to render instead of this model's own
+                ``nav_body``.  The overflow fraction renders a
                 downscaled copy of the body through this.
 
         Returns:
@@ -315,7 +328,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             p,
             phase_angle_rad,
             shape_vu=data_shape_vu if size is None else size,
-            center_vu=predicted_center_vu(p, data_shape_vu) if center is None else center,
+            center_vu=p.center_vu(data_shape_vu) if center is None else center,
         )
 
     def _render(self) -> None:
@@ -325,8 +338,9 @@ class NavModelBodySimulated(NavModelBodyBase):
         data_size_u = int(self.obs.data_shape_u)
         ext_margin_v = int(self.obs.extfov_margin_v)
         ext_margin_u = int(self.obs.extfov_margin_u)
-        phase_angle_rad = float(np.radians(p.get('phase_angle', 0.0)))
-        center_v, center_u = predicted_center_vu(p, (data_size_v, data_size_u))
+        phase_angle_deg = float(0.0 if p.phase_angle is None else p.phase_angle)
+        phase_angle_rad = float(np.radians(phase_angle_deg))
+        center_v, center_u = p.center_vu((data_size_v, data_size_u))
         prediction = self._render_prediction(phase_angle_rad)
         sim_img = prediction.image
         body_mask = prediction.silhouette
@@ -352,7 +366,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             center_v - PIXEL_CENTER_TO_CORNER_PX + ext_margin_v,
             center_u - PIXEL_CENTER_TO_CORNER_PX + ext_margin_u,
         )
-        self._subject_range_km = float(p.get('range_km', float('inf')))
+        self._subject_range_km = float('inf') if p.range_km is None else float(p.range_km)
         self._occluder_mask = self._compute_occluder_mask()
         # Predicted disc diameter: the longer pixel extent of the rendered
         # silhouette.  Drives the BODY_BLOB emission gate and covariance.
@@ -361,6 +375,19 @@ class NavModelBodySimulated(NavModelBodyBase):
             int(np.count_nonzero(body_mask)), phase_angle_rad, center_v, center_u
         )
         self._metadata['overflow_fraction'] = self._overflow_fraction
+        # The SPICE-backed model's lit fraction: the lit, in-sensor pixels a nearer
+        # sibling leaves in view, over the whole predicted silhouette.  The
+        # silhouette here holds only its in-sensor part, so the whole count is that
+        # part over the in-sensor share, 1 minus the overflow.
+        visible_lit_mask = lit_mask_full
+        if self._occluder_mask is not None:
+            visible_lit_mask = lit_mask_full & ~self._occluder_mask
+        in_sensor_pixels = max(int(np.count_nonzero(body_mask)), 1)
+        self._visible_lit_fraction = (
+            int(np.count_nonzero(visible_lit_mask))
+            * (1.0 - self._overflow_fraction)
+            / in_sensor_pixels
+        )
         # Tight extfov-coord bounding box around the body silhouette (plus
         # slop), matching the convention of the SPICE-backed ``NavModelBody``.
         # A whole-frame bbox would make ``BodyBlobNav`` integrate its observed
@@ -374,12 +401,11 @@ class NavModelBodySimulated(NavModelBodyBase):
             extfov_shape=(model_img_full.shape[0], model_img_full.shape[1]),
             diameter_px=self._predicted_diameter_px,
         )
-        # Physical scale at the limb.  The sim FOV is a dummy flat FOV with no
-        # real angular scale, so km/pixel is only known when the scene states
-        # it explicitly; absent that it stays 0, which makes the shared
-        # phase-irregularity factor collapse to 0 (the regular-body case).
-        self._km_per_pixel_at_limb = float(p.get('km_per_pixel', 0.0))
-        phase_angle_deg = float(p.get('phase_angle', 0.0))
+        # Physical scale at the limb.  The sim FOV is a dummy flat FOV without a
+        # real angular scale, so the scale comes from the scene or the body's
+        # catalog radii.  It drives the limb emission rule and the shared
+        # phase-irregularity factor; at 0 that factor is 0 (the regular-body case).
+        self._km_per_pixel_at_limb = _km_per_pixel_at_limb(p, self._body_name, self._config)
         self._metadata['phase_angle_deg'] = phase_angle_deg
         self._metadata['predicted_diameter_px'] = float(self._predicted_diameter_px)
         self._arc_inputs = BodyArcInputs(
@@ -396,6 +422,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             bbox_extfov_vu=self._bbox_extfov_vu,
             subject_range_km=self._subject_range_km,
             predicted_diameter_px=self._predicted_diameter_px,
+            km_per_pixel_at_limb=self._km_per_pixel_at_limb,
             phase_angle_deg=phase_angle_deg,
             render=self._render_prediction,
             silhouette_boundary=self._compute_limb_mask_from_body_mask,
@@ -451,10 +478,12 @@ class NavModelBodySimulated(NavModelBodyBase):
             total = float(np.count_nonzero(full.silhouette))
         else:
             small = math.ceil(canvas / factor)
-            scaled = dict(p)
-            for axis in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
-                if axis in scaled:
-                    scaled[axis] = float(scaled[axis]) / factor
+            scaled = dataclasses.replace(
+                p,
+                semi_a_px=None if p.semi_a_px is None else float(p.semi_a_px) / factor,
+                semi_b_px=None if p.semi_b_px is None else float(p.semi_b_px) / factor,
+                semi_c_px=None if p.semi_c_px is None else float(p.semi_c_px) / factor,
+            )
             small_render = self._render_prediction(
                 phase_angle_rad,
                 size=(small, small),
@@ -467,20 +496,22 @@ class NavModelBodySimulated(NavModelBodyBase):
     def to_features(self, context: NavContext) -> list[NavFeature]:
         """Emit the body's NavFeatures.
 
-        Emits a ``BODY_DISC`` carrying the rendered template (for the
-        correlation technique) unless more than
-        :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION`
-        of the predicted silhouette falls outside the sensor.  Also emits a
-        ``BODY_BLOB`` whenever the predicted silhouette is large enough and its
-        overflow is at most the ``bodies`` configuration value
-        ``blob_max_overflow_fraction`` -- the lit-weighted centroid is
-        orientation-independent, so it is the technique that navigates small,
-        high-phase, or irregular bodies that the disc correlation cannot.  A
-        well-resolved low-phase body adds a ``LIMB_ARC``; a body at appreciable
-        phase adds a ``TERMINATOR_ARC`` (the lit/unlit boundary interior to the
-        disc), each matching the SPICE-backed body model's gate rules.  Both
-        overflow gates are the SPICE-backed model's, read from this model's
-        own predicted silhouette.
+        A body whose lit limb is long and precise enough emits a ``LIMB_ARC``, and a body
+        at appreciable phase emits a ``TERMINATOR_ARC`` (the lit/unlit boundary interior
+        to the disc), each by the SPICE-backed body model's gate rules.  A
+        ``BODY_DISC`` carrying the rendered template (for the correlation technique)
+        follows that model's rule too: it accompanies the ``LIMB_ARC`` when at least
+        :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MIN_VISIBLE_LIT_FRACTION`
+        of the predicted silhouette is lit, in the sensor, and in view past any nearer
+        sibling, and at most
+        :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION` of
+        the silhouette falls outside the sensor.  A ``BODY_BLOB`` is emitted whenever the
+        predicted silhouette is large enough and its overflow is at most the ``bodies``
+        configuration value ``blob_max_overflow_fraction`` -- the lit-weighted centroid
+        is orientation-independent, so it is the technique that navigates small,
+        high-phase, or irregular bodies that the disc correlation cannot.  Both overflow
+        gates are the SPICE-backed model's, read from this model's own predicted
+        silhouette.
         """
         arc_inputs = self._arc_inputs
         if arc_inputs is None:
@@ -503,7 +534,21 @@ class NavModelBodySimulated(NavModelBodyBase):
             visible_disc = int(np.count_nonzero(template_mask))
             disc_visible_fraction = visible_disc / max(total_disc, 1)
         features: list[NavFeature] = []
-        if self._overflow_fraction <= BODY_DISC_MAX_OVERFLOW_FRACTION:
+        shape = load_body_shape(self._body_name, config=self._config)
+        limb_feature = build_limb_arc_feature(
+            arc_inputs, apply_emission_gates=self.apply_limb_emission_gates
+        )
+        # The SPICE-backed model's disc rule: the disc only accompanies a limb, so
+        # the limb rule also withholds a resolved highly_irregular body's disc.
+        if limb_feature is None:
+            self._logger.info('BODY_DISC withheld: the LIMB_ARC of %s is withheld', self._body_name)
+        elif self._visible_lit_fraction < BODY_DISC_MIN_VISIBLE_LIT_FRACTION:
+            self._logger.info(
+                'BODY_DISC withheld: visible lit fraction %.3f is below %.3f',
+                self._visible_lit_fraction,
+                BODY_DISC_MIN_VISIBLE_LIT_FRACTION,
+            )
+        elif self._overflow_fraction <= BODY_DISC_MAX_OVERFLOW_FRACTION:
             features.append(
                 NavFeature(
                     feature_id=f'body_disc:{self._body_name}',
@@ -520,7 +565,7 @@ class NavModelBodySimulated(NavModelBodyBase):
                     preferred_filter=NavFilterSpec(kind=NavFilterKind.NONE),
                     reliability=disc_visible_fraction,
                     reliability_reasons=NavReliabilityBreakdown(
-                        visible_lit_fraction=disc_visible_fraction,
+                        visible_lit_fraction=self._visible_lit_fraction,
                         overflow_fraction=self._overflow_fraction,
                     ),
                     usable_types=frozenset({NavFeatureType.BODY_DISC}),
@@ -537,7 +582,6 @@ class NavModelBodySimulated(NavModelBodyBase):
                 self._overflow_fraction,
                 BODY_DISC_MAX_OVERFLOW_FRACTION,
             )
-        shape = load_body_shape(self._body_name, config=self._config)
         blob_min_px = max(BODY_BLOB_MIN_DIAMETER_PX, shape.min_blob_diameter_px)
         if self._predicted_diameter_px >= blob_min_px:
             if self._blob_overflow_ok():
@@ -551,9 +595,6 @@ class NavModelBodySimulated(NavModelBodyBase):
                     self._overflow_fraction,
                     self._blob_max_overflow_fraction(),
                 )
-        limb_feature = build_limb_arc_feature(
-            arc_inputs, apply_emission_gates=self.apply_limb_emission_gates
-        )
         if limb_feature is not None:
             features.append(limb_feature)
         terminator_feature = build_terminator_arc_feature(arc_inputs)
@@ -578,11 +619,11 @@ class NavModelBodySimulated(NavModelBodyBase):
         # Occlusion requires a known depth order: without the subject's own
         # explicit range there is nothing to compare against, so no sibling is
         # treated as nearer and the template is left whole rather than erased.
-        if 'range_km' not in self._nav_body:
+        own_range = self._nav_body.range_km
+        if own_range is None:
             return None
-        own_range = float(self._nav_body['range_km'])
         occluders = [
-            s for s in self._sibling_bodies if 'range_km' in s and float(s['range_km']) < own_range
+            s for s in self._sibling_bodies if s.range_km is not None and s.range_km < own_range
         ]
         if not occluders:
             return None

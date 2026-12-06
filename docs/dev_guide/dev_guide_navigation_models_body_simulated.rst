@@ -13,9 +13,8 @@ techniques consume:
 
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC` carrying the
   rendered template, for :class:`~spindoctor.nav_technique.nav_technique_body_disc.BodyDiscCorrelateNav`,
-  unless more than
-  :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION` of the
-  predicted silhouette falls outside the sensor;
+  alongside the LIMB_ARC when enough of the disc is lit and in view (see *Limb and disc
+  emission rule* below);
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_BLOB` (the orientation-free
   lit-weighted centroid, built by the shared
   :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`) when the predicted
@@ -23,8 +22,8 @@ techniques consume:
   configuration value ``blob_max_overflow_fraction``, for
   :class:`~spindoctor.nav_technique.nav_technique_body_blob.BodyBlobNav`;
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.LIMB_ARC` (the lit part of the
-  silhouette boundary as a vertex polyline with outward normals) when the body is well
-  resolved (diameter at least 100 px) and at low phase (at most 60 degrees), for
+  silhouette boundary as a vertex polyline with outward normals) when the SPICE-backed
+  body model's limb rule allows it (see *Limb and disc emission rule* below), for
   :class:`~spindoctor.nav_technique.nav_technique_body_limb.BodyLimbNav`;
 - a :data:`~spindoctor.feature.feature_type.NavFeatureType.TERMINATOR_ARC` (the lit/unlit
   boundary *interior* to the disc, as a vertex polyline whose outward normals point from the
@@ -34,15 +33,16 @@ techniques consume:
 
 The terminator is distinct from the limb: the limb is the silhouette edge against sky,
 while the terminator cuts *across* the disc where the lit hemisphere meets the unlit one.
-The predicted night side is black, so the body mask comes from the geometry: the pixels
-the outline touches, lit or not (:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage`
-for an ellipsoid, the mesh renderer's coverage for a mesh). The SPICE-backed model's
-prediction differs here: it adds 0.05 to its Lambert brightness over the whole body, so its
-night side is a 0.05 pedestal under a lit maximum of 1.05. The limb keeps the silhouette
+The prediction follows the SPICE-backed model's brightness: it adds 0.05 to the Lambert
+brightness over the whole body, so the night side is a 0.05 pedestal under a lit maximum of
+1.05, and a body with no lit pixel is a flat 0.01. The brightness does not mark the lit
+region, so the body mask comes from the geometry: the pixels the outline touches, lit or not
+(:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` for an ellipsoid, the mesh
+renderer's coverage for a mesh). The simulated image itself keeps its night side black. The limb keeps the silhouette
 boundary pixels whose mean angle of incidence is below 90 deg, the rule the SPICE-backed
 model uses for its lit region
 (:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_lit` for an ellipsoid). The terminator
-polyline is the pixels brighter than zero adjacent to the interior unlit disc, with the
+polyline is the lit pixels adjacent to the interior unlit disc, with the
 limb ring excluded so the polyline stays interior to the disc -- except at the
 cusp-adjacent vertices of a very thin crescent, where terminator and limb meet within a
 pixel and a handful of vertices land on the silhouette (the SPICE-backed model's sampler
@@ -53,7 +53,7 @@ gates mirror the SPICE-backed :class:`~spindoctor.nav_model.nav_model_body.NavMo
 suppresses the terminator of a resolved ``highly_irregular`` body), so a simulated body
 offers the same feature set a real one would. The terminator technique is sim-fitted on
 these emissions (2026-07-18 campaign; the fit came out single-class, so its formula is a
-low plateau -- see ``config_510_techniques.yaml``), and a terminator fix stays
+low plateau -- see ``config_300_navigation_techniques.yaml``), and a terminator fix stays
 ``confidence_provisional``: the realism match has no terminator-side rise-width verdict,
 which is the condition on which trust in its confidences depends.
 
@@ -120,8 +120,9 @@ Configuration
 =============
 
 The simulated body model consumes no YAML configuration of its own; every parameter comes
-in via the per-body entry of the observation's navigator view
-(``obs.nav_params['bodies']``, see :doc:`dev_guide_simulator`). Expected keys:
+in via one body of the observation's navigator view (``obs.nav_params.bodies``, see
+:doc:`dev_guide_simulator`), an :class:`~spindoctor.sim.scene.idealized.IdealizedBody`.
+Its fields:
 
 - ``name`` — body label used in metadata and the summary PNG.
 - ``center_v``, ``center_u`` — the body center, in pixel-corner coordinates (see
@@ -129,29 +130,75 @@ in via the per-body entry of the observation's navigator view
 - ``range_km`` — subject distance in km (defaults to ``+inf``).
 - ``semi_a_px``, ``semi_b_px``, ``semi_c_px`` — the three semi-axes of the ellipsoid in
   pixels, each half its width along that axis. ``semi_c_px`` defaults to
-  ``min(semi_a_px, semi_b_px)``.
+  ``min(semi_a_px, semi_b_px)``
+  (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.semi_axes_px`), and an unset
+  center is the frame center
+  (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.center_vu`).
 - ``rotation_z`` — rotation about the line of sight (degrees).
 - ``sub_observer_lat_deg`` — latitude of the point on the body directly below the
   observer (degrees). Positive tips the north pole, the end of semi-axis a on +v
   before ``rotation_z`` turns it, toward the observer.
 - ``illumination_angle`` — degrees.
-- ``phase_angle`` — degrees. Also gates LIMB_ARC emission (limb only at or below 60
-  degrees).
+- ``phase_angle`` — degrees.
 - ``shape_model`` — ``ellipsoid`` (default) or ``polyhedral_mesh`` for an irregular body;
   a mesh reads ``mesh_lumpiness``, ``mesh_seed``, and ``pose_euler_deg`` (see
-  :func:`~spindoctor.sim.shared.mesh.mesh_spec_from_params`).
-- ``km_per_pixel`` — optional physical scale at the limb; when absent the
-  phase-irregularity factor collapses to the regular-body case.
-- ``nav_override`` — optional scene mapping overlaid onto the body's idealized view by
-  the information-boundary filter before this model sees it, separating the render
-  geometry from the navigation geometry
-  (see *Render geometry vs navigation geometry* below).
+  :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`).
+- ``km_per_pixel`` — optional physical scale at the limb. When the scene leaves it out,
+  a body listed in the navigator's body-shape table with ``radii_km`` takes the mean of
+  its radii over the mean of its three semi-axes in pixels: the scene draws that body at
+  a size of its own choosing, and the scale follows the drawn size. Any other body lacks a physical size, and its scale is 0. The scale
+  feeds the limb emission rule and the blob's phase-irregularity factor, which is 0 for a
+  body without a physical size.
 
-Crater and anti-aliasing keys never reach this model (the boundary filter strips them,
-so the template is a smooth, fully anti-aliased body). The predicted silhouette diameter
-gates the blob (at least 5 px) and limb (at least 100 px) emission; the diameter floor on
-the limb keeps the LM-refined fit off marginally-resolved bodies, where it would inject
-cross-process jitter into the fused offset.
+A scene's ``nav_override`` for the body is overlaid onto these fields by the
+information-boundary filter before this model sees it, separating the render geometry
+from the navigation geometry (see *Render geometry vs navigation geometry* below).
+
+Crater and anti-aliasing keys are truth, so the body's type leaves them out, and
+the template is a smooth, fully anti-aliased body. The predicted silhouette diameter
+gates the blob emission (at least 5 px).
+
+Limb and disc emission rule
+---------------------------
+
+A simulated body emits a LIMB_ARC when the SPICE-backed body model would emit one for the
+same body on a real frame.
+:func:`~spindoctor.nav_model.simulated.body_arcs.limb_arc_allowed` applies that model's
+rule, built from its functions and constants in :mod:`~spindoctor.nav_model.nav_model_body`:
+
+- A resolved body of the ``highly_irregular`` shape class emits no limb
+  (:func:`~spindoctor.nav_model.nav_model_body.shape_features_suppressed`), because the
+  silhouette predicted for a chaotic rotator does not match the real body. The same rule
+  withholds that body's terminator, in both models.
+- The lit limb must keep at least
+  :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MIN_VERTICES` vertices once the
+  vertices hidden behind a nearer sibling are dropped.
+- The limb uncertainty, the body's ``ellipsoid_rms_residual_km`` divided by its scale at
+  the limb (see ``km_per_pixel`` above), must be at most
+  :data:`~spindoctor.nav_model.nav_model_body.LIMB_ARC_MAX_UNCERTAINTY_PX`. A body without
+  a physical size takes an uncertainty of 0, because its residual in km cannot be put in
+  pixels, and the vertex floor alone decides.
+
+The diameter enters the rule only through the first test, which asks whether a
+``highly_irregular`` body is resolved. Past that test the rule ignores the body's diameter
+and phase, because the SPICE-backed model ignores both. A small body or a thin crescent
+emits a limb when its lit limb is long and precise enough, as it does on a real frame.
+
+The BODY_DISC follows the SPICE-backed model's disc rule, with that model's constants. The
+disc is emitted only alongside a LIMB_ARC, so the limb rule above also withholds the
+disc of a resolved ``highly_irregular`` body. At least
+:data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MIN_VISIBLE_LIT_FRACTION` of the
+whole predicted silhouette must be lit, inside the sensor, and clear of any nearer
+sibling body. Because the denominator is the whole silhouette, the fraction falls with
+phase as well as with clipping and occlusion: a sphere at 90 deg phase scores 0.5, and
+the disc drops out near 100 deg. At most
+:data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION` of the
+silhouette may fall outside the sensor.
+
+Parity tests in ``tests/spindoctor/nav_model/simulated/test_body_arcs.py`` and
+``tests/spindoctor/nav_model/simulated/test_body.py`` drive the SPICE-backed model's
+feature emission and the simulated model over the same inputs, for the limb and for the
+disc, and fail when the two decide differently.
 
 Render geometry vs navigation geometry
 --------------------------------------
@@ -166,7 +213,7 @@ renderer drew, so the navigator knows the truth (the agreeing case).
 An optional ``nav_override`` mapping breaks that tie. The renderer ignores it and
 always draws the true geometry; the boundary filter
 (:func:`~spindoctor.sim.scene.boundary.build_nav_params`) overlays ``nav_override`` onto the
-body's idealized view and drops the key, so the predicted body is built from what the
+body's idealized fields, so the predicted body is built from what the
 navigator *believes* without the true values underneath. A key that ``nav_override``
 leaves out keeps the body's own idealized value. This is the channel that lets the
 navigation geometry diverge from the render geometry, which the irregular-body scenarios
@@ -274,7 +321,10 @@ Call path traced through
 1. Crop the rendered template image and mask to the per-instance tight bounding box (the
    silhouette bbox plus slop, matching the SPICE-backed model, so a downstream moment
    stays local to the body rather than integrating over the whole frame).
-2. When the overflow fraction is at most
+2. Build the LIMB_ARC of step 4 first, because the disc follows it. When the limb is
+   emitted, the visible lit fraction is at least
+   :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MIN_VISIBLE_LIT_FRACTION`, and
+   the overflow fraction is at most
    :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION`, construct
    one :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC`
    :class:`~spindoctor.feature.feature.NavFeature` carrying the cropped template image, the
@@ -285,22 +335,21 @@ Call path traced through
    ``blob_max_overflow_fraction``, append a BODY_BLOB built by the shared blob-feature
    helper on :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`, which
    also holds the blob's overflow test for both models.
-4. When the body is at least 100 px across and its phase is at most 60 degrees, append
-   the LIMB_ARC that
+4. Append the LIMB_ARC that
    :func:`~spindoctor.nav_model.simulated.body_arcs.build_limb_arc_feature` builds. The
    lit part of the silhouette boundary, where the mean angle of incidence is below
    90 deg, is sampled into a vertex polyline with outward normals and a fixed per-vertex
    sigma, as the SPICE-backed model keeps only the lit limb by the same rule. Then
    vertices hidden behind an explicitly nearer sibling body are dropped, and the arc is
-   withheld if fewer than 30 vertices survive. The visible-arc fraction compares the
+   withheld unless the limb emission rule above allows it. The visible-arc fraction compares the
    surviving polyline against the lit silhouette boundary of an unclipped whole-body
    render -- so a limb sliding off the frame or behind another body reports the loss
    instead of claiming ``1.0``.  The reliability applies the
    shared :func:`~spindoctor.nav_model.nav_model_body.limb_reliability` formula (arc
    fraction and arc length), so a deeply occluded or clipped limb can be dropped
    downstream for low reliability, exactly as a real one would be. A measurement caller
-   can switch these checks off. The model then skips the size, phase, and vertex-count
-   checks and the occlusion drop, and emits the silhouette boundary of a phase-0 render,
+   can switch these checks off. The model then skips the emission rule and the occlusion
+   drop, and emits the silhouette boundary of a phase-0 render,
    kept where the body is lit at its own phase, with a visible-arc fraction and
    reliability of ``1.0``.
 5. When the phase is far enough from zero and the ridge is long enough, as described
@@ -313,15 +362,16 @@ Call path traced through
    (arc fraction, catalog albedo-variation penalty, ``sin(phase)`` cap) -- so a
    high-phase simulated terminator can be dropped by the downstream reliability gate
    exactly as a real one would be.
-6. Reliability on the disc feature is fixed at ``1.0`` (the rendered template is exact by
+6. Reliability on the disc feature is the share of the disc template that no nearer
+   sibling hides, ``1.0`` for an unoccluded body (the rendered template is exact by
    construction and the correlation technique carries its own quality diagnostics),
    while the blob carries the shared detection-SNR reliability from the base class.
    Body-body occlusion is resolved from the sibling bodies' idealized geometry: each
    model instance receives the OTHER bodies of the same navigator view, and a
    sibling occludes only when both bodies carry an explicit ``range_km`` and the
    sibling's is strictly nearer -- the navigator-side mirror of the renderer's rule
-   that overlapping bodies must all declare their depth.  The disc template itself is
-   not occlusion-masked (see the simulator report's known-gaps list).
+   that overlapping bodies must all declare their depth.  The disc template leaves out
+   the pixels a nearer sibling hides.
 
 Examples
 ========

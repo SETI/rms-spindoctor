@@ -1,0 +1,69 @@
+# Feature-emission tunables that decide which technique a given
+# scene's features feed.  Per-planet overrides because Saturn's ring
+# system spans tens of thousands of km radially while the Jupiter /
+# Uranus / Neptune systems are an order of magnitude narrower; the
+# "individual edges can't be separated" criterion lives at very
+# different image-scale thresholds.
+navigation:
+  feature_emission:
+    ring_annulus:
+      # Default applies to any planet that does not have an explicit
+      # entry below.  Both Saturn and the giant-planet fleet have entries
+      # so this default is mostly defensive against typos / new planets.
+      default:
+        # Maximum per-edge polyline radial extent (px) below which the
+        # rings model emits a RING_ANNULUS template instead of per-edge
+        # polylines.  Per-polyline gate; fires when a single ring edge
+        # has compressed below this width.
+        max_radial_px: 5.0
+        # Ring-radial km/px threshold above which the ENTIRE ring system
+        # is annulus-class regardless of any per-polyline metric.  At
+        # this resolution even a "well-traceable" per-edge polyline only
+        # spans a handful of pixels along the radial direction; the
+        # right technique is the multi-ring composite NCC, not the
+        # per-edge DT fit.
+        kmpp_threshold: 1000.0
+      planets:
+        SATURN:
+          # At or above 25 km/px radial resolution the whole Saturn
+          # system routes to the RING_ANNULUS composite (the rendered-brightness
+          # NCC fit); the per-edge DT fit receives only sub-25 km/px
+          # scenes.  Measured, not geometric: a 131-frame clean-truth
+          # head-to-head (operator-audited, bundle defect lists applied)
+          # put the per-edge fit's wrong-when-accepted rate at 5% / 13% /
+          # 56% / 100% in the 300-1000 / 100-300 / 25-100 / 0-25 km/px
+          # bands, while the annulus fit was wrong on zero accepted
+          # answers at every band -- so the annulus route covers the
+          # regimes that comparison validates, everything at or above
+          # 25 km/px.  The per-edge
+          # fit degrades toward FINE resolution: as resolution improves,
+          # the ring alias lattice resolves -- many similar concentric
+          # ringlet edges separate into distinct image edges -- and the
+          # shape-only DT fit locks onto the wrong one, which the
+          # rendered-brightness template disambiguates because relative
+          # ring brightness is part of the match.  Below 25 km/px the
+          # trustworthy evidence is three frames on which NEITHER
+          # technique is validated (the edge path re-locks
+          # catastrophically on all three; the annulus near-misses twice
+          # and fails once), so the threshold stops where the evidence
+          # stops, not where the edge fit is known good; the sub-25
+          # confident-wrong exposure remains open (#346, #755).  This
+          # threshold is Saturn-measured only; the default and other
+          # planets' entries keep their geometric values because no
+          # equivalent measurement exists for them.
+          max_radial_px: 5.0
+          kmpp_threshold: 25.0
+        JUPITER:
+          # Jupiter's main ring spans ~122500-129000 km (~6500 km wide,
+          # ~10x narrower than Saturn).  Lower kmpp threshold so
+          # annulus fires before the ring becomes a single bright pixel.
+          max_radial_px: 5.0
+          kmpp_threshold: 200.0
+        URANUS:
+          # Uranus's main rings span ~41800-51200 km (~9400 km wide).
+          max_radial_px: 5.0
+          kmpp_threshold: 300.0
+        NEPTUNE:
+          # Neptune's main rings span ~41900-62900 km (~21000 km wide).
+          max_radial_px: 5.0
+          kmpp_threshold: 500.0

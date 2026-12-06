@@ -3,11 +3,6 @@ spindoctor.support
 
 .. automodule:: spindoctor.support
 
-.. automodule:: spindoctor.support.attrdict
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 .. automodule:: spindoctor.support.background_gradient
    :members:
    :undoc-members:
@@ -84,6 +79,11 @@ spindoctor.support
    :show-inheritance:
 
 .. automodule:: spindoctor.support.memory
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.support.missing_light
    :members:
    :undoc-members:
    :show-inheritance:

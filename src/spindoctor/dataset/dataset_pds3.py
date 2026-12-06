@@ -17,7 +17,6 @@ from spindoctor.config import (
     Config,
     get_nav_results_root,
     get_results_index_db_url,
-    get_results_tree_tuning,
 )
 from spindoctor.support.misc import flatten_list
 
@@ -146,7 +145,7 @@ class DataSetPDS3(DataSet):
 
         Answered by the first level that names a root: the command line's
         --pds3-holdings-root, or the root this dataset was constructed with, then the
-        environment.pds3_holdings_root configuration variable, then the PDS3_HOLDINGS_DIR
+        deployment.environment.pds3_holdings_root configuration variable, then the PDS3_HOLDINGS_DIR
         environment variable. That order is what every program's help text promises.
 
         What the command line named is kept apart from what the other two levels answer,
@@ -166,17 +165,13 @@ class DataSetPDS3(DataSet):
         if self._resolved_pds3_holdings_root is not None:
             return self._resolved_pds3_holdings_root
 
-        pds3_holdings_root = None
-        try:
-            pds3_holdings_root = self.config.environment.pds3_holdings_root
-        except AttributeError:
-            pass
+        pds3_holdings_root = self.config.deployment.environment.pds3_holdings_root
         if pds3_holdings_root is None:
             pds3_holdings_root = os.getenv('PDS3_HOLDINGS_DIR')
         if pds3_holdings_root is None:
             raise ValueError(
                 'One of --pds3-holdings-root, the configuration variable '
-                '"environment.pds3_holdings_root", or the PDS3_HOLDINGS_DIR '
+                '"deployment.environment.pds3_holdings_root", or the PDS3_HOLDINGS_DIR '
                 'environment variable must be set'
             )
         self._resolved_pds3_holdings_root = self._pds3_holdings_filecache.new_path(
@@ -852,7 +847,7 @@ class DataSetPDS3(DataSet):
                 nav_results_root,
                 logger=logger,
                 results_index_db_url=results_index_db_url,
-                tuning=get_results_tree_tuning(self.config),
+                tuning=self.config.deployment.results_tree,
                 **results_filter_flags,
             )
 

@@ -110,12 +110,17 @@ Three call sites use the system:
     applies the described filter to the whole source image. The spec that
     ran is recorded on
     :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.pre_filter_applied`
-    (``None`` when nothing ran). Every shipped instrument configuration
+    (``None`` when nothing ran). The filter reads the missing pixels, such as
+    the lines a truncated readout never sent, as filled from the read pixels
+    around them, the same way the edge distance transform reads them, so the
+    fill does not spread into the read pixels; the filtered image holds 0.0
+    at the missing pixels. Every shipped instrument configuration
     declares a ``BANDPASS_DOG`` pre-filter with ``lo_sigma_px: 5.0`` and
     ``hi_sigma_px: 0.7`` and ships it ``enabled: false``, so the pre-filter
     is an opt-in tool for scattered-light frames rather than a default
-    stage. An unknown ``kind`` in the block logs a warning and skips the
-    pre-filter rather than failing the image.
+    stage. The block's ``kind`` must be one the camera block accepts (see
+    :ref:`config-camera-blocks`), so a kind the pre-filter cannot apply is
+    refused when the configuration loads.
 
 **Edge distance transform (image derivatives).**
     :mod:`spindoctor.nav_orchestrator.image_derivatives` builds the shared
@@ -140,7 +145,7 @@ Configuration
 =============
 
 The pre-filter block lives in each instrument's configuration
-(``config_4N0_inst_*.yaml``), per camera where the instrument has more than
+(``config_2NN_instruments_*.yaml``), per camera where the instrument has more than
 one::
 
     source_image_filter:

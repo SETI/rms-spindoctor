@@ -15,6 +15,7 @@ from typing import Any
 
 import numpy as np
 
+from spindoctor.config.sections_camera import CameraBlock
 from spindoctor.sim.scene.boundary import PLANTED_POINTING_KEYS
 from spindoctor.support.image_class import (
     decide_image_class,
@@ -46,7 +47,8 @@ class NavigatorFrameReading:
         image_class: The classifier's outcome: ``'blank'``, ``'fully_overexposed'``,
             ``'mostly_missing_data'``, or ``'clean'``.
         blank_max: The peak below which the frame is blank.
-        max_missing_frac: The marker share above which the frame is refused.
+        max_missing_frac: The marker share, outside the unread lines, above which the
+            frame is refused.
         max_overexposed_frac: The saturated share above which the frame is
             overexposed.
     """
@@ -61,7 +63,7 @@ class NavigatorFrameReading:
 
 
 def read_frame_as_navigator(
-    image: NDArrayFloatType, inst_config: Mapping[str, Any]
+    image: NDArrayFloatType, inst_config: CameraBlock
 ) -> NavigatorFrameReading:
     """Classify a frame's sensor pixels the way the navigator's image classifier does.
 
@@ -85,7 +87,7 @@ def read_frame_as_navigator(
     missing = missing_data_mask(arr, marker)
     missing_frac = float(missing.mean()) if arr.size else 0.0
     filled = np.where(missing, 0.0, arr)
-    statistics = measure_image_quality(filled, thresholds, missing_frac=missing_frac)
+    statistics = measure_image_quality(filled, thresholds, missing_mask=missing)
     return NavigatorFrameReading(
         units=frame_units_name(inst_config),
         marker=marker,
@@ -97,7 +99,7 @@ def read_frame_as_navigator(
     )
 
 
-def frame_units_name(inst_config: Mapping[str, Any]) -> str:
+def frame_units_name(inst_config: CameraBlock) -> str:
     """Return the units in which the navigator reads this block's frames.
 
     Parameters:
@@ -106,7 +108,7 @@ def frame_units_name(inst_config: Mapping[str, Any]) -> str:
     Returns:
         ``'DN'`` for a ``raw_dn`` block, ``'I/F'`` for a ``calibrated_if`` one.
     """
-    return 'DN' if str(inst_config['data_units']) == 'raw_dn' else 'I/F'
+    return 'DN' if inst_config.data_units == 'raw_dn' else 'I/F'
 
 
 def has_planted_offset(sim_params: Mapping[str, Any]) -> bool:
@@ -122,7 +124,7 @@ def has_planted_offset(sim_params: Mapping[str, Any]) -> bool:
     return any(float(sim_params.get(key, 0.0)) != 0.0 for key in PLANTED_POINTING_KEYS)
 
 
-def frame_units_summary(image: NDArrayFloatType, inst_config: Mapping[str, Any]) -> str:
+def frame_units_summary(image: NDArrayFloatType, inst_config: CameraBlock) -> str:
     """Describe a frame's units, value range, marker share, and the navigator's verdict.
 
     The text gives the frame's units and its finite value range, for example
@@ -133,8 +135,9 @@ def frame_units_summary(image: NDArrayFloatType, inst_config: Mapping[str, Any])
     the navigator's classifier
     (see :func:`read_frame_as_navigator`) would not call the frame clean, it adds
     the reason, in the classifier's order: below the blank limit, over the
-    overexposed share, or over ``max_missing_frac_clean``, in which case the
-    navigator refuses it as missing data.  Pass the frame the navigator reads, with
+    overexposed share, or over ``max_missing_frac_clean`` outside the unread lines,
+    in which case the navigator refuses it as missing data.  A line is unread when
+    every one of its pixels carries the marker.  Pass the frame the navigator reads, with
     the planted offset applied, for the verdict to match it.
 
     Parameters:

@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 import pytest
-from tests.orchestrator_section import packaged_ensemble, packaged_tiers
+from tests.packaged_sections import packaged_ensemble, packaged_tiers
 
 from spindoctor.nav_orchestrator.ensemble import (
     _combine_confidence,
@@ -40,6 +40,7 @@ def _classifier(*, background_gradient_score: float | None = None) -> NavImageCl
         image_class='clean',
         saturation_frac=0.0,
         missing_frac=0.0,
+        unread_line_frac=0.0,
         noise_sigma=1.0,
         max_dn=10.0,
         background_gradient_score=background_gradient_score,
@@ -264,7 +265,7 @@ def test_ensemble_below_min_confidence_fails() -> None:
 def test_derive_confidence_rank_high() -> None:
     """High confidence + small sigma earns the 'high' tier."""
     rank = derive_confidence_rank(
-        confidence=0.9, sigma_px=(0.3, 0.3), tier_thresholds=packaged_tiers()
+        confidence=0.9, sigma_major_px=0.3, tier_thresholds=packaged_tiers()
     )
     assert rank == 'high'
 
@@ -272,7 +273,7 @@ def test_derive_confidence_rank_high() -> None:
 def test_derive_confidence_rank_medium_when_sigma_too_large_for_high() -> None:
     """High confidence but sigma above 'high' threshold falls back to 'medium'."""
     rank = derive_confidence_rank(
-        confidence=0.85, sigma_px=(1.5, 1.5), tier_thresholds=packaged_tiers()
+        confidence=0.85, sigma_major_px=1.5, tier_thresholds=packaged_tiers()
     )
     assert rank == 'medium'
 
@@ -280,7 +281,7 @@ def test_derive_confidence_rank_medium_when_sigma_too_large_for_high() -> None:
 def test_derive_confidence_rank_low() -> None:
     """Low confidence + any sigma earns the 'low' tier when >= 0.35."""
     rank = derive_confidence_rank(
-        confidence=0.4, sigma_px=(10.0, 10.0), tier_thresholds=packaged_tiers()
+        confidence=0.4, sigma_major_px=10.0, tier_thresholds=packaged_tiers()
     )
     assert rank == 'low'
 
@@ -288,7 +289,7 @@ def test_derive_confidence_rank_low() -> None:
 def test_derive_confidence_rank_failed_below_threshold() -> None:
     """Confidence below the 0.35 low-tier boundary yields 'failed'."""
     rank = derive_confidence_rank(
-        confidence=0.3, sigma_px=(0.3, 0.3), tier_thresholds=packaged_tiers()
+        confidence=0.3, sigma_major_px=0.3, tier_thresholds=packaged_tiers()
     )
     assert rank == 'failed'
 
@@ -297,10 +298,12 @@ def test_derive_confidence_rank_logs_when_sigma_missing(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """CODE-ORCH-003: a None sigma is logged and caps the rank at low."""
-    rank = derive_confidence_rank(confidence=0.95, sigma_px=None, tier_thresholds=packaged_tiers())
+    rank = derive_confidence_rank(
+        confidence=0.95, sigma_major_px=None, tier_thresholds=packaged_tiers()
+    )
     assert rank == 'low'
     captured = capsys.readouterr()
-    assert 'sigma_px is None' in (captured.out + captured.err)
+    assert 'sigma_major_px is None' in (captured.out + captured.err)
 
 
 def test_ensemble_order_independent() -> None:
@@ -593,6 +596,39 @@ def test_combine_precision_weighted_rotation_over_bound_raises_contract_error() 
             rcond=1.0e-9,
             max_allowed_rotation_deg=packaged_ensemble().max_allowed_rotation_deg,
         )
+
+
+def test_combine_precision_weighted_weights_angles_by_their_own_sigma() -> None:
+    """Two angles with one sigma weigh the same, whatever their lever arms.
+
+    Stated about the boresight, an offset's shift correlates with its angle through
+    the lever arm from the technique's pivot to the boresight.  One result here has
+    no lever arm and the other 500 px, and both report the same angle sigma, so the
+    combined angle is the plain mean of the two.
+    """
+
+    def _rolled(name: str, rotation_rad: float, lever_px: float) -> NavTechniqueResult:
+        jacobian = np.array([[1.0, 0.0, lever_px], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+        cov = jacobian @ np.diag([0.01, 0.01, 1.0e-6]) @ jacobian.T
+        return NavTechniqueResult(
+            technique_name=name,
+            feature_ids=(f'{name}:f',),
+            offset_px=(1.0, 2.0),
+            covariance_px2=cov,
+            confidence=0.8,
+            spurious=False,
+            at_edge=False,
+            diagnostics=BodyLimbDiagnostics(),
+            rotation_rad=rotation_rad,
+            sigma_rotation_rad=1.0e-3,
+        )
+
+    combined = _combine_precision_weighted(
+        [_rolled('Near', 0.01, 0.0), _rolled('Far', 0.03, 500.0)],
+        rcond=1.0e-9,
+        max_allowed_rotation_deg=packaged_ensemble().max_allowed_rotation_deg,
+    )
+    assert combined.rotation_rad == pytest.approx(0.02)
 
 
 def test_mahalanobis_null_space_groups_near_rank_deficient_agreement() -> None:
@@ -2097,6 +2133,8 @@ def test_ensemble_collapsed_star_set_reports_the_blended_confidence() -> None:
     The seven-star refine represents the set, but the set's confidence is the
     precision-weighted mean of the members' confidences, as the fusion of the members
     would give before any agreement boost; the refine's own 0.95 alone would earn high.
+    The two-star match agrees with the refine, which measured its stars, so it leaves
+    the mean.
     """
     stars = tuple(f'star:{i}' for i in range(7))
     field = dataclasses.replace(
@@ -2136,7 +2174,6 @@ def test_ensemble_collapsed_star_set_reports_the_blended_confidence() -> None:
         provenance=_provenance(),
         config=packaged_ensemble(),
     )
-    weights = (1 / 0.09, 1 / 0.05, 1 / 0.09)
-    blend = (weights[0] * 0.6 + weights[1] * 0.8 + weights[2] * 0.95) / sum(weights)
+    blend = (0.6 + 0.95) / 2.0
     assert result.confidence == pytest.approx(blend)
     assert result.confidence_rank == 'medium'

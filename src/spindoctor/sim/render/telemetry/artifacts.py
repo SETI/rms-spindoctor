@@ -16,7 +16,7 @@ draws from its own seeded generator.
 Order within the telemetry stage is physical: compression runs before the
 structured loss (a lossy codec compresses, then packets drop), and the
 geometric-correction scars run after it (they emulate archive processing applied
-to the already-loss-bearing raw frame).
+after the losses).
 """
 
 from __future__ import annotations
@@ -27,8 +27,7 @@ import numpy as np
 from scipy import ndimage
 from scipy.fft import dctn, idctn
 
-from spindoctor.sim.render.detector.params import CalibrationMap
-from spindoctor.sim.render.telemetry.loss import mode_activated
+from spindoctor.sim.render.telemetry.loss import TelemetryContext, mode_activated
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -41,10 +40,8 @@ __all__ = [
 def apply_compression_dct(
     signal: NDArrayFloatType,
     cfg: dict[str, Any],
-    *,
     rng: np.random.Generator,
-    protect: tuple[int, int, int, int] | None,
-    calibration: CalibrationMap | None = None,
+    ctx: TelemetryContext,
 ) -> dict[str, Any]:
     """Quantize the frame's 8x8 DCT coefficients, planting blockiness and ringing.
 
@@ -63,13 +60,13 @@ def apply_compression_dct(
     calibration subtracts takes part in the quantization as it does on board.
 
     Parameters:
-        signal: The image, modified in place: DN, or I/F when ``calibration`` is
-            given.
+        signal: The image, modified in place: DN, or I/F when the context carries a
+            calibration.
         cfg: The resolved mode config (``probability``, ``scale_factor``, ``block``).
         rng: The mode's seeded generator (for the activation draw).
-        protect: The commanded truth-window rectangle to leave clean, or None.
-        calibration: The calibrated frame's DN-to-I/F map, or None for a raw-DN
-            frame.
+        ctx: The stage's shared context, whose commanded truth-window rectangle is
+            left clean, and whose calibration, on a calibrated frame, maps the frame
+            to the DN it compresses.
 
     Returns:
         The realized compression summary for the truth record.
@@ -86,18 +83,21 @@ def apply_compression_dct(
     if n_bv == 0 or n_bu == 0:
         return {'active': False}
     saved = None
-    if protect is not None:
-        pv0, pv1, pu0, pu1 = protect
+    if ctx.protect is not None:
+        pv0, pv1, pu0, pu1 = ctx.protect
         saved = signal[pv0:pv1, pu0:pu1].copy()
     region = signal[: n_bv * block, : n_bu * block]
-    dn = region if calibration is None else calibration.to_dn(region)
+    columns = slice(0, n_bu * block)
+    dn = region if ctx.calibration is None else ctx.calibration.to_dn(region, columns=columns)
     blocks = dn.reshape(n_bv, block, n_bu, block)
     coeffs = dctn(blocks, axes=(1, 3), norm='ortho')
     quantized = np.round(coeffs / scale) * scale
     restored = idctn(quantized, axes=(1, 3), norm='ortho').reshape(region.shape)
-    region[:] = restored if calibration is None else calibration.to_if(restored)
-    if protect is not None and saved is not None:
-        pv0, pv1, pu0, pu1 = protect
+    region[:] = (
+        restored if ctx.calibration is None else ctx.calibration.to_if(restored, columns=columns)
+    )
+    if ctx.protect is not None and saved is not None:
+        pv0, pv1, pu0, pu1 = ctx.protect
         signal[pv0:pv1, pu0:pu1] = saved
     return {'active': True, 'scale_factor': scale, 'block': block}
 
@@ -128,8 +128,8 @@ def _reseau_lattice(
 def apply_reseau_scars(
     signal: NDArrayFloatType,
     cfg: dict[str, Any],
-    *,
     rng: np.random.Generator,
+    ctx: TelemetryContext,
 ) -> dict[str, Any]:
     """Smooth small patches on the reseau lattice, the reseau-removal scars.
 
@@ -144,6 +144,7 @@ def apply_reseau_scars(
         cfg: The resolved mode config (``probability``, ``spacing_px``,
             ``patch_radius_px``, ``mark_count``).
         rng: The mode's seeded generator (for the activation draw).
+        ctx: The stage's shared context, which the scars do not read.
 
     Returns:
         The realized scar geometry for the truth record.
@@ -168,8 +169,8 @@ def apply_reseau_scars(
 def apply_resample_texture(
     signal: NDArrayFloatType,
     cfg: dict[str, Any],
-    *,
     rng: np.random.Generator,
+    ctx: TelemetryContext,
 ) -> dict[str, Any]:
     """Resample the frame with a subpixel warp, emulating a geometric-correction texture.
 
@@ -185,6 +186,7 @@ def apply_resample_texture(
         cfg: The resolved mode config (``probability``, ``warp_amp_px``,
             ``blank_border_px``, ``missing_line_interp``).
         rng: The mode's seeded generator.
+        ctx: The stage's shared context, which the resample does not read.
 
     Returns:
         The realized resample summary for the truth record.

@@ -21,10 +21,10 @@ alone:
   the heavier in-process simulator tests. The simulator tests carry a second
   marker, ``sim_integration``: they need no holdings, SPICE kernels, or star
   catalogs, so CI runs them on every pull request, and so does
-  ``./scripts/run-all-checks.sh`` without ``-i``. There are two exceptions. The
-  simulator performance budgets measure CPU time and need a quiet host, and the
-  realism smoke (``test_sim_realism_smoke.py``) and the realism regression check
-  (``test_sim_realism_regression.py``) read real frames.
+  ``./scripts/run-all-checks.sh`` without ``-i``. The simulator performance budgets
+  are the exception: they measure CPU time and need a quiet host. The realism match
+  against the image library is not a test. It lives in ``util/sim_realism/`` and runs
+  when someone runs it (see :ref:`sim-realism-match`).
 - The **postgres tier** is opted into with ``-m postgres`` (or ``-m ""``). It
   re-asks the results-index questions against a real PostgreSQL server, because
   SQLite accepts spellings a server rejects: an integer compared against a
@@ -85,8 +85,25 @@ crashes PyQt6 workers when tests from one file split across processes. Run it at
 
 Integration runs take the same flags.
 
+**A test that hangs fails, and says which one.** Every test has 15 minutes
+(``timeout`` in ``pyproject.toml``, from ``pytest-timeout``). A test that runs
+longer prints the stack of every thread and ends its process. Under
+``pytest-xdist`` that is a worker, and the run reports its test as failed and
+goes on. A plain ``pytest`` run ends altogether, with no report and no fixture
+teardown, and the printed stacks name the test. The slowest test in
+the suite takes about a minute, so a test that needs 15 is stuck. The timer
+runs in a Python thread, so a hang inside native code that holds the GIL does
+not print the stacks or identify the test. In CI the job limit ends it. Locally
+it runs until stopped; ``kill -ABRT`` on the stuck process makes ``faulthandler``,
+which pytest turns on, print every thread's stack as it ends. The
+CI jobs end after 60 minutes, where GitHub's own limit is six hours, because CI
+jobs once sat at 99% until GitHub canceled them. The CI test job sets
+``QT_QPA_PLATFORM=offscreen``, and the test configuration uses ``offscreen``
+only when the variable is unset, so a local run that sets it to ``xcb`` keeps
+that, and its Qt tests need a display server.
+
 **The suite opens no results index it was not handed.** An index URL resolves
-from an argument, then from the ``environment.results_index_db`` configuration
+from an argument, then from the ``deployment.environment.results_index_db`` configuration
 variable, then from ``NAV_RESULTS_INDEX_DB``. A test of what a program does
 without a results index sets none of the three. Both ambient levels are closed
 by fixtures in ``tests/conftest.py``, which unset the environment variable and
@@ -115,7 +132,10 @@ test module must never build one at import. Once PyQt has destroyed an applicati
 longer notices when Qt deletes an object that Qt made itself, such as a spin box's line
 edit. Qt soon builds something else at the same address, PyQt takes it for the deleted object, and a
 later test sees the wrong widget or crashes. A window that stays open causes trouble
-too, because its timers fire in any later test that runs the event loop.
+too, because its timers fire in any later test that runs the event loop. Library code
+that builds an application for itself, such as a manual navigation pass, keeps it until
+the process exits, so a test outside the UI tests that runs such code leaves an
+application the fixture then reuses.
 
 Archive-backed tests additionally require the holdings and catalog environment.
 CI leaves it unset and these tests skip there, so run them locally, against local
@@ -129,6 +149,114 @@ copies of the trees (see :doc:`dev_guide_introduction`):
    export UCAC4_PATH=/path/to/star-catalogs/UCAC4
    export YBSC_PATH=/path/to/star-catalogs/YBSC
    # plus SPICE kernels at $SPICE_PATH for any real navigation run
+
+.. _thp-defrag:
+
+Slow runs on a machine with fragmented memory
+=============================================
+
+On Linux, a job that makes many large NumPy arrays can spend much of its CPU time
+waiting on the kernel instead of computing. This affects every NumPy-heavy job,
+navigation runs and renders alike, and it can push the render-time checks in
+``tests/integration/test_sim_perf.py`` over their budgets.
+
+NumPy asks the kernel to back each large array with 2 MB transparent huge pages. The
+kernel's ``defrag`` setting decides what happens when no free 2 MB block is ready. At
+``madvise``, which is a common default, a process that asked for huge pages stops
+while the kernel compacts memory to make a block. The stop comes on the first write to
+each new large array, and it is charged to the process as its own CPU time. On a
+machine that has run heavy jobs for weeks, memory is fragmented and nearly every new
+large array waits. As one example, the kernel's counters on the development machine
+showed 220 million of these stalls, and 99% of them failed to produce a huge page
+anyway. Run on that machine, two renders spent 60 to 70% of their CPU time in
+compaction.
+
+The setting ``defer`` removes the stall. A process gets ordinary pages at once, the
+kernel compacts memory in the background, and the process's memory is upgraded to huge
+pages later, when a block is free. ``defer+madvise`` does not help, because it keeps
+the stall for the processes that asked for huge pages, and NumPy is one of them.
+
+Before you change anything, note the current value, because it may not be
+``madvise``; undoing the change means writing that value back:
+
+.. code-block:: bash
+
+   cat /sys/kernel/mm/transparent_hugepage/defrag
+
+To apply ``defer`` now, which lasts until the next reboot, and to check it:
+
+.. code-block:: bash
+
+   echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
+   cat /sys/kernel/mm/transparent_hugepage/defrag
+
+The second command shows ``always [defer] defer+madvise madvise never``. The
+brackets mark the setting in force.
+
+To keep the setting across reboots, use a systemd tmpfiles rule, which the service
+``systemd-tmpfiles-setup.service`` applies at every boot. First see whether a rule
+already writes the same file:
+
+.. code-block:: bash
+
+   systemd-tmpfiles --cat-config | grep -e '^# /' -e transparent_hugepage/defrag
+
+``--cat-config`` prints every tmpfiles file systemd reads, each under a line that gives
+its path, in the order systemd applies them. It leaves out a file that another file of the
+same name replaces, so the list holds only files in force, from whichever directories this
+systemd version reads. When several rules write one file, systemd-tmpfiles applies the
+first and ignores the others. Save a copy of any file before changing it.
+
+* If the first rule listed is in ``/etc/tmpfiles.d``, change its value there to
+  ``defer``.
+* If it is in another directory, copy that file into ``/etc/tmpfiles.d`` under the same
+  name and change the value in the copy. A file in ``/etc/tmpfiles.d`` replaces a file of
+  the same name in every other directory.
+* If no rule writes the file, add one. The commands below write
+  ``/etc/tmpfiles.d/thp-defrag.conf``; if the list already shows a file
+  ``thp-defrag.conf`` in any directory, use another name that it does not list and that
+  ends in ``.conf``, in both commands. The second command applies the rule now as well:
+
+.. code-block:: bash
+
+   echo 'w /sys/kernel/mm/transparent_hugepage/defrag - - - - defer' | sudo tee /etc/tmpfiles.d/thp-defrag.conf
+   sudo systemd-tmpfiles --create /etc/tmpfiles.d/thp-defrag.conf
+   cat /sys/kernel/mm/transparent_hugepage/defrag
+
+To undo the change, delete the file you added or copied to ``/etc/tmpfiles.d``, or put
+back the copy you saved of the file you changed, and write the ``defrag`` value you
+noted back to ``/sys/kernel/mm/transparent_hugepage/defrag``.
+
+Without root, set ``NUMPY_MADVISE_HUGEPAGE=0`` in the environment of the job. NumPy
+then asks for no huge pages, so the kernel has nothing to compact. This comes close
+to what ``defer`` gives, for that job only.
+
+The variable stops NumPy asking, so whether it removes the stall depends on what the
+kernel does for a process that did not ask. Check both settings, and on kernels that
+have them, the per-size settings for 2 MB pages, which can override the top-level
+``enabled``:
+
+.. code-block:: bash
+
+   cat /sys/kernel/mm/transparent_hugepage/enabled
+   cat /sys/kernel/mm/transparent_hugepage/defrag
+   cat /sys/kernel/mm/transparent_hugepage/hugepages-2048kB/enabled
+
+The 2 MB setting decides for 2 MB pages unless it reads ``[inherit]``, and then
+``enabled`` decides. On kernels without the 2 MB file, ``enabled`` always decides.
+Whichever decides is the effective setting. If the effective setting is ``[madvise]``
+or ``[never]``, huge pages are given only on request, and the variable removes the
+stall. It also removes it when the effective setting is ``[always]`` but ``defrag`` is
+``[madvise]``, because the kernel then compacts only for processes that asked. Only
+with the effective setting and ``defrag`` both at ``[always]`` does every process still
+stall, even when ``enabled`` reads ``[madvise]``, and then ``defer`` is the fix.
+
+Continuous integration is unaffected. The GitHub runners are fresh virtual machines
+whose memory is not fragmented. CI runs the integration tests marked
+``sim_integration``, but not the render-time checks in ``test_sim_perf.py``, which are
+marked ``integration`` only. On a fragmented machine without the setting, those checks
+can fail, and the 1024 by 1024 body and haze checks are the likeliest to. The renders
+themselves are the same either way.
 
 Test kinds
 ==========
@@ -242,6 +370,12 @@ tests need none of the archive environment above.
      - Realistic frames that carry several detector, readout, and downlink
        defects at once, as real frames do. Each scene is navigated once per
        run and held to the same checks as the other guard classes.
+   * - Camera-roll guards (``test_sim_camera_roll.py``)
+     - integration (``sim_integration``)
+     - nothing
+     - Full-size frames that plant a camera roll and fit it, with the content
+       far from the boresight. Each scene is navigated once per run, and each
+       technique's answer in that run is held to its truth check.
    * - Sim regression baselines (``test_sim_baselines.py``)
      - integration (``sim_integration``)
      - nothing
@@ -318,18 +452,22 @@ navigate in-process and need no holdings.
 
    * - Command
      - Produces
-   * - ``python -m tests.integration.sim_sweep_runner``
+   * - ``python -m util.sim_reports.sim_sweep_runner``
      - Per-sweep response-curve JSON under ``sim_sweeps/results/`` (gitignored)
        and the offset / star / roll / mesh figures in the report. Add
        ``--dump-images DIR`` to also write every sweep frame as a PNG.
-   * - ``python -m tests.integration.technique_snr_characterization``
+   * - ``python -m util.sim_reports.technique_snr_characterization``
      - The per-technique accuracy-vs-SNR and accuracy-vs-offset report figures.
-   * - ``python -m tests.integration.star_snr_characterization``
+   * - ``python -m util.sim_reports.star_snr_characterization``
      - The star-field centroiding (moment / PSF / adaptive) report figures.
-   * - ``python -m tests.integration.sim_doc_images``
+   * - ``python -m util.sim_reports.sim_doc_images``
      - The developer-guide scene gallery and the report scene images.
+   * - ``python -m util.sim_reports.limb_bias_runner``
+     - The limb-navigation bias tables under ``util/calibration/limb_bias/``.
    * - ``python -m tests.integration.update_sim_baselines``
-     - Regenerates the simulator regression baselines under ``sim_baselines/``.
+     - Regenerates the simulator regression baselines under ``sim_baselines/``. It
+       rewrites only the scenes that moved beyond the comparison tolerances, and
+       prints each with the reason; ``--force`` rewrites every file.
    * - ``python -m tests.integration.update_baselines``
      - Regenerates the real-image regression baselines (needs holdings).
    * - ``python -m tests.mini_nav_results results_tree
@@ -388,7 +526,17 @@ check that sits near its threshold. So the test package pins NumPy to the
 x86-64-v2 baseline: before NumPy is first imported, ``tests/__init__.py`` sets
 ``NPY_DISABLE_CPU_FEATURES`` to every dispatch group above it.
 ``tests/integration/test_simd_pin.py`` fails if the pin didn't take effect. The
-pin covers ``pytest`` and the ``python -m tests.integration...`` tools alike.
+pin covers ``pytest`` and the ``python -m tests.integration...`` tools alike, and
+the programs under ``util/sim_reports`` and ``util/sim_realism``, whose packages
+import ``tests`` first.
+
+NumPy reads the variable only when it is first imported. A script that imports
+NumPy, or ``spindoctor``, before ``tests`` would run unpinned, and about a third
+of the simulator baselines would then come out different in their last digits.
+Such a scene looks as if its result depends on what ran before it, though a
+pinned run gives the same values alone, in catalog order, and in reverse order.
+So importing ``tests`` after NumPy, with the variable unset, raises an error. Make
+``import tests`` the first import of such a script.
 
 The pin doesn't reach two other libraries that NumPy calls. OpenBLAS, which runs
 ``@``, picks its kernel by CPU, and the C library's ``hypot``, which runs
@@ -436,11 +584,14 @@ renders, and review the sheets, the galleries, and the baseline diff:
 .. code-block:: bash
 
    python -m tests.integration.render_contact_sheet
-   python -m tests.integration.sim_doc_images
+   python -m util.sim_reports.sim_doc_images
    python -m tests.integration.update_sim_baselines
 
 When a change moves a baseline, regenerate it in that change and say in the
-commit message why it moved. A baseline left stale fails CI and gets blamed on
+commit message why it moved. The updater leaves a scene alone when it moved only
+within the comparison tolerances, so the diff holds the scenes that really
+changed. Pass ``--force`` for a deliberate refresh of every file, such as after a
+NumPy release. A baseline left stale fails CI and gets blamed on
 whatever change is in flight when somebody notices.
 
 Run the updaters against the checkout's own source. ``pytest`` puts ``src`` on

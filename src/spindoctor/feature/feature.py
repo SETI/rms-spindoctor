@@ -1,4 +1,4 @@
-"""NavFeature — the smallest independently-navigable scene element.
+"""NavFeature -- the smallest independently-navigable scene element.
 
 Every scene that the orchestrator considers is decomposed into NavFeatures by
 the registered feature extractors.  Each feature carries everything a
@@ -35,40 +35,40 @@ class NavReliabilityBreakdown:
     missing field means "not applicable for this feature type", not zero.
 
     Parameters:
-        predicted_snr: STAR — detection contribution derived from the
+        predicted_snr: STAR -- detection contribution derived from the
             star's magnitude margin to the limiting magnitude (effective
             SNR), not a DN-based photometric SNR.
-        visible_arc_fraction: LIMB_ARC, TERMINATOR_ARC, RING_EDGE — fraction
+        visible_arc_fraction: LIMB_ARC, TERMINATOR_ARC, RING_EDGE -- fraction
             of total predicted arc length in extfov and not occluded.
-        incidence_factor: LIMB_ARC — limb-incidence-angle softening
+        incidence_factor: LIMB_ARC -- limb-incidence-angle softening
             factor.
-        albedo_penalty: TERMINATOR_ARC — albedo-variation penalty term.
-        shadow_occluded_fraction: RING_EDGE — fraction of polyline vertices
+        albedo_penalty: TERMINATOR_ARC -- albedo-variation penalty term.
+        shadow_occluded_fraction: RING_EDGE -- fraction of polyline vertices
             dropped to planet shadow.
-        visible_lit_fraction: BODY_DISC — fraction of the *whole* predicted
+        visible_lit_fraction: BODY_DISC -- fraction of the *whole* predicted
             disc (lit + dark) that is both lit (cos(incidence) >= 0) and
             inside the sensor.  Despite the name the denominator is the
             entire disc, not the lit hemisphere, so this falls with phase
-            even for a fully-framed body — intentional, so the BODY_DISC
+            even for a fully-framed body -- intentional, so the BODY_DISC
             gate screens out thin high-phase crescents (a poor disc
             template) as well as partially-framed discs.
-        overflow_fraction: BODY_DISC — fraction of the predicted disc area
+        overflow_fraction: BODY_DISC -- fraction of the predicted disc area
             outside the sensor.
-        blob_snr: BODY_BLOB — image SNR within the predicted body bbox.
-        blob_extent_px: BODY_BLOB — predicted body extent (longer axis) in
+        blob_snr: BODY_BLOB -- image SNR within the predicted body bbox.
+        blob_extent_px: BODY_BLOB -- predicted body extent (longer axis) in
             pixels.
-        in_body_silhouette: STAR — True if the predicted star is inside a
+        in_body_silhouette: STAR -- True if the predicted star is inside a
             predicted body silhouette.
-        in_saturation_or_cosmic: STAR — True if the predicted star pixel
+        in_saturation_or_cosmic: STAR -- True if the predicted star pixel
             falls inside a saturation/cosmic-ray mask pixel.
-        smear_length_ok: STAR — True if smear length is below the
-            ``stars.max_smear`` reject gate.
-        titan_envelope_diameter_px: TITAN_LIMB — apparent diameter of the
+        smear_length_ok: STAR -- True if smear length is below the
+            ``sky.stars.max_smear`` reject gate.
+        titan_envelope_diameter_px: TITAN_LIMB -- apparent diameter of the
             haze envelope in pixels.  The sigmoid on this quantity is the
             reliability's size term: too small a disc leaves the
             mirror-symmetry annulus and the limb arc too few pixels to
             measure.
-        titan_occluded_fraction: TITAN_LIMB — fraction of the predicted
+        titan_occluded_fraction: TITAN_LIMB -- fraction of the predicted
             envelope disc hidden by a nearer body or by the rings.
             Multiplies the size term, and beyond the configured maximum
             forces the reliability to zero.
@@ -118,6 +118,14 @@ class NavFeature:
             ``None`` for feature types whose geometry alone is sufficient.
         template_mask: Optional boolean mask matching ``template_img``;
             ``True`` where the template carries signal.
+        template_coverage: Optional fraction of each template pixel's area that
+            lies inside the subject's own outline, matching ``template_img`` and
+            read only where ``template_mask`` is set.  A template pixel holds the
+            subject's light averaged over the pixel's area, so a limb pixel the
+            subject half covers holds half its light and a coverage of 0.5; the
+            composer lets the other half of whatever lies behind show through.
+            ``None`` means the mask is the coverage: the subject covers every
+            masked pixel whole.
         position_cov_px: 2x2 image-plane covariance in pixels for scalar
             features (STAR, BODY_BLOB).  ``None`` for polyline-payload and
             template-payload features whose covariance is per-vertex or
@@ -152,6 +160,7 @@ class NavFeature:
     flags: NavFeatureFlags
     template_img: NDArrayFloatType | None = None
     template_mask: NDArrayBoolType | None = None
+    template_coverage: NDArrayFloatType | None = None
 
     def __post_init__(self) -> None:
         """Validate invariants and freeze numpy arrays.
@@ -219,15 +228,25 @@ class NavFeature:
                 f'template_img shape {self.template_img.shape} does not match '
                 f'template_mask shape {self.template_mask.shape}'
             )
+        if self.template_coverage is not None and (
+            self.template_img is None or self.template_coverage.shape != self.template_img.shape
+        ):
+            template_shape = None if self.template_img is None else self.template_img.shape
+            raise ValueError(
+                f'template_coverage shape {self.template_coverage.shape} must match '
+                f'a template of the same shape; got template shape {template_shape}'
+            )
         if self.template_img is not None:
             self.template_img.setflags(write=False)
         if self.template_mask is not None:
             self.template_mask.setflags(write=False)
+        if self.template_coverage is not None:
+            self.template_coverage.setflags(write=False)
 
     # Equality and hashing operate on feature_id only because the dataclass
     # carries unhashable numpy arrays (template_img, template_mask,
-    # position_cov_px); the auto-generated dataclass __eq__/__hash__ would
-    # break.  feature_id is required to be unique within a NavResult, so this
+    # template_coverage, position_cov_px); the auto-generated dataclass
+    # __eq__/__hash__ would break.  feature_id is required to be unique within a NavResult, so this
     # is well-defined.
     def __hash__(self) -> int:
         return hash(self.feature_id)

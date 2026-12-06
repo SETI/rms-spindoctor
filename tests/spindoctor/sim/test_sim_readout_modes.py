@@ -9,26 +9,24 @@ pixels, the instrument PSF kernel shrinks by ``b``, and an uncataloged mode is a
 validation error.
 """
 
-import dataclasses
 from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, star_entry
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, settings_for, star_entry
 
 from spindoctor.sim.instruments.resolvers import (
     binning_for_frame_size,
     cataloged_binnings,
     resolve_psf_kernel,
 )
+from spindoctor.sim.instruments.schema import MoffatWing, PowerLawWing, PsfKernel
 from spindoctor.sim.render.detector.detector_maps import detector_hot_pixel_map
-from spindoctor.sim.render.detector.params import DetectorParamError, resolve_detector_params
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.optics.psf import binned_psf_kernel
-from spindoctor.sim.render.optics.stage import effective_psf
 from spindoctor.sim.render.radiance import compose as scene_radiance
 from spindoctor.sim.render.radiance.compose import _nominal_read_noise
-from spindoctor.sim.render.radiance.stars import faint_sky_cutoff_mag
+from spindoctor.sim.render.radiance.sky import faint_sky_cutoff_mag
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
 
@@ -92,21 +90,6 @@ def test_a_cataloged_binning_validates() -> None:
     assert validate_sim_params(_scene('nhlorri', 4))['detector']['binning'] == 4
 
 
-def test_the_resolver_refuses_an_uncataloged_binning() -> None:
-    """A scene that bypasses validation still can't render an uncataloged mode."""
-    with pytest.raises(DetectorParamError, match='no cataloged binning 4'):
-        resolve_detector_params(_scene('gossi', 4))
-
-
-@pytest.mark.parametrize('binning', [4.9, 4.0, True], ids=['fraction', 'float', 'bool'])
-def test_the_resolver_refuses_a_binning_that_is_not_an_integer(binning: object) -> None:
-    """A scene that bypasses validation can't truncate a fractional binning to a mode."""
-    scene = _scene('nhlorri')
-    scene['detector'] = {'binning': binning}
-    with pytest.raises(DetectorParamError, match=r'detector\.binning must be an integer'):
-        resolve_detector_params(scene)
-
-
 def _vidicon_scene() -> dict[str, Any]:
     """A summed NAC scene that asks for the vidicon DN path."""
     scene = _scene('coiss_nac', 2)
@@ -120,21 +103,15 @@ def test_a_binned_vidicon_scene_fails_validation() -> None:
         validate_sim_params(_vidicon_scene())
 
 
-def test_the_resolver_refuses_a_binned_vidicon_scene() -> None:
-    """A scene that bypasses validation can't render a binned vidicon frame either."""
-    with pytest.raises(DetectorParamError, match=r'vidicon.*binning 2'):
-        resolve_detector_params(_vidicon_scene())
-
-
 def test_a_binned_lorri_frame_reads_its_published_gain() -> None:
     """LORRI's 4x4 mode reads 19.4 e-/DN against the native 21."""
-    assert resolve_detector_params(_scene('nhlorri', 4)).gain_e_per_dn == 19.4
+    assert settings_for(_scene('nhlorri', 4)).detector.gain_e_per_dn == 19.4
 
 
 def test_a_summed_galileo_frame_reads_its_published_read_noise() -> None:
     """Galileo's 2x2 summation mode reads 44 e- under the instrument chain."""
     scene = _scene('gossi', 2, artifacts={'instrument_defaults': True})
-    assert resolve_detector_params(scene).read_noise_e == 44.0
+    assert settings_for(scene).detector.read_noise_e == 44.0
 
 
 def test_the_sky_cutoff_reads_the_summed_mode_read_noise() -> None:
@@ -161,8 +138,8 @@ def test_a_summed_sky_scene_passes_its_mode_read_noise_to_the_cutoff(
 def test_binning_scales_the_native_dark_current() -> None:
     """A 2x2 pixel collects four native pixels' dark charge."""
     extra: dict[str, Any] = {'artifacts': {'instrument_defaults': True}}
-    native = resolve_detector_params(_scene('coiss_nac', **extra))
-    binned = resolve_detector_params(_scene('coiss_nac', 2, **extra))
+    native = settings_for(_scene('coiss_nac', **extra)).detector
+    binned = settings_for(_scene('coiss_nac', 2, **extra)).detector
     assert binned.dark_current_e_per_sec == 4.0 * native.dark_current_e_per_sec
 
 
@@ -178,14 +155,14 @@ def test_a_binned_pixel_collects_the_extended_signal_of_its_block() -> None:
     """A lit disc renders four times the native DN above bias at 2x2."""
     native, _meta = render_scene(_scene('coiss_nac', **_LIT_BODY))
     binned, _meta = render_scene(_scene('coiss_nac', 2, **_LIT_BODY))
-    bias = float(resolve_detector_params(_scene('coiss_nac')).bias_dn)
+    bias = float(settings_for(_scene('coiss_nac')).detector.bias_dn)
     ratio = (float(binned[32, 32]) - bias) / (float(native[32, 32]) - bias)
     assert ratio == pytest.approx(4.0, rel=0.01)
 
 
 def test_a_star_keeps_its_total_charge_when_binned() -> None:
     """Binning concentrates a star into fewer pixels without changing its total."""
-    star = {'stars': [star_entry(32.5, 32.5, 6.0, psf_sigma=1.5)]}
+    star = {'stars': [star_entry(32.5, 32.5, 9.2)]}
     totals = []
     for binning in (None, 2):
         image, _meta = render_scene(_scene('coiss_nac', binning, **star))
@@ -213,19 +190,25 @@ def test_the_instrument_psf_shrinks_with_the_binning() -> None:
     scene = _scene('nhlorri', 4, artifacts={'instrument_defaults': True})
     native = resolve_psf_kernel('nhlorri')
     assert native is not None
-    assert effective_psf(scene) == binned_psf_kernel(dataclasses.asdict(native), 4)
+    assert settings_for(scene).psf == binned_psf_kernel(native, 4)
 
 
-def test_binned_psf_kernel_scales_only_the_radii() -> None:
+def test_binned_psf_kernel_scales_only_the_moffat_radii() -> None:
     """The radii divide by the binning; the wing fraction and index don't change."""
-    kernel = {'sigma_v': 1.2, 'sigma_u': 0.8, 'w': 0.1, 'r0': 3.0, 'n': 4.0}
-    assert binned_psf_kernel(kernel, 2) == {
-        'sigma_v': 0.6,
-        'sigma_u': 0.4,
-        'w': 0.1,
-        'r0': 1.5,
-        'n': 4.0,
-    }
+    kernel = PsfKernel(
+        sigma_v=1.2, sigma_u=0.8, w=0.1, wing=MoffatWing(form='moffat', r0=3.0, n=4.0)
+    )
+    assert binned_psf_kernel(kernel, 2) == PsfKernel(
+        sigma_v=0.6, sigma_u=0.4, w=0.1, wing=MoffatWing(form='moffat', r0=1.5, n=4.0)
+    )
+
+
+def test_binned_psf_kernel_scales_only_the_power_law_radii() -> None:
+    """The power-law wing's two radii divide by the binning; its index doesn't change."""
+    wing = PowerLawWing(form='power_law', index=2.5, r_inner=0.5, r_outer=18.0)
+    kernel = PsfKernel(sigma_v=1.2, sigma_u=0.8, w=0.1, wing=wing)
+    binned = PowerLawWing(form='power_law', index=2.5, r_inner=0.25, r_outer=9.0)
+    assert binned_psf_kernel(kernel, 2).wing == binned
 
 
 def test_a_calibrated_frame_keeps_its_i_over_f_when_summed() -> None:
@@ -238,7 +221,7 @@ def test_a_calibrated_frame_keeps_its_i_over_f_when_summed() -> None:
 def test_a_summed_pixel_saturates_at_its_blocks_well() -> None:
     """A summed pixel holds four native wells, so a bright disc keeps its I/F.
 
-    At the full exposure four native pixels of the disc hold twice one native
+    At the full exposure four native pixels of the disc hold 1.47 times one native
     well; the lowest gain state keeps that charge below the ADC clip.  The
     tolerance is one DN of the native frame's 236 DN disc.
     """

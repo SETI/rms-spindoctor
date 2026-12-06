@@ -18,7 +18,7 @@ Code map
      - :class:`~spindoctor.dataset.dataset_pds3_galileo_ssi.DataSetPDS3GalileoSSI`,
        registered under ``gossi`` with a ``gossi_pds3`` alias
    * - Config block
-     - ``galileo_ssi`` in ``config_410_inst_gossi.yaml``, flat
+     - ``galileo_ssi`` in ``config_210_instruments_gossi.yaml``, flat
    * - Sim instrument key
      - ``gossi``
    * - Statistics key
@@ -123,8 +123,8 @@ entirely past the range.
 Configuration block
 ===================
 
-One flat section. There is one camera, so nothing is nested and the loader
-reads ``config.category('galileo_ssi')`` directly.
+One flat section. There is one camera, so nothing is nested and the
+observation reads ``config.camera_block('galileo_ssi')``.
 
 Nothing departs from the common raw-DN schema: ``data_units: raw_dn``, a full
 ``noise`` block, a full ``image_quality_thresholds`` block with a
@@ -132,12 +132,16 @@ Nothing departs from the common raw-DN schema: ``data_units: raw_dn``, a full
 table. ``extfov_margin_vu`` is a bare ``[350, 350]`` rather than a size-keyed
 table.
 
-Placeholder values, carrying inline ``# PLACEHOLDER`` markers:
-``read_noise_dn``, ``blank_max_dn``,
+Placeholder values, carrying inline ``# PLACEHOLDER`` markers: ``blank_max_dn``,
 ``noisy_threshold_dn``, and the ``mag_offset_table`` entry. Only
 ``saturation_dn`` and ``saturation_threshold_dn`` (255, the 8-bit ADC ceiling)
 and ``marker_value`` are hard facts. The ``_sources`` convention is not used in
 this file.
+
+A summed frame's 400 x 400 image fills one corner of the 800 x 800 array. Half its
+lines are unread, and each line it read out is missing its other half, a quarter of the
+array's pixels in all. That quarter is within ``max_missing_frac_clean``, so the frame
+passes the image classifier and is navigated on the corner that holds the image.
 
 ``fit_camera_rotation: false``, commented in place. The residuals it declines
 to fit are real; :doc:`/dev_guide/dev_guide_rotation` carries the reasoning.
@@ -145,44 +149,119 @@ to fit are real; :doc:`/dev_guide/dev_guide_rotation` carries the reasoning.
 Photometric and PSF calibration
 ===============================
 
-**Limiting magnitude.** The Pogson-ratio form, ``anchor + log(texp) /
-log(2.512)``, so each factor of 2.512 in exposure buys one magnitude of depth.
-The anchor is 10.3 at a 1 s exposure, and it is **derived rather than
-measured**: the project's reference anchor is 10.5 magnitudes at a 1 s exposure
-for a 0.19 m aperture, and this instrument's 0.176 m aperture scales it by
-collecting area as ``10.5 + 5*log10(0.176/0.19)``, with no detector-sensitivity
-penalty because this is a CCD. That is a nominal-optics estimate pending
-calibration against real star fields. A non-positive exposure time falls back
-to the anchor.
+**Limiting magnitude.** Photometric, from the camera block's ``star_photometry``
+(see :ref:`config-camera-blocks`), whose rate counts electrons. A star of Johnson V
+magnitude ``V`` and color ``B-V`` has the camera magnitude ``m = V + c (B-V)``, where
+``c`` is the block's ``color_term`` (-0.41), and puts
+
+.. math::
+
+    \mathrm{DN} = \frac{R \cdot 10^{-0.4\,(m + f)} \cdot t_{\mathrm{exp}}}{g}
+
+in the image, where ``R`` is ``flux_per_s_vmag0`` (2.385e8 electrons per second for
+a star of V = 0 and B-V = 0 through CLEAR), ``f`` is the frame's filter's
+``filter_mag_offset``, and ``g`` is the ``gain`` entry of its gain state, in electrons
+per DN. The dimmest visible star puts ``min_detectable_dn`` for the frame's readout
+mode and gain state in the image (on a full frame 297 DN at 10K and 41.6 DN at 100K, on
+a summed frame 56 DN at 10K), and the limit is that star's camera magnitude plus
+``search_depth_mag`` (1.0). At 1 s through CLEAR a full frame's limit is camera
+magnitude 11.8 at the 10K gain state and 11.5 at 100K, and a summed frame's is 13.6 at
+10K. A star of the Sun's color (B-V 0.65) reaches the limit at a V 0.27 mag fainter.
+The
+filter is the label's ``FILTER_NAME``, and the gain state is the label's
+``GAIN_MODE_ID`` item, which the image host gives a VICAR header's ``GAIN`` code as: 1
+is 400K, 2 is 100K, 3 is 40K, and 4 is 10K. The readout mode follows
+from the telemetry format, the label's ``TELEMETRY_FORMAT_ID`` item: AI8 and HIS are read out
+in 2x2 summation (``SUMMED``), and every other format is a full frame (``FULL``), the
+same split the image host makes when it gives a summed frame a 400 x 400 field of
+view. These are the keys of the gain and mode tables. Summing on the chip keeps a
+star's charge, so the rate and the electrons per DN hold in both modes, but summation
+changes the noise of a pixel and the width of a star in pixels, so
+``min_detectable_dn`` and ``psf_sigma`` are given per mode. The noise in DN also changes
+with the gain state, so ``min_detectable_dn`` gives each mode a table by gain state. A
+frame is refused when its
+``GAIN_MODE_ID`` or ``TELEMETRY_FORMAT_ID`` item is not one of these values, or when the tables leave out its
+filter, gain state, or readout mode, and the message gives the key path
+(``instruments.galileo_ssi.star_photometry...``). A frame whose exposure is not positive gets a limit
+of ``-inf``.
+
+The rate, the detection thresholds, and the star widths were measured in 2026 on the
+cruise star fields of 1990 and 1992, read through the navigator's own reader, against
+the catalog stars' Johnson V magnitudes (see
+:doc:`/dev_guide/dev_guide_navigation_models_star`). Each
+frame's pointing was found from the stars alone, by a vote over star and peak pairs
+refined to a translation and a rotation, and a frame was kept when three or more
+stars, each on its own image peak, agreed within 1 px and the chance of such a cluster
+anywhere in the 350 px search window was below one in a thousand. That kept 100 of
+1,419 measured frames, 79 full frames in the HCM format and 21 summed frames in AI8,
+and one frame in three was held out of the fit. A filter or gain state is measured
+only from 15 or more stars; only CLEAR, 10K, and 100K have that many, so the others
+take the calibration documents' values, and their stars are left out of the fits.
+
+- The rate and the color term are fitted together on the 75 stars with a measured
+  color: 6.16e6 DN per second for a star of V = 0 and B-V = 0 through CLEAR at 10K
+  (+-0.14 mag), times the 38.7 electrons per DN of 10K, and a color term of
+  -0.41 +- 0.14. A star of the default class, G0 (B-V 0.59), gets 7.7e6 DN per second.
+  Klaasen et al. (1999) give an absolute response that predicts 5.9e6 DN per second.
+  The rate is the 1992 frames' scale. The 1990 frames read 0.4 to 1.7 mag fainter at
+  the same settings, and the cause is not known.
+- A redder star reads brighter than its V, because the camera's clear band reaches well
+  into the near infrared. Without the color term the stars scatter by 0.55 mag about
+  the fit and rise 0.19 mag for each magnitude of B-V. With it they scatter by 0.36 mag
+  and show no slope. The stars through other filters are too few to measure a color
+  term of their own, so every filter takes this one.
+- The electrons per DN are Klaasen (1993) at 10K, 38.7, and at 40K and 400K, from the
+  published ratios; no stars were taken at those two states. The 20 stars taken at
+  100K measure its DN at 0.1098 (+-0.12 mag) of 10K's, or 352.3 electrons per DN,
+  where Klaasen's ratio gives 378.1.
+- ``min_detectable_dn`` is where a detection-probability curve, fitted to the clean
+  stars of one readout mode and gain state taken through CLEAR, reaches 80% of the way
+  from its floor to its plateau: on the full frames 297 +- 175 DN at 10K (654 stars)
+  and 42 +- 5 DN at 100K (987 stars), and on the summed frames 56 +- 8 DN at 10K (131
+  stars). Every other pair takes the value of the same mode's nearest measured gain
+  state, scaled by the ratio of their DN per electron, so that the dimmest visible star
+  holds the same number of electrons: 78.4 and 8.0 DN at 40K and 400K on a full frame,
+  and 11.6, 6.1, and 1.2 DN at 40K, 100K, and 400K on a summed one.
+- The filter offsets are 2.5 log10 of the solar filter factors of Klaasen et al.
+  (1999). The stars measured through filters are too few to measure an offset, and are
+  mostly hot Pleiades members, far bluer than the Sun.
+
+On the 28 held-out frames, the second-faintest star detected lies a median 0.20 mag
+past the predicted dimmest visible star, with a spread from 0.23 mag inside the limit
+to 1.28 mag past it. One DN per readout mode at every gain state gave a median of 0.86
+mag, and 1.6 mag on the frames taken at 100K, where a DN holds about nine times the
+electrons. That figure does not allow for the 1990 frames, whose stars read 0.4 to 1.7
+mag fainter than the 1992 scale the limit follows.
 
 ``star_min_usable_vmag`` is 0.0: no bright-end cutoff, and saturated stars are
 handled downstream.
 
-**PSF.** ``star_psf_sigma`` is 3.0 and ``star_psf_sizes`` is a single
+**PSF.** The navigator's star sigma is ``star_photometry.psf_sigma`` for the frame's
+readout mode, in that frame's own pixels. On a full frame it is 0.65 px: the
+median Gaussian sigma of 520 unsaturated stars on 76 full frames (16th to 84th
+percentile 0.41 to 1.09). A star's core is about 0.4 px across and 1.0 px along the
+direction of smear. Klaasen et al. (1999) give a line-spread FWHM of 1.39 px through
+CLEAR, a sigma of 0.59. On a summed frame it is 0.40 px, the median of 21 unsaturated
+stars on 9 summed frames (16th to 84th percentile 0.28 to 0.54). The camera block's
+own ``star_psf_sigma`` holds the full-frame value for the simulator, which reads it
+there and takes half of it on a simulated summed frame. ``star_psf_sizes`` is a single
 ``100: [7, 7]``, so every star gets a 7x7 cutout regardless of magnitude.
 
 **Magnitude offsets.** ``fallback_combo`` is ``'CL'`` and the table carries one
 entry with a default of 0.0. Both are placeholders.
 
-**Photometric zero point.** ``star_flux_dn_per_s_vmag0`` is 2.14e4, described
-in the file as an interim value sized from the electron zero point over the
-standard gain state.
+**Star limit.** The camera block's ``noise`` sets no read noise or zero point. A
+simulated frame of the camera takes its star limit from the star photometry, as a real
+frame does, so the zero point there is 2.385e8 e- per second for a star of B-V = 0. The
+simulator draws its stars at its own zero point, measured for a star of B-V 0.65 at
+2.3e8 e- per second (see the simulator model below), and that value is not an input to
+the limit.
 
-**Summed readout mode.** ``noise.by_binning`` gives the values for the 2x2
-summation mode, keyed by the binning factor: the read noise of one summed pixel,
-the published 44 e- over the 187 e-/DN of gain state 2, or 0.235 DN, and the
-zero point, which stays 2.14e4 because the mode has no gain of its own. Only the
-faint-star limit of a simulated frame reads them. The full-resolution
-``read_noise_dn`` is a placeholder of 1.0 DN. The limit's noise is at least 1 DN,
-so it reads 1 DN with or without summation, and the step from an unbinned frame's
-limit to a summed one's, 1.5 mag, comes from the narrower star core alone.
-
-**Recalibrating.** Nothing here rests on a measured frame, so recalibration
-starts from acquiring star fields: the curated image cohort holds none for this
-instrument, which is also what leaves the simulator PSF unverified. With star
-frames in hand, the anchor is the faintest usable star at a known exposure and
-the PSF sigma follows from the encircled-energy radii, both edited in YAML
-rather than in code.
+**Recalibrating.** The measurement tools are in ``util/star_photometry``; its
+Galileo frame selection, the fit, and the table of independent pointing fixes are
+described in its module docstrings. Rerun the fit on new star fields and update the
+camera block's ``star_photometry`` values and their comments together, in YAML rather
+than in code.
 
 Frames, attitude, and rotation fitting
 ======================================
@@ -263,12 +342,101 @@ Simulator model
 ``gossi`` entry in ``src/spindoctor/sim/instruments/configs/gossi.yaml`` holds the
 values below.
 
-**PSF kernel.** ``{sigma_v: 0.80, sigma_u: 0.80, w: 1.2e-2, r0: 2.0, n: 3.0}``,
-a **retained interim published sigma**. The curated cohort holds no star frames
-for this instrument, so nothing independent has constrained the kernel, and
-simulated frames rest on unverified PSF fidelity until star calibration frames
-land. This is the weakest link in this instrument's
-simulator support.
+**PSF kernel.** ``{sigma_v: 0.36, sigma_u: 0.36, w: 0.25, r0: 2.0, n: 5.0}``,
+fitted to real stars. The stars are 23 images of 15 bright, isolated, unsaturated
+stars on 11 full frames of the 1992 Pleiades sequence on volume GO_0008, all taken at
+0.1 s or less, 18 of the images at the 100K gain state. Each frame's pointing is the
+one the star zero point uses, refitted to the frame's own stars. No other catalog star
+lies within 14 px of a measured star. Each star's cutout is 27 px square, so a
+neighbor 14 to 19 px away can still reach its corners. Only one pair of measured stars
+comes that close, 18.6 px apart on one frame. Fitted without that pair, the core moves
+by 0.006 px and the wing fraction by 0.015.
+
+Each star was fitted with the kernel drawn the way the simulator renders a star:
+sampled on the 4x render grid, with the star's light shared between the four nearest
+grid points, and averaged into detector pixels. Every star has its own center, flux,
+and background, and all of them share the core sigma and the wing fraction ``w``.
+Before the final fit, any pixel at least 2.5 px from a star's center that stands 5
+noise sigmas out of the star's own radial profile is left out, with its neighbors. A
+hit or a neighbor's light stands out that way, and a wing the kernel misfits does not,
+since it raises or lowers a whole ring of pixels. On these stars that leaves out 29
+pixels on three stars.
+
+The fit gives a core sigma of 0.360 +- 0.001 px and a wing fraction of 0.251 +- 0.003.
+Those are formal errors. Fitted on different subsets of the stars, the core moves by
+about 0.05 px and the wing fraction by about 0.1.
+
+The core is well measured. The wing is not determined by these frames. On stars this
+narrow the wing's ``r0`` and ``n`` trade off against the core and the wing fraction,
+and a fit that frees all five parameters runs to its bounds, so ``r0`` and ``n`` are
+held at 2 and 5. Over a grid of ``r0`` from 0.5 to 4 px and ``n`` from 2.5 to 5, the
+fits reach a reduced chi-square of 1.11 to 1.33. The kernel's 1.21 is not the best:
+``r0`` 0.5 with ``n`` 3.5, and ``r0`` 1 with ``n`` 5, reach 1.11 and 1.12. Copies of the
+stars drawn with the kernel and fitted the same way give about 0.27, so no kernel of
+this form fits the real stars to their noise.
+
+Measured the way the realism match measures stars, around each star's fitted center,
+the stars' median EE50 is 0.585 px and their median EE80 is 1.22 px. From star to star
+these scatter by 0.054 and 0.38 px. The realism match centers each star at its
+predicted position plus the frame's offset instead. Measured there, 0.22 px from the
+fitted centers on the median, the stars give 0.607 and 1.23 px.
+
+The kernel cannot be compared with those radii noise-free. The stars are 8-bit images,
+most of them at 100K with a sky of about 3 DN and too little noise to dither it, so
+rounding to whole DN takes away the faint part of the wing. Copies of the stars drawn
+with the kernel, at each star's own center, flux, sky, noise, and rounding, and
+measured the same way, give EE50 0.54 px and EE80 1.03 px. Over the whole grid the
+copies' EE80 runs from 0.92 to 1.07 px, so no kernel of this form reaches the stars'
+1.22 px. Noise-free at the same centers, the kernel gives 0.558 and 1.17 px.
+
+Three checks bound the result:
+
+* Brightness. Saturation would broaden the bright stars. Of the 47 clean stars at
+  15 DN or more, the fainter half measures EE50 0.656 px and EE80 1.69 px, against
+  0.584 and 1.23 px for the brighter half. Fitted on its own, the fainter half gives
+  the larger wing fraction, 0.35 against 0.25. Rounding works the other way: copies
+  of the faint stars drawn with the kernel measure 0.50 and 0.87 px and fit a wing
+  fraction of 0.18. The cause of the faint stars' larger wing is unknown.
+* Gain state. Only 9 clean stars were taken at the 10K gain state. They fit a larger
+  wing (0.55) than the 38 at 100K (0.24). Nine stars cannot confirm it, and 18 of the
+  23 images the kernel is fitted to were taken at 100K.
+* Exposure. Stars in the sequence's longer exposures are smeared by camera motion: by
+  0.7 to 2 px at 0.2 s and by 1 to 10 px at 0.8 s on this one 1992 sequence, mostly
+  along the lines, in a direction that holds within a frame and changes from one frame
+  to the next. The C-kernels predict no smear for these frames, and the simulator does
+  not draw it, so those frames are left out.
+
+.. The smear of the long exposures is #1278; the measurement is #1258.
+
+``util/star_photometry/star_field.py`` holds the kernel fit (``fit_psf_kernel``) and
+``util/star_photometry/star_psf_summary.py`` the kernel's encircled energy at given star
+centers, noise-free (``kernel_encircled_energy``) and on copies of the stars drawn with
+their noise and rounding (``kernel_encircled_energy_like_stars``).
+
+**Star zero point.** ``star_flux.e_per_s_vmag0`` is 2.3e8, the electrons a star of
+V = 0 deposits each second through the clear filter. It was measured on the full
+frames of the 1992 Pleiades sequence on volume GO_0008. Each frame's pointing was
+refitted to its own brightest stars, and the light of every catalog star was summed
+within 4 pixels of where the star falls, less the sky around it. Field stars of V 10
+to 14, with their V and B-V from APASS, give these rates for a star of B-V 0.65:
+
+* At the 10K gain state, 2.07e8 within 4 pixels, from 118 stars on 12 frames. The
+  stars scatter by 0.18 mag about that rate, and the frames by 0.07 mag. A circle of
+  4 pixels holds 1/1.125 of the light within 8 pixels, so the total is 2.33e8.
+* At the 100K gain state, 2.0e8 in total, from 62 stars on 18 frames, 0.15 mag below
+  the 10K rate.
+
+The absolute response of Klaasen et al. (1999), 5.9e6 DN per second at 38.7 e-/DN,
+is 2.28e8. Redder stars read brighter, by 0.3 to 0.4 mag for each magnitude of B-V,
+and the hot Pleiades members read 0.35 mag below field stars of the same V. The
+simulator draws every star at the one zero point. No frame covers the 40K or 400K
+gain state through the clear filter. Summed frames read 1.33 times the DN that full
+frames read for the same 14 stars at the same gain, and the simulator renders a
+summed frame at the full-frame gain.
+
+The 1990 cruise frames, the library's two Pleiades frames among them, read 1.3 mag
+fainter than the 1992 frames, 7.0e7 in total, for a reason not yet known. The zero
+point follows the 1992 frames, as the navigator's star photometry does.
 
 **Distortion residuals.**
 ``{k1: -3.47e-04, k2: 1.72e-03, nonradial_rms_px: 0.0}``, measured by the
@@ -280,6 +448,8 @@ transient spikes, 57-129 per frame: a rate of 2.0e-5 events per pixel per
 second, a 4.33 s readout dwell (half the full-frame readout), a 6,000 e-
 deposit scale, and 0.4 native pixels of diffusion. The simulator report's
 artifact-rate table gives the fit's evidence.
+
+.. _gossi-hot-pixels:
 
 **Hot pixels.** The hot-pixel values are fitted on raw frames at the 10K gain
 state, 39 e-/DN. A pixel that spikes in at least three frames of a set counts as a
@@ -335,17 +505,24 @@ offset, the extra time the shutter adds to each line: 1.5 ms at the first line a
 the mode scales the light by their ratio, so the last line gets 0.70 of the first
 line's light at every exposure. The entry doesn't state an exclusion reason.
 
-**Realism-match status.** Unverified. Every optical parameter is a published
-or scaled estimate and the cohort offers nothing to check them against.
+**Realism-match status.** The PSF kernel and the star zero point are measured on
+real star frames outside the cohort. The cohort has no star frame, so the realism
+match does not compare stars for this camera, and it offers nothing to check the
+other optical values against.
+
+**Body statistics.** The cohort's Galileo frames are raw DN, and the photometric-law
+study reads only frames calibrated to I/F (see :ref:`sim-realism-law-study`), so their
+moons do not enter it. For this camera the body statistics (the limb peak, the rise
+width, the disc profile, and the law) are unchecked.
 
 Image library and test coverage
 ===============================
 
 **Cohort.** Eight sidecars, all single-camera: six under ``negative_cases`` and
-two under ``scattered_light``. There is **no star frame**, which is why both
-the limiting-magnitude anchor and the simulator PSF are unverified, and why the
-twist measurement rests on seven locked frames out of eighteen in the separate
-distortion cohort.
+two under ``scattered_light``. There is **no star frame**, which is why the twist
+measurement rests on seven locked frames out of eighteen in the separate distortion
+cohort. The star limit, the navigator's star sigma, and the simulator's PSF kernel
+were measured outside the cohort, on the cruise star fields described above.
 
 **Integration tests.** The per-image regression suite
 (``tests/integration/test_autonomous_nav.py``) and the structural-invariants
@@ -363,19 +540,25 @@ this camera are about four times quieter than real ones, so each scene plants
 the measured sky noise of 0.96 DN in place of the catalog's read noise.
 
 - ``gossi_star_field``: two bright stars among 14 fainter ones at 1.6 s, offset
-  257 px, the size of the library's scattered-light frames. The answer lands
-  0.04 to 0.06 px off over 16 seeds, and 0.02 px off without the twist.
+  257 px, the size of the library's scattered-light frames. Every star in view
+  saturates. The navigator matches 11 stars and lands 0.03 to 0.04 px off over
+  24 draws, and 0.025 px off without the twist.
 - ``gossi_star_field_short_exposure``: the same field at 0.1 s, the exposure of
-  the real Pleiades frames, which navigate on three stars. The navigator
-  predicts only the brightest star visible, so the frame fails, and the scene's
-  expected block holds the failure. The simulated stars are about 12 times
-  fainter than real stars of the same magnitude. The navigator's star limit on
-  a simulated frame also spreads the simulator's star brightness over a 3.0 px
-  placeholder blur, so it reaches only V 3.2 at 0.1 s, against V 7.8 on the
-  real frames.
-- ``gossi_disc``: a moon 240 px across, offset 286 px. The answer lands 0.17 to
-  0.18 px off with the twist, and 0.04 px off without it. The scene takes about
-  20 seconds to navigate, because the search window reaches 350 px.
+  the real Pleiades frames, which navigate on three stars. At this exposure the
+  navigator's star limit on a simulated frame, from the star photometry, is V 9.0. It
+  matches 11 stars and lands 0.03 to 0.04 px off over 24 draws. The real
+  frames are from 1990 and read about 1.3 mag fainter than the 1992 frames the
+  zero point follows, so the scene checks the short-exposure path rather than
+  copying those frames.
+- ``gossi_disc``: a moon 240 px across, offset 286 px, as bright as Europa in a
+  real frame at 27 degrees phase. The answer lands 0.29 to 0.30 px off with the
+  twist, and 0.22 px off without it, toward the Sun, where the navigator's Lambert
+  template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`). The
+  middle of the simulated disc reads 120 DN above the sky, where the real one reads
+  105 DN, because the real Europa brightens toward its limb more than the law does.
+  On a Lambert surface it lands 0.16 to 0.18 px off with the twist, and 0.04 px
+  off without it. The scene takes about 20 seconds to navigate, because the search
+  window reaches 350 px.
 
 **Mixed-defect guard scene.** ``gossi_ict_moon`` in the ``mixed_defects`` scene
 class (see :ref:`sim-mixed-defects`) is a full frame of a moon 400 px across with
@@ -389,27 +572,41 @@ edge. The three moon-filled frames the scene follows each lost one band of 3 or 
 slices.
 
 The simulator has no model of the lossy codec, so the scene uses the generic one
-with a step of 4 DN, which leaves block edges no sharper than the inside of the
-blocks, as on the real frame the disc follows. The simulator also cannot plant
-exactly one band of slices that starts on any slice. The scene loses whole bands
-of three slices on a 24-line grid instead, a random number of them with one
-expected, so some seeds lose none and some lose two. On the committed seed one
-band crosses the middle of the disc.
+with a step of 4 DN. That step keeps the contrast across block edges inside the
+disc close to the contrast inside the blocks (1.01 to 1.05 times as large), as on
+the real frame the disc follows (1.00); a step of 8 DN raises it to 1.8 to 2.0. The
+simulator also cannot plant exactly one band of slices that starts on any slice.
+The scene loses whole bands of three slices on a 24-line grid instead, a random
+number of them with one expected, so some seeds lose none and some lose two. On the
+committed seed one band crosses the middle of the disc.
 
 The scene plants a 260 px offset and the camera's twist. The fused answer lands
-0.036 to 0.072 px off over 24 draws. The disc correlation lands 0.020 to
-0.046 px off on every draw, including the six seeds whose band of lost slices
-crosses the disc, so the slices leave the answer where it is. On one draw, whose
-band covers the bottom limb, the limb fit flags its answer. The fused answer
-rests on the disc correlation alone, at low confidence; the other 23 draws are
-at medium. The blob technique lands up to 6 px off without flagging it when a
-band crosses the disc. The twist moves the answer by at most 0.02 px. The
-compression is realistic but moves the answer by at most 0.01 px, so the scene
-shows that the navigator is unaffected by it.
+0.17 to 0.23 px off over 24 draws, all at medium confidence, toward the Sun, where
+the navigator's Lambert template meets the lunar-Lambert surface (see
+:ref:`sim-photometric-laws`). The disc correlation lands 0.21 to 0.24 px off and the
+limb fit 0.15 to 0.26 px off. The blob technique flags its answer on the draws whose
+band of lost slices crosses the disc, except the one whose band covers the bottom
+limb, where it lands 5.6 px off without flagging it. On the draws whose band misses
+the disc it lands 2.7 to 3.1 px off without flagging it.
+
+On a Lambert surface the fused answer lands 0.033 to 0.065 px off over the
+committed draw and its 15 other seeds, and at most 0.067 px off over the 8 draws of
+the noise alone. The disc correlation lands 0.020 to 0.039 px off on every draw,
+including the six seeds whose band of lost slices crosses the disc, so the slices
+leave the answer where it is. On the draw whose band covers the bottom limb, the
+limb fit flags its answer, and the fused answer rests on the disc correlation alone,
+at low confidence. The blob technique flags its answer on the draws whose band
+crosses the disc, except that one, where it lands 3.0 px off, and lands 0.13 to
+0.31 px off on the draws whose band misses the disc. The twist moves the answer by
+at most 0.02 px. The compression is realistic but moves the answer by at most
+0.01 px, so the scene shows that the navigator is unaffected by it.
 
 **Unit tests.** ``tests/spindoctor/inst/test_inst_galileo_ssi.py`` pins the
-limiting-magnitude form: the anchor at unit exposure, one magnitude gained per
-Pogson ratio, the non-positive-exposure fallback, and finiteness. It also pins
+star limit: its value at 1 s through CLEAR at 10K, 2.5 mag per factor of ten in
+exposure, the shift of another gain state and of a filter, and ``-inf`` for a
+non-positive exposure. It pins the refusal of a filter that the camera block lacks,
+of a label without a known gain state or telemetry format, and of a camera block
+without star photometry, and it pins the star sigma. It also pins
 the published clock count: a fractional number of RIM counts with no midtime or
 end count, and no count at all when one of the finer fields is missing. It
 also pins an empty ``filters`` entry when the host gives no filter.
@@ -417,17 +614,22 @@ also pins an empty ``filters`` entry when the host gives no filter.
 PDS4 hooks
 ==========
 
-Not supported. Two hooks are implemented --
-``pds4_bundle_template_dir``, which falls back to ``galileo_ssi_1.0``, and
-``pds4_bundle_name``, which falls back to
-``galileo_ssi_backplanes_rsfrench2027`` -- and every remaining hook raises
-``NotImplementedError``. Neither the template directory nor a ``pds4.gossi``
-configuration entry is shipped; the configuration file carries the entry as a
-commented-out stub.
+Not supported. The dataset leaves ``PDS4_CONFIG_KEY`` as None, so
+``sd_create_bundle`` refuses it before it runs a pass, and the loader refuses a ``pds4``
+entry written for it. Every PDS4 hook raises ``NotImplementedError``.
 
-Making bundles work here means implementing ``pds4_bundle_path_for_image``,
-``pds4_path_stub``, ``pds4_lid_part_to_image_name``, the four LID and LIDVID
-builders and ``pds4_template_variables``, and adding a template directory.
+To make bundles here:
+
+* add a template directory;
+* set ``PDS4_CONFIG_KEY``, and add a ``pds4`` entry under that key;
+* implement ``pds4_bundle_template_dir``, ``pds4_bundle_name``, ``pds4_bundle_version``,
+  ``pds4_information_model_version``, and ``pds4_schemas``, which read the entry;
+* implement ``pds4_required_templates``, which names the templates and files each
+  pass takes from the template directory, and ``pds4_user_guide_file_name``, which
+  names the bundle's user guide in it; and
+* implement ``pds4_bundle_path_for_image``, ``pds4_path_stub``,
+  ``pds4_lid_part_to_image_name``, the four LID and LIDVID builders, and
+  ``pds4_template_variables``.
 
 Backplanes, mosaics, and statistics
 ===================================
@@ -440,7 +642,7 @@ image records a corrected C-matrix and the stage takes the C-matrix path;
 
 **Statistics.** Nothing particular.
 :func:`~spindoctor.cli.stats.report_sections.resolve_offset_limit` reads
-``galileo_ssi.extfov_margin_vu`` from the flat section, and since the value is
+``instruments.galileo_ssi.extfov_margin_vu`` from the flat section, and since the value is
 not a size-keyed table the recorded image height is not consulted. The report's
 image-name rule is the extension-stripped stem with nothing further removed,
 since this instrument's product names carry no suffix.
@@ -448,11 +650,17 @@ since this instrument's product names carry no suffix.
 Open items
 ==========
 
-* Every value marked ``# PLACEHOLDER`` in ``config_410_inst_gossi.yaml``:
-  ``read_noise_dn``, ``blank_max_dn``,
-  ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
-* The limiting-magnitude anchor is a nominal-optics derivation, not a
-  measurement.
+* Every value marked ``# PLACEHOLDER`` in ``config_210_instruments_gossi.yaml``:
+  ``blank_max_dn``, ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
+* The 1990 cruise star frames read 0.4 to 1.7 mag fainter than the 1992 frames at
+  the same settings, and the cause is not known. The star limit uses the 1992 scale.
+* The filter offsets are the published solar filter factors, which the few stars
+  measured through filters do not confirm.
 * ``from_file`` carries a TODO saying the extended-FOV margin branch belongs
   somewhere shared.
-* The simulator PSF is unverified for want of star frames in the cohort.
+* The simulator's PSF wing is not determined by the 1992 star frames, and the
+  kernel's form misfits them. It rests on stars taken at the 100K gain state; the 9
+  clean stars at 10K fit a larger wing, which needs more short exposures at 10K to
+  confirm.
+* On the 1992 Pleiades sequence, camera motion smears stars by 0.7 to 2 px at 0.2 s
+  and by 1 to 10 px at 0.8 s. The simulator does not draw that smear.

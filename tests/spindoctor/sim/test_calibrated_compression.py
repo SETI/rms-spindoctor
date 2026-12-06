@@ -11,13 +11,21 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    settings_for,
+    telemetry_context,
+    typed_scene,
+)
 
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.render.detector.params import calibration_map, resolve_detector_params
+from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.artifacts import apply_compression_dct
+from spindoctor.sim.render.telemetry.stage import apply_telemetry
 
 _COMPRESSION = {'compression_dct': {'probability': 1.0}}
 
@@ -93,14 +101,48 @@ def test_the_codec_compresses_a_calibrated_frame_in_its_transmitted_dn() -> None
     """
     params = _disc('coiss_calib_nac', exposure_sec=2.5)
     params['artifacts'] = {'instrument_defaults': True}
-    calibration = calibration_map(resolve_detector_params(params))
+    calibration = calibration_map(settings_for(params).detector, size_u=32)
     assert calibration is not None
     dn = np.random.default_rng(3).uniform(15.0, 400.0, size=(32, 32))
     cfg = {'probability': 1.0, 'scale_factor': 8.0, 'block': 8}
     from_dn = dn.copy()
-    apply_compression_dct(from_dn, cfg, rng=np.random.default_rng(0), protect=None)
+    apply_compression_dct(from_dn, cfg, np.random.default_rng(0), telemetry_context(protect=None))
     from_if = calibration.to_if(dn)
     apply_compression_dct(
-        from_if, cfg, rng=np.random.default_rng(0), protect=None, calibration=calibration
+        from_if,
+        cfg,
+        np.random.default_rng(0),
+        telemetry_context(protect=None, calibration=calibration),
     )
     np.testing.assert_allclose(from_if, calibration.to_if(from_dn), rtol=0.0, atol=1e-12)
+
+
+def test_the_telemetry_stage_calibrates_each_column_by_its_own_open_time() -> None:
+    """The stage's codec on a full-width Cassini frame uses every column's own divisor.
+
+    The columns' open times differ by 0.5% across the frame, so a stage that mapped the DN
+    through one mean divisor would quantize a different grid.
+    """
+    params = frame_scene(
+        instrument='coiss_calib_nac',
+        size=(16, 1024),
+        seed=7,
+        exposure_sec=0.05,
+        artifacts={'compression_dct': {'probability': 1.0, 'scale_factor': 8.0, 'block': 8}},
+    )
+    calibration = calibration_map(settings_for(params).detector, size_u=1024)
+    assert calibration is not None
+    dn = np.random.default_rng(3).uniform(15.0, 400.0, size=(16, 1024))
+    from_dn = dn.copy()
+    cfg = {'probability': 1.0, 'scale_factor': 8.0, 'block': 8}
+    apply_compression_dct(from_dn, cfg, np.random.default_rng(0), telemetry_context(protect=None))
+    frame = SimFrame(
+        signal=calibration.to_if(dn),
+        point_e=np.zeros((16, 1024), dtype=np.float64),
+        settings=settings_for(params),
+        scene=typed_scene(params),
+        grid=RenderGrid(calibration.to_if(dn).shape),
+        truth={},
+    )
+    apply_telemetry(frame)
+    np.testing.assert_allclose(frame.signal, calibration.to_if(from_dn), rtol=0.0, atol=1e-9)

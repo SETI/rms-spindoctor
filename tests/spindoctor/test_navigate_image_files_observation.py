@@ -15,7 +15,9 @@ from typing import Any
 
 import numpy as np
 from filecache import FCPath
+from tests.packaged_sections import raw_camera
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.dataset.dataset import ImageFile, ImageFiles
 from spindoctor.nav_orchestrator.image_classifier_result import NavImageClassifierResult
 from spindoctor.nav_orchestrator.nav_result import NavResult
@@ -45,17 +47,25 @@ class _BlankSnapshot:
     """An observation whose image holds no data, publishing the made-up host's facts."""
 
     model_source = 'spice'
+    config = DEFAULT_CONFIG
 
     def __init__(self) -> None:
         """Build the snapshot around an all-zero image, which carries no data."""
         self.data = np.zeros((32, 48), np.float64)
         self.extdata = self.data
+        self.data_shape_vu = self.data.shape
+        self.extfov_margin_vu = (0, 0)
         self.midtime = 1234.8178901
+        self.inst_config = raw_camera()
         self.camera = 'CAM'
         self.shutter_mode = None
 
     def reset_all(self) -> None:
         """Drop cached geometry, of which this stand-in holds none."""
+
+    def saturation_level(self) -> float | None:
+        """Return the camera block's saturation level, as an observation of one level does."""
+        return self.inst_config.noise.saturation_dn
 
     def extfov_data_sensor_mask(self) -> np.ndarray:
         """Report every pixel as live sensor.
@@ -107,7 +117,12 @@ def test_the_observation_block_records_the_published_facts_without_a_pointing() 
         per_technique=[],
         feature_inventory=[],
         image_classifier=NavImageClassifierResult(
-            image_class='clean', saturation_frac=0.0, missing_frac=0.0, noise_sigma=1.0, max_dn=1.0
+            image_class='clean',
+            saturation_frac=0.0,
+            missing_frac=0.0,
+            unread_line_frac=0.0,
+            noise_sigma=1.0,
+            max_dn=1.0,
         ),
         provenance=Provenance(
             spindoctor_version='0.0.0',

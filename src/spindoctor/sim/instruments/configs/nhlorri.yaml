@@ -14,6 +14,11 @@ nhlorri:
 
   navigator:
     section: newhorizons_lorri
+    # The navigator's star photometry keys both the readout mode and the gain by the
+    # binning mode, 1X1 or 4X4, since the camera has one gain state.
+    star_photometry_states:
+      1: {mode: 1X1, gain_states: {0: 1X1}}
+      4: {mode: 4X4, gain_states: {0: 4X4}}
 
   # A full frame binned by b is this size over b, which is how the realism match
   # tells a cohort frame's readout mode from its shape.
@@ -26,18 +31,35 @@ nhlorri:
     # frames test the 1x1 kernel only through the 4x4 rescaling.  Rendered that
     # way the core matches the cohort (EE50 0.50 vs 0.59 binned px) and the wing
     # is too weak (EE80 0.66 vs 1.23; #848).  Radii in native detector pixels.
-    kernel: {sigma_v: 1.13, sigma_u: 0.87, w: 1.2e-2, r0: 2.0, n: 3.0}
+    kernel:
+      sigma_v: 1.13
+      sigma_u: 0.87
+      w: 1.2e-2
+      wing: {form: moffat, r0: 2.0, n: 3.0}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion
   # model, from the star-field FOV distortion analysis: near its noise floor.
   distortion_residual: {k1: 8.13e-04, k2: -1.10e-03, nonradial_rms_px: 0.0}
 
-  # Electrons a magnitude-0 star deposits per second.  Estimated: sized so a star
-  # at the camera's published limiting magnitude reaches SNR ~5, near the
-  # matched-filter detection boundary.
+  # Electrons a magnitude-0 star deposits per second.  Measured 2026-11-26 (#1213)
+  # by aperture photometry of catalog stars at pointing refitted to each frame's
+  # own stars, on sci frames of NHLALO_2001, NHJULO_2001, NHPCLO_2001, and
+  # NHPELO_2001 (the library's two 4x4 frames among them), with the light
+  # collected over the exposure plus extra_integration_sec.  Field stars of
+  # Johnson V 10 to 14 (APASS) give, at B-V 0.65 and in total (the light within
+  # 5 px at 1x1 or 3 px at 4x4, times its measured ratio to twice that radius,
+  # 1.064 and 1.024):
+  # - 1x1 at 21 e-/DN: 6.8e8 (173 stars on 27 frames of 0.05 to 0.97 s, 0.11 mag
+  #   rms, 0.05 mag frame to frame).
+  # - 4x4 at 19.4 e-/DN: 7.2e8 (444 stars on 65 frames of 0.03 to 10 s, 0.18 mag
+  #   rms, 0.11 mag frame to frame).
+  # The one value lies within 0.03 mag of both, and within 0.1 mag of the 3.6e7
+  # DN/s at 1x1 of the navigator's own star photometry (#130).  Redder stars read
+  # brighter, by 0.10 (1x1) to 0.23 (4x4) mag per magnitude of B-V; the simulator
+  # draws every star at this one value.
   star_flux:
-    e_per_s_vmag0: 7.0e+7
+    e_per_s_vmag0: 7.0e+8
 
   # Plate scale from the published value, ~5 urad/px (1x1).
   sky_pixel_scale_arcsec: 1.023
@@ -46,6 +68,10 @@ nhlorri:
     detector_model: ccd
     # ADC-limited full well: the 4095 DN clip times the published 21 e-/DN.
     full_well_e: 86.0e+3
+    # The nominal surface scale: the electrons a native pixel collects over the
+    # reference exposure at I/F 1.0 in a scene that does not set a filter, half the full
+    # well as before the scale was declared on its own.
+    signal_full_scale_e: 43.0e+3
     exposure_ref_sec: 0.1  # estimated (a typical encounter exposure)
     # Published: a single gain state, ~21 e-/DN (1x1); 4x4 binning reads ~19.4.
     gain_e_per_dn_by_state: {0: 21.0}
@@ -57,9 +83,32 @@ nhlorri:
     saturation_dn: 4095.0  # 12-bit ADC
     # The DN full scale of the vidicon chain, for a scene that selects it.
     full_well_dn: 4095.0
+    # The vidicon chain's signal scale, for a scene that selects it; the CCD chain
+    # reads signal_full_scale_e.
     signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
     dark_current_e_per_sec: 0.04  # published (negligible dark current)
+    # Measured 2026-11-25 on raw (_eng) frames: the camera collects light for
+    # about 0.63 ms beyond the commanded exposure t.  Each row above or below a
+    # bright source carries a share of its column's charge, the frame-transfer
+    # smear.  On 14 unsaturated 1x1 frames of Io, Europa, Ganymede, and Callisto
+    # at 3 to 16 ms, whose smear is 34 to 510 DN a row, the share follows
+    # T / (1024 (t + d)) with the transfer time T fixed.  The fit gives T = 11.66 ms
+    # and d = 0.63 ms, with residuals of at most 0.09 ms (0.04 ms rms), and
+    # leaving out any one frame moves d within 0.61 to 0.64 ms.  Four Charon
+    # frames at 100 and 150 ms carry only 2 to 5 DN of smear a row, so a sky
+    # error of 0.1 DN moves them by 2% to 5%.  They read 1% to 3% above the fit,
+    # and fitting them too gives d = 0.70 ms and T = 11.83 ms, so d lies
+    # between 0.6 and 0.7 ms.  On three Europa pairs at 5 and 10 ms
+    # (lor_0034849319 and _9322, lor_0034866659 and _6662, lor_0034732619 and
+    # _2622) the smear in DN agrees within 0.4% while the exposure doubles, so the
+    # transfer time is fixed and the extra time is in the collected light.  The
+    # 10 ms frames, measured on their unsaturated edge columns and left out of
+    # the fit, match it within 0.2%.  The pipeline's desmear times for short
+    # exposures (SOC-to-Instrument Pipeline ICD, Table 9-4: 7.1, 8.75, 9.65, and
+    # 10.5 ms at 1, 2, 3, and 6 ms) show the same effect; the fit predicts 7.16,
+    # 8.87, 9.64, and 10.55 ms.
+    extra_integration_sec: 6.3e-4
     # Kept at zero 2026-07-17: the realism match measured a 3.36e-4 per-frame
     # transient spike fraction (two 5 s frames), but both cohort frames are
     # 4x4-binned star fields and a binned faint star is indistinguishable from a
@@ -106,8 +155,17 @@ nhlorri:
       bias_structure: {probability: 1.0}
     # Per-mode shape defaults, published or estimated like the detector values.
     shape_defaults:
-      # ~12 ms pre-exposure scrub, ~11 ms post-exposure transfer.
-      frame_transfer_smear: {t_scrub_sec: 0.012, t_transfer_sec: 0.011}
+      # Measured 2026-11-25 on the 14 frames fitted at extra_integration_sec: the
+      # two frame transfers average 11.66 ms.  On those frames the rows above a
+      # source (small line numbers) carry 1.090 to 1.093 times the share of the
+      # rows below, and on the four faint Charon frames 1.088 to 1.096.  That is
+      # the ratio of Cheng et al. 2008 (section 3.3.5: 1.044 and 0.956 of the
+      # mean), which splits the mean into 12.17 ms above and 11.15 ms below.  The
+      # simulator draws t_transfer_sec above the source, so the entry gives it the
+      # larger time, although Cheng et al. attribute the larger time to the scrub.
+      # The ICD's desmear time for nominal exposures, 10.7 ms, lies below the
+      # 11.6 ms the fit gives at 100 ms, for a reason not known.
+      frame_transfer_smear: {t_scrub_sec: 0.01115, t_transfer_sec: 0.01217}
       # Saturated compact sources undershoot up to ~12 DN along readout.
       serial_tail: {amplitude_dn: 12.0, length_px: 8, direction: right}
       # Published (Weaver et al. 2020): random horizontal striping of at most 1 DN

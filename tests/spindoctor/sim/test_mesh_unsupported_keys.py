@@ -36,6 +36,7 @@ _EXPECTED_KEYS = {
     'crater_max_radius',
     'crater_power_law_exponent',
     'crater_relief_scale',
+    'limb_roughness_rms',
     'sub_observer_lat_deg',
 }
 
@@ -53,6 +54,7 @@ _VALID_VALUES: dict[str, Any] = {
     'crater_max_radius': 0.2,
     'crater_power_law_exponent': 2.5,
     'crater_relief_scale': 0.5,
+    'limb_roughness_rms': 0.002,
     'sub_observer_lat_deg': 20.0,
 }
 
@@ -76,8 +78,8 @@ def _mesh_body(**extra: Any) -> dict[str, Any]:
     }
 
 
-def test_the_table_holds_exactly_the_thirteen_ellipsoid_only_keys() -> None:
-    """MESH_UNSUPPORTED_KEYS is the pinned thirteen-key table, without duplicates."""
+def test_the_table_holds_exactly_the_fourteen_ellipsoid_only_keys() -> None:
+    """MESH_UNSUPPORTED_KEYS is the pinned fourteen-key table, without duplicates."""
     assert set(MESH_UNSUPPORTED_KEYS) == _EXPECTED_KEYS
     assert len(MESH_UNSUPPORTED_KEYS) == len(_EXPECTED_KEYS)
 
@@ -85,7 +87,9 @@ def test_the_table_holds_exactly_the_thirteen_ellipsoid_only_keys() -> None:
 def test_every_refused_key_validates_on_an_ellipsoid() -> None:
     """Each table key, with its test value, is a valid ellipsoid key."""
     body = {key: value for key, value in _VALID_VALUES.items() if key != 'minnaert_k'}
-    body.update(name='ROUND', center_v=64.0, center_u=64.0, semi_a_px=15.0, minnaert_k=0.6)
+    body.update(
+        name='ROUND', center_v=64.0, center_u=64.0, semi_a_px=15.0, semi_b_px=15.0, minnaert_k=0.6
+    )
     validate_sim_params(_scene(body))
 
 

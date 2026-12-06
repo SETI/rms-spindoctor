@@ -15,9 +15,11 @@ import pytest
 
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
 from spindoctor.sim.render.bodies.texture import DiscTextureSpec, TransitSpec
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 200
+_GRID = RenderGrid((_SIZE, _SIZE))
 _CENTER = _SIZE / 2.0
 _RADIUS = 80.0
 # Moderate phase keeps the shading well below the ceiling so multiplied
@@ -52,7 +54,7 @@ def _spec(
 
 
 def _render(spec: EllipsoidBodySpec) -> NDArrayFloatType:
-    return create_ellipsoid_body((_SIZE, _SIZE), (_CENTER, _CENTER), spec)
+    return create_ellipsoid_body((_SIZE, _SIZE), (_CENTER, _CENTER), spec, _GRID)
 
 
 def _texture_ratio(spec: EllipsoidBodySpec) -> NDArrayFloatType:

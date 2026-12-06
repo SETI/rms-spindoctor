@@ -5,9 +5,11 @@ Two paths share one technique:
 - **One-star path.**  When no two stars agree on an offset, each searched star paired
   with each of its candidate sources is a hypothesis about the offset (see
   ``_star_unique_one_star``).  A source sharper than a star outright
-  (``one_star_max_peak_sharpness``, allowing nothing for noise) is no lone star, and an
-  offset is refuted when ``one_star_absent_stars`` other stars it puts on clear sky in the
-  image show nothing there.  Of the rest, the hypothesis brightest for its star's
+  (``one_star_max_peak_sharpness``, allowing nothing for noise) is no lone star, nor is
+  one whose local background is uneven by more than ``one_star_max_background_spread``
+  of its peak (a bright spot on the edge of a body), and an offset is refuted when
+  ``one_star_absent_stars`` other stars it puts on clear sky in the image show nothing
+  there.  Of the rest, the hypothesis brightest for its star's
   predicted SNR is the answer, unless another source of that star's window is within
   ``one_star_min_peak_ratio`` of its peak, another star's surviving hypothesis elsewhere is
   within ``pair_vote_peak_factor`` of its brightness, or another star within
@@ -26,7 +28,9 @@ Two paths share one technique:
   candidates: the star need not be the strongest thing in a wide window.
   Every two candidates of two different stars that agree within
   ``max_residual_px`` form a cross-checked pair, backed by every searched
-  star with a candidate where the pair's offset puts it.  An offset the
+  star with a candidate where the pair's offset puts it.  With the camera's
+  rotation fitted, a pair must also turn by less than ``max_rotation_deg``,
+  and two pairs are compared by where they put the searched stars.  An offset the
   other stars refute (three found elsewhere, as bright as they should be,
   and none at it; or stars at least as bright as the pair's fainter star,
   on clear sky there, showing nothing) is set aside.  The best backed
@@ -48,16 +52,21 @@ detection would fail because the rest of the field is too faint or too
 crowded).  Every star is predicted inside the extended field of view, whose
 padding is the instrument's offset window, so every star's window reaches
 the image.
+
+A star that an offset puts on or beside missing pixels, such as lines a
+truncated readout never read, may be there unseen.  On both paths it counts
+neither for nor against that offset unless it is found there.
 """
 
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
 from spindoctor.config import Config
+from spindoctor.config.sections_camera import CameraBlock
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.nav_technique._star_helpers import (
@@ -99,26 +108,22 @@ from spindoctor.nav_technique.diagnostics import StarUniqueMatchDiagnostics
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
     NavTechnique,
+    add_model_error_floor,
     embed_rotation_unobservable,
     log_confidence_breakdown,
     reported_position_vu,
     rotation_unobservable_sigma_rad,
     search_window_for_obs,
+    shift_about_pivot,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.nav_technique.technique_tuning import StarUniqueMatchTuning
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from spindoctor.nav_orchestrator.nav_context import NavContext
 
 __all__ = ['StarUniqueMatchNav']
-
-
-# All numeric tunables for this technique live in
-# ``config_files/config_510_techniques.yaml`` under
-# ``techniques.StarUniqueMatchNav.tuning``.  No Python-level fallback;
-# missing-key access in ``__init__`` is a KeyError so a config typo
-# fails fast at process startup.
 
 
 class _UniqueMatchConfidenceContext:
@@ -150,6 +155,8 @@ class StarUniqueMatchNav(NavTechnique):
     """
 
     name = 'StarUniqueMatchNav'
+    Tuning = StarUniqueMatchTuning
+    tuning: ClassVar[StarUniqueMatchTuning]
     accepts_feature_types = frozenset({NavFeatureType.STAR})
     requires_prior = False
     confidence_attributes = frozenset(
@@ -163,60 +170,14 @@ class StarUniqueMatchNav(NavTechnique):
     )
 
     def __init__(self, *, config: Config | None = None) -> None:
+        """Load the configuration, which sets the technique's tuning.
+
+        Parameters:
+            config: Optional ``Config`` override; ``None`` uses
+                ``DEFAULT_CONFIG``.
+        """
         super().__init__(config=config)
-        self.config.read_config()  # ensure cls.tuning is populated
-        self._brightness_margin_floor_mag = float(
-            self.tuning['brightness_margin_to_next_catalog_star_mag']
-        )
-        self._centroid_box_half_px = int(self.tuning['centroid_box_half_px'])
-        self._psf_sigma_px = float(self.tuning['psf_sigma_px'])
-        self._max_peak_sharpness = float(self.tuning['max_peak_sharpness'])
-        self._max_residual_px = float(self.tuning['max_residual_px'])
-        self._pair_search_stars = int(self.tuning['pair_search_stars'])
-        self._pair_search_sources = int(self.tuning['pair_search_sources'])
-        self._pair_contradiction_stars = int(self.tuning['pair_contradiction_stars'])
-        self._pair_absent_stars = int(self.tuning['pair_absent_stars'])
-        self._pair_vote_peak_factor = float(self.tuning['pair_vote_peak_factor'])
-        self._isolation_inner_px = int(self.tuning['source_isolation_inner_px'])
-        self._isolation_outer_px = int(self.tuning['source_isolation_outer_px'])
-        self._isolation_max_ratio = float(self.tuning['source_isolation_max_ratio'])
-        self._detection_sigma = float(self.tuning['detection_sigma'])
-        self._one_star_confidence_cap = float(self.tuning['one_star_confidence_cap'])
-        self._two_star_confidence_cap = float(self.tuning['two_star_confidence_cap'])
-        self._at_edge_tolerance_px = float(self.tuning['at_edge_tolerance_px'])
-        self._rotation_at_edge_fraction = float(self.tuning['rotation_at_edge_fraction'])
-        self._one_star_min_peak_ratio = float(self.tuning['one_star_min_peak_ratio'])
-        self._one_star_max_residual_px = float(self.tuning['one_star_max_residual_px'])
-        self._one_star_max_peak_sharpness = float(self.tuning['one_star_max_peak_sharpness'])
-        self._one_star_absent_stars = int(self.tuning['one_star_absent_stars'])
-        for key in ('pair_search_sources', 'pair_absent_stars', 'one_star_absent_stars'):
-            if int(self.tuning[key]) < 1:
-                raise ValueError(f'{key} must be >= 1; got {self.tuning[key]!r}')
-        if not 1.0 < self._pair_vote_peak_factor < math.inf:
-            raise ValueError(
-                f'pair_vote_peak_factor must be finite and > 1; got {self._pair_vote_peak_factor!r}'
-            )
-        if not 1.0 <= self._one_star_max_peak_sharpness < math.inf:
-            raise ValueError(
-                'one_star_max_peak_sharpness must be finite and >= 1; '
-                f'got {self._one_star_max_peak_sharpness!r}'
-            )
-        if self._one_star_min_peak_ratio < 1.0:
-            raise ValueError(
-                f'one_star_min_peak_ratio must be >= 1; got {self._one_star_min_peak_ratio!r}'
-            )
-        if self._one_star_max_residual_px <= 0.0:
-            raise ValueError(
-                f'one_star_max_residual_px must be > 0; got {self._one_star_max_residual_px!r}'
-            )
-        if not 0.0 <= self._one_star_confidence_cap <= 1.0:
-            raise ValueError(
-                f'one_star_confidence_cap must lie in [0, 1]; got {self._one_star_confidence_cap!r}'
-            )
-        if not 0.0 <= self._two_star_confidence_cap <= 1.0:
-            raise ValueError(
-                f'two_star_confidence_cap must lie in [0, 1]; got {self._two_star_confidence_cap!r}'
-            )
+        self.config.read_config()
 
     def is_feasible(self, features: list[NavFeature]) -> NavFeasibilityReport:
         """Report feasibility based on the predictable-star cohort.
@@ -296,10 +257,17 @@ class StarUniqueMatchNav(NavTechnique):
             ranked = distinct_stars(sorted(usable, key=predicted_snr, reverse=True))
             image_ext = np.asarray(context.image_ext, np.float64)
             noise_sigma = float(max(context.image_noise_sigma, 1e-9))
-            searched = ranked[: self._pair_search_stars]
+            searched = ranked[: self.tuning.pair_search_stars]
             window_vu = self._search_window(context)
             sources = [
-                self._star_sources(image_ext, star, noise_sigma, search_half_vu=window_vu)
+                self._star_sources(
+                    image_ext,
+                    star,
+                    noise_sigma,
+                    search_half_vu=window_vu,
+                    missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                    saturated_mask_ext=context.saturation_mask_ext,
+                )
                 for star in searched
             ]
             if len(ranked) >= 2:
@@ -335,13 +303,15 @@ class StarUniqueMatchNav(NavTechnique):
         candidates, one in each of two stars' windows, whose residual is within
         ``max_residual_px`` is a cross-checked pair (:func:`pair_hypotheses`), supported by
         every searched star with a candidate within ``2 * max_residual_px`` of where the
-        pair's solution puts that star.  Pairs are judged best supported first, and a pair
-        is set aside when the other stars rule it out (:meth:`_ruled_out`).  The best
-        supported pair not set aside is the answer; of several equally supported pairs
-        more than ``2 * max_residual_px`` apart, the one whose sources are brightest for
-        the stars' predicted SNR (:func:`pair_brightness`).  It is spurious when another
-        of them is within ``pair_vote_peak_factor`` of that brightness: the stars back two
-        answers equally, one of them a coincidence that cannot be told from the other.
+        pair's solution puts that star.  When the camera's rotation is fitted, a pair whose
+        rotation reaches ``max_rotation_deg`` is not a cross-checked pair.  Pairs are judged
+        best supported first, and a pair is set aside when the other stars rule it out
+        (:meth:`_ruled_out`).  The best supported pair not set aside is the answer; of
+        several equally supported pairs that put some searched star more than
+        ``2 * max_residual_px`` apart, the one whose sources are brightest for the stars'
+        predicted SNR (:func:`pair_brightness`).  It is spurious when another of them is
+        within ``pair_vote_peak_factor`` of that brightness: the stars back two answers
+        equally, one of them a coincidence that cannot be told from the other.
 
         Parameters:
             ranked: Usable star features, brightest predicted SNR first.
@@ -357,11 +327,14 @@ class StarUniqueMatchNav(NavTechnique):
             every pair is ruled out, or ``None`` when no pair passes the residual
             cross-check (the caller then tries the 1-star path).
         """
+        predictions = [predicted_vu(star) for star in searched]
         hypotheses = pair_hypotheses(
-            [predicted_vu(star) for star in searched],
+            predictions,
             sources,
-            max_residual_px=self._max_residual_px,
-            fit_rotation=bool(context.fit_camera_rotation),
+            max_residual_px=self.tuning.max_residual_px,
+            max_rotation_rad=(
+                math.radians(context.max_rotation_deg) if context.fit_camera_rotation else None
+            ),
         )
         self.logger.info(
             'Two-star path: %d cross-checked pair(s) among the sources of %d star(s) '
@@ -372,17 +345,18 @@ class StarUniqueMatchNav(NavTechnique):
         )
         if not hypotheses:
             return None
-        tolerance_px = 2.0 * self._max_residual_px
+        tolerance_px = 2.0 * self.tuning.max_residual_px
         choice = choose_pair(
             hypotheses,
             refute=lambda hyp: self._ruled_out(
                 hyp, image_ext, searched, sources, noise_sigma, context
             ),
             brightness=lambda hyp: pair_brightness(
-                image_ext, hyp, searched, box_half_px=self._centroid_box_half_px
+                image_ext, hyp, searched, box_half_px=self.tuning.centroid_box_half_px
             ),
+            predictions=predictions,
             tolerance_px=tolerance_px,
-            rival_factor=self._pair_vote_peak_factor,
+            rival_factor=self.tuning.pair_vote_peak_factor,
         )
         best, rivals, reasons = choice.best, choice.rivals, choice.reasons
         if best is None:
@@ -446,18 +420,32 @@ class StarUniqueMatchNav(NavTechnique):
             searched,
             sources,
             detect_at=lambda star, target, half_vu: self._isolated_detection_at(
-                image_ext, star, target, noise_sigma, search_half_vu=half_vu
+                image_ext,
+                star,
+                target,
+                noise_sigma,
+                search_half_vu=half_vu,
+                missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                saturated_mask_ext=context.saturation_mask_ext,
             ),
             detect_star_like_at=lambda star, target, half_vu, scale: self._star_like_detection_at(
-                image_ext, star, target, noise_sigma, search_half_vu=half_vu, peak_per_snr=scale
+                image_ext,
+                star,
+                target,
+                noise_sigma,
+                search_half_vu=half_vu,
+                peak_per_snr=scale,
+                missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                saturated_mask_ext=context.saturation_mask_ext,
             ),
             margin_vu=search_window_for_obs(context),
             noise_sigma=noise_sigma,
-            max_residual_px=self._max_residual_px,
-            peak_factor=self._pair_vote_peak_factor,
-            contradiction_stars=self._pair_contradiction_stars,
-            absent_stars_needed=self._pair_absent_stars,
-            box_half_px=self._centroid_box_half_px,
+            max_residual_px=self.tuning.max_residual_px,
+            peak_factor=self.tuning.pair_vote_peak_factor,
+            contradiction_stars=self.tuning.pair_contradiction_stars,
+            absent_stars_needed=self.tuning.pair_absent_stars,
+            box_half_px=self.tuning.centroid_box_half_px,
+            missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
         )
 
     def _search_window(self, context: NavContext) -> tuple[float, float]:
@@ -483,6 +471,8 @@ class StarUniqueMatchNav(NavTechnique):
         noise_sigma: float,
         *,
         search_half_vu: tuple[float, float],
+        missing_mask_ext: NDArrayBoolType,
+        saturated_mask_ext: NDArrayBoolType,
     ) -> list[tuple[float, float]]:
         """Return the centroids of the strongest isolated point sources in a star's window.
 
@@ -491,6 +481,9 @@ class StarUniqueMatchNav(NavTechnique):
             star: The star; its expected smear widens the isolation annulus.
             noise_sigma: Image noise sigma used by the detection threshold.
             search_half_vu: ``(v, u)`` half-widths of the window around its prediction.
+            missing_mask_ext: ``True`` where a pixel of the extended-FOV image is missing.
+            saturated_mask_ext: ``True`` where a pixel of the extended-FOV image is
+                saturated.
 
         Returns:
             Up to ``pair_search_sources`` centroids, strongest first.
@@ -499,27 +492,31 @@ class StarUniqueMatchNav(NavTechnique):
         if bounds is None:
             return []
         inner_px, outer_px = isolation_radii(
-            self._isolation_inner_px, self._isolation_outer_px, smear_length_px(star)
+            self.tuning.source_isolation_inner_px,
+            self.tuning.source_isolation_outer_px,
+            smear_length_px(star),
         )
         found = window_sources(
             image_ext,
             predicted_vu(star),
             search_half_vu=search_half_vu,
-            centroid_box_half_px=self._centroid_box_half_px,
-            psf_sigma_px=self._psf_sigma_px,
-            max_peak_sharpness=self._max_peak_sharpness,
+            centroid_box_half_px=self.tuning.centroid_box_half_px,
+            psf_sigma_px=self.tuning.psf_sigma_px,
+            max_peak_sharpness=self.tuning.max_peak_sharpness,
             image_noise_sigma=noise_sigma,
-            detection_sigma=self._detection_sigma,
+            detection_sigma=self.tuning.detection_sigma,
             accept=isolation_lookup(
                 image_ext,
                 bounds,
-                sigma_px=self._psf_sigma_px,
-                kernel_half_px=self._centroid_box_half_px,
+                sigma_px=self.tuning.psf_sigma_px,
+                kernel_half_px=self.tuning.centroid_box_half_px,
                 inner_px=inner_px,
                 outer_px=outer_px,
-                max_ratio=self._isolation_max_ratio,
+                max_ratio=self.tuning.source_isolation_max_ratio,
             ),
-            max_sources=self._pair_search_sources,
+            max_sources=self.tuning.pair_search_sources,
+            missing_mask_ext=missing_mask_ext,
+            saturated_mask_ext=saturated_mask_ext,
         )
         return [s.centroid_vu for s in found]
 
@@ -531,6 +528,8 @@ class StarUniqueMatchNav(NavTechnique):
         noise_sigma: float,
         *,
         search_half_vu: tuple[float, float],
+        missing_mask_ext: NDArrayBoolType,
+        saturated_mask_ext: NDArrayBoolType,
     ) -> tuple[float, float] | None:
         """Return the isolated point source in a window around ``center_vu``, else None.
 
@@ -541,12 +540,14 @@ class StarUniqueMatchNav(NavTechnique):
             image_ext,
             center_vu,
             search_half_vu=search_half_vu,
-            centroid_box_half_px=self._centroid_box_half_px,
-            psf_sigma_px=self._psf_sigma_px,
-            max_peak_sharpness=self._max_peak_sharpness,
+            centroid_box_half_px=self.tuning.centroid_box_half_px,
+            psf_sigma_px=self.tuning.psf_sigma_px,
+            max_peak_sharpness=self.tuning.max_peak_sharpness,
             image_noise_sigma=noise_sigma,
-            detection_sigma=self._detection_sigma,
+            detection_sigma=self.tuning.detection_sigma,
             refuse_outshone=False,
+            missing_mask_ext=missing_mask_ext,
+            saturated_mask_ext=saturated_mask_ext,
         )
         if det is None or not self._is_point_source(image_ext, det, smear_px=smear_length_px(star)):
             return None
@@ -561,6 +562,8 @@ class StarUniqueMatchNav(NavTechnique):
         *,
         search_half_vu: tuple[float, float],
         peak_per_snr: float | None,
+        missing_mask_ext: NDArrayBoolType,
+        saturated_mask_ext: NDArrayBoolType,
     ) -> tuple[float, float] | None:
         """Return the point source near ``center_vu`` when it is as bright as ``star``.
 
@@ -580,6 +583,9 @@ class StarUniqueMatchNav(NavTechnique):
                 ``center_vu``.
             peak_per_snr: The pair's peak per unit of predicted SNR
                 (:func:`peak_per_snr`), or ``None`` when the pair gave none.
+            missing_mask_ext: ``True`` where a pixel of the extended-FOV image is missing.
+            saturated_mask_ext: ``True`` where a pixel of the extended-FOV image is
+                saturated.
 
         Returns:
             The source's centroid, or ``None`` when there is no such source, its peak is
@@ -590,14 +596,24 @@ class StarUniqueMatchNav(NavTechnique):
         if peak_per_snr is None or snr <= 0.0 or photometry_saturated(star):
             return None
         det = self._isolated_detection_at(
-            image_ext, star, center_vu, noise_sigma, search_half_vu=search_half_vu
+            image_ext,
+            star,
+            center_vu,
+            noise_sigma,
+            search_half_vu=search_half_vu,
+            missing_mask_ext=missing_mask_ext,
+            saturated_mask_ext=saturated_mask_ext,
         )
         if det is None:
             return None
-        ratio = source_peak(image_ext, det, box_half_px=self._centroid_box_half_px) / (
+        ratio = source_peak(image_ext, det, box_half_px=self.tuning.centroid_box_half_px) / (
             peak_per_snr * snr
         )
-        if not 1.0 / self._pair_vote_peak_factor <= ratio <= self._pair_vote_peak_factor:
+        if (
+            not 1.0 / self.tuning.pair_vote_peak_factor
+            <= ratio
+            <= self.tuning.pair_vote_peak_factor
+        ):
             return None
         return det
 
@@ -624,6 +640,24 @@ class StarUniqueMatchNav(NavTechnique):
         offset_v, offset_u = solved.offset_vu
         residual_px = solved.residual_px
         rotation_rad = solved.rotation_rad
+        cov = two_star_covariance(
+            chosen[0], chosen[1], residual_px=residual_px, fit_rotation=fit_rotation
+        )
+        # Model-error floor (#210); rationale on add_model_error_floor.
+        cov = add_model_error_floor(cov, self.tuning.model_error_floor_px)
+        pred_a = predicted_vu(chosen[0])
+        pred_b = predicted_vu(chosen[1])
+        midpoint = (0.5 * (pred_a[0] + pred_b[0]), 0.5 * (pred_a[1] + pred_b[1]))
+        if rotation_rad is not None:
+            # The pair's translation turns about pixel (0, 0).  About the midpoint of
+            # the two predictions it is how far the stars moved, which the search
+            # window bounds, and it is where the covariance is stated.
+            offset_v, offset_u = shift_about_pivot(
+                solved.offset_vu,
+                rotation_rad,
+                from_pivot_vu=(0.0, 0.0),
+                to_pivot_vu=midpoint,
+            )
         # Brightness-margin diagnostic: magnitude difference to the
         # next-brightest *unmatched* predictable star.  When only two
         # predictable stars exist (no third star in ``rest``) the
@@ -642,18 +676,18 @@ class StarUniqueMatchNav(NavTechnique):
         max_rotation_rad = math.radians(context.max_rotation_deg)
         rotation_at_edge = fit_rotation and (
             rotation_rad is not None
-            and abs(rotation_rad) >= self._rotation_at_edge_fraction * max_rotation_rad
+            and abs(rotation_rad) >= self.tuning.rotation_at_edge_fraction * max_rotation_rad
         )
         at_edge = (
-            abs(offset_v) >= margin_v - self._at_edge_tolerance_px
-            or abs(offset_u) >= margin_u - self._at_edge_tolerance_px
+            abs(offset_v) >= margin_v - self.tuning.at_edge_tolerance_px
+            or abs(offset_u) >= margin_u - self.tuning.at_edge_tolerance_px
             or rotation_at_edge
         )
         confidence = self._evaluate_confidence(
             diagnostics=diagnostics,
             at_edge=at_edge,
             spurious=False,
-            cap=self._two_star_confidence_cap,
+            cap=self.tuning.two_star_confidence_cap,
         )
         self.logger.info(
             'Two-star path: stars %s and %s; offset (%.4f, %.4f) px; residual '
@@ -667,9 +701,6 @@ class StarUniqueMatchNav(NavTechnique):
             confidence,
         )
         feature_ids = (chosen[0].feature_id, chosen[1].feature_id)
-        cov = two_star_covariance(
-            chosen[0], chosen[1], residual_px=residual_px, fit_rotation=fit_rotation
-        )
         sigma_rotation_rad: float | None = None
         if fit_rotation:
             sigma_rotation_rad = float(np.sqrt(max(float(cov[2, 2]), 0.0)))
@@ -678,6 +709,14 @@ class StarUniqueMatchNav(NavTechnique):
                 math.degrees(rotation_rad if rotation_rad is not None else 0.0),
                 math.degrees(sigma_rotation_rad),
                 ', AT_EDGE' if rotation_at_edge else '',
+            )
+        if rotation_rad is not None:
+            (offset_v, offset_u), cov = self._offset_about_boresight(
+                (offset_v, offset_u),
+                cov,
+                rotation_rad=rotation_rad,
+                pivot_vu=midpoint,
+                context=context,
             )
         return NavTechniqueResult(
             technique_name=self.name,
@@ -727,7 +766,7 @@ class StarUniqueMatchNav(NavTechnique):
         fit_rotation = bool(context.fit_camera_rotation)
         search_half_vu = self._search_window(context)
         margin_v, margin_u = search_window_for_obs(context)
-        half = self._centroid_box_half_px
+        half = self.tuning.centroid_box_half_px
         hypotheses = lone_star_hypotheses(
             image_ext,
             searched,
@@ -739,23 +778,25 @@ class StarUniqueMatchNav(NavTechnique):
                     round(vu[0]),
                     round(vu[1]),
                     half=half,
-                    max_sharpness=self._one_star_max_peak_sharpness,
+                    max_sharpness=self.tuning.one_star_max_peak_sharpness,
                     noise_sigma=noise_sigma,
                     detection_sigma=0.0,
                 )
             ),
             margin_vu=(margin_v, margin_u),
             noise_sigma=noise_sigma,
-            peak_factor=self._pair_vote_peak_factor,
-            absent_stars_needed=self._one_star_absent_stars,
+            peak_factor=self.tuning.pair_vote_peak_factor,
+            absent_stars_needed=self.tuning.one_star_absent_stars,
             box_half_px=half,
+            missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+            max_background_spread=self.tuning.one_star_max_background_spread,
             max_peak_per_snr=self._max_peak_per_snr(context, noise_sigma),
         )
         choice = choose_lone_star(
             hypotheses,
-            tolerance_px=2.0 * self._max_residual_px,
-            runner_up_ratio=self._one_star_min_peak_ratio,
-            rival_factor=self._pair_vote_peak_factor,
+            tolerance_px=2.0 * self.tuning.max_residual_px,
+            runner_up_ratio=self.tuning.one_star_min_peak_ratio,
+            rival_factor=self.tuning.pair_vote_peak_factor,
         )
         self.logger.info(
             'One-star path: %d hypothesis(es) from %d searched star(s)',
@@ -800,7 +841,7 @@ class StarUniqueMatchNav(NavTechnique):
                 f
                 for f in rest
                 if abs(brightness_margin_mag(star_snr, predicted_snr(f)))
-                < self._brightness_margin_floor_mag
+                < self.tuning.brightness_margin_to_next_catalog_star_mag
                 and abs(det[0] - predicted_vu(f)[0]) <= search_half_vu[0]
                 and abs(det[1] - predicted_vu(f)[1]) <= search_half_vu[1]
             ),
@@ -811,8 +852,8 @@ class StarUniqueMatchNav(NavTechnique):
             # be it as well; nothing in the image tells the two apart.
             refusal = (
                 f'ambiguous_identity: {rival.feature_id}, within '
-                f'{self._brightness_margin_floor_mag:.1f} mag of {star.feature_id}, could be '
-                f'the source as well'
+                f'{self.tuning.brightness_margin_to_next_catalog_star_mag:.1f} mag of '
+                f'{star.feature_id}, could be the source as well'
             )
         elif (offset_v * ellipse_u) ** 2 + (offset_u * ellipse_v) ** 2 > (
             ellipse_v * ellipse_u
@@ -830,7 +871,7 @@ class StarUniqueMatchNav(NavTechnique):
                 f'({offset_v:.3f}, {offset_u:.3f}) px, outside the '
                 f'({ellipse_v:.1f}, {ellipse_u:.1f}) px lone-star ellipse)'
             )
-        elif not math.isfinite(peak_ratio) and residual_px > self._one_star_max_residual_px:
+        elif not math.isfinite(peak_ratio) and residual_px > self.tuning.one_star_max_residual_px:
             # Residual gate (#259): an infinite peak ratio means no pixel of the window
             # outside the source ever cleared the background -- the signature of a lone
             # hot pixel or artifact on a flat or quantized frame, not of a star on a real
@@ -839,7 +880,7 @@ class StarUniqueMatchNav(NavTechnique):
             # acceptance demands the detection sit within one_star_max_residual_px.
             refusal = (
                 f'no_rival_detection: residual {residual_px:.3f} px exceeds '
-                f'one_star_max_residual_px {self._one_star_max_residual_px:.3f} '
+                f'one_star_max_residual_px {self.tuning.one_star_max_residual_px:.3f} '
                 f'and the peak-ratio gate is vacuous (no runner-up above background)'
             )
         diagnostics = StarUniqueMatchDiagnostics(
@@ -860,14 +901,14 @@ class StarUniqueMatchNav(NavTechnique):
         # one_star_ellipse_fraction brings the ellipse within at_edge_tolerance_px of
         # the window's edge.
         at_edge = (
-            abs(offset_v) >= margin_v - self._at_edge_tolerance_px
-            or abs(offset_u) >= margin_u - self._at_edge_tolerance_px
+            abs(offset_v) >= margin_v - self.tuning.at_edge_tolerance_px
+            or abs(offset_u) >= margin_u - self.tuning.at_edge_tolerance_px
         )
         confidence = self._evaluate_confidence(
             diagnostics=diagnostics,
             at_edge=at_edge,
             spurious=False,
-            cap=self._one_star_confidence_cap,
+            cap=self.tuning.one_star_confidence_cap,
         )
         reported_det = reported_position_vu(det, (margin_v, margin_u))
         self.logger.info(
@@ -882,6 +923,8 @@ class StarUniqueMatchNav(NavTechnique):
             confidence,
         )
         cov = build_star_covariance(star, residual_px=residual_px)
+        # Model-error floor (#210); rationale on add_model_error_floor.
+        cov = add_model_error_floor(cov, self.tuning.model_error_floor_px)
         cov_out = embed_rotation_unobservable(cov) if fit_rotation else cov
         return NavTechniqueResult(
             technique_name=self.name,
@@ -894,38 +937,22 @@ class StarUniqueMatchNav(NavTechnique):
             diagnostics=diagnostics,
             rotation_rad=0.0 if fit_rotation else None,
             sigma_rotation_rad=(rotation_unobservable_sigma_rad() if fit_rotation else None),
+            abstained_pivot_vu=predicted_vu(star) if fit_rotation else None,
         )
 
     @staticmethod
     def _ellipse_fraction(context: NavContext) -> float:
         """Return the camera's lone-star ellipse fraction.
 
-        The fraction is the camera's ``one_star_ellipse_fraction``.  Loading the
-        configuration requires one of every camera, within ``(0, 1]``; it is checked again
-        here because a simulated scene may override the camera's configuration.  A
-        fraction of 0 would admit every offset and one above 1 would reach past the
-        window.
-
         Parameters:
             context: Per-image NavContext.
 
         Returns:
-            The fraction of the offset window, per axis, inside which a lone star is
-            believed.
-
-        Raises:
-            ValueError: If the camera's configuration sets no fraction, or one that is not
-                a number within ``(0, 1]``.
+            The camera's ``one_star_ellipse_fraction``: the fraction of the offset
+            window, per axis, inside which a lone star is believed.
         """
-        inst_config = context.obs.inst_config or {}  # type: ignore[attr-defined]
-        fraction = inst_config.get('one_star_ellipse_fraction')
-        if fraction is None:
-            raise ValueError('the instrument configuration sets no one_star_ellipse_fraction')
-        is_number = isinstance(fraction, int | float) and not isinstance(fraction, bool)
-        # The chained comparison is False for NaN, so a NaN is refused with the rest.
-        if not is_number or not 0.0 < float(fraction) <= 1.0:
-            raise ValueError(f'one_star_ellipse_fraction must lie in (0, 1]; got {fraction!r}')
-        return float(fraction)
+        camera: CameraBlock = context.obs.inst_config  # type: ignore[attr-defined]
+        return camera.one_star_ellipse_fraction
 
     @staticmethod
     def _max_peak_per_snr(context: NavContext, noise_sigma: float) -> float | None:
@@ -941,9 +968,9 @@ class StarUniqueMatchNav(NavTechnique):
         Returns:
             The bound in the image's units, or ``None``.
         """
-        inst_config = context.obs.inst_config or {}  # type: ignore[attr-defined]
-        bound = inst_config.get('star_max_peak_per_predicted_snr')
-        return None if bound is None else float(bound) * noise_sigma
+        camera: CameraBlock = context.obs.inst_config  # type: ignore[attr-defined]
+        bound = camera.star_max_peak_per_predicted_snr
+        return None if bound is None else bound * noise_sigma
 
     def _is_point_source(
         self, image_ext: NDArrayFloatType, detection_vu: tuple[float, float], *, smear_px: float
@@ -966,16 +993,16 @@ class StarUniqueMatchNav(NavTechnique):
             True when the detection is isolated.
         """
         inner_px, outer_px = isolation_radii(
-            self._isolation_inner_px, self._isolation_outer_px, smear_px
+            self.tuning.source_isolation_inner_px, self.tuning.source_isolation_outer_px, smear_px
         )
         return is_isolated_point_source(
             image_ext,
             detection_vu,
-            sigma_px=self._psf_sigma_px,
-            kernel_half_px=self._centroid_box_half_px,
+            sigma_px=self.tuning.psf_sigma_px,
+            kernel_half_px=self.tuning.centroid_box_half_px,
             inner_px=inner_px,
             outer_px=outer_px,
-            max_ratio=self._isolation_max_ratio,
+            max_ratio=self.tuning.source_isolation_max_ratio,
         )
 
     def _evaluate_confidence(

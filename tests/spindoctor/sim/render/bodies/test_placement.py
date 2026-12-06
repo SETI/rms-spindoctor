@@ -21,7 +21,8 @@ from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, render_ell
 from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane, crater_plane_site
 from spindoctor.sim.render.bodies.placement import BodyCoverage, body_canvas, finish_single_body
 from spindoctor.sim.render.bodies.render import render_single_body
-from spindoctor.sim.render.bodies.spec import body_spec_from_params
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
 from spindoctor.support.types import NDArrayFloatType
 
@@ -59,11 +60,11 @@ def _render(
     }
     _, info = render_single_body(
         img,
-        body_spec_from_params(shifted, index=0),
+        parse_body(shifted),
         0.0,
         shift_u=0.0,
         body_streams_seed=11,
-        oversample=oversample,
+        grid=RenderGrid((img.shape[0] // oversample, img.shape[1] // oversample), oversample),
     )
     window = slice(pad * oversample, (pad + _SIZE) * oversample)
     return img[window, window], info
@@ -100,6 +101,7 @@ def test_large_body_off_center_matches_a_direct_render(center_v: float, diameter
     """
     radius = diameter / 2.0
     img, _ = _render(disc_body(center_v, 32.0, radius, **_SHADING))
+    grid = RenderGrid((4 * _SIZE, 4 * _SIZE))
     spec = EllipsoidBodySpec(
         radius,
         radius,
@@ -109,7 +111,7 @@ def test_large_body_off_center_matches_a_direct_render(center_v: float, diameter
         illumination_angle=float(np.radians(20.0)),
     )
     big = _SIZE + 2 * _PAD
-    direct = render_ellipsoid_body((big, big), (center_v + _PAD, 32.0 + _PAD), spec).intensity
+    direct = render_ellipsoid_body((big, big), (center_v + _PAD, 32.0 + _PAD), spec, grid).intensity
     expected = direct[_PAD : _PAD + _SIZE, _PAD : _PAD + _SIZE]
     assert float(expected.sum()) > 0.0
     assert np.array_equal(img, expected)
@@ -367,7 +369,7 @@ def test_body_that_misses_the_frame_is_never_drawn(
     img = np.zeros((_SIZE, _SIZE))
     body = {**disc_body(-200.0, 32.0, 50.0, name='far'), **keys}
     mask, info = render_single_body(
-        img, body_spec_from_params(body, index=0), 0.0, shift_u=0.0, body_streams_seed=7
+        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(img.shape)
     )
     assert not mask.any()
     assert info['inventory']['v_max_unclipped'] == pytest.approx(-150.0)
@@ -387,7 +389,12 @@ def test_body_is_drawn_on_the_frame_only_a_pixel_inside_its_edge(
         on_frame: Whether the body is drawn on the frame.
     """
     canvas = body_canvas(
-        (_SIZE, _SIZE), center_v=-10.0, center_u=70.0, reach_v=reach, reach_u=20.0, oversample=1
+        (_SIZE, _SIZE),
+        center_v=-10.0,
+        center_u=70.0,
+        reach_v=reach,
+        reach_u=20.0,
+        grid=RenderGrid((_SIZE, _SIZE)),
     )
     assert canvas.on_frame is on_frame
 
@@ -450,7 +457,7 @@ def test_partial_canvas_edges_lie_on_detector_pixels() -> None:
         center_u=150.7,
         reach_v=230.0,
         reach_u=230.0,
-        oversample=4,
+        grid=RenderGrid(((_SIZE * 4, _SIZE * 4)[0] // 4, (_SIZE * 4, _SIZE * 4)[1] // 4), 4),
     )
     edges = [canvas.rows.start, canvas.rows.stop, canvas.cols.start, canvas.cols.stop]
     assert [edge % 4 for edge in edges] == [0, 0, 0, 0]
@@ -486,7 +493,12 @@ def test_a_body_covers_its_own_halo() -> None:
         mask=np.ones((size, size), dtype=bool),
     )
     canvas = body_canvas(
-        (size, size), center_v=16.0, center_u=16.0, reach_v=9.0, reach_u=9.0, oversample=1
+        (size, size),
+        center_v=16.0,
+        center_u=16.0,
+        reach_v=9.0,
+        reach_u=9.0,
+        grid=RenderGrid((size, size)),
     )
     img = np.zeros((size, size))
     finish_single_body(

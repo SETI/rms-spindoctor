@@ -36,7 +36,7 @@ from spindoctor.support.misc import log_run_environment
 
 PROGRAM_NAME = SD_CONSOLIDATE_METADATA
 """Program identity: names the main log directory and the
-``logging.programs`` configuration block for this program."""
+``deployment.logging.programs`` configuration block for this program."""
 
 DATASET: DataSet | None = None
 DATASET_NAME: str | None = None

@@ -18,7 +18,7 @@ Code map
      - :class:`~spindoctor.dataset.dataset_pds3_newhorizons_lorri.DataSetPDS3NewHorizonsLORRI`,
        registered under ``nhlorri`` with an ``nhlorri_pds3`` alias
    * - Config block
-     - ``newhorizons_lorri`` in ``config_420_inst_nhlorri.yaml``, flat
+     - ``newhorizons_lorri`` in ``config_215_instruments_nhlorri.yaml``, flat
    * - Sim instrument key
      - ``nhlorri``
    * - Statistics key
@@ -113,8 +113,8 @@ entirely past the range.
 Configuration block
 ===================
 
-One flat section. There is one camera, so nothing is nested and the loader
-reads ``config.category('newhorizons_lorri')`` directly.
+One flat section. There is one camera, so nothing is nested and the
+observation reads ``config.camera_block('newhorizons_lorri')``.
 
 Nothing departs from the common raw-DN schema. ``extfov_margin_vu`` is a
 size-keyed table.
@@ -128,57 +128,102 @@ every key beginning with ``_`` as it reads each file (see
 reviewer can trace a number's provenance and so a calibration pass has a
 checklist.
 
-Placeholder values, carrying inline ``# PLACEHOLDER`` markers:
-``read_noise_dn``, ``blank_max_dn``,
+Placeholder values, carrying inline ``# PLACEHOLDER`` markers: ``blank_max_dn``,
 ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
 
 Photometric and PSF calibration
 ===============================
 
-**Limiting magnitude.** The Pogson-ratio form,
-``anchor + log(texp) / log(2.512)``, so each factor of 2.512 in exposure buys
-one magnitude of depth. The anchor is 11.7 at a 1 s exposure, and it is
-**derived rather than measured**, from three terms: the project's reference
-anchor of 10.5 magnitudes at a 1 s exposure for a 0.19 m aperture, scaled by
-collecting area for this instrument's 0.208 m aperture
-(``5*log10(0.208/0.19)``), with no detector-sensitivity penalty because this is
-a CCD, plus **+1.0 magnitude for the panchromatic passband**, which collects
-more flux than a filtered one. That bandpass term is the largest single
-contributor to its depth. All of it is a nominal-optics estimate pending
-calibration against real star fields. A non-positive exposure time falls back
-to the anchor.
+**Limiting magnitude.** Photometric, from the camera block's ``star_photometry``
+(see :ref:`config-camera-blocks`), whose rate counts electrons. The camera has no
+filter, so the block has no ``filter_mag_offset``. It has one gain state, but its
+binning mode changes the electrons per DN, the noise of a pixel, and the width of a
+star in pixels, so the gain table and both mode tables are keyed by the mode, ``1X1``
+or ``4X4``. The mode follows from the row count, as the image host reads it: 1024 rows
+is ``1X1`` and 256 rows is ``4X4``, and any other row count is refused. A star of
+Johnson V magnitude ``V`` and color ``B-V`` has the camera magnitude
+``m = V + c (B-V)``, where ``c`` is the block's ``color_term`` (-0.57), and puts
+
+.. math::
+
+    \mathrm{DN} = \frac{R \cdot 10^{-0.4\,m} \cdot t_{\mathrm{exp}}}{g}
+
+in the image, where ``R`` is ``flux_per_s_vmag0`` (4.883e8 electrons per second for a
+star of V = 0 and B-V = 0) and ``g`` is the mode's ``gain`` entry, in electrons per DN.
+The dimmest visible star puts the mode's ``min_detectable_dn`` in the image, and the
+limit is that star's camera magnitude plus ``search_depth_mag`` (1.0). At 1 s the
+limit is camera magnitude 14.3 unbinned and 15.1 binned. A star of the Sun's color
+(B-V 0.65) reaches it at a V 0.37 mag fainter, and a red star of B-V 1.5 at a V 0.86
+mag fainter. A frame is refused when the tables leave out its mode, and
+the message gives the key path (``instruments.newhorizons_lorri.star_photometry...``). A frame whose
+exposure is not positive gets a limit of ``-inf``.
+
+The rate, the detection thresholds, and the star widths were measured in 2026 on star
+fields of the cruise and the Pluto approach, read through the navigator's own reader,
+against the catalog stars' Johnson V magnitudes (see
+:doc:`/dev_guide/dev_guide_navigation_models_star`).
+Each frame's pointing was found from the stars alone, by a vote over star and peak
+pairs refined to a translation and a rotation, and a frame was kept when three or more
+stars, each on its own image peak, agreed within 1 px and the chance of such a cluster
+anywhere in the search window (100 px unbinned, 40 px binned) was below one in a
+thousand. That kept 342 of 468 measured frames, and one frame in three was held out of
+the fit. Frames shorter than 50 ms were left out: the camera has no shutter, so the
+frame transfer adds light to a short exposure.
+
+- The rate and the color term are fitted together on the 3,949 stars with a measured
+  color: 2.325e7 DN per second for a star of V = 0 and B-V = 0 unbinned (+-0.02 mag),
+  times 21.0 electrons per DN, and a color term of -0.571 +- 0.009. A star of the
+  default class, G0 (B-V 0.59), gets 3.17e7 DN per second, and the zero point of Weaver
+  et al. (2020) gives 3.2e7.
+- The camera has no filter, and its band reaches far into the red, so a redder star
+  reads brighter than its V. Without the color term the stars scatter by 0.33 mag about
+  the fit and rise 0.42 mag for each magnitude of B-V. With it they scatter by 0.27 mag
+  and rise 0.02 mag. The fields lie near the galactic center, and their stars reach a
+  B-V of 3.6.
+- The remaining scatter comes mostly from the stars whose V and B-V come from APASS:
+  between V 12 and 13 they scatter by 0.25 mag about the fit, against 0.15 mag for the
+  stars whose V and color come from 2MASS. Fitted on the UCAC4 aperture magnitude
+  instead, the same APASS stars scatter by 0.05 mag.
+- The electrons per DN are those of Weaver et al. (2020), 21.0 unbinned and 19.4
+  binned. The stars measure the binned to unbinned DN ratio at 1.110, against the
+  1.082 these give.
+- ``min_detectable_dn`` is where a detection-probability curve, fitted to every
+  clean star of the mode, reaches 80% of the way from its floor to its plateau:
+  115 +- 13 DN unbinned and 60 +- 3 DN binned.
+
+On the held-out frames, the second-faintest star detected lies a median 0.02 mag inside the
+predicted dimmest visible star.
 
 ``star_min_usable_vmag`` is 0.0: no bright-end cutoff, and saturated stars are
 handled downstream.
 
-**PSF.** ``star_psf_sigma`` is 3.0 and ``star_psf_sizes`` is a single
-``100: [7, 7]``, so every star gets a 7x7 cutout regardless of magnitude. Note
-that the navigation-side sigma is a single number while the simulator's kernel
-for this instrument is elliptical; the two are separate parameters serving
-separate purposes and are not expected to agree.
+**PSF.** The navigator's star sigma is ``star_photometry.psf_sigma`` for the frame's mode,
+in that frame's own pixels. Unbinned it is 0.9 px, the median of 311 stars on 45 frames
+(16th to 84th percentile 0.82 to 0.97); the FWHMs of Weaver et al. (2020), 2.04 by 2.70
+px, are sigmas of 0.87 by 1.15. Binned it is 0.45 px, from the 5 to 10 s frames a
+navigation run sees; sub-second star calibrations give 0.28, since pointing jitter widens
+a long exposure. The camera block's own ``star_psf_sigma`` holds the unbinned value for
+the simulator, which reads it there in unbinned pixels and takes a quarter of it, 0.225
+px, on a simulated binned frame, so the simulator and the navigator agree only on unbinned
+frames. ``star_psf_sizes`` is a single ``100: [7, 7]``, so every star gets a 7x7 cutout
+regardless of magnitude. The simulator's kernel for this instrument is elliptical, and it
+is a separate parameter from the navigator's star sigma, with a separate purpose.
 
 **Magnitude offsets.** ``fallback_combo`` is ``'1'`` -- the single panchromatic
 filter slot, encoded as the digit one -- and the table carries one entry with a
 default of 0.0. Both are placeholders.
 
-**Photometric zero point.** ``star_flux_dn_per_s_vmag0`` is 3.33e6, described
-in the file as an interim value sized from the electron zero point over the
-single gain state.
+**Star limit.** The camera block's ``noise`` sets no read noise or zero point. A
+simulated frame of the camera takes its star limit from the star photometry, as a real
+frame does, so the zero point there is 4.883e8 e- per second for a star of B-V = 0. The
+simulator draws its stars at its own zero point, measured for a star of B-V 0.65 at
+7.0e8 e- per second (see the simulator model below), and that value is not an input to
+the limit.
 
-**Binned readout mode.** ``noise.by_binning`` gives the values for the 4x4 mode,
-keyed by the binning factor. The mode's published gain is 19.4 e-/DN, so the
-read noise of one binned pixel is the published 23 e- over 19.4, or 1.19 DN, and
-the zero point is the electron zero point of 7.0e7 e- per second over 19.4, or
-3.61e6 DN per second. Only the faint-star limit of a simulated frame reads them.
-The full-resolution ``read_noise_dn`` is a placeholder above the published 23 e-
-over 21 e-/DN, or 1.10 DN, so 1.4 of the 4.4 mag step from an unbinned frame's
-star limit to a binned one's comes from the placeholder.
-
-**Recalibrating.** The cohort's two frames for this instrument are binned four
-by four, so they cannot anchor an unbinned limiting magnitude or an unbinned
-PSF. Recalibration starts from acquiring unbinned star fields; with those, the
-anchor is the faintest usable star at a known exposure, and the panchromatic
-term stops being an estimate and becomes part of the measurement.
+**Recalibrating.** The measurement tools are in ``util/star_photometry``; its LORRI
+frame selection and the fit are described in its module docstrings. Rerun the fit on
+new star fields and update the camera block's ``star_photometry`` values and their
+comments together.
 
 Frames, attitude, and rotation fitting
 ======================================
@@ -280,6 +325,26 @@ encircled-energy radius at 50% is 0.59 pixels -- and cannot constrain an
 unbinned kernel, so a per-readout-mode kernel is future work rather than a
 refinement of this one.
 
+**Star zero point.** ``star_flux.e_per_s_vmag0`` is 7.0e8, the electrons a star of
+V = 0 deposits each second. It was measured on sci frames from the volumes
+NHLALO_2001, NHJULO_2001, NHPCLO_2001, and NHPELO_2001, the library's two binned
+frames among them, with each frame collecting light for its exposure plus the
+camera's extra 0.63 ms. Each frame's pointing was refitted to its own brightest
+stars, and the light of every catalog star was summed within 5 pixels of where the
+star falls (3 pixels on a binned frame), less the sky around it. That sum was scaled
+by the measured ratio of the light within twice the radius, 1.064 unbinned and 1.024
+binned. Field stars of V 10 to 14, with their V and B-V from APASS, give these rates
+for a star of B-V 0.65:
+
+* Unbinned, at 21 e-/DN, 6.8e8 from 173 stars on 27 frames of 0.05 to 0.97 s. The
+  stars scatter by 0.11 mag about that rate, and the frames by 0.05 mag.
+* Binned four by four, at 19.4 e-/DN, 7.2e8 from 444 stars on 65 frames of 0.03 to
+  10 s. The stars scatter by 0.18 mag, and the frames by 0.11 mag.
+
+The zero point lies within 0.03 mag of both rates. Redder stars read brighter, by
+0.10 mag for each magnitude of B-V on unbinned frames and 0.23 mag on binned ones,
+and the simulator draws every star at the one zero point.
+
 **Distortion residuals.**
 ``{k1: 8.13e-04, k2: -1.10e-03, nonradial_rms_px: 0.0}``, measured by the
 star-field distortion analysis. The radial term is a mid-field hump close to
@@ -291,8 +356,8 @@ lists its modes, and the simulator guide's mode tables
 (:ref:`sim-telemetry-modes` and :ref:`sim-detector-modes`) give each mode's
 cameras. Its detector model is ``ccd``. The entry lists ``frame_transfer_smear``,
 ``banding``, and ``bias_structure`` under ``artifact_modes.instrument_defaults``, so
-``instrument_defaults`` turns them on: the smear at its nominal scrub and transfer
-times, and the banding as the camera's two published patterns. The first is a
+``instrument_defaults`` turns them on: the smear at its measured transfer times
+(below), and the banding as the camera's two published patterns. The first is a
 random horizontal striping of at most 1 DN that moves from frame to frame (Weaver et
 al. 2020): each row takes its own offset, drawn evenly from within 21 e- of zero.
 The second is vertical banding near the low column numbers, which Cheng et al.
@@ -303,6 +368,40 @@ from the bias frame Weaver et al. show, so both are estimates. A binned frame
 column takes the mean of the wave over the native columns it holds. The entry's
 shape defaults give ``embedded_header`` a 34-pixel header, the binary housekeeping at the
 start of row 0 of every image.
+
+**Frame transfer and integration time.** Both were measured on raw frames. In a raw
+frame, each row above or below a bright source carries a share of its column's
+charge, the frame-transfer smear. That share is a fixed transfer time spread over
+1,024 rows and divided by the time the frame collects light. The fit uses 14
+unsaturated full-resolution frames of Io, Europa, Ganymede, and Callisto, taken at 3
+to 16 ms, whose smear is 34 to 510 DN in each row. It gives a mean transfer time of
+11.66 ms and 0.63 ms of collected light beyond the commanded exposure, with
+residuals of at most 0.09 ms. Leaving out any one frame moves the extra time between
+0.61 and 0.64 ms. The entry states the extra time as ``extra_integration_sec``.
+
+Four Charon frames taken at 100 and 150 ms carry only 2 to 5 DN of smear in each
+row, so a sky error of 0.1 DN moves them by 2% to 5%. They read 1% to 3% above the
+fit. Fitting them too gives an extra time of 0.70 ms and a transfer time of 11.83 ms,
+so the extra time lies between 0.6 and 0.7 ms.
+
+Three pairs of Europa frames taken at 5 and 10 ms show the same smear in DN, within
+0.4%, while the exposure doubles. So the transfer time stays fixed, and the extra
+time is light the frame collects. The 10 ms frames, measured on their unsaturated
+edge columns and left out of the fit, match it within 0.2%. The pipeline's desmear
+times for short exposures show the same effect: the SOC-to-Instrument Pipeline ICD
+gives 7.1, 8.75, 9.65, and 10.5 ms at 1, 2, 3, and 6 ms, and the fit gives 7.16,
+8.87, 9.64, and 10.55 ms. The ICD's 10.7 ms for nominal exposures is below the
+11.6 ms that the fit gives at 100 ms, and the reason is not known.
+
+The rows above a source, toward line 0, carry the larger share. On the 14 frames it
+is 1.090 to 1.093 times the share of the rows below, and on the four Charon frames
+1.088 to 1.096. Cheng et al. (2008) give the two transfers as 1.044 and 0.956 of
+their mean, a ratio of 1.092, which splits the mean into 12.17 ms above the source
+and 11.15 ms below it. The simulator draws ``t_transfer_sec`` above the source, so
+the entry gives it the larger time, although Cheng et al. attribute the larger time
+to the scrub. A simulated 5 ms frame of a bright disc carries 2.106e-3 of its
+column's charge in each row above the disc and 1.936e-3 in each row below it. The
+real frame lor_0034849319 carries 2.115e-3 and 1.937e-3.
 
 The entry states an explicit **exclusion reason** for three modes:
 
@@ -328,12 +427,18 @@ as a rate until a non-star frame joins the library.
 what the kernel describes. The binned frames the cohort holds are measured but
 cannot check it.
 
+**Body statistics.** The cohort's LORRI frames are raw DN, and the photometric-law
+study reads only frames calibrated to I/F (see :ref:`sim-realism-law-study`), so their
+moons do not enter it. For this camera the body statistics (the limb peak, the rise
+width, the disc profile, and the law) are unchecked.
+
 Image library and test coverage
 ===============================
 
 **Cohort.** Two sidecars, both under ``star_dominated``, and both binned four
-by four, which is why the photometric and PSF parameters above are all
-derivations rather than measurements.
+by four, which is why the navigator's limiting magnitude and both PSFs above are
+derivations rather than measurements. The star zero point was measured on a wider
+set of frames, described with the simulator's value.
 
 **Integration tests.** The per-image regression suite
 (``tests/integration/test_autonomous_nav.py``) and the structural-invariants
@@ -350,64 +455,73 @@ full 1024 px frame with the measured twist of +0.19 degrees. The image library's
 frames of this camera are only about a pixel off, so the scenes' 32 px offset
 instead reaches half the camera's search window.
 
-- ``nhlorri_star_field``: 18 stars of V 10.5 to 13.0 at 5 s. The twist moves the
-  four measured stars' mean position by about 0.94 px, because a translation
-  follows the turned stars it measures, and the answer lands 0.90 to 0.96 px off
-  over 16 seeds. Without the twist it lands 0.05 px off.
-- ``nhlorri_star_field_short_exposure``: the same field at 1 s. The navigator's
-  star blur for this camera is a 3.0 px placeholder against a published core
-  near 1 px, so at 1 s it predicts every star too faint to see and draws no star
-  features. The frame fails, and the scene's expected block holds the failure.
+- ``nhlorri_star_field``: 18 stars of V 10.5 to 13.0 at 5 s. The navigator
+  measures all 18. The twist moves their mean position by about 0.4 px, because
+  a translation follows the turned stars it measures, and the answer lands 0.41
+  to 0.42 px off over 24 draws. Without the twist it lands 0.02 px off.
+- ``nhlorri_star_field_short_exposure``: the same field at 1 s. The navigator
+  measures all 18, and the twist moves their mean position by about 0.4 px. The
+  answer lands 0.41 to 0.43 px off over 24 draws, and 0.01 px off without the
+  twist.
 
-**Mixed-defect guard scene.** ``nhlorri_moon_raw`` in the ``mixed_defects`` scene
-class (see :ref:`sim-mixed-defects`) is a raw unbinned frame of a moon 197 px
-across, following a real Jupiter-flyby frame taken at 5 ms. It carries the
-camera's chain, including the frame-transfer smear, plus the housekeeping header
-at the start of row 0, the fixed pattern, and radiation hits. Simulated brightness
-has no shared scale with real frames, so the scene runs 85 ms, where the middle of
-the simulated disc is 8% brighter than the real one. The smear timing and the rate
-of radiation hits are scaled by the same factor. On the real frame the rows above
-the disc carry 2.14e-3 of their column's disc charge and the rows below it
-1.96e-3, which make frame transfers of 10.95 and 10.03 ms, as the camera paper
-gives (10.96 and 10.04 ms). The scene's smear times are 17 times those, and its
-rows above and below the disc carry 2.16e-3 and 1.98e-3. About 16 hits land in the
-frame. The simulated header holds values up to 255, where the real one reaches
-4,038 DN.
+**Mixed-defect guard scene.** ``nhlorri_moon_raw`` in the ``mixed_defects`` scene class
+(see :ref:`sim-mixed-defects`) is a raw unbinned frame of a moon 197 px across, following
+a real Jupiter-flyby frame taken at 5 ms. It carries the camera's chain, including the
+frame-transfer smear, plus the housekeeping header at the start of row 0, the fixed
+pattern, and radiation hits. Simulated brightness has no shared scale with real frames, so
+the scene runs 85 ms, and its body is set as bright as the real one: the brightest 1% of
+the disc reads what the real frame's does. The middle of the disc reads 15% more than the
+real one's, because the real Europa brightens toward its sunlit limb more than the
+lunar-Lambert law does. The rate of radiation hits is scaled down by the exposure's factor, and
+about 16 hits land in the frame. The scene sets its own smear times, so that each row
+above and below the disc carries the share of its column's charge that the real frame
+shows: 2.115e-3 above and 1.937e-3 below. With the camera's extra 0.63 ms the frame
+collects light for 85.63 ms, and the times that give those shares are 0.1855 s above the
+disc and 0.1698 s below it. The simulated rows carry 2.113e-3 and 1.934e-3. The extra time
+stays 0.63 ms rather than growing with the exposure, since it belongs to the camera. The
+simulated header holds values up to 255, where the real one reaches 4,038 DN.
 
-The fused answer lands 0.11 to 0.12 px off over 24 draws, at medium confidence,
-from the disc correlation and the limb fit together. The disc correlation lands
-0.18 to 0.19 px off without flagging its answer, with the smear or without it.
-Without the twist it lands 0.004 to 0.005 px off. The blob technique lands 6.8 to 7.1 px
-off without flagging it, pulled by the smear columns, and 0.17 to 0.19 px off
-without the smear. The simulated smear is a step at each column's centroid, where
-the real smear builds up across the disc, so part of that pull may be the
-simulator's. The fixed pattern and the radiation hits are realistic, and each
-moves the fused answer by at most 0.01 px, so the scene shows that the navigator
-is unaffected by them. The simulated header also moves it by at most 0.01 px,
-but its values reach only 255 DN where the real header reaches 4,038 DN, so the
-scene shows only that the navigator ignores this approximation of the header.
+The fused answer lands 0.55 px off over 24 draws, at medium confidence, from the disc
+correlation and the limb fit together, toward the Sun, where the navigator's Lambert
+template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`). The disc
+correlation lands 0.64 to 0.65 px off without flagging its answer, and the limb fit 0.29
+to 0.30 px off. On a Lambert surface the disc correlation landed 0.18 to 0.19 px off, with
+the smear or without it, and 0.004 to 0.022 px off without the twist. The blob technique
+lands 7.3 to 7.6 px off without flagging it, pulled by the smear columns. On a Lambert
+surface it landed 6.8 to 7.1 px off, and 0.16 to 0.19 px off without the smear. The simulated
+smear is a step at each column's centroid, where the real smear builds up across the disc,
+so part of that pull may be the simulator's. The fixed pattern and the radiation hits are
+realistic, and each moves the fused answer by at most 0.01 px, so the scene shows that the
+navigator is unaffected by them. The simulated header also moves it by at most 0.01 px,
+but its values reach only 255 DN where the real header reaches 4,038 DN, so the scene
+shows only that the navigator ignores this approximation of the header.
 
 **Unit tests.** ``tests/spindoctor/inst/test_inst_newhorizons_lorri.py`` pins
-the limiting-magnitude form: the anchor at unit exposure, one magnitude gained
-per Pogson ratio, the non-positive-exposure fallback, and finiteness. It also
-pins the published clock counts: fractional seconds, a midtime count that is
-the float nearest their exact mean, and, on a real image, the counts of the
-PDS3 label beside it.
+the star limit of each binning mode at 1 s, 2.5 mag per factor of ten in exposure,
+``-inf`` for a non-positive exposure, the refusal of a row count other than 1024 or
+256, and each mode's star sigma. It also pins the published clock counts:
+fractional seconds, a midtime count that is the float nearest their exact mean, and,
+on a real image, the counts of the PDS3 label beside it.
 
 PDS4 hooks
 ==========
 
-Not supported. Two hooks are implemented --
-``pds4_bundle_template_dir``, which falls back to ``newhorizons_lorri_1.0``,
-and ``pds4_bundle_name``, which falls back to
-``newhorizons_lorri_backplanes_rsfrench2027`` -- and every remaining hook
-raises ``NotImplementedError``. Neither the template directory nor a
-``pds4.nhlorri`` configuration entry is shipped; the configuration file carries
-the entry as a commented-out stub.
+Not supported. The dataset leaves ``PDS4_CONFIG_KEY`` as None, so
+``sd_create_bundle`` refuses it before it runs a pass, and the loader refuses a ``pds4``
+entry written for it. Every PDS4 hook raises ``NotImplementedError``.
 
-Making bundles work here means implementing ``pds4_bundle_path_for_image``,
-``pds4_path_stub``, ``pds4_lid_part_to_image_name``, the four LID and LIDVID
-builders and ``pds4_template_variables``, and adding a template directory.
+To make bundles here:
+
+* add a template directory;
+* set ``PDS4_CONFIG_KEY``, and add a ``pds4`` entry under that key;
+* implement ``pds4_bundle_template_dir``, ``pds4_bundle_name``, ``pds4_bundle_version``,
+  ``pds4_information_model_version``, and ``pds4_schemas``, which read the entry;
+* implement ``pds4_required_templates``, which names the templates and files each
+  pass takes from the template directory, and ``pds4_user_guide_file_name``, which
+  names the bundle's user guide in it; and
+* implement ``pds4_bundle_path_for_image``, ``pds4_path_stub``,
+  ``pds4_lid_part_to_image_name``, the four LID and LIDVID builders, and
+  ``pds4_template_variables``.
 
 Backplanes, mosaics, and statistics
 ===================================
@@ -421,7 +535,7 @@ path rather than the offset fallback.
 
 **Statistics.** Nothing particular.
 :func:`~spindoctor.cli.stats.report_sections.resolve_offset_limit` reads
-``newhorizons_lorri.extfov_margin_vu`` from the flat section and indexes the
+``instruments.newhorizons_lorri.extfov_margin_vu`` from the flat section and indexes the
 size-keyed table with the recorded image height, so a database row with no
 recorded shape resolves to an explanatory string instead of a limit. The
 report's image-name rule is the leading fourteen characters of the
@@ -431,12 +545,12 @@ extension-stripped stem, so ``lor_0003103486_0x630_sci.fit`` reduces to
 Open items
 ==========
 
-* Every value marked ``# PLACEHOLDER`` in ``config_420_inst_nhlorri.yaml``,
+* Every value marked ``# PLACEHOLDER`` in ``config_215_instruments_nhlorri.yaml``,
   each with its own ``_sources`` line saying what has to be measured:
-  ``read_noise_dn``,
   ``blank_max_dn``, ``noisy_threshold_dn``, and the ``mag_offset_table`` entry.
-* The limiting-magnitude anchor, including its panchromatic bandpass term, is a
-  nominal-optics derivation rather than a measurement.
+* At the longest exposures the binned star limit passes V 17, deeper than the star
+  catalog is complete, and the star model's cap on the number of stars keeps only the
+  brightest of them.
 * The simulator PSF describes the unbinned readout mode and the cohort holds
   only binned frames; a per-readout-mode kernel is future work.
 * The camera twist is measured over one epoch cohort only. The later epochs

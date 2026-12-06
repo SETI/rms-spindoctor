@@ -1,4 +1,4 @@
-"""Manual navigation technique — interactive PyQt6 dialog.
+"""Manual navigation technique -- interactive PyQt6 dialog.
 
 Renders the composite predicted scene from every NavModel's template
 features and lets the operator pick a (dv, du) offset by hand.  An
@@ -32,6 +32,8 @@ from spindoctor.nav_technique.nav_technique_ring_edge import aggregate_edge_norm
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
+    from PyQt6.QtWidgets import QApplication
+
     from spindoctor.nav_orchestrator.nav_context import NavContext
     from spindoctor.nav_orchestrator.nav_result import NavResult
     from spindoctor.obs import ObsSnapshotInst
@@ -45,6 +47,26 @@ __all__ = ['NavTechniqueManual', 'run_manual_nav']
 # never combines a manual result with auto results, so this number only
 # determines what shows up in JSON metadata.
 _MANUAL_OFFSET_SIGMA_PX = 1.0
+
+# The Qt application a manual pass built, kept until the process exits.
+_application: QApplication | None = None
+
+
+def _ensure_qt_application() -> None:
+    """Make sure the process has a Qt application, building one that is never released.
+
+    PyQt destroys an application it built as soon as nothing refers to it.  After that it
+    no longer notices when Qt deletes an object that Qt made itself, such as a spin box's
+    line edit, so a later dialog finds the wrong widget at that address or crashes.  The
+    application built here is therefore held for the life of the process, and every later
+    manual pass, or anything else that needs an application, reuses it.
+    """
+    global _application
+    # Imported here to keep PyQt6 out of the import graph of the autonomous pipeline.
+    from PyQt6.QtWidgets import QApplication
+
+    if QApplication.instance() is None:
+        _application = QApplication([])
 
 
 class NavTechniqueManual(NavTechnique):
@@ -63,10 +85,10 @@ class NavTechniqueManual(NavTechnique):
     bbox).
 
     Class attributes:
-        _abstract: ``True`` — kept out of the auto-discovery registry so
+        _abstract: ``True`` -- kept out of the auto-discovery registry so
             the orchestrator does not invoke the dialog during background
             navigation runs.
-        accepts_feature_types: every feature type — manual navigation
+        accepts_feature_types: every feature type -- manual navigation
             looks at whatever the scene has rendered.
     """
 
@@ -97,14 +119,14 @@ class NavTechniqueManual(NavTechnique):
         (see :func:`~spindoctor.feature.composition.compose_dialog_overlay`):
 
         - template-bearing (``BODY_DISC``, ``RING_ANNULUS``,
-          ``CARTOGRAPHIC_MODEL``) — full bitmap silhouette;
+          ``CARTOGRAPHIC_MODEL``) -- full bitmap silhouette;
         - polyline-bearing (``LIMB_ARC``, ``TERMINATOR_ARC``,
-          ``RING_EDGE``) — single-pixel marks at every vertex;
-        - ``BODY_BLOB`` — 1-pixel circle outline at the predicted
+          ``RING_EDGE``) -- single-pixel marks at every vertex;
+        - ``BODY_BLOB`` -- 1-pixel circle outline at the predicted
           centroid with the predicted-diameter radius;
         - ``TITAN_LIMB`` -- 1-pixel circle outline at the predicted disc
           center with the haze-envelope radius;
-        - ``STAR`` — rectangle outline at the predicted-vu position
+        - ``STAR`` -- rectangle outline at the predicted-vu position
           sized by the per-feature PSF bbox so the operator can see
           where the catalog says the star sits.
 
@@ -147,8 +169,6 @@ class NavTechniqueManual(NavTechnique):
         """
         # Local imports keep PyQt6 out of import-time graphs; the dialog
         # is only ever loaded when manual navigation is invoked.
-        from PyQt6.QtWidgets import QApplication
-
         from spindoctor.ui.manual_nav_dialog import ManualNavDialog
 
         with self.log_section('NAVIGATION PASS: MANUAL'):
@@ -158,11 +178,7 @@ class NavTechniqueManual(NavTechnique):
                 features,
                 (int(shape[0]), int(shape[1])),
             )
-            app_created = False
-            app = QApplication.instance()
-            if app is None:
-                app = QApplication([])
-                app_created = True
+            _ensure_qt_application()
             dialog = ManualNavDialog(
                 obs=obs,  # type: ignore[arg-type]
                 model_img_ext=model_img,
@@ -173,8 +189,6 @@ class NavTechniqueManual(NavTechnique):
                 parent=None,
             )
             accepted, chosen_offset, _last_corr = dialog.run_modal()
-            if app_created:
-                app.quit()
         if not accepted or chosen_offset is None:
             self.logger.info('Manual navigation canceled by user')
             return NavTechniqueResult(
@@ -201,8 +215,6 @@ class NavTechniqueManual(NavTechnique):
 
 def run_manual_nav(
     obs: ObsSnapshotInst,
-    *,
-    config: Config | None = None,
 ) -> NavResult | None:
     """Open the manual-navigation dialog on a single observation.
 
@@ -218,8 +230,6 @@ def run_manual_nav(
 
     Parameters:
         obs: Loaded observation snapshot to navigate.
-        config: Optional :class:`~spindoctor.config.Config` override; defaults
-            to :data:`~spindoctor.config.DEFAULT_CONFIG`.
 
     Returns:
         A :class:`NavResult` with ``status='success'`` on accept, carrying
@@ -252,13 +262,13 @@ def run_manual_nav(
     from spindoctor.support.status_reason import NavStatusReason
 
     models = build_models_for_obs(obs)
-    orchestrator = NavOrchestrator(models, config=config)
+    orchestrator = NavOrchestrator(models, config=obs.config)
     # Manual nav bypasses the reliability gate: the operator visually
     # overrides the autonomous reliability decision, so even features the
     # gate would drop (low SNR, large limb uncertainty, etc.) belong on
     # the dialog overlay.
     prep = orchestrator.prepare(obs, apply_gate=False)
-    technique = NavTechniqueManual(config=config, annotations=prep.annotations)
+    technique = NavTechniqueManual(config=obs.config, annotations=prep.annotations)
     feasibility = technique.is_feasible(prep.features)
     if not feasibility.feasible:
         IMAGE_LOGGER.warning('Manual navigation skipped: %s', feasibility.reason)

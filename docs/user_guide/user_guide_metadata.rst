@@ -55,6 +55,20 @@ Everything in this file uses the ``(v, u)`` pixel convention: ``v`` is the row
 ``[dv, du]`` with the meaning: if the SPICE-predicted position of a feature is
 ``(v, u)``, its actual position in the image is ``(v + dv, u + du)``.
 
+.. _rotation-about-the-boresight:
+
+A camera can also turn slightly about its line of sight, which turns the whole scene
+in the image. When rotation fitting is on for the camera, the navigation measures that
+turn too and records it as ``rotation_deg``. A positive angle turns from ``+v`` toward
+``+u``. The turn is about the **boresight**, the point in the image where the camera's
+optical axis lands. The camera's field-of-view model places that point, including any
+distortion the model describes, and it need not be the middle of the image.
+
+The offset then comes first and the turn after it. A feature predicted at ``x`` is
+found at ``B + R (x - B + offset)``, where ``B`` is the boresight and ``R`` turns by
+``rotation_deg``. Every technique states its offset this way, so the offsets of
+different techniques compare directly. With no rotation this is the rule above.
+
 The offset is a correction **relative to the SPICE kernels that were furnished when
 the image was navigated**. Those kernels are named in the same file, under
 ``provenance.spice_kernels``. Read against a different set of kernels the offset
@@ -408,8 +422,9 @@ marked conditional.
    * - ``rotation_deg``
      - number
      - *Conditional.* The fitted camera rotation in degrees, rounded to 3
-       decimals. Present only when rotation fitting ran and produced a
-       rotation; absent otherwise.
+       decimals, about the boresight (see :ref:`the offset convention <rotation-about-the-boresight>`).
+       Present only when rotation fitting ran and produced a rotation; absent
+       otherwise.
    * - ``sigma_rotation_deg``
      - number
      - *Conditional.* 1-sigma uncertainty of the fitted rotation in
@@ -520,7 +535,8 @@ accompany ``conflicted``. Every other value accompanies ``failed``.
    * - ``image_overexposed``
      - The image classifier saw most pixels at full-well DN.
    * - ``missing_data_dominant``
-     - The image classifier saw too many missing-data pixels.
+     - The image classifier saw too many missing-data pixels on the lines that
+       were read out.
    * - ``image_corrupt``
      - The image file failed to parse or read after loading began.
    * - ``kernels_unavailable``
@@ -707,7 +723,8 @@ Each element of ``per_technique`` records what one technique answered:
    * - ``rotation_deg``
      - number
      - *Conditional.* This technique's fitted camera rotation in degrees,
-       3 decimals; present only when the technique fitted one.
+       3 decimals, about the boresight; present only when the technique fitted
+       one.
    * - ``sigma_rotation_deg``
      - number
      - *Conditional.* Its 1-sigma rotation uncertainty; same presence
@@ -800,13 +817,25 @@ The image-quality verdict for this frame:
        ``mostly_missing_data``, or ``corrupt``.
    * - ``saturation_frac``
      - number
-     - Fraction of pixels at or above the saturation DN, 3 decimals.
+     - Fraction of pixels read at or above the saturation DN, 3 decimals. Missing
+       pixels never count as saturated.
    * - ``missing_frac``
      - number
-     - Fraction of pixels equal to the missing-data marker, 3 decimals.
+     - Fraction of pixels that are missing, 3 decimals.
+   * - ``unread_line_frac``
+     - number
+     - Fraction of the image's lines on which every pixel is missing, 3 decimals.
+       These are lines whose pixels are all missing, such as the end of a readout
+       that stopped early. They do not count against the limit on missing pixels, and
+       they never refuse a frame by themselves: the frame is navigated on the lines it
+       read out, if those lines hold enough to navigate on.
    * - ``noise_sigma``
      - number
-     - Per-image MAD-based noise sigma in DN units, 3 decimals.
+     - Per-image MAD-based noise sigma in DN units, 3 decimals. Missing pixels, such as
+       the lines of a truncated readout, do not count toward it, and neither do areas
+       where every pixel holds the same value. Where almost every pixel matches its
+       neighbors exactly, the noise is too small to measure, and the value is 0.494 for
+       data in whole counts and 0 for other data.
    * - ``max_dn``
      - number
      - Maximum DN observed in the image, 3 decimals.
@@ -1270,6 +1299,7 @@ entries, four are shown; the two ``TERMINATOR_ARC`` entries follow the same form
           "class": "clean",
           "saturation_frac": 0.0,
           "missing_frac": 0.0,
+          "unread_line_frac": 0.0,
           "noise_sigma": 0.0,
           "max_dn": 0.27,
           "background_gradient_score": 1.732,
@@ -1285,8 +1315,8 @@ entries, four are shown; the two ``TERMINATOR_ARC`` entries follow the same form
           ],
           "spice_kernel_count": 79,
           "static_data_hashes": {
-            "config_220_body_shape.yaml": "ac10e82c9c141c0e449dcfc92d8c4f341400ffa51976f53c94c98eaabac7a52a",
-            "config_400_inst_coiss.yaml": "8c20d352ed0b5b690f7fc573f505f062551966c3305a01ae0e6fba63a8400f17"
+            "config_140_sky_body_shape.yaml": "ac10e82c9c141c0e449dcfc92d8c4f341400ffa51976f53c94c98eaabac7a52a",
+            "config_205_instruments_coiss.yaml": "8c20d352ed0b5b690f7fc573f505f062551966c3305a01ae0e6fba63a8400f17"
           },
           "technique_names": [
             "BodyBlobNav",
@@ -1420,6 +1450,7 @@ block follow the same form as the success example and are shortened here.
           "class": "clean",
           "saturation_frac": 0.0,
           "missing_frac": 0.015,
+          "unread_line_frac": 0.0,
           "noise_sigma": 0.0,
           "max_dn": 251.0,
           "background_gradient_score": 2.594,
@@ -1435,8 +1466,8 @@ block follow the same form as the success example and are shortened here.
           ],
           "spice_kernel_count": 107,
           "static_data_hashes": {
-            "config_220_body_shape.yaml": "ac10e82c9c141c0e449dcfc92d8c4f341400ffa51976f53c94c98eaabac7a52a",
-            "config_410_inst_gossi.yaml": "c8c2fb961e2af58cc2b982f811a32aaed5ed4535ef5db7c5096ca24beb8a5adf"
+            "config_140_sky_body_shape.yaml": "ac10e82c9c141c0e449dcfc92d8c4f341400ffa51976f53c94c98eaabac7a52a",
+            "config_210_instruments_gossi.yaml": "c8c2fb961e2af58cc2b982f811a32aaed5ed4535ef5db7c5096ca24beb8a5adf"
           },
           "technique_names": [
             "BodyBlobNav",

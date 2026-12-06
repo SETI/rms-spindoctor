@@ -9,10 +9,9 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_scene, frame_scene, quiet_noise
+from tests.spindoctor.sim.scenes import disc_scene, frame_scene, quiet_noise, settings_for
 
 from spindoctor.sim.render.detector.detector_maps import AmplitudeLaw, detector_hot_pixel_map
-from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.render.detector.pixel_defects import (
     HotPixelPopulation,
     add_bright_dark_pairs,
@@ -347,7 +346,7 @@ def test_a_rendered_hot_pixel_streaks_the_rows_read_after_it() -> None:
         for pixel, charge in zip(record['pixels'], record['charges_e'], strict=True)
         if columns.count(pixel[1]) == 1 and 0 < pixel[0] < 63
     )
-    gain = resolve_detector_params(frame_scene()).gain_e_per_dn
+    gain = settings_for(frame_scene()).detector.gain_e_per_dn
     # Each pixel rounds to a whole DN.
     per_row_dn = float(np.rint(300.0 * charge / 1.0e4 / gain))
     assert per_row_dn > 0.0
@@ -368,7 +367,7 @@ def test_a_rendered_hot_pixels_shot_noise_follows_its_charge() -> None:
     for noise_seed in range(101, 141):
         img, record = _rendered_hot_pixels(0.01, hot, noise=noise, noise_seed=noise_seed)
         frames.append(np.asarray(img, dtype=np.float64))
-    gain = resolve_detector_params(frame_scene()).gain_e_per_dn
+    gain = settings_for(frame_scene()).detector.gain_e_per_dn
     vs, us = np.array(record['pixels']).T
     variance_e2 = np.var(np.array(frames)[:, vs, us] * gain, axis=0, ddof=1)
     assert float(variance_e2.sum()) == pytest.approx(float(np.sum(record['charges_e'])), rel=0.15)

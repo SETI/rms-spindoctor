@@ -26,7 +26,6 @@ hermetic (no SPICE, no holdings).
 
 from __future__ import annotations
 
-import dataclasses
 import math
 import types
 from dataclasses import dataclass
@@ -35,11 +34,12 @@ from typing import Any, cast
 import numpy as np
 import polymath
 import pytest
-from tests.model_sections import packaged_bodies
+from tests.packaged_sections import packaged_bodies, replace_in_group
 from tests.shims import BodyBackplaneData, FakeBackplane, FakeMeshgrid, FakeObs, bare_nav_context
 
 import spindoctor.nav_model.nav_model_body as nav_model_body_module
 from spindoctor.annotation import Annotations
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.geometry import (
@@ -256,8 +256,8 @@ def _bodies_config(**overrides: Any) -> Config:
         **overrides: Fields of the packaged ``bodies`` section to change, by name.
     """
     config = Config()
-    config._sections = dataclasses.replace(
-        config._typed_sections(), bodies=packaged_bodies(**overrides)
+    config._nav_config = replace_in_group(
+        config.nav_config, 'sky', bodies=packaged_bodies(**overrides)
     )
     return config
 
@@ -362,15 +362,14 @@ def test_dark_body_renders_visibility_floor(monkeypatch: pytest.MonkeyPatch) -> 
     assert on_body_values.tolist() == [0.01]
 
 
-def test_binary_silhouette_when_lambert_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With ``use_lambert`` false the brightness image is the binary silhouette."""
+def test_flat_disc_when_lambert_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With ``use_lambert`` false the brightness image is the body's share of each pixel."""
     config = _bodies_config(use_lambert=False)
     model, _obs = _make_model(monkeypatch, _SphereSpec((50.0, 50.0), 20.0), config=config)
     model.create_model()
     assert model._model_img is not None
-    assert model._body_mask is not None
-    on_body_values = np.unique(model._model_img[model._body_mask])
-    assert on_body_values.tolist() == [1.0]
+    assert model._coverage is not None
+    assert np.array_equal(model._model_img, model._coverage)
 
 
 def test_albedo_scales_brightness(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1043,13 +1042,13 @@ def test_disc_template_matches_model_crop(monkeypatch: pytest.MonkeyPatch) -> No
 def test_instances_for_obs_requires_closest_planet() -> None:
     """No closest planet means no candidate body list."""
     obs = types.SimpleNamespace(closest_planet=None)
-    assert NavModelBody.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_requires_callable_inventory() -> None:
     """A non-callable inventory attribute yields no instances."""
     obs = types.SimpleNamespace(closest_planet='SATURN', inventory=None)
-    assert NavModelBody.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_tolerates_inventory_failure() -> None:
@@ -1060,7 +1059,7 @@ def test_instances_for_obs_tolerates_inventory_failure() -> None:
         raise ValueError('no SPICE kernels')
 
     obs = types.SimpleNamespace(closest_planet='SATURN', inventory=_raise)
-    assert NavModelBody.instances_for_obs(cast(Any, obs)) == []
+    assert NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG) == []
 
 
 def test_instances_for_obs_returns_one_model_per_body_in_extfov() -> None:
@@ -1082,7 +1081,7 @@ def test_instances_for_obs_returns_one_model_per_body_in_extfov() -> None:
         closest_planet='SATURN',
         inventory_records={'SATURN': in_fov, 'MIMAS': out_of_fov},
     )
-    instances = NavModelBody.instances_for_obs(cast(Any, obs))
+    instances = NavModelBody.instances_for_obs(cast(Any, obs), config=DEFAULT_CONFIG)
     assert [inst.name for inst in instances] == ['body:SATURN']
 
 

@@ -320,11 +320,12 @@ for this so the features it emits describe the arcs and disc area the image actu
 
 Each per-body model receives the other in-FOV bodies as siblings. A sibling occludes the target
 only when its inventory center range is strictly nearer; for each such sibling the model queries
-the SPICE backplane's ``where_in_front`` predicate over the target's bounding box, which is True
-at every pixel where the nearer body is intercepted in front of the target. The union of those
-predicates is the target's occluder mask.
+the SPICE backplane's ``where_in_front`` predicate over the target's oversampled bounding box,
+which is True at every sample where the nearer body is intercepted in front of the target. The
+union of those predicates, averaged over each pixel's samples, is the share of each pixel the
+nearer bodies cover. A pixel they cover by half or more is in the target's occluder mask.
 
-The occluder mask feeds three products:
+The occluder mask feeds two products:
 
 - **Limb and terminator polylines.** A ridge vertex the occluder hides is dropped from the
   fitted polyline. It stays in the ridge total, so the ``visible_arc_fraction`` reports the loss:
@@ -332,10 +333,21 @@ The occluder mask feeds three products:
   distance-transform fit would then try to align against an arc the image does not show.
 - **The visible-lit fraction** (:ref:`body-visible-lit-fraction`), which drops the disc
   reliability with occlusion depth.
-- **The disc template.** The occluded pixels are trimmed out of the correlation template (both
-  the brightness image and its mask), so the correlator scores only against disc brightness the
-  image carries. Correlating against the missing disc area would be a coherent mismatch the
-  robust machinery absorbs into the fit rather than discounting.
+
+The disc template uses the covered share itself. A pixel the nearer bodies cover whole is
+trimmed out of the correlation template (both the brightness image and its mask), so the
+correlator scores only against disc brightness the image carries. Correlating against the
+missing disc area would be a coherent mismatch the robust machinery absorbs into the fit
+rather than discounting. A pixel they cover only in part keeps the target's light: the image
+holds the target's share of that pixel, and the composite template gives it that share once
+the nearer body is painted over it (see :ref:`body-disc-composite`). When the nearer body
+does not emit a disc feature, such a pixel keeps the target's whole light.
+
+The disc feature also carries its coverage: the share of each template pixel's samples that
+land inside the target's own outline, 1 inside the disc, a fraction on the limb, and 0 off the
+body, computed from the silhouette. The template already holds the body's light averaged
+over each pixel, so a limb pixel the body half covers holds half its light, and the coverage
+tells the composite how much of what lies behind still shows there.
 
 A backplane failure on any occluder fails the image: ``oops`` declining a query raises the same
 exception types a defect does, so the render cannot tell them apart, and an untrimmed occluder
@@ -390,10 +402,10 @@ Configuration
 =============
 
 The model's runtime knobs are split across two YAML files: the rendering / extraction
-parameters live under ``bodies`` in ``src/spindoctor/config_files/config_040_bodies.yaml`` (consumed
+parameters live under ``bodies`` in ``src/spindoctor/config_files/config_130_sky_bodies.yaml`` (consumed
 by the model itself plus its annotation helpers and the reprojection pipeline); per-body
 shape, albedo, and SPK-residual values live under ``body_shape`` in
-``src/spindoctor/config_files/config_220_body_shape.yaml`` (consumed via the
+``src/spindoctor/config_files/config_140_sky_body_shape.yaml`` (consumed via the
 :func:`~spindoctor.nav_model.body_shape.load_body_shape` lookup chain). Module-level Python
 constants in :mod:`spindoctor.nav_model.nav_model_body` set the emission-gate thresholds that are
 not exposed to YAML.
@@ -406,7 +418,7 @@ are read by classes other than
 :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`. The section is parsed at load
 into :class:`~spindoctor.config.sections_models.BodiesSection`. Its fields give each key's
 type and range, and a key it does not declare is refused. The grep
-``grep -c '^  [a-z_]\+:' src/spindoctor/config_files/config_040_bodies.yaml``
+``grep -c '^  [a-z_]\+:' src/spindoctor/config_files/config_130_sky_bodies.yaml``
 returns 18 keys, which matches the 18 bullets here.
 
 - ``min_bounding_box_area`` — int, default ``9`` px². Recorded on the model's metadata as
@@ -438,7 +450,8 @@ returns 18 keys, which matches the 18 bullets here.
 - ``use_lambert`` — bool, default ``true`` (dimensionless). When true the predicted
   brightness image is the per-pixel Lambert cosine of the incidence angle plus a small floor
   (so dark-but-visible silhouette pixels stay distinguishable from background); when false,
-  the silhouette is rendered as a flat binary mask. Consumed by
+  the silhouette is rendered as a flat disc, each pixel holding the share of it the body
+  covers. Consumed by
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`.
 - ``use_albedo`` — bool, default ``false`` (dimensionless). When true and the body has an
   entry in ``geometric_albedo``, the rendered brightness is multiplied by that albedo.
@@ -476,13 +489,17 @@ returns 18 keys, which matches the 18 bullets here.
 Body-shape catalog
 --------------------
 
-``src/spindoctor/config_files/config_220_body_shape.yaml`` carries the per-body
+``src/spindoctor/config_files/config_140_sky_body_shape.yaml`` carries the per-body
 :class:`~spindoctor.nav_model.body_shape.BodyShape` overrides under a ``body_shape`` mapping keyed by
-upper-case SPICE body name. Each entry may set any subset of the
-:class:`~spindoctor.nav_model.body_shape.BodyShape` fields; null or missing fields fall through to
-the hard-coded :data:`~spindoctor.nav_model.body_shape.BODY_SHAPE_TABLE` baseline (Saturn-moon,
-irregular-moon, gas-giant, or default profile depending on the body) per
-:func:`~spindoctor.nav_model.body_shape.load_body_shape`.
+upper-case SPICE body name. The loader parses each entry into a
+:class:`~spindoctor.config.sections_models.BodyShapeEntry`. An entry may set any
+subset of ``ellipsoid_rms_residual_km``, ``crater_scale_km``, ``albedo_variation``,
+``spice_orbital_residual_km``, ``min_blob_diameter_px``, and ``shape_class_hint``. For a
+key that the entry leaves out, :func:`~spindoctor.nav_model.body_shape.load_body_shape`
+uses the hard-coded :data:`~spindoctor.nav_model.body_shape.BODY_SHAPE_TABLE` baseline:
+the Saturn-moon, irregular-moon, gas-giant, or default profile, depending on the body.
+Only the calibration tooling reads an entry's ``radii_km``; the body model takes a body's
+radii from SPICE.
 
 Module-level emission constants
 -------------------------------
@@ -532,7 +549,7 @@ tools read the canonical values via these symbols.
 Per-instrument overrides
 ------------------------
 
-The ``bodies`` block is global: per-instrument YAML (``config_4N0_inst_*.yaml``) does not
+The ``bodies`` block is global: per-instrument YAML (``config_2NN_instruments_*.yaml``) does not
 override any of the keys above. Instrument-specific behavior enters through the
 observation snapshot — the optical PSF sigma read from
 :meth:`~spindoctor.obs.obs_inst.ObsInst.star_psf` and the extended-FOV margin set by
@@ -605,11 +622,11 @@ covariance and emission gates:
   logs and reviewer-facing diagnostics.
 
 The public entry point is :func:`~spindoctor.nav_model.body_shape.load_body_shape`,
-which resolves the operator-curated YAML entry (via the private ``_yaml_entry_for``
-helper), overlays the fields it sets onto the hard-coded baseline, and returns the
-merged :class:`~spindoctor.nav_model.body_shape.BodyShape`. Priority order:
+which reads the body's entry from the configuration's ``body_shape`` section, overlays
+the keys it sets onto the hard-coded baseline, and returns the merged
+:class:`~spindoctor.nav_model.body_shape.BodyShape`. Priority order:
 
-1. Operator-curated YAML (``config_220_body_shape.yaml``) — each field the entry sets
+1. Operator-curated YAML (``config_140_sky_body_shape.yaml``) — each field the entry sets
    overrides the baseline.
 2. Hard-coded :data:`~spindoctor.nav_model.body_shape.BODY_SHAPE_TABLE` profile for the body
    (Saturn-moon, irregular-moon, or gas-giant).
@@ -681,8 +698,9 @@ Call path traced through
    into a whole-box array, then downsamples the mask to extfov resolution and derives the
    limb / terminator / body / lit masks via discrete neighbor shifts.
 4. A predicted brightness image is built from the Lambert cosine when ``use_lambert`` is true
-   and the body is at least partly lit; otherwise the silhouette is rendered as a binary
-   mask with a small offset so empty body pixels remain non-zero. When ``use_albedo`` is
+   and the body is at least partly lit. With ``use_lambert`` false the silhouette is rendered
+   as a flat disc holding each pixel's covered share; a body that has no lit pixel is rendered as
+   a binary mask with a small offset so empty body pixels remain non-zero. When ``use_albedo`` is
    true and the body has a ``geometric_albedo`` entry, the brightness image is multiplied by
    the albedo.
 5. Discrete masks are walked by the private polyline-sampler helper to produce per-vertex
@@ -733,8 +751,8 @@ The named scenes in ``tests/integration/image_library/images/`` exercise the fou
 types. Numbers below are taken from the operator-curated YAML sidecars and the integration
 tests.
 
-``body_full_fov`` (Cassini ISS NAC, image ``N1572105349_1``)
-    Dione fills the FOV — predicted disc diameter approximately 155 px, mostly lit with a
+``stars_plus_body`` (Cassini ISS NAC, image ``N1572105349_1``)
+    Dione among field stars — predicted disc diameter approximately 155 px, mostly lit with a
     sliver of terminator, ``overflow_fraction = 0.0``, ``visible_lit_fraction`` approximately
     ``0.97``. The model emits a single
     :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC` feature carrying the rendered
@@ -757,7 +775,7 @@ tests.
     about 100 px from the operator-verified offset.
     Operator-verified offset is :math:`(\Delta v, \Delta u) = (11.0, 29.5)` px.
 
-``below_resolution_body`` (Cassini ISS NAC, image ``N1777325846_1``)
+``stars_plus_body`` (Cassini ISS NAC, image ``N1777325846_1``)
     Mimas is approximately 20 px in diameter in the lower left, at phase angle 72 degrees.
     The predicted disc diameter is well above
     :data:`~spindoctor.nav_model.nav_model_body_base.BODY_BLOB_MIN_DIAMETER_PX` but the per-pixel
@@ -770,11 +788,15 @@ tests.
     :math:`(\Delta v, \Delta u) = (6.08, -1.53)` px.
 
 ``high_phase_terminator`` (Cassini ISS NAC, image ``N1597846115_2``)
-    A high-phase terminator arc with no other features in the FOV. The model emits a
+    A high-phase terminator arc. A few stars share the field, but no other body or ring. The
+    model emits a
     :data:`~spindoctor.feature.feature_type.NavFeatureType.LIMB_ARC` feature (the lit limb survives)
     and a :data:`~spindoctor.feature.feature_type.NavFeatureType.TERMINATOR_ARC` feature (the
     terminator polyline meets the minimum vertex count and the phase factor sits above the
-    minimum). Operator-verified offset is :math:`(\Delta v, \Delta u) = (5.19, 1.30)` px.
+    minimum). The stars put the offset at :math:`(\Delta v, \Delta u) = (8.17, 1.48)` px,
+    relative to Cassini's reconstructed C kernels for 2008 day 232 (the metadata document's
+    provenance lists every kernel furnished); the limb fit lands about 2.6 px short of that in
+    :math:`v`.
 
 ``multi_body`` (Cassini ISS NAC, image ``N1487595731_1``)
     Dione and Rhea both visible and overlapping at phase angle approximately 90 degrees.

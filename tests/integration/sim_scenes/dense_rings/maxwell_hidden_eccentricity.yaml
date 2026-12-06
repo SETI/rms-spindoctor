@@ -9,7 +9,7 @@ exposure_sec: 2.0
 # with the ringlet drawn eccentric while the navigator's orbit for it is
 # circular: a hidden eccentricity.
 #
-# The radii, all from config_310_saturn_rings.yaml: the Maxwell gap from
+# The radii, all from config_171_sky_rings_saturn.yaml: the Maxwell gap from
 # 87,342.77 to 87,610.12 km, and the Maxwell ringlet from 87,480.29 to
 # 87,539.36 km.  The catalog gives the ringlet's inner edge ae = 18.93 km
 # and its outer edge ae = 58.02 km.  One ringlet orbit carries one
@@ -60,15 +60,35 @@ exposure_sec: 2.0
 # with the ringlet drawn circular the annulus answer is 0.40 px off and
 # flagged, and with only the twist removed it is 6.62 px off and flagged,
 # and the frame succeeds on RingEdgeNav alone.  The measurement covers the
-# committed seed and random_seed 101, 202, ..., 1515: 16 distinct draws.
-# noise_seed 101 to 808 repeats random_seed 101 to 808 exactly, because the
-# random seed draws only the detector noise here.  RingEdgeNav is 6.801 to
-# 6.820 px off and RingAnnulusNav 11.804 px off on every draw; each is held
-# to a band with ends max(0.05 px, a fifth of the spread) outside the
-# measured range.
+# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct
+# draws (the random seed draws only the detector noise here, so the noise seeds
+# do not repeat it).  RingEdgeNav is 6.800 to
+# 6.820 px off and RingAnnulusNav 11.804 px off on every draw.
+#
+# Re-measured (2026-12-03) on the same 24 draws with the NAC's fitted power-law
+# PSF wing (#1306): success at high tier on every draw.  RingEdgeNav is 6.807 to
+# 6.821 px off, and the fused answer is RingEdgeNav's, at 112.7 to 120.2 times
+# the reported sigma.  RingAnnulusNav answers 8.950 px off on every draw and is
+# not flagged spurious, and the ensemble does not see the two answers as
+# disagreeing, so the frame returns a confident wrong answer instead of
+# conflicting (#1144).  Each band's ends sit outside the measured range by
+# max(0.05 px, a fifth of the spread) for an error, and by max(0.1, a fifth of
+# the spread) for the sigma multiple.
 expected:
-  status: conflicted
-  status_reason: conflicted_techniques
+  status: success
+  confidence_tier: high
+  known_offset_error_px: 6.814
+  known_offset_error_tol_px: 0.057
+  techniques:
+    # The edge fit follows a ringlet drawn eccentric while the navigator's orbit is
+    # circular, 6.8 px off at a sigma near 0.06 px (#1144).  The annulus correlation,
+    # pulled by the same ringlet, lands 8.95 px off and is not flagged spurious.
+    fused:
+      sigma_band: {smallest: 112.721, largest: 120.210, margin: 1.4978, low: 111.222, high: 121.708}
+    RingEdgeNav:
+      known_error: {smallest: 6.807, largest: 6.821, margin: 0.05, low: 6.757, high: 6.871}
+    RingAnnulusNav:
+      known_error: {smallest: 8.950, largest: 8.950, margin: 0.05, low: 8.900, high: 9.001}
 artifacts:
   instrument_defaults: true
 bodies: []

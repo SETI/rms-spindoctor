@@ -74,8 +74,6 @@ from spindoctor.support.stable_math import stable_matmul3
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
-    'MAX_LIMB_RELIEF_RMS',
-    'MIN_LIMB_RELIEF_CORR_DEG',
     'ReliefField',
     'cast_shadows',
     'clear_relief_caches',
@@ -85,25 +83,6 @@ __all__ = [
     'turned_from_sun',
 ]
 
-# The largest limb-relief RMS (a fraction of the body radius) a scene may
-# command, a limit of the scene format.  At 0.1 the surface stays about half the
-# radius out from the center: over 16 seeds at each of 1, 2, 5, 15, and 30 degrees
-# of correlation length, the deepest point lies 0.5004 of the radius below the
-# smooth surface.  At 0.2 it reaches the center (h_min -1.0 over 8 seeds).  The
-# ellipsoid renderer reads the terrain where each line of sight meets the relief
-# surface; at 0.1 and 2 to 30 degrees, a brute-force search puts its point more
-# than half a correlation length off on at most 0.025% of the disc.  The validator
-# holds mesh bodies to the same bound.
-MAX_LIMB_RELIEF_RMS = 0.1
-# The shortest relief correlation length (degrees of arc) a scene may command.
-# It bounds cost.  Synthesis costs about (1 / corr)**3: 0.5 s and 0.2 GB at
-# 1 degree, 3.1 s and 0.5 GB at 0.5 degrees, and 26 s and 1.7 GB at
-# 0.25 degrees.  A realization is cached by (corr, seed) and rescaled to the
-# RMS, so a render, or the scene editor, pays that cost again only when the
-# correlation length or the relief seed changes.  The outline envelope costs
-# about 2 s more at 1 degree (0.5 s at 2 degrees) and is cached by (corr, seed,
-# RMS).
-MIN_LIMB_RELIEF_CORR_DEG = 1.0
 # Relief harmonic degrees below this are zeroed (degree 1 = body
 # translation, degree 2 = ellipsoid shape aliasing).
 _LOW_DEGREE_CUTOFF = 3.0
@@ -163,6 +142,9 @@ class ReliefField:
         outline: The outline envelope ``max over lat of (1 + h) cos(lat) - 1``
             at evenly spaced longitudes ``0 .. 2*pi`` inclusive (the last
             repeats the first), or None for a field that never draws a limb.
+        seed: The realization seed of a synthesized field, which with the
+            correlation length and RMS identifies its grid; None for a field built
+            by hand, whose turned outline is then never cached.
     """
 
     grid: NDArrayFloatType
@@ -172,6 +154,7 @@ class ReliefField:
     h_max: float
     slope_max: float = 0.0
     outline: NDArrayFloatType | None = None
+    seed: int | None = None
 
     def sample(self, lat: NDArrayFloatType, lon: NDArrayFloatType) -> NDArrayFloatType:
         """Bilinearly sample the periodic field at (lat, lon) in radians.
@@ -239,7 +222,10 @@ class ReliefField:
         if view[0] == 0.0:
             phi_nodes = np.linspace(0.0, 2.0 * np.pi, self.outline.size)
             return np.interp(wrapped, phi_nodes, self.outline)
-        lons, envelope = _turned_outline_envelope(self, view)
+        if self.seed is None:
+            lons, envelope = _turned_outline_envelope(self, view)
+        else:
+            lons, envelope = _cached_turned_outline(self.corr_deg, self.seed, self.rms, view)
         return np.interp(wrapped, lons, envelope)
 
     def sample_points(self, points: NDArrayFloatType) -> NDArrayFloatType:
@@ -595,6 +581,31 @@ def _turned_outline_envelope(
     return lons, envelope - 1.0
 
 
+@lru_cache(maxsize=8)
+def _cached_turned_outline(
+    corr_deg: float, seed: int, rms: float, view: tuple[float, float]
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The turned outline envelope of a synthesized field, kept per field and view.
+
+    Parameters:
+        corr_deg: Correlation length in degrees of surface arc.
+        seed: The realization seed.
+        rms: The commanded RMS the unit realization is scaled by.
+        view: The unit direction toward the observer, its ``x`` and ``z`` components.
+
+    Returns:
+        What :func:`_turned_outline_envelope` returns, as read-only arrays.
+    """
+    grid = _unit_relief_grid(corr_deg, seed) * rms
+    field = ReliefField(
+        grid=grid, rms=rms, corr_deg=corr_deg, h_min=float(grid.min()), h_max=float(grid.max())
+    )
+    lons, envelope = _turned_outline_envelope(field, view)
+    lons.flags.writeable = False
+    envelope.flags.writeable = False
+    return lons, envelope
+
+
 def synthesize_relief_field(rms: float, corr_deg: float, seed: int) -> ReliefField:
     """Synthesize one relief-field realization.
 
@@ -619,6 +630,7 @@ def synthesize_relief_field(rms: float, corr_deg: float, seed: int) -> ReliefFie
         h_max=float(grid.max()),
         slope_max=_unit_relief_slope(corr, seed_int) * abs(rms_f),
         outline=_outline_envelope(corr, seed_int, rms_f),
+        seed=seed_int,
     )
 
 
@@ -659,6 +671,7 @@ def clear_relief_caches() -> None:
     _unit_albedo_grid.cache_clear()
     _unit_relief_slope.cache_clear()
     _outline_envelope.cache_clear()
+    _cached_turned_outline.cache_clear()
 
 
 def cast_shadows(

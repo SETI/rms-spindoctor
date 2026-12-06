@@ -72,7 +72,7 @@ below).
 - **A detection is a peak inside the window**: a pixel whose response is the largest
   within the kernel's footprint, judged with the image outside the window in view, the
   local-maximum rule ``StarFieldFromCatalogNav`` uses. A window pixel on the flank of a
-  source outside the window is no peak, so a star whose own peak lies outside the window
+  source outside the window is not a peak, so a star whose own peak lies outside the window
   is not measured. Taking the brightest pixel of the window instead measures such a star
   through the light its flank spreads across the window's edge, with a centroid box that
   reaches outside the window, and takes the edge of a ring or a limb where the window cuts
@@ -103,18 +103,22 @@ below).
 - **The threshold** applies to the brightest pixel of the detection's centroid box, which
   must stand ``detection_sigma * image_noise_sigma`` above the box's median. A noise
   bump on the floor of a saturated ring or body, which the response can make a peak,
-  stands nowhere near that far above its own surroundings and is no detection.
+  stands nowhere near that far above its own surroundings and is not a detection.
 - **The centroid** is the background-subtracted moment of the box, with the box
   re-centered on its own centroid until it stops moving (at most five times). The
   response peaks at the edge of a saturated core, where a box first straddles it; the
   re-centering moves the box over the core. A box that moves more than
   ``centroid_box_half_px`` from the candidate, or whose center leaves the window, has
   walked onto another source, often a brighter one beyond the window, and the window holds
-  no detection.
+  no detection. A box that holds a pixel of the saturation mask is centered instead by an
+  attempt at a fit to its unclipped pixels that takes each clipped pixel as a lower bound,
+  described in the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>` section
+  of the star field chapter. Where the fit cannot run or fails, the box keeps its moment
+  centroid.
 - **A clipped core as long as the box** is measured whole. A clipped core and its
   column bleed are flat. A box lying wholly on them is centered on its own centroid
   wherever it lies, so re-centering stops a half-width in from the end it started at. On
-  the simulated ``saturated_star`` scene a vmag -1 star bled over 11 rows was measured
+  the simulated ``saturated_star`` scene a vmag 2.14 star bled over 11 rows was measured
   1.8 px off that way, and ``StarRefineNav``, which weights stars by predicted SNR,
   followed it 1.6 px off. The flat top is the 4-connected set of pixels at or above the
   brightest pixel of the candidate's box less ``detection_sigma * image_noise_sigma``.
@@ -126,8 +130,9 @@ below).
   pulled a lone star's centroid 1.95 px onto the ring, and its bordering pixels lie only
   4.3 tolerances below it. The moment is taken over the core padded by
   ``centroid_box_half_px`` on every side; the scene's fused offset then lies 0.03 px from
-  the planted one. A core that reaches the edge of the window padded by
-  ``centroid_box_half_px``, or whose moment lies outside the window, is no point source
+  the planted one. Such a core is a bleed, which keeps the moment even where the
+  saturation mask flags it. A core that reaches the edge of the window padded by
+  ``centroid_box_half_px``, or whose moment lies outside the window, is not a point source
   of the window. A clipped core in a calibrated (I/F) image is divided by the flat field
   and is no longer flat within the tolerance; the re-centered box measures it.
 - **The detection must be isolated**, by the test
@@ -174,17 +179,39 @@ the pair search found for it, is a hypothesis about the offset (``lone_star_hypo
 ``_star_unique_one_star``), and the other stars judge it:
 
 - A source sharper than a star, allowing nothing for noise
-  (``one_star_max_peak_sharpness``) is no lone star. The ``max_peak_sharpness`` test that
+  (``one_star_max_peak_sharpness``) is not taken for a lone star. The ``max_peak_sharpness`` test that
   decides what counts as a source allows for noise, and a cosmic-ray hit a little broader
   than a hot pixel passes it. None of 3656 stars found at the published bundles' pointing
   on the F ring and spokes star frames is sharper than 6.96; with a limit of 8, five lone
   sources between 7.03 and 7.97, each 30 to 100 px from the bundle's answer, are taken.
+- A source on an uneven background is not taken for a lone star (``on_even_background``
+  in ``_star_unique_two_star``). The background is the ring of pixels 2 to 3 px outside
+  the source's centroid box, and its spread is the ring's interquartile range divided by
+  1.349 (a standard deviation, for Gaussian noise). The background is even when the ring
+  is clear sky (its spread at most twice the image noise, the bound ``absent_stars``
+  uses) or when its spread is at most ``one_star_max_background_spread`` times the
+  source's peak above it. A bright spot on the sunlit edge of a body stands on a ring that
+  steps from sky to body. Because the matched filter subtracts the local mean, it reads
+  the body and the sky on either side of the step as flat, and the isolation test sees
+  only the step's own weak response where the edge crosses its annulus, so the spot
+  passes both the sharpness and the isolation tests. A star stands on sky, where the ring
+  varies only by the noise, and a smeared star's trail crosses the ring twice, too few
+  pixels to move the quartiles. The interquartile range sees a step while each side
+  covers more than a quarter of the ring; the median absolute deviation reads it as flat
+  once one side covers more than half. The clear-sky bound keeps a faint star on noisy
+  sky, whose peak may be only a few times the noise. On 803 frames with independent star
+  fixes the 1-star path gives 22 answers. Of the 19 within 1.5 px of the fix, the 5 whose
+  ring is not clear sky have a ratio of at most 0.031. The one answer more than 3 px off,
+  on library frame ``N1644757096_1``, took a spot on a small moon's sunlit limb, and the
+  three sources in its window have ratios of 0.72, 0.85, and 1.44; the limit of 0.25
+  refuses all three and keeps every other answer.
 - An offset is refuted when ``one_star_absent_stars`` other usable stars that it puts
   inside the image, on clear sky, show nothing there (``absent_stars``, the test the
   2-star path applies). The lone source's peak per unit of predicted SNR says how bright
   each should be, and a star whose peak there is below that divided by
   ``pair_vote_peak_factor`` is absent. A star the offset puts in the padding, behind a ring
-  or a limb, or too faint to stand above the noise at that scale cannot be absent. One
+  or a limb, on or beside missing pixels (as the 2-star path below describes), or too faint
+  to stand above the noise at that scale cannot be absent. One
   absent star suffices, where a pair needs two, because a pair is two stars' agreement and
   a lone star has none. On 978 one-star frames of the F ring and spokes movies, requiring
   two answers 13 fewer frames within 1 px of the bundle's answer and one more 39 px from
@@ -292,8 +319,10 @@ answering.
 Every two candidates, belonging to two different stars, make a pair
 (``pair_hypotheses`` in ``_star_unique_two_star``): each candidate is assigned to its own
 star, the residual is half the difference between the two stars' offsets, and the pair
-passes only when it is within ``max_residual_px``. A candidate in two stars' windows is
-not paired with itself. A passing pair is backed by every searched star with a candidate
+passes only when it is within ``max_residual_px``. With a rotation fitted, the pair must
+also turn by less than ``max_rotation_deg``, the limit on every technique's fitted angle.
+Two stars 20 px apart can pass the residual turned by 6°, so the limit is what refuses
+that pair. A candidate in two stars' windows is not paired with itself. A passing pair is backed by every searched star with a candidate
 within twice ``max_residual_px`` of where the pair's solution puts it, its own two stars
 among them; with a rotation fitted, the solution places each star with the fitted rotation
 as well as the translation, so a star far from a short pair is placed where the roll
@@ -318,11 +347,11 @@ pair's offset (``refute_pair``) when:
   each of three other stars' windows is such a hit, and the stars at the pair's offset,
   with peaks 0.68 to 2.04 times what the pair predicts, keep the pair, 0.12 px from the
   answer four other stars confirm. A star not found at the offset votes against the pair
-  when exactly one of its candidates is as bright as it should be (``star_like_source``),
-  and that one lies elsewhere and is not one of the pair's own two sources, which a
-  fainter star predicted near a star of the pair can hold in its window; with no scale (a
-  star of the pair whose catalog magnitude is only a saturated lower bound) every
-  candidate qualifies, so only a window holding one candidate votes. A window that holds
+  when the offset does not put it beside missing pixels (described below), exactly one of
+  its candidates is as bright as it should be (``star_like_source``), and that one lies
+  elsewhere and is not one of the pair's own two sources, which a fainter star predicted
+  near a star of the pair can hold in its window; with no scale (a star of the pair whose
+  catalog magnitude is only a saturated lower bound) every candidate qualifies, so only a window holding one candidate votes. A window that holds
   several sources the star could be does not locate it at all: on the Galileo black-sky
   frame ``C0164958745R`` every window holds saturated cosmic-ray hits as bright as its
   star. Overlapping windows can return one source for several stars, so sources within 1
@@ -336,7 +365,8 @@ pair's offset (``refute_pair``) when:
   carries both into the image puts them in it. A star is
   absent when it is at least as bright as the pair's fainter star, so it should be seen at
   least as well as a star already found; the solution puts it inside the image, not the
-  padding; the pixels around that position are clear sky, their robust spread at most
+  padding; no missing pixel lies near that position (described below); the pixels
+  around that position are clear sky, their robust spread at most
   twice the image noise, so no ring, limb, or bright neighbor can hide it; and the
   brightest pixel there stands above its local background by less than its expected peak
   divided by ``pair_vote_peak_factor``. On the library frame ``N1598093741`` every star is
@@ -351,9 +381,28 @@ pair's offset (``refute_pair``) when:
   Three faint sources that agree with one another outnumber a bright pair, and the two
   bright stars, absent where the faint three put them, refute that offset.
 
+Pixels that carry the camera's missing-data marker, such as the lines a truncated readout
+never sent, are marked in the navigation context's ``missing_data_mask_ext``. A star that
+an offset puts within ``centroid_box_half_px + 3`` px of a missing pixel, which covers the
+box ``source_peak`` searches for its peak and the ring around that box that sets the
+background, may be there unseen (``_unread_at``). On both paths such a star is not judged
+absent, and on the 2-star path a source elsewhere in its window does not vote against
+the offset. A star found there still counts as found. The rule has no threshold, because any missing
+pixel in that square can hide the star's peak or move its background. On F ring frame
+``N1849746145``, a readout that stopped with 709 of its 1024 lines unread, three stars at
+least as bright as the pair's fainter star fall in the unread lines at the pair's offset.
+Counted as absent, they refuted the pair; left uncounted, the pair answers, and the star
+refinement then agrees with it to 0.01 px on three stars that scatter by 0.08 px. The
+image classifier refuses that frame as mostly missing data before any technique runs,
+so this was measured with that refusal switched off.
+
 A refuted offset sets aside every pair within twice ``max_residual_px`` of it
-(``choose_pair``), since the votes and absences speak to the offset, not to the pair. The
-answer is the best supported pair not set aside. When several pairs backed by equally many
+(``choose_pair``), since the votes and absences speak to the offset, not to the pair. With
+a rotation fitted, two pairs are compared by where their solutions put each searched star
+rather than by their translations. The translation follows a turn about pixel (0, 0), so
+two solutions can share a translation while their turns put a star 300 px out some 15 px
+apart, and two that put every star in the same place can have translations several pixels
+apart. The answer is the best supported pair not set aside. When several pairs backed by equally many
 stars survive more than twice ``max_residual_px`` apart, the stars are the brightest of
 them, judged by the pair's peak per unit of predicted SNR: a ghost image of each star or a
 coincidence among faint sources shows far less light. On F ring frame ``N1600240376`` each
@@ -398,8 +447,9 @@ the 704 pass; 1.2 rather than 1.0 admits the correct pair of library frame
 centroid 15 px wrong.
 
 For each pair the fit is a Procrustes / similarity-transform fit on the two
-correspondences that reports the recovered translation plus rotation. The rotation
-variance is derived analytically as
+correspondences that reports the recovered translation plus rotation. The translation
+turns about pixel ``(0, 0)`` and is converted to the boresight before it is reported (see
+:doc:`dev_guide_rotation`). The rotation variance is derived analytically as
 
 .. math::
 
@@ -459,12 +509,13 @@ Restrictions and assumptions
   or the offset lies outside the lone-star ellipse, and on the WAC frame another star
   explains another source nearly as well. In turn the whole window answers 310 NAC and 38
   WAC frames within 1 px of the bundle that those windows refuse.
-- Both paths assume the matched detection is unsaturated. A saturated star whose centroid
-  has been clipped will produce a biased centroid; in practice the brightest catalog stars
-  are held off by the magnitude gate. The predicted-position saturation / cosmic-ray mask is
-  not consulted to reject stars (a star's predicted pixel is not special once an offset is
-  present), so among the predictable stars occlusion is the only thing that makes one
-  unusable.
+- A saturated star is centered by the fit only where the saturation mask flags its clipped
+  pixels. On a calibrated (I/F) image the mask is empty, so a clipped core keeps the moment
+  and its bias of a few hundredths of a pixel. A star feature whose predicted-position
+  saturation or cosmic-ray flag is set is dropped before matching, occluded or not. The
+  star model sets that flag to false for every star, so the drop applies only to a feature
+  given the flag some other way, and among the predictable stars occlusion is the only
+  thing that makes one unusable.
 
 Sources of uncertainty
 ----------------------
@@ -473,7 +524,7 @@ The 1-star covariance is the per-feature CRLB floor from
 :attr:`~spindoctor.feature.feature.NavFeature.position_cov_px` inflated by ``residual_px**2``
 on the diagonal. The 2-star translation covariance is the average of the two stars'
 residual-inflated matrices, plus the analytic rotation variance derived above when rotation
-is fitted.
+is fitted. Both paths then add ``model_error_floor_px**2`` to each translation variance.
 When the converged offset sits within the at-edge tolerance of any axis bound, or when the
 2-star rotation parameter is at the configured fraction of its cap, the result is flagged
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the hard-zero
@@ -484,101 +535,122 @@ flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spu
 Configuration
 =============
 
-All numeric tunables for this technique live in ``techniques.StarUniqueMatchNav.tuning`` in
-``src/spindoctor/config_files/config_510_techniques.yaml``.
+The technique's ``tuning`` keys live in ``navigation.techniques.star_unique_match.tuning`` in
+``src/spindoctor/config_files/config_300_navigation_techniques.yaml``. When the configuration loads,
+the schema core parses them into
+:class:`~spindoctor.nav_technique.technique_tuning.StarUniqueMatchTuning` and refuses a value of the
+wrong type or out of range. None of them has a default in the code, so the values below
+are the ones in the packaged file.
 
-- ``brightness_margin_to_next_catalog_star_mag`` — float, default ``1.5`` (mag). Another
-  usable star within this many magnitudes of a lone star, whose window holds the lone
-  star's source, could be that source as well, and the 1-star path refuses the match.
-- ``psf_sigma_px`` — float, default ``1.0`` px. Gaussian sigma of the matched-filter
-  kernel that chooses the detection in each window and measures its isolation; the same
-  value ``StarFieldFromCatalogNav`` detects with.
-- ``max_peak_sharpness`` — float, default ``8.0``. Largest ratio of a detection's
-  brightest-pixel excess to the mean excess of its four edge neighbors; a sharper peak is
-  passed over as a cosmic ray or hot pixel.
-- ``source_isolation_inner_px``, ``source_isolation_outer_px`` — int, defaults ``4`` and
-  ``6`` px. Radii of the annulus over which a detection's isolation is measured.
-- ``source_isolation_max_ratio`` — float, default ``0.5``. Largest allowed excess of the
-  annulus maximum over the annulus mean, as a fraction of the detection's own height above
-  that mean.
-- ``pair_search_stars`` — int, default ``5``. The 2-star path searches this many
+- ``brightness_margin_to_next_catalog_star_mag`` — float, packaged value ``1.5`` (mag).
+  Another usable star within this many magnitudes of a lone star, whose window holds the
+  lone star's source, could be that source as well, and the 1-star path refuses the match.
+- ``psf_sigma_px`` — float, packaged value ``1.0`` px. Gaussian sigma of the
+  matched-filter kernel that chooses the detection in each window and measures its
+  isolation; the same value ``StarFieldFromCatalogNav`` detects with.
+- ``max_peak_sharpness`` — float, packaged value ``8.0``, at least 1. Largest ratio of a
+  detection's brightest-pixel excess to the mean excess of its four edge neighbors; a
+  sharper peak is passed over as a cosmic ray or hot pixel.
+- ``source_isolation_inner_px``, ``source_isolation_outer_px`` — int, packaged values
+  ``4`` and ``6`` px. Radii of the annulus over which a detection's isolation is
+  measured; the inner radius may not exceed the outer one.
+- ``source_isolation_max_ratio`` — float, packaged value ``0.5``. Largest allowed excess
+  of the annulus maximum over the annulus mean, as a fraction of the detection's own
+  height above that mean.
+- ``pair_search_stars`` — int, packaged value ``5``. The 2-star path searches this many
   brightest usable stars and pairs their candidates.
-- ``pair_search_sources`` — int, default ``3``, at least 1. Number of strongest isolated
-  point sources in each searched star's window that are its candidates. The star's own
-  source ranked first, second, or third in all but 2 of 3108 star windows measured on F
-  ring frames.
-- ``pair_contradiction_stars`` — int, default ``3``. A pair's offset is refuted when at
-  least this many distinct sources, each the one source in another searched star's window
-  as bright as that star should be, lie away from the offset, and none of the other stars
-  is found where the pair puts it.
-- ``pair_absent_stars`` — int, default ``2``, at least 1. A pair's offset is refuted
-  when at least this many other searched stars, each at least as bright as
-  the pair's fainter star, lie on clear sky in the image at the pair's offset and show
-  nothing there, and they outnumber the other stars found there. One absent star suffices
-  when both of the pair's stars are predicted in the padding.
-- ``pair_vote_peak_factor`` — float, default ``4.0`` (dimensionless), finite and above
-  1. A source found where the pair's offset puts another star counts as that star only
-  when its peak above the local background lies within this factor of the peak the
+- ``pair_search_sources`` — int, packaged value ``3``, at least 1. Number of strongest
+  isolated point sources in each searched star's window that are its candidates. The
+  star's own source ranked first, second, or third in all but 2 of 3108 star windows
+  measured on F ring frames.
+- ``pair_contradiction_stars`` — int, packaged value ``3``. A pair's offset is refuted
+  when at least this many distinct sources, each the one source in another searched star's
+  window as bright as that star should be, lie away from the offset, and none of the other
+  stars is found where the pair puts it.
+- ``pair_absent_stars`` — int, packaged value ``2``, at least 1. A pair's offset is
+  refuted when at least this many other searched stars, each at least as bright as the
+  pair's fainter star, lie on clear sky in the image at the pair's offset and show nothing
+  there, and they outnumber the other stars found there. One absent star suffices when
+  both of the pair's stars are predicted in the padding.
+- ``pair_vote_peak_factor`` — float, packaged value ``4.0`` (dimensionless), finite and
+  above 1. A source found where the pair's offset puts another star counts as that star
+  only when its peak above the local background lies within this factor of the peak the
   pair's stars predict for it. Among 93 two-star answers in the F ring movies set aside
   for tuning, the 492 other stars at least a quarter as bright as the pair's fainter star
-  showed peaks 0.35 to 2.8 times the prediction (2nd to 99th percentile), and 4 sets
-  aside 9 of them. Of equally supported pairs, one within this factor of the brightest
-  one's peak per unit of predicted SNR makes the choice ambiguous.
-- ``centroid_box_half_px`` — int, default ``3`` px. Half-width of the brightness-weighted
-  moment box around the detection, and of the matched-filter kernel.
-- ``max_residual_px`` — float, default ``1.2`` px. Maximum allowed
-  residual for a pair to pass the 2-star cross-check. A star is found at a pair's offset
-  within twice this, and pairs farther apart than twice this are different answers.
-- ``detection_sigma`` — float, default ``4.0`` (dimensionless). Detection-threshold
+  showed peaks 0.35 to 2.8 times the prediction (2nd to 99th percentile), and 4 sets aside
+  9 of them. Of equally supported pairs, one within this factor of the brightest one's
+  peak per unit of predicted SNR makes the choice ambiguous.
+- ``centroid_box_half_px`` — int, packaged value ``3`` px. Half-width of the
+  brightness-weighted moment box around the detection, and of the matched-filter kernel.
+- ``max_residual_px`` — float, packaged value ``1.2`` px. Maximum allowed residual for a
+  pair to pass the 2-star cross-check. A star is found at a pair's offset within twice
+  this, and pairs farther apart than twice this are different answers.
+- ``detection_sigma`` — float, packaged value ``4.0`` (dimensionless). Detection-threshold
   multiplier on the per-image noise sigma; a detection's brightest pixel must stand this
   many noise sigmas above the median of its centroid box.
-- ``one_star_confidence_cap`` — float, default ``0.7`` (dimensionless). Post-sigmoid
-  confidence cap when the 1-star path fires. A single match cannot self-check.
-- ``two_star_confidence_cap`` — float, default ``0.8`` (dimensionless). Post-sigmoid
-  confidence cap when the 2-star path fires. Per-correspondence residual cross-checks the
-  assignment.
-- ``one_star_min_peak_ratio`` — float, default ``1.5`` (dimensionless). Minimum ratio of
-  a lone star's source's peak above its local background to that of every other isolated
-  point source of the star's window; below it the result is spurious with an
+- ``one_star_confidence_cap`` — float, packaged value ``0.7`` (dimensionless).
+  Post-sigmoid confidence cap when the 1-star path fires. A single match cannot
+  self-check.
+- ``two_star_confidence_cap`` — float, packaged value ``0.8`` (dimensionless).
+  Post-sigmoid confidence cap when the 2-star path fires. Per-correspondence residual
+  cross-checks the assignment.
+- ``one_star_min_peak_ratio`` — float, packaged value ``1.5`` (dimensionless). Minimum
+  ratio of a lone star's source's peak above its local background to that of every other
+  isolated point source of the star's window; below it the result is spurious with an
   ``ambiguous_detection`` reason. Values below 1 are invalid.
-- ``one_star_max_peak_sharpness`` — float, default ``7.0``, finite and at least 1. Largest
-  ratio of a lone star's brightest-pixel excess to the mean excess of its four edge
-  neighbors, allowing nothing for noise; a sharper source is no lone star.
-- ``one_star_absent_stars`` — int, default ``1``, at least 1. A lone star's offset is
-  refuted when at least this many other usable stars lie on clear sky in the image where
-  it puts them and show nothing there.
-- ``one_star_max_residual_px`` — float, default ``10.0`` px. Maximum
-  prediction-to-detection distance accepted by the 1-star path when the peak-ratio gate
-  is vacuous (its no-rival ``inf`` sentinel); beyond it the result is spurious with a
-  ``no_rival_detection`` reason. Default is one third of the 30 px window half-width it
-  was set against (the ~1-sigma core of the pointing envelope that window brackets).
-  Not consulted when the peak ratio is finite. Values at or below 0 are invalid.
-- ``at_edge_tolerance_px`` — float, default ``1.0`` px. A converged offset whose absolute
-  distance from any search-window axis bound falls within this tolerance is flagged
-  :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
-- ``rotation_at_edge_fraction`` — float, default ``0.95`` (dimensionless). Fraction of
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.max_rotation_deg` at which the
-  converged 2-star rotation magnitude trips
-  :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`. Only the 2-star
-  Procrustes path uses it; the 1-star path always reports rotation as unobservable.
+- ``one_star_max_peak_sharpness`` — float, packaged value ``7.0``, finite and at least 1.
+  Largest ratio of a lone star's brightest-pixel excess to the mean excess of its four
+  edge neighbors, allowing nothing for noise; a sharper source is not taken for a lone
+  star.
+- ``one_star_max_background_spread`` — float, packaged value ``0.25`` (dimensionless), at
+  least 0. Largest ratio of the spread of a lone star's local background ring to its peak
+  above that background, when the ring is not clear sky; a source on a more uneven
+  background, such as a bright spot on a body's edge, is not taken for a lone star.
+- ``one_star_absent_stars`` — int, packaged value ``1``, at least 1. A lone star's offset
+  is refuted when at least this many other usable stars lie on clear sky in the image
+  where it puts them and show nothing there.
+- ``one_star_max_residual_px`` — float, packaged value ``10.0`` px. Maximum
+  prediction-to-detection distance accepted by the 1-star path when the peak-ratio gate is
+  vacuous (its no-rival ``inf`` sentinel); beyond it the result is spurious with a
+  ``no_rival_detection`` reason. The packaged value is one third of the 30 px window
+  half-width it was set against (the ~1-sigma core of the pointing envelope that window
+  brackets). Not consulted when the peak ratio is finite. Values at or below 0 are
+  invalid.
+- ``at_edge_tolerance_px`` — float, packaged value ``1.0`` px. A converged offset whose
+  absolute distance from any search-window axis bound falls within this tolerance is
+  flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`.
+- ``rotation_at_edge_fraction`` — float, packaged value ``0.95`` (dimensionless). Fraction
+  of :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.max_rotation_deg` at which
+  the converged 2-star rotation magnitude trips
+  :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge`. Only the
+  2-star Procrustes path uses it; the 1-star path always reports rotation as unobservable.
+- ``model_error_floor_px`` — float, packaged value ``0.030`` px, at least 0. Model-error
+  floor added in quadrature to the translation diagonal of both paths' covariance. It was
+  measured on real star fields: the technique's answers against each frame's independent
+  multi-star pointing fix. Of 379 answers, the seven that matched the wrong stars are left
+  out; the floor covers only answers that matched the right ones. Of the rest, two thirds of
+  the frames (250 answers) form the fit set and a third (122) is held out. At this value at
+  most 1.1% of the fit set's answers lie beyond a Mahalanobis distance of 3, as a two-axis
+  Gaussian predicts; without it 2.0% do. The held-out answers give 1.6% with or without the
+  floor. Added in quadrature, the floor widens every answer's covariance. Most answers'
+  covariances are already wider than the scatter (median squared distance 0.08, against a
+  Gaussian's 1.39), so they widen only slightly; the answers whose covariance is a small
+  two-star residual widen the most.
 
 Per-instrument overrides
 ------------------------
 
-Per-instrument YAML files in ``src/spindoctor/config_files/config_4N0_inst_*.yaml`` do not
+Per-instrument YAML files in ``src/spindoctor/config_files/config_2NN_instruments_*.yaml`` do not
 override any of these knobs. Two settings of the 1-star path are properties of the camera
 and live only there; the technique's own configuration sets neither:
 
-- ``one_star_ellipse_fraction`` — float, required of every camera block (every mapping
-  that declares ``data_units``, the simulator's included). A 1-star detection outside the
-  ellipse whose semi-axes are the offset window's half-widths times it is refused with a
+- ``one_star_ellipse_fraction`` — float in ``(0, 1]``, required of every camera block
+  (see :ref:`config-camera-blocks`). A 1-star detection outside the ellipse whose
+  semi-axes are the offset window's half-widths times it is refused with a
   ``one_star_detection_outside_ellipse`` reason. The ellipse is taken in place of a single
   radius because the offset window is per axis: it is a circle for a square window and
-  never reaches past the window on either axis. Loading the configuration refuses a
-  camera block that sets none, or one outside ``(0, 1]``, and the technique checks the
-  value again when it reads it, since a simulated scene may override the camera's
-  configuration. The instrument chapters give each camera's value and the configuration
-  carries its evidence.
+  never reaches past the window on either axis. The instrument chapters give each
+  camera's value and the configuration carries its evidence.
 - ``star_max_peak_per_predicted_snr`` — float, optional. Bounds a lone star's source's peak
   per unit of predicted SNR in noise sigmas (see the 1-star path above); a camera that
   sets none has no bound.
@@ -588,7 +660,7 @@ Confidence formula
 
 The technique reports a calibrated confidence in :math:`[0, 1]` produced by the shared
 sigmoid combination; see :doc:`dev_guide_techniques_confidence`. Spec is
-``techniques.StarUniqueMatchNav``; consumes attributes off
+``navigation.techniques.star_unique_match``; consumes attributes off
 :class:`~spindoctor.nav_technique.diagnostics.StarUniqueMatchDiagnostics` plus
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
@@ -707,12 +779,14 @@ Call path traced through
      :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` for its
      candidates. Pass them to ``pair_hypotheses``, which solves every pair of candidates
      of two different stars (with ``similarity_transform_fit`` when rotation is fitted),
-     keeps the pairs whose residual is within ``max_residual_px``, and orders them by
-     support. ``choose_pair`` judges them best supported first, sets aside every pair near
-     an offset ``refute_pair`` refutes, and chooses the brightest of the equally supported
-     survivors. Report it, or a spurious result when another survivor is within
-     ``pair_vote_peak_factor`` of its brightness or every pair is refuted; when no pair
-     passes the residual cross-check, fall back to the 1-star path.
+     keeps the pairs whose residual is within ``max_residual_px`` (and, when rotation is
+     fitted, whose rotation is below ``max_rotation_deg``), and orders them by support.
+     ``choose_pair`` judges them best supported first, sets aside every pair that agrees
+     with a solution ``refute_pair`` refutes (``TwoStarAssignment.agrees_with``), and
+     chooses the brightest of the equally supported survivors. Report it, or a spurious
+     result when another survivor is within ``pair_vote_peak_factor`` of its brightness or
+     every pair is refuted. When no pair passes the cross-check (the residual
+     limit and, when rotation is fitted, the rotation limit), fall back to the 1-star path.
    - **1-star path.**  When fewer than two stars are usable (or no pair passed), pair
      each searched star with each of its candidates (``lone_star_hypotheses``), judge
      each by its sharpness and by the other stars absent where it puts them, and choose
@@ -763,17 +837,17 @@ attribute each match at audit time.
 Examples
 ========
 
-``one_bright_star_no_body`` (Cassini ISS WAC, image ``W1449079117_1``)
-    Single star (Vega) in an otherwise empty FOV. The stars model emits a single ``STAR``
-    feature with a brightness margin of ``+inf`` to the (nonexistent) next-brightest.
+``star_dominated`` (Cassini ISS WAC, image ``W1449079117_1``)
+    Vega and two fainter stars in an otherwise empty FOV. The stars model emits three
+    ``STAR`` features.
     :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav` runs the
-    1-star path: Vega's offset window holds one isolated source far brighter than any
-    other, the brightness-weighted moment recovers its centroid, and the per-star residual
-    is reported as the translation. The 1-star post-sigmoid cap of
-    0.7 holds the technique's confidence below 0.7 even when every term saturates.
-    Operator-verified offset is :math:`(\Delta v, \Delta u) = (3.06, -0.02)` px. The
+    2-star path on Vega and a Tycho-2 star, with a brightness margin of 4.2 mag and a
+    residual of 0.12 px, and reports an
+    offset within 0.2 px of the operator-verified offset
+    :math:`(\Delta v, \Delta u) = (3.56, 0.48)` px. The
     pass-2 :class:`~spindoctor.nav_technique.nav_technique_star_refine.StarRefineNav` consumes
-    this prior and polishes it; see :doc:`dev_guide_techniques_star_refine`.
+    this prior and polishes it on all three stars; see
+    :doc:`dev_guide_techniques_star_refine`.
 
 ``two_bright_stars_no_body`` (Cassini ISS / NHLORRI star-calibration scene class)
     Catalog yields exactly two unambiguous stars in the FOV, each at least 1.5 magnitudes

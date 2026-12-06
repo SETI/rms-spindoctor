@@ -46,7 +46,7 @@ from PyQt6.QtWidgets import (
 
 from spindoctor._version import __version__ as _spindoctor_version
 from spindoctor.annotation import Annotations
-from spindoctor.config import Config
+from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.obs import ObsSnapshot
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.correlate import masked_ncc, navigate_with_pyramid_kpeaks
@@ -320,8 +320,8 @@ class ManualNavDialog(QDialog):
             constraint_normal_seed_deg: Optional seed for the
                 constrained-drag normal angle (degrees in the ``(v, u)``
                 frame, ``+v`` toward ``+u``).  Supplied by the caller when
-                the scene's observable axis is known — e.g. the aggregate
-                edge normal of an all-straight flat-ring scene — so the
+                the scene's observable axis is known -- e.g. the aggregate
+                edge normal of an all-straight flat-ring scene -- so the
                 operator can toggle the constraint on without measuring
                 the angle by eye.  ``None`` leaves the angle at 0.
             parent: Optional Qt parent widget.
@@ -864,11 +864,8 @@ class ManualNavDialog(QDialog):
         # The bi-directional ``data_mask`` keeps a body model that extends
         # into the extfov zero-padded margin from biasing the peak toward
         # |dV| = extfov_margin_v.
-        up_factor = (
-            getattr(self._config.offset, 'correlation_fft_upsample_factor', 128)
-            if self._config
-            else 128
-        )
+        config = DEFAULT_CONFIG if self._config is None else self._config
+        up_factor = config.navigation.techniques.correlation_fft_upsample_factor
         res = navigate_with_pyramid_kpeaks(
             image=self._img_ext,
             model=self._model_img_ext,
@@ -942,7 +939,7 @@ class ManualNavDialog(QDialog):
         # produce, drawn at the chosen (dv, du) so the snapshot matches
         # the YAML's offset.  Falls back to the source-image grayscale
         # alone when no NavModel emitted any annotations.  PNG-write
-        # failures are non-fatal — the YAML is the load-bearing
+        # failures are non-fatal -- the YAML is the load-bearing
         # artifact.
         png_path = Path(path_str).with_suffix('.png')
         png_warning = ''

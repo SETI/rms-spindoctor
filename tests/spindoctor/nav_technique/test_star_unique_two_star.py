@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 
 import numpy as np
 import pytest
@@ -16,6 +17,7 @@ from spindoctor.nav_technique._star_unique_two_star import (
     TwoStarAssignment,
     absent_stars,
     choose_pair,
+    on_even_background,
     pair_hypotheses,
     peak_per_snr,
     source_peak,
@@ -26,6 +28,9 @@ from spindoctor.nav_technique._star_unique_two_star import (
 # The solution of a pair that moves every prediction by 2 rows and -3 columns.
 _SHIFT = TwoStarAssignment(offset_vu=(2.0, -3.0), residual_px=0.0, rotation_rad=None).place
 
+# A missing-data mask for the 200 x 200 test images with no pixel missing.
+_READ = np.zeros((200, 200), dtype=bool)
+
 
 def test_source_peak_is_the_brightest_pixel_above_the_local_background(
     draw_gaussian_star: DrawGaussianStarFactory,
@@ -34,6 +39,52 @@ def test_source_peak_is_the_brightest_pixel_above_the_local_background(
     image = np.full((60, 60), 50.0)
     draw_gaussian_star(image, (30.0, 30.0), peak_dn=100.0)
     assert source_peak(image, (30.4, 29.6), box_half_px=3) == pytest.approx(100.0)
+
+
+def test_a_faint_source_on_clear_sky_is_on_an_even_background() -> None:
+    """Noise of 1 DN around a 3 DN source is clear sky, though it exceeds a quarter of the peak.
+
+    Fails if the background must be even to within ``max_spread_ratio`` of the peak even
+    on clear sky, which refuses faint stars on noisy sky.
+    """
+    image = np.random.default_rng(3).normal(0.0, 1.0, (40, 40))
+    image[20, 20] += 3.0
+    assert (
+        on_even_background(
+            image, (20.0, 20.0), peak=3.0, max_spread_ratio=0.25, noise_sigma=1.0, box_half_px=3
+        )
+        is True
+    )
+
+
+def test_the_spread_limit_is_a_ratio_of_the_peak_off_clear_sky() -> None:
+    """A step of 10 DN across the ring is 7 sigma over the noise and is judged by the peak.
+
+    The ring's spread is 10 / 1.349 DN.  At a quarter of the peak the limit is that spread,
+    so a peak at it is even and a peak just under it is not.  Fails if ``max_spread_ratio``
+    is ignored.
+    """
+    image = np.zeros((40, 40))
+    image[:, 20:] = 10.0
+    spread = 10.0 / 1.349
+    at_limit = on_even_background(
+        image,
+        (20.0, 20.0),
+        peak=4.0 * spread * (1.0 + 1e-6),
+        max_spread_ratio=0.25,
+        noise_sigma=1.0,
+        box_half_px=3,
+    )
+    below_limit = on_even_background(
+        image,
+        (20.0, 20.0),
+        peak=4.0 * spread * (1.0 - 1e-6),
+        max_spread_ratio=0.25,
+        noise_sigma=1.0,
+        box_half_px=3,
+    )
+    assert at_limit is True
+    assert below_limit is False
 
 
 def test_source_peak_is_zero_when_the_box_leaves_the_image() -> None:
@@ -83,7 +134,7 @@ def test_pair_hypotheses_count_every_star_found_at_the_offset() -> None:
     """Three stars with a source each at (2, -3) back the pair; a stray source does not."""
     predictions = [(50.0, 50.0), (150.0, 50.0), (100.0, 150.0)]
     sources = [[(52.0, 47.0), (70.0, 70.0)], [(152.1, 47.0)], [(101.9, 147.0)]]
-    best = pair_hypotheses(predictions, sources, max_residual_px=1.2, fit_rotation=False)[0]
+    best = pair_hypotheses(predictions, sources, max_residual_px=1.2, max_rotation_rad=None)[0]
     assert best.support == 3
     assert best.solved.offset_vu == pytest.approx((2.0, -3.0), abs=0.1)
 
@@ -92,7 +143,7 @@ def test_pair_hypotheses_put_the_best_supported_pair_first() -> None:
     """A coincidence between two strongest sources ranks below a pair three stars back."""
     predictions = [(50.0, 50.0), (150.0, 50.0), (100.0, 150.0)]
     sources = [[(60.0, 65.0), (52.0, 47.0)], [(160.0, 65.0), (152.0, 47.0)], [(102.0, 147.0)]]
-    found = pair_hypotheses(predictions, sources, max_residual_px=1.2, fit_rotation=False)
+    found = pair_hypotheses(predictions, sources, max_residual_px=1.2, max_rotation_rad=None)
     assert found[0].solved.offset_vu == pytest.approx((2.0, -3.0))
     assert found[-1].support == 2
 
@@ -101,14 +152,104 @@ def test_pair_hypotheses_do_not_pair_one_source_with_itself() -> None:
     """A source in two stars' windows is not paired with itself."""
     predictions = [(50.0, 50.0), (50.5, 50.0)]
     sources = [[(52.0, 47.0)], [(52.0, 47.0)]]
-    assert pair_hypotheses(predictions, sources, max_residual_px=1.2, fit_rotation=False) == []
+    assert pair_hypotheses(predictions, sources, max_residual_px=1.2, max_rotation_rad=None) == []
 
 
 def test_pair_hypotheses_refuse_a_residual_over_the_tolerance() -> None:
     """Two stars whose offsets differ by 3 px have a residual of 1.5 px and do not pass."""
     predictions = [(50.0, 50.0), (150.0, 50.0)]
     sources = [[(52.0, 47.0)], [(155.0, 47.0)]]
-    assert pair_hypotheses(predictions, sources, max_residual_px=1.2, fit_rotation=False) == []
+    assert pair_hypotheses(predictions, sources, max_residual_px=1.2, max_rotation_rad=None) == []
+
+
+@pytest.mark.parametrize(('max_rotation_deg', 'n_pairs'), [(5.0, 0), (10.0, 1)])
+def test_pair_hypotheses_refuse_a_rotation_at_the_limit(
+    max_rotation_deg: float, n_pairs: int
+) -> None:
+    """Two stars 20 px apart turned 6 deg pass the residual, and the rotation limit decides.
+
+    A 6 deg turn about their midpoint moves the two stars 2.09 px against each other, a
+    residual of 1.05 px within the 1.2 px tolerance, so only ``max_rotation_rad`` refuses
+    the pair.
+
+    Parameters:
+        max_rotation_deg: The rotation limit, in degrees.
+        n_pairs: How many pairs should pass.
+    """
+    predictions = [(300.0, 300.0), (300.0, 320.0)]
+    theta = math.radians(6.0)
+    sources = [
+        [(300.0 + 2.0 + 10.0 * math.sin(theta), 310.0 - 3.0 - 10.0 * math.cos(theta))],
+        [(300.0 + 2.0 - 10.0 * math.sin(theta), 310.0 - 3.0 + 10.0 * math.cos(theta))],
+    ]
+    found = pair_hypotheses(
+        predictions,
+        sources,
+        max_residual_px=1.2,
+        max_rotation_rad=math.radians(max_rotation_deg),
+    )
+    assert len(found) == n_pairs
+
+
+# Where the searched stars of the turned-solution tests are predicted, 300 px or more from
+# pixel (0, 0).
+_FAR_PREDICTIONS = [(300.0, 300.0), (310.0, 315.0)]
+
+
+def _turned(rotation_deg: float, placed_vu: tuple[float, float]) -> TwoStarAssignment:
+    """Return a rotated solution that puts the first far prediction at ``placed_vu``."""
+    theta = math.radians(rotation_deg)
+    pv, pu = _FAR_PREDICTIONS[0]
+    offset = (
+        placed_vu[0] - (math.cos(theta) * pv - math.sin(theta) * pu),
+        placed_vu[1] - (math.sin(theta) * pv + math.cos(theta) * pu),
+    )
+    return TwoStarAssignment(offset_vu=offset, residual_px=0.1, rotation_rad=theta)
+
+
+@pytest.mark.parametrize(
+    ('other', 'agrees'),
+    [
+        (dataclasses.replace(_turned(2.0, (302.0, 297.0)), rotation_rad=0.0), False),
+        (_turned(1.25, (302.0, 297.0)), True),
+    ],
+    ids=['same_offset_other_rotation', 'other_offset_same_placement'],
+)
+def test_turned_solutions_agree_by_where_they_put_the_stars(
+    other: TwoStarAssignment, agrees: bool
+) -> None:
+    """Rotated solutions agree when they put the stars together, whatever their offsets.
+
+    The first solution turns 2 deg and puts the first far star at (302, 297).  One with
+    its offset and no turn puts the stars about 15 px away.  One turned 1.25 deg that puts
+    the first star at the same place has an offset 5.6 px from the first's, yet puts the
+    second star 0.24 px from where the first solution does.
+
+    Parameters:
+        other: The solution compared with the first.
+        agrees: Whether the two should agree.
+    """
+    first = _turned(2.0, (302.0, 297.0))
+    assert first.agrees_with(other, _FAR_PREDICTIONS, tolerance_px=2.4) is agrees
+
+
+def test_choose_pair_counts_a_rival_with_the_same_offset_and_another_rotation() -> None:
+    """A survivor that shares the chosen pair's offset but turns 2 deg more is a rival."""
+    turned = _turned(2.0, (302.0, 297.0))
+    straight = dataclasses.replace(turned, rotation_rad=0.0)
+    hypotheses = [
+        dataclasses.replace(_hyp(turned.offset_vu, 2), solved=solved)
+        for solved in (turned, straight)
+    ]
+    choice = choose_pair(
+        hypotheses,
+        refute=lambda h: None,
+        brightness=lambda h: 1.0,
+        predictions=_FAR_PREDICTIONS,
+        tolerance_px=2.4,
+        rival_factor=4.0,
+    )
+    assert choice.rivals == 1
 
 
 def test_star_like_source_skips_a_source_unlike_the_star(
@@ -168,7 +309,13 @@ def test_star_like_source_of_several_as_bright_as_the_star_is_none(
     assert found is None
 
 
-def _absent_count(image: np.ndarray, stars: list[NavFeature], *, faint_snr: float = 10.0) -> int:
+def _absent_count(
+    image: np.ndarray,
+    stars: list[NavFeature],
+    *,
+    faint_snr: float = 10.0,
+    missing: np.ndarray = _READ,
+) -> int:
     """Count absent stars at offset (2, -3), 10 DN per unit SNR, 20 px padding."""
     return absent_stars(
         image,
@@ -180,7 +327,15 @@ def _absent_count(image: np.ndarray, stars: list[NavFeature], *, faint_snr: floa
         margin_vu=(20, 20),
         noise_sigma=1.0,
         box_half_px=3,
+        missing_mask_ext=missing,
     )
+
+
+def _lost_from_row(first_row: int) -> np.ndarray:
+    """Return a 200 x 200 missing-data mask whose rows from ``first_row`` on are lost."""
+    missing = np.zeros((200, 200), dtype=bool)
+    missing[first_row:, :] = True
+    return missing
 
 
 @pytest.mark.parametrize(('drawn_dn', 'absent'), [(0.0, 1), (100.0, 0)])
@@ -227,6 +382,51 @@ def test_absent_stars_judge_only_a_bright_star_on_clear_sky_in_the_image(
     assert _absent_count(image, [star]) == 0
 
 
+@pytest.mark.parametrize(('first_lost_row', 'absent'), [(108, 0), (109, 1)])
+def test_absent_stars_do_not_judge_a_star_where_lines_were_lost(
+    make_star_feature: NavFeatureFactory,
+    first_lost_row: int,
+    absent: int,
+) -> None:
+    """A star put at row 102 is not judged when a lost row lies within the 6 px it is read
+    over, and is judged absent when the lost rows begin just beyond them."""
+    image = np.random.default_rng(1).normal(0.0, 1.0, (200, 200))
+    missing = _lost_from_row(first_lost_row)
+    image[missing] = 0.0
+    star = make_star_feature('star:UCAC4:0', predicted_vu=(100.0, 100.0), predicted_snr=10.0)
+    assert _absent_count(image, [star], missing=missing) == absent
+
+
+@pytest.mark.parametrize(
+    ('near', 'found', 'votes'),
+    [
+        ((52.1, 46.9), (70.0, 30.0), (1, 0)),
+        (None, (52.1, 46.9), (1, 0)),
+        (None, (70.0, 30.0), (0, 0)),
+    ],
+    ids=['found-near-the-target', 'found-in-its-window-at-the-target', 'found-elsewhere'],
+)
+def test_a_star_put_beside_lost_lines_votes_only_when_found(
+    make_star_feature: NavFeatureFactory,
+    near: tuple[float, float] | None,
+    found: tuple[float, float],
+    votes: tuple[int, int],
+) -> None:
+    """A star put on row 52 with lost rows from 58 agrees when found there, by either
+    search, and a source elsewhere in its window does not count against the solution."""
+    star = make_star_feature('star:UCAC4:0', predicted_vu=(50.0, 50.0), predicted_snr=10.0)
+    result = third_star_votes(
+        [star],
+        _SHIFT,
+        detect=lambda feature: found,
+        detect_near=lambda feature, target: near,
+        tolerance_px=2.4,
+        missing_mask_ext=_lost_from_row(58),
+        box_half_px=3,
+    )
+    assert result == votes
+
+
 def test_a_star_with_no_detection_casts_no_vote(
     make_star_feature: NavFeatureFactory,
 ) -> None:
@@ -241,6 +441,8 @@ def test_a_star_with_no_detection_casts_no_vote(
         detect=lambda star: None,
         detect_near=lambda star, target: None,
         tolerance_px=2.4,
+        missing_mask_ext=_READ,
+        box_half_px=3,
     )
     assert votes == (0, 0)
 
@@ -263,6 +465,8 @@ def test_a_star_found_at_the_offset_agrees_whatever_else_its_window_holds(
         detect=lambda feature: (70.0, 30.0),
         detect_near=lambda feature, target: near,
         tolerance_px=2.4,
+        missing_mask_ext=_READ,
+        box_half_px=3,
     )
     assert result == votes
 
@@ -284,6 +488,8 @@ def test_a_star_is_sought_where_the_offset_puts_it(
         detect=lambda feature: None,
         detect_near=detect_near,
         tolerance_px=2.4,
+        missing_mask_ext=_READ,
+        box_half_px=3,
     )
     assert targets == [(52.0, 47.0)]
 
@@ -301,6 +507,8 @@ def test_a_source_beyond_the_tolerance_of_the_offset_does_not_agree(
         detect=lambda feature: None,
         detect_near=lambda feature, target: (target[0] + distance_px, target[1]),
         tolerance_px=2.4,
+        missing_mask_ext=_READ,
+        box_half_px=3,
     )
     assert result == (0, 0)
 
@@ -329,6 +537,8 @@ def test_one_source_in_two_windows_disagrees_once(
         detect=lambda feature: detections[feature.feature_id],
         detect_near=lambda feature, target: None,
         tolerance_px=2.4,
+        missing_mask_ext=_READ,
+        box_half_px=3,
     )
     assert result == votes
 
@@ -355,6 +565,7 @@ def _choose(
         hypotheses,
         refute=lambda h: 'refuted' if h.solved.offset_vu in refuted else None,
         brightness=lambda h: lights[h.solved.offset_vu],
+        predictions=[(0.0, 0.0)],
         tolerance_px=2.4,
         rival_factor=4.0,
     )

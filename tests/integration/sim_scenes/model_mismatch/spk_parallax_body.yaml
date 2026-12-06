@@ -29,10 +29,12 @@ bodies:
     semi_c_px: 45.0
     illumination_angle: 25.0
     phase_angle: 30.0
+    # The navigator's template shades Lambert, so the body does too and the
+    # self-consistency floor carries no photometric mismatch.
+    photometric_law: lambert
     range_km: 500000.0
-noise:
-  poisson: true
-  read_noise_dn: 4.0
+artifacts:
+  instrument_defaults: [noise]
 offset_v: 1.5
 offset_u: -0.5
 offset_rotation_deg: 0.0

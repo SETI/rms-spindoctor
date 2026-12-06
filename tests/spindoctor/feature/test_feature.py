@@ -121,15 +121,27 @@ def test_navfeature_template_mismatch_raises() -> None:
         _make_star_feature(template_img=img, template_mask=mask)
 
 
+def test_navfeature_template_coverage_mismatch_raises() -> None:
+    """A template coverage whose shape differs from the template's is rejected."""
+    img = np.zeros((4, 4), np.float64)
+    mask = np.zeros((4, 4), bool)
+    coverage = np.zeros((4, 5), np.float64)
+    with pytest.raises(ValueError, match='template_coverage shape'):
+        _make_star_feature(template_img=img, template_mask=mask, template_coverage=coverage)
+
+
 def test_navfeature_template_freezes_arrays() -> None:
     """Template arrays are made read-only on construction."""
     img = np.ones((4, 4), np.float64)
     mask = np.ones((4, 4), bool)
-    feat = _make_star_feature(template_img=img, template_mask=mask)
+    coverage = np.ones((4, 4), np.float64)
+    feat = _make_star_feature(template_img=img, template_mask=mask, template_coverage=coverage)
     assert feat.template_img is not None
     assert feat.template_mask is not None
+    assert feat.template_coverage is not None
     assert not feat.template_img.flags.writeable
     assert not feat.template_mask.flags.writeable
+    assert not feat.template_coverage.flags.writeable
 
 
 def test_reliability_breakdown_defaults_none() -> None:

@@ -1,8 +1,8 @@
 {
-  "confidence": 0.694914999172287,
-  "confidence_rank": "medium",
-  "offset_du_px": -27.03154612701243,
-  "offset_dv_px": -18.411602418319827,
+  "confidence": 0.9452192419911196,
+  "confidence_rank": "high",
+  "offset_du_px": -26.476916270646846,
+  "offset_dv_px": -18.201110139156718,
   "scene_name": "nhlorri_star_field",
   "status": "success"
 }

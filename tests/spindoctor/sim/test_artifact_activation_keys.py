@@ -15,19 +15,18 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene
+from tests.spindoctor.sim.scenes import frame_scene, settings_for, typed_scene
 
-from spindoctor.sim.artifact_modes import (
+from spindoctor.sim.artifact_modes import ARTIFACT_MODES
+from spindoctor.sim.artifact_modes.params import (
     ACTIVATION_KEYS,
-    ARTIFACT_MODES,
     EXPECTED_EVENTS,
     EXPECTED_EVENTS_PER_SEC,
     PIXEL_FRACTION,
     PROBABILITY,
 )
-from spindoctor.sim.render.detector.params import resolve_detector_params
 from spindoctor.sim.render.driver import render_scene
-from spindoctor.sim.render.stages import SimFrame
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.stage import apply_telemetry
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -110,7 +109,7 @@ def test_each_mode_carries_exactly_one_activation_key(mode_name: str) -> None:
 def test_radiation_transients_semantics_state_its_scaling() -> None:
     """radiation_transients reads as a rate per second times the factor and the times."""
     semantics = ARTIFACT_MODES['radiation_transients'].activation_semantics
-    words = ('per second', 'environment_factor', 'exposure_sec + readout_dwell_sec')
+    words = ('per second', 'environment_factor', 'integration time + readout_dwell_sec')
     assert [word for word in words if word not in semantics] == []
 
 
@@ -176,15 +175,17 @@ def test_count_or_expected_events_alone_validates(mode_name: str, key: str) -> N
 
 def _render_dead(mode_name: str, config: dict[str, Any]) -> tuple[NDArrayFloatType, dict[str, Any]]:
     """Render one dead-pixel or dead-column map on a flat 64 x 64 frame."""
+    params = {'instrument': 'coiss_nac', 'random_seed': 7, 'artifacts': {mode_name: config}}
     frame = SimFrame(
         signal=np.full((64, 64), 50.0, dtype=np.float64),
         point_e=np.zeros((64, 64), dtype=np.float64),
-        oversample=1,
+        settings=settings_for(params),
+        scene=typed_scene(params),
+        grid=RenderGrid((64, 64)),
         truth={},
     )
-    params = {'instrument': 'coiss_nac', 'random_seed': 7, 'artifacts': {mode_name: config}}
     validate_sim_params(_scene({mode_name: config}, instrument='coiss_nac'))
-    apply_telemetry(frame, params=params)
+    apply_telemetry(frame)
     record: dict[str, Any] = frame.truth['artifacts'][mode_name]
     return frame.signal, record
 
@@ -253,35 +254,35 @@ def test_detector_rate_mode_is_active_at_any_positive_rate(mode_name: str) -> No
     The mechanic draws the event count, so even a tiny expected count must not
     pass through a per-frame probability draw (which would almost always fail).
     """
-    dp = resolve_detector_params(
+    dp = settings_for(
         _scene({mode_name: {EXPECTED_EVENTS_PER_SEC: 1.0e-9}}, instrument='coiss_nac')
-    )
+    ).detector
     assert mode_name in dp.detector_modes
 
 
 def test_detector_probability_mode_is_inactive_at_zero() -> None:
     """A detector probability mode at probability 0 is a no-op."""
-    dp = resolve_detector_params(_scene({'banding': {'probability': 0.0}}, instrument='coiss_nac'))
+    dp = settings_for(_scene({'banding': {'probability': 0.0}}, instrument='coiss_nac')).detector
     assert 'banding' not in dp.detector_modes
 
 
 def test_detector_probability_mode_is_active_at_one() -> None:
     """A detector probability mode at probability 1 always activates."""
-    dp = resolve_detector_params(_scene({'banding': {'probability': 1.0}}, instrument='coiss_nac'))
+    dp = settings_for(_scene({'banding': {'probability': 1.0}}, instrument='coiss_nac')).detector
     assert 'banding' in dp.detector_modes
 
 
 def test_hot_pixels_are_active_at_any_positive_fraction() -> None:
     """A pixel fraction is a density, so it activates the mode without a probability draw."""
-    dp = resolve_detector_params(
+    dp = settings_for(
         _scene({'hot_pixels': {'pixel_fraction': 1.0e-9}}, instrument='coiss_nac')
-    )
+    ).detector
     assert dp.detector_modes['hot_pixels']['pixel_fraction'] == 1.0e-9
 
 
 def test_hot_pixels_are_inactive_at_zero() -> None:
     """A pixel fraction of 0 turns the mode off."""
-    dp = resolve_detector_params(
+    dp = settings_for(
         _scene({'hot_pixels': {'pixel_fraction': 0.0}}, instrument='coiss_nac')
-    )
+    ).detector
     assert 'hot_pixels' not in dp.detector_modes

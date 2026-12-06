@@ -12,12 +12,15 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.composition import compose_template_features
 from spindoctor.feature.geometry import RingEdgePolyline
 from spindoctor.nav_model.simulated.predicted_ring import create_predicted_ring_feature
 from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.schema import parse
+from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
 
 _SIZE = 220
 
@@ -48,6 +51,25 @@ def _ring_system() -> dict[str, Any]:
     }
 
 
+def _typed_system(ring_system: dict[str, Any]) -> IdealizedRingSystem:
+    """The navigator's typed ring system for a ``ring_system`` mapping."""
+    return parse(IdealizedRingSystem, ring_system, source='test')
+
+
+def _typed_feature(feature: dict[str, Any]) -> IdealizedRingFeatureEntry:
+    """The navigator's typed ring feature for a ``ring_system.features`` entry."""
+    system = _typed_system({**_ring_system(), 'features': [feature]})
+    assert system.features is not None
+    return system.features[0]
+
+
+def _model(params: dict[str, Any], system: dict[str, Any]) -> NavModelRingsSimulated:
+    """The simulated ring model for a feature mapping within a ring system mapping."""
+    return NavModelRingsSimulated(
+        'rings', _obs(), 'SATURN', _typed_feature(params), _typed_system(system)
+    )
+
+
 def _obs() -> ObsSim:
     """A coiss_nac sim obs carrying the ringlet."""
     return ObsSim.from_file(
@@ -64,7 +86,7 @@ def _obs() -> ObsSim:
 
 def _features() -> list[Any]:
     """Build the ring model and return its emitted features."""
-    model = NavModelRingsSimulated('rings', _obs(), 'SATURN', _feature_params(), _ring_system())
+    model = _model(_feature_params(), _ring_system())
     model.create_model()
     return model.to_features(cast(NavContext, None))
 
@@ -178,7 +200,7 @@ def test_ring_edge_carries_declared_orbit_sigma() -> None:
     """
     params = _feature_params()
     params['declared_orbit_sigma'] = {'sigma_a_px': 2.0, 'sigma_ae_px': 0.5}
-    model = NavModelRingsSimulated('rings', _obs(), 'SATURN', params, _ring_system())
+    model = _model(params, _ring_system())
     model.create_model()
     features = model.to_features(cast(NavContext, None))
     edges = [f for f in features if f.feature_type.name == 'RING_EDGE']
@@ -213,7 +235,7 @@ def _eccentric_edges(declared: dict[str, float | None]) -> list[RingEdgePolyline
     params['declared_orbit_sigma'] = declared
     system = _ring_system()
     system['features'] = [params]
-    model = NavModelRingsSimulated('rings', _obs(), 'SATURN', params, system)
+    model = _model(params, system)
     model.create_model()
     features = model.to_features(cast(NavContext, None))
     geometries = [f.geometry for f in features if f.feature_type.name == 'RING_EDGE']
@@ -253,7 +275,7 @@ def test_the_pericenter_envelope_follows_the_exact_conic() -> None:
     params = _feature_params()
     params['orbit'] = {**params['orbit'], 'ae_px': 30.0, 'long_peri_deg': 30.0}
     params['declared_orbit_sigma'] = {'sigma_long_peri_deg': 1.0}
-    model = NavModelRingsSimulated('rings', _obs(), 'SATURN', params, _ring_system())
+    model = _model(params, _ring_system())
     model.create_model()
     features = model.to_features(cast(NavContext, None))
     edge = next(f for f in features if f.feature_type.name == 'RING_EDGE')
@@ -320,7 +342,7 @@ def test_a_pericenter_sigma_on_a_circular_ring_changes_nothing() -> None:
     """A circular edge has no pericenter, so its declared sigma leaves both sigmas alone."""
     params = _feature_params()
     params['declared_orbit_sigma'] = {'sigma_a_px': 2.0, 'sigma_long_peri_deg': 10.0}
-    model = NavModelRingsSimulated('rings', _obs(), 'SATURN', params, _ring_system())
+    model = _model(params, _ring_system())
     model.create_model()
     features = model.to_features(cast(NavContext, None))
     edges = [
@@ -356,7 +378,7 @@ def _factory_outputs(ring_system: dict[str, Any]) -> list[Any]:
             'ring_system': ring_system,
         },
     )
-    models = NavModelRingsSimulated.instances_for_obs(obs)
+    models = NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
     assert len(models) == 1
     models[0].create_model()
     features = models[0].to_features(cast(NavContext, None))
@@ -401,6 +423,7 @@ _RING_GRID: dict[str, float] = {
     'center_u': _SIZE / 2.0,
     'opening_deg_obs': 90.0,
     'node_deg': 0.0,
+    'km_per_pixel': 1.0,
 }
 
 
@@ -414,7 +437,9 @@ def _predicted_radii(feature: dict[str, Any]) -> list[Any]:
     Returns:
         One array of vertex radii per predicted edge, in prediction order.
     """
-    prediction = create_predicted_ring_feature((_SIZE, _SIZE), feature, **_RING_GRID)
+    prediction = create_predicted_ring_feature(
+        (_SIZE, _SIZE), _typed_feature(feature), **_RING_GRID
+    )
     center = np.array([_RING_GRID['center_v'], _RING_GRID['center_u']])
     return [np.hypot(*(edge.vertices_vu - center).T) for edge in prediction.edges]
 
@@ -428,10 +453,11 @@ def test_a_ramp_without_a_side_predicts_its_default_outer_edge() -> None:
     """
     ramp: dict[str, Any] = {
         'kind': 'ramp',
+        'tau': 1.0,
         'width_px': 20.0,
         'orbit': {'a_px': 60.0, 'ae_px': 0.0, 'long_peri_deg': 0.0},
     }
-    prediction = create_predicted_ring_feature((_SIZE, _SIZE), ramp, **_RING_GRID)
+    prediction = create_predicted_ring_feature((_SIZE, _SIZE), _typed_feature(ramp), **_RING_GRID)
     assert [edge.edge_type for edge in prediction.edges] == ['outer']
     (radii,) = _predicted_radii(ramp)
     np.testing.assert_allclose(radii, 80.0, atol=1.5)

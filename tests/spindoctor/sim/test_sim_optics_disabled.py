@@ -10,11 +10,10 @@ only its own effect when present.
 from typing import Any
 
 import numpy as np
-from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, star_entry, zero_bias
+from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, stage_frame, star_entry, zero_bias
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.optics.stage import apply_optics
-from spindoctor.sim.render.stages import new_sim_frame
 
 
 def _base_scene(**extra: Any) -> dict[str, Any]:
@@ -34,10 +33,11 @@ def _base_scene(**extra: Any) -> dict[str, Any]:
 
 def test_apply_optics_with_no_block_is_a_noop() -> None:
     """The optics stage leaves the frame untouched with no optics mapping."""
-    frame = new_sim_frame(40, 40)
+    params = {'instrument': 'coiss_nac', 'random_seed': 1}
+    frame = stage_frame(params, shape=(40, 40))
     frame.signal[10:20, 10:20] = 0.5
     before = frame.signal.copy()
-    apply_optics(frame, params={'instrument': 'coiss_nac'})
+    apply_optics(frame)
     assert np.array_equal(frame.signal, before)
 
 

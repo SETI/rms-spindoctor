@@ -10,13 +10,13 @@ amplitude, and adds them back in.
 """
 
 import math
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Sequence
 
 from scipy import ndimage
 
-from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth_optics import OpticsGhost
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = ['apply_ghosts', 'ghost_reach_px']
@@ -25,7 +25,7 @@ __all__ = ['apply_ghosts', 'ghost_reach_px']
 _DEFOCUS_TRUNCATE_SIGMA = 4.0
 
 
-def ghost_reach_px(ghosts: Sequence[Mapping[str, Any]], *, oversample: int) -> int:
+def ghost_reach_px(ghosts: Sequence[OpticsGhost], *, grid: RenderGrid) -> int:
     """How far the scene's ghosts carry light, in render-grid pixels.
 
     A ghost moves light by its offset, rounded up to a whole pixel because the shift
@@ -34,18 +34,18 @@ def ghost_reach_px(ghosts: Sequence[Mapping[str, Any]], *, oversample: int) -> i
 
     Parameters:
         ghosts: The scene ``optics.ghosts`` list of ghost specifications.
-        oversample: The render-grid oversampling factor.
+        grid: The render grid, to which the detector-pixel offsets and blurs convert.
 
     Returns:
         The reach of the farthest-reaching ghost; 0 when no ghost carries light.
     """
     reach = 0
     for ghost in ghosts:
-        if float(scene_value(ghost, 'amplitude', 0.0)) == 0.0:
+        if float(declared_value(ghost, 'amplitude')) == 0.0:
             continue
-        dv = abs(float(scene_value(ghost, 'dv_px', 0.0))) * oversample
-        du = abs(float(scene_value(ghost, 'du_px', 0.0))) * oversample
-        sigma = float(scene_value(ghost, 'defocus_sigma', 0.0)) * oversample
+        dv = grid.to_render(abs(float(declared_value(ghost, 'dv_px'))))
+        du = grid.to_render(abs(float(declared_value(ghost, 'du_px'))))
+        sigma = grid.to_render(float(declared_value(ghost, 'defocus_sigma')))
         blur = int(_DEFOCUS_TRUNCATE_SIGMA * sigma + 0.5) if sigma > 0.0 else 0
         reach = max(reach, math.ceil(max(dv, du)) + blur)
     return reach
@@ -53,20 +53,20 @@ def ghost_reach_px(ghosts: Sequence[Mapping[str, Any]], *, oversample: int) -> i
 
 def _add_ghosts_to_plane(
     plane: NDArrayFloatType,
-    ghosts: Sequence[Mapping[str, Any]],
-    oversample: int,
+    ghosts: Sequence[OpticsGhost],
+    grid: RenderGrid,
 ) -> None:
     """Add every ghost's displaced, defocused, scaled copy to one plane in place."""
     if not plane.any():
         return
     pre_ghost = plane.copy()
     for ghost in ghosts:
-        amplitude = float(scene_value(ghost, 'amplitude', 0.0))
+        amplitude = float(declared_value(ghost, 'amplitude'))
         if amplitude == 0.0:
             continue
-        dv = float(scene_value(ghost, 'dv_px', 0.0)) * oversample
-        du = float(scene_value(ghost, 'du_px', 0.0)) * oversample
-        defocus_sigma = float(scene_value(ghost, 'defocus_sigma', 0.0)) * oversample
+        dv = grid.to_render(float(declared_value(ghost, 'dv_px')))
+        du = grid.to_render(float(declared_value(ghost, 'du_px')))
+        defocus_sigma = grid.to_render(float(declared_value(ghost, 'defocus_sigma')))
         copy = ndimage.shift(pre_ghost, (dv, du), order=1, mode='constant', cval=0.0)
         if defocus_sigma > 0.0:
             copy = ndimage.gaussian_filter(
@@ -78,18 +78,18 @@ def _add_ghosts_to_plane(
 def apply_ghosts(
     frame: SimFrame,
     *,
-    ghosts: Sequence[Mapping[str, Any]],
-    oversample: int,
+    ghosts: Sequence[OpticsGhost],
 ) -> None:
     """Add displaced, defocused, scaled copies of the scene in place.
+
+    The offsets and defocus blurs are in detector pixels and convert to the frame's
+    render grid.
 
     Parameters:
         frame: The frame whose signal and point-source planes receive the ghosts.
         ghosts: The scene ``optics.ghosts`` list of ghost specifications.
-        oversample: The render-grid oversampling factor (offsets and defocus
-            are in detector pixels and scale to the render grid).
     """
     if not ghosts:
         return
-    _add_ghosts_to_plane(frame.signal, ghosts, oversample)
-    _add_ghosts_to_plane(frame.point_e, ghosts, oversample)
+    _add_ghosts_to_plane(frame.signal, ghosts, frame.grid)
+    _add_ghosts_to_plane(frame.point_e, ghosts, frame.grid)

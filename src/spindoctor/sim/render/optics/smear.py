@@ -7,12 +7,14 @@ differential smear, where each object class (stars, bodies, rings) carries its
 own vector -- the fast-flyby regime where a tracked target stays sharp while
 the star field trails, or vice versa.
 
-Differential smear composites the per-class radiance layers the radiance stage
-records.  The body and ring layers are intensive-signal layers (they sum back
-into ``frame.signal``); the star layer is a point-source layer in the electron /
-DN domain (it sums back into ``frame.point_e``), because stars never pass through
-the detector's intensive conversion.  Cross-class occlusion is resolved before
-smear (each class is smeared in isolation, then the classes are summed), which
+Differential smear composites the per-class radiance layers of the frame
+(:class:`~spindoctor.sim.render.stages.RadianceLayers`), drawn by the radiance stage
+when the render's settings call for them.  The body and ring layers are
+intensive-signal layers (they sum back into ``frame.signal``); the star layer is a
+point-source layer in the electron / DN domain (it sums back into ``frame.point_e``),
+because stars never pass through the detector's intensive conversion.  Cross-class
+occlusion is resolved before smear (each class is smeared in isolation, then the
+classes are summed), which
 is a stated approximation where two classes overlap; at present fidelity rings
 sit behind bodies and neither overlaps the star field, so the approximation is
 exact for the scenes it serves.  Smear runs first among the optics sub-stages,
@@ -21,15 +23,15 @@ the time-averaged radiance.
 """
 
 import math
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Sequence
 
 import numpy as np
 from scipy.signal import fftconvolve
 
 from spindoctor.sim.render.roll import turn_vector
-from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.fields import scene_value
+from spindoctor.sim.render.stages import RenderGrid, SimFrame
+from spindoctor.sim.scene.declare import declared_value
+from spindoctor.sim.scene.truth_optics import OpticsSmear
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
@@ -92,9 +94,7 @@ def _kernel_radius(dv_px: float, du_px: float) -> int:
     return int(np.ceil(max(abs(dv_px), abs(du_px)) / 2.0)) + 1
 
 
-def smear_reach_px(
-    smear: Sequence[Mapping[str, Any]], *, oversample: int, roll_deg: float = 0.0
-) -> int:
+def smear_reach_px(smear: Sequence[OpticsSmear], *, grid: RenderGrid, roll_deg: float = 0.0) -> int:
     """How far the scene's smear spreads light, in render-grid pixels.
 
     A drift track runs half the drift to each side of the center, and the bilinear
@@ -105,8 +105,8 @@ def smear_reach_px(
     by the roll as :func:`apply_smear` turns it.
 
     Parameters:
-        smear: The scene ``optics.smear`` list of per-class motion entries.
-        oversample: The render-grid oversampling factor.
+        smear: The scene's ``optics.smear`` entries of per-class motion.
+        grid: The render grid, to which the detector-pixel drift converts.
         roll_deg: The planted camera roll in degrees, from ``+v`` toward ``+u``.
 
     Returns:
@@ -117,23 +117,23 @@ def smear_reach_px(
     reach = 0
     for dv, du in vectors:
         # The same negligible-drift test smear_kernel applies.
-        if float(stable_hypot(dv * oversample, du * oversample)) >= 1e-9:
-            half = max(abs(dv), abs(du)) * oversample / 2.0
+        if float(stable_hypot(grid.to_render(dv), grid.to_render(du))) >= 1e-9:
+            half = grid.to_render(max(abs(dv), abs(du))) / 2.0
             reach = max(reach, math.ceil(half))
     return reach
 
 
 def _parse_smear(
-    smear: Sequence[Mapping[str, Any]],
+    smear: Sequence[OpticsSmear],
 ) -> tuple[tuple[float, float], dict[str, tuple[float, float]]]:
     """Split the smear list into a whole-scene vector and per-class vectors."""
     all_dv = 0.0
     all_du = 0.0
     per_class: dict[str, tuple[float, float]] = {}
     for entry in smear:
-        dv = float(scene_value(entry, 'dv_px', 0.0))
-        du = float(scene_value(entry, 'du_px', 0.0))
-        object_class = str(entry.get('object_class', 'all'))
+        dv = float(declared_value(entry, 'dv_px'))
+        du = float(declared_value(entry, 'du_px'))
+        object_class = str(declared_value(entry, 'object_class'))
         if object_class == 'all':
             all_dv += dv
             all_du += du
@@ -144,7 +144,7 @@ def _parse_smear(
 
 
 def _turned_smear(
-    smear: Sequence[Mapping[str, Any]], roll_deg: float
+    smear: Sequence[OpticsSmear], roll_deg: float
 ) -> tuple[tuple[float, float], dict[str, tuple[float, float]]]:
     """The whole-scene and per-class smear vectors, turned by the planted roll."""
     (all_dv, all_du), per_class = _parse_smear(smear)
@@ -165,27 +165,32 @@ def _convolve_in_place(plane: NDArrayFloatType, kernel: NDArrayFloatType) -> Non
 def apply_smear(
     frame: SimFrame,
     *,
-    smear: Sequence[Mapping[str, Any]],
-    oversample: int,
+    smear: Sequence[OpticsSmear],
     roll_deg: float = 0.0,
 ) -> None:
     """Apply whole-scene or differential motion smear in place.
 
     The drift is the scene's motion across the detector, so a planted camera roll
-    turns every motion vector with the rest of the scene.
+    turns every motion vector with the rest of the scene.  The motion vectors are in
+    detector pixels and convert to the frame's render grid.
+
+    Differential smear replaces both planes with the sum of the frame's per-class
+    layers, each smeared by its own vector, and then drops the layers from the frame.
 
     Parameters:
-        frame: The frame whose signal (and, for whole-scene smear, point-source)
-            plane is smeared in place.
-        smear: The scene ``optics.smear`` list of per-class motion entries.
-        oversample: The render-grid oversampling factor (motion vectors are in
-            detector pixels and scale to the render grid).
+        frame: The frame whose signal and point-source planes are smeared in place.
+        smear: The scene's ``optics.smear`` entries of per-class motion.
         roll_deg: The planted camera roll in degrees, from ``+v`` toward ``+u``.
+
+    Raises:
+        ValueError: If the smear is differential and the frame's per-class layers are
+            unset.
     """
+    grid = frame.grid
     (all_dv, all_du), per_class = _turned_smear(smear, roll_deg)
 
     if not per_class:
-        kernel = smear_kernel(all_dv * oversample, all_du * oversample)
+        kernel = smear_kernel(grid.to_render(all_dv), grid.to_render(all_du))
         if kernel is None:
             return
         _convolve_in_place(frame.signal, kernel)
@@ -193,24 +198,22 @@ def apply_smear(
             _convolve_in_place(frame.point_e, kernel)
         return
 
-    layers = frame.truth.pop('radiance_layers', None)
+    layers = frame.layers
     if layers is None:
-        # No per-class layers were captured; fall back to the whole-scene
-        # vector so the smear still contributes rather than silently vanishing.
-        kernel = smear_kernel(all_dv * oversample, all_du * oversample)
-        if kernel is not None:
-            _convolve_in_place(frame.signal, kernel)
-            if float(np.count_nonzero(frame.point_e)) > 0.0:
-                _convolve_in_place(frame.point_e, kernel)
-        return
+        raise ValueError(
+            'Differential smear needs the radiance of each class of object by itself, '
+            "and the frame's per-class layers are unset"
+        )
+    frame.layers = None
 
     # Body and ring layers recompose the intensive signal; the star layer
     # recomposes the point-source plane, each smeared by its own vector.
+    signal_layers = {'rings': layers.rings, 'bodies': layers.bodies}
     signal_result = np.zeros_like(frame.signal)
     for object_class in _SIGNAL_LAYER_CLASSES:
-        layer = np.asarray(layers[object_class], dtype=np.float64).copy()
+        layer = np.asarray(signal_layers[object_class], dtype=np.float64).copy()
         pdv, pdu = per_class.get(object_class, (0.0, 0.0))
-        kernel = smear_kernel((all_dv + pdv) * oversample, (all_du + pdu) * oversample)
+        kernel = smear_kernel(grid.to_render(all_dv + pdv), grid.to_render(all_du + pdu))
         if kernel is not None:
             layer = fftconvolve(layer, kernel, mode='same')
         signal_result += layer
@@ -220,9 +223,9 @@ def apply_smear(
     # downsample, and the full well saturates it.
     frame.signal[:] = signal_result
 
-    star_layer = np.asarray(layers[_POINT_LAYER_CLASS], dtype=np.float64).copy()
+    star_layer = np.asarray(layers.stars, dtype=np.float64).copy()
     sdv, sdu = per_class.get(_POINT_LAYER_CLASS, (0.0, 0.0))
-    kernel = smear_kernel((all_dv + sdv) * oversample, (all_du + sdu) * oversample)
+    kernel = smear_kernel(grid.to_render(all_dv + sdv), grid.to_render(all_du + sdu))
     if kernel is not None:
         star_layer = fftconvolve(star_layer, kernel, mode='same')
     frame.point_e[:] = star_layer
