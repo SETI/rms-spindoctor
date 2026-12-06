@@ -61,10 +61,12 @@ classification is the top-level ``status_error`` and the evidence is
     be navigated at all.
 
 ``image_read_error``
-    The load raised any other ``OSError`` or ``RuntimeError``, or a subclass of
-    ``oops.host.HostError`` -- a truncated, corrupt, or absent file, a label that
-    could not be retrieved, or a file whose labels lack a value the host needs,
-    such as the exposure. A host reports the last kind as a ``HostError``. The
+    The load raised any other ``OSError`` or ``RuntimeError``, a subclass of
+    ``oops.host.HostError``, or an ``oops.OopsValueError`` -- a truncated, corrupt,
+    or absent file, a label that could not be retrieved, a PDS3 label that rms-oops
+    cannot parse, or a file whose labels lack a value the host needs, such as the
+    exposure. rms-oops reports an unparsable label as an ``OopsValueError`` that
+    gives the label's path, and a host reports a missing value as a ``HostError``. The
     exception text is the reader's own message; verify the holdings path in
     ``observation.image_path`` exists and is readable.
 

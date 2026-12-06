@@ -428,11 +428,12 @@ Each real camera is read by a host package, one per mission, whose class method
   kernels lack what the image needs, such as its pointing, ``cspyce`` raises its error,
   with the SPICE code, when the observation is first used, which is while the reader
   builds it. A host raises a subclass of ``oops.host.HostError`` when it cannot read or
-  use a file, and ``OSError`` when the file cannot be found or retrieved.
+  use a file, and ``OSError`` when the file cannot be found or retrieved; rms-oops
+  raises ``oops.OopsValueError`` for a PDS3 label it cannot parse.
   :func:`~spindoctor.navigate_image_files.navigate_image_files` records an error
   carrying ``CKINSUFFDATA``, ``SPKINSUFFDATA``, or ``NOFRAMECONNECT`` as
-  ``missing_spice_data``, and any other ``HostError`` or ``OSError`` as
-  ``image_read_error``.
+  ``missing_spice_data``, and any other ``HostError``, ``OSError``, or
+  ``OopsValueError`` as ``image_read_error``.
 
 Each host documents its subfields, its merge rules, and its errors in its own
 documentation, a user guide or the API reference.

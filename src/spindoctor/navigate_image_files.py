@@ -40,6 +40,7 @@ from typing import Any, cast
 
 import pdslogger
 from filecache import FCPath
+from oops import OopsValueError
 from oops.host import HostError
 from PIL import Image
 
@@ -89,13 +90,14 @@ _SPICE_DATA_HINTS = (
     'SPICE(NOFRAMECONNECT)',
 )
 
-_IMAGE_LOAD_ERRORS = (OSError, RuntimeError, HostError)
+_IMAGE_LOAD_ERRORS = (OSError, RuntimeError, HostError, OopsValueError)
 """What loading an image raises when the image or the SPICE data it needs cannot be read.
 
 cspyce raises an OSError or a RuntimeError for the SPICE errors that mean the kernels
 lack data, such as a camera frame with no pointing, when the observation is first used,
 which is while it is built.  A host raises :class:`~oops.host.HostError` for a file it
-cannot read or use.  Anything else that loading raises is a defect, which the driver's
+cannot read or use, and rms-oops raises :class:`~oops.OopsValueError` for a PDS3 label it
+cannot parse.  Anything else that loading raises is a defect, which the driver's
 catch-all records as an internal error.
 """
 
