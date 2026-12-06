@@ -101,9 +101,8 @@ jobs:
           # (tests/config.py) skip without PDS3_HOLDINGS_DIR; run them locally
           # against a local holdings tree.
           # OOPS_RESOURCES / UCAC4_PATH / YBSC_PATH are deliberately NOT set:
-          # the SPICE and star-catalog trees live in cloud buckets whose bulk
-          # egress is prohibitively expensive, so public access is off and
-          # automated runs must not download them. Tests marked
+          # the SPICE and star-catalog trees are not public, so automated
+          # runs cannot read them. Tests marked
           # REQUIRES_EXTERNAL_DATA (tests/config.py) skip without
           # OOPS_RESOURCES; run them locally against a local copy of the
           # oops resources directory.
@@ -116,9 +115,9 @@ jobs:
           # operator-curated image-library regression tests are one part of it,
           # and it needs a populated $PDS3_HOLDINGS_DIR, the oops resources and
           # SPICE kernels under $OOPS_RESOURCES, and the $UCAC4_PATH / $YBSC_PATH
-          # star catalogs -- slow, and unavailable to this job, whose buckets are
-          # closed for egress cost.  The postgres tier needs a PostgreSQL server
-          # named by SPINDOCTOR_TEST_POSTGRES_URL, and CI runs no service
+          # star catalogs -- slow, and unavailable to this job.  The postgres
+          # tier needs a PostgreSQL server named by
+          # SPINDOCTOR_TEST_POSTGRES_URL, and CI runs no service
           # container for one.  Run both locally before merging: the integration
           # tier against that environment, the postgres tier against a local
           # server.
