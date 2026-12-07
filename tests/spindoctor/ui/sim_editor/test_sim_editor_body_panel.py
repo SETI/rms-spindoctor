@@ -51,6 +51,7 @@ _FULL_BODY: dict[str, Any] = {
         'cloud_blobs': [{'center_vu': [1.0, -2.0], 'sigma_px': 3.0, 'amplitude': 0.1}],
     },
     'nav_override': {'center_v': 41.0, 'pose_euler_deg': [1.0, 2.0, 3.0]},
+    'navigable': False,
 }
 
 
@@ -138,6 +139,7 @@ def test_an_added_body_validates(model: Any) -> None:
         ('semi_c_px', 15.0),
         ('range_km', 1.0),
         ('nav_override.semi_a_px', 20.0),
+        ('navigable', True),
     ],
 )
 def test_an_unset_row_shows_the_renderers_value(model: Any, path: str, expected: Any) -> None:

@@ -121,7 +121,9 @@ def _field_names(cls: type) -> frozenset[str]:
 # idealized, truth).  An entry's idealized keys are the fields of its idealized type,
 # and its truth keys are the fields its truth type adds.  A body's 'nav_override' is a
 # truth key whose VALUES are what the navigator believes, so build_nav_params overlays
-# them onto the body and drops the key; the overridden true values never cross.  Rings
+# them onto the body and drops the key; the overridden true values never cross.  A
+# body's 'navigable' is a truth key too: build_nav_params drops a body set false, and
+# the view of a body that crosses has no such field.  Rings
 # are not an object block: the optical-depth ring system is a single mapping (shared
 # projection geometry plus a feature list) with its own two-level classification below.
 _OBJECT_BLOCKS: dict[str, tuple[frozenset[str], frozenset[str], frozenset[str]]] = {
@@ -223,10 +225,11 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     the idealized types alone, so a truth field cannot reach it: a field crosses only
     when its type is idealized.  For bodies, a ``nav_override`` is overlaid first, so
     the navigator sees the geometry it *believes* without learning the true values
-    underneath.  An object flagged ``navigable: false`` is dropped entirely, so the
-    flag of every object that crosses is true and tells the navigator only that the
-    object crosses.  A ring
-    feature crosses only when flagged ``navigable: true``.  The view's types are
+    underneath.  A star flagged ``navigable: false`` is dropped entirely, so the flag
+    of every star that crosses is true and tells the navigator only that the star
+    crosses.  A body flagged ``navigable: false`` is dropped entirely too, and since a
+    body's flag is a truth field, the view's bodies do not carry it.  A ring feature
+    crosses only when flagged ``navigable: true``.  The view's types are
     frozen, and each top-level value is a deep copy, so navigator-side code cannot
     mutate the renderer's scene.
 
@@ -260,7 +263,9 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     filter_name = None if raw_filter is None else '+'.join(canonical_filter_elements(raw_filter))
     return NavigatorScene(
         **top_level,
-        bodies=tuple(_navigator_body(body) for body in scene.bodies or ()),
+        bodies=tuple(
+            _navigator_body(body) for body in scene.bodies or () if body.navigable is not False
+        ),
         stars=tuple(
             _idealized_part(IdealizedStar, star)
             for star in scene.stars or ()

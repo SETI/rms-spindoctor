@@ -8,6 +8,7 @@ The test iterates the frozenset itself, so a truth key added to the schema witho
 filter or test extension fails here.
 """
 
+import copy
 import dataclasses
 import math
 from typing import Any
@@ -124,6 +125,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'bodies.pose_scatter': {'sigma_deg': 2.0},
     'bodies.anti_aliasing': 0.7,
     'bodies.nav_override': {'mesh_lumpiness': 0.0},
+    'bodies.navigable': False,
     'stars.catalog_error_v': 1.2,
     'stars.catalog_error_u': -0.8,
     'stars.companion': {'sep_px': 2.0, 'delta_mag': 1.5, 'angle_deg': 45.0},
@@ -163,6 +165,9 @@ _TRUTH_SAMPLES: dict[str, Any] = {
 _NAMED_HAZE_SAMPLE: dict[str, Any] = {'haze_model': 'titan'}
 
 _TRUE_MESH_LUMPINESS = 0.4
+
+# The probe scene's body that is drawn but withheld from the navigator.
+_WITHHELD_BODY = 'HIDDEN'
 
 
 def _truth_exercising_scene() -> dict[str, Any]:
@@ -226,6 +231,17 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'disc_texture': dict(_TRUTH_SAMPLES['bodies.disc_texture']),
                 'transits': list(_TRUTH_SAMPLES['bodies.transits']),
                 'atmosphere': dict(_TRUTH_SAMPLES['bodies.atmosphere']),
+            },
+            {
+                # A body drawn in the frame but withheld from the navigator.
+                'name': _WITHHELD_BODY,
+                'center_v': 20.0,
+                'center_u': 76.0,
+                'semi_a_px': 5.0,
+                'semi_b_px': 5.0,
+                'phase_angle': 20.0,
+                'range_km': 600000.0,
+                'navigable': _TRUTH_SAMPLES['bodies.navigable'],
             },
         ],
         'stars': [
@@ -783,6 +799,46 @@ def test_non_navigable_star_is_dropped_but_still_a_catalog_star_for_others() -> 
     ]
     names = {star.name for star in _nav(scene).stars or ()}
     assert names == {'KNOWN'}
+
+
+def test_a_withheld_body_is_left_out_of_the_navigator_view() -> None:
+    """A body set ``navigable: false`` is absent from the navigator view's bodies."""
+    names = {body.name for body in _nav(_truth_exercising_scene()).bodies or ()}
+    assert names == {'LUMPY', 'ROUND'}
+
+
+def test_a_withheld_body_is_drawn() -> None:
+    """A withheld body still lights the frame."""
+    scene = _truth_exercising_scene()
+    without = copy.deepcopy(scene)
+    without['bodies'] = [body for body in scene['bodies'] if body['name'] != _WITHHELD_BODY]
+    image, _meta = render_scene(scene)
+    image_without, _meta = render_scene(without)
+    assert bool((image != image_without).any())
+
+
+def test_the_render_truth_records_a_withheld_body() -> None:
+    """The render's truth records the withheld body, flagged as unknown to the navigator."""
+    _image, meta = render_scene(_truth_exercising_scene())
+    assert meta['bodies'][_WITHHELD_BODY]['navigable'] is False
+
+
+def test_no_navigator_model_is_built_for_a_withheld_body() -> None:
+    """The production factory builds no model for the withheld body."""
+    _scene, roots = _navigator_side()
+    names = {str(getattr(model, 'name', '')).upper() for model in roots[1:]}
+    assert _WITHHELD_BODY not in names
+
+
+def test_no_string_reachable_from_the_navigator_holds_a_withheld_bodys_name() -> None:
+    """The withheld body's name is reachable from neither the observation nor its models."""
+    _scene, roots = _navigator_side()
+    leaks = [
+        item
+        for item in _reachable(roots)
+        if isinstance(item, str) and _WITHHELD_BODY in item.upper()
+    ]
+    assert leaks == []
 
 
 def test_the_navigator_view_cannot_be_changed() -> None:

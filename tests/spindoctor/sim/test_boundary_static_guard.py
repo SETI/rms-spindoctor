@@ -45,6 +45,11 @@ A fifth scan covers the scene package (``sim/scene/``).  The scene's types own e
 key, and the renderer reads them, so no scene module imports the renderer
 (``spindoctor.sim.render``).
 
+A sixth scan keeps the navigator from reading a ``navigable`` flag.  The boundary
+filter drops a body or star set false, and the view's body type has no such field, so a
+body withheld from the navigator looks the same to navigator code as a body that was
+never planted.
+
 Legitimate exceptions, should one ever exist, go in ``_ALLOWED_REFERENCES``:
 a mapping from ``(module path relative to the spindoctor package, name)`` to a
 one-line justification.  The allowlist is currently empty -- no navigator-side
@@ -52,6 +57,7 @@ module has a sanctioned reason to name a truth attribute.
 """
 
 import ast
+import dataclasses
 import json
 import os
 import subprocess
@@ -61,6 +67,8 @@ from pathlib import Path
 import pytest
 
 import spindoctor
+from spindoctor.sim.scene.boundary import TRUTH_KEYS
+from spindoctor.sim.scene.idealized import IdealizedBody
 
 # The loader that returns a simulated frame's truth record
 # (src/spindoctor/obs/obs_inst_sim.py), and the truth-bearing attributes the
@@ -313,6 +321,32 @@ def test_navigator_package_references_no_truth_attribute(package: str) -> None:
         '(read obs.nav_params instead, or add an _ALLOWED_REFERENCES entry '
         'with a justification):\n' + '\n'.join(violations)
     )
+
+
+@pytest.mark.parametrize('package', _NAVIGATOR_PACKAGES)
+def test_navigator_package_never_reads_a_navigable_flag(package: str) -> None:
+    """No module in the navigator-side package reads a ``navigable`` flag.
+
+    The boundary filter acts on the flag: a body or star set false never reaches
+    ``nav_params``, so a navigator module that read the flag could only see true, or
+    would be reading it from something other than the navigator view.
+    """
+    violations = _package_violations(package, denied=frozenset({'navigable'}), label='flag')
+    assert violations == []
+
+
+def test_a_bodys_navigable_flag_is_a_truth_key() -> None:
+    """A body's ``navigable`` flag is classified truth, so the boundary filter withholds it."""
+    assert 'bodies.navigable' in TRUTH_KEYS
+
+
+def test_the_navigator_body_type_has_no_navigable_field() -> None:
+    """The navigator view's body type has no ``navigable`` field for navigator code to read.
+
+    Navigator code takes the view's bodies as this type, and mypy refuses a name the
+    type lacks, so a withheld body cannot be told apart from one never planted.
+    """
+    assert 'navigable' not in {item.name for item in dataclasses.fields(IdealizedBody)}
 
 
 def _is_allowed_import(rel: str, module: str) -> bool:
