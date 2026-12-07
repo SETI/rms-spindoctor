@@ -403,9 +403,19 @@ def test_star_without_a_magnitude_is_masked_at_the_default() -> None:
     star model catalogs it there, so the haze model masks it as it would a cataloged
     star of magnitude 8: the packaged mask limit is magnitude 8.
     """
-    star = {'name': 'DEFAULT', 'v': 40.0, 'u': 40.0}
-    geometry = _model([_titan()], [star]).geometry_inputs
-    assert geometry.contaminant_mask is not None
+    star = {'name': 'DEFAULT', 'v': 40.0, 'u': 52.0}
+    obs = _obs([_titan()], [star])
+    mask = _model_for(obs).geometry_inputs.contaminant_mask
+    assert mask is not None
+    # The expected disc is built here, not by the code under test: radius 4 px
+    # (the packaged mask radius) about the star's pixel center, which is half a
+    # pixel inside its stated corner position (40, 52), shifted into extfov coordinates.
+    rows, cols = np.indices((_SIZE + 2 * obs.extfov_margin_v, _SIZE + 2 * obs.extfov_margin_u))
+    center_v = 39.5 + obs.extfov_margin_v
+    center_u = 51.5 + obs.extfov_margin_u
+    expected = np.hypot(rows - center_v, cols - center_u) <= 4.0
+    assert mask.shape == expected.shape
+    assert np.array_equal(mask, expected)
 
 
 def test_faint_star_is_left_unmasked() -> None:
