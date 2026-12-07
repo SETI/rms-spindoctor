@@ -323,9 +323,10 @@ class RingOrbit:
         edge_wave: The satellite edge wave, or None.
         inclination_modes: The inclination modes, which give the edge a height.
         height_to_radius: The in-plane radial shift that one unit of height shows as,
-            per unit of ``sin(lam)``, or 0 to leave the heights out of the radii.  The
-            image side sets it and ``height_per_radius`` from the view
-            (:meth:`~spindoctor.sim.shared.ring_projection.RingProjection.height_shift`);
+            per unit of ``sin(lam)``, or 0 to leave out that term.  Each of this and
+            ``height_per_radius`` disables only its own term, so both must be 0 to leave the
+            heights out of the radii.  The image side sets it and ``height_per_radius`` from
+            the view (:meth:`~spindoctor.sim.shared.ring_projection.RingProjection.height_shift`);
             the navigator side leaves both 0, as the production ring model leaves
             inclination modes out.
         height_per_radius: The further radial shift per unit of height and of the

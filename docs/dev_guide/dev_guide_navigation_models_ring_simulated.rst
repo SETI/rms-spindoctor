@@ -172,12 +172,13 @@ observation's navigator view, ``obs.nav_params``:
 - ``ring_system.geometry``: the shared projection block. The model reads ``center_v`` and
   ``center_u`` (the projected ring center, in pixel-corner coordinates),
   ``opening_deg_obs`` (the observer's ring opening angle), ``node_deg`` (the image
-  position angle of the line of nodes), and ``projection``. A perspective view also reads
-  ``range_km`` and ``km_per_pixel``, which give the camera's distance, and takes the
-  frame center as its optical axis. ``opening_deg_sun`` lights the rendered ring and
+  position angle of the line of nodes), and ``projection``. A perspective view takes the frame
+  center as its optical axis. ``opening_deg_sun`` lights the rendered ring and
   doesn't affect the prediction.
 - ``ring_system.range_km``: the ring system's distance, which becomes each emitted
-  feature's subject range. When it is absent the range is infinite.
+  feature's subject range. When it is absent the range is infinite. A perspective view
+  also divides it by ``ring_system.km_per_pixel`` to get the camera's distance in
+  ring-plane pixels.
 - ``ring_system.features``: the navigable features only. Each carries ``name``, ``kind``
   (``ringlet``, ``gap``, ``edge``, ``ramp``, or ``wave``), the kind's shape keys
   (``width_px``, ``side``, ``wavelength_px``, and ``density_wave_damping_px``), the catalog
@@ -187,8 +188,8 @@ observation's navigator view, ``obs.nav_params``:
   pericenter has precessed. Both default to 0, the same default the renderer uses.
 
 Every length is in ring-plane pixels and every angle in degrees (see
-:ref:`sim-ring-system`). The block's ``km_per_pixel`` and ``phase_deg`` also cross the
-boundary, but this model doesn't read them.
+:ref:`sim-ring-system`). The ring system's ``km_per_pixel`` turns lengths given in km into pixels, as
+above. ``phase_deg`` also crosses the boundary, but this model doesn't read it.
 
 Implementation
 ==============

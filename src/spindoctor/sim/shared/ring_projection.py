@@ -445,7 +445,7 @@ def ring_radial_scale(
     across /= sin_b * sin_b
     scale += across
     np.sqrt(scale, out=scale)
-    positive = np.greater(r, 0.0)
+    positive = np.greater(r, 0.0) & np.isfinite(r)
     shape = np.broadcast_shapes(scale.shape, np.shape(r))
     dtype = np.result_type(scale, r)
     quotient = scale if (shape, dtype) == (scale.shape, scale.dtype) else np.empty(shape, dtype)

@@ -367,3 +367,11 @@ def test_perspective_view_places_ring_longitudes_as_oops_does(
     """On W1592117070 the view's longitudes run with oops's, past one constant offset."""
     rms = math.sqrt(float(np.mean(oops_comparison.along_px**2)))
     assert rms < _OOPS_TOLERANCE_PX
+
+
+@pytest.mark.parametrize('distance', [None, 1000.0])
+def test_an_infinite_radius_has_a_radial_scale_of_one(distance: float | None) -> None:
+    """An off-plane (infinite) radius takes the fallback scale of 1, as a zero one does."""
+    view = RingProjection(30.0, 0.0, distance=distance)
+    scale = ring_radial_scale(_arr(math.inf), _arr(0.0), _arr(0.0), projection=view)
+    assert float(scale[0]) == 1.0

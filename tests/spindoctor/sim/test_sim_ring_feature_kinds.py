@@ -202,19 +202,21 @@ def test_edge_wave_decays_downstream() -> None:
 def test_a_height_shifts_the_radius_through_the_radius_term_alone() -> None:
     """A height moves the radius by ``z * height_per_radius * r`` when ``height_to_radius`` is 0.
 
-    An edge at 100 px raised 10 px at 90 degrees, with 0.001 per px of height and of
-    radius, lands at 101 px.
+    An edge at 100 px pulled in to 90 px by a breathing mode and raised 10 px at 90
+    degrees, with 0.001 per px of height and of radius, lands at 90.9 px, so the radius
+    term takes the radius before the shift, not the semimajor axis.
     """
     orbit = RingOrbit(
         a=100.0,
         ae=0.0,
         long_peri=0.0,
         rate_peri=0.0,
+        modes=(RingOrbitMode(m=0, amp=10.0, peri=0.0),),
         inclination_modes=(RingInclinationMode(m=1, amp=10.0, node=0.0),),
         height_per_radius=0.001,
     )
     radius = compute_orbit_radii(np.array([math.pi / 2.0]), orbit, epoch=0.0, time=0.0)
-    assert float(radius[0]) == pytest.approx(101.0, rel=1e-12)
+    assert float(radius[0]) == pytest.approx(90.9, rel=1e-12)
 
 
 def test_edge_wave_applies_through_the_orbit_model() -> None:
