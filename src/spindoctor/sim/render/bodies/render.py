@@ -382,14 +382,16 @@ def render_single_body(
     center_u = (size_u / 2.0 if body.center_u is None else body.center_u) + shift_u
 
     if is_small_body(body) and not on_fine_grid:
+        reach_px, body_reach_px = _small_body_reach(
+            body, body_streams_seed=body_streams_seed, body_index=body_index, grid=grid
+        )
         return render_small_body(
             img,
             body,
             center_v=center_v,
             center_u=center_u,
-            reach_px=_small_body_reach(
-                body, body_streams_seed=body_streams_seed, body_index=body_index, grid=grid
-            ),
+            reach_px=reach_px,
+            body_reach_px=body_reach_px,
             draw=render_single_body,
             body_streams_seed=body_streams_seed,
             body_index=body_index,
@@ -551,12 +553,13 @@ def _render_single_ellipsoid_body(
 
 def _small_body_reach(
     body: Body, *, body_streams_seed: int, body_index: int, grid: RenderGrid
-) -> float:
-    """How far a small body's drawing reaches from its center, along either axis.
+) -> tuple[float, float]:
+    """How far a small body's drawing and its outline reach from its center.
 
-    An ellipsoid reaches as far as its outline, its relief, and its halo do.  A mesh
-    body's farthest vertex is found only when its mesh is built, so its reach is taken
-    as three times its largest semi-axis, past any vertex its relief can raise.
+    An ellipsoid's drawing reaches as far as its outline, its relief, and its halo do,
+    and its outline as far as the outline and the relief do.  A mesh body's farthest
+    vertex is found only when its mesh is built, so both reaches are taken as three
+    times its largest semi-axis, past any vertex its relief can raise.
 
     Parameters:
         body: The body, on the render grid.
@@ -565,13 +568,17 @@ def _small_body_reach(
         grid: The render grid.
 
     Returns:
-        The reach, in render pixels.
+        Tuple of (reach_px, body_reach_px): the reach along either axis of the drawing,
+        its halo included, and of the outline alone, in render pixels.
     """
     if body.shape_model == 'polyhedral_mesh':
-        return 3.0 * max(body.semi_axes_px())
+        reach = 3.0 * max(body.semi_axes_px())
+        return reach, reach
     seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
     atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
-    return max(_ellipsoid_reach(body, atmosphere_spec, relief_seed=seeds.relief_seed))
+    reach = max(_ellipsoid_reach(body, atmosphere_spec, relief_seed=seeds.relief_seed))
+    body_reach = max(_ellipsoid_reach(body, None, relief_seed=seeds.relief_seed))
+    return reach, body_reach
 
 
 def _crater_plane(

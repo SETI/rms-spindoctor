@@ -18,8 +18,10 @@ from tests.spindoctor.sim.scenes import body_scene, disc_body, star_entry, typed
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.bodies.small import (
+    FINE_GRID_MAX_PIXELS,
     POINT_SOURCE_SEMI_AXIS_PX,
     RESOLVED_SEMI_AXIS_PX,
+    _fine_layout,
     _open_halo_means,
     point_source_share,
 )
@@ -162,3 +164,52 @@ def test_the_halo_means_carry_the_open_weighted_light_of_a_partly_covered_pixel(
     )
     mean_emission, _transmission = _open_halo_means(halo, open_fraction, 2)
     assert 0.75 * mean_emission[0, 0] == pytest.approx(2.0)
+
+
+def test_a_halo_reaching_far_past_the_frame_keeps_the_fine_grid_within_its_budget() -> None:
+    """A halo reaching 11,500 px from a body in a 32 px frame is drawn on at most the budget."""
+    rows, cols, factor = _fine_layout(
+        _CENTER_V,
+        _CENTER_U,
+        reach_px=11_500.0,
+        body_reach_px=1.0,
+        semi_axis_px=1.0,
+        image_shape=(_SIZE, _SIZE),
+        margin=0,
+        step=1,
+    )
+    fine_pixels = (rows.stop - rows.start) * (cols.stop - cols.start) * factor**2
+    assert fine_pixels <= FINE_GRID_MAX_PIXELS
+
+
+@pytest.mark.parametrize('off_frame_px', [1.5, 6.0])
+def test_a_halo_reaching_into_the_frame_matches_the_same_part_of_a_wider_frame(
+    off_frame_px: float,
+) -> None:
+    """A hazy body just past the frame's edge lights the frame as a wider frame shows it.
+
+    The body sits ``off_frame_px`` before the first column, so its halo is cut to the
+    frame; at 1.5 px part of the body falls on the frame and at 6 px none of it does.
+    The wider frame holds the whole halo, and its last 32 columns are the narrow frame.
+    """
+
+    def frame(size_u: int, center_u: float) -> SimFrame:
+        """The frame of the hazy body, ``size_u`` columns wide."""
+        return _frame(
+            body_scene(
+                1.0,
+                size=(_SIZE, size_u),
+                body={
+                    'center_v': _CENTER_V,
+                    'center_u': center_u,
+                    'phase_angle': 30.0,
+                    'illumination_angle': 30.0,
+                    'photometric_law': 'lambert',
+                    'atmosphere': {'scale_height_px': 2.0, 'tau_ref': 1.0},
+                },
+            )
+        )
+
+    narrow = frame(_SIZE, -off_frame_px).signal
+    wide = frame(3 * _SIZE, 2 * _SIZE - off_frame_px).signal
+    np.testing.assert_allclose(narrow, wide[:, 2 * _SIZE :], rtol=1e-4, atol=1e-6)

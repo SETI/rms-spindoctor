@@ -62,7 +62,9 @@ FINE_GRID_MAX_PIXELS = 4_000_000
 """The most fine pixels a small body's drawing box may hold, which bounds its memory.
 
 A body whose box would need more takes a coarser factor, so its largest semi-axis spans
-fewer than :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels.
+fewer than :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels.  The box itself is never
+larger than the image and the body together, so a box over this many render pixels,
+drawn at a factor of 1, takes no more memory than the image does.
 """
 
 FINE_GRID_TARGET_SEMI_AXIS_PX = 128.0
@@ -150,6 +152,7 @@ def render_small_body(
     center_v: float,
     center_u: float,
     reach_px: float,
+    body_reach_px: float,
     draw: BodyDrawer,
     body_streams_seed: int,
     body_index: int,
@@ -160,8 +163,8 @@ def render_small_body(
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Draw a small body on a fine grid of its own and composite it over the image.
 
-    The body's box, its center plus and minus ``reach_px`` and a detector pixel of
-    slack, is widened to whole detector pixels and drawn on a grid ``factor`` times
+    The body's box, laid out by :func:`_fine_layout` on whole detector pixels, is
+    drawn on a grid ``factor`` times
     finer than the render grid by ``draw``, with every length the body states in
     detector pixels converted through that grid.  Each render pixel of the box takes
     the mean of its fine pixels.  A body under a pixel across then has its light, in
@@ -177,6 +180,8 @@ def render_small_body(
         center_u: The body center's u on the render grid, the offset applied.
         reach_px: How far the body's drawing, its halo included, reaches from its
             center along either axis, in render pixels.
+        body_reach_px: How far the body's outline, its relief included and its halo
+            left out, reaches from its center along either axis, in render pixels.
         draw: Draws the body on the fine grid; it takes the arguments of
             :func:`~spindoctor.sim.render.bodies.render.render_single_body`.
         body_streams_seed: The scene's seed for every body's random streams.
@@ -193,22 +198,17 @@ def render_small_body(
     """
     semi_axis = max(body.semi_axes_px())
     step = grid.factor
-    reach = reach_px + step
-    # The box on the render grid in frame coordinates, on whole detector pixels.
-    rows = slice(
-        math.floor((center_v - reach) / step) * step, math.ceil((center_v + reach) / step) * step
-    )
-    cols = slice(
-        math.floor((center_u - reach) / step) * step, math.ceil((center_u + reach) / step) * step
+    rows, cols, factor = _fine_layout(
+        center_v,
+        center_u,
+        reach_px=reach_px,
+        body_reach_px=body_reach_px,
+        semi_axis_px=semi_axis,
+        image_shape=(img.shape[0], img.shape[1]),
+        margin=margin,
+        step=step,
     )
     box_shape = (rows.stop - rows.start, cols.stop - cols.start)
-    factor = max(
-        1,
-        min(
-            math.ceil(FINE_GRID_TARGET_SEMI_AXIS_PX / semi_axis),
-            math.isqrt(FINE_GRID_MAX_PIXELS // (box_shape[0] * box_shape[1])),
-        ),
-    )
     fine_grid = RenderGrid((box_shape[0] // step, box_shape[1] // step), step * factor)
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     fine_body = replace(
@@ -295,6 +295,127 @@ def render_small_body(
     mask = np.zeros(img.shape, dtype=np.bool_)
     mask[image_v, image_u] = body_coverage.coverage > 0.0
     return mask, body_info
+
+
+def _snapped_box(
+    first_v: float, last_v: float, first_u: float, last_u: float, *, step: int
+) -> tuple[int, int, int, int]:
+    """A box on the render grid, widened to whole detector pixels.
+
+    Parameters:
+        first_v: The box's least v, in render pixels.
+        last_v: The box's greatest v, in render pixels.
+        first_u: The box's least u, in render pixels.
+        last_u: The box's greatest u, in render pixels.
+        step: How many render pixels span one detector pixel.
+
+    Returns:
+        Tuple of (v_start, v_stop, u_start, u_stop), each a whole multiple of ``step``.
+    """
+    return (
+        math.floor(first_v / step) * step,
+        math.ceil(last_v / step) * step,
+        math.floor(first_u / step) * step,
+        math.ceil(last_u / step) * step,
+    )
+
+
+def _box_overlap(
+    box: tuple[int, int, int, int], other: tuple[int, int, int, int]
+) -> tuple[int, int, int, int] | None:
+    """The part two boxes share, or None when they share no pixel.
+
+    Parameters:
+        box: Tuple of (v_start, v_stop, u_start, u_stop).
+        other: Another such box.
+
+    Returns:
+        The shared box, or None.
+    """
+    v_start, v_stop = max(box[0], other[0]), min(box[1], other[1])
+    u_start, u_stop = max(box[2], other[2]), min(box[3], other[3])
+    if v_start >= v_stop or u_start >= u_stop:
+        return None
+    return v_start, v_stop, u_start, u_stop
+
+
+def _fine_layout(
+    center_v: float,
+    center_u: float,
+    *,
+    reach_px: float,
+    body_reach_px: float,
+    semi_axis_px: float,
+    image_shape: tuple[int, int],
+    margin: int,
+    step: int,
+) -> tuple[slice, slice, int]:
+    """Where a small body is drawn on the render grid, and how much finer its grid is.
+
+    The box holds what the image shows of the body's drawing, its center plus and minus
+    ``reach_px``, and holds the whole body, its center plus and minus
+    ``body_reach_px``, whenever any of the body falls on the image, so that the
+    body's light and its center of light are whole.  A body wholly off the image is
+    left out of the box, since none of its own light reaches the image.  Each side is
+    widened by a detector pixel of slack and then to whole detector pixels.  So the box
+    is never larger than the image and the body together, however far a halo reaches.
+
+    The factor is the least whole number for which the body's largest semi-axis spans
+    :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels, lowered so that the box holds at
+    most :data:`FINE_GRID_MAX_PIXELS` fine pixels, and never below 1.
+
+    Parameters:
+        center_v: The body center's v on the render grid, in frame coordinates.
+        center_u: The body center's u on the render grid, in frame coordinates.
+        reach_px: How far the body's drawing, its halo included, reaches from its
+            center along either axis, in render pixels.
+        body_reach_px: How far the body's outline reaches from its center along either
+            axis, in render pixels.
+        semi_axis_px: The body's largest semi-axis, in render pixels.
+        image_shape: The image's rows and columns, the frame and its margin.
+        margin: How many pixels the image extends past the frame on each side.
+        step: How many render pixels span one detector pixel.
+
+    Returns:
+        Tuple of (rows, cols, factor): the box's rows and columns on the render grid in
+        frame coordinates, and the factor.
+    """
+    reach = reach_px + step
+    drawing = _snapped_box(
+        center_v - reach, center_v + reach, center_u - reach, center_u + reach, step=step
+    )
+    body_reach = body_reach_px + step
+    body_box = _snapped_box(
+        center_v - body_reach,
+        center_v + body_reach,
+        center_u - body_reach,
+        center_u + body_reach,
+        step=step,
+    )
+    image = _snapped_box(
+        -margin, image_shape[0] - margin, -margin, image_shape[1] - margin, step=step
+    )
+    shown = _box_overlap(drawing, image)
+    if shown is None:
+        box = body_box
+    elif _box_overlap(body_box, image) is None:
+        box = shown
+    else:
+        box = (
+            min(shown[0], body_box[0]),
+            max(shown[1], body_box[1]),
+            min(shown[2], body_box[2]),
+            max(shown[3], body_box[3]),
+        )
+    pixels = (box[1] - box[0]) * (box[3] - box[2])
+    factor = max(
+        1,
+        min(
+            math.ceil(FINE_GRID_TARGET_SEMI_AXIS_PX / semi_axis_px),
+            math.isqrt(FINE_GRID_MAX_PIXELS // pixels),
+        ),
+    )
+    return slice(box[0], box[1]), slice(box[2], box[3]), factor
 
 
 def _open_halo_means(
