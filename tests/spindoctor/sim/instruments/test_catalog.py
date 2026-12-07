@@ -433,6 +433,16 @@ def test_a_contour_step_above_the_8bit_top_code_fails() -> None:
         validate_sim_params(scene)
 
 
+def test_a_star_color_coefficient_beyond_two_fails() -> None:
+    """A coefficient of 100 would overflow the flux of a star, so validation refuses it."""
+    scene = frame_scene(size=32, detector={'star_color_mag_per_bv': 100.0})
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r'detector\.star_color_mag_per_bv: expected a number in \[-2, 2\], got 100',
+    ):
+        validate_sim_params(scene)
+
+
 def test_a_downlink_table_companded_by_the_native_readout_mode_passes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

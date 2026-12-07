@@ -5111,9 +5111,12 @@ coefficient, ``detector.star_color_mag_per_bv`` (see :ref:`sim-detector-block`).
 
 The color coefficient is the number of magnitudes brighter that a star renders per
 magnitude of its B-V above 0.65, the color of the Sun, at which each camera states its
-star zero point. A star's B-V comes from its spectral class (G2, which gives 0.63,
-when the scene states none), through the same catalog lookup that builds the star's
-record. The coefficient is a ``detector`` key, so it belongs to the scene's filter, and
+star zero point. A star's B-V comes from its spectral class, through the same catalog
+lookup that builds the star's record. A star whose class the scene leaves out is class
+G2, whose B-V is 0.63, so at a positive coefficient it renders 0.02 times the coefficient
+fainter than a star of exactly the reference color. The coefficient is limited to
+-2 through 2, so that no star's flux overflows. The coefficient is a ``detector`` key, so
+it belongs to the scene's filter, and
 it is truth: the boundary filter publishes only the readout binning, the gain state, and
 the filter from the ``detector`` block, so the navigator never sees the coefficient. It
 defaults to 0, which renders every star by its magnitude alone, exactly as a scene

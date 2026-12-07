@@ -393,8 +393,8 @@ are cataloged by their visual magnitude (V), but a camera that reaches into the 
 records a red star brighter than a blue star of the same visual magnitude. A star's
 color comes from its spectral class, and a star whose class the scene leaves out is
 treated as class G2, whose B-V is 0.63. The adjustment is measured from 0.65, so at a
-nonzero coefficient such a star renders slightly brighter than a star of exactly the
-Sun's color. At the default of 0 every star renders by its visual magnitude alone. At 0.3, a
+positive coefficient such a star renders slightly fainter than a star of exactly the
+Sun's color, and at a negative coefficient slightly brighter. At the default of 0 every star renders by its visual magnitude alone. At 0.3, a
 star whose B-V is 1 above the Sun's renders 0.3 magnitudes brighter:
 
 .. code-block:: yaml
