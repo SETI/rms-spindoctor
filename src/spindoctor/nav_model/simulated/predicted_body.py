@@ -21,8 +21,8 @@ the geometry instead: the pixels the outline touches, lit or not.  The SPICE-bac
 body model differs here: it adds 0.05 to its Lambert prediction over the whole body,
 so its night side is a 0.05 pedestal under a lit maximum of 1.05.  Its lit region is
 the pixels whose mean angle of incidence is below 90 deg, and a render here finds the
-same pixels.  A render returns the image, the silhouette, and the lit region as a
-:class:`PredictedBody`.
+same pixels.  A render returns the image, the coverage, the silhouette, and the lit
+region as a :class:`PredictedBody`.
 """
 
 from __future__ import annotations
@@ -53,6 +53,7 @@ __all__ = [
     'UNLIT_BODY_BRIGHTNESS',
     'PredictedBody',
     'predicted_canvas_px',
+    'predicted_coverage',
     'predicted_reach_px',
     'predicted_silhouette',
     'predicted_silhouette_bbox',
@@ -69,13 +70,17 @@ class PredictedBody:
             :data:`BODY_PEDESTAL` on it (so 0.05 on the night side and up to 1.05 in
             the light), or :data:`UNLIT_BODY_BRIGHTNESS` everywhere on it when no
             pixel of the body is lit.
-        silhouette: The pixels the body's outline touches, lit or not.
+        coverage: The share of each pixel that the body's outline covers, lit or
+            not: 1 inside the disc, a fraction on the limb, and 0 off the body.
+        silhouette: The pixels touched by the body's outline, lit or not: the pixels
+            whose coverage is above 0.
         lit: The silhouette pixels whose mean angle of incidence over their
             subpixels on the body is below 90 deg, the SPICE-backed body model's
             rule for its lit region.
     """
 
     image: NDArrayFloatType
+    coverage: NDArrayFloatType
     silhouette: NDArrayBoolType
     lit: NDArrayBoolType
 
@@ -187,6 +192,7 @@ def render_predicted_body(
         mesh_silhouette = np.asarray(mesh_render.coverage > 0.0, dtype=bool)
         return PredictedBody(
             image=_with_pedestal(mesh_render.intensity, mesh_silhouette, mesh_render.lit),
+            coverage=mesh_render.coverage,
             silhouette=mesh_silhouette,
             lit=mesh_render.lit,
         )
@@ -200,7 +206,8 @@ def render_predicted_body(
         sub_observer_lat=_degrees(nav_body.sub_observer_lat_deg),
         anti_aliasing=1.0,
     )
-    silhouette = ellipsoid_coverage(projection)
+    coverage = ellipsoid_coverage(projection)
+    silhouette = np.asarray(coverage > 0.0, dtype=bool)
     lit = ellipsoid_lit(
         projection, illumination_angle=illumination_angle_rad, phase_angle=phase_angle_rad
     )
@@ -208,7 +215,34 @@ def render_predicted_body(
         projection, illumination_angle=illumination_angle_rad, phase_angle=phase_angle_rad
     )
     return PredictedBody(
-        image=_with_pedestal(lambert, silhouette, lit), silhouette=silhouette, lit=lit
+        image=_with_pedestal(lambert, silhouette, lit),
+        coverage=coverage,
+        silhouette=silhouette,
+        lit=lit,
+    )
+
+
+def _render_on_frame(
+    nav_body: IdealizedBody, data_shape_vu: tuple[int, int], margin_vu: tuple[int, int]
+) -> PredictedBody:
+    """Render a body at its own phase on the frame extended by the margins.
+
+    Parameters:
+        nav_body: The body's entry in the navigator view.
+        data_shape_vu: ``(rows, columns)`` of the frame, which places a body
+            without a stated center.
+        margin_vu: ``(margin_v, margin_u)`` added to the frame on each side.
+
+    Returns:
+        The :class:`PredictedBody` on a canvas of the frame's shape plus twice each
+        margin.
+    """
+    center_v, center_u = nav_body.center_vu(data_shape_vu)
+    return render_predicted_body(
+        nav_body,
+        _degrees(nav_body.phase_angle),
+        shape_vu=(data_shape_vu[0] + 2 * margin_vu[0], data_shape_vu[1] + 2 * margin_vu[1]),
+        center_vu=(center_v + margin_vu[0], center_u + margin_vu[1]),
     )
 
 
@@ -232,13 +266,32 @@ def predicted_silhouette(
         The boolean mask, of the frame's shape plus twice each margin, of the pixels
         the body covers, rendered at its own phase.
     """
-    center_v, center_u = nav_body.center_vu(data_shape_vu)
-    return render_predicted_body(
-        nav_body,
-        _degrees(nav_body.phase_angle),
-        shape_vu=(data_shape_vu[0] + 2 * margin_vu[0], data_shape_vu[1] + 2 * margin_vu[1]),
-        center_vu=(center_v + margin_vu[0], center_u + margin_vu[1]),
-    ).silhouette
+    return _render_on_frame(nav_body, data_shape_vu, margin_vu).silhouette
+
+
+def predicted_coverage(
+    nav_body: IdealizedBody,
+    data_shape_vu: tuple[int, int],
+    *,
+    margin_vu: tuple[int, int] = (0, 0),
+) -> NDArrayFloatType:
+    """Return the share of each pixel that a body's predicted outline covers.
+
+    Parameters:
+        nav_body: The body's entry in the navigator view.
+        data_shape_vu: ``(rows, columns)`` of the frame, which places a body
+            without a stated center.
+        margin_vu: ``(margin_v, margin_u)`` added to the frame on each side.  The
+            default draws the frame alone; the extended field of view passes its
+            margins.
+
+    Returns:
+        The coverage in [0, 1], of the frame's shape plus twice each margin, rendered
+        at the body's own phase: 1 where the body covers the whole pixel, a fraction
+        on its limb, and 0 off it.  The pixels above 0 form the body's
+        :func:`predicted_silhouette`.
+    """
+    return _render_on_frame(nav_body, data_shape_vu, margin_vu).coverage
 
 
 def predicted_silhouette_bbox(
