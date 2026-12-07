@@ -378,7 +378,7 @@ def test_a_drag_shows_the_moved_center(model: Any) -> None:
 
 
 def test_the_planet_row_offers_each_body_by_the_name_validation_reads(model: Any) -> None:
-    """The ring planet row lists the bodies, an unnamed one by the name its position gives."""
+    """The ring planet row lists the bodies, an unnamed one by the name given by its position."""
     bodies = [{'name': 'SATURN', 'semi_a_px': 20.0, 'semi_b_px': 20.0}]
     bodies.append({'semi_a_px': 5.0, 'semi_b_px': 5.0})
     _loaded(model, _FULL_RING_SYSTEM, bodies=bodies)

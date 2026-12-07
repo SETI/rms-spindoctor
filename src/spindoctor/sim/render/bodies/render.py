@@ -539,7 +539,7 @@ def _ring_shadowed(
     center: tuple[float, float],
     caster: RingShadowCaster,
 ) -> NDArrayFloatType:
-    """Return the planet's drawing dimmed by the sunlight the rings take from it.
+    """Return the planet's drawing, dimmed where the rings block its sunlight.
 
     Only the box around the silhouette is traced.  The drawing may come from the shape
     cache, so the dimmed drawing is a fresh array.
