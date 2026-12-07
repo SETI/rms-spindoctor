@@ -24,6 +24,7 @@ from the navigator view (default-deny), so they never reach the navigator either
 
 import copy
 import dataclasses
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, TypeVar, cast, get_args, get_type_hints
 
 from spindoctor.sim.instruments.schema import canonical_filter_elements
@@ -263,9 +264,7 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     filter_name = None if raw_filter is None else '+'.join(canonical_filter_elements(raw_filter))
     return NavigatorScene(
         **top_level,
-        bodies=tuple(
-            _navigator_body(body) for body in scene.bodies or () if body.navigable is not False
-        ),
+        bodies=_navigator_bodies(scene.bodies or ()),
         stars=tuple(
             _idealized_part(IdealizedStar, star)
             for star in scene.stars or ()
@@ -293,6 +292,30 @@ def _idealized_part(cls: type[_Idealized], value: _Idealized) -> _Idealized:
     return cls(
         **{item.name: copy.deepcopy(getattr(value, item.name)) for item in dataclasses.fields(cls)}
     )
+
+
+def _navigator_bodies(bodies: Sequence[Body]) -> tuple[IdealizedBody, ...]:
+    """The navigator's view of the scene's bodies, each withheld body left out.
+
+    An unnamed body takes its name from its position in the scene's list, so a body that
+    follows a withheld one gets the name of its scene position here, which keeps its name
+    equal to the one the renderer records.
+
+    Parameters:
+        bodies: The typed bodies, in scene order.
+
+    Returns:
+        The views of the bodies that are told to the navigator, in scene order.
+    """
+    views: list[IdealizedBody] = []
+    for index, body in enumerate(bodies):
+        if body.navigable is False:
+            continue
+        view = _navigator_body(body)
+        if view.name is None and index != len(views):
+            view = dataclasses.replace(view, name=view.name_at(index))
+        views.append(view)
+    return tuple(views)
 
 
 def _navigator_body(body: Body) -> IdealizedBody:

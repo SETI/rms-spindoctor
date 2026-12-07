@@ -807,6 +807,24 @@ def test_a_withheld_body_is_left_out_of_the_navigator_view() -> None:
     assert names == {'LUMPY', 'ROUND'}
 
 
+def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
+    """An unnamed body keeps the name of its scene position when an earlier body is withheld."""
+    scene = frame_scene(
+        bodies=[
+            {
+                'navigable': False,
+                'center_v': 20.0,
+                'center_u': 20.0,
+                'semi_a_px': 5.0,
+                'semi_b_px': 5.0,
+            },
+            {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0},
+        ]
+    )
+    view = _nav(scene)
+    assert [body.name for body in view.bodies or ()] == ['SIM-BODY-2']
+
+
 def test_a_withheld_body_is_drawn() -> None:
     """A withheld body still lights the frame."""
     scene = _truth_exercising_scene()

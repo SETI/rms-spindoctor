@@ -6,7 +6,8 @@ smaller body: one a third of a pixel across can vanish, and one a pixel across c
 out half again too bright.  So a body whose largest semi-axis is under
 :data:`FINE_GRID_SEMI_AXIS_PX` render pixels is drawn by :func:`render_small_body` on a
 grid of its own, finer than the render grid by a whole factor chosen so that its largest
-semi-axis spans at least :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels.  Each render
+semi-axis spans at least :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels, unless the
+box would then pass :data:`FINE_GRID_MAX_PIXELS` fine pixels.  Each render
 pixel then takes the mean of its fine pixels, which keeps the body's light, the fraction
 of each pixel covered by its outline, and its haze halo.
 
@@ -38,6 +39,7 @@ from spindoctor.sim.scene.truth_body import Body
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
+    'FINE_GRID_MAX_PIXELS',
     'FINE_GRID_SEMI_AXIS_PX',
     'FINE_GRID_TARGET_SEMI_AXIS_PX',
     'POINT_SOURCE_SEMI_AXIS_PX',
@@ -51,6 +53,13 @@ FINE_GRID_SEMI_AXIS_PX = 8.0
 """The largest semi-axis, in render pixels, under which a body is drawn on a fine grid.
 
 At this size the rasterizers keep a body's light to about a percent.
+"""
+
+FINE_GRID_MAX_PIXELS = 4_000_000
+"""The most fine pixels a small body's drawing box may hold, which bounds its memory.
+
+A body whose box would need more takes a coarser factor, so its largest semi-axis spans
+fewer than :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels.
 """
 
 FINE_GRID_TARGET_SEMI_AXIS_PX = 128.0
@@ -180,7 +189,6 @@ def render_small_body(
         :func:`~spindoctor.sim.render.bodies.render.render_single_body` returns.
     """
     semi_axis = max(body.semi_axes_px())
-    factor = math.ceil(FINE_GRID_TARGET_SEMI_AXIS_PX / semi_axis)
     step = grid.factor
     reach = reach_px + step
     # The box on the render grid in frame coordinates, on whole detector pixels.
@@ -191,6 +199,13 @@ def render_small_body(
         math.floor((center_u - reach) / step) * step, math.ceil((center_u + reach) / step) * step
     )
     box_shape = (rows.stop - rows.start, cols.stop - cols.start)
+    factor = max(
+        1,
+        min(
+            math.ceil(FINE_GRID_TARGET_SEMI_AXIS_PX / semi_axis),
+            math.isqrt(FINE_GRID_MAX_PIXELS // (box_shape[0] * box_shape[1])),
+        ),
+    )
     fine_grid = RenderGrid((box_shape[0] // step, box_shape[1] // step), step * factor)
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     fine_body = replace(

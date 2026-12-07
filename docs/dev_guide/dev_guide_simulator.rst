@@ -4821,7 +4821,10 @@ semi-axis spans 8 render pixels, and lose or inflate it below that: a body 0.3 p
 across disappeared, and one 0.8 px across came out half again too bright. So a body whose
 largest semi-axis is under 8 render pixels is drawn on a grid fine enough that the
 semi-axis spans at least 128 fine pixels, and each render pixel takes the mean of its fine
-pixels. The body then keeps its disc-integrated light to 0.05%, the exact fraction of
+pixels. A drawing box that would hold more than 4 million fine pixels takes a coarser
+grid, which bounds the memory. That limit reaches only a body with a semi-axis under
+about 0.25 px, and the body's light stays within 0.3% of its disc-integrated value down
+to a semi-axis of 0.05 px. Otherwise the body keeps that light to 0.05%, the exact fraction of
 each pixel covered by its outline, and its haze halo. A body under a pixel across reaches the
 camera as a star does, its image shaped by the PSF alone, so its light
 moves into a point mass at its center of light, deposited the way a star's is. All of

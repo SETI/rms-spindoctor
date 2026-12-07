@@ -72,9 +72,9 @@ def _disc_integrated(radius: float, phase_deg: float) -> float:
     return 2.0 / 3.0 * math.pi * radius**2 * phase_function
 
 
-@pytest.mark.parametrize('radius', [0.15, 0.3, 0.5, 0.75, 1.0, 1.5])
+@pytest.mark.parametrize('radius', [0.05, 0.15, 0.3, 0.5, 0.75, 1.0, 1.5])
 def test_a_small_sphere_carries_its_disc_integrated_light(radius: float) -> None:
-    """A sphere 0.3 to 3 px across carries its disc-integrated light to 1 percent."""
+    """A sphere 0.1 to 3 px across carries its disc-integrated light to 1 percent."""
     expected = _disc_integrated(radius, 60.0)
     assert _light(radius, 60.0) == pytest.approx(expected, rel=0.01)
 
