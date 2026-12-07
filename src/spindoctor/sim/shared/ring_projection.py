@@ -139,11 +139,11 @@ class RingProjection:
             of height and of radius.
 
         Raises:
-            ValueError: If the view is edge-on, where a height has no such shift.
+            ValueError: If the view is edge-on, where a height does not shift the radius.
         """
         sin_b = math.sin(math.radians(self.opening_deg_obs))
         if sin_b == 0.0:
-            raise ValueError('an edge-on view has no height shift')
+            raise ValueError('an edge-on view does not turn a height into a radial shift')
         p = math.cos(math.radians(self.opening_deg_obs)) / sin_b
         q = 0.0 if self.distance is None else 1.0 / (self.distance * sin_b)
         return p, q
@@ -254,8 +254,8 @@ def ring_sky_from_plane(
     - ``dv = -(x*sin(node) + y*sin(B)*cos(node))``
 
     The perspective projection follows each point's line of sight to the camera (see the
-    module docstring).  A point at or behind the camera's image plane has no image, and
-    its offsets are infinite.
+    module docstring).  A point at or behind the camera's image plane does not project,
+    and its offsets are infinite.
 
     Parameters:
         r: Ring-plane radii.
@@ -323,8 +323,8 @@ def ring_plane_from_sky(
     q = -dv
     # dv and du may be a column and a row that broadcast to the grid, which leaves
     # one grid-sized sum per coordinate.  The steps after that work in place on the
-    # arrays this call allocated; each is the IEEE operation the formula names, so the
-    # results match the plain expressions to the last bit.  For scalar offsets, where
+    # arrays this call allocated; each is the IEEE operation written in the formula, so
+    # the results match the plain expressions to the last bit.  For scalar offsets, where
     # the sums are scalars, they are the plain expressions.
     x = p * math.cos(node) + q * math.sin(node)
     y = -p * math.sin(node) + q * math.cos(node)
@@ -435,8 +435,8 @@ def ring_radial_scale(
     # The plain expression is where(r > 0, sqrt(x*x + y*y / sin_b**2) / r, 1), an array
     # whatever the inputs' dimensions.  It is built in place on this call's own arrays,
     # which matches it to the last bit.  The square root has the type of x and y; the
-    # division takes r's into account, so it is done in place only when r's changes
-    # neither the type nor the shape.
+    # division takes r's into account, so it is done in place only when r's type and
+    # shape leave the result's type and shape unchanged.
     scale = np.multiply(x, x, out=result_array(x, y))
     across = y * y
     across /= sin_b * sin_b

@@ -398,7 +398,7 @@ def _place_ring_system(
     ring center along the line of sight through its stated position turned by the
     roll, which turns the frame about the optical axis; the planted offset and the
     parallax move the drawn system as they move every other object, so the system
-    the navigator predicts and the one drawn differ by the planted pointing alone.
+    predicted by the navigator and the one drawn differ by the planted pointing alone.
 
     Parameters:
         frame: The frame, which carries the scene, the grid, and the margin.
