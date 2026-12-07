@@ -379,8 +379,10 @@ Call path traced through
    the pixels that a nearer sibling covers whole.  A pixel that it covers only in part
    keeps this body's light, since the image holds this body's share of that pixel, and
    the composite template gives it the share left open by the nearer body's coverage
-   (see :ref:`body-disc-composite`).  The limb and terminator arcs and the visible lit
-   fraction leave out every pixel that a nearer sibling touches.
+   (see :ref:`body-disc-composite`).  When the nearer body does not emit a disc feature,
+   such a pixel keeps this body's whole light, as in the SPICE-backed model.  The limb and
+   terminator arcs and the visible lit fraction leave out every pixel that a nearer
+   sibling touches.
 
 Examples
 ========
