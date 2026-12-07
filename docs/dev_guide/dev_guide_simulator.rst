@@ -297,7 +297,10 @@ the two renderers by the body's shape model and puts a body that states no cente
 the frame center, as the renderer does. The haze model's own envelope is a disc of
 the predicted radius, which it paints for itself.
 :class:`~spindoctor.nav_model.simulated.stars.NavModelStarsSimulated` builds its
-catalog star records directly.
+catalog star records with the shared star record builder. The haze model places each
+star it masks at
+:meth:`~spindoctor.sim.scene.idealized.IdealizedStar.position_vu`, as that builder
+does, and gives a star that leaves its magnitude out the builder's default magnitude.
 
 .. _sim-information-boundary:
 
@@ -455,7 +458,8 @@ Henyey-Greenstein phase function from that module, so a scattering asymmetry ``g
 means the same thing in both. The discipline the shared helpers follow: they never
 read the scene and never accept a truth key. Most take explicit geometry
 arguments. The star record builder (:func:`spindoctor.sim.shared.stars.star_record`)
-takes an :class:`~spindoctor.sim.scene.idealized.IdealizedStar` and the orbit builder
+takes an :class:`~spindoctor.sim.scene.idealized.IdealizedStar` and the frame size, and
+the orbit builder
 (:func:`spindoctor.sim.shared.ring.ring_orbit`) takes a feature's typed ``orbit``
 block. The ring layout builder
 (:func:`spindoctor.sim.shared.ring_layout.ring_feature_layout`) takes a typed ring
@@ -4931,9 +4935,9 @@ an orbit's ``ae_px`` stays below its ``a_px``, a feature's ``orbit_error`` keeps
 drawn orbit closed, and the spokes' outer radius exceeds their inner one.
 
 **Unset keys.** An optional key that the block leaves out takes the default its
-declaration gives. The renderer and the sim editor read it through ``scene_value``
-in :mod:`spindoctor.sim.scene.fields`. The orbit builder shared with the navigator-side
-model (:func:`~spindoctor.sim.shared.ring.ring_orbit`) reads the typed ``orbit``
+declaration gives. The renderer reads a typed field through
+:func:`~spindoctor.sim.scene.fields.value_or` with that default. The orbit builder
+shared with the navigator-side model (:func:`~spindoctor.sim.shared.ring.ring_orbit`) reads the typed ``orbit``
 block, and the navigator-side model reads its feature's typed fields. Each default other than zero is a constant that
 the declaration and the renderer share, such as
 :data:`~spindoctor.sim.scene.truth_ring.DEFAULT_RING_ALBEDO` or an edge's side from

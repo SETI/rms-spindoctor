@@ -396,6 +396,18 @@ def test_star_disc_covers_the_pixels_the_star_lit() -> None:
     assert float(us.mean()) - float(obs.extfov_margin_u) == pytest.approx(measured[1])
 
 
+def test_star_without_a_magnitude_is_masked_at_the_default() -> None:
+    """A star that leaves its magnitude out takes the scene's default, which is masked.
+
+    The renderer draws such a star at the default magnitude of 8, and the simulated
+    star model catalogs it there, so the haze model masks it as it would a cataloged
+    star of magnitude 8: the packaged mask limit is magnitude 8.
+    """
+    star = {'name': 'DEFAULT', 'v': 40.0, 'u': 40.0}
+    geometry = _model([_titan()], [star]).geometry_inputs
+    assert geometry.contaminant_mask is not None
+
+
 def test_faint_star_is_left_unmasked() -> None:
     """A star fainter than the limit is deliberately not masked.
 

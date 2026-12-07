@@ -16,26 +16,31 @@ from typing import Any
 
 from PyQt6.QtWidgets import QLabel, QMessageBox, QTabWidget, QWidget
 
-from spindoctor.sim.scene.fields import default_body_name, default_body_range_km, scene_value
+from spindoctor.sim.scene.fields import (
+    default_body_name,
+    default_body_range_km,
+    default_ring_feature_name,
+    default_star_name,
+)
 from spindoctor.ui.sim_editor.body import BodyPanel
 from spindoctor.ui.sim_editor.ring import RingFeaturePanel, RingSystemPanel, scene_ring_features
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ScenePanel, scrolled
-from spindoctor.ui.sim_editor.star import StarPanel, default_star_name
+from spindoctor.ui.sim_editor.star import StarPanel
 
 
 def _body_title(bodies: list[dict[str, Any]], index: int) -> str:
     """A body's tab title: its name, or the positional name given by the renderer."""
-    return str(scene_value(bodies[index], 'name', default_body_name(index)))
+    return str(bodies[index].get('name', default_body_name(index)))
 
 
 def _ring_title(features: list[dict[str, Any]], index: int) -> str:
     """A ring feature's tab title: its name, or the positional name given by the renderer."""
-    return str(scene_value(features[index], 'name', f'RING-FEATURE-{index + 1}'))
+    return str(features[index].get('name', default_ring_feature_name(index)))
 
 
 def _star_title(stars: list[dict[str, Any]], index: int) -> str:
     """A star's tab title: its name, or the positional name given by the renderer."""
-    return str(scene_value(stars[index], 'name', default_star_name(index)))
+    return str(stars[index].get('name', default_star_name(index)))
 
 
 class ObjectTabs:
@@ -174,7 +179,7 @@ class ObjectTabs:
         bodies = self._scene_list('bodies')
         taken = {_body_title(bodies, index).lower() for index in range(len(bodies))}
         for item in [*self._scene_list('stars'), *scene_ring_features(self._scene())]:
-            taken.add(str(scene_value(item, 'name', '')).lower())
+            taken.add(str(item.get('name', '')).lower())
         if base_name.lower() not in taken:
             return base_name
         match = re.match(r'^(.+?)(\d+)$', base_name)
@@ -393,7 +398,7 @@ class ObjectTabs:
         An unset range takes the renderer's default for the body's list position.
         """
         body = self._scene_list('bodies')[idx]
-        return float(scene_value(body, 'range_km', default_body_range_km(idx)))
+        return float(body.get('range_km', default_body_range_km(idx)))
 
     def _find_unique_range(self) -> float:
         """The smallest whole range, from 1 km up, that differs from each body's and the
