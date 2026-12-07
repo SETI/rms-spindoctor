@@ -132,7 +132,7 @@ def test_a_body_at_the_point_source_limit_is_all_point_mass() -> None:
 
 
 def test_a_body_at_the_resolved_limit_has_no_point_mass() -> None:
-    """A body whose largest semi-axis is the resolved limit has no point mass."""
+    """A body at the resolved limit sends none of its light to a point mass."""
     assert point_source_share(RESOLVED_SEMI_AXIS_PX) == 0.0
 
 

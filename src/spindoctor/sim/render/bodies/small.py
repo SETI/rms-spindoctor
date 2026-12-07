@@ -63,7 +63,7 @@ POINT_SOURCE_SEMI_AXIS_PX = 0.5
 """The largest semi-axis, in detector pixels, of a body drawn wholly as a point mass."""
 
 RESOLVED_SEMI_AXIS_PX = 1.0
-"""The smallest semi-axis, in detector pixels, of a body drawn with no point mass."""
+"""The smallest semi-axis, in detector pixels, of a body drawn wholly on its fine grid."""
 
 #: Draws one body into an image, as
 #: :func:`~spindoctor.sim.render.bodies.render.render_single_body` does.

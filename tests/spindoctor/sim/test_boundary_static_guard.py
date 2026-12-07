@@ -46,7 +46,7 @@ key, and the renderer reads them, so no scene module imports the renderer
 (``spindoctor.sim.render``).
 
 A sixth scan keeps the navigator from reading a ``navigable`` flag.  The boundary
-filter drops a body or star set false, and the view's body type has no such field, so a
+filter drops a body or star set false, and the view's body type lacks the field, so a
 body withheld from the navigator looks the same to navigator code as a body that was
 never planted.
 
@@ -340,8 +340,8 @@ def test_a_bodys_navigable_flag_is_a_truth_key() -> None:
     assert 'bodies.navigable' in TRUTH_KEYS
 
 
-def test_the_navigator_body_type_has_no_navigable_field() -> None:
-    """The navigator view's body type has no ``navigable`` field for navigator code to read.
+def test_the_navigator_body_type_lacks_a_navigable_field() -> None:
+    """The navigator view's body type lacks a ``navigable`` field for navigator code to read.
 
     Navigator code takes the view's bodies as this type, and mypy refuses a name the
     type lacks, so a withheld body cannot be told apart from one never planted.

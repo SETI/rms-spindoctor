@@ -823,8 +823,8 @@ def test_the_render_truth_records_a_withheld_body() -> None:
     assert meta['bodies'][_WITHHELD_BODY]['navigable'] is False
 
 
-def test_no_navigator_model_is_built_for_a_withheld_body() -> None:
-    """The production factory builds no model for the withheld body."""
+def test_the_withheld_body_is_left_without_a_navigator_model() -> None:
+    """The production factory leaves the withheld body without a model."""
     _scene, roots = _navigator_side()
     names = {str(getattr(model, 'name', '')).upper() for model in roots[1:]}
     assert _WITHHELD_BODY not in names

@@ -123,7 +123,7 @@ def _field_names(cls: type) -> frozenset[str]:
 # truth key whose VALUES are what the navigator believes, so build_nav_params overlays
 # them onto the body and drops the key; the overridden true values never cross.  A
 # body's 'navigable' is a truth key too: build_nav_params drops a body set false, and
-# the view of a body that crosses has no such field.  Rings
+# the view of a body that crosses lacks the field.  Rings
 # are not an object block: the optical-depth ring system is a single mapping (shared
 # projection geometry plus a feature list) with its own two-level classification below.
 _OBJECT_BLOCKS: dict[str, tuple[frozenset[str], frozenset[str], frozenset[str]]] = {
