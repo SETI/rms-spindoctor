@@ -831,7 +831,7 @@ def test_the_withheld_body_is_left_without_a_navigator_model() -> None:
 
 
 def test_no_string_reachable_from_the_navigator_holds_a_withheld_bodys_name() -> None:
-    """The withheld body's name is reachable from neither the observation nor its models."""
+    """No navigator object exposes the withheld body's name."""
     _scene, roots = _navigator_side()
     leaks = [
         item

@@ -4817,13 +4817,13 @@ override holds idealized keys only.
 
 A body only a few render pixels across is drawn on a fine grid of its own. The
 ellipsoid and mesh rasterizers keep a body's light to about a percent once its largest
-semi-axis spans 8 render pixels, but below that they lose or inflate it: a body 0.3 px
+semi-axis spans 8 render pixels, and lose or inflate it below that: a body 0.3 px
 across disappeared, and one 0.8 px across came out half again too bright. So a body whose
 largest semi-axis is under 8 render pixels is drawn on a grid fine enough that the
 semi-axis spans at least 128 fine pixels, and each render pixel takes the mean of its fine
 pixels. The body then keeps its disc-integrated light to 0.05%, the exact fraction of
 each pixel its outline covers, and its haze halo. A body under a pixel across reaches the
-camera as a star does, its image shaped by the PSF and not by its outline, so its light
+camera as a star does, its image shaped by the PSF alone, so its light
 moves into a point mass at its center of light, deposited the way a star's is. All of
 the light goes to the point mass when the largest semi-axis is 0.5 detector pixel or less,
 none at 1 pixel or more, and the share falls linearly between. Both ways of drawing the
