@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 import pytest
 from scipy.signal import fftconvolve
+from starcat import Star as CatalogStar
 from tests.spindoctor.sim.scenes import (
     frame_scene,
     quiet_instrument_defaults,
@@ -41,8 +42,10 @@ from spindoctor.sim.render.radiance.sky import (
     render_sky_counts,
 )
 from spindoctor.sim.render.radiance.stars import (
+    STAR_COLOR_REFERENCE_BV,
     clear_star_caches,
     render_stars,
+    total_flux_for_vmag,
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth import Star, sky_counts_law
@@ -591,3 +594,65 @@ def test_no_psf_sky_stars_on_a_fine_grid_match_the_detector_grid_render() -> Non
     fine = _flat_sky_plane(4)
     coarse = _flat_sky_plane(1)
     assert np.allclose(fine, coarse, rtol=1e-9, atol=1e-12)
+
+
+def _bmv(spectral_class: str) -> float:
+    """The B-V that the star catalog gives a spectral class."""
+    value = CatalogStar.bmv_from_sclass(spectral_class)
+    assert value is not None
+    return float(value)
+
+
+def _deposited_flux(spectral_class: str, color_mag_per_bv: float) -> float:
+    """The total flux a magnitude 8 star of one spectral class deposits at a coefficient."""
+    clear_star_caches()
+    _plane, _records, info = render_stars(
+        np.zeros((32, 32)),
+        [Star(v=16.0, u=16.0, vmag=8.0, spectral_class=spectral_class)],
+        0.0,
+        shift_u=0.0,
+        zero_point=1.0e7,
+        exposure_sec=1.0,
+        psf_sigma=1.0,
+        grid=RenderGrid((32, 32)),
+        color_mag_per_bv=color_mag_per_bv,
+    )
+    return float(info[0]['total_flux'])
+
+
+def test_two_stars_of_equal_magnitude_render_apart_by_the_coefficient_times_their_colors() -> None:
+    """A red and a blue star of one V magnitude differ by 10**(0.4 k) times their B-V gap."""
+    coefficient = 0.35
+    gap = _bmv('K5') - _bmv('A0')
+    ratio = _deposited_flux('K5', coefficient) / _deposited_flux('A0', coefficient)
+    assert ratio == pytest.approx(10.0 ** (0.4 * coefficient * gap), rel=1e-12)
+
+
+@pytest.mark.parametrize('coefficient', [-0.5, 0.3, 1.2])
+def test_a_star_at_the_reference_color_is_unchanged_by_any_coefficient(
+    coefficient: float,
+) -> None:
+    """A star whose B-V is 0.65 renders as it does at a coefficient of 0."""
+    assert _bmv('G4') == pytest.approx(STAR_COLOR_REFERENCE_BV)
+    assert _deposited_flux('G4', coefficient) == pytest.approx(
+        _deposited_flux('G4', 0.0), rel=1e-12
+    )
+
+
+def test_a_coefficient_of_zero_deposits_the_flux_of_the_magnitude_alone() -> None:
+    """With the coefficient at 0, a star's flux is the zero point times its magnitude's."""
+    assert _deposited_flux('M2', 0.0) == total_flux_for_vmag(
+        8.0, zero_point=1.0e7, exposure_sec=1.0
+    )
+
+
+def test_a_scene_detector_key_sets_the_coefficient_of_its_stars() -> None:
+    """A scene's ``detector.star_color_mag_per_bv`` reaches the star renderer."""
+    flux = {}
+    for coefficient in (0.0, 0.4):
+        scene = _star_scene('coiss_nac', stars=[star_entry(32.5, 32.5, 6.2, spectral_class='M2')])
+        scene['detector'] = {**scene['detector'], 'star_color_mag_per_bv': coefficient}
+        clear_render_caches()
+        flux[coefficient] = render_scene(scene, source='defaults')[1]['star_info'][0]['total_flux']
+    gap = _bmv('M2') - STAR_COLOR_REFERENCE_BV
+    assert flux[0.4] / flux[0.0] == pytest.approx(10.0 ** (0.4 * 0.4 * gap), rel=1e-9)

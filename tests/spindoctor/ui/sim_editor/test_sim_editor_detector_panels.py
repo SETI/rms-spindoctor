@@ -382,6 +382,7 @@ _CHECKABLE_KEYS = (
     'exposure_ref_sec',
     'quantization',
     'missing_data_rate',
+    'star_color_mag_per_bv',
 )
 
 
@@ -429,6 +430,7 @@ def test_checking_a_detector_row_keeps_the_renderers_values(model: Any, key: str
         'signal_full_scale_frac',
         'exposure_ref_sec',
         'missing_data_rate',
+        'star_color_mag_per_bv',
     ],
 )
 @pytest.mark.parametrize('end', ['minimum', 'maximum'])

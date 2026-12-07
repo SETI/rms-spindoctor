@@ -385,6 +385,16 @@ navigator keeps using the camera's own level, so a scene can show how navigation
 with a detector that saturates early. A calibrated frame has no saturation level for the
 navigator to use.
 
+The detector group also has a star color row, the number of magnitudes brighter that
+each star renders per magnitude of its color above the Sun's. Stars are cataloged by
+their visual magnitude, but a camera that reaches into the red records a red star
+brighter than a blue star of the same visual magnitude. A star's color comes from its
+spectral class, and a star whose class the scene leaves out has the Sun's. At the default of 0 every star
+renders by its visual magnitude alone. At 0.3, a star whose color index is 1 above the
+Sun's renders 0.3 magnitudes brighter. The navigator is not told this value, so the
+scene shows how navigation copes with stars whose brightness differs from the
+catalog's.
+
 Planting defects in a scene
 ===========================
 

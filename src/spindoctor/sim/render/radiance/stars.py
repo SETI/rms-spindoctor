@@ -46,12 +46,16 @@ from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayFloatType
 
 __all__ = [
+    'STAR_COLOR_REFERENCE_BV',
     'clear_star_caches',
     'deposit_reach',
     'point_deposit',
     'render_stars',
     'total_flux_for_vmag',
 ]
+
+#: The B-V at which a camera's star zero point is stated: a solar-color star.
+STAR_COLOR_REFERENCE_BV = 0.65
 
 
 def total_flux_for_vmag(vmag: float, *, zero_point: float, exposure_sec: float) -> float:
@@ -354,6 +358,8 @@ class _StarDraw:
         deposit: The point-mass deposit for the render's PSF.
         zero_point: Flux a magnitude-0 star deposits per second.
         exposure_sec: The integration time in seconds.
+        color_mag_per_bv: How many magnitudes brighter a star renders per magnitude of
+            B-V above :data:`STAR_COLOR_REFERENCE_BV`.
         margin: How many pixels the plane extends past the frame on each side.
         rendered_sigma: The PSF core sigma in render pixels.
         psf_half: The hit-test half-window in render pixels.
@@ -365,6 +371,7 @@ class _StarDraw:
     deposit: _PointDeposit
     zero_point: float
     exposure_sec: float
+    color_mag_per_bv: float
     margin: int
     rendered_sigma: float
     psf_half: int
@@ -439,8 +446,18 @@ def _render_one_star(
     # (positive = fainter); the catalog vmag stays what the navigator sees.
     vmag = star.vmag if star.vmag is not None else 8.0
     delta_mag = float(declared_value(star_params, 'delta_mag'))
+    # The camera's color coefficient brightens a star by its own B-V above the
+    # reference color, which the record holds as the two Johnson magnitudes' difference.
+    # The companion shares the primary's color.
+    # The shared record builder always sets both magnitudes.
+    mag_b, mag_v = star.johnson_mag_b, star.johnson_mag_v
+    color_mag = 0.0
+    if mag_b is not None and mag_v is not None:
+        color_mag = -draw.color_mag_per_bv * (mag_b - mag_v - STAR_COLOR_REFERENCE_BV)
     total = total_flux_for_vmag(
-        float(vmag) + delta_mag, zero_point=draw.zero_point, exposure_sec=draw.exposure_sec
+        float(vmag) + delta_mag + color_mag,
+        zero_point=draw.zero_point,
+        exposure_sec=draw.exposure_sec,
     )
     draw.deposit(
         img,
@@ -464,7 +481,7 @@ def _render_one_star(
         angle = np.radians(float(declared_value(companion, 'angle_deg')))
         comp_dmag = float(declared_value(companion, 'delta_mag'))
         comp_total = total_flux_for_vmag(
-            float(vmag) + delta_mag + comp_dmag,
+            float(vmag) + delta_mag + color_mag + comp_dmag,
             zero_point=draw.zero_point,
             exposure_sec=draw.exposure_sec,
         )
@@ -507,6 +524,7 @@ def _render_stars_cached(
     shift_u: float,
     zero_point: float,
     exposure_sec: float,
+    color_mag_per_bv: float,
     psf_sigma: float,
     rotation_deg: float,
     grid: RenderGrid,
@@ -534,6 +552,7 @@ def _render_stars_cached(
         deposit=point_deposit(grid, psf_sigma),
         zero_point=zero_point,
         exposure_sec=exposure_sec,
+        color_mag_per_bv=color_mag_per_bv,
         margin=margin,
         rendered_sigma=rendered_sigma,
         # The hit-test half-window records the rendered star extent (a few sigma of
@@ -572,6 +591,7 @@ def render_stars(
     exposure_sec: float,
     psf_sigma: float,
     grid: RenderGrid,
+    color_mag_per_bv: float = 0.0,
     rotation_deg: float = 0.0,
     catalog_scatter_px: float = 0.0,
     catalog_scatter_seed: int = 0,
@@ -603,6 +623,10 @@ def render_stars(
         psf_sigma: The scene PSF core sigma the stars render at (detector pixels),
             recorded in the hit-test metadata.
         grid: The render grid of ``point_plane``.
+        color_mag_per_bv: The camera's color coefficient: how many magnitudes brighter a
+            star renders per magnitude of its B-V above
+            :data:`STAR_COLOR_REFERENCE_BV`.  A star's B-V is the one its record gives
+            from its spectral class.  0 renders every star by its magnitude alone.
         rotation_deg: Camera-roll angle (degrees) applied before the shift,
             modeling a pointing rotation the star techniques recover.  It turns
             the stars about the frame's center, ``(size_v / 2, size_u / 2)`` in
@@ -627,6 +651,7 @@ def render_stars(
         shift_u=shift_u,
         zero_point=zero_point,
         exposure_sec=exposure_sec,
+        color_mag_per_bv=color_mag_per_bv,
         psf_sigma=psf_sigma,
         rotation_deg=rotation_deg,
         grid=grid,
