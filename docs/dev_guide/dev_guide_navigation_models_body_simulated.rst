@@ -36,9 +36,13 @@ while the terminator cuts *across* the disc where the lit hemisphere meets the u
 The prediction follows the SPICE-backed model's brightness: it adds 0.05 to the Lambert
 brightness over the whole body, so the night side is a 0.05 pedestal under a lit maximum of
 1.05, and a body with no lit pixel is a flat 0.01. The brightness does not mark the lit
-region, so the body mask comes from the geometry: the pixels the outline touches, lit or not
-(:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` for an ellipsoid, the mesh
-renderer's coverage for a mesh). The simulated image itself keeps its night side black. The limb keeps the silhouette
+region, so the body mask comes from the geometry. The coverage is the share of each pixel
+that lies inside the body's outline, lit or not: 1 inside the disc, a fraction on the limb,
+and 0 off the body. It is the share of the pixel's 4 by 4 subpixel centers that fall inside
+the outline (:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` for an ellipsoid,
+the mesh renderer's coverage for a mesh). The body mask is the set of pixels whose coverage
+is above 0, the pixels touched by the outline. The simulated image itself keeps its night side
+black. The limb keeps the silhouette
 boundary pixels whose mean angle of incidence is below 90 deg, the rule the SPICE-backed
 model uses for its lit region
 (:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_lit` for an ellipsoid). The terminator
@@ -328,9 +332,9 @@ Call path traced through
    :data:`~spindoctor.nav_model.nav_model_body.BODY_DISC_MAX_OVERFLOW_FRACTION`, construct
    one :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_DISC`
    :class:`~spindoctor.feature.feature.NavFeature` carrying the cropped template image, the
-   cropped mask, the predicted center, the subject range, the overflow fraction, and a
-   :class:`~spindoctor.feature.flags.BodyDiscFlags` with the operator-supplied body name
-   and that overflow.
+   cropped mask, the cropped coverage, the predicted center, the subject range, the
+   overflow fraction, and a :class:`~spindoctor.feature.flags.BodyDiscFlags` with the
+   operator-supplied body name and that overflow.
 3. When the predicted diameter clears the blob floor and the overflow fraction is at most
    ``blob_max_overflow_fraction``, append a BODY_BLOB built by the shared blob-feature
    helper on :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`, which
@@ -362,16 +366,21 @@ Call path traced through
    (arc fraction, catalog albedo-variation penalty, ``sin(phase)`` cap) -- so a
    high-phase simulated terminator can be dropped by the downstream reliability gate
    exactly as a real one would be.
-6. Reliability on the disc feature is the share of the disc template that no nearer
-   sibling hides, ``1.0`` for an unoccluded body (the rendered template is exact by
-   construction and the correlation technique carries its own quality diagnostics),
+6. Reliability on the disc feature is the share of the disc template's pixels that no
+   nearer sibling covers whole, ``1.0`` for an unoccluded body (the rendered template is
+   exact by construction and the correlation technique carries its own quality
+   diagnostics),
    while the blob carries the shared detection-SNR reliability from the base class.
    Body-body occlusion is resolved from the sibling bodies' idealized geometry: each
    model instance receives the OTHER bodies of the same navigator view, and a
    sibling occludes only when both bodies carry an explicit ``range_km`` and the
    sibling's is strictly nearer -- the navigator-side mirror of the renderer's rule
    that overlapping bodies must all declare their depth.  The disc template leaves out
-   the pixels a nearer sibling hides.
+   the pixels that a nearer sibling covers whole.  A pixel that it covers only in part
+   keeps this body's light, since the image holds this body's share of that pixel, and
+   the composite template gives it the share left open by the nearer body's coverage
+   (see :ref:`body-disc-composite`).  The limb and terminator arcs and the visible lit
+   fraction leave out every pixel that a nearer sibling touches.
 
 Examples
 ========
