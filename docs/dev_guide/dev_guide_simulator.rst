@@ -4255,7 +4255,8 @@ outcomes.
 
 One scene, ``huygens_gap_catalog``, takes its features straight from the ring
 catalog in km through the catalog importer, every radial and inclination mode
-included, and a test holds the scene's features to the importer's output.
+included, and a test holds the scene's features to the importer's output. It is
+drawn in perspective from the scene's range, as a real camera sees it.
 
 These frames take longer to render and navigate than the rest of the catalog,
 most of it in the ring renderer at the oversampling the detector chain's blur
