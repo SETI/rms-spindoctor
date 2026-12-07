@@ -29,7 +29,9 @@ Scene classes
   noise_sweep                 - a fixed scene at varying read-noise level
   smear_sweep                 - varying star smear
   range_sweep                 - a body at varying apparent size / distance
-  multi_body_geometry         - controlled multi-body arrangements
+  multi_body_geometry         - controlled multi-body arrangements, among
+                                them a predicted moon beside a bright moon
+                                the navigator is not told about
   algorithmic_invariants      - clean planted-offset scenes for unit recovery
   regression                  - pinned scenes reproducing fixed defects
   artifact_sweep              - planted-offset scenes under modest structured
@@ -39,7 +41,9 @@ Scene classes
   star_confounder             - one/two/three navigable stars in fields of
                                 non-navigable confounders (the 1/2/3-star lock
                                 regimes), plus a saturated-star and a double-star
-                                scene; the navigator recovers the offset within a
+                                scene, and a star field beside a moon under
+                                a pixel across that the navigator is not told
+                                about; the navigator recovers the offset within a
                                 tolerance that absorbs any centroid bias
   ring_system                 - optical-depth ring systems exercising the
                                 perturbed-orbit and clutter machinery: a
@@ -478,6 +482,13 @@ smooth (ellipsoidal) limit (mesh_lumpiness 0.0) for a shape mismatch, or to
 predict the same body at a different pose_euler_deg for a pose disagreement.
 The override never changes the center, so the predicted body stays at the
 unshifted position the planted offset is measured from.
+
+A body set navigable: false is drawn, and it hides what lies behind it, but
+the boundary filter leaves it out of nav_params, so the navigator never
+models it, like a moon missing from the navigator's body list.  The render's
+truth records the flag for every body.  A body may be smaller than a pixel:
+it carries the light its whole disc reflects, and below a pixel across that
+light is spread by the PSF as a star's is.
 
 The planted offset_v/offset_u is applied as the rendered offset, so a navigator
 predicting the unshifted geometry must recover it.

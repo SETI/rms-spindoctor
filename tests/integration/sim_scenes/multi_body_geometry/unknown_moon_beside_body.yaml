@@ -1,0 +1,45 @@
+schema_version: 2
+scene_name: unknown_moon_beside_body
+instrument: coiss_nac
+size_v: 128
+size_u: 128
+random_seed: 42
+exposure_sec: 1.0
+# A predicted moon with a bright moon beside it that the navigator does not know
+# about: UNKNOWN, 14 px across and set navigable: false, sits 13 px past
+# DIONE's limb.  Over the 24 draws that sim_truth.py describes the unknown moon
+# captures neither the disc correlation, the limb fit, nor the blob: each
+# technique's answer on the committed draw is the same to 0.0002 px with the
+# moon removed.  The fused error is the pull toward the Sun that the navigator's
+# Lambert template gives a lunar-Lambert disc (#1110), held to a band around it
+# as sim_truth.py describes.
+bodies:
+  - name: DIONE
+    center_v: 64.0
+    center_u: 50.0
+    semi_a_px: 20.0
+    semi_b_px: 20.0
+    semi_c_px: 20.0
+    illumination_angle: 20.0
+    phase_angle: 30.0
+    range_km: 700000.0
+  - name: UNKNOWN
+    center_v: 60.0
+    center_u: 90.0
+    semi_a_px: 7.0
+    semi_b_px: 7.0
+    semi_c_px: 7.0
+    illumination_angle: 20.0
+    phase_angle: 30.0
+    range_km: 500000.0
+    navigable: false
+artifacts:
+  instrument_defaults: [noise]
+offset_v: 1.37
+offset_u: -0.84
+offset_rotation_deg: 0.0
+expected:
+  status: success
+  confidence_tier: medium
+  known_offset_error_px: 0.386
+  known_offset_error_tol_px: 0.051
