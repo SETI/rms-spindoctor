@@ -519,7 +519,10 @@ center, the opening angles toward the camera (``opening_deg_obs``) and toward th
 from a camera very far away, and every circular orbit is drawn as an ellipse around the
 same center. With ``perspective``, the rings are drawn as a camera at the section's
 ``range_km`` sees them: the near side of the rings looks larger than the far side, and
-circular orbits of different radii are drawn as ellipses with different centers. A
+circular orbits of different radii are drawn as ellipses with different centers when
+the view is inclined and the whole orbit lies in front of the camera. An orbit that
+reaches the camera's own distance is cut off there, and a face-on view centered on the
+rings still draws concentric circles. A
 perspective ring system also needs ``km_per_pixel``, the size of one pixel in kilometers
 at the distance of the ring center. Perspective matters most in a close view of a whole
 ring system, where the two projections can place an edge tens of pixels apart.

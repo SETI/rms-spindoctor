@@ -485,3 +485,25 @@ def test_an_edge_beside_the_perspective_horizon_has_finite_normals() -> None:
     assert normals.shape[0] > 0
     assert np.isfinite(normals).all()
     assert (normals[:, 0] < 0.0).all()
+
+
+def test_a_border_pixel_with_no_resolved_direction_is_no_vertex() -> None:
+    """Every predicted vertex has a unit normal, and the border mask agrees with them.
+
+    Only the last row of this grid meets the ring plane, so its central border pixel
+    has no neighbor on the plane along either axis and no outward direction to give.
+    """
+    feature = {**_feature_params(), 'orbit': {'a_px': 269.0, 'ae_px': 0.0, 'long_peri_deg': 0.0}}
+    prediction = create_predicted_ring_feature(
+        (40, 40),
+        _typed_feature(feature),
+        center_v=49.0,
+        center_u=20.5,
+        projection=RingProjection(45.0, 0.0, distance=10.0),
+        km_per_pixel=1.0,
+    )
+    for edge in prediction.edges:
+        lengths = np.hypot(edge.normals_vu[:, 0], edge.normals_vu[:, 1])
+        np.testing.assert_allclose(lengths, 1.0, rtol=1e-12)
+        assert int(edge.mask.sum()) == edge.vertices_vu.shape[0]
+        assert edge.orbit_partials_px.shape[0] == edge.vertices_vu.shape[0]

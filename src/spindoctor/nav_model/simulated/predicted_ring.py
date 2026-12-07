@@ -250,7 +250,17 @@ def _edge_from_diff(
     vertices_vu = np.stack([vs.astype(np.float64), us.astype(np.float64)], axis=1)
     normals = np.stack([grad_v[vs, us], grad_u[vs, us]], axis=1)
     norms = np.hypot(normals[:, 0], normals[:, 1])
-    norms[norms == 0.0] = 1.0
+    # A border pixel whose neighbors along both axes are off the plane has no resolved
+    # outward direction; it is no vertex of the edge.
+    resolved = norms > 0.0
+    if not resolved.all():
+        mask = mask.copy()
+        mask[vs[~resolved], us[~resolved]] = False
+        vertices_vu = vertices_vu[resolved]
+        normals = normals[resolved]
+        norms = norms[resolved]
+        vs = vs[resolved]
+        us = us[resolved]
     normals_vu = normals / norms[:, None]
     partials = _orbit_partials(lam[vs, us], orbit, epoch=epoch, time=time) / norms[:, None]
     return RingEdgePredicted(
