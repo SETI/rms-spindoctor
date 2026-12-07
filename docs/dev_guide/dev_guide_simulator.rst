@@ -4819,7 +4819,8 @@ A body only a few render pixels across is drawn on a fine grid of its own. The
 ellipsoid and mesh rasterizers keep a body's light to about a percent once its largest
 semi-axis spans 8 render pixels, and lose or inflate it below that: a body 0.3 px
 across disappeared, and one 0.8 px across came out half again too bright. So a body whose
-largest semi-axis is under 8 render pixels is drawn on a grid fine enough that the
+largest semi-axis is under 8 render pixels, or under 1 detector pixel however fine the
+render grid is, is drawn on a grid fine enough that the
 semi-axis spans at least 128 fine pixels, and each render pixel takes the mean of its fine
 pixels. A drawing box that would hold more than 4 million fine pixels takes a coarser
 grid, which bounds the memory. That limit reaches only a body with a semi-axis under

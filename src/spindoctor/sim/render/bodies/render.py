@@ -381,7 +381,7 @@ def render_single_body(
     center_v = (size_v / 2.0 if body.center_v is None else body.center_v) + shift_v
     center_u = (size_u / 2.0 if body.center_u is None else body.center_u) + shift_u
 
-    if is_small_body(body) and not on_fine_grid:
+    if is_small_body(body, grid) and not on_fine_grid:
         reach_px, body_reach_px = _small_body_reach(
             body, body_streams_seed=body_streams_seed, body_index=body_index, grid=grid
         )

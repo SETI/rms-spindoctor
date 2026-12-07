@@ -103,10 +103,28 @@ def test_the_light_does_not_jump_where_the_point_mass_share_changes(limit: float
     assert below == pytest.approx(above, rel=1e-3)
 
 
-def test_a_point_like_body_makes_the_image_of_a_star() -> None:
-    """A body 0.2 px across, lit full on, blurs to the image a star at its place makes."""
-    body = _frame(_sphere(0.1, 0.0), optics=True).signal
-    star_scene = body_scene(size=_SIZE)
+@pytest.mark.parametrize(
+    ('radius', 'frame_keys'),
+    [
+        (0.1, {}),
+        (0.1, {'optics': {'psf': {'sigma_v': 0.8, 'sigma_u': 0.8}}}),
+        (0.4, {'oversample': 32}),
+    ],
+    ids=['detector_grid', 'psf_oversampled', 'oversample_32'],
+)
+def test_a_point_like_body_makes_the_image_of_a_star(
+    radius: float, frame_keys: dict[str, Any]
+) -> None:
+    """A body under a pixel across, lit full on, makes the image a star at its place makes.
+
+    The PSF case renders 4 times finer than the detector and deposits the point mass on
+    that grid.  At 32 times finer, a body 0.8 px across spans 25 render pixels and is
+    still drawn as a point mass.
+    """
+    body_entry = _sphere(radius, 0.0)
+    body_entry.update(frame_keys)
+    body = _frame(body_entry, optics=True).signal
+    star_scene = body_scene(size=_SIZE, **frame_keys)
     star_scene['bodies'] = []
     star_scene['stars'] = [star_entry(_CENTER_V, _CENTER_U, 5.0)]
     star = _frame(star_scene, optics=True).point_e

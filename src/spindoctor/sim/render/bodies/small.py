@@ -4,7 +4,8 @@ The ellipsoid and mesh rasterizers keep a body's light to about a percent once i
 largest semi-axis spans several render pixels, but they lose or inflate the light of a
 smaller body: one a third of a pixel across can vanish, and one a pixel across can come
 out half again too bright.  So a body whose largest semi-axis is under
-:data:`FINE_GRID_SEMI_AXIS_PX` render pixels is drawn by :func:`render_small_body` on a
+:data:`FINE_GRID_SEMI_AXIS_PX` render pixels, or under :data:`RESOLVED_SEMI_AXIS_PX`
+detector pixels, is drawn by :func:`render_small_body` on a
 grid of its own, finer than the render grid by a whole factor chosen so that its largest
 semi-axis spans at least :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels, unless the
 box would then pass :data:`FINE_GRID_MAX_PIXELS` fine pixels.  Each render
@@ -84,16 +85,20 @@ RESOLVED_SEMI_AXIS_PX = 1.0
 BodyDrawer = Callable[..., tuple[NDArrayBoolType, dict[str, Any]]]
 
 
-def is_small_body(body: Body) -> bool:
+def is_small_body(body: Body, grid: RenderGrid) -> bool:
     """Whether a body on the render grid is drawn on a fine grid of its own.
 
     Parameters:
         body: The body, its semi-axes on the render grid.
+        grid: The render grid.
 
     Returns:
-        True when its largest semi-axis is under :data:`FINE_GRID_SEMI_AXIS_PX`.
+        True when its largest semi-axis is under :data:`FINE_GRID_SEMI_AXIS_PX` render
+        pixels, or under :data:`RESOLVED_SEMI_AXIS_PX` detector pixels, so that part of
+        its light goes into a point mass however fine the render grid is.
     """
-    return max(body.semi_axes_px()) < FINE_GRID_SEMI_AXIS_PX
+    semi_axis = max(body.semi_axes_px())
+    return semi_axis < FINE_GRID_SEMI_AXIS_PX or grid.to_detector(semi_axis) < RESOLVED_SEMI_AXIS_PX
 
 
 def point_source_share(semi_axis_px: float) -> float:
