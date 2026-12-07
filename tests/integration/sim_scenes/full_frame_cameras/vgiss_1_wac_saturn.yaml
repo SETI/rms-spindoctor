@@ -80,15 +80,16 @@ bodies:
     photometric_law: minnaert
     minnaert_k: 0.75
     normal_albedo: 0.357
+sun:
+  illumination_angle: 306.66934
+  phase_angle: 13.0
 ring_system:
   range_km: 21700000.0
   km_per_pixel: 1274.4
-  phase_deg: 13.0
   geometry:
     center_v: 540.0
     center_u: 520.0
     opening_deg_obs: 8.64
-    opening_deg_sun: 3.63
     node_deg: -58.6
   features:
     - name: C_RING

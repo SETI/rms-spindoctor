@@ -69,6 +69,7 @@ from spindoctor.sim.render.radiance.compositing import (
 from spindoctor.sim.render.radiance.sky import faint_sky_cutoff_mag, render_sky_counts
 from spindoctor.sim.render.radiance.stars import render_stars
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
+from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid
 from spindoctor.sim.render.roll import Pointing, roll_body, scene_pointing
 from spindoctor.sim.render.stages import RadianceLayers, RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value, set_mapping
@@ -393,7 +394,9 @@ def _place_ring_system(
     The pointing error places the system's center as it places a body's, the
     parallax taken at the system's range (see
     :meth:`~spindoctor.sim.render.roll.Pointing.place`), and the roll adds to the node
-    angle, which turns the whole projected pattern.
+    angle, which turns the whole projected pattern.  The scene's Sun lights the
+    system, turned by the roll as a body's light is, and the planet the system names
+    casts its shadow on it.
 
     Parameters:
         frame: The frame, which carries the scene, the grid, and the margin.
@@ -417,6 +420,9 @@ def _place_ring_system(
         float(value_or(geometry.center_u, pointing.center_u)),
         range_km=None if range_km is None else float(range_km),
     )
+    sun = scene.sun
+    illumination_deg = 0.0 if sun is None else float(declared_value(sun, 'illumination_angle'))
+    phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
     # The margin moves the frame's first pixel into the planes.
     margin = frame.margin
     return render_ring_system(
@@ -425,11 +431,42 @@ def _place_ring_system(
         center_v=render_center_v + (pointing.shift_v + margin),
         center_u=render_center_u + (pointing.shift_u + margin),
         node_deg=node_deg,
+        illumination_angle_deg=illumination_deg - pointing.roll_deg,
+        phase_angle_deg=phase_deg,
+        planet=_ring_planet(scene, frame.grid),
         time=float(declared_value(scene, 'time')),
         epoch=float(declared_value(scene, 'ring_epoch')),
         grid=frame.grid,
         spokes_seed=spokes_seed,
     )
+
+
+def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
+    """Return the planet the ring system names, in render-grid units.
+
+    The scene's rules put the planet at the ring system's center, with its pole on the
+    ring pole and a circular equator, so its polar semi-axis ``semi_a_px`` and its
+    equatorial semi-axis ``semi_b_px`` give it whole.
+
+    Parameters:
+        scene: The scene.
+        grid: The render grid.
+
+    Returns:
+        The planet, or None when the ring system names none.
+    """
+    ring_system = scene.ring_system
+    if ring_system is None or ring_system.planet is None:
+        return None
+    name = ring_system.planet.upper()
+    for index, body in enumerate(scene.bodies or ()):
+        if body.name_at(index).upper() == name:
+            semi_a, semi_b, _ = body.semi_axes_px()
+            shape = Spheroid(
+                equatorial_radius=grid.to_render(semi_b), polar_radius=grid.to_render(semi_a)
+            )
+            return RingPlanet(name=name, shape=shape)
+    raise AssertionError(f'the scene rules require the ring planet {name!r} as a body')
 
 
 def _radiance_layers(

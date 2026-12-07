@@ -28,9 +28,8 @@ from spindoctor.ui.sim_editor.ring import RING_FEATURE_SUB_PANELS
 _FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
 # A ring system that sets a key of every block its panels edit.
 _FULL_RING_SYSTEM: dict[str, Any] = {
-    'geometry': {'opening_deg_obs': 30.0, 'opening_deg_sun': 20.0, 'center_v': 40.0},
+    'geometry': {'opening_deg_obs': 30.0, 'center_v': 40.0},
     'range_km': 5.0e5,
-    'phase_deg': 20.0,
     'azimuthal': {
         'spokes': {
             'count': 3,
@@ -113,7 +112,7 @@ def test_an_added_ring_sets_only_its_required_keys(model: Any) -> None:
     model.apply_scene(dict(_FRAME))
     model.object_tabs.add_ring()
     assert model.sim_params['ring_system'] == {
-        'geometry': {'opening_deg_obs': 90.0, 'opening_deg_sun': 90.0},
+        'geometry': {'opening_deg_obs': 90.0},
         'features': [
             {
                 'name': 'Ring1',

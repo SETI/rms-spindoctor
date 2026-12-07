@@ -208,12 +208,10 @@ _FULL_SCENE: dict[str, Any] = {
             'center_v': 64.0,
             'center_u': 64.0,
             'opening_deg_obs': 35.0,
-            'opening_deg_sun': 25.0,
             'node_deg': 20.0,
         },
         'range_km': 2000.0,
         'km_per_pixel': 100.0,
-        'phase_deg': 40.0,
         'features': [
             {
                 'name': 'RingA',
@@ -250,7 +248,6 @@ _FULL_SCENE: dict[str, Any] = {
         ],
         'azimuthal': {
             'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
-            'shadow': {'start_deg': 100.0, 'extent_deg': 40.0, 'darkness': 0.9},
             'spokes': {
                 'count': 3,
                 'r_inner_px': 90.0,

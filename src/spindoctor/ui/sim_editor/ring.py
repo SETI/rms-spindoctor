@@ -38,7 +38,7 @@ from typing import Any
 from PyQt6.QtWidgets import QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
+from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, default_body_name
 from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature, RingFeatureEntry, RingSystem
 from spindoctor.sim.scene.validate import parse_scene
@@ -56,6 +56,7 @@ __all__ = [
     'RingSystemPanel',
     'ring_feature_effective_values',
     'ring_feature_unavailable',
+    'ring_planet_choices',
     'ring_system_effective_values',
     'scene_ring_features',
 ]
@@ -112,6 +113,25 @@ def _shape_blocks() -> tuple[tuple[type, tuple[str, ...]], ...]:
         if keys:
             blocks.append((member, keys))
     return tuple(blocks)
+
+
+def ring_planet_choices(scene: Mapping[str, Any]) -> list[str]:
+    """The bodies offered for ``ring_system.planet``: each body's name, as validation reads it.
+
+    Parameters:
+        scene: The scene being edited.
+
+    Returns:
+        The names, in scene order.
+    """
+    bodies = scene.get('bodies')
+    if not isinstance(bodies, list):
+        return []
+    return [
+        str(body['name']) if 'name' in body else default_body_name(index)
+        for index, body in enumerate(bodies)
+        if isinstance(body, dict)
+    ]
 
 
 def scene_ring_features(scene: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -434,6 +454,7 @@ class RingSystemPanel(BlockPanel):
             scene=scene,
             on_edit=on_edit,
             title='Ring system',
+            choices={'planet': ring_planet_choices},
         )
         self.controls.edited.connect(self._tie_spokes)
 

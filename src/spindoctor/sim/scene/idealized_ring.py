@@ -92,7 +92,6 @@ class RingSystemGeometry:
         center_v: The ring system center's v, in pixels.
         center_u: The ring system center's u, in pixels.
         opening_deg_obs: The ring plane's opening angle toward the observer, in degrees.
-        opening_deg_sun: The ring plane's opening angle toward the Sun, in degrees.
         node_deg: The sky position angle of the ascending node, in degrees.
     """
 
@@ -119,14 +118,6 @@ class RingSystemGeometry:
         'sky-plane circles.',
         editor=EditorHint(minimum=-89.9, maximum=90.0, decimals=1),
         label='Opening angle to observer (deg)',
-    )
-    opening_deg_sun: OpeningAngle = required(
-        'idealized',
-        "The ring plane's opening angle toward the Sun, in degrees, in (-90, 90]. A sign "
-        "opposite the observer's lights the far side, so moderate optical depths glow "
-        'and high ones go dark.',
-        editor=EditorHint(minimum=-89.9, maximum=90.0, decimals=1),
-        label='Opening angle to Sun (deg)',
     )
     node_deg: Float | None = optional(
         'idealized',
@@ -490,14 +481,15 @@ class IdealizedRingSystem:
     """The keys of the ``ring_system`` block that a real pipeline could know.
 
     These are the shared projection geometry, the system's range and pixel scale, which
-    SPICE gives, the phase angle, and the catalog features.
+    SPICE gives, the planet the rings circle, and the catalog features.  The scene's
+    ``sun`` lights the rings.
 
     Parameters:
         geometry: The ring plane's projection onto the frame.
         features: The radial optical-depth features.
         range_km: The ring system's distance from the observer, in km.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel.
-        phase_deg: The phase angle the photometry is evaluated at, in degrees.
+        planet: The name of the body the rings circle.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -528,11 +520,14 @@ class IdealizedRingSystem:
         editor=EditorHint(minimum=0.001, maximum=1.0e9, decimals=3),
         label='Scale (km/px)',
     )
-    phase_deg: PhaseAngle | None = optional(
+    planet: Str | None = optional(
         'idealized',
-        'The phase angle the ring photometry is evaluated at, in degrees.',
-        default=0.0,
-        editor=EditorHint(minimum=0.0, maximum=180.0, decimals=1),
+        'The name of the body the rings circle. The planet casts its shadow on the '
+        "rings, and the rings cast theirs on the planet, both from the scene's ``sun``. "
+        'The planet is an ellipsoid body centered on the ring system at its range, with '
+        'its equator in the ring plane and equal semi-axes ``semi_b_px`` and '
+        '``semi_c_px``.',
+        when_absent='no planet: the rings cast no shadow, and receive none',
     )
 
     def __post_init__(self) -> None:

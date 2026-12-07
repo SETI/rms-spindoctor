@@ -656,6 +656,7 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
     """
     import numpy as np
 
+    from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
     from spindoctor.sim.shared.ring import ring_plane_from_sky
 
     size = 220
@@ -721,11 +722,15 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
             'center_v': center_v,
             'center_u': center_u,
             'opening_deg_obs': b_obs,
-            'opening_deg_sun': b_sun,
             'node_deg': node,
         },
         'features': features,
     }
+    # The scene's Sun stands at the drawn elevation above the ring plane.
+    illumination, phase = sun_for_ring_elevation(
+        opening_deg_obs=b_obs, opening_deg_sun=b_sun, node_deg=node
+    )
+    params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
     return params
 
 

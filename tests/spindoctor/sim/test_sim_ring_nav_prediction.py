@@ -53,7 +53,6 @@ def _scene(feature: dict[str, Any], **extra: Any) -> dict[str, Any]:
             _CENTER,
             [feature],
             opening_deg_obs=35.0,
-            opening_deg_sun=25.0,
             node_deg=25.0,
         ),
         **extra,

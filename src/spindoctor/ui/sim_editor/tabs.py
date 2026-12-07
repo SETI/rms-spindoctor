@@ -204,11 +204,12 @@ class ObjectTabs:
     def add_ring(self) -> None:
         """Add a ring feature to the scene, with a ring system if it has none, and show it.
 
-        A new ring system sets only the opening angles, which it requires.  A new feature
+        A new ring system sets only the opening angle toward the observer, which it
+        requires.  A new feature
         sets its name and the keys required by a ringlet.
         """
         ring_system = self._scene().setdefault(
-            'ring_system', {'geometry': {'opening_deg_obs': 90.0, 'opening_deg_sun': 90.0}}
+            'ring_system', {'geometry': {'opening_deg_obs': 90.0}}
         )
         features = ring_system.setdefault('features', [])
         features.append(

@@ -60,10 +60,17 @@ features overlap radially the composed emission uses the tau-weighted mean
 of their ``A/4 * P`` factors over the positive (ringlet) contributions,
 which reduces exactly to the closed form for any single feature.
 
-Truth-side clutter: the ``azimuthal`` block (brightness modulation, a
-planet-shadow wedge, seeded spokes) scales the emitted intensity without
-touching tau or transmission, and the ``moonlets`` list embeds opaque discs
-at the ring's depth, each optionally carrying a propeller tau disturbance.
+Truth-side clutter: the ``azimuthal`` block (brightness modulation and seeded
+spokes) scales the emitted intensity without touching tau or transmission, and
+the ``moonlets`` list embeds opaque discs at the ring's depth, each optionally
+carrying a propeller tau disturbance.
+
+The scene's Sun lights the rings: its elevation above the ring plane gives the
+photometry's ``mu0`` and the lit or unlit face, and its phase angle the phase
+function's.  When the ring system names its planet, the planet's shadow scales the
+emitted intensity by the lit fraction of each pixel, and the rendered maps carry
+what the planet's renderer needs to cast the rings' shadow back on it
+(:mod:`spindoctor.sim.render.rings.shadows`).
 
 Each feature is evaluated only inside its radial annulus: the orbit's exact
 radial bounds, widened by the kind's shape extent and a margin for the pixel
@@ -102,6 +109,15 @@ from spindoctor.sim.render.rings.profiles import (
     feature_breakpoint_radii,
     feature_sloped_band,
     feature_tau,
+)
+from spindoctor.sim.render.rings.shadows import (
+    RingPlanet,
+    RingShadowCaster,
+    RingTauField,
+    planet_shadow_lit_fraction,
+    ring_frame,
+    ring_sun,
+    sun_direction,
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
@@ -146,12 +162,15 @@ class RingSystemMaps:
         depth_km: Observer distance ``range_km - dlos_km`` per pixel, or None
             when the scene gives the system no ``range_km`` (the system then
             has no depth relation to bodies; overlap is a scene error).
+        shadow_caster: What the planet's renderer needs to cast the rings' shadow
+            on it, or None when the system names no planet or draws no features.
     """
 
     intensity: NDArrayFloatType
     transmission: NDArrayFloatType
     mask: NDArrayBoolType
     depth_km: NDArrayFloatType | None
+    shadow_caster: RingShadowCaster | None = None
 
 
 def render_ring_system(
@@ -161,6 +180,9 @@ def render_ring_system(
     center_v: float,
     center_u: float,
     node_deg: float,
+    illumination_angle_deg: float = 0.0,
+    phase_angle_deg: float = 0.0,
+    planet: RingPlanet | None = None,
     time: float = 0.0,
     epoch: float = 0.0,
     grid: RenderGrid,
@@ -182,6 +204,10 @@ def render_ring_system(
         center_u: Ring-system center u on the render grid (offset applied).
         node_deg: Sky position angle of the ascending node, in degrees
             (camera roll already added).
+        illumination_angle_deg: The image-plane direction of the scene's sunlight,
+            in degrees (camera roll already applied, as it is to a body's).
+        phase_angle_deg: The scene Sun's phase angle, in degrees.
+        planet: The planet the rings circle, in render-grid units, or None.
         time: Scene time in TDB seconds (mode-1 pericenter precession).
         epoch: Ring epoch in TDB seconds.
         grid: The render grid.  Radii and widths convert to render pixels through
@@ -199,7 +225,13 @@ def render_ring_system(
     size_u = shape[1]
     geometry = ring_system.geometry
     b_obs = float(geometry.opening_deg_obs)
-    b_sun = float(geometry.opening_deg_sun)
+    frame = ring_frame(opening_deg_obs=b_obs, node_deg=node_deg)
+    sun = ring_sun(
+        sun_direction(
+            illumination_angle_deg=illumination_angle_deg, phase_angle_deg=phase_angle_deg
+        ),
+        frame,
+    )
     zero_maps = RingSystemMaps(
         intensity=np.zeros(shape, dtype=np.float64),
         transmission=np.ones(shape, dtype=np.float64),
@@ -207,7 +239,7 @@ def render_ring_system(
         depth_km=None,
     )
     # An exactly edge-on ring plane (either angle) renders nothing.
-    if b_obs == 0.0 or b_sun == 0.0:
+    if b_obs == 0.0 or sun.z == 0.0:
         return zero_maps
     features = ring_system.features or ()
     moonlets = list(ring_system.moonlets or ())
@@ -215,9 +247,9 @@ def render_ring_system(
         return zero_maps
 
     mu = abs(math.sin(math.radians(b_obs)))
-    mu0 = abs(math.sin(math.radians(b_sun)))
-    lit = (b_obs > 0.0) == (b_sun > 0.0)
-    phase_angle = math.radians(float(declared_value(ring_system, 'phase_deg')))
+    mu0 = sun.mu0
+    lit = (b_obs > 0.0) == (sun.z > 0.0)
+    phase_angle = math.radians(phase_angle_deg)
 
     range_km = ring_system.range_km
     r, lam, radial_scale, y = _ring_plane_grid(
@@ -437,7 +469,7 @@ def render_ring_system(
         transmission.flat[pixels] = pixel_transmission
         mask.flat[pixels] = pixel_mask
 
-    # Azimuthal structure (modulation, planet-shadow wedge, seeded spokes)
+    # Azimuthal structure (modulation, seeded spokes)
     # is albedo/illumination structure: it scales the emitted intensity and
     # leaves the optical depth -- and so the transmission -- untouched.
     azimuthal = ring_system.azimuthal
@@ -472,6 +504,19 @@ def render_ring_system(
         transmission[sub_v, sub_u] = transmission[sub_v, sub_u] * (1.0 - coverage)
         mask[sub_v, sub_u] |= coverage > 0.0
 
+    # The planet's shadow takes the sunlight from the rings and the moonlets in it,
+    # and leaves their optical depth, and so the transmission, as it is.
+    shadow_caster: RingShadowCaster | None = None
+    if planet is not None:
+        intensity *= planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet.shape)
+        shadow_caster = RingShadowCaster(
+            planet_name=planet.name,
+            frame=frame,
+            sun=sun,
+            planet=planet.shape,
+            field=RingTauField(placed=tuple(placed), epoch=epoch, time=time),
+        )
+
     depth_km: NDArrayFloatType | None = None
     if range_km is not None:
         assert y is not None
@@ -485,6 +530,7 @@ def render_ring_system(
         transmission=transmission,
         mask=mask,
         depth_km=depth_km,
+        shadow_caster=shadow_caster,
     )
 
 

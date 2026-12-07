@@ -82,6 +82,12 @@ def _sheet() -> dict[str, Any]:
     return {'kind': 'ringlet', 'tau': 1.0, 'width_px': 200.0, 'orbit': _orbit(_RADIUS - 100.0)}
 
 
+class _LitSystem(dict[str, Any]):
+    """A ``ring_system`` mapping with the Sun's elevation above its plane beside it."""
+
+    opening_deg_sun: float = 90.0
+
+
 def _placed_system(
     features: list[dict[str, Any]],
     *,
@@ -113,14 +119,16 @@ def _placed_system(
         target_v, target_u = _SIZE / 2.0 + 0.5, _SIZE / 2.0 + phase
     else:
         target_v, target_u = _SIZE / 2.0 + phase, _SIZE / 2.0 + 0.5
-    system = ring_system_block(
-        target_v - float(dv[0]),
-        target_u - float(du[0]),
-        features,
-        opening_deg_obs=b_obs,
-        opening_deg_sun=b_sun,
-        node_deg=node_deg,
+    system = _LitSystem(
+        ring_system_block(
+            target_v - float(dv[0]),
+            target_u - float(du[0]),
+            features,
+            opening_deg_obs=b_obs,
+            node_deg=node_deg,
+        )
     )
+    system.opening_deg_sun = b_sun
     return system, (target_u if axis == 'u' else target_v)
 
 
@@ -133,6 +141,7 @@ def _detector_intensity(system: dict[str, Any], *, os: int = 1) -> NDArrayFloatT
         center_v=float(geometry['center_v']) * os,
         center_u=float(geometry['center_u']) * os,
         node_deg=float(geometry['node_deg']),
+        opening_deg_sun=getattr(system, 'opening_deg_sun', None),
         grid=RenderGrid((_SIZE, _SIZE), os),
     )
     reduced: NDArrayFloatType = maps.intensity.reshape(_SIZE, os, _SIZE, os).mean(axis=(1, 3))
@@ -343,10 +352,12 @@ def _reference(system: dict[str, Any], columns: list[int], axis: str = 'u') -> N
     """The middle row's (or, along v, column's) intensity, integrated densely along axis."""
     geometry = system['geometry']
     b_obs = float(geometry['opening_deg_obs'])
-    b_sun = float(geometry['opening_deg_sun'])
+    b_sun = float(getattr(system, 'opening_deg_sun', b_obs))
     mu = abs(math.sin(math.radians(b_obs)))
     mu0 = abs(math.sin(math.radians(b_sun)))
-    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+    # The scene Sun reaches the elevation at the smallest phase angle that can.
+    phase = math.radians(abs(b_obs - b_sun))
+    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, phase)
     fractions = (np.arange(_REFERENCE_SAMPLES) + 0.5) / _REFERENCE_SAMPLES
     result = np.zeros(len(columns), dtype=np.float64)
     for index, column in enumerate(columns):
@@ -383,6 +394,7 @@ def _rendered_maps(system: dict[str, Any], *, os: int = 1) -> tuple[Any, Any]:
         center_v=float(geometry['center_v']) * os,
         center_u=float(geometry['center_u']) * os,
         node_deg=float(geometry['node_deg']),
+        opening_deg_sun=getattr(system, 'opening_deg_sun', None),
         grid=RenderGrid((_SIZE, _SIZE), os),
     )
     row = maps.intensity[_ROW * os : (_ROW + 1) * os].reshape(os, _SIZE, os).mean(axis=(0, 2))
@@ -534,7 +546,9 @@ def test_ramp_at_extreme_optical_depth_matches_the_analytic_integral() -> None:
         return -math.expm1(-rate * tau) / (rate * tau)
 
     mean = mu0 / (mu0 - mu) * (band_mean_exp(1.0 / mu0) - band_mean_exp(1.0 / mu))
-    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+    # The scene Sun reaches the elevation at the smallest phase angle that can.
+    phase = math.radians(abs(b_obs - b_sun))
+    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, phase)
     assert row[math.floor(authored)] == pytest.approx(width * ap * mean, rel=1e-9, abs=0.0)
 
 

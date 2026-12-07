@@ -273,7 +273,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 90.0,
-                    'opening_deg_sun': 90.0,
                     'node_deg': 0.0,
                 },
                 'features': [
@@ -309,7 +308,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 50.0,
-                    'opening_deg_sun': 50.0,
                     'node_deg': 30.0,
                 },
                 'features': [
@@ -351,7 +349,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 65.0,
-                    'opening_deg_sun': 65.0,
                     'node_deg': 15.0,
                 },
                 'features': [
@@ -381,7 +378,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 90.0,
-                    'opening_deg_sun': 90.0,
                     'node_deg': 0.0,
                 },
                 'features': [
@@ -417,7 +413,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 90.0,
-                    'opening_deg_sun': 90.0,
                     'node_deg': 0.0,
                 },
                 'features': [
@@ -567,7 +562,6 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 90.0,
-                    'opening_deg_sun': 90.0,
                     'node_deg': 0.0,
                 },
                 # The moon sits in front of the ring (physical depths).

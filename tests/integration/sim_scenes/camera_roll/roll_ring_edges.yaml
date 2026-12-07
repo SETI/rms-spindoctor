@@ -14,12 +14,14 @@ artifacts:
   instrument_defaults: true
 fit_camera_rotation: true
 bodies: []
+sun:
+  illumination_angle: 160.0
+  phase_angle: 8.0
 ring_system:
   geometry:
     center_v: 290.0
     center_u: 730.0
     opening_deg_obs: 28.0
-    opening_deg_sun: 20.0
     node_deg: 20.0
   features:
     - name: RINGLET

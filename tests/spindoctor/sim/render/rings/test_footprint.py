@@ -82,9 +82,7 @@ def _busy_system() -> RingSystem:
     features.append(
         {'kind': 'ramp', 'tau': 2.0, 'width_px': 5.0, 'side': 'out', 'orbit': _orbit(30.0)}
     )
-    system = ring_system_block(
-        32.0, 32.0, features, opening_deg_obs=40.0, opening_deg_sun=30.0, node_deg=25.0
-    )
+    system = ring_system_block(32.0, 32.0, features, opening_deg_obs=40.0, node_deg=25.0)
     system['moonlets'] = [
         {
             'a_px': 33.0,

@@ -35,6 +35,7 @@ from spindoctor.schema import (
     Str,
 )
 from spindoctor.sim.scene.declare import EditorHint, IntWithin, optional, required
+from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import IdealizedScene, IdealizedStar
 from spindoctor.sim.scene.truth_artifacts import Artifacts
 from spindoctor.sim.scene.truth_body import Body
@@ -771,7 +772,7 @@ class Scene(IdealizedScene):
     )
 
     def __post_init__(self) -> None:
-        """Refuse another format version, a missing range, and an outlier on the own draw.
+        """Refuse another format version, a missing range, an outlier draw, a stray planet.
 
         The parallax a planted ``spk_error`` gives an object scales as
         ``reference_range_km / range_km``, so every body and the ring system need a
@@ -781,10 +782,12 @@ class Scene(IdealizedScene):
         Raises:
             RuleError: If the scene is in another format version, an outlier draw uses
                 the scene's own ``random_seed`` or the seed used by its detector noise, or
-                ``spk_error`` is set and a body or the ring system has no ``range_km``.
+                ``spk_error`` is set and a body or the ring system has no ``range_km``, or
+                the ring planet breaks a rule of :func:`_check_ring_planet`.
         """
         super().__post_init__()
         self._refuse_own_draw_as_outlier()
+        _check_ring_planet(self)
         if self.spk_error is None:
             return
         for index, body in enumerate(self.bodies or ()):
@@ -822,3 +825,126 @@ class Scene(IdealizedScene):
                             at=at,
                             reads=(at, 'random_seed', 'noise_seed'),
                         )
+
+
+#: How far, in degrees or pixels, a ring planet's stated pose, center, or lighting may
+#: stray from the value the ring system and the scene's Sun give it.
+_PLANET_TOLERANCE = 1.0e-6
+
+
+def _angle_gap_deg(a_deg: float, b_deg: float) -> float:
+    """Return the smallest angle between two directions given in degrees."""
+    return abs((a_deg - b_deg + 180.0) % 360.0 - 180.0)
+
+
+def _check_ring_planet(scene: Scene) -> None:
+    """Refuse a ring planet that does not sit where the ring system puts it.
+
+    The planet's shadow on the rings and the rings' shadow on the planet are cast in the
+    ring frame, around the ring system's center, so the planet the ring system names is
+    an ellipsoid body at that center and range, with its pole on the ring pole (its
+    sub-observer latitude the opening angle toward the observer, and its in-plane
+    rotation 180 degrees minus the node angle), an equator that is a circle
+    (``semi_c_px`` equal to ``semi_b_px``), and the scene Sun's lighting.
+
+    Parameters:
+        scene: The scene.
+
+    Raises:
+        RuleError: If the ring system names a planet that is not one of the scene's
+            bodies or that breaks one of these conditions.
+    """
+    ring_system = scene.ring_system
+    if ring_system is None or ring_system.planet is None:
+        return
+    name = ring_system.planet.upper()
+    named = [
+        index
+        for index, body in enumerate(scene.bodies or ())
+        if body.name_at(index).upper() == name
+    ]
+    if not named:
+        raise RuleError(
+            f'names {ring_system.planet!r}, which is not one of the bodies',
+            at=('ring_system', 'planet'),
+        )
+    index = named[0]
+    body = (scene.bodies or ())[index]
+    geometry = ring_system.geometry
+    sun = scene.sun
+    at_planet = ('ring_system', 'planet')
+
+    def refuse(key: str, message: str, *reads: tuple[str | int, ...]) -> None:
+        raise RuleError(
+            f'the ring planet {message}',
+            at=('bodies', index, key),
+            reads=(at_planet, ('bodies', index, key), *reads),
+        )
+
+    if value_or(body.shape_model, 'ellipsoid') != 'ellipsoid':
+        refuse('shape_model', 'is drawn as an ellipsoid')
+    frame_shape = (scene.size_v, scene.size_u)
+    ring_center = geometry.center_vu(frame_shape)
+    for axis, key in enumerate(('center_v', 'center_u')):
+        stated = getattr(body, key)
+        center = frame_shape[axis] / 2.0 if stated is None else float(stated)
+        if abs(center - ring_center[axis]) > _PLANET_TOLERANCE:
+            refuse(
+                key,
+                f'is centered on the ring system, at {ring_center[axis]!r}; got {center!r}',
+                ('ring_system', 'geometry', key),
+            )
+    if ring_system.range_km is None:
+        raise RuleError(
+            'is required when the ring system names a planet, which stands at its range',
+            at=('ring_system', 'range_km'),
+            reads=(at_planet, ('ring_system', 'range_km')),
+        )
+    if body.range_km != ring_system.range_km:
+        refuse(
+            'range_km',
+            f'stands at the ring system range_km, {ring_system.range_km!r}; got {body.range_km!r}',
+            ('ring_system', 'range_km'),
+        )
+    _, semi_b, semi_c = body.semi_axes_px()
+    if abs(semi_c - semi_b) > _PLANET_TOLERANCE * semi_b:
+        refuse(
+            'semi_c_px',
+            f'has a circular equator, so semi_c_px equals semi_b_px ({semi_b!r}); got {semi_c!r}',
+            ('bodies', index, 'semi_b_px'),
+        )
+    opening = float(geometry.opening_deg_obs)
+    latitude = float(value_or(body.sub_observer_lat_deg, 0.0))
+    if abs(latitude - opening) > _PLANET_TOLERANCE:
+        refuse(
+            'sub_observer_lat_deg',
+            f'has its pole on the ring pole, so sub_observer_lat_deg equals the opening '
+            f'angle toward the observer, {opening!r}; got {latitude!r}',
+            ('ring_system', 'geometry', 'opening_deg_obs'),
+        )
+    rotation = float(value_or(body.rotation_z, 0.0))
+    wanted = (180.0 - float(value_or(geometry.node_deg, 0.0))) % 360.0
+    if _angle_gap_deg(rotation, wanted) > _PLANET_TOLERANCE:
+        refuse(
+            'rotation_z',
+            f'has its pole on the ring pole, so rotation_z is 180 minus the node angle, '
+            f'{wanted!r} (modulo 360); got {rotation!r}',
+            ('ring_system', 'geometry', 'node_deg'),
+        )
+    sun_illumination = 0.0 if sun is None else float(value_or(sun.illumination_angle, 0.0))
+    sun_phase = 0.0 if sun is None else float(value_or(sun.phase_angle, 0.0))
+    illumination = float(value_or(body.illumination_angle, 0.0))
+    if _angle_gap_deg(illumination, sun_illumination) > _PLANET_TOLERANCE:
+        refuse(
+            'illumination_angle',
+            f"is lit by the scene's sun, from illumination_angle {sun_illumination!r}; got "
+            f'{illumination!r}',
+            ('sun', 'illumination_angle'),
+        )
+    phase = float(value_or(body.phase_angle, 0.0))
+    if abs(phase - sun_phase) > _PLANET_TOLERANCE:
+        refuse(
+            'phase_angle',
+            f"is lit by the scene's sun, at phase_angle {sun_phase!r}; got {phase!r}",
+            ('sun', 'phase_angle'),
+        )

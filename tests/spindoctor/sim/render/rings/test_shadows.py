@@ -1,0 +1,208 @@
+"""Tests for the shadows between a ring system and its planet."""
+
+import math
+
+import numpy as np
+import pytest
+from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block
+
+from spindoctor.sim.render.rings.shadows import (
+    RingPlanet,
+    RingShadowCaster,
+    RingSun,
+    Spheroid,
+    footprint_sun_transmission,
+    planet_shadow_function,
+    planet_shadow_lit_fraction,
+    ring_frame,
+    ring_sun,
+    spheroid_sky_points,
+    sun_direction,
+    sun_for_ring_elevation,
+)
+
+# Saturn's equatorial and polar radii, in km.
+_SATURN_RE = 60268.0
+_SATURN_RP = 54364.0
+_SPHERE = Spheroid(equatorial_radius=_SATURN_RE, polar_radius=_SATURN_RE)
+_OBLATE = Spheroid(equatorial_radius=_SATURN_RE, polar_radius=_SATURN_RP)
+
+
+def _in_plane_sun(longitude: float) -> RingSun:
+    """A Sun in the ring plane at a ring longitude, in radians."""
+    return RingSun(x=math.cos(longitude), y=math.sin(longitude), z=0.0)
+
+
+@pytest.mark.parametrize('radius_km', [74500.0, 137000.0])
+def test_shadow_edge_lies_asin_r_over_r_from_the_anti_sun_direction(radius_km: float) -> None:
+    """With the Sun in the ring plane, a sphere's shadow edge is asin(R/r) from anti-Sun."""
+    sun_longitude = 1.0
+    edge = sun_longitude + math.pi + math.asin(_SATURN_RE / radius_km)
+    value = planet_shadow_function(
+        np.array([radius_km]), np.array([edge]), sun=_in_plane_sun(sun_longitude), planet=_SPHERE
+    )
+    assert abs(float(value[0])) < 1.0e-9 * _SATURN_RE**2
+
+
+def test_oblate_shadow_matches_a_ray_trace_to_the_spheroid() -> None:
+    """A ring-plane point is in the oblate planet's shadow exactly when its Sun ray hits it."""
+    elevation = math.radians(20.0)
+    sun = RingSun(x=math.cos(elevation), y=0.0, z=math.sin(elevation))
+    rng = np.random.default_rng(1)
+    r = rng.uniform(61000.0, 200000.0, 20000)
+    lam = rng.uniform(0.0, 2.0 * math.pi, 20000)
+    shadowed = planet_shadow_function(r, lam, sun=sun, planet=_OBLATE) < 0.0
+    scale = np.array([1.0 / _SATURN_RE, 1.0 / _SATURN_RE, 1.0 / _SATURN_RP])
+    ray = np.array([sun.x, sun.y, sun.z]) * scale
+    start = np.stack([r * np.cos(lam) * scale[0], r * np.sin(lam) * scale[1], 0.0 * r])
+    leading = float(ray @ ray)
+    half = (start * ray[:, np.newaxis]).sum(axis=0)
+    discriminant = half * half - leading * ((start * start).sum(axis=0) - 1.0)
+    far_root = (-half + np.sqrt(np.maximum(discriminant, 0.0))) / leading
+    hits = (discriminant > 0.0) & (far_root > 0.0)
+    assert int(np.count_nonzero(shadowed != hits)) == 0
+
+
+def test_oblate_shadow_tip_lies_beyond_the_spheres() -> None:
+    """The oblate planet's shadow reaches its tip at Re / sqrt(1 - k) along anti-Sun."""
+    elevation = math.radians(10.0)
+    sun = RingSun(x=math.cos(elevation), y=0.0, z=math.sin(elevation))
+    stretched = math.sin(elevation) ** 2 * (_SATURN_RE / _SATURN_RP) ** 2
+    tip = _SATURN_RE / math.sqrt(stretched / (math.cos(elevation) ** 2 + stretched))
+    value = planet_shadow_function(np.array([tip]), np.array([math.pi]), sun=sun, planet=_OBLATE)
+    assert abs(float(value[0])) < 1.0e-9 * _SATURN_RE**2
+
+
+def test_sun_behind_the_observer_stands_at_the_opening_angle() -> None:
+    """At phase angle 0 the Sun's elevation above the rings is the observer's opening angle."""
+    frame = ring_frame(opening_deg_obs=23.0, node_deg=40.0)
+    sun = ring_sun(sun_direction(illumination_angle_deg=77.0, phase_angle_deg=0.0), frame)
+    assert sun.elevation_deg == pytest.approx(23.0, abs=1e-12)
+
+
+def test_scene_sun_for_an_elevation_reaches_it() -> None:
+    """The scene Sun solved for an elevation and phase angle stands at that elevation."""
+    illumination, phase = sun_for_ring_elevation(
+        opening_deg_obs=18.0, opening_deg_sun=-10.5, node_deg=-6.0, phase_angle_deg=35.0
+    )
+    frame = ring_frame(opening_deg_obs=18.0, node_deg=-6.0)
+    sun = ring_sun(sun_direction(illumination_angle_deg=illumination, phase_angle_deg=phase), frame)
+    assert sun.elevation_deg == pytest.approx(-10.5, abs=1e-9)
+
+
+def test_turning_the_scene_sun_turns_the_shadow() -> None:
+    """A scene Sun turned in the image plane moves the planet's shadow to another longitude."""
+    frame = ring_frame(opening_deg_obs=20.0, node_deg=0.0)
+    before = ring_sun(sun_direction(illumination_angle_deg=60.0, phase_angle_deg=40.0), frame)
+    after = ring_sun(sun_direction(illumination_angle_deg=240.0, phase_angle_deg=40.0), frame)
+    point = (np.array([100000.0]), np.array([before.longitude + math.pi]))
+    shadowed_before = float(planet_shadow_function(*point, sun=before, planet=_SPHERE)[0]) < 0.0
+    shadowed_after = float(planet_shadow_function(*point, sun=after, planet=_SPHERE)[0]) < 0.0
+    assert shadowed_before != shadowed_after
+
+
+def test_pixel_straddling_the_shadow_edge_is_lit_by_its_uncovered_fraction() -> None:
+    """A pixel whose center lies 0.2 px inside the straight shadow edge keeps 30% of its light."""
+    # The Sun in the ring plane along longitude 0, a sphere of radius 10 px, and a face-on
+    # grid whose rows run along the shadow's edge at y = -10.
+    sun = _in_plane_sun(0.0)
+    planet = Spheroid(equatorial_radius=10.0, polar_radius=10.0)
+    x = -np.arange(30.0, 36.0)[np.newaxis, :]
+    y = (np.arange(5.0) - 9.8 - 2.0)[:, np.newaxis] * np.ones_like(x)
+    x = x * np.ones_like(y)
+    lit = planet_shadow_lit_fraction(np.hypot(x, y), np.arctan2(y, x), sun=sun, planet=planet)
+    assert float(lit[2, 3]) == pytest.approx(0.3, abs=1e-6)
+
+
+def test_surface_point_lies_on_the_spheroid() -> None:
+    """The surface point under a line of sight lies on the oblate planet."""
+    frame = ring_frame(opening_deg_obs=20.0, node_deg=30.0)
+    x, y, z, hit = spheroid_sky_points(
+        np.array([10000.0]), np.array([-30000.0]), frame=frame, planet=_OBLATE
+    )
+    radius = (x / _SATURN_RE) ** 2 + (y / _SATURN_RE) ** 2 + (z / _SATURN_RP) ** 2
+    assert bool(hit[0])
+    assert float(radius[0]) == pytest.approx(1.0, abs=1e-12)
+
+
+def _band_planet() -> tuple[RingPlanet, dict[str, float]]:
+    """A ringlet from 30 to 34 px of optical depth 0.5 around a 20 px sphere."""
+    return RingPlanet(name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0)), {
+        'inner': 30.0,
+        'outer': 34.0,
+        'tau': 0.5,
+    }
+
+
+def _band_caster(
+    *, opening_deg_obs: float, illumination: float, phase: float
+) -> tuple[RingShadowCaster, dict[str, float]]:
+    """Render the band around its planet and return the shadow caster and the band."""
+    planet, band = _band_planet()
+    feature = {
+        'kind': 'ringlet',
+        'tau': band['tau'],
+        'width_px': band['outer'] - band['inner'],
+        'orbit': {'a_px': band['inner']},
+    }
+    maps = render_ring_mapping(
+        (128, 128),
+        ring_system_block(64.0, 64.0, [feature], opening_deg_obs=opening_deg_obs),
+        center_v=64.0,
+        center_u=64.0,
+        node_deg=0.0,
+        illumination_angle_deg=illumination,
+        phase_angle_deg=phase,
+        planet=planet,
+    )
+    assert maps.shadow_caster is not None
+    return maps.shadow_caster, band
+
+
+def test_band_shadow_darkens_by_the_slant_transmission() -> None:
+    """Sunlight crossing a ringlet of optical depth tau keeps exp(-tau / mu0) of itself."""
+    caster, band = _band_caster(opening_deg_obs=30.0, illumination=180.0, phase=60.0)
+    middle = 0.5 * (band['inner'] + band['outer'])
+    transmission = footprint_sun_transmission(
+        caster.field, np.array([middle]), np.array([1.0]), length=np.array([0.01]), mu0=0.4
+    )
+    assert float(transmission[0]) == pytest.approx(math.exp(-band['tau'] / 0.4), rel=1e-12)
+
+
+def _meridian_transmission() -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
+    """The sunlight reaching the visible face along the meridian toward the Sun.
+
+    The ring pole faces the observer and the Sun stands 30 deg below the plane, so along
+    the meridian toward the Sun a surface point at latitude phi sends its ray to radius
+    R (cos phi + sin phi cot 30 deg) in the plane.
+
+    Returns:
+        The transmission at each sampled point, the radius predicted for its ray, and
+        the band.
+    """
+    caster, band = _band_caster(opening_deg_obs=90.0, illumination=180.0, phase=120.0)
+    latitude = np.radians(np.linspace(1.0, 55.0, 541))
+    across = 20.0 * np.cos(latitude)
+    dp = across * math.cos(caster.sun.longitude)
+    dq = across * math.sin(caster.sun.longitude)
+    transmission = caster.transmission(-dq[:, np.newaxis], dp[:, np.newaxis])[:, 0]
+    predicted = 20.0 * (np.cos(latitude) + np.sin(latitude) / math.tan(math.radians(30.0)))
+    return transmission, predicted, band
+
+
+def test_band_shadow_covers_the_latitudes_whose_rays_cross_the_band() -> None:
+    """Every surface point whose Sun ray crosses the ringlet is dimmed."""
+    transmission, predicted, band = _meridian_transmission()
+    inside = (predicted > band['inner'] + 0.5) & (predicted < band['outer'] - 0.5)
+    assert bool(np.all(transmission[inside] < 0.999))
+
+
+def test_band_shadow_spares_the_latitudes_whose_rays_miss_the_band() -> None:
+    """Every surface point whose Sun ray passes outside the ringlet keeps all its sunlight.
+
+    Inside the ringlet the points lie near the limb, where one pixel spans several
+    pixels of ring radius, so their footprints reach the ringlet; outside it they do not.
+    """
+    transmission, predicted, band = _meridian_transmission()
+    outside = predicted > band['outer'] + 1.0
+    assert bool(np.all(transmission[outside] == 1.0))

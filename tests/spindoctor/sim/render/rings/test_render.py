@@ -93,14 +93,11 @@ def _system(
     features: list[dict[str, Any]],
     *,
     b_obs: float = 30.0,
-    b_sun: float = 30.0,
     node: float = 0.0,
     **extra: Any,
 ) -> dict[str, Any]:
     """A ring_system mapping centered for a 96x96 frame."""
-    return ring_system_block(
-        48.0, 48.0, features, opening_deg_obs=b_obs, opening_deg_sun=b_sun, node_deg=node, **extra
-    )
+    return ring_system_block(48.0, 48.0, features, opening_deg_obs=b_obs, node_deg=node, **extra)
 
 
 def _ringlet(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]:
@@ -199,7 +196,7 @@ def test_face_on_transmission_mixes_by_annulus_coverage() -> None:
     tau, a_inner, a_outer = 1.7, 20.0, 28.0
     maps = render_ring_mapping(
         (96, 96),
-        _system([_ringlet(a_inner, a_outer - a_inner, tau)], b_obs=90.0, b_sun=90.0),
+        _system([_ringlet(a_inner, a_outer - a_inner, tau)], b_obs=90.0),
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
@@ -215,7 +212,7 @@ def test_face_on_emission_mixes_by_annulus_coverage() -> None:
     tau, a_inner, a_outer = 1.7, 20.0, 28.0
     maps = render_ring_mapping(
         (96, 96),
-        _system([_ringlet(a_inner, a_outer - a_inner, tau)], b_obs=90.0, b_sun=90.0),
+        _system([_ringlet(a_inner, a_outer - a_inner, tau)], b_obs=90.0),
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
@@ -235,7 +232,8 @@ def test_default_photometry_matches_the_closed_form() -> None:
     """A feature without albedo/phase_g uses A = 0.5 and g = -0.3 exactly."""
     maps = render_ring_mapping(
         (96, 96),
-        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=30.0, b_sun=20.0),
+        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=30.0),
+        opening_deg_sun=20.0,
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
@@ -246,7 +244,7 @@ def test_default_photometry_matches_the_closed_form() -> None:
     expected = (
         DEFAULT_RING_ALBEDO
         / 4.0
-        * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+        * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, math.radians(10.0))
         * mu0
         / (mu0 + mu)
         * (1.0 - math.exp(-(1.0 / mu0 + 1.0 / mu)))
@@ -259,7 +257,7 @@ def test_inclined_system_foreshortens_the_minor_axis() -> None:
     """At B = 30, node = 0 the projected band compresses by sin(B) along v."""
     maps = render_ring_mapping(
         (96, 96),
-        _system([_ringlet(24.0, 2.0, 1.0)], b_obs=30.0, b_sun=30.0),
+        _system([_ringlet(24.0, 2.0, 1.0)], b_obs=30.0),
         center_v=48.0,
         center_u=48.0,
         node_deg=0.0,
@@ -277,7 +275,8 @@ def test_edge_on_system_renders_nothing() -> None:
     for b_obs, b_sun in ((0.0, 30.0), (30.0, 0.0)):
         maps = render_ring_mapping(
             (64, 64),
-            _system([_ringlet(20.0, 8.0, 1.0)], b_obs=b_obs, b_sun=b_sun),
+            _system([_ringlet(20.0, 8.0, 1.0)], b_obs=b_obs),
+            opening_deg_sun=b_sun,
             center_v=32.0,
             center_u=32.0,
             node_deg=0.0,
@@ -317,7 +316,7 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
     at the ring center's range, the far arm (negative dv) passes behind it.
     """
     ring_system = _system(
-        [_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, b_sun=30.0, range_km=1.0e6, km_per_pixel=1000.0
+        [_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, range_km=1.0e6, km_per_pixel=1000.0
     )
     img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system))
     body_img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)]))
@@ -347,7 +346,7 @@ def _point_e_after_radiance(scene: dict[str, Any]) -> NDArrayFloatType:
 def test_star_behind_tau2_ring_attenuates_by_exp_minus_4() -> None:
     """A star behind the B ring (tau = 2) at B = 30 loses > 98% of its flux."""
     star = star_entry(59.5, 48.5, 6.0)
-    ring_system = _system([_ringlet(15.0, 14.0, 2.0)], b_obs=30.0, b_sun=30.0)
+    ring_system = _system([_ringlet(15.0, 14.0, 2.0)], b_obs=30.0)
     with_ring = _point_e_after_radiance(_scene(stars=[star], ring_system=ring_system))
     without = _point_e_after_radiance(_scene(stars=[star]))
     region = np.s_[56:64, 45:53]
@@ -362,7 +361,7 @@ def test_gap_reveals_the_background_star() -> None:
     sheet = _ringlet(5.0, 35.0, 2.0)
     gap = dict(_ringlet(18.0, 10.0, 2.0), kind='gap')
     with_gap = _point_e_after_radiance(
-        _scene(stars=[star], ring_system=_system([sheet, gap], b_obs=30.0, b_sun=30.0))
+        _scene(stars=[star], ring_system=_system([sheet, gap], b_obs=30.0))
     )
     without_ring = _point_e_after_radiance(_scene(stars=[star]))
     region = np.s_[56:64, 45:53]
@@ -378,7 +377,6 @@ def test_gap_reveals_the_body_behind_the_sheet() -> None:
     ring_system = _system(
         [_ringlet(5.0, 35.0, 2.0), dict(_ringlet(18.0, 10.0, 2.0), kind='gap')],
         b_obs=30.0,
-        b_sun=30.0,
         range_km=9.0e5,
         km_per_pixel=1000.0,
     )
@@ -413,7 +411,7 @@ def test_star_clear_of_the_body_is_untouched() -> None:
 
 def test_ring_system_over_body_requires_both_ranges() -> None:
     """Depth ordering against a body needs range_km on both sides."""
-    ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, b_sun=30.0)
+    ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0)
     scene = _scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system)
     with pytest.raises(SimSceneValidationError, match=r"ring_system and body 'DISC' overlap"):
         render_scene(scene)
@@ -421,7 +419,7 @@ def test_ring_system_over_body_requires_both_ranges() -> None:
 
 def test_planted_offset_translates_the_ring_system() -> None:
     """The planted pointing offset shifts the projected system rigidly."""
-    ring_system = _system([_ringlet(15.0, 5.0, 1.0)], b_obs=40.0, b_sun=40.0, node=25.0)
+    ring_system = _system([_ringlet(15.0, 5.0, 1.0)], b_obs=40.0, node=25.0)
     base, _m0 = render_scene(_scene(ring_system=ring_system))
     shifted, _m1 = render_scene(_scene(ring_system=ring_system, offset_v=5.0, offset_u=-3.0))
     np.testing.assert_allclose(shifted[5:, :-3], base[: 96 - 5, 3:], atol=1e-12)
@@ -429,7 +427,7 @@ def test_planted_offset_translates_the_ring_system() -> None:
 
 def test_oversampled_interior_matches_detector_grid_render() -> None:
     """The band interior is grid-independent; only the AA edges differ."""
-    ring_system = _system([_ringlet(16.0, 10.0, 1.0)], b_obs=35.0, b_sun=25.0, node=10.0)
+    ring_system = _system([_ringlet(16.0, 10.0, 1.0)], b_obs=35.0, node=10.0)
     at_1, _m1 = render_scene(_scene(ring_system=ring_system))
     at_4, _m4 = render_scene(_scene(ring_system=ring_system, oversample=4))
     both_on = (at_1 > 0.0) & (at_4 > 0.0)
@@ -442,7 +440,7 @@ def test_oversampled_interior_matches_detector_grid_render() -> None:
 def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
     """Zero-vector per-class smear reproduces the composite (exact layers)."""
     ring_system = _system(
-        [_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, b_sun=30.0, range_km=9.0e5, km_per_pixel=1000.0
+        [_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, range_km=9.0e5, km_per_pixel=1000.0
     )
     common: dict[str, Any] = {
         'bodies': [_body_at_center(1.0e6)],

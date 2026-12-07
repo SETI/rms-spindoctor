@@ -53,13 +53,14 @@ expected:
 artifacts:
   instrument_defaults: true
 bodies: []
+sun:
+  illumination_angle: 88.53243
+  phase_angle: 35.0
 ring_system:
-  phase_deg: 35.0
   geometry:
     center_v: -869.64
     center_u: -13182.117
     opening_deg_obs: -18.0
-    opening_deg_sun: -10.5
     node_deg: -6.0
   features:
     - name: A_RING

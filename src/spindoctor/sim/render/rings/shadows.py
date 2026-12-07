@@ -1,0 +1,615 @@
+"""The shadows between a ring system and the planet it circles, lit by the scene's Sun.
+
+The planet's shadow on the rings and the rings' shadow on the planet are cast in three
+dimensions, in the ring frame: the planet sits at the origin, its equator in the ring
+plane, and the axes are the direction of the ascending node, the direction 90 degrees
+of longitude past it, and the ring pole.  The functions here work on points in that
+frame, in any one unit of length, so none of them depends on how the frame is projected
+onto the image.  The renderer supplies the points: the ring-plane radius and longitude
+of each pixel, and the planet's surface point under each pixel.
+
+The camera frame is ``(p, q, w)``: ``p`` along ``+u``, ``q`` along ``-v`` (up the
+image), and ``w`` toward the observer.  The ring pole is on the observer's side when the
+opening angle toward the observer is positive, and the ascending node lies at the sky
+position angle ``node_deg``, counted from ``+u`` toward ``-v``, as
+:func:`~spindoctor.sim.shared.ring.ring_plane_from_sky` counts it.
+
+**The planet's shadow on the rings.**  The planet, an oblate spheroid whose pole is the
+ring pole, blocks sunlight in an elliptic cylinder that runs away from the Sun.  Write a
+ring-plane point as ``a`` along the Sun's ring longitude and ``b`` across it.  The point is
+in shadow when ``a < 0`` and ``b**2 + (1 - k) * a**2 < Re**2``, where ``Re`` is the
+equatorial radius, ``Rp`` the polar radius, ``B`` the Sun's elevation above the ring
+plane, and ``1 - k = sin(B)**2 (Re/Rp)**2 / (cos(B)**2 + sin(B)**2 (Re/Rp)**2)``.  For a
+sphere ``1 - k`` is ``sin(B)**2``, and at ``B = 0`` the shadow is the strip
+``|b| < Re``, whose half-width in longitude at radius ``r`` is ``asin(Re / r)``.  A
+pixel the shadow's boundary cuts through is lit by the fraction of it outside the
+shadow, from its signed distance to the boundary in pixels.
+
+**The rings' shadow on the planet.**  A point on the planet that faces the Sun from the
+far side of the ring plane receives the sunlight that crosses the rings, attenuated by
+``exp(-tau / mu0)``, where ``tau`` is the optical depth where the ray to the Sun crosses
+the ring plane and ``mu0`` is the sine of the Sun's elevation.  A pixel whose ray
+crossing spans a ring boundary averages the attenuation over its radial footprint,
+split at each boundary, so a pixel 30% behind an opaque ringlet keeps 70% of its light.
+"""
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from spindoctor.sim.render.rings.footprint import PlacedFeature
+from spindoctor.sim.render.rings.profiles import (
+    feature_boundaries,
+    feature_breakpoint_radii,
+    feature_tau,
+)
+from spindoctor.sim.shared.lighting import illumination_vector
+from spindoctor.support.stable_math import stable_hypot
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+
+__all__ = [
+    'RingFrame',
+    'RingPlanet',
+    'RingShadowCaster',
+    'RingSun',
+    'RingTauField',
+    'Spheroid',
+    'footprint_sun_transmission',
+    'planet_shadow_function',
+    'planet_shadow_lit_fraction',
+    'ring_frame',
+    'ring_plane_crossing',
+    'ring_sun',
+    'spheroid_sky_points',
+    'sun_direction',
+    'sun_for_ring_elevation',
+    'sun_transmission',
+]
+
+#: A unit vector or a point, as its three components.
+Vec3 = tuple[float, float, float]
+
+
+def _dot(a: Vec3, b: Vec3) -> float:
+    """Return the dot product of two three-component vectors."""
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+@dataclass(frozen=True)
+class RingFrame:
+    """The ring frame's axes, as unit vectors in the camera frame ``(p, q, w)``.
+
+    Parameters:
+        node_axis: The direction of the ascending node, longitude 0.
+        plane_axis: The in-plane direction at longitude 90 degrees.
+        pole: The ring pole, the north side of the ring plane.
+    """
+
+    node_axis: Vec3
+    plane_axis: Vec3
+    pole: Vec3
+
+    def to_ring(self, vector: Vec3) -> Vec3:
+        """Return a camera-frame vector's components in the ring frame.
+
+        Parameters:
+            vector: The vector's ``(p, q, w)`` components.
+
+        Returns:
+            Its components along the node axis, the plane axis, and the pole.
+        """
+        return (
+            _dot(vector, self.node_axis),
+            _dot(vector, self.plane_axis),
+            _dot(vector, self.pole),
+        )
+
+
+def ring_frame(*, opening_deg_obs: float, node_deg: float) -> RingFrame:
+    """Return the ring frame of a ring plane seen at an opening angle and node angle.
+
+    A ring-plane point at ``(x, y)`` along the node axis and the plane axis appears on
+    the sky where :func:`~spindoctor.sim.shared.ring.ring_sky_from_plane` draws it, at the
+    depth :func:`~spindoctor.sim.shared.ring.ring_los_depth` gives it.
+
+    Parameters:
+        opening_deg_obs: The ring plane's opening angle toward the observer, in degrees.
+        node_deg: The sky position angle of the ascending node, in degrees.
+
+    Returns:
+        The ring frame.
+    """
+    sin_b = math.sin(math.radians(opening_deg_obs))
+    cos_b = math.cos(math.radians(opening_deg_obs))
+    sin_n = math.sin(math.radians(node_deg))
+    cos_n = math.cos(math.radians(node_deg))
+    return RingFrame(
+        node_axis=(cos_n, sin_n, 0.0),
+        plane_axis=(-sin_n * sin_b, cos_n * sin_b, -cos_b),
+        pole=(-sin_n * cos_b, cos_n * cos_b, sin_b),
+    )
+
+
+def sun_direction(*, illumination_angle_deg: float, phase_angle_deg: float) -> Vec3:
+    """Return the unit direction toward the Sun in the camera frame ``(p, q, w)``.
+
+    The direction is the one every body's shading uses
+    (:func:`~spindoctor.sim.shared.lighting.illumination_vector`): the light comes from
+    ``illumination_angle_deg`` in the image plane, 0 from the top of the frame and 90
+    from ``+u``, and the angle between it and the direction to the observer is the phase
+    angle.
+
+    Parameters:
+        illumination_angle_deg: The image-plane direction of the light, in degrees.
+        phase_angle_deg: The phase angle, in degrees.
+
+    Returns:
+        The ``(p, q, w)`` components.
+    """
+    v, u, z = illumination_vector(
+        illumination_angle=math.radians(illumination_angle_deg),
+        phase_angle=math.radians(phase_angle_deg),
+    )
+    return (u, -v, z)
+
+
+@dataclass(frozen=True)
+class RingSun:
+    """The direction toward the Sun in the ring frame.
+
+    Parameters:
+        x: The component along the node axis.
+        y: The component along the plane axis.
+        z: The component along the ring pole: the sine of the Sun's elevation.
+    """
+
+    x: float
+    y: float
+    z: float
+
+    @property
+    def elevation_deg(self) -> float:
+        """The Sun's elevation above the ring plane, in degrees; negative south of it."""
+        return math.degrees(math.asin(max(-1.0, min(1.0, self.z))))
+
+    @property
+    def longitude(self) -> float:
+        """The Sun's ring longitude from the ascending node, in radians."""
+        return math.atan2(self.y, self.x)
+
+    @property
+    def mu0(self) -> float:
+        """The sine of the Sun's elevation, unsigned: the rings' slant factor for sunlight."""
+        return abs(self.z)
+
+
+def ring_sun(sun: Vec3, frame: RingFrame) -> RingSun:
+    """Return the Sun's direction in a ring frame.
+
+    Parameters:
+        sun: The unit direction toward the Sun in the camera frame.
+        frame: The ring frame.
+
+    Returns:
+        The direction in the ring frame.
+    """
+    x, y, z = frame.to_ring(sun)
+    return RingSun(x=x, y=y, z=z)
+
+
+def sun_for_ring_elevation(
+    *,
+    opening_deg_obs: float,
+    opening_deg_sun: float,
+    node_deg: float = 0.0,
+    phase_angle_deg: float = 0.0,
+) -> tuple[float, float]:
+    """Return a scene Sun that stands at a given elevation above a ring plane.
+
+    The Sun's angle from the observer's direction is at least the gap between the two
+    opening angles, so a smaller phase angle is raised to that gap, which puts the Sun
+    in the plane through the line of sight and the ring pole.  Of the two directions
+    that give the elevation at the phase angle, the one at the larger illumination
+    angle, counted from the direction of the pole's image, is returned.
+
+    Parameters:
+        opening_deg_obs: The ring plane's opening angle toward the observer, in degrees.
+        opening_deg_sun: The wanted elevation of the Sun above the ring plane, in degrees.
+        node_deg: The sky position angle of the ascending node, in degrees.
+        phase_angle_deg: The wanted phase angle, in degrees.
+
+    Returns:
+        ``(illumination_angle, phase_angle)`` in degrees, the illumination angle in
+        [0, 360).
+    """
+    phase = max(phase_angle_deg, abs(opening_deg_obs - opening_deg_sun))
+    if phase == 0.0:
+        return 0.0, 0.0
+    sin_phase = math.sin(math.radians(phase))
+    reach = sin_phase * math.cos(math.radians(opening_deg_obs))
+    need = math.sin(math.radians(opening_deg_sun)) - math.cos(math.radians(phase)) * math.sin(
+        math.radians(opening_deg_obs)
+    )
+    ratio = 1.0 if reach == 0.0 else max(-1.0, min(1.0, need / reach))
+    return (math.degrees(math.acos(ratio)) - node_deg) % 360.0, phase
+
+
+@dataclass(frozen=True)
+class Spheroid:
+    """An oblate planet whose pole is the ring pole.
+
+    Parameters:
+        equatorial_radius: The radius in the ring plane.
+        polar_radius: The radius along the pole.
+    """
+
+    equatorial_radius: float
+    polar_radius: float
+
+
+@dataclass(frozen=True)
+class RingPlanet:
+    """The planet a ring system circles, as the ring renderer casts its shadow.
+
+    Parameters:
+        name: The planet's upper-cased body name.
+        shape: The planet's radii, in render-grid units.
+    """
+
+    name: str
+    shape: Spheroid
+
+
+def planet_shadow_function(
+    r: NDArrayFloatType, lam: NDArrayFloatType, *, sun: RingSun, planet: Spheroid
+) -> NDArrayFloatType:
+    """Return a function of ring-plane position that is negative in the planet's shadow.
+
+    The value is ``b**2 + (1 - k) * a**2 - Re**2`` on the side of the planet away from
+    the Sun and ``r**2 - Re**2`` on the side facing it (see the module docstring), so it
+    is zero on the shadow's boundary, continuous with a continuous gradient, and has
+    units of length squared.
+
+    Parameters:
+        r: Ring-plane radii.
+        lam: Ring-plane longitudes from the ascending node, in radians.
+        sun: The Sun's direction in the ring frame.
+        planet: The planet, in the unit of ``r``.
+
+    Returns:
+        The function's value at each point.
+    """
+    radius = planet.equatorial_radius
+    ratio_sq = (planet.equatorial_radius / planet.polar_radius) ** 2
+    sin_sq = sun.z * sun.z
+    stretched = sin_sq * ratio_sq
+    across_sun = stretched / ((1.0 - sin_sq) + stretched)
+    turned = lam - sun.longitude
+    along = r * np.cos(turned)
+    across = r * np.sin(turned)
+    behind = across * across + across_sun * along * along - radius * radius
+    facing = r * r - radius * radius
+    result: NDArrayFloatType = np.where(along < 0.0, behind, facing)
+    return result
+
+
+def planet_shadow_lit_fraction(
+    r: NDArrayFloatType, lam: NDArrayFloatType, *, sun: RingSun, planet: Spheroid
+) -> NDArrayFloatType:
+    """Return the fraction of each pixel outside the planet's shadow on the ring plane.
+
+    ``r`` and ``lam`` are the ring-plane coordinates of a grid of pixel centers.  Each
+    pixel's signed distance to the shadow's boundary, in pixels, is
+    ``sqrt(F + Re**2) - Re``, with ``F`` from :func:`planet_shadow_function`, over the
+    length of its gradient across the grid, and
+    the lit fraction ramps from 0 to 1 over the one pixel centered on the boundary.  The
+    gradient comes from the grid's own neighbors, so the distance holds in whatever
+    projection placed the pixels.
+
+    Parameters:
+        r: Ring-plane radii of a two-dimensional grid of pixel centers.
+        lam: Ring-plane longitudes of the same pixels, in radians.
+        sun: The Sun's direction in the ring frame.
+        planet: The planet, in the unit of ``r``.
+
+    Returns:
+        The lit fraction of each pixel, in [0, 1].
+    """
+    # The square root of the quadratic form, less the radius, is zero on the boundary
+    # like the form itself and grows almost linearly across it, so its value over its
+    # gradient is the distance to the boundary.
+    radius = planet.equatorial_radius
+    value = planet_shadow_function(r, lam, sun=sun, planet=planet)
+    value += radius * radius
+    np.maximum(value, 0.0, out=value)
+    np.sqrt(value, out=value)
+    value -= radius
+    gradient_sq = np.zeros_like(value)
+    for axis in range(value.ndim):
+        if value.shape[axis] < 2:
+            continue
+        step = np.gradient(value, axis=axis)
+        gradient_sq += step * step
+    gradient = np.sqrt(gradient_sq)
+    distance = np.divide(
+        value, gradient, out=np.where(value < 0.0, -np.inf, np.inf), where=gradient > 0.0
+    )
+    lit: NDArrayFloatType = np.clip(0.5 + distance, 0.0, 1.0)
+    return lit
+
+
+def ring_plane_crossing(
+    x: NDArrayFloatType, y: NDArrayFloatType, z: NDArrayFloatType, *, sun: RingSun
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
+    """Return where the ray from each point toward the Sun crosses the ring plane.
+
+    Parameters:
+        x: The points' components along the node axis.
+        y: The points' components along the plane axis.
+        z: The points' components along the ring pole.
+        sun: The Sun's direction in the ring frame.
+
+    Returns:
+        ``(r, lam, crosses)``: the crossing's ring-plane radius and longitude in
+        radians, and whether the ray crosses the plane on its way to the Sun, which it
+        does from a point on the side of the plane away from the Sun.  Where it does not,
+        ``r`` and ``lam`` are 0.
+    """
+    crosses: NDArrayBoolType = (z * sun.z) < 0.0
+    distance = np.divide(-z, sun.z, out=np.zeros_like(z), where=crosses)
+    cross_x = np.where(crosses, x + distance * sun.x, 0.0)
+    cross_y = np.where(crosses, y + distance * sun.y, 0.0)
+    r = stable_hypot(cross_x, cross_y)
+    lam = np.mod(np.arctan2(cross_y, cross_x), 2.0 * math.pi)
+    return r, lam, crosses
+
+
+def spheroid_sky_points(
+    dp: NDArrayFloatType,
+    dq: NDArrayFloatType,
+    *,
+    frame: RingFrame,
+    planet: Spheroid,
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
+    """Return the planet's surface point seen along each line of sight.
+
+    The lines of sight are parallel to ``w``, the projection every body is drawn with,
+    and each passes the planet's center at the sky offset ``(dp, dq)``.  The point is the
+    line's nearer meeting with the spheroid.
+
+    Parameters:
+        dp: Sky offsets from the planet's center along ``p`` (``+u``).
+        dq: Sky offsets from the planet's center along ``q`` (``-v``).
+        frame: The ring frame.
+        planet: The planet, in the unit of the offsets.
+
+    Returns:
+        ``(x, y, z, hit)``: the point's components in the ring frame, and whether the
+        line meets the planet.  Where it does not, the components are those of the
+        line's closest approach to the planet's surface.
+    """
+    scale = (planet.equatorial_radius, planet.equatorial_radius, planet.polar_radius)
+    p_ring = frame.to_ring((1.0, 0.0, 0.0))
+    q_ring = frame.to_ring((0.0, 1.0, 0.0))
+    w_ring = frame.to_ring((0.0, 0.0, 1.0))
+    start = [(dp * p_ring[i] + dq * q_ring[i]) / scale[i] for i in range(3)]
+    along = [w_ring[i] / scale[i] for i in range(3)]
+    leading = sum(component * component for component in along)
+    half_middle = sum(s * a for s, a in zip(start, along, strict=True))
+    constant = sum(s * s for s in start) - 1.0
+    discriminant = half_middle * half_middle - leading * constant
+    hit: NDArrayBoolType = np.greater_equal(discriminant, 0.0)
+    depth = (-half_middle + np.sqrt(np.maximum(discriminant, 0.0))) / leading
+    x, y, z = ((start[i] + depth * along[i]) * scale[i] for i in range(3))
+    return x, y, z, hit
+
+
+def sun_transmission(tau: NDArrayFloatType, *, mu0: float) -> NDArrayFloatType:
+    """Return the fraction of sunlight that crosses a ring of optical depth ``tau``.
+
+    Parameters:
+        tau: The normal optical depth.
+        mu0: The sine of the Sun's elevation above the ring plane, positive.
+
+    Returns:
+        ``exp(-tau / mu0)``.
+    """
+    result: NDArrayFloatType = np.exp(-tau / mu0)
+    return result
+
+
+@dataclass(frozen=True)
+class RingTauField:
+    """A ring system's optical depth at any ring-plane point.
+
+    Parameters:
+        placed: The placed features, in render-grid units.
+        epoch: The ring epoch in TDB seconds.
+        time: The scene time in TDB seconds.
+    """
+
+    placed: tuple[PlacedFeature, ...]
+    epoch: float
+    time: float
+
+    def tau(self, r: NDArrayFloatType, lam: NDArrayFloatType) -> NDArrayFloatType:
+        """Return the composed optical depth at ring-plane points.
+
+        The features compose as they do in the rendered rings: each adds its optical
+        depth, a gap takes its own away, and the sum is clipped at zero.
+
+        Parameters:
+            r: One-dimensional ring-plane radii, in render-grid units.
+            lam: The points' longitudes from the ascending node, in radians.
+
+        Returns:
+            The optical depth at each point.
+        """
+        total = np.zeros_like(r)
+        for item in self.placed:
+            sel = (r >= item.lo) & (r <= item.hi)
+            if not bool(np.any(sel)):
+                continue
+            bounds = feature_boundaries(
+                item.orbit, item.outer_orbit, lam[sel], epoch=self.epoch, time=self.time
+            )
+            contribution = feature_tau(item.layout, r[sel], bounds)
+            if item.layout.subtracts:
+                total[sel] -= contribution
+            else:
+                total[sel] += contribution
+        clipped: NDArrayFloatType = np.clip(total, 0.0, None)
+        return clipped
+
+    def breakpoints(self, lam: NDArrayFloatType) -> list[NDArrayFloatType]:
+        """Return the radii where the optical depth steps or bends, at longitudes ``lam``.
+
+        Parameters:
+            lam: One-dimensional ring-plane longitudes, in radians.
+
+        Returns:
+            One array of radii per boundary of every feature, each one entry per
+            longitude.
+        """
+        radii: list[NDArrayFloatType] = []
+        for item in self.placed:
+            bounds = feature_boundaries(
+                item.orbit, item.outer_orbit, lam, epoch=self.epoch, time=self.time
+            )
+            radii.extend(feature_breakpoint_radii(item.layout, bounds))
+        return radii
+
+
+def footprint_sun_transmission(
+    field: RingTauField,
+    r: NDArrayFloatType,
+    lam: NDArrayFloatType,
+    *,
+    length: NDArrayFloatType,
+    mu0: float,
+) -> NDArrayFloatType:
+    """Return the sunlight crossing the rings, averaged over each pixel's radial footprint.
+
+    Each footprint is ``length`` long in radius and centered on ``r``.  A footprint that
+    no ring boundary crosses takes the transmission at its center.  One that boundaries
+    cross is split at each of them, and its transmission is the length-weighted mean of
+    the pieces' transmissions, each taken at the piece's midpoint.
+
+    Parameters:
+        field: The ring system's optical depth.
+        r: One-dimensional ring-plane radii of the footprints' centers.
+        lam: The footprints' longitudes, in radians.
+        length: Each footprint's radial length, in the unit of ``r``.
+        mu0: The sine of the Sun's elevation above the ring plane, positive.
+
+    Returns:
+        The transmitted fraction of sunlight for each footprint.
+    """
+    transmission = sun_transmission(field.tau(r, lam), mu0=mu0)
+    radii = field.breakpoints(lam)
+    if not radii:
+        return transmission
+    low = r - 0.5 * length
+    high = r + 0.5 * length
+    stacked = np.stack(radii)
+    inside = (stacked > low) & (stacked < high)
+    cut = np.flatnonzero(inside.any(axis=0))
+    if cut.size == 0:
+        return transmission
+    rows = inside[:, cut].any(axis=1)
+    cut_inside = inside[rows][:, cut]
+    cut_low = low[cut]
+    cut_high = high[cut]
+    edges = np.where(cut_inside, stacked[rows][:, cut], cut_high)
+    edges = np.sort(np.vstack([cut_low[np.newaxis], edges, cut_high[np.newaxis]]), axis=0)
+    middles = 0.5 * (edges[1:] + edges[:-1])
+    widths = np.diff(edges, axis=0)
+    piece_lam = np.broadcast_to(lam[cut], middles.shape)
+    piece_tau = field.tau(middles.ravel(), piece_lam.ravel()).reshape(middles.shape)
+    pieces = sun_transmission(piece_tau, mu0=mu0) * widths
+    transmission[cut] = pieces.sum(axis=0) / (cut_high - cut_low)
+    return transmission
+
+
+@dataclass(frozen=True)
+class RingShadowCaster:
+    """What the planet's renderer needs to cast the rings' shadow on it.
+
+    Parameters:
+        planet_name: The upper-cased name of the planet the rings circle.
+        frame: The ring frame, as the rings are drawn (with any camera roll).
+        sun: The Sun's direction in the ring frame.
+        planet: The planet, in render-grid units.
+        field: The ring system's optical depth.
+    """
+
+    planet_name: str
+    frame: RingFrame
+    sun: RingSun
+    planet: Spheroid
+    field: RingTauField
+
+    def transmission(self, dv: NDArrayFloatType, du: NDArrayFloatType) -> NDArrayFloatType:
+        """Return the sunlight that reaches the planet under each pixel of a grid.
+
+        Parameters:
+            dv: A two-dimensional grid of pixel-center offsets from the planet's center
+                along ``v``, in render-grid pixels.
+            du: The same pixels' offsets along ``u``.
+
+        Returns:
+            The fraction of sunlight that crosses the rings to the planet's visible
+            surface under each pixel: 1 off the planet, on its side of the ring plane
+            facing the Sun, and wherever the Sun stands in the ring plane.
+        """
+        dv, du = np.broadcast_arrays(dv, du)
+        result = np.ones(dv.shape, dtype=np.float64)
+        if self.sun.mu0 == 0.0 or not self.field.placed:
+            return result
+        x, y, z, hit = spheroid_sky_points(du, -dv, frame=self.frame, planet=self.planet)
+        r, lam, crosses = ring_plane_crossing(x, y, z, sun=self.sun)
+        shaded = hit & crosses
+        if not bool(np.any(shaded)):
+            return result
+        r_center = r[shaded]
+        result[shaded] = footprint_sun_transmission(
+            self.field,
+            r_center,
+            lam[shaded],
+            length=self._footprint_length(dv[shaded], du[shaded], r_center),
+            mu0=self.sun.mu0,
+        )
+        return result
+
+    def _footprint_length(
+        self, dv: NDArrayFloatType, du: NDArrayFloatType, r_center: NDArrayFloatType
+    ) -> NDArrayFloatType:
+        """Return each pixel's radial footprint where its ray crosses the ring plane.
+
+        The length is how much the crossing radius changes across the pixel, from the
+        crossings of the rays through the midpoints of its four sides: the same
+        one-pixel footprint the rings are drawn with.  A side whose ray does not cross
+        the plane takes the pixel center's crossing.
+
+        Parameters:
+            dv: Pixel-center offsets from the planet's center along ``v``.
+            du: The same pixels' offsets along ``u``.
+            r_center: The crossing radius of each pixel center's ray.
+
+        Returns:
+            The radial length of each pixel's footprint.
+        """
+
+        def side_radius(side_dv: NDArrayFloatType, side_du: NDArrayFloatType) -> NDArrayFloatType:
+            x, y, z, _ = spheroid_sky_points(
+                side_du, -side_dv, frame=self.frame, planet=self.planet
+            )
+            r, _, crosses = ring_plane_crossing(x, y, z, sun=self.sun)
+            side: NDArrayFloatType = np.where(crosses, r, r_center)
+            return side
+
+        across_v = side_radius(dv + 0.5, du) - side_radius(dv - 0.5, du)
+        across_u = side_radius(dv, du + 0.5) - side_radius(dv, du - 0.5)
+        length: NDArrayFloatType = stable_hypot(across_v, across_u)
+        return length

@@ -431,6 +431,10 @@ class _Stack:
         frame = self.frame
         composite = self.composite
         pointing = self.pointing
+        maps = composite.ring_maps
+        caster = None if maps is None else maps.shadow_caster
+        if caster is not None and placed.body.name_at(placed.index).upper() != caster.planet_name:
+            caster = None
         body_mask, body_info = render_single_body(
             frame.signal,
             placed.body,
@@ -441,6 +445,7 @@ class _Stack:
             grid=frame.grid,
             margin=frame.margin,
             roll_deg=pointing.roll_deg,
+            ring_shadow=caster,
         )
         if self.keep_steps:
             composite.steps.append(step_index)

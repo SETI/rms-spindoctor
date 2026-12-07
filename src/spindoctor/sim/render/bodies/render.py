@@ -50,6 +50,7 @@ from spindoctor.sim.render.bodies.texture import (
 from spindoctor.sim.render.bodies.titan_haze import (
     resolve_model_atmosphere,
 )
+from spindoctor.sim.render.rings.shadows import RingShadowCaster
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import (
@@ -66,6 +67,7 @@ from spindoctor.sim.scene.truth_body import (
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.ellipsoid import outline_half_extents
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -316,6 +318,7 @@ def render_single_body(
     grid: RenderGrid,
     margin: int = 0,
     roll_deg: float = 0.0,
+    ring_shadow: RingShadowCaster | None = None,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render a single body and composite it over the image.
 
@@ -356,6 +359,8 @@ def render_single_body(
             except the crater layout, which is drawn on the image grid: the ellipsoid
             renderer lays the craters out for the unrolled body and turns them by this
             angle.
+        ring_shadow: The ring system's shadow, for the planet the system circles,
+            which is an ellipsoid; None for every other body.
 
     Returns:
         Tuple of (body_mask, body_info_dict) where body_info_dict contains
@@ -408,6 +413,7 @@ def render_single_body(
         grid=grid,
         margin=margin,
         roll_deg=roll_deg,
+        ring_shadow=ring_shadow,
     )
 
 
@@ -422,6 +428,7 @@ def _render_single_ellipsoid_body(
     grid: RenderGrid,
     margin: int,
     roll_deg: float,
+    ring_shadow: RingShadowCaster | None,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render one ellipsoid body into the image in place.
 
@@ -438,6 +445,7 @@ def _render_single_ellipsoid_body(
         grid: The render grid the image is on.
         margin: How many pixels the image extends past the frame on each side.
         roll_deg: The planted roll the body was turned by, in degrees.
+        ring_shadow: The ring system's shadow on the body, or None.
 
     Returns:
         Tuple of (body_mask, body_info_dict), as :func:`render_single_body` returns.
@@ -505,6 +513,10 @@ def _render_single_ellipsoid_body(
     body_shape, halo = _apply_body_atmosphere(
         ellipsoid_render, body, atmosphere_spec, center=canvas.center
     )
+    if ring_shadow is not None:
+        body_shape = _ring_shadowed(
+            body_shape, ellipsoid_render.silhouette, center=canvas.center, caster=ring_shadow
+        )
     return finish_single_body(
         img,
         body_shape,
@@ -518,6 +530,40 @@ def _render_single_ellipsoid_body(
         range_km=body.range_km,
         halo=halo,
     )
+
+
+def _ring_shadowed(
+    body_shape: NDArrayFloatType,
+    silhouette: NDArrayFloatType,
+    *,
+    center: tuple[float, float],
+    caster: RingShadowCaster,
+) -> NDArrayFloatType:
+    """Return the planet's drawing dimmed by the sunlight the rings take from it.
+
+    Only the box around the silhouette is traced.  The drawing may come from the shape
+    cache, so the dimmed drawing is a fresh array.
+
+    Parameters:
+        body_shape: The planet's intensity, drawn at ``center`` on its canvas.
+        silhouette: The planet's coverage on the same canvas.
+        center: The planet's center ``(v, u)`` on the canvas, in pixel corner
+            coordinates.
+        caster: The ring system's shadow.
+
+    Returns:
+        The dimmed intensity.
+    """
+    rows = np.flatnonzero(np.any(silhouette > 0.0, axis=1))
+    cols = np.flatnonzero(np.any(silhouette > 0.0, axis=0))
+    if rows.size == 0:
+        return body_shape
+    box = (slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1))
+    dv = np.arange(box[0].start, box[0].stop) + (PIXEL_CENTER_TO_CORNER_PX - center[0])
+    du = np.arange(box[1].start, box[1].stop) + (PIXEL_CENTER_TO_CORNER_PX - center[1])
+    dimmed = body_shape.copy()
+    dimmed[box] *= caster.transmission(dv[:, np.newaxis], du[np.newaxis, :])
+    return dimmed
 
 
 def _crater_plane(

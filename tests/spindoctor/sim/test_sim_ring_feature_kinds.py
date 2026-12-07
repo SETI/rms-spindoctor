@@ -460,7 +460,6 @@ def test_m_mode_peri_lives_in_the_ring_plane_frame() -> None:
             _CENTER,
             [feature],
             opening_deg_obs=b_obs,
-            opening_deg_sun=b_obs,
             node_deg=node,
         ),
         center_v=_CENTER,

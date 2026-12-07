@@ -75,9 +75,6 @@ def azimuthal_intensity_factor(
 
     - ``modulation``: ``1 + amplitude * cos(m * (lam - brightness_peak_longitude_deg))`` --
       the self-gravity-wake quadrant asymmetry.
-    - ``shadow``: a multiplicative ``1 - darkness`` wedge over
-      ``[start_deg, start_deg + extent_deg)`` -- the planet-shadow boundary,
-      a strong non-navigable edge crossing every feature.
     - ``spokes``: ``count`` seeded wedges, azimuthally sharp (quartic wedge
       profile) and radially broad (sin^2 envelope over
       ``r_inner_px..r_outer_px``),
@@ -105,13 +102,6 @@ def azimuthal_intensity_factor(
         m = int(declared_value(modulation, 'm'))
         phase = math.radians(float(declared_value(modulation, 'brightness_peak_longitude_deg')))
         factor = factor * (1.0 + amplitude * np.cos(m * (lam - phase)))
-    shadow = azimuthal.shadow
-    if shadow is not None:
-        start = math.radians(float(declared_value(shadow, 'start_deg')))
-        extent = math.radians(float(shadow.extent_deg))
-        darkness = float(shadow.darkness)
-        in_wedge = np.mod(lam - start, 2.0 * math.pi) < extent
-        factor = factor * np.where(in_wedge, 1.0 - darkness, 1.0)
     spokes = azimuthal.spokes
     if spokes is not None:
         rng = np.random.default_rng(spokes_seed)

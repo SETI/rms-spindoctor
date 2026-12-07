@@ -41,15 +41,16 @@ bodies:
     illumination_angle: 200.0
     phase_angle: 30.0
     range_km: 5600000.0
+sun:
+  illumination_angle: 271.5634
+  phase_angle: 30.0
 ring_system:
   range_km: 5600000.0
   km_per_pixel: 677.0
-  phase_deg: 30.0
   geometry:
     center_v: 270.0
     center_u: 250.0
     opening_deg_obs: 20.0
-    opening_deg_sun: 18.0
     node_deg: 0.0
   features:
     - name: C_RING

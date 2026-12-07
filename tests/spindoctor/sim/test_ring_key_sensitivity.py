@@ -73,10 +73,8 @@ def _scene() -> dict[str, Any]:
                 'center_v': 101.3,
                 'center_u': 98.7,
                 'opening_deg_obs': 35.0,
-                'opening_deg_sun': 25.0,
                 'node_deg': 20.0,
             },
-            'phase_deg': 30.0,
             'features': [
                 {'name': 'SHEET', 'kind': 'edge', 'tau': 0.8, 'orbit': _orbit(150.0)},
                 {

@@ -44,7 +44,6 @@ def _ring_system() -> dict[str, Any]:
             'center_v': _SIZE / 2.0,
             'center_u': _SIZE / 2.0,
             'opening_deg_obs': 90.0,
-            'opening_deg_sun': 90.0,
             'node_deg': 0.0,
         },
         'features': [_feature_params()],

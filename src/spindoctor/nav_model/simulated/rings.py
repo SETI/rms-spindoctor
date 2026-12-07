@@ -92,7 +92,7 @@ class NavModelRingsSimulated(NavModelRingsBase):
         feature_params: The feature, from ``nav_params.ring_system.features`` (kind,
             shape keys, catalog ``orbit``, ``tau``, ``declared_orbit_sigma``).
         ring_system: The navigator view's ``ring_system`` block (shared
-            ``geometry``, ``range_km``, ``km_per_pixel``, ``phase_deg``).
+            ``geometry``, ``range_km``, ``km_per_pixel``, ``planet``).
         config: Optional ``Config`` override.
     """
 
