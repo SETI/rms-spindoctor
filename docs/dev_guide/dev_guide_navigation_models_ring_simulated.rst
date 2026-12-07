@@ -63,8 +63,8 @@ over the grid, and everything the model emits comes from it:
   background instead of emitting light. It doesn't carry a template, but its two edges are
   still fitted.
 
-The projection and the orbit evaluation come from :mod:`spindoctor.sim.shared.ring`, and
-each kind's band width and fitted edges come from
+The projection comes from :mod:`spindoctor.sim.shared.ring_projection`, the orbit
+evaluation from :mod:`spindoctor.sim.shared.ring`, and each kind's band width and fitted edges come from
 :mod:`spindoctor.sim.shared.ring_layout`. The renderer draws the ring with the same
 modules. So a predicted edge lands exactly where the
 rendered edge would land if the scene planted no error and its orbits carried no
@@ -171,8 +171,10 @@ observation's navigator view, ``obs.nav_params``:
 
 - ``ring_system.geometry``: the shared projection block. The model reads ``center_v`` and
   ``center_u`` (the projected ring center, in pixel-corner coordinates),
-  ``opening_deg_obs`` (the observer's ring opening angle), and ``node_deg`` (the sky
-  position angle of the ascending node). ``opening_deg_sun`` lights the rendered ring and
+  ``opening_deg_obs`` (the observer's ring opening angle), ``node_deg`` (the image
+  position angle of the line of nodes), and ``projection``. A perspective view also reads
+  ``range_km`` and ``km_per_pixel``, which give the camera's distance, and takes the
+  frame center as its optical axis. ``opening_deg_sun`` lights the rendered ring and
   doesn't affect the prediction.
 - ``ring_system.range_km``: the ring system's distance, which becomes each emitted
   feature's subject range. When it is absent the range is infinite.
@@ -229,7 +231,8 @@ Call path
 2. Calls
    :func:`~spindoctor.nav_model.simulated.predicted_ring.create_predicted_ring_feature`.
    That function builds the pixel grid in pixel-corner coordinates, projects it to
-   ring-plane :math:`(r, \lambda)` with :func:`~spindoctor.sim.shared.ring.ring_plane_from_sky`, and
+   ring-plane :math:`(r, \lambda)` with
+   :func:`~spindoctor.sim.shared.ring_projection.ring_plane_from_sky`, and
    evaluates the orbit with :func:`~spindoctor.sim.shared.ring.compute_orbit_radii`. It
    then rasterizes the coverage template and one border mask per edge, with each vertex's
    outward normal and its shifts :math:`p_{a}`, :math:`p_{ae}`, and :math:`p_{\varpi}`.

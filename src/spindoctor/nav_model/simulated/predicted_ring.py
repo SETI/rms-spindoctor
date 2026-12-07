@@ -5,7 +5,8 @@ view (the ``obs.nav_params['ring_system']`` block): the shared projection
 geometry, the feature's kind/shape keys, and its catalog orbit -- never the
 planted ``orbit_error`` or the photometric truth, which the boundary filter
 strips before this code can see them.  Projection and orbit math are shared
-with the image-side renderer through :mod:`spindoctor.sim.shared.ring`, so
+with the image-side renderer through :mod:`spindoctor.sim.shared.ring_projection`
+and :mod:`spindoctor.sim.shared.ring`, so
 a predicted edge lands where the rendered edge would land if the scene
 planted no error: the planted pointing offset and the planted orbit error
 are the only discrepancies, by construction.
@@ -30,10 +31,13 @@ from spindoctor.sim.shared.ring import (
     compute_antialiasing_shade,
     compute_orbit_radii,
     ring_orbit,
+)
+from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
     ring_plane_from_sky,
     ring_radial_scale,
 )
-from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -232,8 +236,7 @@ def create_predicted_ring_feature(
     *,
     center_v: float,
     center_u: float,
-    opening_deg_obs: float,
-    node_deg: float,
+    projection: RingProjection,
     km_per_pixel: float,
     time: float = 0.0,
     epoch: float = 0.0,
@@ -245,8 +248,7 @@ def create_predicted_ring_feature(
         feature: The feature, from the navigator view.
         center_v: Projected ring center v on the prediction grid.
         center_u: Projected ring center u on the prediction grid.
-        opening_deg_obs: Observer ring opening angle B in degrees.
-        node_deg: Sky position angle of the ascending node in degrees.
+        projection: The view, the same one the renderer draws through.
         km_per_pixel: The ring system's scale, in km per ring-plane pixel, which turns
             the feature's lengths given in km into ring-plane pixels.
         time: Scene time in TDB seconds.
@@ -258,7 +260,7 @@ def create_predicted_ring_feature(
     """
     size_v, size_u = shape
     empty_mask: NDArrayBoolType = np.zeros(shape, dtype=np.bool_)
-    if math.sin(math.radians(opening_deg_obs)) == 0.0:
+    if math.sin(math.radians(projection.opening_deg_obs)) == 0.0:
         return RingFeaturePredicted(template=None, mask=empty_mask, edges=[])
 
     # The grid starts as array rows and columns and the projection works in
@@ -267,10 +269,8 @@ def create_predicted_ring_feature(
     v_coords = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX
     u_coords = np.arange(size_u, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX
     v_grid, u_grid = np.meshgrid(v_coords, u_coords, indexing='ij')
-    r, lam, x, y = ring_plane_from_sky(
-        v_grid - center_v, u_grid - center_u, opening_deg_obs=opening_deg_obs, node_deg=node_deg
-    )
-    radial_scale = ring_radial_scale(r, x, y, opening_deg_obs=opening_deg_obs)
+    r, lam, x, y = ring_plane_from_sky(v_grid - center_v, u_grid - center_u, projection=projection)
+    radial_scale = ring_radial_scale(r, x, y, projection=projection)
 
     layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
     # The prediction reads the catalog orbit as it is: the navigator side leaves an

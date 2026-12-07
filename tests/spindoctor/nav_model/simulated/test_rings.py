@@ -21,6 +21,7 @@ from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.schema import parse
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
+from spindoctor.sim.shared.ring_projection import RingProjection
 
 _SIZE = 220
 
@@ -418,11 +419,10 @@ def test_an_unset_geometry_key_predicts_the_default_geometry(key: str) -> None:
         np.testing.assert_array_equal(unset_array, explicit_array)
 
 
-_RING_GRID: dict[str, float] = {
+_RING_GRID: dict[str, Any] = {
     'center_v': _SIZE / 2.0,
     'center_u': _SIZE / 2.0,
-    'opening_deg_obs': 90.0,
-    'node_deg': 0.0,
+    'projection': RingProjection(90.0, 0.0),
     'km_per_pixel': 1.0,
 }
 

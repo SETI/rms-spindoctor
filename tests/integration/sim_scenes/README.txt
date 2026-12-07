@@ -197,7 +197,7 @@ out.
   bodies           (list, optional)  per-body params (see below)
   ring_system      (mapping, opt)    the optical-depth ring system: a shared
                                      geometry block (center_v/u, opening_deg_obs,
-                                     opening_deg_sun, node_deg), optional
+                                     opening_deg_sun, node_deg, projection), optional
                                      range_km / km_per_pixel (per-pixel depth
                                      ordering against bodies) and phase_deg,
                                      a features list, and truth-side azimuthal
@@ -549,7 +549,9 @@ plane from the ascending node.
   ring_system           phase_deg (the solar phase angle), range_km,
                         km_per_pixel
   geometry              center_v, center_u (pixel corners), opening_deg_obs,
-                        opening_deg_sun, node_deg
+                        opening_deg_sun, node_deg, projection (orthographic,
+                        the default, or perspective, which needs range_km and
+                        km_per_pixel)
   features[]            width_px, side, wavelength_px,
                         density_wave_damping_px (the shape keys; see the
                         table below), tau, albedo, phase_g

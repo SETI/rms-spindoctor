@@ -27,8 +27,8 @@ from spindoctor.sim.shared.ring import (
     compute_edge_wave_dr,
     compute_orbit_radii,
     ring_orbit,
-    ring_sky_from_plane,
 )
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_plane
 from spindoctor.support.types import NDArrayFloatType
 
 
@@ -428,8 +428,7 @@ def _projected_probe(
     dv, du = ring_sky_from_plane(
         np.asarray([r]),
         np.asarray([math.radians(lam_deg)]),
-        opening_deg_obs=b_obs,
-        node_deg=node_deg,
+        projection=RingProjection(b_obs, node_deg),
     )
     v = math.floor(center + float(dv[0]))
     u = math.floor(center + float(du[0]))

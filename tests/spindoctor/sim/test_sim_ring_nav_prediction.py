@@ -22,7 +22,11 @@ from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.scene.validate import validate_sim_params
-from spindoctor.sim.shared.ring import ring_plane_from_sky, ring_radial_scale
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
+    ring_plane_from_sky,
+    ring_radial_scale,
+)
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
 
@@ -41,21 +45,30 @@ _SCAN_HALF_ROWS = 3
 _EDGE_MEAN_BOUND_PX = 0.1
 
 
-def _scene(feature: dict[str, Any], **extra: Any) -> dict[str, Any]:
-    """A noise-free calibrated scene with one inclined, rotated feature."""
+def _scene(feature: dict[str, Any], *, perspective: bool = False, **extra: Any) -> dict[str, Any]:
+    """A noise-free calibrated scene with one inclined, rotated feature.
+
+    A perspective scene moves the system's center 25 px off the optical axis and sees it
+    from 400 ring-plane pixels away, where a 45 px band's near side is drawn about a
+    quarter wider than its far side.
+    """
+    ring_system = ring_system_block(
+        _CENTER - 15.0 if perspective else _CENTER,
+        _CENTER + 20.0 if perspective else _CENTER,
+        [feature],
+        opening_deg_obs=35.0,
+        opening_deg_sun=25.0,
+        node_deg=25.0,
+        **({'range_km': 400.0, 'km_per_pixel': 1.0} if perspective else {}),
+    )
+    if perspective:
+        ring_system['geometry']['projection'] = 'perspective'
     scene = frame_scene(
         instrument='coiss_calib_nac',
         size=_SIZE,
         seed=5,
         scene_name='ring_nav_probe',
-        ring_system=ring_system_block(
-            _CENTER,
-            _CENTER,
-            [feature],
-            opening_deg_obs=35.0,
-            opening_deg_sun=25.0,
-            node_deg=25.0,
-        ),
+        ring_system=ring_system,
         **extra,
     )
     return validate_sim_params(scene, source='ring_nav_probe')
@@ -190,6 +203,18 @@ def test_predicted_edges_land_on_the_projected_render() -> None:
         assert abs(float(np.mean(residuals))) < _EDGE_MEAN_BOUND_PX
 
 
+def test_predicted_edges_land_on_a_perspective_render() -> None:
+    """In perspective, off the optical axis, the prediction sits on the rendered boundary.
+
+    Both sides draw through the same perspective view, so the statistic and its bound
+    are those of the orthographic case above.
+    """
+    obs = _obs(_scene(_ringlet(), perspective=True))
+    coverage = _coverage_fractions(obs)
+    for vertices in _edge_vertices_data(obs).values():
+        assert abs(float(np.mean(_edge_residuals_px(coverage, vertices)))) < _EDGE_MEAN_BOUND_PX
+
+
 def test_orbit_error_never_reaches_the_prediction() -> None:
     """The planted ephemeris error displaces the render, not the prediction.
 
@@ -263,8 +288,8 @@ def test_a_ramp_predicts_its_sharp_end(
     assert len(vertices) > 50
     dv = vertices[:, 0] + PIXEL_CENTER_TO_CORNER_PX - _CENTER
     du = vertices[:, 1] + PIXEL_CENTER_TO_CORNER_PX - _CENTER
-    r, _lam, x, y = ring_plane_from_sky(dv, du, opening_deg_obs=35.0, node_deg=25.0)
-    pixel_span = ring_radial_scale(r, x, y, opening_deg_obs=35.0)
+    r, _lam, x, y = ring_plane_from_sky(dv, du, projection=RingProjection(35.0, 25.0))
+    pixel_span = ring_radial_scale(r, x, y, projection=RingProjection(35.0, 0.0))
     offsets_px = (r - expected_radius_px) / pixel_span
     assert float(np.max(np.abs(offsets_px))) <= 1.0
 

@@ -33,6 +33,7 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayFloatType
 
 
@@ -114,15 +115,17 @@ def _ringlet(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]
     return feature
 
 
+@pytest.mark.parametrize('distance', [None, 120.0], ids=['orthographic', 'perspective'])
 def test_feature_annulus_bounding_matches_full_grid_evaluation(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, distance: float | None
 ) -> None:
     """Per-feature radial bounding is exact: bit-identical to full-grid math.
 
     An inclined, node-rotated, off-center perturbed ringlet whose bounding
     box covers only part of the frame renders the same maps, bit for bit, as
     evaluating every feature over the whole grid -- outside the bounded
-    annulus the contribution is exactly zero.
+    annulus the contribution is exactly zero.  The perspective view, 120 px
+    from the ring center, is bounded through the same minima of the radius grid.
     """
     shape = (96, 96)
     b_obs = 35.0
@@ -145,22 +148,25 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
     system = _system([feature], b_obs=b_obs, node=node)
     system['geometry']['center_v'] = center_v
     system['geometry']['center_u'] = center_u
+    view = RingProjection(
+        b_obs, node, distance=distance, axis_dv=center_v - 48.0, axis_du=center_u - 48.0
+    )
     maps = render_ring_mapping(
-        shape, system, center_v=center_v, center_u=center_u, node_deg=node, grid=RenderGrid(shape)
+        shape, system, center_v=center_v, center_u=center_u, projection=view, grid=RenderGrid(shape)
     )
 
     monkeypatch.setattr(render_module, '_feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf))
     monkeypatch.setattr(
-        render_module,
-        '_annulus_bbox_slices',
-        lambda grid_shape, **_k: (slice(0, grid_shape[0]), slice(0, grid_shape[1])),
+        render_module._RadialReach,
+        'box',
+        lambda _reach, _r_outer: (slice(0, shape[0]), slice(0, shape[1])),
     )
     unbounded = render_ring_mapping(
         shape,
         system,
         center_v=center_v,
         center_u=center_u,
-        node_deg=node,
+        projection=view,
         grid=RenderGrid(shape),
     )
     np.testing.assert_array_equal(maps.transmission, unbounded.transmission)

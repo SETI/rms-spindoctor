@@ -418,6 +418,22 @@ def test_a_length_in_km_needs_the_system_scale() -> None:
         validate_sim_params(scene)
 
 
+def test_a_perspective_view_needs_the_system_range() -> None:
+    """A perspective system is refused when it leaves range_km out."""
+    scene = _scene(
+        {
+            'geometry': {
+                'opening_deg_obs': 30.0,
+                'opening_deg_sun': 20.0,
+                'projection': 'perspective',
+            },
+            'km_per_pixel': 2.0,
+        }
+    )
+    with pytest.raises(SimSceneValidationError, match='sets range_km, because its geometry'):
+        validate_sim_params(scene)
+
+
 def test_an_orbit_error_in_the_other_unit_is_refused() -> None:
     """A planted error in pixels on an orbit in km is refused."""
     scene = _scene(

@@ -2,9 +2,9 @@
 
 Draws the ``ring_system`` scene block: radial tau features (ringlets, gaps,
 one-sided edges, ramps, and damped density-wave trains) on mode-1 eccentric
-precessing orbits with optional m >= 2 modes and satellite edge waves,
-projected through the shared opening-angle geometry
-(:mod:`spindoctor.sim.shared.ring`) and lit by the single-scattering
+precessing orbits with optional modes and satellite edge waves,
+projected through the shared view
+(:mod:`spindoctor.sim.shared.ring_projection`) and lit by the single-scattering
 closed forms.  The output is a set of per-pixel maps -- emitted intensity,
 transmission ``exp(-tau/mu)``, and line-of-sight depth -- that the radiance
 stage composites against the body stack as a transmission screen:
@@ -67,7 +67,8 @@ at the ring's depth, each optionally carrying a propeller tau disturbance.
 
 Each feature is evaluated only inside its radial annulus: the orbit's exact
 radial bounds, widened by the kind's shape extent and a margin for the pixel
-footprint, map through the projection to a pixel bounding box, and outside the
+footprint, give a pixel bounding box through the smallest ring-plane radius in
+each row and column of the grid, and outside the
 bounded band every contribution is exactly 0.0 (the sharp profiles, the
 ramp's clipped fraction, the wave envelope's float64 underflow).  The bounding
 changes rendering cost with feature count, never the rendered values.
@@ -111,17 +112,17 @@ from spindoctor.sim.scene.truth_ring import (
     RingFeatureOrbitError,
     RingSystem,
 )
-from spindoctor.sim.shared.ring import (
-    RingOrbit,
-    ring_los_depth,
-    ring_orbit,
-    ring_plane_from_sky,
-    ring_radial_scale,
-)
+from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
 from spindoctor.sim.shared.ring_layout import (
     RingFeatureLayout,
     band_outer_orbit,
     ring_feature_layout,
+)
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
+    ring_los_depth,
+    ring_plane_from_sky,
+    ring_radial_scale,
 )
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
@@ -160,7 +161,7 @@ def render_ring_system(
     *,
     center_v: float,
     center_u: float,
-    node_deg: float,
+    projection: RingProjection,
     time: float = 0.0,
     epoch: float = 0.0,
     grid: RenderGrid,
@@ -170,8 +171,8 @@ def render_ring_system(
 
     The caller resolves the sky placement (planted offset, spacecraft-
     ephemeris parallax, camera roll -- a roll rotates the projected pattern,
-    which is exactly ``node_deg`` plus the roll angle) and passes the final
-    center and node, in render pixels; orbit radii and widths are detector-pixel
+    which is exactly the node angle plus the roll angle) and passes the final
+    center and the view, in render pixels; orbit radii and widths are detector-pixel
     scene values converted to render pixels here, through the grid.
 
     Parameters:
@@ -180,8 +181,8 @@ def render_ring_system(
         ring_system: The scene's typed ``ring_system`` block.
         center_v: Ring-system center v on the render grid (offset applied).
         center_u: Ring-system center u on the render grid (offset applied).
-        node_deg: Sky position angle of the ascending node, in degrees
-            (camera roll already added).
+        projection: The view on the render grid, its opening angle the geometry's
+            and its node angle including the camera roll.
         time: Scene time in TDB seconds (mode-1 pericenter precession).
         epoch: Ring epoch in TDB seconds.
         grid: The render grid.  Radii and widths convert to render pixels through
@@ -220,14 +221,14 @@ def render_ring_system(
     phase_angle = math.radians(float(declared_value(ring_system, 'phase_deg')))
 
     range_km = ring_system.range_km
-    r, lam, radial_scale, y = _ring_plane_grid(
+    r, lam, radial_scale, xy = _ring_plane_grid(
         shape,
         center_v=center_v,
         center_u=center_u,
-        opening_deg_obs=b_obs,
-        node_deg=node_deg,
-        with_y=range_km is not None,
+        projection=projection,
+        with_xy=range_km is not None,
     )
+    reach = _RadialReach.of(r)
 
     # Compose the radial tau profile at each pixel center: emitting kinds add
     # their tau, gaps subtract (tau suppression), a wave's negative lobes
@@ -241,10 +242,13 @@ def render_ring_system(
     # are integrated across their footprints afterwards.
     #
     # A footprint reaches FOOTPRINT_HALF_WIDTH_PX * radial_scale ring-plane
-    # units from its pixel center, and radial_scale <= 1/|sin B| everywhere,
-    # so this margin (twice the strict bound, for safety) keeps the bounding
-    # exact.
-    footprint_margin = 2.0 * FOOTPRINT_HALF_WIDTH_PX / mu
+    # units from its pixel center.  Orthographically radial_scale <= 1/|sin B|
+    # everywhere; in perspective the bound is the largest scale on the grid.  This
+    # margin, twice the strict bound for safety, keeps the bounding exact.
+    if projection.perspective:
+        footprint_margin = 2.0 * FOOTPRINT_HALF_WIDTH_PX * float(np.max(radial_scale))
+    else:
+        footprint_margin = 2.0 * FOOTPRINT_HALF_WIDTH_PX / mu
     tau_map = np.zeros(shape, dtype=np.float64)
     ap_weighted = np.zeros(shape, dtype=np.float64)
     ap_weight = np.zeros(shape, dtype=np.float64)
@@ -253,20 +257,24 @@ def render_ring_system(
     crossing_offsets: list[NDArrayFloatType] = []
     slopes: SlopeMap | None = None
     km_per_pixel = float(declared_value(ring_system, 'km_per_pixel'))
-    # An inclination mode's height shows in the orthographic projection as a shift
-    # across the line of nodes, which is a radial shift of height * cot(B) * sin(lam)
-    # in the plane the pixels are mapped to.  The image side draws it; the navigator
-    # side predicts without it, as the production ring model does.
-    height_to_radius = math.cos(math.radians(b_obs)) / math.sin(math.radians(b_obs))
+    # An inclination mode's height shows as a radial shift in the plane the pixels are
+    # mapped to: height * cot(B) * sin(lam) orthographically, plus a term in the radius
+    # in perspective (RingProjection.height_shift).  The image side draws it; the
+    # navigator side predicts without it, as the production ring model does.
+    height_to_radius, height_per_radius = projection.height_shift()
 
     def prepare(catalog: RingOrbit, feature: RingFeatureEntry) -> RingOrbit:
         """Take a catalog orbit in ring-plane pixels to the orbit drawn on the grid."""
-        drawn = _orbit_with_error(
-            catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
+        drawn = grid.to_render_orbit(
+            _orbit_with_error(
+                catalog, feature.orbit_error, unit=feature.orbit.unit, km_per_pixel=km_per_pixel
+            )
         )
         if drawn.inclination_modes:
-            drawn = replace(drawn, height_to_radius=height_to_radius)
-        return grid.to_render_orbit(drawn)
+            drawn = replace(
+                drawn, height_to_radius=height_to_radius, height_per_radius=height_per_radius
+            )
+        return drawn
 
     for feature in features:
         # The catalog orbit with the planted (truth-side) ephemeris error
@@ -289,14 +297,7 @@ def render_ring_system(
             feature=feature, layout=layout, orbit=orbit, outer_orbit=outer_orbit, lo=lo, hi=hi
         )
         placed.append(item)
-        slices = _annulus_bbox_slices(
-            shape,
-            center_v=center_v,
-            center_u=center_u,
-            r_outer=hi,
-            opening_deg_obs=b_obs,
-            node_deg=node_deg,
-        )
+        slices = reach.box(hi)
         if slices is None:
             continue
         box_v, sub_u = slices
@@ -367,20 +368,13 @@ def render_ring_system(
         propeller = moonlet.propeller
         if propeller is None:
             continue
-        a_m, reach = propeller_radial_reach(moonlet, propeller, grid=grid)
-        slices = _annulus_bbox_slices(
-            shape,
-            center_v=center_v,
-            center_u=center_u,
-            r_outer=a_m + reach,
-            opening_deg_obs=b_obs,
-            node_deg=node_deg,
-        )
+        a_m, extent = propeller_radial_reach(moonlet, propeller, grid=grid)
+        slices = reach.box(a_m + extent)
         if slices is None:
             continue
         sub_v, sub_u = slices
         r_sub = r[sub_v, sub_u]
-        sel = (r_sub >= a_m - reach) & (r_sub <= a_m + reach)
+        sel = (r_sub >= a_m - extent) & (r_sub <= a_m + extent)
         if not bool(np.any(sel)):
             continue
         factor = propeller_tau_factor(
@@ -460,8 +454,7 @@ def render_ring_system(
             shape,
             center_v=center_v,
             center_u=center_u,
-            b_obs=b_obs,
-            node_deg=node_deg,
+            projection=projection,
             grid=grid,
         )
         if disc is None:
@@ -474,10 +467,12 @@ def render_ring_system(
 
     depth_km: NDArrayFloatType | None = None
     if range_km is not None:
-        assert y is not None
+        assert xy is not None
         # dlos is positive toward the observer on the render grid; the grid
         # returns it to detector pixels before the km scale.
-        dlos_km = grid.to_detector(ring_los_depth(y, opening_deg_obs=b_obs)) * km_per_pixel
+        dlos_km = (
+            grid.to_detector(ring_los_depth(xy[0], xy[1], projection=projection)) * km_per_pixel
+        )
         depth_km = float(range_km) - dlos_km
 
     return RingSystemMaps(
@@ -499,10 +494,14 @@ def _ring_plane_grid(
     *,
     center_v: float,
     center_u: float,
-    opening_deg_obs: float,
-    node_deg: float,
-    with_y: bool,
-) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayFloatType | None]:
+    projection: RingProjection,
+    with_xy: bool,
+) -> tuple[
+    NDArrayFloatType,
+    NDArrayFloatType,
+    NDArrayFloatType,
+    tuple[NDArrayFloatType, NDArrayFloatType] | None,
+]:
     """Map every render-grid pixel center to the ring plane.
 
     Pixel centers relative to the projected ring center are mapped back to the ring
@@ -516,16 +515,16 @@ def _ring_plane_grid(
         shape: The render-grid shape.
         center_v: Ring-system center v on the render grid.
         center_u: Ring-system center u on the render grid.
-        opening_deg_obs: Observer ring opening angle in degrees.
-        node_deg: Sky position angle of the ascending node, in degrees.
-        with_y: Whether to return the node-aligned in-plane y coordinate, which the
+        projection: The view on the render grid.
+        with_xy: Whether to return the in-plane x and y coordinates, which the
             line-of-sight depth reads.
 
     Returns:
         The ring-plane radius, the longitude, the radial scale (the ring-plane
         radial distance per image pixel: dividing by it converts a radial distance to
         image pixels, so a pixel footprint spans one render-grid pixel whatever the
-        foreshortening direction), and the y coordinate or None, each per pixel.
+        foreshortening direction), and the x and y coordinates or None, each per
+        pixel.
     """
     size_v, size_u = shape
     v_coords = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX
@@ -536,20 +535,63 @@ def _ring_plane_grid(
     r = np.empty(shape, dtype=np.float64)
     lam = np.empty(shape, dtype=np.float64)
     radial_scale = np.empty(shape, dtype=np.float64)
-    y = np.empty(shape, dtype=np.float64) if with_y else None
+    xy = (np.empty(shape, dtype=np.float64), np.empty(shape, dtype=np.float64)) if with_xy else None
     for start in range(0, size_v, _GRID_STRIP_ROWS):
         rows = slice(start, min(start + _GRID_STRIP_ROWS, size_v))
-        r_rows, lam_rows, x_rows, y_rows = ring_plane_from_sky(
-            dv[rows], du, opening_deg_obs=opening_deg_obs, node_deg=node_deg
-        )
+        r_rows, lam_rows, x_rows, y_rows = ring_plane_from_sky(dv[rows], du, projection=projection)
         r[rows] = r_rows
         lam[rows] = lam_rows
-        radial_scale[rows] = ring_radial_scale(
-            r_rows, x_rows, y_rows, opening_deg_obs=opening_deg_obs
-        )
-        if y is not None:
-            y[rows] = y_rows
-    return r, lam, radial_scale, y
+        radial_scale[rows] = ring_radial_scale(r_rows, x_rows, y_rows, projection=projection)
+        if xy is not None:
+            xy[0][rows] = x_rows
+            xy[1][rows] = y_rows
+    return r, lam, radial_scale, xy
+
+
+@dataclass(frozen=True)
+class _RadialReach:
+    """The smallest ring-plane radius in each row and column of the grid.
+
+    The pixels whose radius is at most some bound lie in the rows and columns whose
+    smallest radius is at most that bound, so these minima give the exact bounding box
+    of a disc of ring-plane radii for any projection.
+
+    Parameters:
+        rows: The smallest radius in each grid row.
+        columns: The smallest radius in each grid column.
+    """
+
+    rows: NDArrayFloatType
+    columns: NDArrayFloatType
+
+    @classmethod
+    def of(cls, r: NDArrayFloatType) -> '_RadialReach':
+        """The minima of a radius grid.
+
+        Parameters:
+            r: The ring-plane radius at each pixel.
+
+        Returns:
+            The row and column minima.
+        """
+        return cls(rows=np.min(r, axis=1), columns=np.min(r, axis=0))
+
+    def box(self, r_outer: float) -> tuple[slice, slice] | None:
+        """Grid slices bounding every pixel whose radius is at most ``r_outer``.
+
+        Parameters:
+            r_outer: The outer ring-plane radius bound, in render-grid units; ``inf``
+                selects the whole grid.
+
+        Returns:
+            ``(v_slice, u_slice)`` into the grid, or None when every pixel's radius
+            is larger, so the feature lies off the grid.
+        """
+        rows = np.flatnonzero(self.rows <= r_outer)
+        columns = np.flatnonzero(self.columns <= r_outer)
+        if rows.size == 0 or columns.size == 0:
+            return None
+        return slice(int(rows[0]), int(rows[-1]) + 1), slice(int(columns[0]), int(columns[-1]) + 1)
 
 
 @dataclass
@@ -694,51 +736,3 @@ def _feature_radial_bounds(
     if outer_orbit is not None:
         hi = max(hi, _orbit_radial_bounds(outer_orbit)[1])
     return max(lo - margin, 0.0), hi + margin
-
-
-def _annulus_bbox_slices(
-    shape: tuple[int, int],
-    *,
-    center_v: float,
-    center_u: float,
-    r_outer: float,
-    opening_deg_obs: float,
-    node_deg: float,
-) -> tuple[slice, slice] | None:
-    """Grid slices bounding the sky projection of ring-plane radii <= r_outer.
-
-    A ring-plane circle of radius ``r`` projects to a sky ellipse whose
-    extents from the center are the longitude amplitudes of the projection
-    equations: ``r * hypot(sin(node), sin(B) * cos(node))`` in v and
-    ``r * hypot(cos(node), sin(B) * sin(node))`` in u.  Every pixel whose
-    ring-plane radius is at most ``r_outer`` therefore lies inside this
-    box; one pixel of slack absorbs the half pixel between the coordinates the
-    radius is stated in and the cells the box names.
-
-    Parameters:
-        shape: The render-grid shape ``(V, U)``.
-        center_v: Projected ring-system center v on the render grid.
-        center_u: Projected ring-system center u on the render grid.
-        r_outer: Outer ring-plane radius bound (render-grid units); ``inf``
-            selects the whole grid.
-        opening_deg_obs: Observer ring opening angle B in degrees.
-        node_deg: Sky position angle of the ascending node in degrees.
-
-    Returns:
-        ``(v_slice, u_slice)`` into the grid, or None when the bounding box
-        misses the grid entirely (the feature contributes nothing).
-    """
-    size_v, size_u = shape
-    if not math.isfinite(r_outer):
-        return slice(0, size_v), slice(0, size_u)
-    sin_b = math.sin(math.radians(opening_deg_obs))
-    node = math.radians(node_deg)
-    extent_v = r_outer * math.hypot(math.sin(node), sin_b * math.cos(node))
-    extent_u = r_outer * math.hypot(math.cos(node), sin_b * math.sin(node))
-    v0 = max(math.floor(center_v - extent_v) - 1, 0)
-    v1 = min(math.ceil(center_v + extent_v) + 1, size_v)
-    u0 = max(math.floor(center_u - extent_u) - 1, 0)
-    u1 = min(math.ceil(center_u + extent_u) + 1, size_u)
-    if v0 >= v1 or u0 >= u1:
-        return None
-    return slice(v0, v1), slice(u0, u1)
