@@ -625,8 +625,8 @@ def render_stars(
         grid: The render grid of ``point_plane``.
         color_mag_per_bv: The camera's color coefficient: how many magnitudes brighter a
             star renders per magnitude of its B-V above
-            :data:`STAR_COLOR_REFERENCE_BV`.  A star's B-V is the one its record gives
-            from its spectral class.  0 renders every star by its magnitude alone.
+            :data:`STAR_COLOR_REFERENCE_BV`.  A star's B-V comes from its spectral class
+            through its record.  0 renders every star by its magnitude alone.
         rotation_deg: Camera-roll angle (degrees) applied before the shift,
             modeling a pointing rotation the star techniques recover.  It turns
             the stars about the frame's center, ``(size_v / 2, size_u / 2)`` in
