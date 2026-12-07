@@ -212,13 +212,17 @@ def moonlet_disc_coverage(
 
     Returns:
         ``((v_slice, u_slice), coverage)`` with the box-sized per-pixel
-        coverage in [0, 1], or None when the box misses the grid entirely.
+        coverage in [0, 1], or None when the box misses the grid entirely or the
+        moonlet lies at or behind a perspective camera.
     """
     size_v, size_u = shape
     a_m = grid.to_render(float(moonlet.a_px))
     lam_m = math.radians(float(moonlet.lam_deg))
     radius = grid.to_render(float(declared_value(moonlet, 'radius_px')))
     dv, du = ring_sky_from_plane(np.asarray([a_m]), np.asarray([lam_m]), projection=projection)
+    if not (math.isfinite(float(dv[0])) and math.isfinite(float(du[0]))):
+        # In perspective, a moonlet at or behind the camera is out of view.
+        return None
     pos_v = center_v + float(dv[0])
     pos_u = center_u + float(du[0])
     reach = radius + FOOTPRINT_HALF_WIDTH_PX

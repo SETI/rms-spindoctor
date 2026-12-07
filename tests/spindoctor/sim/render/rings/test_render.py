@@ -33,6 +33,7 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
+from spindoctor.sim.shared.ring import RingInclinationMode, RingOrbit, compute_orbit_radii
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.types import NDArrayFloatType
 
@@ -184,6 +185,51 @@ def test_feature_entirely_off_grid_contributes_nothing() -> None:
     )
     np.testing.assert_array_equal(maps.transmission, np.ones((96, 96)))
     assert not maps.mask.any()
+
+
+def test_an_outward_edge_stops_at_the_perspective_horizon() -> None:
+    """Above the horizon of a perspective view, an outward edge leaves the frame empty.
+
+    Seen at B = 30 degrees from 60 px, the ring plane's horizon lies 34.6 px above
+    the ring center, so the top ten rows of the frame see past the plane.  The edge's
+    sheet reaches outward without end, and it covers every row below the horizon.
+    """
+    shape = (96, 96)
+    edge = {'kind': 'edge', 'tau': 1.0, 'side': 'out', 'orbit': _ringlet(20.0, 1.0, 1.0)['orbit']}
+    maps = render_ring_mapping(
+        shape,
+        _system([edge]),
+        center_v=48.0,
+        center_u=48.0,
+        projection=RingProjection(30.0, 0.0, distance=60.0),
+        grid=RenderGrid(shape),
+    )
+    assert maps.mask[20:].any()
+    np.testing.assert_array_equal(maps.intensity[:10], 0.0)
+    np.testing.assert_array_equal(maps.transmission[:10], 1.0)
+    assert not maps.mask[:10].any()
+
+
+def test_radial_bounds_take_in_a_perspective_height_shift() -> None:
+    """The radial bounds hold an edge raised by an inclination mode in perspective.
+
+    Seen face-on from 1000 px, a circular edge at 100 px with a 30 px inclination
+    mode reaches 103 px where the mode is highest: the shift grows with the radius.
+    """
+    p, q = RingProjection(90.0, 0.0, distance=1000.0).height_shift()
+    orbit = RingOrbit(
+        a=100.0,
+        ae=0.0,
+        long_peri=0.0,
+        rate_peri=0.0,
+        inclination_modes=(RingInclinationMode(m=1, amp=30.0, node=0.0),),
+        height_to_radius=p,
+        height_per_radius=q,
+    )
+    radii = compute_orbit_radii(np.linspace(0.0, 2.0 * math.pi, 3601), orbit, epoch=0.0, time=0.0)
+    lo, hi = render_module._orbit_radial_bounds(orbit)
+    assert float(np.max(radii)) <= hi
+    assert lo <= float(np.min(radii))
 
 
 def _face_on_annulus_coverage(a_inner: float, a_outer: float) -> NDArrayFloatType:

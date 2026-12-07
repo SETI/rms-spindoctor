@@ -108,7 +108,8 @@ def _border_from_signed_distance(diff: NDArrayFloatType) -> NDArrayBoolType:
     A pixel joins the border when its sign differs from a 4-neighbor's and
     it is at least as close to the zero crossing (mirroring the historical
     border-atop rasterization, so predicted edges keep their established
-    1-pixel sampling).
+    1-pixel sampling).  A NaN pixel, off the ring plane, fails every comparison, so it
+    stays off the border and does not put a neighbor on it.
 
     Parameters:
         diff: Per-pixel signed distance to the edge (any consistent units).
@@ -171,6 +172,38 @@ def _orbit_partials(
     return result
 
 
+def _plane_gradient(diff: NDArrayFloatType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The gradient of a signed distance field, one-sided beside pixels off the plane.
+
+    The gradient takes central differences inside the grid and one-sided ones at its
+    border.  Beside a pixel whose line of sight misses the ring plane, where the field
+    is NaN, the central difference is NaN, and the one-sided difference toward the
+    other neighbor takes its place.  A pixel whose two neighbors along an axis are both
+    off the plane gets 0 along that axis.
+
+    Parameters:
+        diff: Per-pixel signed distance field, NaN off the plane.
+
+    Returns:
+        The ``v`` and ``u`` components of the gradient.
+    """
+    grads = [cast(NDArrayFloatType, grad) for grad in np.gradient(diff)]
+    off_plane = np.isnan(diff)
+    if off_plane.any():
+        for axis, grad in enumerate(grads):
+            step = np.diff(diff, axis=axis)
+            ahead = np.full_like(diff, np.nan)
+            behind = np.full_like(diff, np.nan)
+            head = tuple(slice(None, -1) if dim == axis else slice(None) for dim in range(2))
+            tail = tuple(slice(1, None) if dim == axis else slice(None) for dim in range(2))
+            ahead[head] = step
+            behind[tail] = step
+            one_sided = np.where(np.isnan(ahead), behind, ahead)
+            np.copyto(grad, one_sided, where=np.isnan(grad))
+            np.copyto(grad, 0.0, where=np.isnan(grad))
+    return grads[0], grads[1]
+
+
 def _edge_from_diff(
     diff: NDArrayFloatType,
     edge_type: str,
@@ -190,7 +223,8 @@ def _edge_from_diff(
     same gradient magnitude converts the orbit partials to image pixels.
 
     Parameters:
-        diff: Per-pixel ``r - r_edge(lam)`` signed distance field.
+        diff: Per-pixel ``r - r_edge(lam)`` signed distance field, NaN at a pixel
+            whose line of sight misses the ring plane.
         edge_type: The edge label ('inner' / 'outer' / 'edge').
         lam: Per-pixel ring-plane longitudes, in radians.
         orbit: The edge's orbit, for its sensitivity to its elements at each
@@ -211,9 +245,7 @@ def _edge_from_diff(
             normals_vu=empty,
             orbit_partials_px=np.empty((0, 3), dtype=np.float64),
         )
-    grads = np.gradient(diff)
-    grad_v = cast(NDArrayFloatType, grads[0])
-    grad_u = cast(NDArrayFloatType, grads[1])
+    grad_v, grad_u = _plane_gradient(diff)
     vs, us = np.where(mask)
     vertices_vu = np.stack([vs.astype(np.float64), us.astype(np.float64)], axis=1)
     normals = np.stack([grad_v[vs, us], grad_u[vs, us]], axis=1)
@@ -271,6 +303,17 @@ def create_predicted_ring_feature(
     v_grid, u_grid = np.meshgrid(v_coords, u_coords, indexing='ij')
     r, lam, x, y = ring_plane_from_sky(v_grid - center_v, u_grid - center_u, projection=projection)
     radial_scale = ring_radial_scale(r, x, y, projection=projection)
+    # A pixel above a perspective view's horizon sees past the ring plane, and its
+    # radius is infinite.  The edge fields hold NaN there, so such a pixel is never on
+    # an edge and never enters an edge pixel's gradient.
+    off_plane = ~np.isfinite(r)
+
+    def edge_field(r_at_edge: NDArrayFloatType) -> NDArrayFloatType:
+        """The signed distance from an edge, NaN off the plane."""
+        field = cast(NDArrayFloatType, r - r_at_edge)
+        if off_plane.any():
+            field = cast(NDArrayFloatType, np.where(off_plane, np.nan, field))
+        return field
 
     layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=km_per_pixel)
     # The prediction reads the catalog orbit as it is: the navigator side leaves an
@@ -288,7 +331,7 @@ def create_predicted_ring_feature(
 
     edges = [
         _edge_from_diff(
-            cast(NDArrayFloatType, r - (r_widened if edge.widened else r_edge)),
+            edge_field(r_widened if edge.widened else r_edge),
             edge.edge_type,
             lam=lam,
             orbit=widened_orbit if edge.widened else orbit,

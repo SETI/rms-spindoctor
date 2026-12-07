@@ -211,8 +211,12 @@ def test_predicted_edges_land_on_a_perspective_render() -> None:
     """
     obs = _obs(_scene(_ringlet(), perspective=True))
     coverage = _coverage_fractions(obs)
-    for vertices in _edge_vertices_data(obs).values():
-        assert abs(float(np.mean(_edge_residuals_px(coverage, vertices)))) < _EDGE_MEAN_BOUND_PX
+    edges = _edge_vertices_data(obs)
+    assert set(edges) == {'inner', 'outer'}
+    for vertices in edges.values():
+        residuals = _edge_residuals_px(coverage, vertices)
+        assert len(residuals) > 50
+        assert abs(float(np.mean(residuals))) < _EDGE_MEAN_BOUND_PX
 
 
 def test_orbit_error_never_reaches_the_prediction() -> None:

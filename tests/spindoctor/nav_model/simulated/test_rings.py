@@ -462,3 +462,26 @@ def test_a_ramp_without_a_side_predicts_its_default_outer_edge() -> None:
     (radii,) = _predicted_radii(ramp)
     np.testing.assert_allclose(radii, 80.0, atol=1.5)
     assert float(np.median(radii)) == pytest.approx(80.0, abs=0.1)
+
+
+def test_an_edge_beside_the_perspective_horizon_has_finite_normals() -> None:
+    """An edge seen up to a perspective view's horizon keeps finite normals.
+
+    Seen at B = 45 degrees from 10 px, the ring plane's horizon lies 10 px above the
+    ring center, and the edges of a ringlet 200 px out run along it, where an edge
+    pixel can have a neighbor that sees past the plane.  The radius grows toward the
+    horizon, so every normal points up the frame.
+    """
+    feature = {**_feature_params(), 'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0}}
+    prediction = create_predicted_ring_feature(
+        (40, 40),
+        _typed_feature(feature),
+        center_v=20.0,
+        center_u=20.0,
+        projection=RingProjection(45.0, 0.0, distance=10.0),
+        km_per_pixel=1.0,
+    )
+    normals = np.concatenate([edge.normals_vu for edge in prediction.edges])
+    assert normals.shape[0] > 0
+    assert np.isfinite(normals).all()
+    assert (normals[:, 0] < 0.0).all()

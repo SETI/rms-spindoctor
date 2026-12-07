@@ -306,6 +306,24 @@ def test_moonlet_rim_is_blurred_only_once_at_oversample_4() -> None:
     assert coverage[row, column] == 1.0
 
 
+def test_a_moonlet_behind_a_perspective_camera_is_not_drawn() -> None:
+    """A moonlet behind the camera of a perspective view is out of view.
+
+    Seen at B = 30 degrees from 100 px, the ring-plane point 200 px out at 270 degrees
+    lies behind the camera.
+    """
+    moonlet = typed_moonlet({'a_px': 200.0, 'lam_deg': 270.0, 'radius_px': 3.0, 'amplitude': 1.0})
+    disc = moonlet_disc_coverage(
+        moonlet,
+        (64, 64),
+        center_v=32.0,
+        center_u=32.0,
+        projection=RingProjection(30.0, 0.0, distance=100.0),
+        grid=RenderGrid((64, 64)),
+    )
+    assert disc is None
+
+
 _REFERENCE_SAMPLES = 1_000_000
 _UNLIT: dict[str, Any] = {'b_obs': 12.0, 'b_sun': -20.0, 'lam_deg': 180.0}
 _ROW = _SIZE // 2

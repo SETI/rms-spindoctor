@@ -238,8 +238,24 @@ def test_perspective_height_shift_follows_the_line_of_sight() -> None:
 def test_a_pixel_above_the_plane_horizon_maps_to_an_infinite_radius() -> None:
     """A line of sight that never meets the ring plane gives an infinite radius."""
     view = RingProjection(2.0, 0.0, distance=1000.0)
-    r, _lam, _x, _y = ring_plane_from_sky(_arr(-200.0), _arr(0.0), projection=view)
-    assert math.isinf(float(r[0]))
+    r, lam, x, y = ring_plane_from_sky(_arr(-200.0), _arr(0.0), projection=view)
+    assert float(r[0]) == math.inf
+    assert float(lam[0]) == 0.0
+    assert float(x[0]) == 0.0
+    assert float(y[0]) == 0.0
+
+
+def test_a_point_behind_the_camera_does_not_project() -> None:
+    """A ring-plane point behind the camera gets infinite offsets, with finite steps.
+
+    Edge-on from 100 px, the point 200 px out at 270 degrees lies on the line of sight
+    to the ring center, 100 px behind the camera.  The pytest configuration turns an
+    invalid floating-point operation into an error.
+    """
+    view = RingProjection(0.0, 0.0, distance=100.0)
+    dv, du = ring_sky_from_plane(_arr(200.0), _arr(math.radians(270.0)), projection=view)
+    assert float(dv[0]) == math.inf
+    assert float(du[0]) == math.inf
 
 
 def test_a_perspective_distance_must_be_positive() -> None:

@@ -17,8 +17,8 @@ The ring-plane frame, shared by both projections:
 - ``opening_deg_obs`` is the observer's opening angle B in (-90, 90], positive north,
   measured at the ring center.  The observer lies toward ``-y`` and ``+z``: seen from
   the ring center it is at ``(0, -cos(B), sin(B))``, so for ``B > 0`` the near arm is
-  the ``y < 0`` half and the ansae, at ``lam = 0`` and 180 degrees, are at the ring
-  center's distance.
+  the ``y < 0`` half.  In the orthographic projection the ansae, at ``lam = 0`` and
+  180 degrees, are at the ring center's distance; in perspective they are farther.
 - ``node_deg`` is the image position angle of the line of nodes at the ring center,
   measured counterclockwise from ``+u`` toward ``-v``.  It enters only the mapping
   between the ring-plane frame and the image, never the orbit model, and a camera roll
@@ -54,7 +54,7 @@ the node, the range, and the camera's pointing, so both sides may build the same
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import KW_ONLY, dataclass, replace
 from typing import cast
 
 import numpy as np
@@ -90,6 +90,7 @@ class RingProjection:
 
     opening_deg_obs: float
     node_deg: float
+    _: KW_ONLY
     distance: float | None = None
     axis_dv: float = 0.0
     axis_du: float = 0.0
@@ -279,7 +280,9 @@ def ring_sky_from_plane(
     dy = y - py
     along = dx * camera.axis_k[0] + dy * camera.axis_k[1] - pz * camera.axis_k[2]
     in_front = along > 0.0
-    scale = np.divide(camera.focal, along, out=np.full(np.shape(along), np.inf), where=in_front)
+    # A point that does not project takes a scale of 0 until the masks below, which
+    # keeps the products finite.
+    scale = np.divide(camera.focal, along, out=np.zeros(np.shape(along)), where=in_front)
     du = (dx * camera.axis_u[0] + dy * camera.axis_u[1] - pz * camera.axis_u[2]) * scale
     dv = (dx * camera.axis_v[0] + dy * camera.axis_v[1] - pz * camera.axis_v[2]) * scale
     du = np.where(in_front, du - camera.axis_du, np.inf)

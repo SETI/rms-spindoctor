@@ -531,7 +531,7 @@ def compute_orbit_radii(
     breathing mode), plus the edge wave's downstream perturbation when the
     orbit carries one, plus ``z * (height_to_radius * sin(lam) +
     height_per_radius * r)`` for the edge's height ``z`` and the radius ``r`` before
-    that term, when ``height_to_radius`` is not 0.  All longitudes
+    that term, when either coefficient is not 0.  All longitudes
     -- ``lam``, the pericenters, the nodes, the wave's launch longitude --
     live in the ring-plane frame measured from the ascending node; the sky
     node angle enters only the final projection, never here.
@@ -571,7 +571,8 @@ def compute_orbit_radii(
         r -= term
     if orbit.edge_wave is not None:
         r += compute_edge_wave_dr(lam, orbit.edge_wave, a=orbit.a)
-    if orbit.inclination_modes and orbit.height_to_radius != 0.0:
+    shifted = orbit.height_to_radius != 0.0 or orbit.height_per_radius != 0.0
+    if orbit.inclination_modes and shifted:
         heights = compute_orbit_heights(lam, orbit, epoch=epoch, time=time)
         shift = heights * np.sin(lam)
         shift *= orbit.height_to_radius

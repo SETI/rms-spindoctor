@@ -434,6 +434,23 @@ def test_a_perspective_view_needs_the_system_range() -> None:
         validate_sim_params(scene)
 
 
+def test_a_perspective_view_needs_a_finite_focal_length() -> None:
+    """A perspective system is refused when range_km / km_per_pixel overflows."""
+    scene = _scene(
+        {
+            'geometry': {
+                'opening_deg_obs': 30.0,
+                'opening_deg_sun': 20.0,
+                'projection': 'perspective',
+            },
+            'km_per_pixel': 1.0e-300,
+            'range_km': 1.0e12,
+        }
+    )
+    with pytest.raises(SimSceneValidationError, match='focal length in pixels, to a finite value'):
+        validate_sim_params(scene)
+
+
 def test_an_orbit_error_in_the_other_unit_is_refused() -> None:
     """A planted error in pixels on an orbit in km is refused."""
     scene = _scene(

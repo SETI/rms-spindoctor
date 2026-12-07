@@ -309,6 +309,10 @@ def render_ring_system(
             sub_v = slice(strip_start, min(strip_start + _GRID_STRIP_ROWS, box_v.stop))
             r_sub = r[sub_v, sub_u]
             sel = (r_sub >= lo) & (r_sub <= hi)
+            if projection.perspective:
+                # A pixel above the horizon sees past the ring plane; its radius is
+                # infinite, which an outward edge's unbounded band would take in.
+                sel &= np.isfinite(r_sub)
             if not bool(np.any(sel)):
                 continue
             r_sel = r_sub[sel]
@@ -684,7 +688,10 @@ def _orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:
     apocenter), and every m >= 2 mode and the edge wave perturb the radius
     by at most their amplitude in each direction.  The bounds hold at every
     epoch: precession moves the pericenter longitude, never the radial
-    range.
+    range.  An edge's height ``z``, at most the sum of the inclination amplitudes,
+    shifts the radius by ``z * height_to_radius * sin(lam)`` and by
+    ``z * height_per_radius`` times the radius before that shift, which is at most
+    ``a`` plus the reach of the other terms.
 
     Parameters:
         orbit: The parsed orbit model (any consistent radial units).
@@ -695,9 +702,13 @@ def _orbit_radial_bounds(orbit: RingOrbit) -> tuple[float, float]:
     reach = orbit.ae + sum(abs(mode.amp) for mode in orbit.modes)
     if orbit.edge_wave is not None:
         reach += abs(orbit.edge_wave.amp)
+    heights = sum(abs(mode.amp) for mode in orbit.inclination_modes)
+    height_reach = 0.0
     if orbit.height_to_radius != 0.0:
-        heights = sum(abs(mode.amp) for mode in orbit.inclination_modes)
-        reach += heights * abs(orbit.height_to_radius)
+        height_reach += heights * abs(orbit.height_to_radius)
+    if orbit.height_per_radius != 0.0:
+        height_reach += heights * abs(orbit.height_per_radius) * (orbit.a + reach)
+    reach += height_reach
     return orbit.a - reach, orbit.a + reach
 
 

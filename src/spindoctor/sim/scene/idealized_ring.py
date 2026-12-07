@@ -18,6 +18,7 @@ the scene editor's kind switch follows the types.
 from __future__ import annotations
 
 import dataclasses
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast, get_args, get_type_hints
 
@@ -556,14 +557,26 @@ class IdealizedRingSystem:
         the scale rather than taking its default, and sets ``range_km``, which places a
         system seen from a stated distance.  A perspective view is seen from
         ``range_km``, and its focal length in pixels is ``range_km / km_per_pixel``, so
-        it sets both too.
+        it sets both too, with a finite quotient.
 
         Raises:
             RuleError: If a feature sets a ``_km`` key, or the geometry sets a perspective
-                projection, and the system leaves ``km_per_pixel`` or ``range_km`` out.
+                projection, and the system leaves ``km_per_pixel`` or ``range_km`` out,
+                or if a perspective system's focal length in pixels is infinite.
         """
         missing = [key for key in ('km_per_pixel', 'range_km') if getattr(self, key) is None]
         if not missing:
+            if self.geometry.projection == 'perspective':
+                assert self.range_km is not None
+                assert self.km_per_pixel is not None
+                focal = float(self.range_km) / float(self.km_per_pixel)
+                if not math.isfinite(focal):
+                    raise RuleError(
+                        'sets range_km / km_per_pixel, the perspective focal length in '
+                        f'pixels, to a finite value, not {focal}',
+                        at=('km_per_pixel',),
+                        reads=('range_km', 'km_per_pixel'),
+                    )
             return
         if self.geometry.projection == 'perspective':
             raise RuleError(
