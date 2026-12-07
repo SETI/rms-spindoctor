@@ -375,3 +375,13 @@ def test_a_drag_shows_the_moved_center(model: Any) -> None:
     model.display.move_selected_by(13.0, 10.0)
     row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_v']
     assert row.editor.value() == pytest.approx(43.0)
+
+
+def test_the_planet_row_offers_each_body_by_the_name_validation_reads(model: Any) -> None:
+    """The ring planet row lists the bodies, an unnamed one by the name its position gives."""
+    bodies = [{'name': 'SATURN', 'semi_a_px': 20.0, 'semi_b_px': 20.0}]
+    bodies.append({'semi_a_px': 5.0, 'semi_b_px': 5.0})
+    _loaded(model, _FULL_RING_SYSTEM, bodies=bodies)
+    combo = model.object_tabs.ring_system_panel.controls.all_rows()['planet'].editor
+    offered = [combo.itemText(index) for index in range(combo.count())]
+    assert offered == ['SATURN', 'SIM-BODY-2']

@@ -67,7 +67,7 @@ carrying a propeller tau disturbance.
 
 The scene's Sun lights the rings: its elevation above the ring plane gives the
 photometry's ``mu0`` and the lit or unlit face, and its phase angle the phase
-function's.  When the ring system names its planet, the planet's shadow scales the
+function's.  When the ring system gives its planet, the planet's shadow scales the
 emitted intensity by the lit fraction of each pixel, and the rendered maps carry
 what the planet's renderer needs to cast the rings' shadow back on it
 (:mod:`spindoctor.sim.render.rings.shadows`).
@@ -163,7 +163,7 @@ class RingSystemMaps:
             when the scene gives the system no ``range_km`` (the system then
             has no depth relation to bodies; overlap is a scene error).
         shadow_caster: What the planet's renderer needs to cast the rings' shadow
-            on it, or None when the system names no planet or draws no features.
+            on it, or None unless the system has a planet and features.
     """
 
     intensity: NDArrayFloatType
@@ -205,7 +205,7 @@ def render_ring_system(
         node_deg: Sky position angle of the ascending node, in degrees
             (camera roll already added).
         illumination_angle_deg: The image-plane direction of the scene's sunlight,
-            in degrees (camera roll already applied, as it is to a body's).
+            in degrees, with the camera roll applied, as it is to a body's.
         phase_angle_deg: The scene Sun's phase angle, in degrees.
         planet: The planet the rings circle, in render-grid units, or None.
         time: Scene time in TDB seconds (mode-1 pericenter precession).

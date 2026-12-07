@@ -459,8 +459,9 @@ class RingSystemPanel(BlockPanel):
         self.controls.edited.connect(self._tie_spokes)
 
     def _build_controls(self, block: type, flags: Collection[str]) -> BlockControls:
-        """A row or group for every key of the ring system but its features."""
-        return BlockControls(block, keys=_SYSTEM_KEYS)
+        """A row or group for every key of the ring system but its features, with the
+        planet offered from the scene's bodies."""
+        return BlockControls(block, keys=_SYSTEM_KEYS, choice_keys=self._choices.keys())
 
     def _concerns(self, path: str) -> bool:
         """Whether a refused key path lies in the ring system outside its features."""
@@ -469,7 +470,9 @@ class RingSystemPanel(BlockPanel):
         return path == self.key or path.startswith(f'{self.key}.')
 
     def load(self, scene: Mapping[str, Any]) -> None:
-        """Show the scene's ring system in the controls."""
+        """Show the scene's ring system in the controls, with the scene's bodies offered as
+        its planet."""
+        self._offer_choices(scene)
         ring_system = scene.get(self.key)
         ring_system = ring_system if isinstance(ring_system, Mapping) else {}
         # The spokes' limits from the scene shown before must not clip the values loaded now.

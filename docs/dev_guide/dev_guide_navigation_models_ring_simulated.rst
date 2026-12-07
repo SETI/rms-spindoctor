@@ -172,8 +172,10 @@ observation's navigator view, ``obs.nav_params``:
 - ``ring_system.geometry``: the shared projection block. The model reads ``center_v`` and
   ``center_u`` (the projected ring center, in pixel-corner coordinates),
   ``opening_deg_obs`` (the observer's ring opening angle), and ``node_deg`` (the sky
-  position angle of the ascending node). ``opening_deg_sun`` lights the rendered ring and
-  doesn't affect the prediction.
+  position angle of the ascending node). The scene's ``sun`` block lights the rendered
+  ring and doesn't affect the prediction.
+- ``ring_system.planet``: the model doesn't read it, so its predicted edges include the
+  arcs inside the planet's shadow, which the rendered ring leaves dark.
 - ``ring_system.range_km``: the ring system's distance, which becomes each emitted
   feature's subject range. When it is absent the range is infinite.
 - ``ring_system.features``: the navigable features only. Each carries ``name``, ``kind``

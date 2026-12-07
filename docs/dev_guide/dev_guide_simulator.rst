@@ -4208,11 +4208,10 @@ Two system-level truth blocks add non-navigable structure *crossing* the
 features:
 
 - ``azimuthal`` scales the emitted intensity only -- never tau, never the
-  transmission screen -- because all three of its members are
+  transmission screen -- because both of its members are
   albedo/illumination phenomena, not material density: ``modulation`` (a
-  low-frequency brightness asymmetry, the self-gravity-wake signature),
-  ``shadow`` (a planet-shadow wedge -- a strong, sharp, non-radial edge
-  crossing every feature it spans), and ``spokes`` (a seeded field of
+  low-frequency brightness asymmetry, the self-gravity-wake signature)
+  and ``spokes`` (a seeded field of
   azimuthally sharp, radially broad wedges drawn from the
   ``scene_radiance/ring_system/spokes`` stream; negative contrast gives the
   dark low-phase appearance). Stars behind a spoke are therefore *not*
@@ -4228,6 +4227,38 @@ spokes crossing a navigable band) and ``moonlet_propeller`` (an Encke-style
 non-navigable gap plus a bright propeller moonlet at its center) both
 recover the planted offset from the catalog edges alone, with the clutter
 present and unmodeled.
+
+**Shadows between the rings and the planet.** The scene's ``sun`` block lights
+the rings, and when the ring system gives its ``planet``, the Sun also casts
+the shadows between the two (:mod:`spindoctor.sim.render.rings.shadows`).
+Both shadows are cast in the ring frame, with the planet at the origin and its
+equator in the ring plane. The planet, an oblate spheroid, blocks sunlight in
+an elliptic cylinder that runs away from the Sun, and the strip where that
+cylinder meets the ring plane is the planet's shadow on the rings. The strip's
+edges are straight lines parallel to the direction away from the Sun. For a
+spherical planet of radius ``R`` with the Sun in the ring plane, the shadow at
+ring radius ``r`` spans ``asin(R / r)`` of longitude on either side of that
+direction: wide close to the planet and narrow farther out. The shadow scales
+the rings' emitted intensity by the lit fraction of each pixel and leaves the
+transmission as it is, so the rings hide the scene behind them as much inside
+the shadow as outside it.
+
+The rings' shadow on the planet follows the ray from each visible surface point
+toward the Sun. A point on the far side of the ring plane from the Sun keeps
+``exp(-tau / mu0)`` of its light, where ``tau`` is the optical depth where the
+ray crosses the ring plane and ``mu0`` is the sine of the Sun's elevation above
+it. A pixel whose crossing spans a ring edge averages the attenuation over its
+radial footprint, split at each edge, so a pixel 30% behind an opaque ringlet
+keeps 70% of its light. The surface point under each pixel is found along the
+parallel lines of sight with which every body is drawn.
+
+``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
+far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
+the lit face of the rings. Over 24 draws it is a high-tier success every time,
+and RingEdgeNav, which carries the fused answer, lands 0.06 to 0.31 px off. The
+same frame without the ring planet lands 0.01 to 0.08 px off: the shadow's edges
+cross the ring edges, and the navigator's simulated ring model predicts the ring
+edges inside the shadow as well.
 
 .. _sim-dense-rings:
 
@@ -4592,7 +4623,6 @@ ring, a couple of stars, and a planted offset the navigator must recover -- read
        center_v: 110.0
        center_u: 110.0
        opening_deg_obs: 90.0
-       opening_deg_sun: 90.0
        node_deg: 0.0
      features:
        - name: RINGLET
@@ -4758,7 +4788,7 @@ Top-level fields
 A scene either sets a key or leaves it out to take its default. The
 :doc:`dev_guide_simulator_scene_schema` page lists every key of every block, with its
 type, range, default, side, and meaning: the top level, the ``optics``, ``detector``,
-``noise``, ``spk_error``, ``artifacts``, ``instrument_config``, ``sky_counts``, and
+``noise``, ``spk_error``, ``artifacts``, ``instrument_config``, ``sky_counts``, ``sun``, and
 ``expected`` blocks, each artifact mode's map, a ``bodies`` or ``stars`` entry, and the
 ``ring_system`` block with each kind of feature. The page is generated from the scene's
 types when the documentation is built, and lists exactly what the validator accepts.
@@ -4875,10 +4905,9 @@ mechanics and the measured navigation behavior.
 
 **Geometry and projection.** The required ``geometry`` block carries
 ``center_v`` / ``center_u`` (the projected ring center), ``opening_deg_obs``
-and ``opening_deg_sun`` (the observer and sun ring opening angles B, in
-(-90, 90], positive north; both required, and an exactly edge-on 0 renders
-nothing), and ``node_deg`` (the sky position angle of the ascending node,
-counterclockwise from +u toward -v). The system is rendered in ring-plane
+(the observer's ring opening angle B, in (-90, 90], positive north; required,
+and an exactly edge-on 0 renders an empty ring system), and ``node_deg`` (the
+sky position angle of the ascending node, counterclockwise from +u toward -v). The system is rendered in ring-plane
 coordinates and projected through B and the node, so an inclined view
 produces the foreshortened ellipse geometry, radial resolution gradient, and
 near/far-arm asymmetry real ring images have; ``|B| = 90`` reduces to
@@ -4888,10 +4917,18 @@ angle enters only the final sky rotation. Both sides project through the
 same helpers (:mod:`spindoctor.sim.shared.ring`), so predicted edges land
 in projected positions by construction.
 
+**The Sun.** The scene-level ``sun`` block lights the rings: its
+``illumination_angle`` and ``phase_angle`` give the Sun's direction the way a
+body's keys of the same names give that body's lighting (both default to 0, the
+Sun behind the observer). The Sun's elevation above the ring plane, which side
+of the plane it lights, and its ring longitude all follow from that direction
+and the ring pole. A Sun exactly in the ring plane leaves the rings dark.
+
 **Photometry and compositing.** Brightness derives from the composed tau and
 the viewing/lighting geometry via the single-scattering closed forms with a
-one-term Henyey-Greenstein phase function evaluated at the block's
-``phase_deg``; the unlit side (opening angles of opposite sign) produces the
+one-term Henyey-Greenstein phase function evaluated at the Sun's
+``phase_angle``; the unlit side (the observer and the Sun on opposite sides of
+the ring plane) produces the
 real inversion, moderate-tau features bright from the dark side and high-tau
 features nearly black. The system composites over the body stack as a
 per-pixel transmission screen (``img = I_ring + exp(-tau/mu) * img_behind``)
@@ -5073,9 +5110,8 @@ the emitted intensity only, never tau: ``modulation``
 (``{amplitude, m, brightness_peak_longitude_deg}``, the self-gravity-wake
 asymmetry ``1 + amplitude*cos(m*(lam - brightness_peak_longitude_deg))``, where
 ``m`` is an integer of at least 1, default 1, and
-``brightness_peak_longitude_deg`` the longitude of a brightness peak),
-``shadow`` (``{start_deg, extent_deg, darkness}``, a planet-shadow wedge -- a
-strong non-navigable edge crossing every feature), and ``spokes``
+``brightness_peak_longitude_deg`` the longitude of a brightness peak) and
+``spokes``
 (``{count, r_inner_px, r_outer_px, contrast, width_deg}``, a seeded field of
 azimuthally sharp, radially broad wedges drawn from the
 ``scene_radiance/ring_system/spokes`` stream; negative contrast for the dark
@@ -5084,6 +5120,26 @@ ring's depth (``{a_px, lam_deg, radius_px, amplitude}``), each optionally
 carrying a stylized ``propeller`` tau disturbance
 (``{length_deg, width_px, contrast}``): blob/star confounders sitting
 exactly on the navigable features.
+
+**The planet (idealized).** ``planet`` gives the name of the body the rings
+circle. The planet casts its shadow on the rings and the rings cast theirs on
+the planet, both from the scene's ``sun`` (:ref:`sim-ring-renderer`). The
+shadows are cast around the ring system's center, so the scene rules require
+the planet to sit where the ring system puts it, and refuse a scene that breaks
+one of these rules:
+
+- the planet is one of the scene's bodies, drawn as an ellipsoid;
+- its ``center_v`` and ``center_u`` are the ring system's center;
+- the ring system sets ``range_km``, and the planet's ``range_km`` equals it;
+- its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``,
+  and ``rotation_z`` is 180 minus ``node_deg``, modulo 360;
+- its equator is a circle, so ``semi_c_px`` equals ``semi_b_px`` and
+  ``semi_a_px`` is the polar semi-axis;
+- its ``illumination_angle`` and ``phase_angle`` equal those of the scene's
+  ``sun``.
+
+Only the ring planet is tied to the scene's Sun by these rules; every other body
+keeps its own lighting keys.
 
 .. _sim-star-params:
 

@@ -28,6 +28,7 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
@@ -284,6 +285,57 @@ def test_edge_on_system_renders_nothing() -> None:
         )
         assert not maps.mask.any()
         assert float(np.max(maps.intensity)) == 0.0
+
+
+def _shadow_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
+    """A ringlet from radius 20 to 36 at B = 30, lit from +u at phase 60 degrees.
+
+    The Sun stands 14.5 degrees above the ring plane, at ring longitude -26.6 degrees,
+    so the anti-Sun direction is ring longitude 153.4 degrees.
+    """
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(20.0, 16.0, 1.0)], b_obs=30.0),
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+        planet=planet,
+    )
+
+
+_SHADOW_PLANET = RingPlanet(
+    name='SATURN', shape=Spheroid(equatorial_radius=12.0, polar_radius=11.0)
+)
+
+
+def test_the_planet_shadow_darkens_the_rings_on_the_anti_sun_side() -> None:
+    """A ring pixel on the anti-Sun line, well inside the shadow, receives no sunlight.
+
+    At radius 28 and ring longitude 153.4 degrees the pixel lies at (dv, du) = (-6.3, -25.0)
+    from the center, 12 px from the shadow's edges on either side.
+    """
+    lit = _shadow_maps(None)
+    shadowed = _shadow_maps(_SHADOW_PLANET)
+    assert float(lit.intensity[41, 22]) > 0.0
+    assert float(shadowed.intensity[41, 22]) == 0.0
+
+
+def test_the_planet_shadow_leaves_the_sunward_side_lit() -> None:
+    """A ring pixel on the Sun line, on the side of the planet facing the Sun, keeps its
+    brightness."""
+    lit = _shadow_maps(None)
+    shadowed = _shadow_maps(_SHADOW_PLANET)
+    assert float(shadowed.intensity[54, 73]) == float(lit.intensity[54, 73])
+
+
+def test_the_planet_shadow_leaves_the_transmission_alone() -> None:
+    """The shadow takes sunlight and leaves the optical depth as it is, so the rings hide
+    the scene behind them as much inside the shadow as outside it."""
+    lit = _shadow_maps(None)
+    shadowed = _shadow_maps(_SHADOW_PLANET)
+    np.testing.assert_array_equal(shadowed.transmission, lit.transmission)
 
 
 # ---------------------------------------------------------------------------

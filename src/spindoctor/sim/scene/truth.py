@@ -841,7 +841,7 @@ def _check_ring_planet(scene: Scene) -> None:
     """Refuse a ring planet that does not sit where the ring system puts it.
 
     The planet's shadow on the rings and the rings' shadow on the planet are cast in the
-    ring frame, around the ring system's center, so the planet the ring system names is
+    ring frame, around the ring system's center, so the ring system's planet is
     an ellipsoid body at that center and range, with its pole on the ring pole (its
     sub-observer latitude the opening angle toward the observer, and its in-plane
     rotation 180 degrees minus the node angle), an equator that is a circle
@@ -851,8 +851,8 @@ def _check_ring_planet(scene: Scene) -> None:
         scene: The scene.
 
     Raises:
-        RuleError: If the ring system names a planet that is not one of the scene's
-            bodies or that breaks one of these conditions.
+        RuleError: If the ring system's planet is not one of the scene's
+            bodies or breaks one of these conditions.
     """
     ring_system = scene.ring_system
     if ring_system is None or ring_system.planet is None:
@@ -865,7 +865,7 @@ def _check_ring_planet(scene: Scene) -> None:
     ]
     if not named:
         raise RuleError(
-            f'names {ring_system.planet!r}, which is not one of the bodies',
+            f'{ring_system.planet!r} is not one of the bodies',
             at=('ring_system', 'planet'),
         )
     index = named[0]
@@ -896,7 +896,7 @@ def _check_ring_planet(scene: Scene) -> None:
             )
     if ring_system.range_km is None:
         raise RuleError(
-            'is required when the ring system names a planet, which stands at its range',
+            'is required when the ring system has a planet, which stands at its range',
             at=('ring_system', 'range_km'),
             reads=(at_planet, ('ring_system', 'range_km')),
         )

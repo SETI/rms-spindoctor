@@ -60,6 +60,7 @@ _FULL_SCENE: dict[str, Any] = {
     'ring_epoch': 50.0,
     'sky_counts': {'a': -3.0, 'b': 0.35, 'density_factor': 8.0, 'diffuse_e_per_px': 2.5},
     'star_catalog_scatter_px': 0.4,
+    'sun': {'illumination_angle': 30.0, 'phase_angle': 20.0},
     'expected': {
         'status': 'success',
         'confidence_tier': 'high',
@@ -629,6 +630,20 @@ def test_load_full_scene_syncs_star_asymmetry_controls(
     assert model._general_panel.controls.all_rows()['star_catalog_scatter_px'].value() == 0.4
     assert model._general_panel.controls.all_rows()['star_catalog_scatter_px'].editor.value() == 0.4
     assert model._expected_panel.controls.block() == model.sim_params['expected']
+
+
+def test_load_full_scene_fills_the_sun_panel(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
+) -> None:
+    """Loading the full scene shows its Sun in the Sun panel."""
+    src = tmp_path / 'full.yaml'
+    save_sim_scene(_FULL_SCENE, src)
+    monkeypatch.setattr(
+        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
+    )
+    _no_critical(monkeypatch)
+    model.scene_files.load()
+    assert model._sun_panel.controls.block() == _FULL_SCENE['sun']
 
 
 def _key_paths(value: Any, prefix: str = '') -> set[str]:

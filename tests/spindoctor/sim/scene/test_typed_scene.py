@@ -14,7 +14,7 @@ from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
 import pytest
 from pydantic.fields import FieldInfo
-from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry
+from tests.spindoctor.sim.scenes import body_scene, frame_scene, ring_system_block, star_entry
 
 from spindoctor.config.sections_models import ShapeClass as NavigatorShapeClass
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
@@ -507,6 +507,133 @@ def test_a_body_without_its_size_is_refused() -> None:
         SimSceneValidationError,
         match=re.escape("bodies[0]: missing required keys: ['semi_b_px']"),
     ):
+        parse_scene(scene, source='probe')
+
+
+def _ring_planet_scene() -> dict[str, Any]:
+    """A scene whose ring system gives RHEA as its planet, meeting every rule."""
+    scene = body_scene(
+        body={
+            'range_km': 1.0e6,
+            'sub_observer_lat_deg': 30.0,
+            'rotation_z': 160.0,
+            'illumination_angle': 70.0,
+            'phase_angle': 40.0,
+        }
+    )
+    scene['sun'] = {'illumination_angle': 70.0, 'phase_angle': 40.0}
+    ringlet = {'name': 'R', 'kind': 'ringlet', 'tau': 1.0, 'width_px': 4.0, 'orbit': {'a_px': 20.0}}
+    scene['ring_system'] = ring_system_block(
+        32.0,
+        32.0,
+        [ringlet],
+        opening_deg_obs=30.0,
+        node_deg=20.0,
+        planet='RHEA',
+        range_km=1.0e6,
+        km_per_pixel=1000.0,
+    )
+    return scene
+
+
+def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
+    """The ring planet scene of the refusal tests below parses as it stands."""
+    assert parse_scene(_ring_planet_scene(), source='probe').ring_system is not None
+
+
+@pytest.mark.parametrize(
+    ('path', 'value', 'expected'),
+    [
+        (
+            ('ring_system', 'planet'),
+            'DIONE',
+            "ring_system.planet: 'DIONE' is not one of the bodies",
+        ),
+        (
+            ('bodies', 0, 'center_v'),
+            30.0,
+            'bodies[0].center_v: the ring planet is centered on the ring system, at 32.0; got 30.0',
+        ),
+        (
+            ('bodies', 0, 'center_u'),
+            30.0,
+            'bodies[0].center_u: the ring planet is centered on the ring system, at 32.0; got 30.0',
+        ),
+        (
+            ('ring_system', 'range_km'),
+            None,
+            'ring_system.range_km: is required when the ring system has a planet',
+        ),
+        (
+            ('bodies', 0, 'range_km'),
+            2.0e6,
+            'bodies[0].range_km: the ring planet stands at the ring system range_km, '
+            '1000000.0; got 2000000.0',
+        ),
+        (
+            ('bodies', 0, 'semi_c_px'),
+            8.0,
+            'bodies[0].semi_c_px: the ring planet has a circular equator, so semi_c_px '
+            'equals semi_b_px (10.0); got 8.0',
+        ),
+        (
+            ('bodies', 0, 'sub_observer_lat_deg'),
+            20.0,
+            'bodies[0].sub_observer_lat_deg: the ring planet has its pole on the ring pole, '
+            'so sub_observer_lat_deg equals the opening angle toward the observer, 30.0; '
+            'got 20.0',
+        ),
+        (
+            ('bodies', 0, 'rotation_z'),
+            180.0,
+            'bodies[0].rotation_z: the ring planet has its pole on the ring pole, so '
+            'rotation_z is 180 minus the node angle, 160.0 (modulo 360); got 180.0',
+        ),
+        (
+            ('bodies', 0, 'illumination_angle'),
+            80.0,
+            "bodies[0].illumination_angle: the ring planet is lit by the scene's sun, from "
+            'illumination_angle 70.0; got 80.0',
+        ),
+        (
+            ('bodies', 0, 'phase_angle'),
+            50.0,
+            "bodies[0].phase_angle: the ring planet is lit by the scene's sun, at "
+            'phase_angle 40.0; got 50.0',
+        ),
+    ],
+)
+def test_a_ring_planet_that_breaks_a_rule_is_refused(
+    path: tuple[str | int, ...], value: Any, expected: str
+) -> None:
+    """A ring planet that breaks one rule is refused, with a message that states the rule.
+
+    Each case changes one key of a scene that meets every rule; ``None`` removes the key.
+    """
+    scene = _ring_planet_scene()
+    block: Any = scene
+    for step in path[:-1]:
+        block = block[step]
+    if value is None:
+        del block[path[-1]]
+    else:
+        block[path[-1]] = value
+    with pytest.raises(SimSceneValidationError, match=re.escape(f'probe: {expected}')):
+        parse_scene(scene, source='probe')
+
+
+def test_a_mesh_ring_planet_is_refused() -> None:
+    """A ring planet drawn as a mesh is refused.
+
+    A mesh body refuses ``sub_observer_lat_deg`` by itself, so the scene leaves the key
+    out, and the shape rule is the first one broken by the planet.
+    """
+    scene = _ring_planet_scene()
+    body = scene['bodies'][0]
+    del body['sub_observer_lat_deg']
+    body['shape_model'] = 'polyhedral_mesh'
+    message = 'probe: bodies[0].shape_model: the ring planet is drawn as an ellipsoid'
+    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
         parse_scene(scene, source='probe')
 
 

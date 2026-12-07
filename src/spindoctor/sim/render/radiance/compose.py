@@ -395,7 +395,7 @@ def _place_ring_system(
     parallax taken at the system's range (see
     :meth:`~spindoctor.sim.render.roll.Pointing.place`), and the roll adds to the node
     angle, which turns the whole projected pattern.  The scene's Sun lights the
-    system, turned by the roll as a body's light is, and the planet the system names
+    system, turned by the roll as a body's light is, and the system's planet
     casts its shadow on it.
 
     Parameters:
@@ -442,7 +442,7 @@ def _place_ring_system(
 
 
 def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
-    """Return the planet the ring system names, in render-grid units.
+    """Return the ring system's planet, in render-grid units.
 
     The scene's rules put the planet at the ring system's center, with its pole on the
     ring pole and a circular equator, so its polar semi-axis ``semi_a_px`` and its
@@ -453,7 +453,7 @@ def _ring_planet(scene: Scene, grid: RenderGrid) -> RingPlanet | None:
         grid: The render grid.
 
     Returns:
-        The planet, or None when the ring system names none.
+        The planet, or None unless the ring system gives one.
     """
     ring_system = scene.ring_system
     if ring_system is None or ring_system.planet is None:
