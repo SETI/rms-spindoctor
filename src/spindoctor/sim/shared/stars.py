@@ -78,8 +78,8 @@ def star_record(
     The star's position (:meth:`~spindoctor.sim.scene.idealized.IdealizedStar.position_vu`)
     is the pixel corner coordinate that :class:`~spindoctor.support.types.MutableStar`
     declares, on whatever grid the caller's frame shape describes, so it is copied
-    through unchanged.  ``move_v`` / ``move_u`` are displacements and so need no
-    conversion either.
+    through unchanged.  ``move_v`` / ``move_u`` are displacements, so they are copied
+    through unchanged too.
 
     Parameters:
         star: One scene ``stars`` entry (only its idealized fields are read).
