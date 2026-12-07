@@ -4893,27 +4893,29 @@ edges land in projected positions by construction.
 ``projection`` picks one of two projections. ``orthographic``, the default, draws
 every line of sight parallel, as from a camera infinitely far away: one center, one
 opening angle, and one scale for the whole frame, with ``|B| = 90`` drawing
-sky-plane circles. ``perspective`` draws what a pinhole camera at ``range_km``
-sees, with its optical axis through the frame center and a focal length of
-``range_km / km_per_pixel`` pixels, so a perspective system sets both keys. B is
-the opening angle at the ring center, and the line of sight to the ring center
-passes through ``center_v`` and ``center_u``. Each pixel maps to the ring plane
-where its line of sight crosses the plane. Concentric circles then project as
-ellipses that are not concentric, the near side of the ring larger than the far
-side, and the radial scale changes across the frame; a pixel whose line of sight
-passes above the plane's horizon shows only the background. A camera roll turns
-the line of sight to the ring center with the frame, and the planted offset and an
-ephemeris parallax move the drawn system as they move every other object, so the system
-predicted by the navigator and the one drawn differ by the planted pointing alone.
-The camera's lens distortion is drawn by the optics stage, apart from the
-projection.
+sky-plane circles. ``perspective`` draws what a pinhole camera at ``range_km`` sees,
+with its optical axis through the frame center and a focal length of
+``range_km / km_per_pixel`` pixels, so a perspective system sets both keys. B is the
+opening angle at the ring center, and the line of sight to the ring center passes
+through ``center_v`` and ``center_u``. Each pixel maps to the ring plane where its
+line of sight crosses the plane. Concentric circles then project as ellipses that
+are not concentric, the near side of the ring larger than the far side, and the
+radial scale changes across the frame; a pixel whose line of sight passes above the
+plane's horizon shows only the background, and the predicted edges stay below it.
+A moonlet behind the camera is not drawn. A camera roll turns the line of sight to
+the ring center with the frame, and the planted offset and an ephemeris parallax
+move the drawn system as they move every other object, so the system predicted by
+the navigator and the one drawn differ by the planted pointing alone. The camera's
+lens distortion is drawn by the optics stage, apart from the projection.
 
 The perspective projection is written in the simulator and tested against the ring
 geometry that oops computes for a real frame. For W1592117070, a wide-angle view
 of the main rings from 1.1e6 km at B = 27.5 degrees, the view built from oops's
 ring center pixel, opening angle, range, and pixel scale, with only the node angle
-fitted, places ring radii within 0.023 px RMS of oops's and ring longitudes within
-0.008 px RMS, with oops's lens distortion set aside. An orthographic projection
+fitted, places ring radii within 0.023 px RMS of oops's, measured in image pixels
+through the local radial scale, and ring longitudes within 0.008 px RMS, measured as
+arc length in the ring plane after removing one constant longitude offset. Both
+comparisons set oops's lens distortion aside. An orthographic projection
 fitted to the same radii, its center, opening angle, node, and scale all free,
 leaves 3.7 px RMS and 17 px at most. Keeping the simulator's geometry apart from
 the code used by the production ring model means that a geometry error in that
