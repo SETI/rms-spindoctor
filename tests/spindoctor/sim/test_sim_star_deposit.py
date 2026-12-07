@@ -639,6 +639,27 @@ def test_a_star_at_the_reference_color_is_unchanged_by_any_coefficient(
     )
 
 
+def test_the_deposited_plane_carries_the_color_adjusted_flux() -> None:
+    """The plane's sum is the star's flux at its magnitude brightened by its color."""
+    coefficient = 0.5
+    clear_star_caches()
+    plane = np.zeros((32, 32))
+    render_stars(
+        plane,
+        [Star(v=16.0, u=16.0, vmag=8.0, spectral_class='M2')],
+        0.0,
+        shift_u=0.0,
+        zero_point=1.0e7,
+        exposure_sec=1.0,
+        psf_sigma=1.0,
+        grid=RenderGrid((32, 32)),
+        color_mag_per_bv=coefficient,
+    )
+    color_mag = -coefficient * (_bmv('M2') - STAR_COLOR_REFERENCE_BV)
+    expected = total_flux_for_vmag(8.0 + color_mag, zero_point=1.0e7, exposure_sec=1.0)
+    assert float(plane.sum()) == pytest.approx(expected, rel=1e-9)
+
+
 def test_a_coefficient_of_zero_deposits_the_flux_of_the_magnitude_alone() -> None:
     """With the coefficient at 0, a star's flux is the zero point times its magnitude's."""
     assert _deposited_flux('M2', 0.0) == total_flux_for_vmag(
