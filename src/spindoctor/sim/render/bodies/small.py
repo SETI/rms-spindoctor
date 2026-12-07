@@ -302,46 +302,18 @@ def render_small_body(
     return mask, body_info
 
 
-def _snapped_box(
-    first_v: float, last_v: float, first_u: float, last_u: float, *, step: int
-) -> tuple[int, int, int, int]:
-    """A box on the render grid, widened to whole detector pixels.
+def _span_overlap(span: tuple[int, int], other: tuple[int, int]) -> tuple[int, int] | None:
+    """The part two spans of detector pixels share, or None when they share none.
 
     Parameters:
-        first_v: The box's least v, in render pixels.
-        last_v: The box's greatest v, in render pixels.
-        first_u: The box's least u, in render pixels.
-        last_u: The box's greatest u, in render pixels.
-        step: How many render pixels span one detector pixel.
+        span: Tuple of (start, stop).
+        other: Another such span.
 
     Returns:
-        Tuple of (v_start, v_stop, u_start, u_stop), each a whole multiple of ``step``.
+        The shared span, or None.
     """
-    return (
-        math.floor(first_v / step) * step,
-        math.ceil(last_v / step) * step,
-        math.floor(first_u / step) * step,
-        math.ceil(last_u / step) * step,
-    )
-
-
-def _box_overlap(
-    box: tuple[int, int, int, int], other: tuple[int, int, int, int]
-) -> tuple[int, int, int, int] | None:
-    """The part two boxes share, or None when they share no pixel.
-
-    Parameters:
-        box: Tuple of (v_start, v_stop, u_start, u_stop).
-        other: Another such box.
-
-    Returns:
-        The shared box, or None.
-    """
-    v_start, v_stop = max(box[0], other[0]), min(box[1], other[1])
-    u_start, u_stop = max(box[2], other[2]), min(box[3], other[3])
-    if v_start >= v_stop or u_start >= u_stop:
-        return None
-    return v_start, v_stop, u_start, u_stop
+    start, stop = max(span[0], other[0]), min(span[1], other[1])
+    return (start, stop) if start < stop else None
 
 
 def _fine_layout(
@@ -357,13 +329,19 @@ def _fine_layout(
 ) -> tuple[slice, slice, int]:
     """Where a small body is drawn on the render grid, and how much finer its grid is.
 
-    The box holds what the image shows of the body's drawing, its center plus and minus
-    ``reach_px``, and holds the whole body, its center plus and minus
-    ``body_reach_px``, whenever any of the body falls on the image, so that the
-    body's light and its center of light are whole.  A body wholly off the image is
-    left out of the box, since none of its own light reaches the image.  Each side is
-    widened by a detector pixel of slack and then to whole detector pixels.  So the box
-    is never larger than the image and the body together, however far a halo reaches.
+    Along each axis the drawing spans the detector pixel holding the body's center and
+    as many whole detector pixels on each side as ``reach_px`` and a detector pixel of
+    slack need.  When that is wider than the image and the body together, the box is
+    cut to that width, the image's columns plus the body's own, and placed to hold what
+    the image shows of the drawing, and the whole body whenever any of it falls on the
+    image, so that the body's light and its center of light are whole.  A body wholly
+    off the image is left out of the box, since none of its own light reaches the
+    image.  So the box is never larger than the image and the body together, however
+    far a halo reaches.
+
+    The box's size depends on the reaches and the image alone, never on where the body
+    sits.  The fine drawing lays the body's craters out around the box's center, so a
+    body that moves keeps its surface.
 
     The factor is the least whole number for which the body's largest semi-axis spans
     :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels, lowered so that the box holds at
@@ -385,34 +363,37 @@ def _fine_layout(
         Tuple of (rows, cols, factor): the box's rows and columns on the render grid in
         frame coordinates, and the factor.
     """
-    reach = reach_px + step
-    drawing = _snapped_box(
-        center_v - reach, center_v + reach, center_u - reach, center_u + reach, step=step
+    half = math.ceil((reach_px + step) / step)
+    body_half = math.ceil((body_reach_px + step) / step)
+    drawing: list[tuple[int, int]] = []
+    body: list[tuple[int, int]] = []
+    image: list[tuple[int, int]] = []
+    for center, size in ((center_v, image_shape[0]), (center_u, image_shape[1])):
+        pixel = math.floor(center / step)
+        drawing.append((pixel - half, pixel + half + 1))
+        body.append((pixel - body_half, pixel + body_half + 1))
+        image.append((math.floor(-margin / step), math.ceil((size - margin) / step)))
+    shown = [_span_overlap(span, other) for span, other in zip(drawing, image, strict=True)]
+    body_shown = all(
+        _span_overlap(span, other) is not None for span, other in zip(body, image, strict=True)
     )
-    body_reach = body_reach_px + step
-    body_box = _snapped_box(
-        center_v - body_reach,
-        center_v + body_reach,
-        center_u - body_reach,
-        center_u + body_reach,
-        step=step,
-    )
-    image = _snapped_box(
-        -margin, image_shape[0] - margin, -margin, image_shape[1] - margin, step=step
-    )
-    shown = _box_overlap(drawing, image)
-    if shown is None:
-        box = body_box
-    elif _box_overlap(body_box, image) is None:
-        box = shown
-    else:
-        box = (
-            min(shown[0], body_box[0]),
-            max(shown[1], body_box[1]),
-            min(shown[2], body_box[2]),
-            max(shown[3], body_box[3]),
-        )
-    pixels = (box[1] - box[0]) * (box[3] - box[2])
+    spans: list[slice] = []
+    for axis in range(2):
+        body_width = 2 * body_half + 1
+        width = min(2 * half + 1, image[axis][1] - image[axis][0] + body_width)
+        part = shown[axis]
+        if width == 2 * half + 1:
+            start = drawing[axis][0]
+        elif part is None or None in shown:
+            # None of the drawing falls on the image: the box holds the body.
+            start = body[axis][0] - (width - body_width) // 2
+        elif body_shown:
+            start = min(part[0], body[axis][0])
+        else:
+            start = part[0]
+        spans.append(slice(start * step, (start + width) * step))
+    rows, cols = spans
+    pixels = (rows.stop - rows.start) * (cols.stop - cols.start)
     factor = max(
         1,
         min(
@@ -420,7 +401,7 @@ def _fine_layout(
             math.isqrt(FINE_GRID_MAX_PIXELS // pixels),
         ),
     )
-    return slice(box[0], box[1]), slice(box[2], box[3]), factor
+    return rows, cols, factor
 
 
 def _open_halo_means(
