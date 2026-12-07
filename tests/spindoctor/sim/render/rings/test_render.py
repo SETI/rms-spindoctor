@@ -126,6 +126,9 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
     evaluating every feature over the whole grid -- outside the bounded
     annulus the contribution is exactly zero.  The perspective view, 120 px
     from the ring center, is bounded through the same minima of the radius grid.
+    A second, circular ringlet has edges at its exact radial bounds, so pixels
+    just outside its band are reached only through the pixel-footprint margin;
+    with that margin at zero, their edge coverage is lost.
     """
     shape = (96, 96)
     b_obs = 35.0
@@ -145,7 +148,7 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
             'lam0_deg': 45.0,
         },
     }
-    system = _system([feature], b_obs=b_obs, node=node)
+    system = _system([feature, _ringlet(34.0, 4.0, 0.9)], b_obs=b_obs, node=node)
     system['geometry']['center_v'] = center_v
     system['geometry']['center_u'] = center_u
     view = RingProjection(
