@@ -493,6 +493,30 @@ keys too, to give the navigator values that differ from the body's own.
        albedo_variation: 0.4
        shape_class_hint: highly_irregular
 
+A body the navigator doesn't know about
+=======================================
+
+Real frames often hold a body the navigator cannot model: a small moon missing from
+its list, or one too small to resolve. Set ``navigable: false`` on a body to draw it in
+the image while keeping it from the navigator. The body still hides whatever lies behind
+it, and the render's truth records it, but the navigator is never told about it, so the
+scene shows whether the body pulls the answer away from the truth.
+
+A body may be smaller than a pixel. Its total brightness is the light its whole disc
+reflects at its size, albedo, and phase, and below a pixel across it is spread by the
+camera's blur like a star. Its brightness changes smoothly as its size changes.
+
+.. code-block:: yaml
+
+   bodies:
+     - name: SMALLMOON
+       center_v: 104.5
+       center_u: 64.5
+       semi_a_px: 0.4
+       semi_b_px: 0.4
+       phase_angle: 30.0
+       navigable: false
+
 Rings in a scene
 ================
 

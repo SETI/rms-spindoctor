@@ -314,8 +314,8 @@ pointing offset and roll, the RNG realization, the noise and stray-light blocks,
 crater terrain and the limb-relief field, the surface photometric law and
 opposition surge, the albedo and disc textures and transiting moons and their
 shadows, the mesh shading mode and per-frame pose scatter, the per-star PSF
-anomaly and planted catalog error, the background sky, and the ``nav_override``
-channel. **Test-only** keys are the
+anomaly and planted catalog error, the background sky, the ``nav_override``
+channel, and the per-body ``navigable`` flag. **Test-only** keys are the
 scene's declared navigation outcome (the ``expected`` block), read only by the
 integration suite's assertion machinery, and the ``published_equals_truth``
 list, read only by the validator; neither the renderer nor the navigator reads
@@ -343,6 +343,9 @@ applies where. The *channel* is structural:
   reach. Mypy checks every read. A body's ``nav_override`` is overlaid onto its
   idealized fields (the navigator sees what it *believes*, never the true values
   underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
+  A body or star set ``navigable: false`` is left out of the view entirely. A body's
+  flag is a truth field, so the view's body type lacks a ``navigable`` field, and a
+  withheld body looks the same to navigator code as a body that was never planted.
   The view's types are frozen, and its top-level values are deep copies.
   Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
@@ -2440,6 +2443,16 @@ confounders are ``navigable: false`` catalog stars and the raised-brightness
 ``sky_counts`` field: both render, neither reaches the navigator, so the star
 technique has to lock on the true subset while comparable-brightness clutter
 crowds its search window.
+
+Two scenes plant a moon the navigator is not told about. In
+``unresolved_moon_in_star_field`` a moon 0.8 px across, drawn as a point source a
+little brighter than the faintest of four catalog stars and 5.7 px from it, looks like
+an uncataloged star; every star technique keeps to the catalog stars over all 24 draws,
+and the fused error stays under 0.01 px. In ``unknown_moon_beside_body``
+(``multi_body_geometry``) a bright moon 14 px across sits 13 px past the limb of a
+predicted moon; the disc correlation, the limb fit, and the blob each give the same
+answer with the unknown moon removed, and the fused error is the Lambert template's
+pull toward the Sun, held to a band.
 
 The companion ``star_confounder_density`` sweep (``tests/integration/sim_sweeps/``)
 drives the breakdown: it walks the confounder field's ``density_factor`` from a
@@ -4794,6 +4807,29 @@ published shape model of a body is catalog knowledge, so a scene plants shape er
 through ``nav_override``). A ``nav_override`` may set only the idealized keys, and each
 value it sets has the range the body's own value has, so a two-angle ``pose_euler_deg``
 or a ``mesh_n_lat`` of 0 is refused there with the override's key path.
+
+A body set ``navigable: false`` is drawn, and it hides the stars, bodies, and rings
+behind it, but the navigator is never told about it: the boundary filter leaves it out
+of ``nav_params``, so the navigator never models it, as a real pipeline never models a
+moon missing from its body list. The render's truth records the flag for
+every body under ``navigable``. A ``nav_override`` can't set the flag, since the
+override holds idealized keys only.
+
+A body only a few render pixels across is drawn on a fine grid of its own. The
+ellipsoid and mesh rasterizers keep a body's light to about a percent once its largest
+semi-axis spans 8 render pixels, but below that they lose or inflate it: a body 0.3 px
+across disappeared, and one 0.8 px across came out half again too bright. So a body whose
+largest semi-axis is under 8 render pixels is drawn on a grid fine enough that the
+semi-axis spans at least 128 fine pixels, and each render pixel takes the mean of its fine
+pixels. The body then keeps its disc-integrated light to 0.05%, the exact fraction of
+each pixel its outline covers, and its haze halo. A body under a pixel across reaches the
+camera as a star does, its image shaped by the PSF and not by its outline, so its light
+moves into a point mass at its center of light, deposited the way a star's is. All of
+the light goes to the point mass when the largest semi-axis is 0.5 detector pixel or less,
+none at 1 pixel or more, and the share falls linearly between. Both ways of drawing the
+light carry the same total, so a growing body's brightness doesn't jump. At the 8 render
+pixel limit the rasterizer's own error, under 1%, is the only step. The module
+:mod:`spindoctor.sim.render.bodies.small` holds the limits.
 
 Ellipsoid bodies read ``rotation_z`` and ``sub_observer_lat_deg``. The body's pole is
 semi-axis a, and its north pole, where latitudes are positive, is the end of semi-axis
