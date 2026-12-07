@@ -318,6 +318,7 @@ def render_single_body(
     margin: int = 0,
     roll_deg: float = 0.0,
     psf_sigma: float = 0.0,
+    on_fine_grid: bool = False,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render a single body and composite it over the image.
 
@@ -364,6 +365,8 @@ def render_single_body(
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.  It
             chooses how a body under a pixel across deposits its light, as it does for
             the stars.
+        on_fine_grid: True when ``grid`` is already the fine grid of a small body, so the
+            body is drawn directly on it.
 
     Returns:
         Tuple of (body_mask, body_info_dict) where body_info_dict contains
@@ -378,7 +381,7 @@ def render_single_body(
     center_v = (size_v / 2.0 if body.center_v is None else body.center_v) + shift_v
     center_u = (size_u / 2.0 if body.center_u is None else body.center_u) + shift_u
 
-    if is_small_body(body):
+    if is_small_body(body) and not on_fine_grid:
         return render_small_body(
             img,
             body,

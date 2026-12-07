@@ -55,6 +55,9 @@ FINE_GRID_SEMI_AXIS_PX = 8.0
 At this size the rasterizers keep a body's light to about a percent.
 """
 
+_MIN_OPEN_FRACTION = 1e-9
+"""The open share of a render pixel under which the body counts as covering it fully."""
+
 FINE_GRID_MAX_PIXELS = 4_000_000
 """The most fine pixels a small body's drawing box may hold, which bounds its memory.
 
@@ -228,11 +231,13 @@ def render_small_body(
         margin=0,
         roll_deg=roll_deg,
         psf_sigma=psf_sigma,
+        on_fine_grid=True,
     )
     fine_coverage: BodyCoverage = fine_info['coverage']
     coverage = _full_plane(
         fine.shape, (fine_coverage.box_v, fine_coverage.box_u), fine_coverage.coverage, fill=0.0
     )
+    fine_coverage_plane = coverage
     fine_halo: HaloScreen | None = fine_info.get('halo')
     if fine_halo is not None:
         # The halo was composited over the empty drawing before the body, so what the
@@ -274,8 +279,8 @@ def render_small_body(
     if 'pose_scatter_drawn_deg' in fine_info:
         body_info['pose_scatter_drawn_deg'] = fine_info['pose_scatter_drawn_deg']
     if fine_halo is not None:
-        emission = _block_mean(fine_halo.emission, factor)[local]
-        transmission = _block_mean(fine_halo.transmission, factor)[local]
+        emission, transmission = _open_halo_means(fine_halo, 1.0 - fine_coverage_plane, factor)
+        emission, transmission = emission[local], transmission[local]
         halo = HaloScreen(
             emission=_full_plane(img.shape, (image_v, image_u), emission, fill=0.0),
             transmission=_full_plane(img.shape, (image_v, image_u), transmission, fill=1.0),
@@ -290,6 +295,39 @@ def render_small_body(
     mask = np.zeros(img.shape, dtype=np.bool_)
     mask[image_v, image_u] = body_coverage.coverage > 0.0
     return mask, body_info
+
+
+def _open_halo_means(
+    halo: HaloScreen, open_fraction: NDArrayFloatType, factor: int
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """A halo's emission and transmission on the render grid, weighted by what is open.
+
+    The halo goes over the image before the body does, so each render pixel's light is
+    the mean of the open fraction times the halo's effect.  The returned screen, applied
+    and then covered by the pixel's mean coverage, gives that same mean.  A pixel the body
+    covers fully takes the plain mean, since the body hides it.
+
+    Parameters:
+        halo: The halo screen on the fine grid.
+        open_fraction: The share of each fine pixel the body leaves open.
+        factor: How many fine pixels span one render pixel along each axis.
+
+    Returns:
+        Tuple of (emission, transmission) on the render grid.
+    """
+    open_mean = _block_mean(open_fraction, factor)
+    weighted = (
+        _block_mean(open_fraction * halo.emission, factor),
+        _block_mean(open_fraction * halo.transmission, factor),
+    )
+    plain = (_block_mean(halo.emission, factor), _block_mean(halo.transmission, factor))
+    has_open = open_mean > _MIN_OPEN_FRACTION
+    safe = np.where(has_open, open_mean, 1.0)
+    emission, transmission = (
+        np.where(has_open, part / safe, fallback)
+        for part, fallback in zip(weighted, plain, strict=True)
+    )
+    return emission, transmission
 
 
 def _render_inventory(

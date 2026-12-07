@@ -15,10 +15,12 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import body_scene, disc_body, star_entry, typed_scene
 
+from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.bodies.small import (
     POINT_SOURCE_SEMI_AXIS_PX,
     RESOLVED_SEMI_AXIS_PX,
+    _open_halo_means,
     point_source_share,
 )
 from spindoctor.sim.render.optics.stage import apply_optics
@@ -77,6 +79,11 @@ def test_a_small_sphere_carries_its_disc_integrated_light(radius: float) -> None
     """A sphere 0.1 to 3 px across carries its disc-integrated light to 1 percent."""
     expected = _disc_integrated(radius, 60.0)
     assert _light(radius, 60.0) == pytest.approx(expected, rel=0.01)
+
+
+def test_a_body_far_under_a_pixel_across_is_drawn_once() -> None:
+    """A sphere 0.02 px across, whose fine drawing stays small, carries its light."""
+    assert _light(0.01, 60.0) == pytest.approx(_disc_integrated(0.01, 60.0), rel=0.05)
 
 
 @pytest.mark.parametrize('phase_deg', [0.0, 60.0, 120.0])
@@ -140,3 +147,18 @@ def test_the_point_mass_share_falls_linearly_between_the_limits() -> None:
     """Halfway between the limits, half the light is point mass."""
     halfway = 0.5 * (POINT_SOURCE_SEMI_AXIS_PX + RESOLVED_SEMI_AXIS_PX)
     assert point_source_share(halfway) == pytest.approx(0.5)
+
+
+def test_the_halo_means_carry_the_open_weighted_light_of_a_partly_covered_pixel() -> None:
+    """Covering a render pixel by its mean coverage gives the mean of the open halo light."""
+    open_fraction = np.array([[1.0, 0.0], [1.0, 1.0]])
+    emission = np.array([[4.0, 9.0], [2.0, 2.0]])
+    halo = HaloScreen(
+        emission=emission,
+        transmission=np.ones_like(emission),
+        box_v=slice(0, 2),
+        box_u=slice(0, 2),
+        mask=np.ones(emission.shape, dtype=bool),
+    )
+    mean_emission, _transmission = _open_halo_means(halo, open_fraction, 2)
+    assert 0.75 * mean_emission[0, 0] == pytest.approx(2.0)
