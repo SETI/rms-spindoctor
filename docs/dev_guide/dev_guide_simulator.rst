@@ -4822,7 +4822,7 @@ across disappeared, and one 0.8 px across came out half again too bright. So a b
 largest semi-axis is under 8 render pixels is drawn on a grid fine enough that the
 semi-axis spans at least 128 fine pixels, and each render pixel takes the mean of its fine
 pixels. The body then keeps its disc-integrated light to 0.05%, the exact fraction of
-each pixel its outline covers, and its haze halo. A body under a pixel across reaches the
+each pixel covered by its outline, and its haze halo. A body under a pixel across reaches the
 camera as a star does, its image shaped by the PSF alone, so its light
 moves into a point mass at its center of light, deposited the way a star's is. All of
 the light goes to the point mass when the largest semi-axis is 0.5 detector pixel or less,

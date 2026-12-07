@@ -8,11 +8,11 @@ out half again too bright.  So a body whose largest semi-axis is under
 grid of its own, finer than the render grid by a whole factor chosen so that its largest
 semi-axis spans at least :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels.  Each render
 pixel then takes the mean of its fine pixels, which keeps the body's light, the fraction
-of each pixel its outline covers, and its haze halo.
+of each pixel covered by its outline, and its haze halo.
 
 A body under a pixel across reaches the camera as a star does: the camera's PSF, not the
 body's outline, shapes its image.  Its light is deposited as a point mass at the
-drawing's center of light, by the deposit the stars use
+drawing's center of light, by the deposit used for stars
 (:func:`~spindoctor.sim.render.radiance.stars.point_deposit`), so the PSF is its only
 blur, as it is a star's.  A body whose largest semi-axis is at most
 :data:`POINT_SOURCE_SEMI_AXIS_PX` detector pixels sends all of its light through the
