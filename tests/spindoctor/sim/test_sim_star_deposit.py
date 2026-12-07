@@ -48,7 +48,7 @@ from spindoctor.sim.render.radiance.stars import (
     total_flux_for_vmag,
 )
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.truth import Star, sky_counts_law
+from spindoctor.sim.scene.truth import Star, StarCompanion, sky_counts_law
 
 # Explicit zeroing of every stochastic detector knob, so the star-profile
 # measurements below see only the deterministic signal chain.
@@ -658,6 +658,37 @@ def test_the_deposited_plane_carries_the_color_adjusted_flux() -> None:
     color_mag = -coefficient * (_bmv('M2') - STAR_COLOR_REFERENCE_BV)
     expected = total_flux_for_vmag(8.0 + color_mag, zero_point=1.0e7, exposure_sec=1.0)
     assert float(plane.sum()) == pytest.approx(expected, rel=1e-9)
+
+
+def test_a_companion_renders_with_the_color_of_its_primary() -> None:
+    """The plane's sum is the primary's and the companion's fluxes, both color-adjusted."""
+    coefficient = 0.5
+    delta_mag = 1.5
+    clear_star_caches()
+    plane = np.zeros((32, 32))
+    render_stars(
+        plane,
+        [
+            Star(
+                v=16.0,
+                u=16.0,
+                vmag=8.0,
+                spectral_class='M2',
+                companion=StarCompanion(sep_px=6.0, delta_mag=delta_mag, angle_deg=0.0),
+            )
+        ],
+        0.0,
+        shift_u=0.0,
+        zero_point=1.0e7,
+        exposure_sec=1.0,
+        psf_sigma=1.0,
+        grid=RenderGrid((32, 32)),
+        color_mag_per_bv=coefficient,
+    )
+    color_mag = -coefficient * (_bmv('M2') - STAR_COLOR_REFERENCE_BV)
+    primary = total_flux_for_vmag(8.0 + color_mag, zero_point=1.0e7, exposure_sec=1.0)
+    companion = total_flux_for_vmag(8.0 + color_mag + delta_mag, zero_point=1.0e7, exposure_sec=1.0)
+    assert float(plane.sum()) == pytest.approx(primary + companion, rel=1e-9)
 
 
 def test_a_coefficient_of_zero_deposits_the_flux_of_the_magnitude_alone() -> None:
