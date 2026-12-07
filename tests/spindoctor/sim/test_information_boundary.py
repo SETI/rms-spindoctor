@@ -835,6 +835,34 @@ def test_a_withheld_body_is_drawn() -> None:
     assert bool((image != image_without).any())
 
 
+def test_withholding_a_body_leaves_the_rendered_image_unchanged() -> None:
+    """The same scene with the body known to the navigator renders the same image."""
+    scene = _truth_exercising_scene()
+    known = copy.deepcopy(scene)
+    for body in known['bodies']:
+        if body['name'] == _WITHHELD_BODY:
+            body['navigable'] = True
+    image, _meta = render_scene(scene)
+    image_known, _meta = render_scene(known)
+    assert bool((image == image_known).all())
+
+
+def test_withholding_a_body_leaves_the_body_masks_unchanged() -> None:
+    """The same scene with the body known to the navigator gives the same body masks."""
+    scene = _truth_exercising_scene()
+    known = copy.deepcopy(scene)
+    for body in known['bodies']:
+        if body['name'] == _WITHHELD_BODY:
+            body['navigable'] = True
+    _image, meta = render_scene(scene)
+    _image, meta_known = render_scene(known)
+    masks = meta['body_mask_map']
+    masks_known = meta_known['body_mask_map']
+    assert masks.keys() == masks_known.keys()
+    for name, mask in masks.items():
+        assert bool((mask == masks_known[name]).all()), name
+
+
 def test_the_render_truth_records_a_withheld_body() -> None:
     """The render's truth records the withheld body, flagged as unknown to the navigator."""
     _image, meta = render_scene(_truth_exercising_scene())
