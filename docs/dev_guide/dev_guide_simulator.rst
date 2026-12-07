@@ -5334,7 +5334,7 @@ photometry, star color, or the PSF.
 
 ``star_color_mag_per_bv`` is the camera's color coefficient for the scene's filter, 0 by
 default: how many magnitudes brighter each star renders per magnitude of its B-V above
-0.65. It takes any finite value, so a negative one dims red stars. The star render
+0.65. It takes a finite value from -2 through 2, so a negative one dims red stars. The star render
 reads it, and it is truth, as :ref:`sim-star-params` describes.
 
 ``binning`` selects a binned or summed readout mode, 1 by default: each frame
