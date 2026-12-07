@@ -1,0 +1,142 @@
+"""Small bodies keep their light, and a body under a pixel across is drawn like a star.
+
+A Lambert sphere of radius R lit at phase angle alpha carries the disc-integrated light
+``(2/3) pi R**2 Phi(alpha)`` in units of its normal albedo, with the Lambert phase
+function ``Phi(alpha) = (sin(alpha) + (pi - alpha) cos(alpha)) / pi``.  The tests hold a
+small body's drawn light to that value, check that the light does not jump where the
+point mass takes over, and check that a body far under a pixel across makes the same
+image as a star at the same place.
+"""
+
+import math
+from typing import Any
+
+import numpy as np
+import pytest
+from tests.spindoctor.sim.scenes import body_scene, disc_body, star_entry, typed_scene
+
+from spindoctor.sim.render.bodies.render import render_single_body
+from spindoctor.sim.render.bodies.small import (
+    POINT_SOURCE_SEMI_AXIS_PX,
+    RESOLVED_SEMI_AXIS_PX,
+    point_source_share,
+)
+from spindoctor.sim.render.optics.stage import apply_optics
+from spindoctor.sim.render.radiance.compose import compose_scene_radiance
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
+from spindoctor.sim.scene.validate import parse_body
+
+_SIZE = 32
+# A center off the pixel grid, so the drawing's sub-pixel placement is exercised.
+_CENTER_V = 15.37
+_CENTER_U = 16.81
+
+
+def _frame(scene: dict[str, Any], *, optics: bool = False) -> SimFrame:
+    """The frame after the radiance stage, and after the optics when asked."""
+    typed = typed_scene(scene)
+    frame = new_sim_frame(settings=resolve_render_settings(typed), scene=typed)
+    compose_scene_radiance(frame)
+    if optics:
+        apply_optics(frame)
+    return frame
+
+
+def _sphere(radius: float, phase_deg: float, **body: Any) -> dict[str, Any]:
+    """A NAC frame holding one Lambert sphere off the pixel grid."""
+    return body_scene(
+        radius,
+        size=_SIZE,
+        body={
+            'center_v': _CENTER_V,
+            'center_u': _CENTER_U,
+            'phase_angle': phase_deg,
+            'illumination_angle': 30.0,
+            'photometric_law': 'lambert',
+            **body,
+        },
+    )
+
+
+def _light(radius: float, phase_deg: float, **body: Any) -> float:
+    """A sphere's drawn light, in units of normal albedo times detector pixels."""
+    frame = _frame(_sphere(radius, phase_deg, **body))
+    return float(np.sum(frame.signal)) / frame.grid.factor**2
+
+
+def _disc_integrated(radius: float, phase_deg: float) -> float:
+    """The disc-integrated light of a Lambert sphere of unit normal albedo."""
+    alpha = math.radians(phase_deg)
+    phase_function = (math.sin(alpha) + (math.pi - alpha) * math.cos(alpha)) / math.pi
+    return 2.0 / 3.0 * math.pi * radius**2 * phase_function
+
+
+@pytest.mark.parametrize('radius', [0.15, 0.3, 0.5, 0.75, 1.0, 1.5])
+def test_a_small_sphere_carries_its_disc_integrated_light(radius: float) -> None:
+    """A sphere 0.3 to 3 px across carries its disc-integrated light to 1 percent."""
+    expected = _disc_integrated(radius, 60.0)
+    assert _light(radius, 60.0) == pytest.approx(expected, rel=0.01)
+
+
+@pytest.mark.parametrize('phase_deg', [0.0, 60.0, 120.0])
+def test_a_point_like_sphere_carries_its_disc_integrated_light(phase_deg: float) -> None:
+    """A sphere 0.3 px across carries its disc-integrated light at each phase."""
+    expected = _disc_integrated(0.15, phase_deg)
+    assert _light(0.15, phase_deg) == pytest.approx(expected, rel=0.01)
+
+
+@pytest.mark.parametrize('limit', [POINT_SOURCE_SEMI_AXIS_PX, RESOLVED_SEMI_AXIS_PX])
+def test_the_light_does_not_jump_where_the_point_mass_share_changes(limit: float) -> None:
+    """The light just under a share limit matches the light just over it."""
+    below = _light(limit - 1e-4, 60.0) / (limit - 1e-4) ** 2
+    above = _light(limit + 1e-4, 60.0) / (limit + 1e-4) ** 2
+    assert below == pytest.approx(above, rel=1e-3)
+
+
+def test_a_point_like_body_makes_the_image_of_a_star() -> None:
+    """A body 0.2 px across, lit full on, blurs to the image a star at its place makes."""
+    body = _frame(_sphere(0.1, 0.0), optics=True).signal
+    star_scene = body_scene(size=_SIZE)
+    star_scene['bodies'] = []
+    star_scene['stars'] = [star_entry(_CENTER_V, _CENTER_U, 5.0)]
+    star = _frame(star_scene, optics=True).point_e
+    np.testing.assert_allclose(body / body.sum(), star / star.sum(), rtol=0.0, atol=1e-9)
+
+
+def test_a_small_body_covers_its_projected_area() -> None:
+    """The coverage of a body 1.5 px across sums to its projected area."""
+    image = np.zeros((_SIZE, _SIZE))
+    body = parse_body(disc_body(_CENTER_V, _CENTER_U, 0.75))
+    _mask, info = render_single_body(
+        image, body, 0.0, shift_u=0.0, body_streams_seed=7, grid=RenderGrid(image.shape)
+    )
+    covered = float(np.sum(info['coverage'].coverage))
+    assert covered == pytest.approx(math.pi * 0.75**2, rel=0.01)
+
+
+def test_a_small_hazy_body_keeps_the_light_of_its_haze() -> None:
+    """A hazy body 1 px across gives the light of the same body drawn 10 px across.
+
+    The haze's scale height shrinks with the body, so the two differ only in size, and
+    the light scales with the area.
+    """
+    small = _light(0.5, 30.0, atmosphere={'scale_height_px': 0.1, 'tau_ref': 0.5})
+    large = _light(5.0, 30.0, atmosphere={'scale_height_px': 1.0, 'tau_ref': 0.5})
+    assert small * 100.0 == pytest.approx(large, rel=0.01)
+
+
+def test_a_body_at_the_point_source_limit_is_all_point_mass() -> None:
+    """A body whose largest semi-axis is the point-source limit is all point mass."""
+    assert point_source_share(POINT_SOURCE_SEMI_AXIS_PX) == 1.0
+
+
+def test_a_body_at_the_resolved_limit_has_no_point_mass() -> None:
+    """A body whose largest semi-axis is the resolved limit has no point mass."""
+    assert point_source_share(RESOLVED_SEMI_AXIS_PX) == 0.0
+
+
+def test_the_point_mass_share_falls_linearly_between_the_limits() -> None:
+    """Halfway between the limits, half the light is point mass."""
+    halfway = 0.5 * (POINT_SOURCE_SEMI_AXIS_PX + RESOLVED_SEMI_AXIS_PX)
+    assert point_source_share(halfway) == pytest.approx(0.5)

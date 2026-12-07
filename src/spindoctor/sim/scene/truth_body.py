@@ -476,13 +476,13 @@ class Body(IdealizedBody):
         'idealized',
         "Semi-axis a, in pixels: half the body's extent along v before ``rotation_z`` "
         "turns it. The body's pole lies along it.",
-        editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
         label='Semi-axis a (px)',
     )
     semi_b_px: Positive = required(
         'idealized',
         "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
-        editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
         label='Semi-axis b (px)',
     )
     crater_fill: NonNeg | None = optional(

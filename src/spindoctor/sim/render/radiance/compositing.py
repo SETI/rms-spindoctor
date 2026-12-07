@@ -441,6 +441,7 @@ class _Stack:
             grid=frame.grid,
             margin=frame.margin,
             roll_deg=pointing.roll_deg,
+            psf_sigma=frame.settings.psf_sigma,
         )
         if self.keep_steps:
             composite.steps.append(step_index)
@@ -629,6 +630,7 @@ def bodies_and_rings_layers(
             grid=frame.grid,
             margin=frame.margin,
             roll_deg=pointing.roll_deg,
+            psf_sigma=frame.settings.psf_sigma,
         )
         halo: HaloScreen | None = body_info.get('halo')
         if halo is not None:

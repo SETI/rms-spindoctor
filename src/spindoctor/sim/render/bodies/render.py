@@ -42,6 +42,7 @@ from spindoctor.sim.render.bodies.placement import (
     finish_unseen_body,
 )
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
+from spindoctor.sim.render.bodies.small import is_small_body, render_small_body
 from spindoctor.sim.render.bodies.texture import (
     albedo_spec_from_block,
     disc_texture_spec_from_block,
@@ -316,12 +317,16 @@ def render_single_body(
     grid: RenderGrid,
     margin: int = 0,
     roll_deg: float = 0.0,
+    psf_sigma: float = 0.0,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render a single body and composite it over the image.
 
     The body goes over what the image holds by how much of each pixel it covers,
     after its haze halo if it has one (see
-    :func:`~spindoctor.sim.render.bodies.placement.finish_single_body`).
+    :func:`~spindoctor.sim.render.bodies.placement.finish_single_body`).  A body too
+    small for the rasterizers to keep its light is drawn on a fine grid of its own,
+    and below a pixel across as a point source (see
+    :mod:`spindoctor.sim.render.bodies.small`).
 
     Parameters:
         img: Image array to composite over in place.
@@ -356,6 +361,9 @@ def render_single_body(
             except the crater layout, which is drawn on the image grid: the ellipsoid
             renderer lays the craters out for the unrolled body and turns them by this
             angle.
+        psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.  It
+            chooses how a body under a pixel across deposits its light, as it does for
+            the stars.
 
     Returns:
         Tuple of (body_mask, body_info_dict) where body_info_dict contains
@@ -369,6 +377,24 @@ def render_single_body(
     size_u = img.shape[1] - 2 * margin
     center_v = (size_v / 2.0 if body.center_v is None else body.center_v) + shift_v
     center_u = (size_u / 2.0 if body.center_u is None else body.center_u) + shift_u
+
+    if is_small_body(body):
+        return render_small_body(
+            img,
+            body,
+            center_v=center_v,
+            center_u=center_u,
+            reach_px=_small_body_reach(
+                body, body_streams_seed=body_streams_seed, body_index=body_index, grid=grid
+            ),
+            draw=render_single_body,
+            body_streams_seed=body_streams_seed,
+            body_index=body_index,
+            grid=grid,
+            margin=margin,
+            roll_deg=roll_deg,
+            psf_sigma=psf_sigma,
+        )
 
     # An irregular body renders from a polyhedral mesh at a scene-supplied pose;
     # every other body is an ellipsoid.
@@ -518,6 +544,31 @@ def _render_single_ellipsoid_body(
         range_km=body.range_km,
         halo=halo,
     )
+
+
+def _small_body_reach(
+    body: Body, *, body_streams_seed: int, body_index: int, grid: RenderGrid
+) -> float:
+    """How far a small body's drawing reaches from its center, along either axis.
+
+    An ellipsoid reaches as far as its outline, its relief, and its halo do.  A mesh
+    body's farthest vertex is found only when its mesh is built, so its reach is taken
+    as three times its largest semi-axis, past any vertex its relief can raise.
+
+    Parameters:
+        body: The body, on the render grid.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: The body's position in the scene's body list.
+        grid: The render grid.
+
+    Returns:
+        The reach, in render pixels.
+    """
+    if body.shape_model == 'polyhedral_mesh':
+        return 3.0 * max(body.semi_axes_px())
+    seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
+    atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
+    return max(_ellipsoid_reach(body, atmosphere_spec, relief_seed=seeds.relief_seed))
 
 
 def _crater_plane(
