@@ -737,11 +737,16 @@ def ellipsoid_coverage(projection: EllipsoidProjection) -> NDArrayFloatType:
         The coverage in [0, 1] on the grid the caller stated the geometry on: the
         projection's grid divided by ``aa_scale`` along each axis.
     """
-    coverage: NDArrayFloatType = np.asarray(projection.ellipse_dist_sq < 1.0, dtype=np.float64)
+    # The inside test stays boolean until the block mean, so the supersampled grid is
+    # never copied to float64.
+    inside = projection.ellipse_dist_sq < 1.0
     scale = projection.aa_scale
-    if scale > 1:
-        rows, cols = coverage.shape
-        coverage = coverage.reshape(rows // scale, scale, cols // scale, scale).mean(axis=(1, 3))
+    if scale == 1:
+        return inside.astype(np.float64)
+    rows, cols = inside.shape
+    coverage: NDArrayFloatType = inside.reshape(rows // scale, scale, cols // scale, scale).mean(
+        axis=(1, 3), dtype=np.float64
+    )
     return coverage
 
 
