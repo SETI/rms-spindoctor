@@ -18,7 +18,10 @@ from tests.spindoctor.sim.scenes import body_scene, disc_body, star_entry, typed
 from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.placement import BodyCanvas, body_canvas
-from spindoctor.sim.render.bodies.render import render_single_body
+from spindoctor.sim.render.bodies.render import (
+    clear_ellipsoid_shape_caches,
+    render_single_body,
+)
 from spindoctor.sim.render.bodies.small import (
     FINE_GRID_MAX_PIXELS,
     POINT_SOURCE_SEMI_AXIS_PX,
@@ -307,3 +310,11 @@ def test_an_ellipsoid_long_along_the_line_of_sight_is_drawn_by_its_outline() -> 
         return float(np.sum(_frame(scene).signal))
 
     assert light(1.0, _SIZE) == pytest.approx(light(400.0, 2 * _SIZE) / 400.0**2, rel=0.02)
+
+
+def test_small_body_drawings_stay_out_of_the_cache_of_frame_shapes() -> None:
+    """Small bodies drawn at three phases leave the cache of shapes drawn on the frame empty."""
+    clear_ellipsoid_shape_caches()
+    for phase_deg in (10.0, 20.0, 30.0):
+        _frame(_sphere(0.3, phase_deg))
+    assert render_module._render_ellipsoid_shape_cached.cache_info().currsize == 0

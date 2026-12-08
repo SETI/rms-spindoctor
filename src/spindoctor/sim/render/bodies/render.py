@@ -281,6 +281,39 @@ def _render_ellipsoid_shape_cached(
     )
 
 
+FINE_DRAWINGS_KEPT = 2
+"""How many small-body drawings on their fine grids a body renderer keeps.
+
+A fine drawing can hold millions of pixels, so these drawings stay out of the cache of
+shapes drawn on the frame.  Two serve a scene with two small bodies, or one small body
+drawn twice when the scene smears each layer apart.
+"""
+
+
+@lru_cache(maxsize=FINE_DRAWINGS_KEPT)
+def _render_fine_ellipsoid_cached(
+    size_v: int,
+    size_u: int,
+    crater_plane: CraterPlane | None,
+    spec: EllipsoidBodySpec,
+    grid: RenderGrid,
+    roughness_rms: float,
+) -> EllipsoidBodyRender:
+    """Cache the last small-body shapes drawn on their fine grids at the reference center.
+
+    The key is that of the cache of shapes drawn on the frame, and the cache keeps
+    :data:`FINE_DRAWINGS_KEPT` drawings.
+    """
+    return _draw_ellipsoid(
+        (size_v, size_u),
+        _reference_center(size_v, size_u),
+        crater_plane,
+        spec,
+        grid,
+        roughness_rms,
+    )
+
+
 @lru_cache(maxsize=PARTIAL_DRAWINGS_KEPT)
 def _render_partial_ellipsoid_cached(
     shape: tuple[int, int],
@@ -303,6 +336,7 @@ def _render_partial_ellipsoid_cached(
 def clear_ellipsoid_shape_caches() -> None:
     """Drop the cached ellipsoid body shapes (test/tooling helper)."""
     _render_ellipsoid_shape_cached.cache_clear()
+    _render_fine_ellipsoid_cached.cache_clear()
     _render_partial_ellipsoid_cached.cache_clear()
 
 
@@ -439,6 +473,7 @@ def render_single_body(
         grid=grid,
         margin=margin,
         roll_deg=roll_deg,
+        on_fine_grid=on_fine_grid,
     )
 
 
@@ -453,6 +488,7 @@ def _render_single_ellipsoid_body(
     grid: RenderGrid,
     margin: int,
     roll_deg: float,
+    on_fine_grid: bool,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render one ellipsoid body into the image in place.
 
@@ -469,6 +505,8 @@ def _render_single_ellipsoid_body(
         grid: The render grid the image is on.
         margin: How many pixels the image extends past the frame on each side.
         roll_deg: The planted roll the body was turned by, in degrees.
+        on_fine_grid: True when ``grid`` is a small body's fine grid, whose drawings
+            are kept in a cache of their own.
 
     Returns:
         Tuple of (body_mask, body_info_dict), as :func:`render_single_body` returns.
@@ -524,10 +562,11 @@ def _render_single_ellipsoid_body(
         canvas, crater_canvas, crater_fill=crater_fill, roll_deg=roll_deg, grid=grid
     )
     roughness_rms = body.limb_roughness()
+    on_frame_cache = (
+        _render_fine_ellipsoid_cached if on_fine_grid else _render_ellipsoid_shape_cached
+    )
     ellipsoid_render = (
-        _render_ellipsoid_shape_cached(
-            size_v, size_u, crater_plane, ellipsoid_spec, grid, roughness_rms
-        )
+        on_frame_cache(size_v, size_u, crater_plane, ellipsoid_spec, grid, roughness_rms)
         if canvas.on_frame
         else _render_partial_ellipsoid_cached(
             canvas.shape, canvas.center, crater_plane, ellipsoid_spec, grid, roughness_rms
