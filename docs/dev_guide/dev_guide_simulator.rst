@@ -4820,8 +4820,8 @@ semi-axis spans 8 render pixels, and lose or inflate it below that: a body 0.3 p
 across disappeared, and one 0.8 px across came out half again too bright. So a body whose
 outline has a largest semi-axis under 8 render pixels, or under 1 detector pixel however fine the
 render grid is, is drawn on a grid fine enough that the
-semi-axis spans at least 128 fine pixels, and each render pixel takes the mean of its fine
-pixels. A drawing box that would hold more than 4 million fine pixels takes a coarser
+outline's shortest semi-axis spans at least 128 fine pixels, and each render pixel takes
+the mean of its fine pixels. A drawing box that would hold more than 4 million fine pixels takes a coarser
 grid, which bounds the memory. That limit reaches a body with a semi-axis under
 about 0.25 px and a body with a wide halo, and the body's light stays within 0.3% of its
 disc-integrated value down to a semi-axis of 0.05 px. A halo that reaches past the image

@@ -335,3 +335,20 @@ def test_small_mesh_drawings_stay_out_of_the_cache_of_frame_shapes() -> None:
         )
         _frame(scene)
     assert body_mesh._render_mesh_shape_cached.cache_info().currsize == 0
+
+
+def test_a_thin_small_body_covers_its_projected_area() -> None:
+    """The coverage of an outline 15.8 px long and 0.1 px wide sums to its area to 2%."""
+    image = np.zeros((_SIZE, _SIZE))
+    entry = disc_body(_CENTER_V, _CENTER_U, 0.05)
+    entry['semi_a_px'] = 7.9
+    _mask, info = render_single_body(
+        image,
+        parse_body(entry),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(image.shape),
+    )
+    covered = float(np.sum(info['coverage'].coverage))
+    assert covered == pytest.approx(math.pi * 7.9 * 0.05, rel=0.02)

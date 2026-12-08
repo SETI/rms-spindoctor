@@ -6,8 +6,9 @@ smaller body: one a third of a pixel across can vanish, and one a pixel across c
 out half again too bright.  So a body whose largest semi-axis is under
 :data:`FINE_GRID_SEMI_AXIS_PX` render pixels, or under :data:`RESOLVED_SEMI_AXIS_PX`
 detector pixels, is drawn by :func:`render_small_body` on a
-grid of its own, finer than the render grid by a whole factor chosen so that its largest
-semi-axis spans at least :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels, unless the
+grid of its own, finer than the render grid by a whole factor chosen so that its
+shortest outline semi-axis spans at least :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine
+pixels, unless the
 box would then pass :data:`FINE_GRID_MAX_PIXELS` fine pixels.  Each render
 pixel then takes the mean of its fine pixels, which keeps the body's light, the fraction
 of each pixel covered by its outline, and its haze halo.
@@ -79,7 +80,7 @@ drawn at a factor of 1, takes no more memory than the image does.
 """
 
 FINE_GRID_TARGET_SEMI_AXIS_PX = 128.0
-"""The fewest fine pixels a small body's largest semi-axis spans on its fine grid.
+"""The fewest fine pixels the shortest semi-axis of a small body's outline spans.
 
 At this size a body's drawn light is within 0.05 percent of its disc-integrated light.
 """
@@ -95,26 +96,40 @@ RESOLVED_SEMI_AXIS_PX = 1.0
 BodyDrawer = Callable[..., tuple[NDArrayBoolType, dict[str, Any]]]
 
 
-def outline_semi_axis(body: Body) -> float:
-    """The largest semi-axis of a body's outline on the image.
+def _outline_semi_axes(body: Body) -> tuple[float, float]:
+    """The largest and the shortest semi-axis of a body's outline on the image.
 
     An ellipsoid's outline has semi-axis b and the semi-axis the pole projects to, which
     the sub-observer latitude foreshortens
     (:func:`~spindoctor.sim.shared.ellipsoid.outline_semi_a`), so the axis along the
     line of sight does not count.  A mesh body's outline is known only once its mesh is
-    built, so its largest semi-axis stands in.
+    built, so its largest and shortest semi-axes stand in.
 
     Parameters:
         body: The body, its semi-axes on the render grid.
 
     Returns:
-        The largest semi-axis of the outline, in render pixels.
+        Tuple of (largest, shortest), in render pixels.
     """
     semi_a, semi_b, semi_c = body.semi_axes_px()
     if body.shape_model == 'polyhedral_mesh':
-        return max(semi_a, semi_b, semi_c)
+        return max(semi_a, semi_b, semi_c), min(semi_a, semi_b, semi_c)
     sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
-    return max(outline_semi_a(semi_a, semi_c, sub_observer_lat), semi_b)
+    projected_a = outline_semi_a(semi_a, semi_c, sub_observer_lat)
+    return max(projected_a, semi_b), min(projected_a, semi_b)
+
+
+def outline_semi_axis(body: Body) -> float:
+    """The largest semi-axis of a body's outline on the image.
+
+    Parameters:
+        body: The body, its semi-axes on the render grid.
+
+    Returns:
+        The largest semi-axis of the outline (see :func:`_outline_semi_axes`), in render
+        pixels.
+    """
+    return _outline_semi_axes(body)[0]
 
 
 def is_small_body(body: Body, grid: RenderGrid) -> bool:
@@ -234,14 +249,14 @@ def render_small_body(
         Tuple of (body_mask, body_info_dict), as
         :func:`~spindoctor.sim.render.bodies.render.render_single_body` returns.
     """
-    semi_axis = outline_semi_axis(body)
+    semi_axis, shortest_semi_axis = _outline_semi_axes(body)
     step = grid.factor
     rows, cols, factor = _fine_layout(
         center_v,
         center_u,
         reach_px=reach_px,
         body_reach_px=body_reach_px,
-        semi_axis_px=semi_axis,
+        semi_axis_px=shortest_semi_axis,
         image_shape=(img.shape[0], img.shape[1]),
         margin=margin,
         step=step,
@@ -376,8 +391,9 @@ def _fine_layout(
     sits.  The fine drawing lays the body's craters out around the box's center, so a
     body that moves keeps its surface.
 
-    The factor is the least whole number for which the body's largest semi-axis spans
-    :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels, lowered so that the box holds at
+    The factor is the least whole number for which the shortest semi-axis of the body's
+    outline spans :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels, so a thin outline is
+    sampled across as well as along, lowered so that the box holds at
     most :data:`FINE_GRID_MAX_PIXELS` fine pixels, and never below 1.  A box that cuts
     the drawing has it drawn on a canvas reaching
     :data:`~spindoctor.sim.render.bodies.placement.CANVAS_MARGIN_DETECTOR_PX` past the
@@ -390,7 +406,7 @@ def _fine_layout(
             center along either axis, in render pixels.
         body_reach_px: How far the body's outline reaches from its center along either
             axis, in render pixels.
-        semi_axis_px: The body's largest semi-axis, in render pixels.
+        semi_axis_px: The shortest semi-axis of the body's outline, in render pixels.
         image_shape: The image's rows and columns, the frame and its margin.
         margin: How many pixels the image extends past the frame on each side.
         step: How many render pixels span one detector pixel.
