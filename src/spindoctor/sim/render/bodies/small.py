@@ -378,8 +378,8 @@ def _fine_layout(
     """Where a small body is drawn on the render grid, and how much finer its grid is.
 
     Along each axis the drawing spans the detector pixel holding the body's center and
-    as many whole detector pixels on each side as ``reach_px`` and a detector pixel of
-    slack need.  When that is wider than the image and the body together, the box is
+    as many whole detector pixels on each side as ``reach_px`` and half a detector pixel
+    of slack need.  When that is wider than the image and the body together, the box is
     cut to that width, the image's columns plus the body's own, and placed to hold what
     the image shows of the drawing, and the whole body whenever any of it falls on the
     image, so that the body's light and its center of light are whole.  A body wholly
@@ -415,8 +415,10 @@ def _fine_layout(
         Tuple of (rows, cols, factor): the box's rows and columns on the render grid in
         frame coordinates, and the factor.
     """
-    half = math.ceil((reach_px + step) / step)
-    body_half = math.ceil((body_reach_px + step) / step)
+    # Half a detector pixel past the reach holds the two pixels a point deposit at the
+    # center of light spreads into, and keeps the drawing a fine pixel off the box's edge.
+    half = math.ceil(reach_px / step + 0.5)
+    body_half = math.ceil(body_reach_px / step + 0.5)
     drawing: list[tuple[int, int]] = []
     body: list[tuple[int, int]] = []
     image: list[tuple[int, int]] = []

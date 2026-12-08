@@ -82,11 +82,18 @@ def _disc_integrated(radius: float, phase_deg: float) -> float:
     return 2.0 / 3.0 * math.pi * radius**2 * phase_function
 
 
-@pytest.mark.parametrize('radius', [0.05, 0.15, 0.3, 0.5, 0.75, 1.0, 1.5])
-def test_a_small_sphere_carries_its_disc_integrated_light(radius: float) -> None:
-    """A sphere 0.1 to 3 px across carries its disc-integrated light to 1 percent."""
+@pytest.mark.parametrize(
+    ('radius', 'rel'),
+    [(0.05, 3e-3), (0.15, 3e-3), (0.3, 5e-4), (0.5, 5e-4), (0.75, 5e-4), (1.0, 5e-4), (1.5, 5e-4)],
+)
+def test_a_small_sphere_carries_its_disc_integrated_light(radius: float, rel: float) -> None:
+    """A sphere 0.1 to 3 px across carries its disc-integrated light.
+
+    A sphere whose fine grid meets the pixel budget, under about 0.25 px in radius, is
+    held to 0.3 percent, and a larger one to 0.05 percent.
+    """
     expected = _disc_integrated(radius, 60.0)
-    assert _light(radius, 60.0) == pytest.approx(expected, rel=0.01)
+    assert _light(radius, 60.0) == pytest.approx(expected, rel=rel)
 
 
 def test_a_body_far_under_a_pixel_across_is_drawn_once() -> None:
@@ -96,9 +103,9 @@ def test_a_body_far_under_a_pixel_across_is_drawn_once() -> None:
 
 @pytest.mark.parametrize('phase_deg', [0.0, 60.0, 120.0])
 def test_a_point_like_sphere_carries_its_disc_integrated_light(phase_deg: float) -> None:
-    """A sphere 0.3 px across carries its disc-integrated light at each phase."""
+    """A sphere 0.3 px across carries its disc-integrated light to 0.3% at each phase."""
     expected = _disc_integrated(0.15, phase_deg)
-    assert _light(0.15, phase_deg) == pytest.approx(expected, rel=0.01)
+    assert _light(0.15, phase_deg) == pytest.approx(expected, rel=3e-3)
 
 
 @pytest.mark.parametrize('limit', [POINT_SOURCE_SEMI_AXIS_PX, RESOLVED_SEMI_AXIS_PX])
