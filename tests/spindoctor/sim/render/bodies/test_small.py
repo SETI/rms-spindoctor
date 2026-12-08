@@ -223,19 +223,22 @@ def _hazy_frame(size_u: int, center_u: float) -> SimFrame:
     )
 
 
-@pytest.mark.parametrize('off_frame_px', [1.5, 6.0])
+@pytest.mark.parametrize('off_frame_px', [0.5, 6.0])
 def test_a_halo_reaching_into_the_frame_matches_the_same_part_of_a_wider_frame(
     off_frame_px: float,
 ) -> None:
-    """A hazy body just past the frame's edge lights the frame as a wider frame shows it.
+    """A hazy body at the frame's edge lights the frame as a wider frame shows it.
 
-    The body sits ``off_frame_px`` before the first column, so its halo is cut to the
-    frame; at 1.5 px part of the body falls on the frame and at 6 px none of it does.
-    The wider frame holds the whole halo, and its last 32 columns are the narrow frame.
+    The body, 1 px in radius, sits ``off_frame_px`` before the first column, so its halo
+    is cut to the frame; at 0.5 px part of the body falls on the frame and at 6 px none
+    of it does.  The wider frame holds the whole halo, and its last 32 columns are the
+    narrow frame.  The two frames draw the body at different fine factors, so its own
+    pixels agree to 0.5 percent.
     """
     narrow = _hazy_frame(_SIZE, -off_frame_px).signal
     wide = _hazy_frame(3 * _SIZE, 2 * _SIZE - off_frame_px).signal
-    np.testing.assert_allclose(narrow, wide[:, 2 * _SIZE :], rtol=1e-4, atol=1e-6)
+    assert float(np.sum(narrow)) > 0.0
+    np.testing.assert_allclose(narrow, wide[:, 2 * _SIZE :], rtol=5e-3, atol=1e-6)
 
 
 def test_a_halo_cut_to_the_frame_is_drawn_on_a_canvas_within_the_budget(
