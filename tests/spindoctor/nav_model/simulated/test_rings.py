@@ -502,6 +502,9 @@ def test_a_border_pixel_with_no_resolved_direction_is_no_vertex() -> None:
         projection=RingProjection(45.0, 0.0, distance=10.0),
         km_per_pixel=1.0,
     )
+    outer = next(edge for edge in prediction.edges if edge.edge_type == 'outer')
+    assert outer.vertices_vu.tolist() == [[39.0, 14.0], [39.0, 26.0]]
+    assert not outer.mask[39, 20]
     for edge in prediction.edges:
         lengths = np.hypot(edge.normals_vu[:, 0], edge.normals_vu[:, 1])
         np.testing.assert_allclose(lengths, 1.0, rtol=1e-12)

@@ -500,3 +500,32 @@ def test_m_mode_peri_lives_in_the_ring_plane_frame() -> None:
         tau_map, a + width / 2.0, peri, b_obs=b_obs, node_deg=node, center=_CENTER
     )
     assert unperturbed == 0.0
+
+
+def test_scaling_an_orbit_divides_its_height_per_radius() -> None:
+    """A radius scaled by 4 shifts by 4 times as much, so the per-radius term divides by 4."""
+    orbit = RingOrbit(
+        a=100.0,
+        ae=0.0,
+        long_peri=0.0,
+        rate_peri=0.0,
+        inclination_modes=(RingInclinationMode(m=1, amp=10.0, node=0.0),),
+        height_per_radius=0.001,
+    )
+    lam = np.array([math.pi / 2.0])
+    base = compute_orbit_radii(lam, orbit, epoch=0.0, time=0.0)
+    scaled = compute_orbit_radii(lam, orbit.scaled(4.0), epoch=0.0, time=0.0)
+    assert float(scaled[0]) == pytest.approx(4.0 * float(base[0]), rel=1e-12)
+
+
+def test_an_orthographic_height_shift_is_the_cotangent_alone() -> None:
+    """An orthographic view shifts a height by cot(B) and has no radius term."""
+    p, q = RingProjection(30.0, 0.0).height_shift()
+    assert p == pytest.approx(1.0 / math.tan(math.radians(30.0)), rel=1e-12)
+    assert q == 0.0
+
+
+def test_an_edge_on_height_shift_is_refused() -> None:
+    """An edge-on view does not turn a height into a radial shift."""
+    with pytest.raises(ValueError, match='edge-on view does not turn a height'):
+        RingProjection(0.0, 0.0).height_shift()

@@ -532,3 +532,21 @@ def test_a_bounded_ringlet_leaves_the_pixels_near_the_perspective_horizon_clear(
     np.testing.assert_array_equal(maps.intensity[:20], 0.0)
     np.testing.assert_array_equal(maps.transmission[:20], 1.0)
     assert not maps.mask[:20].any()
+
+
+def test_a_tiny_ringlet_at_a_face_on_perspective_center_is_drawn() -> None:
+    """A ringlet narrower than a pixel at the ring center of a face-on view shows.
+
+    The center pixel has a zero radius and a unit scale, so its footprint is short and
+    the horizon exclusion leaves it alone.
+    """
+    shape = (21, 21)
+    maps = render_ring_mapping(
+        shape,
+        _system([_ringlet(0.1, 0.2, 1.0)]),
+        center_v=10.5,
+        center_u=10.5,
+        projection=RingProjection(90.0, 0.0, distance=60.0),
+        grid=RenderGrid(shape),
+    )
+    assert float(maps.intensity.max()) > 0.0
