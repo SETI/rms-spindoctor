@@ -2520,10 +2520,8 @@ other twelve:
 - In ``titan_haze_limb``, the disc correlation reads the edge of a haze the
   navigator does not model as the limb and carries a medium-confidence success
   7.0 to 7.4 px wrong.
-- In ``mutual_grazing`` and ``mutual_half``, the disc template keeps a dark
-  outline that the image doesn't have, and the disc correlation lands on the
-  maximum of its high-pass surface, pulled by that outline and by the template
-  bias.
+- In ``mutual_grazing`` and ``mutual_half``, the disc correlation lands on the
+  maximum of its high-pass surface, pulled by the template bias.
 - In ``mutual_deep``, the far body's crescent and the template bias pull the disc
   correlation.
 - In ``keeler_gap_unlit_ansa``, the edge fit slides along nearly straight edges.
@@ -3597,35 +3595,36 @@ Each per-body model knows the other bodies' idealized geometry and explicit
 nearer-or-farther depth order (``range_km`` in the sim; the inventory center
 range under SPICE), and from that it drops the hidden limb and terminator
 vertices from its predicted polylines, reports a ``visible_arc_fraction`` that
-falls with occlusion depth, and trims the hidden region out of the ``BODY_DISC``
-correlation template. So a mutual-event limb scores like the partial arc it is,
-and the disc correlator scores only against disc brightness the image carries.
+falls with occlusion depth, and trims the pixels that a nearer body covers whole out
+of the ``BODY_DISC`` correlation template. A limb pixel of the nearer body keeps the
+farther body's share of the light, as in the image. So a mutual-event limb scores like
+the partial arc it is, and the disc correlator scores only against disc brightness
+the image carries.
 Nothing reads a truth key: the occlusion is derived from the same idealized
 sibling geometry both models already hold.
 
-Over 16 noise seeds the limb fit lands 0.32 to 0.34 px from the planted offset on
-grazing overlap and 0.23 to 0.25 px on half overlap. The disc correlation lands on the
-maximum of its high-pass surface, 0.12 px off on grazing overlap (on 15 of the 16
-seeds) and 0.41 px on half overlap. Its composite template paints the near
-body over the far one wherever the near body touches a pixel, even partly, so the
-template keeps a dark outline at the near body's limb that the image no longer shows,
-and the outline pulls that maximum. With the template drawn by coverage, the same
-correlation lands within 0.02 px. Both
-scenes hold their fused errors, 0.105 to 0.112 px and 0.373 to 0.377 px, to bands. That is a
-statement about these simulated scenes, not a certification of real-frame accuracy: the
-sim renders an idealized occlusion the true optics only approximate. On the deep scene
+Over 24 noise draws the limb fit lands 0.12 to 0.14 px from the planted offset on
+grazing overlap and 0.18 to 0.19 px on half overlap, where it flags itself spurious on
+every draw. The disc correlation lands on the maximum of its high-pass surface, 0.355 px
+off on grazing overlap and 0.302 px on half overlap. Almost all of that error lies
+along v, toward the Sun: both bodies shade with the default lunar-Lambert law, and the
+navigator's Lambert template is biased on it (see :ref:`sim-photometric-laws`). On
+Lambert bodies the same correlation lands 0.07 px off. The scenes hold their fused
+errors, 0.317 to 0.320 px on grazing overlap and 0.302 px on half overlap, to bands.
+These are statements about the simulated scenes, and real frames may differ: the sim
+renders an idealized occlusion, which the true optics only approximate. On the deep scene
 the far body's disc is over 90 percent hidden, so its ``visible_lit_fraction`` collapses
 and its disc feature is dropped for low reliability. The far body's crescent still shows
 beside the near body's limb, and the disc template, which holds only the near body,
-leaves it out, so the crescent pulls the disc correlation about 0.25 px off. The limb fit
-runs on arcs the image actually shows -- the robust Tukey biweight loss is a second line
-of defense against a stray vertex, not the mechanism that carries the result -- and lands
-0.14 to 0.17 px off, but it flags itself spurious on every seed, and the disc correlation
-alone sets the answer. The deep scene holds that 0.24 to 0.26 px error to a band. No
-double-counting conflict arises. The mutual-event scenes pin the arc fractions and
-offsets so a regression toward hidden-arc lock-on fails loudly.
+leaves it out, so the crescent and the template bias pull the disc correlation 0.445 to
+0.452 px off. The limb fit runs on arcs that the image shows, and the robust Tukey
+biweight loss guards against a stray vertex. It lands 0.21 to 0.23 px off, but it flags
+itself spurious on every draw, and the disc correlation alone sets the answer. The deep
+scene holds that error to a band. All 24 draws of each scene are medium-tier
+successes. The mutual-event scenes pin the arc fractions and offsets so a regression
+toward hidden-arc lock-on fails loudly.
 
-.. The grazing and half scenes' template outline is issue 1099.
+.. The deep scene's crescent is issue 1050; the template bias is issue 1110.
 
 .. The deep scene's disc correlation error is tracked in issue 1050.
 
@@ -5111,6 +5110,22 @@ The truth-side star keys never reach the navigator. ``catalog_error_v`` and
 from, on top of the scene-level ``star_catalog_scatter_px`` draw. ``companion`` plants
 an unresolved binary whose blended photocenter sits off the catalog position.
 ``delta_mag`` draws a variable star at a brightness other than its cataloged ``vmag``.
+A star's color also changes its brightness when the scene sets the camera's color
+coefficient, ``detector.star_color_mag_per_bv`` (see :ref:`sim-detector-block`).
+
+The color coefficient is the number of magnitudes brighter that a star renders per
+magnitude of its B-V above 0.65, the color of the Sun, at which each camera states its
+star zero point. A star's B-V comes from its spectral class, through the same catalog
+lookup that builds the star's record. A star whose class the scene leaves out is class
+G2, whose B-V is 0.63, so at a positive coefficient it renders 0.02 times the coefficient
+fainter than a star of exactly the reference color. The coefficient is limited to
+-2 through 2, so that no star's flux overflows. The coefficient is a ``detector`` key, so
+it belongs to the scene's filter, and
+it is truth: the boundary filter publishes only the readout binning, the gain state, and
+the filter from the ``detector`` block, so the navigator never sees the coefficient. It
+defaults to 0, which renders every star by its magnitude alone, exactly as a scene
+without the key. A companion renders with its primary's color. The background-sky stars
+render by their magnitudes alone, because the sky model gives them magnitudes only.
 
 **Information asymmetry.** The navigator predicts each surviving star from its
 idealized catalog ``v`` / ``u`` and ``vmag``; the renderer draws it at those
@@ -5320,6 +5335,11 @@ also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: 
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys does not depend on the filter, and neither do body
 photometry, star color, or the PSF.
+
+``star_color_mag_per_bv`` is the camera's color coefficient for the scene's filter, 0 by
+default: how many magnitudes brighter each star renders per magnitude of its B-V above
+0.65. It takes a finite value from -2 through 2, so a negative one dims red stars. The star render
+reads it, and it is truth, as :ref:`sim-star-params` describes.
 
 ``binning`` selects a binned or summed readout mode, 1 by default: each frame
 pixel sums a ``b`` by ``b`` block of native pixels. Each instrument entry's

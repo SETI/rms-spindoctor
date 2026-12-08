@@ -35,6 +35,7 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.render.detector.chain import EXPOSURE_REF_READERS, NOISE_KEYS_READ
 from spindoctor.sim.render.detector.params import DetectorParams
 from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.truth import Scene
@@ -175,6 +176,9 @@ def detector_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
         values['signal_full_scale_frac'] = detector.signal_full_scale_frac
     values['downlink_table'] = default_downlink_table_name(typed.instrument)
     values['contour_step'] = detector.quantization_contour_step
+    values['star_color_mag_per_bv'] = declared_value(
+        typed.detector or DetectorOverride(), 'star_color_mag_per_bv'
+    )
     return values
 
 

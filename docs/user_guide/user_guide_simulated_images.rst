@@ -385,6 +385,26 @@ navigator keeps using the camera's own level, so a scene can show how navigation
 with a detector that saturates early. A calibrated frame has no saturation level for the
 navigator to use.
 
+The detector group also has a star color row, which sets the scene file's
+``detector.star_color_mag_per_bv``: the number of magnitudes brighter that each star
+renders per magnitude of its color above the Sun's. A star's color is its B-V, the
+difference between its Johnson B and V magnitudes, and the Sun's is about 0.65. Stars
+are cataloged by their visual magnitude (V), but a camera that reaches into the red
+records a red star brighter than a blue star of the same visual magnitude. A star's
+color comes from its spectral class, and a star whose class the scene leaves out is
+treated as class G2, whose B-V is 0.63. The adjustment is measured from 0.65, so at a
+positive coefficient such a star renders slightly fainter than a star of exactly the
+Sun's color, and at a negative coefficient slightly brighter. At the default of 0 every star renders by its visual magnitude alone. At 0.3, a
+star whose B-V is 1 above the Sun's renders 0.3 magnitudes brighter:
+
+.. code-block:: yaml
+
+   detector:
+     star_color_mag_per_bv: 0.3
+
+The navigator is not told this value, so the scene shows how navigation copes with stars
+whose brightness differs from the catalog's.
+
 Planting defects in a scene
 ===========================
 

@@ -14,11 +14,13 @@ import pytest
 from spindoctor.nav_model.simulated.predicted_body import (
     BODY_PEDESTAL,
     UNLIT_BODY_BRIGHTNESS,
+    predicted_coverage,
     predicted_silhouette,
     predicted_silhouette_bbox,
     render_predicted_body,
 )
 from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.shared.mesh import render_mesh_body_image
 
 _SHAPE_VU = (200, 240)
 _MARGIN_VU = (30, 20)
@@ -58,6 +60,21 @@ def test_extended_silhouette_keeps_the_sub_pixel_center() -> None:
     ).silhouette
     got = predicted_silhouette(body, _SHAPE_VU, margin_vu=_MARGIN_VU)
     assert np.array_equal(got, expected)
+
+
+def test_mesh_coverage_is_the_mesh_renderers_coverage() -> None:
+    """A mesh body's predicted coverage is the fraction drawn by the mesh renderer."""
+    body = _mesh_body()
+    expected = render_mesh_body_image(
+        size=_SHAPE_VU,
+        center=body.center_vu(_SHAPE_VU),
+        semi_axes_px=body.semi_axes_px(),
+        spec=body.mesh_spec(),
+        illumination_angle=math.radians(30.0),
+        phase_angle=math.radians(45.0),
+        anti_aliasing=1.0,
+    ).coverage
+    assert np.array_equal(predicted_coverage(body, _SHAPE_VU), expected)
 
 
 def test_bbox_bounds_the_silhouette_on_the_frame() -> None:

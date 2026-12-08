@@ -277,7 +277,10 @@ out.
                                      signal_full_scale_frac (the fraction of the well
                                      a signal of 1.0 fills), exposure_ref_sec,
                                      missing_data_rate (the fraction of pixels lost in
-                                     the downlink), quantization
+                                     the downlink), star_color_mag_per_bv (the
+                                     magnitudes brighter each star renders per
+                                     magnitude of B-V above 0.65; default 0),
+                                     quantization
                                      (exact | 8bit | uneven_12bit | sqrt_lut | ls8b |
                                      contour_8bit), downlink_table (the table, by
                                      name, sqrt_lut decodes through; one the
