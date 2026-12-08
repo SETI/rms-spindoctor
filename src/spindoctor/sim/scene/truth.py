@@ -885,9 +885,9 @@ def _check_ring_planet(scene: Scene) -> None:
         refuse('shape_model', 'is drawn as an ellipsoid')
     frame_shape = (scene.size_v, scene.size_u)
     ring_center = geometry.center_vu(frame_shape)
+    planet_center = body.center_vu(frame_shape)
     for axis, key in enumerate(('center_v', 'center_u')):
-        stated = getattr(body, key)
-        center = frame_shape[axis] / 2.0 if stated is None else float(stated)
+        center = planet_center[axis]
         if abs(center - ring_center[axis]) > _PLANET_TOLERANCE:
             refuse(
                 key,

@@ -7,6 +7,9 @@ With ``mu = |sin B_obs|``, ``mu0 = |sin B_sun|``, the observer on the lit face i
 - unlit: ``I = A/4 * P * mu0/(mu0 - mu) * (exp(-tau/mu0) - exp(-tau/mu))``,
   with the limit ``A/4 * P * (tau/mu) * exp(-tau/mu)`` when ``|mu0 - mu| < 1e-6``.
 
+With the Sun in the ring plane, ``mu0 = 0``, both forms take their limit, 0: the rings
+emit nothing.
+
 The transmission is ``exp(-tau/mu)``.  Every form is a sum of exponentials in tau, or
 tau times an exponential, so its mean over a stretch where tau changes linearly has a
 closed form.  The means here take the stretch's smallest and largest tau and are exact
@@ -50,7 +53,7 @@ def ring_reflection_factor(
     Parameters:
         tau: Normal optical depth per pixel (non-negative).
         mu: ``|sin B_obs|``, nonzero.
-        mu0: ``|sin B_sun|``, nonzero.
+        mu0: ``|sin B_sun|``; 0 gives 0.
         lit: Whether the observer sees the lit face
             (``sign(B_obs) == sign(B_sun)``).
 
@@ -62,6 +65,9 @@ def ring_reflection_factor(
     # of the plain closed form, so the factor is unchanged to the last bit, and the
     # result has the plain form's shape and type.
     factor = result_array(tau, mu, mu0)
+    if mu0 == 0.0:
+        factor.fill(0.0)
+        return ufunc_result(factor)
     if lit:
         np.negative(tau, out=factor)
         factor *= 1.0 / mu0 + 1.0 / mu
@@ -124,13 +130,16 @@ def ring_reflection_mean(
         tau_lo: The smallest optical depth of each stretch (non-negative).
         tau_hi: The largest optical depth of each stretch, at least ``tau_lo``.
         mu: ``|sin B_obs|``, nonzero.
-        mu0: ``|sin B_sun|``, nonzero.
+        mu0: ``|sin B_sun|``; 0 gives 0.
         lit: Whether the observer sees the lit face.
 
     Returns:
         The mean geometric factor of each stretch.
     """
     spread = tau_hi - tau_lo
+    if mu0 == 0.0:
+        none: NDArrayFloatType = np.zeros_like(spread)
+        return none
     if lit:
         mean = 1.0 - _mean_exp(tau_lo, spread, 1.0 / mu0 + 1.0 / mu)
         return mu0 / (mu0 + mu) * mean

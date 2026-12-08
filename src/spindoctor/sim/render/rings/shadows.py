@@ -31,6 +31,8 @@ far side of the ring plane receives the sunlight that crosses the rings, attenua
 the ring plane and ``mu0`` is the sine of the Sun's elevation.  A pixel whose ray
 crossing spans a ring boundary averages the attenuation over its radial footprint,
 split at each boundary, so a pixel 30% behind an opaque ringlet keeps 70% of its light.
+The optical depth is the rings' own, propeller lobes included, and the rings lie in the
+ring plane: the height of an inclination mode is left out of the ray's crossing.
 """
 
 import math
@@ -38,12 +40,15 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from spindoctor.sim.render.rings.clutter import propeller_tau_factor
 from spindoctor.sim.render.rings.footprint import PlacedFeature
 from spindoctor.sim.render.rings.profiles import (
     feature_boundaries,
     feature_breakpoint_radii,
     feature_tau,
 )
+from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.truth_ring import RingMoonlet
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -69,6 +74,11 @@ __all__ = [
 
 #: A unit vector or a point, as its three components.
 Vec3 = tuple[float, float, float]
+
+# The shaded pixels whose footprints are split at the ring boundaries at a time.  Each
+# batch holds one radius per boundary per pixel, so a batch of this size keeps the
+# temporaries near 30 MB for a ring system of 500 boundaries.
+_FOOTPRINT_BATCH = 8192
 
 
 def _dot(a: Vec3, b: Vec3) -> float:
@@ -208,10 +218,12 @@ def sun_for_ring_elevation(
     """Return a scene Sun that stands at a given elevation above a ring plane.
 
     The Sun's angle from the observer's direction is at least the gap between the two
-    opening angles, so a smaller phase angle is raised to that gap, which puts the Sun
-    in the plane through the line of sight and the ring pole.  Of the two directions
-    that give the elevation at the phase angle, the one at the larger illumination
-    angle, counted from the direction of the pole's image, is returned.
+    opening angles and at most 180 degrees less their sum: the angles at which the Sun
+    stands in the plane through the line of sight and the ring pole, on the observer's
+    side of the pole and on the far side.  A phase angle outside that range is moved to
+    its nearer end, so the Sun always stands at the wanted elevation.  Of the two
+    directions that give the elevation at the phase angle, the one at the larger
+    illumination angle, counted from the direction of the pole's image, is returned.
 
     Parameters:
         opening_deg_obs: The ring plane's opening angle toward the observer, in degrees.
@@ -220,10 +232,12 @@ def sun_for_ring_elevation(
         phase_angle_deg: The wanted phase angle, in degrees.
 
     Returns:
-        ``(illumination_angle, phase_angle)`` in degrees, the illumination angle in
-        [0, 360).
+        ``(illumination_angle, phase_angle)`` in degrees: the illumination angle in
+        [0, 360), and the phase angle used.
     """
-    phase = max(phase_angle_deg, abs(opening_deg_obs - opening_deg_sun))
+    smallest = abs(opening_deg_obs - opening_deg_sun)
+    largest = 180.0 - abs(opening_deg_obs + opening_deg_sun)
+    phase = min(max(phase_angle_deg, smallest), largest)
     if phase == 0.0:
         return 0.0, 0.0
     sin_phase = math.sin(math.radians(phase))
@@ -424,12 +438,16 @@ class RingTauField:
     """A ring system's optical depth at any ring-plane point.
 
     Parameters:
-        placed: The placed features, in render-grid units.
+        placed: The placed features, in render-grid units, in the ring plane.
+        moonlets: The ring system's moonlets, whose propellers disturb the optical depth.
+        grid: The render grid, which converts the moonlets' pixel lengths.
         epoch: The ring epoch in TDB seconds.
         time: The scene time in TDB seconds.
     """
 
     placed: tuple[PlacedFeature, ...]
+    moonlets: tuple[RingMoonlet, ...]
+    grid: RenderGrid
     epoch: float
     time: float
 
@@ -437,7 +455,8 @@ class RingTauField:
         """Return the composed optical depth at ring-plane points.
 
         The features compose as they do in the rendered rings: each adds its optical
-        depth, a gap takes its own away, and the sum is clipped at zero.
+        depth, a gap takes its own away, the sum is clipped at zero, and each propeller
+        then scales it by its lobes' factor.
 
         Parameters:
             r: One-dimensional ring-plane radii, in render-grid units.
@@ -460,6 +479,10 @@ class RingTauField:
             else:
                 total[sel] += contribution
         clipped: NDArrayFloatType = np.clip(total, 0.0, None)
+        for moonlet in self.moonlets:
+            propeller = moonlet.propeller
+            if propeller is not None:
+                clipped *= propeller_tau_factor(moonlet, propeller, r=r, lam=lam, grid=self.grid)
         return clipped
 
     def breakpoints(self, lam: NDArrayFloatType) -> list[NDArrayFloatType]:
@@ -494,7 +517,9 @@ def footprint_sun_transmission(
     Each footprint is ``length`` long in radius and centered on ``r``.  A footprint that
     no ring boundary crosses takes the transmission at its center.  One that boundaries
     cross is split at each of them, and its transmission is the length-weighted mean of
-    the pieces' transmissions, each taken at the piece's midpoint.
+    the pieces' transmissions, each taken at the piece's midpoint.  The footprints are
+    split a batch at a time, which bounds the temporaries and leaves each footprint's
+    result as it is.
 
     Parameters:
         field: The ring system's optical depth.
@@ -506,6 +531,24 @@ def footprint_sun_transmission(
     Returns:
         The transmitted fraction of sunlight for each footprint.
     """
+    transmission = np.empty_like(r)
+    for start in range(0, r.size, _FOOTPRINT_BATCH):
+        batch = slice(start, start + _FOOTPRINT_BATCH)
+        transmission[batch] = _footprint_batch(
+            field, r[batch], lam[batch], length=length[batch], mu0=mu0
+        )
+    return transmission
+
+
+def _footprint_batch(
+    field: RingTauField,
+    r: NDArrayFloatType,
+    lam: NDArrayFloatType,
+    *,
+    length: NDArrayFloatType,
+    mu0: float,
+) -> NDArrayFloatType:
+    """Return :func:`footprint_sun_transmission` for one batch of footprints."""
     transmission = sun_transmission(field.tau(r, lam), mu0=mu0)
     radii = field.breakpoints(lam)
     if not radii:

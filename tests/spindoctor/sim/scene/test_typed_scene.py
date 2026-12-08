@@ -538,7 +538,9 @@ def _ring_planet_scene() -> dict[str, Any]:
 
 def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
     """The ring planet scene of the refusal tests below parses as it stands."""
-    assert parse_scene(_ring_planet_scene(), source='probe').ring_system is not None
+    ring_system = parse_scene(_ring_planet_scene(), source='probe').ring_system
+    assert ring_system is not None
+    assert ring_system.planet == 'RHEA'
 
 
 @pytest.mark.parametrize(

@@ -1,11 +1,13 @@
 """Tests for the shadows between a ring system and its planet."""
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import render_ring_mapping, ring_system_block
 
+from spindoctor.sim.render.rings import shadows as shadows_module
 from spindoctor.sim.render.rings.shadows import (
     RingPlanet,
     RingShadowCaster,
@@ -90,6 +92,21 @@ def test_scene_sun_for_an_elevation_reaches_it() -> None:
     assert sun.elevation_deg == pytest.approx(-10.5, abs=1e-9)
 
 
+def test_scene_sun_beyond_the_largest_phase_keeps_the_elevation() -> None:
+    """A phase angle past 180 less both opening angles drops to it, at the elevation.
+
+    Seen from a ring plane opened 30 deg toward the observer, a Sun 60 deg above it
+    stands at most 90 deg from the observer's direction, so phase 120 deg is out of reach.
+    """
+    illumination, phase = sun_for_ring_elevation(
+        opening_deg_obs=30.0, opening_deg_sun=60.0, phase_angle_deg=120.0
+    )
+    frame = ring_frame(opening_deg_obs=30.0, node_deg=0.0)
+    sun = ring_sun(sun_direction(illumination_angle_deg=illumination, phase_angle_deg=phase), frame)
+    assert phase == pytest.approx(90.0, abs=1e-12)
+    assert sun.elevation_deg == pytest.approx(60.0, abs=1e-9)
+
+
 def test_turning_the_scene_sun_turns_the_shadow() -> None:
     """A scene Sun turned in the image plane moves the planet's shadow to another longitude."""
     frame = ring_frame(opening_deg_obs=20.0, node_deg=0.0)
@@ -135,9 +152,12 @@ def _band_planet() -> tuple[RingPlanet, dict[str, float]]:
 
 
 def _band_caster(
-    *, opening_deg_obs: float, illumination: float, phase: float
+    *, opening_deg_obs: float, illumination: float, phase: float, **keys: Any
 ) -> tuple[RingShadowCaster, dict[str, float]]:
-    """Render the band around its planet and return the shadow caster and the band."""
+    """Render the band around its planet and return the shadow caster and the band.
+
+    Further ``ring_system`` keys, such as ``moonlets``, go into the block.
+    """
     planet, band = _band_planet()
     feature = {
         'kind': 'ringlet',
@@ -147,7 +167,7 @@ def _band_caster(
     }
     maps = render_ring_mapping(
         (128, 128),
-        ring_system_block(64.0, 64.0, [feature], opening_deg_obs=opening_deg_obs),
+        ring_system_block(64.0, 64.0, [feature], opening_deg_obs=opening_deg_obs, **keys),
         center_v=64.0,
         center_u=64.0,
         node_deg=0.0,
@@ -167,6 +187,26 @@ def test_band_shadow_darkens_by_the_slant_transmission() -> None:
         caster.field, np.array([middle]), np.array([1.0]), length=np.array([0.01]), mu0=0.4
     )
     assert float(transmission[0]) == pytest.approx(math.exp(-band['tau'] / 0.4), rel=1e-12)
+
+
+def test_band_shadow_takes_the_propeller_optical_depth() -> None:
+    """A propeller lobe that thins the ringlet thins its shadow on the planet too.
+
+    The leading lobe sits 0.5 px outward of the moonlet at radius 32 and 5 deg ahead of
+    it.  At the lobe's center the contrast of -0.8 leaves 0.2 of the ringlet's optical
+    depth of 0.5; the other lobe adds a disturbance of 5e-5 there.
+    """
+    moonlet = {
+        'a_px': 32.0,
+        'lam_deg': 40.0,
+        'amplitude': 0.0,
+        'propeller': {'length_deg': 10.0, 'width_px': 0.5, 'contrast': -0.8},
+    }
+    caster, _ = _band_caster(
+        opening_deg_obs=30.0, illumination=180.0, phase=60.0, moonlets=[moonlet]
+    )
+    tau = caster.field.tau(np.array([32.5]), np.array([math.radians(45.0)]))
+    assert float(tau[0]) == pytest.approx(0.1, abs=1e-4)
 
 
 def _meridian_transmission() -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
@@ -206,3 +246,13 @@ def test_band_shadow_spares_the_latitudes_whose_rays_miss_the_band() -> None:
     transmission, predicted, band = _meridian_transmission()
     outside = predicted > band['outer'] + 1.0
     assert bool(np.all(transmission[outside] == 1.0))
+
+
+def test_footprints_split_in_batches_give_the_same_transmission(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Splitting the shaded footprints seven at a time changes no pixel's sunlight."""
+    whole, _, _ = _meridian_transmission()
+    monkeypatch.setattr(shadows_module, '_FOOTPRINT_BATCH', 7)
+    batched, _, _ = _meridian_transmission()
+    np.testing.assert_array_equal(batched, whole)

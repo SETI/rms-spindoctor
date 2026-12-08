@@ -272,19 +272,75 @@ def test_inclined_system_foreshortens_the_minor_axis() -> None:
 
 
 def test_edge_on_system_renders_nothing() -> None:
-    """An opening angle of exactly 0 renders nothing (either side)."""
-    for b_obs, b_sun in ((0.0, 30.0), (30.0, 0.0)):
-        maps = render_ring_mapping(
-            (64, 64),
-            _system([_ringlet(20.0, 8.0, 1.0)], b_obs=b_obs),
-            opening_deg_sun=b_sun,
-            center_v=32.0,
-            center_u=32.0,
-            node_deg=0.0,
-            grid=RenderGrid((64, 64)),
-        )
-        assert not maps.mask.any()
-        assert float(np.max(maps.intensity)) == 0.0
+    """A ring plane seen exactly edge-on renders nothing."""
+    maps = render_ring_mapping(
+        (64, 64),
+        _system([_ringlet(20.0, 8.0, 1.0)], b_obs=0.0),
+        opening_deg_sun=30.0,
+        center_v=32.0,
+        center_u=32.0,
+        node_deg=0.0,
+        grid=RenderGrid((64, 64)),
+    )
+    assert not maps.mask.any()
+    assert float(np.max(maps.intensity)) == 0.0
+
+
+def _grazing_maps() -> render_module.RingSystemMaps:
+    """A ringlet of optical depth 2 at B = 45, with the Sun in the ring plane."""
+    return render_ring_mapping(
+        (64, 64),
+        _system([_ringlet(20.0, 8.0, 2.0)], b_obs=45.0),
+        opening_deg_sun=0.0,
+        center_v=32.0,
+        center_u=32.0,
+        node_deg=0.0,
+        grid=RenderGrid((64, 64)),
+    )
+
+
+def test_sun_in_the_ring_plane_lights_none_of_the_rings() -> None:
+    """With the Sun in the ring plane, the rings emit nothing."""
+    assert float(np.max(_grazing_maps().intensity)) == 0.0
+
+
+def test_sun_in_the_ring_plane_leaves_the_rings_dimming_the_background() -> None:
+    """With the Sun in the ring plane, a star behind the ringlet keeps exp(-2 / sin 45)."""
+    transmission = _grazing_maps().transmission
+    expected = math.exp(-2.0 / math.sin(math.radians(45.0)))
+    assert float(np.min(transmission)) == pytest.approx(expected, rel=1e-12)
+
+
+def _edge_on_planet_maps() -> render_module.RingSystemMaps:
+    """A ringlet from 30 to 34 px seen edge-on around a 20 px sphere, the Sun 30 deg
+    above the ring plane."""
+    return render_ring_mapping(
+        (96, 96),
+        _system([_ringlet(30.0, 4.0, 1.0)], b_obs=0.0),
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=0.0,
+        phase_angle_deg=30.0,
+        planet=RingPlanet(name='P', shape=Spheroid(equatorial_radius=20.0, polar_radius=20.0)),
+    )
+
+
+def test_edge_on_rings_draw_nothing_around_their_planet() -> None:
+    """Rings seen exactly edge-on around a planet draw nothing."""
+    assert not _edge_on_planet_maps().mask.any()
+
+
+def test_edge_on_rings_still_shadow_their_planet() -> None:
+    """Rings seen exactly edge-on still take sunlight from part of the planet's face.
+
+    The Sun stands above the ring plane, toward the top of the frame, so a point on the
+    southern face sends its ray up through the ringlet.
+    """
+    caster = _edge_on_planet_maps().shadow_caster
+    assert caster is not None
+    dv, du = np.mgrid[-20:21, -20:21].astype(np.float64)
+    assert float(np.min(caster.transmission(dv, du))) < 0.5
 
 
 def _shadow_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
@@ -336,6 +392,32 @@ def test_the_planet_shadow_leaves_the_transmission_alone() -> None:
     lit = _shadow_maps(None)
     shadowed = _shadow_maps(_SHADOW_PLANET)
     np.testing.assert_array_equal(shadowed.transmission, lit.transmission)
+
+
+def _moonlet_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
+    """A moonlet and no ring features, on the anti-Sun line of :func:`_shadow_maps`."""
+    moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
+    return render_ring_mapping(
+        (96, 96),
+        _system([], b_obs=30.0, moonlets=[moonlet]),
+        center_v=48.0,
+        center_u=48.0,
+        node_deg=0.0,
+        illumination_angle_deg=90.0,
+        phase_angle_deg=60.0,
+        planet=planet,
+    )
+
+
+def test_a_moonlet_only_system_casts_no_shadow_on_its_planet() -> None:
+    """A planet with moonlets and no ring features gets no shadow from its rings."""
+    assert _moonlet_maps(_SHADOW_PLANET).shadow_caster is None
+
+
+def test_the_planet_shadow_darkens_a_moonlet_in_it() -> None:
+    """A moonlet in the planet's shadow, in a system of no features, receives no sunlight."""
+    assert float(np.max(_moonlet_maps(None).intensity)) > 0.0
+    assert float(np.max(_moonlet_maps(_SHADOW_PLANET).intensity)) == 0.0
 
 
 # ---------------------------------------------------------------------------

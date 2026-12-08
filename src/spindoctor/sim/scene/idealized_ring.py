@@ -114,7 +114,8 @@ class RingSystemGeometry:
     opening_deg_obs: OpeningAngle = required(
         'idealized',
         "The ring plane's opening angle toward the observer, in degrees, in (-90, 90]. "
-        'Zero is edge-on and draws nothing; it has no default, since 90 would draw '
+        'Zero is edge-on: the rings are invisible, though they still shadow their planet. '
+        'It has no default, since 90 would draw '
         'sky-plane circles.',
         editor=EditorHint(minimum=-89.9, maximum=90.0, decimals=1),
         label='Opening angle to observer (deg)',

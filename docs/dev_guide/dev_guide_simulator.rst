@@ -4233,11 +4233,15 @@ the rings, and when the ring system gives its ``planet``, the Sun also casts
 the shadows between the two (:mod:`spindoctor.sim.render.rings.shadows`).
 Both shadows are cast in the ring frame, with the planet at the origin and its
 equator in the ring plane. The planet, an oblate spheroid, blocks sunlight in
-an elliptic cylinder that runs away from the Sun, and the strip where that
-cylinder meets the ring plane is the planet's shadow on the rings. The strip's
-edges are straight lines parallel to the direction away from the Sun. For a
-spherical planet of radius ``R`` with the Sun in the ring plane, the shadow at
-ring radius ``r`` spans ``asin(R / r)`` of longitude on either side of that
+an elliptic cylinder that runs away from the Sun, and the planet's shadow on the
+rings is where that cylinder meets the ring plane. With the Sun above or below
+the ring plane, the cylinder meets the plane in an ellipse, so the shadow is the
+half of that ellipse away from the Sun: as wide as the planet, and closed by a
+rounded tip. The lower the Sun, the longer the shadow. For a spherical planet of
+radius ``R`` with the Sun 30 degrees above the rings, the tip lies ``2R`` from
+the planet's center. With the Sun in the ring plane, the shadow becomes a strip
+whose straight edges run parallel to the direction away from the Sun, and at
+ring radius ``r`` it spans ``asin(R / r)`` of longitude on either side of that
 direction: wide close to the planet and narrow farther out. The shadow scales
 the rings' emitted intensity by the lit fraction of each pixel and leaves the
 transmission as it is, so the rings hide the scene behind them as much inside
@@ -4249,8 +4253,13 @@ toward the Sun. A point on the far side of the ring plane from the Sun keeps
 ray crosses the ring plane and ``mu0`` is the sine of the Sun's elevation above
 it. A pixel whose crossing spans a ring edge averages the attenuation over its
 radial footprint, split at each edge, so a pixel 30% behind an opaque ringlet
-keeps 70% of its light. The surface point under each pixel is found along the
-parallel lines of sight with which every body is drawn.
+keeps 70% of its light. The optical depth includes the propeller lobes, and
+the rings lie in the ring plane: the height of an inclination mode is left out
+of the ray's crossing. The surface point under each pixel is found along the
+parallel lines of sight with which every body is drawn. Rings seen exactly
+edge-on are invisible, and they still shadow the planet. With the Sun exactly
+in the ring plane, the rings emit nothing and leave the whole planet in
+sunlight, and they still dim the light from behind them.
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
@@ -4906,7 +4915,8 @@ mechanics and the measured navigation behavior.
 **Geometry and projection.** The required ``geometry`` block carries
 ``center_v`` / ``center_u`` (the projected ring center), ``opening_deg_obs``
 (the observer's ring opening angle B, in (-90, 90], positive north; required,
-and an exactly edge-on 0 renders an empty ring system), and ``node_deg`` (the
+and at an exactly edge-on 0 the rings are invisible, though they still shadow
+their planet), and ``node_deg`` (the
 sky position angle of the ascending node, counterclockwise from +u toward -v). The system is rendered in ring-plane
 coordinates and projected through B and the node, so an inclined view
 produces the foreshortened ellipse geometry, radial resolution gradient, and
