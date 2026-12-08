@@ -592,6 +592,12 @@ def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
             'rotation_z is 180 minus the node angle, 160.0 (modulo 360); got 180.0',
         ),
         (
+            ('bodies', 0, 'limb_relief_rms'),
+            0.02,
+            'bodies[0].limb_relief_rms: the ring planet is drawn without limb relief, so '
+            "limb_relief_rms is 0: the rings shadow the planet's smooth surface",
+        ),
+        (
             ('bodies', 0, 'illumination_angle'),
             80.0,
             "bodies[0].illumination_angle: the ring planet is lit by the scene's sun, from "

@@ -5254,7 +5254,7 @@ shadows are cast around the ring system's center, so the scene rules require
 the planet to sit where the ring system puts it, and refuse a scene that breaks
 one of these rules:
 
-- the planet is one of the scene's bodies, drawn as an ellipsoid;
+- the planet is one of the scene's bodies, drawn as an ellipsoid with no limb relief;
 - its ``center_v`` and ``center_u`` are the ring system's center;
 - the ring system sets ``range_km``, and the planet's ``range_km`` equals it;
 - its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``,
@@ -6093,7 +6093,7 @@ object's panel through another.
        another field is invalid. With ``spk_error`` set, a ring system without a range
        shows the refusal on its page and in the ``spk_error`` panel; the editor leaves
        the range for the operator to set. An added feature sets its name and the keys
-       required by a ringlet, and an added ring system sets only its opening angles.
+       required by a ringlet, and an added ring system sets only its observer opening angle.
        The last feature cannot be deleted while the system holds azimuthal structure or
        moonlets, since their page is on that feature's tab.
    * - ``star.py``

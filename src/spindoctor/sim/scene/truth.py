@@ -883,6 +883,12 @@ def _check_ring_planet(scene: Scene) -> None:
 
     if value_or(body.shape_model, 'ellipsoid') != 'ellipsoid':
         refuse('shape_model', 'is drawn as an ellipsoid')
+    if float(value_or(body.limb_relief_rms, 0.0)) > 0.0:
+        refuse(
+            'limb_relief_rms',
+            'is drawn without limb relief, so limb_relief_rms is 0: the rings shadow the '
+            "planet's smooth surface",
+        )
     frame_shape = (scene.size_v, scene.size_u)
     ring_center = geometry.center_vu(frame_shape)
     planet_center = body.center_vu(frame_shape)

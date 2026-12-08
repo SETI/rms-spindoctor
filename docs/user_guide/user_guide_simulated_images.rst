@@ -191,7 +191,7 @@ and the tooltip lists the kinds that take them. A setting stays set when you cha
 kind, and the tab shows why the scene is refused until you clear it. If the new kind needs a
 setting that the scene leaves out, such as a wave train's wavelength, the tab shows that
 too until you set it. A new feature is a ringlet with its name, optical depth, width,
-and semimajor axis, and a new ring system sets only its two opening angles. The last
+and semimajor axis, and a new ring system sets only its observer opening angle. The last
 feature cannot be deleted while the ring system has azimuthal structure or moonlets,
 because their page is on that feature's tab.
 
@@ -616,8 +616,8 @@ to the planet's body name. The planet then casts its shadow across the rings, an
 rings cast theirs on the planet. The planet must sit where the rings put it, and a scene
 that breaks one of these rules is refused with a message that states the rule:
 
-* The planet is drawn as an ellipsoid, centered on the ring system, at the ring
-  system's ``range_km``.
+* The planet is drawn as an ellipsoid with no limb relief, centered on the ring system,
+  at the ring system's ``range_km``.
 * Its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``, and
   ``rotation_z`` is 180 minus ``node_deg``.
 * Its equator is round: ``semi_c_px`` equals ``semi_b_px``, and ``semi_a_px`` is the

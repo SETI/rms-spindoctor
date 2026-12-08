@@ -22,7 +22,7 @@ from spindoctor.sim.scene.idealized_ring import RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.ring import RING_FEATURE_SUB_PANELS
+from spindoctor.ui.sim_editor.ring import RING_FEATURE_SUB_PANELS, ring_planet_choices
 
 # A frame 100 lines by 140 samples.
 _FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
@@ -400,3 +400,33 @@ def test_the_planet_row_offers_each_body_by_the_name_validation_reads(model: Any
     combo = model.object_tabs.ring_system_panel.controls.all_rows()['planet'].editor
     offered = [combo.itemText(index) for index in range(combo.count())]
     assert offered == ['SATURN', 'SIM-BODY-2']
+
+
+def _three_bodies_with_planet(model: Any, planet: str) -> Any:
+    """Load three unnamed bodies and a ring system around ``planet``; return the scene."""
+    bodies = [{'semi_a_px': 5.0, 'semi_b_px': 5.0} for _ in range(3)]
+    _loaded(model, dict(_FULL_RING_SYSTEM, planet=planet), bodies=bodies)
+    return model.sim_params
+
+
+def test_deleting_an_earlier_body_keeps_the_ring_planet_on_its_body(model: Any) -> None:
+    """The third body is the planet; after the first is deleted it is named by position 2."""
+    scene = _three_bodies_with_planet(model, 'SIM-BODY-3')
+    model.object_tabs.delete_object('body', 0)
+    assert scene['ring_system']['planet'] == 'SIM-BODY-2'
+
+
+def test_deleting_the_ring_planet_drops_the_reference(model: Any) -> None:
+    """A reference to a deleted body is dropped, not moved to the body that took its name."""
+    scene = _three_bodies_with_planet(model, 'SIM-BODY-2')
+    model.object_tabs.delete_object('body', 1)
+    assert 'planet' not in scene['ring_system']
+
+
+def test_renaming_the_ring_planet_carries_the_reference(model: Any) -> None:
+    """Renaming the body the rings circle moves ``ring_system.planet`` to the new name."""
+    scene = _three_bodies_with_planet(model, 'SIM-BODY-2')
+    names_before = ring_planet_choices(scene)
+    scene['bodies'][1]['name'] = 'TITAN'
+    model.object_tabs._follow_ring_planet(names_before, None)
+    assert scene['ring_system']['planet'] == 'TITAN'

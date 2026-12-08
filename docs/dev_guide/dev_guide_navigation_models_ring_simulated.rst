@@ -191,7 +191,7 @@ observation's navigator view, ``obs.nav_params``:
 
 Every length is in ring-plane pixels and every angle in degrees (see
 :ref:`sim-ring-system`). The ring system's ``km_per_pixel`` turns lengths given in km into pixels, as
-above. ``phase_deg`` also crosses the boundary, but this model doesn't read it.
+above. Ring lighting comes from the scene's ``sun.phase_angle``.
 
 Implementation
 ==============

@@ -23,7 +23,12 @@ from spindoctor.sim.scene.fields import (
     default_star_name,
 )
 from spindoctor.ui.sim_editor.body import BodyPanel
-from spindoctor.ui.sim_editor.ring import RingFeaturePanel, RingSystemPanel, scene_ring_features
+from spindoctor.ui.sim_editor.ring import (
+    RingFeaturePanel,
+    RingSystemPanel,
+    ring_planet_choices,
+    scene_ring_features,
+)
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ScenePanel, scrolled
 from spindoctor.ui.sim_editor.star import StarPanel
 
@@ -285,10 +290,38 @@ class ObjectTabs:
             if not features:
                 self._scene().pop('ring_system', None)
         elif kind in ('body', 'star'):
+            names_before = ring_planet_choices(self._scene()) if kind == 'body' else []
             del self._scene_list('bodies' if kind == 'body' else 'stars')[data_index]
+            if kind == 'body':
+                self._follow_ring_planet(names_before, data_index)
         else:
             raise AssertionError(f'Unknown kind: {kind}')
         self._show_objects()
+
+    def _follow_ring_planet(self, names_before: list[str], deleted: int | None) -> None:
+        """Keep ``ring_system.planet`` on the body it named after a rename or a deletion.
+
+        A body's name as validation reads it can change without the operator touching the
+        reference: a rename changes it, and a deletion moves every later unnamed body to a
+        new generated name.  The reference follows the body it named.  A reference to the
+        body that was deleted is dropped.
+
+        Parameters:
+            names_before: The bodies' names, as validation reads them, before the edit.
+            deleted: The index of the body just deleted, or None after a rename.
+        """
+        ring_system = self._scene().get('ring_system')
+        if not isinstance(ring_system, dict) or ring_system.get('planet') not in names_before:
+            return
+        position = names_before.index(ring_system['planet'])
+        if deleted is None:
+            ring_system['planet'] = ring_planet_choices(self._scene())[position]
+        elif position == deleted:
+            del ring_system['planet']
+        else:
+            ring_system['planet'] = ring_planet_choices(self._scene())[
+                position - (position > deleted)
+            ]
 
     def rebuild(self, *, selected: tuple[str, int] | None = None) -> None:
         """Rebuild every object tab from the scene, deleting each replaced panel.
@@ -439,7 +472,9 @@ class ObjectTabs:
         Parameters:
             panel: The panel whose controls the operator edited.
         """
+        names_before = ring_planet_choices(self._scene())
         panel.save(self._scene())
+        self._follow_ring_planet(names_before, None)
         tab_idx = self.tab_index('body', panel.index)
         if tab_idx is not None:
             self.tab_widget.setTabText(
