@@ -859,6 +859,7 @@ def test_withholding_a_body_leaves_the_body_masks_unchanged() -> None:
     _image, meta_known = render_scene(known)
     masks = meta['body_mask_map']
     masks_known = meta_known['body_mask_map']
+    assert bool(masks[_WITHHELD_BODY].any())
     assert masks.keys() == masks_known.keys()
     for name, mask in masks.items():
         assert bool((mask == masks_known[name]).all()), name
