@@ -349,21 +349,21 @@ class IdealizedBody:
         "Semi-axis a, in pixels: half the body's extent along v before ``rotation_z`` "
         "turns it. The body's pole lies along it.",
         when_absent="the body's value",
-        editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
         label='Semi-axis a (px)',
     )
     semi_b_px: Positive | None = optional(
         'idealized',
         "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
         when_absent="the body's value",
-        editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
         label='Semi-axis b (px)',
     )
     semi_c_px: Positive | None = optional(
         'idealized',
         "Semi-axis c, in pixels: half the body's depth along the line of sight.",
         when_absent='the smaller of semi_a_px and semi_b_px',
-        editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
         label='Semi-axis c (px)',
     )
     rotation_z: Float | None = optional(

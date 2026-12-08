@@ -359,6 +359,8 @@ def _place_bodies(frame: SimFrame, pointing: Pointing) -> list[PlacedBody]:
         # consumer (render order, masks, inventory) sees the same identity.
         range_km = default_body_range_km(body_number) if body.range_km is None else body.range_km
         truth_params['range_km'] = range_km
+        # Whether the navigator was told about the body, so a test sees what was planted.
+        truth_params['navigable'] = bool(declared_value(body, 'navigable'))
         render_cv, render_cu = pointing.place(
             pointing.center_v if body.center_v is None else body.center_v,
             pointing.center_u if body.center_u is None else body.center_u,

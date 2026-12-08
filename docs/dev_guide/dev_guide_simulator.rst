@@ -317,8 +317,8 @@ pointing offset and roll, the RNG realization, the noise and stray-light blocks,
 crater terrain and the limb-relief field, the surface photometric law and
 opposition surge, the albedo and disc textures and transiting moons and their
 shadows, the mesh shading mode and per-frame pose scatter, the per-star PSF
-anomaly and planted catalog error, the background sky, and the ``nav_override``
-channel. **Test-only** keys are the
+anomaly and planted catalog error, the background sky, the ``nav_override``
+channel, and the per-body ``navigable`` flag. **Test-only** keys are the
 scene's declared navigation outcome (the ``expected`` block), read only by the
 integration suite's assertion machinery, and the ``published_equals_truth``
 list, read only by the validator; neither the renderer nor the navigator reads
@@ -346,6 +346,12 @@ applies where. The *channel* is structural:
   reach. Mypy checks every read. A body's ``nav_override`` is overlaid onto its
   idealized fields (the navigator sees what it *believes*, never the true values
   underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
+  A body or star set ``navigable: false`` is left out of the view entirely. A body's
+  flag is a truth field, so the view's body type lacks a ``navigable`` field, and a
+  withheld body looks the same to navigator code as a body that was never planted,
+  with one exception: a later unnamed body keeps the name of its scene position, so
+  it is ``SIM-BODY-2`` behind a withheld first body where it would be ``SIM-BODY-1``
+  without it. The name matches the one the render's truth records.
   The view's types are frozen, and its top-level values are deep copies.
   Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
@@ -2446,6 +2452,16 @@ confounders are ``navigable: false`` catalog stars and the raised-brightness
 technique has to lock on the true subset while comparable-brightness clutter
 crowds its search window.
 
+Two scenes plant a moon the navigator is not told about. In
+``unresolved_moon_in_star_field`` a moon 0.8 px across, drawn as a point source a
+little brighter than the faintest of four catalog stars and 5.7 px from it, looks like
+an uncataloged star; every star technique keeps to the catalog stars over all 24 draws,
+and the fused error stays under 0.01 px. In ``unknown_moon_beside_body``
+(``multi_body_geometry``) a bright moon 14 px across sits 13 px past the limb of a
+predicted moon; the disc correlation, the limb fit, and the blob each give the same
+answer with the unknown moon removed, and the fused error is the Lambert template's
+pull toward the Sun, held to a band.
+
 The companion ``star_confounder_density`` sweep (``tests/integration/sim_sweeps/``)
 drives the breakdown: it walks the confounder field's ``density_factor`` from a
 clean frame up past the cliff on the one-star lock geometry, so the recovery goes
@@ -2782,8 +2798,9 @@ and ``pose_scatter`` are among the errors it plants.
 which builds the ellipsoid renderer's spec and draws the body through a shape cache.
 The ellipsoid renderer carves its craters with
 :mod:`~spindoctor.sim.render.bodies.craters`. Both paths end in
-:func:`~spindoctor.sim.render.bodies.placement.finish_single_body`, which moves the
-drawing into the frame (see :ref:`placing a body <sim-body-placement>`). The
+:func:`~spindoctor.sim.render.bodies.placement.place_single_body`, which moves the
+drawing into the frame (see :ref:`placing a body <sim-body-placement>`), and
+:func:`~spindoctor.sim.render.bodies.placement.composite_body` puts it over the image. The
 imports run one way. The dispatcher imports both renderers and the placement, the
 ellipsoid renderer imports the crater carving, and the mesh renderer imports the
 placement. No body module imports the dispatcher.
@@ -3313,7 +3330,7 @@ The navigator's predicted body is shaded on a grid four times finer than the
 detector's. A smooth body that states ``photometric_law: lambert`` and whose working
 grid has that same factor (oversample 4, the default for a scene with a point-spread
 function, or full anti-aliasing at oversample 1) is shaded exactly as the predicted
-body is. A scene that sets
+body is, unless it is small enough to be drawn on a fine grid of its own. A scene that sets
 another oversample factor samples the body differently from the navigator. On
 the calibrated disc sweep, shading the smooth disc at detector resolution gave
 the disc correlation a steady error of about 0.015 px.
@@ -4855,6 +4872,48 @@ published shape model of a body is catalog knowledge, so a scene plants shape er
 through ``nav_override``). A ``nav_override`` may set only the idealized keys, and each
 value it sets has the range the body's own value has, so a two-angle ``pose_euler_deg``
 or a ``mesh_n_lat`` of 0 is refused there with the override's key path.
+
+A body set ``navigable: false`` is drawn, and it hides the stars, bodies, and rings
+behind it, but the navigator is never told about it: the boundary filter leaves it out
+of ``nav_params``, so the navigator never models it, as a real pipeline never models a
+moon missing from its body list. The render's truth records the flag for
+every body under ``navigable``. A ``nav_override`` can't set the flag, since the
+override holds idealized keys only.
+
+A body only a few render pixels across is drawn by the same per-body path as every
+other body, on a box of its own that is finer than the render grid. The ellipsoid and
+mesh rasterizers keep a body's light to about a percent once its largest semi-axis spans 8
+render pixels, and lose or inflate it below that: a body 0.3 px across disappeared, and
+one 0.8 px across came out half again too bright. So a body whose outline has a largest
+semi-axis under 8 render pixels is drawn on a box a whole factor finer than the render
+grid, with the factor chosen so that the outline's shortest semi-axis spans at least 128
+fine pixels. The path draws the body in its box, places it by the same translation, and
+then averages each block of fine pixels to one render pixel: the body's light, the
+fraction of the pixel its outline covers, and its haze halo. The averaged body goes over
+the image by the compositing every body takes. A body of 8 render pixels or more takes a
+factor of 1 and the path it always took, so it draws the same bytes.
+
+A box that would hold more than 4 million fine pixels takes a coarser factor, which
+bounds the memory, down to the render grid itself. The box is never larger than the image
+widened by the body's own width along each axis, so a box over 4 million render pixels,
+which only an image nearly that large allows, is drawn on the render grid in about the
+memory the image takes. That limit reaches a body with a semi-axis under about 0.25 px
+and a body with a wide halo, and the body's light stays within 0.3% of its
+disc-integrated value down to a semi-axis of 0.05 px. A halo that reaches past the image
+is cut to the image and the body together, so the box stays bounded however far the halo
+reaches. The box's size depends on the body's reach and the image's size, and the body's
+position doesn't change it, so a moving body keeps its craters. The shape caches are
+keyed by the grid, so a box's drawing never matches a frame's; the drawings of boxes and
+of canvases reaching past the frame share one cache that keeps two entries.
+
+The optics stage blurs the render grid with the PSF, so the averaged drawing is already
+the image of a body under a pixel across. Only a body too small for the capped factor to
+resolve, one whose shortest semi-axis spans under 1 fine pixel, goes to a point mass at its
+center of light, deposited the way a star's is, because a rasterized outline under one
+pixel across has no interior to shade and its light is unreliable. The factor reaches that
+floor only when a tiny body's halo or a very large image holds the factor down. The module
+:mod:`spindoctor.sim.render.bodies.supersample` holds the size rule, the box layout, and
+the averaging.
 
 Ellipsoid bodies read ``rotation_z`` and ``sub_observer_lat_deg``. The body's pole is
 semi-axis a, and its north pole, where latitudes are positive, is the end of semi-axis

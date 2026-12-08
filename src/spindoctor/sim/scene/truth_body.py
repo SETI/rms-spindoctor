@@ -4,8 +4,9 @@
 a real pipeline could know, with the keys only the test knows: the body's craters,
 relief, scattering law, textures, transits, haze
 (:mod:`spindoctor.sim.scene.truth_atmosphere`), the rendered mesh's shading and pose
-scatter, the limb supersampling, and the ``nav_override`` that gives the navigator other
-values for the idealized keys.  The navigator's predicted body is the smooth template
+scatter, the limb supersampling, the ``nav_override`` that gives the navigator other
+values for the idealized keys, and the ``navigable`` flag that withholds the body from the
+navigator.  The navigator's predicted body is the smooth template
 the idealized keys describe, so every truth key is a planted difference between the
 frame and the prediction.
 
@@ -26,7 +27,7 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import AfterValidator
 
-from spindoctor.schema import SCHEMA_CONFIG, Float, NonNeg, Positive, RuleError, Unit
+from spindoctor.schema import SCHEMA_CONFIG, Bool, Float, NonNeg, Positive, RuleError, Unit
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, optional, required
 from spindoctor.sim.scene.fields import (
     ELLIPSOID_UNSUPPORTED_KEYS,
@@ -468,19 +469,20 @@ class Body(IdealizedBody):
         transits: The moons and shadows drawn on the disc.
         atmosphere: The haze layer above the surface.
         nav_override: The values the navigator is given in place of the body's.
+        navigable: Whether the navigator is told about the body.
     """
 
     semi_a_px: Positive = required(
         'idealized',
         "Semi-axis a, in pixels: half the body's extent along v before ``rotation_z`` "
         "turns it. The body's pole lies along it.",
-        editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
         label='Semi-axis a (px)',
     )
     semi_b_px: Positive = required(
         'idealized',
         "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
-        editor=EditorHint(minimum=0.5, maximum=2500.0, decimals=2, step=0.5),
+        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
         label='Semi-axis b (px)',
     )
     crater_fill: NonNeg | None = optional(
@@ -623,6 +625,14 @@ class Body(IdealizedBody):
         "leaves out keeps the body's value.",
         when_absent="the body's own values",
         label="Navigator's override",
+    )
+    navigable: Bool | None = optional(
+        'truth',
+        'Whether the navigator is told about the body. A body set false is drawn, and it '
+        "hides what lies behind it, but the navigator's view leaves it out entirely, so "
+        'the navigator cannot model it.',
+        default=True,
+        label='Known to the navigator',
     )
 
     def __post_init__(self) -> None:
