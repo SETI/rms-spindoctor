@@ -4500,12 +4500,11 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :width: 45%
    :align: center
 
-   A planet and its rings in perspective, seen 22 degrees above the ring plane and
-   lit from 14 degrees below it, at a phase angle of 50 degrees. The planet is lit
-   from the right, so its shadow falls across the rings to its left and cuts the far
-   side of the rings short. The rings shadow the planet in bands: sunlight that
-   crossed the dense B ring leaves a dark band, and sunlight that passed through the
-   gaps between the rings leaves a bright one.
+   A planet and its rings on a Cassini WAC frame, seen 20 degrees above the ring plane
+   with the Sun at a phase angle of 50 degrees. The display stretch brings out the
+   rings on the face the camera sees. The planet is lit from the right, so its shadow
+   falls across the far side of the rings to its left and cuts each ring short at a
+   different longitude. The rings shadow the planet in a dark band just south of them.
 
 .. figure:: _sim_images/star_field.png
    :width: 45%
