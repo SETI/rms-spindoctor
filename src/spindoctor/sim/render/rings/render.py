@@ -343,10 +343,11 @@ def render_ring_system(
                     # the footprint reaches past the ring center the radius is not
                     # linear across it, and the slope says nothing of where a boundary
                     # lies; those pixels lie beside the horizon, far from the rings.  A
-                    # footprint no longer than the camera's distance is not one of them.
+                    # footprint no longer than the camera's distance, or than one
+                    # ring-plane pixel, is not one of them.
                     half_reach = FOOTPRINT_HALF_WIDTH_PX * scale_sel
                     assert projection.distance is not None
-                    inside &= (half_reach <= r_sel) | (half_reach <= projection.distance)
+                    inside &= half_reach <= np.maximum(r_sel, max(projection.distance, 1.0))
                 if bool(np.any(inside)):
                     crossing_pixels.append(box.flat(inside))
                     crossing_offsets.append(offset[inside])
