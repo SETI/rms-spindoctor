@@ -527,9 +527,9 @@ def test_obs_sim_exposes_only_the_navigator_view() -> None:
 def _reachable(roots: list[object]) -> list[object]:
     """Every object reachable from ``roots``.
 
-    The walk follows the values of mappings, the items of lists, tuples, and sets, and
-    the instance attributes of SpinDoctor's own objects.  It does not enter oops,
-    numpy, or logger objects, which do not hold the scene mapping.
+    The walk follows the keys and values of mappings, the items of lists, tuples, and
+    sets, and the instance attributes of SpinDoctor's own objects.  It does not enter
+    oops, numpy, or logger objects, which do not hold the scene mapping.
 
     Parameters:
         roots: The objects to start from.
@@ -547,6 +547,7 @@ def _reachable(roots: list[object]) -> list[object]:
         seen.add(id(item))
         found.append(item)
         if isinstance(item, dict):
+            pending.extend(item.keys())
             pending.extend(item.values())
         elif isinstance(item, list | tuple | set | frozenset):
             pending.extend(item)
