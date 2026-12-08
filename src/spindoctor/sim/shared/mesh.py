@@ -714,3 +714,30 @@ def render_mesh_body_image(
         anti_aliasing=anti_aliasing,
         with_lit=with_lit,
     )
+
+
+def mesh_envelope_outline_semi_axes(
+    semi_axes_px: tuple[float, float, float], spec: MeshBodySpec
+) -> tuple[float, float]:
+    """Return the semi-axes of the outline a mesh body's ellipsoidal envelope casts.
+
+    The envelope is the ellipsoid scaled and posed as :func:`render_polyhedral_body`
+    scales and poses the mesh, so its outline is the ellipse its projection onto the image
+    plane makes.  The axis the pose points along the line of sight does not count, so a
+    thin body seen face-on has a wide outline.  The mesh's lumps are left out.
+
+    Parameters:
+        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
+        spec: The mesh shape and pose.
+
+    Returns:
+        Tuple of (largest, shortest) semi-axis of the outline, in pixels.
+    """
+    semi_a, semi_b, semi_c = semi_axes_px
+    rotation = _rotation_matrix(spec.pose_euler_deg)
+    scale = np.array([semi_b, semi_a, semi_c])
+    # The rows of the rotated, scaled axes give the outline's covariance on the image.
+    camera = rotation[:2] * scale[np.newaxis, :]
+    covariance = np.sum(camera[:, np.newaxis, :] * camera[np.newaxis, :, :], axis=2)
+    eigenvalues = np.linalg.eigvalsh(covariance)
+    return float(np.sqrt(max(eigenvalues[1], 0.0))), float(np.sqrt(max(eigenvalues[0], 0.0)))

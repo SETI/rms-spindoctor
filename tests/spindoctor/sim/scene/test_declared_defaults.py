@@ -10,7 +10,8 @@ renderer imports from the scene types; the rest are values the renderer writes w
 reads the key, and this test is what holds those to the declarations.  The keys of a body's
 ``nav_override`` are left out: the renderer never reads them, and they are the body's
 own idealized keys, which the test covers on the body.  So are a ring feature's
-``navigable`` and ``declared_orbit_sigma``, which only the navigator reads.  A key every
+``navigable`` and ``declared_orbit_sigma``, which only the navigator reads, and a body's
+``navigable``, which the boundary filter reads and the frame does not.  A key every
 ring feature kind shares is declared once, so it is tested on the first kind; each other
 kind is tested on the keys of its own.
 """
@@ -26,6 +27,7 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_bloc
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.declare import declaration_of, declared_value, typed_blocks
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_optics import OpticsSmear, OpticsStrayLight
 from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.support.types import NDArrayFloatType
@@ -161,6 +163,9 @@ _BODY_BASE = frame_scene(
 # The keys of a ring feature that only the navigator reads: whether it is told about the
 # feature, and the error bars it is told.  The render never reads them.
 _NAVIGATOR_ONLY_FEATURE_KEYS = frozenset({'navigable', 'declared_orbit_sigma'})
+# The body key that decides whether the navigator is told about the body, which leaves
+# the frame unchanged.
+_NAVIGATOR_ONLY_BODY_KEYS = frozenset({'navigable'})
 
 # The base of the ring keys: a tilted, lit ring system that sets every ring key to a
 # value other than its default, around a body just behind the ring plane's center, so
@@ -328,6 +333,8 @@ def _defaulted(
         if name == 'nav_override' or (only is not None and name not in only):
             continue
         if issubclass(cls, RingFeature) and name in _NAVIGATOR_ONLY_FEATURE_KEYS:
+            continue
+        if issubclass(cls, Body) and name in _NAVIGATOR_ONLY_BODY_KEYS:
             continue
         path = (*prefix, name)
         declared = declaration_of(item)
