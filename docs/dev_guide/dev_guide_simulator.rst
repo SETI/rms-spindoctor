@@ -5105,6 +5105,22 @@ The truth-side star keys never reach the navigator. ``catalog_error_v`` and
 from, on top of the scene-level ``star_catalog_scatter_px`` draw. ``companion`` plants
 an unresolved binary whose blended photocenter sits off the catalog position.
 ``delta_mag`` draws a variable star at a brightness other than its cataloged ``vmag``.
+A star's color also changes its brightness when the scene sets the camera's color
+coefficient, ``detector.star_color_mag_per_bv`` (see :ref:`sim-detector-block`).
+
+The color coefficient is the number of magnitudes brighter that a star renders per
+magnitude of its B-V above 0.65, the color of the Sun, at which each camera states its
+star zero point. A star's B-V comes from its spectral class, through the same catalog
+lookup that builds the star's record. A star whose class the scene leaves out is class
+G2, whose B-V is 0.63, so at a positive coefficient it renders 0.02 times the coefficient
+fainter than a star of exactly the reference color. The coefficient is limited to
+-2 through 2, so that no star's flux overflows. The coefficient is a ``detector`` key, so
+it belongs to the scene's filter, and
+it is truth: the boundary filter publishes only the readout binning, the gain state, and
+the filter from the ``detector`` block, so the navigator never sees the coefficient. It
+defaults to 0, which renders every star by its magnitude alone, exactly as a scene
+without the key. A companion renders with its primary's color. The background-sky stars
+render by their magnitudes alone, because the sky model gives them magnitudes only.
 
 **Information asymmetry.** The navigator predicts each surviving star from its
 idealized catalog ``v`` / ``u`` and ``vmag``; the renderer draws it at those
@@ -5314,6 +5330,11 @@ also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: 
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys does not depend on the filter, and neither do body
 photometry, star color, or the PSF.
+
+``star_color_mag_per_bv`` is the camera's color coefficient for the scene's filter, 0 by
+default: how many magnitudes brighter each star renders per magnitude of its B-V above
+0.65. It takes a finite value from -2 through 2, so a negative one dims red stars. The star render
+reads it, and it is truth, as :ref:`sim-star-params` describes.
 
 ``binning`` selects a binned or summed readout mode, 1 by default: each frame
 pixel sums a ``b`` by ``b`` block of native pixels. Each instrument entry's

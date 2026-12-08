@@ -382,6 +382,7 @@ _CHECKABLE_KEYS = (
     'exposure_ref_sec',
     'quantization',
     'missing_data_rate',
+    'star_color_mag_per_bv',
 )
 
 
@@ -420,6 +421,13 @@ def test_checking_a_detector_row_keeps_the_renderers_values(model: Any, key: str
     )
 
 
+def test_checking_the_star_color_row_writes_its_effective_value(model: Any) -> None:
+    """Checking the star color row writes the coefficient of 0 that the scene renders with."""
+    model.apply_scene(_COISS_NAC)
+    model._detector_panel.controls.rows['star_color_mag_per_bv'].set_check.setChecked(True)
+    assert model.sim_params['detector']['star_color_mag_per_bv'] == 0.0
+
+
 @pytest.mark.parametrize(
     'key',
     [
@@ -429,6 +437,7 @@ def test_checking_a_detector_row_keeps_the_renderers_values(model: Any, key: str
         'signal_full_scale_frac',
         'exposure_ref_sec',
         'missing_data_rate',
+        'star_color_mag_per_bv',
     ],
 )
 @pytest.mark.parametrize('end', ['minimum', 'maximum'])
