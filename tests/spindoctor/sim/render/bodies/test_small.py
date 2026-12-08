@@ -167,7 +167,7 @@ def test_a_body_too_small_for_the_capped_fine_grid_is_a_point_mass_at_its_center
         center_v=_CENTER_V,
         center_u=_CENTER_U,
         reach_px=11_500.0,
-        body_reach_px=1.0,
+        body_reach_px=600.0,
         place=place,
         grid=RenderGrid((600, 600)),
         image_shape=(600, 600),
@@ -205,6 +205,30 @@ def test_a_small_hazy_body_keeps_the_light_of_its_haze() -> None:
     small = _light(0.5, 30.0, atmosphere={'scale_height_px': 0.1, 'tau_ref': 0.5})
     large = _light(5.0, 30.0, atmosphere={'scale_height_px': 1.0, 'tau_ref': 0.5})
     assert small * 100.0 == pytest.approx(large, rel=0.01)
+
+
+def test_a_clear_tall_atmosphere_does_not_unsample_a_tiny_body() -> None:
+    """A 0.1 px body under a clear 1000 px atmosphere keeps its light in an 800 px frame.
+
+    The tall atmosphere enlarges the drawing box, so the box cap lowers the factor to
+    2, which misses every raster sample of the body; the body is drawn on its own box.
+    """
+    size = 800
+    body = {
+        'center_v': 400.0,
+        'center_u': 400.0,
+        'phase_angle': 60.0,
+        'illumination_angle': 30.0,
+        'photometric_law': 'lambert',
+    }
+    clear = {'scale_height_px': 1000.0, 'tau_ref': 0.0}
+    frames = [
+        _frame(body_scene(0.05, size=size, body={**body, **extra}))
+        for extra in ({}, {'atmosphere': clear})
+    ]
+    plain, hazy = (float(np.sum(f.signal)) / f.grid.factor**2 for f in frames)
+    assert hazy == pytest.approx(plain, rel=3e-3)
+    assert hazy == pytest.approx(_disc_integrated(0.05, 60.0), rel=3e-3)
 
 
 def test_the_halo_means_carry_the_open_weighted_light_of_a_partly_covered_pixel() -> None:

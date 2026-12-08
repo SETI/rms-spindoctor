@@ -27,6 +27,7 @@ the line of sight counts as small when its outline is.
 import math
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 
 import numpy as np
 
@@ -206,13 +207,75 @@ def place_supersampled(
     shortest_semi_axis = (
         _outline_semi_axes(body)[1] if shortest_semi_axis_px is None else shortest_semi_axis_px
     )
+    draw = partial(
+        _draw_fine,
+        center_v=center_v,
+        center_u=center_u,
+        body_reach_px=body_reach_px,
+        semi_axis_px=shortest_semi_axis,
+        place=place,
+        grid=grid,
+        image_shape=image_shape,
+        margin=margin,
+        psf_sigma=psf_sigma,
+    )
+    placed, factor = draw(reach_px=reach_px, body=body)
+    if reach_px <= body_reach_px or shortest_semi_axis * factor >= POINT_MASS_FLOOR_SEMI_AXIS_PX:
+        return placed
+    # A tall halo enlarges the box, and the box cap then lowers the factor for the body
+    # as well, which can leave a small body unsampled, its shortest semi-axis under one
+    # fine pixel, where the point deposit floor takes over: at 2 a sphere of 0.05 px misses
+    # every raster sample and its light and coverage are 0, though the point deposit
+    # would have kept them.  So the body's light and coverage come from a draw on a box
+    # sized to the body alone, at the factor that box allows, and only the halo comes
+    # from the draw on the halo's box.  That draw leaves the atmosphere out: it would
+    # size its canvas by the halo's reach again, at the finer factor, and the body's
+    # on-disc haze is a sub-pixel effect on a body this small.
+    body_placed, body_factor = draw(reach_px=body_reach_px, body=replace(body, atmosphere=None))
+    if body_factor <= factor:
+        return placed
+    return replace(placed, light=body_placed.light, coverage=body_placed.coverage)
+
+
+def _draw_fine(
+    *,
+    body: Body,
+    center_v: float,
+    center_u: float,
+    reach_px: float,
+    body_reach_px: float,
+    semi_axis_px: float,
+    place: FinePlacer,
+    grid: RenderGrid,
+    image_shape: tuple[int, int],
+    margin: int,
+    psf_sigma: float,
+) -> tuple[PlacedBody, int]:
+    """Draw a body on one fine box and average it back to the render grid.
+
+    Parameters:
+        body: The body, its semi-axes on the render grid.
+        center_v: The body center's v on the render grid.
+        center_u: The body center's u on the render grid.
+        reach_px: How far the box must hold the drawing from the center, in render pixels.
+        body_reach_px: How far the body's outline reaches, in render pixels.
+        semi_axis_px: The shortest semi-axis of the body's outline, in render pixels.
+        place: Places the body on the fine grid.
+        grid: The render grid the image is on.
+        image_shape: The image's rows and columns, the frame and its margin.
+        margin: How many pixels the image extends past the frame on each side.
+        psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
+
+    Returns:
+        Tuple of (placed, factor): the body on the image and the factor it was drawn at.
+    """
     step = grid.factor
     rows, cols, factor = _fine_layout(
         center_v,
         center_u,
         reach_px=reach_px,
         body_reach_px=body_reach_px,
-        semi_axis_px=shortest_semi_axis,
+        semi_axis_px=semi_axis_px,
         image_shape=image_shape,
         margin=margin,
         step=step,
@@ -239,10 +302,10 @@ def place_supersampled(
     )
     deposit = (
         point_deposit(grid, psf_sigma)
-        if shortest_semi_axis * factor < POINT_MASS_FLOOR_SEMI_AXIS_PX
+        if semi_axis_px * factor < POINT_MASS_FLOOR_SEMI_AXIS_PX
         else None
     )
-    return downsample_placed(
+    placed = downsample_placed(
         fine,
         factor,
         fine_shape=fine_grid.shape,
@@ -250,6 +313,7 @@ def place_supersampled(
         image_shape=image_shape,
         point_mass=deposit,
     )
+    return placed, factor
 
 
 def downsample_placed(
