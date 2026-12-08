@@ -27,6 +27,7 @@ from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring import RingSystem
 from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
+from spindoctor.sim.shared.ring_projection import RingProjection
 
 
 def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
@@ -98,12 +99,13 @@ def _busy_system() -> RingSystem:
 def test_cell_batches_change_no_pixel(monkeypatch: pytest.MonkeyPatch) -> None:
     """Integrating the cut and curved pixels one pixel's cells at a time is bit-identical."""
     system = _busy_system()
+    view = RingProjection(40.0, 25.0)
     whole = render_ring_system(
-        (64, 64), system, center_v=32.0, center_u=32.0, node_deg=25.0, grid=RenderGrid((64, 64))
+        (64, 64), system, center_v=32.0, center_u=32.0, projection=view, grid=RenderGrid((64, 64))
     )
     monkeypatch.setattr(footprint_module, '_CELL_BATCH', 1)
     batched = render_ring_system(
-        (64, 64), system, center_v=32.0, center_u=32.0, node_deg=25.0, grid=RenderGrid((64, 64))
+        (64, 64), system, center_v=32.0, center_u=32.0, projection=view, grid=RenderGrid((64, 64))
     )
     np.testing.assert_array_equal(batched.intensity, whole.intensity)
     np.testing.assert_array_equal(batched.transmission, whole.transmission)

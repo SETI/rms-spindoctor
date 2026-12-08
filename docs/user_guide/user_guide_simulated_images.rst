@@ -532,6 +532,20 @@ pixels.
   ``edge_wave_damping_deg`` is in degrees of longitude, at most ``360 / pi``, about
   114.59.
 
+The ``geometry`` part of the section places the ring plane on the image: the ring
+center, the opening angle toward the camera (``opening_deg_obs``), the direction of the
+line of nodes (``node_deg``), and the ``projection``. With ``orthographic``, the default, every line of sight is parallel, as
+from a camera very far away, and every circular orbit is drawn as an ellipse around the
+same center. With ``perspective``, the rings are drawn as a camera at the section's
+``range_km`` sees them: the near side of the rings looks larger than the far side, and
+circular orbits of different radii are drawn as ellipses with different centers when
+the view is inclined and the whole orbit lies in front of the camera. Points of an
+orbit at or behind the camera's plane are not drawn, and a face-on view centered on the
+rings still draws concentric circles. A
+perspective ring system also needs ``km_per_pixel``, the size of one pixel in kilometers
+at the distance of the ring center. Perspective matters most in a close view of a whole
+ring system, where the two projections can place an edge tens of pixels apart.
+
 .. code-block:: yaml
 
    ring_system:

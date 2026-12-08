@@ -77,6 +77,7 @@ from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, 
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.seeds import derive_effect_seed
+from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
 
@@ -398,9 +399,13 @@ def _place_ring_system(
     The pointing error places the system's center as it places a body's, the
     parallax taken at the system's range (see
     :meth:`~spindoctor.sim.render.roll.Pointing.place`), and the roll adds to the node
-    angle, which turns the whole projected pattern.  The scene's Sun lights the
-    system, turned by the roll as a body's light is, and the system's planet
-    casts its shadow on it.
+    angle, which turns the whole projected pattern.  A perspective view looks at the
+    ring center along the line of sight through its stated position turned by the
+    roll, which turns the frame about the optical axis; the planted offset and the
+    parallax move the drawn system as they move every other object, so the system
+    predicted by the navigator and the one drawn differ by the planted pointing alone.
+    The scene's Sun lights the system, turned by the roll as a body's light is, and the
+    system's planet casts its shadow on it, along the lines of sight the view draws.
 
     Parameters:
         frame: The frame, which carries the scene, the grid, and the margin.
@@ -419,14 +424,28 @@ def _place_ring_system(
     if pointing.roll_deg != 0.0:
         node_deg += pointing.roll_deg
     range_km = ring_system.range_km
+    stated_v = float(value_or(geometry.center_v, pointing.center_v))
+    stated_u = float(value_or(geometry.center_u, pointing.center_u))
     render_center_v, render_center_u = pointing.place(
-        float(value_or(geometry.center_v, pointing.center_v)),
-        float(value_or(geometry.center_u, pointing.center_u)),
-        range_km=None if range_km is None else float(range_km),
+        stated_v, stated_u, range_km=None if range_km is None else float(range_km)
     )
     sun = scene.sun
     illumination_deg = 0.0 if sun is None else float(declared_value(sun, 'illumination_angle'))
     phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
+    projection = RingProjection(float(geometry.opening_deg_obs), node_deg)
+    if geometry.projection == 'perspective':
+        assert range_km is not None
+        grid = frame.grid
+        turned_v, turned_u = pointing.place(stated_v, stated_u, range_km=None)
+        projection = RingProjection(
+            float(geometry.opening_deg_obs),
+            node_deg,
+            distance=grid.to_render(
+                float(range_km) / float(declared_value(ring_system, 'km_per_pixel'))
+            ),
+            axis_dv=turned_v - grid.to_render(pointing.center_v),
+            axis_du=turned_u - grid.to_render(pointing.center_u),
+        )
     # The margin moves the frame's first pixel into the planes.
     margin = frame.margin
     return render_ring_system(
@@ -434,7 +453,7 @@ def _place_ring_system(
         ring_system,
         center_v=render_center_v + (pointing.shift_v + margin),
         center_u=render_center_u + (pointing.shift_u + margin),
-        node_deg=node_deg,
+        projection=projection,
         illumination_angle_deg=illumination_deg - pointing.roll_deg,
         phase_angle_deg=phase_deg,
         planet=_ring_planet(scene, frame.grid),

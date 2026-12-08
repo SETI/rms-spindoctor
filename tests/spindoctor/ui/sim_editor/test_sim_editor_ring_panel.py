@@ -157,6 +157,21 @@ def test_an_unset_center_shows_the_frame_center(model: Any) -> None:
     assert row.editor.value() == pytest.approx(70.0)
 
 
+def test_the_projection_row_offers_both_projections(model: Any) -> None:
+    """The ring system's projection row is a choice of the two projections."""
+    _loaded(model, _FULL_RING_SYSTEM)
+    combo = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.projection'].editor
+    assert [combo.itemText(i) for i in range(combo.count())] == ['orthographic', 'perspective']
+
+
+def test_an_unset_projection_shows_orthographic(model: Any) -> None:
+    """The ring system's unset projection shows the orthographic default."""
+    _loaded(model, _FULL_RING_SYSTEM)
+    model.display.update_image()
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.projection']
+    assert row._shown_value() == 'orthographic'
+
+
 def test_a_shape_key_the_kind_does_not_take_is_grayed_out(model: Any) -> None:
     """An edge feature's width row is grayed out, with the kinds that take it."""
     _loaded(model, _FULL_RING_SYSTEM)

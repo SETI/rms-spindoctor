@@ -12,7 +12,13 @@ The camera frame is ``(p, q, w)``: ``p`` along ``+u``, ``q`` along ``-v`` (up th
 image), and ``w`` toward the observer.  The ring pole is on the observer's side when the
 opening angle toward the observer is positive, and the ascending node lies at the sky
 position angle ``node_deg``, counted from ``+u`` toward ``-v``, as
-:func:`~spindoctor.sim.shared.ring.ring_plane_from_sky` counts it.
+:func:`~spindoctor.sim.shared.ring_projection.ring_plane_from_sky` counts it.
+
+The Sun is far enough away that its rays are parallel, in the ring frame as in the
+camera frame, so the planet's shadow and the rays that cross the rings depend on the
+view only through where each pixel's line of sight meets the ring plane and the planet.
+A perspective view draws those lines of sight from the camera, not parallel to ``w``,
+and the planet's surface point under a pixel is found along that line.
 
 **The planet's shadow on the rings.**  The planet, an oblate spheroid whose pole is the
 ring pole, blocks sunlight in an elliptic cylinder that runs away from the Sun.  Write a
@@ -50,6 +56,7 @@ from spindoctor.sim.render.rings.profiles import (
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_ring import RingMoonlet
 from spindoctor.sim.shared.lighting import illumination_vector
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_sight_rays, ring_view_axes
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -116,29 +123,25 @@ class RingFrame:
         )
 
 
-def ring_frame(*, opening_deg_obs: float, node_deg: float) -> RingFrame:
-    """Return the ring frame of a ring plane seen at an opening angle and node angle.
+def ring_frame(projection: RingProjection) -> RingFrame:
+    """Return the ring frame of a ring plane seen through a view.
 
     A ring-plane point at ``(x, y)`` along the node axis and the plane axis appears on
-    the sky where :func:`~spindoctor.sim.shared.ring.ring_sky_from_plane` draws it, at the
-    depth :func:`~spindoctor.sim.shared.ring.ring_los_depth` gives it.
+    the sky where :func:`~spindoctor.sim.shared.ring_projection.ring_sky_from_plane`
+    draws it, at the depth
+    :func:`~spindoctor.sim.shared.ring_projection.ring_los_depth` gives it.  The frame is
+    the one seen along the line of sight to the ring center, in perspective as in the
+    orthographic view, so the scene's Sun makes its stated phase angle with the observer
+    at the ring center.
 
     Parameters:
-        opening_deg_obs: The ring plane's opening angle toward the observer, in degrees.
-        node_deg: The sky position angle of the ascending node, in degrees.
+        projection: The view, its node angle including the camera roll.
 
     Returns:
         The ring frame.
     """
-    sin_b = math.sin(math.radians(opening_deg_obs))
-    cos_b = math.cos(math.radians(opening_deg_obs))
-    sin_n = math.sin(math.radians(node_deg))
-    cos_n = math.cos(math.radians(node_deg))
-    return RingFrame(
-        node_axis=(cos_n, sin_n, 0.0),
-        plane_axis=(-sin_n * sin_b, cos_n * sin_b, -cos_b),
-        pole=(-sin_n * cos_b, cos_n * cos_b, sin_b),
-    )
+    node_axis, plane_axis, pole = ring_view_axes(projection)
+    return RingFrame(node_axis=node_axis, plane_axis=plane_axis, pole=pole)
 
 
 def sun_direction(*, illumination_angle_deg: float, phase_angle_deg: float) -> Vec3:
@@ -328,7 +331,8 @@ def planet_shadow_lit_fraction(
     projection placed the pixels.
 
     Parameters:
-        r: Ring-plane radii of a two-dimensional grid of pixel centers.
+        r: Ring-plane radii of a two-dimensional grid of pixel centers, infinite where a
+            line of sight never meets the plane.
         lam: Ring-plane longitudes of the same pixels, in radians.
         sun: The Sun's direction in the ring frame.
         planet: The planet, in the unit of ``r``.
@@ -345,6 +349,13 @@ def planet_shadow_lit_fraction(
     np.maximum(value, 0.0, out=value)
     np.sqrt(value, out=value)
     value -= radius
+    # A perspective view maps the pixels above the plane's horizon to an infinite radius,
+    # where no shadow falls.  They take the largest finite value so that the gradient of
+    # their neighbors stays finite, and are lit.
+    beyond = ~np.isfinite(value)
+    if bool(np.any(beyond)):
+        finite = value[~beyond]
+        value[beyond] = float(finite.max()) if finite.size else 0.0
     gradient_sq = np.zeros_like(value)
     for axis in range(value.ndim):
         if value.shape[axis] < 2:
@@ -356,6 +367,7 @@ def planet_shadow_lit_fraction(
         value, gradient, out=np.where(value < 0.0, -np.inf, np.inf), where=gradient > 0.0
     )
     lit: NDArrayFloatType = np.clip(0.5 + distance, 0.0, 1.0)
+    lit[beyond] = 1.0
     return lit
 
 
@@ -386,22 +398,22 @@ def ring_plane_crossing(
 
 
 def spheroid_sky_points(
-    dp: NDArrayFloatType,
-    dq: NDArrayFloatType,
+    dv: NDArrayFloatType,
+    du: NDArrayFloatType,
     *,
-    frame: RingFrame,
+    projection: RingProjection,
     planet: Spheroid,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
     """Return the planet's surface point seen along each line of sight.
 
-    The lines of sight are parallel to ``w``, the projection every body is drawn with,
-    and each passes the planet's center at the sky offset ``(dp, dq)``.  The point is the
-    line's nearer meeting with the spheroid.
+    The lines of sight are those the view draws: parallel to the viewing axis in the
+    orthographic projection, and from the camera through each pixel in perspective.  The
+    point is the line's nearer meeting with the spheroid.
 
     Parameters:
-        dp: Sky offsets from the planet's center along ``p`` (``+u``).
-        dq: Sky offsets from the planet's center along ``q`` (``-v``).
-        frame: The ring frame.
+        dv: Pixel offsets from the planet's center along ``v``.
+        du: The same pixels' offsets along ``u``.
+        projection: The view, with the planet's center at the ring center.
         planet: The planet, in the unit of the offsets.
 
     Returns:
@@ -410,17 +422,15 @@ def spheroid_sky_points(
         line's closest approach to the planet's surface.
     """
     scale = (planet.equatorial_radius, planet.equatorial_radius, planet.polar_radius)
-    p_ring = frame.to_ring((1.0, 0.0, 0.0))
-    q_ring = frame.to_ring((0.0, 1.0, 0.0))
-    w_ring = frame.to_ring((0.0, 0.0, 1.0))
-    start = [(dp * p_ring[i] + dq * q_ring[i]) / scale[i] for i in range(3)]
-    along = [w_ring[i] / scale[i] for i in range(3)]
+    origin, direction = ring_sight_rays(dv, du, projection=projection)
+    start = [origin[i] / scale[i] for i in range(3)]
+    along = [direction[i] / scale[i] for i in range(3)]
     leading = sum(component * component for component in along)
     half_middle = sum(s * a for s, a in zip(start, along, strict=True))
     constant = sum(s * s for s in start) - 1.0
     discriminant = half_middle * half_middle - leading * constant
     hit: NDArrayBoolType = np.greater_equal(discriminant, 0.0)
-    depth = (-half_middle + np.sqrt(np.maximum(discriminant, 0.0))) / leading
+    depth = (-half_middle - np.sqrt(np.maximum(discriminant, 0.0))) / leading
     x, y, z = ((start[i] + depth * along[i]) * scale[i] for i in range(3))
     return x, y, z, hit
 
@@ -588,6 +598,7 @@ class RingShadowCaster:
     Parameters:
         planet_name: The upper-cased name of the planet the rings circle.
         frame: The ring frame, as the rings are drawn (with any camera roll).
+        projection: The view, which the planet's lines of sight follow.
         sun: The Sun's direction in the ring frame.
         planet: The planet, in render-grid units.
         field: The ring system's optical depth.
@@ -595,6 +606,7 @@ class RingShadowCaster:
 
     planet_name: str
     frame: RingFrame
+    projection: RingProjection
     sun: RingSun
     planet: Spheroid
     field: RingTauField
@@ -616,7 +628,7 @@ class RingShadowCaster:
         result = np.ones(dv.shape, dtype=np.float64)
         if self.sun.mu0 == 0.0 or not self.field.placed:
             return result
-        x, y, z, hit = spheroid_sky_points(du, -dv, frame=self.frame, planet=self.planet)
+        x, y, z, hit = spheroid_sky_points(dv, du, projection=self.projection, planet=self.planet)
         r, lam, crosses = ring_plane_crossing(x, y, z, sun=self.sun)
         shaded = hit & crosses
         if not bool(np.any(shaded)):
@@ -652,7 +664,7 @@ class RingShadowCaster:
 
         def side_radius(side_dv: NDArrayFloatType, side_du: NDArrayFloatType) -> NDArrayFloatType:
             x, y, z, _ = spheroid_sky_points(
-                side_du, -side_dv, frame=self.frame, planet=self.planet
+                side_dv, side_du, projection=self.projection, planet=self.planet
             )
             r, _, crosses = ring_plane_crossing(x, y, z, sun=self.sun)
             side: NDArrayFloatType = np.where(crosses, r, r_center)

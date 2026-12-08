@@ -445,6 +445,79 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         ),
         {'gamma': 1.2},
     ),
+    # A planet and its rings in perspective, seen 22 degrees above the ring plane and lit
+    # from 14 degrees below it, 50 degrees of phase from the camera.  The illumination
+    # angle is the one sun_for_ring_elevation gives for those angles, with the node at 0.
+    (
+        'ring_planet_shadows',
+        _scene(
+            [
+                _ellipsoid(
+                    name='SATURN',
+                    center_v=160.0,
+                    center_u=160.0,
+                    semi_a_px=50.0,
+                    semi_b_px=50.0,
+                    semi_c_px=50.0,
+                    illumination_angle=132.81447532252736,
+                    phase_angle=50.0,
+                    range_km=1.2e6,
+                    sub_observer_lat_deg=22.0,
+                    rotation_z=180.0,
+                    normal_albedo=0.25,
+                )
+            ],
+            size_v=320,
+            size_u=320,
+            sun={'illumination_angle': 132.81447532252736, 'phase_angle': 50.0},
+            ring_system={
+                'planet': 'SATURN',
+                'range_km': 1.2e6,
+                'km_per_pixel': 1200.0,
+                'geometry': {
+                    'center_v': 160.0,
+                    'center_u': 160.0,
+                    'opening_deg_obs': 22.0,
+                    'node_deg': 0.0,
+                    'projection': 'perspective',
+                },
+                'features': [
+                    {
+                        'name': 'C_RING',
+                        'kind': 'ringlet',
+                        'albedo': 1.0,
+                        'tau': 0.35,
+                        'width_px': 12.0,
+                        'orbit': {'a_px': 60.0},
+                    },
+                    {
+                        'name': 'B_RING',
+                        'kind': 'ringlet',
+                        'albedo': 1.0,
+                        'tau': 1.0,
+                        'width_px': 22.0,
+                        'orbit': {'a_px': 74.0},
+                    },
+                    {
+                        'name': 'A_RING',
+                        'kind': 'ringlet',
+                        'albedo': 1.0,
+                        'tau': 0.6,
+                        'width_px': 16.0,
+                        'orbit': {'a_px': 102.0},
+                    },
+                    {
+                        'name': 'ENCKE_GAP',
+                        'kind': 'gap',
+                        'tau': 0.6,
+                        'width_px': 2.0,
+                        'orbit': {'a_px': 111.0},
+                    },
+                ],
+            },
+        ),
+        {'gamma': 1.7},
+    ),
     (
         'star_field',
         _scene(

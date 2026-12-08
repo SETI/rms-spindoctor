@@ -444,7 +444,8 @@ Sharing code is fine; sharing information is not
 Both sides deliberately call the same geometry helpers and the same idealized types --
 :mod:`spindoctor.sim.shared.ellipsoid`, :mod:`spindoctor.sim.shared.lighting`,
 :mod:`spindoctor.sim.shared.mesh`, :mod:`spindoctor.sim.shared.ring`,
-:mod:`spindoctor.sim.shared.ring_layout`, and :mod:`spindoctor.sim.shared.stars`.
+:mod:`spindoctor.sim.shared.ring_layout`, :mod:`spindoctor.sim.shared.ring_projection`,
+and :mod:`spindoctor.sim.shared.stars`.
 This is not a boundary leak; it is what makes the measurement clean. With
 shared conventions (the coordinate systems, the sign of ``dv``, edge
 rasterization, record defaults) the planted error is the *only* error in a recovery
@@ -4258,8 +4259,13 @@ Sun and the ring plane, on either side of it. A pixel whose crossing spans a rin
 radial footprint, split at each edge, so a pixel 30% behind an opaque ringlet
 keeps 70% of its light. The optical depth includes the propeller lobes, and
 the rings lie in the ring plane: the height of an inclination mode is left out
-of the ray's crossing. The surface point under each pixel is found along the
-parallel lines of sight with which every body is drawn. Rings seen exactly
+of the ray's crossing. The surface point under each pixel is found along
+the pixel's line of sight, which is parallel to the viewing axis in the orthographic
+projection, as it is for every body, and runs from the camera through the pixel in
+perspective. The Sun's rays are parallel in both projections, so the planet's shadow on
+the rings differs between them only in where each pixel's line of sight meets the ring
+plane, and the Sun is placed relative to the line of sight to the ring center, so its
+phase angle holds at the ring center. Rings seen exactly
 edge-on are invisible, and they still shadow the planet. With the Sun exactly
 in the ring plane, the rings emit nothing and leave the whole planet in
 sunlight, and they still dim the light from behind them.
@@ -4297,7 +4303,8 @@ outcomes.
 
 One scene, ``huygens_gap_catalog``, takes its features straight from the ring
 catalog in km through the catalog importer, every radial and inclination mode
-included, and a test holds the scene's features to the importer's output.
+included, and a test holds the scene's features to the importer's output. It is
+drawn in perspective from the scene's range, as a real camera sees it.
 
 These frames take longer to render and navigate than the rest of the catalog,
 most of it in the ring renderer at the oversampling the detector chain's blur
@@ -4488,6 +4495,17 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
 
    A bright moonlet with a propeller tau disturbance at the center of a
    non-navigable gap -- a blob/star confounder sitting exactly on the ring.
+
+.. figure:: _sim_images/ring_planet_shadows.png
+   :width: 45%
+   :align: center
+
+   A planet and its rings in perspective, seen 22 degrees above the ring plane and
+   lit from 14 degrees below it, at a phase angle of 50 degrees. The planet is lit
+   from the right, so its shadow falls across the rings to its left and cuts the far
+   side of the rings short. The rings shadow the planet in bands: sunlight that
+   crossed the dense B ring leaves a dark band, and sunlight that passed through the
+   gaps between the rings leaves a bright one.
 
 .. figure:: _sim_images/star_field.png
    :width: 45%
@@ -4918,17 +4936,41 @@ mechanics and the measured navigation behavior.
 **Geometry and projection.** The required ``geometry`` block carries
 ``center_v`` / ``center_u`` (the projected ring center), ``opening_deg_obs``
 (the observer's ring opening angle B, in (-90, 90], positive north; required,
-and at an exactly edge-on 0 the rings are invisible, though they still shadow
-their planet), and ``node_deg`` (the
-sky position angle of the ascending node, counterclockwise from +u toward -v). The system is rendered in ring-plane
-coordinates and projected through B and the node, so an inclined view
-produces the foreshortened ellipse geometry, radial resolution gradient, and
-near/far-arm asymmetry real ring images have; ``|B| = 90`` reduces to
-sky-plane circles. Ring-plane longitude is measured from the ascending node
-*in the ring plane*: every orbital angle lives in that frame, and the node
-angle enters only the final sky rotation. Both sides project through the
-same helpers (:mod:`spindoctor.sim.shared.ring`), so predicted edges land
-in projected positions by construction.
+and an exactly edge-on 0 is not drawn, though the rings still shadow their
+planet), ``node_deg`` (the image position angle of the line of nodes at the
+ring center, counterclockwise from +u toward -v), and ``projection``. The system
+is rendered in ring-plane coordinates and projected through B and the node, so an
+inclined view produces the foreshortened ellipse geometry, radial resolution
+gradient, and near/far-arm asymmetry real ring images have. Ring-plane longitude
+is measured from the ascending node *in the ring plane*: every orbital angle lives
+in that frame, and the node angle enters only the mapping to the image. Both
+sides project through the same view
+(:class:`~spindoctor.sim.shared.ring_projection.RingProjection`), so predicted
+edges land in projected positions by construction.
+
+``projection`` picks one of two projections. ``orthographic``, the default, draws
+every line of sight parallel, as from a camera infinitely far away: one center, one
+opening angle, and one scale for the whole frame, with ``|B| = 90`` drawing
+sky-plane circles. ``perspective`` draws what a pinhole camera at ``range_km`` sees,
+with its optical axis through the frame center and a focal length of
+``range_km / km_per_pixel`` pixels, so a perspective system sets both keys. B is the
+opening angle at the ring center, and the line of sight to the ring center passes
+through ``center_v`` and ``center_u``. Each pixel maps to the ring plane where its
+line of sight crosses the plane. Concentric circles then project as ellipses that
+are not concentric, the near side of the ring larger than the far side, and the
+radial scale changes across the frame; a pixel whose line of sight passes above the
+plane's horizon shows only the background, and the predicted edges stay below it.
+A moonlet behind the camera is not drawn. A camera roll turns the line of sight to
+the ring center with the frame, and the planted offset and an ephemeris parallax
+move the drawn system as they move every other object, so the system predicted by
+the navigator and the one drawn differ by the planted pointing alone, when the
+orbits are free of inclination modes, which the navigator leaves out, and of a
+planted orbit error. The camera's
+lens distortion is drawn by the optics stage, apart from the projection.
+
+The perspective projection is written in the simulator and tested against the ring
+geometry that oops computes for a real frame; the measured agreement is in the
+instrument chapters.
 
 **The Sun.** The scene-level ``sun`` block lights the rings: its
 ``illumination_angle`` and ``phase_angle`` give the Sun's direction the way a
@@ -4951,15 +4993,24 @@ center's range and the far arm passes behind it, showing through a limb pixel
 in the fraction the limb leaves open, gaps reveal the background
 instead of erasing it, and stars behind the ring attenuate by
 ``exp(-tau/mu)`` (a scene whose system overlaps a body must range both).
+Here ``mu`` is the cosine of the angle between the line of sight and the ring
+plane's normal, so ``tau/mu`` is the optical depth along the slant path through
+the ring. In the orthographic projection every line of sight is parallel and
+``mu`` is ``|sin(B)|`` at every pixel. In perspective each pixel's line of sight
+crosses the plane at its own angle, so each pixel's emission and transmission use
+its own ``mu``, which is larger on the near side of the ring and smaller on the far
+side. A pixel that a boundary cuts uses the ``mu`` at its center across its whole
+footprint.
 
 **Units.** Each length and angle key in the block carries its unit in its name, apart from
 ``geometry.center_v`` and ``center_u``, which are image-pixel positions (pixel
 corners). A key ending in ``_px`` is in *ring-plane pixels*: a distance in the
 ring plane, measured in detector pixels. It may run radially, as ``a_px`` and
 ``width_px`` do, or along the orbit, as the edge wave's ``wavelength_px`` does.
-It projects to that many image pixels along the line of nodes and is
-foreshortened by ``sin(B)`` across it, so on a face-on ring it is a plain image
-distance. The one exception is a moonlet's ``radius_px``, the radius of its
+In an orthographic view it projects to that many image pixels along the line of
+nodes and is foreshortened by ``sin(B)`` across it, so on a face-on ring it is a
+plain image distance. In perspective the same holds near the ring center, and the
+scale changes across the frame as the geometry description above explains. The one exception is a moonlet's ``radius_px``, the radius of its
 disc in image pixels: the disc is drawn on the sky, so it isn't foreshortened.
 Every angle is in degrees and carries ``_deg`` in its name, and the renderer
 converts to radians internally. Every longitude is measured in the ring plane
@@ -5069,8 +5120,11 @@ is at most ``360 / pi``, about 114.59 degrees (2 radians).
 ring plane by ``amp_px*sin(m*(lam - node))``, where ``m`` is an integer from 1 to
 90 (1 tilts the edge as a whole) and ``node`` is ``node_deg`` turned at the mode's
 ``pattern_speed_deg_per_day``. The renderer draws the height through the radial part
-of its shift in the orthographic projection, to first order
-``height * cot(B) * sin(lam)`` for the observer opening angle ``B``. The navigator-side model leaves inclination
+of its shift in the view, to first order ``height * cot(B) * sin(lam)`` for the
+observer opening angle ``B`` in the orthographic projection. In perspective the line
+of sight also tilts outward with distance from the ring center, which adds
+``height * r / (D * sin(B))`` at radius ``r`` for a camera ``D`` ring-plane pixels
+away. The navigator-side model leaves inclination
 modes out, as the production ring model does, so they are structure that the image
 holds and the prediction leaves out.
 
@@ -5082,11 +5136,9 @@ one key of each pair. The ring system's ``km_per_pixel`` turns km into ring-plan
 pixels, so a system that gives a length in km sets ``km_per_pixel``, and
 ``range_km`` with it. An orbit's radial lengths take the unit of its semimajor
 axis, and its ``orbit_error`` takes the same unit. An edge wave's ``amp_px`` and
-``wavelength_px`` stay in ring-plane pixels on either kind of orbit. The projection is
-orthographic in both units: one center, one opening angle, and one scale for the
-whole frame. Fitted to the perspective geometry of real frames, that projection
-leaves about 1.2 px RMS on a narrow-angle frame and 7 to 23 px RMS on close
-wide-angle views of the whole ring system.
+``wavelength_px`` stay in ring-plane pixels on either kind of orbit. Either
+projection takes either unit; in perspective a ring-plane pixel is
+``km_per_pixel`` km, the size of one pixel at the ring center's range.
 
 **Outer orbits.** A ringlet or a gap can give its outer edge an orbit of its own,
 ``outer_orbit``, in place of a width, as the catalog does for a feature whose two

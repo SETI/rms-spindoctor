@@ -11,6 +11,7 @@ by exp(-4)), and opaque-body star extinction.
 """
 
 import math
+from dataclasses import dataclass
 from typing import Any, cast
 
 import numpy as np
@@ -28,12 +29,19 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid, sun_for_ring_elevation
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
+from spindoctor.sim.shared.ring import RingInclinationMode, RingOrbit, compute_orbit_radii
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
+    ring_plane_from_sky,
+    ring_radial_scale,
+)
 from spindoctor.support.types import NDArrayFloatType
 
 
@@ -112,15 +120,20 @@ def _ringlet(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]
     return feature
 
 
+@pytest.mark.parametrize('distance', [None, 120.0], ids=['orthographic', 'perspective'])
 def test_feature_annulus_bounding_matches_full_grid_evaluation(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, distance: float | None
 ) -> None:
     """Per-feature radial bounding is exact: bit-identical to full-grid math.
 
     An inclined, node-rotated, off-center perturbed ringlet whose bounding
     box covers only part of the frame renders the same maps, bit for bit, as
     evaluating every feature over the whole grid -- outside the bounded
-    annulus the contribution is exactly zero.
+    annulus the contribution is exactly zero.  The perspective view, 120 px
+    from the ring center, is bounded through the same minima of the radius grid.
+    A second, circular ringlet has edges at its exact radial bounds, so pixels
+    just outside its band are reached only through the pixel-footprint margin;
+    with that margin at zero, their edge coverage is lost.
     """
     shape = (96, 96)
     b_obs = 35.0
@@ -140,25 +153,28 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
             'lam0_deg': 45.0,
         },
     }
-    system = _system([feature], b_obs=b_obs, node=node)
+    system = _system([feature, _ringlet(34.0, 4.0, 0.9)], b_obs=b_obs, node=node)
     system['geometry']['center_v'] = center_v
     system['geometry']['center_u'] = center_u
+    view = RingProjection(
+        b_obs, node, distance=distance, axis_dv=center_v - 48.0, axis_du=center_u - 48.0
+    )
     maps = render_ring_mapping(
-        shape, system, center_v=center_v, center_u=center_u, node_deg=node, grid=RenderGrid(shape)
+        shape, system, center_v=center_v, center_u=center_u, projection=view, grid=RenderGrid(shape)
     )
 
     monkeypatch.setattr(render_module, '_feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf))
     monkeypatch.setattr(
-        render_module,
-        '_annulus_bbox_slices',
-        lambda grid_shape, **_k: (slice(0, grid_shape[0]), slice(0, grid_shape[1])),
+        render_module._RadialReach,
+        'box',
+        lambda _reach, _r_outer: (slice(0, shape[0]), slice(0, shape[1])),
     )
     unbounded = render_ring_mapping(
         shape,
         system,
         center_v=center_v,
         center_u=center_u,
-        node_deg=node,
+        projection=view,
         grid=RenderGrid(shape),
     )
     np.testing.assert_array_equal(maps.transmission, unbounded.transmission)
@@ -173,6 +189,51 @@ def test_feature_entirely_off_grid_contributes_nothing() -> None:
     )
     np.testing.assert_array_equal(maps.transmission, np.ones((96, 96)))
     assert not maps.mask.any()
+
+
+def test_an_outward_edge_stops_at_the_perspective_horizon() -> None:
+    """Above the horizon of a perspective view, an outward edge leaves the frame empty.
+
+    Seen at B = 30 degrees from 60 px, the ring plane's horizon lies 34.6 px above
+    the ring center, so the top ten rows of the frame see past the plane.  The edge's
+    sheet reaches outward without end, and it covers every row below the horizon.
+    """
+    shape = (96, 96)
+    edge = {'kind': 'edge', 'tau': 1.0, 'side': 'out', 'orbit': _ringlet(20.0, 1.0, 1.0)['orbit']}
+    maps = render_ring_mapping(
+        shape,
+        _system([edge]),
+        center_v=48.0,
+        center_u=48.0,
+        projection=RingProjection(30.0, 0.0, distance=60.0),
+        grid=RenderGrid(shape),
+    )
+    assert maps.mask[20:].any()
+    np.testing.assert_array_equal(maps.intensity[:10], 0.0)
+    np.testing.assert_array_equal(maps.transmission[:10], 1.0)
+    assert not maps.mask[:10].any()
+
+
+def test_radial_bounds_take_in_a_perspective_height_shift() -> None:
+    """The radial bounds hold an edge raised by an inclination mode in perspective.
+
+    Seen face-on from 1000 px, a circular edge at 100 px with a 30 px inclination
+    mode reaches 103 px where the mode is highest: the shift grows with the radius.
+    """
+    p, q = RingProjection(90.0, 0.0, distance=1000.0).height_shift()
+    orbit = RingOrbit(
+        a=100.0,
+        ae=0.0,
+        long_peri=0.0,
+        rate_peri=0.0,
+        inclination_modes=(RingInclinationMode(m=1, amp=30.0, node=0.0),),
+        height_to_radius=p,
+        height_per_radius=q,
+    )
+    radii = compute_orbit_radii(np.linspace(0.0, 2.0 * math.pi, 3601), orbit, epoch=0.0, time=0.0)
+    lo, hi = render_module._orbit_radial_bounds(orbit)
+    assert float(np.max(radii)) <= hi
+    assert lo <= float(np.min(radii))
 
 
 def _face_on_annulus_coverage(a_inner: float, a_outer: float) -> NDArrayFloatType:
@@ -629,3 +690,188 @@ def test_differential_smear_layers_keep_the_rings_shadow_on_the_planet() -> None
     plain, _ = render_scene(_ring_planet_scene(planet=True, smear=False))
     layered, _ = render_scene(_ring_planet_scene(planet=True, smear=True))
     np.testing.assert_allclose(layered, plain, atol=1e-9)
+
+
+def test_a_bounded_ringlet_leaves_the_pixels_near_the_perspective_horizon_clear() -> None:
+    """Pixels whose footprint reaches past the ring center stay clear of a small ringlet.
+
+    Seen at B = 30 degrees from 60 px, the pixel 35 rows above the ring center sees the
+    plane at a radius near 17000 px, where one image pixel spans over 100000 ring-plane
+    px.  Reading that scale as a local slope would put the ringlet's edges inside its
+    footprint, 16950 px away from it.
+    """
+    shape = (96, 97)
+    ringlet = _ringlet(22.0, 2.0, 1.0)
+    maps = render_ring_mapping(
+        shape,
+        _system([ringlet]),
+        center_v=48.0,
+        center_u=48.5,
+        projection=RingProjection(30.0, 0.0, distance=60.0),
+        grid=RenderGrid(shape),
+    )
+    np.testing.assert_array_equal(maps.intensity[:20], 0.0)
+    np.testing.assert_array_equal(maps.transmission[:20], 1.0)
+    assert not maps.mask[:20].any()
+
+
+@pytest.mark.parametrize('distance', [60.0, 0.1])
+def test_a_tiny_ringlet_at_a_face_on_perspective_center_is_drawn(distance: float) -> None:
+    """A ringlet narrower than a pixel at the ring center of a face-on view shows.
+
+    The center pixel has a zero radius and a unit scale, so its footprint is short and
+    the horizon exclusion leaves it alone.
+    """
+    shape = (21, 21)
+    maps = render_ring_mapping(
+        shape,
+        _system([_ringlet(0.1, 0.2, 1.0)]),
+        center_v=10.5,
+        center_u=10.5,
+        projection=RingProjection(90.0, 0.0, distance=distance),
+        grid=RenderGrid(shape),
+    )
+    assert float(maps.intensity.max()) > 0.0
+
+
+# A perspective view at B = 30 degrees from 300 px, the ring center on the optical axis
+# at the center of a 96 px frame.  Across the frame the lines of sight meet the ring
+# plane at cosines from 0.35 to 0.63, where one value, 0.5, would put the transmission
+# of a tau = 1 ringlet up to 0.037 off.
+_SLANT_B = 30.0
+_SLANT_DISTANCE = 300.0
+_SLANT_SHAPE = (96, 96)
+# A ramp whose optical depth rises from 0 at radius 10 to 2 at radius 40, where it
+# steps back to 0.
+_SLANT_RAMP: dict[str, Any] = {
+    'kind': 'ramp',
+    'tau': 2.0,
+    'width_px': 30.0,
+    'side': 'out',
+    'orbit': {'a_px': 10.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+}
+
+
+@dataclass(frozen=True)
+class _SlantView:
+    """A perspective view's ring-plane coordinates and viewing cosines, per pixel.
+
+    Parameters:
+        r: The ring-plane radius each pixel center sees.
+        scale: The radial scale there.
+        mu: The cosine of the angle between each pixel's line of sight and the ring
+            plane's normal, from the camera's position written out here.
+    """
+
+    r: NDArrayFloatType
+    scale: NDArrayFloatType
+    mu: NDArrayFloatType
+
+
+def _slant_view() -> _SlantView:
+    """The slant test view, with each pixel's cosine found from the camera's position.
+
+    With the ring center on the optical axis and the line of nodes along ``+u``, the
+    camera sits at ``(0, -D cos(B), D sin(B))`` in the ring-plane frame, so a ring-plane
+    point ``(x, y, 0)`` sees it at the cosine ``D sin(B) / |(x, y, 0) - camera|``.
+    """
+    view = RingProjection(_SLANT_B, 0.0, distance=_SLANT_DISTANCE)
+    coords = np.arange(96, dtype=np.float64) + 0.5 - 48.0
+    dv, du = np.meshgrid(coords, coords, indexing='ij')
+    r, _lam, x, y = ring_plane_from_sky(dv, du, projection=view)
+    b = math.radians(_SLANT_B)
+    height = _SLANT_DISTANCE * math.sin(b)
+    reach = np.sqrt(x**2 + (y + _SLANT_DISTANCE * math.cos(b)) ** 2 + height**2)
+    return _SlantView(r=r, scale=ring_radial_scale(r, x, y, projection=view), mu=height / reach)
+
+
+def _render_slant(feature: dict[str, Any]) -> RingSystemMaps:
+    """Render one feature in the slant test view, lit from B_sun = 30 degrees."""
+    return render_ring_mapping(
+        _SLANT_SHAPE,
+        _system([feature], b_obs=_SLANT_B),
+        center_v=48.0,
+        center_u=48.0,
+        projection=RingProjection(_SLANT_B, 0.0, distance=_SLANT_DISTANCE),
+        opening_deg_sun=30.0,
+        grid=RenderGrid(_SLANT_SHAPE),
+    )
+
+
+def test_a_perspective_ringlet_transmits_along_each_pixels_own_slant_path() -> None:
+    """Inside a perspective ringlet each pixel passes ``exp(-tau / mu)`` at its own mu.
+
+    A pixel whose footprint lies wholly inside the band is evaluated at its center.
+    """
+    view = _slant_view()
+    tau = 1.0
+    maps = _render_slant(_ringlet(8.0, 36.0, tau))
+    inside = (view.r - 8.0 > view.scale) & (44.0 - view.r > view.scale)
+    np.testing.assert_allclose(
+        maps.transmission[inside], np.exp(-tau / view.mu[inside]), rtol=1e-12, atol=0.0
+    )
+
+
+def test_a_perspective_ringlet_emits_at_each_pixels_own_viewing_cosine() -> None:
+    """Inside a perspective ringlet each pixel emits the lit closed form at its own mu."""
+    view = _slant_view()
+    tau = 1.0
+    maps = _render_slant(_ringlet(8.0, 36.0, tau))
+    inside = (view.r - 8.0 > view.scale) & (44.0 - view.r > view.scale)
+    mu = view.mu[inside]
+    mu0 = math.sin(math.radians(30.0))
+    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+    expected = ap * mu0 / (mu0 + mu) * (1.0 - np.exp(-tau * (1.0 / mu0 + 1.0 / mu)))
+    np.testing.assert_allclose(maps.intensity[inside], expected, rtol=1e-12, atol=0.0)
+
+
+def test_a_perspective_edge_pixel_transmits_along_its_own_slant_path() -> None:
+    """A pixel the ringlet's inner edge cuts mixes its own ``exp(-tau / mu)`` by coverage.
+
+    The footprint runs one pixel radially, so the edge at radius 8 leaves the fraction
+    ``0.5 - (8 - r) / scale`` of it in the band.
+    """
+    view = _slant_view()
+    tau = 1.0
+    maps = _render_slant(_ringlet(8.0, 36.0, tau))
+    offset = (8.0 - view.r) / view.scale
+    cut = np.abs(offset) < 0.45
+    coverage = 0.5 - offset[cut]
+    expected = coverage * np.exp(-tau / view.mu[cut]) + (1.0 - coverage)
+    np.testing.assert_allclose(maps.transmission[cut], expected, rtol=1e-12, atol=0.0)
+
+
+def test_a_perspective_ramp_transmits_along_each_pixels_own_slant_path() -> None:
+    """Across a perspective ramp each pixel passes the footprint mean at its own mu.
+
+    The ramp's optical depth rises from 0 at radius 10 to 2 at radius 40, linearly
+    across each footprint; the mean of ``exp(-tau / mu)`` along it is sampled densely.
+    """
+    view = _slant_view()
+    maps = _render_slant(_SLANT_RAMP)
+    inside = (view.r - 10.0 > view.scale) & (40.0 - view.r > view.scale)
+    steps = (np.arange(2001) + 0.5) / 2001 - 0.5
+    radius = view.r[inside][:, np.newaxis] + steps * view.scale[inside][:, np.newaxis]
+    tau = 2.0 * (radius - 10.0) / 30.0
+    expected = np.mean(np.exp(-tau / view.mu[inside][:, np.newaxis]), axis=1)
+    np.testing.assert_allclose(maps.transmission[inside], expected, rtol=1e-6, atol=0.0)
+
+
+def test_a_perspective_ramp_step_pixel_transmits_along_its_own_slant_path() -> None:
+    """A pixel the ramp's outer step cuts passes its own mean on each side of the step.
+
+    Inside the step the optical depth rises with the ramp; beyond it the footprint
+    passes everything.  Each side is sampled densely and weighted by its length.
+    """
+    view = _slant_view()
+    maps = _render_slant(_SLANT_RAMP)
+    step = (40.0 - view.r) / view.scale
+    cut = np.abs(step) < 0.45
+    inner_length = step[cut] + 0.5
+    samples = (np.arange(2001) + 0.5) / 2001
+    along = -0.5 + samples * inner_length[:, np.newaxis]
+    radius = view.r[cut][:, np.newaxis] + along * view.scale[cut][:, np.newaxis]
+    tau = 2.0 * (radius - 10.0) / 30.0
+    inner = np.mean(np.exp(-tau / view.mu[cut][:, np.newaxis]), axis=1)
+    expected = inner_length * inner + (1.0 - inner_length)
+    np.testing.assert_allclose(maps.transmission[cut], expected, rtol=1e-6, atol=0.0)

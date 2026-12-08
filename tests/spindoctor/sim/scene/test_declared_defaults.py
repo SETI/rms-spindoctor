@@ -286,6 +286,10 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
         )
     },
     ('bodies', 0, 'pose_scatter', 'sigma_deg'): {('bodies', 0): _FULL_MESH_BODY},
+    # The base system draws in perspective, so writing the default projection changes it.
+    ('ring_system', 'geometry', 'projection'): {
+        ('ring_system', 'geometry', 'projection'): 'perspective'
+    },
 }
 
 

@@ -657,7 +657,7 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
     import numpy as np
 
     from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
-    from spindoctor.sim.shared.ring import ring_plane_from_sky
+    from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
 
     size = 220
     params = _base(rng, size=size)
@@ -687,8 +687,7 @@ def gen_ring(rng: random.Random) -> dict[str, Any]:
         r_center, _lam, _x, _y = ring_plane_from_sky(
             np.asarray(size / 2 - center_v),
             np.asarray(size / 2 - center_u),
-            opening_deg_obs=b_obs,
-            node_deg=node,
+            projection=RingProjection(b_obs, node),
         )
         base_a = float(r_center) + rng.uniform(-30.0, 30.0)
     else:
