@@ -4941,9 +4941,10 @@ footprint.
 corners). A key ending in ``_px`` is in *ring-plane pixels*: a distance in the
 ring plane, measured in detector pixels. It may run radially, as ``a_px`` and
 ``width_px`` do, or along the orbit, as the edge wave's ``wavelength_px`` does.
-It projects to that many image pixels along the line of nodes and is
-foreshortened by ``sin(B)`` across it, so on a face-on ring it is a plain image
-distance. The one exception is a moonlet's ``radius_px``, the radius of its
+In an orthographic view it projects to that many image pixels along the line of
+nodes and is foreshortened by ``sin(B)`` across it, so on a face-on ring it is a
+plain image distance. In perspective the same holds near the ring center, and the
+scale changes across the frame as the geometry description above explains. The one exception is a moonlet's ``radius_px``, the radius of its
 disc in image pixels: the disc is drawn on the sky, so it isn't foreshortened.
 Every angle is in degrees and carries ``_deg`` in its name, and the renderer
 converts to radians internally. Every longitude is measured in the ring plane
