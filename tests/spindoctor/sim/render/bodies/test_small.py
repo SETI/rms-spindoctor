@@ -352,3 +352,27 @@ def test_a_thin_small_body_covers_its_projected_area() -> None:
     )
     covered = float(np.sum(info['coverage'].coverage))
     assert covered == pytest.approx(math.pi * 7.9 * 0.05, rel=0.02)
+
+
+def test_a_lumpy_small_mesh_body_is_drawn_whole() -> None:
+    """A mesh body with lumps 5 times its semi-axis gives the light of one 10 times larger.
+
+    The fine box is sized by the mesh's farthest vertex, so none of the body is cut off.
+    """
+
+    def light(scale: float, size: int) -> float:
+        """The light of the body scaled by ``scale`` in a frame ``size`` px square."""
+        scene = body_scene(
+            scale,
+            size=size,
+            body={
+                'center_v': size / 2.0 - 0.63,
+                'center_u': size / 2.0 + 0.81,
+                'shape_model': 'polyhedral_mesh',
+                'mesh_lumpiness': 10.0,
+                'mesh_seed': 0,
+            },
+        )
+        return float(np.sum(_frame(scene).signal))
+
+    assert light(1.0, _SIZE) == pytest.approx(light(10.0, 5 * _SIZE) / 100.0, rel=5e-3)

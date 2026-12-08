@@ -56,7 +56,7 @@ from spindoctor.sim.shared.mesh import (
 )
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
-__all__ = ['clear_mesh_shape_caches', 'render_single_mesh_body']
+__all__ = ['clear_mesh_shape_caches', 'mesh_body_reach', 'render_single_mesh_body']
 
 
 def _perturb_mesh_radially(mesh: Mesh, field: ReliefField) -> Mesh:
@@ -228,16 +228,11 @@ def render_single_mesh_body(
     # A mesh body's pose is an arbitrary 3D rotation, so fall back to the
     # bounding sphere of the ellipsoidal envelope for both image axes.
     mesh_half_extent = max(semi_a_px, semi_b_px, semi_c_px)
-    # The farthest vertex bounds the drawing along every image axis, whatever the
-    # pose, since a rotation keeps each vertex's distance from the center.
-    mesh = _body_mesh(
-        streams.mesh,
+    reach = _mesh_reach(
+        streams,
+        semi_axes_px=(semi_a_px, semi_b_px, semi_c_px),
         relief_rms=relief_rms,
         relief_corr_deg=relief_corr_deg,
-        relief_seed=streams.relief_seed,
-    )
-    reach = float(
-        np.max(np.linalg.norm(mesh.vertices * np.array([semi_b_px, semi_a_px, semi_c_px]), axis=1))
     )
     canvas = body_canvas(
         (size_v, size_u),
@@ -312,6 +307,69 @@ class _MeshStreams:
     mesh: MeshBodySpec
     relief_seed: int
     drawn_deg: list[float] | None
+
+
+def mesh_body_reach(
+    body: Body,
+    *,
+    semi_axes_px: tuple[float, float, float],
+    body_streams_seed: int,
+    body_index: int,
+) -> float:
+    """How far a mesh body's drawing reaches from its center, whatever its pose.
+
+    The reach is that of the farthest vertex of the body's mesh, its lumps and relief
+    included, as :func:`render_single_mesh_body` sizes its canvas.
+
+    Parameters:
+        body: The body.
+        semi_axes_px: The semi-axes a, b, and c of the body's ellipsoidal envelope, in
+            render pixels.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: Stable index of this body in the scene's body list.
+
+    Returns:
+        The reach, in render pixels.
+    """
+    return _mesh_reach(
+        _draw_mesh_streams(body, body_streams_seed=body_streams_seed, body_index=body_index),
+        semi_axes_px=semi_axes_px,
+        relief_rms=value_or(body.limb_relief_rms, 0.0),
+        relief_corr_deg=value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG),
+    )
+
+
+def _mesh_reach(
+    streams: _MeshStreams,
+    *,
+    semi_axes_px: tuple[float, float, float],
+    relief_rms: float,
+    relief_corr_deg: float,
+) -> float:
+    """The distance of a mesh body's farthest vertex from its center.
+
+    The farthest vertex bounds the drawing along every image axis, whatever the pose,
+    since a rotation keeps each vertex's distance from the center.
+
+    Parameters:
+        streams: The body's drawn streams, which give its mesh spec and relief seed.
+        semi_axes_px: The semi-axes a, b, and c of the ellipsoidal envelope, in pixels.
+        relief_rms: The relief's rms height.
+        relief_corr_deg: The relief's correlation length, in degrees.
+
+    Returns:
+        The distance, in pixels.
+    """
+    mesh = _body_mesh(
+        streams.mesh,
+        relief_rms=relief_rms,
+        relief_corr_deg=relief_corr_deg,
+        relief_seed=streams.relief_seed,
+    )
+    semi_a_px, semi_b_px, semi_c_px = semi_axes_px
+    return float(
+        np.max(np.linalg.norm(mesh.vertices * np.array([semi_b_px, semi_a_px, semi_c_px]), axis=1))
+    )
 
 
 def _draw_mesh_streams(body: Body, *, body_streams_seed: int, body_index: int) -> _MeshStreams:
