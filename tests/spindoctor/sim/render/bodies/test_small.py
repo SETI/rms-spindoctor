@@ -255,20 +255,29 @@ def test_a_halo_cut_to_the_frame_is_drawn_on_a_canvas_within_the_budget(
 
 
 def test_a_small_cratered_body_keeps_its_surface_when_it_moves() -> None:
-    """A cratered body 2.4 px across carries the same light a fifth of a pixel away."""
+    """A cratered body 2.4 px across carries the same light a fifth of a pixel away.
 
-    def light(center: float) -> float:
-        """The light of the cratered body centered at ``center`` on both axes."""
+    Lambert shading at a 60 degree phase makes the craters change the body's light, so
+    the comparison sees where the craters are.
+    """
+
+    def light(center: float, *, crater_fill: float) -> float:
+        """The light of the body centered at ``center`` on both axes."""
         scene = body_scene(
             1.2,
             size=_SIZE,
             body={
                 'center_v': center,
                 'center_u': center,
-                'crater_fill': 0.5,
+                'phase_angle': 60.0,
+                'illumination_angle': 30.0,
+                'photometric_law': 'lambert',
+                'crater_fill': crater_fill,
                 'crater_max_radius': 0.25,
             },
         )
         return float(np.sum(_frame(scene).signal))
 
-    assert light(15.9) == pytest.approx(light(15.7), rel=1e-9)
+    cratered = light(15.7, crater_fill=0.5)
+    assert cratered != pytest.approx(light(15.7, crater_fill=0.0), rel=1e-3)
+    assert light(15.9, crater_fill=0.5) == pytest.approx(cratered, rel=1e-9)
