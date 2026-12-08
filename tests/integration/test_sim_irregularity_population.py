@@ -66,7 +66,12 @@ def _draw(
     """
     spec = load_sweep(_SWEEP_PATH)
     extreme = [params for value, params in build_sweep_params(spec) if value == lumpiness]
-    assert len(extreme) == 1
+    if len(extreme) != 1:
+        # A ValueError, so a strict xfail marked raises=AssertionError cannot pass on a
+        # missing sweep step.
+        raise ValueError(
+            f'the sweep has {len(extreme)} steps at mesh_lumpiness {lumpiness}, expected 1'
+        )
     steps = []
     for mesh_seed in mesh_seeds:
         params = copy.deepcopy(extreme[0])
