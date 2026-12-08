@@ -15,7 +15,9 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import body_scene, disc_body, star_entry, typed_scene
 
+from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
+from spindoctor.sim.render.bodies.placement import BodyCanvas, body_canvas
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.bodies.small import (
     FINE_GRID_MAX_PIXELS,
@@ -200,6 +202,24 @@ def test_a_halo_reaching_far_past_the_frame_keeps_the_fine_grid_within_its_budge
     assert fine_pixels <= FINE_GRID_MAX_PIXELS
 
 
+def _hazy_frame(size_u: int, center_u: float) -> SimFrame:
+    """A frame ``size_u`` columns wide holding a hazy body 2 px across at ``center_u``."""
+    return _frame(
+        body_scene(
+            1.0,
+            size=(_SIZE, size_u),
+            body={
+                'center_v': _CENTER_V,
+                'center_u': center_u,
+                'phase_angle': 30.0,
+                'illumination_angle': 30.0,
+                'photometric_law': 'lambert',
+                'atmosphere': {'scale_height_px': 2.0, 'tau_ref': 1.0},
+            },
+        )
+    )
+
+
 @pytest.mark.parametrize('off_frame_px', [1.5, 6.0])
 def test_a_halo_reaching_into_the_frame_matches_the_same_part_of_a_wider_frame(
     off_frame_px: float,
@@ -210,27 +230,28 @@ def test_a_halo_reaching_into_the_frame_matches_the_same_part_of_a_wider_frame(
     frame; at 1.5 px part of the body falls on the frame and at 6 px none of it does.
     The wider frame holds the whole halo, and its last 32 columns are the narrow frame.
     """
-
-    def frame(size_u: int, center_u: float) -> SimFrame:
-        """The frame of the hazy body, ``size_u`` columns wide."""
-        return _frame(
-            body_scene(
-                1.0,
-                size=(_SIZE, size_u),
-                body={
-                    'center_v': _CENTER_V,
-                    'center_u': center_u,
-                    'phase_angle': 30.0,
-                    'illumination_angle': 30.0,
-                    'photometric_law': 'lambert',
-                    'atmosphere': {'scale_height_px': 2.0, 'tau_ref': 1.0},
-                },
-            )
-        )
-
-    narrow = frame(_SIZE, -off_frame_px).signal
-    wide = frame(3 * _SIZE, 2 * _SIZE - off_frame_px).signal
+    narrow = _hazy_frame(_SIZE, -off_frame_px).signal
+    wide = _hazy_frame(3 * _SIZE, 2 * _SIZE - off_frame_px).signal
     np.testing.assert_allclose(narrow, wide[:, 2 * _SIZE :], rtol=1e-4, atol=1e-6)
+
+
+def test_a_halo_cut_to_the_frame_is_drawn_on_a_canvas_within_the_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The canvas a cut halo is drawn on holds at most the fine-pixel budget."""
+    sizes: list[int] = []
+
+    def recording_canvas(*args: Any, **kwargs: Any) -> BodyCanvas:
+        """The canvas ``body_canvas`` gives, its size recorded."""
+        canvas = body_canvas(*args, **kwargs)
+        sizes.append(
+            (canvas.rows.stop - canvas.rows.start) * (canvas.cols.stop - canvas.cols.start)
+        )
+        return canvas
+
+    monkeypatch.setattr(render_module, 'body_canvas', recording_canvas)
+    _hazy_frame(_SIZE, -6.0)
+    assert max(sizes) <= FINE_GRID_MAX_PIXELS
 
 
 def test_a_small_cratered_body_keeps_its_surface_when_it_moves() -> None:

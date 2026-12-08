@@ -33,7 +33,11 @@ from typing import Any
 import numpy as np
 
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
-from spindoctor.sim.render.bodies.placement import BodyCoverage, composite_halo
+from spindoctor.sim.render.bodies.placement import (
+    CANVAS_MARGIN_DETECTOR_PX,
+    BodyCoverage,
+    composite_halo,
+)
 from spindoctor.sim.render.radiance.stars import point_deposit
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_body import Body
@@ -345,7 +349,10 @@ def _fine_layout(
 
     The factor is the least whole number for which the body's largest semi-axis spans
     :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels, lowered so that the box holds at
-    most :data:`FINE_GRID_MAX_PIXELS` fine pixels, and never below 1.
+    most :data:`FINE_GRID_MAX_PIXELS` fine pixels, and never below 1.  A box that cuts
+    the drawing has it drawn on a canvas reaching
+    :data:`~spindoctor.sim.render.bodies.placement.CANVAS_MARGIN_DETECTOR_PX` past the
+    box, so the canvas is held to that budget instead.
 
     Parameters:
         center_v: The body center's v on the render grid, in frame coordinates.
@@ -394,6 +401,12 @@ def _fine_layout(
         spans.append(slice(start * step, (start + width) * step))
     rows, cols = spans
     pixels = (rows.stop - rows.start) * (cols.stop - cols.start)
+    if any(span.stop - span.start < (2 * half + 1) * step for span in spans):
+        # The box cuts the drawing, so the drawing goes on a canvas that reaches
+        # CANVAS_MARGIN_DETECTOR_PX past the box on each side, and a detector pixel more
+        # for the translation's reads and the alignment.
+        extra = (2 * CANVAS_MARGIN_DETECTOR_PX + 2) * step
+        pixels = (rows.stop - rows.start + extra) * (cols.stop - cols.start + extra)
     factor = max(
         1,
         min(

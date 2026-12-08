@@ -45,6 +45,7 @@ from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
+    'CANVAS_MARGIN_DETECTOR_PX',
     'PARTIAL_DRAWINGS_KEPT',
     'BodyCanvas',
     'BodyCoverage',
@@ -55,11 +56,13 @@ __all__ = [
     'finish_unseen_body',
 ]
 
-# Detector pixels a canvas keeps beyond the part of the body the frame reads.  The
-# relief tilt is interpolated by a cubic spline, whose end conditions reach into a
-# canvas by a fraction 0.27 per pixel, so 8 pixels hold their effect on the frame
-# below 3e-5 of the tilt.
-_CANVAS_MARGIN_DETECTOR_PX = 8
+CANVAS_MARGIN_DETECTOR_PX = 8
+"""Detector pixels a canvas keeps beyond the part of the body the frame reads.
+
+The relief tilt is interpolated by a cubic spline, whose end conditions reach into a
+canvas by a fraction 0.27 per pixel, so 8 pixels hold their effect on the frame below
+3e-5 of the tilt.
+"""
 
 # The uncovered fraction below which a pixel counts as wholly covered.  Linear
 # interpolation of a coverage of exactly 1 can return 1 less one unit in the last
@@ -276,7 +279,7 @@ def body_canvas(
     # The grid factor is the size of a detector pixel's block of render pixels, the
     # alignment of every canvas edge.
     step = grid.factor
-    margin = grid.to_render_count(_CANVAS_MARGIN_DETECTOR_PX)
+    margin = grid.to_render_count(CANVAS_MARGIN_DETECTOR_PX)
     body_rows = _aligned(
         math.floor(ref_v - reach_v) - margin, math.ceil(ref_v + reach_v) + margin, step
     )
