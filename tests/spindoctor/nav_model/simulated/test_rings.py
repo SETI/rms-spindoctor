@@ -491,7 +491,7 @@ def test_a_border_pixel_with_no_resolved_direction_is_no_vertex() -> None:
     """Every predicted vertex has a unit normal, and the border mask agrees with them.
 
     Only the last row of this grid meets the ring plane, so its central border pixel
-    has no neighbor on the plane along either axis and no outward direction to give.
+    lacks a neighbor on the plane along either axis, and with it an outward direction.
     """
     feature = {**_feature_params(), 'orbit': {'a_px': 269.0, 'ae_px': 0.0, 'long_peri_deg': 0.0}}
     prediction = create_predicted_ring_feature(

@@ -352,10 +352,10 @@ def render_ring_system(
                 if projection.perspective:
                     # The scale is the slope of the radius at the pixel center.  Where
                     # the footprint reaches past the ring center the radius is not
-                    # linear across it, and the slope says nothing of where a boundary
+                    # linear across it, and the slope cannot tell where a boundary
                     # lies; those pixels lie beside the horizon, far from the rings.  A
-                    # footprint no longer than the camera's distance, or than one
-                    # ring-plane pixel, is not one of them.
+                    # footprint whose half reaches at most the camera's distance or one
+                    # ring-plane pixel is not one of them.
                     half_reach = FOOTPRINT_HALF_WIDTH_PX * scale_sel
                     assert projection.distance is not None
                     inside &= half_reach <= np.maximum(r_sel, max(projection.distance, 1.0))

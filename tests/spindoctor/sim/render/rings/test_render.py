@@ -518,7 +518,7 @@ def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
 
 
 def test_a_bounded_ringlet_leaves_the_pixels_near_the_perspective_horizon_clear() -> None:
-    """Pixels whose footprint reaches past the ring center see no part of a small ringlet.
+    """Pixels whose footprint reaches past the ring center stay clear of a small ringlet.
 
     Seen at B = 30 degrees from 60 px, the pixel 35 rows above the ring center sees the
     plane at a radius near 17000 px, where one image pixel spans over 100000 ring-plane

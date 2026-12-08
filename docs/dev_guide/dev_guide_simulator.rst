@@ -4906,8 +4906,8 @@ A moonlet behind the camera is not drawn. A camera roll turns the line of sight 
 the ring center with the frame, and the planted offset and an ephemeris parallax
 move the drawn system as they move every other object, so the system predicted by
 the navigator and the one drawn differ by the planted pointing alone, when the
-orbits carry no inclination modes, which the navigator leaves out, and no planted
-orbit error. The camera's
+orbits are free of inclination modes, which the navigator leaves out, and of a
+planted orbit error. The camera's
 lens distortion is drawn by the optics stage, apart from the projection.
 
 The perspective projection is written in the simulator and tested against the ring

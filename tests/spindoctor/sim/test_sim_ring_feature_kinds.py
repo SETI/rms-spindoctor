@@ -519,7 +519,7 @@ def test_scaling_an_orbit_divides_its_height_per_radius() -> None:
 
 
 def test_an_orthographic_height_shift_is_the_cotangent_alone() -> None:
-    """An orthographic view shifts a height by cot(B) and has no radius term."""
+    """An orthographic view shifts a height by cot(B) and a zero radius term."""
     p, q = RingProjection(30.0, 0.0).height_shift()
     assert p == pytest.approx(1.0 / math.tan(math.radians(30.0)), rel=1e-12)
     assert q == 0.0

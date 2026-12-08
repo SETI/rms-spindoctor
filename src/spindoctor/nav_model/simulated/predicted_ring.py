@@ -250,8 +250,8 @@ def _edge_from_diff(
     vertices_vu = np.stack([vs.astype(np.float64), us.astype(np.float64)], axis=1)
     normals = np.stack([grad_v[vs, us], grad_u[vs, us]], axis=1)
     norms = np.hypot(normals[:, 0], normals[:, 1])
-    # A border pixel whose neighbors along both axes are off the plane has no resolved
-    # outward direction; it is no vertex of the edge.
+    # A border pixel whose neighbors along both axes are off the plane lacks a resolved
+    # outward direction, so it is dropped from the edge.
     resolved = norms > 0.0
     if not resolved.all():
         mask = mask.copy()
