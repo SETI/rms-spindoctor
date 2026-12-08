@@ -4260,12 +4260,12 @@ radial footprint, split at each edge, so a pixel 30% behind an opaque ringlet
 keeps 70% of its light. The optical depth includes the propeller lobes, and
 the rings lie in the ring plane: the height of an inclination mode is left out
 of the ray's crossing. The surface point under each pixel is found along
-the pixel's line of sight, which is parallel to the viewing axis in the orthographic
-projection, as it is for every body, and runs from the camera through the pixel in
-perspective. The Sun's rays are parallel in both projections, so the planet's shadow on
-the rings differs between them only in where each pixel's line of sight meets the ring
-plane, and the Sun is placed relative to the line of sight to the ring center, so its
-phase angle holds at the ring center. Rings seen exactly
+the line parallel to the viewing axis, in perspective as in the orthographic
+projection, because the body renderer draws every body orthographically about its
+center, and the shadow falls on the surface that is drawn. The Sun's rays are parallel in
+both projections, so the planet's shadow on the rings differs between them only in where
+each pixel's line of sight meets the ring plane, and the Sun is placed relative to the
+line of sight to the ring center, so its phase angle holds at the ring center. Rings seen exactly
 edge-on are invisible, and they still shadow the planet. With the Sun exactly
 in the ring plane, the rings emit nothing and leave the whole planet in
 sunlight, and they still dim the light from behind them.

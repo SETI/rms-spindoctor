@@ -1,6 +1,7 @@
 """Tests for the shadows between a ring system and its planet."""
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -24,7 +25,6 @@ from spindoctor.sim.render.rings.shadows import (
 )
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
-    ring_plane_from_sky,
     ring_sight_rays,
 )
 
@@ -149,49 +149,24 @@ def test_surface_point_lies_on_the_spheroid() -> None:
     assert float(radius[0]) == pytest.approx(1.0, abs=1e-12)
 
 
-def test_surface_point_in_perspective_lies_on_the_line_from_the_camera() -> None:
-    """In perspective the planet's surface point is on its pixel's line from the camera.
+def test_perspective_view_leaves_the_planet_drawn_orthographically() -> None:
+    """The planet's surface point under a pixel ignores the view's perspective.
 
-    The camera is 300 px from the ring center on the optical axis, 30 degrees above the
-    ring plane.  A pixel's line of sight runs from the camera through the ring-plane point
-    ``ring_plane_from_sky`` gives it, and the surface point seen along it lies on that
-    line, not on the parallel line through the pixel that an orthographic view draws.
+    The body renderer draws a sphere as a disc of its own radius about its center, whatever
+    the view the rings are drawn in, so a camera 90 px away and well off axis still finds
+    the surface exactly where the orthographic view does, and a pixel meets the planet
+    exactly when it lies inside the drawn disc.
     """
-    view = RingProjection(30.0, 0.0, distance=300.0)
-    camera = np.array([0.0, -300.0 * math.cos(math.radians(30.0)), 300.0 * 0.5])
-    planet = Spheroid(equatorial_radius=40.0, polar_radius=36.0)
-    dv = np.array([-6.0, 3.0, 10.0])
-    du = np.array([15.0, -20.0, 4.0])
-    x, y, z, hit = spheroid_sky_points(dv, du, projection=view, planet=planet)
-    _r, _lam, plane_x, plane_y = ring_plane_from_sky(dv, du, projection=view)
-    assert hit.all()
-    for i in range(3):
-        along = np.array([plane_x[i], plane_y[i], 0.0]) - camera
-        offset = np.array([x[i], y[i], z[i]]) - camera
-        assert np.linalg.norm(np.cross(along, offset)) < 1e-9 * np.linalg.norm(along) ** 2
-        assert float(np.dot(along, offset)) > 0.0
-        assert float(np.dot(offset, offset)) < float(np.dot(along, along))
-    on_spheroid = (x / 40.0) ** 2 + (y / 40.0) ** 2 + (z / 36.0) ** 2
-    np.testing.assert_allclose(on_spheroid, 1.0, atol=1e-12)
-
-
-def test_perspective_view_far_away_draws_the_orthographic_frame_and_points() -> None:
-    """A camera very far away sees the planet as the orthographic view does."""
-    planet = Spheroid(equatorial_radius=40.0, polar_radius=36.0)
-    far = RingProjection(25.0, 30.0, distance=1.0e6)
+    planet = Spheroid(equatorial_radius=40.0, polar_radius=40.0)
+    view = RingProjection(25.0, 30.0, distance=90.0, axis_dv=40.0, axis_du=-10.0)
     flat = RingProjection(25.0, 30.0)
-    for far_axis, flat_axis in zip(
-        (ring_frame(far).node_axis, ring_frame(far).plane_axis, ring_frame(far).pole),
-        (ring_frame(flat).node_axis, ring_frame(flat).plane_axis, ring_frame(flat).pole),
-        strict=True,
-    ):
-        np.testing.assert_allclose(far_axis, flat_axis, atol=1e-12)
-    dv = np.array([-6.0, 3.0, 10.0])
-    du = np.array([15.0, -20.0, 4.0])
-    near_points = spheroid_sky_points(dv, du, projection=far, planet=planet)
-    flat_points = spheroid_sky_points(dv, du, projection=flat, planet=planet)
-    for near, plain in zip(near_points[:3], flat_points[:3], strict=True):
-        np.testing.assert_allclose(near, plain, atol=5e-3)
+    dv, du = np.meshgrid(np.arange(-50.0, 51.0), np.arange(-50.0, 51.0), indexing='ij')
+    seen = spheroid_sky_points(dv, du, projection=view, planet=planet)
+    drawn = spheroid_sky_points(dv, du, projection=flat, planet=planet)
+    for near, plain in zip(seen, drawn, strict=True):
+        np.testing.assert_array_equal(near, plain)
+    inside = dv * dv + du * du <= 40.0 * 40.0
+    np.testing.assert_array_equal(seen[3], inside)
 
 
 def test_sun_behind_the_observer_stands_at_the_opening_angle_off_the_optical_axis() -> None:
@@ -273,10 +248,10 @@ def _perspective_band(**keys: Any) -> tuple[RingShadowCaster, RingProjection, di
     return maps.shadow_caster, view, band
 
 
-def test_rings_shadow_on_the_planet_follows_perspective_lines_of_sight() -> None:
+def test_rings_shadow_on_the_planet_follows_the_drawn_surface() -> None:
     """Each planet pixel's sunlight is that of the ring-plane point its Sun ray crosses.
 
-    The surface point is found along the pixel's line from the camera, and the Sun's ray
+    The surface point is the one drawn under the pixel, and the Sun's ray
     from it crosses the ring plane at a radius that is inside the band or outside it;
     the pixels clear of the band's edges are dimmed to ``exp(-tau / mu0)`` or not at all.
     """
@@ -289,10 +264,9 @@ def test_rings_shadow_on_the_planet_follows_perspective_lines_of_sight() -> None
     crossing = np.hypot(x + t * sun.x, y + t * sun.y)
     # Near the limb a pixel's footprint is long and reaches the band's edges; keep the
     # pixels that face the camera.
-    origin, _ = ring_sight_rays(dv, du, projection=view)
-    to_camera = [origin[0] - x, origin[1] - y, origin[2] - z]
-    facing = (x * to_camera[0] + y * to_camera[1] + z * to_camera[2]) / (
-        20.0 * np.sqrt(sum(c * c for c in to_camera))
+    _, ahead = ring_sight_rays(dv, du, projection=RingProjection(35.0, 20.0))
+    facing = -(x * ahead[0] + y * ahead[1] + z * ahead[2]) / (
+        20.0 * np.sqrt(sum(c * c for c in ahead))
     )
     crosses = hit & (z * sun.z < 0.0)
     shaded = crosses & (facing > 0.6)
@@ -304,6 +278,21 @@ def test_rings_shadow_on_the_planet_follows_perspective_lines_of_sight() -> None
     assert (clear & hit).sum() > 20
     np.testing.assert_allclose(transmission[inside], math.exp(-band['tau'] / sun.mu0), rtol=1e-9)
     np.testing.assert_array_equal(transmission[clear], 1.0)
+
+
+def test_rings_shadow_lands_on_the_drawn_planet_in_perspective() -> None:
+    """The shadow on an off-axis planet is the one cast on the surface the renderer draws.
+
+    The planet is drawn as an orthographic sphere about its center, so its shadowed pixels
+    are those of the same rings seen in the orthographic view, however far the camera is
+    off axis.
+    """
+    caster, view, _band = _perspective_band()
+    dv, du = np.meshgrid(np.arange(-30.0, 30.0), np.arange(-30.0, 30.0), indexing='ij')
+    flat = replace(caster, projection=RingProjection(view.opening_deg_obs, view.node_deg))
+    shadow = caster.transmission(dv, du)
+    assert float(np.min(shadow)) < 0.9
+    np.testing.assert_array_equal(shadow, flat.transmission(dv, du))
 
 
 def test_planet_shadow_on_the_rings_in_perspective_leaves_every_pixel_finite() -> None:

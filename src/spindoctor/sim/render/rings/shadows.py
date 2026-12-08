@@ -17,8 +17,10 @@ position angle ``node_deg``, counted from ``+u`` toward ``-v``, as
 The Sun is far enough away that its rays are parallel, in the ring frame as in the
 camera frame, so the planet's shadow and the rays that cross the rings depend on the
 view only through where each pixel's line of sight meets the ring plane and the planet.
-A perspective view draws those lines of sight from the camera, not parallel to ``w``,
-and the planet's surface point under a pixel is found along that line.
+A perspective view draws the rings along lines of sight from the camera, so the ring-plane
+point of a pixel is found along that line.  The body renderer draws the planet
+orthographically about its center, so its surface point under a pixel is found along the
+line parallel to ``w``, which puts the shadow on the surface that is drawn.
 
 **The planet's shadow on the rings.**  The planet, an oblate spheroid whose pole is the
 ring pole, blocks sunlight in an elliptic cylinder that runs away from the Sun.  Write a
@@ -311,9 +313,13 @@ def planet_shadow_function(
     turned = lam - sun.longitude
     along = r * np.cos(turned)
     across = r * np.sin(turned)
-    behind = across * across + across_sun * along * along - radius * radius
-    facing = r * r - radius * radius
-    result: NDArrayFloatType = np.where(along < 0.0, behind, facing)
+    # A perspective view's pixels above the plane's horizon have an infinite radius.  With
+    # the Sun in the ring plane ``across_sun`` is zero, and zero times infinity is not a
+    # number; the caller reads either as a point beyond the plane and leaves it lit.
+    with np.errstate(invalid='ignore'):
+        behind = across * across + across_sun * along * along - radius * radius
+        facing = r * r - radius * radius
+        result: NDArrayFloatType = np.where(along < 0.0, behind, facing)
     return result
 
 
@@ -404,16 +410,18 @@ def spheroid_sky_points(
     projection: RingProjection,
     planet: Spheroid,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, NDArrayBoolType]:
-    """Return the planet's surface point seen along each line of sight.
+    """Return the planet's surface point under each pixel, as the body renderer draws it.
 
-    The lines of sight are those the view draws: parallel to the viewing axis in the
-    orthographic projection, and from the camera through each pixel in perspective.  The
-    point is the line's nearer meeting with the spheroid.
+    The body renderer draws an ellipsoid orthographically about its center, whatever the
+    view the rings are drawn in, so each pixel's line of sight is parallel to the viewing
+    axis of the ring frame at the planet's center, even in a perspective view.  The point
+    is the line's nearer meeting with the spheroid.
 
     Parameters:
         dv: Pixel offsets from the planet's center along ``v``.
         du: The same pixels' offsets along ``u``.
-        projection: The view, with the planet's center at the ring center.
+        projection: The view, with the planet's center at the ring center.  Only its
+            opening and node angles are read.
         planet: The planet, in the unit of the offsets.
 
     Returns:
@@ -421,8 +429,9 @@ def spheroid_sky_points(
         line meets the planet.  Where it does not, the components are those of the
         line's closest approach to the planet's surface.
     """
+    drawn = RingProjection(projection.opening_deg_obs, projection.node_deg)
     scale = (planet.equatorial_radius, planet.equatorial_radius, planet.polar_radius)
-    origin, direction = ring_sight_rays(dv, du, projection=projection)
+    origin, direction = ring_sight_rays(dv, du, projection=drawn)
     start = [origin[i] / scale[i] for i in range(3)]
     along = [direction[i] / scale[i] for i in range(3)]
     leading = sum(component * component for component in along)
@@ -598,7 +607,7 @@ class RingShadowCaster:
     Parameters:
         planet_name: The upper-cased name of the planet the rings circle.
         frame: The ring frame, as the rings are drawn (with any camera roll).
-        projection: The view, which the planet's lines of sight follow.
+        projection: The view the rings are drawn in; the planet is drawn orthographically.
         sun: The Sun's direction in the ring frame.
         planet: The planet, in render-grid units.
         field: The ring system's optical depth.

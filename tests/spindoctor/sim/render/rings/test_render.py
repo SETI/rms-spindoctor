@@ -372,6 +372,34 @@ def test_sun_in_the_ring_plane_leaves_the_rings_dimming_the_background() -> None
     assert float(np.min(transmission)) == pytest.approx(expected, rel=1e-12)
 
 
+@pytest.mark.parametrize('distance', [None, 60.0], ids=['orthographic', 'perspective'])
+@pytest.mark.parametrize('kind', ['ringlet', 'ramp'])
+def test_sun_in_the_ring_plane_around_a_planet_renders_finite_dark_rings(
+    kind: str, distance: float | None
+) -> None:
+    """A planet's rings lit edge-on emit zero, stay finite, and keep dimming the background.
+
+    The Sun at illumination 180 and phase 30 lies in the plane of rings seen from 30
+    degrees, and the perspective view's horizon pixels have an infinite radius.
+    """
+    feature = _ringlet(20.0, 8.0, 2.0) if kind == 'ringlet' else _SLANT_RAMP
+    projection = RingProjection(30.0, 0.0, distance=distance)
+    maps = render_ring_mapping(
+        (96, 96),
+        _system([feature]),
+        center_v=48.0,
+        center_u=48.0,
+        projection=projection,
+        illumination_angle_deg=180.0,
+        phase_angle_deg=30.0,
+        planet=_SHADOW_PLANET,
+    )
+    assert bool(np.all(np.isfinite(maps.intensity)))
+    assert bool(np.all(np.isfinite(maps.transmission)))
+    assert float(np.max(maps.intensity)) == 0.0
+    assert float(np.min(maps.transmission)) < 0.1
+
+
 def _edge_on_planet_maps() -> render_module.RingSystemMaps:
     """A ringlet from 30 to 34 px seen edge-on around a 20 px sphere, the Sun 30 deg
     above the ring plane."""
