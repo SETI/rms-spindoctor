@@ -34,12 +34,12 @@ ring_epoch: 252460865.184
 # The planted twist, +0.0115 deg, is the NAC's measured twist, with roll fitting off as
 # the camera ships.
 #
-# Measured outcome, over 24 draws: success at medium confidence 0.78 on every draw.
-# The fused answer, which is RingEdgeNav's, is 0.956 to 0.978 px from the planted
+# Measured outcome over 24 draws: success at medium confidence 0.78 on every draw.
+# The fused answer, which is RingEdgeNav's, lies 0.956 to 0.978 px from the planted
 # offset, at a reported sigma of 0.25 px along v and 0.18 px along u: 10.9 to 13.6
 # times the reported covariance.  Every miss lies along one line in the image (dv
 # +0.64 to +0.66 px, du +0.71 to +0.73 px), the direction in which these gently curved
-# arcs determine the fit least, and the reported sigma does not cover it (#1502).
+# arcs determine the fit least, and the reported sigma does not cover it.
 # RingAnnulusNav is 18.1 px off at confidence 0.  Structure that the navigator is never
 # told about moves the answer along that line by pixels.  On the committed draw, with
 # the planted twist removed, the answer lands 2.61 px off on the other side of the
