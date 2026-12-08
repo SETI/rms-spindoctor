@@ -567,13 +567,12 @@ def _render_stars_cached(
     # per-star catalog_error.  The stream is consumed in star order so a scene's
     # scatter realization is reproducible; scenes with no scatter draw nothing.
     scatter_rng = np.random.default_rng(catalog_scatter_seed) if draw.scatter_px > 0.0 else None
-    detector_v, detector_u = grid.detector_shape
     for i, star_params in enumerate(stars_params):
         # The record is built by the builder shared with the navigator-side star
         # model, so both sides' catalog defaults match.  It reads only idealized
         # keys, so the record carries the catalog (v, u) and vmag -- never the
         # planted error that displaces the rendered star.
-        star = star_record(star_params, index=i, default_v=detector_v / 2, default_u=detector_u / 2)
+        star = star_record(star_params, index=i, frame_shape_vu=grid.detector_shape)
         sim_star_list.append(star)
         star_info.append(
             _render_one_star(img, star, star_params, draw=draw, scatter_rng=scatter_rng)
