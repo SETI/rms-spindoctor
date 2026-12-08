@@ -36,17 +36,16 @@ ring_epoch: 252460865.184
 #
 # Measured outcome, over 24 draws: success at medium confidence 0.78 on every draw.
 # The fused answer, which is RingEdgeNav's, is 0.956 to 0.978 px from the planted
-# offset on 23 draws and 2.442 px on noise_seed 2404, at a reported sigma of 0.25 px
-# along v and 0.18 px along u: 11.0 to 13.5 times the reported covariance, and 49.8
-# times on noise_seed 2404.  Every miss lies along one line in the image (dv +0.64 to
-# +1.50 px, du +0.71 to +1.93 px), the direction in which these gently curved arcs
-# determine the fit least, and the reported sigma does not cover it (#1502).
+# offset, at a reported sigma of 0.25 px along v and 0.18 px along u: 10.9 to 13.6
+# times the reported covariance.  Every miss lies along one line in the image (dv
+# +0.64 to +0.66 px, du +0.71 to +0.73 px), the direction in which these gently curved
+# arcs determine the fit least, and the reported sigma does not cover it (#1502).
 # RingAnnulusNav is 18.1 px off at confidence 0.  Structure that the navigator is never
 # told about moves the answer along that line by pixels.  On the committed draw, with
-# the planted twist removed, the answer lands 2.64 px off on the other side of the
+# the planted twist removed, the answer lands 2.61 px off on the other side of the
 # planted offset; with the ringlets' inclination modes removed (they are drawn on the
-# image side only, because the production ring model leaves them out) it lands 4.25 px
-# off on the same side; and with both removed it lands 5.35 px off on the other side,
+# image side only, because the production ring model leaves them out) it lands 4.26 px
+# off on the same side; and with both removed it lands 5.61 px off on the other side,
 # each at the same reported sigma.  Turning the frame by the twist slides an edge of
 # this radius about 12 px along itself (the twist angle times 59,000 px).  The
 # measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
@@ -56,13 +55,13 @@ ring_epoch: 252460865.184
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 1.699
-  known_offset_error_tol_px: 1.040
+  known_offset_error_px: 0.967
+  known_offset_error_tol_px: 0.061
   techniques:
-    # The edge fit lands 1 to 2.4 px off along the edges at a reported sigma near
+    # The edge fit lands 0.96 to 0.98 px off along the edges at a reported sigma near
     # 0.2 px, which does not cover the error (#1502).
     fused:
-      sigma_band: {smallest: 10.965, largest: 49.819, margin: 7.771, low: 3.194, high: 57.590}
+      sigma_band: {smallest: 10.873, largest: 13.563, margin: 0.538, low: 10.334, high: 14.102}
 artifacts:
   instrument_defaults: true
 bodies: []

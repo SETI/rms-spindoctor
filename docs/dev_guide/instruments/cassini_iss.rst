@@ -1672,13 +1672,13 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   reported sigma.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
   ring catalog in km, with every radial and inclination mode of its edges, and draws
-  it in perspective from 333,000 km. The edge fit lands 0.96 to 0.98 px off on 23 of
-  24 draws and 2.4 px off on the last, along the direction in which these arcs
-  determine the fit least, at a sigma near 0.2 px. The structure that the navigator
+  it in perspective from 333,000 km. The edge fit lands 0.96 to 0.98 px off on all
+  24 draws, along the direction in which these arcs determine the fit least, at a
+  sigma near 0.2 px. The structure that the navigator
   is never told about moves the answer along that line: with the twist removed it
   lands 2.6 px off on the other side, with the ringlets' inclination modes removed
   (the navigator leaves them out, as the production ring model does) 4.3 px off, and
-  with both removed 5.4 px off.
+  with both removed 5.6 px off.
 
 The perspective projection is written in the simulator and tested against the ring
 geometry that oops computes for a real frame. For W1592117070, a wide-angle view
