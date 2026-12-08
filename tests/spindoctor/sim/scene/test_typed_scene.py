@@ -24,7 +24,7 @@ from spindoctor.sim.render.roll import roll_body
 from spindoctor.sim.scene import boundary
 from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional, typed_blocks
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS, IdealizedBody, ShapeClass
+from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS, IdealizedBody, IdealizedStar, ShapeClass
 from spindoctor.sim.scene.reference import scene_reference
 from spindoctor.sim.scene.truth import Scene, Star
 from spindoctor.sim.scene.truth_atmosphere import HAZE_STRUCTURE_KEYS
@@ -642,6 +642,16 @@ def test_a_mesh_ring_planet_is_refused() -> None:
 def test_an_unnamed_body_takes_the_name_its_position_gives() -> None:
     """A body that leaves its name out is named by its position in the list."""
     assert IdealizedBody().name_at(2) == 'SIM-BODY-3'
+
+
+def test_an_unnamed_star_takes_the_name_its_position_gives() -> None:
+    """A star that leaves its name out is named by its position in the list."""
+    assert IdealizedStar().name_at(2) == 'SIM-3'
+
+
+def test_a_star_axis_left_out_sits_at_the_frame_center() -> None:
+    """A star that states only ``v`` sits at the center of the frame along u."""
+    assert IdealizedStar(v=12.5).position_vu((100, 60)) == (12.5, 30.0)
 
 
 def test_semi_axis_c_defaults_to_the_smaller_of_a_and_b() -> None:

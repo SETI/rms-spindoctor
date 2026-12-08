@@ -28,7 +28,7 @@ A preview that fails on a valid scene opens an error dialog.
 """
 
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import numpy as np
@@ -53,7 +53,7 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import PLANTED_POINTING_KEYS
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import default_body_name, scene_value
+from spindoctor.sim.scene.fields import default_body_name
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import parse_scene, validate_scene
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
@@ -118,6 +118,24 @@ def _dn_to_display_uint8(image: Any) -> Any:
     peak = float(arr.max()) if arr.size else 0.0
     scale = 255.0 / peak if peak > 0 else 0.0
     return np.clip(arr * scale, 0.0, 255.0).astype(np.uint8)
+
+
+def _center_vu(block: Mapping[str, Any], frame: Mapping[str, Any]) -> tuple[float, float]:
+    """The center of a body or of the ring system's geometry, as the renderer reads it.
+
+    An absent ``center_v`` or ``center_u`` reads as the center of the frame on that axis.
+
+    Parameters:
+        block: A ``bodies`` entry, or the ring system's ``geometry`` block.
+        frame: The scene that the block belongs to, which gives the frame size.
+
+    Returns:
+        The ``(v, u)`` center in pixel corner coordinates.
+    """
+    return (
+        float(block.get('center_v', frame['size_v'] / 2.0)),
+        float(block.get('center_u', frame['size_u'] / 2.0)),
+    )
 
 
 class RenderDisplay:
@@ -539,9 +557,8 @@ class RenderDisplay:
             painter.setPen(pen)
             # Draw centers for bodies
             for b in shown.get('bodies') or []:
-                center_x = float(scene_value(b, 'center_u', shown['size_u'] / 2.0))
-                center_y = float(scene_value(b, 'center_v', shown['size_v'] / 2.0))
-                painter.drawEllipse(QRectF(center_x - 4.0, center_y - 4.0, 8.0, 8.0))
+                center_v, center_u = _center_vu(b, shown)
+                painter.drawEllipse(QRectF(center_u - 4.0, center_v - 4.0, 8.0, 8.0))
             # Draw stars as small crosses
             pen = QPen(QColor(255, 255, 0), 1)
             painter.setPen(pen)
@@ -555,9 +572,7 @@ class RenderDisplay:
                 pen = QPen(QColor(0, 255, 255), 2)
                 painter.setPen(pen)
                 geometry = ring_system.get('geometry') or {}
-                # An absent center is the detector center, as the renderer reads it.
-                center_u = float(scene_value(geometry, 'center_u', shown['size_u'] / 2.0))
-                center_v = float(scene_value(geometry, 'center_v', shown['size_v'] / 2.0))
+                center_v, center_u = _center_vu(geometry, shown)
                 painter.drawEllipse(QRectF(center_u - 4.0, center_v - 4.0, 8.0, 8.0))
         painter.end()
         self.base_pixmap = pixmap
@@ -632,7 +647,7 @@ class RenderDisplay:
             # body_masks is in the original order of bodies_params, so match by index
             for idx, body in enumerate(bodies):
                 if idx < len(body_masks):
-                    body_name = str(scene_value(body, 'name', default_body_name(idx))).upper()
+                    body_name = str(body.get('name', default_body_name(idx))).upper()
                     range_val = inv.get(body_name, {}).get('range', float('inf'))
                     objects.append((range_val, 'body', idx, body_masks[idx]))
 
@@ -692,21 +707,16 @@ class RenderDisplay:
         du = img_u - prev_u
         kind, idx = self.selected_model_key
         if kind == 'body' and 0 <= idx < len(self._scene()['bodies']):
-            self._scene()['bodies'][idx]['center_v'] = float(
-                scene_value(self._scene()['bodies'][idx], 'center_v', self._scene()['size_v'] / 2.0)
-                + dv
-            )
-            self._scene()['bodies'][idx]['center_u'] = float(
-                scene_value(self._scene()['bodies'][idx], 'center_u', self._scene()['size_u'] / 2.0)
-                + du
-            )
+            body = self._scene()['bodies'][idx]
+            center_v, center_u = _center_vu(body, self._scene())
+            body['center_v'] = center_v + dv
+            body['center_u'] = center_u + du
         elif kind == 'ring' and isinstance(self._scene().get('ring_system'), dict):
             # Dragging any ring feature moves the whole system's shared center.
             geometry = self._scene()['ring_system'].setdefault('geometry', {})
-            center_v = scene_value(geometry, 'center_v', self._scene()['size_v'] / 2.0)
-            center_u = scene_value(geometry, 'center_u', self._scene()['size_u'] / 2.0)
-            geometry['center_v'] = float(center_v) + dv
-            geometry['center_u'] = float(center_u) + du
+            center_v, center_u = _center_vu(geometry, self._scene())
+            geometry['center_v'] = center_v + dv
+            geometry['center_u'] = center_u + du
         elif kind == 'star' and 0 <= idx < len(self._scene()['stars']):
             star_v, star_u = star_position(self._scene()['stars'][idx], self._scene())
             self._scene()['stars'][idx]['v'] = star_v + dv

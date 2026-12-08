@@ -80,7 +80,7 @@ _BASE = frame_scene(
         'ghosts': [{'dv_px': 4.0, 'du_px': 3.0, 'amplitude': 0.1, 'defocus_sigma': 1.5}],
         'stray_light': {'amplitude': 0.05, 'direction_deg': 30.0, 'model': 'radial'},
     },
-    detector={'binning': 2},
+    detector={'binning': 2, 'star_color_mag_per_bv': 0.3},
     sky_counts={'a': -2.5, 'b': 0.4, 'density_factor': 3.0, 'diffuse_e_per_px': 5.0},
 )
 

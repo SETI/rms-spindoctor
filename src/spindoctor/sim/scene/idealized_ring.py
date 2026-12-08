@@ -40,7 +40,11 @@ from spindoctor.sim.scene.declare import (
     optional,
     required,
 )
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, ring_key_sentence
+from spindoctor.sim.scene.fields import (
+    RING_SIDE_DEFAULTS,
+    default_ring_feature_name,
+    ring_key_sentence,
+)
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit, RingFeatureOrbitSigma
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
@@ -271,7 +275,7 @@ class IdealizedRingFeature:
         Returns:
             ``name``, or ``RING-FEATURE-<index + 1>`` when the entry leaves it out.
         """
-        return f'RING-FEATURE-{index + 1}' if self.name is None else self.name
+        return default_ring_feature_name(index) if self.name is None else self.name
 
 
 @dataclass(frozen=True, kw_only=True)

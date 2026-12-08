@@ -2,11 +2,13 @@
 
 The renderer, the validator, the scene editor, the shared helpers, and the idealized
 scene types all read scene keys through these helpers, so they agree on what a key
-means: :func:`scene_value` reads an optional key or its default, :func:`value_or`
-does the same for a field of a typed block, and :func:`default_body_name`,
-:func:`default_body_range_km`, and :func:`default_limb_roughness_rms` give the name,
-range, and limb roughness a body takes when its entry leaves them out.  The roughness
-comes from the navigator's body-shape table, for a body with a published limb fit.
+means.  :func:`value_or` reads a field of a typed block, or its default when the scene
+leaves the key out.  :func:`default_body_name`, :func:`default_star_name`, and
+:func:`default_ring_feature_name` give the name that an unnamed body, star, or ring
+feature takes from its position in its list.  :func:`default_body_range_km` and
+:func:`default_limb_roughness_rms` give the range and limb roughness a body takes when
+its entry leaves them out.  The roughness comes from the navigator's body-shape table,
+for a body with a published limb fit.
 The tables here say which side an edge or ramp fills by default
 (:data:`RING_SIDE_DEFAULTS`), which body keys only one shape model consumes
 (:data:`MESH_UNSUPPORTED_KEYS`, :data:`ELLIPSOID_UNSUPPORTED_KEYS`) with the sentences
@@ -18,8 +20,8 @@ scene types and the shared helpers may import it; :mod:`spindoctor.sim` explains
 rule.
 """
 
-from collections.abc import Iterable, Mapping
-from typing import Any, TypeVar
+from collections.abc import Iterable
+from typing import TypeVar
 
 from spindoctor.config import DEFAULT_CONFIG, Config
 
@@ -143,25 +145,6 @@ def value_or(value: T | None, default: T) -> T:
     return default if value is None else value
 
 
-def scene_value(block: Mapping[str, Any], key: str, default: Any) -> Any:
-    """Read an optional scene key, or its default when the scene leaves it out.
-
-    The validator refuses a null at any depth of a scene, so an absent key is the
-    only unset key a reader meets.  The ring readers (renderer, navigator-side orbit
-    parser, validator bounds, and sim editor) read their optional keys here.
-
-    Parameters:
-        block: A scene mapping.
-        key: The key to read.
-        default: The value an absent key takes.
-
-    Returns:
-        ``block[key]``, or ``default`` when the key is absent.
-    """
-    value = block.get(key)
-    return default if value is None else value
-
-
 def default_body_name(index: int) -> str:
     """The name a scene body takes when its entry leaves ``name`` out.
 
@@ -175,6 +158,36 @@ def default_body_name(index: int) -> str:
         ``SIM-BODY-<index + 1>``, such as ``SIM-BODY-1`` for the first entry.
     """
     return f'SIM-BODY-{index + 1}'
+
+
+def default_star_name(index: int) -> str:
+    """The name a scene star takes when its entry leaves ``name`` out.
+
+    The star's catalog record carries this name on both sides of the information
+    boundary, and the scene editor titles the star's tab with it.
+
+    Parameters:
+        index: The entry's zero-based position in the scene's ``stars`` list.
+
+    Returns:
+        ``SIM-<index + 1>``, such as ``SIM-1`` for the first entry.
+    """
+    return f'SIM-{index + 1}'
+
+
+def default_ring_feature_name(index: int) -> str:
+    """The name a ring feature takes when its entry leaves ``name`` out.
+
+    The validator refuses two features that share a name, and the scene editor titles
+    the feature's tab with it.
+
+    Parameters:
+        index: The entry's zero-based position in the ring system's ``features`` list.
+
+    Returns:
+        ``RING-FEATURE-<index + 1>``, such as ``RING-FEATURE-1`` for the first entry.
+    """
+    return f'RING-FEATURE-{index + 1}'
 
 
 def default_body_range_km(index: int) -> float:

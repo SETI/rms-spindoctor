@@ -1,9 +1,10 @@
-"""The simulated body model's limb arc fractions and sibling-body occlusion.
+"""The simulated body model's limb arc fractions, disc coverage, and sibling-body occlusion.
 
 An arc's visible fraction counts the vertices that survive the frame and any nearer
 sibling body, against the whole predicted arc.  A nearer sibling hides limb and
 terminator vertices and the disc template's pixels; a farther one, or one without a
-range, hides nothing.
+range, leaves them in place.  The disc template carries the share of each pixel inside the
+body's outline, and it loses only the pixels that a nearer sibling covers whole.
 """
 
 import dataclasses
@@ -21,6 +22,7 @@ from tests.spindoctor.nav_model.simulated.body_fixtures import (
 )
 
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.feature.composition import compose_template_features
 from spindoctor.feature.feature import NavFeature
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
@@ -313,6 +315,101 @@ def test_farther_sibling_leaves_disc_template_intact() -> None:
     alone_pixels = int(np.count_nonzero(np.asarray(alone.template_mask, dtype=bool)))
     behind_pixels = int(np.count_nonzero(np.asarray(behind.template_mask, dtype=bool)))
     assert behind_pixels == alone_pixels
+
+
+def _template_value(disc: NavFeature, payload: str, frame_vu: tuple[int, int]) -> float:
+    """One pixel of a BODY_DISC template payload, addressed by its frame pixel.
+
+    Parameters:
+        disc: The BODY_DISC feature.
+        payload: ``'template_img'``, ``'template_mask'``, or ``'template_coverage'``.
+        frame_vu: The pixel's ``(row, column)`` on the frame, without the margins.
+
+    Returns:
+        The payload's value at that pixel.
+    """
+    obs = limb_obs()
+    v_min, u_min, _v_max, _u_max = disc.geometry.bbox_extfov_vu
+    row = frame_vu[0] + int(obs.extfov_margin_v) - v_min
+    col = frame_vu[1] + int(obs.extfov_margin_u) - u_min
+    return float(np.asarray(getattr(disc, payload))[row, col])
+
+
+def test_disc_coverage_is_one_inside_the_disc() -> None:
+    """A pixel deep inside the disc is covered whole."""
+    disc = _disc_feature(limb_obs(), large_body())
+    assert _template_value(disc, 'template_coverage', (110, 110)) == 1.0
+
+
+def test_disc_coverage_is_zero_off_the_body() -> None:
+    """A pixel of the template's box outside the outline has a coverage of 0.
+
+    The radius-65 disc is centered at (110, 110), so the box's corner pixel, about
+    84 px from the center along the diagonal, lies off the body.
+    """
+    disc = _disc_feature(limb_obs(), large_body())
+    assert float(np.asarray(disc.template_coverage)[0, 0]) == 0.0
+
+
+def test_disc_coverage_splits_a_limb_pixel() -> None:
+    """A pixel that the limb cuts in half has a coverage of 0.5.
+
+    The radius-65 disc is centered at (110.0, 110.5), so its right limb runs through
+    the middle of column 175 on row 110: two of each subrow's four subpixel centers lie
+    inside it.
+    """
+    disc = _disc_feature(limb_obs(), large_body(center_u=110.5))
+    assert _template_value(disc, 'template_coverage', (110, 175)) == 0.5
+
+
+# The nearer sibling's left limb at u = 115.5 cuts frame pixel (110, 115) in half,
+# inside the far body's disc; pixel (110, 117) lies wholly inside the sibling.
+_HALF_HIDDEN_VU = (110, 115)
+_WHOLLY_HIDDEN_VU = (110, 117)
+
+
+def _half_hiding_sibling() -> IdealizedBody:
+    """A nearer radius-50 sphere at (110.0, 165.5), overlapping the large body."""
+    return _near_sibling(center_u=LIMB_SIZE / 2.0 + 55.5)
+
+
+def test_pixel_a_nearer_sibling_covers_whole_leaves_the_template() -> None:
+    """The far body's template drops a pixel that lies wholly inside the nearer sibling."""
+    disc = _disc_feature(
+        limb_obs(), large_body(range_km=700000.0), sibling_bodies=[_half_hiding_sibling()]
+    )
+    assert _template_value(disc, 'template_mask', _WHOLLY_HIDDEN_VU) == 0.0
+
+
+def test_pixel_a_nearer_sibling_covers_in_part_keeps_the_far_light() -> None:
+    """The far body's template keeps its whole light in a pixel that the sibling half covers."""
+    far = large_body(range_km=700000.0)
+    alone = _disc_feature(limb_obs(), far)
+    disc = _disc_feature(limb_obs(), far, sibling_bodies=[_half_hiding_sibling()])
+    assert _template_value(disc, 'template_img', _HALF_HIDDEN_VU) == _template_value(
+        alone, 'template_img', _HALF_HIDDEN_VU
+    )
+
+
+def test_composite_keeps_the_far_share_of_a_half_hidden_pixel() -> None:
+    """The composite template holds the near light plus half the far light there."""
+    far = large_body(range_km=700000.0)
+    near = _half_hiding_sibling()
+    far_disc = _disc_feature(limb_obs(), far, sibling_bodies=[near])
+    near_disc = _disc_feature(limb_obs(), near, sibling_bodies=[far])
+    obs = limb_obs()
+    extfov_rows, extfov_cols = obs.make_extfov_zeros().shape
+    image, _mask = compose_template_features([near_disc, far_disc], (extfov_rows, extfov_cols))
+    composite = float(
+        image[
+            _HALF_HIDDEN_VU[0] + int(obs.extfov_margin_v),
+            _HALF_HIDDEN_VU[1] + int(obs.extfov_margin_u),
+        ]
+    )
+    expected = _template_value(near_disc, 'template_img', _HALF_HIDDEN_VU) + 0.5 * (
+        _template_value(far_disc, 'template_img', _HALF_HIDDEN_VU)
+    )
+    assert composite == pytest.approx(expected, rel=1e-12)
 
 
 def test_instances_for_obs_wires_siblings() -> None:

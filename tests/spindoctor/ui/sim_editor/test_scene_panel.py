@@ -292,6 +292,7 @@ def _label(block: type, name: str) -> str:
         (Noise, 'read_noise_dn', 'Read noise (DN)'),
         (Noise, 'dark_current_e_per_sec', 'Dark current (e-/s)'),
         (DetectorOverride, 'missing_data_rate', 'Missing data rate'),
+        (DetectorOverride, 'star_color_mag_per_bv', 'Star color (mag per B-V)'),
         (Noise, 'cosmic_ray_events_per_pixel_per_sec', 'Cosmic rays (events/px/s)'),
     ],
 )

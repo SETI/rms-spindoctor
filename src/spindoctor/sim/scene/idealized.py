@@ -77,7 +77,7 @@ from spindoctor.sim.scene.declare import (
     optional,
     required,
 )
-from spindoctor.sim.scene.fields import default_body_name, value_or
+from spindoctor.sim.scene.fields import default_body_name, default_star_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
 from spindoctor.sim.scene.idealized_ring import IdealizedRingSystem, PhaseAngle
 from spindoctor.sim.shared.mesh import (
@@ -250,6 +250,32 @@ class IdealizedStar:
         "left out of the navigator's view, so every star the navigator sees has it true.",
         default=True,
     )
+
+    def name_at(self, index: int) -> str:
+        """The star's name, or the name an unnamed star takes from its position.
+
+        Parameters:
+            index: The entry's zero-based position in the scene's ``stars`` list.
+
+        Returns:
+            ``name``, or ``SIM-<index + 1>`` when the entry leaves it out.
+        """
+        return default_star_name(index) if self.name is None else self.name
+
+    def position_vu(self, frame_shape_vu: tuple[int, int]) -> tuple[float, float]:
+        """The star's catalog position, as a pixel corner, at the frame center when unset.
+
+        Parameters:
+            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
+
+        Returns:
+            ``(v, u)``; an axis left out of the entry is half the frame's size on that
+            axis.
+        """
+        return (
+            float(frame_shape_vu[0] / 2.0 if self.v is None else self.v),
+            float(frame_shape_vu[1] / 2.0 if self.u is None else self.u),
+        )
 
 
 @dataclass(frozen=True, kw_only=True)

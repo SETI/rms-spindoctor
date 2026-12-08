@@ -273,7 +273,7 @@ def test_a_recorded_star_position_is_the_one_the_scene_states() -> None:
     coordinate the light falls on, half a pixel below it.
     """
     entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
-    star = star_record(IdealizedStar(**entry), index=0, default_v=0.0, default_u=0.0)
+    star = star_record(IdealizedStar(**entry), index=0, frame_shape_vu=(0, 0))
     summary = star_summary(star)
     assert summary['v'] == pytest.approx(_SCENE_STAR_V, abs=1e-9)
     assert summary['u'] == pytest.approx(_SCENE_STAR_U, abs=1e-9)
@@ -287,7 +287,7 @@ def test_the_star_log_line_carries_the_recorded_position() -> None:
     the line prints.
     """
     entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
-    star = star_record(IdealizedStar(**entry), index=0, default_v=0.0, default_u=0.0)
+    star = star_record(IdealizedStar(**entry), index=0, frame_shape_vu=(0, 0))
     line = star_short_info(star)
     assert _logged_position(line, 'V') == pytest.approx(_SCENE_STAR_V, abs=5e-4)
     assert _logged_position(line, 'U') == pytest.approx(_SCENE_STAR_U, abs=5e-4)
@@ -296,7 +296,7 @@ def test_the_star_log_line_carries_the_recorded_position() -> None:
 def test_the_star_log_line_reads_a_star_with_no_spectral_class() -> None:
     """A star whose spectral class is missing or empty logs the fallback class."""
     entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
-    star = star_record(IdealizedStar(**entry), index=0, default_v=0.0, default_u=0.0)
+    star = star_record(IdealizedStar(**entry), index=0, frame_shape_vu=(0, 0))
     star.spectral_class = ''
     assert 'SCLASS  XX' in star_short_info(star)
 
@@ -312,7 +312,7 @@ def test_a_scene_star_predicts_where_the_renderer_draws_it() -> None:
     pixel that separates the two systems.
     """
     entry: dict[str, Any] = {'name': 'S', 'v': _SCENE_STAR_V, 'u': _SCENE_STAR_U, 'vmag': 4.0}
-    star = star_record(IdealizedStar(**entry), index=0, default_v=0.0, default_u=0.0)
+    star = star_record(IdealizedStar(**entry), index=0, frame_shape_vu=(0, 0))
     predicted = _predicted_vu(star, extfov_margin=0)
     measured, _peak = local_centroid(
         _rendered_scene_star(entry),

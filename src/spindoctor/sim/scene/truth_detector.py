@@ -22,7 +22,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator
 
-from spindoctor.schema import SCHEMA_CONFIG, Bool, Int, NonNeg, PositiveInt, RuleError, Str
+from spindoctor.schema import SCHEMA_CONFIG, Bool, Float, Int, NonNeg, PositiveInt, RuleError, Str
 from spindoctor.sim.artifact_modes.params import DetectorModel, QuantizationMode
 from spindoctor.sim.instruments.schema_detector import (
     BiasDn,
@@ -42,7 +42,7 @@ from spindoctor.sim.instruments.schema_detector import (
     SaturationDn,
     SignalFullScaleFrac,
 )
-from spindoctor.sim.scene.declare import EditorHint, IntWithin, optional
+from spindoctor.sim.scene.declare import EditorHint, FloatWithin, IntWithin, optional
 from spindoctor.sim.scene.fields import DEFAULT_BINNING
 
 __all__ = [
@@ -71,6 +71,16 @@ DEFAULT_CONTOUR_STEP = 8
 
 #: The DN step of the ``contour_8bit`` quantization.
 ContourStep = Annotated[Int, AfterValidator(IntWithin(1, CONTOUR_STEP_MAX))]
+
+#: The largest magnitude of the star color coefficient, in magnitudes per magnitude of
+#: B-V: the editor's range, and far above the few tenths a camera measures.
+STAR_COLOR_COEFFICIENT_MAX = 2.0
+
+#: The camera's color coefficient, bounded so that no star's flux overflows.
+StarColorCoefficient = Annotated[
+    Float,
+    AfterValidator(FloatWithin(-STAR_COLOR_COEFFICIENT_MAX, STAR_COLOR_COEFFICIENT_MAX)),
+]
 
 # What a scene that leaves a key out gets: the camera's value when the key's group of
 # camera defaults is on, else 0.
@@ -216,6 +226,8 @@ class DetectorOverride:
             through.
         contour_step: The DN step of the ``contour_8bit`` quantization.
         missing_data_rate: The fraction of the pixels lost in the downlink.
+        star_color_mag_per_bv: How many magnitudes brighter each star renders per
+            magnitude of its B-V above 0.65.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -297,6 +309,20 @@ class DetectorOverride:
         'truth',
         'The fraction of the pixels the telemetry stage sets to the missing-data marker.',
         when_absent="the camera's value",
+    )
+    star_color_mag_per_bv: StarColorCoefficient | None = optional(
+        'truth',
+        "The camera's color coefficient for the scene's filter: how many magnitudes "
+        'brighter each star renders per magnitude of its B-V above 0.65, the color of '
+        "the Sun, at which the camera's star zero point is stated. A star's B-V comes "
+        'from its spectral class. A positive value brightens red stars and dims blue '
+        'ones, and 0 renders every star by its magnitude alone. The navigator is not '
+        'told it.',
+        default=0.0,
+        editor=EditorHint(
+            minimum=-STAR_COLOR_COEFFICIENT_MAX, maximum=STAR_COLOR_COEFFICIENT_MAX, decimals=3
+        ),
+        label='Star color (mag per B-V)',
     )
 
     def __post_init__(self) -> None:
