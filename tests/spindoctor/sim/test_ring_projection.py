@@ -327,6 +327,7 @@ def oops_comparison() -> _OopsComparison:
     oops_lon = longitude[v_px, u_px]
 
     def view(node_deg: float) -> RingProjection:
+        """The simulator's view of the frame for a node angle."""
         return RingProjection(
             opening_deg,
             node_deg,
@@ -336,6 +337,7 @@ def oops_comparison() -> _OopsComparison:
         )
 
     def radial(node_deg: float) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+        """The radial residual in image pixels and the longitudes for a node angle."""
         projection = view(node_deg)
         r, lam, x, y = ring_plane_from_sky(
             v_px + 0.5 - center_v, u_px + 0.5 - center_u, projection=projection
@@ -344,6 +346,7 @@ def oops_comparison() -> _OopsComparison:
         return (r - oops_r) / scale, lam
 
     def cost(node_deg: float) -> float:
+        """The sum of squared radial residuals for a node angle."""
         return float(np.sum(radial(node_deg)[0] ** 2))
 
     start = min(np.arange(0.0, 360.0, 1.0), key=cost)

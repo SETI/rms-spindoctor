@@ -4906,21 +4906,13 @@ A moonlet behind the camera is not drawn. A camera roll turns the line of sight 
 the ring center with the frame, and the planted offset and an ephemeris parallax
 move the drawn system as they move every other object, so the system predicted by
 the navigator and the one drawn differ by the planted pointing alone, when the
-orbits carry no inclination modes, which the navigator leaves out. The camera's
+orbits carry no inclination modes, which the navigator leaves out, and no planted
+orbit error. The camera's
 lens distortion is drawn by the optics stage, apart from the projection.
 
 The perspective projection is written in the simulator and tested against the ring
-geometry that oops computes for a real frame. For W1592117070, a wide-angle view
-of the main rings from 1.1e6 km at B = 27.5 degrees, the view built from oops's
-ring center pixel, opening angle, range, and pixel scale, with only the node angle
-fitted, places ring radii within 0.023 px RMS of oops's, measured in image pixels
-through the local radial scale, and ring longitudes within 0.008 px RMS, measured as
-arc length in the ring plane after removing one constant longitude offset. Both
-comparisons set oops's lens distortion aside. An orthographic projection
-fitted to the same radii, its center, opening angle, node, and scale all free,
-leaves 3.7 px RMS and 17 px at most. Keeping the simulator's geometry apart from
-the code used by the production ring model means that a geometry error in that
-code cannot cancel out of every simulated test.
+geometry that oops computes for a real frame; the measured agreement is in the
+instrument chapters.
 
 **Photometry and compositing.** Brightness derives from the composed tau and
 the viewing/lighting geometry via the single-scattering closed forms with a
