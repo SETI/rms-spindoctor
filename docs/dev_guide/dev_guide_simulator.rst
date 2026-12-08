@@ -345,7 +345,10 @@ applies where. The *channel* is structural:
   underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
   A body or star set ``navigable: false`` is left out of the view entirely. A body's
   flag is a truth field, so the view's body type lacks a ``navigable`` field, and a
-  withheld body looks the same to navigator code as a body that was never planted.
+  withheld body looks the same to navigator code as a body that was never planted,
+  with one exception: a later unnamed body keeps the name of its scene position, so
+  it is ``SIM-BODY-2`` behind a withheld first body where it would be ``SIM-BODY-1``
+  without it. The name matches the one the render's truth records.
   The view's types are frozen, and its top-level values are deep copies.
   Three values inside the truth-side ``detector`` block are published: the readout
   binning, which the view carries as its ``binning`` field (1 when the scene sets
@@ -4822,7 +4825,9 @@ outline has a largest semi-axis under 8 render pixels, or under 1 detector pixel
 render grid is, is drawn on a grid fine enough that the
 outline's shortest semi-axis spans at least 128 fine pixels, and each render pixel takes
 the mean of its fine pixels. A drawing box that would hold more than 4 million fine pixels takes a coarser
-grid, which bounds the memory. That limit reaches a body with a semi-axis under
+grid, which bounds the memory, down to the render grid itself. A box over 4 million
+render pixels, which only an image that large allows, is drawn on the render grid and
+needs at most the memory the image needs. That limit reaches a body with a semi-axis under
 about 0.25 px and a body with a wide halo, and the body's light stays within 0.3% of its
 disc-integrated value down to a semi-axis of 0.05 px. A halo that reaches past the image
 is cut to the image and the body together, so the box stays bounded however far the
