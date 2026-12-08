@@ -38,7 +38,7 @@ from typing import Any
 from PyQt6.QtWidgets import QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
+from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS, default_ring_feature_name
 from spindoctor.sim.scene.idealized_ring import RING_KIND_SHAPE_KEYS, RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature, RingFeatureEntry, RingSystem
 from spindoctor.sim.scene.validate import parse_scene
@@ -94,7 +94,7 @@ def _effective_name(entry: Mapping[str, Any], position: int) -> str:
         The upper-cased name.
     """
     name = entry.get('name')
-    return str(f'RING-FEATURE-{position + 1}' if name is None else name).upper()
+    return str(default_ring_feature_name(position) if name is None else name).upper()
 
 
 def _shape_blocks() -> tuple[tuple[type, tuple[str, ...]], ...]:

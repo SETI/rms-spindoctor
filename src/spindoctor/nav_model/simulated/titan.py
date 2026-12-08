@@ -51,6 +51,7 @@ from spindoctor.nav_model.titan_geometry import (
 )
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.sim.scene.idealized import IdealizedBody, IdealizedStar, NavigatorScene
+from spindoctor.sim.shared.stars import DEFAULT_VMAG
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType
 
@@ -128,7 +129,7 @@ class NavModelTitanSimulated(NavModelTitan):
             contributes its bounding box to the contaminant mask, because a moon
             beside the limb sits in the symmetry annulus whether it hides anything
             or not.
-        star_records: The stars of the same navigator view; those
+        stars: The stars of the same navigator view; those
             brighter than the configured mask limit contribute a masked
             disc, mirroring the real model's catalog queries.
         config: Optional ``Config`` override.
@@ -143,13 +144,13 @@ class NavModelTitanSimulated(NavModelTitan):
         body_params: IdealizedBody,
         *,
         sibling_bodies: list[IdealizedBody] | None = None,
-        star_records: list[IdealizedStar] | None = None,
+        stars: list[IdealizedStar] | None = None,
         config: Config | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
         self._body_params = body_params
         self._sibling_bodies: list[IdealizedBody] = list(sibling_bodies or [])
-        self._star_records: list[IdealizedStar] = list(star_records or [])
+        self._stars: list[IdealizedStar] = list(stars or [])
 
     @classmethod
     def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
@@ -190,7 +191,7 @@ class NavModelTitanSimulated(NavModelTitan):
                     obs,
                     body,
                     sibling_bodies=siblings,
-                    star_records=stars,
+                    stars=stars,
                     config=config,
                 )
             )
@@ -360,13 +361,12 @@ class NavModelTitanSimulated(NavModelTitan):
         contaminant_ext |= occluder_ext
         vmag_limit = nav_config.star_mask_vmag_limit
         radius_px = nav_config.star_mask_radius_px
-        for star in self._star_records:
-            # A star whose entry leaves its magnitude out is never masked.
-            if star.vmag is None or float(star.vmag) > vmag_limit:
+        for star in self._stars:
+            # A star that leaves its magnitude out takes the default magnitude, as
+            # the renderer and the simulated star model give it.
+            if (DEFAULT_VMAG if star.vmag is None else star.vmag) > vmag_limit:
                 continue
-            # A star whose entry leaves its position out sits at the frame center.
-            star_v = data_shape[0] / 2.0 if star.v is None else float(star.v)
-            star_u = data_shape[1] / 2.0 if star.u is None else float(star.u)
+            star_v, star_u = star.position_vu(data_shape)
             # A scene states a star's position as a pixel corner and the disc is
             # painted against pixel centric grids, so the half pixel comes off
             # before the extfov margins go on -- the same conversion the

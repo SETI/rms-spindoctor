@@ -105,6 +105,7 @@ _FULL_SCENE: dict[str, Any] = {
         'exposure_ref_sec': 1.0,
         'quantization': 'exact',
         'missing_data_rate': 0.01,
+        'star_color_mag_per_bv': 0.3,
     },
     'artifacts': {
         'instrument_defaults': True,

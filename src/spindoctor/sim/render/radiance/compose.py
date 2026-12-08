@@ -74,6 +74,7 @@ from spindoctor.sim.render.stages import RadianceLayers, RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value, set_mapping
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, default_body_range_km, value_or
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
@@ -306,6 +307,9 @@ def _render_point_sources(
         exposure_sec=resolve_integration_sec(scene),
         psf_sigma=psf_sigma,
         grid=frame.grid,
+        color_mag_per_bv=float(
+            declared_value(scene.detector or DetectorOverride(), 'star_color_mag_per_bv')
+        ),
         rotation_deg=pointing.roll_deg,
         # The scene's per-star position-scatter sigma, in detector pixels; the star
         # renderer converts it to the render grid with the other star lengths.
