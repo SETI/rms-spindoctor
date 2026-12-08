@@ -4,7 +4,9 @@ Each body's drawing is cached at the reference center until the cache is cleared
 rough body's limb is the average of its drawings over the roughness's outline heights.
 """
 
+import hashlib
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -168,3 +170,93 @@ def test_clear_ellipsoid_shape_caches_empties_the_shape_cache() -> None:
     assert body_render._render_ellipsoid_shape_cached.cache_info().currsize > 0
     body_render.clear_ellipsoid_shape_caches()
     assert body_render._render_ellipsoid_shape_cached.cache_info().currsize == 0
+
+
+def _large_body_digest(params: dict[str, Any], *, margin: int) -> str:
+    """The SHA-256 of the image a body of 14 px or more draws on a 96 px frame.
+
+    Parameters:
+        params: The body's keys, besides its name and photometry.
+        margin: How many pixels the image extends past the frame on each side.
+    """
+    body = {'name': 'B', 'phase_angle': 40.0, **params}
+    if params.get('shape_model') != 'polyhedral_mesh':
+        body['photometric_law'] = 'lommel_seeliger'
+    grid = RenderGrid((96, 96))
+    img = np.full((96 + 2 * margin, 96 + 2 * margin), 0.01)
+    body_render.render_single_body(
+        img, parse_body(body), 0.0, shift_u=0.0, body_streams_seed=7, grid=grid, margin=margin
+    )
+    return hashlib.sha256(img.tobytes()).hexdigest()
+
+
+# Each digest is that of the image the renderer on main draws, so a body that is not small
+# draws the same bytes as it did.
+_LARGE_BODY_DIGESTS: dict[str, tuple[dict[str, Any], int, str]] = {
+    'sphere': (
+        {
+            'center_v': 40.3,
+            'center_u': 44.7,
+            'semi_a_px': 20.0,
+            'semi_b_px': 20.0,
+            'semi_c_px': 20.0,
+        },
+        0,
+        'baaa035227d9bb934c42a5c11874edc697de242e081d931acd3299ec9b163471',
+    ),
+    'cratered_rolled_ellipsoid': (
+        {
+            'center_v': 30.3,
+            'center_u': 50.7,
+            'semi_a_px': 25.0,
+            'semi_b_px': 12.0,
+            'semi_c_px': 12.0,
+            'rotation_z': 33.0,
+            'crater_fill': 0.3,
+        },
+        6,
+        'b6c76a9c06c469b3fa10fd7ff4def2d583feca1065602110e279eb8cf755039b',
+    ),
+    'hazy_body': (
+        {
+            'center_v': 45.0,
+            'center_u': 45.0,
+            'semi_a_px': 14.0,
+            'semi_b_px': 14.0,
+            'semi_c_px': 14.0,
+            'atmosphere': {'scale_height_px': 3.0, 'tau_ref': 1.5, 'g': 0.6},
+        },
+        0,
+        'ee82754ca75ba997a3f8f877049e4997658d9c03dba2902625a4085fb83b7a25',
+    ),
+    'body_past_the_frame': (
+        {
+            'center_v': -10.3,
+            'center_u': 50.7,
+            'semi_a_px': 60.0,
+            'semi_b_px': 60.0,
+            'semi_c_px': 60.0,
+        },
+        0,
+        '1df451b82da7a8c6a2854f7673ab353df64d6a5d7d87f8ff98bb3c1a640fb683',
+    ),
+    'mesh': (
+        {
+            'center_v': 40.3,
+            'center_u': 40.7,
+            'semi_a_px': 16.0,
+            'semi_b_px': 12.0,
+            'semi_c_px': 10.0,
+            'shape_model': 'polyhedral_mesh',
+        },
+        0,
+        'acd141060e7a38ab68e206683def59699b192e9dca138974b21b4c198b323d29',
+    ),
+}
+
+
+@pytest.mark.parametrize('case', sorted(_LARGE_BODY_DIGESTS))
+def test_a_body_that_is_not_small_draws_the_bytes_it_always_drew(case: str) -> None:
+    """A body of 14 px or more, whose factor is 1, is drawn exactly as it was on main."""
+    params, margin, digest = _LARGE_BODY_DIGESTS[case]
+    assert _large_body_digest(params, margin=margin) == digest

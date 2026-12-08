@@ -18,18 +18,23 @@ from tests.spindoctor.sim.scenes import body_scene, disc_body, star_entry, typed
 from spindoctor.sim.render.bodies import mesh as body_mesh
 from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
-from spindoctor.sim.render.bodies.placement import BodyCanvas, body_canvas
+from spindoctor.sim.render.bodies.placement import (
+    LARGE_DRAWINGS_KEPT,
+    BodyCanvas,
+    BodyCoverage,
+    PlacedBody,
+    body_canvas,
+)
 from spindoctor.sim.render.bodies.render import (
     clear_ellipsoid_shape_caches,
     render_single_body,
 )
-from spindoctor.sim.render.bodies.small import (
+from spindoctor.sim.render.bodies.supersample import (
     FINE_GRID_MAX_PIXELS,
-    POINT_SOURCE_SEMI_AXIS_PX,
-    RESOLVED_SEMI_AXIS_PX,
+    POINT_MASS_FLOOR_SEMI_AXIS_PX,
     _fine_layout,
     _open_halo_means,
-    point_source_share,
+    place_supersampled,
 )
 from spindoctor.sim.render.optics.stage import apply_optics
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
@@ -108,32 +113,19 @@ def test_a_point_like_sphere_carries_its_disc_integrated_light(phase_deg: float)
     assert _light(0.15, phase_deg) == pytest.approx(expected, rel=3e-3)
 
 
-@pytest.mark.parametrize('limit', [POINT_SOURCE_SEMI_AXIS_PX, RESOLVED_SEMI_AXIS_PX])
-def test_the_light_does_not_jump_where_the_point_mass_share_changes(limit: float) -> None:
-    """The light just under a share limit matches the light just over it."""
-    below = _light(limit - 1e-4, 60.0) / (limit - 1e-4) ** 2
-    above = _light(limit + 1e-4, 60.0) / (limit + 1e-4) ** 2
-    assert below == pytest.approx(above, rel=1e-3)
-
-
 @pytest.mark.parametrize(
-    ('radius', 'frame_keys'),
-    [
-        (0.1, {}),
-        (0.1, {'optics': {'psf': {'sigma_v': 0.8, 'sigma_u': 0.8}}}),
-        (0.4, {'oversample': 32}),
-    ],
-    ids=['detector_grid', 'psf_oversampled', 'oversample_32'],
+    ('radius', 'psf_sigma'), [(0.1, 0.8), (0.4, 0.8)], ids=['under_a_third_pixel', 'under_a_pixel']
 )
-def test_a_point_like_body_makes_the_image_of_a_star(
-    radius: float, frame_keys: dict[str, Any]
+def test_a_body_under_a_pixel_across_makes_nearly_the_image_of_a_star(
+    radius: float, psf_sigma: float
 ) -> None:
-    """A body under a pixel across, lit full on, makes the image a star at its place makes.
+    """A body under a pixel across, blurred by a PSF, matches a star at its place.
 
-    The PSF case renders 4 times finer than the detector and deposits the point mass on
-    that grid.  At 32 times finer, a body 0.8 px across spans 25 render pixels and is
-    still drawn as a point mass.
+    The body is drawn on a fine grid and averaged to the render grid, which is 4 times
+    finer than the detector, so its image differs from a star's by the quantization of
+    its position to a render pixel: under 5 percent of the peak.
     """
+    frame_keys: dict[str, Any] = {'optics': {'psf': {'sigma_v': psf_sigma, 'sigma_u': psf_sigma}}}
     body_entry = _sphere(radius, 0.0)
     body_entry.update(frame_keys)
     body = _frame(body_entry, optics=True).signal
@@ -141,7 +133,56 @@ def test_a_point_like_body_makes_the_image_of_a_star(
     star_scene['bodies'] = []
     star_scene['stars'] = [star_entry(_CENTER_V, _CENTER_U, 5.0)]
     star = _frame(star_scene, optics=True).point_e
-    np.testing.assert_allclose(body / body.sum(), star / star.sum(), rtol=0.0, atol=1e-9)
+    peak = float(np.max(star / star.sum()))
+    np.testing.assert_allclose(body / body.sum(), star / star.sum(), rtol=0.0, atol=0.05 * peak)
+
+
+def test_a_body_too_small_for_the_capped_fine_grid_is_a_point_mass_at_its_center_of_light() -> None:
+    """A body 0.1 px across in a 600 px frame deposits its light at one point.
+
+    The box holds the whole frame, so the pixel budget holds the factor to a few, and the
+    body's shortest semi-axis spans under one fine pixel.  The drawing, a single fine
+    pixel of light, goes to the center of that pixel as a point deposit, which spreads
+    over at most four render pixels.
+    """
+    factors: list[int] = []
+
+    def place(
+        _body: Any,
+        *,
+        image_shape: tuple[int, int],
+        center_v: float,
+        center_u: float,
+        grid: RenderGrid,
+    ) -> PlacedBody:
+        """Draw 4 units of light in the fine pixel holding the body's center."""
+        factors.append(grid.factor)
+        light = np.zeros(image_shape)
+        light[int(center_v), int(center_u)] = 4.0
+        box = (slice(0, image_shape[0]), slice(0, image_shape[1]))
+        return PlacedBody(light=light, coverage=BodyCoverage(box[0], box[1], np.zeros(image_shape)))
+
+    placed = place_supersampled(
+        parse_body(disc_body(_CENTER_V, _CENTER_U, 0.05)),
+        center_v=_CENTER_V,
+        center_u=_CENTER_U,
+        reach_px=11_500.0,
+        body_reach_px=1.0,
+        place=place,
+        grid=RenderGrid((600, 600)),
+        image_shape=(600, 600),
+        margin=0,
+        psf_sigma=0.8,
+    )
+    factor = factors[0]
+    light = placed.light
+    rows = np.arange(light.shape[0]) + placed.coverage.box_v.start + 0.5
+    centroid_v = float(np.sum(light.sum(axis=1) * rows) / light.sum())
+    fraction = (_CENTER_V * factor) % 1.0
+    assert factor * 0.05 < POINT_MASS_FLOOR_SEMI_AXIS_PX
+    assert int(np.count_nonzero(light)) <= 4
+    assert float(light.sum()) == pytest.approx(4.0 / factor**2, rel=1e-12)
+    assert centroid_v == pytest.approx(_CENTER_V + (0.5 - fraction) / factor, abs=1e-9)
 
 
 def test_a_small_body_covers_its_projected_area() -> None:
@@ -164,22 +205,6 @@ def test_a_small_hazy_body_keeps_the_light_of_its_haze() -> None:
     small = _light(0.5, 30.0, atmosphere={'scale_height_px': 0.1, 'tau_ref': 0.5})
     large = _light(5.0, 30.0, atmosphere={'scale_height_px': 1.0, 'tau_ref': 0.5})
     assert small * 100.0 == pytest.approx(large, rel=0.01)
-
-
-def test_a_body_at_the_point_source_limit_is_all_point_mass() -> None:
-    """A body whose largest semi-axis is the point-source limit is all point mass."""
-    assert point_source_share(POINT_SOURCE_SEMI_AXIS_PX) == 1.0
-
-
-def test_a_body_at_the_resolved_limit_has_no_point_mass() -> None:
-    """A body at the resolved limit sends none of its light to a point mass."""
-    assert point_source_share(RESOLVED_SEMI_AXIS_PX) == 0.0
-
-
-def test_the_point_mass_share_falls_linearly_between_the_limits() -> None:
-    """Halfway between the limits, half the light is point mass."""
-    halfway = 0.5 * (POINT_SOURCE_SEMI_AXIS_PX + RESOLVED_SEMI_AXIS_PX)
-    assert point_source_share(halfway) == pytest.approx(0.5)
 
 
 def test_the_halo_means_carry_the_open_weighted_light_of_a_partly_covered_pixel() -> None:
@@ -329,6 +354,16 @@ def test_small_body_drawings_stay_out_of_the_cache_of_frame_shapes() -> None:
     for phase_deg in (10.0, 20.0, 30.0):
         _frame(_sphere(0.3, phase_deg))
     assert render_module._render_ellipsoid_shape_cached.cache_info().currsize == 0
+
+
+def test_small_body_drawings_fill_the_large_cache_only_to_its_bound() -> None:
+    """Small bodies drawn at three phases keep as many drawings as the large cache holds."""
+    clear_ellipsoid_shape_caches()
+    for phase_deg in (10.0, 20.0, 30.0):
+        _frame(_sphere(0.3, phase_deg))
+    assert render_module._render_large_ellipsoid_cached.cache_info().currsize == (
+        LARGE_DRAWINGS_KEPT
+    )
 
 
 def test_small_mesh_drawings_stay_out_of_the_cache_of_frame_shapes() -> None:

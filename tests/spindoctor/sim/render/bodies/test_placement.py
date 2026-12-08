@@ -19,7 +19,13 @@ from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, render_ellipsoid_body
 from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane, crater_plane_site
-from spindoctor.sim.render.bodies.placement import BodyCoverage, body_canvas, finish_single_body
+from spindoctor.sim.render.bodies.placement import (
+    LARGE_DRAWINGS_KEPT,
+    BodyCoverage,
+    body_canvas,
+    composite_body,
+    place_single_body,
+)
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.validate import parse_body
@@ -347,10 +353,10 @@ def test_crater_plane_counts_a_pixel_on_the_limb_of_a_long_thin_outline() -> Non
 @pytest.mark.parametrize(
     ('keys', 'patched'),
     [
-        pytest.param({}, (body_render, '_render_partial_ellipsoid_cached'), id='ellipsoid'),
+        pytest.param({}, (body_render, '_render_large_ellipsoid_cached'), id='ellipsoid'),
         pytest.param(
             {'shape_model': 'polyhedral_mesh'},
-            (body_mesh, '_render_partial_mesh_cached'),
+            (body_mesh, '_render_large_mesh_cached'),
             id='mesh',
         ),
     ],
@@ -425,14 +431,14 @@ def test_body_within_a_pixel_of_the_frame_edge_matches_the_unclipped_body(
 
 
 def test_offset_sweep_of_a_large_body_keeps_one_drawing() -> None:
-    """A large body drawn at many positions keeps only its last drawing.
+    """A large body drawn at many positions keeps only the last few drawings.
 
     Its canvas changes with every position, so keeping more would only fill memory.
     """
     body_render.clear_ellipsoid_shape_caches()
     for step in range(6):
         _render(disc_body(-40.0 + 1.3 * step, 32.4, 60.0, **_SHADING))
-    assert body_render._render_partial_ellipsoid_cached.cache_info().currsize == 1
+    assert body_render._render_large_ellipsoid_cached.cache_info().currsize == (LARGE_DRAWINGS_KEPT)
 
 
 def test_large_body_drawn_twice_is_drawn_once() -> None:
@@ -446,7 +452,7 @@ def test_large_body_drawn_twice_is_drawn_once() -> None:
     body_render.clear_ellipsoid_shape_caches()
     for _pass in ('composite', 'layers'):
         _render(body)
-    assert body_render._render_partial_ellipsoid_cached.cache_info().hits == 1
+    assert body_render._render_large_ellipsoid_cached.cache_info().hits == 1
 
 
 def test_partial_canvas_edges_lie_on_detector_pixels() -> None:
@@ -501,17 +507,14 @@ def test_a_body_covers_its_own_halo() -> None:
         grid=RenderGrid((size, size)),
     )
     img = np.zeros((size, size))
-    finish_single_body(
-        img,
+    placed = place_single_body(
+        img.shape,
         0.5 * inside,
         inside,
-        body_name='B',
         center_v=16.0,
         center_u=16.0,
-        half_extent_v=8.0,
-        half_extent_u=8.0,
         canvas=canvas,
-        range_km=None,
         halo=halo,
     )
+    composite_body(img, placed)
     assert float(img[16, 16]) == 0.5

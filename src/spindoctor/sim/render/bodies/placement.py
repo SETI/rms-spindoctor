@@ -4,9 +4,9 @@ A body renderer draws its body at a reference center, the frame center, so a sha
 cache can serve the same body at any position.  The drawing is made on the
 *reference plane*, the frame's pixel grid extended without bound in every
 direction, and the box of that plane it is drawn on is the body's canvas
-(:func:`body_canvas`).  :func:`finish_single_body` then translates the drawing to
-the body's center by linear interpolation, composites the body over the frame, and
-builds the body's inventory entry.  The ellipsoid path in
+(:func:`body_canvas`).  :func:`place_single_body` translates the drawing to the body's
+center by linear interpolation, :func:`composite_body` composites the body over the
+frame, and :func:`body_info` builds the body's inventory entry.  The ellipsoid path in
 :mod:`spindoctor.sim.render.bodies.render` and the mesh renderer
 (:mod:`spindoctor.sim.render.bodies.mesh`) both place their bodies here.
 
@@ -33,7 +33,7 @@ laid out, so the margin changes no pixel of the frame.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Any
 
@@ -46,15 +46,16 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'CANVAS_MARGIN_DETECTOR_PX',
-    'FINE_DRAWINGS_KEPT',
-    'PARTIAL_DRAWINGS_KEPT',
+    'LARGE_DRAWINGS_KEPT',
     'BodyCanvas',
     'BodyCoverage',
+    'PlacedBody',
     'UncoveredFraction',
     'body_canvas',
+    'body_info',
+    'composite_body',
     'composite_halo',
-    'finish_single_body',
-    'finish_unseen_body',
+    'place_single_body',
 ]
 
 CANVAS_MARGIN_DETECTOR_PX = 8
@@ -71,22 +72,17 @@ canvas by a fraction 0.27 per pixel, so 8 pixels hold their effect on the frame 
 _FULL_COVERAGE_TOLERANCE = 1e-12
 
 
-PARTIAL_DRAWINGS_KEPT = 1
-"""How many drawings on a canvas reaching past the frame a body renderer keeps.
+LARGE_DRAWINGS_KEPT = 2
+"""How many drawings of a large canvas a body renderer keeps.
 
-Such a canvas changes whenever the body moves, so an offset sweep never reuses a
-drawing, and each drawing is about the size of the frame. The radiance stage draws
-every body twice for a scene that smears each layer apart, once for the composite and
-once for the layers, so keeping one drawing serves a scene with one body this large.
-A scene with two such bodies, which few scenes have, draws each of them twice.
-"""
-
-FINE_DRAWINGS_KEPT = 2
-"""How many small-body drawings on their fine grids a body renderer keeps.
-
-A fine drawing can hold millions of pixels, so these drawings stay out of the cache of
-shapes drawn on the frame.  Two serve a scene with two small bodies, or one small body
-drawn twice when the scene smears each layer apart.
+A canvas reaching past the frame changes whenever the body moves, so an offset sweep
+never reuses a drawing, and each drawing is about the size of the frame.  A supersampled
+small body is drawn on a box of its own at up to
+:data:`~spindoctor.sim.render.bodies.supersample.SUPERSAMPLE_MAX_PIXELS` pixels.  Both
+stay out of the cache of shapes drawn on the frame.  The radiance stage draws every body
+twice for a scene that smears each layer apart, once for the composite and once for the
+layers, so two drawings serve a scene with one such body drawn twice, or with two small
+bodies drawn once each.  A scene with more large drawings draws each of them again.
 """
 
 
@@ -353,21 +349,88 @@ def _union(first: slice, second: slice) -> slice:
     return slice(min(first.start, second.start), max(first.stop, second.stop))
 
 
-def finish_single_body(
-    img: NDArrayFloatType,
+@dataclass(frozen=True)
+class PlacedBody:
+    """A body positioned on the image and not yet composited over it.
+
+    Parameters:
+        light: The box-sized light the body adds, weighted by the coverage: 0 wherever
+            the outline covers nothing.  The body's halo glow is not in it.
+        coverage: The fraction of each pixel the body's solid outline covers, and the
+            box it lies in.
+        halo: The body's translucent halo screen on the image, or None for a body
+            without an atmosphere.
+        extra_info: Entries the body adds to its info, such as the pose scatter a mesh
+            body drew.
+    """
+
+    light: NDArrayFloatType
+    coverage: BodyCoverage
+    halo: HaloScreen | None = None
+    extra_info: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def unseen(cls, *, extra_info: dict[str, Any] | None = None) -> 'PlacedBody':
+        """A body that covers no pixel of the image, because it lands wholly outside it.
+
+        Parameters:
+            extra_info: Entries the body adds to its info.
+
+        Returns:
+            The placed body, whose box is empty.
+        """
+        empty = np.zeros((0, 0), dtype=np.float64)
+        return cls(
+            light=empty,
+            coverage=BodyCoverage(box_v=slice(0, 0), box_u=slice(0, 0), coverage=empty),
+            extra_info={} if extra_info is None else extra_info,
+        )
+
+
+def place_single_body(
+    frame_shape: tuple[int, int],
     body_shape: NDArrayFloatType,
     silhouette: NDArrayFloatType,
     *,
-    body_name: str,
     center_v: float,
     center_u: float,
-    half_extent_v: float,
-    half_extent_u: float,
     canvas: BodyCanvas,
-    range_km: float | None,
     halo: HaloScreen | None = None,
-) -> tuple[NDArrayBoolType, dict[str, Any]]:
-    """Translate a body drawn on its canvas into place and composite it over the image.
+) -> PlacedBody:
+    """Translate a body drawn on its canvas into place on the image.
+
+    Parameters:
+        frame_shape: The rows and columns of the image the body is painted into, the
+            frame and its margin.
+        body_shape: Body intensity drawn on the canvas at the reference center,
+            weighted by the coverage: 0 wherever the outline covers nothing.
+        silhouette: The fraction of each canvas pixel the body's solid outline
+            covers, in [0, 1].
+        center_v: Body center V in the image (offset already applied).
+        center_u: Body center U in the image (offset already applied).
+        canvas: The canvas the body was drawn on.
+        halo: The body's translucent halo screen on the canvas, or None for a
+            body without an atmosphere.
+
+    Returns:
+        The body on the image.
+    """
+    dv = center_v - canvas.ref_center_v
+    du = center_u - canvas.ref_center_u
+    positioned_body, positioned_outline, box = _position_body(
+        body_shape, silhouette, canvas, frame_shape, dv=dv, du=du
+    )
+    coverage = BodyCoverage(
+        box_v=box[0], box_u=box[1], coverage=np.clip(positioned_outline[box], 0.0, 1.0)
+    )
+    positioned_halo = (
+        None if halo is None else _position_halo(halo, canvas, frame_shape, dv=dv, du=du)
+    )
+    return PlacedBody(light=positioned_body[box], coverage=coverage, halo=positioned_halo)
+
+
+def composite_body(img: NDArrayFloatType, placed: PlacedBody) -> NDArrayBoolType:
+    """Composite a placed body over the image in place.
 
     An atmospheric body's translucent halo goes over the image first, as a
     transmission screen (:func:`composite_halo`).  The body then goes over that by
@@ -375,56 +438,55 @@ def finish_single_body(
     uncovered fraction of what was there.  A pixel the body covers wholly takes the
     body's light alone.
 
-    The returned mask is every pixel the outline touches, however little, so the
-    body claims its pixels in the truth maps there even where it renders black.  The
-    halo is never part of the mask.
-
     Parameters:
         img: Image array to composite over in place.
-        body_shape: Body intensity drawn on the canvas at the reference center,
-            weighted by the coverage: 0 wherever the outline covers nothing.
-        silhouette: The fraction of each canvas pixel the body's solid outline
-            covers, in [0, 1].
+        placed: The body on the image.
+
+    Returns:
+        The mask of every pixel the outline touches, however little, so the body
+        claims its pixels in the truth maps there even where it renders black.  The
+        halo is never part of the mask.
+    """
+    coverage = placed.coverage
+    mask = np.zeros(img.shape, dtype=np.bool_)
+    mask[coverage.box_v, coverage.box_u] = coverage.coverage > 0
+    if placed.halo is not None:
+        composite_halo(img, placed.halo)
+    view = img[coverage.box_v, coverage.box_u]
+    # light + transmission * view, with one box-sized temporary.
+    behind = coverage.transmission * view
+    np.add(placed.light, behind, out=view)
+    return mask
+
+
+def body_info(
+    placed: PlacedBody,
+    *,
+    body_name: str,
+    center_v: float,
+    center_u: float,
+    half_extent_v: float,
+    half_extent_u: float,
+    range_km: float | None,
+) -> dict[str, Any]:
+    """The info a placed body returns with its mask.
+
+    Parameters:
+        placed: The body on the image.
         body_name: Upper-cased body name for the inventory keys.
         center_v: Body center V in the image (offset already applied).
         center_u: Body center U in the image (offset already applied).
         half_extent_v: Projected half-extent of the silhouette along v.
         half_extent_u: Projected half-extent of the silhouette along u.
-        canvas: The canvas the body was drawn on.
         range_km: The body's distance from the observer, recorded in the
             inventory.  None records 1.0.
-        halo: The body's translucent halo screen on the canvas, or None for a
-            body without an atmosphere.
 
     Returns:
-        Tuple of (body_mask, body_info_dict).  The info holds the name, the
-        inventory item, the body's :class:`BodyCoverage` on the image under
-        ``'coverage'``, and, for a body that carries one, the positioned halo screen
-        under ``'halo'``.
+        The info: the name, the inventory item, the body's :class:`BodyCoverage` on the
+        image under ``'coverage'``, for a body that carries one the positioned halo
+        screen under ``'halo'``, and the body's extra entries.
     """
-    dv = center_v - canvas.ref_center_v
-    du = center_u - canvas.ref_center_u
-    positioned_body, positioned_outline, box = _position_body(
-        body_shape, silhouette, canvas, img.shape, dv=dv, du=du
-    )
-    # The outline is 0 outside the box, so the mask is found inside it alone, which
-    # leaves the rest of the outline plane unread.
-    mask = np.zeros(positioned_outline.shape, dtype=np.bool_)
-    mask[box] = positioned_outline[box] > 0
-    coverage = BodyCoverage(
-        box_v=box[0], box_u=box[1], coverage=np.clip(positioned_outline[box], 0.0, 1.0)
-    )
-    positioned_halo = (
-        None if halo is None else _position_halo(halo, canvas, img.shape, dv=dv, du=du)
-    )
-    if positioned_halo is not None:
-        composite_halo(img, positioned_halo)
-    view = img[box]
-    # positioned_body + transmission * view, with one box-sized temporary.
-    behind = coverage.transmission * view
-    np.add(positioned_body[box], behind, out=view)
-
-    body_info: dict[str, Any] = {
+    info: dict[str, Any] = {
         'name': body_name,
         'inventory': _inventory_item(
             center_v,
@@ -433,11 +495,12 @@ def finish_single_body(
             half_extent_u=half_extent_u,
             range_km=range_km,
         ),
-        'coverage': coverage,
+        'coverage': placed.coverage,
     }
-    if positioned_halo is not None:
-        body_info['halo'] = positioned_halo
-    return mask, body_info
+    if placed.halo is not None:
+        info['halo'] = placed.halo
+    info.update(placed.extra_info)
+    return info
 
 
 def composite_halo(img: NDArrayFloatType, halo: HaloScreen) -> None:
@@ -454,49 +517,6 @@ def composite_halo(img: NDArrayFloatType, halo: HaloScreen) -> None:
     emission = halo.emission[halo.box_v, halo.box_u]
     transmission = halo.transmission[halo.box_v, halo.box_u]
     view[halo.mask] = emission[halo.mask] + transmission[halo.mask] * view[halo.mask]
-
-
-def finish_unseen_body(
-    frame_shape: tuple[int, int],
-    *,
-    body_name: str,
-    center_v: float,
-    center_u: float,
-    half_extent_v: float,
-    half_extent_u: float,
-    range_km: float | None,
-) -> tuple[NDArrayBoolType, dict[str, Any]]:
-    """The mask and inventory entry of a body that lands wholly outside the frame.
-
-    Parameters:
-        frame_shape: The rows and columns of the image the body would be painted
-            into, the frame and its margin.
-        body_name: Upper-cased body name for the inventory keys.
-        center_v: Body center V in the image (offset already applied).
-        center_u: Body center U in the image (offset already applied).
-        half_extent_v: Projected half-extent of the silhouette along v.
-        half_extent_u: Projected half-extent of the silhouette along u.
-        range_km: The body's distance from the observer, or None to record 1.0.
-
-    Returns:
-        An all-False mask and the body info, as :func:`finish_single_body` returns
-        them for a body that covers no pixel.
-    """
-    mask = np.zeros(frame_shape, dtype=np.bool_)
-    body_info: dict[str, Any] = {
-        'name': body_name,
-        'inventory': _inventory_item(
-            center_v,
-            center_u,
-            half_extent_v=half_extent_v,
-            half_extent_u=half_extent_u,
-            range_km=range_km,
-        ),
-        'coverage': BodyCoverage(
-            box_v=slice(0, 0), box_u=slice(0, 0), coverage=np.zeros((0, 0), dtype=np.float64)
-        ),
-    }
-    return mask, body_info
 
 
 def _position_body(

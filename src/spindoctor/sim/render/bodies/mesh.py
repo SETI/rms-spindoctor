@@ -32,11 +32,12 @@ import numpy as np
 
 from spindoctor.sim.render.bodies.photometry import scale_by_normal_albedo
 from spindoctor.sim.render.bodies.placement import (
-    FINE_DRAWINGS_KEPT,
-    PARTIAL_DRAWINGS_KEPT,
+    LARGE_DRAWINGS_KEPT,
+    PlacedBody,
     body_canvas,
-    finish_single_body,
-    finish_unseen_body,
+    body_info,
+    composite_body,
+    place_single_body,
 )
 from spindoctor.sim.render.bodies.relief import ReliefField, synthesize_relief_field
 from spindoctor.sim.render.stages import RenderGrid
@@ -56,7 +57,12 @@ from spindoctor.sim.shared.mesh import (
 )
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
-__all__ = ['clear_mesh_shape_caches', 'mesh_body_reach', 'render_single_mesh_body']
+__all__ = [
+    'clear_mesh_shape_caches',
+    'mesh_body_reach',
+    'place_mesh_body',
+    'render_single_mesh_body',
+]
 
 
 def _perturb_mesh_radially(mesh: Mesh, field: ReliefField) -> Mesh:
@@ -150,19 +156,16 @@ def _render_mesh_shape(
     )
 
 
-# Bodies drawn on the frame share one cache.  A larger body's canvas changes whenever
-# it moves, so its cache keeps only the last drawing (see PARTIAL_DRAWINGS_KEPT).
+# Bodies drawn on the frame share one cache.  A large canvas, which changes whenever its
+# body moves, or a small body's box, keeps few drawings (see LARGE_DRAWINGS_KEPT).
 _render_mesh_shape_cached = lru_cache(maxsize=30)(_render_mesh_shape)
-_render_partial_mesh_cached = lru_cache(maxsize=PARTIAL_DRAWINGS_KEPT)(_render_mesh_shape)
-# A small body's fine drawings stay out of the frame's cache (see FINE_DRAWINGS_KEPT).
-_render_fine_mesh_cached = lru_cache(maxsize=FINE_DRAWINGS_KEPT)(_render_mesh_shape)
+_render_large_mesh_cached = lru_cache(maxsize=LARGE_DRAWINGS_KEPT)(_render_mesh_shape)
 
 
 def clear_mesh_shape_caches() -> None:
     """Drop the cached mesh body shapes and meshes (test/tooling helper)."""
     _render_mesh_shape_cached.cache_clear()
-    _render_partial_mesh_cached.cache_clear()
-    _render_fine_mesh_cached.cache_clear()
+    _render_large_mesh_cached.cache_clear()
     _body_mesh.cache_clear()
 
 
@@ -182,7 +185,6 @@ def render_single_mesh_body(
     grid: RenderGrid,
     body_index: int = 0,
     margin: int = 0,
-    on_fine_grid: bool = False,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render one polyhedral-mesh body into the image in place.
 
@@ -211,23 +213,93 @@ def render_single_mesh_body(
             the canvas edges are aligned.
         body_index: Stable index of this body in the scene's body list.
         margin: How many pixels the image extends past the frame on each side.
-        on_fine_grid: True when ``grid`` is a small body's fine grid, whose drawings
-            are kept in a cache of their own.
 
     Returns:
         Tuple of (body_mask, body_info_dict) matching the ellipsoid path.
         When a pose scatter is drawn, the info also carries the drawn
         per-axis angles in degrees as ``pose_scatter_drawn_deg``.
     """
-    size_v = img.shape[0] - 2 * margin
-    size_u = img.shape[1] - 2 * margin
-    body_name = body.name_at(body_index).upper()
-    relief_rms = value_or(body.limb_relief_rms, 0.0)
-    relief_corr_deg = value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG)
-    streams = _draw_mesh_streams(body, body_streams_seed=body_streams_seed, body_index=body_index)
+    placed = place_mesh_body(
+        (img.shape[0], img.shape[1]),
+        body,
+        center_v=center_v,
+        center_u=center_u,
+        semi_a_px=semi_a_px,
+        semi_b_px=semi_b_px,
+        semi_c_px=semi_c_px,
+        illumination_angle=illumination_angle,
+        phase_angle=phase_angle,
+        anti_aliasing=anti_aliasing,
+        body_streams_seed=body_streams_seed,
+        grid=grid,
+        body_index=body_index,
+        margin=margin,
+        box_drawing=False,
+    )
     # A mesh body's pose is an arbitrary 3D rotation, so fall back to the
     # bounding sphere of the ellipsoidal envelope for both image axes.
     mesh_half_extent = max(semi_a_px, semi_b_px, semi_c_px)
+    mask = composite_body(img, placed)
+    return mask, body_info(
+        placed,
+        body_name=body.name_at(body_index).upper(),
+        center_v=center_v,
+        center_u=center_u,
+        half_extent_v=mesh_half_extent,
+        half_extent_u=mesh_half_extent,
+        range_km=body.range_km,
+    )
+
+
+def place_mesh_body(
+    image_shape: tuple[int, int],
+    body: Body,
+    *,
+    center_v: float,
+    center_u: float,
+    semi_a_px: float,
+    semi_b_px: float,
+    semi_c_px: float,
+    illumination_angle: float,
+    phase_angle: float,
+    anti_aliasing: float,
+    body_streams_seed: int,
+    grid: RenderGrid,
+    body_index: int,
+    margin: int,
+    box_drawing: bool,
+) -> PlacedBody:
+    """Place one polyhedral-mesh body on the image.
+
+    Parameters:
+        image_shape: The rows and columns of the image, the frame and its margin.
+        body: The body, as :func:`render_single_mesh_body` takes it.
+        center_v: Body center V in the image (offset already applied).
+        center_u: Body center U in the image (offset already applied).
+        semi_a_px: Semi-axis a of the ellipsoidal envelope in pixels.
+        semi_b_px: Semi-axis b of the ellipsoidal envelope in pixels.
+        semi_c_px: Semi-axis c of the ellipsoidal envelope in pixels.
+        illumination_angle: Image-plane light azimuth in radians.
+        phase_angle: Phase angle in radians.
+        anti_aliasing: Limb supersampling control.
+        body_streams_seed: The scene's seed for every body's random streams.
+        grid: The render grid the image is on.
+        body_index: Stable index of this body in the scene's body list.
+        margin: How many pixels the image extends past the frame on each side.
+        box_drawing: True when the image is a supersampled small body's box, whose
+            drawing can hold millions of pixels, so it is kept with the large canvases
+            and not with the shapes drawn on a frame.
+
+    Returns:
+        The body on the image.  When a pose scatter is drawn, its extra info carries the
+        drawn per-axis angles in degrees as ``pose_scatter_drawn_deg``.
+    """
+    size_v = image_shape[0] - 2 * margin
+    size_u = image_shape[1] - 2 * margin
+    relief_rms = value_or(body.limb_relief_rms, 0.0)
+    relief_corr_deg = value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG)
+    streams = _draw_mesh_streams(body, body_streams_seed=body_streams_seed, body_index=body_index)
+    extra_info = {} if streams.drawn_deg is None else {'pose_scatter_drawn_deg': streams.drawn_deg}
     reach = _mesh_reach(
         streams,
         semi_axes_px=(semi_a_px, semi_b_px, semi_c_px),
@@ -244,52 +316,36 @@ def render_single_mesh_body(
         frame_margin=margin,
     )
     if canvas.is_empty:
-        mask, body_info = finish_unseen_body(
-            (img.shape[0], img.shape[1]),
-            body_name=body_name,
-            center_v=center_v,
-            center_u=center_u,
-            half_extent_v=mesh_half_extent,
-            half_extent_u=mesh_half_extent,
-            range_km=body.range_km,
-        )
-    else:
-        if not canvas.on_frame:
-            draw = _render_partial_mesh_cached
-        elif on_fine_grid:
-            draw = _render_fine_mesh_cached
-        else:
-            draw = _render_mesh_shape_cached
-        body_render = draw(
-            canvas.shape,
-            canvas.center,
-            semi_a_px,
-            semi_b_px=semi_b_px,
-            semi_c_px=semi_c_px,
-            spec=streams.mesh,
-            illumination_angle=illumination_angle,
-            phase_angle=phase_angle,
-            anti_aliasing=anti_aliasing,
-            shading=value_or(body.shading, DEFAULT_SHADING),
-            relief_rms=relief_rms,
-            relief_corr_deg=relief_corr_deg,
-            relief_seed=streams.relief_seed,
-        )
-        mask, body_info = finish_single_body(
-            img,
-            scale_by_normal_albedo(body_render.intensity, body),
-            body_render.coverage,
-            body_name=body_name,
-            center_v=center_v,
-            center_u=center_u,
-            half_extent_v=mesh_half_extent,
-            half_extent_u=mesh_half_extent,
-            canvas=canvas,
-            range_km=body.range_km,
-        )
-    if streams.drawn_deg is not None:
-        body_info['pose_scatter_drawn_deg'] = streams.drawn_deg
-    return mask, body_info
+        return PlacedBody.unseen(extra_info=extra_info)
+    draw = (
+        _render_mesh_shape_cached
+        if canvas.on_frame and not box_drawing
+        else _render_large_mesh_cached
+    )
+    body_render = draw(
+        canvas.shape,
+        canvas.center,
+        semi_a_px,
+        semi_b_px=semi_b_px,
+        semi_c_px=semi_c_px,
+        spec=streams.mesh,
+        illumination_angle=illumination_angle,
+        phase_angle=phase_angle,
+        anti_aliasing=anti_aliasing,
+        shading=value_or(body.shading, DEFAULT_SHADING),
+        relief_rms=relief_rms,
+        relief_corr_deg=relief_corr_deg,
+        relief_seed=streams.relief_seed,
+    )
+    placed = place_single_body(
+        image_shape,
+        scale_by_normal_albedo(body_render.intensity, body),
+        body_render.coverage,
+        center_v=center_v,
+        center_u=center_u,
+        canvas=canvas,
+    )
+    return replace(placed, extra_info=extra_info)
 
 
 @dataclass(frozen=True)

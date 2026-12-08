@@ -14,8 +14,8 @@ the smooth Lambert ellipsoid).
 
 import math
 from dataclasses import dataclass, replace
-from functools import lru_cache
-from typing import Any
+from functools import lru_cache, partial
+from typing import Any, TypedDict
 
 import numpy as np
 
@@ -32,18 +32,23 @@ from spindoctor.sim.render.bodies.ellipsoid import (
     render_ellipsoid_body,
 )
 from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane
-from spindoctor.sim.render.bodies.mesh import mesh_body_reach, render_single_mesh_body
+from spindoctor.sim.render.bodies.mesh import (
+    mesh_body_reach,
+    place_mesh_body,
+    render_single_mesh_body,
+)
 from spindoctor.sim.render.bodies.photometry import scale_by_normal_albedo
 from spindoctor.sim.render.bodies.placement import (
-    FINE_DRAWINGS_KEPT,
-    PARTIAL_DRAWINGS_KEPT,
+    LARGE_DRAWINGS_KEPT,
     BodyCanvas,
+    PlacedBody,
     body_canvas,
-    finish_single_body,
-    finish_unseen_body,
+    body_info,
+    composite_body,
+    place_single_body,
 )
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
-from spindoctor.sim.render.bodies.small import is_small_body, render_small_body
+from spindoctor.sim.render.bodies.supersample import is_small_body, place_supersampled
 from spindoctor.sim.render.bodies.texture import (
     albedo_spec_from_block,
     disc_texture_spec_from_block,
@@ -282,32 +287,8 @@ def _render_ellipsoid_shape_cached(
     )
 
 
-@lru_cache(maxsize=FINE_DRAWINGS_KEPT)
-def _render_fine_ellipsoid_cached(
-    size_v: int,
-    size_u: int,
-    crater_plane: CraterPlane | None,
-    spec: EllipsoidBodySpec,
-    grid: RenderGrid,
-    roughness_rms: float,
-) -> EllipsoidBodyRender:
-    """Cache the last small-body shapes drawn on their fine grids at the reference center.
-
-    The key is that of the cache of shapes drawn on the frame, and the cache keeps
-    :data:`~spindoctor.sim.render.bodies.placement.FINE_DRAWINGS_KEPT` drawings.
-    """
-    return _draw_ellipsoid(
-        (size_v, size_u),
-        _reference_center(size_v, size_u),
-        crater_plane,
-        spec,
-        grid,
-        roughness_rms,
-    )
-
-
-@lru_cache(maxsize=PARTIAL_DRAWINGS_KEPT)
-def _render_partial_ellipsoid_cached(
+@lru_cache(maxsize=LARGE_DRAWINGS_KEPT)
+def _render_large_ellipsoid_cached(
     shape: tuple[int, int],
     center: tuple[float, float],
     crater_plane: CraterPlane | None,
@@ -315,12 +296,11 @@ def _render_partial_ellipsoid_cached(
     grid: RenderGrid,
     roughness_rms: float,
 ) -> EllipsoidBodyRender:
-    """Cache the last ellipsoid body drawn on a canvas reaching past the frame.
+    """Cache the last ellipsoid bodies drawn on a large canvas.
 
-    The cache keeps
-    :data:`~spindoctor.sim.render.bodies.placement.PARTIAL_DRAWINGS_KEPT` drawing,
-    enough for a scene with one such body, drawn twice when the scene smears each
-    layer apart, and an offset sweep, which never reuses one, holds one drawing.
+    A large canvas reaches past the frame, or is a supersampled small body's box.  The
+    cache keeps :data:`~spindoctor.sim.render.bodies.placement.LARGE_DRAWINGS_KEPT`
+    drawings, which bounds its memory however many small bodies a scene holds.
     """
     return _draw_ellipsoid(shape, center, crater_plane, spec, grid, roughness_rms)
 
@@ -328,8 +308,7 @@ def _render_partial_ellipsoid_cached(
 def clear_ellipsoid_shape_caches() -> None:
     """Drop the cached ellipsoid body shapes (test/tooling helper)."""
     _render_ellipsoid_shape_cached.cache_clear()
-    _render_fine_ellipsoid_cached.cache_clear()
-    _render_partial_ellipsoid_cached.cache_clear()
+    _render_large_ellipsoid_cached.cache_clear()
 
 
 def render_single_body(
@@ -344,16 +323,15 @@ def render_single_body(
     margin: int = 0,
     roll_deg: float = 0.0,
     psf_sigma: float = 0.0,
-    on_fine_grid: bool = False,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render a single body and composite it over the image.
 
     The body goes over what the image holds by how much of each pixel it covers,
     after its haze halo if it has one (see
-    :func:`~spindoctor.sim.render.bodies.placement.finish_single_body`).  A body too
-    small for the rasterizers to keep its light is drawn on a fine grid of its own,
-    and below a pixel across as a point source (see
-    :mod:`spindoctor.sim.render.bodies.small`).
+    :func:`~spindoctor.sim.render.bodies.placement.composite_body`).  A body too small
+    for the rasterizers to keep its light is drawn on a fine grid of its own and
+    averaged back to the render grid first (see
+    :mod:`spindoctor.sim.render.bodies.supersample`).
 
     Parameters:
         img: Image array to composite over in place.
@@ -389,10 +367,8 @@ def render_single_body(
             renderer lays the craters out for the unrolled body and turns them by this
             angle.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.  It
-            chooses how a body under a pixel across deposits its light, as it does for
-            the stars.
-        on_fine_grid: True when ``grid`` is already the fine grid of a small body, so the
-            body is drawn directly on it.
+            chooses how a body too small for the fine grid to resolve deposits its
+            light, as it does for the stars.
 
     Returns:
         Tuple of (body_mask, body_info_dict) where body_info_dict contains
@@ -407,71 +383,177 @@ def render_single_body(
     center_v = (size_v / 2.0 if body.center_v is None else body.center_v) + shift_v
     center_u = (size_u / 2.0 if body.center_u is None else body.center_u) + shift_u
 
-    if is_small_body(body, grid) and not on_fine_grid:
+    if is_small_body(body):
         reach_px, body_reach_px = _small_body_reach(
             body, body_streams_seed=body_streams_seed, body_index=body_index, grid=grid
         )
-        return render_small_body(
-            img,
+        placed = place_supersampled(
             body,
             center_v=center_v,
             center_u=center_u,
             reach_px=reach_px,
             body_reach_px=body_reach_px,
-            draw=render_single_body,
-            body_streams_seed=body_streams_seed,
-            body_index=body_index,
+            place=partial(
+                _place_in_box,
+                body_streams_seed=body_streams_seed,
+                body_index=body_index,
+                roll_deg=roll_deg,
+            ),
             grid=grid,
+            image_shape=(img.shape[0], img.shape[1]),
             margin=margin,
-            roll_deg=roll_deg,
             psf_sigma=psf_sigma,
         )
-
-    # An irregular body renders from a polyhedral mesh at a scene-supplied pose;
-    # every other body is an ellipsoid.
-    if body.shape_model == 'polyhedral_mesh':
-        semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    elif body.shape_model == 'polyhedral_mesh':
+        # An irregular body renders from a polyhedral mesh at a scene-supplied pose.
         return render_single_mesh_body(
             img,
             body,
             center_v=center_v,
             center_u=center_u,
-            semi_a_px=semi_a_px,
-            semi_b_px=semi_b_px,
-            semi_c_px=semi_c_px,
-            illumination_angle=float(np.radians(value_or(body.illumination_angle, 0.0))),
-            phase_angle=float(np.radians(value_or(body.phase_angle, 0.0))),
-            # Silhouette anti-aliasing is consumed only on the detector grid,
-            # matching the ellipsoid renderer: a finer render grid
-            # resolves the limb on its own, and supersampling the mesh
-            # rasterizer on top of it would multiply the render cost for no
-            # rendered difference worth having.
-            anti_aliasing=(
-                value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if grid.factor == 1 else 0.0
-            ),
+            **_mesh_arguments(body, grid),
             grid=grid,
             body_streams_seed=body_streams_seed,
             body_index=body_index,
             margin=margin,
-            on_fine_grid=on_fine_grid,
         )
+    else:
+        placed = _place_ellipsoid_body(
+            (img.shape[0], img.shape[1]),
+            body,
+            center_v=center_v,
+            center_u=center_u,
+            body_streams_seed=body_streams_seed,
+            body_index=body_index,
+            grid=grid,
+            margin=margin,
+            roll_deg=roll_deg,
+            box_drawing=False,
+        )
+    half_extent_v, half_extent_u = _inventory_half_extents(body)
+    mask = composite_body(img, placed)
+    return mask, body_info(
+        placed,
+        body_name=body.name_at(body_index).upper(),
+        center_v=center_v,
+        center_u=center_u,
+        half_extent_v=half_extent_v,
+        half_extent_u=half_extent_u,
+        range_km=body.range_km,
+    )
 
-    return _render_single_ellipsoid_body(
-        img,
+
+class _MeshArguments(TypedDict):
+    """The geometry and lighting keywords of a mesh body's drawing."""
+
+    semi_a_px: float
+    semi_b_px: float
+    semi_c_px: float
+    illumination_angle: float
+    phase_angle: float
+    anti_aliasing: float
+
+
+def _mesh_arguments(body: Body, grid: RenderGrid) -> _MeshArguments:
+    """The geometry and lighting a mesh body is drawn with.
+
+    Parameters:
+        body: The body, on the render grid.
+        grid: The render grid.
+
+    Returns:
+        The semi-axes, the light's azimuth and the phase angle in radians, and the
+        silhouette's anti-aliasing, as keywords of
+        :func:`~spindoctor.sim.render.bodies.mesh.render_single_mesh_body`.
+    """
+    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    return _MeshArguments(
+        semi_a_px=semi_a_px,
+        semi_b_px=semi_b_px,
+        semi_c_px=semi_c_px,
+        illumination_angle=float(np.radians(value_or(body.illumination_angle, 0.0))),
+        phase_angle=float(np.radians(value_or(body.phase_angle, 0.0))),
+        # Silhouette anti-aliasing is consumed only on the detector grid, matching the
+        # ellipsoid renderer: a finer render grid resolves the limb on its own, and
+        # supersampling the mesh rasterizer on top of it would multiply the render cost
+        # for no rendered difference worth having.
+        anti_aliasing=(
+            value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING) if grid.factor == 1 else 0.0
+        ),
+    )
+
+
+def _inventory_half_extents(body: Body) -> tuple[float, float]:
+    """The half-extents of a body's outline along v and u, as its inventory records them.
+
+    Parameters:
+        body: The body, on the render grid.
+
+    Returns:
+        Tuple of (half_extent_v, half_extent_u).  A mesh body's pose is an arbitrary 3D
+        rotation, so both are the bounding sphere of its ellipsoidal envelope.
+    """
+    if body.shape_model == 'polyhedral_mesh':
+        envelope = max(body.semi_axes_px())
+        return envelope, envelope
+    return _projected_half_extents(body)
+
+
+def _place_in_box(
+    body: Body,
+    *,
+    image_shape: tuple[int, int],
+    center_v: float,
+    center_u: float,
+    grid: RenderGrid,
+    body_streams_seed: int,
+    body_index: int,
+    roll_deg: float,
+) -> PlacedBody:
+    """Place a body on a box of its own, which is the frame of its drawing.
+
+    Parameters:
+        body: The body, on the grid.
+        image_shape: The box's rows and columns on the grid.
+        center_v: The body center's v on the box.
+        center_u: The body center's u on the box.
+        grid: The grid the box is on.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: The body's position in the scene's body list.
+        roll_deg: The planted roll the body was turned by, in degrees.
+
+    Returns:
+        The body on the box.
+    """
+    if body.shape_model == 'polyhedral_mesh':
+        return place_mesh_body(
+            image_shape,
+            body,
+            center_v=center_v,
+            center_u=center_u,
+            **_mesh_arguments(body, grid),
+            grid=grid,
+            body_streams_seed=body_streams_seed,
+            body_index=body_index,
+            margin=0,
+            box_drawing=True,
+        )
+    return _place_ellipsoid_body(
+        image_shape,
         body,
         center_v=center_v,
         center_u=center_u,
         body_streams_seed=body_streams_seed,
         body_index=body_index,
         grid=grid,
-        margin=margin,
+        margin=0,
         roll_deg=roll_deg,
-        on_fine_grid=on_fine_grid,
+        box_drawing=True,
     )
 
 
-def _render_single_ellipsoid_body(
-    img: NDArrayFloatType,
+def _place_ellipsoid_body(
+    image_shape: tuple[int, int],
     body: Body,
     *,
     center_v: float,
@@ -481,15 +563,15 @@ def _render_single_ellipsoid_body(
     grid: RenderGrid,
     margin: int,
     roll_deg: float,
-    on_fine_grid: bool,
-) -> tuple[NDArrayBoolType, dict[str, Any]]:
-    """Render one ellipsoid body into the image in place.
+    box_drawing: bool,
+) -> PlacedBody:
+    """Place one ellipsoid body on the image.
 
     The body is drawn at the reference center on its canvas through the shape cache,
     given its haze layer, and translated into place.
 
     Parameters:
-        img: Image array to modify in-place.
+        image_shape: The rows and columns of the image, the frame and its margin.
         body: The body, on the render grid.
         center_v: Body center V in the image (offset already applied).
         center_u: Body center U in the image (offset already applied).
@@ -498,15 +580,15 @@ def _render_single_ellipsoid_body(
         grid: The render grid the image is on.
         margin: How many pixels the image extends past the frame on each side.
         roll_deg: The planted roll the body was turned by, in degrees.
-        on_fine_grid: True when ``grid`` is a small body's fine grid, whose drawings
-            are kept in a cache of their own.
+        box_drawing: True when the image is a supersampled small body's box, whose
+            drawing can hold millions of pixels, so it is kept with the large canvases
+            and not with the shapes drawn on a frame.
 
     Returns:
-        Tuple of (body_mask, body_info_dict), as :func:`render_single_body` returns.
+        The body on the image.
     """
-    size_v = img.shape[0] - 2 * margin
-    size_u = img.shape[1] - 2 * margin
-    body_name = body.name_at(body_index).upper()
+    size_v = image_shape[0] - 2 * margin
+    size_u = image_shape[1] - 2 * margin
     seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
     atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
     reach_v, reach_u = _ellipsoid_reach(body, atmosphere_spec, relief_seed=seeds.relief_seed)
@@ -519,17 +601,8 @@ def _render_single_ellipsoid_body(
         grid=grid,
         frame_margin=margin,
     )
-    half_extent_v, half_extent_u = _projected_half_extents(body)
     if canvas.is_empty:
-        return finish_unseen_body(
-            (img.shape[0], img.shape[1]),
-            body_name=body_name,
-            center_v=center_v,
-            center_u=center_u,
-            half_extent_v=half_extent_v,
-            half_extent_u=half_extent_u,
-            range_km=body.range_km,
-        )
+        return PlacedBody.unseen()
     # The silhouette comes back separately from the radiance: a transit umbra or a
     # zero-albedo spot renders black but still belongs to the body.
     ellipsoid_spec = _ellipsoid_spec(body, seeds, roll_deg=roll_deg)
@@ -555,30 +628,25 @@ def _render_single_ellipsoid_body(
         canvas, crater_canvas, crater_fill=crater_fill, roll_deg=roll_deg, grid=grid
     )
     roughness_rms = body.limb_roughness()
-    on_frame_cache = (
-        _render_fine_ellipsoid_cached if on_fine_grid else _render_ellipsoid_shape_cached
-    )
     ellipsoid_render = (
-        on_frame_cache(size_v, size_u, crater_plane, ellipsoid_spec, grid, roughness_rms)
-        if canvas.on_frame
-        else _render_partial_ellipsoid_cached(
+        _render_ellipsoid_shape_cached(
+            size_v, size_u, crater_plane, ellipsoid_spec, grid, roughness_rms
+        )
+        if canvas.on_frame and not box_drawing
+        else _render_large_ellipsoid_cached(
             canvas.shape, canvas.center, crater_plane, ellipsoid_spec, grid, roughness_rms
         )
     )
     body_shape, halo = _apply_body_atmosphere(
         ellipsoid_render, body, atmosphere_spec, center=canvas.center
     )
-    return finish_single_body(
-        img,
+    return place_single_body(
+        image_shape,
         body_shape,
         ellipsoid_render.silhouette,
-        body_name=body_name,
         center_v=center_v,
         center_u=center_u,
-        half_extent_v=half_extent_v,
-        half_extent_u=half_extent_u,
         canvas=canvas,
-        range_km=body.range_km,
         halo=halo,
     )
 

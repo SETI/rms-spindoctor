@@ -1,38 +1,32 @@
-"""Image-side drawing of small bodies: a fine grid of their own, and point sources.
+"""Supersampling of small bodies: a body is drawn on a finer grid, then averaged back.
 
 The ellipsoid and mesh rasterizers keep a body's light to about a percent once its
 largest semi-axis spans several render pixels, but they lose or inflate the light of a
 smaller body: one a third of a pixel across can vanish, and one a pixel across can come
-out half again too bright.  So a body whose largest semi-axis is under
-:data:`FINE_GRID_SEMI_AXIS_PX` render pixels, or under :data:`RESOLVED_SEMI_AXIS_PX`
-detector pixels, is drawn by :func:`render_small_body` on a
-grid of its own, finer than the render grid by a whole factor chosen so that its
-shortest outline semi-axis spans at least :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine
-pixels, unless the
-box would then pass :data:`FINE_GRID_MAX_PIXELS` fine pixels.  Each render
-pixel then takes the mean of its fine pixels, which keeps the body's light, the fraction
-of each pixel covered by its outline, and its haze halo.
+out half again too bright.  So a body whose outline's largest semi-axis is under
+:data:`FINE_GRID_SEMI_AXIS_PX` render pixels is drawn by the same per-body path as every
+other body, on a box of its own that is a whole factor finer than the render grid
+(:func:`place_supersampled`).  The factor is chosen so that the shortest semi-axis of the
+body's outline spans at least :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels, unless
+the box would then pass :data:`FINE_GRID_MAX_PIXELS` fine pixels.  Each render pixel then
+takes the mean of its fine pixels, which keeps the body's light, the fraction of each
+pixel covered by its outline, and its haze halo (:func:`downsample_placed`).  The result
+goes over the image by the route every body takes.
 
-A body under a pixel across reaches the camera as a star does: the camera's PSF, not the
-body's outline, shapes its image.  Its light is deposited as a point mass at the
-drawing's center of light, by the deposit used for stars
-(:func:`~spindoctor.sim.render.radiance.stars.point_deposit`), so the PSF is its only
-blur, as it is a star's.  A body whose largest semi-axis is at most
-:data:`POINT_SOURCE_SEMI_AXIS_PX` detector pixels sends all of its light through the
-point mass.  One whose largest semi-axis is at least :data:`RESOLVED_SEMI_AXIS_PX`
-detector pixels sends all of it through the fine drawing, and between the two the share
-of the point mass falls linearly with the semi-axis.  Both carry the same total light, so
-the body's brightness does not jump as it grows.  The outline still covers what lies
-behind the body by its true area, whichever way its light is drawn.  Each largest
-semi-axis named here is that of the body's outline on the image
-(:func:`outline_semi_axis`), so an ellipsoid long along the line of sight counts as
-small when its outline is.
+The optics stage blurs the render grid with the camera's PSF, so the averaged drawing is
+already the image of a body under a pixel across.  Only a body too small for even the
+capped fine grid to resolve, one whose shortest semi-axis spans under
+:data:`POINT_MASS_FLOOR_SEMI_AXIS_PX` fine pixels, is replaced by a point mass at the
+center of its light, deposited as a star's is
+(:func:`~spindoctor.sim.render.radiance.stars.point_deposit`).  The outline still
+covers what lies behind the body by its true area.  Each semi-axis named here is that of
+the body's outline on the image (:func:`outline_semi_axis`), so an ellipsoid long along
+the line of sight counts as small when its outline is.
 """
 
 import math
 from collections.abc import Callable
 from dataclasses import replace
-from typing import Any
 
 import numpy as np
 
@@ -40,25 +34,24 @@ from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.placement import (
     CANVAS_MARGIN_DETECTOR_PX,
     BodyCoverage,
-    composite_halo,
+    PlacedBody,
 )
 from spindoctor.sim.render.radiance.stars import point_deposit
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.shared.ellipsoid import outline_semi_a
-from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'FINE_GRID_MAX_PIXELS',
     'FINE_GRID_SEMI_AXIS_PX',
     'FINE_GRID_TARGET_SEMI_AXIS_PX',
-    'POINT_SOURCE_SEMI_AXIS_PX',
-    'RESOLVED_SEMI_AXIS_PX',
+    'POINT_MASS_FLOOR_SEMI_AXIS_PX',
+    'downsample_placed',
     'is_small_body',
     'outline_semi_axis',
-    'point_source_share',
-    'render_small_body',
+    'place_supersampled',
 ]
 
 FINE_GRID_SEMI_AXIS_PX = 8.0
@@ -73,7 +66,7 @@ _MIN_OPEN_FRACTION = 1e-9
 FINE_GRID_MAX_PIXELS = 4_000_000
 """The most fine pixels a small body's drawing box may hold, which bounds its memory.
 
-A body whose box would need more takes a coarser factor, so its largest semi-axis spans
+A body whose box would need more takes a coarser factor, so its shortest semi-axis spans
 fewer than :data:`FINE_GRID_TARGET_SEMI_AXIS_PX` fine pixels.  The box itself is never
 larger than the image and the body together, so a box over this many render pixels,
 drawn at a factor of 1, takes no more memory than the image does.
@@ -85,15 +78,21 @@ FINE_GRID_TARGET_SEMI_AXIS_PX = 128.0
 At this size a body's drawn light is within 0.05 percent of its disc-integrated light.
 """
 
-POINT_SOURCE_SEMI_AXIS_PX = 0.5
-"""The largest semi-axis, in detector pixels, of a body drawn wholly as a point mass."""
+POINT_MASS_FLOOR_SEMI_AXIS_PX = 1.0
+"""The fewest fine pixels the shortest semi-axis may span before the body is a point mass.
 
-RESOLVED_SEMI_AXIS_PX = 1.0
-"""The smallest semi-axis, in detector pixels, of a body drawn wholly on its fine grid."""
+A rasterized outline under one pixel across has no interior to shade: its light is the
+rasterizer's coverage of the few pixels it touches, which can lose or inflate it by tens
+of percent.  So a body whose shortest semi-axis, at the factor
+:data:`FINE_GRID_MAX_PIXELS` allows, spans fewer fine pixels than this is not drawn as a
+disc: its light goes to a single point at the drawing's center of light, which is the
+position the drawing does know.  The factor reaches this floor only when a tiny body's
+halo makes the box so large that the cap holds the factor down.
+"""
 
-#: Draws one body into an image, as
-#: :func:`~spindoctor.sim.render.bodies.render.render_single_body` does.
-BodyDrawer = Callable[..., tuple[NDArrayBoolType, dict[str, Any]]]
+#: Draws a body on the box's grid, as the per-body path does; it takes the fine body,
+#: its frame shape, its center, and its grid, by keyword.
+FinePlacer = Callable[..., PlacedBody]
 
 
 def _outline_semi_axes(body: Body) -> tuple[float, float]:
@@ -132,35 +131,17 @@ def outline_semi_axis(body: Body) -> float:
     return _outline_semi_axes(body)[0]
 
 
-def is_small_body(body: Body, grid: RenderGrid) -> bool:
-    """Whether a body on the render grid is drawn on a fine grid of its own.
+def is_small_body(body: Body) -> bool:
+    """Whether a body is drawn on a fine grid of its own.
 
     Parameters:
         body: The body, its semi-axes on the render grid.
-        grid: The render grid.
 
     Returns:
         True when the largest semi-axis of its outline (:func:`outline_semi_axis`) is
-        under :data:`FINE_GRID_SEMI_AXIS_PX` render pixels, or under
-        :data:`RESOLVED_SEMI_AXIS_PX` detector pixels, so that part of its light goes
-        into a point mass however fine the render grid is.
+        under :data:`FINE_GRID_SEMI_AXIS_PX` render pixels.
     """
-    semi_axis = outline_semi_axis(body)
-    return semi_axis < FINE_GRID_SEMI_AXIS_PX or grid.to_detector(semi_axis) < RESOLVED_SEMI_AXIS_PX
-
-
-def point_source_share(semi_axis_px: float) -> float:
-    """The share of a small body's light deposited as a point mass.
-
-    Parameters:
-        semi_axis_px: The body's largest semi-axis, in detector pixels.
-
-    Returns:
-        1 at or below :data:`POINT_SOURCE_SEMI_AXIS_PX`, 0 at or above
-        :data:`RESOLVED_SEMI_AXIS_PX`, and linear in the semi-axis between them.
-    """
-    span = RESOLVED_SEMI_AXIS_PX - POINT_SOURCE_SEMI_AXIS_PX
-    return float(np.clip((RESOLVED_SEMI_AXIS_PX - semi_axis_px) / span, 0.0, 1.0))
+    return outline_semi_axis(body) < FINE_GRID_SEMI_AXIS_PX
 
 
 def _block_mean(plane: NDArrayFloatType, factor: int) -> NDArrayFloatType:
@@ -179,77 +160,46 @@ def _block_mean(plane: NDArrayFloatType, factor: int) -> NDArrayFloatType:
     return means
 
 
-def _full_plane(
-    shape: tuple[int, int], box: tuple[slice, slice], values: NDArrayFloatType, *, fill: float
-) -> NDArrayFloatType:
-    """A plane of ``shape`` holding ``fill``, with ``values`` written over ``box``.
-
-    Parameters:
-        shape: The plane's rows and columns.
-        box: Where ``values`` go.
-        values: The box-sized values.
-        fill: The value everywhere else.
-
-    Returns:
-        The plane.
-    """
-    plane = np.full(shape, fill, dtype=np.float64)
-    plane[box] = values
-    return plane
-
-
-def render_small_body(
-    img: NDArrayFloatType,
+def place_supersampled(
     body: Body,
     *,
     center_v: float,
     center_u: float,
     reach_px: float,
     body_reach_px: float,
-    draw: BodyDrawer,
-    body_streams_seed: int,
-    body_index: int,
+    place: FinePlacer,
     grid: RenderGrid,
+    image_shape: tuple[int, int],
     margin: int,
-    roll_deg: float,
     psf_sigma: float,
-) -> tuple[NDArrayBoolType, dict[str, Any]]:
-    """Draw a small body on a fine grid of its own and composite it over the image.
+) -> PlacedBody:
+    """Place a small body by drawing it on a fine grid of its own.
 
-    The body's box, laid out by :func:`_fine_layout` on whole detector pixels, is
-    drawn on a grid ``factor`` times
-    finer than the render grid by ``draw``, with every length the body states in
-    detector pixels converted through that grid.  Each render pixel of the box takes
-    the mean of its fine pixels.  A body under a pixel across then has its light, in
-    the share :func:`point_source_share` gives, moved into a point mass at the
-    drawing's center of light.  The halo goes over the image first, then the body by
-    its coverage, as :func:`~spindoctor.sim.render.bodies.placement.finish_single_body`
-    composites a body drawn on the render grid.
+    The body's box, laid out by :func:`_fine_layout` on whole detector pixels, is drawn on
+    a grid ``factor`` times finer than the render grid by ``place``, the per-body path
+    every other body takes, with every length the body states converted through that
+    grid.  :func:`downsample_placed` then brings the placed body back to the render grid.
 
     Parameters:
-        img: Image array to composite over in place.
-        body: The body, its centers and semi-axes on the render grid.
+        body: The body, its semi-axes on the render grid.
         center_v: The body center's v on the render grid, the offset applied.
         center_u: The body center's u on the render grid, the offset applied.
         reach_px: How far the body's drawing, its halo included, reaches from its
             center along either axis, in render pixels.
         body_reach_px: How far the body's outline, its relief included and its halo
             left out, reaches from its center along either axis, in render pixels.
-        draw: Draws the body on the fine grid; it takes the arguments of
-            :func:`~spindoctor.sim.render.bodies.render.render_single_body`.
-        body_streams_seed: The scene's seed for every body's random streams.
-        body_index: The body's position in the scene's body list.
+        place: Places the body on the fine grid; it takes the fine body and, by
+            keyword, ``image_shape``, ``center_v``, ``center_u``, and ``grid``.
         grid: The render grid the image is on.
+        image_shape: The image's rows and columns, the frame and its margin.
         margin: How many pixels the image extends past the frame on each side.
-        roll_deg: The planted roll the body was turned by, in degrees.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF, which
             chooses the point deposit as it does for the stars.
 
     Returns:
-        Tuple of (body_mask, body_info_dict), as
-        :func:`~spindoctor.sim.render.bodies.render.render_single_body` returns.
+        The body on the image, on the render grid.
     """
-    semi_axis, shortest_semi_axis = _outline_semi_axes(body)
+    shortest_semi_axis = _outline_semi_axes(body)[1]
     step = grid.factor
     rows, cols, factor = _fine_layout(
         center_v,
@@ -257,97 +207,125 @@ def render_small_body(
         reach_px=reach_px,
         body_reach_px=body_reach_px,
         semi_axis_px=shortest_semi_axis,
-        image_shape=(img.shape[0], img.shape[1]),
+        image_shape=image_shape,
         margin=margin,
         step=step,
     )
     box_shape = (rows.stop - rows.start, cols.stop - cols.start)
     fine_grid = RenderGrid((box_shape[0] // step, box_shape[1] // step), step * factor)
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    fine_center_v = (center_v - rows.start) * factor
+    fine_center_u = (center_u - cols.start) * factor
     fine_body = replace(
         body,
-        center_v=(center_v - rows.start) * factor,
-        center_u=(center_u - cols.start) * factor,
+        center_v=fine_center_v,
+        center_u=fine_center_u,
         semi_a_px=semi_a_px * factor,
         semi_b_px=semi_b_px * factor,
         semi_c_px=semi_c_px * factor,
     )
-    fine = np.zeros(fine_grid.shape, dtype=np.float64)
-    _fine_mask, fine_info = draw(
-        fine,
+    fine = place(
         fine_body,
-        0.0,
-        shift_u=0.0,
-        body_streams_seed=body_streams_seed,
-        body_index=body_index,
+        image_shape=fine_grid.shape,
+        center_v=fine_center_v,
+        center_u=fine_center_u,
         grid=fine_grid,
-        margin=0,
-        roll_deg=roll_deg,
-        psf_sigma=psf_sigma,
-        on_fine_grid=True,
     )
-    fine_coverage: BodyCoverage = fine_info['coverage']
-    coverage = _full_plane(
-        fine.shape, (fine_coverage.box_v, fine_coverage.box_u), fine_coverage.coverage, fill=0.0
+    deposit = (
+        point_deposit(grid, psf_sigma)
+        if shortest_semi_axis * factor < POINT_MASS_FLOOR_SEMI_AXIS_PX
+        else None
     )
-    fine_coverage_plane = coverage
-    fine_halo: HaloScreen | None = fine_info.get('halo')
-    if fine_halo is not None:
-        # The halo was composited over the empty drawing before the body, so what the
-        # body leaves open of each pixel holds the halo's glow.
-        fine -= (1.0 - coverage) * fine_halo.emission
-    light = _block_mean(fine, factor)
-    coverage = _block_mean(coverage, factor)
-    share = point_source_share(grid.to_detector(semi_axis))
+    return downsample_placed(
+        fine,
+        factor,
+        fine_shape=fine_grid.shape,
+        first=(rows.start + margin, cols.start + margin),
+        image_shape=image_shape,
+        point_mass=deposit,
+    )
+
+
+def downsample_placed(
+    fine: PlacedBody,
+    factor: int,
+    *,
+    fine_shape: tuple[int, int],
+    first: tuple[int, int],
+    image_shape: tuple[int, int],
+    point_mass: Callable[..., None] | None = None,
+) -> PlacedBody:
+    """Average a body placed on a fine box to the render grid, cut to the image.
+
+    Each render pixel takes the mean of its fine pixels for the body's light and
+    for the fraction of it the outline covers.  A halo screen takes means weighted by
+    what the body leaves open, since the halo goes over the image before the body does
+    (:func:`_open_halo_means`).  Whatever of the box lies off the image is cut away.
+
+    Parameters:
+        fine: The body placed on the fine box, whose frame is the box.
+        factor: How many fine pixels span one render pixel along each axis.
+        fine_shape: The fine box's rows and columns.
+        first: The image row and column of the box's first render pixel.
+        image_shape: The image's rows and columns.
+        point_mass: A point deposit on the render grid, as
+            :func:`~spindoctor.sim.render.radiance.stars.point_deposit` returns it,
+            when the body's light goes to a point at its center of light, or None to
+            keep the averaged drawing.
+
+    Returns:
+        The body on the image.
+    """
+    box_v, box_u = fine.coverage.box_v, fine.coverage.box_u
+    fine_light = np.zeros(fine_shape, dtype=np.float64)
+    fine_light[box_v, box_u] = fine.light
+    fine_cover = np.zeros(fine_shape, dtype=np.float64)
+    fine_cover[box_v, box_u] = fine.coverage.coverage
+    light = _block_mean(fine_light, factor)
+    cover = _block_mean(fine_cover, factor)
     total = float(np.sum(light))
-    if share > 0.0 and total > 0.0:
+    if point_mass is not None and total > 0.0:
         # The center of light, pixel centric on the box's render grid.
-        fine_v = np.arange(fine.shape[0]) + 0.5
-        fine_u = np.arange(fine.shape[1]) + 0.5
-        weight = float(np.sum(fine))
-        light_v = float(np.sum(fine.sum(axis=1) * fine_v)) / weight / factor - 0.5
-        light_u = float(np.sum(fine.sum(axis=0) * fine_u)) / weight / factor - 0.5
-        point = np.zeros_like(light)
-        point_deposit(grid, psf_sigma)(point, light_v, light_u, total=total)
-        light = share * point + (1.0 - share) * light
+        weight = float(np.sum(fine_light))
+        light_v = float(np.sum(fine_light.sum(axis=1) * (np.arange(fine_shape[0]) + 0.5)))
+        light_u = float(np.sum(fine_light.sum(axis=0) * (np.arange(fine_shape[1]) + 0.5)))
+        light = np.zeros_like(light)
+        point_mass(
+            light, light_v / weight / factor - 0.5, light_u / weight / factor - 0.5, total=total
+        )
 
     # The box on the image, cut to the image, and the same cut of the box's planes.
-    first_v, first_u = rows.start + margin, cols.start + margin
-    image_v = slice(max(first_v, 0), min(first_v + box_shape[0], img.shape[0]))
-    image_u = slice(max(first_u, 0), min(first_u + box_shape[1], img.shape[1]))
+    image_v = slice(max(first[0], 0), min(first[0] + light.shape[0], image_shape[0]))
+    image_u = slice(max(first[1], 0), min(first[1] + light.shape[1], image_shape[1]))
     if image_v.start >= image_v.stop or image_u.start >= image_u.stop:
         image_v = image_u = slice(0, 0)
     local = (
-        slice(image_v.start - first_v, image_v.stop - first_v),
-        slice(image_u.start - first_u, image_u.stop - first_u),
+        slice(image_v.start - first[0], image_v.stop - first[0]),
+        slice(image_u.start - first[1], image_u.stop - first[1]),
     )
-    body_coverage = BodyCoverage(
-        box_v=image_v, box_u=image_u, coverage=np.clip(coverage[local], 0.0, 1.0)
-    )
-    body_info: dict[str, Any] = {
-        'name': fine_info['name'],
-        'inventory': _render_inventory(fine_info['inventory'], rows=rows, cols=cols, factor=factor),
-        'coverage': body_coverage,
-    }
-    if 'pose_scatter_drawn_deg' in fine_info:
-        body_info['pose_scatter_drawn_deg'] = fine_info['pose_scatter_drawn_deg']
-    if fine_halo is not None:
-        emission, transmission = _open_halo_means(fine_halo, 1.0 - fine_coverage_plane, factor)
+    halo = None
+    if fine.halo is not None:
+        emission, transmission = _open_halo_means(fine.halo, 1.0 - fine_cover, factor)
         emission, transmission = emission[local], transmission[local]
+        emission_plane = np.zeros(image_shape, dtype=np.float64)
+        transmission_plane = np.ones(image_shape, dtype=np.float64)
+        emission_plane[image_v, image_u] = emission
+        transmission_plane[image_v, image_u] = transmission
         halo = HaloScreen(
-            emission=_full_plane(img.shape, (image_v, image_u), emission, fill=0.0),
-            transmission=_full_plane(img.shape, (image_v, image_u), transmission, fill=1.0),
+            emission=emission_plane,
+            transmission=transmission_plane,
             box_v=image_v,
             box_u=image_u,
             mask=(emission > 0.0) | (transmission < 1.0),
         )
-        composite_halo(img, halo)
-        body_info['halo'] = halo
-    view = img[image_v, image_u]
-    np.add(light[local], body_coverage.transmission * view, out=view)
-    mask = np.zeros(img.shape, dtype=np.bool_)
-    mask[image_v, image_u] = body_coverage.coverage > 0.0
-    return mask, body_info
+    return PlacedBody(
+        light=light[local],
+        coverage=BodyCoverage(
+            box_v=image_v, box_u=image_u, coverage=np.clip(cover[local], 0.0, 1.0)
+        ),
+        halo=halo,
+        extra_info=fine.extra_info,
+    )
 
 
 def _span_overlap(span: tuple[int, int], other: tuple[int, int]) -> tuple[int, int] | None:
@@ -495,28 +473,3 @@ def _open_halo_means(
         for part, fallback in zip(weighted, plain, strict=True)
     )
     return emission, transmission
-
-
-def _render_inventory(
-    fine: dict[str, float], *, rows: slice, cols: slice, factor: int
-) -> dict[str, float]:
-    """A small body's inventory entry, from the one its fine drawing gives.
-
-    Parameters:
-        fine: The inventory entry on the fine grid, whose origin is the box's corner.
-        rows: The box's rows on the render grid, in frame coordinates.
-        cols: The box's columns on the render grid, in frame coordinates.
-        factor: How many fine pixels span one render pixel along each axis.
-
-    Returns:
-        The entry on the render grid, in frame coordinates.
-    """
-    return {
-        'v_min_unclipped': rows.start + fine['v_min_unclipped'] / factor,
-        'v_max_unclipped': rows.start + fine['v_max_unclipped'] / factor,
-        'u_min_unclipped': cols.start + fine['u_min_unclipped'] / factor,
-        'u_max_unclipped': cols.start + fine['u_max_unclipped'] / factor,
-        'v_pixel_size': fine['v_pixel_size'] / factor,
-        'u_pixel_size': fine['u_pixel_size'] / factor,
-        'range': fine['range'],
-    }
