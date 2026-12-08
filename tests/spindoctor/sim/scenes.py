@@ -27,6 +27,7 @@ from spindoctor.sim.scene.idealized import CURRENT_SCHEMA_VERSION
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet, RingSystem
 from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.sim.shared.ring_projection import RingProjection
 
 __all__ = [
     'body_scene',
@@ -118,13 +119,20 @@ def render_ring_mapping(
         shape: The render-grid shape.
         ring_system: The block, which needs a ``geometry``.
         **kwargs: The keywords of :func:`render_ring_system`; the grid is a
-            detector grid of ``shape`` unless the test passes one.
+            detector grid of ``shape`` unless the test passes one, and the view is
+            orthographic at the block's opening angle and a ``node_deg`` keyword
+            (default 0) unless the test passes a ``projection``.
 
     Returns:
         The rendered maps.
     """
     kwargs.setdefault('grid', RenderGrid(shape))
-    return render_ring_system(shape, typed_ring_system(ring_system), **kwargs)
+    system = typed_ring_system(ring_system)
+    node_deg = float(kwargs.pop('node_deg', 0.0))
+    kwargs.setdefault(
+        'projection', RingProjection(float(system.geometry.opening_deg_obs), node_deg)
+    )
+    return render_ring_system(shape, system, **kwargs)
 
 
 def typed_ring_feature(feature: dict[str, Any]) -> RingFeatureEntry:

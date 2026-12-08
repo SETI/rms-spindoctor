@@ -1671,12 +1671,27 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   out across the edges than the same frame unsaturated, which is five times the
   reported sigma.
 - ``huygens_gap_catalog`` takes the Huygens gap region at 2 km/px straight from the
-  ring catalog in km, with every radial and inclination mode of its edges. The edge
-  fit lands 3.9 px off along the edges at a sigma near 0.07 px. Turning the frame by
-  the twist slides these edges about 12 px along themselves, and the ringlets'
-  inclination modes, which the navigator leaves out as the production ring model
-  does, move the answer together with it: with either one removed the fit lands
-  about 1.7 px off on the other side.
+  ring catalog in km, with every radial and inclination mode of its edges, and draws
+  it in perspective from 333,000 km. The edge fit lands 0.96 to 0.98 px off on all
+  24 draws, along the direction in which these arcs determine the fit least, at a
+  sigma near 0.2 px. The structure that the navigator
+  is never told about moves the answer along that line: with the twist removed it
+  lands 2.6 px off on the other side, with the ringlets' inclination modes removed
+  (the navigator leaves them out, as the production ring model does) 4.3 px off, and
+  with both removed 5.6 px off.
+
+The perspective projection is written in the simulator and tested against the ring
+geometry that oops computes for a real frame. For W1592117070, a wide-angle view
+of the main rings from 1.1e6 km at B = 27.5 degrees, the view built from oops's
+ring center pixel, opening angle, range, and pixel scale, with only the node angle
+fitted, places ring radii within 0.023 px RMS of oops's, measured in image pixels
+through the local radial scale, and ring longitudes within 0.008 px RMS, measured as
+arc length in the ring plane after removing one constant longitude offset. Both
+comparisons set oops's lens distortion aside. An orthographic projection
+fitted to the same radii, its center, opening angle, node, and scale all free,
+leaves 3.7 px RMS and 17 px at most. Keeping the simulator's geometry apart from
+the code used by the production ring model means that a geometry error in that
+code cannot cancel out of every simulated test.
 
 Turning a frame about the boresight slides a curved ring edge along itself by
 about the twist angle times the edge's radius of curvature on the sky. For the A

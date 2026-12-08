@@ -27,39 +27,41 @@ ring_epoch: 252460865.184
 #
 # Geometry: B = +18 deg to the observer and +10 deg to the Sun (the lit face), phase 40
 # deg, node 9 deg, with the frame centered on the ansa at 118,030 km, where the edges
-# are arcs that bow by about 30 px across the frame.  The projection is orthographic,
-# which a perspective fit to a real narrow-angle frame leaves 1.2 px RMS from (#909).
+# cross the frame diagonally as arcs that bow by about 12 px.  The projection is
+# perspective, from the system's range of 333,000 km with the optical axis through the
+# frame center, so the ring center lies about 20 deg off the axis (59,000 px at a focal
+# length of 166,500 px) and the radial scale changes across the frame.
 # The planted twist, +0.0115 deg, is the NAC's measured twist, with roll fitting off as
 # the camera ships.
 #
-# Measured outcome (2026-12-03): success at medium confidence on every draw, with the
-# fused answer 3.890 to 3.903 px from the planted offset, almost all of it along the
-# edges (dv +3.86 px, du +0.52 px), at a reported sigma of 0.068 px along v: 114.9 to 115.6
-# times the reported covariance.  RingEdgeNav gives the fused answer, and RingAnnulusNav
-# is 3.644 px off.  Two kinds of structure that the navigator is never told about make
-# the error together: the ringlets' inclination modes, drawn on the image side only
-# because the production ring model leaves them out, and the planted twist.  With either
-# one removed, RingEdgeNav lands 1.68 to 1.72 px off, along the edges the other way
-# (dv -1.68 px), still at a reported sigma of 0.07 px; with every mode removed and the
-# twist removed it is 1.70 px off, and with the Strange ringlet hidden from the
-# navigator it is 1.69 px off.  Turning the frame by the twist slides an edge of this
-# radius about 12 px along itself (the twist angle times 59,000 px), and the fit's answer
-# along these gently curved arcs is weakly determined, so the inclination modes and the
-# twist move it by pixels while the reported sigma stays near 0.07 px.  The measurement
-# covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to
-# 2808: 24 distinct draws.  The fused error is held to its band, max(0.05 px, a fifth of
-# the spread) outside the measured range, and its measure in sigmas to a band with a
-# margin of max(0.1, a fifth of its spread).
+# Measured outcome over 24 draws: success at medium confidence 0.78 on every draw.
+# The fused answer, which is RingEdgeNav's, lies 0.956 to 0.978 px from the planted
+# offset, at a reported sigma of 0.25 px along v and 0.18 px along u: 10.9 to 13.6
+# times the reported covariance.  Every miss lies along one line in the image (dv
+# +0.64 to +0.66 px, du +0.71 to +0.73 px), the direction in which these gently curved
+# arcs determine the fit least, and the reported sigma does not cover it.
+# RingAnnulusNav is 18.1 px off at confidence 0.  Structure that the navigator is never
+# told about moves the answer along that line by pixels.  On the committed draw, with
+# the planted twist removed, the answer lands 2.61 px off on the other side of the
+# planted offset; with the ringlets' inclination modes removed (they are drawn on the
+# image side only, because the production ring model leaves them out) it lands 4.26 px
+# off on the same side; and with both removed it lands 5.61 px off on the other side,
+# each at the same reported sigma.  Turning the frame by the twist slides an edge of
+# this radius about 12 px along itself (the twist angle times 59,000 px).  The
+# measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
+# noise_seed 2101 to 2808: 24 distinct draws.  The fused error is held to its band,
+# max(0.05 px, a fifth of the spread) outside the measured range, and its measure in
+# sigmas to a band with a margin of max(0.1, a fifth of its spread).
 expected:
   status: success
   confidence_tier: medium
-  known_offset_error_px: 3.897
-  known_offset_error_tol_px: 0.057
+  known_offset_error_px: 0.967
+  known_offset_error_tol_px: 0.061
   techniques:
-    # The edge fit lands about 3.9 px along the edges at a reported sigma near 0.07 px,
-    # where the ringlets' inclination modes and the planted twist move it together.
+    # The edge fit lands 0.96 to 0.98 px off along the edges at a reported sigma near
+    # 0.2 px, which does not cover the error (#1502).
     fused:
-      sigma_band: {smallest: 114.934, largest: 115.644, margin: 0.142, low: 114.792, high: 115.786}
+      sigma_band: {smallest: 10.873, largest: 13.563, margin: 0.538, low: 10.334, high: 14.102}
 artifacts:
   instrument_defaults: true
 bodies: []
@@ -73,6 +75,7 @@ ring_system:
     opening_deg_obs: 18.0
     opening_deg_sun: 10.0
     node_deg: 9.0
+    projection: perspective
   features:
   - name: CASSINI_DIVISION
     kind: ringlet

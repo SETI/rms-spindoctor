@@ -49,10 +49,13 @@ from spindoctor.sim.shared.ring import (
     compute_edge_wave_dr,
     compute_orbit_radii,
     ring_orbit,
+)
+from spindoctor.sim.shared.ring_layout import ring_feature_layout
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
     ring_plane_from_sky,
     ring_radial_scale,
 )
-from spindoctor.sim.shared.ring_layout import ring_feature_layout
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 
@@ -86,19 +89,19 @@ def _assert_all_identical(results: tuple[Any, ...], expected: tuple[Any, ...]) -
 
 
 def _plain_ring_plane_from_sky(
-    dv: Any, du: Any, *, opening_deg_obs: float, node_deg: float
+    dv: Any, du: Any, *, projection: RingProjection
 ) -> tuple[Any, Any, Any, Any]:
     """Sky offsets to ring-plane radius, longitude, x, and y."""
-    sin_b = math.sin(math.radians(opening_deg_obs))
-    node = math.radians(node_deg)
+    sin_b = math.sin(math.radians(projection.opening_deg_obs))
+    node = math.radians(projection.node_deg)
     x = du * math.cos(node) + -dv * math.sin(node)
     y = (-du * math.sin(node) + -dv * math.cos(node)) / sin_b
     return stable_hypot(x, y), np.mod(np.arctan2(y, x), 2.0 * math.pi), x, y
 
 
-def _plain_ring_radial_scale(r: Any, x: Any, y: Any, *, opening_deg_obs: float) -> Any:
+def _plain_ring_radial_scale(r: Any, x: Any, y: Any, *, projection: RingProjection) -> Any:
     """The ring-plane radial distance per image pixel."""
-    sin_b = math.sin(math.radians(opening_deg_obs))
+    sin_b = math.sin(math.radians(projection.opening_deg_obs))
     scale = np.sqrt(x * x + (y * y) / (sin_b * sin_b))
     return np.where(r > 0.0, scale / np.where(r > 0.0, r, 1.0), 1.0)
 
@@ -241,9 +244,9 @@ _COS = _decimal(-1.0, 1.0, (3, 40, 37), seed=4)
 
 def test_ring_plane_from_sky_is_its_plain_expression() -> None:
     """The ring-plane radius, longitude, x, and y have the plain expressions' bits."""
-    kwargs: dict[str, float] = {'opening_deg_obs': 31.3, 'node_deg': 17.9}
-    results = ring_plane_from_sky(_FULL, _SECOND, **kwargs)
-    expected = _plain_ring_plane_from_sky(_FULL, _SECOND, **kwargs)
+    view = RingProjection(31.3, 17.9)
+    results = ring_plane_from_sky(_FULL, _SECOND, projection=view)
+    expected = _plain_ring_plane_from_sky(_FULL, _SECOND, projection=view)
     _assert_all_identical(results, expected)
 
 
@@ -251,18 +254,20 @@ def test_ring_radial_scale_is_its_plain_expression() -> None:
     """The radial scale has the plain expression's bits, 1 where the radius is 0."""
     r = np.abs(_FULL)
     r[3, 4] = 0.0
-    result = ring_radial_scale(r, 0.3 * _FULL, 0.9 * _FULL, opening_deg_obs=31.3)
+    view = RingProjection(31.3, 0.0)
+    result = ring_radial_scale(r, 0.3 * _FULL, 0.9 * _FULL, projection=view)
     _assert_identical(
-        result, _plain_ring_radial_scale(r, 0.3 * _FULL, 0.9 * _FULL, opening_deg_obs=31.3)
+        result,
+        _plain_ring_radial_scale(r, 0.3 * _FULL, 0.9 * _FULL, projection=view),
     )
 
 
 def test_the_ring_plane_grid_is_the_whole_grid_mapped_at_once() -> None:
     """Mapped a strip of rows at a time, the grid has the whole-grid mapping's bits."""
     shape = (_GRID_STRIP_ROWS + 37, 41)
-    kwargs: dict[str, float] = {'opening_deg_obs': 23.7, 'node_deg': 11.3}
-    r, lam, radial_scale, y = _ring_plane_grid(
-        shape, center_v=150.3, center_u=20.7, with_y=True, **kwargs
+    view = RingProjection(23.7, 11.3)
+    r, lam, radial_scale, xy = _ring_plane_grid(
+        shape, center_v=150.3, center_u=20.7, projection=view, with_xy=True
     )
     v_grid, u_grid = np.meshgrid(
         np.arange(shape[0], dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX,
@@ -270,10 +275,13 @@ def test_the_ring_plane_grid_is_the_whole_grid_mapped_at_once() -> None:
         indexing='ij',
     )
     r_all, lam_all, x_all, y_all = _plain_ring_plane_from_sky(
-        v_grid - 150.3, u_grid - 20.7, **kwargs
+        v_grid - 150.3, u_grid - 20.7, projection=view
     )
-    scale_all = _plain_ring_radial_scale(r_all, x_all, y_all, opening_deg_obs=23.7)
-    _assert_all_identical((r, lam, radial_scale, y), (r_all, lam_all, scale_all, y_all))
+    scale_all = _plain_ring_radial_scale(r_all, x_all, y_all, projection=view)
+    assert xy is not None
+    _assert_all_identical(
+        (r, lam, radial_scale, xy[0], xy[1]), (r_all, lam_all, scale_all, x_all, y_all)
+    )
 
 
 def test_edge_radii_are_their_plain_expression() -> None:
@@ -436,25 +444,25 @@ _LooseFeatureBoundaries: Callable[..., Any] = FeatureBoundaries
     ('function', 'plain'),
     [
         pytest.param(
-            lambda: _loose_ring_plane_from_sky(3.1, 4.3, opening_deg_obs=30.0, node_deg=10.0),
-            lambda: _plain_ring_plane_from_sky(3.1, 4.3, opening_deg_obs=30.0, node_deg=10.0),
+            lambda: _loose_ring_plane_from_sky(3.1, 4.3, projection=RingProjection(30.0, 10.0)),
+            lambda: _plain_ring_plane_from_sky(3.1, 4.3, projection=RingProjection(30.0, 10.0)),
             id='ring_plane_from_sky_scalars',
         ),
         pytest.param(
             lambda: _loose_ring_plane_from_sky(
-                np.array(3.1), np.array(4.3), opening_deg_obs=30.0, node_deg=10.0
+                np.array(3.1), np.array(4.3), projection=RingProjection(30.0, 10.0)
             ),
             lambda: _plain_ring_plane_from_sky(
-                np.array(3.1), np.array(4.3), opening_deg_obs=30.0, node_deg=10.0
+                np.array(3.1), np.array(4.3), projection=RingProjection(30.0, 10.0)
             ),
             id='ring_plane_from_sky_0d',
         ),
         pytest.param(
             lambda: _loose_ring_plane_from_sky(
-                _COLUMN * 50.0, _ROW * 50.0, opening_deg_obs=30.0, node_deg=10.0
+                _COLUMN * 50.0, _ROW * 50.0, projection=RingProjection(30.0, 10.0)
             ),
             lambda: _plain_ring_plane_from_sky(
-                _COLUMN * 50.0, _ROW * 50.0, opening_deg_obs=30.0, node_deg=10.0
+                _COLUMN * 50.0, _ROW * 50.0, projection=RingProjection(30.0, 10.0)
             ),
             id='ring_plane_from_sky_column_and_row',
         ),
@@ -486,8 +494,8 @@ def _f32(values: np.ndarray) -> np.ndarray:
 
 def _float32_radial_scale(project: Callable[..., Any], scale: Callable[..., Any]) -> Any:
     """The radial scale of float32 offsets: a float64 radius over float32 x and y."""
-    r, _, x, y = project(_f32(_FULL), _f32(_SECOND), opening_deg_obs=31.3, node_deg=17.9)
-    return scale(r, x, y, opening_deg_obs=31.3)
+    r, _, x, y = project(_f32(_FULL), _f32(_SECOND), projection=RingProjection(31.3, 17.9))
+    return scale(r, x, y, projection=RingProjection(31.3, 0.0))
 
 
 @pytest.mark.parametrize(

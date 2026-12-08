@@ -21,6 +21,7 @@ from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.schema import parse
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
+from spindoctor.sim.shared.ring_projection import RingProjection
 
 _SIZE = 220
 
@@ -418,11 +419,10 @@ def test_an_unset_geometry_key_predicts_the_default_geometry(key: str) -> None:
         np.testing.assert_array_equal(unset_array, explicit_array)
 
 
-_RING_GRID: dict[str, float] = {
+_RING_GRID: dict[str, Any] = {
     'center_v': _SIZE / 2.0,
     'center_u': _SIZE / 2.0,
-    'opening_deg_obs': 90.0,
-    'node_deg': 0.0,
+    'projection': RingProjection(90.0, 0.0),
     'km_per_pixel': 1.0,
 }
 
@@ -462,3 +462,51 @@ def test_a_ramp_without_a_side_predicts_its_default_outer_edge() -> None:
     (radii,) = _predicted_radii(ramp)
     np.testing.assert_allclose(radii, 80.0, atol=1.5)
     assert float(np.median(radii)) == pytest.approx(80.0, abs=0.1)
+
+
+def test_an_edge_beside_the_perspective_horizon_has_finite_normals() -> None:
+    """An edge seen up to a perspective view's horizon keeps finite normals.
+
+    Seen at B = 45 degrees from 10 px, the ring plane's horizon lies 10 px above the
+    ring center, and the edges of a ringlet 200 px out run along it, where an edge
+    pixel can have a neighbor that sees past the plane.  The radius grows toward the
+    horizon, so every normal points up the frame.
+    """
+    feature = {**_feature_params(), 'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0}}
+    prediction = create_predicted_ring_feature(
+        (40, 40),
+        _typed_feature(feature),
+        center_v=20.0,
+        center_u=20.0,
+        projection=RingProjection(45.0, 0.0, distance=10.0),
+        km_per_pixel=1.0,
+    )
+    normals = np.concatenate([edge.normals_vu for edge in prediction.edges])
+    assert normals.shape[0] > 0
+    assert np.isfinite(normals).all()
+    assert (normals[:, 0] < 0.0).all()
+
+
+def test_a_border_pixel_with_no_resolved_direction_is_no_vertex() -> None:
+    """Every predicted vertex has a unit normal, and the border mask agrees with them.
+
+    Only the last row of this grid meets the ring plane, so its central border pixel
+    lacks a neighbor on the plane along either axis, and with it an outward direction.
+    """
+    feature = {**_feature_params(), 'orbit': {'a_px': 269.0, 'ae_px': 0.0, 'long_peri_deg': 0.0}}
+    prediction = create_predicted_ring_feature(
+        (40, 40),
+        _typed_feature(feature),
+        center_v=49.0,
+        center_u=20.5,
+        projection=RingProjection(45.0, 0.0, distance=10.0),
+        km_per_pixel=1.0,
+    )
+    outer = next(edge for edge in prediction.edges if edge.edge_type == 'outer')
+    assert outer.vertices_vu.tolist() == [[39.0, 14.0], [39.0, 26.0]]
+    assert not outer.mask[39, 20]
+    for edge in prediction.edges:
+        lengths = np.hypot(edge.normals_vu[:, 0], edge.normals_vu[:, 1])
+        np.testing.assert_allclose(lengths, 1.0, rtol=1e-12)
+        assert int(edge.mask.sum()) == edge.vertices_vu.shape[0]
+        assert edge.orbit_partials_px.shape[0] == edge.vertices_vu.shape[0]

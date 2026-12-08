@@ -40,6 +40,9 @@ from spindoctor.sim.shared.ring import (
     RingOrbit,
     compute_orbit_radii,
     ring_orbit,
+)
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
     ring_plane_from_sky,
     ring_sky_from_plane,
 )
@@ -106,8 +109,7 @@ def _placed_system(
     dv, du = ring_sky_from_plane(
         np.array([radius]),
         np.array([math.radians(lam_deg)]),
-        opening_deg_obs=b_obs,
-        node_deg=node_deg,
+        projection=RingProjection(b_obs, node_deg),
     )
     if axis == 'u':
         target_v, target_u = _SIZE / 2.0 + 0.5, _SIZE / 2.0 + phase
@@ -291,8 +293,7 @@ def test_moonlet_rim_is_blurred_only_once_at_oversample_4() -> None:
         (64 * os, 64 * os),
         center_v=32.0 * os,
         center_u=32.0 * os,
-        b_obs=90.0,
-        node_deg=0.0,
+        projection=RingProjection(90.0, 0.0),
         grid=RenderGrid((64, 64), os),
     )
     assert disc is not None
@@ -303,6 +304,24 @@ def test_moonlet_rim_is_blurred_only_once_at_oversample_4() -> None:
     row = 128 - v_slice.start
     column = 218 - u_slice.start
     assert coverage[row, column] == 1.0
+
+
+def test_a_moonlet_behind_a_perspective_camera_is_not_drawn() -> None:
+    """A moonlet behind the camera of a perspective view is out of view.
+
+    Seen at B = 30 degrees from 100 px, the ring-plane point 200 px out at 270 degrees
+    lies behind the camera.
+    """
+    moonlet = typed_moonlet({'a_px': 200.0, 'lam_deg': 270.0, 'radius_px': 3.0, 'amplitude': 1.0})
+    disc = moonlet_disc_coverage(
+        moonlet,
+        (64, 64),
+        center_v=32.0,
+        center_u=32.0,
+        projection=RingProjection(30.0, 0.0, distance=100.0),
+        grid=RenderGrid((64, 64)),
+    )
+    assert disc is None
 
 
 _REFERENCE_SAMPLES = 1_000_000
@@ -356,8 +375,7 @@ def _reference(system: dict[str, Any], columns: list[int], axis: str = 'u') -> N
         r, lam, _x, _y = ring_plane_from_sky(
             v - float(geometry['center_v']),
             u - float(geometry['center_u']),
-            opening_deg_obs=b_obs,
-            node_deg=float(geometry['node_deg']),
+            projection=RingProjection(b_obs, float(geometry['node_deg'])),
         )
         tau = np.zeros(r.shape, dtype=np.float64)
         for feature in system['features']:
