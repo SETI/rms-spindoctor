@@ -4936,7 +4936,8 @@ drawn orbit closed, and the spokes' outer radius exceeds their inner one.
 
 **Unset keys.** An optional key that the block leaves out takes the default its
 declaration gives. The renderer reads a typed field through
-:func:`~spindoctor.sim.scene.fields.value_or` with that default. The orbit builder
+:func:`~spindoctor.sim.scene.declare.declared_value`, which looks the default up in the
+field's declaration when the block leaves the key out. The orbit builder
 shared with the navigator-side model (:func:`~spindoctor.sim.shared.ring.ring_orbit`) reads the typed ``orbit``
 block, and the navigator-side model reads its feature's typed fields. Each default other than zero is a constant that
 the declaration and the renderer share, such as
