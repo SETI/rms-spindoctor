@@ -434,8 +434,15 @@ def test_a_perspective_view_needs_the_system_range() -> None:
         validate_sim_params(scene)
 
 
-def test_a_perspective_view_needs_a_finite_focal_length() -> None:
-    """A perspective system is refused when range_km / km_per_pixel overflows."""
+@pytest.mark.parametrize(
+    ('km_per_pixel', 'range_km'),
+    [(1.0e-300, 1.0e12), (1.0e100, 1.0e-300)],
+    ids=['overflow', 'underflow'],
+)
+def test_a_perspective_view_needs_a_finite_positive_focal_length(
+    km_per_pixel: float, range_km: float
+) -> None:
+    """A perspective system is refused when range_km / km_per_pixel overflows or underflows."""
     scene = _scene(
         {
             'geometry': {
@@ -443,11 +450,13 @@ def test_a_perspective_view_needs_a_finite_focal_length() -> None:
                 'opening_deg_sun': 20.0,
                 'projection': 'perspective',
             },
-            'km_per_pixel': 1.0e-300,
-            'range_km': 1.0e12,
+            'km_per_pixel': km_per_pixel,
+            'range_km': range_km,
         }
     )
-    with pytest.raises(SimSceneValidationError, match='focal length in pixels, to a finite value'):
+    with pytest.raises(
+        SimSceneValidationError, match='focal length in pixels, to a finite, positive value'
+    ):
         validate_sim_params(scene)
 
 

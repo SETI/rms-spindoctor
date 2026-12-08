@@ -338,6 +338,12 @@ def render_ring_system(
             for r_break in breakpoints:
                 offset = (r_break - r_sel) / scale_sel
                 inside = np.abs(offset) < FOOTPRINT_HALF_WIDTH_PX
+                if projection.perspective:
+                    # The scale is the slope of the radius at the pixel center.  Where
+                    # the footprint reaches past the ring center the radius is not
+                    # linear across it, and the slope says nothing of where a boundary
+                    # lies; those pixels lie beside the horizon, far from the rings.
+                    inside &= FOOTPRINT_HALF_WIDTH_PX * scale_sel <= r_sel
                 if bool(np.any(inside)):
                     crossing_pixels.append(box.flat(inside))
                     crossing_offsets.append(offset[inside])

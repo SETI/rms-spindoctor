@@ -562,7 +562,7 @@ class IdealizedRingSystem:
         Raises:
             RuleError: If a feature sets a ``_km`` key, or the geometry sets a perspective
                 projection, and the system leaves ``km_per_pixel`` or ``range_km`` out,
-                or if a perspective system's focal length in pixels is infinite.
+                or if a perspective system's focal length in pixels is infinite or zero.
         """
         missing = [key for key in ('km_per_pixel', 'range_km') if getattr(self, key) is None]
         if not missing:
@@ -570,10 +570,10 @@ class IdealizedRingSystem:
                 assert self.range_km is not None
                 assert self.km_per_pixel is not None
                 focal = float(self.range_km) / float(self.km_per_pixel)
-                if not math.isfinite(focal):
+                if not (math.isfinite(focal) and focal > 0.0):
                     raise RuleError(
                         'sets range_km / km_per_pixel, the perspective focal length in '
-                        f'pixels, to a finite value, not {focal}',
+                        f'pixels, to a finite, positive value, not {focal}',
                         at=('km_per_pixel',),
                         reads=('range_km', 'km_per_pixel'),
                     )

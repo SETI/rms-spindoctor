@@ -416,7 +416,10 @@ def ring_radial_scale(
 
     The change in ring-plane radius per image pixel.  Dividing a ring-plane radial
     distance by it converts the distance to image pixels, so an anti-aliased edge spans
-    a constant width on the detector whatever the foreshortening direction.
+    a constant width on the detector whatever the foreshortening direction.  It is the
+    gradient at one point, so it converts only displacements small enough for the radius
+    to stay linear across them; in perspective, beside the horizon, a pixel's footprint
+    can reach well past that.
     Orthographically it is ``sqrt(x**2 + y**2 / sin(B)**2) / r``: exactly 1 everywhere
     at ``|B| = 90``, growing toward the minor axis of an inclined ring.  In perspective
     it is the gradient of the radius at the point where each pixel's line of sight

@@ -39,7 +39,7 @@ applies its planted ``orbit_error`` truth values on its own side, before calling
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -341,7 +341,7 @@ class RingOrbit:
     edge_wave: RingEdgeWave | None = None
     inclination_modes: tuple[RingInclinationMode, ...] = ()
     height_to_radius: float = 0.0
-    height_per_radius: float = 0.0
+    height_per_radius: float = field(default=0.0, kw_only=True)
 
     def widened(self, dr: float) -> RingOrbit:
         """The same orbit shape displaced outward by ``dr`` radial units.

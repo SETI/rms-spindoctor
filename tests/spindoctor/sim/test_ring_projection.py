@@ -245,15 +245,17 @@ def test_a_pixel_above_the_plane_horizon_maps_to_an_infinite_radius() -> None:
     assert float(y[0]) == 0.0
 
 
-def test_a_point_behind_the_camera_does_not_project() -> None:
-    """A ring-plane point behind the camera gets infinite offsets, with finite steps.
+@pytest.mark.parametrize('radius', [100.0, 200.0], ids=['at the camera', 'behind the camera'])
+def test_a_point_at_or_behind_the_camera_does_not_project(radius: float) -> None:
+    """A ring-plane point at or behind the camera gets infinite offsets, with finite steps.
 
-    Edge-on from 100 px, the point 200 px out at 270 degrees lies on the line of sight
-    to the ring center, 100 px behind the camera.  The pytest configuration turns an
-    invalid floating-point operation into an error.
+    Edge-on from 100 px, the point 100 px out at 270 degrees lies in the camera's own
+    plane, and the point 200 px out, 100 px behind the camera, both on the line of sight
+    to the ring center.  The pytest configuration turns an invalid floating-point
+    operation into an error.
     """
     view = RingProjection(0.0, 0.0, distance=100.0)
-    dv, du = ring_sky_from_plane(_arr(200.0), _arr(math.radians(270.0)), projection=view)
+    dv, du = ring_sky_from_plane(_arr(radius), _arr(math.radians(270.0)), projection=view)
     assert float(dv[0]) == math.inf
     assert float(du[0]) == math.inf
 
@@ -297,7 +299,7 @@ def oops_comparison() -> _OopsComparison:
     aside, since the simulator draws distortion in its optics stage.
     """
     resources = os.environ.get('OOPS_RESOURCES', '')
-    if not resources or 'PDS3_HOLDINGS_DIR' not in os.environ:
+    if not resources or not os.environ.get('PDS3_HOLDINGS_DIR'):
         pytest.skip('the oops comparison needs SPICE and the holdings')
     holdings = os.environ['PDS3_HOLDINGS_DIR'].rstrip('/')
     obs = ObsCassiniISS.from_file(f'{holdings}/{_OOPS_FRAME}')

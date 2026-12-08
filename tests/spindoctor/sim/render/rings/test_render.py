@@ -509,3 +509,26 @@ def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
         _scene(**common, optics={'smear': [{'dv_px': 0.0, 'du_px': 0.0, 'object_class': 'rings'}]})
     )
     np.testing.assert_allclose(layered, plain, atol=1e-9)
+
+
+def test_a_bounded_ringlet_leaves_the_pixels_near_the_perspective_horizon_clear() -> None:
+    """Pixels whose footprint reaches past the ring center see no part of a small ringlet.
+
+    Seen at B = 30 degrees from 60 px, the pixel 35 rows above the ring center sees the
+    plane at a radius near 17000 px, where one image pixel spans over 100000 ring-plane
+    px.  Reading that scale as a local slope would put the ringlet's edges inside its
+    footprint, 16950 px away from it.
+    """
+    shape = (96, 97)
+    ringlet = _ringlet(22.0, 2.0, 1.0)
+    maps = render_ring_mapping(
+        shape,
+        _system([ringlet]),
+        center_v=48.0,
+        center_u=48.5,
+        projection=RingProjection(30.0, 0.0, distance=60.0),
+        grid=RenderGrid(shape),
+    )
+    np.testing.assert_array_equal(maps.intensity[:20], 0.0)
+    np.testing.assert_array_equal(maps.transmission[:20], 1.0)
+    assert not maps.mask[:20].any()
