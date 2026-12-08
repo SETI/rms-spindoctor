@@ -41,7 +41,7 @@ from spindoctor.sim.render.radiance.stars import point_deposit
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import Body
-from spindoctor.sim.shared.ellipsoid import outline_semi_a
+from spindoctor.sim.shared.ellipsoid import outline_semi_a, supersampling_scale
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -49,6 +49,7 @@ __all__ = [
     'FINE_GRID_SEMI_AXIS_PX',
     'FINE_GRID_TARGET_SEMI_AXIS_PX',
     'POINT_MASS_FLOOR_SEMI_AXIS_PX',
+    'budgeted_anti_aliasing',
     'downsample_placed',
     'is_small_body',
     'outline_semi_axis',
@@ -314,6 +315,30 @@ def _draw_fine(
         point_mass=deposit,
     )
     return placed, factor
+
+
+def budgeted_anti_aliasing(anti_aliasing: float, canvas_shape: tuple[int, int]) -> float:
+    """The anti-aliasing a fine box's drawing may use within the fine-pixel budget.
+
+    A rasterizer supersamples its canvas along each axis by the factor
+    :func:`~spindoctor.sim.shared.ellipsoid.supersampling_scale` gives, so a canvas
+    within :data:`FINE_GRID_MAX_PIXELS` still works on up to 16 times as many samples.
+    The fine factor and that expansion share one budget.
+
+    Parameters:
+        anti_aliasing: The body's anti-aliasing amount in [0, 1].
+        canvas_shape: The canvas rows and columns the body is drawn on.
+
+    Returns:
+        ``anti_aliasing`` when the expanded canvas fits the budget, and otherwise the
+        largest amount whose expanded canvas does, down to 0.
+    """
+    wanted = supersampling_scale(anti_aliasing)
+    pixels = max(canvas_shape[0] * canvas_shape[1], 1)
+    scale = max(1, min(wanted, math.isqrt(FINE_GRID_MAX_PIXELS // pixels)))
+    if scale == wanted:
+        return anti_aliasing
+    return (scale - 0.5) / 3.0 if scale > 1 else 0.0
 
 
 def downsample_placed(

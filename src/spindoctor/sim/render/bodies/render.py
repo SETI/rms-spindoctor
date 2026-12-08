@@ -49,7 +49,11 @@ from spindoctor.sim.render.bodies.placement import (
     place_single_body,
 )
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
-from spindoctor.sim.render.bodies.supersample import is_small_body, place_supersampled
+from spindoctor.sim.render.bodies.supersample import (
+    budgeted_anti_aliasing,
+    is_small_body,
+    place_supersampled,
+)
 from spindoctor.sim.render.bodies.texture import (
     albedo_spec_from_block,
     disc_texture_spec_from_block,
@@ -610,6 +614,12 @@ def _place_ellipsoid_body(
     # The silhouette comes back separately from the radiance: a transit umbra or a
     # zero-albedo spot renders black but still belongs to the body.
     ellipsoid_spec = _ellipsoid_spec(body, seeds, roll_deg=roll_deg)
+    if box_drawing:
+        # A fine box's drawing counts the rasterizer's own supersampling in its budget.
+        ellipsoid_spec = replace(
+            ellipsoid_spec,
+            anti_aliasing=budgeted_anti_aliasing(ellipsoid_spec.anti_aliasing, canvas.shape),
+        )
     crater_fill = value_or(body.crater_fill, 0.0)
     crater_canvas = canvas
     if roll_deg != 0.0 and crater_fill > 0.0:

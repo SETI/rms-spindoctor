@@ -40,6 +40,7 @@ from spindoctor.sim.render.bodies.placement import (
     place_single_body,
 )
 from spindoctor.sim.render.bodies.relief import ReliefField, synthesize_relief_field
+from spindoctor.sim.render.bodies.supersample import budgeted_anti_aliasing
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import (
@@ -319,6 +320,9 @@ def place_mesh_body(
     )
     if canvas.is_empty:
         return PlacedBody.unseen(extra_info=extra_info)
+    if box_drawing:
+        # A fine box's drawing counts the rasterizer's own supersampling in its budget.
+        anti_aliasing = budgeted_anti_aliasing(anti_aliasing, canvas.shape)
     draw = (
         _render_mesh_shape_cached
         if canvas.on_frame and not box_drawing

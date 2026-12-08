@@ -18,6 +18,7 @@ from tests.spindoctor.sim.scenes import body_scene, disc_body, star_entry, typed
 from spindoctor.sim.render.bodies import mesh as body_mesh
 from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
+from spindoctor.sim.render.bodies.ellipsoid import render_ellipsoid_body
 from spindoctor.sim.render.bodies.placement import (
     LARGE_DRAWINGS_KEPT,
     BodyCanvas,
@@ -41,6 +42,7 @@ from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import RenderGrid, SimFrame, new_sim_frame
 from spindoctor.sim.scene.validate import parse_body
+from spindoctor.sim.shared.ellipsoid import supersampling_scale
 
 _SIZE = 32
 # A center off the pixel grid, so the drawing's sub-pixel placement is exercised.
@@ -470,3 +472,36 @@ def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
     covered = int(np.count_nonzero(info['coverage'].coverage))
     assert lit == covered
     assert float(image.max()) < 2.0
+
+
+def test_a_fine_box_at_factor_one_keeps_the_rasterizers_working_grid_within_the_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A wide halo's box at fine factor 1 is rasterized on at most the fine-pixel budget."""
+    work: list[int] = []
+    drawn = render_ellipsoid_body
+
+    def recording_draw(shape: tuple[int, int], *args: Any, **kwargs: Any) -> Any:
+        """The ellipsoid drawing, its working grid's size recorded."""
+        spec = args[1]
+        scale = supersampling_scale(spec.anti_aliasing)
+        work.append(shape[0] * shape[1] * scale**2)
+        return drawn(shape, *args, **kwargs)
+
+    monkeypatch.setattr(render_module, 'render_ellipsoid_body', recording_draw)
+    _frame(
+        body_scene(
+            1.0,
+            size=1024,
+            body={
+                'center_v': 512.37,
+                'center_u': 512.81,
+                'phase_angle': 30.0,
+                'illumination_angle': 30.0,
+                'photometric_law': 'lambert',
+                'atmosphere': {'scale_height_px': 100.0, 'tau_ref': 1.0},
+            },
+        )
+    )
+    assert work
+    assert max(work) <= FINE_GRID_MAX_PIXELS
