@@ -256,3 +256,11 @@ def test_footprints_split_in_batches_give_the_same_transmission(
     monkeypatch.setattr(shadows_module, '_FOOTPRINT_BATCH', 7)
     batched, _, _ = _meridian_transmission()
     np.testing.assert_array_equal(batched, whole)
+
+
+def test_sun_in_the_ring_plane_has_exactly_zero_elevation() -> None:
+    """A Sun along the node comes out of the trigonometry in the plane, not a few ulp off."""
+    frame = ring_frame(opening_deg_obs=30.0, node_deg=0.0)
+    sun = ring_sun(sun_direction(illumination_angle_deg=90.0, phase_angle_deg=90.0), frame)
+    assert sun.z == 0.0
+    assert sun.mu0 == 0.0

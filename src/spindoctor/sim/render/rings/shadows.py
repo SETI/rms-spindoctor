@@ -194,6 +194,9 @@ class RingSun:
         return abs(self.z)
 
 
+_COPLANAR_TOLERANCE = 1e-12
+
+
 def ring_sun(sun: Vec3, frame: RingFrame) -> RingSun:
     """Return the Sun's direction in a ring frame.
 
@@ -205,6 +208,9 @@ def ring_sun(sun: Vec3, frame: RingFrame) -> RingSun:
         The direction in the ring frame.
     """
     x, y, z = frame.to_ring(sun)
+    if abs(z) < _COPLANAR_TOLERANCE:
+        # A Sun in the ring plane comes out of the trigonometry a few ulp off it.
+        z = 0.0
     return RingSun(x=x, y=y, z=z)
 
 
