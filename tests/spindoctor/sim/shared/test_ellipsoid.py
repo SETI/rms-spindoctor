@@ -347,7 +347,20 @@ def test_render_lambert_ellipsoid_is_dark_on_the_night_side() -> None:
 
 
 def test_coverage_is_the_fully_lit_silhouette() -> None:
-    """The coverage, which ignores the light, is the outline a face-on render draws."""
+    """The coverage, which ignores the light, is above 0 on the outline a face-on render draws."""
     projection = _tilted_body(anti_aliasing=1.0)
     face_on = render_lambert_ellipsoid(projection, illumination_angle=0.0, phase_angle=0.0)
-    assert np.array_equal(ellipsoid_coverage(projection), face_on > 0.0)
+    assert np.array_equal(ellipsoid_coverage(projection) > 0.0, face_on > 0.0)
+
+
+def test_coverage_is_the_share_of_subpixels_inside_the_limb() -> None:
+    """A limb pixel's coverage is the share of its 4 by 4 subpixel centers inside the limb.
+
+    The radius-10 circle is centered at (16.0, 16.5), so its right limb runs through the
+    middle of column 26 on row 16: the subpixel centers at u = 26.125 and 26.375 lie
+    inside it, and those at 26.625 and 26.875 outside, on each of the four subrows.
+    """
+    projection = project_ellipsoid(
+        (32, 32), (16.0, 16.5), 10.0, semi_b_px=10.0, semi_c_px=10.0, anti_aliasing=1.0
+    )
+    assert float(ellipsoid_coverage(projection)[16, 26]) == 0.5

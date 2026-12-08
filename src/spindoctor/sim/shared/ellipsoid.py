@@ -719,29 +719,35 @@ def render_lambert_ellipsoid(
     return np.clip(intensity, 0.0, 1.0)
 
 
-def ellipsoid_coverage(projection: EllipsoidProjection) -> NDArrayBoolType:
-    """The pixels an ellipsoid's outline touches, lit or not.
+def ellipsoid_coverage(projection: EllipsoidProjection) -> NDArrayFloatType:
+    """The share of each pixel that an ellipsoid's outline covers, lit or not.
 
-    A pixel is covered when the center of any of its ``aa_scale`` by ``aa_scale``
-    subpixels lies strictly inside the limb.  Those are exactly the pixels where
-    :func:`render_lambert_ellipsoid` averages at least one subpixel of the visible
-    hemisphere, so this is the silhouette that render draws, night side included.
+    The share is the fraction of the pixel's ``aa_scale`` by ``aa_scale`` subpixels
+    whose centers lie strictly inside the limb: 1 inside the disc, a fraction on the
+    limb, and 0 off the body.  The pixels where it is above 0 are exactly the pixels
+    where :func:`render_lambert_ellipsoid` averages at least one subpixel of the
+    visible hemisphere, so they form the silhouette that render draws, night side
+    included.  The coverage of the mesh renderer has the same meaning.
 
     Parameters:
         projection: The ellipsoid's projection onto its grid, whose dimensions must
             be multiples of ``aa_scale``, as :func:`project_ellipsoid` builds them.
 
     Returns:
-        The boolean silhouette on the grid the caller stated the geometry on: the
+        The coverage in [0, 1] on the grid the caller stated the geometry on: the
         projection's grid divided by ``aa_scale`` along each axis.
     """
+    # The inside test stays boolean until the block mean, so the supersampled grid is
+    # never copied to float64.
     inside = projection.ellipse_dist_sq < 1.0
     scale = projection.aa_scale
-    if scale > 1:
-        rows, cols = inside.shape
-        inside = inside.reshape(rows // scale, scale, cols // scale, scale).any(axis=(1, 3))
-    covered: NDArrayBoolType = np.asarray(inside, dtype=bool)
-    return covered
+    if scale == 1:
+        return inside.astype(np.float64)
+    rows, cols = inside.shape
+    coverage: NDArrayFloatType = inside.reshape(rows // scale, scale, cols // scale, scale).mean(
+        axis=(1, 3), dtype=np.float64
+    )
+    return coverage
 
 
 def ellipsoid_lit(
