@@ -264,3 +264,18 @@ def test_sun_in_the_ring_plane_has_exactly_zero_elevation() -> None:
     sun = ring_sun(sun_direction(illumination_angle_deg=90.0, phase_angle_deg=90.0), frame)
     assert sun.z == 0.0
     assert sun.mu0 == 0.0
+
+
+def test_sun_barely_above_the_ring_plane_keeps_its_elevation() -> None:
+    """A real elevation far above roundoff is not snapped to the plane."""
+    frame = ring_frame(opening_deg_obs=1e-11, node_deg=0.0)
+    sun = ring_sun(sun_direction(illumination_angle_deg=0.0, phase_angle_deg=0.0), frame)
+    assert sun.z == pytest.approx(math.sin(math.radians(1e-11)), rel=1e-6)
+
+
+@pytest.mark.parametrize('opening', [30.0, 90.0])
+def test_sun_in_the_plane_is_exact_for_face_on_and_tilted_rings(opening: float) -> None:
+    """Coplanar Suns snap to zero at both a tilted and a face-on opening."""
+    frame = ring_frame(opening_deg_obs=opening, node_deg=0.0)
+    sun = ring_sun(sun_direction(illumination_angle_deg=90.0, phase_angle_deg=90.0), frame)
+    assert sun.z == 0.0

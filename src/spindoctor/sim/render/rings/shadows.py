@@ -194,7 +194,7 @@ class RingSun:
         return abs(self.z)
 
 
-_COPLANAR_TOLERANCE = 1e-12
+_COPLANAR_TOLERANCE = 4e-16
 
 
 def ring_sun(sun: Vec3, frame: RingFrame) -> RingSun:
