@@ -281,3 +281,29 @@ def test_a_small_cratered_body_keeps_its_surface_when_it_moves() -> None:
     cratered = light(15.7, crater_fill=0.5)
     assert cratered != pytest.approx(light(15.7, crater_fill=0.0), rel=1e-3)
     assert light(15.9, crater_fill=0.5) == pytest.approx(cratered, rel=1e-9)
+
+
+def test_an_ellipsoid_long_along_the_line_of_sight_is_drawn_by_its_outline() -> None:
+    """An ellipsoid 0.1 px across and 16 px deep gives the light of one 400 times larger.
+
+    Its outline is a disc 0.1 px across, so it is drawn as a small body, and its light
+    scales with the outline's area.
+    """
+
+    def light(scale: float, size: int) -> float:
+        """The light of the ellipsoid scaled by ``scale`` in a frame ``size`` px square."""
+        scene = body_scene(
+            0.05 * scale,
+            size=size,
+            body={
+                'center_v': size / 2.0 - 0.63,
+                'center_u': size / 2.0 + 0.81,
+                'phase_angle': 0.0,
+                'illumination_angle': 0.0,
+                'photometric_law': 'lambert',
+                'semi_c_px': 8.0 * scale,
+            },
+        )
+        return float(np.sum(_frame(scene).signal))
+
+    assert light(1.0, _SIZE) == pytest.approx(light(400.0, 2 * _SIZE) / 400.0**2, rel=0.02)

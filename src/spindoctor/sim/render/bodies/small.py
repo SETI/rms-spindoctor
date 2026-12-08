@@ -22,7 +22,10 @@ point mass.  One whose largest semi-axis is at least :data:`RESOLVED_SEMI_AXIS_P
 detector pixels sends all of it through the fine drawing, and between the two the share
 of the point mass falls linearly with the semi-axis.  Both carry the same total light, so
 the body's brightness does not jump as it grows.  The outline still covers what lies
-behind the body by its true area, whichever way its light is drawn.
+behind the body by its true area, whichever way its light is drawn.  Each largest
+semi-axis named here is that of the body's outline on the image
+(:func:`outline_semi_axis`), so an ellipsoid long along the line of sight counts as
+small when its outline is.
 """
 
 import math
@@ -40,7 +43,9 @@ from spindoctor.sim.render.bodies.placement import (
 )
 from spindoctor.sim.render.radiance.stars import point_deposit
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import Body
+from spindoctor.sim.shared.ellipsoid import outline_semi_a
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -50,6 +55,7 @@ __all__ = [
     'POINT_SOURCE_SEMI_AXIS_PX',
     'RESOLVED_SEMI_AXIS_PX',
     'is_small_body',
+    'outline_semi_axis',
     'point_source_share',
     'render_small_body',
 ]
@@ -89,6 +95,28 @@ RESOLVED_SEMI_AXIS_PX = 1.0
 BodyDrawer = Callable[..., tuple[NDArrayBoolType, dict[str, Any]]]
 
 
+def outline_semi_axis(body: Body) -> float:
+    """The largest semi-axis of a body's outline on the image.
+
+    An ellipsoid's outline has semi-axis b and the semi-axis the pole projects to, which
+    the sub-observer latitude foreshortens
+    (:func:`~spindoctor.sim.shared.ellipsoid.outline_semi_a`), so the axis along the
+    line of sight does not count.  A mesh body's outline is known only once its mesh is
+    built, so its largest semi-axis stands in.
+
+    Parameters:
+        body: The body, its semi-axes on the render grid.
+
+    Returns:
+        The largest semi-axis of the outline, in render pixels.
+    """
+    semi_a, semi_b, semi_c = body.semi_axes_px()
+    if body.shape_model == 'polyhedral_mesh':
+        return max(semi_a, semi_b, semi_c)
+    sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
+    return max(outline_semi_a(semi_a, semi_c, sub_observer_lat), semi_b)
+
+
 def is_small_body(body: Body, grid: RenderGrid) -> bool:
     """Whether a body on the render grid is drawn on a fine grid of its own.
 
@@ -97,11 +125,12 @@ def is_small_body(body: Body, grid: RenderGrid) -> bool:
         grid: The render grid.
 
     Returns:
-        True when its largest semi-axis is under :data:`FINE_GRID_SEMI_AXIS_PX` render
-        pixels, or under :data:`RESOLVED_SEMI_AXIS_PX` detector pixels, so that part of
-        its light goes into a point mass however fine the render grid is.
+        True when the largest semi-axis of its outline (:func:`outline_semi_axis`) is
+        under :data:`FINE_GRID_SEMI_AXIS_PX` render pixels, or under
+        :data:`RESOLVED_SEMI_AXIS_PX` detector pixels, so that part of its light goes
+        into a point mass however fine the render grid is.
     """
-    semi_axis = max(body.semi_axes_px())
+    semi_axis = outline_semi_axis(body)
     return semi_axis < FINE_GRID_SEMI_AXIS_PX or grid.to_detector(semi_axis) < RESOLVED_SEMI_AXIS_PX
 
 
@@ -205,7 +234,7 @@ def render_small_body(
         Tuple of (body_mask, body_info_dict), as
         :func:`~spindoctor.sim.render.bodies.render.render_single_body` returns.
     """
-    semi_axis = max(body.semi_axes_px())
+    semi_axis = outline_semi_axis(body)
     step = grid.factor
     rows, cols, factor = _fine_layout(
         center_v,
