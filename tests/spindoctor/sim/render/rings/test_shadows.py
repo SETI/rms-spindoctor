@@ -270,7 +270,7 @@ def test_sun_barely_above_the_ring_plane_keeps_its_elevation() -> None:
     """A real elevation far above roundoff is not snapped to the plane."""
     frame = ring_frame(opening_deg_obs=1e-11, node_deg=0.0)
     sun = ring_sun(sun_direction(illumination_angle_deg=0.0, phase_angle_deg=0.0), frame)
-    assert sun.z == pytest.approx(math.sin(math.radians(1e-11)), rel=1e-6)
+    assert sun.z == pytest.approx(math.sin(math.radians(1e-11)), rel=1e-6, abs=0.0)
 
 
 @pytest.mark.parametrize('opening', [30.0, 90.0])
