@@ -28,7 +28,7 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
-from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid
+from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid, sun_for_ring_elevation
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
@@ -585,4 +585,47 @@ def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
     layered, _m1 = render_scene(
         _scene(**common, optics={'smear': [{'dv_px': 0.0, 'du_px': 0.0, 'object_class': 'rings'}]})
     )
+    np.testing.assert_allclose(layered, plain, atol=1e-9)
+
+
+def _ring_planet_scene(*, planet: bool, smear: bool) -> dict[str, Any]:
+    """A planet of radius 15 px inside a ringlet at 20 to 26 px, seen from 30 degrees
+    above the rings and lit from 20 degrees below them, so the rings shadow the planet's
+    visible face when the ring system gives the planet."""
+    illumination, phase = sun_for_ring_elevation(opening_deg_obs=30.0, opening_deg_sun=-20.0)
+    body = disc_body(
+        48.0,
+        48.0,
+        15.0,
+        name='SATURN',
+        illumination_angle=illumination,
+        phase_angle=phase,
+        range_km=1.0e6,
+        sub_observer_lat_deg=30.0,
+        rotation_z=180.0,
+    )
+    keys: dict[str, Any] = {'range_km': 1.0e6, 'km_per_pixel': 1000.0}
+    if planet:
+        keys['planet'] = 'SATURN'
+    scene: dict[str, Any] = {
+        'sun': {'illumination_angle': illumination, 'phase_angle': phase},
+        'bodies': [body],
+        'ring_system': _system([_ringlet(20.0, 6.0, 1.0)], b_obs=30.0, **keys),
+    }
+    if smear:
+        scene['optics'] = {'smear': [{'dv_px': 0.0, 'du_px': 0.0, 'object_class': 'rings'}]}
+    return _scene(**scene)
+
+
+def test_the_ring_planet_scene_carries_the_rings_shadow() -> None:
+    """Giving the ring system its planet changes the render: the rings shadow the planet."""
+    shadowed, _ = render_scene(_ring_planet_scene(planet=True, smear=False))
+    unshadowed, _ = render_scene(_ring_planet_scene(planet=False, smear=False))
+    assert float(np.max(np.abs(shadowed - unshadowed))) > 0.0
+
+
+def test_differential_smear_layers_keep_the_rings_shadow_on_the_planet() -> None:
+    """A zero-vector rings smear reproduces the composite of a planet in its rings' shadow."""
+    plain, _ = render_scene(_ring_planet_scene(planet=True, smear=False))
+    layered, _ = render_scene(_ring_planet_scene(planet=True, smear=True))
     np.testing.assert_allclose(layered, plain, atol=1e-9)

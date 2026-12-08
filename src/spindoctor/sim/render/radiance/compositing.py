@@ -28,6 +28,7 @@ from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.placement import BodyCoverage, UncoveredFraction
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.rings.render import RingSystemMaps
+from spindoctor.sim.render.rings.shadows import RingShadowCaster
 from spindoctor.sim.render.roll import Pointing
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.errors import SimSceneValidationError
@@ -431,10 +432,6 @@ class _Stack:
         frame = self.frame
         composite = self.composite
         pointing = self.pointing
-        maps = composite.ring_maps
-        caster = None if maps is None else maps.shadow_caster
-        if caster is not None and placed.body.name_at(placed.index).upper() != caster.planet_name:
-            caster = None
         body_mask, body_info = render_single_body(
             frame.signal,
             placed.body,
@@ -445,7 +442,7 @@ class _Stack:
             grid=frame.grid,
             margin=frame.margin,
             roll_deg=pointing.roll_deg,
-            ring_shadow=caster,
+            ring_shadow=_ring_shadow_on(composite, placed),
         )
         if self.keep_steps:
             composite.steps.append(step_index)
@@ -634,6 +631,7 @@ def bodies_and_rings_layers(
             grid=frame.grid,
             margin=frame.margin,
             roll_deg=pointing.roll_deg,
+            ring_shadow=_ring_shadow_on(composite, placed),
         )
         halo: HaloScreen | None = body_info.get('halo')
         if halo is not None:
@@ -642,6 +640,23 @@ def bodies_and_rings_layers(
         coverage: BodyCoverage = body_info['coverage']
         rings_layer[coverage.box_v, coverage.box_u] *= coverage.transmission
     return bodies_layer, rings_layer
+
+
+def _ring_shadow_on(composite: Composite, placed: PlacedBody) -> RingShadowCaster | None:
+    """Return the rings' shadow caster when a body is the planet the rings circle.
+
+    Parameters:
+        composite: The composite, which holds the ring maps.
+        placed: The body.
+
+    Returns:
+        The caster, or None when the body is another one or the rings cast no shadow.
+    """
+    maps = composite.ring_maps
+    caster = None if maps is None else maps.shadow_caster
+    if caster is None or placed.body.name_at(placed.index).upper() != caster.planet_name:
+        return None
+    return caster
 
 
 def _halo_in_frame(halo: HaloScreen, frame_box: tuple[slice, slice]) -> HaloScreen:

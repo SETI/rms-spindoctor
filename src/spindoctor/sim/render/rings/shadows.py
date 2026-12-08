@@ -28,8 +28,8 @@ shadow, from its signed distance to the boundary in pixels.
 **The rings' shadow on the planet.**  A point on the planet that faces the Sun from the
 far side of the ring plane receives the sunlight that crosses the rings, attenuated by
 ``exp(-tau / mu0)``, where ``tau`` is the optical depth where the ray to the Sun crosses
-the ring plane and ``mu0`` is the sine of the Sun's elevation.  A pixel whose ray
-crossing spans a ring boundary averages the attenuation over its radial footprint,
+the ring plane and ``mu0`` is the absolute sine of the Sun's elevation.  A pixel whose
+ray crossing spans a ring boundary averages the attenuation over its radial footprint,
 split at each boundary, so a pixel 30% behind an opaque ringlet keeps 70% of its light.
 The optical depth is the rings' own, propeller lobes included, and the rings lie in the
 ring plane: the height of an inclination mode is left out of the ray's crossing.
