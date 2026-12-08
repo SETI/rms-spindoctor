@@ -4500,11 +4500,13 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :width: 45%
    :align: center
 
-   A planet and its rings on a Cassini WAC frame, seen 20 degrees above the ring plane
-   with the Sun at a phase angle of 50 degrees. The display stretch brings out the
-   rings on the face the camera sees. The planet is lit from the right, so its shadow
-   falls across the far side of the rings to its left and cuts each ring short at a
-   different longitude. The rings shadow the planet in a dark band just south of them.
+   A planet and its rings on a Cassini WAC frame, drawn in perspective from 20 degrees
+   above the ring plane with the Sun at a phase angle of 50 degrees. The rings are
+   bright enough to read at about half the brightness of the planet's lit disc, and the
+   display stretch leaves the planet's shading unclipped. The planet is lit from the
+   right, so its shadow falls across the far side of the rings to its left and cuts each
+   ring short at a different longitude. The rings shadow the planet in a dark band just
+   south of them.
 
 .. figure:: _sim_images/star_field.png
    :width: 45%
