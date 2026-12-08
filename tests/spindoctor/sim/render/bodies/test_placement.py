@@ -22,6 +22,7 @@ from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane, crater_plan
 from spindoctor.sim.render.bodies.placement import (
     LARGE_DRAWINGS_KEPT,
     BodyCoverage,
+    PlacedBody,
     body_canvas,
     composite_body,
     place_single_body,
@@ -518,3 +519,36 @@ def test_a_body_covers_its_own_halo() -> None:
     )
     composite_body(img, placed)
     assert float(img[16, 16]) == 0.5
+
+
+def test_a_placed_body_cannot_write_through_to_the_cached_drawing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The light of a body drawn at the reference center is read-only, so a write fails."""
+    seen: list[PlacedBody] = []
+    real = composite_body
+
+    def spy(img: NDArrayFloatType, placed: PlacedBody) -> Any:
+        """Record the placed body, then composite it."""
+        seen.append(placed)
+        return real(img, placed)
+
+    monkeypatch.setattr(body_render, 'composite_body', spy)
+    body_render.clear_ellipsoid_shape_caches()
+    image = np.zeros((64, 64))
+    body = parse_body(
+        {
+            'name': 'b',
+            'center_v': 32.0,
+            'center_u': 32.0,
+            'semi_a_px': 20.0,
+            'semi_b_px': 20.0,
+            'semi_c_px': 20.0,
+            'photometric_law': 'lommel_seeliger',
+        }
+    )
+    render_single_body(
+        image, body, 0.0, shift_u=0.0, body_streams_seed=1, grid=RenderGrid(image.shape)
+    )
+    with pytest.raises(ValueError, match='read-only'):
+        seen[0].light[...] = 0.0

@@ -418,3 +418,31 @@ def test_a_lumpy_small_mesh_body_is_drawn_whole() -> None:
         return float(np.sum(_frame(scene).signal))
 
     assert light(1.0, _SIZE) == pytest.approx(light(10.0, 5 * _SIZE) / 100.0, rel=5e-3)
+
+
+def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
+    """A mesh 6 px across and 0.001 px deep is not a point mass: its light fills its disc."""
+    image = np.zeros((_SIZE, _SIZE))
+    params = {
+        'name': 'm',
+        'center_v': 16.5,
+        'center_u': 16.5,
+        'semi_a_px': 3.0,
+        'semi_b_px': 3.0,
+        'semi_c_px': 0.001,
+        'shape_model': 'polyhedral_mesh',
+        'phase_angle': 0.0,
+    }
+    _mask, info = render_single_body(
+        image,
+        parse_body(params),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=1,
+        grid=RenderGrid(image.shape),
+        psf_sigma=1.0,
+    )
+    lit = int(np.count_nonzero(image))
+    covered = int(np.count_nonzero(info['coverage'].coverage))
+    assert lit == covered
+    assert float(image.max()) < 2.0

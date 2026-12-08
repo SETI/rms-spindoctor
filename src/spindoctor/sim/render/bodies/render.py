@@ -33,6 +33,7 @@ from spindoctor.sim.render.bodies.ellipsoid import (
 )
 from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane
 from spindoctor.sim.render.bodies.mesh import (
+    mesh_body_outline_shortest,
     mesh_body_reach,
     place_mesh_body,
     render_single_mesh_body,
@@ -389,6 +390,9 @@ def render_single_body(
         )
         placed = place_supersampled(
             body,
+            shortest_semi_axis_px=_small_body_shortest_semi_axis(
+                body, body_streams_seed=body_streams_seed, body_index=body_index
+            ),
             center_v=center_v,
             center_u=center_u,
             reach_px=reach_px,
@@ -648,6 +652,33 @@ def _place_ellipsoid_body(
         center_u=center_u,
         canvas=canvas,
         halo=halo,
+    )
+
+
+def _small_body_shortest_semi_axis(
+    body: Body, *, body_streams_seed: int, body_index: int
+) -> float | None:
+    """The shortest semi-axis of a small mesh body's posed outline, or None.
+
+    A mesh's third axis is its depth at zero pose, not its shortest outline axis, so the
+    posed envelope says how resolved the body is.  An ellipsoid's outline is known from
+    its own fields, so it returns None.
+
+    Parameters:
+        body: The body, on the render grid.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: The body's position in the scene's body list.
+
+    Returns:
+        The shortest semi-axis in render pixels, or None to take it from the body.
+    """
+    if body.shape_model != 'polyhedral_mesh':
+        return None
+    return mesh_body_outline_shortest(
+        body,
+        semi_axes_px=body.semi_axes_px(),
+        body_streams_seed=body_streams_seed,
+        body_index=body_index,
     )
 
 

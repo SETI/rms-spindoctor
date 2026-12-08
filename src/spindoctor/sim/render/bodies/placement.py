@@ -78,7 +78,7 @@ LARGE_DRAWINGS_KEPT = 2
 A canvas reaching past the frame changes whenever the body moves, so an offset sweep
 never reuses a drawing, and each drawing is about the size of the frame.  A supersampled
 small body is drawn on a box of its own at up to
-:data:`~spindoctor.sim.render.bodies.supersample.SUPERSAMPLE_MAX_PIXELS` pixels.  Both
+:data:`~spindoctor.sim.render.bodies.supersample.FINE_GRID_MAX_PIXELS` pixels.  Both
 stay out of the cache of shapes drawn on the frame.  The radiance stage draws every body
 twice for a scene that smears each layer apart, once for the composite and once for the
 layers, so two drawings serve a scene with one such body drawn twice, or with two small
@@ -426,7 +426,11 @@ def place_single_body(
     positioned_halo = (
         None if halo is None else _position_halo(halo, canvas, frame_shape, dv=dv, du=du)
     )
-    return PlacedBody(light=positioned_body[box], coverage=coverage, halo=positioned_halo)
+    # For a body drawn on the frame at the reference center the light is a view of the
+    # cached drawing, so the view is read-only: a write would reach the next render.
+    light = positioned_body[box]
+    light.flags.writeable = False
+    return PlacedBody(light=light, coverage=coverage, halo=positioned_halo)
 
 
 def composite_body(img: NDArrayFloatType, placed: PlacedBody) -> NDArrayBoolType:

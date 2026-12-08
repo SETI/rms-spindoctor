@@ -53,12 +53,14 @@ from spindoctor.sim.shared.mesh import (
     MeshBodyRender,
     MeshBodySpec,
     make_irregular_mesh,
+    mesh_envelope_outline_semi_axes,
     render_polyhedral_body,
 )
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'clear_mesh_shape_caches',
+    'mesh_body_outline_shortest',
     'mesh_body_reach',
     'place_mesh_body',
     'render_single_mesh_body',
@@ -393,6 +395,33 @@ def mesh_body_reach(
         relief_rms=value_or(body.limb_relief_rms, 0.0),
         relief_corr_deg=value_or(body.limb_relief_corr_deg, DEFAULT_LIMB_RELIEF_CORR_DEG),
     )
+
+
+def mesh_body_outline_shortest(
+    body: Body,
+    *,
+    semi_axes_px: tuple[float, float, float],
+    body_streams_seed: int,
+    body_index: int,
+) -> float:
+    """The shortest semi-axis of the outline a mesh body casts on the image.
+
+    The outline is that of the body's ellipsoidal envelope at the pose the body is drawn
+    at, the drawn pose scatter included, so a body whose short axis points along the line
+    of sight is as wide as its other two axes.
+
+    Parameters:
+        body: The body.
+        semi_axes_px: The semi-axes a, b, and c of the body's ellipsoidal envelope, in
+            render pixels.
+        body_streams_seed: The scene's seed for every body's random streams.
+        body_index: Stable index of this body in the scene's body list.
+
+    Returns:
+        The shortest semi-axis of the outline, in render pixels.
+    """
+    streams = _draw_mesh_streams(body, body_streams_seed=body_streams_seed, body_index=body_index)
+    return mesh_envelope_outline_semi_axes(semi_axes_px, streams.mesh)[1]
 
 
 def _mesh_reach(

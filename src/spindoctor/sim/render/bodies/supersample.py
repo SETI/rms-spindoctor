@@ -172,6 +172,7 @@ def place_supersampled(
     image_shape: tuple[int, int],
     margin: int,
     psf_sigma: float,
+    shortest_semi_axis_px: float | None = None,
 ) -> PlacedBody:
     """Place a small body by drawing it on a fine grid of its own.
 
@@ -195,11 +196,16 @@ def place_supersampled(
         margin: How many pixels the image extends past the frame on each side.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF, which
             chooses the point deposit as it does for the stars.
+        shortest_semi_axis_px: The shortest semi-axis of the body's outline, in render
+            pixels, when the caller knows it better than the body's own semi-axes say, as
+            it does for a posed mesh; None to take it from the body.
 
     Returns:
         The body on the image, on the render grid.
     """
-    shortest_semi_axis = _outline_semi_axes(body)[1]
+    shortest_semi_axis = (
+        _outline_semi_axes(body)[1] if shortest_semi_axis_px is None else shortest_semi_axis_px
+    )
     step = grid.factor
     rows, cols, factor = _fine_layout(
         center_v,
