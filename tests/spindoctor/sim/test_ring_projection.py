@@ -27,6 +27,7 @@ from spindoctor.sim.shared.ring_projection import (
     ring_plane_from_sky,
     ring_radial_scale,
     ring_sky_from_plane,
+    ring_view_cosine,
 )
 from spindoctor.support.types import NDArrayFloatType
 
@@ -218,6 +219,26 @@ def test_perspective_depth_is_the_camera_distance_less_the_point_distance() -> N
     camera = (0.0, -4000.0 * math.cos(math.radians(30.0)), 4000.0 * math.sin(math.radians(30.0)))
     expected = 4000.0 - math.dist(camera, (0.0, -1000.0, 0.0))
     assert float(ring_los_depth(x, y, projection=view)[0]) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize('opening_deg', [25.0, -25.0])
+def test_perspective_view_cosine_at_the_ring_center_is_the_opening_sine(
+    opening_deg: float,
+) -> None:
+    """The line of sight to the ring center meets the plane at the stated opening angle.
+
+    That holds wherever the ring center sits relative to the optical axis.
+    """
+    view = RingProjection(opening_deg, 40.0, distance=500.0, axis_dv=-60.0, axis_du=35.0)
+    cosine = float(ring_view_cosine(_arr(0.0), _arr(0.0), projection=view)[0])
+    assert cosine == pytest.approx(abs(math.sin(math.radians(opening_deg))), rel=1e-12)
+
+
+def test_perspective_view_cosine_is_larger_on_the_near_side() -> None:
+    """A point on the near arm sees the camera more steeply than the far arm's point."""
+    view = RingProjection(30.0, 0.0, distance=400.0)
+    near, far = ring_view_cosine(_arr(0.0, 0.0), _arr(-100.0, 100.0), projection=view)
+    assert near > far
 
 
 def test_perspective_height_shift_follows_the_line_of_sight() -> None:

@@ -4927,6 +4927,14 @@ center's range and the far arm passes behind it, showing through a limb pixel
 in the fraction the limb leaves open, gaps reveal the background
 instead of erasing it, and stars behind the ring attenuate by
 ``exp(-tau/mu)`` (a scene whose system overlaps a body must range both).
+Here ``mu`` is the cosine of the angle between the line of sight and the ring
+plane's normal, so ``tau/mu`` is the optical depth along the slant path through
+the ring. In the orthographic projection every line of sight is parallel and
+``mu`` is ``|sin(B)|`` at every pixel. In perspective each pixel's line of sight
+crosses the plane at its own angle, so each pixel's emission and transmission use
+its own ``mu``, which is larger on the near side of the ring and smaller on the far
+side. A pixel that a boundary cuts uses the ``mu`` at its center across its whole
+footprint.
 
 **Units.** Each length and angle key in the block carries its unit in its name, apart from
 ``geometry.center_v`` and ``center_u``, which are image-pixel positions (pixel

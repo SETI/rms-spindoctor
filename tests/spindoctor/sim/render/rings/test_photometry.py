@@ -71,3 +71,34 @@ def test_steep_reflection_mean_stays_finite_and_exact() -> None:
     mean = float(ring_reflection_mean(_array(0.0), _array(50.0), mu, mu0, lit=False)[0])
     exact = mu0 / (mu0 - mu) * (mu0 / 50.0 - mu / 50.0)
     assert mean == pytest.approx(exact, rel=1e-12, abs=0.0)
+
+
+# Viewing cosines one per point, the second within the matching tolerance of mu0 = 0.4,
+# so an unlit form takes its limit there and its closed form at the other two.
+_POINT_MU = np.array([0.3, 0.4 + 5.0e-7, 0.55])
+_POINT_MU0 = 0.4
+
+
+@pytest.mark.parametrize('lit', [True, False], ids=['lit', 'unlit'])
+def test_a_per_point_viewing_cosine_gives_each_point_its_own_factor(lit: bool) -> None:
+    """A factor with one cosine per point equals the factor at each cosine alone."""
+    tau = np.array([0.7, 1.1, 2.3])
+    per_point = ring_reflection_factor(tau, _POINT_MU, _POINT_MU0, lit=lit)
+    one_at_a_time = [
+        float(ring_reflection_factor(_array(t), float(m), _POINT_MU0, lit=lit)[0])
+        for t, m in zip(tau, _POINT_MU, strict=True)
+    ]
+    np.testing.assert_allclose(per_point, one_at_a_time, rtol=1e-12, atol=0.0)
+
+
+@pytest.mark.parametrize('lit', [True, False], ids=['lit', 'unlit'])
+def test_a_per_point_viewing_cosine_gives_each_stretch_its_own_mean(lit: bool) -> None:
+    """A mean with one cosine per stretch equals the mean at each cosine alone."""
+    tau_lo = np.array([0.2, 0.5, 1.0])
+    tau_hi = np.array([1.7, 0.9, 3.0])
+    per_point = ring_reflection_mean(tau_lo, tau_hi, _POINT_MU, _POINT_MU0, lit=lit)
+    one_at_a_time = [
+        float(ring_reflection_mean(_array(lo), _array(hi), float(m), _POINT_MU0, lit=lit)[0])
+        for lo, hi, m in zip(tau_lo, tau_hi, _POINT_MU, strict=True)
+    ]
+    np.testing.assert_allclose(per_point, one_at_a_time, rtol=1e-12, atol=0.0)

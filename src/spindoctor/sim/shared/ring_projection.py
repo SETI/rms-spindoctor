@@ -69,6 +69,7 @@ __all__ = [
     'ring_plane_from_sky',
     'ring_radial_scale',
     'ring_sky_from_plane',
+    'ring_view_cosine',
 ]
 
 
@@ -403,6 +404,37 @@ def ring_los_depth(
     px, py, pz = camera.position
     reach = np.sqrt((x - px) ** 2 + (y - py) ** 2 + pz * pz)
     return cast(NDArrayFloatType, camera.focal - reach)
+
+
+def ring_view_cosine(
+    x: NDArrayFloatType, y: NDArrayFloatType, *, projection: RingProjection
+) -> NDArrayFloatType:
+    """The cosine of the angle between each point's line of sight and the plane's normal.
+
+    The slant path of a line of sight through a thin ring is the normal optical depth
+    divided by this cosine, so the transmission is ``exp(-tau / mu)`` with ``mu`` the
+    value here.  Orthographically every line of sight is parallel and the cosine is
+    ``|sin(B)|`` at every point.  In perspective each line of sight runs from its own
+    point to the camera, so the cosine is the camera's height above the plane divided
+    by its distance from the point: smaller than ``|sin(B)|`` beyond the ring center,
+    and larger on the near side.
+
+    Parameters:
+        x: In-plane x coordinates (from :func:`ring_plane_from_sky`).
+        y: In-plane y coordinates.
+        projection: The view.
+
+    Returns:
+        The cosine at each point, positive whenever the view is not edge-on.
+    """
+    shape = np.broadcast_shapes(np.shape(x), np.shape(y))
+    if not projection.perspective:
+        sin_b = abs(math.sin(math.radians(projection.opening_deg_obs)))
+        return np.full(shape, sin_b, dtype=np.float64)
+    camera = _camera(projection)
+    px, py, pz = camera.position
+    reach = np.sqrt((x - px) ** 2 + (y - py) ** 2 + pz * pz)
+    return cast(NDArrayFloatType, abs(pz) / reach)
 
 
 def ring_radial_scale(

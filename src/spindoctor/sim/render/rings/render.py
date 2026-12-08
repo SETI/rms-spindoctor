@@ -10,7 +10,10 @@ transmission ``exp(-tau/mu)``, and line-of-sight depth -- that the radiance
 stage composites against the body stack as a transmission screen:
 ``img = I_ring + exp(-tau/mu) * img_behind``, evaluated far to near per
 pixel, so low-tau features reveal the background instead of erasing it and
-stars behind the ring attenuate physically.
+stars behind the ring attenuate physically.  ``mu`` is the cosine of the angle between
+the line of sight and the ring plane's normal: ``|sin B|`` at every pixel of an
+orthographic view, and each pixel's own value in perspective
+(:func:`~spindoctor.sim.shared.ring_projection.ring_view_cosine`).
 
 Radial tau profiles by feature kind (``r_e(lam)`` the feature's perturbed
 orbit radius, ``w`` its radial width ``width_px``, distances in ring-plane
@@ -123,6 +126,7 @@ from spindoctor.sim.shared.ring_projection import (
     ring_los_depth,
     ring_plane_from_sky,
     ring_radial_scale,
+    ring_view_cosine,
 )
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
@@ -226,9 +230,16 @@ def render_ring_system(
         center_v=center_v,
         center_u=center_u,
         projection=projection,
-        with_xy=range_km is not None,
+        with_xy=range_km is not None or projection.perspective,
     )
     reach = _RadialReach.of(r)
+    # The viewing cosine the slant path through the ring reads: one value
+    # orthographically, and each pixel's own in perspective, where every line of sight
+    # crosses the plane at its own angle.
+    view_mu: float | NDArrayFloatType = mu
+    if projection.perspective:
+        assert xy is not None
+        view_mu = ring_view_cosine(xy[0], xy[1], projection=projection)
 
     # Compose the radial tau profile at each pixel center: emitting kinds add
     # their tau, gaps subtract (tau suppression), a wave's negative lobes
@@ -404,10 +415,10 @@ def render_ring_system(
     ap_map = ap_weighted
     np.divide(ap_map, ap_weight, out=ap_map, where=emitting)
     np.copyto(ap_map, 0.0, where=~emitting)
-    intensity = ring_reflection_factor(tau_map, mu, mu0, lit=lit)
+    intensity = ring_reflection_factor(tau_map, view_mu, mu0, lit=lit)
     intensity *= ap_map
     transmission: NDArrayFloatType = np.negative(tau_map)
-    transmission /= mu
+    transmission /= view_mu
     np.exp(transmission, out=transmission)
     mask: NDArrayBoolType = tau_map > 0.0
 
@@ -417,7 +428,7 @@ def render_ring_system(
     # because the emission levels off as tau grows (#891).  A pixel that a
     # ramp's band overlaps is integrated in closed form along its footprint:
     # directly here when nothing cuts or curves it, and by cells otherwise.
-    photometry = RingPhotometry(mu=mu, mu0=mu0, lit=lit, phase_angle=phase_angle)
+    photometry = RingPhotometry(mu=view_mu, mu0=mu0, lit=lit, phase_angle=phase_angle)
     if split.linear.pixels.size:
         pixels = split.linear.pixels
         emission, linear_transmission, linear_mask = integrate_linear_pixels(

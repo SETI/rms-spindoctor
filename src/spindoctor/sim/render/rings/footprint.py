@@ -131,16 +131,33 @@ class RingPhotometry:
     """The viewing geometry the single-scattering closed forms read.
 
     Parameters:
-        mu: ``|sin B_obs|``.
+        mu: The cosine of the angle between the line of sight and the ring plane's
+            normal: ``|sin B_obs|`` for an orthographic view, or a render-grid map with
+            each pixel's own value for a perspective one.  A footprint reads its pixel
+            center's value.
         mu0: ``|sin B_sun|``.
         lit: Whether the observer sees the lit face.
         phase_angle: The phase angle in radians.
     """
 
-    mu: float
+    mu: float | NDArrayFloatType
     mu0: float
     lit: bool
     phase_angle: float
+
+    def mu_at(self, pixels: NDArrayIntType) -> float | NDArrayFloatType:
+        """The viewing cosine at render-grid pixels.
+
+        Parameters:
+            pixels: Flat render-grid indices.
+
+        Returns:
+            The one orthographic value, or each pixel's value from the map.
+        """
+        if isinstance(self.mu, np.ndarray):
+            values: NDArrayFloatType = self.mu.ravel()[pixels]
+            return values
+        return self.mu
 
 
 def accumulate_feature(
@@ -354,7 +371,10 @@ def integrate_linear_pixels(
         part = slice(start, start + _LINEAR_CHUNK)
         half = FOOTPRINT_HALF_WIDTH_PX * linear.slope[part]
         factor, transmission, covered = _linear_cell_means(
-            linear.tau[part] - half, linear.tau[part] + half, photometry=photometry
+            linear.tau[part] - half,
+            linear.tau[part] + half,
+            photometry.mu_at(linear.pixels[part]),
+            photometry=photometry,
         )
         emission[part] = covered * ap[part] * factor
         pixel_transmission[part] = covered * transmission + (1.0 - covered)
@@ -483,6 +503,7 @@ def _ap(ap_weighted: NDArrayFloatType, ap_weight: NDArrayFloatType) -> NDArrayFl
 def _linear_cell_means(
     tau_start: NDArrayFloatType,
     tau_end: NDArrayFloatType,
+    mu: float | NDArrayFloatType,
     *,
     photometry: RingPhotometry,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
@@ -491,7 +512,8 @@ def _linear_cell_means(
     The optical depth runs linearly from ``tau_start`` to ``tau_end`` along each cell,
     and below zero it is empty: there the cell emits nothing and passes everything.
     The means are over the covered part, the fraction of the cell where the optical
-    depth is above zero.
+    depth is above zero.  ``mu`` is the viewing cosine, one value or one per cell; the
+    rest of the geometry comes from ``photometry``.
     """
     rising = tau_end - tau_start
     both = (tau_start >= 0.0) & (tau_end >= 0.0)
@@ -505,8 +527,8 @@ def _linear_cell_means(
     tau_lo = np.where(both, np.minimum(tau_start, tau_end), 0.0)
     tau_hi = np.maximum(np.maximum(tau_start, tau_end), 0.0)
     tau_hi = np.where(neither, 0.0, tau_hi)
-    factor = ring_reflection_mean(tau_lo, tau_hi, photometry.mu, photometry.mu0, lit=photometry.lit)
-    transmission = ring_transmission_mean(tau_lo, tau_hi, photometry.mu)
+    factor = ring_reflection_mean(tau_lo, tau_hi, mu, photometry.mu0, lit=photometry.lit)
+    transmission = ring_transmission_mean(tau_lo, tau_hi, mu)
     return factor, transmission, np.where(tau_hi > 0.0, covered, 0.0)
 
 
@@ -708,9 +730,12 @@ def _cell_integrals(
     constant = ~linear
     at = first[constant]
     tau_mid = tau[at]
-    factor = ring_reflection_factor(tau_mid, photometry.mu, photometry.mu0, lit=photometry.lit)
+    # Each cell reads the viewing cosine at its pixel's center.
+    cell_pixels = cells.pixels[cells.slot]
+    mu_mid = photometry.mu_at(cell_pixels[constant])
+    factor = ring_reflection_factor(tau_mid, mu_mid, photometry.mu0, lit=photometry.lit)
     emission[constant] = length[constant] * (_ap(ap_weighted[at], ap_weight[at]) * factor)
-    transmission[constant] = length[constant] * np.exp(-tau_mid / photometry.mu)
+    transmission[constant] = length[constant] * np.exp(-tau_mid / mu_mid)
     covered[constant] = length[constant] * (tau_mid > 0.0)
 
     # Linear cells: the line through the two points, integrated exactly.
@@ -721,7 +746,7 @@ def _cell_integrals(
     tau_start = 1.5 * quarter - 0.5 * three_quarter
     tau_end = 1.5 * three_quarter - 0.5 * quarter
     mean_factor, mean_transmission, fraction_covered = _linear_cell_means(
-        tau_start, tau_end, photometry=photometry
+        tau_start, tau_end, photometry.mu_at(cell_pixels[linear]), photometry=photometry
     )
     ap_mid = _ap(
         0.5 * (ap_weighted[at_q1] + ap_weighted[at_q3]),

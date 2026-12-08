@@ -11,6 +11,7 @@ by exp(-4)), and opaque-body star extinction.
 """
 
 import math
+from dataclasses import dataclass
 from typing import Any, cast
 
 import numpy as np
@@ -28,13 +29,18 @@ from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.shared.ring import RingInclinationMode, RingOrbit, compute_orbit_radii
-from spindoctor.sim.shared.ring_projection import RingProjection
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
+    ring_plane_from_sky,
+    ring_radial_scale,
+)
 from spindoctor.support.types import NDArrayFloatType
 
 
@@ -551,3 +557,145 @@ def test_a_tiny_ringlet_at_a_face_on_perspective_center_is_drawn(distance: float
         grid=RenderGrid(shape),
     )
     assert float(maps.intensity.max()) > 0.0
+
+
+# A perspective view at B = 30 degrees from 300 px, the ring center on the optical axis
+# at the center of a 96 px frame.  Across the frame the lines of sight meet the ring
+# plane at cosines from 0.35 to 0.63, where one value, 0.5, would put the transmission
+# of a tau = 1 ringlet up to 0.037 off.
+_SLANT_B = 30.0
+_SLANT_DISTANCE = 300.0
+_SLANT_SHAPE = (96, 96)
+# A ramp whose optical depth rises from 0 at radius 10 to 2 at radius 40, where it
+# steps back to 0.
+_SLANT_RAMP: dict[str, Any] = {
+    'kind': 'ramp',
+    'tau': 2.0,
+    'width_px': 30.0,
+    'side': 'out',
+    'orbit': {'a_px': 10.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+}
+
+
+@dataclass(frozen=True)
+class _SlantView:
+    """A perspective view's ring-plane coordinates and viewing cosines, per pixel.
+
+    Parameters:
+        r: The ring-plane radius each pixel center sees.
+        scale: The radial scale there.
+        mu: The cosine of the angle between each pixel's line of sight and the ring
+            plane's normal, from the camera's position written out here.
+    """
+
+    r: NDArrayFloatType
+    scale: NDArrayFloatType
+    mu: NDArrayFloatType
+
+
+def _slant_view() -> _SlantView:
+    """The slant test view, with each pixel's cosine found from the camera's position.
+
+    With the ring center on the optical axis and the line of nodes along ``+u``, the
+    camera sits at ``(0, -D cos(B), D sin(B))`` in the ring-plane frame, so a ring-plane
+    point ``(x, y, 0)`` sees it at the cosine ``D sin(B) / |(x, y, 0) - camera|``.
+    """
+    view = RingProjection(_SLANT_B, 0.0, distance=_SLANT_DISTANCE)
+    coords = np.arange(96, dtype=np.float64) + 0.5 - 48.0
+    dv, du = np.meshgrid(coords, coords, indexing='ij')
+    r, _lam, x, y = ring_plane_from_sky(dv, du, projection=view)
+    b = math.radians(_SLANT_B)
+    height = _SLANT_DISTANCE * math.sin(b)
+    reach = np.sqrt(x**2 + (y + _SLANT_DISTANCE * math.cos(b)) ** 2 + height**2)
+    return _SlantView(r=r, scale=ring_radial_scale(r, x, y, projection=view), mu=height / reach)
+
+
+def _render_slant(feature: dict[str, Any]) -> RingSystemMaps:
+    """Render one feature in the slant test view, lit from B_sun = 30 degrees."""
+    return render_ring_mapping(
+        _SLANT_SHAPE,
+        _system([feature], b_obs=_SLANT_B, b_sun=30.0),
+        center_v=48.0,
+        center_u=48.0,
+        projection=RingProjection(_SLANT_B, 0.0, distance=_SLANT_DISTANCE),
+        grid=RenderGrid(_SLANT_SHAPE),
+    )
+
+
+def test_a_perspective_ringlet_transmits_along_each_pixels_own_slant_path() -> None:
+    """Inside a perspective ringlet each pixel passes ``exp(-tau / mu)`` at its own mu.
+
+    A pixel whose footprint lies wholly inside the band is evaluated at its center.
+    """
+    view = _slant_view()
+    tau = 1.0
+    maps = _render_slant(_ringlet(8.0, 36.0, tau))
+    inside = (view.r - 8.0 > view.scale) & (44.0 - view.r > view.scale)
+    np.testing.assert_allclose(
+        maps.transmission[inside], np.exp(-tau / view.mu[inside]), rtol=1e-12, atol=0.0
+    )
+
+
+def test_a_perspective_ringlet_emits_at_each_pixels_own_viewing_cosine() -> None:
+    """Inside a perspective ringlet each pixel emits the lit closed form at its own mu."""
+    view = _slant_view()
+    tau = 1.0
+    maps = _render_slant(_ringlet(8.0, 36.0, tau))
+    inside = (view.r - 8.0 > view.scale) & (44.0 - view.r > view.scale)
+    mu = view.mu[inside]
+    mu0 = math.sin(math.radians(30.0))
+    ap = DEFAULT_RING_ALBEDO / 4.0 * henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+    expected = ap * mu0 / (mu0 + mu) * (1.0 - np.exp(-tau * (1.0 / mu0 + 1.0 / mu)))
+    np.testing.assert_allclose(maps.intensity[inside], expected, rtol=1e-12, atol=0.0)
+
+
+def test_a_perspective_edge_pixel_transmits_along_its_own_slant_path() -> None:
+    """A pixel the ringlet's inner edge cuts mixes its own ``exp(-tau / mu)`` by coverage.
+
+    The footprint runs one pixel radially, so the edge at radius 8 leaves the fraction
+    ``0.5 - (8 - r) / scale`` of it in the band.
+    """
+    view = _slant_view()
+    tau = 1.0
+    maps = _render_slant(_ringlet(8.0, 36.0, tau))
+    offset = (8.0 - view.r) / view.scale
+    cut = np.abs(offset) < 0.45
+    coverage = 0.5 - offset[cut]
+    expected = coverage * np.exp(-tau / view.mu[cut]) + (1.0 - coverage)
+    np.testing.assert_allclose(maps.transmission[cut], expected, rtol=1e-12, atol=0.0)
+
+
+def test_a_perspective_ramp_transmits_along_each_pixels_own_slant_path() -> None:
+    """Across a perspective ramp each pixel passes the footprint mean at its own mu.
+
+    The ramp's optical depth rises from 0 at radius 10 to 2 at radius 40, linearly
+    across each footprint; the mean of ``exp(-tau / mu)`` along it is sampled densely.
+    """
+    view = _slant_view()
+    maps = _render_slant(_SLANT_RAMP)
+    inside = (view.r - 10.0 > view.scale) & (40.0 - view.r > view.scale)
+    steps = (np.arange(2001) + 0.5) / 2001 - 0.5
+    radius = view.r[inside][:, np.newaxis] + steps * view.scale[inside][:, np.newaxis]
+    tau = 2.0 * (radius - 10.0) / 30.0
+    expected = np.mean(np.exp(-tau / view.mu[inside][:, np.newaxis]), axis=1)
+    np.testing.assert_allclose(maps.transmission[inside], expected, rtol=1e-6, atol=0.0)
+
+
+def test_a_perspective_ramp_step_pixel_transmits_along_its_own_slant_path() -> None:
+    """A pixel the ramp's outer step cuts passes its own mean on each side of the step.
+
+    Inside the step the optical depth rises with the ramp; beyond it the footprint
+    passes everything.  Each side is sampled densely and weighted by its length.
+    """
+    view = _slant_view()
+    maps = _render_slant(_SLANT_RAMP)
+    step = (40.0 - view.r) / view.scale
+    cut = np.abs(step) < 0.45
+    inner_length = step[cut] + 0.5
+    samples = (np.arange(2001) + 0.5) / 2001
+    along = -0.5 + samples * inner_length[:, np.newaxis]
+    radius = view.r[cut][:, np.newaxis] + along * view.scale[cut][:, np.newaxis]
+    tau = 2.0 * (radius - 10.0) / 30.0
+    inner = np.mean(np.exp(-tau / view.mu[cut][:, np.newaxis]), axis=1)
+    expected = inner_length * inner + (1.0 - inner_length)
+    np.testing.assert_allclose(maps.transmission[cut], expected, rtol=1e-6, atol=0.0)
