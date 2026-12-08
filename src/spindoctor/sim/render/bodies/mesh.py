@@ -32,6 +32,7 @@ import numpy as np
 
 from spindoctor.sim.render.bodies.photometry import scale_by_normal_albedo
 from spindoctor.sim.render.bodies.placement import (
+    FINE_DRAWINGS_KEPT,
     PARTIAL_DRAWINGS_KEPT,
     body_canvas,
     finish_single_body,
@@ -153,12 +154,15 @@ def _render_mesh_shape(
 # it moves, so its cache keeps only the last drawing (see PARTIAL_DRAWINGS_KEPT).
 _render_mesh_shape_cached = lru_cache(maxsize=30)(_render_mesh_shape)
 _render_partial_mesh_cached = lru_cache(maxsize=PARTIAL_DRAWINGS_KEPT)(_render_mesh_shape)
+# A small body's fine drawings stay out of the frame's cache (see FINE_DRAWINGS_KEPT).
+_render_fine_mesh_cached = lru_cache(maxsize=FINE_DRAWINGS_KEPT)(_render_mesh_shape)
 
 
 def clear_mesh_shape_caches() -> None:
     """Drop the cached mesh body shapes and meshes (test/tooling helper)."""
     _render_mesh_shape_cached.cache_clear()
     _render_partial_mesh_cached.cache_clear()
+    _render_fine_mesh_cached.cache_clear()
     _body_mesh.cache_clear()
 
 
@@ -178,6 +182,7 @@ def render_single_mesh_body(
     grid: RenderGrid,
     body_index: int = 0,
     margin: int = 0,
+    on_fine_grid: bool = False,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render one polyhedral-mesh body into the image in place.
 
@@ -206,6 +211,8 @@ def render_single_mesh_body(
             the canvas edges are aligned.
         body_index: Stable index of this body in the scene's body list.
         margin: How many pixels the image extends past the frame on each side.
+        on_fine_grid: True when ``grid`` is a small body's fine grid, whose drawings
+            are kept in a cache of their own.
 
     Returns:
         Tuple of (body_mask, body_info_dict) matching the ellipsoid path.
@@ -252,7 +259,12 @@ def render_single_mesh_body(
             range_km=body.range_km,
         )
     else:
-        draw = _render_mesh_shape_cached if canvas.on_frame else _render_partial_mesh_cached
+        if not canvas.on_frame:
+            draw = _render_partial_mesh_cached
+        elif on_fine_grid:
+            draw = _render_fine_mesh_cached
+        else:
+            draw = _render_mesh_shape_cached
         body_render = draw(
             canvas.shape,
             canvas.center,

@@ -35,6 +35,7 @@ from spindoctor.sim.render.bodies.ellipsoid_grid import CraterPlane
 from spindoctor.sim.render.bodies.mesh import render_single_mesh_body
 from spindoctor.sim.render.bodies.photometry import scale_by_normal_albedo
 from spindoctor.sim.render.bodies.placement import (
+    FINE_DRAWINGS_KEPT,
     PARTIAL_DRAWINGS_KEPT,
     BodyCanvas,
     body_canvas,
@@ -281,15 +282,6 @@ def _render_ellipsoid_shape_cached(
     )
 
 
-FINE_DRAWINGS_KEPT = 2
-"""How many small-body drawings on their fine grids a body renderer keeps.
-
-A fine drawing can hold millions of pixels, so these drawings stay out of the cache of
-shapes drawn on the frame.  Two serve a scene with two small bodies, or one small body
-drawn twice when the scene smears each layer apart.
-"""
-
-
 @lru_cache(maxsize=FINE_DRAWINGS_KEPT)
 def _render_fine_ellipsoid_cached(
     size_v: int,
@@ -302,7 +294,7 @@ def _render_fine_ellipsoid_cached(
     """Cache the last small-body shapes drawn on their fine grids at the reference center.
 
     The key is that of the cache of shapes drawn on the frame, and the cache keeps
-    :data:`FINE_DRAWINGS_KEPT` drawings.
+    :data:`~spindoctor.sim.render.bodies.placement.FINE_DRAWINGS_KEPT` drawings.
     """
     return _draw_ellipsoid(
         (size_v, size_u),
@@ -461,6 +453,7 @@ def render_single_body(
             body_streams_seed=body_streams_seed,
             body_index=body_index,
             margin=margin,
+            on_fine_grid=on_fine_grid,
         )
 
     return _render_single_ellipsoid_body(

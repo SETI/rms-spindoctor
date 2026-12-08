@@ -46,6 +46,7 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'CANVAS_MARGIN_DETECTOR_PX',
+    'FINE_DRAWINGS_KEPT',
     'PARTIAL_DRAWINGS_KEPT',
     'BodyCanvas',
     'BodyCoverage',
@@ -78,6 +79,14 @@ drawing, and each drawing is about the size of the frame. The radiance stage dra
 every body twice for a scene that smears each layer apart, once for the composite and
 once for the layers, so keeping one drawing serves a scene with one body this large.
 A scene with two such bodies, which few scenes have, draws each of them twice.
+"""
+
+FINE_DRAWINGS_KEPT = 2
+"""How many small-body drawings on their fine grids a body renderer keeps.
+
+A fine drawing can hold millions of pixels, so these drawings stay out of the cache of
+shapes drawn on the frame.  Two serve a scene with two small bodies, or one small body
+drawn twice when the scene smears each layer apart.
 """
 
 

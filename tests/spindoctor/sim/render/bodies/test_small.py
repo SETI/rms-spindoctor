@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import body_scene, disc_body, star_entry, typed_scene
 
+from spindoctor.sim.render.bodies import mesh as body_mesh
 from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.atmosphere import HaloScreen
 from spindoctor.sim.render.bodies.placement import BodyCanvas, body_canvas
@@ -321,3 +322,16 @@ def test_small_body_drawings_stay_out_of_the_cache_of_frame_shapes() -> None:
     for phase_deg in (10.0, 20.0, 30.0):
         _frame(_sphere(0.3, phase_deg))
     assert render_module._render_ellipsoid_shape_cached.cache_info().currsize == 0
+
+
+def test_small_mesh_drawings_stay_out_of_the_cache_of_frame_shapes() -> None:
+    """Small mesh bodies drawn at three phases leave the mesh cache of frame shapes empty."""
+    body_mesh.clear_mesh_shape_caches()
+    for phase_deg in (10.0, 20.0, 30.0):
+        scene = body_scene(
+            0.3,
+            size=_SIZE,
+            body={'phase_angle': phase_deg, 'shape_model': 'polyhedral_mesh'},
+        )
+        _frame(scene)
+    assert body_mesh._render_mesh_shape_cached.cache_info().currsize == 0
