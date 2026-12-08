@@ -2797,8 +2797,9 @@ and ``pose_scatter`` are among the errors it plants.
 which builds the ellipsoid renderer's spec and draws the body through a shape cache.
 The ellipsoid renderer carves its craters with
 :mod:`~spindoctor.sim.render.bodies.craters`. Both paths end in
-:func:`~spindoctor.sim.render.bodies.placement.finish_single_body`, which moves the
-drawing into the frame (see :ref:`placing a body <sim-body-placement>`). The
+:func:`~spindoctor.sim.render.bodies.placement.place_single_body`, which moves the
+drawing into the frame (see :ref:`placing a body <sim-body-placement>`), and
+:func:`~spindoctor.sim.render.bodies.placement.composite_body` puts it over the image. The
 imports run one way. The dispatcher imports both renderers and the placement, the
 ellipsoid renderer imports the crater carving, and the mesh renderer imports the
 placement. No body module imports the dispatcher.
@@ -4821,31 +4822,40 @@ moon missing from its body list. The render's truth records the flag for
 every body under ``navigable``. A ``nav_override`` can't set the flag, since the
 override holds idealized keys only.
 
-A body only a few render pixels across is drawn on a fine grid of its own. The
-ellipsoid and mesh rasterizers keep a body's light to about a percent once its largest
-semi-axis spans 8 render pixels, and lose or inflate it below that: a body 0.3 px
-across disappeared, and one 0.8 px across came out half again too bright. So a body whose
-outline has a largest semi-axis under 8 render pixels, or under 1 detector pixel however fine the
-render grid is, is drawn on a grid fine enough that the
-outline's shortest semi-axis spans at least 128 fine pixels, and each render pixel takes
-the mean of its fine pixels. A drawing box that would hold more than 4 million fine pixels takes a coarser
-grid, which bounds the memory, down to the render grid itself. The box is never larger
-than the image widened by the body's own width along each axis, so a box over 4 million
-render pixels, which only an image nearly that large allows, is drawn on the render grid
-in about the memory the image takes. That limit reaches a body with a semi-axis under
-about 0.25 px and a body with a wide halo, and the body's light stays within 0.3% of its
+A body only a few render pixels across is drawn by the same per-body path as every
+other body, on a box of its own that is finer than the render grid. The ellipsoid and
+mesh rasterizers keep a body's light to about a percent once its largest semi-axis spans 8
+render pixels, and lose or inflate it below that: a body 0.3 px across disappeared, and
+one 0.8 px across came out half again too bright. So a body whose outline has a largest
+semi-axis under 8 render pixels is drawn on a box a whole factor finer than the render
+grid, with the factor chosen so that the outline's shortest semi-axis spans at least 128
+fine pixels. The path draws the body in its box, places it by the same translation, and
+then averages each block of fine pixels to one render pixel: the body's light, the
+fraction of the pixel its outline covers, and its haze halo. The averaged body goes over
+the image by the compositing every body takes. A body of 8 render pixels or more takes a
+factor of 1 and the path it always took, so it draws the same bytes.
+
+A box that would hold more than 4 million fine pixels takes a coarser factor, which
+bounds the memory, down to the render grid itself. The box is never larger than the image
+widened by the body's own width along each axis, so a box over 4 million render pixels,
+which only an image nearly that large allows, is drawn on the render grid in about the
+memory the image takes. That limit reaches a body with a semi-axis under about 0.25 px
+and a body with a wide halo, and the body's light stays within 0.3% of its
 disc-integrated value down to a semi-axis of 0.05 px. A halo that reaches past the image
-is cut to the image and the body together, so the box stays bounded however far the
-halo reaches. The box's size depends on the body's reach and the image's size, and
-the body's position doesn't change it, so a moving body keeps its craters. Otherwise the body keeps that light to 0.05%, the exact fraction of
-each pixel covered by its outline, and its haze halo. A body under a pixel across reaches the
-camera as a star does, its image shaped by the PSF alone, so its light
-moves into a point mass at its center of light, deposited the way a star's is. All of
-the light goes to the point mass when the largest semi-axis is 0.5 detector pixel or less,
-none at 1 pixel or more, and the share falls linearly between. Both ways of drawing the
-light carry the same total, so a growing body's brightness doesn't jump. At the 8 render
-pixel limit the rasterizer's own error, under 1%, is the only step. The module
-:mod:`spindoctor.sim.render.bodies.small` holds the limits.
+is cut to the image and the body together, so the box stays bounded however far the halo
+reaches. The box's size depends on the body's reach and the image's size, and the body's
+position doesn't change it, so a moving body keeps its craters. The shape caches are
+keyed by the grid, so a box's drawing never matches a frame's; the drawings of boxes and
+of canvases reaching past the frame share one cache that keeps two entries.
+
+The optics stage blurs the render grid with the PSF, so the averaged drawing is already
+the image of a body under a pixel across. Only a body too small for the capped factor to
+resolve, one whose shortest semi-axis spans under 1 fine pixel, goes to a point mass at its
+center of light, deposited the way a star's is, because a rasterized outline under one
+pixel across has no interior to shade and its light is unreliable. The factor reaches that
+floor only when a tiny body's halo or a very large image holds the factor down. The module
+:mod:`spindoctor.sim.render.bodies.supersample` holds the size rule, the box layout, and
+the averaging.
 
 Ellipsoid bodies read ``rotation_z`` and ``sub_observer_lat_deg``. The body's pole is
 semi-axis a, and its north pole, where latitudes are positive, is the end of semi-axis
