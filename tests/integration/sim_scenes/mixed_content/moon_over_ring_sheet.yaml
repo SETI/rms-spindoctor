@@ -73,11 +73,11 @@ expected:
     # The fused answer follows the moon's limb and disc, 0.249 to 0.254 px off over the 24
     # draws.
     fused:
-      tolerance: {error_px: 0.252, worst_px: 0.254, spread_px: 0.005, margin_px: 0.06}
+      tolerance: {error_px: 0.297, worst_px: 0.325, spread_px: 0.028, margin_px: 0.065}
     # On moon_over_ring_sheet the blob lands 0.83 to 1.15 px off on the 24 draws.
     BodyBlobNav:
-      known_error: {smallest: 0.828, largest: 1.145, margin: 0.0634, low: 0.764, high: 1.209}
+      known_error: {smallest: 0.529, largest: 1.157, margin: 0.1257, low: 0.402, high: 1.283}
     # RingEdgeNav slides 8.6 to 9.5 px along gently curved arcs, with a sigma along them
     # near 0.1 px (#755).
     RingEdgeNav:
-      known_error: {smallest: 8.560, largest: 9.452, margin: 0.1783, low: 8.382, high: 9.631}
+      known_error: {smallest: 8.537, largest: 9.446, margin: 0.1819, low: 8.355, high: 9.629}

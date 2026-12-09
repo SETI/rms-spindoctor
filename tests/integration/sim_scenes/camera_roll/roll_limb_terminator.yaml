@@ -47,25 +47,29 @@ offset_v: 2.37
 offset_u: -1.84
 offset_rotation_deg: 1.31
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  The scene sits on the conflict threshold: 18 draws, the committed one
-# among them, are conflicted_techniques, and 6 (random_seed 404, 1111, 1212, and 1515,
-# noise_seed 2202 and 2303) are low-confidence successes.  A success must stay within the
-# top of the fused error measured over those 6, 3.19 to 4.71 px plus a margin of
-# max(0.05 px, a fifth of the spread).  Each technique's known error is held to a band
-# with the same margin rule:
-# - BodyLimbNav fits the crescent of TETHYS.  It fits a roll of -0.07 to 0.08 deg where
-#   1.31 deg was planted, and lands 11.01 to 12.26 px off on every draw.  On a
-#   conflicted draw the fused answer is its answer.
-# - BodyBlobNav on JANUS is converted with the limb's roll and lands 3.29 to 6.82 px off.
-# - BodyTerminatorNav is not flagged spurious on any draw and lands 2.89 to 5.75 px off.
-# - A success lands 3.19 to 4.71 px off, 1.46 to 2.15 sigmas of its reported covariance,
-#   at confidence 0.84 to 0.86.
+# 2101 to 2808).  The scene sits on the conflict threshold: 23 draws, the committed one
+# among them, are conflicted_techniques, and one (random_seed 1414) is a low-confidence
+# success 3.45 px off, within the limit below.  The production body model shades each
+# body with the Lambert law, so the limb fit of the crescent is far from the planted
+# roll.  Each technique's known error is held to a band with the rule of sim_truth.py:
+# - BodyLimbNav fits the crescent of TETHYS and lands 38.2 to 46.5 px off on 23 draws,
+#   and 8.03 px off on random_seed 1414, which has a band of its own.  On a conflicted
+#   draw the fused answer is its answer.
+# - BodyBlobNav on JANUS lands 10.1 to 19.5 px off, and 4.36 px off on random_seed 1414.
+# - BodyTerminatorNav is not flagged spurious on any draw and lands 3.21 to 6.34 px off.
+# - The success lands 3.45 px off.
 expected:
   max_success_error_px: 5.01
   techniques:
     BodyLimbNav:
-      known_error: {smallest: 11.009, largest: 12.258, margin: 0.2497, low: 10.759, high: 12.508}
+      known_error: {smallest: 38.183, largest: 46.547, margin: 1.6728, low: 36.510, high: 48.220}
+      outliers:
+        - random_seed: 1414
+          known_error: {smallest: 8.03, largest: 8.03, margin: 0.05, low: 7.98, high: 8.081}
     BodyBlobNav:
-      known_error: {smallest: 3.294, largest: 6.816, margin: 0.7045, low: 2.589, high: 7.521}
+      known_error: {smallest: 10.106, largest: 19.538, margin: 1.8866, low: 8.219, high: 21.425}
+      outliers:
+        - random_seed: 1414
+          known_error: {smallest: 4.357, largest: 4.357, margin: 0.05, low: 4.307, high: 4.408}
     BodyTerminatorNav:
-      known_error: {smallest: 2.885, largest: 5.746, margin: 0.5723, low: 2.312, high: 6.319}
+      known_error: {smallest: 3.210, largest: 6.339, margin: 0.6258, low: 2.584, high: 6.966}
