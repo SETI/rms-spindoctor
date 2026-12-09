@@ -145,12 +145,10 @@ class OopsSeam:
 
     def is_in_oops(self, body_name: str) -> bool:
         """True: every body of a real frame is in oops."""
-        del body_name
         return True
 
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:
         """The oops range, as for a real frame."""
-        del body_name
         return oops_range_km
 
     def candidate_bodies(self, config: Config) -> list[str]:

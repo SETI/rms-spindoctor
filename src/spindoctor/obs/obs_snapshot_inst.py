@@ -65,7 +65,6 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         Returns:
             True for every body of a real frame.
         """
-        del body_name
         return True
 
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:
@@ -78,7 +77,6 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         Returns:
             The oops range, for a real frame.
         """
-        del body_name
         return oops_range_km
 
     def oops_surface_key(self, body_name: str) -> str:

@@ -301,7 +301,6 @@ class ObsSim(ObsSnapshotInst):
 
     def candidate_bodies(self, config: Config) -> list[str]:
         """The scene's ellipsoid bodies, by name."""
-        del config
         return [
             body.name_at(index)
             for index, body in enumerate(self.nav_params.bodies or ())
