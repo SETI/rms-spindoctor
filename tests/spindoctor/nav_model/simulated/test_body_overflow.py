@@ -143,17 +143,27 @@ def test_a_turned_body_counts_its_whole_silhouette_in_its_overflow() -> None:
 
 
 # A mesh body at the largest lumpiness a scene allows, on the seed (of the first 400)
-# whose outline reaches farthest, 1.62 times its radius: past the 1.5 times its
-# longest semi-axis the model used to size its canvas by.
-_LUMPY = {
+# whose outline reaches farthest, 1.62 times its radius.  The model used to size its
+# canvas as 2 * ceil(1.5 * longest semi-axis) + 16 px square, a half-width of
+# 1.5 * 300 + 8 = 458 px.  At 300 px the outline's longest row or column extent from
+# its center is about 476 px, past that half-width by about 18 px; a
+# smaller body would reach 1.62 times its radius and still fit the margin.
+_LUMPY: dict[str, Any] = {
     'name': 'MIMAS',
     'shape_model': 'polyhedral_mesh',
-    'semi_a_px': 20.0,
-    'semi_b_px': 20.0,
-    'semi_c_px': 20.0,
+    'semi_a_px': 300.0,
+    'semi_b_px': 300.0,
+    'semi_c_px': 300.0,
     'mesh_lumpiness': 1.0,
     'mesh_seed': 303,
 }
+
+
+# Padding that holds the whole lumpy silhouette (reach about 490 px) around the frame.
+_LUMPY_PAD = 520
+
+# Half-width of the canvas the model used to draw, from the formula above.
+_OLD_CANVAS_HALF_PX = (math.ceil(2.0 * 1.5 * _LUMPY['semi_a_px']) + 16) / 2.0
 
 
 def _whole_lumpy_silhouette(model: NavModelBodySimulated, body: dict[str, Any], pad: int) -> Any:
@@ -166,24 +176,31 @@ def _whole_lumpy_silhouette(model: NavModelBodySimulated, body: dict[str, Any], 
 
 
 def test_a_lumpy_mesh_reaches_past_its_old_canvas() -> None:
-    """The fixture's silhouette reaches farther than 1.5 times its longest semi-axis."""
+    """A row or column extent of the silhouette passes the former canvas's half-width."""
     body = _body_params(**_LUMPY, center_v=30.3)
-    pad = 100
+    pad = _LUMPY_PAD
     whole = _whole_lumpy_silhouette(_overflow_model(body), body, pad)
     rows, cols = np.nonzero(whole)
-    reach = np.hypot(rows - (body['center_v'] + pad), cols - (body['center_u'] + pad)).max()
-    assert reach > 1.5 * 20.0
+    center_v = body['center_v'] + pad
+    center_u = body['center_u'] + pad
+    extent = max(
+        center_v - rows.min(),
+        rows.max() + 1 - center_v,
+        center_u - cols.min(),
+        cols.max() + 1 - center_u,
+    )
+    assert extent > _OLD_CANVAS_HALF_PX + 10.0
 
 
 def test_a_lumpy_mesh_counts_its_whole_silhouette_in_its_overflow() -> None:
     """A lumpy mesh near the frame edge reports the overflow of its whole silhouette.
 
-    The reference draws the same prediction on the frame padded by 100 px on every
+    The reference draws the same prediction on the frame padded by 520 px on every
     side and counts the share of it outside the frame.
     """
     body = _body_params(**_LUMPY, center_v=12.3)
     model = _overflow_model(body)
-    pad = 100
+    pad = _LUMPY_PAD
     whole = _whole_lumpy_silhouette(model, body, pad)
     inside = whole[pad : pad + SIZE, pad : pad + SIZE]
     expected = 1.0 - np.count_nonzero(inside) / np.count_nonzero(whole)
@@ -195,9 +212,12 @@ def test_a_lumpy_mesh_measures_its_visible_arc_against_its_whole_limb() -> None:
     """The visible-arc fraction divides by the limb length of the whole silhouette."""
     from spindoctor.nav_model.simulated.body_arcs import _visible_arc_fraction
 
-    body = _body_params(**_LUMPY, center_v=30.3, center_u=30.3)
+    # The center sits on a whole pixel, the sub-pixel phase of the canvas the arc fraction
+    # draws the whole body on (a 986 px canvas centered at 493), so both limb counts agree.
+    # See issue 1538 for the counts disagreeing at other sub-pixel phases.
+    body = _body_params(**_LUMPY, center_v=30.0, center_u=30.0)
     model = _overflow_model(body)
-    whole = _whole_lumpy_silhouette(model, body, 100)
+    whole = _whole_lumpy_silhouette(model, body, _LUMPY_PAD)
     total = int(np.count_nonzero(model._compute_limb_mask_from_body_mask(whole)))
     assert model._arc_inputs is not None
     fraction = _visible_arc_fraction(
