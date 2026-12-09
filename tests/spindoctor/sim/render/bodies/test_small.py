@@ -510,7 +510,7 @@ def test_a_fine_box_at_factor_one_keeps_the_rasterizers_working_grid_within_the_
 class _HalfShadow:
     """A stand-in for the rings' shadow: half the light 2 px below the center, none above."""
 
-    def transmission(self, dv: np.ndarray, du: np.ndarray) -> np.ndarray:
+    def transmission(self, dv: np.ndarray, du: np.ndarray, *, width: float = 1.0) -> np.ndarray:
         """Return 0.2 for pixels 2 render pixels or more below the center, else 1."""
         return np.where(dv >= 2.0, 0.2, 1.0) + 0.0 * du
 

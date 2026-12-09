@@ -714,7 +714,8 @@ def _ring_shadowed(
             coordinates.
         caster: The ring system's shadow.
         scale: How many pixels of the drawing span one render pixel, so a small body drawn
-            on a fine grid is shadowed at the same place on the planet as a large one.
+            on a fine grid is shadowed at the same place on the planet as a large one,
+            and each of its pixels takes the shadow's edge over its own width.
 
     Returns:
         The dimmed intensity.
@@ -727,7 +728,7 @@ def _ring_shadowed(
     dv = (np.arange(box[0].start, box[0].stop) + (PIXEL_CENTER_TO_CORNER_PX - center[0])) / scale
     du = (np.arange(box[1].start, box[1].stop) + (PIXEL_CENTER_TO_CORNER_PX - center[1])) / scale
     dimmed = body_shape.copy()
-    dimmed[box] *= caster.transmission(dv[:, np.newaxis], du[np.newaxis, :])
+    dimmed[box] *= caster.transmission(dv[:, np.newaxis], du[np.newaxis, :], width=1.0 / scale)
     return dimmed
 
 

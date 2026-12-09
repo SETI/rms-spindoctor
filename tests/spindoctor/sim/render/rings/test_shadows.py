@@ -280,6 +280,27 @@ def test_rings_shadow_on_the_planet_follows_the_drawn_surface() -> None:
     np.testing.assert_array_equal(transmission[clear], 1.0)
 
 
+def test_a_fine_pixel_takes_the_shadow_edge_over_its_own_width() -> None:
+    """Pixels a quarter of a render pixel wide blend the band's edge over a quarter of the width.
+
+    The quarter-pixel centers lie on the render grid's half-integer offsets divided by four.
+    A pixel is blended when its footprint reaches an edge of the band, so the quarter-width
+    footprint blends about a quarter as many pixels as the full one.  Measured here as 573
+    against 2,317 pixels of the 57,600 on the grid.
+    """
+    caster, _view, _band = _perspective_band()
+    fine = (np.arange(-30.0 * 4, 30.0 * 4) + 0.5) / 4.0
+    dv, du = np.meshgrid(fine, fine, indexing='ij')
+    full = caster.transmission(dv, du)
+    quarter = caster.transmission(dv, du, width=0.25)
+    dark = math.exp(-0.5 / caster.sun.mu0)
+
+    def blended(shadow: np.ndarray) -> int:
+        return int(np.sum((shadow > dark + 1e-9) & (shadow < 1.0 - 1e-9)))
+
+    assert blended(quarter) * 3 < blended(full)
+
+
 def test_rings_shadow_lands_on_the_drawn_planet_in_perspective() -> None:
     """The shadow on an off-axis planet is the one cast on the surface the renderer draws.
 

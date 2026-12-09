@@ -620,13 +620,17 @@ class RingShadowCaster:
     planet: Spheroid
     field: RingTauField
 
-    def transmission(self, dv: NDArrayFloatType, du: NDArrayFloatType) -> NDArrayFloatType:
+    def transmission(
+        self, dv: NDArrayFloatType, du: NDArrayFloatType, *, width: float = 1.0
+    ) -> NDArrayFloatType:
         """Return the sunlight that reaches the planet under each pixel of a grid.
 
         Parameters:
             dv: A two-dimensional grid of pixel-center offsets from the planet's center
                 along ``v``, in render-grid pixels.
             du: The same pixels' offsets along ``u``.
+            width: The width of one grid pixel, in render-grid pixels: 1 for pixels of the
+                render grid, and less for the pixels of a body drawn on a finer grid.
 
         Returns:
             The fraction of sunlight that crosses the rings to the planet's visible
@@ -647,25 +651,31 @@ class RingShadowCaster:
             self.field,
             r_center,
             lam[shaded],
-            length=self._footprint_length(dv[shaded], du[shaded], r_center),
+            length=self._footprint_length(dv[shaded], du[shaded], r_center, width=width),
             mu0=self.sun.mu0,
         )
         return result
 
     def _footprint_length(
-        self, dv: NDArrayFloatType, du: NDArrayFloatType, r_center: NDArrayFloatType
+        self,
+        dv: NDArrayFloatType,
+        du: NDArrayFloatType,
+        r_center: NDArrayFloatType,
+        *,
+        width: float,
     ) -> NDArrayFloatType:
         """Return each pixel's radial footprint where its ray crosses the ring plane.
 
         The length is how much the crossing radius changes across the pixel, from the
         crossings of the rays through the midpoints of its four sides: the same
-        one-pixel footprint the rings are drawn with.  A side whose ray does not cross
-        the plane takes the pixel center's crossing.
+        footprint the rings are drawn with, of the pixel's own width.  A side whose ray does
+        not cross the plane takes the pixel center's crossing.
 
         Parameters:
             dv: Pixel-center offsets from the planet's center along ``v``.
             du: The same pixels' offsets along ``u``.
             r_center: The crossing radius of each pixel center's ray.
+            width: The width of one pixel, in render-grid pixels.
 
         Returns:
             The radial length of each pixel's footprint.
@@ -679,7 +689,8 @@ class RingShadowCaster:
             side: NDArrayFloatType = np.where(crosses, r, r_center)
             return side
 
-        across_v = side_radius(dv + 0.5, du) - side_radius(dv - 0.5, du)
-        across_u = side_radius(dv, du + 0.5) - side_radius(dv, du - 0.5)
+        half = 0.5 * width
+        across_v = side_radius(dv + half, du) - side_radius(dv - half, du)
+        across_u = side_radius(dv, du + half) - side_radius(dv, du - half)
         length: NDArrayFloatType = stable_hypot(across_v, across_u)
         return length
