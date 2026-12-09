@@ -39,13 +39,11 @@ brightness over the whole body, so the night side is a 0.05 pedestal under a lit
 region, so the body mask comes from the geometry. The coverage is the share of each pixel
 that lies inside the body's outline, lit or not: 1 inside the disc, a fraction on the limb,
 and 0 off the body. It is the share of the pixel's 4 by 4 subpixel centers that fall inside
-the outline (:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` for an ellipsoid,
-the mesh renderer's coverage for a mesh). The body mask is the set of pixels whose coverage
+the outline, which the mesh renderer reports as its coverage. The body mask is the set of pixels whose coverage
 is above 0, the pixels touched by the outline. The simulated image itself keeps its night side
 black. The limb keeps the silhouette
 boundary pixels whose mean angle of incidence is below 90 deg, the rule the SPICE-backed
-model uses for its lit region
-(:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_lit` for an ellipsoid). The terminator
+model uses for its lit region. The terminator
 polyline is the lit pixels adjacent to the interior unlit disc, with the
 limb ring excluded so the polyline stays interior to the disc -- except at the
 cusp-adjacent vertices of a very thin crescent, where terminator and limb meet within a
@@ -105,10 +103,10 @@ true offset is known to the pixel.
 Restrictions and assumptions
 ----------------------------
 
-- A mesh with zero depth still draws its outline. The ellipsoid rendering and coverage
-  functions that this model shares with the image side draw no body for an ellipsoid with a
-  zero axis, but a simulated frame's ellipsoids are navigated by the production body model
-  and not by this one.
+- A mesh with zero depth still draws its outline. The ellipsoid coverage function that
+  the models share with the image side draws nothing for an ellipsoid whose axis is zero;
+  a simulated frame's ellipsoids are navigated by the production body model, and this
+  model uses that function only to draw an ellipsoid sibling that hides part of a mesh.
 - The body appearance keys -- crater terrain, the limb-relief field, the photometric
   law and opposition surge, the albedo and disc textures and transits, the atmospheric
   haze layer, the mesh shading mode and pose scatter, and anti-aliasing -- are truth
@@ -283,9 +281,8 @@ class attribute ``inputs = 'scene_view'``.
 Public methods (autodocumented at :doc:`/api_reference/api_nav_model`):
 
 - :meth:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated.create_model` —
-  renders the simulated body (an ellipsoid via
-  :func:`~spindoctor.sim.shared.ellipsoid.render_lambert_ellipsoid`,
-  or a mesh via :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`), computes the limb mask via
+  renders the simulated mesh body with :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`,
+  computes the limb mask via
   the shared :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase` helper, and
   records the predicted diameter, tight bounding box, and silhouette overflow fraction
   that decide which features it emits.
@@ -312,14 +309,12 @@ Call path traced through
    dict.
 2. Convert per-axis rotations and angle parameters from degrees to radians.
 3. Render the simulated body image from the semi-axes and geometry with
-   :func:`~spindoctor.nav_model.simulated.predicted_body.render_predicted_body`. An
-   ellipsoid body is projected with
+   :func:`~spindoctor.nav_model.simulated.predicted_body.render_predicted_body`, which
+   draws the ``polyhedral_mesh`` body with
+   :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`. A body whose entry leaves out the
+   center sits at the frame center. A nearer ellipsoid sibling is projected with
    :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, as the image-side renderer
-   does, and shaded with
-   :func:`~spindoctor.sim.shared.ellipsoid.render_lambert_ellipsoid`; a
-   ``polyhedral_mesh`` body is drawn with
-   :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`. A body that states no
-   center sits at the frame center.
+   does, and only its coverage is taken.
 4. Derive the body mask from the geometry: every pixel the outline touches, lit or not.
 5. Compute the limb mask via
    :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`'s shared discrete-mask

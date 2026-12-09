@@ -73,15 +73,12 @@ def _scene_entry(body: IdealizedBody) -> dict[str, Any]:
     return {k: v for k, v in dataclasses.asdict(body).items() if v is not None}
 
 
-def _mesh_entry(body: IdealizedBody) -> dict[str, Any]:
-    """The entry as a mesh body, the shape the simulated body model still builds for."""
-    return {**_scene_entry(body), 'shape_model': 'polyhedral_mesh'}
-
-
 def _near_sibling(**overrides: Any) -> IdealizedBody:
-    """A nearer sibling sphere overlapping the large_body silhouette."""
+    """A nearer sibling sphere overlapping the large_body silhouette, as a mesh."""
     params: dict[str, Any] = {
         'name': 'DIONE',
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
         'center_v': LIMB_SIZE / 2.0,
         'center_u': LIMB_SIZE / 2.0 + 55.0,
         'semi_a_px': 50.0,
@@ -386,6 +383,18 @@ def test_pixel_a_nearer_sibling_covers_whole_leaves_the_template() -> None:
     assert _template_value(disc, 'template_mask', _WHOLLY_HIDDEN_VU) == 0.0
 
 
+def test_a_nearer_ellipsoid_sibling_hides_a_mesh_subject() -> None:
+    """A nearer ellipsoid drops the template pixels inside its outline from a mesh subject.
+
+    The production body model navigates the ellipsoid, but its outline still hides part
+    of the mesh body that this model predicts.
+    """
+    sibling = _near_sibling(shape_model='ellipsoid', mesh_lumpiness=None)
+    far = large_body(range_km=700000.0)
+    disc = _disc_feature(limb_obs(), far, sibling_bodies=[sibling])
+    assert _template_value(disc, 'template_mask', _WHOLLY_HIDDEN_VU) == 0.0
+
+
 def test_pixel_a_nearer_sibling_covers_in_part_keeps_the_far_light() -> None:
     """The far body's template keeps its whole light in a pixel that the sibling half covers."""
     far = large_body(range_km=700000.0)
@@ -428,7 +437,7 @@ def test_instances_for_obs_wires_siblings() -> None:
             'size_u': LIMB_SIZE,
             'instrument': 'coiss_nac',
             'random_seed': 1,
-            'bodies': [_mesh_entry(far), _mesh_entry(near)],
+            'bodies': [_scene_entry(far), _scene_entry(near)],
         },
     )
     models = NavModelBodySimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
@@ -464,7 +473,7 @@ def test_instances_for_obs_names_unnamed_bodies_by_position() -> None:
             'size_u': LIMB_SIZE,
             'instrument': 'coiss_nac',
             'random_seed': 1,
-            'bodies': [_mesh_entry(unnamed), _mesh_entry(near)],
+            'bodies': [_scene_entry(unnamed), _scene_entry(near)],
         },
     )
     models = NavModelBodySimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)

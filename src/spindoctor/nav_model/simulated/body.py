@@ -1,6 +1,8 @@
-"""Simulated-body NavModel.
+"""Simulated-body NavModel for mesh bodies.
 
-Renders a body from operator-supplied geometric parameters (center, axes,
+The production ``NavModelBody`` navigates every ellipsoid body of a simulated frame over
+a synthetic oops observation, so this model builds only for ``polyhedral_mesh`` bodies.
+It renders a body from operator-supplied geometric parameters (center, axes,
 rotation, lighting) rather than from SPICE.  Used by the simulated-image
 GUI to compose synthetic test scenes; the rendered body becomes the features
 that the standard pipeline navigates against.  A body whose lit
@@ -236,7 +238,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         measured from.
 
         Titan is excluded, mirroring the catalog-driven model's own
-        exclusion: its opaque haze hides the surface an ellipsoid limb /
+        exclusion: its opaque haze hides the surface a limb /
         terminator / disc prediction assumes, so the shape-based techniques
         are systematically wrong on it rather than merely noisy.  A
         simulated Titan is navigated by the haze model instead
@@ -250,7 +252,7 @@ class NavModelBodySimulated(NavModelBodyBase):
 
         Returns:
             One ``NavModelBodySimulated`` per non-Titan body in the sim
-            scene.
+            scene that oops does not hold, which is each mesh body.
         """
         nav_params = getattr(obs, 'nav_params', None)
         if not isinstance(nav_params, NavigatorScene):
@@ -304,7 +306,7 @@ class NavModelBodySimulated(NavModelBodyBase):
 
         The predicted shape is read from this model's own params, which need
         not match what was rendered into the image: an irregular body can be
-        predicted as a mesh (matching pose), as an ellipsoid (shape mismatch),
+        predicted as a mesh with matching pose, as a mesh with a different relief,
         or at a deliberately different pose (chaotic-rotator fixture).
 
         Parameters:

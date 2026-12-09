@@ -20,6 +20,7 @@ from spindoctor.nav_model.simulated.predicted_body import (
     render_predicted_body,
 )
 from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.shared.ellipsoid import ellipsoid_coverage, project_ellipsoid
 from spindoctor.sim.shared.mesh import render_mesh_body_image
 
 _SHAPE_VU = (200, 240)
@@ -77,6 +78,25 @@ def test_mesh_coverage_is_the_mesh_renderers_coverage() -> None:
     assert np.array_equal(predicted_coverage(body, _SHAPE_VU), expected)
 
 
+def test_ellipsoid_coverage_is_the_projected_outline() -> None:
+    """An ellipsoid occluder's predicted coverage is the coverage of its projection."""
+    body = _mesh_body(shape_model='ellipsoid', rotation_z=20.0, sub_observer_lat_deg=15.0)
+    semi_a, semi_b, semi_c = body.semi_axes_px()
+    expected = ellipsoid_coverage(
+        project_ellipsoid(
+            _SHAPE_VU,
+            body.center_vu(_SHAPE_VU),
+            semi_a,
+            semi_b_px=semi_b,
+            semi_c_px=semi_c,
+            rotation_z=math.radians(20.0),
+            sub_observer_lat=math.radians(15.0),
+            anti_aliasing=1.0,
+        )
+    )
+    assert np.array_equal(predicted_coverage(body, _SHAPE_VU), expected)
+
+
 def test_bbox_bounds_the_silhouette_on_the_frame() -> None:
     """For a body inside the frame the box is exactly its frame silhouette's bounds."""
     body = _mesh_body()
@@ -119,7 +139,7 @@ def test_silhouette_covers_the_night_side() -> None:
     The night side carries only the pedestal, so the silhouette must come from the
     outline and not from the brightness.
     """
-    body = _mesh_body(shape_model='ellipsoid')
+    body = _mesh_body()
     center_vu = (90.7, 130.3)
     crescent = render_predicted_body(
         body, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=center_vu
@@ -130,7 +150,7 @@ def test_silhouette_covers_the_night_side() -> None:
 
 def test_night_side_carries_the_pedestal() -> None:
     """The night side is the 0.05 pedestal, under a lit maximum of 1.05 and above 0 sky."""
-    body = _mesh_body(shape_model='ellipsoid')
+    body = _mesh_body()
     crescent = render_predicted_body(
         body, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
     )
@@ -144,7 +164,7 @@ def test_night_side_carries_the_pedestal() -> None:
 
 def test_body_with_no_lit_pixel_is_flat() -> None:
     """A body entirely on its night side is a flat 0.01 on the silhouette, as in production."""
-    body = _mesh_body(shape_model='ellipsoid')
+    body = _mesh_body()
     dark = render_predicted_body(
         body, math.radians(179.9), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
     )

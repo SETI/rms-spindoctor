@@ -449,8 +449,7 @@ def _body_model_silhouette(obs: ObsSim) -> NDArrayBoolType:
     Returns:
         The body model's predicted silhouette of that body.
     """
-    # The production model draws an ellipsoid sibling in oops, so the simulated model that
-    # this comparison calls for is built for it directly.
+    # The comparison calls for the simulated body model, which builds for a mesh moon.
     assert obs.nav_params.bodies is not None
     titan, moon = obs.nav_params.bodies
     model = NavModelBodySimulated(
@@ -516,6 +515,8 @@ def test_rotated_sibling_box_covers_its_silhouette() -> None:
         'semi_b_px': 6.0,
         'semi_c_px': 6.0,
         'rotation_z': 45.0,
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
     }
     obs = _obs([_titan(), moon])
     mask = _model_for(obs).geometry_inputs.contaminant_mask
@@ -525,7 +526,11 @@ def test_rotated_sibling_box_covers_its_silhouette() -> None:
 
 def test_centerless_sibling_box_covers_its_silhouette() -> None:
     """A moon that states no center is boxed where the frame center puts it."""
-    moon = _sibling(_CENTER, range_km=2.0e6)
+    moon = {
+        **_sibling(_CENTER, range_km=2.0e6),
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
+    }
     del moon['center_v'], moon['center_u']
     obs = _obs([_titan(center_v=60.5, center_u=60.5), moon])
     mask = _model_for(obs).geometry_inputs.contaminant_mask
