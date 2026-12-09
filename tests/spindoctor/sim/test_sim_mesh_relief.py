@@ -34,7 +34,7 @@ import numpy as np
 import pytest
 from scipy.special import sph_legendre_p
 
-from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.scene.idealized import MAX_MESH_LUMPINESS, IdealizedBody
 from spindoctor.sim.shared.mesh import Mesh, make_irregular_mesh
 from spindoctor.support.types import NDArrayComplexType, NDArrayFloatType
 
@@ -436,3 +436,30 @@ def test_each_mesh_seed_draws_its_own_shape() -> None:
         for first, second in itertools.combinations(harmonics, 2)
     )
     assert smallest / _LUMPINESS >= _MIN_SEED_DIFFERENCE_PER_UNIT
+
+
+@pytest.mark.parametrize('detail_octaves', [0, 2, 4])
+def test_the_farthest_vertex_at_the_largest_lumpiness_is_within_twice_the_radius(
+    detail_octaves: int,
+) -> None:
+    """At the largest lumpiness a scene allows, no vertex lies past twice the unit radius.
+
+    The renderer sizes a small body's drawing box from the farthest vertex, so this
+    multiple bounds the box over 60 seeds at each number of detail octaves.
+    """
+    farthest = max(
+        float(
+            np.linalg.norm(
+                make_irregular_mesh(
+                    n_lat=40,
+                    n_lon=80,
+                    lumpiness=MAX_MESH_LUMPINESS,
+                    seed=seed,
+                    detail_octaves=detail_octaves,
+                ).vertices,
+                axis=1,
+            ).max()
+        )
+        for seed in range(60)
+    )
+    assert farthest < 2.0

@@ -414,7 +414,7 @@ Every body key is optional.  The geometry keys are what the navigator knows:
                        pixel, which only the navigator reads
   mesh_lumpiness       (polyhedral_mesh) the relief amplitude, a number: the
                        non-ellipsoidal relief's RMS is mesh_lumpiness / 8 of
-                       the radius (default 0.3)
+                       the radius (0 to 1, default 0.3)
   mesh_seed            (polyhedral_mesh) which irregular shape, an integer
                        (default 0)
   mesh_n_lat,          (polyhedral_mesh) the tessellation, in latitude and

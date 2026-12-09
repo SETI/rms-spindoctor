@@ -142,7 +142,8 @@ def test_a_turned_body_counts_its_whole_silhouette_in_its_overflow() -> None:
     assert model._overflow_fraction == pytest.approx(expected, abs=1e-12)
 
 
-# A mesh body whose relief is so strong that its outline reaches past the 1.5 times its
+# A mesh body at the largest lumpiness a scene allows, on the seed (of the first 400)
+# whose outline reaches farthest, 1.62 times its radius: past the 1.5 times its
 # longest semi-axis the model used to size its canvas by.
 _LUMPY = {
     'name': 'MIMAS',
@@ -150,8 +151,8 @@ _LUMPY = {
     'semi_a_px': 20.0,
     'semi_b_px': 20.0,
     'semi_c_px': 20.0,
-    'mesh_lumpiness': 3.0,
-    'mesh_seed': 0,
+    'mesh_lumpiness': 1.0,
+    'mesh_seed': 303,
 }
 
 
@@ -165,11 +166,13 @@ def _whole_lumpy_silhouette(model: NavModelBodySimulated, body: dict[str, Any], 
 
 
 def test_a_lumpy_mesh_reaches_past_its_old_canvas() -> None:
-    """The fixture's silhouette is wider than the canvas the model used to draw it on."""
+    """The fixture's silhouette reaches farther than 1.5 times its longest semi-axis."""
     body = _body_params(**_LUMPY, center_v=30.3)
-    whole = _whole_lumpy_silhouette(_overflow_model(body), body, 100)
-    rows = np.flatnonzero(whole.any(axis=1))
-    assert rows[-1] - rows[0] + 1 > math.ceil(3.0 * 20.0) + 16
+    pad = 100
+    whole = _whole_lumpy_silhouette(_overflow_model(body), body, pad)
+    rows, cols = np.nonzero(whole)
+    reach = np.hypot(rows - (body['center_v'] + pad), cols - (body['center_u'] + pad)).max()
+    assert reach > 1.5 * 20.0
 
 
 def test_a_lumpy_mesh_counts_its_whole_silhouette_in_its_overflow() -> None:
@@ -178,7 +181,7 @@ def test_a_lumpy_mesh_counts_its_whole_silhouette_in_its_overflow() -> None:
     The reference draws the same prediction on the frame padded by 100 px on every
     side and counts the share of it outside the frame.
     """
-    body = _body_params(**_LUMPY, center_v=30.3)
+    body = _body_params(**_LUMPY, center_v=12.3)
     model = _overflow_model(body)
     pad = 100
     whole = _whole_lumpy_silhouette(model, body, pad)
@@ -192,7 +195,7 @@ def test_a_lumpy_mesh_measures_its_visible_arc_against_its_whole_limb() -> None:
     """The visible-arc fraction divides by the limb length of the whole silhouette."""
     from spindoctor.nav_model.simulated.body_arcs import _visible_arc_fraction
 
-    body = _body_params(**_LUMPY, center_v=30.3)
+    body = _body_params(**_LUMPY, center_v=20.5, center_u=20.5)
     model = _overflow_model(body)
     whole = _whole_lumpy_silhouette(model, body, 100)
     total = int(np.count_nonzero(model._compute_limb_mask_from_body_mask(whole)))
