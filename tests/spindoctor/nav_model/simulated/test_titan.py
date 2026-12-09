@@ -27,6 +27,7 @@ from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import TitanHazeGeometry
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.nav_model.simulated.predicted_body import predicted_silhouette
 from spindoctor.nav_model.simulated.titan import (
     NavModelTitanSimulated,
 )
@@ -503,8 +504,30 @@ def test_centerless_occluder_sits_at_the_frame_center() -> None:
     assert occluded == _model([titan, stated]).geometry_inputs.occluded_fraction
 
 
+def test_rotated_ellipsoid_sibling_box_covers_its_silhouette() -> None:
+    """A rotated, elongated ellipsoid moon's box covers every pixel of its outline."""
+    moon = {
+        **_sibling(60.0, range_km=2.0e6),
+        'semi_a_px': 30.0,
+        'semi_b_px': 6.0,
+        'semi_c_px': 6.0,
+        'rotation_z': 45.0,
+    }
+    obs = _obs([_titan(), moon])
+    mask = _model_for(obs).geometry_inputs.contaminant_mask
+    assert mask is not None
+    assert obs.nav_params.bodies is not None
+    outline = predicted_silhouette(
+        obs.nav_params.bodies[1],
+        (int(obs.data_shape_v), int(obs.data_shape_u)),
+        margin_vu=(int(obs.extfov_margin_v), int(obs.extfov_margin_u)),
+    )
+    assert outline.any()
+    assert not np.any(outline & ~mask)
+
+
 def test_rotated_sibling_box_covers_its_silhouette() -> None:
-    """A rotated, elongated moon's box covers every pixel of its silhouette.
+    """A rotated, elongated mesh moon's box covers every pixel of its silhouette.
 
     Turned 45 degrees, the moon's long axis runs diagonally, so a box sized
     from its unrotated semi-axes leaves the ends of the body outside it.
