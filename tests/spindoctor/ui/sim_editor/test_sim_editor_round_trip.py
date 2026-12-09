@@ -688,7 +688,7 @@ _KEYS_WITHOUT_CONTROLS = {
     # Overrides of the camera's published values, set in YAML only.
     'instrument_config': 'set in YAML only',
     # Key paths declared equal on purpose in the scene and in instrument_config, which
-    # is set in YAML only.
+    # is set in YAML only; the General tab lists the declarations and removes them only.
     'published_equals_truth': 'set in YAML only',
     # Each navigation technique's expected result, keyed by technique name.
     'expected.techniques': 'set in YAML only',

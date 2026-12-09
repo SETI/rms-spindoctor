@@ -349,7 +349,9 @@ random seed. Loading a scene file keeps the scene as it is: a setting left out o
 file stays out until you check its row. A few settings are set in the scene file only:
 the overrides of the camera's published values, the list of values that a scene
 declares equal to them on purpose, and each navigation technique's expected result. A
-loaded scene keeps them as written.
+loaded scene keeps them as written. The General tab lists the declared values, each with a
+Remove button. A declaration whose values no longer match makes the scene refused until you
+remove it, and the button does that without opening the file.
 
 The General tab's spacecraft ephemeris error group plants an error in the spacecraft's
 position, which moves each body and the ring system by parallax. Its displacement rows
