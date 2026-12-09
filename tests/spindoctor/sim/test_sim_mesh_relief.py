@@ -445,7 +445,9 @@ def test_the_farthest_vertex_at_the_largest_lumpiness_is_within_twice_the_radius
     """At the largest lumpiness a scene allows, no vertex lies past twice the unit radius.
 
     The renderer sizes a small body's drawing box from the farthest vertex, so this
-    multiple bounds the box over 60 seeds at each number of detail octaves.
+    multiple bounds the box. It samples 60 seeds at octaves 0, 2, and 4; octaves 6 and 8
+    take too long per mesh for the unit suite, and the developer guide records their
+    measurement.
     """
     farthest = max(
         float(
