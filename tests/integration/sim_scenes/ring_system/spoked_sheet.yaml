@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 13
-exposure_sec: 1.0
+exposure_sec: 0.38
+# The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C to A ring: the most common
+# broadband combination and its median exposure among 4604 real frames (Cassini ISS index
+# tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # A broad navigable sheet (radii 45-85 px) crossed by six seeded dark
 # spokes (contrast -0.5, azimuthally sharp, radially broad over 50-80 px).
 # The spokes are truth-side albedo clutter the navigator was never told

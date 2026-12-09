@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 128
 size_u: 128
 random_seed: 42
-exposure_sec: 1.0
+exposure_sec: 0.18
+# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
+# full-resolution NAC frame of Janus at ~2.3 km/px at phase ~40.0 degrees: the most common
+# broadband combination and its median exposure among 34 real frames (Cassini ISS index
+# tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # The body is Janus, an irregular body in the navigator's shape table.  The drawn
 # semi-axes keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled
 # to a mean of 35 px, so the scale is 2.57 km/px along every axis.  Its catalog limb

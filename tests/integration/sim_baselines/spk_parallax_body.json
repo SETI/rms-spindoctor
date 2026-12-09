@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8287577073306494,
+  "confidence": 0.8176657641725628,
   "confidence_rank": "medium",
-  "offset_du_px": -0.5234374999999999,
-  "offset_dv_px": 1.5703125,
+  "offset_du_px": -0.3225208344310381,
+  "offset_dv_px": 1.1467462266196686,
   "scene_name": "spk_parallax_body",
   "status": "success"
 }

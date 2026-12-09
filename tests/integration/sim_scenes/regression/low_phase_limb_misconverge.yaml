@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 260
 size_u: 260
 random_seed: 7
-exposure_sec: 1.0
+exposure_sec: 0.07
+# The scene is shot through CL1 + CL2 for 0.07 s, the filter and exposure of a typical
+# full-resolution NAC frame of Rhea at ~9.6 km/px at phase ~10.0 degrees: the most common
+# broadband combination and its median exposure among 118 real frames (Cassini ISS index
+# tables, gain state 2).
+detector:
+  filter: CL1+CL2
 # A well-resolved sphere at phase 10 deg on black sky, noise-free, with a
 # small planted sub-pixel offset.  Near zero phase the lit arc spans almost
 # the whole silhouette and the limb-darkening roll-off is nearly symmetric,

@@ -4,7 +4,14 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 7
-exposure_sec: 1.0
+exposure_sec: 0.08
+# The scene is shot through CL1 + CL2 for 0.08 s, the filter of a typical NAC frame of
+# Rhea at this scale and the 5th percentile of the exposures of its 838 real frames
+# (Cassini ISS index tables, gain state 2).  At the median, 0.18 s, the lit disc saturates
+# and the frame navigates as a conflicted result, which defeats this scene's purpose, so it
+# takes the shortest exposure real frames of such a disc use.
+detector:
+  filter: CL1+CL2
 # The adversarial sibling of disc_structured_loss: the same missing-line and
 # partial-line expected counts, but with adversarial placement on, so the loss biases
 # onto the disc's own rows rather than falling uniformly across the frame.  This

@@ -4,7 +4,13 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 51
-exposure_sec: 1.0
+exposure_sec: 0.22
+# The scene is shot through CL1 + CL2 for 0.22 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's B ring edge and Cassini Division:
+# the most common broadband combination and its median exposure among 412 real frames
+# (Cassini ISS index tables, gain state 2).
+detector:
+  filter: CL1+CL2
 time: 255052865.184
 ring_epoch: 252460865.184
 # The Huygens gap region at the outer edge of the B ring, 117,000 to 119,050 km, on a
