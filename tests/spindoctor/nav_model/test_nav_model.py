@@ -19,13 +19,16 @@ from spindoctor.nav_model.stars.nav_model_stars import NavModelStars
 from spindoctor.obs import ObsSnapshotInst
 
 
-def _classes_asked(monkeypatch: pytest.MonkeyPatch, model_source: str) -> list[str]:
+def _classes_asked(
+    monkeypatch: pytest.MonkeyPatch, model_source: str, *, has_oops_bodies: bool
+) -> list[str]:
     """Return the shipped model classes the builder asks for an observation.
 
     Parameters:
         monkeypatch: Replaces each registered class's ``instances_for_obs`` with a
             recorder for the duration of the test.
         model_source: The observation's ``model_source``.
+        has_oops_bodies: Whether oops holds the observation's bodies.
 
     Returns:
         The names of the shipped classes asked, in registry order.
@@ -44,7 +47,14 @@ def _classes_asked(monkeypatch: pytest.MonkeyPatch, model_source: str) -> list[s
     for cls in registry:
         monkeypatch.setattr(cls, 'instances_for_obs', classmethod(_record))
     build_models_for_obs(
-        cast(ObsSnapshotInst, SimpleNamespace(model_source=model_source, config=DEFAULT_CONFIG))
+        cast(
+            ObsSnapshotInst,
+            SimpleNamespace(
+                model_source=model_source,
+                config=DEFAULT_CONFIG,
+                has_oops_bodies=has_oops_bodies,
+            ),
+        )
     )
     return [name for name in asked if name in shipped]
 
@@ -53,8 +63,21 @@ def test_scene_view_observation_asks_only_the_simulated_models(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A simulated frame's models come from the classes that read the scene view."""
-    assert _classes_asked(monkeypatch, 'scene_view') == [
+    assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=False) == [
         'NavModelStarsSimulated',
+        'NavModelBodySimulated',
+        'NavModelRingsSimulated',
+        'NavModelTitanSimulated',
+    ]
+
+
+def test_scene_view_observation_with_oops_bodies_also_asks_the_production_body_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A simulated frame whose bodies are in oops is also given the production body model."""
+    assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=True) == [
+        'NavModelStarsSimulated',
+        'NavModelBody',
         'NavModelBodySimulated',
         'NavModelRingsSimulated',
         'NavModelTitanSimulated',
@@ -65,7 +88,7 @@ def test_spice_observation_asks_only_the_production_models(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A real frame's models come from the classes that work from SPICE geometry."""
-    assert _classes_asked(monkeypatch, 'spice') == [
+    assert _classes_asked(monkeypatch, 'spice', has_oops_bodies=True) == [
         'NavModelStars',
         'NavModelBody',
         'NavModelRings',
@@ -93,7 +116,9 @@ def test_models_take_the_observation_configuration(
 ) -> None:
     """A body-shape entry in the observation's configuration reaches ``load_body_shape``."""
     config = nav_config_with({'sky': {'body_shape': {'ZZTESTBODY': {'crater_scale_km': 123.0}}}})
-    obs = cast(ObsSnapshotInst, SimpleNamespace(model_source='spice', config=config))
+    obs = cast(
+        ObsSnapshotInst, SimpleNamespace(model_source='spice', config=config, has_oops_bodies=True)
+    )
     for cls in NavModel._registry:
         if cls is not NavModelBody and cls.inputs == 'spice':
             monkeypatch.setattr(
@@ -108,7 +133,8 @@ def test_models_take_the_observation_configuration(
     assert len(models) == 1
     assert load_body_shape('ZZTESTBODY', config=models[0].config).crater_scale_km == 123.0
     default_obs = cast(
-        ObsSnapshotInst, SimpleNamespace(model_source='spice', config=DEFAULT_CONFIG)
+        ObsSnapshotInst,
+        SimpleNamespace(model_source='spice', config=DEFAULT_CONFIG, has_oops_bodies=True),
     )
     default_models = build_models_for_obs(default_obs)
     assert default_models[0].config is DEFAULT_CONFIG

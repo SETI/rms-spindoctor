@@ -22,7 +22,7 @@ import math
 import re
 import warnings
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -311,3 +311,21 @@ def test_a_block_without_photometry_or_a_noise_value_is_refused(key: str) -> Non
         r'its star limit reads noise\.star_flux_dn_per_s_vmag0 and noise\.read_noise_dn',
     ):
         obs.star_max_usable_vmag()
+
+
+def test_a_scene_that_publishes_no_scale_gets_the_default_scale() -> None:
+    """A body at a nearest-first range spans 10 km per pixel when no body states a scale."""
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=_body_scene())
+    inventory = obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(10.0)
+
+
+def test_a_published_scale_sets_the_scenes_scale() -> None:
+    """A body that states 3 km per pixel spans that at its own range."""
+    scene = _body_scene()
+    scene['bodies'][0]['km_per_pixel'] = 3.0
+    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
+    inventory = obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']
+    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
+    assert km_per_pixel == pytest.approx(3.0)

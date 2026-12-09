@@ -12,6 +12,7 @@ import pytest
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import NavModel, build_models_for_obs
+from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_model.simulated.titan import (
     REQUIRED_SIM_PARAMS,
@@ -82,16 +83,29 @@ def _titan_body(center: float = 48.0, **overrides: Any) -> dict[str, Any]:
     return {**_body('TITAN', center), 'km_per_pixel': 80.0, **overrides}
 
 
-def test_sim_obs_builds_simulated_body_model() -> None:
-    """A simulated obs yields a NavModelBodySimulated for its body."""
+def test_sim_ellipsoid_body_builds_the_production_body_model() -> None:
+    """An ellipsoid body of a simulated obs is modeled by the production NavModelBody."""
     models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
-    assert any(isinstance(m, NavModelBodySimulated) for m in models)
+    assert [m.name for m in models if isinstance(m, NavModelBody)] == ['body:RHEA']
+
+
+def test_sim_ellipsoid_body_builds_no_simulated_body_model() -> None:
+    """An ellipsoid body is never modeled twice."""
+    models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
+    assert not any(isinstance(m, NavModelBodySimulated) for m in models)
+
+
+def test_sim_mesh_body_builds_the_simulated_body_model() -> None:
+    """A mesh body, which oops cannot draw, keeps the simulated body model."""
+    mesh = {**_body('RHEA', 48.0), 'shape_model': 'polyhedral_mesh'}
+    models = build_models_for_obs(_sim_obs([mesh]))
+    assert [m.name for m in models if isinstance(m, NavModelBodySimulated)] == ['body_sim:RHEA']
 
 
 def test_sim_obs_builds_one_model_per_body() -> None:
-    """Each body in the sim scene gets its own simulated model."""
+    """Each body in the sim scene gets its own model."""
     models = build_models_for_obs(_sim_obs([_body('A', 30.0), _body('B', 66.0)]))
-    body_models = [m for m in models if isinstance(m, NavModelBodySimulated)]
+    body_models = [m for m in models if isinstance(m, NavModelBody)]
     assert len(body_models) == 2
 
 
@@ -108,13 +122,13 @@ def test_sim_titan_does_not_build_a_body_model() -> None:
     shape-based techniques would fit an ellipsoid limb the haze hides.
     """
     models = build_models_for_obs(_sim_obs([_titan_body()]))
-    assert not any(isinstance(m, NavModelBodySimulated) for m in models)
+    assert not any(isinstance(m, (NavModelBody, NavModelBodySimulated)) for m in models)
 
 
 def test_sim_non_titan_body_is_unaffected_by_the_exclusion() -> None:
-    """Every other body still gets its simulated body model."""
+    """Every other body still gets its body model."""
     models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
-    assert any(isinstance(m, NavModelBodySimulated) for m in models)
+    assert any(isinstance(m, NavModelBody) for m in models)
 
 
 def test_sim_non_titan_body_builds_no_haze_model() -> None:
@@ -126,9 +140,9 @@ def test_sim_non_titan_body_builds_no_haze_model() -> None:
 def test_sim_mixed_scene_routes_each_body_once() -> None:
     """In a Titan-plus-moon scene each body reaches exactly one model family."""
     models = build_models_for_obs(_sim_obs([_titan_body(30.0), _body('RHEA', 70.0)]))
-    body_models = [m for m in models if isinstance(m, NavModelBodySimulated)]
+    body_models = [m for m in models if isinstance(m, NavModelBody)]
     haze_models = [m for m in models if isinstance(m, NavModelTitanSimulated)]
-    assert [m.name for m in body_models] == ['body_sim:RHEA']
+    assert [m.name for m in body_models] == ['body:RHEA']
     assert [m.name for m in haze_models] == ['titan_sim:TITAN']
 
 

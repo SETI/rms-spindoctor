@@ -449,10 +449,13 @@ def _body_model_silhouette(obs: ObsSim) -> NDArrayBoolType:
     Returns:
         The body model's predicted silhouette of that body.
     """
-    instances = NavModelBodySimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
-    assert len(instances) == 1
-    model = instances[0]
-    assert isinstance(model, NavModelBodySimulated)
+    # The production model draws an ellipsoid sibling in oops, so the simulated model that
+    # this comparison calls for is built for it directly.
+    assert obs.nav_params.bodies is not None
+    titan, moon = obs.nav_params.bodies
+    model = NavModelBodySimulated(
+        'body_sim:moon', obs, moon.name_at(1), moon, config=DEFAULT_CONFIG, sibling_bodies=[titan]
+    )
     model.create_model()
     assert model._body_mask is not None
     return model._body_mask

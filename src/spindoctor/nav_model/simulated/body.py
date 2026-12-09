@@ -261,6 +261,8 @@ class NavModelBodySimulated(NavModelBodyBase):
             body_name = body.name_at(index)
             if body_name.upper() == TITAN_BODY_NAME:
                 continue
+            if obs.is_in_oops(body_name):
+                continue
             siblings = [other for j, other in enumerate(bodies) if j != index]
             out.append(
                 cls(

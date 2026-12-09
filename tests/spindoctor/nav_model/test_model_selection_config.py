@@ -6,13 +6,14 @@ from typing import Any, cast
 
 import numpy as np
 from tests.packaged_sections import NavConfigWith
+from tests.shims import OopsSeam
 
 from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.nav_model_rings import NavModelRings
 
 
-class _FakeJupiterObs:
+class _FakeJupiterObs(OopsSeam):
     """Observation stand-in exposing what ring-model selection inspects."""
 
     closest_planet = 'JUPITER'
@@ -56,7 +57,7 @@ def test_rings_selection_honors_config_override(nav_config_with: NavConfigWith) 
     assert instances[0]._config is config
 
 
-class _FakeSaturnObs:
+class _FakeSaturnObs(OopsSeam):
     """Observation stand-in with an inventory for body-model selection."""
 
     closest_planet = 'saturn'

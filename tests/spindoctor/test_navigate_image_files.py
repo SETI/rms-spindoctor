@@ -24,6 +24,7 @@ import pytest
 from filecache import FCPath
 from PIL import Image
 from tests.packaged_sections import raw_camera
+from tests.shims import OopsSeam
 
 from spindoctor.annotation import Annotation, Annotations
 from spindoctor.config import DEFAULT_CONFIG
@@ -45,10 +46,11 @@ from spindoctor.support.summary_png import (
 )
 
 
-class _FakeSnapshot:
+class _FakeSnapshot(OopsSeam):
     """Minimal stand-in for ObsSnapshotInst used by the driver tests."""
 
     model_source = 'spice'
+    closest_planet = None
     config = DEFAULT_CONFIG
 
     def __init__(

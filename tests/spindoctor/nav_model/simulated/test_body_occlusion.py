@@ -73,6 +73,11 @@ def _scene_entry(body: IdealizedBody) -> dict[str, Any]:
     return {k: v for k, v in dataclasses.asdict(body).items() if v is not None}
 
 
+def _mesh_entry(body: IdealizedBody) -> dict[str, Any]:
+    """The entry as a mesh body, the shape the simulated body model still builds for."""
+    return {**_scene_entry(body), 'shape_model': 'polyhedral_mesh'}
+
+
 def _near_sibling(**overrides: Any) -> IdealizedBody:
     """A nearer sibling sphere overlapping the large_body silhouette."""
     params: dict[str, Any] = {
@@ -423,7 +428,7 @@ def test_instances_for_obs_wires_siblings() -> None:
             'size_u': LIMB_SIZE,
             'instrument': 'coiss_nac',
             'random_seed': 1,
-            'bodies': [_scene_entry(far), _scene_entry(near)],
+            'bodies': [_mesh_entry(far), _mesh_entry(near)],
         },
     )
     models = NavModelBodySimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
@@ -459,7 +464,7 @@ def test_instances_for_obs_names_unnamed_bodies_by_position() -> None:
             'size_u': LIMB_SIZE,
             'instrument': 'coiss_nac',
             'random_seed': 1,
-            'bodies': [_scene_entry(unnamed), _scene_entry(near)],
+            'bodies': [_mesh_entry(unnamed), _mesh_entry(near)],
         },
     )
     models = NavModelBodySimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
