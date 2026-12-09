@@ -87,11 +87,19 @@ def test_body_selection_uses_config_satellite_catalog(nav_config_with: NavConfig
     # satellite: only Saturn remains.
     config = _config_with_titan_only_satellites(nav_config_with)
     instances = NavModelBody.instances_for_obs(cast(Any, _FakeSaturnObs()), config=config)
-    assert sorted(m.name for m in instances) == ['body:saturn']
+    assert sorted(m.name for m in instances) == ['body:SATURN']
     default_instances = NavModelBody.instances_for_obs(
         cast(Any, _FakeSaturnObs()), config=DEFAULT_CONFIG
     )
     assert len(default_instances) > len(instances)
+
+
+def test_candidate_bodies_normalizes_a_lowercase_planet(nav_config_with: NavConfigWith) -> None:
+    # A frame that reports its closest planet in lower case still gets the planet in the
+    # configuration's upper case, followed by that planet's satellites.
+    config = _config_with_titan_only_satellites(nav_config_with)
+    names = _FakeSaturnObs().candidate_bodies(config)
+    assert names == ['SATURN', 'TITAN']
 
 
 def test_body_selection_threads_config_to_instances(nav_config_with: NavConfigWith) -> None:

@@ -86,10 +86,11 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
             config: Configuration whose satellite catalog lists a planet's moons.
 
         Returns:
-            The closest planet and its configured satellites, or an empty list when the
-            frame has no closest planet.
+            The closest planet, in the upper case the configuration and oops use, and its
+            configured satellites, or an empty list when the frame has no closest planet.
         """
         planet = self.closest_planet
         if planet is None:
             return []
-        return [planet, *list(config.satellites(planet))]
+        planet = planet.upper()
+        return [planet, *config.satellites(planet)]
